@@ -1899,6 +1899,19 @@ class Settings(BaseSettings):
         description="Working hours of a specialist who has none of their own, in the panel's time zone "
         "(TIMEZONE), such as mon-fri 09:00-17:00 or sun-thu 08:00-16:00.",
     )
+    demo_instance_days: int = Field(
+        7,
+        ge=0,
+        le=365,
+        description="A demo instance made from a Product for a booked demo is deleted this many days after it is "
+        "created (0: kept until someone deletes it).",
+    )
+    sales_trial_days: int = Field(
+        14,
+        ge=1,
+        le=365,
+        description="Length of a free trial order in days, when the order does not say (the store sends its own).",
+    )
     subscription_reminder_days: str = Field(
         "7,3.5",
         description="E-mails to the customer before a subscription ends, in days, comma-separated (at most 6; "

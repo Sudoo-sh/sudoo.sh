@@ -14,16 +14,24 @@ Storage "sales_orders", one document per order:
     modules         the technical names of the sold modules
     project, branch where they are installed
     finance         {"amount", "currency", "term": monthly | yearly | 2y | lifetime, "payment", "reference",
-                    "updates": "stay" | "follow"}
+                    "updates": "stay" | "follow", "options": [the ids of the priced options chosen]}
+                    payment "trial": a free trial of the store. It has nothing for finance to approve, so it starts
+                    at the first technical layer; trial_ends_at is the end of its last day (finance.trial_days, else
+                    SALES_TRIAL_DAYS), and its subscription ends then
+    product, product_version  the Product sold (products/) and its version (an Odoo version); when `modules` is not given
+                    the sold modules are the Product's, and installing adds the Product's code to the branch first
     kind            new (install the sold modules), renew (extend the subscription `renews`: a new term from its
-                    old end) or reactivate (reinstall what an ended subscription `renews` had, within its retention)
+                    old end), reactivate (reinstall what an ended subscription `renews` had, within its retention) or
+                    update (a paid move of the subscription `renews` to a newer `product_version` of its Product)
     status          pending (waits for layer `layer`), returned (back to whoever entered it), approved (every layer
                     approved), installing, installed, install_failed, completed (a renewal or reactivation was
                     applied), cancelled
     idempotency_key the store's order id when the hub pushed it: the same key never makes a second order
     layer           the index of the layer it waits for (pending only)
     steps           [{"layer", "layer_name", "kind", "action", "by", "at", "reason"}], oldest first
-    subscription    the subscription made when it was installed (subscriptions.py)
+    subscription    the subscription made when it was installed (subscriptions.py); panel_subscription() is the
+                    one the hub's store knows the order by (this, or the one `renews` names)
+    store_report    the last progress report sent to the hub's store for an order it pushed (store_report.py)
     version         raised by every change: an answer names the version it decided on, so two answers at once
                     decide once (the second is told the order changed)
 
@@ -40,6 +48,7 @@ from __future__ import annotations
 
 import re
 import secrets
+import threading
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -53,7 +62,12 @@ from . import team
 
 COLLECTION = "sales_orders"
 STATUSES = ("pending", "returned", "approved", "installing", "installed", "install_failed", "completed", "cancelled")
-KINDS = ("new", "renew", "reactivate")
+KINDS = ("new", "renew", "reactivate", "update")
+FOLLOW_UPS = ("renew", "reactivate", "update")
+TRIAL = "trial"
+OPTION_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
+MAX_OPTIONS = 20
+VERSION_RE = re.compile(r"^(saas-)?\d{1,3}\.\d{1,2}$")
 IDEMPOTENCY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,100}$")
 TERMS = ("monthly", "yearly", "2y", "lifetime")
 UPDATES = ("stay", "follow")
@@ -107,14 +121,66 @@ def _finance(data: Mapping[str, Any], default_term: str = "monthly") -> dict[str
     amount = _text(finance, "amount", 20)
     if amount and not re.fullmatch(r"\d{1,12}(\.\d{1,4})?", amount):
         raise OrderError("The amount is a number such as 1200 or 99.50.", 400)
-    return {
+    options = finance.get("options", [])
+    if not isinstance(options, list) or len(options) > MAX_OPTIONS:
+        raise OrderError(f"finance.options is a list of at most {MAX_OPTIONS} option ids.", 400)
+    if not all(isinstance(option, str) and OPTION_RE.match(option) for option in options):
+        raise OrderError("An option is its id: letters, digits, dots, colons, hyphens or underscores.", 400)
+    payment = _text(finance, "payment", 200)
+    found = {
         "amount": amount,
         "currency": _text(finance, "currency", 3).upper(),
         "term": term,
         "updates": updates,
-        "payment": _text(finance, "payment", 200),
+        "payment": payment,
         "reference": _text(finance, "reference", 120),
+        "options": list(dict.fromkeys(options)),
     }
+    if payment == TRIAL:
+        days = finance.get("trial_days", settings.sales_trial_days)
+        if not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= 365:
+            raise OrderError("finance.trial_days is a whole number of days, 1 to 365.", 400)
+        found["trial_days"] = days
+    return found
+
+
+def is_trial(order: Mapping[str, Any]) -> bool:
+    return (order.get("finance") or {}).get("payment") == TRIAL
+
+
+def panel_subscription(order: Mapping[str, Any]) -> str | None:
+    """The panel's subscription of the order, as the hub's store keeps it: the one made when it was installed, or
+    the one a renewal, reactivation or update is for. None until there is one."""
+    found = order.get("subscription") or (order.get("renews") if order.get("kind") in FOLLOW_UPS else None)
+    return str(found) if found else None
+
+
+def _project(value: str) -> Document | None:
+    """A project by its id, else by its name (the store sends the customer's Workspace name)."""
+    from sudoo import projects
+
+    found = projects.get(value)
+    if found is not None:
+        return found
+    lowered = value.lower()
+    matches = [p for p in projects.all_projects() if str(p.get("name") or "").lower() == lowered]
+    return matches[0] if len(matches) == 1 else None
+
+
+def product_modules(product_id: str, version: str) -> list[str]:
+    """The sold modules of a Product for `version` (Odoo version), checked: OrderError 400 says what is wrong."""
+    from sudoo import products
+
+    product = products.get(product_id)
+    if product is None:
+        raise OrderError(f"There is no Product {product_id!r}.", 400)
+    if version and version not in (product.get("versions") or []):
+        supported = ", ".join(product.get("versions") or []) or "none"
+        raise OrderError(f"{product['name']} has no version {version} (it supports {supported}).", 400)
+    modules = [str(m) for m in product.get("modules") or [] if isinstance(m, str) and MODULE_RE.match(m)]
+    if not modules:
+        raise OrderError(f"{product['name']} lists no modules to install.", 400)
+    return modules[:MAX_MODULES]
 
 
 def _check_follow_up(data: Mapping[str, Any], kind: str) -> dict[str, Any]:
@@ -128,18 +194,37 @@ def _check_follow_up(data: Mapping[str, Any], kind: str) -> dict[str, Any]:
         raise OrderError("Only an active subscription is renewed; reactivate one that ended.", 400)
     if kind == "reactivate" and found.get("status") != "ended":
         raise OrderError("Only a subscription that ended can be reactivated.", 400)
-    return {
+    fields: dict[str, Any] = {
         "kind": kind,
         "renews": found["id"],
         "customer": found.get("customer") or "",
         "customer_name": _text(data, "customer_name", 120) or str(found.get("customer_name") or ""),
         "solution": str(found.get("solution") or ""),
-        "product": "",
+        "product": str(found.get("product") or ""),
         "modules": list(found.get("modules") or []),
         "project": found["project"],
         "branch": found["branch"],
         "finance": _finance(data, str(found.get("term") or "monthly")),
     }
+    if kind == "update":
+        if found.get("status") != "active":
+            raise OrderError("Only an active subscription is updated to a newer version.", 400)
+        version = _text(data, "version", 20, required=True)
+        if not VERSION_RE.match(version):
+            raise OrderError("The version is a Product version such as 20.0.", 400)
+        current = str(found.get("product_version") or "")
+        if current and _version_key(version) <= _version_key(current):
+            raise OrderError(f"The subscription has version {current} already; an update goes to a newer one.", 400)
+        if fields["product"]:
+            fields["modules"] = product_modules(fields["product"], version)
+        fields["product_version"] = version
+    if is_trial(fields):
+        raise OrderError("A trial is a new order; a renewal, reactivation or update is paid.", 400)
+    return fields
+
+
+def _version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in re.findall(r"\d+", version))
 
 
 def check_new(data: Mapping[str, Any]) -> dict[str, Any]:
@@ -148,20 +233,26 @@ def check_new(data: Mapping[str, Any]) -> dict[str, Any]:
 
     kind = data.get("kind") or "new"
     if kind not in KINDS:
-        raise OrderError('The kind is "new", "renew" or "reactivate".', 400)
-    if kind != "new":
+        raise OrderError('The kind is "new", "renew", "reactivate" or "update".', 400)
+    if kind not in ("new",):
         return _check_follow_up(data, kind)
-    project_id = _text(data, "project", 40, required=True)
-    project = projects.get(project_id)
+    project = _project(_text(data, "project", 120, required=True))
     if project is None:
         raise OrderError("There is no such project.", 400)
+    project_id = str(project["id"])
     branch = _text(data, "branch", 200, required=True)
     known = {*projects.by_branch(project_id), *(project.get("branches") or {}), *(project.get("seen") or [])}
     if branch not in known:
         raise OrderError("The project has no such branch.", 400)
+    product = _text(data, "product", 64)
+    version = _text(data, "version", 20) or projects.branch_version(project, branch)
     modules = data.get("modules")
+    if not modules and product:  # the store sends the Product: its modules are the sold ones
+        modules = product_modules(product, version)
+    elif product:
+        product_modules(product, version)  # it exists and has this version
     if not isinstance(modules, list) or not modules or len(modules) > MAX_MODULES:
-        raise OrderError(f"Give the sold modules: 1 to {MAX_MODULES} technical names.", 400)
+        raise OrderError(f"Give the sold modules (1 to {MAX_MODULES} technical names) or the Product.", 400)
     names: list[str] = []
     for module in modules:
         if not isinstance(module, str) or not MODULE_RE.match(module):
@@ -179,7 +270,8 @@ def check_new(data: Mapping[str, Any]) -> dict[str, Any]:
         "customer": customer,
         "customer_name": _text(data, "customer_name", 120, required=True),
         "solution": _text(data, "solution", 120, required=True),
-        "product": _text(data, "product", 64),
+        "product": product,
+        **({"product_version": version} if product else {}),
         "modules": names,
         "project": project_id,
         "branch": branch,
@@ -209,20 +301,35 @@ def create_once(fields: Mapping[str, Any], by: str, source: str, key: str | None
 
 
 def create(fields: Mapping[str, Any], by: str, source: str = "panel") -> Document:
-    """A new order waiting for the first layer."""
+    """A new order waiting for the first layer; a trial skips the finance layers (nothing to pay) and waits for the
+    first technical one."""
     order_id = secrets.token_urlsafe(9)
     now = time.time()
-    first = team.layers()[0]
+    chain = team.layers()
+    start = 0
+    if is_trial(fields):
+        start = next((i for i, layer in enumerate(chain) if layer["kind"] == "technical"), 0)
+    first = chain[start]
+    steps = [{"layer": first["id"], "layer_name": first["name"], "kind": first["kind"], "action": "submitted",
+              "by": by, "at": now, "reason": ""}]  # fmt: skip
+    extra: dict[str, Any] = {}
+    if is_trial(fields):
+        steps.append({"layer": "", "layer_name": "", "kind": "finance", "action": "skipped", "by": "system", "at": now,
+                      "reason": "A free trial: nothing for finance to approve."})  # fmt: skip
+        from . import subscriptions
+
+        days = int((fields.get("finance") or {}).get("trial_days") or settings.sales_trial_days)
+        extra["trial_ends_at"] = subscriptions.trial_end(now, days)
     order: Document = {
         **fields,
+        **extra,
         "id": order_id,
         "created_at": now,
         "created_by": by,
         "source": source,
         "status": "pending",
-        "layer": 0,
-        "steps": [{"layer": first["id"], "layer_name": first["name"], "kind": first["kind"], "action": "submitted",
-                   "by": by, "at": now, "reason": ""}],  # fmt: skip
+        "layer": start,
+        "steps": steps,
         "version": 1,
     }
     storage().put(COLLECTION, order_id, order)
@@ -372,6 +479,8 @@ def decide(order_id: str, user: Mapping[str, Any], action: str, reason: str, ver
         return order
 
     changed = _change(order_id, apply)
+    if changed["status"] in ("approved", "returned"):
+        tell_store(changed)
     last = changed["steps"][-1]
     audit.record(name, None, f"order {last['action']}", detail=f"{changed['project']} {changed['branch']}: "
                  f"{order_id} at {last['layer_name']}" + (f": {last['reason']}" if last["reason"] else ""))  # fmt: skip
@@ -411,19 +520,31 @@ def cancel(order_id: str, by: str, reason: str) -> Document:
         return order
 
     changed = _change(order_id, apply)
+    tell_store(changed)
     audit.record(by, None, "order cancelled", detail=f"{changed['project']} {changed['branch']}: {order_id}: {reason}")
     return changed
 
 
 def mark(order_id: str, status: str, **values: Any) -> Document:
-    """Record the installation's progress (install.py)."""
+    """Record the installation's progress (install.py); the store hears of it (store_report.py)."""
 
     def apply(order: Document) -> Document:
         order["status"] = status
         order.update(values)
         return order
 
-    return _change(order_id, apply)
+    changed = _change(order_id, apply)
+    tell_store(changed)
+    return changed
+
+
+def tell_store(order: Mapping[str, Any]) -> None:
+    """Report an order the store pushed to the hub, in the background (a slow hub never holds a request or a job)."""
+    from . import store_report
+
+    if store_report.is_store_order(order):
+        threading.Thread(target=store_report.report, args=(str(order["id"]),), daemon=True,
+                         name=f"store-report-{order['id']}").start()  # fmt: skip
 
 
 def claim_install(order_id: str, by: str) -> Document:

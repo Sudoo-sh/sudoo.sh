@@ -7,6 +7,8 @@
     subscriptions.py  until when a customer may use what it bought; reminders and the end (backup first)
     demos.py          "Book a demo": the request queue, free specialists, bookings, reminders, the .ics file
     products_hook.py  the one place a demo instance is asked of the Products feature, when it is there
+    store_report.py   the progress of the orders the hub's store pushed, reported back to it (with the panel's
+                      subscription id), sent again by the timer when the hub could not take it
     suggestions.py    the Suggestions board of the company's own people
     brand.py          the company's name and logo on the e-mails its customers get
     notify.py         the e-mails (mail/catalog_sales.py)
@@ -28,11 +30,12 @@ WAKE = threading.Event()
 
 
 def run_forever() -> None:
-    """Every minute: demo reminders; every SUBSCRIPTION_CHECK_MINUTES: subscription reminders and ends. Each round
+    """Every minute: demo reminders; every SUBSCRIPTION_CHECK_MINUTES: subscription reminders and ends, and the store's
+    progress reports the hub did not take. Each round
     is safe to run twice (what it sends and starts is claimed in the storage first)."""
     from sudoo.config import settings  # late: config.py imports hours.py of this package
 
-    from . import demos, subscriptions
+    from . import demos, store_report, subscriptions
 
     last = 0.0
     while True:
@@ -46,5 +49,9 @@ def run_forever() -> None:
                 subscriptions.sweep()
             except Exception:  # noqa: BLE001
                 log.exception("subscriptions")
+            try:
+                store_report.resend()
+            except Exception:  # noqa: BLE001
+                log.exception("store reports")
         WAKE.wait(TICK_SECONDS)
         WAKE.clear()

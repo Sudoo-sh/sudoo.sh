@@ -500,6 +500,14 @@ def refresh(product_id: str, user: str) -> tuple[Document, list[str]]:
     return stored, warnings
 
 
+def create_demo_instance(product_id: str, *, request_id: str, user: str) -> str:
+    """A demo instance of the Product for a booked demo (products/demo.py; asked by sales/products_hook.py): its
+    name. Raises ValueError with a sentence for people."""
+    from .demo import create_demo_instance as create
+
+    return create(product_id, request_id=request_id, user=user)
+
+
 def check_of(product: Mapping[str, Any], version: str) -> dict[str, Any] | None:
     found = (product.get("checks") or {}).get(version)
     return found if isinstance(found, dict) else None

@@ -4,9 +4,16 @@ installed before the last layer approved.
     GET  /api/v1/orders[?status=]           the orders the caller may see, each cut to what they may read (orders.py:
                                             every field with orders.manage; a layer member sees their own layers'
                                             orders, finance or technical part only)
-    POST /api/v1/orders                     {"customer", "customer_name", "solution", "product", "modules",
-                                            "project", "branch", "finance": {"amount", "currency", "term",
-                                            "updates", "payment", "reference"}} (orders.manage) -> 201
+    POST /api/v1/orders                     {"customer", "customer_name", "solution", "product", "version"?,
+                                            "modules", "project", "branch", "finance": {"amount", "currency",
+                                            "term", "updates", "payment", "reference", "options"?,
+                                            "trial_days"?}} (orders.manage; the store's orders.write token) ->
+                                            201. "modules" left out or empty: the Product's. payment "trial": a
+                                            free trial, straight to the technical layers. {"kind": "renew" |
+                                            "reactivate", "subscription", "finance"} and {"kind": "update",
+                                            "subscription", "version", "finance"} for a subscription. Every answer
+                                            has "panel_subscription" (and "subscription"): the panel's
+                                            subscription id once there is one, else null
     GET  /api/v1/orders/<id>                one order (404 when the caller may not see it)
     POST /api/v1/orders/<id>/approve        {"version"}: approve at the layer it waits for (its members)
     POST /api/v1/orders/<id>/return         {"reason", "version"}: back to whoever entered it
@@ -58,6 +65,8 @@ def resource(shown: dict[str, Any]) -> dict[str, Any]:
         "steps": [{**step, "at": iso(step.get("at"))} for step in shown.get("steps") or []],
         "waiting_for": {"id": waiting["id"], "name": waiting["name"], "kind": waiting["kind"]} if waiting else None,
         "can_decide": mine,
+        "panel_subscription": orders.panel_subscription(found or shown),
+        "trial_ends_at": iso(shown.get("trial_ends_at")) if shown.get("trial_ends_at") else None,
         "links": {"self": f"{PREFIX}/orders/{shown['id']}"},
     }
 
@@ -91,6 +100,8 @@ def create() -> Response:
     key = request.headers.get("Idempotency-Key", "").strip() or None
     try:
         fields = orders.check_new(check.body())
+        if not _manages():  # the store's token (orders.write): its orders are reported back to it (store_report.py)
+            fields["store"] = True
         made, new = orders.create_once(fields, g.user["name"], "api" if str(g.user["name"]).startswith("api:") else
                                        "panel", key)  # fmt: skip
     except orders.OrderError as error:
@@ -101,6 +112,9 @@ def create() -> Response:
     if shown is None:  # the store's token (orders.write) reads nothing back but what it needs to match its order
         data: dict[str, Any] = {"id": made["id"], "status": made["status"], "kind": made.get("kind", "new"),
                                 "idempotency_key": made.get("idempotency_key"),
+                                "subscription": orders.panel_subscription(made),
+                                "panel_subscription": orders.panel_subscription(made),
+                                "trial_ends_at": iso(made.get("trial_ends_at")) if made.get("trial_ends_at") else None,
                                 "links": {"self": f"{PREFIX}/orders/{made['id']}"}}  # fmt: skip
     else:
         data = resource(shown)
@@ -134,7 +148,7 @@ def _decide(order_id: str, action: str) -> Response:
         notify.order_waiting(changed)
     elif changed["status"] == "returned":
         notify.order_returned(changed)
-    elif changed["status"] == "approved" and changed.get("kind", "new") != "new":
+    elif changed["status"] == "approved" and changed.get("kind", "new") in ("renew", "reactivate"):
         _apply_follow_up(changed)
         changed = orders.get(order_id) or changed
     elif changed["status"] == "approved" and settings.orders_install_on_approval:

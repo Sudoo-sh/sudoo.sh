@@ -6,6 +6,9 @@ customer who bought before. Storage "sales_subscriptions", one document each:
     id, order, created_at, created_by
     customer        the client account of the customer company's head; customer_name: the company
     project, branch, instance, solution, modules, term
+    product, product_version  the Product sold and its version (Odoo version), when the order named one; a paid update
+                    (an order of kind "update") moves it to a newer version
+    trial           a free trial of the store: it ends at the end of its last trial day (order.trial_ends_at)
     starts_at, ends_at   Unix times; ends_at is always the last second of a day in the panel's time zone (TIMEZONE),
                     so a subscription "ends on 30 November" for everyone in the company; None: lifetime
     status          active, ending (its end is being carried out), ended, reactivating, cancelled
@@ -42,7 +45,7 @@ import secrets
 import threading
 import time
 from collections.abc import Mapping
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sudoo.config import settings
@@ -87,6 +90,14 @@ def end_for(start: float, term: str) -> float | None:
     day = datetime.fromtimestamp(start, zone).date()
     months = {"monthly": 1, "yearly": 12, "2y": 24}[term]
     return working.end_of_day(working.day_start(_add_months(day, months), zone), zone)
+
+
+def trial_end(start: float, days: int) -> float:
+    """The end of a trial of `days` days that starts at `start`: the last second of its last day (the day before the
+    first paid one), in the panel's time zone."""
+    zone = settings.zone
+    day = datetime.fromtimestamp(start, zone).date()
+    return working.end_of_day(working.day_start(day + timedelta(days=max(int(days), 1) - 1), zone), zone)
 
 
 def round_end(at: float) -> float:
@@ -168,20 +179,42 @@ def start_for_order(order: Mapping[str, Any], instance: str) -> Document | None:
     if not order.get("id"):
         return None
     finance = order.get("finance") or {}
-    return create(
-        {
-            "order": order["id"],
-            "customer": order.get("customer") or "",
-            "customer_name": order.get("customer_name") or "",
-            "project": order["project"],
-            "branch": order["branch"],
-            "instance": instance,
-            "solution": order.get("solution") or "",
-            "modules": list(order.get("modules") or []),
-            "term": finance.get("term", "monthly"),
-        },
-        "system",
-    )
+    fields: dict[str, Any] = {
+        "order": order["id"],
+        "customer": order.get("customer") or "",
+        "customer_name": order.get("customer_name") or "",
+        "project": order["project"],
+        "branch": order["branch"],
+        "instance": instance,
+        "solution": order.get("solution") or "",
+        "product": order.get("product") or "",
+        "product_version": order.get("product_version") or "",
+        "modules": list(order.get("modules") or []),
+        "term": finance.get("term", "monthly"),
+        "options": list(finance.get("options") or []),
+    }
+    if finance.get("payment") == "trial":
+        fields["trial"] = True
+        fields["ends_at"] = order.get("trial_ends_at") or trial_end(time.time(), int(settings.sales_trial_days))
+    return create(fields, "system")
+
+
+def updated(subscription_id: str, version: str, modules: list[str], by: str, order: str | None = None) -> Document:
+    """A paid update was installed: the subscription now has `version` of its Product (and its modules)."""
+
+    def apply(found: Document) -> Document:
+        found["product_version"] = version
+        if modules:
+            found["modules"] = list(modules)
+        _history(found, "updated", by, f"Version {version}", order)
+        return found
+
+    changed = _change(subscription_id, apply)
+    if changed is None:
+        raise SubscriptionError("There is no such subscription.", 404)
+    audit.record(by, None, "subscription updated", instance=changed.get("instance"),
+                 detail=f"{changed['project']} {changed['branch']}: {subscription_id} to version {version}")  # fmt: skip
+    return changed
 
 
 def change_end(subscription_id: str, ends_at: float | None, by: str) -> Document:

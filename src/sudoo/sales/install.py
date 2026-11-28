@@ -1,7 +1,11 @@
 """Installing and uninstalling sold modules in an instance, as jobs (core/jobs.py), always after a backup.
 
-    install     after the last layer approved an order (orders.py): backup, odoo -i <modules>, start Odoo; then
-                the order is "installed" and its subscription starts (subscriptions.py)
+    install     after the last layer approved an order (orders.py): backup, the Product's code added to the
+                branch when the order sold a Product (products/: linked or submodule, as the Product says), odoo -i
+                <modules>, start Odoo; then the order is "installed" and its subscription starts (subscriptions.py)
+    update      a paid update (an order of kind "update"): backup, the Product's code of the new version, odoo -i/-u
+                <modules>, start Odoo; then the subscription has the new version. The instance must run that Odoo
+                version already (a database upgrade is its own step: Database upgrades)
     end         when a subscription ends (subscriptions.py): backup, then uninstall the sold modules (an odoo shell
                 that calls button_immediate_uninstall) and/or pause the instance (SUBSCRIPTION_END_ACTION)
 
@@ -13,6 +17,8 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Mapping
+from typing import Any
 
 from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job
@@ -58,6 +64,57 @@ def install_modules(job: Job, name: str, modules: list[str]) -> None:
     operations._start_odoo(job, name)  # noqa: SLF001 - the same start every operation of an instance ends with
 
 
+def upgrade_modules(job: Job, name: str, modules: list[str]) -> None:
+    """Bring the sold modules to the code now there: installed when missing, updated when present."""
+    from sudoo import engines
+    from sudoo.instances import odoo, operations
+
+    job.step(f"Updating {', '.join(modules)}")
+    operations.refresh_addons_path(job, name)
+    engines.of(name).up(job, name, "db", timeout=300)
+    engines.of(name).stop(job, name, "odoo")
+    listed = ",".join(modules)
+    for db in odoo.databases(name):
+        job.run(odoo.run_cmd(name, "-d", db, "-i", listed, "-u", listed, "--stop-after-init", "--no-http"),
+                timeout=3600)  # fmt: skip
+    operations._start_odoo(job, name)  # noqa: SLF001 - the same start every operation of an instance ends with
+
+
+def odoo_version(name: str) -> str:
+    from sudoo.instances import store
+
+    return str(store.read_env(name).get("ODOO_VERSION") or "")
+
+
+def add_product(order: Mapping[str, Any], by: str) -> None:
+    """The order's Product on its branch (recorded in the project, like adding it on the branch's Products tab), so
+    every instance of the branch and every new one gets it."""
+    from sudoo import products
+
+    product_id = str(order.get("product") or "")
+    if not product_id or products.get(product_id) is None:
+        return
+    products.set_branch_products(str(order["project"]), str(order["branch"]),
+                                 lambda now: now if product_id in now else [*now, product_id], by)  # fmt: skip
+
+
+def product_code(job: Job, name: str, product_id: str) -> None:
+    """The code of the Product in the instance (downloaded, or the submodule added), before its modules are installed;
+    the instance's state then lists it, so "Apply products" finds nothing more to do for it."""
+    from sudoo.core.state import STATE
+    from sudoo.products import apply as product_apply
+
+    if not product_id:
+        return
+    now, added, _ = product_apply.changes(name)
+    entry = next((e for e in added if e["id"] == product_id), None)
+    if entry is None:
+        return  # there already, or not on the branch (deleted meanwhile)
+    job.step(f"Adding the code of {entry['name']}")
+    product_apply._add(job, name, entry)  # noqa: SLF001 - the same step "Apply products" takes
+    STATE.update(name, products=[*[e for e in product_apply.applied(name) if e["id"] != product_id], entry])
+
+
 def uninstall_modules(job: Job, name: str, modules: list[str]) -> None:
     from sudoo import engines
     from sudoo.instances import odoo
@@ -86,7 +143,7 @@ def start_install(order_id: str, by: str) -> jobs.Job | None:
     order = orders.get(order_id)
     if order is None:
         return None
-    if order.get("status") not in ("approved", "install_failed") or order.get("kind", "new") != "new":
+    if order.get("status") not in ("approved", "install_failed") or order.get("kind", "new") not in ("new", "update"):
         raise orders.OrderError("Only an approved order is installed, once.", 409)
     name = instance_of(str(order["project"]), str(order["branch"]))
     if name is None:
@@ -102,7 +159,9 @@ def start_install(order_id: str, by: str) -> jobs.Job | None:
         orders.claim_install(order_id, by)
         orders.mark(order_id, "installing", instance=name)
         try:
-            return jobs.start(name, f"Install {order['solution']}", "update", _install_job, order_id, name, user=by,
+            update = order.get("kind") == "update"
+            return jobs.start(name, f"{'Update' if update else 'Install'} {order['solution']}", "update",
+                              _update_job if update else _install_job, order_id, name, user=by,
                               details={"order": order_id}, holds_slot=True)  # fmt: skip
         except BaseException:
             orders.mark(order_id, "approved")
@@ -121,6 +180,10 @@ def _install_job(job: Job, order_id: str, name: str) -> None:
     modules = [str(m) for m in order.get("modules") or []]
     try:
         backup(job, name, f"Before installing {order.get('solution', '')}"[:120])
+        orders.mark(order_id, "installing", install={**(order.get("install") or {}), "backup_at": time.time()})
+        if order.get("product"):
+            add_product(order, job.user)
+            product_code(job, name, str(order["product"]))
         install_modules(job, name, modules)
     except Exception as error:
         orders.mark(order_id, "install_failed", install={**(order.get("install") or {}), "error": str(error)[:300]})
@@ -131,6 +194,33 @@ def _install_job(job: Job, order_id: str, name: str) -> None:
     orders.mark(order_id, "installed", installed_at=time.time(), subscription=subscription["id"] if subscription
                 else None)  # fmt: skip
     audit.record("system", None, "order installed", instance=name, detail=f"{order_id}: {', '.join(modules)}"[:300])
+
+
+def _update_job(job: Job, order_id: str, name: str) -> None:
+    from . import orders, subscriptions
+
+    order = orders.get(order_id) or {}
+    modules = [str(m) for m in order.get("modules") or []]
+    version = str(order.get("product_version") or "")
+    try:
+        running = odoo_version(name)
+        if version and running and running != version:
+            raise RuntimeError(f"{name} runs Odoo {running}, and this update is version {version}: upgrade the "
+                               f"database to Odoo {version} first (Database upgrades), then install the order again")  # fmt: skip
+        backup(job, name, f"Before updating {order.get('solution', '')}"[:120])
+        orders.mark(order_id, "installing", install={**(order.get("install") or {}), "backup_at": time.time()})
+        if order.get("product"):
+            add_product(order, job.user)
+            product_code(job, name, str(order["product"]))
+        upgrade_modules(job, name, modules)
+    except Exception as error:
+        orders.mark(order_id, "install_failed", install={**(order.get("install") or {}), "error": str(error)[:300]})
+        audit.record("system", None, "order update failed", instance=name, ok=False,
+                     detail=f"{order_id}: {error}"[:300])  # fmt: skip
+        raise
+    subscriptions.updated(str(order["renews"]), version, modules, job.user, order_id)
+    orders.mark(order_id, "completed", completed_at=time.time(), installed_at=time.time())
+    audit.record("system", None, "order installed", instance=name, detail=f"{order_id}: version {version}"[:300])
 
 
 # ---------------------------------------------------------------- reactivating an ended subscription

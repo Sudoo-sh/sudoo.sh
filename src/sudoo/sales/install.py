@@ -93,12 +93,25 @@ def start_install(order_id: str, by: str) -> jobs.Job | None:
         audit.record(by, None, "order not installed", ok=False,
                      detail=f"{order['project']} {order['branch']}: {order_id}: the branch has no instance")  # fmt: skip
         return None
-    if jobs.busy(name):
+    if jobs.unfinished(name):
         raise orders.OrderError("The instance is busy with another job. Try again when it is done.", 409)
-    orders.claim_install(order_id, by)
-    orders.mark(order_id, "installing", instance=name)
-    return jobs.start(name, f"Install {order['solution']}", "update", _install_job, order_id, name, user=by,
-                      details={"order": order_id})  # fmt: skip
+    from sudoo.instances import capacity
+
+    def begin() -> jobs.Job:
+        # Odoo is started again at the end: the job holds the instance's running slot, checked under quotas.LOCK
+        orders.claim_install(order_id, by)
+        orders.mark(order_id, "installing", instance=name)
+        try:
+            return jobs.start(name, f"Install {order['solution']}", "update", _install_job, order_id, name, user=by,
+                              details={"order": order_id}, holds_slot=True)  # fmt: skip
+        except BaseException:
+            orders.mark(order_id, "approved")
+            raise
+
+    job, why = capacity.start_admitted(name, begin)
+    if job is None:
+        raise orders.OrderError(f"The installation waits: {why}", 409)
+    return job
 
 
 def _install_job(job: Job, order_id: str, name: str) -> None:

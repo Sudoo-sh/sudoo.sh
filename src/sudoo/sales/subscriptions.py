@@ -365,7 +365,7 @@ def _start_end(found: Document) -> str:
     if jobs.busy(str(name)):
         _failed(str(found["id"]), "the instance was busy")
         return "busy"
-    job = jobs.start(str(name), f"End of subscription: {found.get('solution', '')}"[:120], "update", end_job,
+    job = jobs.start(str(name), f"End of subscription: {found.get('solution', '')}", "update", end_job,
                      str(found["id"]), user=WHO, details={"subscription": found["id"]})  # fmt: skip
     _step_done(str(found["id"]), "started", job=job.id)
     return "job"

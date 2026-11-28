@@ -167,10 +167,10 @@ const AR_PATTERNS: Pattern[] = [
   [/^Downloading the latest code of (.+)$/, (branch) => `تنزيل أحدث شيفرة للفرع ${ltr(branch!)}`],
   [/^Importing (.+)$/, (file) => `استيراد ${ltr(file!)}`],
   [/^Installing modules \((\d+)\)$/, (n) => `تثبيت الوحدات (${n})`],
-  [/^Installing (.+)$/, (modules) => `تثبيت ${ltr(modules!)}`],
-  [/^Uninstalling (.+)$/, (modules) => `إزالة ${ltr(modules!)}`],
   [/^Installing the repository's modules \((\d+)\)$/, (n) => `تثبيت وحدات المستودع (${n})`],
   [/^Installing the chosen modules \((\d+)\)$/, (n) => `تثبيت الوحدات المختارة (${n})`],
+  [/^Installing (.+)$/, (modules) => `تثبيت ${ltr(modules!)}`],
+  [/^Uninstalling (.+)$/, (modules) => `إزالة ${ltr(modules!)}`],
   [/^Loading the copy into database (.+)$/, (db) => `تحميل النسخة في قاعدة البيانات ${ltr(db!)}`],
   [/^Upgrading the repository's modules \((\d+)\)$/, (n) => `ترقية وحدات المستودع (${n})`],
   [

@@ -201,7 +201,8 @@ def test_return_needs_a_reason_goes_back_to_whoever_entered_it_and_can_be_sent_a
     assert _answer(app, "fin1", order_id, "return")[0] == 400
     status, answered = _answer(app, "fin1", order_id, "return", reason="The payment did not arrive yet.")
     assert status == 200 and answered["data"]["status"] == "returned"
-    assert mailbox.sent[-1]["to"] == "ada@example.com" and "payment did not arrive" in mailbox.sent[-1]["text"]
+    returned = [m for m in mailbox.sent if m["subject"].startswith("Order returned")]  # (sign-in notices go too)
+    assert returned[-1]["to"] == "ada@example.com" and "payment did not arrive" in returned[-1]["text"]
     assert _answer(app, "fin2", order_id, "approve")[0] == 409  # not waiting any more
     client, headers = admin
     again = client.post(f"/api/v1/orders/{order_id}/resubmit", json={"note": "Paid now"}, headers=headers)

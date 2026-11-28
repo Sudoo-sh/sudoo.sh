@@ -135,10 +135,10 @@ def demo_booked(request: Mapping[str, Any]) -> None:
                 attachments=_calendar(request), **common)  # fmt: skip
 
 
-def demo_reminder(request: Mapping[str, Any], key: str) -> None:
+def demo_reminder(request: Mapping[str, Any], key: str, now: float | None = None) -> None:
     if not _ready():
         return
-    hours = max(1, math.ceil((float(request["start"]) - time.time()) / 3600))
+    hours = max(1, math.ceil((float(request["start"]) - (time.time() if now is None else now)) / 3600))
     values = {"solution": request["solution"], "when": when(request["start"]), "hours": str(hours),
               "company": brand.name() or settings.admin_contact_name}  # fmt: skip
     _send(str(request["email"]), "demo_reminder", request.get("language") == "ar", name=request["name"], **values)
@@ -163,10 +163,10 @@ def _portal() -> str:
     return clients.portal_url().rstrip("/")
 
 
-def subscription_reminder(found: Mapping[str, Any], key: str) -> None:
+def subscription_reminder(found: Mapping[str, Any], key: str, now: float | None = None) -> None:
     if not _ready() or not found.get("customer"):
         return
-    days = max(1, math.ceil((float(found["ends_at"]) - time.time()) / 86400))
+    days = max(1, math.ceil((float(found["ends_at"]) - (time.time() if now is None else now)) / 86400))
     _to_account(str(found["customer"]), "subscription_ending", solution=found["solution"], ends=when(found["ends_at"]),
                 days=str(days), company=brand.name() or settings.admin_contact_name, contact=contact())  # fmt: skip
     audit.record(WHO, None, "subscription reminder sent", instance=found.get("instance"),

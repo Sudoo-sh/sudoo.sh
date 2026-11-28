@@ -398,7 +398,7 @@ def sweep(now: float | None = None) -> dict[str, list[str]]:
             claimed = _claim_reminder(subscription_id, moment)
             if claimed is not None:
                 changed, key = claimed
-                notify.subscription_reminder(changed, key)
+                notify.subscription_reminder(changed, key, moment)
                 report["reminded"].append(f"{subscription_id}:{key}")
             instance = found.get("instance")
             if instance and jobs.busy(str(instance)):  # another job first: the end waits for the next round

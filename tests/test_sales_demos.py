@@ -199,7 +199,8 @@ def test_cancelling_needs_a_reason_and_tells_the_customer(
     assert client.post(f"/api/v1/demo-requests/{request['id']}/cancel", json={}, headers=headers).status_code == 400
     done = client.post(f"/api/v1/demo-requests/{request['id']}/cancel", json={"reason": "Ill"}, headers=headers)
     assert done.status_code == 200 and done.get_json()["data"]["status"] == "cancelled"
-    assert "METHOD:CANCEL" in mailbox.sent[-1]["attachments"][0].content.decode()
+    cancelled = [m for m in mailbox.sent if m["attachments"]]  # (sign-in notices carry none)
+    assert "METHOD:CANCEL" in cancelled[-1]["attachments"][0].content.decode()
 
 
 def test_demo_instances_wait_for_products(app: Flask, admin: Any, specialists: list[str], mailbox: FakeMailer,

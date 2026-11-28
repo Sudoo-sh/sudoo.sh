@@ -297,4 +297,4 @@ def test_an_arabic_reminder_e_mail_carries_the_arabic_date(app: Flask, mailbox: 
     ends = subscriptions.end_of_date("2026-12-20")
     _subscription(ends, customer=head)
     subscriptions.sweep(ends - 6.5 * DAY)
-    assert "الأحد 20 ديسمبر 2026" in mailbox.sent[-1]["text"]
+    assert any("الأحد 20 ديسمبر 2026" in m["text"] for m in mailbox.sent if m["to"] == "fhar@customer.example")

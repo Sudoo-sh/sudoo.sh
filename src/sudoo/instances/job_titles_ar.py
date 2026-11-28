@@ -228,6 +228,8 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     (re.compile(r"^Installing the chosen modules \((\d+)\)$"), lambda n: f"تثبيت الوحدات المختارة ({n})"),
     (re.compile(r"^Installing (.+)$"), lambda modules: f"تثبيت {ltr(modules)}"),
     (re.compile(r"^Uninstalling (.+)$"), lambda modules: f"إزالة {ltr(modules)}"),
+    (re.compile(r"^Updating (.+)$"), lambda modules: f"تحديث {ltr(modules)}"),
+    (re.compile(r"^Adding the code of (.+)$"), lambda name: f"إضافة شيفرة {ltr(name)}"),
     (re.compile(r"^Loading the copy into database (.+)$"), lambda db: f"تحميل النسخة في قاعدة البيانات {ltr(db)}"),
     (re.compile(r"^Upgrading the repository's modules \((\d+)\)$"), lambda n: f"ترقية وحدات المستودع ({n})"),
     (

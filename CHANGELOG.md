@@ -77,6 +77,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - People are chosen with a searchable picker (approval layers, demo specialists, suggestion leads, company heads).
 - Guided tours and help for the new pages, in English and Arabic; the workflow guide
   [Selling](docs/manual/15-selling.md).
+- **Selling and Products together**: an order can name a Product instead of listing modules (its modules for the
+  branch's Odoo version are sold, and installing adds the Product to the branch first, then installs them after the
+  backup); the new order form offers the company's active Products. Booking a demo can prepare a **demo instance**
+  from the request's Product: a development instance of its newest version this panel runs, in the project of its
+  repository (never an orphan), with its modules and its own starter data (else the sample data), deleted after
+  `DEMO_INSTANCE_DAYS` (7); the Demos page links to it.
+- **The hub's store** (contract v2): `POST /api/v1/orders` takes free trials (`finance.payment: "trial"`: no finance
+  layer, straight to the technical ones, ending at the end of the last trial day, `finance.trial_days` or
+  `SALES_TRIAL_DAYS`, 14), the priced options chosen (`finance.options`, kept with the subscription) and paid updates
+  to a newer Product version (`kind: "update"`: finance, technical, then a backup, the newer code and the modules
+  updated; the instance must run that Odoo version already). `project` may be the project's name. Every answer to a
+  push has `panel_subscription` (and `subscription`), and the panel reports each pushed order's progress to the hub
+  (`/api/v1/store/panel/orders/<id>/progress`, approved, installing, ready, cancelled), always with
+  `panel_subscription`; a report the hub could not take is sent again by the selling timer.
+- One menu for both: **Workspace** (Projects, All instances, Products, Starter data, New instance, Maintenance,
+  Suggestions, Help) and **Selling** (Orders, Demos, Subscriptions). The selling workflow guide is now chapter 15 and
+  the Administrator guide's sections are 35 Products, 36 Starter data, 37 Selling.
 
 ### Upgrade notes
 

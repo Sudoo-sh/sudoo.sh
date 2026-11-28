@@ -32,6 +32,16 @@ specialist, follow each customer's subscription to its end, and collect ideas fr
 5. When the last layer approves, the panel installs the sold modules on the branch's instance, with a backup first
    (`ORDERS_INSTALL_ON_APPROVAL`; off: an administrator chooses **Install now**). The customer's subscription starts.
 
+An order can name a **Product** instead of listing modules: its modules for the branch's Odoo version are sold, and
+installing adds the Product to the branch first. Orders from the store also show the **priced options** chosen, and:
+
+- a **Free trial** skips the finance layers (nothing to pay) and waits for the technical layer; **Trial ends** shows
+  the end of its last day, when its subscription ends too;
+- an **Update** moves a customer's subscription to a newer version of its Product: finance, then technical, then a
+  backup and the newer code. The instance must already run that Odoo version (upgrade the database first).
+
+The order's **Subscription** is the panel's subscription id the store uses for renewals and updates.
+
 Nothing is installed before the last approval. Every step (who, when, which layer, the reason) is in the order's
 history and in the audit log. If two people answer the same order at the same moment, the first answer counts and the
 second person is told the order changed. By default one person approves one layer only
@@ -56,8 +66,11 @@ its orders.
    reason (the customer is told).
 
 Two bookings at the same moment never give one specialist two demos at once: the panel checks again when it saves.
-A demo instance made from the Solution's Product comes with Products; until then the option is shown but cannot be
-chosen.
+When the request names a Product, turn on **Prepare a demo instance from the Product** while booking: the panel starts
+a development instance of the Product's newest version, with its modules and its own starter data (else Odoo's sample
+data), in the project of the Product's repository. The request then shows **Demo instance** with a link to it. It is
+deleted after `DEMO_INSTANCE_DAYS` (7 by default). If it cannot be made (the Product is archived, the server is at its
+limits), the demo is booked without it and the audit log says why.
 
 ## Specialists and working hours
 On **Demos**, people with `demos.manage` list the specialists and their working hours, written like

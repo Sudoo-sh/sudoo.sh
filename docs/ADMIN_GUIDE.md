@@ -3583,9 +3583,18 @@ running limits), and the customer's subscription starts.
 **Demo bookings.** A specialist is free for a time inside their working hours (or `DEMO_WORKING_HOURS`), in
 `TIMEZONE`, and outside their other demos; booking checks again under a lock, so two bookings at once never overlap.
 The customer's confirmation carries the company's name and logo (Orders page; the logo is served at
-`/api/v1/company/logo` without a session because mail programs fetch it) and an `.ics` file. A demo instance made from
-a Product needs the Products feature: `sales/products_hook.py` is the one place that asks for it, and until it is
-there the option cannot be chosen.
+`/api/v1/company/logo` without a session because mail programs fetch it) and an `.ics` file. When the request names a
+Product, booking can also prepare a **demo instance** from it (`sales/products_hook.py` asks `products/demo.py`): a
+development instance of the Product's newest version this panel runs (and whose checks did not fail), in the project of
+the Product's repository (created like the first instance of a repository creates it, so it is never an orphan), on
+that version's branch, with the Product's modules and its own starter data template (else the built-in sample data;
+the branch's starter data rule still decides when it locks the choice), deleted after `DEMO_INSTANCE_DAYS` (7; 0 keeps
+it). It counts like a development instance the panel creates by itself: a locked branch, `MAX_INSTANCES` or the
+running limits refuse it, and the booking is then kept without one.
+
+**Orders of a Product.** An order that names a Product and no modules sells the Product's modules for the branch's
+Odoo version. Installing it adds the Product to the branch first (its code linked or as a submodule, as the Product
+says), so the branch's other instances and new ones get it too; then the modules are installed after the backup.
 
 **Subscriptions.** An end is always the last second of a day in `TIMEZONE`. Reminders (`SUBSCRIPTION_REMINDER_DAYS`,
 then daily) and the end run in the panel's timer (`SUBSCRIPTION_CHECK_MINUTES`). Both are claimed in the storage
@@ -3608,7 +3617,21 @@ or reactivation is an order (`kind` `renew` or `reactivate`) and goes through th
 the audit log.
 
 **The store's orders.** The hub pushes paid store orders with an API token of the `orders.write` scope (it only
-enters orders) and an `Idempotency-Key` equal to the store's order id, so a retried push never makes two orders.
+enters orders) and an `Idempotency-Key` equal to the store's order id, so a retried push never makes two orders. The
+store sends the Product (the panel takes its modules), the priced options chosen (`finance.options`, kept with the
+order and its subscription), and:
+
+- **free trials** (`finance.payment: "trial"`): nothing to pay, so a trial skips the finance layers and waits for the
+  first technical one; it ends at the end of its last day (`finance.trial_days`, else `SALES_TRIAL_DAYS`, 14), and so
+  does its subscription;
+- **paid updates** (`kind: "update"`, a newer `version` of the subscription's Product): finance, then technical, then
+  a backup, the newer version's code and the modules updated; the instance must run that Odoo version already (a
+  database upgrade comes first, [section 25](#25-database-upgrades)).
+
+Every answer to a push, and every progress report the panel sends back to the hub
+(`/api/v1/store/panel/orders/<id>/progress`: approved, installing, ready, cancelled), names the panel's subscription
+(`panel_subscription`, `null` until there is one), so the store can push renewals and updates against it. A report the
+hub could not take is sent again by the selling timer.
 
 **Dates in Arabic e-mails** use Arabic day and month names; `MAIL_ARABIC_DIGITS` switches their digits to
 Arabic-Indic (default: Western digits). This applies to the selling and the maintenance e-mails.

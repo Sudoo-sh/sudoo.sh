@@ -1795,18 +1795,36 @@ read answers 404, as one that does not exist.
 
 ### Orders
 
-An order: `id`, `version`, `view`, `kind` (`new`; `renew` or `reactivate` an existing subscription, `renews`),
-`idempotency_key`, `status` (`pending`, `returned`, `approved`, `installing`, `installed`, `install_failed`,
-`completed`: a renewal or reactivation applied, `cancelled`), `customer` (the head's client account), `customer_name`, `solution`, `product`,
-`modules`, `project`, `branch`, `instance`, `finance` (`amount`, `currency`, `term`: `monthly`, `yearly`, `2y`,
-`lifetime`; `updates`: `stay`, `follow`; `payment`, `reference`), `steps` (`layer`, `layer_name`, `kind`, `action`:
-`submitted`, `approved`, `returned`, `resubmitted`, `cancelled`; `by`, `at`, `reason`), `waiting_for` (the layer, while
-pending), `can_decide` (the caller may answer it now), `subscription`, `created_at`, `created_by`, `source`.
+An order: `id`, `version`, `view`, `kind` (`new`; `renew` or `reactivate` an existing subscription, `renews`;
+`update`: a paid move of the subscription `renews` to a newer version of its Product), `idempotency_key`, `status`
+(`pending`, `returned`, `approved`, `installing`, `installed`, `install_failed`, `completed`: a renewal, reactivation
+or update applied, `cancelled`), `customer` (the head's client account), `customer_name`, `solution`, `product` (the
+Product's id), `product_version` (the Product's version sold, an Odoo version; for an update, the version it moves
+to), `modules`, `project`, `branch`, `instance`, `finance` (`amount`, `currency`, `term`: `monthly`, `yearly`, `2y`,
+`lifetime`; `updates`: `stay`, `follow`; `payment` (`trial` for a free trial), `reference`, `options`: the ids of the
+priced options chosen, `trial_days`), `trial_ends_at` (a trial: the end of its last day), `steps` (`layer`,
+`layer_name`, `kind`, `action`: `submitted`, `skipped` (a trial skips finance), `approved`, `returned`,
+`resubmitted`, `cancelled`; `by`, `at`, `reason`), `waiting_for` (the layer, while pending), `can_decide` (the caller
+may answer it now), `subscription`, `panel_subscription` (the panel's subscription of the order once there is one:
+the one its installation made, or the one it renews, reactivates or updates; else `null`), `created_at`,
+`created_by`, `source`.
+
+**The Product of an order.** With `product` and no `modules` (or an empty list), the sold modules are the Product's
+for `version` (left out: the branch's Odoo version); a Product that does not exist or has no such version is 400.
+Installing an order of a Product adds the Product to the branch first (its code linked or as a submodule, as the
+Product says), then installs the modules after the backup. A paid update installs the newer version's code and
+updates the modules (`-i`/`-u`) after a backup; the instance must already run that Odoo version (otherwise the order
+is `install_failed` with that sentence: upgrade the database first, then **Install now**).
+
+**Trials.** `finance.payment: "trial"` is a free trial: nothing for finance to approve, so the order starts at the
+first technical layer (a `skipped` step says so) and finance members never see it. It ends at the end of its last
+day in `TIMEZONE`: `finance.trial_days` days (1 to 365), else `SALES_TRIAL_DAYS`; its subscription ends then. A
+renewal, reactivation or update is never a trial (400).
 
 | Method and path | Body | Answer |
 | :--- | :--- | :--- |
 | `GET /orders[?status=]` | | 200, the orders the caller may read, newest first; `meta.manage` |
-| `POST /orders` | `{"customer"?, "customer_name", "solution", "product"?, "modules", "project", "branch", "finance"}`, or `{"kind": "renew" \| "reactivate", "subscription", "finance"}` (what is sold comes from the subscription) | 201 (`orders.manage`, or a token of the `orders.write` scope); the first finance layer's members are e-mailed. With `Idempotency-Key`: the same key answers 200 with the order made the first time |
+| `POST /orders` | `{"customer"?, "customer_name", "solution", "product"?, "version"?, "modules"?, "project", "branch", "finance"}` (`modules` or `product`; `project`: the project's id, or its name when only one project has it), or `{"kind": "renew" \| "reactivate", "subscription", "finance"}`, or `{"kind": "update", "subscription", "version", "finance"}` (what is sold comes from the subscription; `version` newer than the subscription's and one of its Product's) | 201 (`orders.manage`, or a token of the `orders.write` scope); the first layer's members are e-mailed. With `Idempotency-Key`: the same key answers 200 with the order made the first time. Every answer has `panel_subscription` |
 | `GET /orders/<id>` | | 200; 404 when the caller may not read it |
 | `POST /orders/<id>/approve` | `{"version"?}` | 200 (a member of the layer it waits for); 403 when it waits for another layer or the caller approved another layer of it (`ORDERS_SEPARATE_APPROVERS`); **409** when `version` is older (someone answered first) or it is not pending. The last approval starts the installation (`ORDERS_INSTALL_ON_APPROVAL`) |
 | `POST /orders/<id>/return` | `{"reason", "version"?}` | 200: back to whoever entered it, who is e-mailed; 400 without a reason |
@@ -1816,9 +1834,21 @@ pending), `can_decide` (the caller may answer it now), `subscription`, `created_
 
 **The store's orders.** The hub pushes each paid store order with `POST /api/v1/orders`, signed with an API token of
 the `orders.write` scope (a role that only enters orders: every other endpoint answers 403, and it reads back only
-`id`, `status`, `kind`, `idempotency_key` and `links`) and the header `Idempotency-Key: <the store's order id>`
+`id`, `status`, `kind`, `idempotency_key`, `subscription` and `panel_subscription` (both the panel's subscription id,
+`null` until there is one), `trial_ends_at` and `links`) and the header `Idempotency-Key: <the store's order id>`
 (1 to 100 letters, digits, `.`, `:`, `-`, `_`). A retried push, even two at the same moment, never makes a second
 order: the second answer is 200 with the first order. The order then waits for the approval layers like any other.
+The store sends the Product and no modules, `finance.options`, trials (`payment: "trial"`), and paid renewals and
+updates against the panel's subscription id it was given.
+
+**Progress reports to the store.** For each order the store pushed, the panel tells the hub how it is coming along,
+signed with its installation identity: `POST <hub>/api/v1/store/panel/orders/<the store's order id>/progress`
+`{"status": "provisioning" | "ready" | "failed", "step", "apps_installed", "installed_version"?, "last_backup_at"?,
+"panel_subscription"}` when the last layer approves (`provisioning`), while it installs, when it is installed or
+applied (`ready`, with `panel_subscription` and, for an update, `installed_version`) and when it is cancelled
+(`failed`). `panel_subscription` is in every report (`null` until the subscription exists). A report the hub could
+not take is kept on the order (`store_report`) and sent again by the selling timer (every
+`SUBSCRIPTION_CHECK_MINUTES`, up to 10 times); a refusal from the hub is not sent again.
 
 ```http
 POST /api/v1/orders
@@ -1827,8 +1857,14 @@ X-Sudoo-Timestamp: ... X-Sudoo-Nonce: ... X-Sudoo-Signature: sha256=...
 Idempotency-Key: store-order-1001
 Content-Type: application/json
 
-{"customer_name": "Gaza Sweets", "solution": "Retail Starter", "modules": ["sale_custom"], "project": "acme-retail",
- "branch": "main", "finance": {"amount": "300", "currency": "USD", "term": "yearly", "reference": "store-order-1001"}}
+{"customer_name": "Gaza Sweets", "solution": "Retail POS", "product": "retail-pos", "modules": [],
+ "project": "acme-retail", "branch": "main", "finance": {"amount": "300", "currency": "USD", "term": "yearly",
+ "updates": "follow", "payment": "paddle", "reference": "store-order-1001", "options": ["priority-support"]}}
+```
+
+```json
+{"data": {"id": "3qL9xY2a", "status": "pending", "kind": "new", "idempotency_key": "store-order-1001",
+          "subscription": null, "panel_subscription": null, "trial_ends_at": null, "links": {"self": "..."}}}
 ```
 
 ### Demo requests
@@ -1844,7 +1880,7 @@ specialists), `assignee_names`, `assignee` and `assignee_name` (the first, and a
 | `POST /demo-requests` | `{"name", "email", "company"?, "language"?, "solution", "product"?, "note"?, "preferred"?}` | 201 (`demos.manage`; another system with a write token: `source` `api`) |
 | `GET /demo-requests/slots?day=YYYY-MM-DD[&minutes=60]` | | 200, `[{"start", "free": [{"name", "display_name"}]}]`: the times of that day (`TIMEZONE`) when a specialist is free (`demos.manage`) |
 | `GET /demo-requests/availability?start=&end=[&request=<id>]` | | 200, every specialist for that time: `name`, `display_name`, `free`, `reason` (a sentence), `busy` (the clashing booking's `[start, end]`), `hours` (outside their working hours); `request` leaves that booking out (moving it) (`demos.manage`) |
-| `POST /demo-requests/<id>/schedule` | `{"assignees": [account], "start": "2026-12-03T07:00:00Z", "end": "2026-12-03T08:00:00Z", "demo_instance"?}` (or `"minutes"` instead of `end`; `"assignee"` for one) | 200: booked or moved; the customer gets the confirmation with an `.ics` file listing every specialist, each specialist too. **409** when one of them has another booking that overlaps (any overlap; 10:00-11:00 then 11:00-12:00 is fine) or does not work then, naming them and the clashing booking; checked again under a lock. 400 without a specialist, with the end not after the start, or `demo_instance` while the panel has no Products |
+| `POST /demo-requests/<id>/schedule` | `{"assignees": [account], "start": "2026-12-03T07:00:00Z", "end": "2026-12-03T08:00:00Z", "demo_instance"?}` (or `"minutes"` instead of `end`; `"assignee"` for one) | 200: booked or moved; the customer gets the confirmation with an `.ics` file listing every specialist, each specialist too. **409** when one of them has another booking that overlaps (any overlap; 10:00-11:00 then 11:00-12:00 is fine) or does not work then, naming them and the clashing booking; checked again under a lock. 400 without a specialist, or with the end not after the start. `demo_instance: true` with a request that names a Product starts its demo instance (a development instance of the Product's newest usable version, in the project of its repository, on that version's branch, with its modules and its starter data or the sample data, deleted after `DEMO_INSTANCE_DAYS`); the request's `instance` names it. When it cannot be made (an archived Product, no version this panel runs, a locked branch, a running limit) the booking is kept without it and the reason is in the audit log |
 | `POST /demo-requests/<id>/done` | | 200 (`demos.manage` or the specialist) |
 | `POST /demo-requests/<id>/cancel` | `{"reason"}` | 200 (`demos.manage`); the customer is told, with a cancelling `.ics` |
 | `GET /client/demo-requests` | | 200 (a client): its own requests, without the seller's history |

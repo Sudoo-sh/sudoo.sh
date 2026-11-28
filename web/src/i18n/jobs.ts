@@ -185,6 +185,8 @@ const AR_PATTERNS: Pattern[] = [
   [/^Installing the chosen modules \((\d+)\)$/, (n) => `تثبيت الوحدات المختارة (${n})`],
   [/^Installing (.+)$/, (modules) => `تثبيت ${ltr(modules!)}`],
   [/^Uninstalling (.+)$/, (modules) => `إزالة ${ltr(modules!)}`],
+  [/^Updating (.+)$/, (modules) => `تحديث ${ltr(modules!)}`],
+  [/^Adding the code of (.+)$/, (name) => `إضافة شيفرة ${ltr(name!)}`],
   [/^Loading the copy into database (.+)$/, (db) => `تحميل النسخة في قاعدة البيانات ${ltr(db!)}`],
   [/^Upgrading the repository's modules \((\d+)\)$/, (n) => `ترقية وحدات المستودع (${n})`],
   [

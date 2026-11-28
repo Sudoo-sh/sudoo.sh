@@ -57,6 +57,7 @@
   ],
   "steps": [
     "Adding submodule {}",
+    "Adding the code of {}",
     "Adding {} as the submodule {}",
     "Applying the new resources",
     "Asking Sudoo.sh which premium features the plan includes",
@@ -155,6 +156,7 @@
     "The repository's modules are all installed already",
     "Uninstalling the modules of the products removed ({#})",
     "Uninstalling {}",
+    "Updating {}",
     "Upgrading modules: {}",
     "Upgrading the copy to Odoo {} (Odoo's upgrade service)",
     "Upgrading the copy to Odoo {} (OpenUpgrade)",

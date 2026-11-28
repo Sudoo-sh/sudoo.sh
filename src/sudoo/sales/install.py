@@ -159,9 +159,10 @@ def start_install(order_id: str, by: str) -> jobs.Job | None:
         orders.claim_install(order_id, by)
         orders.mark(order_id, "installing", instance=name)
         try:
-            update = order.get("kind") == "update"
-            return jobs.start(name, f"{'Update' if update else 'Install'} {order['solution']}", "update",
-                              _update_job if update else _install_job, order_id, name, user=by,
+            if order.get("kind") == "update":
+                return jobs.start(name, f"Update {order['solution']}", "update", _update_job, order_id, name,
+                                  user=by, details={"order": order_id}, holds_slot=True)  # fmt: skip
+            return jobs.start(name, f"Install {order['solution']}", "update", _install_job, order_id, name, user=by,
                               details={"order": order_id}, holds_slot=True)  # fmt: skip
         except BaseException:
             orders.mark(order_id, "approved")

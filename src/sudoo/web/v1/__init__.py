@@ -22,6 +22,9 @@ role (roles.py), and the same permission checks apply.
     explain.py         optional "Explain with AI" for a failed build (off by default, preview then confirm)
     notifications.py   a project's notification channels (Slack, Discord, Telegram, Teams, webhooks, e-mail)
     upgrades.py    database upgrades of instances to a newer Odoo version: pre-check, test, production, rollback
+    sales.py, orders.py, demo_requests.py, subscriptions.py, suggestions.py
+                   selling (sales/): approval layers and the company's brand, orders and their approval chain,
+                   demo bookings, subscriptions and their end, the Suggestions board
     clients.py     the client portal: a project's clients, access requests, emergency access (staff), and the
                    client's own side (its projects, the switch, answers, its activity log)
     teams.py       teams: named groups of accounts that project access is given to (reading, removing; the rest
@@ -61,7 +64,7 @@ from sudoo.config import live
 from sudoo.core import events as bus
 from sudoo.core import jobs, resilience
 
-from . import (
+from . import (  # selling (sales/)
     access_requests,
     access_rules,
     account,
@@ -71,6 +74,7 @@ from . import (
     caught_mail,
     clients,
     connect,
+    demo_requests,
     docs,
     domains,
     explain,
@@ -86,6 +90,7 @@ from . import (
     mail_templates,
     maintenance,
     notifications,
+    orders,
     plan,
     plugins,
     premium,
@@ -95,11 +100,14 @@ from . import (
     projects,
     promotion,
     repo_guard,
+    sales,
     server,
     session,
     settings,
     setup_wizard,
     shell,
+    subscriptions,
+    suggestions,
     teams,
     tokens,
     upgrades,
@@ -166,6 +174,11 @@ def register(app: Flask) -> None:
         teams,
         clients,
         upgrades,
+        sales,
+        orders,
+        demo_requests,
+        subscriptions,
+        suggestions,
         premium,
     ):
         api.register_blueprint(module.blueprint)

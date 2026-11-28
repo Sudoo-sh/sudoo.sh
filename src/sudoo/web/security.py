@@ -218,6 +218,7 @@ PUBLIC_API = {
     ("POST", "/api/v1/access-requests/confirm"),  # and confirms their address from the e-mailed link
     ("GET", "/api/v1/licence/text"),  # the agreement this release bundles, shown at first-run setup
     ("POST", "/api/v1/servers/join"),  # a new server's agent with its join code (402 without several servers)
+    ("GET", "/api/v1/company/logo"),  # the company's logo in its customers' e-mails, fetched by mail programs
 }
 PUBLIC_API_PREFIXES = ("/api/v1/session/second-factor/",)  # sending a code, between the two sign-in steps
 PUBLIC_API_READ_PREFIXES = ("/api/v1/servers/agent-packages", "/api/v1/public-status/")

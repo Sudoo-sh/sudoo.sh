@@ -3472,6 +3472,24 @@ so a retry never backs up or uninstalls twice, and three failed attempts leave i
 the customer company (the order's client account) sees a "subscription ended" page in the client portal; the other
 client accounts of the project see a short notice.
 
+**Company heads.** Each project's client accounts that lead the customer company are flagged on the Subscriptions page
+(at most `SALES_COMPANY_HEADS_MAX`, 2). They get the subscription e-mails and the "subscription ended" page; the other
+client accounts see a short notice. Without a flagged head, the client account on the order leads.
+
+**Renewing and reactivating.** A renewal before the end adds a term from the old end, with no gap. After the end, a
+subscription can be reactivated for `SUBSCRIPTION_RETENTION_DAYS` (30): a backup first, then the sold modules are
+installed again (when the end uninstalled them) and the instance started; after the window it is refused with the
+date it closed, and nothing new is deleted automatically (data follows the existing deletion rules). A paid renewal
+or reactivation is an order (`kind` `renew` or `reactivate`) and goes through the approval layers; staff with
+`subscriptions.manage` can also do either directly, with a reason. Everything is in the subscription's history and
+the audit log.
+
+**The store's orders.** The hub pushes paid store orders with an API token of the `orders.write` scope (it only
+enters orders) and an `Idempotency-Key` equal to the store's order id, so a retried push never makes two orders.
+
+**Dates in Arabic e-mails** use Arabic day and month names; `MAIL_ARABIC_DIGITS` switches their digits to
+Arabic-Indic (default: Western digits). This applies to the selling and the maintenance e-mails.
+
 **E-mails** (E-mail templates page): `order_waiting`, `order_returned`, `demo_requested`, `demo_booked`,
 `demo_assigned`, `demo_reminder`, `demo_cancelled`, `subscription_ending`, `subscription_ended`, each with an Arabic
 twin. Those to customers carry the company's name and logo.

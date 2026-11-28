@@ -343,6 +343,9 @@ const en = {
     maintenance_backup_first: "Back up before new images",
     maintenance_update_wait_hours: "A panel update waits for the new version (hours)",
     sales_lease_grace_hours: "Selling keeps working without the lease (hours)",
+    sales_company_heads_max: "Company heads per project (at most)",
+    subscription_retention_days: "Reactivation possible for (days after the end)",
+    mail_arabic_digits: "Arabic-Indic digits in Arabic e-mails",
     orders_separate_approvers: "One person approves one layer only",
     orders_install_on_approval: "Install as soon as the last layer approves",
     demo_minutes: "Length of a demo (minutes)",
@@ -860,6 +863,11 @@ const en = {
       "How long a planned panel update waits for the new version (sudoo-install update) before it counts as failed.",
     sales_lease_grace_hours:
       "After the hub lease expired, orders, bookings and subscriptions keep working this long, then become read-only. Running instances always keep running.",
+    sales_company_heads_max:
+      "Client accounts of a project that lead the customer company: they get the subscription e-mails and the ended page.",
+    subscription_retention_days:
+      "An ended subscription can be reactivated this long after its end; later it is refused. Nothing new is deleted.",
+    mail_arabic_digits: "Write the dates of Arabic e-mails with Arabic-Indic digits; off: Western digits.",
     orders_separate_approvers: "Someone in both a finance and a technical layer approves only one of them.",
     orders_install_on_approval:
       "Install the sold modules (with a backup first) as soon as the last layer approves; off: an administrator starts it.",
@@ -1709,6 +1717,9 @@ const ar: typeof en = {
     maintenance_backup_first: "انسخ احتياطيًا قبل الصور الجديدة",
     maintenance_update_wait_hours: "مدة انتظار تحديث اللوحة للإصدار الجديد (بالساعات)",
     sales_lease_grace_hours: "يستمر البيع دون العقد (ساعات)",
+    sales_company_heads_max: "رؤساء الشركة لكل مشروع (على الأكثر)",
+    subscription_retention_days: "إعادة التفعيل ممكنة لمدة (أيام بعد النهاية)",
+    mail_arabic_digits: "أرقام هندية في الرسائل العربية",
     orders_separate_approvers: "يوافق الشخص الواحد على مرحلة واحدة فقط",
     orders_install_on_approval: "التثبيت فور موافقة المرحلة الأخيرة",
     demo_minutes: "مدة العرض (دقائق)",
@@ -2216,6 +2227,10 @@ const ar: typeof en = {
       "المدة التي ينتظر فيها تحديث اللوحة المخطّط الإصدارَ الجديد (sudoo-install update) قبل أن يُعدّ فاشلًا.",
     sales_lease_grace_hours:
       "بعد انتهاء عقد Sudoo.sh، تستمر الطلبات والحجوزات والاشتراكات هذه المدة، ثم تصبح للقراءة فقط. البيئات العاملة تستمر دائمًا.",
+    sales_company_heads_max: "حسابات العملاء في المشروع التي تقود شركة العميل: تصلها رسائل الاشتراك وصفحة الانتهاء.",
+    subscription_retention_days:
+      "يمكن إعادة تفعيل الاشتراك المنتهي خلال هذه المدة بعد نهايته؛ وبعدها يُرفض. لا يُحذف شيء جديد.",
+    mail_arabic_digits: "كتابة تواريخ الرسائل العربية بالأرقام الهندية؛ عند الإيقاف: الأرقام الغربية.",
     orders_separate_approvers: "من كان في مرحلة مالية وأخرى تقنية يوافق على إحداهما فقط.",
     orders_install_on_approval:
       "تثبيت الوحدات المبيعة (بعد نسخة احتياطية) فور موافقة المرحلة الأخيرة؛ عند الإيقاف يبدأه أحد المديرين.",

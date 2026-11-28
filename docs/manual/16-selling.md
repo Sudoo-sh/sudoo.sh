@@ -76,6 +76,16 @@ reminder is sent once, even if the panel checks twice; a panel that was switched
 one that is due. Choose **Change the last day** to move the end (reminders start again for the new day), or **Stop
 following** when it ended another way (nothing is uninstalled).
 
+### Renewing, reactivating and company heads
+- **Renew** (before the end): a new term starts at the old end, with no gap. Staff choose **Renew** with a reason; a
+  paid renewal arrives as an order and goes through the approval layers first.
+- **Reactivate** (after the end, for `SUBSCRIPTION_RETENTION_DAYS`, 30 by default): a backup first, then the sold
+  modules are installed again and the instance started. After that window, reactivation is refused and a new order is
+  needed.
+- **Company heads**: on **Subscriptions**, choose for each project which client accounts lead the customer company (at
+  most two by default). They get the e-mails and the "subscription ended" page. Without one, the client account on the
+  order leads.
+
 ## The end of a subscription
 At the end of the last day the panel:
 1. takes a backup of the instance, always first;

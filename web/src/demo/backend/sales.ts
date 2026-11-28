@@ -251,6 +251,9 @@ export function seedSales() {
       days_left: ends == null || status !== "active" ? null : (ends - Date.now()) / DAY,
       reminders: [],
       end: {},
+      reactivate_until: status === "ended" && ends != null ? iso(ends + 30 * DAY) : null,
+      history: [],
+      reactivation: null,
       ...extra,
     };
   };
@@ -660,10 +663,86 @@ route("POST", "/subscriptions", ({ body }) => {
     days_left: 30,
     reminders: [],
     end: {},
+    reactivate_until: null,
+    history: [],
+    reactivation: null,
   };
   subscriptions.unshift(made);
   return created(made);
 });
+const heads = new Map<string, string[]>();
+const portalClients: Record<string, { name: string; display_name: string }[]> = {
+  "acme-retail": [
+    { name: CLIENT_ME, display_name: "Maya Rahman" },
+    { name: "acme-owner", display_name: "Yusuf Darwish" },
+  ],
+  "zahra-clinic": [{ name: CLIENT_ME, display_name: "Maya Rahman" }],
+};
+
+route("GET", "/sales/people", () =>
+  ok(
+    users.filter((u) => u.role !== "client").map((u) => ({ name: u.name, display_name: u.display_name, role: u.role })),
+  ),
+);
+route("GET", "/sales/heads", () =>
+  ok(
+    Object.entries(portalClients).map(([project, clients]) => ({
+      project,
+      name: project.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+      clients: clients.map((c) => ({ ...c, head: (heads.get(project) ?? []).includes(c.name) })),
+    })),
+    { max: 2 },
+  ),
+);
+route("PUT", "/sales/heads/:project", ({ params, body }) => {
+  const chosen = (body.heads as string[]) ?? [];
+  if (chosen.length > 2) throw new Problem(400, "A project has at most 2 company heads.");
+  heads.set(params.project!, chosen);
+  return ok({ project: params.project, heads: chosen });
+});
+route("POST", "/subscriptions/:id/renew", ({ params, body }) => {
+  const found = subscriptions.find((s) => s.id === params.id);
+  if (!found || found.status !== "active" || !found.ends_at)
+    throw new Problem(409, "Only an active subscription is renewed.");
+  if (!String(body.reason ?? "").trim()) throw new Problem(400, "Say why.");
+  const months = { monthly: 1, yearly: 12, "2y": 24, lifetime: 0 }[String(body.term || found.term)] ?? 1;
+  const old = new Date(Date.parse(found.ends_at) - 1000);
+  const next = endOfDay(Date.UTC(old.getUTCFullYear(), old.getUTCMonth() + months, old.getUTCDate(), 12));
+  Object.assign(found, {
+    ends_at: iso(next),
+    ends_on: dayIn(next),
+    days_left: (next - Date.now()) / DAY,
+    reminders: [],
+  });
+  found.history = [
+    ...found.history,
+    { action: "renewed", by: ME, at: iso(Date.now()), reason: String(body.reason), order: null },
+  ];
+  record(ME, "subscription renewed", { detail: `${found.project}: ${found.solution}` });
+  return ok(found);
+});
+route("POST", "/subscriptions/:id/reactivate", ({ params, body }) => {
+  const found = subscriptions.find((s) => s.id === params.id);
+  if (!found || found.status !== "ended") throw new Problem(409, "Only a subscription that ended can be reactivated.");
+  if (!String(body.reason ?? "").trim()) throw new Problem(400, "Say why.");
+  const next = endOfDay(Date.now() + 30 * DAY);
+  Object.assign(found, {
+    status: "active",
+    starts_at: iso(Date.now()),
+    ends_at: iso(next),
+    ends_on: dayIn(next),
+    days_left: 30,
+    end: {},
+    reactivate_until: null,
+  });
+  found.history = [
+    ...found.history,
+    { action: "reactivated", by: ME, at: iso(Date.now()), reason: String(body.reason), order: null },
+  ];
+  record(ME, "subscription reactivated", { detail: `${found.project}: ${found.solution}` });
+  return ok(found);
+});
+
 route("GET", "/client/subscriptions", () => {
   if (session.role !== "client") throw new Problem(403, "This is for client accounts, in the client portal.");
   const shown: ClientSubscription[] = subscriptions
@@ -683,6 +762,7 @@ route("GET", "/client/subscriptions", () => {
             ends_at: s.ends_at,
             ended: s.status === "ended",
             ended_at: s.end.finished_at ?? null,
+            reactivate_until: s.reactivate_until,
           }
         : { id: s.id, head: false, solution: s.solution, status: s.status, ended: s.status === "ended" },
     );

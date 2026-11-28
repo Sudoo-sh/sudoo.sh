@@ -1512,6 +1512,20 @@
     "description": "Folder with a layout.html that replaces the built-in frame of every e-mail."
   },
   {
+    "key": "mail_arabic_digits",
+    "env": "MAIL_ARABIC_DIGITS",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Arabic e-mails write numbers in dates with Arabic-Indic digits (٠١٢...); off: Western digits."
+  },
+  {
     "key": "invitation_hours",
     "env": "INVITATION_HOURS",
     "value": 72,
@@ -5247,6 +5261,34 @@
     "type": "boolean",
     "minimum": null,
     "description": "The Suggestions board: the panel's people submit ideas, vote and comment; leads answer."
+  },
+  {
+    "key": "sales_company_heads_max",
+    "env": "SALES_COMPANY_HEADS_MAX",
+    "value": 2,
+    "env_value": 2,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "At most this many client accounts of a project are its company heads (they get the subscription e-mails and the \"subscription ended\" page)."
+  },
+  {
+    "key": "subscription_retention_days",
+    "env": "SUBSCRIPTION_RETENTION_DAYS",
+    "value": 30,
+    "env_value": 30,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "An ended subscription can be reactivated this many days after its end (its backup and data are kept as the deletion rules say); later, reactivation is refused."
   },
   {
     "key": "portal_domain",

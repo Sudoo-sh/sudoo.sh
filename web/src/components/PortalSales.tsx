@@ -64,6 +64,9 @@ export function PortalSubscriptionsPage() {
               </span>
               <h2>{t.endedTitle}</h2>
               <p>{t.endedText(item.solution, day(item.ended_at ?? item.ends_at))}</p>
+              {item.reactivate_until && new Date(item.reactivate_until).getTime() > Date.now() && (
+                <p className="small">{t.reactivateUntil(day(item.reactivate_until))}</p>
+              )}
               {data && (data.contact.email || data.contact.phone) && (
                 <div className="row-wrap" style={{ justifyContent: "center" }}>
                   {data.contact.name && <b>{data.contact.name}</b>}

@@ -2,11 +2,14 @@
 // (src/sudoo/sales/subscriptions.py). The last day is a calendar day in the company's time zone; the end itself
 // (backup, then uninstall or pause) is done by the panel's timer.
 
-import { CalendarDays, Plus, Repeat, StopCircle } from "lucide-react";
+import { CalendarDays, Plus, RefreshCw, Repeat, RotateCcw, StopCircle } from "lucide-react";
 import { useState } from "react";
 import { api, errorText } from "@/api/client";
 import { useCall, useProjects } from "@/api/queries";
-import { salesKeys, useSales, useSubscriptions, type Subscription, type Term } from "@/api/sales";
+import { salesKeys, useHeads, useSales, useSubscriptions, type Subscription, type Term } from "@/api/sales";
+import { PeoplePicker } from "@/components/PeoplePicker";
+import { dateTime } from "@/lib/format";
+import { Textarea } from "@/components/ui/textarea";
 import { Page, PageHead } from "@/components/Shell";
 import { SalesGate, useSellingOpen } from "@/components/SalesNav";
 import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
@@ -21,7 +24,13 @@ import { SUBSCRIPTIONS_TOUR } from "@/lib/tour";
 import { calendarDay } from "@/lib/zoned";
 
 const TERMS: Term[] = ["monthly", "yearly", "2y", "lifetime"];
-const TONE = { active: "positive", ending: "caution", ended: undefined, cancelled: undefined } as const;
+const TONE = {
+  active: "positive",
+  ending: "caution",
+  ended: undefined,
+  reactivating: "accent",
+  cancelled: undefined,
+} as const;
 
 export function SubscriptionsPage() {
   const t = useT(words).subscriptions;
@@ -31,6 +40,7 @@ export function SubscriptionsPage() {
   const { data: sales } = useSales();
   const { data, isPending, isError, error, refetch } = useSubscriptions();
   const [editing, setEditing] = useState<Subscription | null>(null);
+  const [asking, setAsking] = useState<{ item: Subscription; action: "renew" | "reactivate" } | null>(null);
   const [creating, setCreating] = useState(false);
   const [confirm, askDialog] = useConfirm();
   const stop = useCall(
@@ -96,6 +106,7 @@ export function SubscriptionsPage() {
                   </TableCell>
                   <TableCell>
                     <Tag tone={TONE[item.status]}>{t.status[item.status]}</Tag>
+                    {item.history.some((step) => step.action === "renewed") && <Tag>{t.renewedTag}</Tag>}
                     {(item.status === "ending" || item.status === "ended") && (
                       <div className="xsmall faint">
                         {(item.end.done ?? [])
@@ -107,11 +118,40 @@ export function SubscriptionsPage() {
                     {item.end.error && <div className="xsmall negative">{t.endError(item.end.error)}</div>}
                   </TableCell>
                   <TableCell className="actions nowrap" data-tour={index === 0 ? "subscriptions-actions" : undefined}>
-                    {item.status === "active" && (
+                    {item.status === "active" && item.ends_at && (
                       <>
                         <Button
                           size="sm"
                           variant="soft"
+                          icon={<RefreshCw />}
+                          disabled={!open}
+                          onClick={() => setAsking({ item, action: "renew" })}
+                        >
+                          {t.renew}
+                        </Button>{" "}
+                      </>
+                    )}
+                    {item.status === "ended" &&
+                      (item.reactivate_until && new Date(item.reactivate_until).getTime() > Date.now() ? (
+                        <Button
+                          size="sm"
+                          variant="soft"
+                          icon={<RotateCcw />}
+                          disabled={!open}
+                          onClick={() => setAsking({ item, action: "reactivate" })}
+                        >
+                          {t.reactivate}
+                        </Button>
+                      ) : (
+                        item.reactivate_until && (
+                          <span className="xsmall faint">{t.reactivateClosed(dateTime(item.reactivate_until))}</span>
+                        )
+                      ))}
+                    {item.status === "active" && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="ghost"
                           icon={<CalendarDays />}
                           disabled={!open}
                           onClick={() => setEditing(item)}
@@ -141,7 +181,9 @@ export function SubscriptionsPage() {
           </Table>
         )}
       </section>
+      <HeadsCard />
       {editing && <ChangeEnd item={editing} onClose={() => setEditing(null)} />}
+      {asking && <ReasonDialog item={asking.item} action={asking.action} onClose={() => setAsking(null)} />}
       {creating && <NewSubscription onClose={() => setCreating(false)} />}
     </Page>
   );
@@ -291,5 +333,154 @@ function NewSubscription({ onClose }: { onClose: () => void }) {
       </Field>
       <Callout>{t.changeEndText}</Callout>
     </Modal>
+  );
+}
+
+function ReasonDialog({
+  item,
+  action,
+  onClose,
+}: {
+  item: Subscription;
+  action: "renew" | "reactivate";
+  onClose: () => void;
+}) {
+  const t = useT(words).subscriptions;
+  const all = useT(words);
+  const toast = useToast();
+  const [reason, setReason] = useState("");
+  const [term, setTerm] = useState<Term | "">("");
+  const run = useCall(
+    () =>
+      api.post(`/subscriptions/${encodeURIComponent(item.id)}/${action}`, {
+        reason,
+        ...(action === "renew" && term ? { term } : {}),
+      }),
+    [salesKeys.subscriptions],
+  );
+  return (
+    <Modal
+      title={action === "renew" ? t.renewTitle : t.reactivateTitle}
+      description={
+        action === "renew"
+          ? t.renewText
+          : t.reactivateText(item.reactivate_until ? dateTime(item.reactivate_until) : "")
+      }
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>{all.common.cancel}</Button>
+          <Button
+            variant="primary"
+            disabled={!reason.trim()}
+            loading={run.isPending}
+            onClick={() =>
+              run.mutate(undefined, {
+                onSuccess: () => {
+                  toast("success", action === "renew" ? t.renewed : t.reactivated);
+                  onClose();
+                },
+                onError: (e) => toast("error", action === "renew" ? t.renew : t.reactivate, errorText(e)),
+              })
+            }
+          >
+            {action === "renew" ? t.renew : t.reactivate}
+          </Button>
+        </>
+      }
+    >
+      <div className="stack">
+        <p className="small">
+          <b>
+            <bdi>{item.solution}</bdi>
+          </b>{" "}
+          · <bdi>{item.customer_name}</bdi>
+        </p>
+        {action === "renew" && (
+          <Field label={all.orders.term}>
+            <Segmented
+              value={term}
+              onChange={setTerm}
+              options={[
+                { value: "" as const, label: t.termKeep },
+                ...TERMS.map((value) => ({ value, label: all.terms[value] })),
+              ]}
+            />
+          </Field>
+        )}
+        <Field label={all.common.reason} hint={t.reasonHint}>
+          <Textarea dir="auto" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+      </div>
+    </Modal>
+  );
+}
+
+function HeadsCard() {
+  const t = useT(words).subscriptions.heads;
+  const all = useT(words);
+  const toast = useToast();
+  const { data } = useHeads();
+  const [drafts, setDrafts] = useState<Record<string, string[]>>({});
+  const save = useCall(
+    ({ project, heads }: { project: string; heads: string[] }) =>
+      api.put(`/sales/heads/${encodeURIComponent(project)}`, { heads }),
+    [["sales", "heads"]],
+  );
+  return (
+    <section className="card rise">
+      <div className="card-head">
+        <div className="spacer">
+          <h2>{t.title}</h2>
+          <div className="sub">{t.text(data?.max ?? 2)}</div>
+        </div>
+      </div>
+      <div className="card-body stack">
+        {!data?.projects.length ? (
+          <p className="small faint">{t.none}</p>
+        ) : (
+          data.projects.map((project) => {
+            const current = drafts[project.project] ?? project.clients.filter((c) => c.head).map((c) => c.name);
+            return (
+              <div className="sales-heads-row" key={project.project}>
+                <span className="sales-specialist-name">
+                  <bdi>{project.name}</bdi>
+                </span>
+                <PeoplePicker
+                  value={current}
+                  onChange={(heads) => setDrafts({ ...drafts, [project.project]: heads.slice(0, data.max) })}
+                  people={project.clients}
+                  label={`${t.title}: ${project.name}`}
+                  placeholder={all.common.picker.search}
+                  removeLabel={all.common.picker.remove}
+                  noneLabel={all.common.picker.none}
+                />
+                <Button
+                  size="sm"
+                  disabled={!drafts[project.project]}
+                  loading={save.isPending}
+                  onClick={() =>
+                    save.mutate(
+                      { project: project.project, heads: current },
+                      {
+                        onSuccess: () => {
+                          setDrafts(
+                            Object.fromEntries(Object.entries(drafts).filter(([key]) => key !== project.project)),
+                          );
+                          toast("success", t.saved);
+                        },
+                        onError: (e) => toast("error", all.common.notSaved, errorText(e)),
+                      },
+                    )
+                  }
+                >
+                  {all.common.save}
+                </Button>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </section>
   );
 }

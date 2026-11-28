@@ -37,6 +37,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - E-mails `order_waiting`, `order_returned`, `demo_requested`, `demo_booked`, `demo_assigned`, `demo_reminder`,
   `demo_cancelled`, `subscription_ending`, `subscription_ended`, each in English and Arabic; a mailer may now send
   attachments.
+- **Company heads** per project (at most `SALES_COMPANY_HEADS_MAX`, 2): they get the subscription e-mails and the
+  "subscription ended" page; without one, the order's client account leads.
+- **Renew and reactivate subscriptions**: renewing adds a term from the old end with no gap; reactivating within
+  `SUBSCRIPTION_RETENTION_DAYS` (30) backs up first, then installs the sold modules again and starts the instance;
+  later it is refused with the reason. Paid ones go through the approval layers as orders; staff can do them directly
+  with a reason.
+- **The store's orders**: a new API token scope `orders.write` that only enters orders, and `Idempotency-Key` on
+  `POST /api/v1/orders` so a retried push never makes two orders.
+- Dates in Arabic e-mails (selling and maintenance) use Arabic day and month names; `MAIL_ARABIC_DIGITS` writes
+  Arabic-Indic digits (default: Western digits).
+- People are chosen with a searchable picker (approval layers, demo specialists, suggestion leads, company heads).
 - Guided tours and help for the new pages, in English and Arabic; the workflow guide
   [Selling](docs/manual/16-selling.md).
 

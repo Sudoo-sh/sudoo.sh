@@ -48,6 +48,7 @@ EXPECTED: dict[tuple[str, str, str | None], tuple[int, str]] = {
     ("web/v1/plugins.py", "plugin-install", None): (1, NOT_STARTING),
     ("web/v1/plugins.py", "plugin-uninstall", None): (1, NOT_STARTING),
     ("web/v1/project_resources.py", "restart", "True"): (1, HOLD),
+    ("web/v1/products.py", "products", "True"): (1, HOLD),
     ("web/v1/projects.py", "restore", "True"): (1, HOLD),
     ("web/v1/upgrades.py", "db-upgrade", "True"): (2, HOLD),
     ("web/v1/upgrades.py", "upgrade-test", "True"): (1, HOLD),
@@ -168,6 +169,7 @@ OUTSIDE_THE_WITH = {
     ("triggers/__init__.py", "begin"): HELPER,
     ("upgrades/run.py", "cancel_now"): HELPER,
     ("web/v1/project_resources.py", "apply_now"): HELPER,
+    ("web/v1/products.py", "apply_now"): HELPER,
 }
 
 

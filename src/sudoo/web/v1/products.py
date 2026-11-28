@@ -38,7 +38,7 @@ from flask import Blueprint, Response, abort, g
 from sudoo import products, projects
 from sudoo.config import settings
 from sudoo.core import events, jobs
-from sudoo.instances import odoo, store
+from sudoo.instances import capacity, odoo, store
 from sudoo.products import apply as products_apply
 from sudoo.products import catalog
 from sudoo.products import status as product_status
@@ -309,11 +309,19 @@ def branch_products_resource(project: Mapping[str, Any], branch: str) -> dict[st
 
 def _apply(project_id: str, branch: str) -> list[dict[str, Any]]:
     """Start "Apply products" on every instance of the branch (each runs after the jobs already queued on it, and
-    brings the instance to what the branch asks for when it runs)."""
+    brings the instance to what the branch asks for when it runs). It restarts the instance: it holds its running slot
+    and is admitted by the running limits like a restart; an instance a limit keeps waiting gets its products from
+    "Apply again" later."""
     started = []
     for name in _instances(project_id, branch):
-        job = jobs.start(name, "Apply products", "products", products_apply.apply, name, user=g.user["name"])
-        started.append(job_resource(job))
+
+        def apply_now(name: str = name) -> Any:
+            return jobs.start(name, "Apply products", "products", products_apply.apply, name, user=g.user["name"],
+                              holds_slot=True)  # fmt: skip
+
+        job, _ = capacity.start_admitted(name, apply_now)
+        if job is not None:
+            started.append(job_resource(job))
     return started
 
 

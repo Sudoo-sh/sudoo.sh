@@ -446,6 +446,30 @@ def _refuse_in_branch(permission: str, project: Mapping[str, Any], branch: str, 
         abort(*found)
 
 
+def _starter_data(
+    data: Mapping[str, Any], project_id: str | None, repo: str, branch: str, stage: str, version: str, copied: bool
+) -> dict[str, Any] | None:
+    """The starter data template a new instance gets (starter_data/): the one picked ("starter_data": an id, or null
+    for none), checked against the rule of its project's stage and branch; left out: the rule's own. None for an
+    instance started from a backup or a copy of production (its data comes from there)."""
+    from sudoo import starter_data
+
+    if copied:
+        if data.get("starter_data") not in (None, ""):
+            abort(400, "Starter data is for new, empty databases; this instance starts from a backup or a copy.")
+        return None
+    project = projects.get(project_id) if project_id else None
+    if project is None and repo:
+        project = projects.by_repository(str(github.repo_name(repo) or ""))
+    requested = data.get("starter_data", starter_data.UNSET)
+    try:
+        chosen = starter_data.resolve(project, branch if project else "", stage, version, requested)
+    except starter_data.StarterDataError as error:
+        log("instance creation refused (starter data)", ok=False, detail=str(error)[:300])
+        abort(error.status, str(error))
+    return starter_data.plan_entry(chosen) if chosen else None
+
+
 def _start_creation(
     data: Mapping[str, Any],
     repo: str,
@@ -464,6 +488,7 @@ def _start_creation(
     the request_key of the API request (the same request sent again answers with this creation)."""
     refuse_unlinked("creating instances", "instance creation refused (panel not linked)")
     modules = check.initial_modules(data)  # before anything counts toward the limits
+    starter = _starter_data(data, project, repo, branch, stage, version, bool(from_backup or from_production))
     server_id = _placement(data, project, repo, from_backup, from_production)
     engine = check.one_of(
         check.text(data, "engine", default=engines.DOCKER, max_length=20),
@@ -516,6 +541,7 @@ def _start_creation(
         from_backup=from_backup,
         from_production=from_production,
         project=project,
+        starter_data=starter,
     )
     name = plan_data["name"]
     if engine != engines.DOCKER:

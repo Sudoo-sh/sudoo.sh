@@ -44,15 +44,19 @@ from sudoo.repos.gitrepo import branch_on_github, changed_modules, git, module_f
 
 
 def refresh_addons_path(job: Job, name: str) -> None:
-    """Point Odoo's addons_path at every folder of the repository that contains modules, then Enterprise.
+    """Point Odoo's addons_path at every folder of the repository that contains modules, then the linked products'
+    (products/apply.py), then Enterprise.
 
     The instance's own modules come first, so one of them can replace an Enterprise module of the same name.
     """
+    from sudoo.products import apply as products_apply  # late: products/ uses this package
+
     addons = store.addons_dir(name)
     paths = [
         odoo.CUSTOM_ADDONS_MOUNT if folder == addons else f"{odoo.CUSTOM_ADDONS_MOUNT}/{folder.relative_to(addons)}"
         for folder in module_folders(addons)
     ]
+    paths += products_apply.addon_paths(name)
     if store.read_env(name)["EDITION"] == "enterprise":
         paths.append(odoo.ENTERPRISE_ADDONS_MOUNT)
     job.write(f"addons_path = {odoo.set_addons_path(name, paths)}\n")
@@ -190,11 +194,13 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
         7  # Odoo image, preparing, database container, Odoo database, public link, starting Odoo, waiting
         + bool(plan["repo"])
         + enterprise
-        + bool(plan.get("modules") or (plan["install_modules"] and plan["repo"]))
+        + bool(plan.get("modules") or plan.get("products") or (plan["install_modules"] and plan["repo"]))
         + (settings.odoo_admin_password != "admin" or bool(plan.get("from_backup") or plan.get("from_production")))
         + bool(plan.get("from_backup") or plan.get("from_production"))  # neutralising another instance's data
         + bool(plan.get("from_production"))  # copying production
         + 2 * bool(plan.get("upgrade"))  # backing up the instance upgraded, upgrading the copy
+        + (len(plan.get("products") or ()) if plan["repo"] else 0)  # the code of each of the branch's products
+        + bool(plan.get("starter_data"))  # loading the starter data
     )
     source = _backup_to_start_from(job, plan)
     foreign = source is not None and source["instance"] != name
@@ -258,6 +264,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     # workers and limits in odoo.conf, as the compose file gets them (integrity.apply below): without them a project
     # stage with workers would start Odoo in threaded mode while the gateway sends WebSockets to the gevent port
     resources.write_conf(name)
+    product_modules = _prepare_products(job, name, plan)
     refresh_addons_path(job, name)
     mail_catcher.prepare(name)  # staging and development: e-mail goes to the mail catcher
     STATE.update(name, last_visit=time.time(), paused=False, switched_off=False)
@@ -289,7 +296,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     # instance was created: all in one run
     chosen = [str(module) for module in plan.get("modules") or []]
     own = _modules_to_install(job, name, db) if plan["install_modules"] and plan["repo"] else []
-    modules = list(dict.fromkeys([*own, *chosen]))
+    modules = list(dict.fromkeys([*own, *chosen, *product_modules]))
     what = "the chosen modules" if chosen else "the repository's modules"
     if modules and source:  # the backup's database may have them already: those are kept as they are
         installed = backups.installed_modules(name, db)
@@ -309,6 +316,11 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
                 "has read the server's log.",
                 "warning",
             )
+
+    if plan.get("starter_data") and not source:  # the template chosen for a new, empty database
+        from sudoo.starter_data import load as starter_load  # late: starter_data/ reads projects/
+
+        starter_load.apply(job, name, db, plan["starter_data"])
 
     _before_serving(job, name, db)  # a project's build: its tests, before Odoo serves the instance
 
@@ -345,6 +357,16 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     job.result = {"name": name, "url": url, "login": login, "password": settings.odoo_admin_password, "db": db}
     if source:
         job.note(f"Started from the backup {source['file']}")
+
+
+def _prepare_products(job: Job, name: str, plan: dict[str, Any]) -> list[str]:
+    """The code of the products of the plan's branch (products/apply.py), and the modules to install for them."""
+    entries = [entry for entry in plan.get("products") or [] if isinstance(entry, dict)]
+    if not entries or not plan["repo"]:
+        return []
+    from sudoo.products import apply as products_apply  # late: products/ uses this package
+
+    return products_apply.prepare_new(job, name, entries)
 
 
 def _modules_to_install(job: Job, name: str, db: str) -> list[str]:

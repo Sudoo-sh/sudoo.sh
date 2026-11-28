@@ -516,6 +516,8 @@ refuses the call anyway, with 403 naming the missing permission, and the refusal
 | `projects.manage` | Create and link projects (one GitHub repository each), change their settings and the stages of their branches | yes | yes | yes | | |
 | `projects.access` | Choose who may see and work in a project and its branches (grants, restricted projects and branches); lock and unlock branches | yes | yes | | | |
 | `teams.manage` | Create, change and delete teams | yes | yes | | | |
+| `products.manage` | Create, change and delete products (sets of Odoo modules from the company's repositories); adding one to a branch needs `projects.manage` there | yes | yes | | | |
+| `starter_data.manage` | Create, change and delete starter data templates; the rules of a project's stages and branches need `projects.manage` there | yes | yes | | | |
 | `instances.restore` | Restore an instance from a backup (replaces its database and files) | yes | yes | yes | | |
 | `instances.upgrade` | Upgrade an instance's database to a newer Odoo version: the pre-check, the test on a new staging instance, upgrading production (with `"confirm_production": true`) and cancelling it | yes | yes | | | |
 | `instances.delete` | Delete instances, also by giving one a shorter lifetime | yes | yes | | | |

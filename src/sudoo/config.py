@@ -20,6 +20,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -1186,6 +1187,57 @@ class Settings(BaseSettings):
         description="Failing CI checks of the repository guard stop a promotion to production (a red item of the "
         "pre-promotion checklist); off: they are shown in amber. Each project can change it.",
     )
+    # products (products/): building blocks of Odoo modules a company defines, added to branches
+    products_enabled: bool = Field(
+        True,
+        description="Products: sets of Odoo modules from the company's repositories, defined by hand and added to "
+        "projects' branches (the Products page). Off: the page and adding products to branches are hidden; products "
+        "already on branches stay.",
+    )
+    products_module_way: Literal["linked", "submodule"] = Field(
+        "linked",
+        description="How a new product's modules reach instances: \"linked\" (the panel downloads the product's branch "
+        "and adds it to Odoo's addons path) or \"submodule\" (the panel adds it to the project's repository as a git "
+        "submodule, committed and pushed).",
+    )
+    products_module_way_locked: bool = Field(
+        False,
+        description="Every product uses PRODUCTS_MODULE_WAY: the way cannot be chosen per product.",
+    )
+    products_branch_pattern: str = Field(
+        "{version}",
+        pattern=r"^[A-Za-z0-9_{][A-Za-z0-9._/{}-]{0,79}$",
+        description="The name of a product repository's branch for an Odoo version, used when a product does not name "
+        "its own: {version} (19.0) and {major} (19) are replaced. The recommended naming is {version}.",
+    )
+    products_max: int = Field(200, ge=0, le=10000, description="Products this panel may have; 0: no limit.")
+    # starter data (starter_data/): what the database of a new instance starts with
+    starter_data_enabled: bool = Field(
+        True,
+        description="Starter data: templates of the data a new instance's database starts with (the Starter data "
+        "page), and each project's rules for them per stage and branch. Off: new instances start as before.",
+    )
+    starter_data_policy: Literal["ask", "always"] = Field(
+        "ask",
+        description='What happens in a stage whose project sets no rule: "ask" (whoever creates an instance may pick '
+        'a starter data template, or none) or "always" (they must pick one). Projects can lock a stage or a branch '
+        "to one template.",
+    )
+    starter_data_max_records: int = Field(
+        500, ge=1, le=5000, description="Records one starter data template may create."
+    )
+    starter_data_max_templates: int = Field(100, ge=1, le=1000, description="Starter data templates this panel keeps.")
+
+    @field_validator("products_branch_pattern")
+    @classmethod
+    def _branch_pattern_valid(cls, value: str) -> str:
+        try:  # as addons/folder.expand does (that module cannot be imported while the settings are read)
+            expanded = value.format(version="19.0", major="19")
+        except (KeyError, IndexError, ValueError):
+            raise ValueError("Use {version} or {major} only, such as {version} or odoo-{major}.") from None
+        if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]{0,99}", expanded) or ".." in expanded:
+            raise ValueError("The pattern must give a valid branch name, such as 19.0.")
+        return value
 
     @field_validator("project_modules")
     @classmethod
@@ -2492,6 +2544,9 @@ SERVER_SETTINGS = tuple(name for name in Settings.model_fields if name.startswit
 PROJECT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("project_"))
 """Every setting of projects (projects/); all of them can be changed in the panel."""
 
+PRODUCT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith(("products_", "starter_data_")))
+"""Every setting of products (products/) and starter data (starter_data/); all of them can be changed in the panel."""
+
 CLIENT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith(("client_", "portal_")))
 """Every setting of the client portal (projects/clients.py); all of them can be changed in the panel."""
 
@@ -2670,6 +2725,7 @@ EDITABLE = (
     "support_access",
     "support_access_max_hours",
     *CLIENT_SETTINGS,
+    *PRODUCT_SETTINGS,
     *SERVER_SETTINGS,
     *MAINTENANCE_SETTINGS,
 )

@@ -8,7 +8,8 @@ only a named set of permissions:
     admin         Administrator   everything except the panel's settings, the e-mail texts and where off-site copies
                                   go (sees plugins, cannot install them); adds and removes instances' custom domains;
                                   restores from and deletes off-site copies; manages teams, project access and
-                                  locked branches; upgrades databases to newer Odoo versions
+                                  locked branches; upgrades databases to newer Odoo versions; defines products and
+                                  starter data templates (products.manage, starter_data.manage)
                                   (instances.upgrade); grants and withdraws Sudoo.sh support access
     maintainer    Maintainer      creates projects and instances and does everything on them except deleting
                                   and database upgrades (restoring backups too); GitHub access
@@ -70,6 +71,10 @@ PERMISSIONS: dict[str, str] = {
     "projects.access": "Choose who may see and work in a project and its branches (grants, restricted projects and "
     "branches) and lock or unlock branches",
     "teams.manage": "Create, change and delete teams (named groups of accounts that project access is given to)",
+    "products.manage": "Create, change and delete products (sets of Odoo modules from the company's repositories); "
+    "adding one to a branch needs projects.manage there",
+    "starter_data.manage": "Create, change and delete starter data templates (the data new databases start with); "
+    "the rules of a project's stages and branches need projects.manage there",
     "instances.restore": "Restore an instance from a backup (replaces its database and files)",
     "instances.upgrade": "Upgrade an instance's database to a newer Odoo version: test it on a new staging instance, "
     "then upgrade production (with its backup and rollback)",

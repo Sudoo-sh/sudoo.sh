@@ -206,6 +206,44 @@ const routes: RouteObject[] = [
               "instances.view",
             ),
           },
+          // selling (pages/Orders.tsx...): a layer member or a specialist may have no permission of their own, so
+          // the server decides what each sees; subscriptions need subscriptions.manage
+          {
+            path: "/orders",
+            lazy: page(
+              () => import("./pages/Orders"),
+              (m) => m.OrdersPage,
+            ),
+          },
+          {
+            path: "/orders/:id",
+            lazy: page(
+              () => import("./pages/Orders"),
+              (m) => m.OrderPage,
+            ),
+          },
+          {
+            path: "/demos",
+            lazy: page(
+              () => import("./pages/Demos"),
+              (m) => m.DemosPage,
+            ),
+          },
+          {
+            path: "/subscriptions",
+            lazy: page(
+              () => import("./pages/Subscriptions"),
+              (m) => m.SubscriptionsPage,
+              "subscriptions.manage",
+            ),
+          },
+          {
+            path: "/suggestions",
+            lazy: page(
+              () => import("./pages/Suggestions"),
+              (m) => m.SuggestionsPage,
+            ),
+          },
           {
             path: "/backups",
             lazy: page(

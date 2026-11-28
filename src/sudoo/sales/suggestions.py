@@ -58,6 +58,8 @@ def all_suggestions() -> list[Document]:
 
 def _text(data: Mapping[str, Any], key: str, limit: int, required: bool = True) -> str:
     value = data.get(key)
+    if value is None and not required:
+        return ""
     if not isinstance(value, str) or (required and not value.strip()):
         raise SuggestionError(f"{key} is required.", 400)
     return value.strip()[:limit]

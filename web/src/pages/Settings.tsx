@@ -580,11 +580,19 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "orders_separate_approvers",
           "orders_install_on_approval",
           "sales_company_heads_max",
+          "sales_trial_days",
         ],
       },
       {
         id: "salesDemos",
-        keys: ["demo_minutes", "demo_slot_minutes", "demo_days_ahead", "demo_reminder_hours", "demo_working_hours"],
+        keys: [
+          "demo_minutes",
+          "demo_slot_minutes",
+          "demo_days_ahead",
+          "demo_reminder_hours",
+          "demo_working_hours",
+          "demo_instance_days",
+        ],
       },
       {
         id: "salesSubscriptions",

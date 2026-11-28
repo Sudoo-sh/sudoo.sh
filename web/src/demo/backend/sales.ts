@@ -16,6 +16,7 @@ import type {
   Suggestion,
 } from "@/api/sales";
 import { CLIENT_ME } from "./access";
+import { products } from "./catalog";
 import { created, none, ok, route } from "./api";
 import { ME, record, roleInfo, session, setting, users } from "./state";
 import { DAY, HOUR, MINUTE, OPENED, Problem, hex, iso } from "./util";
@@ -35,7 +36,7 @@ const specialists: Specialist[] = [
 const leads: string[] = ["karim"];
 const brand = { name: "Plum Partners", logo: false, logo_url: null as string | null };
 
-type DemoOrder = Omit<Order, "view" | "waiting_for" | "can_decide"> & { layer: number | null };
+type DemoOrder = Omit<Order, "view" | "waiting_for" | "can_decide" | "panel_subscription"> & { layer: number | null };
 const orders: DemoOrder[] = [];
 const requests: DemoRequest[] = [];
 const subscriptions: Subscription[] = [];
@@ -92,6 +93,58 @@ export function seedSales() {
   orders.push(
     order("Acme Trading", "Retail Starter", "pending", 0, [step(finance, "submitted", ME, OPENED - 3 * HOUR)], {
       customer: CLIENT_ME,
+    }),
+    // a free trial the store pushed: nothing for finance to approve, straight to the technical layer
+    order(
+      "Gaza Sweets",
+      "Retail POS",
+      "pending",
+      1,
+      [
+        step(technical, "submitted", "api:store", OPENED - 2 * HOUR),
+        {
+          ...step(null, "skipped", "system", OPENED - 2 * HOUR, "A free trial: nothing for finance to approve."),
+          kind: "finance",
+        },
+      ],
+      {
+        source: "api",
+        created_by: "api:store",
+        product: "retail-pos",
+        product_version: "19.0",
+        modules: ["retail_pos", "retail_loyalty", "retail_vouchers"],
+        project: "acme-retail",
+        trial_ends_at: iso(OPENED + 13 * DAY),
+        finance: {
+          amount: "0",
+          currency: "USD",
+          term: "monthly",
+          updates: "follow",
+          payment: "trial",
+          reference: "so_7f3a",
+          options: ["priority-support"],
+          trial_days: 14,
+        },
+      },
+    ),
+    // a paid update the store pushed: the customer moves to the Product's newer version
+    order("Cedar Hotels", "Retail POS", "pending", 0, [step(finance, "submitted", "api:store", OPENED - HOUR)], {
+      kind: "update",
+      source: "api",
+      created_by: "api:store",
+      product: "retail-pos",
+      product_version: "20.0",
+      modules: ["retail_pos", "retail_loyalty", "retail_vouchers"],
+      project: "cedar-hotels",
+      finance: {
+        amount: "450",
+        currency: "USD",
+        term: "yearly",
+        updates: "stay",
+        payment: "paddle",
+        reference: "so_8c21",
+        options: ["priority-support", "setup"],
+      },
     }),
     order(
       "Nile Logistics",
@@ -208,7 +261,8 @@ export function seedSales() {
     minutes: 60,
   });
   requests.push(
-    request("Huda Ali", "Gaza Sweets", "Retail Starter", "new", {
+    request("Huda Ali", "Gaza Sweets", "Retail POS", "new", {
+      product: "retail-pos",
       preferred: "Sunday or Monday morning",
       note: "Point of sale and stock",
     }),
@@ -217,7 +271,11 @@ export function seedSales() {
       source: "api",
       language: "ar",
     }),
-    request("Lena Weber", "Weber Logistics", "Warehouse Plus", "scheduled", booked(nextDay(1, 7), "karim")),
+    request("Lena Weber", "Weber Logistics", "Retail POS", "scheduled", {
+      ...booked(nextDay(1, 7), "karim"),
+      product: "retail-pos",
+      instance: "demo-retail-pos",
+    }),
     request("Rami Saad", "Saad Hotels", "Hotel Front Desk", "scheduled", booked(nextDay(3, 9), ME)),
     request("Noor Haddad", "Haddad Trading", "Retail Starter", "done", {
       ...booked(nextDay(-4, 8), ME),
@@ -376,7 +434,7 @@ route("GET", "/sales", () => {
       lead: leads.includes(ME) || can("suggestions.manage"),
     },
     timezone: zone(),
-    demo_instances: false,
+    demo_instances: true,
     suggestions: true,
     ...(can("orders.manage") ? { layers } : {}),
     ...(can("demos.manage") ? { specialists, default_hours: "mon-fri 09:00-17:00" } : {}),
@@ -424,6 +482,7 @@ function view(order: DemoOrder): Order | null {
   const current = order.layer != null ? layers[order.layer] : undefined;
   const base = {
     ...order,
+    panel_subscription: order.subscription ?? (order.kind && order.kind !== "new" ? (order.renews ?? null) : null),
     waiting_for: current ? { id: current.id, name: current.name, kind: current.kind } : null,
     can_decide:
       Boolean(current?.members.includes(ME)) && !order.steps.some((s) => s.action === "approved" && s.by === ME),
@@ -467,10 +526,12 @@ route("POST", "/orders", ({ body }) => {
     created_at: iso(Date.now()),
     source: "panel",
     steps: [step(layers[0]!, "submitted", ME, Date.now())],
-    modules: (body.modules as string[]) ?? [],
+    modules: (body.modules as string[] | undefined)?.length
+      ? (body.modules as string[])
+      : [...(products.get(String(body.product ?? ""))?.modules ?? [])],
     project: String(body.project ?? ""),
     branch: String(body.branch ?? "main"),
-    product: "",
+    product: String(body.product ?? ""),
     finance: {
       amount: finance.amount ?? "",
       currency: finance.currency ?? "USD",
@@ -535,7 +596,7 @@ route("GET", "/demo-requests", () => {
     slot_minutes: 30,
     days_ahead: 30,
     specialists: specialists.map((s) => s.name),
-    demo_instances: false,
+    demo_instances: true,
   });
 });
 route("GET", "/demo-requests/slots", ({ query }) => {
@@ -655,6 +716,7 @@ route("POST", "/demo-requests/:id/schedule", ({ params, body }) => {
     end: iso(end),
     minutes: Math.round((end - at) / MINUTE),
   });
+  if (body.demo_instance && found.product && !found.instance) found.instance = `demo-${found.product}`;
   record(ME, "demo scheduled", { detail: `${found.solution} with ${names.join(", ")}` });
   return ok(found);
 });

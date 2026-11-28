@@ -19,6 +19,7 @@ import {
 import { PeoplePicker } from "@/components/PeoplePicker";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { SalesGate, useSellingOpen } from "@/components/SalesNav";
+import { Link } from "react-router";
 import { Button, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
@@ -133,6 +134,14 @@ export function DemosPage() {
                     <TableCell>
                       <bdi>{request.solution}</bdi>
                       {request.note && <div className="xsmall faint">{request.note}</div>}
+                      {request.instance && (
+                        <div className="xsmall">
+                          {t.demoInstanceMade}{" "}
+                          <Link className="mono" to={`/i/${encodeURIComponent(request.instance)}`}>
+                            {request.instance}
+                          </Link>
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell className="small">
                       {request.start ? (

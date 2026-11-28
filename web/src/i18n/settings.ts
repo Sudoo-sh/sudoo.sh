@@ -353,6 +353,8 @@ const en = {
     demo_days_ahead: "Book up to (days ahead)",
     demo_reminder_hours: "Reminders before a demo (hours)",
     demo_working_hours: "Default working hours",
+    demo_instance_days: "Delete a demo instance after (days)",
+    sales_trial_days: "Length of a free trial (days)",
     subscription_reminder_days: "Reminders before the end (days)",
     subscription_daily_reminders: "Then one reminder every day",
     subscription_end_action: "At the end",
@@ -878,6 +880,10 @@ const en = {
       "Reminders to the customer and the specialist, in hours, comma-separated (at most 6); empty: none.",
     demo_working_hours:
       "For specialists without their own: like mon-fri 09:00-17:00, in the panel's time zone; several ranges comma-separated.",
+    demo_instance_days:
+      "A demo instance made from a Product is deleted this many days after it is created; 0 keeps it.",
+    sales_trial_days:
+      "When the order does not say (the store sends its own); the trial ends at the end of its last day.",
     subscription_reminder_days:
       "E-mails to the customer's head before the end, in days, comma-separated (3.5 is half a week); empty: none.",
     subscription_daily_reminders: "After the last of those, one more e-mail every day until the end.",
@@ -1727,6 +1733,8 @@ const ar: typeof en = {
     demo_days_ahead: "الحجز حتى (أيام مقدمًا)",
     demo_reminder_hours: "التذكيرات قبل العرض (ساعات)",
     demo_working_hours: "ساعات العمل الافتراضية",
+    demo_instance_days: "حذف نسخة العرض بعد (أيام)",
+    sales_trial_days: "مدة التجربة المجانية (أيام)",
     subscription_reminder_days: "التذكيرات قبل النهاية (أيام)",
     subscription_daily_reminders: "ثم تذكير كل يوم",
     subscription_end_action: "عند النهاية",
@@ -2239,6 +2247,8 @@ const ar: typeof en = {
     demo_days_ahead: "أقصى مدة مسبقة لحجز عرض.",
     demo_reminder_hours: "تذكيرات للعميل والمختص، بالساعات، مفصولة بفواصل (6 على الأكثر)؛ الفراغ: لا شيء.",
     demo_working_hours: "للمختصين الذين لا ساعات لهم: مثل mon-fri 09:00-17:00 بتوقيت اللوحة؛ عدة فترات مفصولة بفواصل.",
+    demo_instance_days: "تُحذف نسخة العرض المنشأة من منتج بعد هذا العدد من الأيام من إنشائها؛ 0 يُبقيها.",
+    sales_trial_days: "حين لا يذكرها الطلب (يرسل المتجر مدته)؛ تنتهي التجربة بنهاية يومها الأخير.",
     subscription_reminder_days:
       "رسائل إلى رأس شركة العميل قبل النهاية، بالأيام، مفصولة بفواصل (3.5 نصف أسبوع)؛ الفراغ: لا شيء.",
     subscription_daily_reminders: "بعد آخرها، رسالة أخرى كل يوم حتى النهاية.",

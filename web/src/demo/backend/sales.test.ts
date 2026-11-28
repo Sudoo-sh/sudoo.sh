@@ -31,8 +31,35 @@ const data = async <T>(method: string, path: string, body?: Record<string, unkno
 describe("demo orders", () => {
   it("shows an administrator every order whole", async () => {
     const orders = await data<Order[]>("GET", "/orders");
-    expect(orders.length).toBe(4);
+    expect(orders.length).toBe(6);
     expect(orders.every((order) => order.view === "all" && order.finance && order.modules)).toBe(true);
+  });
+
+  it("has the store's trial past finance and its paid update, each naming the panel's subscription", async () => {
+    const orders = await data<Order[]>("GET", "/orders");
+    const trial = orders.find((order) => order.finance?.payment === "trial")!;
+    expect(trial.waiting_for?.kind).toBe("technical");
+    expect(trial.trial_ends_at).toBeTruthy();
+    expect(trial.steps.map((s) => s.action)).toEqual(["submitted", "skipped"]);
+    const update = orders.find((order) => order.kind === "update")!;
+    expect(update.product_version).toBe("20.0");
+    expect(orders.every((order) => "panel_subscription" in order)).toBe(true);
+    session.role = "developer"; // a finance member: the trial is not for them
+    const mine = await data<Order[]>("GET", "/orders");
+    expect(mine.some((order) => order.id === trial.id)).toBe(false);
+  });
+
+  it("enters an order of a Product with the Product's modules", async () => {
+    const made = await data<Order>("POST", "/orders", {
+      customer_name: "Gaza Sweets",
+      solution: "Retail POS",
+      product: "retail-pos",
+      modules: [],
+      project: "acme-retail",
+      branch: "main",
+      finance: { amount: "100", currency: "USD", term: "monthly" },
+    });
+    expect(made.modules).toEqual(["retail_pos", "retail_loyalty", "retail_vouchers"]);
   });
 
   it("shows a finance member the terms only, never the technical part", async () => {

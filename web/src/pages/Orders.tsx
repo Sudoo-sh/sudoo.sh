@@ -33,6 +33,7 @@ import { useT } from "@/i18n";
 import words from "@/i18n/sales";
 import { ago, dateTime } from "@/lib/format";
 import { ORDERS_TOUR } from "@/lib/tour";
+import { useProducts } from "@/api/products";
 
 const TERMS: Term[] = ["monthly", "yearly", "2y", "lifetime"];
 const TONE: Record<string, "accent" | "positive" | "caution" | "negative" | undefined> = {
@@ -120,6 +121,12 @@ export function OrdersPage() {
                       <>
                         {" "}
                         <Tag>{t.kindNames[order.kind]}</Tag>
+                      </>
+                    )}
+                    {order.trial_ends_at && (
+                      <>
+                        {" "}
+                        <Tag>{t.trial}</Tag>
                       </>
                     )}
                   </TableCell>
@@ -317,8 +324,25 @@ export function OrderPage() {
                   ],
                   [t.term, all.terms[order.finance.term]],
                   [t.updates, order.finance.updates === "follow" ? t.updatesFollow : t.updatesStay],
-                  [t.payment, <bdi key="p">{order.finance.payment}</bdi>],
+                  [t.payment, order.finance.payment === "trial" ? t.trial : <bdi key="p">{order.finance.payment}</bdi>],
+                  [t.trialEnds, order.trial_ends_at && dateTime(order.trial_ends_at)],
+                  [
+                    t.options,
+                    order.finance.options?.length ? (
+                      <span key="o" className="row-wrap" style={{ gap: 4 }}>
+                        {order.finance.options.map((option) => (
+                          <Tag key={option} mono>
+                            {option}
+                          </Tag>
+                        ))}
+                      </span>
+                    ) : null,
+                  ],
                   [t.reference, <bdi key="r">{order.finance.reference}</bdi>],
+                  [
+                    t.panelSubscription,
+                    order.panel_subscription && <span className="mono">{order.panel_subscription}</span>,
+                  ],
                 ]}
               />
             </div>
@@ -332,6 +356,17 @@ export function OrderPage() {
             <div className="card-body">
               <Facts
                 rows={[
+                  [
+                    t.productVersion,
+                    order.product_version &&
+                      (order.kind === "update" ? (
+                        t.updateTo(order.product_version)
+                      ) : (
+                        <span className="mono" dir="ltr">
+                          {order.product} {order.product_version}
+                        </span>
+                      )),
+                  ],
                   [t.project, order.project && <bdi>{order.project}</bdi>],
                   [t.branch, order.branch && <span className="mono">{order.branch}</span>],
                   [t.instance, order.instance && <span className="mono">{order.instance}</span>],
@@ -430,6 +465,7 @@ function NewOrder({ onClose }: { onClose: () => void }) {
     customer: "",
     customer_name: "",
     solution: "",
+    product: "",
     modules: "",
     project: "",
     branch: "main",
@@ -444,6 +480,8 @@ function NewOrder({ onClose }: { onClose: () => void }) {
         customer: form.customer.trim(),
         customer_name: form.customer_name,
         solution: form.solution,
+        product: form.product,
+        // left empty with a Product: the server takes the Product's modules for the branch's version
         modules: form.modules.split(/[\s,]+/).filter(Boolean),
         project: form.project,
         branch: form.branch.trim(),
@@ -451,7 +489,10 @@ function NewOrder({ onClose }: { onClose: () => void }) {
       }),
     [salesKeys.orders],
   );
-  const ready = form.customer_name.trim() && form.solution.trim() && form.modules.trim() && form.project;
+  const { data: catalog } = useProducts();
+  const offered = (catalog?.items ?? []).filter((product) => product.status === "active");
+  const ready =
+    form.customer_name.trim() && form.solution.trim() && (form.modules.trim() || form.product) && form.project;
   return (
     <Modal
       title={t.new}
@@ -495,7 +536,26 @@ function NewOrder({ onClose }: { onClose: () => void }) {
         <Field label={t.form.solution}>
           <Input dir="auto" value={form.solution} onChange={(e) => set("solution")(e.target.value)} />
         </Field>
-        <Field label={t.form.modules} hint={t.form.modulesHint}>
+        <Field label={t.form.product} hint={t.form.productHint}>
+          <SelectBox
+            value={form.product}
+            onValueChange={(product) =>
+              setForm({
+                ...form,
+                product,
+                solution: form.solution || offered.find((p) => p.id === product)?.name || "",
+              })
+            }
+            placeholder="-"
+          >
+            {offered.map((product) => (
+              <option key={product.id} value={product.id}>
+                {product.name}
+              </option>
+            ))}
+          </SelectBox>
+        </Field>
+        <Field label={t.form.modules} hint={form.product ? t.form.modulesFromProduct : t.form.modulesHint}>
           <Input dir="ltr" value={form.modules} onChange={(e) => set("modules")(e.target.value)} />
         </Field>
         <Field label={t.form.project}>

@@ -31,20 +31,20 @@ export interface SalesOverview {
 }
 
 export type OrderStatus =
-  "pending" | "returned" | "approved" | "installing" | "installed" | "install_failed" | "cancelled";
+  "pending" | "returned" | "approved" | "installing" | "installed" | "install_failed" | "completed" | "cancelled";
 export type Term = "monthly" | "yearly" | "2y" | "lifetime";
 export interface OrderStep {
   layer: string;
   layer_name: string;
   kind: LayerKind | "";
-  action: "submitted" | "approved" | "returned" | "resubmitted" | "cancelled";
+  action: "submitted" | "skipped" | "approved" | "returned" | "resubmitted" | "cancelled";
   by: string;
   at: string | null;
   reason: string;
 }
 export interface Order {
   id: string;
-  kind?: "new" | "renew" | "reactivate";
+  kind?: "new" | "renew" | "reactivate" | "update";
   renews?: string;
   view: "all" | "finance" | "technical";
   version: number;
@@ -59,6 +59,12 @@ export interface Order {
   waiting_for: { id: string; name: string; kind: LayerKind } | null;
   can_decide: boolean;
   subscription?: string | null;
+  // the panel's subscription the hub's store knows the order by: the one it made, or the one it renews or updates
+  panel_subscription: string | null;
+  // a free trial of the store: the end of its last day
+  trial_ends_at?: string | null;
+  // the Product's version sold (an Odoo version); for an update, the version it moves to
+  product_version?: string;
   // the technical part (technical layers and orders.manage)
   modules?: string[];
   project?: string;
@@ -73,6 +79,8 @@ export interface Order {
     updates: "stay" | "follow";
     payment: string;
     reference: string;
+    options?: string[];
+    trial_days?: number;
   };
 }
 

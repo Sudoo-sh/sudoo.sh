@@ -170,6 +170,9 @@ export const STARTER_EDITOR_TOUR: TourDef = {
     { id: "starter-summary", target: "starter-summary", doc: "ADMIN_GUIDE.md#36-starter-data" },
     { id: "starter-check", target: "starter-check", doc: "ADMIN_GUIDE.md#36-starter-data" },
     { id: "starter-editor", target: "starter-editor", doc: "ADMIN_GUIDE.md#36-starter-data" },
+  ],
+};
+
 export const ORDERS_TOUR: TourDef = {
   id: "orders-page",
   steps: [

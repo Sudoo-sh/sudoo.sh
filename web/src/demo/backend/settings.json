@@ -5193,6 +5193,34 @@
     "description": "Working hours of a specialist who has none of their own, in the panel's time zone (TIMEZONE), such as mon-fri 09:00-17:00 or sun-thu 08:00-16:00."
   },
   {
+    "key": "demo_instance_days",
+    "env": "DEMO_INSTANCE_DAYS",
+    "value": 7,
+    "env_value": 7,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "A demo instance made from a Product for a booked demo is deleted this many days after it is created (0: kept until someone deletes it)."
+  },
+  {
+    "key": "sales_trial_days",
+    "env": "SALES_TRIAL_DAYS",
+    "value": 14,
+    "env_value": 14,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "Length of a free trial order in days, when the order does not say (the store sends its own)."
+  },
+  {
     "key": "subscription_reminder_days",
     "env": "SUBSCRIPTION_REMINDER_DAYS",
     "value": "7,3.5",

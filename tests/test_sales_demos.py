@@ -203,16 +203,26 @@ def test_cancelling_needs_a_reason_and_tells_the_customer(
     assert "METHOD:CANCEL" in cancelled[-1]["attachments"][0].content.decode()
 
 
-def test_demo_instances_wait_for_products(app: Flask, admin: Any, specialists: list[str], mailbox: FakeMailer,
-                                          monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+def test_a_booking_asks_the_products_hook_for_its_demo_instance(app: Flask, admin: Any, specialists: list[str],
+                                                                mailbox: FakeMailer,
+                                                                monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
     request = demos.create(demos.check_new({"name": "L", "email": "l@acme.example", "solution": "Retail",
                                             "product": "retail-starter"}), "admin1", "panel")  # fmt: skip
     monkeypatch.setattr(demos, "clock", lambda: NOW)
     client, headers = admin
     body = {"assignee": "spec1", "start": "2026-12-03T07:00:00Z", "minutes": 60, "demo_instance": True}
-    assert not products_hook.available()
-    refused = client.post(f"/api/v1/demo-requests/{request['id']}/schedule", json=body, headers=headers)
-    assert refused.status_code == 400 and "Products" in refused.get_json()["detail"]
+    assert products_hook.available()  # the panel has Products (products.create_demo_instance)
+
+    def refuse(product: str, *, request_id: str, user: str) -> str:
+        raise ValueError("Retail Starter is archived: only an active Product gets demo instances.")
+
+    # a demo instance that cannot be made: the booking is kept without it, and the audit log says why
+    monkeypatch.setattr(products_hook, "demo_instance_maker", lambda: refuse)
+    kept = client.post(f"/api/v1/demo-requests/{request['id']}/schedule", json=body, headers=headers)
+    assert kept.status_code == 200 and kept.get_json()["data"]["instance"] is None
+    from sudoo.core import audit
+
+    assert "archived" in audit.search({"event": "demo instance not made"})[0][0]["detail"]
     made: list[tuple[str, str]] = []
     monkeypatch.setattr(
         products_hook,

@@ -548,6 +548,7 @@ function NewOrder({ onClose }: { onClose: () => void }) {
             }
             placeholder="-"
           >
+            <option value="">{t.form.noProduct}</option>
             {offered.map((product) => (
               <option key={product.id} value={product.id}>
                 {product.name}
@@ -560,6 +561,7 @@ function NewOrder({ onClose }: { onClose: () => void }) {
         </Field>
         <Field label={t.form.project}>
           <SelectBox value={form.project} onValueChange={set("project")} placeholder="-">
+            <option value="">{t.form.chooseProject}</option>
             {(projects?.projects ?? []).map((project) => (
               <option key={project.id} value={project.id}>
                 {project.name}

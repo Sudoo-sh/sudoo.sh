@@ -320,9 +320,7 @@ def test_a_demo_instance_is_made_from_the_product_in_its_repository_s_project(
     assert plan["starter_data"]["id"] == starter_data.SAMPLE  # the sample data by default
 
 
-def test_a_demo_instance_starts_with_the_product_s_own_starter_data(
-    app: Flask, planned: list[dict[str, Any]]
-) -> None:
+def test_a_demo_instance_starts_with_the_product_s_own_starter_data(app: Flask, planned: list[dict[str, Any]]) -> None:
     _product()
     storage().put(starter_data.COLLECTION, "crm-plus-demo", {
         "id": "crm-plus-demo", "name": "CRM demo", "demo": True, "language": "", "company": {}, "modules": [],
@@ -363,8 +361,11 @@ def test_booking_a_demo_with_an_instance_makes_it_from_the_product(
     while day.weekday() >= 5:
         day += timedelta(days=1)
     moment = f"{day.isoformat()}T10:00:00Z"
-    booked = client.post(f"/api/v1/demo-requests/{asked['id']}/schedule", headers=headers,
-                         json={"assignees": ["spdemo"], "start": moment, "minutes": 60, "demo_instance": True})
+    booked = client.post(
+        f"/api/v1/demo-requests/{asked['id']}/schedule",
+        headers=headers,
+        json={"assignees": ["spdemo"], "start": moment, "minutes": 60, "demo_instance": True},
+    )
     assert booked.status_code == 200, booked.get_json()
     assert demos.get(asked["id"])["instance"] == planned[0]["name"]
     client_of(project(), "spclient")  # the shared selling fixtures stay usable

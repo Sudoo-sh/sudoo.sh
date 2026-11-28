@@ -14,13 +14,16 @@ export interface ProductScope {
 
 export type Lifecycle = "draft" | "active" | "archived";
 export type SalesStatus = "not_for_sale" | "on_sale" | "paused";
-export interface Price {
-  amount: number;
+export type Term = "monthly" | "yearly" | "two_years" | "lifetime";
+/** A product's selling options (spec section 2): a price per term, the update policy, priced options. */
+export interface Pricing {
   currency: string;
-  term: "monthly" | "yearly" | "two_years" | "lifetime";
+  terms: Partial<Record<Term, number>>;
+  update_policy: "current" | "follow";
+  options: { id: string; name: string; kind: "percent" | "fixed"; value: number }[];
 }
 export interface StatusChange {
-  field: "status" | "sales_status";
+  field: "status" | "sales_status" | "pricing";
   from: string;
   to: string;
   by: string;
@@ -70,7 +73,7 @@ export interface Product {
   checked: CheckStatus;
   status: Lifecycle;
   sales_status: SalesStatus;
-  price: Price | null;
+  pricing: Pricing | null;
   history: StatusChange[];
   read_at: string | null;
   description_html?: string;
@@ -127,6 +130,8 @@ export interface BranchProduct extends Product {
   repository_branch: string;
   /** each instance of the branch on this server: whether it has the product now */
   instances: Record<string, boolean>;
+  /** a newer version was read from its repository and is not applied yet ("Apply again" takes it) */
+  update_available: boolean;
 }
 
 export interface BranchProducts {

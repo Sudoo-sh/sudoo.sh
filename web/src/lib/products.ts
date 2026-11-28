@@ -28,12 +28,12 @@ export interface ProductDraft {
   logo: string;
   repository: string;
   path: string;
-  modules: string;
+  modules: string[];
   versions: string[];
   branches: Record<string, string>;
   way: ProductWay;
   stages: Stage[];
-  patterns: string;
+  patterns: string[];
 }
 
 export function draftOf(product: Product | null, meta: Pick<ProductsMeta, "way" | "versions">): ProductDraft {
@@ -44,12 +44,12 @@ export function draftOf(product: Product | null, meta: Pick<ProductsMeta, "way" 
       logo: "",
       repository: "",
       path: "",
-      modules: "",
+      modules: [],
       versions: meta.versions.slice(-1),
       branches: {},
       way: meta.way,
       stages: [],
-      patterns: "",
+      patterns: [],
     };
   return {
     name: product.name,
@@ -57,20 +57,14 @@ export function draftOf(product: Product | null, meta: Pick<ProductsMeta, "way" 
     logo: product.logo,
     repository: product.repository.full_name,
     path: product.path,
-    modules: product.modules.join(", "),
+    modules: [...product.modules],
     versions: [...product.versions],
     branches: { ...product.own_branches },
     way: product.way,
     stages: [...product.scope.stages],
-    patterns: product.scope.branches.join("\n"),
+    patterns: [...product.scope.branches],
   };
 }
-
-const list = (text: string, separator: RegExp) =>
-  text
-    .split(separator)
-    .map((item) => item.trim())
-    .filter(Boolean);
 
 /** What the form sends: everything for a new product; for a change, the fields that differ and the revision it was
  *  made from (the server refuses it when someone else changed the product meanwhile). */
@@ -84,11 +78,11 @@ export function changeOf(draft: ProductDraft, product: Product | null): ProductC
     logo: draft.logo,
     repository: draft.repository.trim(),
     path: draft.path.trim(),
-    modules: list(draft.modules, /[,\s]+/),
+    modules: draft.modules,
     versions: draft.versions,
     branches,
     way: draft.way,
-    scope: { stages: draft.stages, branches: list(draft.patterns, /\n+/) },
+    scope: { stages: draft.stages, branches: draft.patterns },
   };
   if (!product) return full;
   const before = changeOf(draftOf(product, { way: product.way, versions: [] }), null);

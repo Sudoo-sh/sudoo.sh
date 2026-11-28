@@ -5,7 +5,7 @@
 // first, collapsible, and the page scrolls as one. Everyone who sees instances reads them; administrators
 // (starter_data.manage) make and change them; a project's leads (projects.manage there) make one mandatory or lock it.
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -19,11 +19,12 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, api, errorText } from "@/api/client";
 import {
   catalogKeys,
+  useProducts,
   useStarterTemplate,
   useStarterTemplates,
   type StarterDraft,
@@ -36,7 +37,9 @@ import {
   type StarterTemplate,
 } from "@/api/products";
 import { useProject, useProjects, useVersions } from "@/api/queries";
-import type { Stage } from "@/api/types";
+import type { OdooApp, Stage } from "@/api/types";
+import { ChipsInput, SearchSelect } from "@/components/app/pickers";
+import { countries, currencies, languages } from "@/lib/world";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { STAGE_LABEL } from "@/components/StageTag";
 import { Button, Callout, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
@@ -46,7 +49,7 @@ import { SelectBox } from "@/components/app/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useT } from "@/i18n";
+import { useLocale, useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/products";
 import { ago } from "@/lib/format";
@@ -62,6 +65,7 @@ import {
 } from "@/lib/products";
 import { STARTER_EDITOR_TOUR, STARTER_TOUR } from "@/lib/tour";
 
+const MODULE = /^[a-z0-9][a-z0-9_]{0,63}$/;
 const KINDS: ValueKind[] = ["text", "number", "bool", "empty", "ref", "xmlid"];
 const STAGES: Stage[] = ["production", "staging", "development"];
 
@@ -222,6 +226,24 @@ function TemplateEditor({ template, meta }: { template: StarterTemplate | null; 
   const problems: StarterProblem[] = preview?.problems ?? template?.problems ?? [];
   const at = (where: string) => problems.find((p) => p.where === where)?.message;
   const offered = [...new Set([...(versions ?? []).map((v) => v.version), ...draft.versions])].sort();
+  const locale = useLocale();
+  const languageChoices = useMemo(() => languages(locale), [locale]);
+  const countryChoices = useMemo(() => countries(locale), [locale]);
+  const currencyChoices = useMemo(() => currencies(locale), [locale]);
+  const appsVersion = draft.versions.at(-1) ?? offered.at(-1) ?? "";
+  const { data: apps } = useQuery({
+    queryKey: ["odoo-apps", appsVersion, "community"],
+    queryFn: () => api.get<OdooApp[]>(`/odoo-apps?version=${encodeURIComponent(appsVersion)}&edition=community`),
+    enabled: !!appsVersion,
+    staleTime: Infinity,
+  });
+  const { data: catalog } = useProducts();
+  const moduleChoices = useMemo(() => {
+    const own = (catalog?.items ?? []).flatMap((p) => p.modules.map((m) => ({ value: m, label: `${m} · ${p.name}` })));
+    const standard = (apps ?? []).map((a) => ({ value: a.name, label: `${a.name} · ${a.title}` }));
+    const seen = new Set<string>();
+    return [...own, ...standard].filter((c) => !seen.has(c.value) && seen.add(c.value));
+  }, [apps, catalog]);
 
   const check = async (): Promise<StarterPreview | null> => {
     setChecking(true);
@@ -440,12 +462,14 @@ function TemplateEditor({ template, meta }: { template: StarterTemplate | null; 
                   />
                 </Field>
                 <Field label={f.language} hint={f.languageHint} error={at("language")} htmlFor={fieldId("language")}>
-                  <Input
+                  <SearchSelect
                     id={fieldId("language")}
-                    dir="ltr"
                     value={draft.language}
-                    placeholder="ar_001"
-                    onChange={(ev) => set({ language: ev.target.value })}
+                    options={languageChoices}
+                    empty={f.englishDefault}
+                    invalid={!!at("language")}
+                    disabled={readOnly}
+                    onChange={(language) => set({ language })}
                   />
                 </Field>
               </div>
@@ -477,13 +501,15 @@ function TemplateEditor({ template, meta }: { template: StarterTemplate | null; 
                   error={at("company.country")}
                   htmlFor={fieldId("company.country")}
                 >
-                  <Input
+                  <SearchSelect
                     id={fieldId("company.country")}
-                    dir="ltr"
-                    maxLength={2}
                     value={draft.company.country ?? ""}
-                    placeholder="SA"
-                    onChange={(ev) => set({ company: { ...draft.company, country: ev.target.value.toUpperCase() } })}
+                    options={countryChoices}
+                    empty={f.noCountry}
+                    placeholder={f.chooseCountry}
+                    invalid={!!at("company.country")}
+                    disabled={readOnly}
+                    onChange={(country) => set({ company: { ...draft.company, country } })}
                   />
                 </Field>
                 <Field
@@ -492,32 +518,32 @@ function TemplateEditor({ template, meta }: { template: StarterTemplate | null; 
                   error={at("company.currency")}
                   htmlFor={fieldId("company.currency")}
                 >
-                  <Input
+                  <SearchSelect
                     id={fieldId("company.currency")}
-                    dir="ltr"
-                    maxLength={3}
                     value={draft.company.currency ?? ""}
-                    placeholder="SAR"
-                    onChange={(ev) => set({ company: { ...draft.company, currency: ev.target.value.toUpperCase() } })}
+                    options={currencyChoices}
+                    empty={f.noCountry}
+                    placeholder={f.chooseCurrency}
+                    invalid={!!at("company.currency")}
+                    disabled={readOnly}
+                    onChange={(currency) => set({ company: { ...draft.company, currency } })}
                   />
                 </Field>
               </div>
             </EditorSection>
             <EditorSection title={e.sections.modules}>
               <Field label={f.modules} hint={f.modulesHint} error={at("modules")} htmlFor={fieldId("modules")}>
-                <Input
+                <ChipsInput
                   id={fieldId("modules")}
-                  dir="ltr"
-                  value={draft.modules.join(", ")}
-                  placeholder="sale_management, stock"
-                  onChange={(ev) =>
-                    set({
-                      modules: ev.target.value
-                        .split(",")
-                        .map((m) => m.trim())
-                        .filter((m, i, all) => m || i === all.length - 1),
-                    })
-                  }
+                  label={f.modules}
+                  mono
+                  values={draft.modules}
+                  options={moduleChoices}
+                  valid={(name) => MODULE.test(name)}
+                  invalid={!!at("modules")}
+                  disabled={readOnly}
+                  placeholder="sale_management"
+                  onChange={(modules) => set({ modules })}
                 />
               </Field>
               <Field label={f.versions} hint={f.versionsHint} error={at("versions")}>

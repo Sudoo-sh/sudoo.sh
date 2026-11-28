@@ -3457,7 +3457,10 @@ Products are defined by hand: the panel never discovers them by itself. Two ways
 
 Anything you change by hand on a product read from its repository stays on top of the manifest (shown as **Set by
 hand**) until you clear it. **Update from the repository** reads every version branch again, which also happens each
-time the product is added to a branch.
+time the product is added to a branch, and by itself when the repository gets new commits (a push GitHub sends, or
+the polling of `UPDATE_TRIGGERS`): the people who define products are told (the bell, the administrators' alert
+e-mails). Nothing is applied to any branch by itself: the branch's Products card shows **New version available**,
+and **Apply again** takes it.
 
 **Odoo versions and branches.** The repository has one branch per Odoo version. The panel maps a version to the
 branch of the same name (`PRODUCTS_BRANCH_PATTERN`, `{version}` by default: 19.0 → 19.0; `odoo-{major}` → odoo-19);
@@ -3478,7 +3481,9 @@ Each version branch has a **Checked** status: Passed, Warning, Failed or Not che
 against its schema, images, modules present, the manifest's versions matching the branch, dependencies) are those of
 [Product manifest, The checks](PRODUCT_MANIFEST.md#the-checks); open a version on the product's page to see each one.
 With `PRODUCTS_CHECKS_BLOCK_PRODUCTION` (on by default) a version that failed, or was never checked, is not added to a
-production branch; elsewhere the panel adds it and warns.
+production branch; elsewhere the panel adds it and warns. A product defined by hand has no manifest: that is only a
+warning, and the same checks run on what was entered (its modules are in the branch, its versions, its
+dependencies), so it reaches production when the rest passes.
 
 ### Product statuses
 
@@ -3495,6 +3500,11 @@ Two statuses, apart from each other:
 | **Not for sale** | The default. |
 | **On sale** | Published to the store with its price (amount, currency, term); needs every version checked. Shows a **For sale** badge. |
 | **Sales paused** | No new sales or trials; customers keep everything and keep receiving updates per their terms. Needs a reason. |
+
+**Selling options** (the Sales card, `products.sell`): a price for each term you offer (monthly, yearly, 2 years,
+lifetime: any of them), in one currency; the update policy (customers stay on the version they bought, or follow new
+versions); and options, each priced as a percent of the term's price or a fixed amount. A product is put on sale
+only with them; when they change while it is on sale, the store is told first.
 
 Only administrators change the sales status (`products.sell`), and only with a valid link to the Sudoo.sh account
 (the hub's lease): the store is told first, and nothing changes when it cannot be reached. A product on sale is never

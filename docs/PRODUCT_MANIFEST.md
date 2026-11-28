@@ -109,7 +109,7 @@ be added to a production branch; on other branches the panel adds it and shows t
 
 | Check | Fails when | Warns when |
 | :--- | :--- | :--- |
-| `manifest` | the file is missing, is not YAML, or breaks the schema | |
+| `manifest` | the file is missing, is not YAML, or breaks the schema | the panel's product was defined by hand: there the file is not needed, and the checks below run on what was entered |
 | `slug` | the manifest's slug is not the product's | |
 | `versions` | the manifest does not list the version, or maps it to another branch | no version names the branch (command line without `--version`) |
 | `logo`, `banner`, `screenshot n` | the file is missing, larger than 5 MB, of another kind, too small, or an SVG with scripts or outside links | there is no logo or banner, or the logo is not square |

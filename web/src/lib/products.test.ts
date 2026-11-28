@@ -36,7 +36,7 @@ const PRODUCT: Product = {
   checked: "unchecked",
   status: "active",
   sales_status: "not_for_sale",
-  price: null,
+  pricing: null,
   history: [],
   read_at: null,
   used_by: [],
@@ -72,8 +72,8 @@ describe("products", () => {
         ...draft,
         name: " Fleet ",
         repository: "acme/fleet",
-        modules: "fleet_a, fleet_b\nfleet_c",
-        patterns: "main\n\nrelease/*",
+        modules: ["fleet_a", "fleet_b", "fleet_c"],
+        patterns: ["main", "release/*"],
       },
       null,
     );
@@ -89,7 +89,7 @@ describe("products", () => {
 
   test("a change sends only what changed, and the revision it was made from", () => {
     const draft = draftOf(PRODUCT, { way: "linked", versions: [] });
-    expect(draft.modules).toBe("crm_plus, crm_plus_reports");
+    expect(draft.modules).toEqual(["crm_plus", "crm_plus_reports"]);
     expect(draft.branches).toEqual({ "20.0": "odoo-20" });
     expect(changeOf(draft, PRODUCT)).toEqual({ revision: 4 });
     expect(changeOf({ ...draft, description: "Even better" }, PRODUCT)).toEqual({

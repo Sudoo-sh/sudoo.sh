@@ -157,7 +157,7 @@ export function seedCatalog() {
     checked: "passed",
     status: "active",
     sales_status: "not_for_sale",
-    price: null,
+    pricing: null,
     history: [],
     read_at: iso(OPENED - 3 * DAY),
     repository: { full_name: `${OWNER}/odoo-${values.id}`, url: `https://github.com/${OWNER}/odoo-${values.id}` },
@@ -197,7 +197,15 @@ export function seedCatalog() {
       screenshots: [screen("#714b67", "Checkout"), screen("#0f766e", "Loyalty cards"), screen("#5f3d56", "Vouchers")],
       checks: passed(["18.0", "19.0", "20.0"]),
       sales_status: "on_sale",
-      price: { amount: 49, currency: "USD", term: "monthly" },
+      pricing: {
+        currency: "USD",
+        terms: { monthly: 49, yearly: 490, lifetime: 1490 },
+        update_policy: "follow",
+        options: [
+          { id: "priority-support", name: "Priority support", kind: "percent", value: 20 },
+          { id: "setup", name: "Setup and training", kind: "fixed", value: 300 },
+        ],
+      },
       history: [
         { field: "status", from: "draft", to: "active", by: "omar", at: (OPENED - 10 * DAY) / 1000, reason: "" },
         {
@@ -422,7 +430,7 @@ function checkedProduct(body: Record<string, unknown>, current?: DemoProduct): D
     checked: "unchecked",
     status: "draft",
     sales_status: "not_for_sale",
-    price: null,
+    pricing: null,
     history: [],
     read_at: null,
   };
@@ -721,9 +729,25 @@ export function installCatalog({ route, ok, created, none, need, can, projectOf,
       String(body.sales_status ?? ""),
       String(body.reason ?? "").trim(),
     );
-    if (body.price) product.price = body.price as Product["price"];
-    if (product.sales_status === "on_sale" && !product.price)
-      throw new Problem(400, "A product on sale needs a price.");
+    if (body.pricing) product.pricing = body.pricing as Product["pricing"];
+    if (product.sales_status === "on_sale" && !product.pricing)
+      throw new Problem(400, "A product on sale needs its selling options: a price for one term at least.");
+    return ok(productResource(product, true), meta());
+  });
+  route("PUT", "/products/:id/pricing", ({ params, body }) => {
+    need("products.sell", "change a product's selling options");
+    off();
+    const product = productOf(params.id!);
+    const pricing = body.pricing as Product["pricing"];
+    if (!pricing || !Object.keys(pricing.terms ?? {}).length)
+      throw new Problem(400, "pricing.terms: a price for one or more of monthly, yearly, two_years, lifetime.");
+    product.pricing = pricing;
+    product.revision += 1;
+    product.history = [
+      ...product.history,
+      { field: "pricing", from: "", to: "", by: ME, at: Date.now() / 1000, reason: "selling options changed" },
+    ];
+    record(ME, "product selling options changed", { detail: product.id });
     return ok(productResource(product, true), meta());
   });
   route("POST", "/products/:id/refresh", ({ params }) => {
@@ -818,6 +842,8 @@ export function installCatalog({ route, ok, created, none, need, can, projectOf,
           ...productResource(p),
           repository_branch: p.own_branches[version] ?? branchFor(version),
           instances: Object.fromEntries(members.map((i) => [i.name, true])),
+          // the demo's Arabic Reports has a newer version read from its repository, not applied yet
+          update_available: p.id === "arabic-reports" && members.length > 0,
         })),
       available: [...products.values()]
         .filter((p) => !ids.includes(p.id))

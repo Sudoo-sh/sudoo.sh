@@ -400,6 +400,13 @@ After checking, values are only passed to commands as **separate arguments, neve
 (`core/shell.py`, `core/jobs.py`), and git commands put `--` before addresses, so nothing typed can become a command or an
 option. Refused input gets HTTP 400 with a sentence saying what to enter instead.
 
+**Products' repositories** (`sudoo-product.yaml`, [Product manifest](PRODUCT_MANIFEST.md)) are read with PyYAML's
+`safe_load` only, which builds plain data (no Python objects, no code), and checked against the manifest's JSON Schema
+before any of it is used. Odoo modules' `__manifest__.py` files are read as data (`ast.literal_eval`), never run.
+Paths a manifest names are resolved inside the downloaded branch (no `..`, no link leaving it); images are served only
+when their content is the kind they claim (an SVG with scripts or outside links is refused), and Markdown from a
+repository is shown with every raw HTML tag escaped, no images, and only web and e-mail links.
+
 ---
 
 ## 7. What is not protected

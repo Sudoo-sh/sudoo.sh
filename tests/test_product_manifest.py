@@ -241,3 +241,17 @@ def test_markdown_from_a_repository_cannot_run_anything() -> None:
     shown = catalog.safe_markdown("[x](javascript:alert(1)) [ok](https://a.example) ![i](https://t.example/p.png) <b>")
     assert "javascript:" not in shown and 'href="https://a.example"' in shown
     assert "<img" not in shown and "&lt;b&gt;" in shown and 'rel="noreferrer noopener"' in shown
+
+
+def test_a_product_defined_by_hand_is_checked_against_what_was_entered(tmp_path: Path) -> None:
+    """No manifest: only a warning, and the modules, versions and depends entered are checked instead, so such a
+    product can reach production when the rest passes."""
+    root = _branch(tmp_path / "b", _example())
+    (root / "sudoo-product.yaml").unlink()
+    entered = {"modules": ["crm_plus", "crm_plus_reports"], "path": "addons", "depends": {}}
+    result = manifest_check.check_branch(root, "19.0", "19.0", described=entered)
+    assert result["status"] == "warning", result["checks"]
+    assert {c["id"]: c["level"] for c in result["checks"]}["manifest"] == "warning"
+    missing = manifest_check.check_branch(root, "19.0", "19.0", described={**entered, "modules": ["nope"]})
+    assert missing["status"] == "failed"
+    assert manifest_check.check_branch(root, "19.0", "19.0")["status"] == "failed"  # the command line: no manifest

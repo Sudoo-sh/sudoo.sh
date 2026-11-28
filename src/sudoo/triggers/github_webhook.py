@@ -86,6 +86,9 @@ class GitHubWebhook:
             return jsonify(ok=True, instances=[])  # a tag
         if payload.get("deleted"):
             return jsonify(ok=True, instances=[], branch_deleted=automation.branch_deleted(repository, branch))
+        from sudoo.products import watch  # late: products/ imports the instances package
+
+        watch.on_push(repository, branch)  # a product's repository: read and checked again, never applied
         sender = charged.sender_id(payload)  # GitHub's own statement of who pushed, not a name typed in a commit
         created = automation.branch_created(repository, branch, github_id=sender) if payload.get("created") else None
         updated = self.instances_following(repository, branch)

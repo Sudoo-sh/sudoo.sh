@@ -19,6 +19,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   submodules (`PRODUCTS_MODULE_WAY`, `PRODUCTS_MODULE_WAY_LOCKED`); a product can be limited to stages and branches.
   Adding or removing one on a branch rebuilds its instances after a backup ("Apply products"), and puts them back
   when a step fails.
+- **Selling options** of a product on sale (Partner plan): a price per term (monthly, yearly, 2 years, lifetime, any
+  of them), the update policy (customers stay on their version, or follow new ones) and options priced as a percent
+  of the base price or a fixed amount; shown on the product's Sales card and sent to the store.
+- **New commits in a product's repository** (a push, or polling) make the panel read and check it again and tell its
+  editors; branches keep their version and show "new version available" until someone applies it.
+- **Products defined by hand** are checked against what was entered (modules in the branch, versions, dependencies);
+  a missing manifest is only a warning.
 - **Product statuses**: draft, active and archived, and on the Partner plan the sales status (not for sale, on sale,
   paused), each change with who, when and why; the store is told of every sales change, and a product with running
   customer subscriptions is not archived (`PRODUCTS_ARCHIVE_NEEDS_NO_SUBSCRIPTIONS`). New permissions
@@ -31,7 +38,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Upgrade notes
 
-- **PyYAML** is now a dependency of the panel (it reads product manifests).
+- **PyYAML** (`>=6.0,<7`) is now a dependency of the panel: it reads product manifests, with `safe_load` only
+  ([Security](docs/SECURITY.md#6-checking-every-input)).
 
 ## [3.7.1] - 2026-11-28
 

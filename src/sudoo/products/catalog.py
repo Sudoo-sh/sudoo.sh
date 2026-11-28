@@ -135,6 +135,8 @@ def read(product: dict[str, Any], known: list[str]) -> dict[str, Any]:
 
     checks: dict[str, Any] = {}
     newest: dict[str, Any] | None = None
+    # a product defined by hand (no slug from a manifest): its branches are checked against what was entered
+    by_hand = None if product.get("slug") else {k: product.get(k) for k in ("modules", "path", "depends")}
     with _lock(product["id"]):
         for version in sorted(product.get("versions") or [], key=_version_key):
             branch = products.repository_branch(product, version)
@@ -145,8 +147,9 @@ def read(product: dict[str, Any], known: list[str]) -> dict[str, Any]:
                 checks[version] = {"status": "failed", "branch": branch, "commit": "", "at": round(time.time()),
                                    "checks": [{"id": "branch", "level": "error", "message": str(error)}]}  # fmt: skip
                 continue
-            result = manifest_check.check_branch(target, branch, version, known_products=known,
-                                                 slug=str(product.get("slug") or ""))  # fmt: skip
+            result = manifest_check.check_branch(
+                target, branch, version, known_products=known, slug=str(product.get("slug") or ""), described=by_hand
+            )
             checks[version] = {"status": result["status"], "checks": result["checks"], "branch": branch,
                                "commit": commit[:40], "at": round(time.time())}  # fmt: skip
             if result["manifest"] is not None and not manifest_check.validate(result["manifest"]):

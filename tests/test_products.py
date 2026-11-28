@@ -370,7 +370,7 @@ def test_a_new_instance_s_plan_has_its_branch_s_products(admin: Client) -> None:
     store.release_ports(plan["ports"])
     assert plan["products"] == [
         {"id": "crm-plus", "name": "CRM Plus", "way": "linked", "address": "https://github.com/Acme/crm-plus",
-         "branch": "stable-19", "path": "", "modules": ["crm_plus"]}
+         "branch": "stable-19", "path": "", "modules": ["crm_plus"], "commit": ""}
     ]  # fmt: skip
 
 
@@ -571,7 +571,12 @@ def _status(client: FlaskClient, headers: dict[str, str], body: dict[str, Any], 
     return client.put(f"/api/v1/products/crm-plus/{what}", json=body, headers=headers)
 
 
-PRICE = {"amount": 49, "currency": "USD", "term": "monthly"}
+PRICE = {
+    "currency": "USD",
+    "terms": {"monthly": 49, "lifetime": 990},
+    "update_policy": "follow",
+    "options": [{"id": "support", "name": "Priority support", "kind": "percent", "value": 20}],
+}
 
 
 def test_a_draft_is_seen_only_by_its_editors_and_never_added(admin: Client, developer: Client) -> None:
@@ -615,15 +620,15 @@ def test_sales_need_the_partner_plan_an_administrator_checks_and_a_price(
     client, headers = admin
     _create(admin)
     m_client, m_headers = maintainer
-    assert _status(m_client, m_headers, {"sales_status": "on_sale", "price": PRICE}, "sales").status_code == 403
+    assert _status(m_client, m_headers, {"sales_status": "on_sale", "pricing": PRICE}, "sales").status_code == 403
     no_price = _status(client, headers, {"sales_status": "on_sale"}, "sales")
     assert no_price.status_code == 409 and "not yet: 19.0" in no_price.get_json()["detail"]  # never checked
     products.refresh("crm-plus", "t")  # checks pass (the stand-in of the repository)
     assert _status(client, headers, {"sales_status": "on_sale"}, "sales").status_code == 400  # no price
-    on_sale = _status(client, headers, {"sales_status": "on_sale", "price": PRICE}, "sales")
+    on_sale = _status(client, headers, {"sales_status": "on_sale", "pricing": PRICE}, "sales")
     assert on_sale.status_code == 200, on_sale.get_json()
     data = on_sale.get_json()["data"]
-    assert data["sales_status"] == "on_sale" and data["price"] == {"amount": 49.0, "currency": "USD", "term": "monthly"}
+    assert data["sales_status"] == "on_sale" and data["pricing"]["terms"] == {"monthly": 49.0, "lifetime": 990.0}
     assert partner["published"] == [("crm-plus", "on_sale", "")]
     # on sale: never archived, never back to draft, never straight off the store
     assert "pause" in _status(client, headers, {"status": "archived", "reason": "Old one"}).get_json()["detail"]
@@ -647,7 +652,7 @@ def test_sales_need_the_store_and_the_plan(
     _create(admin)
     products.refresh("crm-plus", "t")
     partner["down"] = True
-    down = _status(client, headers, {"sales_status": "on_sale", "price": PRICE}, "sales")
+    down = _status(client, headers, {"sales_status": "on_sale", "pricing": PRICE}, "sales")
     assert (
         down.status_code == 503
         and (products.get("crm-plus") or {}).get("sales_status", "not_for_sale") == "not_for_sale"
@@ -657,7 +662,7 @@ def test_sales_need_the_store_and_the_plan(
     business = {**entitlements.current().values, "plan": "business"}
     monkeypatch.setattr(entitlements, "current", lambda: entitlements.Current(business, "hub", linked=True))
     partner["down"] = False
-    refused = _status(client, headers, {"sales_status": "on_sale", "price": PRICE}, "sales")
+    refused = _status(client, headers, {"sales_status": "on_sale", "pricing": PRICE}, "sales")
     assert refused.status_code == 403 and "Partner plan" in refused.get_json()["detail"]
 
 
@@ -670,7 +675,7 @@ def test_two_administrators_changing_the_status_at_once_get_one_change_each(
 
     _create(admin)
     products.refresh("crm-plus", "t")
-    product_status.change("crm-plus", "a", sales_status="on_sale", price=PRICE)
+    product_status.change("crm-plus", "a", sales_status="on_sale", pricing=PRICE)
     original = product_status._check_sales
     gate = threading.Event()
 
@@ -703,3 +708,110 @@ def test_two_administrators_changing_the_status_at_once_get_one_change_each(
         ("sales_status", "paused", "ada"),
         ("status", "archived", "omar"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("pricing", "message"),
+    [
+        ({**PRICE, "terms": {}}, "pricing.terms"),
+        ({**PRICE, "terms": {"weekly": 5}}, "pricing.terms"),
+        ({**PRICE, "terms": {"monthly": -1}}, "pricing.terms.monthly"),
+        ({**PRICE, "terms": {"monthly": 1.005}}, "two decimals"),
+        ({**PRICE, "currency": "usd"}, "pricing.currency"),
+        ({**PRICE, "update_policy": "sometimes"}, "update_policy"),
+        ({**PRICE, "options": [{"id": "x", "name": "X", "kind": "share", "value": 5}]}, "kind"),
+        ({**PRICE, "options": [{"id": "x", "name": "X", "kind": "percent", "value": 5000}]}, "percent"),
+        ({**PRICE, "options": [{"id": "x", "name": "X", "kind": "fixed", "value": 5}] * 2}, "there already"),
+    ],
+)
+def test_selling_options_are_checked(admin: Client, partner: dict[str, Any], pricing: Any, message: str) -> None:
+    client, headers = admin
+    _create(admin)
+    answer = client.put("/api/v1/products/crm-plus/pricing", json={"pricing": pricing}, headers=headers)
+    assert answer.status_code == 400 and message in answer.get_json()["detail"]
+
+
+def test_selling_options_on_sale_are_sent_to_the_store(admin: Client, partner: dict[str, Any]) -> None:
+    client, headers = admin
+    _create(admin)
+    set_before = client.put("/api/v1/products/crm-plus/pricing", json={"pricing": PRICE}, headers=headers)
+    assert set_before.status_code == 200 and partner["published"] == []  # not on sale: the store is not told
+    products.refresh("crm-plus", "t")
+    assert _status(client, headers, {"sales_status": "on_sale"}, "sales").status_code == 200
+    cheaper = {**PRICE, "terms": {"monthly": 39}, "update_policy": "current"}
+    changed = client.put("/api/v1/products/crm-plus/pricing", json={"pricing": cheaper}, headers=headers)
+    assert changed.status_code == 200 and changed.get_json()["data"]["pricing"]["update_policy"] == "current"
+    assert partner["published"][-1] == ("crm-plus", "on_sale", "selling options changed")
+    partner["down"] = True
+    down = client.put("/api/v1/products/crm-plus/pricing", json={"pricing": PRICE}, headers=headers)
+    assert down.status_code == 503 and (products.get("crm-plus") or {})["pricing"]["terms"] == {"monthly": 39.0}
+    assert any(e["event"] == "product selling options changed" for e in storage().logs(limit=10))
+
+
+# ---------------------------------------------------------------- new commits in a product's repository
+
+
+def test_a_push_reads_the_product_again_and_tells_its_editors(admin: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo import alerts
+    from sudoo.products import watch
+
+    _create(admin, versions=["19.0", "20.0"], branches={"20.0": "odoo-20"})
+    products.refresh("crm-plus", "t")
+    sent: list[Any] = []
+    monkeypatch.setattr(alerts, "send", lambda alert: sent.append(alert))
+    commits = {"19.0": "d" * 40}
+
+    def read(product: dict[str, Any], known: list[str]) -> dict[str, Any]:
+        return {"manifest": None, "read_at": 2, "checks": {v: {"status": "passed", "checks": [], "branch": v,
+                "commit": commits.get(v, "c" * 40), "at": 2} for v in product["versions"]}}  # fmt: skip
+
+    monkeypatch.setattr(catalog, "read", read)
+    threads: list[threading.Thread] = []
+    real_thread = threading.Thread
+
+    def recorded(*args: Any, **kwargs: Any) -> threading.Thread:
+        thread = real_thread(*args, **kwargs)
+        threads.append(thread)
+        return thread
+
+    monkeypatch.setattr(watch.threading, "Thread", recorded)
+    assert watch.on_push("ACME/crm-plus", "feature-x") == []  # no version reads that branch
+    assert watch.on_push("ACME/crm-plus", "19.0") == ["crm-plus"]
+    for thread in threads:
+        thread.join(10)
+    assert (products.get("crm-plus") or {})["checks"]["19.0"]["commit"] == "d" * 40
+    assert sent and "19.0: passed" in sent[0].text and sent[0].path == "/products/crm-plus"
+    assert any(e["event"] == "product read again" for e in storage().logs(limit=10))
+
+
+def test_polling_finds_moved_branches(admin: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo.products import watch
+    from sudoo.repos import github
+
+    _create(admin)
+    products.refresh("crm-plus", "t")
+    asked: list[str] = []
+    monkeypatch.setattr(watch, "_read_later", lambda product_id, why: asked.append(product_id))
+    monkeypatch.setattr(github, "heads", lambda address: ({"19.0": "c" * 40}, "19.0", None))
+    assert watch.poll() == []
+    monkeypatch.setattr(github, "heads", lambda address: ({"19.0": "e" * 40}, "19.0", None))
+    assert watch.poll() == ["crm-plus"] and asked == ["crm-plus"]
+
+
+def test_a_newer_version_is_shown_on_the_branch_and_never_applied_by_itself(admin: Client, started: list[Any]) -> None:
+    client, headers = admin
+    pid = _project()
+    _instance("pr-main", "development", "main", pid)
+    _create(admin)
+    products.refresh("crm-plus", "t")
+    products.set_branch_products(pid, "main", ["crm-plus"], "t")
+    STATE.update("pr-main", products=[products.plan_entry(products.get("crm-plus") or {}, "19.0")])
+    found = client.get(f"/api/v1/projects/{pid}/branches/main/products").get_json()["data"]["products"][0]
+    assert found["update_available"] is False
+    products.change("crm-plus", {}, "t")  # nothing; then a new commit is read:
+    storage().change(products.COLLECTION, "crm-plus", lambda p: {**(p or {}), "checks": {"19.0": {
+        "status": "passed", "commit": "f" * 40, "checks": []}}})  # fmt: skip
+    found = client.get(f"/api/v1/projects/{pid}/branches/main/products").get_json()["data"]["products"][0]
+    assert found["update_available"] is True and started == []
+    now, added, removed = apply.changes("pr-main")
+    assert [e["id"] for e in added] == ["crm-plus"]  # Apply again takes it

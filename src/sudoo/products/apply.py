@@ -235,7 +235,16 @@ def prepare_new(job: Job, name: str, entries: list[dict[str, Any]]) -> list[str]
 
 
 def _differs(entry: dict[str, Any], before: dict[str, Any]) -> bool:
-    return any(entry.get(key) != before.get(key) for key in COMPARED)
+    """Another branch, way or folder; for a linked product also a newer commit read since (a submodule's commit is
+    the project's repository's business: its own updates move it)."""
+    newer = entry.get("way") == "linked" and bool(entry.get("commit")) and entry.get("commit") != before.get("commit")
+    return newer or any(entry.get(key) != before.get(key) for key in COMPARED)
+
+
+def update_available(name: str, product_id: str, commit: str) -> bool:
+    """Whether the instance has an older commit of a linked product than the one read last."""
+    found = next((e for e in applied(name) if e["id"] == product_id), None)
+    return bool(found and commit and found.get("way") == "linked" and found.get("commit") != commit)
 
 
 def changes(name: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:

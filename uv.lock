@@ -1760,7 +1760,7 @@ requires-dist = [
     { name = "gunicorn", specifier = ">=23.0" },
     { name = "markdown", specifier = ">=3.7" },
     { name = "pydantic-settings", specifier = ">=2.6" },
-    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "pyyaml", specifier = ">=6.0,<7" },
     { name = "regex", specifier = ">=2024.11.6" },
     { name = "sudoo-plugin-sdk", git = "https://github.com/Sudoo-sh/sudoo-plugin-sdk?rev=1dd89da15b8f4c5551a8c60fda63b8bef52b59ee" },
 ]

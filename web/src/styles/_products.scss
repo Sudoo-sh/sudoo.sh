@@ -749,3 +749,141 @@
   margin: 0;
   min-width: 0;
 }
+
+// ---------------------------------------------------------------- pickers (components/app/pickers.tsx)
+.picker {
+  position: relative;
+  min-width: 0;
+}
+.picker-list {
+  position: absolute;
+  z-index: 40;
+  inset-inline: 0;
+  top: calc(100% + 4px);
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+  padding: var(--s1);
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-float);
+  > li {
+    padding: 6px var(--s2);
+    border-radius: var(--radius-tag);
+    font-size: var(--text-13);
+    cursor: pointer;
+    &[aria-selected="true"],
+    &:hover {
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+    }
+  }
+}
+.chips-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 3px 6px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  cursor: text;
+  &:focus-within {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px var(--brand-ring);
+  }
+  &[data-invalid] {
+    border-color: var(--negative);
+  }
+  &[data-disabled] {
+    opacity: 0.6;
+    cursor: default;
+  }
+  > input {
+    flex: 1;
+    min-width: 120px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--text-13);
+    padding: 4px 2px;
+  }
+}
+.chips {
+  display: contents;
+  list-style: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-size: var(--text-12);
+  button {
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    &:hover,
+    &:focus-visible {
+      background: color-mix(in oklab, var(--brand) 18%, transparent);
+    }
+  }
+}
+[dir="rtl"] .chip {
+  padding: 2px 8px 2px 4px;
+}
+
+// ---------------------------------------------------------------- selling options
+.pricing-terms,
+.pricing-options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pricing-terms > li {
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--hairline);
+}
+.pricing-term-field {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s2);
+}
+.pricing-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) auto minmax(80px, 0.6fr) auto;
+  gap: var(--s2);
+  align-items: center;
+}
+@media (max-width: 640px) {
+  .pricing-option {
+    grid-template-columns: minmax(0, 1fr) auto;
+    > :nth-child(2),
+    > :nth-child(3) {
+      grid-column: 1 / -1;
+    }
+    > :nth-child(4) {
+      grid-row: 1;
+      grid-column: 2;
+    }
+  }
+}

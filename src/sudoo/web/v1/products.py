@@ -192,7 +192,7 @@ def change_status(product_id: str) -> Response:
 @blueprint.put("/products/<product_id>/sales")
 @require("products.sell")
 def change_sales(product_id: str) -> Response:
-    """{"sales_status": "not_for_sale" | "on_sale" | "paused", "reason"? (needed to pause), "price"?, "revision"?}"""
+    """{"sales_status": "not_for_sale" | "on_sale" | "paused", "reason"? (needed to pause), "pricing"?, "revision"?}"""
     _enabled()
     _product(product_id)
     data = check.body()
@@ -202,7 +202,7 @@ def change_sales(product_id: str) -> Response:
 def _status_change(product_id: str, data: Mapping[str, Any], **wanted: Any) -> Response:
     try:
         product, entry = product_status.change(product_id, g.user["name"], reason=data.get("reason"),
-                                               price=data.get("price"), revision=data.get("revision"),
+                                               pricing=data.get("pricing"), revision=data.get("revision"),
                                                **wanted)  # fmt: skip
     except product_status.StatusError as error:
         what = "sales status" if "sales_status" in wanted else "status"
@@ -211,6 +211,25 @@ def _status_change(product_id: str, data: Mapping[str, Any], **wanted: Any) -> R
     field = "sales status" if entry["field"] == "sales_status" else "status"
     reason = f" ({entry['reason']})" if entry["reason"] else ""
     log(f"product {field} changed", detail=f"{product_id}: {entry['from']} -> {entry['to']}{reason}"[:300])
+    return ok(product_resource(product, detail=True), meta=_meta())
+
+
+@blueprint.put("/products/<product_id>/pricing")
+@require("products.sell")
+def change_pricing(product_id: str) -> Response:
+    """The selling options: {"pricing": {"currency", "terms", "update_policy", "options"}, "revision"?}."""
+    _enabled()
+    _product(product_id)
+    data = check.body()
+    try:
+        product, _ = product_status.set_pricing(product_id, g.user["name"], data.get("pricing"), data.get("revision"))
+    except product_status.StatusError as error:
+        log("product selling options not changed", ok=False, detail=f"{product_id}: {error}"[:300])
+        abort(error.status, str(error))
+    pricing = product["pricing"]
+    terms = ", ".join(f"{t} {v}" for t, v in pricing["terms"].items())
+    log("product selling options changed", detail=f"{product_id}: {pricing['currency']} {terms}, "
+        f"{pricing['update_policy']}, {len(pricing['options'])} option(s)"[:300])  # fmt: skip
     return ok(product_resource(product, detail=True), meta=_meta())
 
 
@@ -283,6 +302,11 @@ def branch_products_resource(project: Mapping[str, Any], branch: str) -> dict[st
                 **product_resource(product),  # its status too: an archived product stays, shown as archived
                 "repository_branch": products.repository_branch(product, version),
                 "instances": {name: product_id in ids for name, ids in instances.items()},
+                # a newer version was read from its repository: "Apply again" takes it (never by itself)
+                "update_available": any(
+                    products_apply.update_available(name, product_id, products.plan_entry(product, version)["commit"])
+                    for name in instances
+                ),
             }
         )
     available = [

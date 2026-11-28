@@ -3,8 +3,9 @@
 contract, documented in docs/PANEL_API.md ("Products and the store"):
 
     PUT /api/v1/store/products/<id>/sales-status
-        {"product": <id>, "sales_status": "on_sale" | "paused" | "not_for_sale", "reason", "price": {"amount",
-         "currency", "term"} | null, "name", "name_ar", "summary", "summary_ar", "versions", "checks": {version:
+        {"product": <id>, "sales_status": "on_sale" | "paused" | "not_for_sale", "reason", "pricing": {"currency",
+         "terms": {"monthly" | "yearly" | "two_years" | "lifetime": price}, "update_policy": "current" | "follow",
+         "options": [{"id", "name", "kind": "percent" | "fixed", "value"}]} | null, "name", "name_ar", "summary", "summary_ar", "versions", "checks": {version:
          status}, "repository", "changed_at"}
         the hub answers 200 once it has recorded the status; any other answer leaves the panel's status unchanged
     GET /api/v1/store/products/<id>/subscriptions
@@ -47,7 +48,7 @@ def publish(product: Mapping[str, Any], sales_status: str, reason: str) -> None:
             "product": product["id"],
             "sales_status": sales_status,
             "reason": reason,
-            "price": product.get("price"),
+            "pricing": product.get("pricing"),
             "name": product.get("name"),
             "name_ar": product.get("name_ar") or "",
             "summary": product.get("description") or "",

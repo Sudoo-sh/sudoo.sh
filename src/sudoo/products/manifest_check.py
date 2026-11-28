@@ -236,12 +236,29 @@ def check_branch(
     version: str = "",
     known_products: Iterable[str] | None = None,
     slug: str = "",
+    described: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Check the checked-out branch at `root`: the manifest (and that it names this `branch` for `version`, when
     given), the images, the modules, the changelog and starter data files, and the dependencies (other products
-    among `known_products`, when given; Odoo apps against the modules' own manifests)."""
+    among `known_products`, when given; Odoo apps against the modules' own manifests).
+
+    `described`: what someone entered for a product defined by hand ({"modules", "path", "depends"}). A branch
+    without a manifest is then only a warning, and the same checks run on what was entered (the command line has no
+    such product: there a missing manifest fails)."""
     checks: list[Check] = []
     file = root / MANIFEST
+    if not file.is_file() and described is not None:
+        checks.append(_check("manifest", "warning", f"The branch has no {MANIFEST}; the product was defined by hand, "
+                             "so what was entered is checked instead."))  # fmt: skip
+        entered = {
+            "schema": 1,
+            "slug": slug,
+            "modules": list(described.get("modules") or []),
+            "path": described.get("path") or "",
+            "versions": {version: branch} if version else {},
+            "depends": dict(described.get("depends") or {}),
+        }
+        return _result(checks + _branch_checks(root, entered, branch, version, known_products), None)
     if not file.is_file():
         checks.append(_check("manifest", "error", f"The branch has no {MANIFEST} at its top level."))
         return _result(checks, None)
@@ -259,6 +276,16 @@ def check_branch(
     if slug and manifest["slug"] != slug:
         checks.append(_check("slug", "error", f"The manifest's slug is {manifest['slug']}, the product's is {slug}."))
 
+    checks += _branch_checks(root, manifest, branch, version, known_products, images=True)
+    return _result(checks, manifest)
+
+
+def _branch_checks(
+    root: Path, manifest: dict[str, Any], branch: str, version: str, known_products: Iterable[str] | None,
+    images: bool = False,
+) -> list[Check]:  # fmt: skip
+    """The checks of a branch against a manifest that follows the format (or what was entered by hand)."""
+    checks: list[Check] = []
     versions: dict[str, str] = manifest["versions"]
     if version:
         if version not in versions:
@@ -271,13 +298,13 @@ def check_branch(
     elif branch and branch not in versions.values():
         checks.append(_check("versions", "warning", f"No Odoo version of the manifest names branch {branch}."))
 
-    if manifest.get("logo"):
+    if images and manifest.get("logo"):
         _image(root, manifest["logo"], "logo", ("png", "svg"), checks, (LOGO_MIN, LOGO_MIN), square=True)
-    else:
+    elif images:
         checks.append(_check("logo", "warning", "The manifest names no logo."))
-    if manifest.get("banner"):
+    if images and manifest.get("banner"):
         _image(root, manifest["banner"], "banner", ("png", "jpeg", "webp"), checks, BANNER_MIN)
-    else:
+    elif images:
         checks.append(_check("banner", "warning", "The manifest names no banner."))
     for index, path in enumerate(manifest.get("screenshots") or []):
         _image(root, path, f"screenshot {index + 1}", ("png", "jpeg", "webp"), checks)
@@ -334,7 +361,7 @@ def check_branch(
         if target is None or not target.is_file():
             checks.append(_check(what.split()[0] if what == "changelog" else "starter_data", "error",
                                  f"The {what} file {path} is not in the branch."))  # fmt: skip
-    return _result(checks, manifest)
+    return checks
 
 
 def standard_apps(version: str) -> frozenset[str] | None:

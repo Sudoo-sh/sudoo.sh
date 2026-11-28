@@ -104,6 +104,11 @@ export function BranchProducts({
                       <span className="small row-wrap">
                         <bdi>{product.name}</bdi>
                         {product.status === "archived" && <Tag>{st.lifecycle.archived}</Tag>}
+                        {product.update_available && (
+                          <span title={st.newVersionHint}>
+                            <Tag tone="accent">{st.newVersion}</Tag>
+                          </span>
+                        )}
                       </span>
                       <span className="xsmall faint row-wrap">
                         <span className="mono">{t.branchOf(product.repository_branch)}</span>

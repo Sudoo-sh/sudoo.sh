@@ -32,6 +32,7 @@ import {
   useProduct,
   useProducts,
   type CheckStatus,
+  type Pricing,
   type Product,
   type ProductChange,
   type ProductsMeta,
@@ -43,6 +44,7 @@ import { STAGE_LABEL, StageTag } from "@/components/StageTag";
 import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Tag } from "@/components/app/basics";
 import { useConfirm } from "@/components/app/confirm";
 import { Modal, useToast } from "@/components/app/overlay";
+import { ChipsInput, SearchSelect } from "@/components/app/pickers";
 import { SelectBox } from "@/components/app/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -53,6 +55,7 @@ import words from "@/i18n/products";
 import { ago } from "@/lib/format";
 import { initials } from "@/lib/initials";
 import { branchFor, changeOf, draftOf, LOGO_MAX, type ProductDraft } from "@/lib/products";
+import { currencies } from "@/lib/world";
 import { PRODUCT_TOUR, PRODUCTS_TOUR } from "@/lib/tour";
 
 const STAGES: Stage[] = ["production", "staging", "development"];
@@ -506,7 +509,8 @@ export function ProductPage() {
               <p className="xsmall faint">{product.read_at ? t.readAt(ago(product.read_at)) : t.neverRead}</p>
             </div>
           </section>
-          <StatusCard product={product} meta={meta} />
+          <StatusCard product={product} />
+          <SalesCard product={product} meta={meta} />
           <section className="card" aria-labelledby="product-facts">
             <div className="card-body stack-sm product-facts">
               <h2 id="product-facts" className="sr-only">
@@ -869,21 +873,50 @@ function AddToBranchDialog({ product, onClose }: { product: Product; onClose: ()
   );
 }
 
-// ---------------------------------------------------------------- its statuses
+// ---------------------------------------------------------------- its statuses and its sales
 
 type StatusAction = {
   label: string;
   body: { status?: string; sales_status?: string };
   reason?: boolean;
-  price?: boolean;
   danger?: boolean;
 };
 
-function StatusCard({ product, meta }: { product: Product; meta: ProductsMeta }) {
+function History({ product }: { product: Product }) {
+  const st = useT(words).status;
+  if (!product.history.length) return null;
+  const word = (field: string, value: string) =>
+    field === "status" ? (st.lifecycle[value] ?? value) : field === "sales_status" ? (st.sales[value] ?? value) : "";
+  return (
+    <details className="product-history">
+      <summary className="xsmall">{st.history}</summary>
+      <ol className="xsmall">
+        {[...product.history].reverse().map((h, i) => (
+          <li key={i}>
+            <span>
+              {h.field === "pricing" ? st.pricingChanged : st.historyEntry(word(h.field, h.from), word(h.field, h.to))}
+            </span>{" "}
+            <span className="faint">
+              <bdi>{h.by}</bdi> · {ago(h.at * 1000)}
+            </span>
+            {h.reason && h.field !== "pricing" && (
+              <span className="faint">
+                {" "}
+                · <bdi>{h.reason}</bdi>
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+function StatusCard({ product }: { product: Product }) {
   const st = useT(words).status;
   const can = useCan();
   const [acting, setActing] = useState<StatusAction | null>(null);
-  const lifecycleActions: StatusAction[] = can("products.manage")
+  const actions: StatusAction[] = can("products.manage")
     ? [
         ...(product.status !== "active" ? [{ label: st.makeActive, body: { status: "active" } }] : []),
         ...(product.status !== "draft" ? [{ label: st.backToDraft, body: { status: "draft" } }] : []),
@@ -892,49 +925,82 @@ function StatusCard({ product, meta }: { product: Product; meta: ProductsMeta })
           : []),
       ]
     : [];
-  const salesActions: StatusAction[] =
-    meta.may_sell && product.status === "active"
-      ? product.sales_status === "on_sale"
-        ? [{ label: st.pause, body: { sales_status: "paused" }, reason: true, danger: true }]
-        : product.sales_status === "paused"
-          ? [
-              { label: st.resume, body: { sales_status: "on_sale" }, price: true },
-              { label: st.stop, body: { sales_status: "not_for_sale" } },
-            ]
-          : [{ label: st.putOnSale, body: { sales_status: "on_sale" }, price: true }]
-      : [];
   return (
     <section className="card" aria-labelledby="product-status" data-tour="product-status">
       <div className="card-head">
         <h2 id="product-status" className="spacer">
           {st.title}
         </h2>
-        <StatusTags product={product} />
+        <Tag tone={product.status === "draft" ? "accent" : undefined}>{st.lifecycle[product.status]}</Tag>
       </div>
       <div className="card-body stack-sm">
         <p className="xsmall muted">{st.lifecycleHints[product.status]}</p>
-        {lifecycleActions.length > 0 && (
+        {actions.length > 0 && (
           <div className="row-wrap">
-            {lifecycleActions.map((action) => (
+            {actions.map((action) => (
               <Button key={action.label} size="sm" onClick={() => setActing(action)}>
                 {action.label}
               </Button>
             ))}
           </div>
         )}
-        <h3 className="xsmall faint">{st.salesTitle}</h3>
-        <p className="xsmall muted">
+        <History product={product} />
+      </div>
+      {acting && <StatusDialog product={product} action={acting} onClose={() => setActing(null)} />}
+    </section>
+  );
+}
+
+function SalesCard({ product, meta }: { product: Product; meta: ProductsMeta }) {
+  const st = useT(words).status;
+  const can = useCan();
+  const [acting, setActing] = useState<StatusAction | null>(null);
+  const [pricing, setPricing] = useState(false);
+  const priced = !!product.pricing;
+  const actions: StatusAction[] =
+    meta.may_sell && product.status === "active"
+      ? product.sales_status === "on_sale"
+        ? [{ label: st.pause, body: { sales_status: "paused" }, reason: true, danger: true }]
+        : product.sales_status === "paused"
+          ? [
+              { label: st.resume, body: { sales_status: "on_sale" } },
+              { label: st.stop, body: { sales_status: "not_for_sale" } },
+            ]
+          : [{ label: st.putOnSale, body: { sales_status: "on_sale" } }]
+      : [];
+  if (!can("products.sell") && product.sales_status === "not_for_sale" && !priced) return null;
+  return (
+    <section className="card" aria-labelledby="product-sales" data-tour="product-sales">
+      <div className="card-head">
+        <h2 id="product-sales" className="spacer">
+          {st.salesTitle}
+        </h2>
+        <Tag
+          tone={
+            product.sales_status === "on_sale" ? "positive" : product.sales_status === "paused" ? "caution" : undefined
+          }
+        >
           {st.sales[product.sales_status]}
-          {product.price &&
-            ` · ${product.price.amount} ${product.price.currency} · ${st.terms[product.price.term] ?? product.price.term}`}
-        </p>
-        {salesActions.length > 0 ? (
+        </Tag>
+      </div>
+      <div className="card-body stack-sm">
+        <p className="xsmall muted">{st.salesHints[product.sales_status]}</p>
+        {product.pricing ? (
+          <PricingSummary pricing={product.pricing} />
+        ) : (
+          <p className="xsmall faint">{st.noPricing}</p>
+        )}
+        {meta.may_sell ? (
           <div className="row-wrap">
-            {salesActions.map((action) => (
+            <Button size="sm" onClick={() => setPricing(true)}>
+              {st.editPricing}
+            </Button>
+            {actions.map((action) => (
               <Button
                 key={action.label}
                 size="sm"
-                variant={action.price ? "primary" : "default"}
+                variant={action.body.sales_status === "on_sale" ? "primary" : "default"}
+                disabled={action.body.sales_status === "on_sale" && !priced}
                 onClick={() => setActing(action)}
               >
                 {action.label}
@@ -942,39 +1008,204 @@ function StatusCard({ product, meta }: { product: Product; meta: ProductsMeta })
             ))}
           </div>
         ) : (
-          !meta.may_sell && can("products.sell") && <p className="xsmall faint">{st.salesOnlyPartner}</p>
-        )}
-        {product.history.length > 0 && (
-          <details className="product-history">
-            <summary className="xsmall">{st.history}</summary>
-            <ol className="xsmall">
-              {[...product.history].reverse().map((h, i) => (
-                <li key={i}>
-                  <span>
-                    {st.historyEntry(
-                      (h.field === "status" ? st.lifecycle : st.sales)[h.from] ?? h.from,
-                      (h.field === "status" ? st.lifecycle : st.sales)[h.to] ?? h.to,
-                    )}
-                  </span>{" "}
-                  <span className="faint">
-                    <bdi>{h.by}</bdi> · {ago(h.at * 1000)}
-                  </span>
-                  {h.reason && (
-                    <span className="faint">
-                      {" "}
-                      · <bdi>{h.reason}</bdi>
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </details>
+          can("products.sell") && <p className="xsmall faint">{st.salesOnlyPartner}</p>
         )}
       </div>
       {acting && <StatusDialog product={product} action={acting} onClose={() => setActing(null)} />}
+      {pricing && <PricingDialog product={product} onClose={() => setPricing(false)} />}
     </section>
   );
 }
+
+function money(amount: number, currency: string, locale: string) {
+  try {
+    return new Intl.NumberFormat(locale === "ar" ? "ar-u-nu-latn" : "en", { style: "currency", currency }).format(
+      amount,
+    );
+  } catch {
+    return `${amount} ${currency}`;
+  }
+}
+
+function PricingSummary({ pricing }: { pricing: Pricing }) {
+  const st = useT(words).status;
+  const locale = useLocale();
+  return (
+    <div className="stack-xs pricing-summary">
+      <ul className="pricing-terms">
+        {TERMS.filter((term) => pricing.terms[term] !== undefined).map((term) => (
+          <li key={term} className="row">
+            <span className="small spacer">{st.terms[term]}</span>
+            <span className="small tabular">{money(pricing.terms[term]!, pricing.currency, locale)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="xsmall muted">{st.policies[pricing.update_policy]}</p>
+      {pricing.options.length > 0 && (
+        <ul className="pricing-options xsmall">
+          {pricing.options.map((option) => (
+            <li key={option.id} className="row">
+              <bdi className="spacer">{option.name}</bdi>
+              <span className="tabular">
+                {option.kind === "percent"
+                  ? st.percentOfBase(option.value)
+                  : money(option.value, pricing.currency, locale)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const TERMS = ["monthly", "yearly", "two_years", "lifetime"] as const;
+
+type OptionDraft = { id: string; name: string; kind: "percent" | "fixed"; value: string };
+
+function PricingDialog({ product, onClose }: { product: Product; onClose: () => void }) {
+  const st = useT(words).status;
+  const c = useT(common).common;
+  const locale = useLocale();
+  const toast = useToast();
+  const client = useQueryClient();
+  const currencyChoices = useMemo(() => currencies(locale), [locale]);
+  const start = product.pricing;
+  const [currency, setCurrency] = useState(start?.currency ?? "USD");
+  const [terms, setTerms] = useState<Record<string, string>>(
+    Object.fromEntries(Object.entries(start?.terms ?? {}).map(([k, v]) => [k, String(v)])),
+  );
+  const [policy, setPolicy] = useState<"current" | "follow">(start?.update_policy ?? "follow");
+  const [options, setOptions] = useState<OptionDraft[]>(
+    (start?.options ?? []).map((o) => ({ ...o, value: String(o.value) })),
+  );
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const chosen = Object.entries(terms).filter(([, v]) => v.trim() !== "");
+  const save = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await api.put(`/products/${encodeURIComponent(product.id)}/pricing`, {
+        pricing: {
+          currency,
+          terms: Object.fromEntries(chosen.map(([k, v]) => [k, Number(v)])),
+          update_policy: policy,
+          options: options.map((o) => ({ ...o, id: o.id || slugOf(o.name), value: Number(o.value) })),
+        },
+        revision: product.revision,
+      });
+      toast("success", st.pricingSaved);
+      await client.invalidateQueries({ queryKey: catalogKeys.products });
+      onClose();
+    } catch (failure) {
+      setProblem(errorText(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      wide
+      title={st.pricingTitle}
+      description={st.pricingText}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>{c.cancel}</Button>
+          <Button variant="primary" loading={busy} disabled={!chosen.length} onClick={() => void save()}>
+            {c.save}
+          </Button>
+        </>
+      }
+    >
+      <div className="stack">
+        {problem && <Callout tone="danger">{problem}</Callout>}
+        <Field label={st.currency}>
+          <SearchSelect value={currency} options={currencyChoices} onChange={setCurrency} />
+        </Field>
+        <Field label={st.termsTitle} hint={st.termsHint}>
+          <div className="grid-2">
+            {TERMS.map((term) => (
+              <label key={term} className="pricing-term-field">
+                <span className="small">{st.terms[term]}</span>
+                <Input
+                  dir="ltr"
+                  inputMode="decimal"
+                  aria-label={st.terms[term]}
+                  placeholder="—"
+                  value={terms[term] ?? ""}
+                  onChange={(e) => setTerms({ ...terms, [term]: e.target.value })}
+                />
+              </label>
+            ))}
+          </div>
+        </Field>
+        <Field label={st.policyTitle}>
+          <Segmented
+            value={policy}
+            onChange={setPolicy}
+            options={(["follow", "current"] as const).map((value) => ({ value, label: st.policies[value]! }))}
+          />
+        </Field>
+        <section className="stack-sm">
+          <div className="row">
+            <h3 className="small spacer">{st.optionsTitle}</h3>
+            <Button
+              size="sm"
+              icon={<Plus />}
+              onClick={() => setOptions([...options, { id: "", name: "", kind: "percent", value: "" }])}
+            >
+              {st.addOption}
+            </Button>
+          </div>
+          {options.length === 0 && <p className="xsmall faint">{st.noOptions}</p>}
+          {options.map((option, index) => (
+            <div key={index} className="pricing-option">
+              <Input
+                dir="auto"
+                aria-label={st.optionName}
+                placeholder={st.optionName}
+                value={option.name}
+                onChange={(e) => setOptions(options.map((o, i) => (i === index ? { ...o, name: e.target.value } : o)))}
+              />
+              <Segmented
+                value={option.kind}
+                onChange={(kind) => setOptions(options.map((o, i) => (i === index ? { ...o, kind } : o)))}
+                options={[
+                  { value: "percent", label: st.percent },
+                  { value: "fixed", label: st.fixed },
+                ]}
+              />
+              <Input
+                dir="ltr"
+                inputMode="decimal"
+                aria-label={st.optionValue}
+                placeholder={option.kind === "percent" ? "20" : "10"}
+                value={option.value}
+                onChange={(e) => setOptions(options.map((o, i) => (i === index ? { ...o, value: e.target.value } : o)))}
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Trash2 />}
+                aria-label={st.removeOption}
+                onClick={() => setOptions(options.filter((_, i) => i !== index))}
+              />
+            </div>
+          ))}
+        </section>
+      </div>
+    </Modal>
+  );
+}
+
+const slugOf = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40) || `option-${Math.random().toString(36).slice(2, 8)}`;
 
 function StatusDialog({ product, action, onClose }: { product: Product; action: StatusAction; onClose: () => void }) {
   const st = useT(words).status;
@@ -982,9 +1213,6 @@ function StatusDialog({ product, action, onClose }: { product: Product; action: 
   const toast = useToast();
   const client = useQueryClient();
   const [reason, setReason] = useState("");
-  const [amount, setAmount] = useState(String(product.price?.amount ?? ""));
-  const [currency, setCurrency] = useState(product.price?.currency ?? "USD");
-  const [term, setTerm] = useState<string>(product.price?.term ?? "monthly");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const sales = "sales_status" in action.body;
@@ -995,7 +1223,6 @@ function StatusDialog({ product, action, onClose }: { product: Product; action: 
       await api.put(`/products/${encodeURIComponent(product.id)}/${sales ? "sales" : "status"}`, {
         ...action.body,
         ...(reason.trim() ? { reason: reason.trim() } : {}),
-        ...(action.price ? { price: { amount: Number(amount), currency: currency.trim().toUpperCase(), term } } : {}),
         revision: product.revision,
       });
       toast("success", st.changed);
@@ -1019,7 +1246,7 @@ function StatusDialog({ product, action, onClose }: { product: Product; action: 
           <Button
             variant={action.danger ? "danger" : "primary"}
             loading={busy}
-            disabled={(action.reason && reason.trim().length < 5) || (action.price && !(Number(amount) > 0))}
+            disabled={action.reason && reason.trim().length < 5}
             onClick={() => void send()}
           >
             {action.label}
@@ -1029,25 +1256,6 @@ function StatusDialog({ product, action, onClose }: { product: Product; action: 
     >
       <div className="stack">
         {problem && <Callout tone="danger">{problem}</Callout>}
-        {action.price && (
-          <div className="grid-3">
-            <Field label={st.amount}>
-              <Input dir="ltr" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            </Field>
-            <Field label={st.currency}>
-              <Input dir="ltr" maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value)} />
-            </Field>
-            <Field label={st.term}>
-              <SelectBox value={term} onValueChange={setTerm}>
-                {Object.entries(st.terms).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </SelectBox>
-            </Field>
-          </div>
-        )}
         <Field label={st.reason} hint={action.reason ? st.reasonNeeded : st.reasonHint}>
           <Textarea dir="auto" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
@@ -1210,11 +1418,14 @@ function ProductDialog({
         </Field>
         <div className="grid-2">
           <Field label={f.modules} hint={f.modulesHint}>
-            <Input
-              dir="ltr"
-              value={draft.modules}
-              placeholder="crm_plus, crm_plus_reports"
-              onChange={(e) => set({ modules: e.target.value })}
+            <ChipsInput
+              label={f.modules}
+              mono
+              values={draft.modules}
+              valid={(name) => /^[a-z0-9][a-z0-9_]{0,63}$/.test(name)}
+              placeholder="crm_plus"
+              disabled={readOnly}
+              onChange={(modules) => set({ modules })}
             />
           </Field>
           <Field label={f.path} hint={f.pathHint}>
@@ -1287,12 +1498,14 @@ function ProductDialog({
             </div>
           </Field>
           <Field label={f.scopeBranches} hint={f.scopeBranchesHint}>
-            <Textarea
-              dir="ltr"
-              rows={2}
-              value={draft.patterns}
-              placeholder={"main\nrelease/*"}
-              onChange={(e) => set({ patterns: e.target.value })}
+            <ChipsInput
+              label={f.scopeBranches}
+              mono
+              values={draft.patterns}
+              valid={(pattern) => /^[A-Za-z0-9_*][A-Za-z0-9._/*-]{0,99}$/.test(pattern) && !pattern.includes("..")}
+              placeholder="release/*"
+              disabled={readOnly}
+              onChange={(patterns) => set({ patterns })}
             />
           </Field>
         </section>

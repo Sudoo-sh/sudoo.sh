@@ -150,6 +150,9 @@ def plan_entry(product: Mapping[str, Any], version: str) -> dict[str, Any]:
         "branch": repository_branch(product, version),
         "path": product.get("path") or "",
         "modules": list(product.get("modules") or []),
+        # the commit its version was last read and checked at: an instance that has an older one shows "new version
+        # available" on its branch (applying stays a person's action)
+        "commit": str((check_of(product, version) or {}).get("commit") or ""),
     }
 
 
@@ -628,7 +631,7 @@ def resource_fields(product: Mapping[str, Any]) -> dict[str, Any]:
         "checked": _overall(checks),
         "status": status.lifecycle(product),
         "sales_status": status.sales(product),
-        "price": product.get("price"),
+        "pricing": product.get("pricing"),
         "history": list(product.get("history") or [])[-20:],
         "read_at": product.get("read_at"),
         "revision": int(product.get("revision") or 0),

@@ -9,8 +9,9 @@ Lifecycle ("status"; products.manage changes it)
 Sales ("sales_status"; only an active product of a panel on the Partner plan, with a valid hub lease; products.sell,
 which only administrators have)
     not_for_sale  the default
-    on_sale       published to the store: needs every version checked (passed, or passed with warnings) and a price;
-                  the product shows a "For sale" badge
+    on_sale       published to the store: needs every version checked (passed, or passed with warnings) and its
+                  selling options (set_pricing: a price per term, the update policy, priced options); the product
+                  shows a "For sale" badge
     paused        no new sales or trials; existing customers keep what they have and keep receiving updates per their
                   terms
 
@@ -47,6 +48,8 @@ from sudoo.storage import Document, storage
 LIFECYCLE = ("draft", "active", "archived")
 SALES = ("not_for_sale", "on_sale", "paused")
 TERMS = ("monthly", "yearly", "two_years", "lifetime")
+UPDATE_POLICIES = ("current", "follow")
+OPTIONS_MAX = 20
 REASON_MAX = 300
 HISTORY_KEPT = 100
 
@@ -81,21 +84,53 @@ def _reason(value: Any, needed: bool, what: str) -> str:
     return reason
 
 
-def clean_price(raw: Any) -> dict[str, Any]:
-    """A price: {"amount" (more than 0, at most 2 decimals), "currency" (ISO code), "term"}. Raises StatusError."""
-    if not isinstance(raw, dict) or set(raw) - {"amount", "currency", "term"}:
-        raise StatusError('price: {"amount", "currency", "term"}.', 400)
-    amount = raw.get("amount")
-    if isinstance(amount, bool) or not isinstance(amount, int | float) or not 0 < amount <= 10**7:
-        raise StatusError("price.amount: a number above 0.", 400)
-    if round(float(amount), 2) != float(amount):
-        raise StatusError("price.amount: at most two decimals.", 400)
+def clean_pricing(raw: Any) -> dict[str, Any]:
+    """Selling options: {"currency" (ISO code), "terms": {term: price} for any of monthly, yearly, two_years and
+    lifetime (one at least, each its own price), "update_policy": "current" (customers stay on the version they
+    bought) or "follow" (they follow new versions), "options": [{"id", "name", "kind": "percent" (of the term's price)
+    or "fixed", "value"}]}. Raises StatusError."""
+    if not isinstance(raw, dict) or set(raw) - {"currency", "terms", "update_policy", "options"}:
+        raise StatusError('pricing: {"currency", "terms", "update_policy", "options"}.', 400)
     currency = raw.get("currency")
     if not isinstance(currency, str) or not re.fullmatch(r"[A-Z]{3}", currency):
-        raise StatusError("price.currency: a three-letter code such as USD.", 400)
-    if raw.get("term") not in TERMS:
-        raise StatusError(f"price.term: {', '.join(TERMS)}.", 400)
-    return {"amount": float(amount), "currency": currency, "term": raw["term"]}
+        raise StatusError("pricing.currency: a three-letter code such as USD.", 400)
+    terms = raw.get("terms")
+    if not isinstance(terms, dict) or not terms or set(terms) - set(TERMS):
+        raise StatusError(f"pricing.terms: a price for one or more of {', '.join(TERMS)}.", 400)
+    prices = {term: _amount(terms[term], f"pricing.terms.{term}") for term in TERMS if term in terms}
+    policy = raw.get("update_policy", "follow")
+    if policy not in UPDATE_POLICIES:
+        raise StatusError(f"pricing.update_policy: {' or '.join(UPDATE_POLICIES)}.", 400)
+    options = raw.get("options") or []
+    if not isinstance(options, list) or len(options) > OPTIONS_MAX:
+        raise StatusError(f"pricing.options: at most {OPTIONS_MAX}.", 400)
+    cleaned: list[dict[str, Any]] = []
+    for index, option in enumerate(options):
+        where = f"pricing.options[{index + 1}]"
+        if not isinstance(option, dict) or set(option) - {"id", "name", "kind", "value"}:
+            raise StatusError(f'{where}: {{"id", "name", "kind", "value"}}.', 400)
+        option_id, name = option.get("id"), option.get("name")
+        if not isinstance(option_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", option_id):
+            raise StatusError(f"{where}.id: lower-case letters, digits and hyphens.", 400)
+        if option_id in {o["id"] for o in cleaned}:
+            raise StatusError(f"{where}.id: {option_id} is there already.", 400)
+        if not isinstance(name, str) or not 0 < len(name.strip()) <= 60:
+            raise StatusError(f"{where}.name: text of at most 60 characters.", 400)
+        if option.get("kind") not in ("percent", "fixed"):
+            raise StatusError(f"{where}.kind: percent (of the base price) or fixed.", 400)
+        value = _amount(option.get("value"), f"{where}.value")
+        if option["kind"] == "percent" and value > 1000:
+            raise StatusError(f"{where}.value: a percent of at most 1000.", 400)
+        cleaned.append({"id": option_id, "name": name.strip(), "kind": option["kind"], "value": value})
+    return {"currency": currency, "terms": prices, "update_policy": policy, "options": cleaned}
+
+
+def _amount(value: Any, where: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, int | float) or not 0 < value <= 10**7:
+        raise StatusError(f"{where}: a number above 0.", 400)
+    if round(float(value), 2) != float(value):
+        raise StatusError(f"{where}: at most two decimals.", 400)
+    return float(value)
 
 
 def plan_refusal() -> str | None:
@@ -144,7 +179,7 @@ def _check_lifecycle(product: Mapping[str, Any], to: str, reason: str) -> None:
                 raise StatusError(refused)
 
 
-def _check_sales(product: Mapping[str, Any], to: str, price: dict[str, Any] | None) -> None:
+def _check_sales(product: Mapping[str, Any], to: str, pricing: dict[str, Any] | None) -> None:
     before = sales(product)
     if to == before:
         raise StatusError(f"{product['name']} is {to.replace('_', ' ')} already.")
@@ -161,8 +196,8 @@ def _check_sales(product: Mapping[str, Any], to: str, price: dict[str, Any] | No
         if bad:
             raise StatusError(f"Every version must pass its checks before it is sold; not yet: {', '.join(bad)}. "
                               "Update it from its repository.")  # fmt: skip
-        if not (price or product.get("price")):
-            raise StatusError("A product on sale needs a price.", 400)
+        if not (pricing or product.get("pricing")):
+            raise StatusError("A product on sale needs its selling options: a price for one term at least.", 400)
     if to == "not_for_sale":
         if before == "on_sale":
             raise StatusError("Pause the sales first; existing customers keep what they have.")
@@ -173,7 +208,7 @@ def _check_sales(product: Mapping[str, Any], to: str, price: dict[str, Any] | No
 
 def change(
     product_id: str, user: str, *, status: str | None = None, sales_status: str | None = None, reason: Any = None,
-    price: Any = None, revision: Any = None,
+    pricing: Any = None, revision: Any = None,
 ) -> tuple[Document, dict[str, Any]]:  # fmt: skip
     """Move a product to another lifecycle `status` or `sales_status` (one at a time). Returns the product and the
     history entry. Raises StatusError."""
@@ -185,7 +220,7 @@ def change(
         raise StatusError(f"status: {', '.join(LIFECYCLE)}.", 400)
     if sales_status is not None and sales_status not in SALES:
         raise StatusError(f"sales_status: {', '.join(SALES)}.", 400)
-    new_price = clean_price(price) if price is not None else None
+    new_pricing = clean_pricing(pricing) if pricing is not None else None
     with _lock(product_id):  # the check, the hub and the write: one change of this product at a time
         product = products.get(product_id)
         if product is None:
@@ -200,12 +235,12 @@ def change(
         else:
             assert sales_status is not None
             text = _reason(reason, sales_status == "paused", "its sales are paused")
-            _check_sales(product, sales_status, new_price)
+            _check_sales(product, sales_status, new_pricing)
             entry = {"field": "sales_status", "from": sales(product), "to": sales_status}
             from . import store
 
             try:
-                store.publish({**product, **({"price": new_price} if new_price else {})}, sales_status, text)
+                store.publish({**product, **({"pricing": new_pricing} if new_pricing else {})}, sales_status, text)
             except store.StoreUnavailable as error:
                 raise StatusError(f"The store could not be told ({error}); nothing changed.", 503) from None
         entry |= {"by": user, "at": round(time.time()), "reason": text}
@@ -216,8 +251,8 @@ def change(
             if status == "draft" and products.users_of(product_id):  # added to a branch since the check above
                 raise StatusError(f"{found['name']} is on branches: remove it from them before it goes back to draft.")
             values: dict[str, Any] = {"status": status} if status is not None else {"sales_status": sales_status}
-            if new_price:
-                values["price"] = new_price
+            if new_pricing:
+                values["pricing"] = new_pricing
             return {
                 **found,
                 **values,
@@ -226,6 +261,45 @@ def change(
                 "changed_at": entry["at"],
                 "changed_by": user,
             }
+
+        with products.LOCK:
+            stored = storage().change(products.COLLECTION, product_id, update)
+    assert stored is not None
+    return stored, entry
+
+
+def set_pricing(product_id: str, user: str, pricing: Any, revision: Any = None) -> tuple[Document, dict[str, Any]]:
+    """Change the selling options (clean_pricing). On sale, the store is told first (503 and nothing changed when it
+    cannot be); kept in the history. Raises StatusError."""
+    from sudoo import products
+
+    cleaned = clean_pricing(pricing)
+    with _lock(product_id):
+        product = products.get(product_id)
+        if product is None:
+            raise StatusError("This product does not exist.", 404)
+        if revision is not None and revision != product.get("revision"):
+            raise StatusError(f"{product['name']} was changed by {product.get('changed_by') or 'someone'} meanwhile. "
+                              "Reload it and try again.")  # fmt: skip
+        refused = plan_refusal()
+        if refused:
+            raise StatusError(refused, 403)
+        if sales(product) == "on_sale":
+            from . import store
+
+            try:
+                store.publish({**product, "pricing": cleaned}, "on_sale", "selling options changed")
+            except store.StoreUnavailable as error:
+                raise StatusError(f"The store could not be told ({error}); nothing changed.", 503) from None
+        entry: dict[str, Any] = {"field": "pricing", "from": "", "to": "", "by": user, "at": round(time.time()),
+                                 "reason": "selling options changed"}  # fmt: skip
+
+        def update(found: Document | None) -> Document:
+            if found is None:
+                raise StatusError("This product was deleted meanwhile.", 404)
+            return {**found, "pricing": cleaned, "history": [*(found.get("history") or []), entry][-HISTORY_KEPT:],
+                    "revision": int(found.get("revision") or 0) + 1, "changed_at": entry["at"],
+                    "changed_by": user}  # fmt: skip
 
         with products.LOCK:
             stored = storage().change(products.COLLECTION, product_id, update)

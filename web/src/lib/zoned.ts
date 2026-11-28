@@ -24,6 +24,7 @@ export function zonedDateTime(value: string | null | undefined, zone: string): s
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: uses24Hours() ? "h23" : "h12",
   });
 }
 

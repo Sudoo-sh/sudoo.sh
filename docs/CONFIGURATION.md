@@ -578,6 +578,29 @@ project sets its own.
 | `PROJECT_GUARD_PUSHERS` | text | `roles` | **live** | Who may push or merge to production in the repository guard's branch rules: `roles` (GitHub's Admin and Maintain roles, the counterparts of the project's Admin and Maintainer levels) or `anyone` with write access. Each project can change it, and name teams or people instead. See [Repository guard](ADMIN_GUIDE.md#repository-guard). |
 | `PROJECT_GUARD_BLOCKS_PROMOTION` | bool | `false` | **live** | Failing CI checks of the repository guard stop a promotion to production (a red item of the pre-promotion checklist); off: they are shown in amber. Each project can change it. See [Repository guard](ADMIN_GUIDE.md#repository-guard). |
 
+## Products and starter data
+
+Products are sets of Odoo modules from the company's own repositories, defined by hand on the **Products** page and
+added to the branches of projects ([Admin Guide](ADMIN_GUIDE.md#35-products)). Starter data templates are what the
+database of a new instance starts with, made on the **Starter data** page; each project's leads set per stage and per
+branch whether people pick one, must pick one, or always get one ([Admin Guide](ADMIN_GUIDE.md#36-starter-data)).
+Defining products needs `products.manage`, templates `starter_data.manage` (administrators); adding products to a
+branch and setting a project's starter data rules need `projects.manage` in that project.
+
+| Setting | Type | Default | Applies | What it does |
+| :--- | :--- | :--- | :--- | :--- |
+| `PRODUCTS_ENABLED` | bool | `true` | **live** | Products: sets of Odoo modules from the company's repositories, defined by hand and added to projects' branches (the Products page). Off: the page and adding products to branches are hidden; products already on branches stay. |
+| `PRODUCTS_MODULE_WAY` | text | `linked` | **live** | How a new product's modules reach instances: `linked` (the panel downloads the product's branch next to the instance's code and adds it to Odoo's addons path) or `submodule` (the panel adds it to the project's repository as a git submodule under `products/<id>`, committed and pushed; the repository then needs write access). |
+| `PRODUCTS_MODULE_WAY_LOCKED` | bool | `false` | **live** | Every product uses `PRODUCTS_MODULE_WAY`: the way cannot be chosen per product. |
+| `PRODUCTS_BRANCH_PATTERN` | text | `{version}` | **live** | The name of a product repository's branch for an Odoo version, used when a product does not name its own: `{version}` (19.0) and `{major}` (19) are replaced. The recommended naming is one branch per version named after it (19.0, 20.0). |
+| `PRODUCTS_MAX` | number | `200` | **live** | Products this panel may have; 0: no limit. |
+| `PRODUCTS_ARCHIVE_NEEDS_NO_SUBSCRIPTIONS` | bool | `true` | **live** | A product whose sales are paused is archived, moved back to draft or taken off the store only once no customer subscription of it is still running (the store is asked). |
+| `PRODUCTS_CHECKS_BLOCK_PRODUCTION` | bool | `true` | **live** | A product version whose checks failed, or that was never checked, cannot be added to a production branch; on other branches the panel adds it and warns. The checks: [Product manifest](PRODUCT_MANIFEST.md#the-checks). |
+| `STARTER_DATA_ENABLED` | bool | `true` | **live** | Starter data: templates of the data a new instance's database starts with, and each project's rules for them per stage and branch. Off: new instances start as before (the build options' demo data). |
+| `STARTER_DATA_POLICY` | text | `ask` | **live** | What happens in a stage whose project sets no rule: `ask` (whoever creates an instance may pick a template, or none) or `always` (they must pick one). Projects can lock a stage or a branch to one template. |
+| `STARTER_DATA_MAX_RECORDS` | number | `500` | **live** | Records one starter data template may create (1 to 5000). |
+| `STARTER_DATA_MAX_TEMPLATES` | number | `100` | **live** | Starter data templates this panel keeps (1 to 1000). |
+
 ## Database upgrades
 
 How databases move to a newer Odoo version ([User Manual](USER_MANUAL.md#upgrading-to-a-newer-odoo-version),

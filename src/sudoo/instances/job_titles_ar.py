@@ -75,6 +75,11 @@ AR_EXACT: dict[str, str] = {
     "Cancel the Odoo upgrade (automatic)": "إلغاء ترقية Odoo (تلقائيًا)",
     "Putting Odoo into maintenance": "وضع Odoo في الصيانة",
     "Putting the instance back": "إعادة البيئة كما كانت",
+    # products (products/apply.py)
+    "Apply products": "تطبيق المنتجات",
+    "Backing up the database and files before changing the products": (
+        "نسخ قاعدة البيانات والملفات احتياطيًا قبل تغيير المنتجات"
+    ),
     "Asking the marketplace about the plugin": "الاستعلام عن الإضافة من متجر الإضافات",
     "Backing up the database and files": "نسخ قاعدة البيانات والملفات احتياطيًا",
     "Backing up the database and files before the update": "نسخ قاعدة البيانات والملفات احتياطيًا قبل التحديث",
@@ -156,6 +161,22 @@ AR_EXACT: dict[str, str] = {
 }
 
 AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
+    # products and starter data (products/apply.py, starter_data/load.py)
+    (
+        re.compile(r"^Adding (.+) as the submodule (\S+)$"),
+        lambda name, path: f"إضافة {ltr(name)} كوحدة فرعية {ltr(path)}",
+    ),
+    (
+        re.compile(r"^Removing the submodule (\S+) of (.+)$"),
+        lambda path, name: f"إزالة الوحدة الفرعية {ltr(path)} الخاصة بـ {ltr(name)}",
+    ),
+    (re.compile(r"^Installing the products' modules \((\d+)\)$"), lambda n: f"تثبيت وحدات المنتجات ({n})"),
+    (
+        re.compile(r"^Uninstalling the modules of the products removed \((\d+)\)$"),
+        lambda n: f"إلغاء تثبيت وحدات المنتجات المُزالة ({n})",
+    ),
+    (re.compile(r"^Loading the starter data (.+)$"), lambda name: f"تحميل البيانات الأولية {ltr(name)}"),
+    (re.compile(r"^Downloading (.+) \(([^()]+)\)$"), lambda name, branch: f"تنزيل {ltr(name)} ({ltr(branch)})"),
     (re.compile(r"^Upgrade to Odoo (\S+)$"), lambda version: f"الترقية إلى Odoo {ltr(version)}"),
     (
         re.compile(r"^Run the Odoo (\S+) upgrade test again$"),

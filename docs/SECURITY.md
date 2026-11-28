@@ -400,6 +400,13 @@ After checking, values are only passed to commands as **separate arguments, neve
 (`core/shell.py`, `core/jobs.py`), and git commands put `--` before addresses, so nothing typed can become a command or an
 option. Refused input gets HTTP 400 with a sentence saying what to enter instead.
 
+**Products' repositories** (`sudoo-product.yaml`, [Product manifest](PRODUCT_MANIFEST.md)) are read with PyYAML's
+`safe_load` only, which builds plain data (no Python objects, no code), and checked against the manifest's JSON Schema
+before any of it is used. Odoo modules' `__manifest__.py` files are read as data (`ast.literal_eval`), never run.
+Paths a manifest names are resolved inside the downloaded branch (no `..`, no link leaving it); images are served only
+when their content is the kind they claim (an SVG with scripts or outside links is refused), and Markdown from a
+repository is shown with every raw HTML tag escaped, no images, and only web and e-mail links.
+
 ---
 
 ## 7. What is not protected
@@ -516,6 +523,9 @@ refuses the call anyway, with 403 naming the missing permission, and the refusal
 | `projects.manage` | Create and link projects (one GitHub repository each), change their settings and the stages of their branches | yes | yes | yes | | |
 | `projects.access` | Choose who may see and work in a project and its branches (grants, restricted projects and branches); lock and unlock branches | yes | yes | | | |
 | `teams.manage` | Create, change and delete teams | yes | yes | | | |
+| `products.manage` | Create, change and delete products (sets of Odoo modules from the company's repositories); adding one to a branch needs `projects.manage` there | yes | yes | | | |
+| `products.sell` | Put products on sale in the store, pause and stop their sales (Partner plan) | yes | yes | | | |
+| `starter_data.manage` | Create, change and delete starter data templates; the rules of a project's stages and branches need `projects.manage` there | yes | yes | | | |
 | `instances.restore` | Restore an instance from a backup (replaces its database and files) | yes | yes | yes | | |
 | `instances.upgrade` | Upgrade an instance's database to a newer Odoo version: the pre-check, the test on a new staging instance, upgrading production (with `"confirm_production": true`) and cancelling it | yes | yes | | | |
 | `instances.delete` | Delete instances, also by giving one a shorter lifetime | yes | yes | | | |

@@ -21,6 +21,10 @@ SHOWN = ("version", "edition", "db_name", "repo", "branch", "created_by", "stage
 secrets."""
 
 
+BY_RULE: Any = object()
+"""build(): nobody picked starter data; the rule of the branch's stage decides."""
+
+
 def build(
     *,
     repo: str,
@@ -37,6 +41,7 @@ def build(
     from_backup: str | None = None,
     from_production: str | None = None,
     project: str | None = None,
+    starter_data: Any = BY_RULE,
 ) -> dict[str, Any]:
     """The plan: name, database, ports (reserved: release them if the plan is not used), and what to start from.
 
@@ -45,13 +50,32 @@ def build(
     any other technical name) installed with them in the same first run; a repository is not needed for those.
     `from_production`: a production instance
     whose data a new staging instance copies (neutralised). `project`: its id; for an instance of a repository
-    without one, the repository's project is found or created."""
+    without one, the repository's project is found or created. `starter_data`: the template picked
+    (starter_data.resolve), or None: the rule of the branch's stage decides (a database started from a backup or a
+    copy of production gets none). The plan also keeps the products of the branch (products/)."""
     name, db_name = naming.plan_name(repo, branch, custom_name, version, edition)
     if repo and not project:
         from sudoo import projects
 
         found = projects.for_repository(str(github.repo_name(repo)), version, edition, user)
         project = found["id"]
+    from sudoo import products
+    from sudoo import starter_data as starter
+
+    found_project = None
+    if project:
+        from sudoo import projects
+
+        found_project = projects.get(project)
+    empty = not from_backup and not from_production
+    if starter_data is BY_RULE and empty:
+        try:  # nobody picked: the rule's template, if it names one
+            chosen = starter.resolve(found_project, branch, stage, version)
+        except starter.StarterDataError:
+            chosen = None  # a template that cannot be loaded now: the instance starts without it
+        starter_data = starter.plan_entry(chosen) if chosen else None
+    if not empty or starter_data is BY_RULE:
+        starter_data = None
     return {
         "name": name,
         "db_name": db_name,
@@ -59,7 +83,7 @@ def build(
         "branch": branch,
         "version": version,
         "edition": edition,
-        "demo": demo,
+        "demo": bool(starter_data["demo"]) if starter_data else demo,  # a template says whether it has Odoo's
         "install_modules": install_modules,
         # an agent of an older version on another server does not know it: it installs the repository's modules
         # (install_modules) and leaves these out
@@ -73,6 +97,9 @@ def build(
         "from_backup": from_backup,
         "from_production": from_production,
         "project": project or "",
+        "starter_data": starter_data,
+        # the branch's products (products/apply.py); an agent of an older version on another server leaves them out
+        "products": products.for_branch(found_project, branch, version) if found_project and repo and branch else [],
     }
 
 

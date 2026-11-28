@@ -32,6 +32,7 @@ import { InstanceCard } from "@/components/InstanceCard";
 import { ProjectBackups } from "@/components/ProjectBackups";
 import { ProjectBuildDefaults } from "@/components/BuildOptions";
 import { ProjectResources } from "@/components/ProjectResources";
+import { ProjectStarterData } from "@/components/StarterDataRules";
 import { ProjectBuilds } from "@/components/ProjectBuilds";
 import { ProjectNotifications } from "@/components/ProjectNotifications";
 import { ProjectStatus, ProjectStatusTabs } from "@/components/ProjectStatus";
@@ -374,6 +375,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
       </section>
       <ProjectBuildDefaults project={project} meta={meta} editable={editable} />
       <ProjectResources project={project} meta={meta} />
+      <ProjectStarterData project={project} />
       <StagingRefresh project={project} />
       <PullRequestPreviews project={project} />
       <section className="card">

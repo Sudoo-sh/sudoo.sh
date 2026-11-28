@@ -49,6 +49,10 @@ const AR_EXACT: Record<string, string> = {
   "Cancel the Odoo upgrade (automatic)": "إلغاء ترقية Odoo (تلقائيًا)",
   "Putting Odoo into maintenance": "وضع Odoo في الصيانة",
   "Putting the instance back": "إعادة البيئة كما كانت",
+  // products (products/apply.py)
+  "Apply products": "تطبيق المنتجات",
+  "Backing up the database and files before changing the products":
+    "نسخ قاعدة البيانات والملفات احتياطيًا قبل تغيير المنتجات",
   // steps (instances/operations.py, plugin_manager.py, and the demo's)
   "Asking the marketplace about the plugin": "الاستعلام عن الإضافة من متجر الإضافات",
   "Backing up the database and files": "نسخ قاعدة البيانات والملفات احتياطيًا",
@@ -135,6 +139,16 @@ const AR_EXACT: Record<string, string> = {
 
 /** Arabic for titles with values: the English pattern and the Arabic sentence made from its groups. */
 const AR_PATTERNS: Pattern[] = [
+  // products and starter data (products/apply.py, starter_data/load.py)
+  [/^Adding (.+) as the submodule (\S+)$/, (name, path) => `إضافة ${ltr(name!)} كوحدة فرعية ${ltr(path!)}`],
+  [
+    /^Removing the submodule (\S+) of (.+)$/,
+    (path, name) => `إزالة الوحدة الفرعية ${ltr(path!)} الخاصة بـ ${ltr(name!)}`,
+  ],
+  [/^Installing the products' modules \((\d+)\)$/, (n) => `تثبيت وحدات المنتجات (${n})`],
+  [/^Uninstalling the modules of the products removed \((\d+)\)$/, (n) => `إلغاء تثبيت وحدات المنتجات المُزالة (${n})`],
+  [/^Loading the starter data (.+)$/, (name) => `تحميل البيانات الأولية ${ltr(name!)}`],
+  [/^Downloading (.+) \(([^()]+)\)$/, (name, branch) => `تنزيل ${ltr(name!)} (${ltr(branch!)})`],
   [/^Upgrade to Odoo (\S+)$/, (version) => `الترقية إلى Odoo ${ltr(version!)}`],
   [/^Run the Odoo (\S+) upgrade test again$/, (version) => `إعادة اختبار الترقية إلى Odoo ${ltr(version!)}`],
   [/^Automatic upgrade test: (.+)$/, (reason) => `اختبار ترقية تلقائي: ${reason}`],

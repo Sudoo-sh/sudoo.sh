@@ -429,6 +429,61 @@ code or the agent's signature).
 | `PATCH /teams/<id>` | `teams.manage` | any of `name`, `description`, `members` | 200, the team |
 | `DELETE /teams/<id>` | `teams.manage` | | **204**; the team leaves every grant and lock |
 
+### Products
+
+A product is a set of Odoo modules from one of the company's repositories (Admin Guide, [Products](ADMIN_GUIDE.md#35-products)); its
+repository describes it in `sudoo-product.yaml` ([Product manifest](PRODUCT_MANIFEST.md)). `PRODUCTS_ENABLED=false`:
+404 for everything here but reading a branch's products.
+
+| Method and path | Permission | Body | Answer |
+| :--- | :--- | :--- | :--- |
+| `GET /products` | `instances.view` | | 200, every product the caller may see (drafts only with `products.manage`; `pricing`: the selling options): `id`, `name`, `name_ar`, `description` (the short one), `summary_ar`, `long_description`(`_ar`), `author`, `category`, `tags`, `licence`, `depends` (`products`, `odoo`), `starter_data`, `logo`, `banner`, `screenshots` (addresses), `repository`, `path`, `modules`, `versions`, `branches` (version → the repository's branch), `own_branches`, `way`, `scope`, `from_manifest`, `overrides` (fields set by hand), `checks` (per version: `status` `passed` / `warning` / `failed` / `unchecked`, `branch`, `commit`, `at`, `checks`), `checked` (the worst of them), `status`, `sales_status`, `price`, `history`, `used_by` (`project`, `project_name`, `branch`, `stage`, `instances`), `revision`; meta: `way`, `way_locked`, `branch_pattern`, `versions`, `max`, `checks_block_production`, `may_sell` |
+| `POST /products` | `products.manage` | by hand: `{"name", "repository", "modules", "versions", "description"?, "logo"?, "path"?, "branches"?, "way"?, "scope"?}`; from the repository: `{"from_manifest": true, "repository", "branch"?}` (and fields to set by hand on top) | **201**, the product, in `draft`; **422** when the repository cannot be read or has no valid manifest; 409 for a name or id in use, or beyond `PRODUCTS_MAX` |
+| `GET /products/<id>` | `instances.view` | | 200, the product with `description_html`(`_ar`) and `changelog_html` (Markdown made safe: raw HTML escaped, no images, only web and e-mail links) |
+| `PATCH /products/<id>` | `products.manage` | any field above; `null` on a product read from its repository puts the manifest's value back; `"revision"`: refused (409) when someone changed it meanwhile | 200, the product |
+| `POST /products/<id>/refresh` | `products.manage` | | 200, the product read again: each version branch downloaded and checked; meta `warnings` (starter data it offers that was left out) |
+| `GET /products/<id>/assets/<logo\|banner>`, `GET /products/<id>/assets/screenshot/<n>` | `instances.view` | | 200, the image the manifest names (PNG, JPEG, WebP or SVG without scripts), only when it is what it claims to be; 404 otherwise |
+| `PUT /products/<id>/status` | `products.manage` | `{"status": "draft" \| "active" \| "archived", "reason"?, "revision"?}` (a reason is needed to archive) | 200, the product; 409 with the reason a move is refused ([statuses](ADMIN_GUIDE.md#product-statuses)) |
+| `PUT /products/<id>/sales` | `products.sell` | `{"sales_status": "not_for_sale" \| "on_sale" \| "paused", "reason"?, "pricing"?, "revision"?}` (a reason is needed to pause; on sale needs selling options) | 200, the product; 403 without the Partner plan and a valid hub lease; 409 with the reason; **503** when the store could not be told (nothing changed) |
+| `PUT /products/<id>/pricing` | `products.sell` | `{"pricing": {"currency", "terms": {"monthly" \| "yearly" \| "two_years" \| "lifetime": price, ...}, "update_policy": "current" \| "follow", "options": [{"id", "name", "kind": "percent" \| "fixed", "value"}]}, "revision"?}` | 200, the product; on sale, the store is told first (**503**, nothing changed, when it cannot be) |
+| `DELETE /products/<id>` | `products.manage` | | **204**; 409 while a branch has it |
+| `GET /projects/<id>/branches/<branch>/products` | `instances.view` in the branch | | 200, `products` (each with `repository_branch`, `instances`: whether each instance has it, and `update_available`: a newer version was read and is not applied yet), `available` (`id`, `name`, `refusal`), `stage`, `odoo_version`; meta `enabled` |
+| `POST /projects/<id>/branches/<branch>/products` | `projects.manage` in the branch | `{"product"}` | **202** with `jobs` (an "Apply products" job per instance: a backup first, then code, modules and a restart) and `warnings`, 200 when the branch has no instance; the product is read from its repository first; 409 for a product that is not active, out of its scope or Odoo versions, or whose version failed its checks on a production branch (`PRODUCTS_CHECKS_BLOCK_PRODUCTION`) |
+| `DELETE /projects/<id>/branches/<branch>/products/<product>` | `projects.manage` in the branch | | **202** with the jobs (its modules are uninstalled, after a backup); 404 when the branch does not have it |
+| `POST /projects/<id>/branches/<branch>/products/apply` | `projects.manage` in the branch | | **202**, the jobs again (after a failed one) |
+
+#### Products and the store
+
+When a product's sales status changes, the panel tells the hub first, with its signed installation identity, and
+changes nothing when the hub does not answer 200 (the store is built on the hub; this is the panel's side of it):
+
+| Call to the hub | Body | Expected answer |
+| :--- | :--- | :--- |
+| `PUT /api/v1/store/products/<id>/sales-status` | `{"product", "sales_status": "on_sale" \| "paused" \| "not_for_sale", "reason", "pricing" (as `PUT /products/<id>/pricing` takes it; also sent again, `on_sale`, when the selling options of a product on sale change), "name", "name_ar", "summary", "summary_ar", "versions", "checks": {version: status}, "repository", "changed_at"}` | 200 once recorded |
+| `GET /api/v1/store/products/<id>/subscriptions` | | 200, `{"active": <customer subscriptions still running>}`: asked before a product whose sales are paused is archived, moved to draft or taken off the store (`PRODUCTS_ARCHIVE_NEEDS_NO_SUBSCRIPTIONS`) |
+
+### Starter data
+
+Templates of the data a new database starts with, and the rules of a project's stages and branches (Admin Guide,
+[Starter data](ADMIN_GUIDE.md#36-starter-data)). `STARTER_DATA_ENABLED=false`: 404 for every change.
+
+| Method and path | Permission | Body | Answer |
+| :--- | :--- | :--- | :--- |
+| `GET /starter-data` | `instances.view` | | 200, every template, the built-in `sample` first: `id`, `name`, `description`, `builtin`, `product` (the product that offers it), `demo`, `language`, `company`, `modules`, `records`, `versions`, `ok`, `problems` (`where`, `message`), `revision`, `created_*`, `changed_*`; meta `enabled`, `policy`, `max_records`, `max_templates` |
+| `POST /starter-data/validate` | `instances.view` | a template | 200, `{"ok", "problems", "steps", "models"}`: nothing is kept |
+| `POST /starter-data` | `starter_data.manage` | `{"name", "description"?, "demo"?, "language"?, "company"?: {"name", "country", "currency"}, "modules"?, "records"?: [{"model", "values", "key"?}], "versions"?}` | **201**, the template; 400 with `problems` when it has some |
+| `GET /starter-data/<id>` | `instances.view` | | 200, the template with `used_by` and `rules` (each rule that names it: `project`, `project_name`, `stage` or `branch`, `policy`, `mandatory`, `locked`, `changed_by`, `changed_at`) |
+| `GET /starter-data/<id>/preview` | `instances.view` | | 200, what loading it does |
+| `PATCH /starter-data/<id>` | `starter_data.manage` | any field, and `"revision"` | 200; 409 when changed meanwhile, or for `sample` |
+| `DELETE /starter-data/<id>` | `starter_data.manage` | | **204**; 409 while a rule names it, or for `sample` |
+| `GET /projects/<id>/starter-data` | `instances.view` | | 200, `stages` (a rule or null each), `branches`, `panel`, `may_change` |
+| `PUT /projects/<id>/starter-data` | `projects.manage` (in the branch for a branch) | `{"stage" \| "branch", "rule": {"policy": "ask" \| "always" \| "lock", "template"?, "allowed"?} \| null}` | 200, the rules; 400 for `lock` without a template; 404 for an unknown template; 409 for a template with problems |
+| `GET /projects/<id>/branches/<branch>/starter-data` | `instances.view` in the branch | | 200, what someone creating an instance may pick: `policy`, `template`, `source` (`branch`, `stage`, `panel`), `required`, `choices` |
+
+`POST /instances` and `POST /projects/<id>/branches/<branch>/instances` take `"starter_data"`: a template id, or
+`null` for none; left out, the rule decides. A pick the rule does not allow is refused (400, 403 or 409) before
+anything is counted.
+
 ### Server, metrics and settings
 
 | Method and path | Permission | Body | Answer |

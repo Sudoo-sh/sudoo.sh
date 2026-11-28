@@ -18,10 +18,12 @@ import {
   LogOut,
   Mail,
   Menu as MenuIcon,
+  Package,
   Plus,
   Puzzle,
   ScrollText,
   Settings2,
+  Sprout,
   UserRound,
   Users,
   UsersRound,
@@ -136,6 +138,12 @@ function Sidebar() {
         </NavItem>
         <NavItem to="/" end icon={<LayoutGrid />} count={instances?.length}>
           {t.instances}
+        </NavItem>
+        <NavItem to="/products" icon={<Package />}>
+          {t.products}
+        </NavItem>
+        <NavItem to="/starter-data" icon={<Sprout />}>
+          {t.starterData}
         </NavItem>
         {can("instances.create") && (
           <NavItem to="/new" tour="nav-new-instance" icon={<Plus />}>

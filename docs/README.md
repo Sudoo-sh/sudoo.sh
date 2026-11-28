@@ -88,3 +88,4 @@ starts with an everyday comparison, then shows what it looks like on a Sudoo.sh 
 | [Performance](PERFORMANCE.md) | How fast the panel and the gateway are, how it is measured, and what keeps them fast |
 | [Plugins](PLUGINS.md) | Choosing how instances are reached and where Enterprise comes from; writing your own |
 | [Marketplace](MARKETPLACE.md) | Installing and buying plugins, licences, the hub connection, what is protected |
+| [Product manifest](PRODUCT_MANIFEST.md) | `sudoo-product.yaml`: how a product's repository describes it, its JSON Schema and the checks |

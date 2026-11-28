@@ -73,6 +73,54 @@ const en = {
       title: "Your tokens",
       body: "Each row is one token, with when it was made and last used. Revoke stops a token working, and asks you first.",
     },
+    "products-new": {
+      title: "Define a product",
+      body: "A product is a set of Odoo modules from one of your repositories. This only opens the form.",
+    },
+    "products-grid": {
+      title: "Your products",
+      body: "Each card is a product, with the Odoo versions it supports and the repository branch of each. Add one to a branch from the branch's settings.",
+    },
+    "product-head": {
+      title: "The product",
+      body: "Its banner, logo, author and short description come from the manifest in its repository.",
+    },
+    "product-status": {
+      title: "Its status",
+      body: "Draft, active or archived inside the company; on a Partner plan, also whether it is on sale in the store.",
+    },
+    "product-versions": {
+      title: "Checked versions",
+      body: "Each Odoo version is a branch of the repository, checked by the panel. Open one to see each check.",
+    },
+    "product-installed": {
+      title: "Where it is installed",
+      body: "Every branch that has the product, in every project. Add it to another branch from the buttons above.",
+    },
+    "starter-new": {
+      title: "Make a template",
+      body: "Opens the template editor: the data a new database starts with, made field by field.",
+    },
+    "starter-summary": {
+      title: "Its live state",
+      body: "Where the template applies, its check and what it creates, with the actions. It stays in view while you edit.",
+    },
+    "products-filters": {
+      title: "Find a product",
+      body: "Search by name, module or tag, and filter by category, Odoo version, status, sales and project.",
+    },
+    "starter-list": {
+      title: "Templates",
+      body: "Each template is what a new database can start with. The built-in one is Odoo's own sample data.",
+    },
+    "starter-editor": {
+      title: "Make it here",
+      body: "Choose the language, the company and the records to create, field by field. Nothing is edited in files.",
+    },
+    "starter-check": {
+      title: "Check before use",
+      body: "Check shows the problems and what loading the template does. A template with problems is never used.",
+    },
     "templates-list": {
       title: "Pick an e-mail",
       body: "Each item is an e-mail the panel sends, and who gets it. One you have changed is marked.",
@@ -229,6 +277,54 @@ const ar: typeof en = {
     "tokens-rows": {
       title: "رموزك",
       body: "كل صف رمز واحد، مع وقت إنشائه وآخر استخدام له. الإلغاء يوقف عمل الرمز ويسألك أولًا.",
+    },
+    "products-new": {
+      title: "عرّف منتجًا",
+      body: "المنتج مجموعة من وحدات Odoo من أحد مستودعاتك. هذا يفتح النموذج فقط.",
+    },
+    "products-grid": {
+      title: "منتجاتك",
+      body: "كل بطاقة منتج، مع إصدارات Odoo التي يدعمها وفرع المستودع لكل إصدار. أضفه إلى فرع من إعدادات الفرع.",
+    },
+    "product-head": {
+      title: "المنتج",
+      body: "شعاره وصورة الغلاف والمطوّر والوصف القصير تأتي من ملف التعريف في مستودعه.",
+    },
+    "product-status": {
+      title: "حالته",
+      body: "مسودة أو نشط أو مؤرشف داخل الشركة؛ وفي خطة الشركاء، هل هو معروض للبيع في المتجر أيضًا.",
+    },
+    "product-versions": {
+      title: "الإصدارات المفحوصة",
+      body: "كل إصدار من Odoo فرع في المستودع تفحصه اللوحة. افتح أحدها لترى كل فحص.",
+    },
+    "product-installed": {
+      title: "أين هو مثبّت",
+      body: "كل فرع فيه المنتج، في كل مشروع. أضفه إلى فرع آخر من الأزرار أعلاه.",
+    },
+    "starter-new": {
+      title: "أنشئ قالبًا",
+      body: "يفتح محرر القالب: البيانات التي تبدأ بها قاعدة بيانات جديدة، حقلًا بحقل.",
+    },
+    "starter-summary": {
+      title: "حالته الحية",
+      body: "أين يُطبّق القالب وفحصه وما ينشئه، مع الإجراءات. يبقى ظاهرًا أثناء التعديل.",
+    },
+    "products-filters": {
+      title: "ابحث عن منتج",
+      body: "ابحث بالاسم أو الوحدة أو الوسم، ورشّح حسب الفئة وإصدار Odoo والحالة والمبيعات والمشروع.",
+    },
+    "starter-list": {
+      title: "القوالب",
+      body: "كل قالب هو ما يمكن أن تبدأ به قاعدة بيانات جديدة. القالب المدمج هو بيانات Odoo التجريبية.",
+    },
+    "starter-editor": {
+      title: "أنشئه هنا",
+      body: "اختر اللغة والشركة والسجلات التي تُنشأ، حقلًا بحقل. لا يُعدّل أي ملف.",
+    },
+    "starter-check": {
+      title: "افحصه قبل الاستخدام",
+      body: "الفحص يعرض المشكلات وما يفعله تحميل القالب. لا يُستخدم أبدًا قالب فيه مشكلات.",
     },
     "templates-list": {
       title: "اختر رسالة",

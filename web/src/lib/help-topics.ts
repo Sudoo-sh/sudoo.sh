@@ -23,6 +23,8 @@ export type Topic =
   | "plugins"
   | "accounts"
   | "tokens"
+  | "products"
+  | "starterData"
   | "teams"
   | "projectAccess"
   | "backups"
@@ -52,6 +54,8 @@ export const TOPIC_DOCS: Record<Topic, [string, string]> = {
   plugins: ["docs/MARKETPLACE.md", "3-the-plugins-page"],
   accounts: ["docs/USER_MANUAL.md", "9-accounts-and-roles"],
   tokens: ["docs/USER_MANUAL.md", "api-tokens"],
+  products: ["docs/ADMIN_GUIDE.md", "35-products"],
+  starterData: ["docs/ADMIN_GUIDE.md", "36-starter-data"],
   teams: ["docs/USER_MANUAL.md", "teams"],
   projectAccess: ["docs/USER_MANUAL.md", "project-access-and-locked-branches"],
   backups: ["docs/USER_MANUAL.md", "11-backups-and-audit-log"],
@@ -70,6 +74,8 @@ const PAGES: Record<string, Topic> = {
   plugins: "plugins",
   accounts: "accounts",
   tokens: "tokens",
+  products: "products",
+  "starter-data": "starterData",
   teams: "teams",
   backups: "backups",
   activity: "audit",

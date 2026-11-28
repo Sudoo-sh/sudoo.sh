@@ -24,6 +24,8 @@ role (roles.py), and the same permission checks apply.
     upgrades.py    database upgrades of instances to a newer Odoo version: pre-check, test, production, rollback
     clients.py     the client portal: a project's clients, access requests, emergency access (staff), and the
                    client's own side (its projects, the switch, answers, its activity log)
+    products.py    products (sets of Odoo modules from the company's repositories) and the products of a branch
+    starter_data.py  starter data templates, and the rules of a project's stages and branches about them
     teams.py       teams: named groups of accounts that project access is given to (reading, removing; the rest
                    comes with the premium teams package)
     domains.py     instances' custom domains as the core serves them (reading, removing)
@@ -89,6 +91,7 @@ from . import (
     plan,
     plugins,
     premium,
+    products,
     profiler,
     project_resources,
     project_status,
@@ -100,6 +103,7 @@ from . import (
     settings,
     setup_wizard,
     shell,
+    starter_data,
     teams,
     tokens,
     upgrades,
@@ -166,6 +170,8 @@ def register(app: Flask) -> None:
         teams,
         clients,
         upgrades,
+        products,
+        starter_data,
         premium,
     ):
         api.register_blueprint(module.blueprint)

@@ -79,6 +79,7 @@ export function PeoplePicker({
         <Search aria-hidden />
         <Input
           ref={input}
+          className="ps-8"
           dir="auto"
           role="combobox"
           aria-label={label}

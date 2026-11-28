@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from collections.abc import Iterator
@@ -47,21 +48,32 @@ def signed_in(name, password):
 """
 
 
-def child(code: str) -> subprocess.Popen[str]:
-    env = {**os.environ, "PYTHONPATH": SRC}
-    return subprocess.Popen([sys.executable, "-u", "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            text=True, env=env)  # fmt: skip
+def child(code: str, env: dict[str, str] | None = None) -> subprocess.Popen[str]:
+    """A child process; what it writes to its standard error is kept in a file (`.errors`), so a crash's
+    traceback is part of the failure."""
+    errors = tempfile.TemporaryFile("w+")  # noqa: SIM115 - closed by together(), after the child ended
+    proc = subprocess.Popen([sys.executable, "-u", "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=errors, text=True, env={**os.environ, "PYTHONPATH": SRC, **(env or {})})  # fmt: skip
+    proc.errors = errors  # type: ignore[attr-defined]
+    return proc
 
 
-def together(code: str, count: int = 2, timeout: float = 120) -> list[list[str]]:
-    """Start `count` children running `code`; each prints "ready" when it is, then waits for a line on its standard
-    input; all are released at the same moment. Returns each child's further output lines."""
-    procs = [child(code) for _ in range(count)]
+def errors_of(proc: subprocess.Popen[str]) -> str:
+    errors = proc.errors  # type: ignore[attr-defined]
+    errors.seek(0)
+    return str(errors.read())
+
+
+def together(code: str, count: int = 2, timeout: float = 120, env: dict[str, str] | None = None) -> list[list[str]]:
+    """Start `count` children running `code` (with `env` added to their environment); each prints "ready" when it
+    is, then waits for a line on its standard input; all are released at the same moment. Returns each child's
+    further output lines."""
+    procs = [child(code, env) for _ in range(count)]
     try:
         for proc in procs:
             assert proc.stdout is not None
             line = proc.stdout.readline().strip()
-            assert line == "ready", line
+            assert line == "ready", (line, errors_of(proc) if proc.poll() is not None else "")
         for proc in procs:
             assert proc.stdin is not None
             proc.stdin.write("go\n")
@@ -69,13 +81,14 @@ def together(code: str, count: int = 2, timeout: float = 120) -> list[list[str]]
         outputs = []
         for proc in procs:
             out, _ = proc.communicate(timeout=timeout)
-            assert proc.returncode == 0, out
+            assert proc.returncode == 0, (out, errors_of(proc))
             outputs.append([line for line in out.splitlines() if line.strip()])
         return outputs
     finally:
         for proc in procs:
             if proc.poll() is None:
                 proc.kill()
+            proc.errors.close()  # type: ignore[attr-defined]
 
 
 # ---------------------------------------------------------------- the sign-in limit
@@ -459,3 +472,54 @@ print(json.dumps([limiter.hit({key!r}, 10).allowed for _ in range(8)]), flush=Tr
 """
     allowed = [a for out in together(code) for a in json.loads(out[-1])]
     assert allowed.count(True) == 10, allowed  # 16 requests to two workers, 10 allowed in all
+
+
+FIRST_USE = """
+import json, sys
+from sudoo.config import Settings
+from sudoo.limits.memory import MemoryRateLimiter
+from sudoo.storage import storage
+limiter = MemoryRateLimiter(Settings(panel_workers=2))
+print("ready", flush=True)
+sys.stdin.readline()
+def add(doc):
+    return {"n": int((doc or {}).get("n") or 0) + 1}
+allowed = [limiter.hit("first-use", 10, 86400).allowed for _ in range(8)]  # a day: no new window mid-test
+for _ in range(25):
+    storage().change("first_use", "counter", add)
+print(json.dumps(allowed), flush=True)
+"""
+
+
+@pytest.mark.parametrize("round_", range(3))
+def test_several_workers_using_a_new_data_folder_at_the_same_moment_share_one_count(
+    tmp_path: Path, round_: int
+) -> None:
+    """The first use of the panel's storage, by several processes at once, on a folder with nothing in it yet:
+    each creates and opens the database, brings it up to date and counts in it. None fails (two of them used to
+    add the same column, or be refused while switching the journal), and every count is exact."""
+    root = tmp_path / "root"
+    root.mkdir()  # empty: no manager folder, no database, no lock files
+    outputs = together(FIRST_USE, count=4, env={"ODOO_ROOT": str(root)})
+    allowed = [a for out in outputs for a in json.loads(out[-1])]
+    assert allowed.count(True) == 10, allowed  # 32 requests to four workers, 10 allowed in all
+    from sudoo.config import Settings
+    from sudoo.storage.sqlite import SqliteStorage
+
+    assert SqliteStorage(Settings(odoo_root=root)).get("first_use", "counter") == {"n": 100}  # 4 x 25 changes
+
+
+def test_a_request_timed_before_a_slow_first_use_does_not_restart_the_count(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A worker reads the time, then waits for the storage (its first use opens it, which can take a second) while
+    another worker counts in the next minute. Its write must not bring back the earlier minute and start the count
+    from nothing: the time is read inside the write, and a minute older than the stored one counts in the stored one."""
+    from sudoo.config import Settings
+    from sudoo.limits import memory
+
+    key = f"mw-rate-{uuid.uuid4().hex[:6]}"
+    minute = int(time.time() // 60)
+    storage().put(memory.COLLECTION, key, {"w": minute + 1, "cur": 9, "prev": 0})  # another worker, a minute on
+    monkeypatch.setattr(memory.time, "time", lambda: minute * 60 + 59.5)  # this one: the end of the minute before
+    decisions = [memory.MemoryRateLimiter(Settings(panel_workers=2)).hit(key, 10) for _ in range(3)]
+    assert [d.allowed for d in decisions] == [True, False, False]  # the 10th request, then refused
+    assert storage().get(memory.COLLECTION, key) == {"w": minute + 1, "cur": 10, "prev": 0}

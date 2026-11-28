@@ -38,7 +38,7 @@ EXPECTED: dict[tuple[str, str, str | None], tuple[int, str]] = {
     ("projects/automation.py", "delete", None): (1, NOT_STARTING),
     ("projects/previews.py", "delete", None): (1, NOT_STARTING),
     ("projects/refresh.py", "restore", "True"): (1, HOLD),
-    ("sales/install.py", "update", "True"): (1, HOLD),
+    ("sales/install.py", "update", "True"): (2, HOLD),
     ("sales/subscriptions.py", "update", None): (1, NOT_STARTING),
     ("triggers/__init__.py", "<dynamic>", "True"): (1, HOLD),
     ("triggers/__init__.py", "update", "True"): (1, HOLD),

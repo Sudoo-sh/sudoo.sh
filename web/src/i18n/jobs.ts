@@ -187,6 +187,7 @@ const AR_PATTERNS: Pattern[] = [
   [/^Back up before (.+) stops$/, (name) => `نسخ احتياطي قبل توقف ${ltr(name!)}`],
   [/^Install (.+)$/, (name) => `تثبيت ${ltr(name!)}`],
   [/^End of subscription: (.+)$/, (name) => `نهاية الاشتراك: ${ltr(name!)}`],
+  [/^Reactivate (.+)$/, (name) => `إعادة تفعيل ${ltr(name!)}`],
   [/^Update (.+)$/, (name) => `تحديث ${ltr(name!)}`],
   [/^Uninstall (.+)$/, (name) => `إلغاء تثبيت ${ltr(name!)}`],
   [/^Adding submodule (.+)$/, (path) => `إضافة الوحدة الفرعية ${ltr(path!)}`],

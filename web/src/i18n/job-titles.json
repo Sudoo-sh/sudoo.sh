@@ -31,6 +31,7 @@
     "Move to another engine",
     "Pause",
     "Paused (no visits for {} hours)",
+    "Reactivate {}",
     "Rebuild from production",
     "Remove paid plugins (logged out of the account)",
     "Remove submodule",

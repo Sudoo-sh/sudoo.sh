@@ -86,7 +86,7 @@ def start_install(order_id: str, by: str) -> jobs.Job | None:
     order = orders.get(order_id)
     if order is None:
         return None
-    if order.get("status") not in ("approved", "install_failed"):
+    if order.get("status") not in ("approved", "install_failed") or order.get("kind", "new") != "new":
         raise orders.OrderError("Only an approved order is installed, once.", 409)
     name = instance_of(str(order["project"]), str(order["branch"]))
     if name is None:
@@ -131,6 +131,66 @@ def _install_job(job: Job, order_id: str, name: str) -> None:
     orders.mark(order_id, "installed", installed_at=time.time(), subscription=subscription["id"] if subscription
                 else None)  # fmt: skip
     audit.record("system", None, "order installed", instance=name, detail=f"{order_id}: {', '.join(modules)}"[:300])
+
+
+# ---------------------------------------------------------------- reactivating an ended subscription
+
+
+def start_reactivate(subscription_id: str, by: str, reason: str, order: str | None = None) -> jobs.Job | None:
+    """Claim the reactivation (subscriptions.claim_reactivate, refused after the retention window), then back up and
+    put back what the end took: the sold modules installed again when they were uninstalled, the instance started
+    again. None when the subscription has no instance left: it is active again at once."""
+    from sudoo.instances import capacity, store
+
+    from . import orders, subscriptions
+
+    found = subscriptions.get(subscription_id)
+    if found is None:
+        raise subscriptions.SubscriptionError("There is no such subscription.", 404)
+    name = str(found.get("instance") or "")
+    if name and name in store.names() and jobs.unfinished(name):
+        raise subscriptions.SubscriptionError("The instance is busy with another job. Try again when it is done.")
+    subscriptions.claim_reactivate(subscription_id, by, reason)
+    if not name or name not in store.names():
+        subscriptions.finish_reactivate(subscription_id, order)
+        if order:
+            orders.mark(order, "completed", completed_at=time.time())
+        return None
+
+    def begin() -> jobs.Job:
+        return jobs.start(name, f"Reactivate {found.get('solution', '')}", "update", _reactivate_job, subscription_id,
+                          name, order, user=by, details={"subscription": subscription_id}, holds_slot=True)  # fmt: skip
+
+    job, why = capacity.start_admitted(name, begin)
+    if job is None:
+        subscriptions.fail_reactivate(subscription_id, f"the running limits refused it: {why}")
+        raise subscriptions.SubscriptionError(f"The reactivation waits: {why}")
+    return job
+
+
+def _reactivate_job(job: Job, subscription_id: str, name: str, order: str | None) -> None:
+    from sudoo.instances import operations
+
+    from . import orders, subscriptions
+
+    found = subscriptions.get(subscription_id) or {}
+    done = (found.get("end") or {}).get("done") or []
+    modules = [str(m) for m in found.get("modules") or []]
+    try:
+        backup(job, name, f"Before reactivating {found.get('solution', '')}"[:120])
+        if "uninstall" in done and modules:
+            install_modules(job, name, modules)  # ends with Odoo started
+        else:
+            job.step("Starting Odoo")
+            operations._start_odoo(job, name)  # noqa: SLF001 - the same start every operation ends with
+    except Exception as error:
+        subscriptions.fail_reactivate(subscription_id, str(error))
+        if order:
+            orders.mark(order, "install_failed")
+        raise
+    subscriptions.finish_reactivate(subscription_id, order)
+    if order:
+        orders.mark(order, "completed", completed_at=time.time())
 
 
 def end_steps(action: str) -> list[str]:

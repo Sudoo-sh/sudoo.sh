@@ -8,6 +8,11 @@
                                                 of that day in the panel's time zone; null: lifetime); reminders
                                                 start again (subscriptions.manage)
     POST  /api/v1/subscriptions/<id>/cancel     stop following it; nothing is uninstalled (subscriptions.manage)
+    POST  /api/v1/subscriptions/<id>/renew      {"reason", "term"?}: a new term from the old end (subscriptions.manage)
+    POST  /api/v1/subscriptions/<id>/reactivate {"reason"}: within SUBSCRIPTION_RETENTION_DAYS of its end, backup,
+                                                then the modules again and the instance started -> 202 with the job
+    GET   /api/v1/sales/heads                   every project with client accounts, and its company heads
+    PUT   /api/v1/sales/heads/<project>         {"heads": [client account]} (at most SALES_COMPANY_HEADS_MAX)
     GET   /api/v1/client/subscriptions          the client portal: the subscriptions of the client's projects, in
                                                 full for the head of the customer company, a short notice for others
 
@@ -43,13 +48,24 @@ def _days_left(found: dict[str, Any]) -> float | None:
 def resource(found: dict[str, Any]) -> dict[str, Any]:
     end = dict(found.get("end") or {})
     return {
-        **{key: value for key, value in found.items() if key not in ("starts_at", "ends_at", "created_at", "end")},
+        **{
+            key: value
+            for key, value in found.items()
+            if key not in ("starts_at", "ends_at", "created_at", "end", "history", "reactivation")
+        },
         "starts_at": iso(found.get("starts_at")),
         "ends_at": iso(found.get("ends_at")),
         "ends_on": _local_day(found.get("ends_at")),
         "days_left": _days_left(found),
         "created_at": iso(found.get("created_at")),
         "end": {**end, "claimed_at": iso(end.get("claimed_at")), "finished_at": iso(end.get("finished_at"))},
+        "reactivate_until": iso(subscriptions.reactivate_until(found)),
+        "history": [{**step, "at": iso(step.get("at"))} for step in found.get("history") or []],
+        "reactivation": (
+            {**(found.get("reactivation") or {}), "at": iso((found.get("reactivation") or {}).get("at"))}
+            if found.get("reactivation")
+            else None
+        ),
         "links": {"self": f"{PREFIX}/subscriptions/{found['id']}"},
     }
 
@@ -139,6 +155,69 @@ def cancel(subscription_id: str) -> Response:
     return ok(resource(changed))
 
 
+@blueprint.post("/subscriptions/<subscription_id>/renew")
+@require("subscriptions.manage")
+def renew(subscription_id: str) -> Response:
+    """Staff renew directly, with a reason; a renewal with a payment goes through the approval layers instead (an
+    order of kind renew)."""
+    if subscriptions.get(subscription_id) is None:
+        abort(404, "There is no such subscription.")
+    refuse_while_read_only()
+    data = check.body()
+    term = check.text(data, "term", max_length=10) or None
+    try:
+        changed = subscriptions.renew(subscription_id, g.user["name"], check.text(data, "reason", max_length=500), term)
+    except subscriptions.SubscriptionError as error:
+        abort(error.status, str(error))
+    return ok(resource(changed))
+
+
+@blueprint.post("/subscriptions/<subscription_id>/reactivate")
+@require("subscriptions.manage")
+def reactivate(subscription_id: str) -> Response:
+    """Staff reactivate directly, with a reason, within the retention window: backup first, then the sold modules are
+    installed again and the instance started (202 with the job), or at once when no instance is left."""
+    if subscriptions.get(subscription_id) is None:
+        abort(404, "There is no such subscription.")
+    refuse_while_read_only()
+    from sudoo.sales import install
+
+    from .resources import job_resource
+
+    try:
+        job = install.start_reactivate(subscription_id, g.user["name"],
+                                       check.text(check.body(), "reason", max_length=500))  # fmt: skip
+    except subscriptions.SubscriptionError as error:
+        abort(error.status, str(error))
+    if job is not None:
+        return ok(job_resource(job), status=202)
+    return ok(resource(dict(subscriptions.get(subscription_id) or {})))
+
+
+@blueprint.get("/sales/heads")
+@require("subscriptions.manage")
+def list_heads() -> Response:
+    from sudoo.sales import heads
+
+    return ok(heads.overview(), meta={"max": settings.sales_company_heads_max})
+
+
+@blueprint.put("/sales/heads/<project_id>")
+@require("subscriptions.manage")
+def put_heads(project_id: str) -> Response:
+    from sudoo.sales import heads
+
+    from ..security import log
+
+    try:
+        chosen = heads.check(project_id, check.body().get("heads") or [])
+    except ValueError as error:
+        abort(400, str(error))
+    heads.save(project_id, chosen, g.user["name"])
+    log("company heads changed", detail=f"{project_id}: {', '.join(chosen) or '-'}"[:300])
+    return ok({"project": project_id, "heads": chosen})
+
+
 @blueprint.get("/client/subscriptions")
 def client_subscriptions() -> Response:
     if g.user["role"] != roles.CLIENT:
@@ -148,7 +227,7 @@ def client_subscriptions() -> Response:
     shown = []
     for item in found:
         item = dict(item)
-        for key in ("starts_at", "ends_at", "ended_at"):
+        for key in ("starts_at", "ends_at", "ended_at", "reactivate_until"):
             if key in item:
                 item[key] = iso(item[key])
         shown.append(item)

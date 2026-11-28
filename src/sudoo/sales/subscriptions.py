@@ -8,7 +8,8 @@ customer who bought before. Storage "sales_subscriptions", one document each:
     project, branch, instance, solution, modules, term
     starts_at, ends_at   Unix times; ends_at is always the last second of a day in the panel's time zone (TIMEZONE),
                     so a subscription "ends on 30 November" for everyone in the company; None: lifetime
-    status          active, ending (its end is being carried out), ended, cancelled
+    status          active, ending (its end is being carried out), ended, reactivating, cancelled
+    history         [{"action": "renewed" | "reactivated" | ..., "by", "at", "reason", "order"}]
     reminders       the reminders sent, by name ("7", "3.5", "3", "2", "1": days before the end)
     end             {"claimed_at", "attempts", "done": ["backup", "uninstall", "pause"], "job", "error",
                     "finished_at"}
@@ -53,7 +54,7 @@ from . import gate, install
 from . import hours as working
 
 COLLECTION = "sales_subscriptions"
-STATUSES = ("active", "ending", "ended", "cancelled")
+STATUSES = ("active", "ending", "ended", "reactivating", "cancelled")
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,40}$")
 MAX_ATTEMPTS = 3
 STALE_SECONDS = 6 * 3600
@@ -216,6 +217,116 @@ def cancel(subscription_id: str, by: str) -> Document:
     audit.record(by, None, "subscription cancelled", instance=changed.get("instance"),
                  detail=f"{changed['project']} {changed['branch']}: {subscription_id}")  # fmt: skip
     return changed
+
+
+# ---------------------------------------------------------------- renewing and reactivating
+
+
+def _history(found: Document, action: str, by: str, reason: str, order: str | None) -> None:
+    found["history"] = [*(found.get("history") or []), {"action": action, "by": by, "at": time.time(),
+                        "reason": reason.strip()[:500], "order": order}]  # fmt: skip
+
+
+def renew(subscription_id: str, by: str, reason: str, term: str | None = None, order: str | None = None) -> Document:
+    """Before the end: a new term from the old end, with no gap (a month, a year or two years after the old last
+    day; lifetime: no end any more). Reminders start again for the new end."""
+    if not reason.strip():
+        raise SubscriptionError("Say why: an order, a payment received, a gesture.", 400)
+
+    def apply(found: Document) -> Document:
+        if found.get("status") != "active":
+            raise SubscriptionError("Only an active subscription is renewed; reactivate one that ended.")
+        old = found.get("ends_at")
+        if old is None:
+            raise SubscriptionError("A lifetime subscription has no end to renew.")
+        chosen = term or str(found.get("term") or "monthly")
+        if chosen not in ("monthly", "yearly", "2y", "lifetime"):
+            raise SubscriptionError("The term is monthly, yearly, 2y or lifetime.", 400)
+        found["ends_at"] = end_for(float(old), chosen)
+        found["term"] = chosen
+        found["reminders"] = []
+        _history(found, "renewed", by, reason, order)
+        return found
+
+    changed = _change(subscription_id, apply)
+    if changed is None:
+        raise SubscriptionError("There is no such subscription.", 404)
+    audit.record(by, None, "subscription renewed", instance=changed.get("instance"),
+                 detail=f"{changed['project']} {changed['branch']}: {subscription_id}: {reason}"[:300])  # fmt: skip
+    return changed
+
+
+def reactivate_until(found: Mapping[str, Any]) -> float | None:
+    """Until when an ended subscription can be reactivated (SUBSCRIPTION_RETENTION_DAYS after its end)."""
+    if found.get("status") != "ended":
+        return None
+    ended = (found.get("end") or {}).get("finished_at") or found.get("ends_at")
+    return float(ended) + int(settings.subscription_retention_days) * 86400 if ended else None
+
+
+def claim_reactivate(subscription_id: str, by: str, reason: str, now: float | None = None) -> Document:
+    """ended (within the retention window) -> reactivating, once. Refused after the window, with the reason."""
+    if not reason.strip():
+        raise SubscriptionError("Say why: an order, a payment received, a gesture.", 400)
+    moment = time.time() if now is None else now
+
+    def apply(found: Document) -> Document:
+        if found.get("status") != "ended":
+            raise SubscriptionError("Only a subscription that ended can be reactivated.")
+        until = reactivate_until(found)
+        if until is not None and moment > until:
+            day = working.end_of_day(until, settings.zone)
+            from datetime import datetime as _dt
+
+            raise SubscriptionError(
+                f"The retention window ended on {_dt.fromtimestamp(day, settings.zone):%d %B %Y} "
+                f"({settings.subscription_retention_days} days after the end): this subscription can no longer be "
+                "reactivated. Enter a new order instead.",
+                409,
+            )
+        found["status"] = "reactivating"
+        found["reactivation"] = {"by": by, "at": moment, "reason": reason.strip()[:500], "error": ""}
+        return found
+
+    changed = _change(subscription_id, apply)
+    if changed is None:
+        raise SubscriptionError("There is no such subscription.", 404)
+    return changed
+
+
+def finish_reactivate(subscription_id: str, order: str | None = None, now: float | None = None) -> Document | None:
+    moment = time.time() if now is None else now
+
+    def apply(found: Document) -> Document | None:
+        if found.get("status") != "reactivating":
+            return None
+        claim = dict(found.get("reactivation") or {})
+        found["status"] = "active"
+        found["starts_at"] = moment
+        found["ends_at"] = end_for(moment, str(found.get("term") or "monthly"))
+        found["reminders"] = []
+        found["end"] = {}
+        _history(found, "reactivated", str(claim.get("by") or WHO), str(claim.get("reason") or ""), order)
+        return found
+
+    changed = _change(subscription_id, apply)
+    if changed is not None:
+        audit.record(str((changed.get("reactivation") or {}).get("by") or WHO), None, "subscription reactivated",
+                     instance=changed.get("instance"),
+                     detail=f"{changed['project']} {changed['branch']}: {subscription_id}")  # fmt: skip
+    return changed
+
+
+def fail_reactivate(subscription_id: str, error: str) -> None:
+    def apply(found: Document) -> Document | None:
+        if found.get("status") != "reactivating":
+            return None
+        found["status"] = "ended"
+        found["reactivation"] = {**(found.get("reactivation") or {}), "error": error[:300]}
+        return found
+
+    _change(subscription_id, apply)
+    audit.record(WHO, None, "subscription not reactivated", ok=False, detail=f"{subscription_id}: {error}"[:300])
 
 
 # ---------------------------------------------------------------- reminders
@@ -414,10 +525,13 @@ def sweep(now: float | None = None) -> dict[str, list[str]]:
 
 
 def client_view(found: Mapping[str, Any], name: str) -> dict[str, Any]:
-    """What a client account reads of a subscription of one of its projects: everything for the head, a short notice
-    for the others."""
+    """What a client account reads of a subscription of one of its projects: everything for a company head (heads.py),
+    a short notice for the others."""
+    from . import heads
+
     ended = found.get("status") == "ended"
-    if found.get("customer") == name:
+    if name in heads.of_subscription(found):
+        end = found.get("end") or {}
         return {
             "id": found["id"],
             "head": True,
@@ -430,7 +544,8 @@ def client_view(found: Mapping[str, Any], name: str) -> dict[str, Any]:
             "starts_at": found.get("starts_at"),
             "ends_at": found.get("ends_at"),
             "ended": ended,
-            "ended_at": (found.get("end") or {}).get("finished_at"),
+            "ended_at": end.get("finished_at"),
+            "reactivate_until": reactivate_until(found),
         }
     return {"id": found["id"], "head": False, "solution": found.get("solution"), "status": found.get("status"),
             "ended": ended}  # fmt: skip
@@ -443,5 +558,5 @@ def for_client(name: str) -> list[dict[str, Any]]:
     return [
         client_view(found, name)
         for found in all_subscriptions()
-        if found.get("project") in projects and found.get("status") in ("active", "ending", "ended")
+        if found.get("project") in projects and found.get("status") in ("active", "ending", "ended", "reactivating")
     ]

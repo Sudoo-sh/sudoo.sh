@@ -229,6 +229,7 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     (re.compile(r"^Back up before (.+) stops$"), lambda name: f"نسخ احتياطي قبل توقف {ltr(name)}"),
     (re.compile(r"^Install (.+)$"), lambda name: f"تثبيت {ltr(name)}"),
     (re.compile(r"^End of subscription: (.+)$"), lambda name: f"نهاية الاشتراك: {ltr(name)}"),
+    (re.compile(r"^Reactivate (.+)$"), lambda name: f"إعادة تفعيل {ltr(name)}"),
     (re.compile(r"^Update (.+)$"), lambda name: f"تحديث {ltr(name)}"),
     (re.compile(r"^Uninstall (.+)$"), lambda name: f"إلغاء تثبيت {ltr(name)}"),
     (re.compile(r"^Adding submodule (.+)$"), lambda path: f"إضافة الوحدة الفرعية {ltr(path)}"),

@@ -8,7 +8,6 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Mapping
-from datetime import datetime
 from typing import Any
 
 from sudoo import accounts, roles
@@ -32,10 +31,13 @@ def _base() -> str:
     return (panel_url() or "").rstrip("/")
 
 
-def when(at: float | None) -> str:
+def when(at: float | None, arabic: bool = False) -> str:
+    """A time in the e-mail's language, in the panel's time zone (mail/dates.py)."""
     if not at:
         return ""
-    return f"{datetime.fromtimestamp(float(at), settings.zone):%A %d %B %Y, %H:%M} {settings.timezone}"
+    from sudoo.mail.dates import long_date
+
+    return f"{long_date(float(at), settings.zone, arabic, settings.mail_arabic_digits)} {settings.timezone}"
 
 
 def contact() -> str:
@@ -49,12 +51,19 @@ def _send(address: str, key: str, arabic: bool, **values: Any) -> bool:
     from sudoo.mail import Attachment, MailError, send_with_attachments
 
     attachments: list[Attachment] = values.pop("attachments", None) or []
+    # a value that depends on the language (a date) is given as a function of it
+    values = {key: value(arabic) if callable(value) else value for key, value in values.items()}
     try:
         send_with_attachments(address, f"{key}_ar" if arabic else key, attachments, **values)
     except (MailError, KeyError, ValueError) as error:
         audit.record(WHO, None, "e-mail not sent", ok=False, detail=f"{key}: {address}: {error}"[:300])
         return False
     return True
+
+
+def _at(at: float | None) -> Any:
+    """A date written in the language of whoever gets the e-mail."""
+    return lambda arabic: when(at, arabic)
 
 
 def _to_account(name: str, key: str, **values: Any) -> bool:
@@ -126,7 +135,7 @@ def demo_booked(request: Mapping[str, Any]) -> None:
     if not _ready():
         return
     company = brand.name() or settings.admin_contact_name
-    common = {"solution": request["solution"], "when": when(request["start"]), "minutes": str(request["minutes"])}
+    common = {"solution": request["solution"], "when": _at(request["start"]), "minutes": str(request["minutes"])}
     _send(str(request["email"]), "demo_booked", request.get("language") == "ar", name=request["name"],
           specialist=_specialist(str(request["assignee"])), company=company, contact=contact(),
           attachments=_calendar(request), **common)  # fmt: skip
@@ -139,7 +148,7 @@ def demo_reminder(request: Mapping[str, Any], key: str, now: float | None = None
     if not _ready():
         return
     hours = max(1, math.ceil((float(request["start"]) - (time.time() if now is None else now)) / 3600))
-    values = {"solution": request["solution"], "when": when(request["start"]), "hours": str(hours),
+    values = {"solution": request["solution"], "when": _at(request["start"]), "hours": str(hours),
               "company": brand.name() or settings.admin_contact_name}  # fmt: skip
     _send(str(request["email"]), "demo_reminder", request.get("language") == "ar", name=request["name"], **values)
     _to_account(str(request["assignee"]), "demo_reminder", **values)
@@ -149,7 +158,7 @@ def demo_cancelled(request: Mapping[str, Any], reason: str) -> None:
     if not _ready() or not request.get("start"):
         return
     _send(str(request["email"]), "demo_cancelled", request.get("language") == "ar", name=request["name"],
-          solution=request["solution"], when=when(request["start"]), reason=reason,
+          solution=request["solution"], when=_at(request["start"]), reason=reason,
           company=brand.name() or settings.admin_contact_name, contact=contact(),
           attachments=_calendar(request, cancel=True))  # fmt: skip
 
@@ -164,19 +173,25 @@ def _portal() -> str:
 
 
 def subscription_reminder(found: Mapping[str, Any], key: str, now: float | None = None) -> None:
-    if not _ready() or not found.get("customer"):
+    from . import heads
+
+    if not _ready():
         return
     days = max(1, math.ceil((float(found["ends_at"]) - (time.time() if now is None else now)) / 86400))
-    _to_account(str(found["customer"]), "subscription_ending", solution=found["solution"], ends=when(found["ends_at"]),
-                days=str(days), company=brand.name() or settings.admin_contact_name, contact=contact())  # fmt: skip
+    for name in heads.of_subscription(found):
+        _to_account(name, "subscription_ending", solution=found["solution"], ends=_at(found["ends_at"]),
+                    days=str(days), company=brand.name() or settings.admin_contact_name, contact=contact())  # fmt: skip
     audit.record(WHO, None, "subscription reminder sent", instance=found.get("instance"),
                  detail=f"{found['id']}: {key} days before the end")  # fmt: skip
 
 
 def subscription_ended(found: Mapping[str, Any]) -> None:
-    if not _ready() or not found.get("customer"):
+    from . import heads
+
+    if not _ready():
         return
-    _to_account(str(found["customer"]), "subscription_ended", solution=found["solution"],
-                ended=when((found.get("end") or {}).get("finished_at") or found.get("ends_at")),
-                company=brand.name() or settings.admin_contact_name, contact=contact(),
-                link=f"{_portal()}/subscriptions")  # fmt: skip
+    for name in heads.of_subscription(found):
+        _to_account(name, "subscription_ended", solution=found["solution"],
+                    ended=_at((found.get("end") or {}).get("finished_at") or found.get("ends_at")),
+                    company=brand.name() or settings.admin_contact_name, contact=contact(),
+                    link=f"{_portal()}/subscriptions")  # fmt: skip

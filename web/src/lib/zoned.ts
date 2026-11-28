@@ -27,12 +27,23 @@ export function zonedDateTime(value: string | null | undefined, zone: string): s
   });
 }
 
-/** "09:00" in `zone`. */
-export function zonedTime(value: string, zone: string): string {
+/** Whether the person's own locale (the browser's) writes the time with a 24-hour clock. */
+export function uses24Hours(locale = typeof navigator === "undefined" ? "en-GB" : navigator.language): boolean {
+  try {
+    const cycle = new Intl.DateTimeFormat(locale, { hour: "numeric" }).resolvedOptions().hourCycle;
+    return cycle === "h23" || cycle === "h24";
+  } catch {
+    return true;
+  }
+}
+
+/** "09:00" (or "9:00 AM" where the person's locale writes it so) in `zone`. */
+export function zonedTime(value: string, zone: string, hour24 = uses24Hours()): string {
   return new Date(value).toLocaleTimeString(intlTag(getLocale()), {
     timeZone: safe(zone),
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: hour24 ? "h23" : "h12",
   });
 }
 

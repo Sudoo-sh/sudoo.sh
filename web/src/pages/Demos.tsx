@@ -2,11 +2,20 @@
 // free specialist (the day's free times come from the server: working hours and bookings, in the company's time
 // zone) and sets the specialists' working hours; a specialist sees the demos booked for them.
 
-import { CalendarCheck, CalendarClock, CalendarX, Check, Plus, Trash2 } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX, Check, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { api, errorText } from "@/api/client";
 import { useCall } from "@/api/queries";
-import { salesKeys, useDemoRequests, useSales, useSlots, type DemoRequest, type Specialist } from "@/api/sales";
+import {
+  salesKeys,
+  useDemoRequests,
+  usePeople,
+  useSales,
+  useSlots,
+  type DemoRequest,
+  type Specialist,
+} from "@/api/sales";
+import { PeoplePicker } from "@/components/PeoplePicker";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { SalesGate, useSellingOpen } from "@/components/SalesNav";
 import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
@@ -280,63 +289,68 @@ function BookModal({
         </>
       }
     >
-      <div className="grid-2">
-        <Field label={t.day}>
-          <Input
-            type="date"
-            dir="ltr"
-            value={day}
-            min={todayIn(meta.timezone)}
-            max={todayIn(meta.timezone, meta.days_ahead)}
-            onChange={(e) => {
-              setDay(e.target.value);
-              setStart(null);
-              setAssignee(null);
-            }}
-          />
+      <div className="sales-book">
+        <div className="grid-2">
+          <Field label={t.day}>
+            <Input
+              type="date"
+              dir="ltr"
+              value={day}
+              min={todayIn(meta.timezone)}
+              max={todayIn(meta.timezone, meta.days_ahead)}
+              onChange={(e) => {
+                setDay(e.target.value);
+                setStart(null);
+                setAssignee(null);
+              }}
+            />
+          </Field>
+          <Field label={t.length}>
+            <Input dir="ltr" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+          </Field>
+        </div>
+        <Field label={t.times}>
+          {isPending ? (
+            <Skeleton height={80} />
+          ) : !slots?.length ? (
+            <Callout>{t.noTimes}</Callout>
+          ) : (
+            <div className="sales-slots" role="group" aria-label={t.times}>
+              {slots.map((slot) => (
+                <button
+                  key={slot.start}
+                  type="button"
+                  aria-pressed={slot.start === start}
+                  onClick={() => {
+                    setStart(slot.start);
+                    setAssignee(slot.free[0]?.name ?? null);
+                  }}
+                >
+                  {zonedTime(slot.start, meta.timezone)}
+                </button>
+              ))}
+            </div>
+          )}
         </Field>
-        <Field label={t.length}>
-          <Input dir="ltr" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
-        </Field>
-      </div>
-      <Field label={t.times}>
-        {isPending ? (
-          <Skeleton height={80} />
-        ) : !slots?.length ? (
-          <Callout>{t.noTimes}</Callout>
-        ) : (
-          <div className="sales-slots" role="group" aria-label={t.times}>
-            {slots.map((slot) => (
-              <button
-                key={slot.start}
-                type="button"
-                aria-pressed={slot.start === start}
-                onClick={() => {
-                  setStart(slot.start);
-                  setAssignee(slot.free[0]?.name ?? null);
-                }}
-              >
-                {zonedTime(slot.start, meta.timezone)}
-              </button>
-            ))}
-          </div>
+        {chosen && (
+          <Field label={t.specialist}>
+            <Segmented
+              value={assignee ?? ""}
+              onChange={setAssignee}
+              options={chosen.free.map((person) => ({ value: person.name, label: person.display_name }))}
+            />
+          </Field>
         )}
-      </Field>
-      {chosen && (
-        <Field label={t.specialist}>
-          <Segmented
-            value={assignee ?? ""}
-            onChange={setAssignee}
-            options={chosen.free.map((person) => ({ value: person.name, label: person.display_name }))}
+        <div>
+          <Switch
+            checked={instance}
+            onChange={setInstance}
+            disabled={!meta.demo_instances || !request.product}
+            label={t.demoInstance}
           />
-        </Field>
-      )}
-      <Switch
-        checked={instance}
-        onChange={setInstance}
-        disabled={!meta.demo_instances || !request.product}
-        label={meta.demo_instances ? t.demoInstance : t.demoInstanceOff}
-      />
+          <p className="sales-switch-help">{meta.demo_instances ? t.demoInstanceHelp : t.demoInstanceOff}</p>
+        </div>
+      </div>
     </Modal>
   );
 }
@@ -422,14 +436,14 @@ function SpecialistsCard() {
   const all = useT(words);
   const toast = useToast();
   const { data } = useSales();
+  const { data: people } = usePeople(true);
   const [draft, setDraft] = useState<Specialist[] | null>(null);
   const rows = draft ?? data?.specialists ?? [];
   const save = useCall(
     () => api.put("/sales/specialists", { specialists: rows }),
     [salesKeys.overview, salesKeys.demos],
   );
-  const change = (index: number, patch: Partial<Specialist>) =>
-    setDraft(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  const nameOf = (name: string) => people?.find((p) => p.name === name)?.display_name ?? name;
   return (
     <section className="card rise" data-tour="demos-specialists">
       <div className="card-head">
@@ -439,32 +453,35 @@ function SpecialistsCard() {
         </div>
       </div>
       <div className="card-body stack">
+        <Field label={t.name}>
+          <PeoplePicker
+            value={rows.map((row) => row.name)}
+            onChange={(names) =>
+              setDraft(names.map((name) => rows.find((row) => row.name === name) ?? { name, hours: "" }))
+            }
+            people={people ?? []}
+            label={t.title}
+            placeholder={all.common.picker.search}
+            removeLabel={all.common.picker.remove}
+            noneLabel={all.common.picker.none}
+          />
+        </Field>
         {rows.map((row, index) => (
-          <div className="sales-specialist" key={index}>
-            <Field label={t.name}>
-              <Input dir="ltr" value={row.name} onChange={(e) => change(index, { name: e.target.value })} />
-            </Field>
+          <div className="sales-specialist" key={row.name}>
+            <span className="sales-specialist-name">
+              <bdi>{nameOf(row.name)}</bdi>
+            </span>
             <Field label={t.hours}>
               <Input
                 dir="ltr"
                 placeholder={data?.default_hours}
                 value={row.hours}
-                onChange={(e) => change(index, { hours: e.target.value })}
+                onChange={(e) => setDraft(rows.map((r, i) => (i === index ? { ...r, hours: e.target.value } : r)))}
               />
             </Field>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<Trash2 />}
-              aria-label={all.orders.layers.remove}
-              onClick={() => setDraft(rows.filter((_, i) => i !== index))}
-            />
           </div>
         ))}
         <div className="row">
-          <Button size="sm" icon={<Plus />} onClick={() => setDraft([...rows, { name: "", hours: "" }])}>
-            {t.add}
-          </Button>
           <span className="spacer" />
           <Button
             variant="primary"

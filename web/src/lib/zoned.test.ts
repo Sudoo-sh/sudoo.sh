@@ -4,12 +4,13 @@ let setLocale: typeof import("@/i18n").setLocale;
 let calendarDay: typeof import("./zoned").calendarDay;
 let todayIn: typeof import("./zoned").todayIn;
 let zonedTime: typeof import("./zoned").zonedTime;
+let uses24Hours: typeof import("./zoned").uses24Hours;
 
 beforeAll(async () => {
   // the words read the language from a cookie: a stand-in document, as the demo's tests do
   (globalThis as { document?: unknown }).document ??= { cookie: "", documentElement: { lang: "", dir: "" } };
   ({ setLocale } = await import("@/i18n"));
-  ({ calendarDay, todayIn, zonedTime } = await import("./zoned"));
+  ({ calendarDay, todayIn, zonedTime, uses24Hours } = await import("./zoned"));
 });
 
 /** Times of selling are read in the company's time zone, whatever the browser's is, with Western digits in Arabic. */
@@ -30,8 +31,15 @@ describe("zoned times", () => {
   });
 
   it("shows a booked time as the company reads it", () => {
-    expect(zonedTime("2026-12-03T07:00:00Z", "Asia/Gaza")).toMatch(/^09:00/);
-    expect(zonedTime("2026-12-03T07:00:00Z", "UTC")).toMatch(/^07:00/);
+    expect(zonedTime("2026-12-03T07:00:00Z", "Asia/Gaza", true)).toBe("09:00");
+    expect(zonedTime("2026-12-03T13:30:00Z", "UTC", true)).toBe("13:30");
+    expect(zonedTime("2026-12-03T13:30:00Z", "UTC", false)).toMatch(/^01:30\s?PM$/);
+  });
+
+  it("follows the locale's own clock: 24 hours in en-GB and de, 12 in en-US", () => {
+    expect(uses24Hours("en-GB")).toBe(true);
+    expect(uses24Hours("de-DE")).toBe(true);
+    expect(uses24Hours("en-US")).toBe(false);
   });
 
   it("keeps a calendar day the same day everywhere, with Western digits in Arabic", () => {

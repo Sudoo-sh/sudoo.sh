@@ -113,11 +113,16 @@ def _body(**values: Any) -> dict[str, Any]:
     return {"name": "CRM Plus", "repository": "Acme/crm-plus", "modules": ["crm_plus"], "versions": ["19.0"], **values}
 
 
-def _create(admin: Client, **values: Any) -> dict[str, Any]:
+def _create(admin: Client, active: bool = True, **values: Any) -> dict[str, Any]:
     client, headers = admin
     answer = client.post("/api/v1/products", json=_body(**values), headers=headers)
     assert answer.status_code == 201, answer.get_json()
     found: dict[str, Any] = answer.get_json()["data"]
+    assert found["status"] == "draft" and found["sales_status"] == "not_for_sale"
+    if active:
+        made = client.put(f"/api/v1/products/{found['id']}/status", json={"status": "active"}, headers=headers)
+        assert made.status_code == 200, made.get_json()
+        found = made.get_json()["data"]
     return found
 
 
@@ -138,7 +143,7 @@ def test_a_product_is_defined_by_hand_and_its_versions_map_to_branches(admin: Cl
     # 19.0 follows the pattern ({version}), so only the branch named differently is kept as the product's own
     assert product["branches"] == {"19.0": "19.0", "20.0": "odoo-20"} and product["own_branches"] == {"20.0": "odoo-20"}
     assert product["scope"] == {"stages": ["production", "staging"], "branches": []}
-    assert product["repository"]["url"] == "https://github.com/Acme/crm-plus" and product["revision"] == 1
+    assert product["repository"]["url"] == "https://github.com/Acme/crm-plus" and product["revision"] == 2
     live.change({"products_branch_pattern": "odoo-{major}"})
     found = client.get("/api/v1/products/crm-plus").get_json()["data"]
     assert found["branches"] == {"19.0": "odoo-19", "20.0": "odoo-20"}
@@ -209,13 +214,13 @@ def test_names_are_unique_and_the_limit_holds(admin: Client) -> None:
 def test_a_change_made_from_an_old_revision_is_refused(admin: Client) -> None:
     client, headers = admin
     _create(admin)
-    first = client.patch("/api/v1/products/crm-plus", json={"description": "A", "revision": 1}, headers=headers)
-    assert first.status_code == 200 and first.get_json()["data"]["revision"] == 2
-    stale = client.patch("/api/v1/products/crm-plus", json={"description": "B", "revision": 1}, headers=headers)
+    first = client.patch("/api/v1/products/crm-plus", json={"description": "A", "revision": 2}, headers=headers)
+    assert first.status_code == 200 and first.get_json()["data"]["revision"] == 3
+    stale = client.patch("/api/v1/products/crm-plus", json={"description": "B", "revision": 2}, headers=headers)
     assert stale.status_code == 409 and "meanwhile" in stale.get_json()["detail"]
     assert (products.get("crm-plus") or {})["description"] == "A"
     same = client.patch("/api/v1/products/crm-plus", json={"description": "A"}, headers=headers)
-    assert same.get_json()["data"]["revision"] == 2  # nothing changed: no new revision
+    assert same.get_json()["data"]["revision"] == 3  # nothing changed: no new revision
 
 
 def test_two_changes_at_the_same_moment_both_stay(admin: Client, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -236,7 +241,7 @@ def test_two_changes_at_the_same_moment_both_stay(admin: Client, monkeypatch: py
     products.change("crm-plus", {"name": "CRM Pro"}, "a")
     other[0].join(10)
     found = products.get("crm-plus") or {}
-    assert found["name"] == "CRM Pro" and found["description"] == "Meanwhile" and found["revision"] == 3
+    assert found["name"] == "CRM Pro" and found["description"] == "Meanwhile" and found["revision"] == 4
 
 
 # ---------------------------------------------------------------- products of a branch
@@ -536,3 +541,165 @@ def test_a_repository_without_a_manifest_is_refused(admin: Client, monkeypatch: 
 
 
 products_catalog_read = catalog.read
+
+
+# ---------------------------------------------------------------- lifecycle and sales statuses
+
+
+@pytest.fixture
+def partner(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """A panel on the Partner plan; the store records what it is told and counts subscriptions as said."""
+    from sudoo import entitlements
+    from sudoo.products import store
+
+    found = entitlements.current()
+    values = {**found.values, "plan": "partner"}
+    monkeypatch.setattr(entitlements, "current", lambda: entitlements.Current(values, "hub", linked=True))
+    told: dict[str, Any] = {"published": [], "active": 0, "down": False}
+
+    def publish(product: dict[str, Any], sales_status: str, reason: str) -> None:
+        if told["down"]:
+            raise store.StoreUnavailable("the hub cannot be reached")
+        told["published"].append((product["id"], sales_status, reason))
+
+    monkeypatch.setattr(store, "publish", publish)
+    monkeypatch.setattr(store, "active_subscriptions", lambda product_id: told["active"])
+    return told
+
+
+def _status(client: FlaskClient, headers: dict[str, str], body: dict[str, Any], what: str = "status") -> Any:
+    return client.put(f"/api/v1/products/crm-plus/{what}", json=body, headers=headers)
+
+
+PRICE = {"amount": 49, "currency": "USD", "term": "monthly"}
+
+
+def test_a_draft_is_seen_only_by_its_editors_and_never_added(admin: Client, developer: Client) -> None:
+    client, headers = admin
+    pid = _project()
+    _create(admin, active=False)
+    dev_client, _ = developer
+    assert dev_client.get("/api/v1/products/crm-plus").status_code == 404
+    assert "crm-plus" not in [p["id"] for p in dev_client.get("/api/v1/products").get_json()["data"]]
+    refused = client.post(f"/api/v1/projects/{pid}/branches/main/products", json={"product": "crm-plus"},
+                          headers=headers)  # fmt: skip
+    assert refused.status_code == 409 and "draft" in refused.get_json()["detail"]
+
+
+def test_the_lifecycle_moves_and_why_each_is_refused(admin: Client, started: list[Any]) -> None:
+    client, headers = admin
+    pid = _project()
+    _create(admin)
+    assert _status(client, headers, {"status": "active"}).status_code == 409  # active already
+    products.set_branch_products(pid, "main", ["crm-plus"], "t")
+    to_draft = _status(client, headers, {"status": "draft"})
+    assert to_draft.status_code == 409 and "on branches" in to_draft.get_json()["detail"]
+    assert _status(client, headers, {"status": "archived"}).status_code == 400  # a reason is needed
+    archived = _status(client, headers, {"status": "archived", "reason": "Replaced by CRM Plus 2"})
+    assert archived.status_code == 200 and archived.get_json()["data"]["status"] == "archived"
+    history = archived.get_json()["data"]["history"][-1]
+    assert history["from"] == "active" and history["to"] == "archived" and history["by"] == "admin1"
+    assert history["reason"] == "Replaced by CRM Plus 2"
+    # the branch keeps it; nothing new gets it
+    assert products.of_branch(projects.get(pid) or {}, "main") == ["crm-plus"]
+    refused = client.post(f"/api/v1/projects/{pid}/branches/dev/products", json={"product": "crm-plus"},
+                          headers=headers)  # fmt: skip
+    assert refused.status_code == 409 and "archived" in refused.get_json()["detail"]
+    entries = [e for e in storage().logs(limit=10) if e["event"] == "product status changed"]
+    assert entries and "Replaced by CRM Plus 2" in entries[0]["detail"]
+
+
+def test_sales_need_the_partner_plan_an_administrator_checks_and_a_price(
+    admin: Client, maintainer: Client, partner: dict[str, Any]
+) -> None:
+    client, headers = admin
+    _create(admin)
+    m_client, m_headers = maintainer
+    assert _status(m_client, m_headers, {"sales_status": "on_sale", "price": PRICE}, "sales").status_code == 403
+    no_price = _status(client, headers, {"sales_status": "on_sale"}, "sales")
+    assert no_price.status_code == 409 and "not yet: 19.0" in no_price.get_json()["detail"]  # never checked
+    products.refresh("crm-plus", "t")  # checks pass (the stand-in of the repository)
+    assert _status(client, headers, {"sales_status": "on_sale"}, "sales").status_code == 400  # no price
+    on_sale = _status(client, headers, {"sales_status": "on_sale", "price": PRICE}, "sales")
+    assert on_sale.status_code == 200, on_sale.get_json()
+    data = on_sale.get_json()["data"]
+    assert data["sales_status"] == "on_sale" and data["price"] == {"amount": 49.0, "currency": "USD", "term": "monthly"}
+    assert partner["published"] == [("crm-plus", "on_sale", "")]
+    # on sale: never archived, never back to draft, never straight off the store
+    assert "pause" in _status(client, headers, {"status": "archived", "reason": "Old one"}).get_json()["detail"]
+    assert _status(client, headers, {"sales_status": "not_for_sale"}, "sales").status_code == 409
+    assert _status(client, headers, {"sales_status": "paused"}, "sales").status_code == 400  # a reason
+    paused = _status(client, headers, {"sales_status": "paused", "reason": "Rewriting the reports"}, "sales")
+    assert paused.status_code == 200 and partner["published"][-1] == ("crm-plus", "paused", "Rewriting the reports")
+    partner["active"] = 3
+    still = _status(client, headers, {"status": "archived", "reason": "Old one"})
+    assert still.status_code == 409 and "3 active customer subscription" in still.get_json()["detail"]
+    partner["active"] = 0
+    assert _status(client, headers, {"sales_status": "not_for_sale"}, "sales").status_code == 200
+    assert _status(client, headers, {"status": "archived", "reason": "Old one"}).status_code == 200
+    assert _status(client, headers, {"sales_status": "on_sale"}, "sales").status_code == 409  # only active is sold
+
+
+def test_sales_need_the_store_and_the_plan(
+    admin: Client, partner: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, headers = admin
+    _create(admin)
+    products.refresh("crm-plus", "t")
+    partner["down"] = True
+    down = _status(client, headers, {"sales_status": "on_sale", "price": PRICE}, "sales")
+    assert (
+        down.status_code == 503
+        and (products.get("crm-plus") or {}).get("sales_status", "not_for_sale") == "not_for_sale"
+    )
+    from sudoo import entitlements
+
+    business = {**entitlements.current().values, "plan": "business"}
+    monkeypatch.setattr(entitlements, "current", lambda: entitlements.Current(business, "hub", linked=True))
+    partner["down"] = False
+    refused = _status(client, headers, {"sales_status": "on_sale", "price": PRICE}, "sales")
+    assert refused.status_code == 403 and "Partner plan" in refused.get_json()["detail"]
+
+
+def test_two_administrators_changing_the_status_at_once_get_one_change_each(
+    admin: Client, partner: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One pauses the sales while the other archives: the archive is judged on what the pause left (paused, no
+    subscriptions), so both land, in order, and the history has both."""
+    from sudoo.products import status as product_status
+
+    _create(admin)
+    products.refresh("crm-plus", "t")
+    product_status.change("crm-plus", "a", sales_status="on_sale", price=PRICE)
+    original = product_status._check_sales
+    gate = threading.Event()
+
+    def slow(product: Any, to: str, price: Any) -> None:
+        original(product, to, price)
+        gate.set()
+        time.sleep(0.3)  # the other administrator's archive arrives now
+
+    monkeypatch.setattr(product_status, "_check_sales", slow)
+    results: list[Any] = []
+
+    def pause() -> None:
+        results.append(product_status.change("crm-plus", "ada", sales_status="paused", reason="Pausing now")[1])
+
+    def archive() -> None:
+        gate.wait(5)
+        try:
+            results.append(product_status.change("crm-plus", "omar", status="archived", reason="Retire it")[1])
+        except product_status.StatusError as error:
+            results.append(error)
+
+    threads = [threading.Thread(target=pause), threading.Thread(target=archive)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(10)
+    found = products.get("crm-plus") or {}
+    assert found["sales_status"] == "paused" and found["status"] == "archived", results
+    assert [(h["field"], h["to"], h["by"]) for h in found["history"][-2:]] == [
+        ("sales_status", "paused", "ada"),
+        ("status", "archived", "omar"),
+    ]

@@ -82,6 +82,10 @@ def template_resource(template: Mapping[str, Any], used: bool = False) -> dict[s
     }
     if used:
         found["used_by"] = [] if template.get("builtin") else starter_data.users_of(str(template["id"]))
+        found["rules"] = [
+            {**rule, "changed_at": iso(rule["changed_at"])} for rule in starter_data.rules_naming(str(template["id"]))
+        ]
+    found["product"] = template.get("product") or None
     return found
 
 

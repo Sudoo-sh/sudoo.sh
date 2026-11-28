@@ -1211,6 +1211,11 @@ class Settings(BaseSettings):
         "its own: {version} (19.0) and {major} (19) are replaced. The recommended naming is {version}.",
     )
     products_max: int = Field(200, ge=0, le=10000, description="Products this panel may have; 0: no limit.")
+    products_archive_needs_no_subscriptions: bool = Field(
+        True,
+        description="A product whose sales are paused is archived, moved back to draft or taken off the store only "
+        "once no customer subscription of it is still running (the store is asked).",
+    )
     products_checks_block_production: bool = Field(
         True,
         description="A product version whose checks failed (or that was never checked) cannot be added to a "

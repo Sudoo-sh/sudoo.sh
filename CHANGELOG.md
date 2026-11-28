@@ -6,6 +6,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Products**: sets of Odoo modules from your company's own repositories, defined by hand, shown like an app store
+  (the **Products** page: search, filters by category, Odoo version, status, sales and project, and where each is
+  installed) with a page per product (banner, description, screenshots, modules, versions, dependencies, changelog,
+  the branches it is on). A product is described by `sudoo-product.yaml` in each version branch of its repository
+  ([Product manifest](docs/PRODUCT_MANIFEST.md); JSON Schema in `src/sudoo/products/schema/` and `docs/schemas/`);
+  fields set by hand stay on top of the manifest. Each version branch is checked (`products/manifest_check.py`, also
+  a command line); a version that failed its checks is kept out of production (`PRODUCTS_CHECKS_BLOCK_PRODUCTION`).
+  Odoo versions map to branches by name (`PRODUCTS_BRANCH_PATTERN`); modules are linked by the panel or added as git
+  submodules (`PRODUCTS_MODULE_WAY`, `PRODUCTS_MODULE_WAY_LOCKED`); a product can be limited to stages and branches.
+  Adding or removing one on a branch rebuilds its instances after a backup ("Apply products"), and puts them back
+  when a step fails.
+- **Product statuses**: draft, active and archived, and on the Partner plan the sales status (not for sale, on sale,
+  paused), each change with who, when and why; the store is told of every sales change, and a product with running
+  customer subscriptions is not archived (`PRODUCTS_ARCHIVE_NEEDS_NO_SUBSCRIPTIONS`). New permissions
+  `products.manage` and `products.sell` (administrators).
+- **Starter data**: templates of what a new instance's database starts with (Odoo's sample data, a language, the
+  company, modules and records), made, checked and previewed on the **Starter data** page with no file to edit, in a
+  two-pane editor. Each project's leads choose per stage and per branch whether people pick a template, must pick
+  one, or always get one (mandatory and locked); the new instance dialog offers what the rule allows. Templates never
+  write Odoo's system models. New permission `starter_data.manage` (administrators); settings `STARTER_DATA_*`.
+
+### Upgrade notes
+
+- **PyYAML** is now a dependency of the panel (it reads product manifests).
+
 ## [3.7.1] - 2026-11-28
 
 ### Upgrade notes

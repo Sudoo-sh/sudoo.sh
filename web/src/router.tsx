@@ -121,10 +121,26 @@ const routes: RouteObject[] = [
             ),
           },
           {
+            path: "/products/:id",
+            lazy: page(
+              () => import("./pages/Products"),
+              (m) => m.ProductPage,
+              "instances.view",
+            ),
+          },
+          {
             path: "/starter-data",
             lazy: page(
               () => import("./pages/StarterData"),
               (m) => m.StarterDataPage,
+              "instances.view",
+            ),
+          },
+          {
+            path: "/starter-data/:id",
+            lazy: page(
+              () => import("./pages/StarterData"),
+              (m) => m.StarterTemplatePage,
               "instances.view",
             ),
           },

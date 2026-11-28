@@ -233,6 +233,10 @@ def test_leads_set_rules_and_others_pick_from_what_they_allow(
     assert client.put(f"/api/v1/projects/{pid}/starter-data", json=branch_rule, headers=headers).status_code == 200
     choices = client.get(f"/api/v1/projects/{pid}/branches/dev/starter-data").get_json()["data"]
     assert choices["source"] == "branch" and [c["id"] for c in choices["choices"]] == ["other"]
+    # the template's page says where it applies, and who set it
+    rules = client.get("/api/v1/starter-data/retail-demo").get_json()["data"]["rules"]
+    assert rules == [{"project": pid, "project_name": "ERP", "stage": "development", "policy": "lock",
+                      "mandatory": True, "locked": True, "changed_by": "sdmaint", "changed_at": rules[0]["changed_at"]}]  # fmt: skip
     # a template named by a rule cannot be deleted; a rule naming a missing template is refused
     client, headers = admin
     assert client.delete("/api/v1/starter-data/retail-demo", headers=headers).status_code == 409

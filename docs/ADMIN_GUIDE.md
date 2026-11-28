@@ -44,6 +44,8 @@ domains and certificates, off-site copies of backups.
 32. [Maintenance windows](#32-maintenance-windows)
 33. [Kubernetes engine (beta)](#33-kubernetes-engine-beta)
 34. [AI explanation of failed builds (optional)](#34-ai-explanation-of-failed-builds-optional)
+35. [Products](#35-products)
+36. [Starter data](#36-starter-data)
 
 ---
 
@@ -3430,3 +3432,115 @@ exchange has a total deadline and an answer-size cap; errors never repeat the ad
 
 The audit log records who asked, the project, the build, the host and the size, never the text, the answer or the key.
 A model can be wrong, and text in a log can try to mislead it: treat the answer as a hint.
+
+## 35. Products
+
+A **Product** is a building block your company defines: a set of Odoo modules from one of its repositories, with a
+name, description, logo and banner, and the Odoo versions it supports. The **Products** page (in the sidebar, for
+everyone who sees instances) shows every product of the company like an app store, with where each one is installed
+across your projects and servers; search, and filter by category, Odoo version, status, sales and project. A
+product's own page has its banner, description, screenshots, modules, versions and their checks, dependencies,
+changelog, the branches it is on, and the actions your role allows.
+
+**Who does what** (each a permission, [roles](#roles)): administrators define, change, update and archive products
+(`products.manage`) and sell them (`products.sell`); a project's leads (`projects.manage` in the project and branch)
+add products to its branches and remove them. Everything is in the audit log.
+
+### Defining a product
+
+Products are defined by hand: the panel never discovers them by itself. Two ways:
+
+- **From a repository** (recommended): enter `owner/repository`. The panel reads `sudoo-product.yaml` at the top of
+  its default branch (or the branch you name), then downloads and checks each version branch the manifest lists
+  ([Product manifest](PRODUCT_MANIFEST.md)). The product's id is the manifest's slug.
+- **By hand**: name, repository, folder, modules, versions, and optionally a logo (PNG, JPEG or WebP, 96 KB at most).
+
+Anything you change by hand on a product read from its repository stays on top of the manifest (shown as **Set by
+hand**) until you clear it. **Update from the repository** reads every version branch again, which also happens each
+time the product is added to a branch.
+
+**Odoo versions and branches.** The repository has one branch per Odoo version. The panel maps a version to the
+branch of the same name (`PRODUCTS_BRANCH_PATTERN`, `{version}` by default: 19.0 → 19.0; `odoo-{major}` → odoo-19);
+the manifest or the product can name another branch for a version.
+
+**How modules reach the instances** (`PRODUCTS_MODULE_WAY`, per product unless `PRODUCTS_MODULE_WAY_LOCKED`):
+
+| Way | What the panel does |
+| :--- | :--- |
+| Linked by the panel (`linked`) | Downloads the product's branch next to the instance's code (`.sudoo-products/<id>`, ignored by git) and adds its module folders to Odoo's addons path. Nothing is committed to your repository. |
+| Git submodule (`submodule`) | Adds the product's repository to the project's repository as a submodule under `products/<id>`, on the version's branch, commits and pushes (the deploy key or GitHub App needs write access). One instance of the branch does it; the others find it there. |
+
+**Where it may be added** (scope): some stages, and branch names or patterns (`release/*`); empty means everywhere.
+
+### Checks
+
+Each version branch has a **Checked** status: Passed, Warning, Failed or Not checked. The checks (the manifest
+against its schema, images, modules present, the manifest's versions matching the branch, dependencies) are those of
+[Product manifest, The checks](PRODUCT_MANIFEST.md#the-checks); open a version on the product's page to see each one.
+With `PRODUCTS_CHECKS_BLOCK_PRODUCTION` (on by default) a version that failed, or was never checked, is not added to a
+production branch; elsewhere the panel adds it and warns.
+
+### Product statuses
+
+Two statuses, apart from each other:
+
+| Lifecycle | Meaning |
+| :--- | :--- |
+| **Draft** | Being prepared: only the people who define products see it; it cannot be added to a branch. New products start here. |
+| **Active** | Usable inside the company: it can be added to branches. |
+| **Archived** | Hidden from the catalog unless you filter for it, and never added again; branches that have it keep it and their instances keep working (it shows as archived). Archiving needs a reason. |
+
+| Sales (Partner plan, active products only) | Meaning |
+| :--- | :--- |
+| **Not for sale** | The default. |
+| **On sale** | Published to the store with its price (amount, currency, term); needs every version checked. Shows a **For sale** badge. |
+| **Sales paused** | No new sales or trials; customers keep everything and keep receiving updates per their terms. Needs a reason. |
+
+Only administrators change the sales status (`products.sell`), and only with a valid link to the Sudoo.sh account
+(the hub's lease): the store is told first, and nothing changes when it cannot be reached. A product on sale is never
+archived, moved back to draft or taken off the store directly: pause its sales first; then, with
+`PRODUCTS_ARCHIVE_NEEDS_NO_SUBSCRIPTIONS` (on by default), the panel asks the store and waits until no customer
+subscription is still running. Every change keeps who, when and why in the product's history and in the audit log.
+Two administrators changing the status at the same moment get one change each, the second judged on what the first
+left.
+
+### Adding a product to a branch
+
+On a branch's **Settings** tab, the **Products** card lists the branch's products and adds or removes one. Adding or
+removing rebuilds the branch's instances (the **Apply products** job on each): a backup first, then the code, the
+modules installed (or uninstalled when removed), and a restart; a paused instance stays paused. When a step fails the
+instance is put back (from the backup when the database was touched) and the job says why; **Apply again** retries.
+New instances of the branch get its products while they are created.
+
+## 36. Starter data
+
+**Starter data** is what the database of a new instance starts with: Odoo's sample data, a language, the main
+company (name, country, currency), modules, and records you choose. Templates are made on the **Starter data** page,
+field by field (no file to edit); the built-in **Sample data** template is Odoo's own demo data. Products can offer
+templates too ([manifest](PRODUCT_MANIFEST.md)): they appear as `<product>-<template>`.
+
+A template's page has two panes: on one side what the template is and its live state (where it applies, mandatory and
+locked badges with who set them, its check with links to each problem, what it creates per model, the last change,
+and the actions); on the other side the editor, which scrolls on its own. On a phone the summary comes first and folds
+away.
+
+**Checks.** **Check** shows the problems and what loading the template does, without keeping anything. A template
+with problems is never saved, and every template is checked again when it is used. Templates never write Odoo's
+system models (`ir.*`, users, groups, settings, outgoing mail) or system fields: they fill a database with business
+data, never change who may do what. Records are created through Odoo's ORM, as the administrator; values are text,
+numbers, yes/no, empty, another record of the template (`{"ref": "<key>"}`) or a record Odoo knows (`base.sa`).
+
+**Rules per stage and branch.** On a project's **Settings** tab (each stage) and a branch's **Settings** tab (its own
+rule, which wins over its stage's):
+
+| Rule | New instances |
+| :--- | :--- |
+| People pick, or none (`ask`) | Whoever creates the instance picks an allowed template, or starts empty. |
+| People must pick one (`always`) | They pick one of the allowed templates. |
+| Always this template (`lock`) | Every new instance gets the template; nobody picks. |
+
+The project's leads (`projects.manage`) set the rules: the template offered first, which templates are allowed, and
+mandatory or locked ones (also from a template's page, **Make mandatory or lock**). Others only pick from what the rule
+allows, in the new instance dialog. A stage without a rule follows `STARTER_DATA_POLICY`. A staging instance that
+copies production's data, and an instance started from a backup, get no starter data. Every change is in the audit
+log; templates are made and changed by administrators (`starter_data.manage`).

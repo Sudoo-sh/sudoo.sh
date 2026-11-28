@@ -110,6 +110,10 @@ def in_scope(product: Mapping[str, Any], branch: str, stage: str) -> bool:
 
 def refusal(product: Mapping[str, Any], branch: str, stage: str, version: str) -> str | None:
     """Why the product cannot be added to `branch` (of `stage`, running Odoo `version`), or None."""
+    from .status import lifecycle
+
+    if lifecycle(product) != "active":
+        return f"{product['name']} is {lifecycle(product)}: only an active product is added to branches."
     if not in_scope(product, branch, stage):
         return f"{product['name']} is limited to other branches or stages (its scope); {branch} is {stage}."
     if version not in (product.get("versions") or []):
@@ -391,6 +395,8 @@ def create(data: Mapping[str, Any], user: str, read: Mapping[str, Any] | None = 
             "manual": manual,
             "manifest": manifest,
             "checks": dict((read or {}).get("checks") or {}),
+            "status": "draft",  # products/status.py: made ready, then made active
+            "sales_status": "not_for_sale",
             "read_at": (read or {}).get("read_at"),
             "revision": 1,
             "created_at": now,
@@ -569,6 +575,8 @@ def set_branch_products(
 
 
 def resource_fields(product: Mapping[str, Any]) -> dict[str, Any]:
+    from . import status
+
     """The product as the API shows it (without links): the fields in effect, what the manifest adds, which fields
     were set by hand ("overrides"), and each version's checks."""
     versions = list(product.get("versions") or [])
@@ -618,6 +626,10 @@ def resource_fields(product: Mapping[str, Any]) -> dict[str, Any]:
         ),
         "checks": checks,
         "checked": _overall(checks),
+        "status": status.lifecycle(product),
+        "sales_status": status.sales(product),
+        "price": product.get("price"),
+        "history": list(product.get("history") or [])[-20:],
         "read_at": product.get("read_at"),
         "revision": int(product.get("revision") or 0),
         "created_at": product.get("created_at"),

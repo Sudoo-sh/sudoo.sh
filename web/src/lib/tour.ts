@@ -141,16 +141,35 @@ export const PRODUCTS_TOUR: TourDef = {
   id: "products-page",
   steps: [
     { id: "products-new", target: "products-new", doc: "ADMIN_GUIDE.md#35-products" },
+    { id: "products-filters", target: "products-filters", doc: "ADMIN_GUIDE.md#35-products" },
     { id: "products-grid", target: "products-grid", doc: "USER_MANUAL.md#products-of-a-branch" },
+  ],
+};
+
+export const PRODUCT_TOUR: TourDef = {
+  id: "product-page",
+  steps: [
+    { id: "product-head", target: "product-head", doc: "ADMIN_GUIDE.md#35-products" },
+    { id: "product-status", target: "product-status", doc: "ADMIN_GUIDE.md#product-statuses" },
+    { id: "product-versions", target: "product-versions", doc: "PRODUCT_MANIFEST.md#the-checks" },
+    { id: "product-installed", target: "product-installed", doc: "USER_MANUAL.md#products-of-a-branch" },
   ],
 };
 
 export const STARTER_TOUR: TourDef = {
   id: "starter-data-page",
   steps: [
+    { id: "starter-new", target: "starter-new", doc: "ADMIN_GUIDE.md#36-starter-data" },
     { id: "starter-list", target: "starter-list", doc: "ADMIN_GUIDE.md#36-starter-data" },
-    { id: "starter-editor", target: "starter-editor", doc: "ADMIN_GUIDE.md#36-starter-data" },
+  ],
+};
+
+export const STARTER_EDITOR_TOUR: TourDef = {
+  id: "starter-data-template",
+  steps: [
+    { id: "starter-summary", target: "starter-summary", doc: "ADMIN_GUIDE.md#36-starter-data" },
     { id: "starter-check", target: "starter-check", doc: "USER_MANUAL.md#starter-data" },
+    { id: "starter-editor", target: "starter-editor", doc: "ADMIN_GUIDE.md#36-starter-data" },
   ],
 };
 
@@ -169,7 +188,9 @@ export const PAGE_TOURS: readonly TourDef[] = [
   NEW_INSTANCE_TOUR,
   INSTANCE_TOUR,
   PRODUCTS_TOUR,
+  PRODUCT_TOUR,
   STARTER_TOUR,
+  STARTER_EDITOR_TOUR,
 ];
 
 /** Whether a tour may start by itself on its own: a page tour waits until the welcome tour has been seen. */

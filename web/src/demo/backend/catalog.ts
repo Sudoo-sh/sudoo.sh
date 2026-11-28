@@ -12,7 +12,7 @@ import type {
   StarterTemplate,
 } from "@/api/products";
 import { startJob } from "./jobs";
-import { membersOf, stageOf, type DemoProject } from "./projects";
+import { membersOf, projects as projectsById, stageOf, type DemoProject } from "./projects";
 import { ME, OWNER, record, setting } from "./state";
 import { DAY, iso, OPENED, Problem, slug } from "./util";
 
@@ -30,6 +30,7 @@ export interface Router {
   created: (data: unknown) => Answer;
   none: () => Answer;
   need: (permission: Permission, path?: string) => void;
+  can: (permission: Permission) => boolean;
   projectOf: (id: string) => DemoProject;
   needInProject: (project: DemoProject, permission: Permission, branch?: string, path?: string) => void;
 }
@@ -50,9 +51,53 @@ const branchFor = (version: string) =>
 
 // ---------------------------------------------------------------- state
 
-interface DemoProduct extends Omit<Product, "used_by" | "branches"> {
-  branches: Record<string, string>;
+type DemoProduct = Omit<Product, "used_by">;
+
+/** A picture drawn for the demo (the real panel shows the images of the product's repository). */
+function picture(width: number, height: number, from: string, to: string, text: string, size: number): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" font-family="Inter, Arial, sans-serif" font-weight="700" font-size="${size}" fill="#fff" fill-opacity="0.92">${text}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
+
+function screen(from: string, title: string): string {
+  const rows = [0, 1, 2, 3, 4]
+    .map(
+      (i) =>
+        `<rect x="40" y="${120 + i * 70}" width="${520 - i * 40}" height="40" rx="8" fill="#fff" fill-opacity="${0.75 - i * 0.1}"/>`,
+    )
+    .join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 640 520"><rect width="640" height="520" fill="#f4f4f5"/><rect width="640" height="70" fill="${from}"/><text x="40" y="44" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#fff">${title}</text>${rows}</svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+const passed = (versions: string[], own: Record<string, string> = {}, failing: string[] = []) =>
+  Object.fromEntries(
+    versions.map((v) => [
+      v,
+      {
+        status: failing.includes(v) ? ("failed" as const) : ("passed" as const),
+        branch: own[v] ?? v,
+        commit: "4f1c2ab9d07e5c3b8a61f0e2d9c4b7a1e5f3c8d2",
+        at: iso(OPENED - 3 * DAY),
+        checks: failing.includes(v)
+          ? [
+              { id: "manifest", level: "ok" as const, message: "sudoo-product.yaml follows the format (schema 1)." },
+              { id: "modules", level: "error" as const, message: "Modules missing from the branch: fleet_routes." },
+            ]
+          : [
+              { id: "manifest", level: "ok" as const, message: "sudoo-product.yaml follows the format (schema 1)." },
+              { id: "versions", level: "ok" as const, message: `Odoo ${v} is this branch (${own[v] ?? v}).` },
+              { id: "logo", level: "ok" as const, message: "The logo assets/logo.svg is a SVG image." },
+              {
+                id: "banner",
+                level: "ok" as const,
+                message: "The banner assets/banner.png is a PNG image of 1600 x 400.",
+              },
+              { id: "modules", level: "ok" as const, message: "All the modules are in the branch." },
+            ],
+      },
+    ]),
+  );
 
 export const products = new Map<string, DemoProduct>();
 /** project id -> branch -> product ids */
@@ -69,6 +114,7 @@ const SAMPLE: StarterTemplate = {
   name: "Sample data",
   description: "Odoo's own sample data (demo data) of the modules installed, and nothing else.",
   builtin: true,
+  product: null,
   demo: true,
   language: "",
   company: {},
@@ -91,14 +137,35 @@ export function seedCatalog() {
   rules.clear();
   const at = iso(OPENED - 12 * DAY);
   const product = (values: Partial<DemoProduct> & Pick<DemoProduct, "id" | "name">): DemoProduct => ({
+    name_ar: "",
     description: "",
+    summary_ar: "",
+    long_description: "",
+    long_description_ar: "",
+    author: { name: "Example Integrator", website: "https://integrator.example", email: "support@integrator.example" },
+    category: "other",
+    tags: [],
+    licence: "LGPL-3",
+    depends: { products: [], odoo: [] },
+    starter_data: [],
     logo: "",
+    banner: "",
+    screenshots: [],
+    from_manifest: true,
+    overrides: [],
+    checks: {},
+    checked: "passed",
+    status: "active",
+    sales_status: "not_for_sale",
+    price: null,
+    history: [],
+    read_at: iso(OPENED - 3 * DAY),
     repository: { full_name: `${OWNER}/odoo-${values.id}`, url: `https://github.com/${OWNER}/odoo-${values.id}` },
     path: "",
     modules: [values.id.replaceAll("-", "_")],
     versions: ["18.0", "19.0"],
-    own_branches: {},
     branches: {},
+    own_branches: {},
     way: "linked",
     scope: { stages: [], branches: [] },
     revision: 1,
@@ -112,26 +179,111 @@ export function seedCatalog() {
     product({
       id: "retail-pos",
       name: "Retail POS",
+      name_ar: "نقاط البيع للتجزئة",
       description: "Point of sale screens, loyalty cards and gift vouchers for the shops.",
+      summary_ar: "شاشات نقاط البيع وبطاقات الولاء وقسائم الهدايا للمتاجر.",
+      long_description:
+        "## What it adds\n\n- A faster checkout screen for busy shops\n- Loyalty cards with points per riyal\n- Gift vouchers that work in every branch\n\nWorks with Odoo's own Point of Sale.",
+      long_description_ar:
+        "## ما الذي يضيفه\n\n- شاشة دفع أسرع للمتاجر المزدحمة\n- بطاقات ولاء بنقاط لكل ريال\n- قسائم هدايا تعمل في كل الفروع",
+      category: "point_of_sale",
+      tags: ["retail", "loyalty", "vouchers"],
       modules: ["retail_pos", "retail_loyalty", "retail_vouchers"],
       versions: ["18.0", "19.0", "20.0"],
+      depends: { products: ["arabic-reports"], odoo: ["point_of_sale"] },
+      starter_data: ["retail-pos-shop-demo"],
+      logo: picture(256, 256, "#714b67", "#a15d8c", "RP", 96),
+      banner: picture(1600, 400, "#714b67", "#0f766e", "Retail POS", 120),
+      screenshots: [screen("#714b67", "Checkout"), screen("#0f766e", "Loyalty cards"), screen("#5f3d56", "Vouchers")],
+      checks: passed(["18.0", "19.0", "20.0"]),
+      sales_status: "on_sale",
+      price: { amount: 49, currency: "USD", term: "monthly" },
+      history: [
+        { field: "status", from: "draft", to: "active", by: "omar", at: (OPENED - 10 * DAY) / 1000, reason: "" },
+        {
+          field: "sales_status",
+          from: "not_for_sale",
+          to: "on_sale",
+          by: "sara",
+          at: (OPENED - 4 * DAY) / 1000,
+          reason: "",
+        },
+      ],
     }),
     product({
       id: "fleet-tracking",
       name: "Fleet Tracking",
+      name_ar: "تتبع الأسطول",
       description: "Live vehicle positions and delivery routes on the map.",
+      summary_ar: "مواقع المركبات الحية ومسارات التوصيل على الخريطة.",
+      long_description: "Follow every vehicle on the map, plan delivery routes and see late deliveries at once.",
+      category: "inventory",
+      tags: ["fleet", "delivery"],
       modules: ["fleet_tracking", "fleet_routes"],
       way: "submodule",
+      branches: { "18.0": "18.0", "19.0": "stable-19" },
       own_branches: { "19.0": "stable-19" },
       scope: { stages: ["staging", "production"], branches: [] },
+      logo: picture(256, 256, "#0f766e", "#14b8a6", "FT", 96),
+      banner: picture(1600, 400, "#134e4a", "#0f766e", "Fleet Tracking", 120),
+      checks: passed(["18.0", "19.0"], { "19.0": "stable-19" }, ["18.0"]),
+      checked: "failed",
     }),
     product({
       id: "arabic-reports",
       name: "Arabic Reports",
+      name_ar: "التقارير العربية",
       description: "Invoices, quotations and delivery slips laid out right to left.",
+      summary_ar: "فواتير وعروض أسعار وإيصالات تسليم من اليمين إلى اليسار.",
+      long_description: "Every printed document in Arabic and English, with the Hijri date and the ZATCA QR code.",
+      category: "localisation",
+      tags: ["arabic", "reports", "zatca"],
       modules: ["l10n_ar_reports"],
       path: "addons",
       versions: ["17.0", "18.0", "19.0"],
+      author: { name: "Acme Integrators", website: "https://acme.example", email: "help@acme.example" },
+      logo: picture(256, 256, "#b45309", "#f59e0b", "ع", 120),
+      banner: picture(1600, 400, "#7c2d12", "#b45309", "Arabic Reports", 120),
+      screenshots: [screen("#b45309", "Invoice")],
+      checks: passed(["17.0", "18.0", "19.0"]),
+    }),
+    product({
+      id: "hr-attendance-kiosk",
+      name: "Attendance Kiosk",
+      name_ar: "كشك الحضور",
+      description: "Badge in and out on a tablet at the door, with photos and late arrivals.",
+      summary_ar: "تسجيل الحضور والانصراف على جهاز لوحي عند الباب، مع الصور والتأخير.",
+      category: "human_resources",
+      modules: ["hr_attendance_kiosk"],
+      versions: ["19.0"],
+      status: "draft",
+      logo: picture(256, 256, "#2563eb", "#60a5fa", "AK", 96),
+      banner: picture(1600, 400, "#1e3a8a", "#2563eb", "Attendance Kiosk", 120),
+      checks: {},
+      checked: "unchecked",
+    }),
+    product({
+      id: "legacy-invoicing",
+      name: "Legacy Invoicing",
+      name_ar: "الفوترة القديمة",
+      description: "The invoice layouts of Odoo 16, kept for older customers.",
+      summary_ar: "تخطيطات فواتير Odoo 16، محفوظة للعملاء القدامى.",
+      category: "accounting",
+      modules: ["legacy_invoicing"],
+      versions: ["17.0", "18.0"],
+      status: "archived",
+      logo: picture(256, 256, "#525252", "#a3a3a3", "LI", 96),
+      checks: passed(["17.0", "18.0"]),
+      history: [
+        {
+          field: "status",
+          from: "active",
+          to: "archived",
+          by: "omar",
+          at: (OPENED - 6 * DAY) / 1000,
+          reason: "Replaced by Arabic Reports",
+        },
+      ],
     }),
   ])
     products.set(found.id, found);
@@ -179,7 +331,22 @@ export function seedCatalog() {
   ])
     templates.set(template.id, template);
   rules.set("acme-retail", {
-    stages: { development: { policy: "ask", template: "retail-demo", allowed: [] } },
+    stages: {
+      development: {
+        policy: "ask",
+        template: "retail-demo",
+        allowed: [],
+        changed_by: "omar",
+        changed_at: iso(OPENED - 5 * DAY),
+      },
+      staging: {
+        policy: "lock",
+        template: "retail-demo",
+        allowed: [],
+        changed_by: "lena",
+        changed_at: iso(OPENED - 2 * DAY),
+      },
+    },
     branches: {},
   });
 }
@@ -234,9 +401,33 @@ function checkedProduct(body: Record<string, unknown>, current?: DemoProduct): D
   );
   const scope = (body.scope as Product["scope"] | undefined) ?? current?.scope ?? { stages: [], branches: [] };
   const logo = String(body.logo ?? current?.logo ?? "");
-  if (logo && !/^data:image\/(png|jpeg|webp);base64,/.test(logo))
+  if (logo && logo !== current?.logo && !/^data:image\/(png|jpeg|webp);base64,/.test(logo))
     throw new Problem(400, "logo: a PNG, JPEG or WebP image (SVG is not accepted).");
+  const base: DemoProduct = current ?? {
+    ...[...products.values()][0]!,
+    name_ar: "",
+    summary_ar: "",
+    long_description: "",
+    long_description_ar: "",
+    author: { name: OWNER },
+    category: "other",
+    tags: [],
+    depends: { products: [], odoo: [] },
+    starter_data: [],
+    banner: "",
+    screenshots: [],
+    from_manifest: false,
+    overrides: [],
+    checks: {},
+    checked: "unchecked",
+    status: "draft",
+    sales_status: "not_for_sale",
+    price: null,
+    history: [],
+    read_at: null,
+  };
   return {
+    ...base,
     id: current?.id ?? (slug(name).slice(0, 36) || "product"),
     name,
     description: String(body.description ?? current?.description ?? "").trim(),
@@ -246,7 +437,15 @@ function checkedProduct(body: Record<string, unknown>, current?: DemoProduct): D
     modules: [...new Set(modules)],
     versions: [...new Set(versions)].sort(),
     own_branches: ownBranches,
-    branches: {},
+    branches: Object.fromEntries([...new Set(versions)].map((v) => [v, ownBranches[v] ?? branchFor(v)])),
+    overrides: current?.from_manifest
+      ? [
+          ...new Set([
+            ...(current.overrides ?? []),
+            ...Object.keys(body).filter((k) => !["revision", "way", "scope", "repository"].includes(k)),
+          ]),
+        ]
+      : [],
     way,
     scope: { stages: STAGES.filter((s) => scope.stages.includes(s)), branches: [...new Set(scope.branches)] },
     revision: current?.revision ?? 1,
@@ -261,14 +460,55 @@ const usedBy = (id: string) =>
   [...branchProducts.entries()].flatMap(([project, branches]) =>
     Object.entries(branches)
       .filter(([, ids]) => ids.includes(id))
-      .map(([branch]) => ({ project, branch })),
+      .map(([branch]) => {
+        const found = projectsById.get(project);
+        return {
+          project,
+          project_name: found?.name ?? project,
+          branch,
+          stage: found ? stageOf(found, branch) : ("development" as Stage),
+          instances: membersOf(project)
+            .filter((i) => i.git.branch === branch)
+            .map((i) => i.name),
+        };
+      }),
   );
 
-export function productResource(product: DemoProduct): Product {
+/** Markdown as the panel shows it, for the demo's few texts: headings, lists and paragraphs, HTML escaped. */
+const markdownHtml = (text: string) =>
+  text
+    .replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!)
+    .split(/\n{2,}/)
+    .map((block) =>
+      block.startsWith("## ")
+        ? `<h2>${block.slice(3)}</h2>`
+        : block.startsWith("- ")
+          ? `<ul>${block
+              .split("\n")
+              .map((line) => `<li>${line.slice(2)}</li>`)
+              .join("")}</ul>`
+          : `<p>${block}</p>`,
+    )
+    .join("\n");
+
+export function productResource(product: DemoProduct, detail = false): Product {
   return {
     ...product,
-    branches: Object.fromEntries(product.versions.map((v) => [v, product.own_branches[v] ?? branchFor(v)])),
+    branches: Object.fromEntries(
+      product.versions.map((v) => [v, product.own_branches[v] ?? product.branches[v] ?? branchFor(v)]),
+    ),
     used_by: usedBy(product.id),
+    ...(detail
+      ? {
+          description_html: markdownHtml(product.long_description),
+          description_html_ar: markdownHtml(product.long_description_ar),
+          changelog_html: product.from_manifest
+            ? markdownHtml(
+                "## 1.2.0\n\n- Faster loading of large lists\n- Arabic labels everywhere\n\n## 1.1.0\n\n- First release on Odoo 19.0",
+              )
+            : "",
+        }
+      : {}),
   };
 }
 
@@ -361,7 +601,26 @@ const templateResource = (template: StarterTemplate) => {
       .filter(([, r]) => r.template === template.id || r.allowed.includes(template.id))
       .map(([branch]) => `${project} ${branch}`),
   ]);
-  return { ...template, ok, problems, used_by: template.builtin ? [] : used };
+  const names = (r: StarterRule | undefined) => !!r && (r.template === template.id || r.allowed.includes(template.id));
+  const use = (project: string, where: { stage?: Stage; branch?: string }, r: StarterRule) => ({
+    project,
+    project_name: projectsById.get(project)?.name ?? project,
+    ...where,
+    policy: r.policy,
+    mandatory: r.template === template.id,
+    locked: r.policy === "lock" && r.template === template.id,
+    changed_by: r.changed_by ?? null,
+    changed_at: r.changed_at ?? null,
+  });
+  const ruleUses = [...rules.entries()].flatMap(([project, found]) => [
+    ...Object.entries(found.stages)
+      .filter(([, r]) => names(r))
+      .map(([stage, r]) => use(project, { stage: stage as Stage }, r!)),
+    ...Object.entries(found.branches)
+      .filter(([, r]) => names(r))
+      .map(([branch, r]) => use(project, { branch }, r)),
+  ]);
+  return { ...template, ok, problems, used_by: template.builtin ? [] : used, rules: template.builtin ? [] : ruleUses };
 };
 const allTemplates = () => [SAMPLE, ...[...templates.values()].sort((a, b) => a.name.localeCompare(b.name))];
 
@@ -381,13 +640,15 @@ function effective(project: DemoProject, branch: string): StarterRule & { source
 
 // ---------------------------------------------------------------- routes
 
-export function installCatalog({ route, ok, created, none, need, projectOf, needInProject }: Router) {
+export function installCatalog({ route, ok, created, none, need, can, projectOf, needInProject }: Router) {
   const meta = () => ({
     way: String(setting("products_module_way") ?? "linked"),
     way_locked: setting("products_module_way_locked") === true,
     branch_pattern: pattern(),
     versions: VERSIONS,
     max: Number(setting("products_max") ?? 200),
+    checks_block_production: setting("products_checks_block_production") !== false,
+    may_sell: can("products.sell"),
   });
   const off = () => {
     if (!enabled()) throw new Problem(404, "Products are turned off on this panel (PRODUCTS_ENABLED).");
@@ -400,11 +661,103 @@ export function installCatalog({ route, ok, created, none, need, projectOf, need
   route("GET", "/products", () => {
     need("instances.view");
     off();
-    return ok([...products.values()].sort((a, b) => a.name.localeCompare(b.name)).map(productResource), meta());
+    return ok(
+      [...products.values()]
+        .filter((p) => p.status !== "draft" || can("products.manage"))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((p) => productResource(p)),
+      meta(),
+    );
+  });
+  const statusChange = (id: string, field: "status" | "sales_status", to: string, reason: string) => {
+    const product = productOf(id);
+    const from = product[field];
+    if (from === to) throw new Problem(409, `${product.name} is ${to.replaceAll("_", " ")} already.`);
+    if (field === "status") {
+      if ((to === "archived" || to === "draft") && product.sales_status === "on_sale")
+        throw new Problem(409, `${product.name} is on sale: pause its sales first.`);
+      if (to === "archived" && reason.length < 5)
+        throw new Problem(400, "Say why it is archived (a reason of at least 5 characters).");
+      if (to === "draft" && usedBy(id).length)
+        throw new Problem(409, `${product.name} is on branches: remove it from them before it goes back to draft.`);
+      product.status = to as Product["status"];
+    } else {
+      if (product.status !== "active")
+        throw new Problem(409, `Only an active product is sold; ${product.name} is ${product.status}.`);
+      if (to === "paused" && reason.length < 5)
+        throw new Problem(400, "Say why its sales are paused (a reason of at least 5 characters).");
+      if (to === "not_for_sale" && from === "on_sale")
+        throw new Problem(409, "Pause the sales first; existing customers keep what they have.");
+      if (to === "on_sale" && Object.values(product.checks).some((c) => c.status === "failed"))
+        throw new Problem(409, "Every version must pass its checks before it is sold.");
+      product.sales_status = to as Product["sales_status"];
+    }
+    product.history = [...product.history, { field, from, to, by: ME, at: Date.now() / 1000, reason }];
+    product.revision += 1;
+    record(ME, `product ${field === "status" ? "status" : "sales status"} changed`, {
+      detail: `${id}: ${from} -> ${to}`,
+    });
+    return product;
+  };
+  route("PUT", "/products/:id/status", ({ params, body }) => {
+    need("products.manage", "change a product's status");
+    off();
+    return ok(
+      productResource(
+        statusChange(params.id!, "status", String(body.status ?? ""), String(body.reason ?? "").trim()),
+        true,
+      ),
+      meta(),
+    );
+  });
+  route("PUT", "/products/:id/sales", ({ params, body }) => {
+    need("products.sell", "change a product's sales status");
+    off();
+    const product = statusChange(
+      params.id!,
+      "sales_status",
+      String(body.sales_status ?? ""),
+      String(body.reason ?? "").trim(),
+    );
+    if (body.price) product.price = body.price as Product["price"];
+    if (product.sales_status === "on_sale" && !product.price)
+      throw new Problem(400, "A product on sale needs a price.");
+    return ok(productResource(product, true), meta());
+  });
+  route("POST", "/products/:id/refresh", ({ params }) => {
+    need("products.manage", "read a product's repository");
+    off();
+    const product = productOf(params.id!);
+    product.read_at = iso(Date.now());
+    for (const check of Object.values(product.checks)) check.at = product.read_at;
+    record(ME, "product read from its repository", { detail: product.id });
+    return ok(productResource(product, true), { ...meta(), warnings: [] });
   });
   route("POST", "/products", ({ body }) => {
     need("products.manage", "create a product");
     off();
+    if (body.from_manifest === true) {
+      // the demo reads no repository: it makes the product as a manifest of that repository would describe it
+      const repository = String(body.repository ?? "").replace(/^https:\/\/github\.com\//, "");
+      if (!/^[\w.-]+\/[\w.-]+$/.test(repository))
+        throw new Problem(400, "repository: owner/repository, or its GitHub address.");
+      const id = slug(repository.split("/")[1]!.replace(/^odoo-/, "")).slice(0, 36);
+      if (products.has(id)) throw new Problem(409, `A product ${id} exists already.`);
+      const name = id.replaceAll("-", " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      const made: DemoProduct = {
+        ...checkedProduct({ name, repository, modules: [id.replaceAll("-", "_")], versions: ["19.0"] }),
+        from_manifest: true,
+        description: "Read from the repository's sudoo-product.yaml.",
+        logo: picture(256, 256, "#5f3d56", "#714b67", name.slice(0, 2).toUpperCase(), 96),
+        banner: picture(1600, 400, "#5f3d56", "#714b67", name, 120),
+        checks: passed(["19.0"]),
+        checked: "passed",
+        read_at: iso(Date.now()),
+      };
+      products.set(made.id, made);
+      record(ME, "product created", { detail: `${made.id}: ${made.name} (from its repository)` });
+      return created(productResource(made, true));
+    }
     const product = checkedProduct(body);
     if ([...products.values()].some((p) => p.name.toLowerCase() === product.name.toLowerCase()))
       throw new Problem(409, `A product named ${product.name} exists already.`);
@@ -416,7 +769,7 @@ export function installCatalog({ route, ok, created, none, need, projectOf, need
   route("GET", "/products/:id", ({ params }) => {
     need("instances.view");
     off();
-    return ok(productResource(productOf(params.id!)), meta());
+    return ok(productResource(productOf(params.id!), true), meta());
   });
   route("PATCH", "/products/:id", ({ params, body }) => {
     need("products.manage", "change a product");
@@ -432,7 +785,7 @@ export function installCatalog({ route, ok, created, none, need, projectOf, need
     next.revision = current.revision + 1;
     products.set(next.id, next);
     record(ME, "product changed", { detail: next.id });
-    return ok(productResource(next), meta());
+    return ok(productResource(next, true), meta());
   });
   route("DELETE", "/products/:id", ({ params }) => {
     need("products.manage", "delete a product");
@@ -508,6 +861,8 @@ export function installCatalog({ route, ok, created, none, need, projectOf, need
     const all = branchProducts.get(project.id) ?? {};
     const ids = all[branch] ?? [];
     if (ids.includes(product.id)) return ok({ ...branchResource(project, branch), jobs: [] });
+    if (product.status !== "active")
+      throw new Problem(409, `${product.name} is ${product.status}: only an active product is added to branches.`);
     const refused = refusal(product, branch, stageOf(project, branch), project.versions?.[branch] ?? project.version);
     if (refused) throw new Problem(409, refused);
     branchProducts.set(project.id, { ...all, [branch]: [...ids, product.id] });

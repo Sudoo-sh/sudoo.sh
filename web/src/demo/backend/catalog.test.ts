@@ -76,6 +76,29 @@ describe("products", () => {
   });
 });
 
+describe("product statuses", () => {
+  test("a draft is not added to a branch; a product on sale is not archived", async () => {
+    const draft = await call("POST", "/projects/acme-retail/branches/main/products", {
+      product: "hr-attendance-kiosk",
+    });
+    expect(draft.status).toBe(409);
+    const archived = await call("PUT", "/products/retail-pos/status", { status: "archived", reason: "Old one" });
+    expect(archived.status).toBe(409);
+    expect(archived.detail).toMatch(/pause/);
+    expect((await call("PUT", "/products/retail-pos/sales", { sales_status: "paused" })).status).toBe(400);
+    const paused = await call("PUT", "/products/retail-pos/sales", { sales_status: "paused", reason: "New prices" });
+    expect((paused.data as Product).sales_status).toBe("paused");
+    switchRole("maintainer");
+    expect((await call("PUT", "/products/retail-pos/sales", { sales_status: "on_sale" })).status).toBe(403);
+  });
+
+  test("drafts are seen only by those who define products", async () => {
+    switchRole("developer");
+    const listed = (await call("GET", "/products")).data as Product[];
+    expect(listed.map((p) => p.id)).not.toContain("hr-attendance-kiosk");
+  });
+});
+
 describe("starter data", () => {
   test("templates are checked before they are kept", async () => {
     const refused = await call("POST", "/starter-data", {

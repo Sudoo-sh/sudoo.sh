@@ -12,10 +12,70 @@ export interface ProductScope {
   branches: string[];
 }
 
+export type Lifecycle = "draft" | "active" | "archived";
+export type SalesStatus = "not_for_sale" | "on_sale" | "paused";
+export interface Price {
+  amount: number;
+  currency: string;
+  term: "monthly" | "yearly" | "two_years" | "lifetime";
+}
+export interface StatusChange {
+  field: "status" | "sales_status";
+  from: string;
+  to: string;
+  by: string;
+  at: number;
+  reason: string;
+}
+
+export type CheckStatus = "passed" | "warning" | "failed" | "unchecked";
+
+export interface VersionCheck {
+  status: CheckStatus;
+  branch: string;
+  commit: string;
+  at: string | null;
+  checks: { id: string; level: "ok" | "warning" | "error"; message: string }[];
+}
+
+export interface ProductInstall {
+  project: string;
+  project_name: string;
+  branch: string;
+  stage: Stage;
+  instances: string[];
+}
+
 export interface Product {
   id: string;
   name: string;
+  name_ar: string;
+  /** the short description (the manifest's summary) */
   description: string;
+  summary_ar: string;
+  long_description: string;
+  long_description_ar: string;
+  author: { name?: string; website?: string; email?: string };
+  category: string;
+  tags: string[];
+  licence: string;
+  depends: { products?: string[]; odoo?: string[] };
+  starter_data: string[];
+  banner: string;
+  screenshots: string[];
+  from_manifest: boolean;
+  /** fields set by hand on top of the manifest */
+  overrides: string[];
+  checks: Record<string, VersionCheck>;
+  checked: CheckStatus;
+  status: Lifecycle;
+  sales_status: SalesStatus;
+  price: Price | null;
+  history: StatusChange[];
+  read_at: string | null;
+  description_html?: string;
+  description_html_ar?: string;
+  changelog_html?: string;
   /** a data: address of a PNG, JPEG or WebP image, or "" */
   logo: string;
   repository: { full_name: string; url: string };
@@ -32,7 +92,7 @@ export interface Product {
   created_by: string | null;
   changed_at: string | null;
   changed_by: string | null;
-  used_by?: { project: string; branch: string }[];
+  used_by: ProductInstall[];
 }
 
 export interface ProductsMeta {
@@ -41,11 +101,16 @@ export interface ProductsMeta {
   branch_pattern: string;
   versions: string[];
   max: number;
+  checks_block_production: boolean;
+  may_sell: boolean;
+  warnings?: string[];
 }
 
 /** What POST /products and PATCH /products/<id> take. */
 export interface ProductChange {
-  name?: string;
+  from_manifest?: boolean;
+  branch?: string;
+  name?: string | null;
   description?: string;
   logo?: string;
   repository?: string;
@@ -96,6 +161,9 @@ export interface StarterTemplate {
   versions: string[];
   ok: boolean;
   problems: StarterProblem[];
+  /** a template a product offers (its slug), changed by reading the product again */
+  product: string | null;
+  rules?: StarterRuleUse[];
   revision: number;
   created_at: string | null;
   created_by: string | null;
@@ -103,6 +171,25 @@ export interface StarterTemplate {
   changed_by: string | null;
   used_by?: string[];
 }
+
+export interface StarterRuleUse {
+  project: string;
+  project_name: string;
+  stage?: Stage;
+  branch?: string;
+  policy: StarterPolicy;
+  mandatory: boolean;
+  locked: boolean;
+  changed_by: string | null;
+  changed_at: string | null;
+}
+
+export const useStarterTemplate = (id: string, enabled = true) =>
+  useQuery({
+    queryKey: [...catalogKeys.starter, id],
+    queryFn: () => api.get<StarterTemplate>(`/starter-data/${encodeURIComponent(id)}`),
+    enabled,
+  });
 
 export type StarterDraft = Pick<
   StarterTemplate,
@@ -182,6 +269,16 @@ export const useProducts = () =>
     queryFn: async () => {
       const answer = await api.page<Product[]>("/products");
       return { items: answer.data, meta: answer.meta as unknown as ProductsMeta };
+    },
+    retry: false,
+  });
+
+export const useProduct = (id: string) =>
+  useQuery({
+    queryKey: [...catalogKeys.products, id],
+    queryFn: async () => {
+      const answer = await api.page<Product>(`/products/${encodeURIComponent(id)}`);
+      return { product: answer.data, meta: answer.meta as unknown as ProductsMeta };
     },
     retry: false,
   });

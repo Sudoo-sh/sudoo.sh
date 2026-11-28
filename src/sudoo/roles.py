@@ -73,6 +73,8 @@ PERMISSIONS: dict[str, str] = {
     "teams.manage": "Create, change and delete teams (named groups of accounts that project access is given to)",
     "products.manage": "Create, change and delete products (sets of Odoo modules from the company's repositories); "
     "adding one to a branch needs projects.manage there",
+    "products.sell": "Put products on sale in the store, pause and stop their sales (Partner plan); only "
+    "administrators",
     "starter_data.manage": "Create, change and delete starter data templates (the data new databases start with); "
     "the rules of a project's stages and branches need projects.manage there",
     "instances.restore": "Restore an instance from a backup (replaces its database and files)",

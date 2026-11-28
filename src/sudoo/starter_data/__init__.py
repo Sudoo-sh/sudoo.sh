@@ -368,6 +368,30 @@ def users_of(template_id: str) -> list[str]:
     return found
 
 
+def rules_naming(template_id: str) -> list[dict[str, Any]]:
+    """Each rule that names the template, as its page shows it: {"project", "project_name", "stage" | "branch",
+    "policy", "mandatory" (it is the rule's template), "locked" (policy lock), "changed_by", "changed_at"}."""
+    from sudoo import projects
+
+    found: list[dict[str, Any]] = []
+
+    def add(project: Any, where: dict[str, str], rule: Any, by: Any, at: Any) -> None:
+        if _names(rule, template_id):
+            found.append({"project": project["id"], "project_name": project.get("name") or project["id"], **where,
+                          "policy": rule["policy"], "mandatory": rule.get("template") == template_id,
+                          "locked": rule["policy"] == "lock" and rule.get("template") == template_id,
+                          "changed_by": by, "changed_at": at})  # fmt: skip
+
+    for project in projects.all_projects():
+        for stage, rule in sorted((project.get("starter_data") or {}).items()):
+            add(project, {"stage": stage}, rule, (rule or {}).get("changed_by"), (rule or {}).get("changed_at"))
+        for branch, entry in sorted((project.get("branches") or {}).items()):
+            entry = entry or {}
+            add(project, {"branch": branch}, entry.get("starter_data"), entry.get("starter_data_changed_by"),
+                entry.get("starter_data_changed_at"))  # fmt: skip
+    return found
+
+
 def _names(rule: Any, template_id: str) -> bool:
     return isinstance(rule, dict) and (
         rule.get("template") == template_id or template_id in (rule.get("allowed") or [])

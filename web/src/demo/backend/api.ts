@@ -4898,7 +4898,7 @@ export function remember() {
 export { created, none, ok, route };
 
 // products and starter data (demo/backend/catalog.ts)
-installCatalog({ route, ok, created, none, need, projectOf, needInProject });
+installCatalog({ route, ok, created, none, need, can, projectOf, needInProject });
 
 export async function answer(method: string, path: string, query: URLSearchParams, body: unknown): Promise<Answer> {
   for (const r of routes) {

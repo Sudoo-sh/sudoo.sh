@@ -1,0 +1,233 @@
+"""The two statuses of a product, apart from each other: where it is in its life, and whether it is sold.
+
+Lifecycle ("status"; products.manage changes it)
+    draft       being prepared: only the people who define products see it, and it cannot be added to a branch
+    active      usable inside the company: it can be added to branches
+    archived    hidden from the catalog unless asked for, never added to a branch again; the branches that have it
+                keep it, and their instances keep working (they show it as archived)
+
+Sales ("sales_status"; only an active product of a panel on the Partner plan, with a valid hub lease; products.sell,
+which only administrators have)
+    not_for_sale  the default
+    on_sale       published to the store: needs every version checked (passed, or passed with warnings) and a price;
+                  the product shows a "For sale" badge
+    paused        no new sales or trials; existing customers keep what they have and keep receiving updates per their
+                  terms
+
+Moves between them, and why one is refused:
+
+    draft -> active, archived -> active                     always
+    active -> draft, archived -> draft                      only while no branch has the product
+    any -> archived                                         a reason; never while it is on sale; while sales are
+                                                            paused, only when no customer subscription is active
+                                                            (PRODUCTS_ARCHIVE_NEEDS_NO_SUBSCRIPTIONS, asked of the hub)
+    not_for_sale | paused -> on_sale                        active, checked, priced, Partner plan
+    on_sale -> paused                                       a reason
+    paused -> not_for_sale                                  no active customer subscription (the same setting)
+    on_sale -> not_for_sale                                 never: pause the sales first
+
+Every change of the sales status is sent to the hub first (store.publish: the store learns "on_sale", "paused" or
+"not_for_sale"); when the hub cannot be reached, nothing changes. Changes of one product are made one at a time (a
+lock per product, held from the check to the write, the hub call included): two administrators changing the status
+at the same moment get one change each, the second judged on what the first left. Each change is kept in the
+product's history (who, when, from, to, why) and in the audit log.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from collections.abc import Mapping
+from typing import Any
+
+from sudoo.config import settings
+from sudoo.core.shared import SharedLock
+from sudoo.storage import Document, storage
+
+LIFECYCLE = ("draft", "active", "archived")
+SALES = ("not_for_sale", "on_sale", "paused")
+TERMS = ("monthly", "yearly", "two_years", "lifetime")
+REASON_MAX = 300
+HISTORY_KEPT = 100
+
+
+class StatusError(Exception):
+    def __init__(self, message: str, status: int = 409) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+def lifecycle(product: Mapping[str, Any]) -> str:
+    """A product's lifecycle status (one made before statuses were kept is active)."""
+    found = product.get("status")
+    return str(found) if found in LIFECYCLE else "active"
+
+
+def sales(product: Mapping[str, Any]) -> str:
+    found = product.get("sales_status")
+    return str(found) if found in SALES else "not_for_sale"
+
+
+def _lock(product_id: str) -> SharedLock:
+    return SharedLock(f"product-status-{product_id}")
+
+
+def _reason(value: Any, needed: bool, what: str) -> str:
+    reason = value.strip() if isinstance(value, str) else ""
+    if needed and len(reason) < 5:
+        raise StatusError(f"Say why {what} (a reason of at least 5 characters).", 400)
+    if len(reason) > REASON_MAX or re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", reason):
+        raise StatusError(f"reason: at most {REASON_MAX} characters of text.", 400)
+    return reason
+
+
+def clean_price(raw: Any) -> dict[str, Any]:
+    """A price: {"amount" (more than 0, at most 2 decimals), "currency" (ISO code), "term"}. Raises StatusError."""
+    if not isinstance(raw, dict) or set(raw) - {"amount", "currency", "term"}:
+        raise StatusError('price: {"amount", "currency", "term"}.', 400)
+    amount = raw.get("amount")
+    if isinstance(amount, bool) or not isinstance(amount, int | float) or not 0 < amount <= 10**7:
+        raise StatusError("price.amount: a number above 0.", 400)
+    if round(float(amount), 2) != float(amount):
+        raise StatusError("price.amount: at most two decimals.", 400)
+    currency = raw.get("currency")
+    if not isinstance(currency, str) or not re.fullmatch(r"[A-Z]{3}", currency):
+        raise StatusError("price.currency: a three-letter code such as USD.", 400)
+    if raw.get("term") not in TERMS:
+        raise StatusError(f"price.term: {', '.join(TERMS)}.", 400)
+    return {"amount": float(amount), "currency": currency, "term": raw["term"]}
+
+
+def plan_refusal() -> str | None:
+    """Why this panel cannot sell (only the Partner plan, with a valid lease from the hub), or None."""
+    from sudoo import entitlements
+
+    found = entitlements.current()
+    if found.plan != "partner":
+        return "Only panels on the Partner plan sell products. " + entitlements.upsell("")
+    if not found.linked or found.source not in ("hub", "grace"):
+        return "Selling needs a valid link to your Sudoo.sh account (the hub's lease); the panel has none now."
+    return None
+
+
+def _subscriptions_refusal(product: Mapping[str, Any], what: str) -> str | None:
+    if not settings.products_archive_needs_no_subscriptions:
+        return None
+    from . import store
+
+    try:
+        active = store.active_subscriptions(str(product["id"]))
+    except store.StoreUnavailable as error:
+        return f"Cannot {what} now: the panel could not ask the store about customer subscriptions ({error})."
+    if active:
+        return (
+            f"{product['name']} still has {active} active customer subscription(s); {what} is possible once they "
+            "have ended (PRODUCTS_ARCHIVE_NEEDS_NO_SUBSCRIPTIONS)."
+        )
+    return None
+
+
+def _check_lifecycle(product: Mapping[str, Any], to: str, reason: str) -> None:
+    from sudoo import products
+
+    before = lifecycle(product)
+    if to == before:
+        raise StatusError(f"{product['name']} is {to} already.")
+    if to == "draft" and products.users_of(str(product["id"])):
+        raise StatusError(f"{product['name']} is on branches: remove it from them before it goes back to draft.")
+    if to in ("draft", "archived"):
+        if sales(product) == "on_sale":
+            raise StatusError(f"{product['name']} is on sale: pause its sales first.")
+        if sales(product) == "paused":
+            refused = _subscriptions_refusal(product, "archiving it" if to == "archived" else "moving it to draft")
+            if refused:
+                raise StatusError(refused)
+
+
+def _check_sales(product: Mapping[str, Any], to: str, price: dict[str, Any] | None) -> None:
+    before = sales(product)
+    if to == before:
+        raise StatusError(f"{product['name']} is {to.replace('_', ' ')} already.")
+    if lifecycle(product) != "active":
+        raise StatusError(f"Only an active product is sold; {product['name']} is {lifecycle(product)}.")
+    refused = plan_refusal()
+    if refused:
+        raise StatusError(refused, 403)
+    if to == "on_sale":
+        checks = product.get("checks") or {}
+        bad = [
+            v for v in product.get("versions") or [] if (checks.get(v) or {}).get("status") not in ("passed", "warning")
+        ]
+        if bad:
+            raise StatusError(f"Every version must pass its checks before it is sold; not yet: {', '.join(bad)}. "
+                              "Update it from its repository.")  # fmt: skip
+        if not (price or product.get("price")):
+            raise StatusError("A product on sale needs a price.", 400)
+    if to == "not_for_sale":
+        if before == "on_sale":
+            raise StatusError("Pause the sales first; existing customers keep what they have.")
+        refused = _subscriptions_refusal(product, "taking it off the store")
+        if refused:
+            raise StatusError(refused)
+
+
+def change(
+    product_id: str, user: str, *, status: str | None = None, sales_status: str | None = None, reason: Any = None,
+    price: Any = None, revision: Any = None,
+) -> tuple[Document, dict[str, Any]]:  # fmt: skip
+    """Move a product to another lifecycle `status` or `sales_status` (one at a time). Returns the product and the
+    history entry. Raises StatusError."""
+    from sudoo import products
+
+    if (status is None) == (sales_status is None):
+        raise StatusError('Send "status" or "sales_status".', 400)
+    if status is not None and status not in LIFECYCLE:
+        raise StatusError(f"status: {', '.join(LIFECYCLE)}.", 400)
+    if sales_status is not None and sales_status not in SALES:
+        raise StatusError(f"sales_status: {', '.join(SALES)}.", 400)
+    new_price = clean_price(price) if price is not None else None
+    with _lock(product_id):  # the check, the hub and the write: one change of this product at a time
+        product = products.get(product_id)
+        if product is None:
+            raise StatusError("This product does not exist.", 404)
+        if revision is not None and revision != product.get("revision"):
+            raise StatusError(f"{product['name']} was changed by {product.get('changed_by') or 'someone'} meanwhile. "
+                              "Reload it and try again.")  # fmt: skip
+        if status is not None:
+            text = _reason(reason, status == "archived", "it is archived")
+            _check_lifecycle(product, status, text)
+            entry: dict[str, Any] = {"field": "status", "from": lifecycle(product), "to": status}
+        else:
+            assert sales_status is not None
+            text = _reason(reason, sales_status == "paused", "its sales are paused")
+            _check_sales(product, sales_status, new_price)
+            entry = {"field": "sales_status", "from": sales(product), "to": sales_status}
+            from . import store
+
+            try:
+                store.publish({**product, **({"price": new_price} if new_price else {})}, sales_status, text)
+            except store.StoreUnavailable as error:
+                raise StatusError(f"The store could not be told ({error}); nothing changed.", 503) from None
+        entry |= {"by": user, "at": round(time.time()), "reason": text}
+
+        def update(found: Document | None) -> Document:
+            if found is None:
+                raise StatusError("This product was deleted meanwhile.", 404)
+            if status == "draft" and products.users_of(product_id):  # added to a branch since the check above
+                raise StatusError(f"{found['name']} is on branches: remove it from them before it goes back to draft.")
+            values: dict[str, Any] = {"status": status} if status is not None else {"sales_status": sales_status}
+            if new_price:
+                values["price"] = new_price
+            return {
+                **found,
+                **values,
+                "history": [*(found.get("history") or []), entry][-HISTORY_KEPT:],
+                "revision": int(found.get("revision") or 0) + 1,
+                "changed_at": entry["at"],
+                "changed_by": user,
+            }
+
+        with products.LOCK:
+            stored = storage().change(products.COLLECTION, product_id, update)
+    assert stored is not None
+    return stored, entry

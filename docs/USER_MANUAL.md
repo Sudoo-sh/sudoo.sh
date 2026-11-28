@@ -493,6 +493,21 @@ for how it works and what each permission is for.
 
 ---
 
+### Products of a branch
+
+**Products** (in the sidebar) are your company's own sets of Odoo modules, like apps in a store: open one to see what it
+adds, its screenshots, its versions and whether each was checked, and where it is installed. To add one to a branch,
+open the branch's **Settings** tab (or **Add to a branch** on the product's page): the branch's instances are rebuilt
+after a backup and get the product's modules. Removing it uninstalls them, after a backup. Only the project's leads add
+and remove products; a product in draft or archived is not offered. See [Products](ADMIN_GUIDE.md#35-products).
+
+### Starter data
+
+When you create an instance of a branch, **Starter data** says what its new database starts with: Odoo's sample data,
+a template of your company (a language, the company, records), or nothing. The project's leads decide per stage and
+branch whether you pick, must pick, or always get one template. The **Starter data** page shows each template, its
+check and what it creates. See [Starter data](ADMIN_GUIDE.md#36-starter-data).
+
 ## 3. The Instances page
 
 This is the first page after signing in (**All instances** in the sidebar). The sidebar on the left leads to the

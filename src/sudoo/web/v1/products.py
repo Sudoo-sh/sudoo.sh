@@ -41,9 +41,10 @@ from sudoo.core import events, jobs
 from sudoo.instances import odoo, store
 from sudoo.products import apply as products_apply
 from sudoo.products import catalog
+from sudoo.products import status as product_status
 
 from .. import validation as check
-from ..security import log, require
+from ..security import can, log, require
 from . import instances as instances_api
 from . import projects as projects_api
 from .resources import job_resource
@@ -96,21 +97,27 @@ def _meta() -> dict[str, Any]:
         "versions": odoo.versions(),
         "max": settings.products_max,
         "checks_block_production": settings.products_checks_block_production,
+        "may_sell": can("products.sell") and product_status.plan_refusal() is None,
     }
 
 
 def _product(product_id: str) -> dict[str, Any]:
+    """The product, when the caller may see it: a draft only for those who define products (404 for the others)."""
     found = products.get(product_id)
-    if found is None:
+    if found is None or not _visible(found):
         abort(404, "This product does not exist.")
     return found
+
+
+def _visible(product: Mapping[str, Any]) -> bool:
+    return product_status.lifecycle(product) != "draft" or can("products.manage")
 
 
 @blueprint.get("/products")
 @require("instances.view")
 def list_products() -> Response:
     _enabled()
-    return ok([product_resource(p) for p in products.all_products()], meta=_meta())
+    return ok([product_resource(p) for p in products.all_products() if _visible(p)], meta=_meta())
 
 
 @blueprint.post("/products")
@@ -170,6 +177,41 @@ def refresh_product(product_id: str) -> Response:
     statuses = ", ".join(f"{v} {c['status']}" for v, c in sorted((product.get("checks") or {}).items()))
     log("product read from its repository", detail=f"{product_id}: {statuses or 'no versions'}"[:300])
     return ok(product_resource(product, detail=True), meta={**_meta(), "warnings": warnings})
+
+
+@blueprint.put("/products/<product_id>/status")
+@require("products.manage")
+def change_status(product_id: str) -> Response:
+    """{"status": "draft" | "active" | "archived", "reason"? (needed to archive), "revision"?}"""
+    _enabled()
+    _product(product_id)
+    data = check.body()
+    return _status_change(product_id, data, status=check.text(data, "status", max_length=20) or None)
+
+
+@blueprint.put("/products/<product_id>/sales")
+@require("products.sell")
+def change_sales(product_id: str) -> Response:
+    """{"sales_status": "not_for_sale" | "on_sale" | "paused", "reason"? (needed to pause), "price"?, "revision"?}"""
+    _enabled()
+    _product(product_id)
+    data = check.body()
+    return _status_change(product_id, data, sales_status=check.text(data, "sales_status", max_length=20) or None)
+
+
+def _status_change(product_id: str, data: Mapping[str, Any], **wanted: Any) -> Response:
+    try:
+        product, entry = product_status.change(product_id, g.user["name"], reason=data.get("reason"),
+                                               price=data.get("price"), revision=data.get("revision"),
+                                               **wanted)  # fmt: skip
+    except product_status.StatusError as error:
+        what = "sales status" if "sales_status" in wanted else "status"
+        log(f"product {what} not changed", ok=False, detail=f"{product_id}: {error}"[:300])
+        abort(error.status, str(error))
+    field = "sales status" if entry["field"] == "sales_status" else "status"
+    reason = f" ({entry['reason']})" if entry["reason"] else ""
+    log(f"product {field} changed", detail=f"{product_id}: {entry['from']} -> {entry['to']}{reason}"[:300])
+    return ok(product_resource(product, detail=True), meta=_meta())
 
 
 @blueprint.get("/products/<product_id>/assets/<kind>")
@@ -238,7 +280,7 @@ def branch_products_resource(project: Mapping[str, Any], branch: str) -> dict[st
             continue
         chosen.append(
             {
-                **product_resource(product),
+                **product_resource(product),  # its status too: an archived product stays, shown as archived
                 "repository_branch": products.repository_branch(product, version),
                 "instances": {name: product_id in ids for name, ids in instances.items()},
             }
@@ -250,7 +292,7 @@ def branch_products_resource(project: Mapping[str, Any], branch: str) -> dict[st
             "refusal": products.refusal(product, branch, stage, version),
         }
         for product in products.all_products()
-        if product["id"] not in on_branch
+        if product["id"] not in on_branch and _visible(product)
     ]
     return {
         "project": project["id"],
@@ -307,8 +349,13 @@ def add_branch_product(project_id: str, branch: str) -> Response:
     _enabled()
     project, branch = _branch_project(project_id, branch, "projects.manage")
     product_id = check.text(check.body(), "product", max_length=40)
-    if products.get(product_id) is None:
+    first = products.get(product_id)
+    if first is None or not _visible(first):
         abort(404, "This product does not exist.")
+    if product_status.lifecycle(first) != "active":
+        abort(
+            409, f"{first['name']} is {product_status.lifecycle(first)}: only an active product is added to branches."
+        )
     try:  # the panel reads the product's repository when it is added: its manifest and "Checked" status now
         product, _ = products.refresh(product_id, g.user["name"])
     except products.ProductError as error:

@@ -1779,7 +1779,8 @@ Content-Type: application/json
 ### Demo requests
 
 A request: `id`, `name`, `email`, `company`, `language` (`en`, `ar`), `solution`, `product`, `note`, `preferred`,
-`status` (`new`, `scheduled`, `done`, `cancelled`), `source` (`client`, `panel`, `api`), `assignee`, `assignee_name`,
+`status` (`new`, `scheduled`, `done`, `cancelled`), `source` (`client`, `panel`, `api`), `assignees` (one or several
+specialists), `assignee_names`, `assignee` and `assignee_name` (the first, and all names joined, for earlier readers),
 `start`, `end`, `minutes`, `instance`, `history`, `created_at`.
 
 | Method and path | Body | Answer |
@@ -1787,7 +1788,8 @@ A request: `id`, `name`, `email`, `company`, `language` (`en`, `ar`), `solution`
 | `GET /demo-requests` | | 200, every request (`demos.manage`) or the demos booked for the caller (a specialist); `meta`: `manage`, `timezone`, `minutes`, `slot_minutes`, `days_ahead`, `specialists`, `demo_instances` |
 | `POST /demo-requests` | `{"name", "email", "company"?, "language"?, "solution", "product"?, "note"?, "preferred"?}` | 201 (`demos.manage`; another system with a write token: `source` `api`) |
 | `GET /demo-requests/slots?day=YYYY-MM-DD[&minutes=60]` | | 200, `[{"start", "free": [{"name", "display_name"}]}]`: the times of that day (`TIMEZONE`) when a specialist is free (`demos.manage`) |
-| `POST /demo-requests/<id>/schedule` | `{"assignee", "start": "2026-12-03T07:00:00Z", "minutes"?, "demo_instance"?}` | 200: booked or moved; the customer gets the confirmation with an `.ics` file, the specialist too. **409** when the person is not free then (checked again under a lock); 400 for `demo_instance` while the panel has no Products |
+| `GET /demo-requests/availability?start=&end=[&request=<id>]` | | 200, every specialist for that time: `name`, `display_name`, `free`, `reason` (a sentence), `busy` (the clashing booking's `[start, end]`), `hours` (outside their working hours); `request` leaves that booking out (moving it) (`demos.manage`) |
+| `POST /demo-requests/<id>/schedule` | `{"assignees": [account], "start": "2026-12-03T07:00:00Z", "end": "2026-12-03T08:00:00Z", "demo_instance"?}` (or `"minutes"` instead of `end`; `"assignee"` for one) | 200: booked or moved; the customer gets the confirmation with an `.ics` file listing every specialist, each specialist too. **409** when one of them has another booking that overlaps (any overlap; 10:00-11:00 then 11:00-12:00 is fine) or does not work then, naming them and the clashing booking; checked again under a lock. 400 without a specialist, with the end not after the start, or `demo_instance` while the panel has no Products |
 | `POST /demo-requests/<id>/done` | | 200 (`demos.manage` or the specialist) |
 | `POST /demo-requests/<id>/cancel` | `{"reason"}` | 200 (`demos.manage`); the customer is told, with a cancelling `.ics` |
 | `GET /client/demo-requests` | | 200 (a client): its own requests, without the seller's history |

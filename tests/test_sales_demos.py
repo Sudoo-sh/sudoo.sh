@@ -233,3 +233,112 @@ def test_the_logo_must_be_a_small_png_or_jpeg(app: Flask, admin: Any) -> None:
     big = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * (brand.LOGO_MAX_BYTES + 1)).decode()
     assert client.put("/api/v1/company/brand", json={"logo": big}, headers=headers).status_code == 400
     assert app.test_client().get("/api/v1/company/logo").status_code == 404
+
+
+# ---------------------------------------------------------------- several specialists, any overlap
+
+
+def _request(name: str) -> dict[str, Any]:
+    return demos.create(demos.check_new({"name": name, "email": f"{name.lower()}@acme.example", "solution": "Retail"}),
+                        "admin1", "panel")  # fmt: skip
+
+
+def _at(hour: float) -> float:
+    """That hour of Thursday 3 December 2026 in Gaza (UTC+2)."""
+    return NINE + (hour - 9) * 3600
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "allowed"),
+    [
+        (10, 11, False),  # the same times
+        (9.5, 10.5, False),  # overlapping its start
+        (10.25, 10.75, False),  # inside it
+        (9.5, 11.5, False),  # around it
+        (10.5, 11.5, False),  # overlapping its end
+        (11, 12, True),  # touching its end: 10:00-11:00 then 11:00-12:00
+        (9, 10, True),  # touching its start
+    ],
+)
+def test_any_overlap_is_refused_touching_edges_are_not(specialists: list[str], start: float, end: float,
+                                                       allowed: bool) -> None:  # fmt: skip
+    first = _request("First")
+    demos.schedule(first["id"], ["spec2"], _at(10), 60, "admin1", now=NOW)
+    second = _request("Second")
+    minutes = int((end - start) * 60)
+    if allowed:
+        assert demos.schedule(second["id"], ["spec2"], _at(start), minutes, "admin1", now=NOW)["status"] == "scheduled"
+    else:
+        with pytest.raises(demos.DemoError) as refused:
+            demos.schedule(second["id"], ["spec2"], _at(start), minutes, "admin1", now=NOW)
+        assert refused.value.status == 409
+        assert "Spec2 is busy 10:00-11:00" in str(refused.value) and "for First" in str(refused.value)
+
+
+def test_several_specialists_and_one_is_busy(app: Flask, admin: Any, specialists: list[str],
+                                             monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    monkeypatch.setattr(demos, "clock", lambda: NOW)
+    first = _request("First")
+    demos.schedule(first["id"], ["spec1"], _at(10), 60, "admin1", now=NOW)
+    client, headers = admin
+    free = client.get("/api/v1/demo-requests/availability?start=2026-12-03T08:30:00Z&end=2026-12-03T09:30:00Z")
+    by_name = {item["name"]: item for item in free.get_json()["data"]}
+    assert by_name["spec1"]["free"] is False and by_name["spec1"]["busy"] == ["2026-12-03T08:00:00Z",
+                                                                             "2026-12-03T09:00:00Z"]  # fmt: skip
+    assert by_name["spec2"]["free"] is True
+    second = _request("Second")
+    body = {"assignees": ["spec2", "spec1"], "start": "2026-12-03T08:30:00Z", "end": "2026-12-03T09:30:00Z"}
+    refused = client.post(f"/api/v1/demo-requests/{second['id']}/schedule", json=body, headers=headers)
+    assert refused.status_code == 409 and "Spec1 is busy 10:00-11:00" in refused.get_json()["detail"]
+    assert demos.get(second["id"])["status"] == "new"  # nothing booked for anyone
+    body["assignees"] = ["spec2"]
+    booked = client.post(f"/api/v1/demo-requests/{second['id']}/schedule", json=body, headers=headers)
+    assert booked.status_code == 200 and booked.get_json()["data"]["minutes"] == 60
+    # moving the first one onto spec2's time is refused too, naming the clash
+    move = client.post(f"/api/v1/demo-requests/{first['id']}/schedule",
+                       json={"assignees": ["spec1", "spec2"], "start": "2026-12-03T09:00:00Z",
+                             "end": "2026-12-03T10:00:00Z"}, headers=headers)  # fmt: skip
+    assert move.status_code == 409 and "Spec2 is busy 10:30-11:30" in move.get_json()["detail"]
+    # both together at a free time: one booking, both in the calendar file and both told
+    ok_move = client.post(f"/api/v1/demo-requests/{first['id']}/schedule",
+                          json={"assignees": ["spec1", "spec2"], "start": "2026-12-03T07:00:00Z",
+                                "end": "2026-12-03T07:45:00Z"}, headers=headers)  # fmt: skip
+    data = ok_move.get_json()["data"]
+    assert ok_move.status_code == 200 and data["assignees"] == ["spec1", "spec2"] and data["minutes"] == 45
+    text = demos.ics(demos.get(first["id"]), "Plum", "sales@plum.example").decode()
+    assert "mailto:spec1@seller.example" in text and "mailto:spec2@seller.example" in text
+    assert client.post(f"/api/v1/demo-requests/{first['id']}/schedule",
+                       json={"assignees": [], "start": "2026-12-03T07:00:00Z", "end": "2026-12-03T08:00:00Z"},
+                       headers=headers).status_code == 400  # fmt: skip
+    assert client.post(f"/api/v1/demo-requests/{first['id']}/schedule",
+                       json={"assignees": ["spec1"], "start": "2026-12-03T08:00:00Z", "end": "2026-12-03T07:00:00Z"},
+                       headers=headers).status_code == 400  # fmt: skip
+
+
+def test_two_bookings_of_different_lengths_at_once_never_overlap(specialists: list[str]) -> None:
+    first, second = _request("A1"), _request("B1")
+    barrier = threading.Barrier(2)
+    results: list[str] = []
+
+    def book(request_id: str, start: float, minutes: int) -> None:
+        barrier.wait()
+        try:
+            demos.schedule(request_id, ["spec1", "spec2"], start, minutes, "admin1", now=NOW)
+            results.append("booked")
+        except demos.DemoError as error:
+            results.append(str(error.status))
+
+    threads = [threading.Thread(target=book, args=(first["id"], _at(9), 90)),
+               threading.Thread(target=book, args=(second["id"], _at(10), 60))]  # fmt: skip
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert sorted(results) == ["409", "booked"]
+
+
+def test_outside_working_hours_is_refused_with_the_reason(specialists: list[str]) -> None:
+    found = _request("Late")
+    with pytest.raises(demos.DemoError) as refused:
+        demos.schedule(found["id"], ["spec1"], _at(12.5), 60, "admin1", now=NOW)  # spec1 works 09:00-12:00
+    assert "Spec1 does not work then" in str(refused.value)

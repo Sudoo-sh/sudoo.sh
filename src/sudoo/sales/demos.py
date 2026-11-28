@@ -7,15 +7,18 @@ Storage "sales_demo_requests", one document per request:
     name, email, company, language ("en" | "ar")   who the demo is for, and the language of their e-mails
     solution, product, note, preferred             what they want to see, and when they would like it
     status          new (in the queue), scheduled, done, cancelled
-    assignee, start, minutes                        the booked specialist and time (scheduled)
+    assignees, start, minutes                       the booked specialists (one or several) and time (scheduled);
+                                                    assignee: the first of them, for earlier readers
     reminders       the reminders sent for this booking ("24", "1": hours before)
     instance        the demo instance, when one was made from the Product (products_hook.py)
     history         [{"action", "by", "at", "reason"}]
     version
 
-A specialist is free for a time when it lies inside their working hours (team.py; DEMO_WORKING_HOURS when they have
-none of their own, in the panel's time zone) and does not overlap another of their scheduled demos. Booking checks
-this again under a lock, so two bookings at once never give one person two demos at the same time.
+A specialist is free for a time [start, end) when it lies inside their working hours (team.py; DEMO_WORKING_HOURS when
+they have none of their own, in the panel's time zone) and does not overlap any other of their scheduled demos: any
+overlap at all, while one ending at 11:00 and the next starting at 11:00 is fine. Booking and moving check this again
+under a lock, so two bookings at once never give one person two demos at the same time; a refusal names the
+specialist and the booking it clashes with.
 
 Who sees what: demos.manage sees the queue and every booking; a specialist sees the demos booked for them; a client
 sees the requests it made. E-mails (notify.py): the customer gets the confirmation with the company's logo, the
@@ -110,6 +113,7 @@ def create(fields: Mapping[str, Any], by: str, source: str, customer: str = "") 
         "customer": customer,
         "status": "new",
         "assignee": None,
+        "assignees": [],
         "start": None,
         "minutes": None,
         "reminders": [],
@@ -132,22 +136,69 @@ def hours_of(name: str) -> working.Hours:
     return {}
 
 
-def _overlaps(name: str, start: float, minutes: int, other_than: str | None = None) -> bool:
-    end = start + minutes * 60
+def assignees_of(found: Mapping[str, Any]) -> list[str]:
+    """The specialists of a booking (one written before several could be chosen has only `assignee`)."""
+    names = found.get("assignees")
+    if isinstance(names, list) and names:
+        return [str(n) for n in names]
+    return [str(found["assignee"])] if found.get("assignee") else []
+
+
+def clash(name: str, start: float, end: float, other_than: str | None = None) -> Document | None:
+    """The scheduled booking of `name` that overlaps [start, end), if any (touching edges do not overlap)."""
     for found in storage().all(COLLECTION).values():
-        if found.get("status") != "scheduled" or found.get("assignee") != name or found.get("id") == other_than:
+        if found.get("status") != "scheduled" or found.get("id") == other_than or name not in assignees_of(found):
             continue
         their_start = float(found["start"])
         their_end = their_start + int(found["minutes"]) * 60
         if start < their_end and their_start < end:
-            return True
-    return False
+            return found
+    return None
+
+
+def _overlaps(name: str, start: float, minutes: int, other_than: str | None = None) -> bool:
+    return clash(name, start, start + minutes * 60, other_than) is not None
+
+
+def refusal(name: str, start: float, end: float, other_than: str | None = None) -> str | None:
+    """Why `name` cannot give a demo in [start, end), in a sentence that names them; None when they can."""
+    from sudoo import accounts
+
+    shown = accounts.display_name(name, accounts.get(name) or {})
+    if not team.is_specialist(name):
+        return f"{shown} is not one of the specialists."
+    found = clash(name, start, end, other_than)
+    if found is not None:
+        their_start = float(found["start"])
+        their_end = their_start + int(found["minutes"]) * 60
+        return (f"{shown} is busy {_clock(their_start)}-{_clock(their_end)}: the demo of {found.get('solution', '')} "
+                f"for {found.get('name', '')}.")  # fmt: skip
+    if not working.within(hours_of(name), start, int((end - start) // 60), settings.zone):
+        return f"{shown} does not work then (outside their working hours)."
+    return None
+
+
+def _clock(at: float) -> str:
+    return datetime.fromtimestamp(at, settings.zone).strftime("%H:%M")
 
 
 def free(name: str, start: float, minutes: int, other_than: str | None = None) -> bool:
-    return working.within(hours_of(name), start, minutes, settings.zone) and not _overlaps(
-        name, start, minutes, other_than
-    )
+    return refusal(name, start, start + minutes * 60, other_than) is None
+
+
+def availability(start: float, end: float, other_than: str | None = None) -> list[dict[str, Any]]:
+    """Every specialist and whether they are free for [start, end): {"name", "free", "reason", "busy": [start, end]}."""
+    found = []
+    for specialist in team.specialists():
+        name = str(specialist["name"])
+        reason = refusal(name, start, end, other_than)
+        other = clash(name, start, end, other_than)
+        busy = None
+        if other is not None:
+            busy = [float(other["start"]), float(other["start"]) + int(other["minutes"]) * 60]
+        found.append({"name": name, "free": reason is None, "reason": reason, "busy": busy,
+                      "hours": reason is not None and other is None})  # fmt: skip
+    return found
 
 
 def free_specialists(start: float, minutes: int, other_than: str | None = None) -> list[str]:
@@ -189,32 +240,41 @@ def _change(request_id: str, fn: Any) -> Document:
     return result[0]
 
 
-def schedule(request_id: str, assignee: str, start: float, minutes: int, by: str, now: float | None = None) -> Document:
-    """Book `assignee` for the request at `start` (a new or a scheduled one: rescheduling). DemoError 409 when they
-    are not free then (checked again under the lock)."""
-    if not team.is_specialist(assignee):
-        raise DemoError("Choose one of the specialists.", 400)
+def schedule(request_id: str, assignees: list[str] | str, start: float, minutes: int, by: str,
+             now: float | None = None) -> Document:  # fmt: skip
+    """Book the specialists for the request from `start` for `minutes` (a new or a scheduled one: moving it).
+    DemoError 409 naming the specialist and the clashing booking when one of them is not free then, or saying they do
+    not work then (checked again under the lock)."""
+    names = [assignees] if isinstance(assignees, str) else list(dict.fromkeys(assignees))
+    if not names:
+        raise DemoError("Choose at least one specialist.", 400)
+    for name in names:
+        if not team.is_specialist(name):
+            raise DemoError("Choose among the specialists.", 400)
     if not 15 <= minutes <= 480:
         raise DemoError("A demo lasts between 15 and 480 minutes.", 400)
     if not within_reach(start, now):
         raise DemoError(f"Choose a time in the next {settings.demo_days_ahead} days.", 400)
+    end = start + minutes * 60
     with _BOOK:
-        if not free(assignee, start, minutes, other_than=request_id):
-            raise DemoError("This person is not free then: choose another time or another person.", 409)
+        for name in names:
+            why = refusal(name, start, end, other_than=request_id)
+            if why is not None:
+                raise DemoError(why, 409)
 
         def apply(found: Document) -> Document:
             if found.get("status") not in ("new", "scheduled"):
                 raise DemoError("This request is done or cancelled.", 409)
             action = "rescheduled" if found.get("status") == "scheduled" else "scheduled"
-            found.update(status="scheduled", assignee=assignee, start=float(start), minutes=int(minutes),
-                         reminders=[])  # fmt: skip
+            found.update(status="scheduled", assignees=names, assignee=names[0], start=float(start),
+                         minutes=int(minutes), reminders=[])  # fmt: skip
             found["history"] = [*(found.get("history") or []), {"action": action, "by": by, "at": time.time(),
-                                "reason": f"{assignee} {iso(start)}"}]  # fmt: skip
+                                "reason": f"{', '.join(names)} {iso(start)}"}]  # fmt: skip
             return found
 
         changed = _change(request_id, apply)
     audit.record(by, None, f"demo {changed['history'][-1]['action']}",
-                 detail=f"{request_id}: {changed['solution']} with {assignee} at {iso(start)}")  # fmt: skip
+                 detail=f"{request_id}: {changed['solution']} with {', '.join(names)} at {iso(start)}")  # fmt: skip
     return changed
 
 
@@ -304,7 +364,7 @@ def visible(user: Mapping[str, Any]) -> list[Document]:
     if "demos.manage" in access.role_permissions(user):
         return all_requests()
     name = str(user.get("name"))
-    return [found for found in all_requests() if found.get("assignee") == name and team.is_specialist(name)]
+    return [found for found in all_requests() if name in assignees_of(found) and team.is_specialist(name)]
 
 
 def iso(at: float | None) -> str:
@@ -331,6 +391,18 @@ def _fold(line: str) -> str:
         current += encoded
     parts.append(current.decode())
     return "\r\n ".join(parts)
+
+
+def _specialist_attendees(found: Mapping[str, Any]) -> list[str]:
+    from sudoo import accounts
+
+    lines = []
+    for name in assignees_of(found):
+        account = accounts.get(name) or {}
+        if account.get("email"):
+            lines.append(f"ATTENDEE;CN={_ics_text(accounts.display_name(name, account))};ROLE=REQ-PARTICIPANT:"
+                         f"mailto:{account['email']}")  # fmt: skip
+    return lines
 
 
 def ics(
@@ -361,6 +433,7 @@ def ics(
         f"DESCRIPTION:{_ics_text(str(found.get('note') or ''))}",
         f"ORGANIZER;CN={_ics_text(organizer)}:mailto:{organizer_email}" if organizer_email else "",
         f"ATTENDEE;CN={_ics_text(str(found.get('name', '')))};ROLE=REQ-PARTICIPANT:mailto:{found.get('email', '')}",
+        *_specialist_attendees(found),
         f"STATUS:{'CANCELLED' if cancel else 'CONFIRMED'}",
         "END:VEVENT",
         "END:VCALENDAR",

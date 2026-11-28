@@ -126,22 +126,26 @@ def _calendar(request: Mapping[str, Any], cancel: bool = False) -> list[Any]:
     return [Attachment("demo.ics", "text/calendar", data)]
 
 
-def _specialist(name: str) -> str:
-    account = accounts.get(name) or {}
-    return accounts.display_name(name, account)
+def _specialists(request: Mapping[str, Any]) -> str:
+    from . import demos
+
+    return ", ".join(accounts.display_name(n, accounts.get(n) or {}) for n in demos.assignees_of(request))
 
 
 def demo_booked(request: Mapping[str, Any]) -> None:
+    from . import demos
+
     if not _ready():
         return
     company = brand.name() or settings.admin_contact_name
     common = {"solution": request["solution"], "when": _at(request["start"]), "minutes": str(request["minutes"])}
     _send(str(request["email"]), "demo_booked", request.get("language") == "ar", name=request["name"],
-          specialist=_specialist(str(request["assignee"])), company=company, contact=contact(),
+          specialist=_specialists(request), company=company, contact=contact(),
           attachments=_calendar(request), **common)  # fmt: skip
     who = str(request["name"]) + (f", {request['company']}" if request.get("company") else "")
-    _to_account(str(request["assignee"]), "demo_assigned", who=who, link=f"{_base()}/demos",
-                attachments=_calendar(request), **common)  # fmt: skip
+    for name in demos.assignees_of(request):
+        _to_account(name, "demo_assigned", who=who, link=f"{_base()}/demos", attachments=_calendar(request),
+                    **common)  # fmt: skip
 
 
 def demo_reminder(request: Mapping[str, Any], key: str, now: float | None = None) -> None:
@@ -151,7 +155,10 @@ def demo_reminder(request: Mapping[str, Any], key: str, now: float | None = None
     values = {"solution": request["solution"], "when": _at(request["start"]), "hours": str(hours),
               "company": brand.name() or settings.admin_contact_name}  # fmt: skip
     _send(str(request["email"]), "demo_reminder", request.get("language") == "ar", name=request["name"], **values)
-    _to_account(str(request["assignee"]), "demo_reminder", **values)
+    from . import demos
+
+    for name in demos.assignees_of(request):
+        _to_account(name, "demo_reminder", **values)
 
 
 def demo_cancelled(request: Mapping[str, Any], reason: str) -> None:

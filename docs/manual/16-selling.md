@@ -46,10 +46,10 @@ its orders.
 ## Book a demo
 1. A customer asks for a demo of a Solution in the client portal (**Book a demo**), or the request arrives from the
    store, or someone with `demos.manage` enters it on **Demos**. The people who book demos get an e-mail.
-2. On **Demos**, choose **Book** on a waiting request. Pick a day: the panel shows the times when at least one
-   specialist is free, inside their working hours and outside their other demos, in the panel's time zone
-   (`TIMEZONE`).
-3. Choose a time and the specialist, then **Book**. The customer gets a confirmation with your company's name and
+2. On **Demos**, choose **Book** on a waiting request. Set **Starts** and **Ends** (date and time, in the panel's time
+   zone `TIMEZONE`; Ends follows Starts and keeps the length). Suggested free times under the field are shortcuts.
+3. Choose one or several specialists: each shows whether they are free then, or busy (with the times of the other
+   demo) or outside their working hours. Then **Book**. The customer gets a confirmation with your company's name and
    logo, the booked time and a calendar file (.ics); the specialist gets the same file. Reminders follow
    (`DEMO_REMINDER_HOURS`, 24 and 1 hours before by default).
 4. Choose **Move** to book another time (the calendars are updated), **Done** after the demo, or cancel it with a

@@ -7,7 +7,11 @@
     GET  /api/v1/demo-requests/slots?day=YYYY-MM-DD[&minutes=60]
                                                 the times of that day (panel time zone) when a specialist is free,
                                                 and who (demos.manage)
-    POST /api/v1/demo-requests/<id>/schedule    {"assignee", "start" (ISO 8601), "minutes", "demo_instance"}: book
+    GET  /api/v1/demo-requests/availability?start=&end=[&request=<id>]
+                                                every specialist, free or not for that time and why: busy (with the
+                                                clashing booking's times) or outside their working hours (demos.manage)
+    POST /api/v1/demo-requests/<id>/schedule    {"assignees": [account], "start", "end" (ISO 8601; or "minutes"),
+                                                "demo_instance"}: book
                                                 (or move) it; the customer gets the confirmation with an .ics file,
                                                 the specialist is told (demos.manage). 409 when the person is not
                                                 free then (checked again under a lock)
@@ -40,6 +44,10 @@ from .sales import refuse_while_read_only
 blueprint = Blueprint("demo_requests", __name__)
 
 
+def _names(found: dict[str, Any]) -> list[str]:
+    return [accounts.display_name(name, accounts.get(name) or {}) for name in demos.assignees_of(found)]
+
+
 def resource(found: dict[str, Any]) -> dict[str, Any]:
     start = found.get("start")
     return {
@@ -47,11 +55,9 @@ def resource(found: dict[str, Any]) -> dict[str, Any]:
         "created_at": iso(found.get("created_at")),
         "start": iso(start),
         "end": iso(float(start) + int(found.get("minutes") or 0) * 60) if start else None,
-        "assignee_name": (
-            accounts.display_name(str(found["assignee"]), accounts.get(str(found["assignee"])) or {})
-            if found.get("assignee")
-            else None
-        ),
+        "assignees": demos.assignees_of(found),
+        "assignee_names": _names(found),
+        "assignee_name": ", ".join(_names(found)) or None,
         "history": [{**step, "at": iso(step.get("at"))} for step in found.get("history") or []],
         "links": {"self": f"{PREFIX}/demo-requests/{found['id']}"},
     }
@@ -69,11 +75,7 @@ def _client_resource(found: dict[str, Any]) -> dict[str, Any]:
         "created_at": iso(found.get("created_at")),
         "start": iso(start),
         "minutes": found.get("minutes"),
-        "assignee_name": (
-            accounts.display_name(str(found["assignee"]), accounts.get(str(found["assignee"])) or {})
-            if found.get("assignee")
-            else None
-        ),
+        "assignee_name": ", ".join(_names(found)) or None,
     }
 
 
@@ -85,7 +87,7 @@ def _found(request_id: str) -> dict[str, Any]:
     found = demos.get(request_id)
     if found is None:
         abort(404, "There is no such request.")
-    if not _manages() and found.get("assignee") != g.user["name"]:
+    if not _manages() and g.user["name"] not in demos.assignees_of(found):
         abort(404, "There is no such request.")
     return dict(found)
 
@@ -129,6 +131,20 @@ def slots() -> Response:
                for slot in found], meta={"day": day.isoformat(), "minutes": minutes, "timezone": settings.timezone})  # fmt: skip
 
 
+@blueprint.get("/demo-requests/availability")
+@require("demos.manage")
+def availability() -> Response:
+    start = _moment(request.args.get("start", ""))
+    end = _moment(request.args.get("end", ""))
+    if end <= start:
+        abort(400, "The end must come after the start.")
+    other = request.args.get("request") or None
+    found = demos.availability(start, end, other)
+    shown = [{**item, "display_name": accounts.display_name(item["name"], accounts.get(item["name"]) or {}),
+              "busy": [iso(at) for at in item["busy"]] if item["busy"] else None} for item in found]  # fmt: skip
+    return ok(shown, meta={"timezone": settings.timezone})
+
+
 def _moment(text: str) -> float:
     try:
         moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
@@ -145,17 +161,25 @@ def schedule(request_id: str) -> Response:
     _found(request_id)
     refuse_while_read_only()
     data = check.body()
-    assignee = check.text(data, "assignee", max_length=64)
+    given = data.get("assignees", [data.get("assignee")] if data.get("assignee") else [])
+    if not isinstance(given, list) or not all(isinstance(n, str) and n for n in given) or len(given) > 10:
+        abort(400, "Give the specialists as a list of account names.")
     start = _moment(check.text(data, "start", max_length=40))
-    minutes = data.get("minutes", settings.demo_minutes)
-    if not isinstance(minutes, int) or isinstance(minutes, bool):
-        abort(400, "minutes is a whole number.")
+    if data.get("end"):
+        end = _moment(check.text(data, "end", max_length=40))
+        if end <= start:
+            abort(400, "The end must come after the start.")
+        minutes = int(round((end - start) / 60))
+    else:
+        minutes = data.get("minutes", settings.demo_minutes)
+        if not isinstance(minutes, int) or isinstance(minutes, bool):
+            abort(400, "minutes is a whole number.")
     want_instance = check.flag(data, "demo_instance")
     maker = products_hook.demo_instance_maker() if want_instance else None
     if want_instance and maker is None:
         abort(400, "Demo instances need Products, which this panel does not have yet. Book without one.")
     try:
-        booked = demos.schedule(request_id, assignee, start, minutes, g.user["name"])
+        booked = demos.schedule(request_id, given, start, minutes, g.user["name"])
     except demos.DemoError as error:
         abort(error.status, str(error))
     if maker is not None and booked.get("product") and not booked.get("instance"):

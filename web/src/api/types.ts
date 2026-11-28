@@ -41,7 +41,11 @@ export type Permission =
   | "instances.move"
   | "support_access.manage"
   | "clients.manage"
-  | "maintenance.manage";
+  | "maintenance.manage"
+  | "orders.manage"
+  | "demos.manage"
+  | "subscriptions.manage"
+  | "suggestions.manage";
 
 export interface Profile {
   first_name: string | null;

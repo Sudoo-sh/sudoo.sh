@@ -1,0 +1,266 @@
+// Selling (src/sudoo/web/v1/sales.py, orders.py, demo_requests.py, subscriptions.py, suggestions.py): the types the
+// API answers with and the queries of the Orders, Demos, Subscriptions and Suggestions pages, and of the client
+// portal's Subscriptions and Book a demo pages. What each person may read is decided by the server; these pages
+// show what it sends.
+
+import { useQuery } from "@tanstack/react-query";
+import { api, call } from "./client";
+
+export type GateState = "on" | "grace" | "read_only" | "off";
+export type LayerKind = "finance" | "technical";
+export interface Layer {
+  id: string;
+  name: string;
+  kind: LayerKind;
+  members: string[];
+}
+export interface Specialist {
+  name: string;
+  hours: string;
+}
+export interface SalesOverview {
+  gate: { state: GateState; until: string | null };
+  me: { layers: { id: string; name: string; kind: LayerKind }[]; specialist: boolean; lead: boolean };
+  timezone: string;
+  demo_instances: boolean;
+  suggestions: boolean;
+  layers?: Layer[];
+  specialists?: Specialist[];
+  default_hours?: string;
+  leads?: string[];
+}
+
+export type OrderStatus =
+  "pending" | "returned" | "approved" | "installing" | "installed" | "install_failed" | "cancelled";
+export type Term = "monthly" | "yearly" | "2y" | "lifetime";
+export interface OrderStep {
+  layer: string;
+  layer_name: string;
+  kind: LayerKind | "";
+  action: "submitted" | "approved" | "returned" | "resubmitted" | "cancelled";
+  by: string;
+  at: string | null;
+  reason: string;
+}
+export interface Order {
+  id: string;
+  view: "all" | "finance" | "technical";
+  version: number;
+  status: OrderStatus;
+  customer: string;
+  customer_name: string;
+  solution: string;
+  created_by: string;
+  created_at: string | null;
+  source: string;
+  steps: OrderStep[];
+  waiting_for: { id: string; name: string; kind: LayerKind } | null;
+  can_decide: boolean;
+  subscription?: string | null;
+  // the technical part (technical layers and orders.manage)
+  modules?: string[];
+  project?: string;
+  branch?: string;
+  product?: string;
+  instance?: string;
+  // the commercial part (finance layers and orders.manage)
+  finance?: {
+    amount: string;
+    currency: string;
+    term: Term;
+    updates: "stay" | "follow";
+    payment: string;
+    reference: string;
+  };
+}
+
+export type DemoStatus = "new" | "scheduled" | "done" | "cancelled";
+export interface DemoRequest {
+  id: string;
+  name: string;
+  email: string;
+  company: string;
+  language: "en" | "ar";
+  solution: string;
+  product: string;
+  note: string;
+  preferred: string;
+  status: DemoStatus;
+  source: "client" | "panel" | "api";
+  assignee: string | null;
+  assignee_name: string | null;
+  start: string | null;
+  end: string | null;
+  minutes: number | null;
+  instance: string | null;
+  created_at: string | null;
+  history: { action: string; by: string; at: string | null; reason: string }[];
+}
+export interface DemoMeta {
+  manage: boolean;
+  timezone: string;
+  minutes: number;
+  slot_minutes: number;
+  days_ahead: number;
+  specialists: string[];
+  demo_instances: boolean;
+}
+export interface Slot {
+  start: string;
+  free: { name: string; display_name: string }[];
+}
+
+export type SubscriptionStatus = "active" | "ending" | "ended" | "cancelled";
+export interface Subscription {
+  id: string;
+  order: string | null;
+  customer: string;
+  customer_name: string;
+  project: string;
+  branch: string;
+  instance: string | null;
+  solution: string;
+  modules: string[];
+  term: Term;
+  status: SubscriptionStatus;
+  starts_at: string | null;
+  ends_at: string | null;
+  ends_on: string | null;
+  days_left: number | null;
+  reminders: string[];
+  end: { done?: string[]; error?: string; attempts?: number; claimed_at?: string | null; finished_at?: string | null };
+}
+export interface ClientSubscription {
+  id: string;
+  head: boolean;
+  solution: string;
+  status: SubscriptionStatus;
+  ended: boolean;
+  customer_name?: string;
+  project?: string;
+  branch?: string;
+  term?: Term;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  ended_at?: string | null;
+}
+export interface ClientDemoRequest {
+  id: string;
+  solution: string;
+  note: string;
+  preferred: string;
+  status: DemoStatus;
+  created_at: string | null;
+  start: string | null;
+  minutes: number | null;
+  assignee_name: string | null;
+}
+
+export type SuggestionStatus = "new" | "planned" | "done" | "declined";
+export type SuggestionKind = "feature" | "product" | "starter_data" | "other";
+export interface Suggestion {
+  id: string;
+  title: string;
+  body: string;
+  kind: SuggestionKind;
+  by: string;
+  by_name: string;
+  at: string | null;
+  status: SuggestionStatus;
+  reply: { text: string; by: string; by_name: string; at: string | null } | null;
+  votes: number;
+  voted: boolean;
+  mine: boolean;
+  comments: { id: string; by: string; by_name: string; at: string | null; text: string }[];
+}
+
+export const salesKeys = {
+  overview: ["sales"] as const,
+  orders: ["orders"] as const,
+  order: (id: string) => ["orders", id] as const,
+  demos: ["demo-requests"] as const,
+  slots: (day: string, minutes: number) => ["demo-requests", "slots", day, minutes] as const,
+  subscriptions: ["subscriptions"] as const,
+  suggestions: ["suggestions"] as const,
+  brand: ["company", "brand"] as const,
+  clientSubscriptions: ["client", "subscriptions"] as const,
+  clientDemos: ["client", "demo-requests"] as const,
+};
+
+const enc = encodeURIComponent;
+
+export const useSales = () =>
+  useQuery({ queryKey: salesKeys.overview, queryFn: () => api.get<SalesOverview>("/sales") });
+
+export const useOrders = () =>
+  useQuery({
+    queryKey: salesKeys.orders,
+    queryFn: async () => {
+      const answer = await call<Order[]>("GET", "/orders");
+      return { orders: answer.data, manage: Boolean((answer.meta as { manage?: boolean } | undefined)?.manage) };
+    },
+  });
+
+export const useOrder = (id: string) =>
+  useQuery({ queryKey: salesKeys.order(id), queryFn: () => api.get<Order>(`/orders/${enc(id)}`), retry: false });
+
+export const useDemoRequests = () =>
+  useQuery({
+    queryKey: salesKeys.demos,
+    queryFn: async () => {
+      const answer = await call<DemoRequest[]>("GET", "/demo-requests");
+      return { requests: answer.data, meta: answer.meta as unknown as DemoMeta };
+    },
+    retry: false,
+  });
+
+export const useSlots = (day: string, minutes: number, enabled: boolean) =>
+  useQuery({
+    queryKey: salesKeys.slots(day, minutes),
+    queryFn: () => api.get<Slot[]>(`/demo-requests/slots?day=${enc(day)}&minutes=${minutes}`),
+    enabled: enabled && Boolean(day),
+  });
+
+export const useSubscriptions = () =>
+  useQuery({ queryKey: salesKeys.subscriptions, queryFn: () => api.get<Subscription[]>("/subscriptions") });
+
+export const useSuggestions = () =>
+  useQuery({
+    queryKey: salesKeys.suggestions,
+    queryFn: async () => {
+      const answer = await call<Suggestion[]>("GET", "/suggestions");
+      return { items: answer.data, lead: Boolean((answer.meta as { lead?: boolean } | undefined)?.lead) };
+    },
+  });
+
+export const useBrand = (enabled: boolean) =>
+  useQuery({
+    queryKey: salesKeys.brand,
+    queryFn: () => api.get<{ name: string; logo: boolean; logo_url: string | null }>("/company/brand"),
+    enabled,
+  });
+
+export interface ClientSubscriptions {
+  items: ClientSubscription[];
+  contact: { name: string; email: string; phone: string };
+  name: string;
+}
+export const useClientSubscriptions = () =>
+  useQuery({
+    queryKey: salesKeys.clientSubscriptions,
+    queryFn: async (): Promise<ClientSubscriptions> => {
+      const answer = await call<ClientSubscription[]>("GET", "/client/subscriptions");
+      const meta = answer.meta as unknown as { contact: ClientSubscriptions["contact"]; name: string };
+      return { items: answer.data, contact: meta.contact, name: meta.name };
+    },
+    refetchInterval: 5 * 60_000,
+  });
+
+export const useClientDemos = () =>
+  useQuery({
+    queryKey: salesKeys.clientDemos,
+    queryFn: async () => {
+      const answer = await call<ClientDemoRequest[]>("GET", "/client/demo-requests");
+      return { items: answer.data, selling: Boolean((answer.meta as { selling?: boolean } | undefined)?.selling) };
+    },
+  });

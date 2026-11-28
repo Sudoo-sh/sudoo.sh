@@ -1,0 +1,223 @@
+// Selling (pages/Orders.tsx, Demos.tsx, Subscriptions.tsx, Suggestions.tsx, components/PortalSales.tsx): facts in two
+// columns, an order's history as a quiet timeline, the approval layers as numbered rows, the suggestion cards, the
+// free times of a day. Colours come from the tokens, so light and dark follow; motion is short and stays off for
+// people who ask for less (the reduced-motion rule of _motion.scss).
+
+.sales-row {
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease);
+  &:hover,
+  &:focus-visible {
+    background: var(--brand-soft);
+    outline: none;
+  }
+}
+
+.sales-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s2) var(--s4);
+  margin: 0;
+  font-size: var(--text-14);
+  > div {
+    display: contents;
+  }
+  dt {
+    color: var(--text-2);
+  }
+  dd {
+    margin: 0;
+    color: var(--text);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.sales-timeline {
+  list-style: none;
+  margin: 0;
+  display: grid;
+  gap: var(--s3);
+  li {
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr);
+    gap: var(--s3);
+    align-items: start;
+    font-size: var(--text-14);
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: var(--positive);
+    &.warn {
+      background: var(--caution);
+    }
+  }
+  p {
+    margin: var(--s1) 0 0;
+    color: var(--text-2);
+    white-space: pre-wrap;
+  }
+}
+
+.sales-layer {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto minmax(0, 1.4fr) auto;
+  gap: var(--s3);
+  align-items: end;
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--hairline);
+  &:last-of-type {
+    border-bottom: 0;
+  }
+  @media (max-width: 760px) {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    > :nth-child(4) {
+      grid-column: 2 / -1;
+    }
+  }
+}
+
+.sales-layer-step {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-size: var(--text-13);
+  font-weight: 600;
+}
+
+.sales-logo {
+  display: inline-grid;
+  place-items: center;
+  min-width: 120px;
+  height: 48px;
+  padding: 0 var(--s3);
+  border: 1px dashed var(--hairline-strong);
+  border-radius: var(--radius-control);
+  background: #fff; // the logo is shown as e-mails show it: on white
+  img {
+    max-height: 36px;
+    max-width: 160px;
+  }
+}
+
+.sales-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: var(--s2);
+  button {
+    padding: var(--s2);
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-micro) var(--ease),
+      border-color var(--dur-micro) var(--ease),
+      transform var(--dur-micro) var(--ease);
+    &:hover {
+      border-color: var(--brand-ring);
+    }
+    &:active {
+      transform: scale(0.97);
+    }
+    &[aria-pressed="true"] {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: var(--on-brand);
+    }
+  }
+}
+
+.sales-board {
+  display: grid;
+  gap: var(--s4);
+}
+
+.sales-idea {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--s4);
+  .sales-vote {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: var(--s1);
+    padding: var(--s2) 0;
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition:
+      background-color var(--dur-micro) var(--ease),
+      transform var(--dur-micro) var(--ease);
+    &:active {
+      transform: scale(0.96);
+    }
+    &[aria-pressed="true"] {
+      background: var(--brand-soft);
+      border-color: var(--brand-ring);
+      color: var(--brand-ink);
+    }
+    b {
+      font-size: var(--text-18);
+    }
+  }
+  h3 {
+    margin: 0;
+    font-size: var(--text-15);
+  }
+  .sales-reply {
+    margin-top: var(--s3);
+    padding: var(--s3);
+    border-inline-start: 3px solid var(--brand);
+    border-radius: var(--radius-control);
+    background: var(--brand-soft);
+    font-size: var(--text-14);
+  }
+  .sales-comments {
+    margin-top: var(--s3);
+    display: grid;
+    gap: var(--s2);
+    font-size: var(--text-13);
+  }
+}
+
+.sales-ended {
+  text-align: center;
+  padding: var(--s8) var(--s4);
+  .sales-ended-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    margin-bottom: var(--s4);
+    border-radius: 50%;
+    background: var(--brand-soft);
+    color: var(--brand-ink);
+    svg {
+      width: 26px;
+      height: 26px;
+    }
+  }
+  h2 {
+    margin: 0 0 var(--s2);
+    font-size: var(--text-28);
+  }
+  p {
+    max-width: 520px;
+    margin: 0 auto var(--s4);
+    color: var(--text-2);
+  }
+}

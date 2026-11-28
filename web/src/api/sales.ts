@@ -91,6 +91,8 @@ export interface DemoRequest {
   source: "client" | "panel" | "api";
   assignee: string | null;
   assignee_name: string | null;
+  assignees?: string[];
+  assignee_names?: string[];
   start: string | null;
   end: string | null;
   minutes: number | null;
@@ -246,6 +248,25 @@ export const useSlots = (day: string, minutes: number, enabled: boolean) =>
     queryKey: salesKeys.slots(day, minutes),
     queryFn: () => api.get<Slot[]>(`/demo-requests/slots?day=${enc(day)}&minutes=${minutes}`),
     enabled: enabled && Boolean(day),
+  });
+
+export interface Availability {
+  name: string;
+  display_name: string;
+  free: boolean;
+  reason: string | null;
+  busy: [string, string] | null;
+  hours: boolean;
+}
+export const useAvailability = (start: string | null, end: string | null, request: string) =>
+  useQuery({
+    queryKey: ["demo-requests", "availability", start, end, request],
+    queryFn: () =>
+      api.get<Availability[]>(
+        `/demo-requests/availability?start=${enc(start ?? "")}&end=${enc(end ?? "")}&request=${enc(request)}`,
+      ),
+    enabled: Boolean(start && end && start < end),
+    placeholderData: (previous) => previous,
   });
 
 export const useSubscriptions = () =>

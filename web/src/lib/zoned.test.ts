@@ -5,12 +5,14 @@ let calendarDay: typeof import("./zoned").calendarDay;
 let todayIn: typeof import("./zoned").todayIn;
 let zonedTime: typeof import("./zoned").zonedTime;
 let uses24Hours: typeof import("./zoned").uses24Hours;
+let toZonedInput: typeof import("./zoned").toZonedInput;
+let fromZonedInput: typeof import("./zoned").fromZonedInput;
 
 beforeAll(async () => {
   // the words read the language from a cookie: a stand-in document, as the demo's tests do
   (globalThis as { document?: unknown }).document ??= { cookie: "", documentElement: { lang: "", dir: "" } };
   ({ setLocale } = await import("@/i18n"));
-  ({ calendarDay, todayIn, zonedTime, uses24Hours } = await import("./zoned"));
+  ({ calendarDay, todayIn, zonedTime, uses24Hours, toZonedInput, fromZonedInput } = await import("./zoned"));
 });
 
 /** Times of selling are read in the company's time zone, whatever the browser's is, with Western digits in Arabic. */
@@ -40,6 +42,13 @@ describe("zoned times", () => {
     expect(uses24Hours("en-GB")).toBe(true);
     expect(uses24Hours("de-DE")).toBe(true);
     expect(uses24Hours("en-US")).toBe(false);
+  });
+
+  it("reads and writes datetime fields in the company's zone, not the browser's", () => {
+    expect(toZonedInput("2026-12-03T07:00:00Z", "Asia/Gaza")).toBe("2026-12-03T09:00");
+    expect(fromZonedInput("2026-12-03T09:00", "Asia/Gaza")).toBe("2026-12-03T07:00:00Z");
+    expect(fromZonedInput("2026-07-03T09:00", "Europe/Berlin")).toBe("2026-07-03T07:00:00Z"); // summer time
+    expect(fromZonedInput("not a time", "UTC")).toBeNull();
   });
 
   it("keeps a calendar day the same day everywhere, with Western digits in Arabic", () => {

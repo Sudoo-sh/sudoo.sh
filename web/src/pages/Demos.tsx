@@ -8,6 +8,7 @@ import { api, errorText } from "@/api/client";
 import { useCall } from "@/api/queries";
 import {
   salesKeys,
+  useAvailability,
   useDemoRequests,
   usePeople,
   useSales,
@@ -18,7 +19,7 @@ import {
 import { PeoplePicker } from "@/components/PeoplePicker";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { SalesGate, useSellingOpen } from "@/components/SalesNav";
-import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
+import { Button, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,7 +28,7 @@ import { useT } from "@/i18n";
 import words from "@/i18n/sales";
 import { ago } from "@/lib/format";
 import { DEMOS_TOUR } from "@/lib/tour";
-import { todayIn, zonedDateTime, zonedTime } from "@/lib/zoned";
+import { fromZonedInput, todayIn, toZonedInput, zonedDateTime, zonedTime } from "@/lib/zoned";
 
 const TONE = { new: "caution", scheduled: "accent", done: "positive", cancelled: undefined } as const;
 
@@ -242,28 +243,63 @@ function BookModal({
   const t = useT(words).demos;
   const all = useT(words);
   const toast = useToast();
-  const [day, setDay] = useState(() => todayIn(meta.timezone, 1));
-  const [minutes, setMinutes] = useState(String(request.minutes ?? meta.minutes));
-  const [start, setStart] = useState<string | null>(null);
-  const [assignee, setAssignee] = useState<string | null>(null);
+  const zone = meta.timezone;
+  // the fields show the company's wall clock; the server gets UTC
+  const first = request.start ?? `${todayIn(zone, 1)}T09:00`;
+  const [starts, setStarts] = useState(() => (request.start ? toZonedInput(request.start, zone) : first));
+  const [ends, setEnds] = useState(() =>
+    request.end
+      ? toZonedInput(request.end, zone)
+      : toZonedInput(
+          new Date(new Date(fromZonedInput(first, zone) ?? Date.now()).getTime() + meta.minutes * 60_000).toISOString(),
+          zone,
+        ),
+  );
+  const [chosen, setChosen] = useState<string[]>(request.assignees ?? (request.assignee ? [request.assignee] : []));
   const [instance, setInstance] = useState(false);
-  const length = Number(minutes) || meta.minutes;
-  const { data: slots, isPending } = useSlots(day, length, length >= 15 && length <= 480);
-  const chosen = slots?.find((slot) => slot.start === start);
+  const [problem, setProblem] = useState<string | null>(null);
+  const startIso = fromZonedInput(starts, zone);
+  const endIso = fromZonedInput(ends, zone);
+  const ordered = Boolean(startIso && endIso && startIso < endIso);
+  const { data: free } = useAvailability(ordered ? startIso : null, ordered ? endIso : null, request.id);
+  const length = startIso && endIso ? Math.round((Date.parse(endIso) - Date.parse(startIso)) / 60_000) : meta.minutes;
+  const { data: slots } = useSlots(starts.slice(0, 10), ordered ? length : meta.minutes, Boolean(starts));
+  const clock = (iso: string) => zonedTime(iso, zone);
+  const states = Object.fromEntries(
+    (free ?? []).map((person) => [
+      person.name,
+      person.free
+        ? { hint: t.free }
+        : {
+            disabled: true,
+            hint: person.busy ? t.busy(clock(person.busy[0]), clock(person.busy[1])) : t.outsideHours,
+          },
+    ]),
+  );
+  const people = (free ?? []).map(({ name, display_name }) => ({ name, display_name }));
   const book = useCall(
     () =>
       api.post(`/demo-requests/${encodeURIComponent(request.id)}/schedule`, {
-        assignee,
-        start,
-        minutes: length,
+        assignees: chosen,
+        start: startIso,
+        end: endIso,
         demo_instance: instance,
       }),
-    [salesKeys.demos, ["demo-requests", "slots"]],
+    [salesKeys.demos, ["demo-requests", "slots"], ["demo-requests", "availability"]],
   );
+  const moveStart = (value: string) => {
+    // Ends follows Starts and keeps the length
+    const keep = startIso && endIso ? Date.parse(endIso) - Date.parse(startIso) : meta.minutes * 60_000;
+    setStarts(value);
+    const next = fromZonedInput(value, zone);
+    if (next) setEnds(toZonedInput(new Date(Date.parse(next) + Math.max(keep, 15 * 60_000)).toISOString(), zone));
+    setProblem(null);
+  };
+  const suggestions = (slots ?? []).slice(0, 8);
   return (
     <Modal
       title={t.bookTitle(request.name)}
-      description={`${request.solution} · ${all.common.timezone(meta.timezone)}`}
+      description={`${request.solution} · ${all.common.timezone(zone)}`}
       wide
       onClose={onClose}
       footer={
@@ -272,7 +308,7 @@ function BookModal({
           <Button
             variant="primary"
             icon={<CalendarCheck />}
-            disabled={!start || !assignee}
+            disabled={!ordered || !chosen.length || chosen.some((name) => states[name]?.disabled)}
             loading={book.isPending}
             onClick={() =>
               book.mutate(undefined, {
@@ -280,67 +316,71 @@ function BookModal({
                   toast("success", t.bookedToast);
                   onClose();
                 },
-                onError: (e) => toast("error", t.book, errorText(e)),
+                onError: (e) => setProblem(errorText(e)),
               })
             }
           >
-            {t.book}
+            {request.status === "scheduled" ? t.move : t.book}
           </Button>
         </>
       }
     >
       <div className="sales-book">
-        <div className="grid-2">
-          <Field label={t.day}>
-            <Input
-              type="date"
-              dir="ltr"
-              value={day}
-              min={todayIn(meta.timezone)}
-              max={todayIn(meta.timezone, meta.days_ahead)}
-              onChange={(e) => {
-                setDay(e.target.value);
-                setStart(null);
-                setAssignee(null);
-              }}
-            />
-          </Field>
-          <Field label={t.length}>
-            <Input dir="ltr" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
-          </Field>
-        </div>
-        <Field label={t.times}>
-          {isPending ? (
-            <Skeleton height={80} />
-          ) : !slots?.length ? (
-            <Callout>{t.noTimes}</Callout>
-          ) : (
-            <div className="sales-slots" role="group" aria-label={t.times}>
-              {slots.map((slot) => (
-                <button
-                  key={slot.start}
-                  type="button"
-                  aria-pressed={slot.start === start}
-                  onClick={() => {
-                    setStart(slot.start);
-                    setAssignee(slot.free[0]?.name ?? null);
-                  }}
-                >
-                  {zonedTime(slot.start, meta.timezone)}
+        <div>
+          <div className="sales-when">
+            <Field label={t.starts} hint={t.zoneHint(zone)}>
+              <Input
+                type="datetime-local"
+                dir="ltr"
+                step={60 * 5}
+                value={starts}
+                min={`${todayIn(zone)}T00:00`}
+                max={`${todayIn(zone, meta.days_ahead)}T23:59`}
+                onChange={(e) => moveStart(e.target.value)}
+              />
+            </Field>
+            <Field label={t.ends} error={!ordered && starts && ends ? t.endsAfter : undefined}>
+              <Input
+                type="datetime-local"
+                dir="ltr"
+                step={60 * 5}
+                value={ends}
+                min={starts}
+                aria-invalid={!ordered || undefined}
+                onChange={(e) => {
+                  setEnds(e.target.value);
+                  setProblem(null);
+                }}
+              />
+            </Field>
+          </div>
+          {suggestions.length > 0 && (
+            <div className="sales-suggested">
+              <span>{t.suggested}</span>
+              {suggestions.map((slot) => (
+                <button key={slot.start} type="button" onClick={() => moveStart(toZonedInput(slot.start, zone))}>
+                  {clock(slot.start)}
                 </button>
               ))}
             </div>
           )}
+        </div>
+        <Field label={t.specialistsLabel} hint={t.specialistsHint} error={problem ?? undefined}>
+          <PeoplePicker
+            value={chosen}
+            onChange={(next) => {
+              setChosen(next);
+              setProblem(null);
+            }}
+            people={people}
+            states={states}
+            invalid={Boolean(problem)}
+            label={t.specialistsLabel}
+            placeholder={all.common.picker.search}
+            removeLabel={all.common.picker.remove}
+            noneLabel={all.common.picker.none}
+          />
         </Field>
-        {chosen && (
-          <Field label={t.specialist}>
-            <Segmented
-              value={assignee ?? ""}
-              onChange={setAssignee}
-              options={chosen.free.map((person) => ({ value: person.name, label: person.display_name }))}
-            />
-          </Field>
-        )}
         <div>
           <Switch
             checked={instance}

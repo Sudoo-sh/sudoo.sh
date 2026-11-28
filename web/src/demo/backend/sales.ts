@@ -594,19 +594,67 @@ const findRequest = (id: string) => {
   if (!found) throw new Problem(404, "There is no such request.");
   return found;
 };
+const assigneesOf = (r: DemoRequest) => r.assignees ?? (r.assignee ? [r.assignee] : []);
+const clashOf = (name: string, start: number, end: number, other: string) =>
+  requests.find(
+    (r) =>
+      r.id !== other &&
+      r.status === "scheduled" &&
+      assigneesOf(r).includes(name) &&
+      start < Date.parse(r.end!) &&
+      Date.parse(r.start!) < end,
+  );
+const clockIn = (at: number) => new Date(at + offset(at)).toISOString().slice(11, 16);
+
+route("GET", "/demo-requests/availability", ({ query }) => {
+  const start = Date.parse(query.get("start") ?? "");
+  const end = Date.parse(query.get("end") ?? "");
+  if (!(start < end)) throw new Problem(400, "The end must come after the start.");
+  const other = query.get("request") ?? "";
+  return ok(
+    specialists.map((s) => {
+      const found = clashOf(s.name, start, end, other);
+      const local = new Date(start + offset(start));
+      const minute = local.getUTCHours() * 60 + local.getUTCMinutes() + (end - start) / MINUTE;
+      const hours = !found && (s.name === "karim" ? minute > 13 * 60 : minute > 17 * 60);
+      return {
+        name: s.name,
+        display_name: nameOf(s.name),
+        free: !found && !hours,
+        reason: found ? `${nameOf(s.name)} is busy` : hours ? `${nameOf(s.name)} does not work then` : null,
+        busy: found ? [found.start, found.end] : null,
+        hours,
+      };
+    }),
+    { timezone: zone() },
+  );
+});
 route("POST", "/demo-requests/:id/schedule", ({ params, body }) => {
   const found = findRequest(params.id!);
+  const names = (body.assignees as string[] | undefined) ?? (body.assignee ? [String(body.assignee)] : []);
+  if (!names.length) throw new Problem(400, "Choose at least one specialist.");
   const at = Date.parse(String(body.start));
-  const minutes = Number(body.minutes ?? 60);
+  const end = body.end ? Date.parse(String(body.end)) : at + Number(body.minutes ?? 60) * MINUTE;
+  if (!(at < end)) throw new Problem(400, "The end must come after the start.");
+  for (const name of names) {
+    const other = clashOf(name, at, end, found.id);
+    if (other)
+      throw new Problem(
+        409,
+        `${nameOf(name)} is busy ${clockIn(Date.parse(other.start!))}-${clockIn(Date.parse(other.end!))}: the demo of ${other.solution} for ${other.name}.`,
+      );
+  }
   Object.assign(found, {
     status: "scheduled",
-    assignee: String(body.assignee),
-    assignee_name: nameOf(String(body.assignee)),
+    assignee: names[0],
+    assignees: names,
+    assignee_names: names.map(nameOf),
+    assignee_name: names.map(nameOf).join(", "),
     start: iso(at),
-    end: iso(at + minutes * MINUTE),
-    minutes,
+    end: iso(end),
+    minutes: Math.round((end - at) / MINUTE),
   });
-  record(ME, "demo scheduled", { detail: `${found.solution} with ${found.assignee_name}` });
+  record(ME, "demo scheduled", { detail: `${found.solution} with ${names.join(", ")}` });
   return ok(found);
 });
 for (const action of ["done", "cancel"] as const)

@@ -44,7 +44,11 @@ export type Permission =
   | "instances.move"
   | "support_access.manage"
   | "clients.manage"
-  | "maintenance.manage";
+  | "maintenance.manage"
+  | "orders.manage"
+  | "demos.manage"
+  | "subscriptions.manage"
+  | "suggestions.manage";
 
 export interface Profile {
   first_name: string | null;
@@ -1444,7 +1448,7 @@ export interface DocPage {
 export interface Token {
   id: string;
   name: string;
-  scope: "read" | "instances" | "developer" | "write";
+  scope: "read" | "instances" | "developer" | "write" | "orders.write";
   created: number;
   created_by: string;
   last_used: number | null;

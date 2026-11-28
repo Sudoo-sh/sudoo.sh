@@ -209,6 +209,10 @@ const en = {
         hint: "For developers' tools and CI: reads projects, branches, instances, logs, jobs and caught e-mails; starts, pauses, restarts and gets the latest code; creates development instances. Never settings, users, teams, access, production, restores, domains, off-site copies or shells. Never more than your own role allows.",
       },
       write: { label: "Read and write", hint: "Acts as an administrator: everything except the panel's settings." },
+      "orders.write": {
+        label: "Orders",
+        hint: "For the store: enters new orders, which then wait for your approval layers. Reads and changes nothing else.",
+      },
     },
     odooTitle: "Use this panel from your company's Odoo",
     odooToken: "Token for Odoo",
@@ -483,6 +487,10 @@ const ar: typeof en = {
         hint: "لأدوات المطورين وCI: يقرأ المشاريع والفروع والبيئات والسجلات والمهام والرسائل الملتقطة؛ ويشغّل البيئات ويوقفها مؤقتًا ويعيد تشغيلها ويجلب أحدث الشيفرة؛ وينشئ بيئات تطوير. لا يصل أبدًا إلى الإعدادات أو المستخدمين أو الفرق أو الصلاحيات أو الإنتاج أو الاستعادة أو النطاقات أو النسخ خارج الخادم أو الطرفيات. ولا يتجاوز أبدًا ما يسمح به دورك.",
       },
       write: { label: "قراءة وكتابة", hint: "يعمل بصلاحيات مسؤول: كل شيء عدا إعدادات اللوحة." },
+      "orders.write": {
+        label: "الطلبات",
+        hint: "للمتجر: يُدخل طلبات جديدة تنتظر بعدها مراحل الموافقة لديك. لا يقرأ ولا يغيّر شيئًا آخر.",
+      },
     },
     odooTitle: "استخدم هذه اللوحة من Odoo الخاص بشركتك",
     odooToken: "رمز لـ Odoo",

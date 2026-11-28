@@ -55,6 +55,7 @@ import { PanelProblems } from "./Problems";
 import { PageMotion } from "./PageMotion";
 import { PlanBanner } from "./PlanSettings";
 import { MaintenanceBanner } from "./Maintenance";
+import { SalesNav, SuggestionsNav } from "./SalesNav";
 import maintenanceWords from "@/i18n/maintenance";
 import { PremiumSlot, usePremiumRoutes } from "@/premium/components";
 import { Menu, MenuItem, MenuSeparator, useToast } from "./app/overlay";
@@ -78,7 +79,7 @@ export function useSignOut() {
   };
 }
 
-function NavItem({
+export function NavItem({
   to,
   icon,
   children,
@@ -153,10 +154,12 @@ function Sidebar() {
         <NavItem to="/maintenance" icon={<Wrench />}>
           {maintenance}
         </NavItem>
+        <SuggestionsNav />
         <NavItem to="/help" tour="nav-help" icon={<BookOpen />}>
           {t.help}
         </NavItem>
       </nav>
+      <SalesNav />
       {operations && (
         <>
           <div className="nav-group">{t.operations}</div>

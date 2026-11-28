@@ -6,6 +6,8 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  CalendarPlus,
+  Repeat,
   ArrowLeft,
   ArrowUpRight,
   CircleHelp,
@@ -54,6 +56,7 @@ import { Menu, MenuItem, MenuSeparator, Modal, useToast } from "@/components/app
 import { SelectBox } from "@/components/app/select";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { MaintenanceBanner, MaintenanceList } from "@/components/Maintenance";
+import { PortalDemoPage, PortalSubscriptionsPage, SubscriptionBanner } from "@/components/PortalSales";
 import { useMe } from "@/components/Session";
 import { ThemeButton } from "@/components/ThemeButton";
 import { Input } from "@/components/ui/input";
@@ -61,6 +64,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { countIn, useLocale, useT } from "@/i18n";
 import words from "@/i18n/clients";
 import maintenanceWords from "@/i18n/maintenance";
+import salesWords from "@/i18n/sales";
 import { bytes, dateTime } from "@/lib/format";
 
 const AccountPage = lazy(() => import("./Account").then((m) => ({ default: m.AccountPage })));
@@ -85,6 +89,7 @@ export function ClientPortal() {
   const { pathname } = useLocation();
   const signOut = useSignOut();
   const maintenance = useT(maintenanceWords).nav;
+  const sales = useT(salesWords).portal;
   const project = matchPath("/p/:id/*", pathname) ?? matchPath("/p/:id", pathname);
   const id = project?.params.id ?? "";
   const shell = matchPath("/p/:id/shell/:instance", pathname);
@@ -103,6 +108,8 @@ export function ClientPortal() {
     );
   else if (pathname === "/help") page = <HelpPage />;
   else if (pathname === "/maintenance") page = <MaintenancePage />;
+  else if (pathname === "/subscriptions") page = <PortalSubscriptionsPage />;
+  else if (pathname === "/demo") page = <PortalDemoPage />;
   else page = <Navigate to="/" replace />;
   return (
     <div className="portal">
@@ -130,6 +137,16 @@ export function ClientPortal() {
             viewTransition
           >
             <Wrench /> <span>{maintenance}</span>
+          </NavLink>
+          <NavLink
+            to="/subscriptions"
+            className={({ isActive }) => `portal-link ${isActive ? "active" : ""}`}
+            viewTransition
+          >
+            <Repeat /> <span>{sales.subscriptions}</span>
+          </NavLink>
+          <NavLink to="/demo" className={({ isActive }) => `portal-link ${isActive ? "active" : ""}`} viewTransition>
+            <CalendarPlus /> <span>{sales.demo}</span>
           </NavLink>
           <NavLink to="/help" className={({ isActive }) => `portal-link ${isActive ? "active" : ""}`} viewTransition>
             <CircleHelp /> <span>{t.help}</span>
@@ -166,6 +183,7 @@ export function ClientPortal() {
       </header>
       <div className="portal-main">
         {pathname !== "/maintenance" && pathname !== "/confirm" && <MaintenanceBanner client />}
+        {pathname !== "/subscriptions" && <SubscriptionBanner />}
         {page}
       </div>
     </div>

@@ -226,6 +226,8 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     (re.compile(r"^Installing modules \((\d+)\)$"), lambda n: f"تثبيت الوحدات ({n})"),
     (re.compile(r"^Installing the repository's modules \((\d+)\)$"), lambda n: f"تثبيت وحدات المستودع ({n})"),
     (re.compile(r"^Installing the chosen modules \((\d+)\)$"), lambda n: f"تثبيت الوحدات المختارة ({n})"),
+    (re.compile(r"^Installing (.+)$"), lambda modules: f"تثبيت {ltr(modules)}"),
+    (re.compile(r"^Uninstalling (.+)$"), lambda modules: f"إزالة {ltr(modules)}"),
     (re.compile(r"^Loading the copy into database (.+)$"), lambda db: f"تحميل النسخة في قاعدة البيانات {ltr(db)}"),
     (re.compile(r"^Upgrading the repository's modules \((\d+)\)$"), lambda n: f"ترقية وحدات المستودع ({n})"),
     (
@@ -247,6 +249,8 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     ),
     (re.compile(r"^Back up before (.+) stops$"), lambda name: f"نسخ احتياطي قبل توقف {ltr(name)}"),
     (re.compile(r"^Install (.+)$"), lambda name: f"تثبيت {ltr(name)}"),
+    (re.compile(r"^End of subscription: (.+)$"), lambda name: f"نهاية الاشتراك: {ltr(name)}"),
+    (re.compile(r"^Reactivate (.+)$"), lambda name: f"إعادة تفعيل {ltr(name)}"),
     (re.compile(r"^Update (.+)$"), lambda name: f"تحديث {ltr(name)}"),
     (re.compile(r"^Uninstall (.+)$"), lambda name: f"إلغاء تثبيت {ltr(name)}"),
     (re.compile(r"^Adding submodule (.+)$"), lambda path: f"إضافة الوحدة الفرعية {ltr(path)}"),

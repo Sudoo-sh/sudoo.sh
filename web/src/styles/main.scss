@@ -18,6 +18,7 @@
   @include meta.load-css("access");
   @include meta.load-css("guard");
   @include meta.load-css("products");
+  @include meta.load-css("sales");
 }
 
 @include meta.load-css("look");

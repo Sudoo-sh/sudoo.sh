@@ -81,6 +81,17 @@ def current_text(message: Message) -> Text:
     return text
 
 
+def _brand(link: str | None) -> dict[str, str]:
+    """The company's name and logo for an e-mail to its customers; {} when it has set neither or they cannot be
+    read (the e-mail is sent with the usual header)."""
+    try:
+        from sudoo.sales import brand
+
+        return brand.for_mail(link)
+    except Exception:  # noqa: BLE001 - an e-mail without the logo is still worth sending
+        return {}
+
+
 def is_rtl(key: str) -> bool:
     """Whether the e-mail `key` is written in a right-to-left language (its Arabic version: the key ends in _ar)."""
     return key.endswith("_ar")
@@ -105,6 +116,7 @@ def compose(key: str, values: dict[str, Any], text: Text | None = None) -> Compo
         "contact": settings.admin_contact,
         "accent": settings.brand_color,
         "rtl": is_rtl(key),
+        "brand": _brand(link) if message.branded else {},
     }
     page = _environment(settings.mail_templates_dir).get_template("message.html").render(context)
     return Composed(subject, f"{body_text}\n\n{FOOTER}\n", page)

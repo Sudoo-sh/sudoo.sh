@@ -21,6 +21,38 @@ const en = {
   nothingTitle: "Nothing to show yet",
   nothingText: "This page has nothing for the tour to point at yet. Come back when it has some content.",
   steps: {
+    "orders-list": {
+      title: "Orders",
+      body: "Each order waits for one approval layer at a time: finance first, then technical. Open one to approve it or return it with a reason.",
+    },
+    "orders-layers": {
+      title: "Approval layers",
+      body: "Choose who is in each layer. Each person sees only the orders of their own layers, and only their part of them.",
+    },
+    "demos-queue": {
+      title: "Demo requests",
+      body: "Requests wait here until you book a free specialist. The customer then gets a confirmation with a calendar file.",
+    },
+    "demos-specialists": {
+      title: "Specialists",
+      body: "Who gives demos and their working hours. Only free times inside these hours are offered.",
+    },
+    "subscriptions-list": {
+      title: "Subscriptions",
+      body: "Each customer's subscription and its last day. Reminders go out before the end by themselves.",
+    },
+    "subscriptions-actions": {
+      title: "Change the end",
+      body: "Move the last day or stop following a subscription. At the end the panel backs up first, then removes what was sold.",
+    },
+    "suggestions-new": {
+      title: "Share an idea",
+      body: "Suggest a feature, a Product or starter data. Your vote is counted at once.",
+    },
+    "suggestions-filter": {
+      title: "Planned and done",
+      body: "Filter by status to see what the leads planned, did or declined, with their replies.",
+    },
     "projects-new": {
       title: "New project",
       body: "Connect a GitHub repository here. Each project is one repository.",
@@ -226,6 +258,38 @@ const ar: typeof en = {
   nothingTitle: "لا شيء لعرضه بعد",
   nothingText: "لا يوجد في هذه الصفحة ما تشير إليه الجولة بعد. عُد حين يظهر فيها محتوى.",
   steps: {
+    "orders-list": {
+      title: "الطلبات",
+      body: "ينتظر كل طلب مرحلة موافقة واحدة في كل مرة: المالية أولًا ثم التقنية. افتح الطلب لتوافق عليه أو تعيده مع ذكر السبب.",
+    },
+    "orders-layers": {
+      title: "مراحل الموافقة",
+      body: "اختر من في كل مرحلة. يرى كل شخص طلبات مراحله فقط، والجزء الخاص به منها فقط.",
+    },
+    "demos-queue": {
+      title: "طلبات العروض",
+      body: "تنتظر الطلبات هنا حتى تحجز مختصًّا متاحًا. يصل العميل بعدها تأكيد مع ملف تقويم.",
+    },
+    "demos-specialists": {
+      title: "المختصون",
+      body: "من يقدّم العروض وساعات عملهم. لا تُعرض إلا الأوقات المتاحة ضمن هذه الساعات.",
+    },
+    "subscriptions-list": {
+      title: "الاشتراكات",
+      body: "اشتراك كل عميل ويومه الأخير. تُرسل التذكيرات قبل النهاية تلقائيًا.",
+    },
+    "subscriptions-actions": {
+      title: "تغيير النهاية",
+      body: "غيّر اليوم الأخير أو أوقف متابعة اشتراك. عند النهاية تأخذ اللوحة نسخة احتياطية أولًا، ثم تزيل ما بيع.",
+    },
+    "suggestions-new": {
+      title: "شارك فكرة",
+      body: "اقترح ميزة أو منتجًا أو بيانات أولية. يُحسب صوتك فورًا.",
+    },
+    "suggestions-filter": {
+      title: "المخطّط والمنجز",
+      body: "صفِّ بالحالة لترى ما خطّط له القادة أو أنجزوه أو رفضوه، مع ردودهم.",
+    },
     "projects-new": {
       title: "مشروع جديد",
       body: "اربط مستودعًا من GitHub من هنا. كل مشروع هو مستودع واحد.",

@@ -49,6 +49,7 @@ type TabId =
   | "support"
   | "clients"
   | "maintenance"
+  | "sales"
   | "general"
   | "instances"
   | "resources"
@@ -418,6 +419,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "smtp_username",
           "smtp_password",
           "mail_templates_dir",
+          "mail_arabic_digits",
           "kubernetes_mail_egress",
         ],
       },
@@ -566,6 +568,35 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "maintenance_update_wait_hours",
         ],
       },
+    ],
+  },
+  {
+    id: "sales",
+    groups: [
+      {
+        id: "salesOrders",
+        keys: [
+          "sales_lease_grace_hours",
+          "orders_separate_approvers",
+          "orders_install_on_approval",
+          "sales_company_heads_max",
+        ],
+      },
+      {
+        id: "salesDemos",
+        keys: ["demo_minutes", "demo_slot_minutes", "demo_days_ahead", "demo_reminder_hours", "demo_working_hours"],
+      },
+      {
+        id: "salesSubscriptions",
+        keys: [
+          "subscription_reminder_days",
+          "subscription_daily_reminders",
+          "subscription_end_action",
+          "subscription_check_minutes",
+          "subscription_retention_days",
+        ],
+      },
+      { id: "salesSuggestions", keys: ["suggestions_enabled"] },
     ],
   },
   {

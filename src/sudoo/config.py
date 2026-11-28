@@ -1847,6 +1847,112 @@ class Settings(BaseSettings):
             raise ValueError("must be up to 6 durations between 0 and 720 hours, such as 24,1")
         return ",".join(f"{h:g}" for h in sorted(set(hours), reverse=True))
 
+    # ------------------------------------------------------------------ selling (sales/, docs/ADMIN_GUIDE.md "Selling")
+    sales_lease_grace_hours: int = Field(
+        72,
+        ge=0,
+        le=720,
+        description="Hours the selling features (orders, demo bookings, subscriptions) keep working after the hub "
+        "lease expired; then they are read-only until the panel hears from the hub again. Running instances keep "
+        "running in every case.",
+    )
+    sales_company_heads_max: int = Field(
+        2,
+        ge=1,
+        le=10,
+        description="At most this many client accounts of a project are its company heads (they get the "
+        'subscription e-mails and the "subscription ended" page).',
+    )
+    subscription_retention_days: int = Field(
+        30,
+        ge=0,
+        le=3650,
+        description="An ended subscription can be reactivated this many days after its end (its backup and "
+        "data are kept as the deletion rules say); later, reactivation is refused.",
+    )
+    mail_arabic_digits: bool = Field(
+        False,
+        description="Arabic e-mails write numbers in dates with Arabic-Indic digits (٠١٢...); off: Western digits.",
+    )
+    orders_separate_approvers: bool = Field(
+        True,
+        description="One person approves at most one layer of an order: someone in both the finance and the "
+        "technical layer approves only one of them.",
+    )
+    orders_install_on_approval: bool = Field(
+        True,
+        description="Install the sold modules on the order's branch as soon as its last layer approves (with a "
+        "backup first). Off: an administrator starts the installation.",
+    )
+    demo_minutes: int = Field(60, ge=15, le=480, description="Default length of a booked demo, in minutes.")
+    demo_slot_minutes: int = Field(
+        30, ge=5, le=240, description="Demo times are offered on this grid, in minutes (30: 09:00, 09:30, ...)."
+    )
+    demo_days_ahead: int = Field(30, ge=1, le=365, description="How many days ahead a demo can be booked.")
+    demo_reminder_hours: str = Field(
+        "24,1",
+        description="Reminders before a booked demo, to the customer and the assigned person, in hours, "
+        "comma-separated (at most 6). Empty: no reminders.",
+    )
+    demo_working_hours: str = Field(
+        "mon-fri 09:00-17:00",
+        description="Working hours of a specialist who has none of their own, in the panel's time zone "
+        "(TIMEZONE), such as mon-fri 09:00-17:00 or sun-thu 08:00-16:00.",
+    )
+    subscription_reminder_days: str = Field(
+        "7,3.5",
+        description="E-mails to the customer before a subscription ends, in days, comma-separated (at most 6; "
+        "3.5 is half a week). Empty: none.",
+    )
+    subscription_daily_reminders: bool = Field(
+        True,
+        description="After the last of SUBSCRIPTION_REMINDER_DAYS, one more e-mail every day until the end.",
+    )
+    subscription_end_action: Literal["uninstall", "pause", "both"] = Field(
+        "uninstall",
+        description='What happens when a subscription ends, always after a backup: "uninstall" the sold modules, '
+        '"pause" the instance, or "both".',
+    )
+    subscription_check_minutes: int = Field(
+        10, ge=1, le=1440, description="How often the panel looks for subscription reminders and ends, in minutes."
+    )
+    suggestions_enabled: bool = Field(
+        True,
+        description="The Suggestions board: the panel's people submit ideas, vote and comment; leads answer.",
+    )
+
+    @field_validator("demo_reminder_hours")
+    @classmethod
+    def _demo_reminders(cls, value: str) -> str:
+        parts = [part.strip() for part in value.split(",") if part.strip()]
+        try:
+            hours = [float(part) for part in parts]
+        except ValueError:
+            raise ValueError("must be hours separated by commas, such as 24,1") from None
+        if len(hours) > 6 or any(not 0 < h <= 720 for h in hours):
+            raise ValueError("must be up to 6 durations between 0 and 720 hours, such as 24,1")
+        return ",".join(f"{h:g}" for h in sorted(set(hours), reverse=True))
+
+    @field_validator("subscription_reminder_days")
+    @classmethod
+    def _subscription_reminders(cls, value: str) -> str:
+        parts = [part.strip() for part in value.split(",") if part.strip()]
+        try:
+            days = [float(part) for part in parts]
+        except ValueError:
+            raise ValueError("must be days separated by commas, such as 7,3.5") from None
+        if len(days) > 6 or any(not 0 < d <= 365 for d in days):
+            raise ValueError("must be up to 6 durations between 0 and 365 days, such as 7,3.5")
+        return ",".join(f"{d:g}" for d in sorted(set(days), reverse=True))
+
+    @field_validator("demo_working_hours")
+    @classmethod
+    def _demo_working_hours(cls, value: str) -> str:
+        from sudoo.sales.hours import parse
+
+        parse(value)  # raises ValueError with what is wrong
+        return value.strip()
+
     # ------------------------------------------------------------------ web shell (webshell/, docs/ADMIN_GUIDE.md "Web shell")
     shell_enabled: bool = Field(
         True,
@@ -2570,6 +2676,14 @@ MAINTENANCE_SETTINGS = tuple(name for name in Settings.model_fields if name.star
 MAIL_CATCHER_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("mail_catcher_"))
 """Every setting of the mail catcher (mailcatcher/); all of them can be changed in the panel."""
 
+SALES_SETTINGS = tuple(
+    name
+    for name in Settings.model_fields
+    if name.startswith(("sales_", "orders_", "demo_", "subscription_", "suggestions_"))
+)
+"""Every setting of selling (sales/: orders, demo bookings, subscriptions, the Suggestions board); all of them can be
+changed in the panel."""
+
 EDITABLE = (
     # take effect at once
     "brand_color",
@@ -2657,6 +2771,7 @@ EDITABLE = (
     "smtp_username",
     "smtp_password",
     "mail_templates_dir",
+    "mail_arabic_digits",
     "recovery_codes_count",
     "invitation_hours",
     "invitation_password_fallback",
@@ -2738,6 +2853,7 @@ EDITABLE = (
     *PRODUCT_SETTINGS,
     *SERVER_SETTINGS,
     *MAINTENANCE_SETTINGS,
+    *SALES_SETTINGS,
 )
 """Settings that can be changed in the panel, taking effect at once."""
 

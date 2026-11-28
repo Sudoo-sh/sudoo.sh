@@ -95,6 +95,9 @@ def start() -> None:
     from sudoo import maintenance
 
     resilience.start_thread("maintenance", maintenance.run_forever)
+    from sudoo import sales
+
+    resilience.start_thread("sales", sales.run_forever)  # demo reminders, subscription reminders and ends
 
     from sudoo import notifications
     from sudoo.status import checks as status_checks

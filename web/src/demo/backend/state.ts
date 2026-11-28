@@ -82,6 +82,10 @@ const ALL: Permission[] = [
   "support_access.manage",
   "clients.manage",
   "maintenance.manage",
+  "orders.manage",
+  "demos.manage",
+  "subscriptions.manage",
+  "suggestions.manage",
 ];
 const SHELL: Permission[] = ["instances.shell", "instances.database_shell"];
 
@@ -138,6 +142,13 @@ export const PERMISSIONS: Record<Permission, string> = {
   "clients.manage":
     "Invite clients to projects and take them out (the client portal); only clients open and close access to their projects",
   "maintenance.manage": "Choose when maintenance Sudoo.sh planned on the panel runs (an update, new images, a restart)",
+  "orders.manage":
+    "Set the approval layers of orders and who is in each, enter orders, send a returned order again, cancel one and see every order (members of a layer see only their own layer's orders without it)",
+  "demos.manage":
+    "See the demo requests, book a free specialist for one, reschedule and cancel bookings, and set the specialists' working hours",
+  "subscriptions.manage": "See and change the subscriptions of customers (their end date, what happens at the end)",
+  "suggestions.manage":
+    "Set the status of a suggestion (new, planned, done, declined) with a reply, and choose the other people who may",
 };
 
 export const ROLES: RoleInfo[] = [

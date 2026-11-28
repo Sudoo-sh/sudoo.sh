@@ -38,7 +38,9 @@ def create_token() -> Response:
     data = check.body()
     name = check.text(data, "name", max_length=40)
     scope = check.one_of(
-        check.text(data, "scope"), api_tokens.SCOPES, "Choose the scope read, instances, developer or write."
+        check.text(data, "scope"),
+        api_tokens.SCOPES,
+        "Choose the scope read, instances, developer, write or orders.write.",
     )
     owner = access.person(g.user) if g.user.get("token_id") else g.user["name"]
     if not owner:

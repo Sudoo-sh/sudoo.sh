@@ -282,11 +282,13 @@ def iso(at: Any) -> str | None:
     return datetime.fromtimestamp(float(at), settings.zone).isoformat(timespec="seconds")
 
 
-def when(at: Any) -> str:
-    """A time for e-mails: 2026-11-29 02:00 (Africa/Cairo)."""
+def when(at: Any, arabic: bool = False) -> str:
+    """A time for e-mails: 2026-11-29 02:00 (Africa/Cairo); in Arabic, 29 نوفمبر 2026، 02:00 (Africa/Cairo)."""
     if not at:
         return ""
-    return f"{datetime.fromtimestamp(float(at), settings.zone):%Y-%m-%d %H:%M} ({settings.timezone})"
+    from sudoo.mail.dates import short_date
+
+    return f"{short_date(float(at), settings.zone, arabic, settings.mail_arabic_digits)} ({settings.timezone})"
 
 
 def _hhmm(text: str) -> clock:
@@ -1065,9 +1067,9 @@ def _send(item: Mapping[str, Any], key: str, name: str, account: dict[str, Any],
         "what": title(item, language),
         "reason": item["reason"]["ar" if arabic else "en"],
         "where": where,
-        "window": when(start) if start else ("لم يُحدَّد بعد" if arabic else "Not chosen yet"),
+        "window": when(start, arabic) if start else ("لم يُحدَّد بعد" if arabic else "Not chosen yet"),
         "duration": str(item["estimated_minutes"]),
-        "deadline": when(item["deadline"]),
+        "deadline": when(item["deadline"], arabic),
         "hours": f"{hours:.0f}" if hours >= 1 else "1",
         "chosen": _chosen_words(item, arabic, default),
         "result": _result_words(str(item.get("status")), arabic),

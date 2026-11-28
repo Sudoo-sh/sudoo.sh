@@ -35,6 +35,48 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   two-pane editor. Each project's leads choose per stage and per branch whether people pick a template, must pick
   one, or always get one (mandatory and locked); the new instance dialog offers what the rule allows. Templates never
   write Odoo's system models. New permission `starter_data.manage` (administrators); settings `STARTER_DATA_*`.
+- **Order approval chain**: a customer's order passes every finance layer (payment, terms), then every technical
+  layer (team lead, tech lead); each layer approves or returns it with a reason, and the sold modules are installed,
+  after a backup, only once the last layer approved. The layers and their members are set on the new Orders page.
+  Members see only their own layers' orders, cut by the server to their part (finance never reads the modules,
+  technical never reads the payment, and only for projects they can see). Two answers at the same moment decide once.
+  Every step is in the order's history and the audit log.
+- **Book a demo**: customers ask for a demo of a Solution in the client portal (or the store); the new Demos page
+  books a free specialist within their working hours, in the panel's time zone, never twice at the same time. The
+  customer gets a confirmation with the company's own name and logo, the booked time and a calendar file (.ics), and
+  reminders; the specialist is told. A demo instance made from a Product waits for the Products feature behind one
+  named hook.
+- **Subscriptions**: each customer's subscription ends at the end of its last day in the panel's time zone. Its head
+  gets reminders a week and half a week before, then every day; at the end the panel backs up first, then uninstalls
+  the sold modules and/or pauses the instance. A timer that fires twice sends and ends once, and a retry never backs
+  up twice. In the client portal the head sees a "subscription ended" page; the others a short notice.
+- **Suggestions board** for the company's own people: submit ideas, vote, comment; leads set the status with a reply.
+  Client accounts never see it.
+- Selling needs the hub lease: without it, orders, bookings and subscriptions stay usable for
+  `SALES_LEASE_GRACE_HOURS` (72), then read-only. Running instances are never affected.
+- New settings (Settings, **Selling**): `SALES_LEASE_GRACE_HOURS`, `ORDERS_SEPARATE_APPROVERS`,
+  `ORDERS_INSTALL_ON_APPROVAL`, `DEMO_MINUTES`, `DEMO_SLOT_MINUTES`, `DEMO_DAYS_AHEAD`, `DEMO_REMINDER_HOURS`,
+  `DEMO_WORKING_HOURS`, `SUBSCRIPTION_REMINDER_DAYS`, `SUBSCRIPTION_DAILY_REMINDERS`, `SUBSCRIPTION_END_ACTION`,
+  `SUBSCRIPTION_CHECK_MINUTES`, `SUGGESTIONS_ENABLED`; new permissions `orders.manage`, `demos.manage`,
+  `subscriptions.manage`, `suggestions.manage` (super admins and administrators).
+- New API under `/api/v1/sales`, `/orders`, `/demo-requests`, `/subscriptions`, `/suggestions`, `/company/brand`,
+  and the client portal's `/client/subscriptions` and `/client/demo-requests` ([Panel API, Selling](docs/PANEL_API.md#16-selling)).
+- E-mails `order_waiting`, `order_returned`, `demo_requested`, `demo_booked`, `demo_assigned`, `demo_reminder`,
+  `demo_cancelled`, `subscription_ending`, `subscription_ended`, each in English and Arabic; a mailer may now send
+  attachments.
+- **Company heads** per project (at most `SALES_COMPANY_HEADS_MAX`, 2): they get the subscription e-mails and the
+  "subscription ended" page; without one, the order's client account leads.
+- **Renew and reactivate subscriptions**: renewing adds a term from the old end with no gap; reactivating within
+  `SUBSCRIPTION_RETENTION_DAYS` (30) backs up first, then installs the sold modules again and starts the instance;
+  later it is refused with the reason. Paid ones go through the approval layers as orders; staff can do them directly
+  with a reason.
+- **The store's orders**: a new API token scope `orders.write` that only enters orders, and `Idempotency-Key` on
+  `POST /api/v1/orders` so a retried push never makes two orders.
+- Dates in Arabic e-mails (selling and maintenance) use Arabic day and month names; `MAIL_ARABIC_DIGITS` writes
+  Arabic-Indic digits (default: Western digits).
+- People are chosen with a searchable picker (approval layers, demo specialists, suggestion leads, company heads).
+- Guided tours and help for the new pages, in English and Arabic; the workflow guide
+  [Selling](docs/manual/15-selling.md).
 
 ### Upgrade notes
 

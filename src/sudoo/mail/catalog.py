@@ -65,6 +65,7 @@ class Message:
     body: str
     placeholders: tuple[Placeholder, ...]
     required: tuple[str, ...] = ()  # at least one of these must stay in the text (the code of a code e-mail)
+    branded: bool = False  # sent to the company's customers: its own name and logo in the header (sales/brand.py)
     spec: dict[str, Placeholder] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -1243,3 +1244,8 @@ MESSAGES.update({message.key: message for message in _ACCESS_MESSAGES})
 from .catalog_expiry import MESSAGES as _EXPIRY_MESSAGES  # noqa: E402
 
 MESSAGES.update({message.key: message for message in _EXPIRY_MESSAGES})
+
+# the e-mails of selling (orders, demo bookings, subscriptions) live in their own module (catalog_sales.py)
+from .catalog_sales import MESSAGES as _SALES_MESSAGES  # noqa: E402
+
+MESSAGES.update({message.key: message for message in _SALES_MESSAGES})

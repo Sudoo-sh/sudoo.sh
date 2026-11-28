@@ -197,7 +197,7 @@ def test_documentation_serves_only_listed_images(admin: Client) -> None:
     # the workflow guides are in the sidebar, and their screenshots are linked from the rendered page
     sections = client.get("/api/v1/docs").get_json()["data"]["sections"]
     workflows = next(section for section in sections if section["title"] == "Workflows")
-    assert len(workflows["pages"]) == 29  # the index, and 14 workflows in English and in Arabic
+    assert len(workflows["pages"]) == 31  # the index, and 15 workflows in English and in Arabic
     page = client.get("/api/v1/docs/docs/manual/01-install-sudoo.md").get_json()["data"]
     assert 'src="/docs/docs/images/manual/install-1-setup-en.png"' in page["html"]
     arabic = client.get("/api/v1/docs/docs/manual/01-install-sudoo.ar.md").get_json()["data"]

@@ -48,6 +48,7 @@ const en = {
     support: "Support access",
     clients: "Client portal",
     maintenance: "Maintenance",
+    sales: "Selling",
     advanced: "Advanced",
     about: "About",
   },
@@ -156,6 +157,19 @@ const en = {
       title: "Reminders and running",
       text: "Who is told and when, whether clients choose, and how the work runs",
     },
+    salesOrders: {
+      title: "Orders and selling",
+      text: "How long selling keeps working without the hub's lease, who approves, and when sold modules are installed. The approval layers and their members are on the Orders page",
+    },
+    salesDemos: {
+      title: "Demo bookings",
+      text: "Default length, the grid of times, how far ahead, reminders and the default working hours. Specialists are on the Demos page",
+    },
+    salesSubscriptions: {
+      title: "Subscriptions",
+      text: "Reminders before the end, what the end does (always after a backup) and how often the panel looks",
+    },
+    salesSuggestions: { title: "Suggestions board", text: "Ideas, votes and comments of the company's own people" },
     webShell: {
       title: "Web shell",
       text: "Who may open a terminal in an instance's containers from the panel, where, for how long, and how many at once. Viewers never can",
@@ -328,6 +342,22 @@ const en = {
     maintenance_client_choice: "Clients may choose the time",
     maintenance_backup_first: "Back up before new images",
     maintenance_update_wait_hours: "A panel update waits for the new version (hours)",
+    sales_lease_grace_hours: "Selling keeps working without the lease (hours)",
+    sales_company_heads_max: "Company heads per project (at most)",
+    subscription_retention_days: "Reactivation possible for (days after the end)",
+    mail_arabic_digits: "Arabic-Indic digits in Arabic e-mails",
+    orders_separate_approvers: "One person approves one layer only",
+    orders_install_on_approval: "Install as soon as the last layer approves",
+    demo_minutes: "Length of a demo (minutes)",
+    demo_slot_minutes: "Grid of demo times (minutes)",
+    demo_days_ahead: "Book up to (days ahead)",
+    demo_reminder_hours: "Reminders before a demo (hours)",
+    demo_working_hours: "Default working hours",
+    subscription_reminder_days: "Reminders before the end (days)",
+    subscription_daily_reminders: "Then one reminder every day",
+    subscription_end_action: "At the end",
+    subscription_check_minutes: "Look for reminders and ends every (minutes)",
+    suggestions_enabled: "Suggestions board",
     shell_enabled: "Shells in the panel",
     profiler_enabled: "Code profiler",
     profiler_roles: "Who may record profiles",
@@ -589,6 +619,7 @@ const en = {
     ...webhookTitles("Address", "Format", "Signing secret (json)"),
   } as Record<string, string>,
   choices: {
+    subscription_end_action: { uninstall: "Uninstall the sold modules", pause: "Pause the instance", both: "Both" },
     default_language: { en: "English", ar: "العربية" },
     require_second_factor: { none: "Nobody", admins: "Super admins and administrators", everyone: "Everyone" },
     invitation_password_fallback: {
@@ -830,6 +861,29 @@ const en = {
     maintenance_backup_first: "Back up production and staging instances before maintenance updates their images.",
     maintenance_update_wait_hours:
       "How long a planned panel update waits for the new version (sudoo-install update) before it counts as failed.",
+    sales_lease_grace_hours:
+      "After the hub lease expired, orders, bookings and subscriptions keep working this long, then become read-only. Running instances always keep running.",
+    sales_company_heads_max:
+      "Client accounts of a project that lead the customer company: they get the subscription e-mails and the ended page.",
+    subscription_retention_days:
+      "An ended subscription can be reactivated this long after its end; later it is refused. Nothing new is deleted.",
+    mail_arabic_digits: "Write the dates of Arabic e-mails with Arabic-Indic digits; off: Western digits.",
+    orders_separate_approvers: "Someone in both a finance and a technical layer approves only one of them.",
+    orders_install_on_approval:
+      "Install the sold modules (with a backup first) as soon as the last layer approves; off: an administrator starts it.",
+    demo_minutes: "How long a booked demo lasts unless the booking says otherwise.",
+    demo_slot_minutes: "Demo times are offered every this many minutes: 30 gives 09:00, 09:30...",
+    demo_days_ahead: "How far ahead a demo can be booked.",
+    demo_reminder_hours:
+      "Reminders to the customer and the specialist, in hours, comma-separated (at most 6); empty: none.",
+    demo_working_hours:
+      "For specialists without their own: like mon-fri 09:00-17:00, in the panel's time zone; several ranges comma-separated.",
+    subscription_reminder_days:
+      "E-mails to the customer's head before the end, in days, comma-separated (3.5 is half a week); empty: none.",
+    subscription_daily_reminders: "After the last of those, one more e-mail every day until the end.",
+    subscription_end_action: "Always after a backup: uninstall the sold modules, pause the instance, or both.",
+    subscription_check_minutes: "How often the panel sends due reminders and carries out ends.",
+    suggestions_enabled: "The board where the company's people submit ideas, vote and comment.",
     shell_enabled:
       "People whose role allows it can open a terminal in an instance's containers from the panel (the Shell tab); off: nobody can, and open shells close.",
     profiler_enabled:
@@ -1398,6 +1452,7 @@ const ar: typeof en = {
     support: "وصول الدعم",
     clients: "بوابة العملاء",
     maintenance: "الصيانة",
+    sales: "البيع",
     advanced: "متقدّم",
     about: "حول",
   },
@@ -1494,6 +1549,19 @@ const ar: typeof en = {
       text: "موعد تنفيذ الصيانة التي تخطّط لها Sudoo.sh على هذه اللوحة: الخيارات السريعة، والنافذة الافتراضية التي تُطبَّق حين لا يختار أحد. الأوقات بتوقيت اللوحة",
     },
     maintenanceRuns: { title: "التذكيرات والتنفيذ", text: "من يُبلَّغ ومتى، وهل يختار العملاء، وطريقة تنفيذ العمل" },
+    salesOrders: {
+      title: "الطلبات والبيع",
+      text: "كم يستمر البيع دون عقد Sudoo.sh، ومن يوافق، ومتى تُثبَّت الوحدات المبيعة. مراحل الموافقة وأعضاؤها في صفحة الطلبات",
+    },
+    salesDemos: {
+      title: "حجز العروض",
+      text: "المدة الافتراضية، وشبكة الأوقات، وأقصى مدة مسبقة، والتذكيرات، وساعات العمل الافتراضية. المختصون في صفحة العروض",
+    },
+    salesSubscriptions: {
+      title: "الاشتراكات",
+      text: "التذكيرات قبل النهاية، وما يحدث عند النهاية (دائمًا بعد نسخة احتياطية)، وكم مرة تفحص اللوحة",
+    },
+    salesSuggestions: { title: "لوحة الاقتراحات", text: "أفكار موظفي الشركة وتصويتهم وتعليقاتهم" },
     webShell: {
       title: "الطرفية في المتصفح",
       text: "من يمكنه فتح طرفية داخل حاويات البيئات من اللوحة، وأين، ولأي مدة، وكم طرفية في وقت واحد. لا يستطيع المشاهدون ذلك أبدًا",
@@ -1648,6 +1716,22 @@ const ar: typeof en = {
     maintenance_client_choice: "يمكن للعملاء اختيار الموعد",
     maintenance_backup_first: "انسخ احتياطيًا قبل الصور الجديدة",
     maintenance_update_wait_hours: "مدة انتظار تحديث اللوحة للإصدار الجديد (بالساعات)",
+    sales_lease_grace_hours: "يستمر البيع دون العقد (ساعات)",
+    sales_company_heads_max: "رؤساء الشركة لكل مشروع (على الأكثر)",
+    subscription_retention_days: "إعادة التفعيل ممكنة لمدة (أيام بعد النهاية)",
+    mail_arabic_digits: "أرقام هندية في الرسائل العربية",
+    orders_separate_approvers: "يوافق الشخص الواحد على مرحلة واحدة فقط",
+    orders_install_on_approval: "التثبيت فور موافقة المرحلة الأخيرة",
+    demo_minutes: "مدة العرض (دقائق)",
+    demo_slot_minutes: "شبكة أوقات العروض (دقائق)",
+    demo_days_ahead: "الحجز حتى (أيام مقدمًا)",
+    demo_reminder_hours: "التذكيرات قبل العرض (ساعات)",
+    demo_working_hours: "ساعات العمل الافتراضية",
+    subscription_reminder_days: "التذكيرات قبل النهاية (أيام)",
+    subscription_daily_reminders: "ثم تذكير كل يوم",
+    subscription_end_action: "عند النهاية",
+    subscription_check_minutes: "البحث عن التذكيرات والنهايات كل (دقائق)",
+    suggestions_enabled: "لوحة الاقتراحات",
     shell_enabled: "الطرفيات في اللوحة",
     profiler_enabled: "محلل أداء الشيفرة",
     profiler_roles: "من يمكنه تسجيل تحليل الأداء",
@@ -1909,6 +1993,7 @@ const ar: typeof en = {
     ...webhookTitles("العنوان", "الصيغة", "سرّ التوقيع (json)"),
   },
   choices: {
+    subscription_end_action: { uninstall: "إزالة الوحدات المبيعة", pause: "إيقاف البيئة مؤقتًا", both: "كلاهما" },
     default_language: { en: "English", ar: "العربية" },
     require_second_factor: { none: "لا أحد", admins: "المسؤولون الأعلون والمسؤولون", everyone: "الجميع" },
     invitation_password_fallback: {
@@ -2140,6 +2225,26 @@ const ar: typeof en = {
     maintenance_backup_first: "انسخ بيئات الإنتاج والتجهيز احتياطيًا قبل أن تحدّث الصيانة صورها.",
     maintenance_update_wait_hours:
       "المدة التي ينتظر فيها تحديث اللوحة المخطّط الإصدارَ الجديد (sudoo-install update) قبل أن يُعدّ فاشلًا.",
+    sales_lease_grace_hours:
+      "بعد انتهاء عقد Sudoo.sh، تستمر الطلبات والحجوزات والاشتراكات هذه المدة، ثم تصبح للقراءة فقط. البيئات العاملة تستمر دائمًا.",
+    sales_company_heads_max: "حسابات العملاء في المشروع التي تقود شركة العميل: تصلها رسائل الاشتراك وصفحة الانتهاء.",
+    subscription_retention_days:
+      "يمكن إعادة تفعيل الاشتراك المنتهي خلال هذه المدة بعد نهايته؛ وبعدها يُرفض. لا يُحذف شيء جديد.",
+    mail_arabic_digits: "كتابة تواريخ الرسائل العربية بالأرقام الهندية؛ عند الإيقاف: الأرقام الغربية.",
+    orders_separate_approvers: "من كان في مرحلة مالية وأخرى تقنية يوافق على إحداهما فقط.",
+    orders_install_on_approval:
+      "تثبيت الوحدات المبيعة (بعد نسخة احتياطية) فور موافقة المرحلة الأخيرة؛ عند الإيقاف يبدأه أحد المديرين.",
+    demo_minutes: "مدة العرض المحجوز ما لم يحدد الحجز غيرها.",
+    demo_slot_minutes: "تُعرض أوقات العروض كل هذا العدد من الدقائق: 30 تعطي 09:00 و09:30...",
+    demo_days_ahead: "أقصى مدة مسبقة لحجز عرض.",
+    demo_reminder_hours: "تذكيرات للعميل والمختص، بالساعات، مفصولة بفواصل (6 على الأكثر)؛ الفراغ: لا شيء.",
+    demo_working_hours: "للمختصين الذين لا ساعات لهم: مثل mon-fri 09:00-17:00 بتوقيت اللوحة؛ عدة فترات مفصولة بفواصل.",
+    subscription_reminder_days:
+      "رسائل إلى رأس شركة العميل قبل النهاية، بالأيام، مفصولة بفواصل (3.5 نصف أسبوع)؛ الفراغ: لا شيء.",
+    subscription_daily_reminders: "بعد آخرها، رسالة أخرى كل يوم حتى النهاية.",
+    subscription_end_action: "دائمًا بعد نسخة احتياطية: إزالة الوحدات المبيعة، أو إيقاف البيئة مؤقتًا، أو كلاهما.",
+    subscription_check_minutes: "كم مرة ترسل اللوحة التذكيرات المستحقة وتنفّذ النهايات.",
+    suggestions_enabled: "اللوحة التي يقترح فيها موظفو الشركة الأفكار ويصوّتون ويعلّقون.",
     shell_enabled:
       "يستطيع من يسمح له دوره فتح طرفية داخل حاويات البيئة من اللوحة (تبويب الطرفية)؛ عند الإيقاف لا يستطيع أحد ذلك، وتُغلق الطرفيات المفتوحة.",
     profiler_enabled:

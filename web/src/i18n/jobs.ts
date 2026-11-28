@@ -183,6 +183,8 @@ const AR_PATTERNS: Pattern[] = [
   [/^Installing modules \((\d+)\)$/, (n) => `تثبيت الوحدات (${n})`],
   [/^Installing the repository's modules \((\d+)\)$/, (n) => `تثبيت وحدات المستودع (${n})`],
   [/^Installing the chosen modules \((\d+)\)$/, (n) => `تثبيت الوحدات المختارة (${n})`],
+  [/^Installing (.+)$/, (modules) => `تثبيت ${ltr(modules!)}`],
+  [/^Uninstalling (.+)$/, (modules) => `إزالة ${ltr(modules!)}`],
   [/^Loading the copy into database (.+)$/, (db) => `تحميل النسخة في قاعدة البيانات ${ltr(db!)}`],
   [/^Upgrading the repository's modules \((\d+)\)$/, (n) => `ترقية وحدات المستودع (${n})`],
   [
@@ -198,6 +200,8 @@ const AR_PATTERNS: Pattern[] = [
   ],
   [/^Back up before (.+) stops$/, (name) => `نسخ احتياطي قبل توقف ${ltr(name!)}`],
   [/^Install (.+)$/, (name) => `تثبيت ${ltr(name!)}`],
+  [/^End of subscription: (.+)$/, (name) => `نهاية الاشتراك: ${ltr(name!)}`],
+  [/^Reactivate (.+)$/, (name) => `إعادة تفعيل ${ltr(name!)}`],
   [/^Update (.+)$/, (name) => `تحديث ${ltr(name!)}`],
   [/^Uninstall (.+)$/, (name) => `إلغاء تثبيت ${ltr(name!)}`],
   [/^Adding submodule (.+)$/, (path) => `إضافة الوحدة الفرعية ${ltr(path!)}`],

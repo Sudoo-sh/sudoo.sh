@@ -44,6 +44,7 @@ domains and certificates, off-site copies of backups.
 32. [Maintenance windows](#32-maintenance-windows)
 33. [Kubernetes engine (beta)](#33-kubernetes-engine-beta)
 34. [AI explanation of failed builds (optional)](#34-ai-explanation-of-failed-builds-optional)
+35. [Selling](#35-selling)
 
 ---
 
@@ -3430,3 +3431,47 @@ exchange has a total deadline and an answer-size cap; errors never repeat the ad
 
 The audit log records who asked, the project, the build, the host and the size, never the text, the answer or the key.
 A model can be wrong, and text in a log can try to mislead it: treat the answer as a hint.
+
+## 35. Selling
+
+A company that sells Odoo Solutions to its customers runs the sale in its panel: orders pass an approval chain before
+anything is installed, customers book demos with a free specialist, subscriptions end on time (after a backup), and
+the company's own people share ideas on a Suggestions board. The step-by-step guide is the
+[Selling workflow](manual/16-selling.md); the API is in [Panel API, Selling](PANEL_API.md#16-selling); the settings
+are in [Configuration, Selling](CONFIGURATION.md#selling) (Settings, **Selling**).
+
+**The hub lease.** Selling needs the panel to be linked to Sudoo.sh. Without a valid lease, orders, bookings and
+subscriptions keep working for `SALES_LEASE_GRACE_HOURS` (72), then become read-only; no reminder is sent and no
+subscription is ended until the panel hears from the hub again. Running instances keep running in every case. The
+Suggestions board does not depend on the lease.
+
+**Permissions** (roles.py): `orders.manage`, `demos.manage`, `subscriptions.manage` and `suggestions.manage` belong
+to super admins and administrators. Everyone else takes part through the company's own lists, set on the pages
+(never in `.env`): the members of each approval layer, the demo specialists, the suggestion leads. A member of a layer
+needs no permission and sees only that layer's orders, cut to its part (finance: payment and terms; technical: the
+modules and the branch, only for projects they can see). The cut is made by the server.
+
+**Orders.** Every finance layer comes before every technical layer. Each layer approves or returns with a reason; two
+answers at once decide once (the order has a version, and the second answer is refused with 409). With
+`ORDERS_SEPARATE_APPROVERS` one person approves one layer only. Nothing is installed before the last approval; then a
+job backs up the branch's instance and installs the sold modules (it holds the instance's running slot, under the
+running limits), and the customer's subscription starts.
+
+**Demo bookings.** A specialist is free for a time inside their working hours (or `DEMO_WORKING_HOURS`), in
+`TIMEZONE`, and outside their other demos; booking checks again under a lock, so two bookings at once never overlap.
+The customer's confirmation carries the company's name and logo (Orders page; the logo is served at
+`/api/v1/company/logo` without a session because mail programs fetch it) and an `.ics` file. A demo instance made from
+a Product needs the Products feature: `sales/products_hook.py` is the one place that asks for it, and until it is
+there the option cannot be chosen.
+
+**Subscriptions.** An end is always the last second of a day in `TIMEZONE`. Reminders (`SUBSCRIPTION_REMINDER_DAYS`,
+then daily) and the end run in the panel's timer (`SUBSCRIPTION_CHECK_MINUTES`). Both are claimed in the storage
+before anything is sent or started, so a timer that fires twice sends once and ends once. The end backs up first, then
+uninstalls the sold modules and/or pauses the instance (`SUBSCRIPTION_END_ACTION`); each finished step is recorded,
+so a retry never backs up or uninstalls twice, and three failed attempts leave it for an administrator. The head of
+the customer company (the order's client account) sees a "subscription ended" page in the client portal; the other
+client accounts of the project see a short notice.
+
+**E-mails** (E-mail templates page): `order_waiting`, `order_returned`, `demo_requested`, `demo_booked`,
+`demo_assigned`, `demo_reminder`, `demo_cancelled`, `subscription_ending`, `subscription_ended`, each with an Arabic
+twin. Those to customers carry the company's name and logo.

@@ -951,6 +951,32 @@ the server), and when it runs. Settings page, **Maintenance**; how it works:
 
 ---
 
+## Selling
+
+Orders and their approval chain, demo bookings, subscriptions and the Suggestions board. Settings page, **Selling**;
+how they work: [Admin guide, Selling](ADMIN_GUIDE.md#35-selling) and the
+[Selling workflow](manual/16-selling.md). Who is in each approval layer, the demo specialists and their working hours,
+the leads of the Suggestions board and the company's name and logo are not settings: they are set on the Orders, Demos
+and Suggestions pages (`PUT /api/v1/sales/...`, [Panel API](PANEL_API.md#16-selling)). Times are in `TIMEZONE`.
+
+| Setting | Type | Default | Applies | Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| `SALES_LEASE_GRACE_HOURS` | int | `72` | **live** | Hours orders, demo bookings and subscriptions keep working after the hub lease expired; then they are read-only until the panel hears from the hub again. Running instances keep running in every case. 0 to 720. |
+| `ORDERS_SEPARATE_APPROVERS` | bool | `true` | **live** | One person approves at most one layer of an order. |
+| `ORDERS_INSTALL_ON_APPROVAL` | bool | `true` | **live** | Install the sold modules on the order's branch (backup first) as soon as the last layer approves; off: an administrator starts it (**Install now**). |
+| `DEMO_MINUTES` | int | `60` | **live** | Default length of a booked demo, in minutes (15 to 480). |
+| `DEMO_SLOT_MINUTES` | int | `30` | **live** | Demo times are offered on this grid, in minutes. |
+| `DEMO_DAYS_AHEAD` | int | `30` | **live** | How many days ahead a demo can be booked. |
+| `DEMO_REMINDER_HOURS` | text | `24,1` | **live** | Reminders before a booked demo, to the customer and the specialist, in hours, comma-separated (at most 6). Empty: none. |
+| `DEMO_WORKING_HOURS` | text | `mon-fri 09:00-17:00` | **live** | Working hours of a specialist who has none of their own, such as `sun-thu 08:00-12:00, sun-thu 13:00-16:00`. |
+| `SUBSCRIPTION_REMINDER_DAYS` | text | `7,3.5` | **live** | E-mails to the head of the customer company before a subscription ends, in days, comma-separated (at most 6; `3.5` is half a week). Empty: none. |
+| `SUBSCRIPTION_DAILY_REMINDERS` | bool | `true` | **live** | After the last of `SUBSCRIPTION_REMINDER_DAYS`, one more e-mail every day until the end. |
+| `SUBSCRIPTION_END_ACTION` | text | `uninstall` | **live** | What the end of a subscription does, always after a backup: `uninstall` the sold modules, `pause` the instance, or `both`. |
+| `SUBSCRIPTION_CHECK_MINUTES` | int | `10` | **live** | How often the panel looks for subscription reminders and ends, in minutes. |
+| `SUGGESTIONS_ENABLED` | bool | `true` | **live** | The Suggestions board of the company's own people. |
+
+---
+
 ## Locations
 
 | Setting | Type | Default | Applies | Meaning |

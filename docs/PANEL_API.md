@@ -43,6 +43,7 @@ Every endpoint needs a **permission** (for example `instances.create`). A person
 13. [Code profiler](#13-code-profiler)
 14. [Client portal](#14-client-portal)
 15. [Maintenance windows](#15-maintenance-windows)
+16. [Selling](#16-selling)
 
 ---
 
@@ -1704,3 +1705,100 @@ allow-list's reason, and the lease's claim `maintenance` (each item with `status
 `window_source`, `chosen_by`, `updated_at`). The panel reports with `POST /api/v1/maintenance/<id>/report`
 (`status`: `scheduled` with `window_start`, `window_end`, `window_source`, `chosen_by`; `running`, `done` or
 `failed` with `steps` and `detail`).
+
+---
+
+## 16. Selling
+
+Orders and their approval chain, demo bookings, subscriptions and the Suggestions board (src/sudoo/sales/). How they
+work: [Admin guide, Selling](ADMIN_GUIDE.md#35-selling); settings: [Configuration, Selling](CONFIGURATION.md#selling).
+Changes to orders, bookings and subscriptions need the hub lease: without it they are refused with 403 once
+`SALES_LEASE_GRACE_HOURS` have passed (reading still works). Every change is in the audit log.
+
+**Least privilege.** Members of an approval layer need no permission of their own. The server decides what each caller
+reads: `orders.manage` reads every order whole (`view`: `all`); a finance layer's member reads the orders waiting for
+or decided by their layers without the technical part (`modules`, `project`, `branch`, `product`, `instance`,
+`install`; `view`: `finance`); a technical layer's member reads them without `finance` and only for projects they can
+see (`view`: `technical`). Reasons written by the other kind of layer come back empty. An order the caller may not
+read answers 404, as one that does not exist.
+
+### Settings of selling
+
+| Method and path | Body | Answer |
+| :--- | :--- | :--- |
+| `GET /sales` | | 200: `gate` (`state`: `on`, `grace`, `read_only` or `off`; `until`), `me` (`layers`, `specialist`, `lead`), `timezone`, `demo_instances`, `suggestions`; with the permission, `layers`, `specialists` (and `default_hours`), `leads` |
+| `PUT /sales/layers` | `{"layers": [{"id", "name", "kind": "finance" \| "technical", "members": [account]}]}` | 200, the layers (`orders.manage`); 400 unless every finance layer comes first, 2 to 6 layers, members are the panel's own accounts |
+| `PUT /sales/specialists` | `{"specialists": [{"name", "hours": "mon-fri 09:00-17:00" \| ""}]}` | 200 (`demos.manage`) |
+| `PUT /sales/leads` | `{"leads": [account]}` | 200 (`suggestions.manage`) |
+| `GET /company/brand` | | 200 `{"name", "logo", "logo_url"}` (`orders.manage` or `demos.manage`) |
+| `PUT /company/brand` | `{"name"?, "logo"?: base64 PNG or JPEG (40 KB at most), "remove_logo"?}` | 200 (`orders.manage`) |
+| `GET /company/logo` | | the logo itself, without a session (mail programs fetch it); 404 without one |
+
+### Orders
+
+An order: `id`, `version`, `view`, `status` (`pending`, `returned`, `approved`, `installing`, `installed`,
+`install_failed`, `cancelled`), `customer` (the head's client account), `customer_name`, `solution`, `product`,
+`modules`, `project`, `branch`, `instance`, `finance` (`amount`, `currency`, `term`: `monthly`, `yearly`, `2y`,
+`lifetime`; `updates`: `stay`, `follow`; `payment`, `reference`), `steps` (`layer`, `layer_name`, `kind`, `action`:
+`submitted`, `approved`, `returned`, `resubmitted`, `cancelled`; `by`, `at`, `reason`), `waiting_for` (the layer, while
+pending), `can_decide` (the caller may answer it now), `subscription`, `created_at`, `created_by`, `source`.
+
+| Method and path | Body | Answer |
+| :--- | :--- | :--- |
+| `GET /orders[?status=]` | | 200, the orders the caller may read, newest first; `meta.manage` |
+| `POST /orders` | `{"customer"?, "customer_name", "solution", "product"?, "modules", "project", "branch", "finance"}` | 201 (`orders.manage`); the first finance layer's members are e-mailed |
+| `GET /orders/<id>` | | 200; 404 when the caller may not read it |
+| `POST /orders/<id>/approve` | `{"version"?}` | 200 (a member of the layer it waits for); 403 when it waits for another layer or the caller approved another layer of it (`ORDERS_SEPARATE_APPROVERS`); **409** when `version` is older (someone answered first) or it is not pending. The last approval starts the installation (`ORDERS_INSTALL_ON_APPROVAL`) |
+| `POST /orders/<id>/return` | `{"reason", "version"?}` | 200: back to whoever entered it, who is e-mailed; 400 without a reason |
+| `POST /orders/<id>/resubmit` | `{"note"?}` | 200: a returned order waits for the first layer again (`orders.manage`) |
+| `POST /orders/<id>/cancel` | `{"reason"}` | 200 (`orders.manage`); 409 once installing or installed |
+| `POST /orders/<id>/install` | | **202** with the job (`orders.manage`): an approved order, or again after a failure; a backup first. 409 otherwise, or while the instance is busy or a running limit refuses it |
+
+### Demo requests
+
+A request: `id`, `name`, `email`, `company`, `language` (`en`, `ar`), `solution`, `product`, `note`, `preferred`,
+`status` (`new`, `scheduled`, `done`, `cancelled`), `source` (`client`, `panel`, `api`), `assignee`, `assignee_name`,
+`start`, `end`, `minutes`, `instance`, `history`, `created_at`.
+
+| Method and path | Body | Answer |
+| :--- | :--- | :--- |
+| `GET /demo-requests` | | 200, every request (`demos.manage`) or the demos booked for the caller (a specialist); `meta`: `manage`, `timezone`, `minutes`, `slot_minutes`, `days_ahead`, `specialists`, `demo_instances` |
+| `POST /demo-requests` | `{"name", "email", "company"?, "language"?, "solution", "product"?, "note"?, "preferred"?}` | 201 (`demos.manage`; another system with a write token: `source` `api`) |
+| `GET /demo-requests/slots?day=YYYY-MM-DD[&minutes=60]` | | 200, `[{"start", "free": [{"name", "display_name"}]}]`: the times of that day (`TIMEZONE`) when a specialist is free (`demos.manage`) |
+| `POST /demo-requests/<id>/schedule` | `{"assignee", "start": "2026-12-03T07:00:00Z", "minutes"?, "demo_instance"?}` | 200: booked or moved; the customer gets the confirmation with an `.ics` file, the specialist too. **409** when the person is not free then (checked again under a lock); 400 for `demo_instance` while the panel has no Products |
+| `POST /demo-requests/<id>/done` | | 200 (`demos.manage` or the specialist) |
+| `POST /demo-requests/<id>/cancel` | `{"reason"}` | 200 (`demos.manage`); the customer is told, with a cancelling `.ics` |
+| `GET /client/demo-requests` | | 200 (a client): its own requests, without the seller's history |
+| `POST /client/demo-requests` | `{"solution", "note"?, "preferred"?}` | 201 (a client): name, e-mail and language come from its account; 429 with five waiting |
+
+### Subscriptions
+
+A subscription: `id`, `order`, `customer`, `customer_name`, `project`, `branch`, `instance`, `solution`, `modules`,
+`term`, `status` (`active`, `ending`, `ended`, `cancelled`), `starts_at`, `ends_at` (always the last second of a day
+in `TIMEZONE`; `null`: lifetime), `ends_on` (that day), `days_left`, `reminders` (sent, in days before the end), `end`
+(`done`: `backup`, `uninstall`, `pause`; `attempts`, `error`, `claimed_at`, `finished_at`).
+
+| Method and path | Body | Answer |
+| :--- | :--- | :--- |
+| `GET /subscriptions` | | 200 (`subscriptions.manage`); `meta`: `timezone`, `reminder_days`, `end_action` |
+| `POST /subscriptions` | `{"customer"?, "customer_name", "project", "branch", "instance"?, "solution", "modules", "term", "starts_on"?, "ends_on"?}` | 201 (`subscriptions.manage`): one for a customer who bought earlier |
+| `PATCH /subscriptions/<id>` | `{"ends_on": "YYYY-MM-DD" \| null}` | 200: a new last day, reminders start again (`subscriptions.manage`); 409 unless active |
+| `POST /subscriptions/<id>/cancel` | | 200: no longer followed, nothing uninstalled (`subscriptions.manage`) |
+| `GET /client/subscriptions` | | 200 (a client): the subscriptions of its projects; in full for the head of the customer company (`head`: true, `ended`, `ended_at`, `ends_at`, `term`...), `{"id", "head": false, "solution", "status", "ended"}` for the others; `meta.contact` |
+
+### Suggestions
+
+The company's own accounts only (403 for client accounts and API tokens; 404 while `SUGGESTIONS_ENABLED` is off).
+A suggestion: `id`, `title`, `body`, `kind` (`feature`, `product`, `starter_data`, `other`), `by`, `by_name`, `at`,
+`status` (`new`, `planned`, `done`, `declined`), `reply` (`text`, `by`, `by_name`, `at`), `votes`, `voted`, `mine`,
+`comments`.
+
+| Method and path | Body | Answer |
+| :--- | :--- | :--- |
+| `GET /suggestions` | | 200, most votes first; `meta.lead` |
+| `POST /suggestions` | `{"title", "body"?, "kind"?}` | 201, with the author's vote |
+| `PATCH /suggestions/<id>` | `{"title"?, "body"?}` | 200 (the author, while it is new) |
+| `DELETE /suggestions/<id>` | | 204 (the author while it is new, or a lead) |
+| `POST /suggestions/<id>/vote` | `{"on": true \| false}` | 200 (one vote per person) |
+| `POST /suggestions/<id>/comments` | `{"text"}` | 201 |
+| `POST /suggestions/<id>/status` | `{"status", "reply"}` | 200 (leads); 400 without a reply for every status but `new` |

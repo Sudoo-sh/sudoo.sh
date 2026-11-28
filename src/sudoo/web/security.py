@@ -332,7 +332,13 @@ class Headers(Protocol):
     def __contains__(self, key: str, /) -> bool: ...
 
 
-SCOPE_ROLES = {"read": "viewer", "instances": roles.CONNECTED_APP, "developer": roles.DEVELOPER_TOKEN, "write": "admin"}
+SCOPE_ROLES = {
+    "read": "viewer",
+    "instances": roles.CONNECTED_APP,
+    "developer": roles.DEVELOPER_TOKEN,
+    "write": "admin",
+    "orders.write": roles.ORDERS_APP,
+}
 """The role an API token acts as, by its scope (roles.py)."""
 
 ACTING_FOR_HEADER = "X-Sudoo-Acting-For"
@@ -384,6 +390,10 @@ DEVELOPER_ENDPOINTS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
 """All a token with the developer scope may call (method, path): its role (roles.DEVELOPER_TOKEN) ∩ its owner's
 role still decides, and the project access of its owner applies. Settings, accounts, teams, access, locks, stages,
 restores, backups, domains, off-site copies, shells and credentials are not here."""
+
+
+ORDERS_APP_ENDPOINTS: tuple[tuple[str, re.Pattern[str]], ...] = ((("POST", re.compile(f"{API_PREFIX}orders"))),)
+"""All a token with the orders.write scope may call: entering an order (the store, through the hub)."""
 
 
 CLIENT_ENDPOINTS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
@@ -473,6 +483,9 @@ def api_caller(headers: Headers, method: str, path_with_query: str, body: bytes,
             "and delete instances, nothing else.",
             403,
         )
+    if scope == "orders.write" and not _may_call(ORDERS_APP_ENDPOINTS, method, path_with_query):
+        audit.record(name, ip, "API call refused (orders.write token)", ok=False, detail=f"{method} {path_with_query}")
+        raise PermissionError("This API token can only enter orders (POST /api/v1/orders).", 403)
     if scope == "developer" and not _may_call(DEVELOPER_ENDPOINTS, method, path_with_query):
         audit.record(name, ip, "API call refused (developer scope)", ok=False, detail=f"{method} {path_with_query}")
         raise PermissionError(

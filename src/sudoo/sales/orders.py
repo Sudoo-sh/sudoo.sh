@@ -15,8 +15,12 @@ Storage "sales_orders", one document per order:
     project, branch where they are installed
     finance         {"amount", "currency", "term": monthly | yearly | 2y | lifetime, "payment", "reference",
                     "updates": "stay" | "follow"}
+    kind            new (install the sold modules), renew (extend the subscription `renews`: a new term from its
+                    old end) or reactivate (reinstall what an ended subscription `renews` had, within its retention)
     status          pending (waits for layer `layer`), returned (back to whoever entered it), approved (every layer
-                    approved), installing, installed, install_failed, cancelled
+                    approved), installing, installed, install_failed, completed (a renewal or reactivation was
+                    applied), cancelled
+    idempotency_key the store's order id when the hub pushed it: the same key never makes a second order
     layer           the index of the layer it waits for (pending only)
     steps           [{"layer", "layer_name", "kind", "action", "by", "at", "reason"}], oldest first
     subscription    the subscription made when it was installed (subscriptions.py)
@@ -48,7 +52,9 @@ from sudoo.storage import Document, storage
 from . import team
 
 COLLECTION = "sales_orders"
-STATUSES = ("pending", "returned", "approved", "installing", "installed", "install_failed", "cancelled")
+STATUSES = ("pending", "returned", "approved", "installing", "installed", "install_failed", "completed", "cancelled")
+KINDS = ("new", "renew", "reactivate")
+IDEMPOTENCY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,100}$")
 TERMS = ("monthly", "yearly", "2y", "lifetime")
 UPDATES = ("stay", "follow")
 MODULE_RE = re.compile(r"^[a-z0-9_]{1,64}$")
@@ -88,10 +94,63 @@ def _text(data: Mapping[str, Any], key: str, limit: int, required: bool = False)
     return value
 
 
+def _finance(data: Mapping[str, Any], default_term: str = "monthly") -> dict[str, Any]:
+    finance = data.get("finance") or {}
+    if not isinstance(finance, Mapping):
+        raise OrderError("finance must be an object.", 400)
+    term = finance.get("term", default_term)
+    if term not in TERMS:
+        raise OrderError("The term is monthly, yearly, 2y or lifetime.", 400)
+    updates = finance.get("updates", "stay")
+    if updates not in UPDATES:
+        raise OrderError('Updates are "stay" (this version) or "follow" (new versions).', 400)
+    amount = _text(finance, "amount", 20)
+    if amount and not re.fullmatch(r"\d{1,12}(\.\d{1,4})?", amount):
+        raise OrderError("The amount is a number such as 1200 or 99.50.", 400)
+    return {
+        "amount": amount,
+        "currency": _text(finance, "currency", 3).upper(),
+        "term": term,
+        "updates": updates,
+        "payment": _text(finance, "payment", 200),
+        "reference": _text(finance, "reference", 120),
+    }
+
+
+def _check_follow_up(data: Mapping[str, Any], kind: str) -> dict[str, Any]:
+    """A renewal or reactivation of an existing subscription: what is sold comes from it, the payment from `data`."""
+    from . import subscriptions
+
+    found = subscriptions.get(_text(data, "subscription", 40, required=True))
+    if found is None:
+        raise OrderError("There is no such subscription.", 400)
+    if kind == "renew" and found.get("status") != "active":
+        raise OrderError("Only an active subscription is renewed; reactivate one that ended.", 400)
+    if kind == "reactivate" and found.get("status") != "ended":
+        raise OrderError("Only a subscription that ended can be reactivated.", 400)
+    return {
+        "kind": kind,
+        "renews": found["id"],
+        "customer": found.get("customer") or "",
+        "customer_name": _text(data, "customer_name", 120) or str(found.get("customer_name") or ""),
+        "solution": str(found.get("solution") or ""),
+        "product": "",
+        "modules": list(found.get("modules") or []),
+        "project": found["project"],
+        "branch": found["branch"],
+        "finance": _finance(data, str(found.get("term") or "monthly")),
+    }
+
+
 def check_new(data: Mapping[str, Any]) -> dict[str, Any]:
     """The fields of a new order, checked (OrderError 400 says what is wrong)."""
     from sudoo import accounts, projects, roles
 
+    kind = data.get("kind") or "new"
+    if kind not in KINDS:
+        raise OrderError('The kind is "new", "renew" or "reactivate".', 400)
+    if kind != "new":
+        return _check_follow_up(data, kind)
     project_id = _text(data, "project", 40, required=True)
     project = projects.get(project_id)
     if project is None:
@@ -114,19 +173,9 @@ def check_new(data: Mapping[str, Any]) -> dict[str, Any]:
         account = accounts.get(customer)
         if account is None or str(account.get("role")) != roles.CLIENT:
             raise OrderError("The customer is the client account of the customer company's head.", 400)
-    finance = data.get("finance") or {}
-    if not isinstance(finance, Mapping):
-        raise OrderError("finance must be an object.", 400)
-    term = finance.get("term", "monthly")
-    if term not in TERMS:
-        raise OrderError("The term is monthly, yearly, 2y or lifetime.", 400)
-    updates = finance.get("updates", "stay")
-    if updates not in UPDATES:
-        raise OrderError('Updates are "stay" (this version) or "follow" (new versions).', 400)
-    amount = _text(finance, "amount", 20)
-    if amount and not re.fullmatch(r"\d{1,12}(\.\d{1,4})?", amount):
-        raise OrderError("The amount is a number such as 1200 or 99.50.", 400)
+    finance = _finance(data)
     return {
+        "kind": "new",
         "customer": customer,
         "customer_name": _text(data, "customer_name", 120, required=True),
         "solution": _text(data, "solution", 120, required=True),
@@ -134,15 +183,29 @@ def check_new(data: Mapping[str, Any]) -> dict[str, Any]:
         "modules": names,
         "project": project_id,
         "branch": branch,
-        "finance": {
-            "amount": amount,
-            "currency": _text(finance, "currency", 3).upper(),
-            "term": term,
-            "updates": updates,
-            "payment": _text(finance, "payment", 200),
-            "reference": _text(finance, "reference", 120),
-        },
+        "finance": finance,
     }
+
+
+_CREATE = SharedLock("sales-orders-create")
+
+
+def by_idempotency_key(key: str) -> Document | None:
+    return next((o for o in storage().all(COLLECTION).values() if o.get("idempotency_key") == key), None)
+
+
+def create_once(fields: Mapping[str, Any], by: str, source: str, key: str | None) -> tuple[Document, bool]:
+    """(the order, True) when made now; (the order made earlier with the same Idempotency-Key, False) for a retried
+    push. The check and the creation hold one lock, so two pushes at once make one order."""
+    if not key:
+        return create(fields, by, source), True
+    if not IDEMPOTENCY_RE.match(key):
+        raise OrderError("The Idempotency-Key is 1 to 100 letters, digits, dots, colons, hyphens or underscores.", 400)
+    with _CREATE:
+        earlier = by_idempotency_key(key)
+        if earlier is not None:
+            return earlier, False
+        return create({**fields, "idempotency_key": key}, by, source), True
 
 
 def create(fields: Mapping[str, Any], by: str, source: str = "panel") -> Document:
@@ -339,7 +402,7 @@ def cancel(order_id: str, by: str, reason: str) -> Document:
         raise OrderError("Say why the order is cancelled.", 400)
 
     def apply(order: Document) -> Document:
-        if order.get("status") in ("installing", "installed", "cancelled"):
+        if order.get("status") in ("installing", "installed", "completed", "cancelled"):
             raise OrderError("This order cannot be cancelled any more.", 409)
         order["status"] = "cancelled"
         order["layer"] = None

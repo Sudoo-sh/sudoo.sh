@@ -46,6 +46,7 @@ SCOPES = {
     "instances": "Instances (connected apps)",
     "developer": "Developer",
     "write": "Read and write",
+    "orders.write": "Orders (the store)",
 }
 ACTING_FOR_RE = re.compile(r"^[A-Za-z0-9._@+-]{1,120}$")
 TOKEN_RE = re.compile(r"^sudoo_([0-9a-f]{12})_([A-Za-z0-9_-]{43})$")
@@ -74,7 +75,7 @@ def create(name: str, scope: str, created_by: str) -> tuple[str, str]:
     if not NAME_RE.match(name):
         raise ValueError("Token names are 3 to 40 letters, digits, spaces, dots, dashes or underscores.")
     if scope not in SCOPES:
-        raise ValueError("Choose the scope read, instances, developer or write.")
+        raise ValueError("Choose the scope read, instances, developer, write or orders.write.")
     token_id, secret, signing_secret = secrets.token_hex(6), secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     with _LOCK:
         if any(record["name"] == name for record in storage().all(TOKENS).values()):

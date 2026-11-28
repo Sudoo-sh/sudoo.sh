@@ -22,6 +22,7 @@ once. Changes need selling to be on (the hub lease, sales/gate.py). Everything i
 from __future__ import annotations
 
 import contextlib
+import time
 from typing import Any
 
 from flask import Blueprint, Response, abort, g, request
@@ -31,7 +32,7 @@ from sudoo.projects import access
 from sudoo.sales import install, notify, orders
 
 from .. import validation as check
-from ..security import refuse_unless
+from ..security import log, refuse_unless
 from .responses import PREFIX, iso, ok
 from .sales import refuse_while_read_only
 
@@ -45,10 +46,15 @@ def resource(shown: dict[str, Any]) -> dict[str, Any]:
     found = orders.get(str(shown["id"])) or {}
     mine = orders.waiting_for(g.user, found) is not None
     return {
-        **{key: value for key, value in shown.items() if key not in ("created_at", "approved_at", "installed_at")},
+        **{
+            key: value
+            for key, value in shown.items()
+            if key not in ("created_at", "approved_at", "installed_at", "completed_at")
+        },
         "created_at": iso(shown.get("created_at")),
         "approved_at": iso(shown.get("approved_at")),
         "installed_at": iso(shown.get("installed_at")),
+        "completed_at": iso(shown.get("completed_at")),
         "steps": [{**step, "at": iso(step.get("at"))} for step in shown.get("steps") or []],
         "waiting_for": {"id": waiting["id"], "name": waiting["name"], "kind": waiting["kind"]} if waiting else None,
         "can_decide": mine,
@@ -79,18 +85,26 @@ def list_orders() -> Response:
 
 @blueprint.post("/orders")
 def create() -> Response:
-    if not _manages():
+    if not _manages() and "orders.create" not in access.role_permissions(g.user):
         refuse_unless("orders.manage", "enter an order")
     refuse_while_read_only()
+    key = request.headers.get("Idempotency-Key", "").strip() or None
     try:
         fields = orders.check_new(check.body())
+        made, new = orders.create_once(fields, g.user["name"], "api" if str(g.user["name"]).startswith("api:") else
+                                       "panel", key)  # fmt: skip
     except orders.OrderError as error:
         abort(error.status, str(error))
-    source = "api" if str(g.user["name"]).startswith("api:") else "panel"
-    made = orders.create(fields, g.user["name"], source)
-    notify.order_waiting(made)
-    shown = orders.view(g.user, made) or {}
-    return ok(resource(shown), status=201)
+    if new:
+        notify.order_waiting(made)
+    shown = orders.view(g.user, made)
+    if shown is None:  # the store's token (orders.write) reads nothing back but what it needs to match its order
+        data: dict[str, Any] = {"id": made["id"], "status": made["status"], "kind": made.get("kind", "new"),
+                                "idempotency_key": made.get("idempotency_key"),
+                                "links": {"self": f"{PREFIX}/orders/{made['id']}"}}  # fmt: skip
+    else:
+        data = resource(shown)
+    return ok(data, status=201 if new else 200)
 
 
 @blueprint.get("/orders/<order_id>")
@@ -120,11 +134,31 @@ def _decide(order_id: str, action: str) -> Response:
         notify.order_waiting(changed)
     elif changed["status"] == "returned":
         notify.order_returned(changed)
+    elif changed["status"] == "approved" and changed.get("kind", "new") != "new":
+        _apply_follow_up(changed)
+        changed = orders.get(order_id) or changed
     elif changed["status"] == "approved" and settings.orders_install_on_approval:
         with contextlib.suppress(orders.OrderError):  # busy: an administrator starts it from the order
             install.start_install(order_id, g.user["name"])
         changed = orders.get(order_id) or changed
     return ok(resource(orders.view(g.user, changed) or {"id": order_id}))
+
+
+def _apply_follow_up(order: dict[str, Any]) -> None:
+    """The last layer approved a renewal or a reactivation: apply it to its subscription now."""
+    from sudoo.sales import subscriptions
+
+    reason = f"Order {order['id']} approved"
+    try:
+        if order["kind"] == "renew":
+            subscriptions.renew(str(order["renews"]), g.user["name"], reason, order["finance"]["term"], order["id"])
+            orders.mark(order["id"], "completed", completed_at=time.time())
+        else:
+            orders.mark(order["id"], "installing")
+            install.start_reactivate(str(order["renews"]), g.user["name"], reason, order["id"])
+    except subscriptions.SubscriptionError as error:
+        orders.mark(order["id"], "install_failed", install={"error": str(error)[:300]})
+        log("order not applied", ok=False, detail=f"{order['id']}: {error}"[:300])
 
 
 @blueprint.post("/orders/<order_id>/approve")

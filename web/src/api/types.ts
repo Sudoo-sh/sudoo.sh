@@ -1445,7 +1445,7 @@ export interface DocPage {
 export interface Token {
   id: string;
   name: string;
-  scope: "read" | "instances" | "developer" | "write";
+  scope: "read" | "instances" | "developer" | "write" | "orders.write";
   created: number;
   created_by: string;
   last_used: number | null;

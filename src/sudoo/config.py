@@ -1794,6 +1794,24 @@ class Settings(BaseSettings):
         "lease expired; then they are read-only until the panel hears from the hub again. Running instances keep "
         "running in every case.",
     )
+    sales_company_heads_max: int = Field(
+        2,
+        ge=1,
+        le=10,
+        description="At most this many client accounts of a project are its company heads (they get the "
+        'subscription e-mails and the "subscription ended" page).',
+    )
+    subscription_retention_days: int = Field(
+        30,
+        ge=0,
+        le=3650,
+        description="An ended subscription can be reactivated this many days after its end (its backup and "
+        "data are kept as the deletion rules say); later, reactivation is refused.",
+    )
+    mail_arabic_digits: bool = Field(
+        False,
+        description="Arabic e-mails write numbers in dates with Arabic-Indic digits (٠١٢...); off: Western digits.",
+    )
     orders_separate_approvers: bool = Field(
         True,
         description="One person approves at most one layer of an order: someone in both the finance and the "
@@ -2688,6 +2706,7 @@ EDITABLE = (
     "smtp_username",
     "smtp_password",
     "mail_templates_dir",
+    "mail_arabic_digits",
     "recovery_codes_count",
     "invitation_hours",
     "invitation_password_fallback",

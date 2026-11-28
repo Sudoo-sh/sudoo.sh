@@ -314,6 +314,7 @@ reached.
 | `SMTP_USERNAME` | str | empty | **live** | Usually the full address of the mailbox. |
 | `SMTP_PASSWORD` | str | empty | **live** | Its password (often an "app password"). Secret: write-only on the Settings page. |
 | `MAIL_TEMPLATES_DIR` | str | empty | **live** | A folder with a `layout.html` that replaces the frame every e-mail shares (`src/sudoo/mail/templates/layout.html`). The texts of the e-mails are changed on the **E-mail templates** page instead ([Admin guide](ADMIN_GUIDE.md)). |
+| `MAIL_ARABIC_DIGITS` | bool | `false` | **live** | Arabic e-mails write the numbers of dates with Arabic-Indic digits (٢ ديسمبر ٢٠٢٦); off: Western digits (2 ديسمبر 2026). Day and month names are Arabic either way. |
 
 E-mails are HTML in the style of Odoo's own (a white card, the title on the left, the product name on the right,
 a button and a footer), with a plain-text version for mail programs that show text only. A super admin changes
@@ -962,6 +963,7 @@ and Suggestions pages (`PUT /api/v1/sales/...`, [Panel API](PANEL_API.md#16-sell
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
 | `SALES_LEASE_GRACE_HOURS` | int | `72` | **live** | Hours orders, demo bookings and subscriptions keep working after the hub lease expired; then they are read-only until the panel hears from the hub again. Running instances keep running in every case. 0 to 720. |
+| `SALES_COMPANY_HEADS_MAX` | int | `2` | **live** | At most this many client accounts of a project are its company heads: they get the subscription e-mails and the "subscription ended" page; the others see a short notice. With none set, the client account on the order is the head. 1 to 10. |
 | `ORDERS_SEPARATE_APPROVERS` | bool | `true` | **live** | One person approves at most one layer of an order. |
 | `ORDERS_INSTALL_ON_APPROVAL` | bool | `true` | **live** | Install the sold modules on the order's branch (backup first) as soon as the last layer approves; off: an administrator starts it (**Install now**). |
 | `DEMO_MINUTES` | int | `60` | **live** | Default length of a booked demo, in minutes (15 to 480). |
@@ -973,6 +975,7 @@ and Suggestions pages (`PUT /api/v1/sales/...`, [Panel API](PANEL_API.md#16-sell
 | `SUBSCRIPTION_DAILY_REMINDERS` | bool | `true` | **live** | After the last of `SUBSCRIPTION_REMINDER_DAYS`, one more e-mail every day until the end. |
 | `SUBSCRIPTION_END_ACTION` | text | `uninstall` | **live** | What the end of a subscription does, always after a backup: `uninstall` the sold modules, `pause` the instance, or `both`. |
 | `SUBSCRIPTION_CHECK_MINUTES` | int | `10` | **live** | How often the panel looks for subscription reminders and ends, in minutes. |
+| `SUBSCRIPTION_RETENTION_DAYS` | int | `30` | **live** | An ended subscription can be reactivated (backup first, then its modules installed again and its instance started) this many days after its end; later, reactivation is refused with the reason. Nothing new is deleted automatically: data follows the existing deletion rules. |
 | `SUGGESTIONS_ENABLED` | bool | `true` | **live** | The Suggestions board of the company's own people. |
 
 ---

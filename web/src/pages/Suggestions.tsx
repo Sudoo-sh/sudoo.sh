@@ -7,6 +7,7 @@ import { api, errorText } from "@/api/client";
 import { useCall } from "@/api/queries";
 import {
   salesKeys,
+  usePeople,
   useSales,
   useSuggestions,
   type Suggestion,
@@ -14,6 +15,7 @@ import {
   type SuggestionStatus,
 } from "@/api/sales";
 import { Page, PageHead, useCan } from "@/components/Shell";
+import { PeoplePicker } from "@/components/PeoplePicker";
 import { Button, Empty, Field, LoadFailed, Segmented, Skeleton, Tag } from "@/components/app/basics";
 import { useConfirm } from "@/components/app/confirm";
 import { Modal, useToast } from "@/components/app/overlay";
@@ -310,11 +312,10 @@ function LeadsCard() {
   const all = useT(words);
   const toast = useToast();
   const { data } = useSales();
-  const [text, setText] = useState<string | null>(null);
-  const save = useCall(
-    () => api.put("/sales/leads", { leads: (text ?? "").split(/[\s,]+/).filter(Boolean) }),
-    [salesKeys.overview, salesKeys.suggestions],
-  );
+  const { data: people } = usePeople(true);
+  const [chosen, setChosen] = useState<string[] | null>(null);
+  const leads = chosen ?? data?.leads ?? [];
+  const save = useCall(() => api.put("/sales/leads", { leads }), [salesKeys.overview, salesKeys.suggestions]);
   return (
     <section className="card rise">
       <div className="card-head">
@@ -323,26 +324,35 @@ function LeadsCard() {
           <div className="sub">{t.text}</div>
         </div>
       </div>
-      <div className="card-body row-wrap" style={{ alignItems: "flex-end" }}>
-        <Field label={all.common.members} hint={all.common.membersHint} className="spacer">
-          <Input dir="ltr" value={text ?? (data?.leads ?? []).join(", ")} onChange={(e) => setText(e.target.value)} />
-        </Field>
-        <Button
-          variant="primary"
-          disabled={text === null}
-          loading={save.isPending}
-          onClick={() =>
-            save.mutate(undefined, {
-              onSuccess: () => {
-                setText(null);
-                toast("success", all.common.saved);
-              },
-              onError: (e) => toast("error", all.common.notSaved, errorText(e)),
-            })
-          }
-        >
-          {all.common.save}
-        </Button>
+      <div className="card-body stack">
+        <PeoplePicker
+          value={leads}
+          onChange={setChosen}
+          people={people ?? []}
+          label={t.title}
+          placeholder={all.common.picker.search}
+          removeLabel={all.common.picker.remove}
+          noneLabel={all.common.picker.none}
+        />
+        <div className="row">
+          <span className="spacer" />
+          <Button
+            variant="primary"
+            disabled={chosen === null}
+            loading={save.isPending}
+            onClick={() =>
+              save.mutate(undefined, {
+                onSuccess: () => {
+                  setChosen(null);
+                  toast("success", all.common.saved);
+                },
+                onError: (e) => toast("error", all.common.notSaved, errorText(e)),
+              })
+            }
+          >
+            {all.common.save}
+          </Button>
+        </div>
       </div>
     </section>
   );

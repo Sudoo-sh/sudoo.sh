@@ -102,11 +102,12 @@
 
 .sales-specialist {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: var(--s3);
-  align-items: start;
-  > :last-child {
-    margin-top: 30px; // level with the fields under their labels
+  align-items: end;
+  .sales-specialist-name {
+    padding-bottom: 10px;
+    font-weight: 500;
   }
 }
 
@@ -237,5 +238,175 @@
     max-width: 520px;
     margin: 0 auto var(--s4);
     color: var(--text-2);
+  }
+}
+
+// the people picker (components/PeoplePicker.tsx): chips with an avatar, and a search with its list of matches
+.sales-people {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.sales-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sales-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 2px 4px 2px 2px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: var(--text-13);
+  animation: sales-chip-in var(--dur-ui) var(--ease);
+  button {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-2);
+    cursor: pointer;
+    &:hover,
+    &:focus-visible {
+      background: var(--brand-soft);
+      color: var(--text);
+    }
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+  }
+}
+
+.sales-chip-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+@keyframes sales-chip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.sales-people-search {
+  position: relative;
+  > svg {
+    position: absolute;
+    inset-inline-start: 10px;
+    top: 50%;
+    width: 15px;
+    height: 15px;
+    transform: translateY(-50%);
+    color: var(--text-3);
+    pointer-events: none;
+  }
+  input {
+    padding-inline-start: 32px;
+  }
+}
+
+.sales-people-list {
+  position: absolute;
+  z-index: 20;
+  inset-inline: 0;
+  top: calc(100% + 4px);
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+  padding: var(--s1);
+  list-style: none;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--menu, var(--surface));
+  box-shadow: var(--shadow-float);
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s2);
+    border-radius: calc(var(--radius-control) - 2px);
+    font-size: var(--text-14);
+    cursor: pointer;
+    &[aria-selected="true"] {
+      background: var(--brand-soft);
+    }
+    &[aria-disabled] {
+      cursor: default;
+    }
+  }
+}
+
+// "Your turn": the strongest mark of the orders list
+.sales-turn {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: var(--radius-tag);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: var(--text-12);
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+// the booking dialog: label spacing like every field, times with room between them
+.sales-book {
+  display: grid;
+  gap: var(--s5);
+  .sales-slots {
+    gap: var(--s3);
+  }
+}
+
+.sales-switch-help {
+  margin: var(--s1) 0 0;
+  padding-inline-start: 48px;
+  color: var(--text-2);
+  font-size: var(--text-13);
+}
+
+// a project's company heads: its name, the picker, and its own Save
+.sales-heads-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: var(--s3);
+  align-items: start;
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--hairline);
+  &:last-child {
+    border-bottom: 0;
+  }
+  .sales-specialist-name {
+    padding-top: 8px;
+  }
+  @media (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    > :nth-child(2) {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
   }
 }

@@ -44,6 +44,8 @@ export interface OrderStep {
 }
 export interface Order {
   id: string;
+  kind?: "new" | "renew" | "reactivate";
+  renews?: string;
   view: "all" | "finance" | "technical";
   version: number;
   status: OrderStatus;
@@ -110,7 +112,7 @@ export interface Slot {
   free: { name: string; display_name: string }[];
 }
 
-export type SubscriptionStatus = "active" | "ending" | "ended" | "cancelled";
+export type SubscriptionStatus = "active" | "ending" | "ended" | "reactivating" | "cancelled";
 export interface Subscription {
   id: string;
   order: string | null;
@@ -129,6 +131,9 @@ export interface Subscription {
   days_left: number | null;
   reminders: string[];
   end: { done?: string[]; error?: string; attempts?: number; claimed_at?: string | null; finished_at?: string | null };
+  reactivate_until: string | null;
+  history: { action: string; by: string; at: string | null; reason: string; order: string | null }[];
+  reactivation: { by: string; at: string | null; reason: string; error: string } | null;
 }
 export interface ClientSubscription {
   id: string;
@@ -143,6 +148,7 @@ export interface ClientSubscription {
   starts_at?: string | null;
   ends_at?: string | null;
   ended_at?: string | null;
+  reactivate_until?: string | null;
 }
 export interface ClientDemoRequest {
   id: string;
@@ -191,6 +197,27 @@ const enc = encodeURIComponent;
 
 export const useSales = () =>
   useQuery({ queryKey: salesKeys.overview, queryFn: () => api.get<SalesOverview>("/sales") });
+
+export const usePeople = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["sales", "people"],
+    queryFn: () => api.get<{ name: string; display_name: string; role: string }[]>("/sales/people"),
+    enabled,
+  });
+
+export interface HeadsProject {
+  project: string;
+  name: string;
+  clients: { name: string; display_name: string; head: boolean }[];
+}
+export const useHeads = () =>
+  useQuery({
+    queryKey: ["sales", "heads"],
+    queryFn: async () => {
+      const answer = await call<HeadsProject[]>("GET", "/sales/heads");
+      return { projects: answer.data, max: Number((answer.meta as { max?: number } | undefined)?.max ?? 2) };
+    },
+  });
 
 export const useOrders = () =>
   useQuery({

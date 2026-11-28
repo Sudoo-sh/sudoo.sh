@@ -13,6 +13,7 @@ import {
   useBrand,
   useOrder,
   useOrders,
+  usePeople,
   useSales,
   type Layer,
   type LayerKind,
@@ -21,6 +22,7 @@ import {
 } from "@/api/sales";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { SalesGate, useSellingOpen } from "@/components/SalesNav";
+import { PeoplePicker } from "@/components/PeoplePicker";
 import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Tag } from "@/components/app/basics";
 import { SelectBox } from "@/components/app/select";
 import { Modal, useToast } from "@/components/app/overlay";
@@ -114,15 +116,21 @@ export function OrdersPage() {
                   </TableCell>
                   <TableCell>
                     <bdi>{order.solution}</bdi>
+                    {order.kind && order.kind !== "new" && (
+                      <>
+                        {" "}
+                        <Tag>{t.kindNames[order.kind]}</Tag>
+                      </>
+                    )}
                   </TableCell>
                   <TableCell>
                     <span className="row-wrap" style={{ gap: 4 }}>
+                      {order.can_decide && <span className="sales-turn">{t.yourTurn}</span>}
                       <StatusTag order={order} />
-                      {order.can_decide && <Tag tone="caution">{t.yourTurn}</Tag>}
                     </span>
                   </TableCell>
                   <TableCell className="small muted hide-sm">
-                    {order.waiting_for ? <bdi>{order.waiting_for.name}</bdi> : "-"}
+                    {order.waiting_for ? <bdi>{order.waiting_for.name}</bdi> : "—"}
                   </TableCell>
                   <TableCell className="small muted hide-sm nowrap">{ago(order.created_at)}</TableCell>
                 </TableRow>
@@ -530,16 +538,11 @@ function LayersCard() {
   const all = useT(words);
   const toast = useToast();
   const { data } = useSales();
-  const [draft, setDraft] = useState<(Layer & { text: string })[] | null>(null);
-  const layers = draft ?? (data?.layers ?? []).map((layer) => ({ ...layer, text: layer.members.join(", ") }));
-  const save = useCall(
-    () =>
-      api.put<Layer[]>("/sales/layers", {
-        layers: layers.map(({ text, ...layer }) => ({ ...layer, members: text.split(/[\s,]+/).filter(Boolean) })),
-      }),
-    [salesKeys.overview, salesKeys.orders],
-  );
-  const change = (index: number, patch: Partial<Layer & { text: string }>) =>
+  const [draft, setDraft] = useState<Layer[] | null>(null);
+  const { data: people } = usePeople(true);
+  const layers = draft ?? data?.layers ?? [];
+  const save = useCall(() => api.put<Layer[]>("/sales/layers", { layers }), [salesKeys.overview, salesKeys.orders]);
+  const change = (index: number, patch: Partial<Layer>) =>
     setDraft(layers.map((layer, i) => (i === index ? { ...layer, ...patch } : layer)));
   return (
     <section className="card rise" data-tour="orders-layers">
@@ -566,8 +569,16 @@ function LayersCard() {
                 }))}
               />
             </Field>
-            <Field label={all.common.members} hint={all.common.membersHint}>
-              <Input dir="ltr" value={layer.text} onChange={(e) => change(index, { text: e.target.value })} />
+            <Field label={all.common.members}>
+              <PeoplePicker
+                value={layer.members}
+                onChange={(members) => change(index, { members })}
+                people={people ?? []}
+                label={`${all.common.members}: ${layer.name}`}
+                placeholder={all.common.picker.search}
+                removeLabel={all.common.picker.remove}
+                noneLabel={all.common.picker.none}
+              />
             </Field>
             <Button
               variant="ghost"
@@ -585,10 +596,7 @@ function LayersCard() {
             size="sm"
             disabled={layers.length >= 6}
             onClick={() =>
-              setDraft([
-                ...layers,
-                { id: `layer-${layers.length + 1}`, name: "", kind: "technical", members: [], text: "" },
-              ])
+              setDraft([...layers, { id: `layer-${layers.length + 1}`, name: "", kind: "technical", members: [] }])
             }
           >
             {t.add}

@@ -3,10 +3,17 @@
 SQLite is part of Python, needs no server and no memory of its own, and gives transactions: two requests changing
 the same account cannot overwrite each other's change. Write-ahead logging lets readers continue while a write
 happens. Each thread gets its own connection.
+
+Several processes may open the file at the same moment, the first time too (PANEL_WORKERS > 1, the command line).
+Creating the file, switching it to write-ahead logging and creating or extending the tables is done by one process
+at a time, under an flock of <manager dir>/locks/sqlite-open.lock: otherwise two processes starting on a new folder
+both add the same column ("duplicate column name"), or one is refused at once while the other switches the journal
+("database is locked"; SQLite does not wait for that lock).
 """
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import sqlite3
@@ -52,15 +59,18 @@ class SqliteStorage:
         settings.manager_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.path: Path = settings.manager_dir / "sudoo.db"
         self._local = threading.local()
-        if not self.path.exists():
-            os.close(os.open(self.path, os.O_WRONLY | os.O_CREAT, 0o600))
-        with self._connection() as db:
-            db.executescript(_SCHEMA)
-            known = {row[1] for row in db.execute("PRAGMA table_info(audit)")}
-            for column, kind in _AUDIT_SCOPE:
-                if column not in known:
-                    db.execute(f"ALTER TABLE audit ADD COLUMN {column} {kind}")
-            db.execute("CREATE INDEX IF NOT EXISTS audit_project ON audit (project, id)")
+        with _opening(settings.manager_dir):  # one process at a time: see the module's description
+            if not self.path.exists():
+                os.close(os.open(self.path, os.O_WRONLY | os.O_CREAT, 0o600))
+            with self._connection(write=True) as db:  # one transaction: all of it, or nothing
+                for statement in _SCHEMA.split(";"):
+                    if statement.strip():
+                        db.execute(statement)
+                known = {row[1] for row in db.execute("PRAGMA table_info(audit)")}
+                for column, kind in _AUDIT_SCOPE:
+                    if column not in known:
+                        db.execute(f"ALTER TABLE audit ADD COLUMN {column} {kind}")
+                db.execute("CREATE INDEX IF NOT EXISTS audit_project ON audit (project, id)")
 
     def _db(self) -> sqlite3.Connection:
         db: sqlite3.Connection | None = getattr(self._local, "db", None)
@@ -237,6 +247,24 @@ class SqliteStorage:
             "users": [r[0] for r in db.execute("SELECT DISTINCT user FROM audit ORDER BY user LIMIT 2000")],
             "events": [r[0] for r in db.execute("SELECT DISTINCT event FROM audit ORDER BY event LIMIT 2000")],
         }
+
+
+_OPENING = threading.Lock()
+
+
+@contextmanager
+def _opening(folder: Path) -> Iterator[None]:
+    """An flock for every process of the host while the database is created, switched to write-ahead logging and
+    its tables made or extended. A thread lock first: an flock belongs to the open file, not to the thread."""
+    locks = folder / "locks"
+    locks.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with _OPENING:
+        fd = os.open(locks / "sqlite-open.lock", os.O_CREAT | os.O_RDWR | os.O_CLOEXEC, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(fd)  # releases the flock
 
 
 def _entry(row: tuple[Any, ...]) -> Document:

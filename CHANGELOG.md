@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Several backend processes starting on a new server** (`PANEL_WORKERS` > 1): when two of them used the panel's
+  storage for the first time at the same moment, one could stop with "The panel's storage cannot be opened"
+  (both added the same new column, or one was refused while the other switched the database to write-ahead
+  logging). Creating, preparing and bringing the storage up to date is now done by one process at a time, so every
+  shared decision (sign-in limits, jobs, one-time codes, nonces, port reservations, settings, invitations) holds
+  from the first request.
+- **The request limit with several backend processes**: a request whose time was read before it waited for the
+  storage could bring back a minute another process had already left and start the count again from nothing,
+  letting through more requests than the limit. The time is now read inside the one write that checks and counts.
+
 ## [3.7.1] - 2026-11-28
 
 ### Upgrade notes

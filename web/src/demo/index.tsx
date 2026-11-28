@@ -21,6 +21,7 @@ import { seedProjects } from "./backend/projects";
 import { seedTeams } from "./backend/access";
 import { seedClients } from "./backend/clients";
 import { seedMaintenance } from "./backend/maintenance";
+import { seedSales } from "./backend/sales";
 import { setBackendNotifier } from "./backend/notices";
 import { seedServers } from "./backend/servers";
 import { seedSupport } from "./backend/support";
@@ -49,6 +50,7 @@ export function start() {
   seedProjects();
   seedClients();
   seedMaintenance();
+  seedSales();
   seedDomains();
   seedServers();
   seedSupport();

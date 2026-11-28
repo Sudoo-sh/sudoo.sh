@@ -1,0 +1,794 @@
+// Selling in the demo (src/sudoo/sales/, web/v1/orders.py, demo_requests.py, subscriptions.py, suggestions.py):
+// orders at each step of the approval chain, demo requests waiting and booked, subscriptions active, ending and ended,
+// and a Suggestions board. Sara is in the finance layer and a demo specialist: as an administrator she sees every
+// order; with a role without orders.manage (Developer, Viewer) she sees the finance part of the finance layer's
+// orders only, as the server cuts it. Maya (the client portal) is the head of two customers' subscriptions.
+
+import type { Permission } from "@/api/types";
+import type {
+  ClientSubscription,
+  DemoRequest,
+  Layer,
+  Order,
+  OrderStep,
+  Specialist,
+  Subscription,
+  Suggestion,
+} from "@/api/sales";
+import { CLIENT_ME } from "./access";
+import { created, none, ok, route } from "./api";
+import { ME, record, roleInfo, session, setting, users } from "./state";
+import { DAY, HOUR, MINUTE, OPENED, Problem, hex, iso } from "./util";
+
+const can = (permission: Permission) => roleInfo(session.role).permissions.includes(permission);
+const zone = () => String(setting("timezone") ?? "UTC");
+const nameOf = (user: string) => users.find((u) => u.name === user)?.display_name ?? user;
+
+const layers: Layer[] = [
+  { id: "finance", name: "Finance", kind: "finance", members: ["omar", ME] },
+  { id: "technical", name: "Tech lead", kind: "technical", members: ["karim", "lena"] },
+];
+const specialists: Specialist[] = [
+  { name: ME, hours: "" },
+  { name: "karim", hours: "sun-thu 09:00-13:00" },
+];
+const leads: string[] = ["karim"];
+const brand = { name: "Plum Partners", logo: false, logo_url: null as string | null };
+
+type DemoOrder = Omit<Order, "view" | "waiting_for" | "can_decide"> & { layer: number | null };
+const orders: DemoOrder[] = [];
+const requests: DemoRequest[] = [];
+const subscriptions: Subscription[] = [];
+const suggestions: (Omit<Suggestion, "votes" | "voted" | "mine" | "by_name"> & { voters: string[] })[] = [];
+
+function step(layer: Layer | null, action: OrderStep["action"], by: string, at: number, reason = ""): OrderStep {
+  return {
+    layer: layer?.id ?? "",
+    layer_name: layer?.name ?? "",
+    kind: layer?.kind ?? "",
+    action,
+    by,
+    at: iso(at),
+    reason,
+  };
+}
+
+export function seedSales() {
+  orders.length = requests.length = subscriptions.length = suggestions.length = 0;
+  const [finance, technical] = layers as [Layer, Layer];
+  const order = (
+    customer_name: string,
+    solution: string,
+    status: Order["status"],
+    layer: number | null,
+    steps: OrderStep[],
+    extra: Partial<DemoOrder> = {},
+  ): DemoOrder => ({
+    id: hex(12),
+    version: steps.length,
+    status,
+    layer,
+    customer: "",
+    customer_name,
+    solution,
+    created_by: ME,
+    created_at: steps[0]?.at ?? null,
+    source: "panel",
+    steps,
+    modules: ["sale_custom", "stock_custom"],
+    project: "acme-retail",
+    branch: "main",
+    product: "",
+    finance: {
+      amount: "1200",
+      currency: "USD",
+      term: "yearly",
+      updates: "follow",
+      payment: "Bank transfer",
+      reference: "INV-2026-114",
+    },
+    ...extra,
+  });
+  orders.push(
+    order("Acme Trading", "Retail Starter", "pending", 0, [step(finance, "submitted", ME, OPENED - 3 * HOUR)], {
+      customer: CLIENT_ME,
+    }),
+    order(
+      "Nile Logistics",
+      "Warehouse Plus",
+      "pending",
+      1,
+      [step(finance, "submitted", ME, OPENED - 2 * DAY), step(finance, "approved", "omar", OPENED - DAY)],
+      {
+        project: "nile-logistics",
+        modules: ["stock_barcode_custom", "fleet_routes"],
+        finance: {
+          amount: "3400",
+          currency: "USD",
+          term: "2y",
+          updates: "stay",
+          payment: "Card, paid",
+          reference: "INV-2026-109",
+        },
+      },
+    ),
+    order(
+      "Zahra Clinic",
+      "Clinic Appointments",
+      "returned",
+      null,
+      [
+        step(finance, "submitted", ME, OPENED - 4 * DAY),
+        step(
+          finance,
+          "returned",
+          "omar",
+          OPENED - 3 * DAY,
+          "The bank transfer has not arrived yet. Send it again once it has.",
+        ),
+      ],
+      {
+        project: "zahra-clinic",
+        modules: ["clinic_appointments"],
+        finance: {
+          amount: "90",
+          currency: "USD",
+          term: "monthly",
+          updates: "follow",
+          payment: "Bank transfer",
+          reference: "INV-2026-101",
+        },
+      },
+    ),
+    order(
+      "Cedar Hotels",
+      "Hotel Front Desk",
+      "installed",
+      null,
+      [
+        step(finance, "submitted", ME, OPENED - 20 * DAY),
+        step(finance, "approved", "omar", OPENED - 19 * DAY),
+        step(technical, "approved", "karim", OPENED - 18 * DAY),
+      ],
+      {
+        project: "cedar-hotels",
+        instance: "cedar-prod",
+        modules: ["hotel_front_desk"],
+        finance: {
+          amount: "2400",
+          currency: "USD",
+          term: "yearly",
+          updates: "follow",
+          payment: "Card, paid",
+          reference: "INV-2026-088",
+        },
+      },
+    ),
+  );
+
+  const request = (
+    name: string,
+    company: string,
+    solution: string,
+    status: DemoRequest["status"],
+    extra: Partial<DemoRequest> = {},
+  ): DemoRequest => ({
+    id: hex(12),
+    name,
+    email: `${name.split(" ")[0]!.toLowerCase()}@${company.split(" ")[0]!.toLowerCase()}.example`,
+    company,
+    language: "en",
+    solution,
+    product: "",
+    note: "",
+    preferred: "",
+    status,
+    source: "client",
+    assignee: null,
+    assignee_name: null,
+    start: null,
+    end: null,
+    minutes: null,
+    instance: null,
+    created_at: iso(OPENED - 5 * HOUR),
+    history: [],
+    ...extra,
+  });
+  const nextDay = (days: number, hour: number) => {
+    const day = new Date(OPENED + days * DAY);
+    day.setUTCHours(hour, 0, 0, 0);
+    return day.getTime();
+  };
+  const booked = (at: number, who: string) => ({
+    assignee: who,
+    assignee_name: nameOf(who),
+    start: iso(at),
+    end: iso(at + HOUR),
+    minutes: 60,
+  });
+  requests.push(
+    request("Huda Ali", "Gaza Sweets", "Retail Starter", "new", {
+      preferred: "Sunday or Monday morning",
+      note: "Point of sale and stock",
+    }),
+    request("Tariq Mansour", "Mansour Pharmacy", "Clinic Appointments", "new", {
+      preferred: "Any afternoon",
+      source: "api",
+      language: "ar",
+    }),
+    request("Lena Weber", "Weber Logistics", "Warehouse Plus", "scheduled", booked(nextDay(2, 7), "karim")),
+    request("Rami Saad", "Saad Hotels", "Hotel Front Desk", "scheduled", booked(nextDay(3, 9), ME)),
+    request("Noor Haddad", "Haddad Trading", "Retail Starter", "done", {
+      ...booked(nextDay(-4, 8), ME),
+      source: "panel",
+    }),
+  );
+
+  const subscription = (
+    customer_name: string,
+    solution: string,
+    project: string,
+    endsIn: number | null,
+    status: Subscription["status"],
+    extra: Partial<Subscription> = {},
+  ): Subscription => {
+    const ends = endsIn == null ? null : endOfDay(OPENED + endsIn * DAY);
+    return {
+      id: hex(12),
+      order: null,
+      customer: "",
+      customer_name,
+      project,
+      branch: "main",
+      instance: `${project.split("-")[0]}-prod`,
+      solution,
+      modules: ["sale_custom"],
+      term: "yearly",
+      status,
+      starts_at: iso(OPENED - 300 * DAY),
+      ends_at: iso(ends),
+      ends_on: ends == null ? null : dayIn(ends),
+      days_left: ends == null || status !== "active" ? null : (ends - Date.now()) / DAY,
+      reminders: [],
+      end: {},
+      ...extra,
+    };
+  };
+  subscriptions.push(
+    subscription("Acme Trading", "Retail Starter", "acme-retail", 3, "active", {
+      customer: CLIENT_ME,
+      reminders: ["7", "3.5"],
+    }),
+    subscription("Cedar Hotels", "Hotel Front Desk", "cedar-hotels", 64, "active", { term: "yearly" }),
+    subscription("Zahra Clinic", "Clinic Appointments", "zahra-clinic", -2, "ended", {
+      customer: CLIENT_ME,
+      term: "monthly",
+      end: { done: ["backup", "uninstall"], finished_at: iso(OPENED - 2 * DAY + 10 * MINUTE) },
+    }),
+    subscription("Acme Trading", "Loyalty Cards", "acme-retail", -1, "ended", {
+      customer: "acme-owner",
+      end: { done: ["backup", "uninstall"], finished_at: iso(OPENED - DAY) },
+    }),
+    subscription("Nile Logistics", "Warehouse Plus", "nile-logistics", null, "active", { term: "lifetime" }),
+  );
+
+  suggestions.push(
+    {
+      id: hex(12),
+      title: "A Product for dental clinics",
+      body: "Appointments, patient files and reminders by SMS. Three customers asked for it this month.",
+      kind: "product",
+      by: "karim",
+      at: iso(OPENED - 6 * DAY),
+      status: "planned",
+      reply: {
+        text: "Planned for next quarter, starting from Clinic Appointments.",
+        by: "sara",
+        by_name: "Sara Nassar",
+        at: iso(OPENED - 2 * DAY),
+      },
+      voters: ["karim", "lena", "omar", "ines"],
+      comments: [
+        {
+          id: hex(6),
+          by: "lena",
+          by_name: nameOf("lena"),
+          at: iso(OPENED - 5 * DAY),
+          text: "Zahra Clinic would buy it at once.",
+        },
+      ],
+    },
+    {
+      id: hex(12),
+      title: "Starter data with a full year of sales for demos",
+      body: "Our demos look empty in the reports. A year of invoices and stock moves would help.",
+      kind: "starter_data",
+      by: "lena",
+      at: iso(OPENED - 3 * DAY),
+      status: "new",
+      reply: null,
+      voters: ["lena", "sara"],
+      comments: [],
+    },
+    {
+      id: hex(12),
+      title: "Show the customer's subscriptions on the project page",
+      body: "",
+      kind: "feature",
+      by: "omar",
+      at: iso(OPENED - 9 * DAY),
+      status: "done",
+      reply: {
+        text: "Done: the Subscriptions page lists them per project.",
+        by: "karim",
+        by_name: nameOf("karim"),
+        at: iso(OPENED - DAY),
+      },
+      voters: ["omar"],
+      comments: [],
+    },
+  );
+}
+
+function offset(at: number): number {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: zone(),
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })
+      .formatToParts(new Date(at))
+      .map((p) => [p.type, p.value]),
+  );
+  const n = (key: string) => Number(parts[key] ?? 0);
+  return Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"), n("second")) - at;
+}
+/** The last second of the day `at` falls on, in the demo's time zone (the panel's round_end). */
+function endOfDay(at: number): number {
+  const local = new Date(at + offset(at));
+  const next = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + 1);
+  return next - offset(next) - 1000;
+}
+const dayIn = (at: number) => new Date(at + offset(at)).toISOString().slice(0, 10);
+
+// ---------------------------------------------------------------- overview and settings
+
+function myLayers() {
+  return layers.filter((layer) => layer.members.includes(ME));
+}
+
+route("GET", "/sales", () => {
+  if (session.role === "client") throw new Problem(403, "Client accounts use the client portal only.");
+  return ok({
+    gate: { state: "on", until: null },
+    me: {
+      layers: myLayers().map(({ id, name, kind }) => ({ id, name, kind })),
+      specialist: specialists.some((s) => s.name === ME),
+      lead: leads.includes(ME) || can("suggestions.manage"),
+    },
+    timezone: zone(),
+    demo_instances: false,
+    suggestions: true,
+    ...(can("orders.manage") ? { layers } : {}),
+    ...(can("demos.manage") ? { specialists, default_hours: "mon-fri 09:00-17:00" } : {}),
+    ...(can("suggestions.manage") ? { leads } : {}),
+  });
+});
+route("PUT", "/sales/layers", ({ body }) => {
+  if (!can("orders.manage")) throw new Problem(403, "Your role cannot change the approval layers.");
+  const given = body.layers as Layer[];
+  const kinds = given.map((layer) => layer.kind);
+  if (
+    !kinds.includes("finance") ||
+    !kinds.includes("technical") ||
+    kinds.lastIndexOf("finance") > kinds.indexOf("technical")
+  )
+    throw new Problem(400, "Every finance layer comes before every technical layer: payment first, then installation.");
+  layers.splice(0, layers.length, ...given);
+  record(ME, "order layers changed");
+  return ok(layers);
+});
+route("PUT", "/sales/specialists", ({ body }) => {
+  if (!can("demos.manage")) throw new Problem(403, "Your role cannot change the specialists.");
+  specialists.splice(0, specialists.length, ...(body.specialists as Specialist[]));
+  record(ME, "demo specialists changed");
+  return ok(specialists);
+});
+route("PUT", "/sales/leads", ({ body }) => {
+  leads.splice(0, leads.length, ...(body.leads as string[]));
+  return ok(leads);
+});
+route("GET", "/company/brand", () => ok(brand));
+route("PUT", "/company/brand", ({ body }) => {
+  if (typeof body.name === "string") brand.name = body.name;
+  if (typeof body.logo === "string") {
+    brand.logo = true;
+    brand.logo_url = `data:image/png;base64,${body.logo}`;
+  }
+  if (body.remove_logo) Object.assign(brand, { logo: false, logo_url: null });
+  return ok(brand);
+});
+
+// ---------------------------------------------------------------- orders
+
+function view(order: DemoOrder): Order | null {
+  const current = order.layer != null ? layers[order.layer] : undefined;
+  const base = {
+    ...order,
+    waiting_for: current ? { id: current.id, name: current.name, kind: current.kind } : null,
+    can_decide:
+      Boolean(current?.members.includes(ME)) && !order.steps.some((s) => s.action === "approved" && s.by === ME),
+  };
+  if (can("orders.manage")) return { ...base, view: "all" };
+  const mine = myLayers().filter(
+    (layer) => layer.id === current?.id || order.steps.some((s) => s.layer === layer.id && s.action !== "submitted"),
+  );
+  if (!mine.length) return null;
+  const kinds = new Set(mine.map((layer) => layer.kind));
+  const shown: Order = { ...base, view: kinds.size === 2 ? "all" : kinds.has("finance") ? "finance" : "technical" };
+  if (!kinds.has("technical"))
+    for (const key of ["modules", "project", "branch", "instance", "product"] as const) delete shown[key];
+  if (!kinds.has("finance")) delete shown.finance;
+  shown.steps = order.steps.map((s) => (s.kind && !kinds.has(s.kind) ? { ...s, reason: "" } : s));
+  return shown;
+}
+const findOrder = (id: string) => {
+  const found = orders.find((order) => order.id === id);
+  const shown = found && view(found);
+  if (!found || !shown) throw new Problem(404, "There is no such order.");
+  return found;
+};
+
+route("GET", "/orders", () => {
+  const shown = orders.map(view).filter((order): order is Order => order !== null);
+  return ok(shown, { manage: can("orders.manage"), count: shown.length });
+});
+route("POST", "/orders", ({ body }) => {
+  if (!can("orders.manage")) throw new Problem(403, "Your role cannot enter orders.");
+  const finance = (body.finance ?? {}) as NonNullable<Order["finance"]>;
+  const made: DemoOrder = {
+    id: hex(12),
+    version: 1,
+    status: "pending",
+    layer: 0,
+    customer: String(body.customer ?? ""),
+    customer_name: String(body.customer_name ?? ""),
+    solution: String(body.solution ?? ""),
+    created_by: ME,
+    created_at: iso(Date.now()),
+    source: "panel",
+    steps: [step(layers[0]!, "submitted", ME, Date.now())],
+    modules: (body.modules as string[]) ?? [],
+    project: String(body.project ?? ""),
+    branch: String(body.branch ?? "main"),
+    product: "",
+    finance: {
+      amount: finance.amount ?? "",
+      currency: finance.currency ?? "USD",
+      term: finance.term ?? "monthly",
+      updates: "stay",
+      payment: "",
+      reference: "",
+    },
+  };
+  orders.unshift(made);
+  record(ME, "order entered", { detail: `${made.project} ${made.branch}: ${made.solution}` });
+  return created(view(made));
+});
+route("GET", "/orders/:id", ({ params }) => ok(view(findOrder(params.id!))));
+for (const action of ["approve", "return"] as const)
+  route("POST", `/orders/:id/${action}`, ({ params, body }) => {
+    const order = findOrder(params.id!);
+    const shown = view(order)!;
+    if (body.version != null && body.version !== order.version)
+      throw new Problem(409, "Someone else answered this order a moment ago. Look at it again.");
+    if (!shown.can_decide) throw new Problem(403, "This order waits for another layer.");
+    const layer = layers[order.layer!]!;
+    if (action === "return" && !String(body.reason ?? "").trim())
+      throw new Problem(400, "Say why the order goes back: the reason stays in its history.");
+    order.steps.push(
+      step(layer, action === "approve" ? "approved" : "returned", ME, Date.now(), String(body.reason ?? "")),
+    );
+    order.version += 1;
+    if (action === "return") Object.assign(order, { status: "returned", layer: null });
+    else if (order.layer! + 1 >= layers.length)
+      Object.assign(order, { status: "installed", layer: null, instance: `${order.project}-prod` });
+    else order.layer! += 1;
+    record(ME, `order ${action === "approve" ? "approved" : "returned"}`, {
+      detail: `${order.project}: ${order.solution}`,
+    });
+    return ok(view(order));
+  });
+route("POST", "/orders/:id/resubmit", ({ params }) => {
+  const order = findOrder(params.id!);
+  if (order.status !== "returned") throw new Problem(409, "Only a returned order can be sent again.");
+  order.steps.push(step(layers[0]!, "resubmitted", ME, Date.now()));
+  Object.assign(order, { status: "pending", layer: 0, version: order.version + 1 });
+  return ok(view(order));
+});
+route("POST", "/orders/:id/cancel", ({ params, body }) => {
+  const order = findOrder(params.id!);
+  order.steps.push(step(null, "cancelled", ME, Date.now(), String(body.reason ?? "")));
+  Object.assign(order, { status: "cancelled", layer: null, version: order.version + 1 });
+  return ok(view(order));
+});
+
+// ---------------------------------------------------------------- demo requests
+
+route("GET", "/demo-requests", () => {
+  const manage = can("demos.manage");
+  const shown = manage ? requests : requests.filter((r) => r.assignee === ME);
+  if (!manage && !specialists.some((s) => s.name === ME)) throw new Problem(403, "Your role cannot see demo requests.");
+  return ok(shown, {
+    manage,
+    timezone: zone(),
+    minutes: 60,
+    slot_minutes: 30,
+    days_ahead: 30,
+    specialists: specialists.map((s) => s.name),
+    demo_instances: false,
+  });
+});
+route("GET", "/demo-requests/slots", ({ query }) => {
+  const day = query.get("day") ?? "";
+  const minutes = Number(query.get("minutes") ?? 60);
+  const [y, m, d] = day.split("-").map(Number);
+  const weekday = new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay();
+  if (weekday === 5 || weekday === 6) return ok([], { day, minutes, timezone: zone() });
+  const found = [];
+  for (let minute = 9 * 60; minute + minutes <= 17 * 60; minute += 30) {
+    const wall = Date.UTC(y!, m! - 1, d!, Math.floor(minute / 60), minute % 60);
+    const at = wall - offset(wall);
+    if (at < Date.now()) continue;
+    const free = specialists
+      .filter((s) => (s.name === "karim" ? minute + minutes <= 13 * 60 : true))
+      .filter(
+        (s) =>
+          !requests.some(
+            (r) =>
+              r.assignee === s.name &&
+              r.status === "scheduled" &&
+              Math.abs(Date.parse(r.start!) - at) < minutes * MINUTE,
+          ),
+      )
+      .map((s) => ({ name: s.name, display_name: nameOf(s.name) }));
+    if (free.length) found.push({ start: iso(at), free });
+  }
+  return ok(found, { day, minutes, timezone: zone() });
+});
+route("POST", "/demo-requests", ({ body }) => {
+  const made: DemoRequest = {
+    id: hex(12),
+    name: String(body.name ?? ""),
+    email: String(body.email ?? ""),
+    company: String(body.company ?? ""),
+    language: body.language === "ar" ? "ar" : "en",
+    solution: String(body.solution ?? ""),
+    product: "",
+    note: String(body.note ?? ""),
+    preferred: String(body.preferred ?? ""),
+    status: "new",
+    source: "panel",
+    assignee: null,
+    assignee_name: null,
+    start: null,
+    end: null,
+    minutes: null,
+    instance: null,
+    created_at: iso(Date.now()),
+    history: [],
+  };
+  requests.unshift(made);
+  return created(made);
+});
+const findRequest = (id: string) => {
+  const found = requests.find((r) => r.id === id);
+  if (!found) throw new Problem(404, "There is no such request.");
+  return found;
+};
+route("POST", "/demo-requests/:id/schedule", ({ params, body }) => {
+  const found = findRequest(params.id!);
+  const at = Date.parse(String(body.start));
+  const minutes = Number(body.minutes ?? 60);
+  Object.assign(found, {
+    status: "scheduled",
+    assignee: String(body.assignee),
+    assignee_name: nameOf(String(body.assignee)),
+    start: iso(at),
+    end: iso(at + minutes * MINUTE),
+    minutes,
+  });
+  record(ME, "demo scheduled", { detail: `${found.solution} with ${found.assignee_name}` });
+  return ok(found);
+});
+for (const action of ["done", "cancel"] as const)
+  route("POST", `/demo-requests/:id/${action}`, ({ params }) => {
+    const found = findRequest(params.id!);
+    found.status = action === "done" ? "done" : "cancelled";
+    return ok(found);
+  });
+
+// ---------------------------------------------------------------- subscriptions
+
+route("GET", "/subscriptions", () => {
+  if (!can("subscriptions.manage")) throw new Problem(403, "Your role cannot see subscriptions.");
+  return ok(subscriptions, { timezone: zone(), reminder_days: "7,3.5", end_action: "uninstall" });
+});
+route("PATCH", "/subscriptions/:id", ({ params, body }) => {
+  const found = subscriptions.find((s) => s.id === params.id);
+  if (!found) throw new Problem(404, "There is no such subscription.");
+  if (body.ends_on) {
+    const [y, m, d] = String(body.ends_on).split("-").map(Number);
+    const ends = endOfDay(Date.UTC(y!, m! - 1, d!, 12));
+    Object.assign(found, {
+      ends_at: iso(ends),
+      ends_on: dayIn(ends),
+      days_left: (ends - Date.now()) / DAY,
+      reminders: [],
+    });
+  } else Object.assign(found, { ends_at: null, ends_on: null, days_left: null, term: "lifetime" });
+  return ok(found);
+});
+route("POST", "/subscriptions/:id/cancel", ({ params }) => {
+  const found = subscriptions.find((s) => s.id === params.id);
+  if (!found) throw new Problem(404, "There is no such subscription.");
+  found.status = "cancelled";
+  return ok(found);
+});
+route("POST", "/subscriptions", ({ body }) => {
+  const ends = endOfDay(Date.now() + 30 * DAY);
+  const made: Subscription = {
+    id: hex(12),
+    order: null,
+    customer: String(body.customer ?? ""),
+    customer_name: String(body.customer_name ?? ""),
+    project: String(body.project ?? ""),
+    branch: String(body.branch ?? "main"),
+    instance: null,
+    solution: String(body.solution ?? ""),
+    modules: (body.modules as string[]) ?? [],
+    term: "monthly",
+    status: "active",
+    starts_at: iso(Date.now()),
+    ends_at: iso(ends),
+    ends_on: dayIn(ends),
+    days_left: 30,
+    reminders: [],
+    end: {},
+  };
+  subscriptions.unshift(made);
+  return created(made);
+});
+route("GET", "/client/subscriptions", () => {
+  if (session.role !== "client") throw new Problem(403, "This is for client accounts, in the client portal.");
+  const shown: ClientSubscription[] = subscriptions
+    .filter((s) => s.project === "acme-retail" || s.project === "zahra-clinic")
+    .map((s) =>
+      s.customer === CLIENT_ME
+        ? {
+            id: s.id,
+            head: true,
+            solution: s.solution,
+            customer_name: s.customer_name,
+            project: s.project,
+            branch: s.branch,
+            term: s.term,
+            status: s.status,
+            starts_at: s.starts_at,
+            ends_at: s.ends_at,
+            ended: s.status === "ended",
+            ended_at: s.end.finished_at ?? null,
+          }
+        : { id: s.id, head: false, solution: s.solution, status: s.status, ended: s.status === "ended" },
+    );
+  return ok(shown, {
+    contact: { name: "Plum Partners sales", email: "sales@plum.example", phone: "+970 59 000 0000" },
+    timezone: zone(),
+    name: "Maya",
+  });
+});
+route("GET", "/client/demo-requests", () =>
+  ok(
+    requests
+      .filter((r) => r.name === "Maya")
+      .map(({ id, solution, note, preferred, status, created_at, start, minutes, assignee_name }) => ({
+        id,
+        solution,
+        note,
+        preferred,
+        status,
+        created_at,
+        start,
+        minutes,
+        assignee_name,
+      })),
+    { timezone: zone(), selling: true },
+  ),
+);
+route("POST", "/client/demo-requests", ({ body }) => {
+  const made = {
+    id: hex(12),
+    name: "Maya",
+    email: "maya@acme.example",
+    company: "Acme Trading",
+    language: "en" as const,
+    solution: String(body.solution ?? ""),
+    product: "",
+    note: String(body.note ?? ""),
+    preferred: String(body.preferred ?? ""),
+    status: "new" as const,
+    source: "client" as const,
+    assignee: null,
+    assignee_name: null,
+    start: null,
+    end: null,
+    minutes: null,
+    instance: null,
+    created_at: iso(Date.now()),
+    history: [],
+  };
+  requests.unshift(made);
+  return created(made);
+});
+
+// ---------------------------------------------------------------- suggestions
+
+function suggestion(item: (typeof suggestions)[number]): Suggestion {
+  const { voters, ...rest } = item;
+  return { ...rest, by_name: nameOf(item.by), votes: voters.length, voted: voters.includes(ME), mine: item.by === ME };
+}
+const findSuggestion = (id: string) => {
+  const found = suggestions.find((s) => s.id === id);
+  if (!found) throw new Problem(404, "There is no such suggestion.");
+  return found;
+};
+route("GET", "/suggestions", () => {
+  if (session.role === "client") throw new Problem(403, "The Suggestions board is for the company's own people.");
+  const sorted = [...suggestions].sort((a, b) => b.voters.length - a.voters.length);
+  return ok(sorted.map(suggestion), { lead: leads.includes(ME) || can("suggestions.manage") });
+});
+route("POST", "/suggestions", ({ body }) => {
+  const made = {
+    id: hex(12),
+    title: String(body.title ?? ""),
+    body: String(body.body ?? ""),
+    kind: (body.kind as Suggestion["kind"]) ?? "feature",
+    by: ME,
+    at: iso(Date.now()),
+    status: "new" as const,
+    reply: null,
+    voters: [ME],
+    comments: [],
+  };
+  suggestions.unshift(made);
+  return created(suggestion(made));
+});
+route("POST", "/suggestions/:id/vote", ({ params, body }) => {
+  const found = findSuggestion(params.id!);
+  found.voters = found.voters.filter((v) => v !== ME);
+  if (body.on !== false) found.voters.push(ME);
+  return ok(suggestion(found));
+});
+route("POST", "/suggestions/:id/comments", ({ params, body }) => {
+  const found = findSuggestion(params.id!);
+  found.comments.push({ id: hex(6), by: ME, by_name: nameOf(ME), at: iso(Date.now()), text: String(body.text ?? "") });
+  return created(suggestion(found));
+});
+route("POST", "/suggestions/:id/status", ({ params, body }) => {
+  const found = findSuggestion(params.id!);
+  if (!(leads.includes(ME) || can("suggestions.manage")))
+    throw new Problem(403, "Only leads set the status of a suggestion.");
+  found.status = body.status as Suggestion["status"];
+  found.reply = body.reply ? { text: String(body.reply), by: ME, by_name: nameOf(ME), at: iso(Date.now()) } : null;
+  return ok(suggestion(found));
+});
+route("DELETE", "/suggestions/:id", ({ params }) => {
+  const index = suggestions.findIndex((s) => s.id === params.id);
+  if (index >= 0) suggestions.splice(index, 1);
+  return none();
+});

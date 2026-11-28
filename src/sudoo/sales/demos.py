@@ -46,6 +46,11 @@ EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
 _BOOK = SharedLock("sales-demos-book")
 
 
+def clock() -> float:
+    """Now (the tests move it)."""
+    return time.time()
+
+
 class DemoError(Exception):
     def __init__(self, message: str, status: int = 409) -> None:
         super().__init__(message)
@@ -151,7 +156,7 @@ def free_specialists(start: float, minutes: int, other_than: str | None = None) 
 
 def slots(day: date, minutes: int, now: float | None = None) -> list[dict[str, Any]]:
     """Every time of `day` (panel time zone) on the DEMO_SLOT_MINUTES grid when at least one specialist is free."""
-    moment = time.time() if now is None else now
+    moment = clock() if now is None else now
     found: dict[float, list[str]] = {}
     for specialist in team.specialists():
         name = str(specialist["name"])
@@ -162,7 +167,7 @@ def slots(day: date, minutes: int, now: float | None = None) -> list[dict[str, A
 
 
 def within_reach(start: float, now: float | None = None) -> bool:
-    moment = time.time() if now is None else now
+    moment = clock() if now is None else now
     return moment < start <= moment + int(settings.demo_days_ahead) * 86400
 
 
@@ -285,7 +290,7 @@ def remind(now: float | None = None) -> list[str]:
             continue
         claimed = _claim_reminder(str(found["id"]), moment)
         if claimed is not None:
-            notify.demo_reminder(*claimed)
+            notify.demo_reminder(*claimed, moment)
             sent.append(f"{found['id']}:{claimed[1]}")
     return sent
 

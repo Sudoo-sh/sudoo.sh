@@ -18,7 +18,7 @@ from sudoo.storage import storage
 
 COLLECTION = "sales_brand"
 KEY = "brand"
-LOGO_MAX_BYTES = 256 * 1024
+LOGO_MAX_BYTES = 40 * 1024  # base64 in a JSON request, within its 64 KB limit
 LOGO_PATH = "/api/v1/company/logo"
 _SIGNATURES = {b"\x89PNG\r\n\x1a\n": "image/png", b"\xff\xd8\xff": "image/jpeg"}
 

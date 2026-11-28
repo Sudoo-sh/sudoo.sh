@@ -44,7 +44,17 @@ def person(name: str, role: str, email: str | None = None, **values: Any) -> str
 
 
 def signed_in(app: Flask, name: str) -> Client:
-    return sign_in(app, name, PASSWORD)
+    """Signed in with the password; a client account too (clients sign in with an e-mailed code by default)."""
+    from sudoo.config import live
+
+    if (accounts.get(name) or {}).get("role") != "client":
+        return sign_in(app, name, PASSWORD)
+    before = live.overrides().get("client_sign_in_methods")
+    live.change({"client_sign_in_methods": "password"})
+    try:
+        return sign_in(app, name, PASSWORD)
+    finally:
+        live.change({"client_sign_in_methods": before})
 
 
 def project(repository: str = "Acme/Retail", branch: str = "main") -> str:

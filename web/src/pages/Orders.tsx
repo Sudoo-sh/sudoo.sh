@@ -115,8 +115,11 @@ export function OrdersPage() {
                   <TableCell>
                     <bdi>{order.solution}</bdi>
                   </TableCell>
-                  <TableCell className="nowrap">
-                    <StatusTag order={order} /> {order.can_decide && <Tag tone="caution">{t.yourTurn}</Tag>}
+                  <TableCell>
+                    <span className="row-wrap" style={{ gap: 4 }}>
+                      <StatusTag order={order} />
+                      {order.can_decide && <Tag tone="caution">{t.yourTurn}</Tag>}
+                    </span>
                   </TableCell>
                   <TableCell className="small muted hide-sm">
                     {order.waiting_for ? <bdi>{order.waiting_for.name}</bdi> : "-"}
@@ -178,11 +181,13 @@ export function OrderPage() {
     } else toast("error", t.approve, errorText(e));
   };
   const back = (
-    <Button asChild variant="ghost" size="sm">
-      <Link to="/orders" viewTransition>
-        <ArrowLeft className="flip-rtl" /> {t.back}
-      </Link>
-    </Button>
+    <div className="row">
+      <Button asChild variant="ghost" size="sm">
+        <Link to="/orders" viewTransition>
+          <ArrowLeft className="flip-rtl" /> {t.back}
+        </Link>
+      </Button>
+    </div>
   );
   if (isPending)
     return (
@@ -285,7 +290,7 @@ export function OrderPage() {
       <SalesGate />
       {order.view === "finance" && <Callout>{t.viewFinance}</Callout>}
       {order.view === "technical" && <Callout>{t.viewTechnical}</Callout>}
-      <div className="grid-2">
+      <div className={order.finance && order.modules ? "grid-2" : "stack"}>
         {order.finance && (
           <section className="card rise">
             <div className="card-head">

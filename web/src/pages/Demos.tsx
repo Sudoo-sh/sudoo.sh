@@ -440,11 +440,11 @@ function SpecialistsCard() {
       </div>
       <div className="card-body stack">
         {rows.map((row, index) => (
-          <div className="row-wrap" key={index} style={{ alignItems: "flex-end" }}>
+          <div className="sales-specialist" key={index}>
             <Field label={t.name}>
               <Input dir="ltr" value={row.name} onChange={(e) => change(index, { name: e.target.value })} />
             </Field>
-            <Field label={t.hours} className="spacer">
+            <Field label={t.hours}>
               <Input
                 dir="ltr"
                 placeholder={data?.default_hours}

@@ -137,6 +137,42 @@ export const INSTANCE_TOUR: TourDef = {
   ],
 };
 
+export const ORDERS_TOUR: TourDef = {
+  id: "orders-page",
+  steps: [
+    { id: "orders-list", target: "orders-list", doc: "manual/16-selling.md#orders-and-their-approval-chain" },
+    { id: "orders-layers", target: "orders-layers", doc: "manual/16-selling.md#approval-layers" },
+  ],
+};
+
+export const DEMOS_TOUR: TourDef = {
+  id: "demos-page",
+  steps: [
+    { id: "demos-queue", target: "demos-queue", doc: "manual/16-selling.md#book-a-demo" },
+    { id: "demos-specialists", target: "demos-specialists", doc: "manual/16-selling.md#specialists-and-working-hours" },
+  ],
+};
+
+export const SUBSCRIPTIONS_TOUR: TourDef = {
+  id: "subscriptions-page",
+  steps: [
+    { id: "subscriptions-list", target: "subscriptions-list", doc: "manual/16-selling.md#subscriptions" },
+    {
+      id: "subscriptions-actions",
+      target: "subscriptions-actions",
+      doc: "manual/16-selling.md#the-end-of-a-subscription",
+    },
+  ],
+};
+
+export const SUGGESTIONS_TOUR: TourDef = {
+  id: "suggestions-page",
+  steps: [
+    { id: "suggestions-new", target: "suggestions-new", doc: "manual/16-selling.md#the-suggestions-board" },
+    { id: "suggestions-filter", target: "suggestions-filter", doc: "manual/16-selling.md#the-suggestions-board" },
+  ],
+};
+
 export const PAGE_TOURS: readonly TourDef[] = [
   PROJECTS_TOUR,
   BACKUPS_TOUR,
@@ -151,6 +187,10 @@ export const PAGE_TOURS: readonly TourDef[] = [
   MAINTENANCE_TOUR,
   NEW_INSTANCE_TOUR,
   INSTANCE_TOUR,
+  ORDERS_TOUR,
+  DEMOS_TOUR,
+  SUBSCRIPTIONS_TOUR,
+  SUGGESTIONS_TOUR,
 ];
 
 /** Whether a tour may start by itself on its own: a page tour waits until the welcome tour has been seen. */

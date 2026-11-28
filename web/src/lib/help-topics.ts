@@ -30,6 +30,10 @@ export type Topic =
   | "github"
   | "account"
   | "help"
+  | "orders"
+  | "demos"
+  | "subscriptions"
+  | "suggestions"
   | "other";
 
 export const TOPIC_DOCS: Record<Topic, [string, string]> = {
@@ -59,6 +63,10 @@ export const TOPIC_DOCS: Record<Topic, [string, string]> = {
   github: ["docs/USER_MANUAL.md", "8-github-access-private-repositories"],
   account: ["docs/USER_MANUAL.md", "10-my-account"],
   help: ["docs/USER_MANUAL.md", "the-help-button"],
+  orders: ["docs/manual/16-selling.md", "orders-and-their-approval-chain"],
+  demos: ["docs/manual/16-selling.md", "book-a-demo"],
+  subscriptions: ["docs/manual/16-selling.md", "subscriptions"],
+  suggestions: ["docs/manual/16-selling.md", "the-suggestions-board"],
   other: ["docs/USER_MANUAL.md", "user-manual"],
 };
 
@@ -76,6 +84,10 @@ const PAGES: Record<string, Topic> = {
   github: "github",
   account: "account",
   help: "help",
+  orders: "orders",
+  demos: "demos",
+  subscriptions: "subscriptions",
+  suggestions: "suggestions",
 };
 
 const INSTANCE_TABS: Record<string, Topic> = {

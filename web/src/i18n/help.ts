@@ -139,6 +139,22 @@ const en = {
       title: "Documentation",
       text: "The manuals of this very version of the panel: the user manual, the administrator's guide, security and the concepts behind them.",
     },
+    orders: {
+      title: "Orders",
+      text: "Customers' orders and their approval chain: every finance layer first, then every technical layer. Each layer approves or returns with a reason; nothing is installed before the last one approves. You see only your own layers' orders.",
+    },
+    demos: {
+      title: "Demos",
+      text: "Requests for a demo of a Solution. Book a free specialist: only times inside their working hours and outside their other demos are offered. The customer gets a confirmation with your logo and a calendar file.",
+    },
+    subscriptions: {
+      title: "Subscriptions",
+      text: "Until when each customer may use what it bought. It ends at the end of its last day, after reminders; then the panel backs up first and removes the sold modules or pauses the instance.",
+    },
+    suggestions: {
+      title: "Suggestions",
+      text: "Ideas from everyone in the company. Vote and comment; leads set the status with a reply. Clients never see this board.",
+    },
     other: {
       title: "Sudoo.sh",
       text: "Sudoo.sh runs many independent Odoo instances on one server, each from a Git branch with its own link.",
@@ -280,6 +296,22 @@ const ar: typeof en = {
     help: {
       title: "التوثيق",
       text: "أدلة هذا الإصدار من اللوحة نفسه: دليل المستخدم ودليل المسؤول والأمان والمفاهيم التي تقوم عليها.",
+    },
+    orders: {
+      title: "الطلبات",
+      text: "طلبات العملاء ومراحل الموافقة عليها: كل مراحل المالية أولًا، ثم كل المراحل التقنية. توافق كل مرحلة أو تعيد الطلب مع ذكر السبب؛ ولا يُثبَّت شيء قبل موافقة المرحلة الأخيرة. ترى طلبات مراحلك فقط.",
+    },
+    demos: {
+      title: "العروض التجريبية",
+      text: "طلبات عرض تجريبي لحلّ ما. احجز مختصًّا متاحًا: لا تُعرض إلا الأوقات ضمن ساعات عمله وخارج عروضه الأخرى. يصل العميل تأكيد بشعارك مع ملف تقويم.",
+    },
+    subscriptions: {
+      title: "الاشتراكات",
+      text: "حتى متى يستخدم كل عميل ما اشتراه. ينتهي في نهاية يومه الأخير بعد تذكيرات؛ ثم تأخذ اللوحة نسخة احتياطية أولًا وتزيل الوحدات المبيعة أو توقف البيئة مؤقتًا.",
+    },
+    suggestions: {
+      title: "الاقتراحات",
+      text: "أفكار من كل من في الشركة. صوّت وعلّق؛ ويحدد القادة الحالة مع رد. لا يرى العملاء هذه اللوحة.",
     },
     other: {
       title: "Sudoo.sh",

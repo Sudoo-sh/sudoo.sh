@@ -40,6 +40,7 @@ from sudoo.config import settings
 from sudoo.core import events, jobs
 from sudoo.instances import odoo, store
 from sudoo.products import apply as products_apply
+from sudoo.products import catalog
 
 from .. import validation as check
 from ..security import log, require
@@ -56,11 +57,34 @@ def _enabled() -> None:
         abort(404, "Products are turned off on this panel (PRODUCTS_ENABLED).")
 
 
-def product_resource(product: Mapping[str, Any], used: bool = False) -> dict[str, Any]:
+def _installed(product_id: str) -> list[dict[str, Any]]:
+    """Where the product is: every branch that has it, with the branch's project and instances (of every server)."""
+    found = []
+    index = projects.index()
+    for used in products.users_of(product_id):
+        project = projects.get(used["project"]) or {}
+        found.append({
+            **used,
+            "project_name": project.get("name") or used["project"],
+            "stage": projects.branch_stage(project, used["branch"]) if project else "development",
+            "instances": projects.by_branch(used["project"], index).get(used["branch"], []),
+        })  # fmt: skip
+    return found
+
+
+def product_resource(product: Mapping[str, Any], detail: bool = False) -> dict[str, Any]:
     found = products.resource_fields(product)
     found["created_at"], found["changed_at"] = iso(found["created_at"]), iso(found["changed_at"])
-    if used:
-        found["used_by"] = products.users_of(str(product["id"]))
+    found["read_at"] = iso(found["read_at"])
+    for version in found["checks"].values():
+        version["at"] = iso(version["at"])
+    found["used_by"] = _installed(str(product["id"]))
+    if detail:
+        found["description_html"] = catalog.safe_markdown(found["long_description"])[: catalog.DESCRIPTION_HTML_MAX]
+        found["description_html_ar"] = catalog.safe_markdown(found["long_description_ar"])[
+            : catalog.DESCRIPTION_HTML_MAX
+        ]
+        found["changelog_html"] = catalog.changelog_html(dict(product))
     return {**found, "links": {"self": f"{PREFIX}/products/{product['id']}"}}
 
 
@@ -71,6 +95,7 @@ def _meta() -> dict[str, Any]:
         "branch_pattern": settings.products_branch_pattern,
         "versions": odoo.versions(),
         "max": settings.products_max,
+        "checks_block_production": settings.products_checks_block_production,
     }
 
 
@@ -92,21 +117,73 @@ def list_products() -> Response:
 @require("products.manage")
 def create_product() -> Response:
     _enabled()
+    data = check.body()
+    read = None
     try:
-        product = products.create(check.body(), g.user["name"])
+        if data.get("from_manifest") is True:
+            read = _read_repository(data)
+        product = products.create({k: v for k, v in data.items() if k not in ("from_manifest", "branch")},
+                                  g.user["name"], read)  # fmt: skip
     except products.ProductError as error:
         log("product not created", ok=False, detail=str(error)[:300])
         abort(error.status, str(error))
+    if read is not None:
+        catalog.import_starter_data(product, g.user["name"])
     log("product created", detail=f"{product['id']}: {product['name']}, {product['repository']}, "
         f"{', '.join(product['versions'])}, {product['way']}"[:300])  # fmt: skip
-    return created(product_resource(product, used=True), f"{PREFIX}/products/{product['id']}")
+    return created(product_resource(product, detail=True), f"{PREFIX}/products/{product['id']}")
+
+
+def _read_repository(data: Mapping[str, Any]) -> dict[str, Any]:
+    """What a product made from its repository starts with: the manifest of its default branch (or "branch"), then
+    every version branch it names, downloaded and checked. Raises ProductError."""
+    repository = products._repository(data.get("repository"))
+    branch = check.branch(check.text(data, "branch", max_length=100), required=False)
+    address = f"https://github.com/{repository}"
+    try:
+        manifest = catalog.default_manifest(address, branch)
+    except RuntimeError as error:
+        raise products.ProductError(str(error), 422) from None
+    fields = catalog.fields_of(manifest)
+    draft = {"id": fields["slug"], "repository": repository, **fields}
+    found = catalog.read(draft, [str(p["id"]) for p in products.all_products()] + [fields["slug"]])
+    return {**found, "manifest": found["manifest"] or fields}
 
 
 @blueprint.get("/products/<product_id>")
 @require("instances.view")
 def read_product(product_id: str) -> Response:
     _enabled()
-    return ok(product_resource(_product(product_id), used=True), meta=_meta())
+    return ok(product_resource(_product(product_id), detail=True), meta=_meta())
+
+
+@blueprint.post("/products/<product_id>/refresh")
+@require("products.manage")
+def refresh_product(product_id: str) -> Response:
+    """Read the product's repository again: every version branch's manifest and checks (the "Checked" status)."""
+    _enabled()
+    _product(product_id)
+    try:
+        product, warnings = products.refresh(product_id, g.user["name"])
+    except products.ProductError as error:
+        abort(error.status, str(error))
+    statuses = ", ".join(f"{v} {c['status']}" for v, c in sorted((product.get("checks") or {}).items()))
+    log("product read from its repository", detail=f"{product_id}: {statuses or 'no versions'}"[:300])
+    return ok(product_resource(product, detail=True), meta={**_meta(), "warnings": warnings})
+
+
+@blueprint.get("/products/<product_id>/assets/<kind>")
+@blueprint.get("/products/<product_id>/assets/<kind>/<int:index>")
+@require("instances.view")
+def product_asset(product_id: str, kind: str, index: int = 0) -> Response:
+    """An image the product's manifest names (logo, banner, screenshot n), only when it is what it claims to be."""
+    _enabled()
+    found = catalog.asset(_product(product_id), kind, index)
+    if found is None:
+        abort(404, "The product has no such image.")
+    data, mimetype = found
+    # security.py adds the headers: nosniff, and for SVG a policy that runs no script and loads nothing
+    return Response(data, mimetype=mimetype)
 
 
 @blueprint.patch("/products/<product_id>")
@@ -124,7 +201,7 @@ def change_product(product_id: str) -> Response:
         abort(error.status, str(error))
     if changed:
         log("product changed", detail=f"{product_id}: {', '.join(changed)}"[:300])
-    return ok(product_resource(product, used=True), meta=_meta())
+    return ok(product_resource(product, detail=True), meta=_meta())
 
 
 @blueprint.delete("/products/<product_id>")
@@ -214,14 +291,15 @@ def read_branch_products(project_id: str, branch: str) -> Response:
     return ok(branch_products_resource(project, branch), meta={"enabled": settings.products_enabled})
 
 
-def _changed(project_id: str, branch: str, what: str, detail: str) -> Response:
+def _changed(project_id: str, branch: str, what: str, detail: str, warnings: list[str] | None = None) -> Response:
     started = _apply(project_id, branch)
     log(what, detail=f"{project_id} {branch}: {detail}"[:300])
     events.publish("project", project_id)
     found = projects.get(project_id)
     if found is None:
         abort(404, "This project was deleted.")
-    return ok({**branch_products_resource(found, branch), "jobs": started}, 202 if started else 200)
+    body = {**branch_products_resource(found, branch), "jobs": started, "warnings": warnings or []}
+    return ok(body, 202 if started else 200)
 
 
 @blueprint.post("/projects/<project_id>/branches/<path:branch>/products")
@@ -229,17 +307,29 @@ def add_branch_product(project_id: str, branch: str) -> Response:
     _enabled()
     project, branch = _branch_project(project_id, branch, "projects.manage")
     product_id = check.text(check.body(), "product", max_length=40)
-    product = products.get(product_id)
-    if product is None:
+    if products.get(product_id) is None:
         abort(404, "This product does not exist.")
+    try:  # the panel reads the product's repository when it is added: its manifest and "Checked" status now
+        product, _ = products.refresh(product_id, g.user["name"])
+    except products.ProductError as error:
+        abort(error.status, str(error))
+    warnings: list[str] = []
 
     def allowed(current: Mapping[str, Any], added: list[str]) -> None:
         if not added:
             return
-        refused = products.refusal(product, branch, projects.branch_stage(current, branch),
-                                   projects.branch_version(current, branch))  # fmt: skip
+        stage, version = projects.branch_stage(current, branch), projects.branch_version(current, branch)
+        refused = (
+            products.refusal(product, branch, stage, version) or products.check_refusal(product, version, stage)[0]
+        )
         if refused:
             raise products.ProductError(refused, 409)
+        warning = products.check_refusal(product, version, stage)[1]
+        missing = [p for p in (product.get("depends") or {}).get("products") or []
+                   if p not in products.of_branch(current, branch)]  # fmt: skip
+        warnings[:] = [w for w in (warning,) if w] + (
+            [f"{product['name']} needs the products {', '.join(missing)} on this branch too."] if missing else []
+        )
 
     try:
         _, added, _ = products.set_branch_products(
@@ -250,7 +340,7 @@ def add_branch_product(project_id: str, branch: str) -> Response:
         abort(error.status, str(error))
     if not added:
         return ok({**branch_products_resource(projects.get(project_id) or project, branch), "jobs": []})
-    return _changed(project_id, branch, "product added to a branch", f"{product['name']} ({product_id})")
+    return _changed(project_id, branch, "product added to a branch", f"{product['name']} ({product_id})", warnings)
 
 
 @blueprint.delete("/projects/<project_id>/branches/<path:branch>/products/<product_id>")

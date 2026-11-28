@@ -594,6 +594,7 @@ branch and setting a project's starter data rules need `projects.manage` in that
 | `PRODUCTS_MODULE_WAY_LOCKED` | bool | `false` | **live** | Every product uses `PRODUCTS_MODULE_WAY`: the way cannot be chosen per product. |
 | `PRODUCTS_BRANCH_PATTERN` | text | `{version}` | **live** | The name of a product repository's branch for an Odoo version, used when a product does not name its own: `{version}` (19.0) and `{major}` (19) are replaced. The recommended naming is one branch per version named after it (19.0, 20.0). |
 | `PRODUCTS_MAX` | number | `200` | **live** | Products this panel may have; 0: no limit. |
+| `PRODUCTS_CHECKS_BLOCK_PRODUCTION` | bool | `true` | **live** | A product version whose checks failed, or that was never checked, cannot be added to a production branch; on other branches the panel adds it and warns. The checks: [Product manifest](PRODUCT_MANIFEST.md#the-checks). |
 | `STARTER_DATA_ENABLED` | bool | `true` | **live** | Starter data: templates of the data a new instance's database starts with, and each project's rules for them per stage and branch. Off: new instances start as before (the build options' demo data). |
 | `STARTER_DATA_POLICY` | text | `ask` | **live** | What happens in a stage whose project sets no rule: `ask` (whoever creates an instance may pick a template, or none) or `always` (they must pick one). Projects can lock a stage or a branch to one template. |
 | `STARTER_DATA_MAX_RECORDS` | number | `500` | **live** | Records one starter data template may create (1 to 5000). |

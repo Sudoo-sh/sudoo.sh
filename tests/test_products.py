@@ -18,13 +18,13 @@ from flask import Flask
 from flask.testing import FlaskClient
 
 from conftest import sign_in
-from sudoo import accounts, products, projects
+from sudoo import accounts, products, projects, starter_data
 from sudoo.config import live
 from sudoo.core import jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.instances import monitor, planning, store
-from sudoo.products import apply
+from sudoo.products import apply, catalog
 from sudoo.storage import storage
 
 Client = tuple[FlaskClient, dict[str, str]]
@@ -58,8 +58,20 @@ def _instance(name: str, stage: str, branch: str, project_id: str, version: str 
     )
 
 
+CHECKS: dict[str, str] = {}
+"""The status each version gets when a product is read (catalog.read stands in for GitHub): passed unless said."""
+
+
 @pytest.fixture(autouse=True)
-def clean() -> Iterator[None]:
+def clean(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    CHECKS.clear()
+
+    def read(product: dict[str, Any], known: list[str]) -> dict[str, Any]:
+        return {"manifest": None, "read_at": 1, "checks": {
+            v: {"status": CHECKS.get(v, "passed"), "checks": [], "branch": v, "commit": "c" * 40, "at": 1}
+            for v in product.get("versions") or []}}  # fmt: skip
+
+    monkeypatch.setattr(catalog, "read", read)
     yield
     for name in NAMES:
         shutil.rmtree(store.folder(name), ignore_errors=True)
@@ -451,3 +463,76 @@ def test_a_failed_apply_puts_the_instance_back(admin: Client, monkeypatch: pytes
     assert steps.calls[:3] == ["backup", "add crm-plus", "install"] and "restore" in steps.calls
     assert apply.applied("pr-main") == []  # the product counts as not applied: the next apply tries again
     assert any(e["event"] == "products not applied" for e in storage().logs(limit=10))
+
+
+# ---------------------------------------------------------------- checks and manifests
+
+
+def test_a_version_that_failed_its_checks_is_kept_out_of_production(admin: Client, started: list[Any]) -> None:
+    client, headers = admin
+    pid = _project()
+    projects.record_branch(pid, "main", stage="production")
+    projects.record_branch(pid, "dev", stage="development")
+    _create(admin)
+    CHECKS["19.0"] = "failed"
+    refused = client.post(f"/api/v1/projects/{pid}/branches/main/products", json={"product": "crm-plus"},
+                          headers=headers)  # fmt: skip
+    assert refused.status_code == 409 and "PRODUCTS_CHECKS_BLOCK_PRODUCTION" in refused.get_json()["detail"]
+    warned = client.post(f"/api/v1/projects/{pid}/branches/dev/products", json={"product": "crm-plus"},
+                         headers=headers)  # fmt: skip
+    assert warned.status_code == 200 and "failed its checks" in warned.get_json()["data"]["warnings"][0]
+    live.change({"products_checks_block_production": False})
+    allowed = client.post(f"/api/v1/projects/{pid}/branches/main/products", json={"product": "crm-plus"},
+                          headers=headers)  # fmt: skip
+    assert allowed.status_code == 200
+    found = client.get("/api/v1/products/crm-plus").get_json()["data"]
+    assert found["checks"]["19.0"]["status"] == "failed" and found["checked"] == "failed"
+    assert {u["branch"] for u in found["used_by"]} == {"main", "dev"}
+
+
+def test_a_product_is_made_from_its_repository_s_manifest(
+    admin: Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from test_product_manifest import _repository
+
+    address = _repository(tmp_path)
+    real_default, real_read = catalog.default_manifest, products_catalog_read
+    monkeypatch.setattr(catalog, "default_manifest", lambda _address, branch="": real_default(address, branch))
+    monkeypatch.setattr(catalog, "read", real_read)
+    monkeypatch.setattr(products, "address", lambda product: address)
+    client, headers = admin
+    _create(admin, name="Arabic Reports")
+    answer = client.post("/api/v1/products", json={"repository": "acme/crm-plus", "from_manifest": True,
+                                                   "branch": "19.0"}, headers=headers)  # fmt: skip
+    assert answer.status_code == 201, answer.get_json()
+    data = answer.get_json()["data"]
+    assert data["id"] == "crm-plus" and data["name_ar"] == "إدارة العملاء بلس" and data["from_manifest"]
+    assert data["checked"] == "passed" and data["category"] == "crm" and data["author"]["name"] == "Acme Integrators"
+    assert data["logo"] == "/api/v1/products/crm-plus/assets/logo" and len(data["screenshots"]) == 2
+    image = client.get("/api/v1/products/crm-plus/assets/banner")
+    assert image.status_code == 200 and image.mimetype == "image/png"
+    assert image.headers["X-Content-Type-Options"] == "nosniff"
+    assert client.get("/api/v1/products/crm-plus/assets/screenshot/9").status_code == 404
+    assert "&lt;script&gt;" in data["changelog_html"]
+    assert starter_data.get("crm-plus-crm-demo") is not None  # the template it offers
+    # a field set by hand stays on top of the manifest until cleared
+    changed = client.patch("/api/v1/products/crm-plus", json={"name": "CRM Plus Gold"}, headers=headers)
+    assert changed.get_json()["data"]["overrides"] == ["name"]
+    refreshed = client.post("/api/v1/products/crm-plus/refresh", headers=headers).get_json()["data"]
+    assert refreshed["name"] == "CRM Plus Gold"
+    cleared = client.patch("/api/v1/products/crm-plus", json={"name": None}, headers=headers).get_json()["data"]
+    assert cleared["name"] == "CRM Plus" and cleared["overrides"] == []
+    storage().delete(starter_data.COLLECTION, "crm-plus-crm-demo")
+
+
+def test_a_repository_without_a_manifest_is_refused(admin: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    def missing(address: str, branch: str = "") -> dict[str, Any]:
+        raise RuntimeError("The repository has no sudoo-product.yaml at the top of its default branch.")
+
+    monkeypatch.setattr(catalog, "default_manifest", missing)
+    client, headers = admin
+    answer = client.post("/api/v1/products", json={"repository": "acme/x", "from_manifest": True}, headers=headers)
+    assert answer.status_code == 422 and "sudoo-product.yaml" in answer.get_json()["detail"]
+
+
+products_catalog_read = catalog.read

@@ -342,23 +342,56 @@ def _new_id(name: str) -> str:
     return found
 
 
-def create(data: Mapping[str, Any], user: str) -> Document:
-    """A new product from `data` (cleaned()). Raises ProductError (409 beyond PRODUCTS_MAX, or a name in use)."""
-    values = cleaned(data)
+MANIFEST_EXTRAS = ("name_ar", "summary_ar", "long_description", "long_description_ar", "author", "category", "tags",
+                   "licence", "depends", "images", "starter_data", "changelog", "slug")  # fmt: skip
+"""Fields only a manifest gives (products/catalog.fields_of)."""
+
+
+def compose(
+    manifest: Mapping[str, Any] | None, manual: Mapping[str, Any], current: Mapping[str, Any]
+) -> dict[str, Any]:
+    """The product's fields in effect: the manifest's, with those set by hand on top ("manual stays an override")."""
+    from_manifest = {k: v for k, v in (manifest or {}).items() if k in FIELDS or k in MANIFEST_EXTRAS}
+    found = {**{k: v for k, v in current.items() if k not in FIELDS and k not in MANIFEST_EXTRAS}, **from_manifest,
+             **manual}  # fmt: skip
+    found.setdefault("way", settings.products_module_way)
+    found.setdefault("scope", {"stages": [], "branches": []})
+    for key, empty in (("description", ""), ("logo", ""), ("path", ""), ("branches", {})):
+        found.setdefault(key, empty)
+    return found
+
+
+def _manual_of(data: Mapping[str, Any], values: Mapping[str, Any]) -> dict[str, Any]:
+    return {key: values[key] for key in FIELDS if key in data and data[key] is not None}
+
+
+def create(data: Mapping[str, Any], user: str, read: Mapping[str, Any] | None = None) -> Document:
+    """A new product from `data` (cleaned()), or from its repository's manifest (`read`: what catalog.read found;
+    then `data` holds the fields set by hand on top of it). Raises ProductError (409 beyond PRODUCTS_MAX, or a name
+    in use)."""
+    manifest = (read or {}).get("manifest")
+    base = {k: v for k, v in (manifest or {}).items() if k in FIELDS} or None
+    values = cleaned(data, base) if base else cleaned(data)
+    manual = {**_manual_of(data, values), "way": values["way"],
+              "scope": values.get("scope") or {"stages": [], "branches": []}}  # fmt: skip
     with LOCK:
         existing = storage().all(COLLECTION)
         if settings.products_max and len(existing) >= settings.products_max:
             raise ProductError(f"This panel has {settings.products_max} products already (PRODUCTS_MAX).", 409)
-        if any(str(p.get("name", "")).lower() == values["name"].lower() for p in existing.values()):
-            raise ProductError(f"A product named {values['name']} exists already.", 409)
+        name = str(manual.get("name") or values["name"])
+        if any(str(p.get("name", "")).lower() == name.lower() for p in existing.values()):
+            raise ProductError(f"A product named {name} exists already.", 409)
+        slug_wanted = str((manifest or {}).get("slug") or "")
+        if slug_wanted and slug_wanted in existing:
+            raise ProductError(f"A product {slug_wanted} exists already.", 409)
         now = round(time.time())
         product: Document = {
-            "id": _new_id(values["name"]),
-            "description": "",
-            "logo": "",
-            "path": "",
-            "branches": {},
-            **values,
+            "id": slug_wanted or _new_id(name),
+            **compose(manifest, manual, {}),
+            "manual": manual,
+            "manifest": manifest,
+            "checks": dict((read or {}).get("checks") or {}),
+            "read_at": (read or {}).get("read_at"),
             "revision": 1,
             "created_at": now,
             "created_by": user,
@@ -370,8 +403,9 @@ def create(data: Mapping[str, Any], user: str) -> Document:
 
 
 def change(product_id: str, data: Mapping[str, Any], user: str) -> tuple[Document, list[str]]:
-    """Change the fields `data` names (the others stay as they are now, whoever changed them). With "revision": only
-    when the product is still at that revision (409 otherwise). Returns the product and the fields changed."""
+    """Change the fields `data` names (the others stay as they are now, whoever changed them); a field sent as null
+    on a product read from its repository goes back to the manifest's value. With "revision": only when the product
+    is still at that revision (409 otherwise). Returns the product and the fields changed."""
     revision = data.get("revision")
     if revision is not None and (not isinstance(revision, int) or isinstance(revision, bool)):
         raise ProductError("revision: the product's revision the change was made from (a whole number).")
@@ -387,18 +421,29 @@ def change(product_id: str, data: Mapping[str, Any], user: str) -> tuple[Documen
                     "and make your change again.",
                     409,
                 )
-            values = cleaned({k: v for k, v in data.items() if k != "revision"}, found)
-            if values["name"].lower() != str(found["name"]).lower() and any(
-                str(p.get("name", "")).lower() == values["name"].lower()
+            sent = {k: v for k, v in data.items() if k != "revision"}
+            manifest = found.get("manifest")
+            cleared = [k for k, v in sent.items() if v is None and manifest]
+            manual = {k: v for k, v in dict(found.get("manual") or _legacy_manual(found)).items() if k not in cleared}
+            values = cleaned({k: v for k, v in sent.items() if k not in cleared}, found)
+            manual |= _manual_of({k: v for k, v in sent.items() if k not in cleared}, values)
+            if "way" in sent and sent["way"] is not None:
+                manual["way"] = values["way"]
+            after = compose(manifest, manual, found)
+            if after["name"].lower() != str(found["name"]).lower() and any(
+                str(p.get("name", "")).lower() == after["name"].lower()
                 for key, p in storage().all(COLLECTION).items()
                 if key != product_id
             ):
-                raise ProductError(f"A product named {values['name']} exists already.", 409)
-            changed[:] = sorted(key for key in FIELDS if values.get(key) != found.get(key))
+                raise ProductError(f"A product named {after['name']} exists already.", 409)
+            changed[:] = sorted(key for key in FIELDS if after.get(key) != found.get(key)) + sorted(
+                f"{k} (back to the manifest)" for k in cleared
+            )
             if not changed:
                 return found
             return {
-                **values,
+                **after,
+                "manual": manual,
                 "revision": int(found.get("revision") or 0) + 1,
                 "changed_at": round(time.time()),
                 "changed_by": user,
@@ -407,6 +452,65 @@ def change(product_id: str, data: Mapping[str, Any], user: str) -> tuple[Documen
         product = storage().change(COLLECTION, product_id, update)
     assert product is not None
     return product, changed
+
+
+def _legacy_manual(found: Mapping[str, Any]) -> dict[str, Any]:
+    """A product made by hand before manifests: everything it has was set by hand."""
+    return {key: found[key] for key in FIELDS if key in found}
+
+
+def refresh(product_id: str, user: str) -> tuple[Document, list[str]]:
+    """Read the product's repository again (catalog.read: every version branch downloaded and checked), keep what
+    it found, and add the starter data it offers. The download runs without holding the product, and what it found
+    is put in one atomic change: an edit made meanwhile stays. Returns the product and warnings."""
+    from . import catalog
+
+    product = get(product_id)
+    if product is None:
+        raise ProductError("This product does not exist.", 404)
+    found = catalog.read(product, [str(p["id"]) for p in all_products()])
+    with LOCK:
+
+        def update(current: Document | None) -> Document:
+            if current is None:
+                raise ProductError("This product was deleted meanwhile.", 404)
+            manifest = found["manifest"] or current.get("manifest")
+            manual = dict(current.get("manual") or _legacy_manual(current))
+            return {
+                **compose(manifest, manual, current),
+                "manual": manual,
+                "manifest": manifest,
+                "checks": found["checks"],
+                "read_at": found["read_at"],
+                "read_by": user,
+            }
+
+        stored = storage().change(COLLECTION, product_id, update)
+    assert stored is not None
+    warnings = catalog.import_starter_data(stored, user)
+    return stored, warnings
+
+
+def check_of(product: Mapping[str, Any], version: str) -> dict[str, Any] | None:
+    found = (product.get("checks") or {}).get(version)
+    return found if isinstance(found, dict) else None
+
+
+def check_refusal(product: Mapping[str, Any], version: str, stage: str) -> tuple[str | None, str | None]:
+    """(refusal, warning) of adding the product to a branch of `stage` running `version`, by its "Checked" status:
+    a version whose checks failed (or that was never checked) is refused in production while
+    PRODUCTS_CHECKS_BLOCK_PRODUCTION is on, and only warned about elsewhere."""
+    found = check_of(product, version)
+    status = found["status"] if found else "unchecked"
+    if status in ("passed", "warning"):
+        return None, (f"{product['name']} {version}: checked with warnings." if status == "warning" else None)
+    what = "failed its checks" if status == "failed" else "has not been checked (Refresh reads and checks it)"
+    if stage == stages.PRODUCTION and settings.products_checks_block_production:
+        return (
+            f"{product['name']} {version} {what}; it cannot be added to production (PRODUCTS_CHECKS_BLOCK_PRODUCTION).",
+            None,
+        )
+    return None, f"{product['name']} {version} {what}."
 
 
 def remove(product_id: str) -> None:
@@ -465,24 +569,65 @@ def set_branch_products(
 
 
 def resource_fields(product: Mapping[str, Any]) -> dict[str, Any]:
-    """The product as the API shows it (without links)."""
+    """The product as the API shows it (without links): the fields in effect, what the manifest adds, which fields
+    were set by hand ("overrides"), and each version's checks."""
     versions = list(product.get("versions") or [])
+    images = (product.get("manifest") or {}).get("images") or {}
+    base = f"/api/v1/products/{product['id']}/assets"
+    logo = product.get("logo") or (f"{base}/logo" if images.get("logo") else "")
+    checks = {
+        version: {
+            "status": found.get("status", "unchecked"),
+            "branch": found.get("branch") or repository_branch(product, version),
+            "commit": found.get("commit") or "",
+            "at": found.get("at"),
+            "checks": list(found.get("checks") or []),
+        }
+        for version, found in ((v, check_of(product, v) or {}) for v in versions)
+    }
     return {
         "id": product["id"],
         "name": product["name"],
+        "name_ar": product.get("name_ar") or "",
         "description": product.get("description") or "",
-        "logo": product.get("logo") or "",
+        "summary_ar": product.get("summary_ar") or "",
+        "long_description": product.get("long_description") or "",
+        "long_description_ar": product.get("long_description_ar") or "",
+        "author": dict(product.get("author") or {}),
+        "category": product.get("category") or "",
+        "tags": list(product.get("tags") or []),
+        "licence": product.get("licence") or "",
+        "depends": dict(product.get("depends") or {"products": [], "odoo": []}),
+        "starter_data": [f"{product['id']}-{item['id']}"[:40].strip("-") for item in product.get("starter_data") or []],
+        "logo": logo,
+        "banner": f"{base}/banner" if images.get("banner") else "",
+        "screenshots": [f"{base}/screenshot/{i}" for i in range(len(images.get("screenshots") or []))],
         "repository": {"full_name": product["repository"], "url": address(product)},
         "path": product.get("path") or "",
         "modules": list(product.get("modules") or []),
         "versions": versions,
         "branches": {version: repository_branch(product, version) for version in versions},
-        "own_branches": dict(product.get("branches") or {}),
+        "own_branches": dict((product.get("manual") or product).get("branches") or {}),
         "way": product.get("way") or "linked",
         "scope": product.get("scope") or {"stages": [], "branches": []},
+        "from_manifest": bool(product.get("manifest")),
+        "overrides": (
+            sorted(k for k in (product.get("manual") or {}) if k not in ("way", "scope", "repository"))
+            if product.get("manifest")
+            else []
+        ),
+        "checks": checks,
+        "checked": _overall(checks),
+        "read_at": product.get("read_at"),
         "revision": int(product.get("revision") or 0),
         "created_at": product.get("created_at"),
         "created_by": product.get("created_by"),
         "changed_at": product.get("changed_at"),
         "changed_by": product.get("changed_by"),
     }
+
+
+def _overall(checks: Mapping[str, Mapping[str, Any]]) -> str:
+    """One word for every version: failed, unchecked, warning or passed (the worst of them)."""
+    found = {c.get("status", "unchecked") for c in checks.values()}
+    return next((s for s in ("failed", "unchecked", "warning", "passed") if s in found), "unchecked")

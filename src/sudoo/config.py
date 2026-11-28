@@ -1211,6 +1211,11 @@ class Settings(BaseSettings):
         "its own: {version} (19.0) and {major} (19) are replaced. The recommended naming is {version}.",
     )
     products_max: int = Field(200, ge=0, le=10000, description="Products this panel may have; 0: no limit.")
+    products_checks_block_production: bool = Field(
+        True,
+        description="A product version whose checks failed (or that was never checked) cannot be added to a "
+        "production branch; elsewhere the panel only warns.",
+    )
     # starter data (starter_data/): what the database of a new instance starts with
     starter_data_enabled: bool = Field(
         True,

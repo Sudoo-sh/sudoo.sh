@@ -73,6 +73,26 @@ const en = {
       title: "Your tokens",
       body: "Each row is one token, with when it was made and last used. Revoke stops a token working, and asks you first.",
     },
+    "products-new": {
+      title: "Define a product",
+      body: "A product is a set of Odoo modules from one of your repositories. This only opens the form.",
+    },
+    "products-grid": {
+      title: "Your products",
+      body: "Each card is a product, with the Odoo versions it supports and the repository branch of each. Add one to a branch from the branch's settings.",
+    },
+    "starter-list": {
+      title: "Templates",
+      body: "Each template is what a new database can start with. The built-in one is Odoo's own sample data.",
+    },
+    "starter-editor": {
+      title: "Make it here",
+      body: "Choose the language, the company and the records to create, field by field. Nothing is edited in files.",
+    },
+    "starter-check": {
+      title: "Check before use",
+      body: "Check shows the problems and what loading the template does. A template with problems is never used.",
+    },
     "templates-list": {
       title: "Pick an e-mail",
       body: "Each item is an e-mail the panel sends, and who gets it. One you have changed is marked.",
@@ -229,6 +249,26 @@ const ar: typeof en = {
     "tokens-rows": {
       title: "رموزك",
       body: "كل صف رمز واحد، مع وقت إنشائه وآخر استخدام له. الإلغاء يوقف عمل الرمز ويسألك أولًا.",
+    },
+    "products-new": {
+      title: "عرّف منتجًا",
+      body: "المنتج مجموعة من وحدات Odoo من أحد مستودعاتك. هذا يفتح النموذج فقط.",
+    },
+    "products-grid": {
+      title: "منتجاتك",
+      body: "كل بطاقة منتج، مع إصدارات Odoo التي يدعمها وفرع المستودع لكل إصدار. أضفه إلى فرع من إعدادات الفرع.",
+    },
+    "starter-list": {
+      title: "القوالب",
+      body: "كل قالب هو ما يمكن أن تبدأ به قاعدة بيانات جديدة. القالب المدمج هو بيانات Odoo التجريبية.",
+    },
+    "starter-editor": {
+      title: "أنشئه هنا",
+      body: "اختر اللغة والشركة والسجلات التي تُنشأ، حقلًا بحقل. لا يُعدّل أي ملف.",
+    },
+    "starter-check": {
+      title: "افحصه قبل الاستخدام",
+      body: "الفحص يعرض المشكلات وما يفعله تحميل القالب. لا يُستخدم أبدًا قالب فيه مشكلات.",
     },
     "templates-list": {
       title: "اختر رسالة",

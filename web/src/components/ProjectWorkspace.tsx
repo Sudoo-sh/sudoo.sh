@@ -52,6 +52,8 @@ import { BranchCommands } from "@/components/BranchCommands";
 import { BranchHistory } from "@/components/BuildHistory";
 import { BranchSettings } from "@/components/BuildOptions";
 import { BranchResources } from "@/components/ProjectResources";
+import { BranchProducts } from "@/components/BranchProducts";
+import { BranchStarterData } from "@/components/StarterDataRules";
 import {
   BranchCommit,
   CreateDialog,
@@ -676,6 +678,8 @@ function BranchPane({
       )}
       <BranchSettings project={project} branch={branch} editable={can(branch, "projects.manage")} />
       <BranchResources project={project} branch={branch} />
+      <BranchProducts project={project} branch={branch} editable={can(branch, "projects.manage")} />
+      <BranchStarterData project={project} branch={branch} editable={can(branch, "projects.manage")} />
     </div>
   );
   // without an instance the branch's History shows only when it has entries (a branch that ran before)

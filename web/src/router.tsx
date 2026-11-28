@@ -113,6 +113,22 @@ const routes: RouteObject[] = [
             ),
           },
           {
+            path: "/products",
+            lazy: page(
+              () => import("./pages/Products"),
+              (m) => m.ProductsPage,
+              "instances.view",
+            ),
+          },
+          {
+            path: "/starter-data",
+            lazy: page(
+              () => import("./pages/StarterData"),
+              (m) => m.StarterDataPage,
+              "instances.view",
+            ),
+          },
+          {
             path: "/projects/new",
             lazy: page(
               () => import("./pages/Projects"),

@@ -82,6 +82,7 @@ import * as fleet from "./servers";
 import { checkModules, maxModules, odooApps, repositoryModules } from "./modules";
 import { odooLogText, page as logPage } from "./odoo-log";
 import * as support from "./support";
+import { installCatalog } from "./catalog";
 import { endShell, issueTicket, recordingOf, shellOptions, shellSessions } from "./shell";
 import { deleteProfile, profileOf, profilerState, startProfiler, stopProfiler } from "./profiler";
 import {
@@ -4895,6 +4896,9 @@ export function remember() {
 }
 
 export { created, none, ok, route };
+
+// products and starter data (demo/backend/catalog.ts)
+installCatalog({ route, ok, created, none, need, projectOf, needInProject });
 
 export async function answer(method: string, path: string, query: URLSearchParams, body: unknown): Promise<Answer> {
   for (const r of routes) {

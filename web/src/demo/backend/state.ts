@@ -49,6 +49,8 @@ const ALL: Permission[] = [
   "projects.manage",
   "projects.access",
   "teams.manage",
+  "products.manage",
+  "starter_data.manage",
   "instances.restore",
   "instances.upgrade",
   "instances.delete",
@@ -95,6 +97,10 @@ export const PERMISSIONS: Record<Permission, string> = {
   "projects.access":
     "Choose who may see and work in a project and its branches (grants, restricted projects and branches) and lock or unlock branches",
   "teams.manage": "Create, change and delete teams (named groups of accounts that project access is given to)",
+  "products.manage":
+    "Create, change and delete products (sets of Odoo modules from the company's repositories); adding one to a branch needs projects.manage there",
+  "starter_data.manage":
+    "Create, change and delete starter data templates (the data new databases start with); the rules of a project's stages and branches need projects.manage there",
   "instances.restore": "Restore an instance from a backup (replaces its database and files)",
   "instances.upgrade":
     "Upgrade an instance's database to a newer Odoo version: test it on a new staging instance, then upgrade production (with its backup and rollback)",

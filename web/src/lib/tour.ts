@@ -137,6 +137,23 @@ export const INSTANCE_TOUR: TourDef = {
   ],
 };
 
+export const PRODUCTS_TOUR: TourDef = {
+  id: "products-page",
+  steps: [
+    { id: "products-new", target: "products-new", doc: "ADMIN_GUIDE.md#35-products" },
+    { id: "products-grid", target: "products-grid", doc: "USER_MANUAL.md#products-of-a-branch" },
+  ],
+};
+
+export const STARTER_TOUR: TourDef = {
+  id: "starter-data-page",
+  steps: [
+    { id: "starter-list", target: "starter-list", doc: "ADMIN_GUIDE.md#36-starter-data" },
+    { id: "starter-editor", target: "starter-editor", doc: "ADMIN_GUIDE.md#36-starter-data" },
+    { id: "starter-check", target: "starter-check", doc: "USER_MANUAL.md#starter-data" },
+  ],
+};
+
 export const PAGE_TOURS: readonly TourDef[] = [
   PROJECTS_TOUR,
   BACKUPS_TOUR,
@@ -151,6 +168,8 @@ export const PAGE_TOURS: readonly TourDef[] = [
   MAINTENANCE_TOUR,
   NEW_INSTANCE_TOUR,
   INSTANCE_TOUR,
+  PRODUCTS_TOUR,
+  STARTER_TOUR,
 ];
 
 /** Whether a tour may start by itself on its own: a page tour waits until the welcome tour has been seen. */

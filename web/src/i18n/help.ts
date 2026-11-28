@@ -111,6 +111,14 @@ const en = {
       title: "API tokens",
       text: "Keys for other systems to use the panel's API, each with a scope. A token's secrets are shown once, when it is made.",
     },
+    products: {
+      title: "Products",
+      text: "Your company's own sets of Odoo modules, each from one of your repositories, with the branch of each Odoo version. A project's leads add them to branches; the branch's instances are rebuilt after a backup.",
+    },
+    starterData: {
+      title: "Starter data",
+      text: "What a new database starts with: Odoo's sample data, a language, the company and records you choose. Check shows problems and what loading does; a project's leads decide per stage which templates people may pick.",
+    },
     teams: {
       title: "Teams",
       text: "Named groups of accounts. A project's Access tab gives a team a level in the project or one of its branches; a member never gets more than their role allows.",
@@ -252,6 +260,14 @@ const ar: typeof en = {
     tokens: {
       title: "مفاتيح API",
       text: "مفاتيح تتيح لأنظمة أخرى استخدام واجهة اللوحة البرمجية، لكل منها نطاق. تُعرض أسرار المفتاح مرة واحدة عند إنشائه.",
+    },
+    products: {
+      title: "المنتجات",
+      text: "مجموعات وحدات Odoo الخاصة بشركتك، كل منها من أحد مستودعاتك، مع فرع كل إصدار من Odoo. يضيفها قادة المشروع إلى الفروع؛ ويُعاد بناء بيئات الفرع بعد نسخة احتياطية.",
+    },
+    starterData: {
+      title: "البيانات الأولية",
+      text: "ما تبدأ به قاعدة البيانات الجديدة: بيانات Odoo التجريبية ولغة والشركة وسجلات تختارها. الفحص يعرض المشكلات وما يفعله التحميل؛ ويقرر قادة المشروع لكل مرحلة القوالب التي يمكن اختيارها.",
     },
     teams: {
       title: "الفرق",

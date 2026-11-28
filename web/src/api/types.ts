@@ -11,6 +11,8 @@ export type Permission =
   | "projects.manage"
   | "projects.access"
   | "teams.manage"
+  | "products.manage"
+  | "starter_data.manage"
   | "instances.restore"
   | "instances.upgrade"
   | "instances.delete"

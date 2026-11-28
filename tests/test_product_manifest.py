@@ -144,12 +144,35 @@ def test_a_path_leaving_the_branch_is_never_read(tmp_path: Path) -> None:
     assert any(c["id"] == "logo" and c["level"] == "error" for c in checks)
 
 
-def test_undeclared_dependencies_and_unknown_products_only_warn_without_a_panel(tmp_path: Path) -> None:
-    manifest = {**_example(), "depends": {"products": ["arabic-reports"], "odoo": []}}
+def test_dependencies_follow_the_command_line_s_rules(tmp_path: Path) -> None:
+    """Standard Odoo apps of the version need no declaration; a depend in the branch but not in the product's modules,
+    or found nowhere, is an error; one that may come from another product is a warning."""
+    manifest = {**_example(), "depends": {"products": [], "odoo": []}}
     root = _branch(tmp_path / "b", manifest)
+    assert manifest_check.check_branch(root, "19.0", "19.0")["status"] == "passed"  # crm, sale_management: standard
+    folder = root / "addons" / "crm_plus"
+    (folder / "__manifest__.py").write_text("{'version': '19.0.1.0.0', 'depends': ['crm', 'x_custom', 'helper']}\n")
+    (root / "addons" / "helper").mkdir()
+    (root / "addons" / "helper" / "__manifest__.py").write_text("{'version': '19.0.1.0.0'}\n")
+    errors = [
+        c["message"] for c in manifest_check.check_branch(root, "19.0", "19.0")["checks"] if c["level"] == "error"
+    ]
+    assert any("helper, which is in the branch" in m for m in errors) and any(
+        "x_custom, which is neither" in m for m in errors
+    )
+    (root / "sudoo-product.yaml").write_text(yaml.safe_dump({**manifest, "modules": ["crm_plus", "crm_plus_reports",
+                                                              "helper"], "depends": {"products": ["arabic-reports"]}}))  # fmt: skip
     result = manifest_check.check_branch(root, "19.0", "19.0")
-    assert result["status"] == "warning"
-    assert {c["id"] for c in result["checks"] if c["level"] == "warning"} >= {"dependencies", "product_dependencies"}
+    assert result["status"] == "warning" and any("taken to come from arabic-reports" in c["message"]
+                                                 for c in result["checks"])  # fmt: skip
+    assert manifest_check.standard_apps("19.0") and "sale_management" in (manifest_check.standard_apps("19.0") or ())
+    assert manifest_check.standard_apps("9.0") is None
+
+
+def test_a_module_of_another_odoo_version_is_an_error(tmp_path: Path) -> None:
+    root = _branch(tmp_path / "b", _example())
+    checks = manifest_check.check_branch(root, "20.0", "20.0")["checks"]
+    assert any(c["id"] == "module_versions" and c["level"] == "error" for c in checks)
 
 
 def test_the_command_line(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

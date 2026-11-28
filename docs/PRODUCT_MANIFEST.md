@@ -23,7 +23,10 @@ python src/sudoo/products/manifest_check.py path/to/checked-out-branch --branch 
 ```
 
 It prints each check and ends with `PASSED`, `WARNING` or `FAILED` (exit code 1 when failed); `--json` prints the
-result as JSON.
+result as JSON. The standard Odoo Community apps of each version, which a module may depend on without declaring them,
+are listed in `src/sudoo/products/odoo_apps/<version>.txt`: the same lists as the `sudoo product check` command line
+(sudoo-cli), made from the official `odoo:<version>` images by its `scripts/odoo_apps.sh`; copy them from there when
+they are refreshed. A tool that copies the checker takes the schema folder and the `odoo_apps` folder with it.
 
 ## Example
 
@@ -111,8 +114,8 @@ be added to a production branch; on other branches the panel adds it and shows t
 | `versions` | the manifest does not list the version, or maps it to another branch | no version names the branch (command line without `--version`) |
 | `logo`, `banner`, `screenshot n` | the file is missing, larger than 5 MB, of another kind, too small, or an SVG with scripts or outside links | there is no logo or banner, or the logo is not square |
 | `modules` | a module is not in the branch (its folder with `__manifest__.py`, under `path`) | |
-| `module_versions` | | a module's own version does not start with the Odoo version (`19.0.`) |
+| `module_versions` | a module's own version does not start with the Odoo version (`19.0.`) | |
 | `installable` | a module says `installable: False` | |
-| `dependencies` | | a module depends on an app that `depends.odoo` does not list |
+| `dependencies` | a module depends on a module that is in the branch but not in `modules`, or on one found nowhere: neither the product's modules, nor `depends.odoo`, nor a standard Odoo Community app of that version | the module it needs may come from a product of `depends.products`; there is no list of standard apps for the version |
 | `product_dependencies` | another product it needs does not exist on the panel | the command line cannot tell (no panel) |
 | `changelog`, `starter_data` | a file the manifest names is not in the branch | |

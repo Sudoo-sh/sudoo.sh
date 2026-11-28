@@ -476,20 +476,22 @@ const usedBy = (id: string) =>
 
 /** Markdown as the panel shows it, for the demo's few texts: headings, lists and paragraphs, HTML escaped. */
 const markdownHtml = (text: string) =>
-  text
-    .replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!)
-    .split(/\n{2,}/)
-    .map((block) =>
-      block.startsWith("## ")
-        ? `<h2>${block.slice(3)}</h2>`
-        : block.startsWith("- ")
-          ? `<ul>${block
-              .split("\n")
-              .map((line) => `<li>${line.slice(2)}</li>`)
-              .join("")}</ul>`
-          : `<p>${block}</p>`,
-    )
-    .join("\n");
+  !text.trim()
+    ? ""
+    : text
+        .replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!)
+        .split(/\n{2,}/)
+        .map((block) =>
+          block.startsWith("## ")
+            ? `<h2>${block.slice(3)}</h2>`
+            : block.startsWith("- ")
+              ? `<ul>${block
+                  .split("\n")
+                  .map((line) => `<li>${line.slice(2)}</li>`)
+                  .join("")}</ul>`
+              : `<p>${block}</p>`,
+        )
+        .join("\n");
 
 export function productResource(product: DemoProduct, detail = false): Product {
   return {

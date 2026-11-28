@@ -27,6 +27,7 @@ export function BranchProducts({
 }) {
   const t = useT(words).branch;
   const p = useT(words).products;
+  const st = useT(words).status;
   const toast = useToast();
   const client = useQueryClient();
   const [confirm, askDialog] = useConfirm();
@@ -100,8 +101,9 @@ export function BranchProducts({
                 {data.products.map((product) => (
                   <li key={product.id} className="row">
                     <div className="spacer stack-xs" style={{ minWidth: 0 }}>
-                      <span className="small">
+                      <span className="small row-wrap">
                         <bdi>{product.name}</bdi>
+                        {product.status === "archived" && <Tag>{st.lifecycle.archived}</Tag>}
                       </span>
                       <span className="xsmall faint row-wrap">
                         <span className="mono">{t.branchOf(product.repository_branch)}</span>

@@ -2,8 +2,10 @@
 dependencies. A "Checked" status comes from here, on the panel (products/catalog.py) and in the product checker's
 command line alike.
 
-This module stands alone on purpose: the Python standard library, PyYAML, and the JSON Schema next to it
-(schema/sudoo-product.schema.json), nothing of the panel. A tool can copy the two files, or run this one directly:
+This module stands alone on purpose: the Python standard library, PyYAML, the JSON Schema next to it
+(schema/sudoo-product.schema.json) and the lists of standard Odoo apps (odoo_apps/<version>.txt, copied from the
+sudoo-cli command line, which makes them from the official odoo:<version> images), nothing of the panel. A tool can
+copy them, or run this one directly:
 
     python manifest_check.py <folder of a checked-out version branch> [--branch 19.0] [--version 19.0] [--json]
 
@@ -298,24 +300,15 @@ def check_branch(
         wrong = [m for m, data in found.items() if data.get("version") and not str(data["version"]).startswith(
             f"{version}.")]  # fmt: skip
         if wrong:
-            checks.append(_check("module_versions", "warning", f"Modules whose version is not {version}.x: "
+            checks.append(_check("module_versions", "error", f"Modules whose version is not {version}.x: "
                                  f"{', '.join(sorted(wrong))}."))  # fmt: skip
     uninstallable = [m for m, data in found.items() if data.get("installable") is False]
     if uninstallable:
         checks.append(_check("installable", "error", f"Modules marked not installable: {', '.join(uninstallable)}."))
 
     depends = manifest.get("depends") or {}
-    odoo_apps = set(depends.get("odoo") or [])
-    undeclared = sorted(
-        {d for data in found.values() for d in data.get("depends") or [] if isinstance(d, str)}
-        - set(manifest["modules"])
-        - odoo_apps
-        - {"base", "web", "mail", "base_setup", "web_editor", "bus", "portal", "uom", "product", "resource"}
-    )
-    if undeclared:
-        checks.append(_check("dependencies", "warning", "Modules depend on apps the manifest does not list under "
-                             f"depends.odoo: {', '.join(undeclared[:10])}."))  # fmt: skip
     others = list(depends.get("products") or [])
+    dependency_problems = _dependencies(folder, manifest, found, version, others, checks)
     if others:
         if known_products is None:
             checks.append(_check("product_dependencies", "warning", f"Needs the products {', '.join(others)}; "
@@ -329,8 +322,8 @@ def check_branch(
                 if unknown
                 else _check("product_dependencies", "ok", f"Needs the products {', '.join(others)}: all known.")
             )
-    if not undeclared and not others:
-        checks.append(_check("dependencies", "ok", "Every dependency is declared."))
+    if not dependency_problems:
+        checks.append(_check("dependencies", "ok", "Every dependency can be found."))
 
     for what, path in [("changelog", manifest.get("changelog"))] + [
         (f"starter data {item['id']}", item["path"]) for item in manifest.get("starter_data") or []
@@ -342,6 +335,54 @@ def check_branch(
             checks.append(_check(what.split()[0] if what == "changelog" else "starter_data", "error",
                                  f"The {what} file {path} is not in the branch."))  # fmt: skip
     return _result(checks, manifest)
+
+
+def standard_apps(version: str) -> frozenset[str] | None:
+    """The standard Odoo Community apps of `version` (odoo_apps/<version>.txt, the same lists as the product
+    checker's command line, made from the official odoo:<version> images), or None when there is no list."""
+    file = SCHEMA_PATH.parent.parent / "odoo_apps" / f"{version}.txt"
+    if not version or not file.is_file():
+        return None
+    return frozenset(
+        line.strip() for line in file.read_text().splitlines() if line.strip() and not line.startswith("#")
+    )
+
+
+def _dependencies(
+    folder: Path | None, manifest: dict[str, Any], found: dict[str, dict[str, Any]], version: str, others: list[str],
+    checks: list[Check],
+) -> int:  # fmt: skip
+    """Every module's depends must be one of the product's modules, a declared Odoo app (depends.odoo) or a standard
+    Odoo Community app of the version; a depend in the branch but not in the product's modules is an error; one found
+    nowhere is an error, or a warning when the product needs other products (it may come from them). Returns the
+    number of problems found (the rules of the command line's `sudoo product check`)."""
+    apps = standard_apps(version)
+    listed = set(manifest["modules"])
+    declared = set((manifest.get("depends") or {}).get("odoo") or [])
+    problems = 0
+    unchecked: set[str] = set()
+    for module, data in sorted(found.items()):
+        for dep in data.get("depends") or []:
+            if not isinstance(dep, str) or dep in listed or dep in declared or (apps is not None and dep in apps):
+                continue
+            if folder is not None and module_manifest(folder / dep) is not None:
+                checks.append(_check("dependencies", "error", f"{module} depends on {dep}, which is in the branch "
+                                     "but not in the product's modules."))  # fmt: skip
+            elif apps is None:
+                unchecked.add(dep)
+                continue
+            elif others:
+                checks.append(_check("dependencies", "warning", f"{module} depends on {dep}, which is not a standard "
+                                     f"Odoo {version} app; it is taken to come from {', '.join(others)}."))  # fmt: skip
+            else:
+                checks.append(_check("dependencies", "error", f"{module} depends on {dep}, which is neither a "
+                                     f"standard Odoo {version} Community app nor one of the product's modules."))  # fmt: skip
+            problems += 1
+    if unchecked:
+        problems += 1
+        checks.append(_check("dependencies", "warning", f"No list of standard apps for Odoo {version or '(no version)'}"
+                             f"; not checked: {', '.join(sorted(unchecked))}."))  # fmt: skip
+    return problems
 
 
 def _result(checks: list[Check], manifest: dict[str, Any] | None) -> dict[str, Any]:

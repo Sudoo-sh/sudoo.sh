@@ -15,9 +15,21 @@ const SHOWN = 60;
 function useList(options: Choice[], query: string, exclude: string[] = []) {
   return useMemo(() => {
     const q = query.trim().toLowerCase();
+    // the code typed in full first, then names that start with what was typed, then the rest that has it
+    const rank = (o: Choice) =>
+      o.value.toLowerCase() === q
+        ? 0
+        : o.label.toLowerCase().startsWith(q)
+          ? 1
+          : o.value.toLowerCase().startsWith(q)
+            ? 2
+            : 3;
     return options
       .filter((o) => !exclude.includes(o.value))
       .filter((o) => !q || o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q))
+      .map((o, index) => ({ o, index, rank: q ? rank(o) : 0 }))
+      .sort((a, b) => a.rank - b.rank || a.index - b.index)
+      .map(({ o }) => o)
       .slice(0, SHOWN);
   }, [options, query, exclude]);
 }

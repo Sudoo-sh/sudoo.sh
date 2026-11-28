@@ -50,6 +50,7 @@ const NOT_COUNTRIES = /^(AA|ZZ|Q[M-Z]|X[A-JL-Z]|EU|EZ|UN)$/;
 export function countries(locale: string): Choice[] {
   const found = names(locale, "region");
   const out: Choice[] = [];
+  const seen = new Set<string>();
   for (let a = 65; a <= 90; a++)
     for (let b = 65; b <= 90; b++) {
       const code = String.fromCharCode(a, b);
@@ -60,7 +61,11 @@ export function countries(locale: string): Choice[] {
       } catch {
         name = undefined;
       }
-      if (name && name !== code) out.push({ value: code, label: `${name} (${code})` });
+      // a former code (ZR for CD) has the same name as today's: the first, current one is kept
+      if (name && name !== code && !seen.has(name)) {
+        seen.add(name);
+        out.push({ value: code, label: `${name} (${code})` });
+      }
     }
   return out.sort((a, b) => a.label.localeCompare(b.label, locale));
 }

@@ -201,6 +201,7 @@ export function seedSales() {
   };
   const booked = (at: number, who: string) => ({
     assignee: who,
+    assignees: [who],
     assignee_name: nameOf(who),
     start: iso(at),
     end: iso(at + HOUR),
@@ -216,7 +217,7 @@ export function seedSales() {
       source: "api",
       language: "ar",
     }),
-    request("Lena Weber", "Weber Logistics", "Warehouse Plus", "scheduled", booked(nextDay(2, 7), "karim")),
+    request("Lena Weber", "Weber Logistics", "Warehouse Plus", "scheduled", booked(nextDay(1, 7), "karim")),
     request("Rami Saad", "Saad Hotels", "Hotel Front Desk", "scheduled", booked(nextDay(3, 9), ME)),
     request("Noor Haddad", "Haddad Trading", "Retail Starter", "done", {
       ...booked(nextDay(-4, 8), ME),

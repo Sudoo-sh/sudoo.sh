@@ -245,3 +245,19 @@ def test_the_list_shows_each_projects_last_deploy_of_the_branches_the_caller_see
         builds.forget_project(made["id"])
     nothing = client.get("/api/v1/projects", headers=headers).get_json()["data"]
     assert next(p for p in nothing if p["id"] == made["id"])["last_deploy"] is None
+
+
+def test_a_store_workspace_gets_a_free_name_and_shows_its_customer(admin: Client) -> None:
+    client, headers = admin
+    tag = str(uuid.uuid4().int)[:6]
+    _create(f"Gaza Sweets {tag}")
+    made, new = projects.create_workspace(
+        workspace_id=str(uuid.uuid4()), name=f"gaza  sweets {tag}", product="retail-pos",
+        repository="Acme/retail-pos", branch="19.0", odoo_version="19.0", user="api:store",
+        customer_name="Gaza Sweets Co",
+    )  # fmt: skip
+    assert new and made["name"] == f"gaza sweets {tag} 2"
+    listed = client.get("/api/v1/projects", headers=headers).get_json()["data"]
+    shown = next(p for p in listed if p["id"] == made["id"])
+    assert shown["workspace"] == {"customer": "Gaza Sweets Co", "product": "retail-pos"}
+    assert next(p for p in listed if p["name"] == f"Gaza Sweets {tag}")["workspace"] is None

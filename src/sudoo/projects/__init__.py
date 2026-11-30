@@ -475,6 +475,7 @@ def create_workspace(
     odoo_version: str,
     user: str,
     bound_token: str = "",
+    customer_name: str = "",
 ) -> tuple[Document, bool]:
     """(the project, True) made now for the hub's Workspace `workspace_id`; (the one made earlier, False) when it has
     one: the same Workspace never gets a second project, whatever its name or how often its first order is sent."""
@@ -483,13 +484,16 @@ def create_workspace(
         found = by_workspace(wanted)
         if found is not None:
             return found, False
-        shown = name.strip() or "workspace"
+        # the store names it; a name another project has gets a number (names are unique: claim_name)
+        base = clean_name(name) or "workspace"
+        shown = next(n for n in [base, *(f"{base} {k}" for k in range(2, 1000))] if name_owner(n) is None)
         now = round(time.time())
         project: Document = {
             "id": _new_id(shown),
             "name": shown,
             "kind": WORKSPACE,
             "workspace_id": wanted,
+            "customer_name": clean_name(customer_name),  # the customer company, as the project lists show it
             "code_source": {"product": product, "repository": repository},
             "repository": repository,
             "repository_id": "",

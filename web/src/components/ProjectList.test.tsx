@@ -1,25 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import type { Instance, Project } from "@/api/types";
+import type { Project } from "@/api/types";
 
 vi.mock("@/i18n", async () => {
   const projects = (await import("@/i18n/projects")).default;
   return { useT: () => projects.en, words: () => projects.en };
 });
 vi.mock("@/lib/format", () => ({ ago: () => "2 hours ago", fullDateTime: () => "" }));
-vi.mock("@/components/Session", () => ({ useCan: () => () => true }));
-vi.mock("@/api/sales", () => ({
-  useSales: () => ({ data: { me: { layers: [], specialist: false } } }),
-  useOrders: () => ({
-    data: {
-      orders: [
-        { project: "store-one", created_by: "api:store", status: "installed", customer_name: "Nour Trading" },
-        { project: "daet-kall", created_by: "omar", status: "pending", customer_name: "Panel order" },
-      ],
-    },
-  }),
-}));
 
 import { ProjectCard, searchRows, sortRows, type ProjectRow } from "./ProjectList";
 
@@ -131,5 +119,3 @@ describe("a project's card", () => {
     expect(html).toMatch(/class="pl-name truncate"/);
   });
 });
-
-export type { Instance };

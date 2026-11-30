@@ -243,7 +243,8 @@ def _workspace_target(
         raise OrderError("This Workspace has no project here: the first order sets create_project to true.", 400)
     name = _text(data, "project_name", 120) or _text(data, "customer_name", 120) or "workspace"
     spec = {"workspace_id": workspace_id, "name": name, "product": product_id, "repository": repository,
-            "branch": products.repository_branch(product, version), "odoo_version": version}  # fmt: skip
+            "branch": products.repository_branch(product, version), "odoo_version": version,
+            "customer_name": _text(data, "customer_name", 120)}  # fmt: skip
     return None, spec, version
 
 

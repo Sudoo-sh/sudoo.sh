@@ -7,9 +7,7 @@
 import { GitBranch, GitCommitHorizontal } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router";
-import { useOrders, useSales } from "@/api/sales";
 import type { Instance, InstanceStatus, Project } from "@/api/types";
-import { useCan } from "@/components/Session";
 import { Skeleton } from "@/components/app/basics";
 import { useT } from "@/i18n";
 import words from "@/i18n/projects";
@@ -65,10 +63,8 @@ export interface ProjectRow {
 const RANK: Record<Stage3, number> = { production: 0, staging: 1, development: 2 };
 type Stage3 = "production" | "staging" | "development";
 
-/** The rows of `projects`, with what their instances say (and, for those who may see the orders, which ones the
- *  store made for a customer's Workspace). */
+/** The rows of `projects`, with what their instances say. */
 export function useProjectRows(projects: Project[] | undefined, instances: Map<string, Instance>): ProjectRow[] {
-  const workspaces = useWorkspaces();
   return useMemo(
     () =>
       (projects ?? []).map((project) => {
@@ -96,29 +92,13 @@ export function useProjectRows(projects: Project[] | undefined, instances: Map<s
           paused: members.filter((i) => ASLEEP.includes(i.status)).length,
           branches,
           addresses,
-          workspace: workspaces.get(project.id) ?? null,
+          workspace: project.workspace ? (project.workspace.customer ?? project.workspace.product ?? "") : null,
           deployedAt: project.last_deploy?.at ?? null,
           expired: !!instance?.expired_at,
         };
       }),
-    [projects, instances, workspaces],
+    [projects, instances],
   );
-}
-
-/** {project id: customer} of the projects the store made for a customer's Workspace (its orders come from the
- *  store's API); empty for those who may not see the orders. */
-function useWorkspaces(): Map<string, string> {
-  const can = useCan();
-  const { data: sales } = useSales();
-  const sees = !!sales && (can("orders.manage") || sales.me.layers.length > 0);
-  const { data } = useOrders(sees);
-  return useMemo(() => {
-    const found = new Map<string, string>();
-    for (const order of data?.orders ?? [])
-      if (order.project && order.created_by.startsWith("api:store") && order.status !== "cancelled")
-        found.set(order.project, order.customer_name);
-    return found;
-  }, [data]);
 }
 
 /** What a search looks through: the name, repository, branches, addresses, company and Odoo version. */

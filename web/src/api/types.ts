@@ -649,6 +649,8 @@ export interface Project {
   instances: { total: number; by_status: Partial<Record<InstanceStatus, number>>; names: string[] };
   /** instances with a failed update, changes made by hand or a branch deleted on GitHub */
   attention: string[];
+  /** a Workspace's project of the store: its customer company and Product (no repository of its own); else null */
+  workspace?: { customer: string | null; product: string | null } | null;
   /** the newest build of a branch the caller sees, or null (none yet) */
   last_deploy?: {
     branch: string;

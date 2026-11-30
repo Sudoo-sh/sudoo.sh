@@ -268,6 +268,15 @@ def project_resource(
         "branches": {"total": len(known), **by_stage},
         "instances": {"total": len(names), "by_status": _status(names), "names": names},
         "attention": _attention(names),
+        # a Workspace's project of the store: its customer company and Product instead of a repository of its own
+        "workspace": (
+            {
+                "customer": project.get("customer_name") or None,
+                "product": (project.get("code_source") or {}).get("product") or None,
+            }
+            if projects.is_workspace(project)
+            else None
+        ),
         "last_deploy": _last_deploy(
             (latest if latest is not None else builds.latest_builds(project["id"])).get(project["id"]) or {}, hidden
         ),

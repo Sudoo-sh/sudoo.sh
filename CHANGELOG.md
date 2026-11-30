@@ -25,9 +25,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - **Additional servers per plan**: the plan's licence may state `max_additional_servers` (the main server is never counted). The plan page shows "Additional servers: 3 of 5". A server joining over the allowance is refused with 402 and the add-on or upgrade offer (`POST /api/v1/servers`); servers already joined keep working and nothing is switched off. A hub that states no allowance refuses nothing. The joined-server check is in the core; the servers package must call the same function on its own join path (not shown in this repository).
-
-### Added
-
 - **Products**: sets of Odoo modules from your company's own repositories, defined by hand, shown like an app store
   (the **Products** page: search, filters by category, Odoo version, status, sales and project, and where each is
   installed) with a page per product (banner, description, screenshots, modules, versions, dependencies, changelog,

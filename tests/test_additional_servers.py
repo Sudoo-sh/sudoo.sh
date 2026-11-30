@@ -87,3 +87,22 @@ def test_the_join_route_answers_402_over_the_allowance_and_other_calls_pass(
     _plan(monkeypatch, 4, max_additional_servers=5)
     allowed = client.post("/api/v1/servers", json={}, headers=headers)
     assert "additional server" not in str(allowed.get_json().get("detail", ""))  # under the allowance: not this check
+
+
+def test_the_usage_report_carries_additional_servers_only_once_the_hub_states_an_allowance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _plan(monkeypatch, 2, max_additional_servers=5)
+    assert entitlements.usage_report()["additional_servers"] == 2
+    _plan(monkeypatch, 2)  # an older hub: no claim, so the hub (which rejects unknown fields) is not sent the field
+    assert "additional_servers" not in entitlements.usage_report()
+
+
+def test_joined_servers_over_a_lowered_allowance_keep_working_and_new_joins_are_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _plan(monkeypatch, 3, max_additional_servers=1)  # downgraded: three joined, one allowed
+    assert entitlements.additional_servers() == 3  # nothing is removed or switched off
+    assert entitlements.server_join_refusal() is not None  # no new join until the count is under the allowance
+    _plan(monkeypatch, 1, max_additional_servers=1)
+    assert entitlements.server_join_refusal() is not None  # at the allowance: still no new join

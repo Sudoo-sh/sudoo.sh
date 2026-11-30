@@ -10,7 +10,8 @@ The formula (the supervisor's settled values; the readings marked "reading" are 
               of 1 GB and 10% as its reserve, not their sum, so the settled sum is the stricter of the two and the
               suggestion never asks for more than the apply check allows. Whether to follow the check's rule
               instead is for the supervisor to say.)
-  workers   = min(2 x cores, floor(room / hard limit per worker)), at least 1 when the room allows one
+  workers   = min(2 x cores, floor(room / hard limit per worker) - cron threads): the cron threads count like workers
+              (the supervisor's answer of 2026-11-30), at least 1 worker when the room allows a worker and one cron
   per worker: soft 2 GB, hard 2.5 GB; a smaller room scales the hard limit down to the room and the soft limit to
               0.8 of it (2048/2560), never below soft 640 MB and hard 768 MB; below that hard limit: no suggestion
   cron      = 1 thread, 2 with 4 or more workers
@@ -18,7 +19,8 @@ The formula (the supervisor's settled values; the readings marked "reading" are 
   stage     = the same for every stage: the suggestion bounds real memory, so no reduced weight is applied to it
               (the others' reservations still count at their current weights)
 No suggestion when the measurement is missing, in the future, or older than 15 minutes.
-Not modelled by the apply-time check: it counts container limits, not workers x hard limit."""
+The apply-time check counts the same way when the Odoo container has workers and no memory limit:
+(workers + cron threads) x hard limit plus the base memory, or the reservation if that is more."""
 
 from __future__ import annotations
 
@@ -64,15 +66,19 @@ def suggest(
     if age > MAX_AGE_SECONDS:
         return {"suggestion": None, "reason": "measurement_too_old", "inputs": inputs}
     room_mb = room // MB
-    hard = min(HARD_MB, room_mb)
+    hard = min(HARD_MB, room_mb // 2)  # room for at least one worker and one cron thread
     if hard < MIN_HARD_MB:
         return {"suggestion": None, "reason": "room_too_small", "inputs": inputs}
     soft = SOFT_MB if hard == HARD_MB else max(MIN_SOFT_MB, hard * SOFT_MB // HARD_MB)
-    workers = max(1, min(2 * max(1, cores), room_mb // hard))
+    slots = room_mb // hard  # at least 2
+    workers = max(1, min(2 * max(1, cores), slots - 1))
+    while workers > 1 and workers + (2 if workers >= 4 else 1) > slots:
+        workers -= 1
+    cron = 2 if workers >= 4 else 1
     return {
         "suggestion": {
             "odoo_workers": workers,
-            "odoo_cron_threads": 2 if workers >= 4 else 1,
+            "odoo_cron_threads": cron,
             "odoo_limit_memory_soft_mb": soft,
             "odoo_limit_memory_hard_mb": hard,
             "odoo_limit_time_cpu": TIME_CPU,

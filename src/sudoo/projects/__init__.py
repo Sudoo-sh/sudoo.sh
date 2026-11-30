@@ -19,6 +19,18 @@ A project is a document in the storage (collection "projects", key: the project'
                         from it is new, one that disappears was deleted
     access              who may work in it: {"mode": "panel_roles"} today (projects/access.py)
 
+A Workspace's project (kind "workspace", made for the hub's store): the customer's own Workspace, bound to the hub's
+immutable `workspace_id` (a UUID, unique here; never a name). Its code source is a Product's repository
+(`code_source`: {"product", "repository"}): `repository` is where its instances clone from and is not that
+repository's project, so `repository_id` is empty and by_repository never finds it (many Workspaces of one Product
+stay apart). It has one production branch, made from the Product version of its first order. The code source, the
+kind, the `workspace_id`, `bound_to` and `bound_token` never change (change() refuses it; a direct storage write is not covered).
+`bound_token` is the id of the API token that made it (`bound_to` its name, to read): only that token orders into
+it; a new token with a revoked one's name is another connection and is refused (nothing here re-binds a Workspace to
+a new token: that is not decided). The order's `customer` is ignored for a Workspace: no client account is made or linked from an order (the seller's staff
+add clients). Only the functions marked repo_guard.github_only and commit_status posting refuse or skip it; other
+GitHub-touching code is not all proven unreachable.
+
 An instance belongs to a project through PROJECT=<id> in its .env (written once, when it is created or adopted, so
 nothing restarts). An instance of plain Odoo has no repository and stays outside every project ("standalone").
 
@@ -44,6 +56,11 @@ from sudoo.storage import Document, storage
 COLLECTION = "projects"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 ORIGINS = ("linked", "created", "adopted")
+WORKSPACE = "workspace"
+FIXED_WORKSPACE_FIELDS = (
+    "kind", "workspace_id", "code_source", "repository", "repository_id", "bound_to", "bound_token",
+    "odoo_version", "edition",
+)  # fmt: skip
 LOCK = SharedLock(
     "projects"
 )  # every worker process; reading and changing a project's branches and instances happen together
@@ -102,11 +119,28 @@ def by_repository(repository: str) -> Document | None:
     return next((p for p in storage().all(COLLECTION).values() if p.get("repository_id") == wanted), None)
 
 
+def is_workspace(project: Mapping[str, Any]) -> bool:
+    """A Workspace's project of the store (kind "workspace"): no GitHub operation belongs to it."""
+    return project.get("kind") == WORKSPACE
+
+
+def by_workspace(workspace_id: str) -> Document | None:
+    """The project of the hub's Workspace `workspace_id` (its immutable id), or None. Never matched by name."""
+    wanted = str(workspace_id).lower()
+    return next((p for p in storage().all(COLLECTION).values() if p.get("workspace_id") == wanted), None)
+
+
 def project_of(name: str) -> str | None:
     """The id of the project instance `name` belongs to, or None (standalone)."""
     from sudoo.premium import servers  # every server's instances
 
     return servers.env(name).get("PROJECT") or None
+
+
+def of_workspace_instance(name: str) -> bool:
+    """True when instance `name` belongs to a Workspace's project."""
+    found = get(project_of(name) or "")
+    return found is not None and is_workspace(found)
 
 
 def index() -> dict[str, list[str]]:
@@ -366,6 +400,78 @@ def create(*, repository: str, odoo_version: str, edition: str, origin: str, use
         return project
 
 
+def create_workspace(
+    *,
+    workspace_id: str,
+    name: str,
+    product: str,
+    repository: str,
+    branch: str,
+    odoo_version: str,
+    user: str,
+    bound_token: str = "",
+) -> tuple[Document, bool]:
+    """(the project, True) made now for the hub's Workspace `workspace_id`; (the one made earlier, False) when it has
+    one: the same Workspace never gets a second project, whatever its name or how often its first order is sent."""
+    wanted = str(workspace_id).lower()
+    with LOCK:
+        found = by_workspace(wanted)
+        if found is not None:
+            return found, False
+        shown = name.strip() or "workspace"
+        now = round(time.time())
+        project: Document = {
+            "id": _new_id(shown),
+            "name": shown,
+            "kind": WORKSPACE,
+            "workspace_id": wanted,
+            "code_source": {"product": product, "repository": repository},
+            "repository": repository,
+            "repository_id": "",
+            "odoo_version": odoo_version,
+            "edition": "community",
+            "origin": "linked",
+            "created_at": now,
+            "created_by": user,
+            "bound_token": bound_token,  # the id of that token: what orders are checked against
+            "bound_to": user,  # the authenticated caller (the store's token) that made it: only it may order into it
+            "options": {},
+            "branches": {branch: {"stage": "production", "changed_at": now, "changed_by": user, "auto_created": False}},
+            "seen": None,
+            "access": {
+                "mode": "panel_roles",
+                "model": settings.project_access_model,
+                "github_read_role": settings.github_read_role,
+            },
+        }
+        storage().put(COLLECTION, project["id"], project)
+        return project, True
+
+
+def rebind_workspaces(old_token: str, new_token: str, new_name: str, only: str | None = None) -> list[str]:
+    """Staff action: move the Workspaces bound to API token `old_token` (only `only`, or all of them) to `new_token`;
+    the bound id and its name label change together. Returns the ids moved. This is the one writer of the two fields:
+    change() still refuses them. Orders keep the token they were made by (see sales/orders.py)."""
+    if not old_token or not new_token or old_token == new_token:
+        raise ProjectError("Choose a different token to move the Workspace to.", 400)
+    moved: list[str] = []
+    with LOCK:
+        for found in all_projects():
+            if not is_workspace(found) or str(found.get("bound_token") or "") != old_token:
+                continue
+            if only is not None and found["id"] != only:
+                continue
+
+            def apply(current: Document | None) -> Document | None:
+                if current is None or str(current.get("bound_token") or "") != old_token:
+                    return current
+                return {**current, "bound_token": new_token, "bound_to": new_name}
+
+            storage().change(COLLECTION, found["id"], apply)
+            moved.append(str(found["id"]))
+    return moved
+
+
 def change(project_id: str, fn: Callable[[Document], Document | None]) -> Document | None:
     """Atomically change a project: fn gets the stored document and returns the new one (None deletes it)."""
     with LOCK:
@@ -373,7 +479,12 @@ def change(project_id: str, fn: Callable[[Document], Document | None]) -> Docume
         def apply(found: Document | None) -> Document | None:
             if found is None:
                 raise ProjectError("This project does not exist.", 404)
-            return fn(dict(found))
+            before = copy.deepcopy(found)
+            changed = fn(dict(found))
+            fixed = changed is not None and is_workspace(before)
+            if fixed and any(changed.get(key) != before.get(key) for key in FIXED_WORKSPACE_FIELDS):  # type: ignore[union-attr]
+                raise ProjectError("A Workspace's code source and identity cannot be changed.", 409)
+            return changed
 
         return storage().change(COLLECTION, project_id, apply)
 

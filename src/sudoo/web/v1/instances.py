@@ -1025,6 +1025,11 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
     if action == "connect-repository":
         if has_repository(name):
             abort(409, f"{name} has a GitHub repository already. Switch branch changes its code.")
+        if projects.of_workspace_instance(name):
+            abort(
+                409,
+                f"{name} belongs to a Workspace, whose code comes from its Product: no repository can be connected.",
+            )
         repo = check.repo_address(check.text(data, "repo"))
         branch = check.branch(check.text(data, "branch", default="main"))
         joined = projects.by_repository(github.repo_name(repo) or "")

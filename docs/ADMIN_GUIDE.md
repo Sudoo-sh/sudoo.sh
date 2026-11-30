@@ -218,7 +218,7 @@ or for one instance got no computed limit (a layer-name mismatch in the code); t
 instance again gives its Odoo container a memory cap and a core limit.
 
 **The reservation check.** Every instance counts on the server with, for each container, its memory limit, else
-its stage's memory reservation; an Odoo container with workers and no memory limit counts at least `RESOURCES_BASE_MEMORY_MB` + workers × the hard memory limit per worker (Odoo's 2560 MB when unset); staging and development count `CAPACITY_OVERCOMMIT` of it (half by default, they
+its stage's memory reservation; an Odoo container with workers and no memory limit counts at least `RESOURCES_BASE_MEMORY_MB` + (workers + cron threads) × the hard memory limit per worker (Odoo's 2560 MB when unset); staging and development count `CAPACITY_OVERCOMMIT` of it (half by default, they
 pause when unused), production fully. A change of resources that raises this total above the memory the server can
 spare for instances (see Capacity above) is refused with the figures; lowering is always allowed. The project's
 **Resources** section shows the line "This server: 9.1 GB of 14 GB reserved after this change" while you type.

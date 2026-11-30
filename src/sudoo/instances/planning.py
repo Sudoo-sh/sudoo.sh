@@ -25,6 +25,12 @@ BY_RULE: Any = object()
 """build(): nobody picked starter data; the rule of the branch's stage decides."""
 
 
+def projects_is_workspace(project: Mapping[str, Any]) -> bool:
+    from sudoo import projects
+
+    return projects.is_workspace(project)
+
+
 def build(
     *,
     repo: str,
@@ -67,6 +73,7 @@ def build(
         from sudoo import projects
 
         found_project = projects.get(project)
+    workspace = bool(found_project and not repo and branch and projects_is_workspace(found_project))
     empty = not from_backup and not from_production
     if starter_data is BY_RULE and empty:
         try:  # nobody picked: the rule's template, if it names one
@@ -91,7 +98,10 @@ def build(
         "delete_after_days": int(switches["delete_after_days"]),
         **{key: bool(switches[key]) for key in ("auto_update", "auto_upgrade", "auto_pause")},
         "stage": stage,
-        **({} if repo else {"branch": "", "auto_update": False, "auto_upgrade": False}),  # plain Odoo: no code
+        # plain Odoo: no code. A Workspace's instance is plain too, but follows its project's branch and gets the code of
+        # its Product (the order install's way: products/apply.py), never a repository of its own
+        **({} if repo else {"auto_update": False, "auto_upgrade": False, **({} if workspace else {"branch": ""})}),
+        "workspace": workspace,
         "ports": store.reserve_ports(exposure.provider().instance_ports()),
         "created_by": user,
         "from_backup": from_backup,
@@ -100,6 +110,11 @@ def build(
         "starter_data": starter_data,
         # the branch's products (products/apply.py); an agent of an older version on another server leaves them out
         "products": products.for_branch(found_project, branch, version) if found_project and repo and branch else [],
+        # a Workspace's Product: its code is added after the instance exists, the order install's way
+        # (sales/install.product_code), never through the creation job's product step
+        "workspace_product": (
+            str((found_project or {}).get("code_source", {}).get("product") or "") if workspace else ""
+        ),
     }
 
 

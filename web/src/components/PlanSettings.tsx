@@ -40,6 +40,13 @@ export function PlanNotices({ plan }: { plan: PlanStatus }) {
         </Callout>
       )}
       {plan.source === "expired" && <Callout tone="warning">{t.expiredBanner}</Callout>}
+      {plan.entitlements.additional_servers_known &&
+        plan.entitlements.max_additional_servers != null &&
+        (plan.usage.additional_servers ?? 0) > plan.entitlements.max_additional_servers && (
+          <Callout tone="warning">
+            {t.additionalServersOver(plan.usage.additional_servers ?? 0, plan.entitlements.max_additional_servers)}
+          </Callout>
+        )}
       {plan.over_limit.length > 0 && (
         <Callout tone="warning">
           {t.overLimit}{" "}

@@ -86,13 +86,22 @@ def odoo_version(name: str) -> str:
     return str(store.read_env(name).get("ODOO_VERSION") or "")
 
 
+def _runs_from_product(order: Mapping[str, Any]) -> bool:
+    """A Workspace's project (store) runs from the Product's own repository: its branch already is the Product's
+    code, so nothing is added to it."""
+    from sudoo import projects
+
+    project = projects.get(str(order.get("project") or ""))
+    return project is not None and projects.is_workspace(project)
+
+
 def add_product(order: Mapping[str, Any], by: str) -> None:
     """The order's Product on its branch (recorded in the project, like adding it on the branch's Products tab), so
     every instance of the branch and every new one gets it."""
     from sudoo import products
 
     product_id = str(order.get("product") or "")
-    if not product_id or products.get(product_id) is None:
+    if not product_id or products.get(product_id) is None or _runs_from_product(order):
         return
     products.set_branch_products(str(order["project"]), str(order["branch"]),
                                  lambda now: now if product_id in now else [*now, product_id], by)  # fmt: skip
@@ -182,7 +191,7 @@ def _install_job(job: Job, order_id: str, name: str) -> None:
     try:
         backup(job, name, f"Before installing {order.get('solution', '')}"[:120])
         orders.mark(order_id, "installing", install={**(order.get("install") or {}), "backup_at": time.time()})
-        if order.get("product"):
+        if order.get("product") and not _runs_from_product(order):
             add_product(order, job.user)
             product_code(job, name, str(order["product"]))
         install_modules(job, name, modules)
@@ -210,7 +219,7 @@ def _update_job(job: Job, order_id: str, name: str) -> None:
                                f"database to Odoo {version} first (Database upgrades), then install the order again")  # fmt: skip
         backup(job, name, f"Before updating {order.get('solution', '')}"[:120])
         orders.mark(order_id, "installing", install={**(order.get("install") or {}), "backup_at": time.time()})
-        if order.get("product"):
+        if order.get("product") and not _runs_from_product(order):
             add_product(order, job.user)
             product_code(job, name, str(order["product"]))
         upgrade_modules(job, name, modules)

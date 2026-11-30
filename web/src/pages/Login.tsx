@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, KeyRound, LifeBuoy, Lock, Mail, Smartphone } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, KeyRound, LifeBuoy, Lock, Mail, Smartphone } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError, errorText, setCsrfToken } from "@/api/client";
@@ -13,6 +13,9 @@ import { useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { OtpInput } from "@/components/app/OtpInput";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { ThemeButton } from "@/components/ThemeButton";
+import { SuccessCheck } from "@/components/app/motion";
+import { reducedMotion } from "@/lib/motion";
 import { useT } from "@/i18n";
 import auth from "@/i18n/auth";
 import clientWords from "@/i18n/clients";
@@ -102,6 +105,10 @@ export function LoginPage() {
   const look = signInLookFor(portalInfo);
   const company = companyOf(portalInfo);
   const [elsewhere, setElsewhere] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  // which way the card moves to the next step: on to the code, or back to the start
+  const [direction, setDirection] = useState<"forward" | "back">("forward");
+  const [done, setDone] = useState(false); // signed in: the tick shows a moment before the panel opens
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -110,12 +117,19 @@ export function LoginPage() {
   }, [resendIn]);
 
   if (setup?.needed) return <Navigate to="/setup" replace />;
-  if (session) return <Navigate to={next} replace />;
+  if (session && !done) return <Navigate to={next} replace />; // (while the tick draws, it waits for it)
 
   const signedIn = (me: Session) => {
     setCsrfToken(me.csrf_token);
-    client.setQueryData(keys.session, me);
-    navigate(next, { replace: true, viewTransition: true });
+    setDone(true);
+    // the session is kept (and the page left) once the tick has drawn; at once with reduced motion
+    setTimeout(
+      () => {
+        client.setQueryData(keys.session, me);
+        navigate(next, { replace: true, viewTransition: true });
+      },
+      reducedMotion() ? 0 : 900,
+    );
   };
   const fail = (err: unknown) => {
     setError(errorText(err));
@@ -130,6 +144,7 @@ export function LoginPage() {
       const target = redirectTarget(answer.redirect);
       if (target) setTimeout(() => window.location.assign(target), 1500);
     } else if ("second_factor" in answer) {
+      setDirection("forward");
       setInbox(null);
       setChallenge(answer.second_factor);
       setMethod(answer.second_factor.methods[0]!.name);
@@ -159,6 +174,7 @@ export function LoginPage() {
     }
     void run("code", async () => {
       await api.post<{ sent_to: string }>("/session/email-code", { email: username.trim() });
+      setDirection("forward");
       setInbox(username.trim());
       setCode("");
       setResendIn(60);
@@ -197,22 +213,35 @@ export function LoginPage() {
     }
   };
   const back = () => {
+    setDirection("back");
     setChallenge(null);
     setInbox(null);
     setCode("");
     setError("");
   };
 
-  const step = challenge ? "factor" : inbox ? "inbox" : "start";
+  const step = done ? "done" : challenge ? "factor" : inbox ? "inbox" : "start";
   return (
     <div className={look === "portal" ? "auth portal-auth" : "auth"}>
+      <div className="auth-mesh" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
       <main className="auth-panel">
-        <div className="auth-card" key={step}>
+        <div className="auth-card" key={step} data-dir={direction}>
           <div className="row">
             <SignInBrand company={company} />
             <span className="spacer" />
             <LanguageSwitch />
+            <ThemeButton />
           </div>
+          {step === "done" && (
+            <header className="auth-done" role="status">
+              <SuccessCheck className="auth-done-check" />
+              <h1>{t.signedIn}</h1>
+            </header>
+          )}
           {step === "start" && (
             <>
               {look === "portal" ? (
@@ -270,12 +299,22 @@ export function LoginPage() {
                     <Lock />
                     <Input
                       id="password"
-                      type="password"
+                      type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
                     />
+                    <button
+                      type="button"
+                      className="pw-toggle"
+                      aria-label={showPassword ? t.hidePassword : t.showPassword}
+                      aria-pressed={showPassword}
+                      aria-controls="password"
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                    </button>
                   </div>
                 </Field>
                 {error && <Callout tone="danger">{error}</Callout>}

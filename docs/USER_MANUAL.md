@@ -96,7 +96,8 @@ The setup code works once: after the first account exists, the page no longer ap
 
 The sign-in page offers up to three ways in. Which of them work for your account is chosen by an administrator.
 Beside the form, a short story shows how a change goes live (push to a branch, a test copy is built, review on
-staging, live after a backup); pointing at it holds it, and a step can be clicked. It stands still when your device
+staging, live after a backup); pointing at it holds it, and a step can be clicked. The eye button in the password
+field shows what you typed; the language and the theme are in the form's corner. It stands still when your device
 asks for reduced motion, and on a phone it is a small strip under the form. When the panel has its company's own
 name and logo (Selling settings), the page shows them instead of Sudoo.sh.
 

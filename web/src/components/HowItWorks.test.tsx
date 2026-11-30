@@ -53,6 +53,7 @@ describe("HowItWorks, the sign-in page's story", () => {
     const css = readFileSync(new URL("../styles/_story.scss", import.meta.url), "utf8");
     const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
     expect(reduced).toMatch(/animation: none !important;\s*transition: none !important;/);
+    for (const part of [".auth-mesh span", ".auth-panel .auth-card", ".auth-story *"]) expect(reduced).toContain(part);
   });
 
   it("shows the company's own name and logo when the panel has them, else Sudoo.sh", () => {

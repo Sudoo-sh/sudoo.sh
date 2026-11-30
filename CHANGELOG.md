@@ -37,9 +37,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   language; the name field checks while you type (`GET /api/v1/projects/name-check`). A new project's name defaults
   to its repository's name in words ("daet-kall" becomes "Daet Kall"; a default another project has gets the owner or
   a number). Projects that already share a name keep working until one is renamed.
-- **Sign-in page**: beside the form, a short story of how a change goes live (push to a branch, a test copy is built,
-  review on staging, live after a backup), drawn in the page without pictures to download; it waits while the
-  pointer is on it, stands still with reduced motion, and is a strip under the form on a phone. It shows the company's
+- **Sign-in page**: a soft plum background that drifts slowly; the form on a frosted card (solid on a phone) with a
+  button to show the password, a step that slides to the second factor and back, and a tick when signed in; the
+  language and theme in its corner. Beside it, a short story of how a change goes live (push to a branch, a test copy
+  is built, review on staging, live after a backup) as a deck of cards that comes forward in turn, leans a little
+  toward a mouse, and shows its progress; drawn in the page without pictures to download. It waits while the pointer
+  is on it, everything stands still with reduced motion, and the story is a strip under the form on a phone. It shows the company's
   own name and logo from the Selling settings when the panel has them (also at the client portal's address);
   `GET /api/v1/portal` gives them (`company`).
 

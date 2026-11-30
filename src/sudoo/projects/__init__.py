@@ -2,7 +2,9 @@
 
 A project is a document in the storage (collection "projects", key: the project's id):
 
-    id, name            "acme-erp" (letters, digits, hyphens; never changes) and the name people read
+    id, name            "acme-erp" (letters, digits, hyphens; never changes) and the name people read ("Acme ERP"):
+                        unique in the panel as normal_name() compares them (claim_name); a new project without one
+                        is named after its repository (friendly_name: "acme-erp" -> "Acme Erp")
     repository          "Owner/Repo" as GitHub spells it (repository_id: the same in lower case, unique)
     odoo_version, edition   what new instances of its branches get (a branch can choose its own version: below)
     origin              how it came: "linked" (an existing repository), "created" (a new, empty repository made from
@@ -32,6 +34,7 @@ from __future__ import annotations
 import copy
 import re
 import time
+import unicodedata
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
@@ -82,6 +85,67 @@ class ProjectError(Exception):
     def __init__(self, message: str, status: int = 409) -> None:
         super().__init__(message)
         self.status = status
+
+
+class NameTaken(ProjectError):
+    """Another project has this name already (as normal_name compares names)."""
+
+    def __init__(self, name: str, other: str) -> None:
+        super().__init__(f"Another project is already called “{name}”. Choose another name.")
+        self.name, self.other = name, other
+
+
+# ---------------------------------------------------------------- names
+
+_SPACES = re.compile(r"\s+")
+_WORD_BREAKS = re.compile(r"[\s_.-]+")
+
+
+def clean_name(text: str) -> str:
+    """A name as it is kept: Unicode NFKC, spaces trimmed and collapsed to one."""
+    return _SPACES.sub(" ", unicodedata.normalize("NFKC", text)).strip()
+
+
+def normal_name(text: str) -> str:
+    """What two names are compared by: clean_name in any case ("Daet  Kall", "daet kall" and the full-width
+    "Ｄａｅｔ Ｋａｌｌ" are one name). The web app's lib/naming.ts normalName does the same."""
+    return clean_name(text).casefold()
+
+
+def friendly_name(repository: str) -> str:
+    """The name a project of `repository` ("Owner/Repo" or "repo") gets when none is given: the repository's own
+    name in words, each starting with a capital ("daet-kall" -> "Daet Kall", "odoo_17.addons" -> "Odoo 17 Addons")."""
+    words = [w for w in _WORD_BREAKS.split(repository.split("/")[-1]) if w]
+    return " ".join(w[:1].upper() + w[1:] for w in words) or repository.split("/")[-1]
+
+
+def name_owner(name: str, except_id: str | None = None) -> str | None:
+    """The id of the project (other than `except_id`) whose name is `name` as normal_name compares them, or None."""
+    wanted = normal_name(name)
+    return next(
+        (p["id"] for p in storage().all(COLLECTION).values()
+         if p["id"] != except_id and normal_name(str(p.get("name") or "")) == wanted),
+        None,
+    )  # fmt: skip
+
+
+def claim_name(name: str, except_id: str | None = None) -> str:
+    """`name` cleaned (clean_name), or NameTaken when another project has it. Call it holding LOCK, and keep holding it
+    until the name is stored, so two creations or renames at the same moment cannot both take one name."""
+    shown = clean_name(name)
+    other = name_owner(shown, except_id)
+    if other is not None:
+        raise NameTaken(shown, other)
+    return shown
+
+
+def _free_name(repository: str) -> str:
+    """friendly_name(repository), or the first free one of "Name (Owner)", "Name 2", "Name 3"... (holding LOCK)."""
+    base = friendly_name(repository)
+    owner = repository.split("/")[0] if "/" in repository else ""
+    tried = [base] + ([f"{base} ({owner})"] if owner else [])
+    tried += [f"{base} {n}" for n in range(2, 1000)]
+    return next(n for n in tried if name_owner(n) is None)
 
 
 # ---------------------------------------------------------------- reading
@@ -337,11 +401,12 @@ def _new_id(name: str) -> str:
 
 
 def create(*, repository: str, odoo_version: str, edition: str, origin: str, user: str, name: str = "") -> Document:
-    """A new project for `repository` ("Owner/Repo"). Raises ProjectError when the repository has one already."""
+    """A new project for `repository` ("Owner/Repo"). Raises ProjectError when the repository has one already, and
+    NameTaken when `name` is another project's; without a name it gets a free one made from the repository's."""
     with LOCK:
         if by_repository(repository) is not None:
             raise ProjectError(f"{repository} has a project already.")
-        shown = name.strip() or repository.split("/")[-1]
+        shown = claim_name(name) if clean_name(name) else _free_name(repository)
         project: Document = {
             "id": _new_id(shown),
             "name": shown,
@@ -376,6 +441,20 @@ def change(project_id: str, fn: Callable[[Document], Document | None]) -> Docume
             return fn(dict(found))
 
         return storage().change(COLLECTION, project_id, apply)
+
+
+def rename(project_id: str, name: str, fn: Callable[[Document], Document] | None = None) -> Document | None:
+    """Give a project another name (and apply `fn`, the rest of the same change, when given): NameTaken when another
+    project has it. A name that is the same as the current one as normal_name compares them is not checked again, so a
+    project that shared its name with another before the rule keeps working until it is renamed."""
+    with LOCK:
+        found = get(project_id)
+        if found is None:
+            raise ProjectError("This project does not exist.", 404)
+        shown = clean_name(name)
+        if normal_name(shown) != normal_name(str(found.get("name") or "")):
+            shown = claim_name(shown, project_id)
+        return change(project_id, lambda p: {**(fn(p) if fn else p), "name": shown})
 
 
 def record_branch(project_id: str, branch: str, **values: Any) -> None:

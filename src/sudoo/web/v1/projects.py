@@ -12,8 +12,13 @@
     GET    /api/v1/projects/<id>?refresh=            the project with its branches (read from GitHub at most every
                                                      30 seconds; refresh=1 reads them again) and the server's
                                                      capacity
+    GET    /api/v1/projects/name-check?name=&project=  whether a project could be called `name` (the panel's names are
+                                                     unique, compared in any case after NFKC and with spaces
+                                                     collapsed; `project`: the one being renamed) -> {"name",
+                                                     "available", "message"}                  (projects.manage)
     PATCH  /api/v1/projects/<id>                     {"name", "odoo_version", "edition", "options": {option: value
-                                                     or null (the panel's setting)}}
+                                                     or null (the panel's setting)}}; a name another project has
+                                                     -> 409, as when creating one
     DELETE /api/v1/projects/<id>                     {"confirm": "<id>"}; only a project without instances -> 204
     PUT    /api/v1/projects/<id>/branches/<branch>/stage
                                                      {"stage", "confirm_production", "promote_anyway"?}: the branch
@@ -216,12 +221,32 @@ def _hidden_branches(project: Mapping[str, Any], branches_known: set[str], user:
     return {branch for branch in branches_known if not access.sees_branch(user, project, branch)}
 
 
+def _last_deploy(newest: Mapping[str, Mapping[str, Any]], hidden: set[str]) -> dict[str, Any] | None:
+    """The newest build of the branches the caller sees ({branch: newest build}), as the project lists show it."""
+    shown = [entry for branch, entry in newest.items() if branch not in hidden]
+    if not shown:
+        return None
+    entry = max(shown, key=lambda e: float(e.get("finished_at") or e.get("started_at") or e.get("at") or 0))
+    commit = entry.get("commit") or None
+    return {
+        "branch": entry["branch"],
+        "status": entry.get("status"),
+        "at": iso(entry.get("finished_at") or entry.get("started_at") or entry.get("at")),
+        "by": entry.get("by") or None,
+        "commit": {key: commit.get(key) or "" for key in ("sha", "subject", "author")} if commit else None,
+    }
+
+
 def project_resource(
-    project: Mapping[str, Any], user: Mapping[str, Any] | None = None, index: Mapping[str, list[str]] | None = None
+    project: Mapping[str, Any],
+    user: Mapping[str, Any] | None = None,
+    index: Mapping[str, list[str]] | None = None,
+    latest: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """A project as lists show it: no branches from GitHub (those are on its own page), only the branches it knows
-    (seen on GitHub, recorded, or followed by an instance) counted by stage. With `user`: what that user may see
-    (branches hidden from them, and their instances, are left out). `index`: projects.index(), for a list."""
+    (seen on GitHub, recorded, or followed by an instance) counted by stage, and its last deploy (the newest build of
+    a branch the caller sees). With `user`: what that user may see (branches hidden from them, and their instances,
+    are left out). `index`: projects.index(), `latest`: builds.latest_builds(), for a list."""
     grouped = projects.by_branch(project["id"], index)
     known = set(project.get("seen") or []) | set(project.get("branches") or {}) | {b for b in grouped if b}
     hidden = _hidden_branches(project, known | set(grouped), user)
@@ -243,6 +268,9 @@ def project_resource(
         "branches": {"total": len(known), **by_stage},
         "instances": {"total": len(names), "by_status": _status(names), "names": names},
         "attention": _attention(names),
+        "last_deploy": _last_deploy(
+            (latest if latest is not None else builds.latest_builds(project["id"])).get(project["id"]) or {}, hidden
+        ),
         "production_branches": [b for b in projects.production_branches(project, grouped) if b not in hidden],
         "options": projects.options(project),
         "default_server": project.get("default_server") or "main",  # where its new instances go (premium/servers.py)
@@ -308,7 +336,11 @@ def list_projects() -> Response:
     shown = access.visible(g.user, projects.all_projects())
     standalone = [name for name in sorted(set(store.names()) | set(jobs.being_created())) if not _project_id_of(name)]
     index = projects.index()  # once for the whole list, not once per project
-    return ok([project_resource(p, g.user, index) for p in shown], meta={"standalone": standalone, "total": len(shown)})
+    latest = builds.latest_builds()  # the same for the last deploys
+    return ok(
+        [project_resource(p, g.user, index, latest) for p in shown],
+        meta={"standalone": standalone, "total": len(shown)},
+    )
 
 
 def _project_id_of(name: str) -> str | None:
@@ -339,10 +371,40 @@ def _version_and_edition(data: Mapping[str, Any], current: Mapping[str, Any] | N
 
 
 def _name(data: Mapping[str, Any], required: bool = False) -> str:
-    name = check.text(data, "name", max_length=NAME_MAX)
+    name = projects.clean_name(check.text(data, "name", max_length=NAME_MAX))
     if required and not name:
         abort(400, "Give the project a name.")
     return name
+
+
+NAME_TAKEN = {
+    "en": "Another project is already called “{name}”. Choose another name.",
+    "ar": "يوجد مشروع آخر باسم «{name}». اختر اسمًا آخر.",
+}
+"""What a name another project has is answered with, in the language of the person asking (lib/naming.ts says the
+same while they type)."""
+
+
+def _name_taken(name: str) -> str:
+    language = accounts.language(accounts.get(g.user["name"]) or {}) if g.get("user") else settings.default_language
+    return NAME_TAKEN.get(language, NAME_TAKEN["en"]).format(name=name)
+
+
+@blueprint.get("/projects/name-check")
+def name_check() -> Response:
+    """Whether a project could be called `name` now (the form asks while someone types; creating or renaming checks
+    again, under the projects' lock). Only whether it is free: never which project has it."""
+    _refuse_unless("projects.manage", None, request.path)
+    name = projects.clean_name(request.args.get("name", "")[:NAME_MAX])
+    if not name:
+        abort(400, "Give the name to check.")
+    except_id = request.args.get("project") or None
+    current = projects.get(except_id) if except_id else None
+    unchanged = current is not None and projects.normal_name(str(current.get("name") or "")) == projects.normal_name(
+        name
+    )
+    available = unchanged or projects.name_owner(name, except_id) is None
+    return ok({"name": name, "available": available, "message": None if available else _name_taken(name)})
 
 
 @blueprint.get("/projects/repository-owners")
@@ -422,6 +484,8 @@ def _new_project(
             user=g.user["name"],
             name=_name(data),
         )
+    except projects.NameTaken as refusal:
+        abort(409, _name_taken(refusal.name))
     except projects.ProjectError as refusal:
         abort(refusal.status, str(refusal))
     projects.change(project["id"], lambda p: {**p, "seen": seen})  # its branches today are not "new"
@@ -487,7 +551,13 @@ def change_project(project_id: str) -> Response:
         refused = build_options.problem({key: projects.option(merged, key) for key in keys})
         if refused:
             abort(400, refused)
-    projects.change(project_id, update)
+    try:
+        if "name" in values:  # checked and stored under the projects' lock: two renames cannot take one name
+            projects.rename(project_id, values["name"], update)
+        else:
+            projects.change(project_id, update)
+    except projects.NameTaken as refusal:
+        abort(409, _name_taken(refusal.name))
     changed = sorted(values) + [f"options.{k}={v}" for k, v in sorted(options.items())]
     log("project changed", detail=f"{project_id}: {', '.join(changed)}"[:300])
     events.publish("project", project_id)

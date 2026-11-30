@@ -162,8 +162,8 @@ def _project(value: str) -> Document | None:
     found = projects.get(value)
     if found is not None:
         return found
-    lowered = value.lower()
-    matches = [p for p in projects.all_projects() if str(p.get("name") or "").lower() == lowered]
+    wanted = projects.normal_name(value)  # names are unique, compared as projects.claim_name compares them
+    matches = [p for p in projects.all_projects() if projects.normal_name(str(p.get("name") or "")) == wanted]
     return matches[0] if len(matches) == 1 else None
 
 

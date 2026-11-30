@@ -20,16 +20,24 @@ vi.mock("@/lib/format", () => ({
   percent: (n: number) => `${n}%`,
 }));
 
-const data: { projects: Project[]; instances: Instance[]; orders: { status: string }[]; can: boolean } = {
+const data: {
+  projects: Project[];
+  instances: Instance[];
+  orders: { status: string }[];
+  can: boolean;
+  figures: boolean;
+} = {
   projects: [],
   instances: [],
   orders: [],
   can: true,
+  figures: true,
 };
 vi.mock("@/api/queries", () => ({
   useProjects: () => ({ data: { projects: data.projects, standalone: [] } }),
   useInstances: () => ({ data: data.instances }),
   useMetrics: () => ({ data: undefined }),
+  useFigures: () => data.figures,
   useHistory: () => ({ data: undefined }),
   useSettings: () => ({ data: [] }),
 }));
@@ -113,6 +121,7 @@ describe("the Overview page", () => {
     ];
     data.orders = [];
     data.can = true;
+    data.figures = true;
   });
 
   it("greets, then counts projects, running and paused instances and what needs attention", () => {
@@ -154,6 +163,12 @@ describe("the Overview page", () => {
     expect(render()).toContain('href="/projects/new"');
     data.can = false;
     expect(render()).not.toContain('href="/projects/new"');
+  });
+
+  it("shows the server's figures only to who may see resource figures", () => {
+    expect(render()).toContain('aria-labelledby="ov-server"');
+    data.figures = false;
+    expect(render()).not.toContain('aria-labelledby="ov-server"');
   });
 
   it("sends the former instance list's links (?filter=, ?view=) to Projects", () => {

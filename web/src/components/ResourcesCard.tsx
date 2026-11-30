@@ -169,22 +169,24 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
             </dd>
           </dl>
         </div>
-        <div className="resources-usage">
-          <div>
-            <div className="small muted">
-              {t.usage}: {t.processor}
+        {instance.usage && (
+          <div className="resources-usage">
+            <div>
+              <div className="small muted">
+                {t.usage}: {t.processor}
+              </div>
+              <div className="tabular">{t.ofServer(percent(instance.usage?.cpu_percent, 1))}</div>
             </div>
-            <div className="tabular">{t.ofServer(percent(instance.usage.cpu_percent, 1))}</div>
+            <div>
+              <div className="small muted">
+                {t.usage}: {t.memory}
+              </div>
+              <div className="tabular">
+                {t.used(bytes(instance.usage?.memory_bytes), memoryLimit ? bytes(memoryLimit) : t.noLimit)}
+              </div>
+            </div>
           </div>
-          <div>
-            <div className="small muted">
-              {t.usage}: {t.memory}
-            </div>
-            <div className="tabular">
-              {t.used(bytes(instance.usage.memory_bytes), memoryLimit ? bytes(memoryLimit) : t.noLimit)}
-            </div>
-          </div>
-        </div>
+        )}
         {data.storage && <StorageBar use={data.storage} label={t.storage} />}
         {data.unlimited && <p className="small muted">{t.unlimited}</p>}
         {data.pending && <Callout tone="info">{t.pending}</Callout>}

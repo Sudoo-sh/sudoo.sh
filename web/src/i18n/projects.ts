@@ -11,9 +11,12 @@ const en = {
     noneTitle: "No projects yet",
     noneText: "Create a project from a GitHub repository, or let the panel create a new, empty one.",
     nothing: "No project matches",
-    standalone: "Without a project",
-    standaloneText:
-      "Plain Odoo instances have no repository, so they belong to no project. Connect a repository to one and it joins that repository's project.",
+    sandboxTitle: "Gather the loose instances in one Sandbox project?",
+    sandboxText: (n: number) =>
+      `${n === 1 ? "1 instance was" : `${n} instances were`} not in any project, so the upgrade gave each its own project. You can gather them in one project called Sandbox instead. Nothing restarts and nothing is deleted. You choose once.`,
+    sandboxGather: "Gather in Sandbox",
+    sandboxKeep: "Keep them apart",
+    sandboxDone: "Done",
     branches: "Branches",
     instances: "Instances",
     noInstances: "No instances yet",
@@ -297,6 +300,7 @@ const en = {
     running: (n: number) => `${n} running`,
     paused: (n: number) => `${n} paused`,
     workspace: "Workspace",
+    plain: "Plain Odoo",
     columns: {
       project: "Project",
       status: "Production",
@@ -319,8 +323,12 @@ const ar: typeof en = {
     noneTitle: "لا مشاريع بعد",
     noneText: "أنشئ مشروعًا من مستودع على GitHub، أو دع اللوحة تنشئ مستودعًا جديدًا فارغًا.",
     nothing: "لا مشروع مطابق",
-    standalone: "دون مشروع",
-    standaloneText: "بيئات Odoo المجرّد ليس لها مستودع، فلا تنتمي إلى أي مشروع. اربط إحداها بمستودع فتنضم إلى مشروعه.",
+    sandboxTitle: "هل تجمع النسخ غير المنتمية في مشروع واحد اسمه Sandbox؟",
+    sandboxText: (n) =>
+      `عدد النسخ التي كانت خارج أي مشروع: ${n}. منحتها الترقية مشروعًا لكل نسخة. يمكنك جمعها في مشروع واحد اسمه Sandbox بدلًا من ذلك. لا شيء يُعاد تشغيله ولا شيء يُحذف. تختار مرة واحدة فقط.`,
+    sandboxGather: "اجمعها في Sandbox",
+    sandboxKeep: "أبقِها منفصلة",
+    sandboxDone: "تم",
     branches: "الفروع",
     instances: "البيئات",
     noInstances: "لا بيئات بعد",
@@ -594,6 +602,7 @@ const ar: typeof en = {
     running: (n) => `${n} تعمل`,
     paused: (n) => `${n} متوقفة مؤقتًا`,
     workspace: "مساحة عمل",
+    plain: "Odoo مجرّد",
     columns: {
       project: "المشروع",
       status: "الإنتاج",

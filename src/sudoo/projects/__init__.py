@@ -21,6 +21,12 @@ A project is a document in the storage (collection "projects", key: the project'
                         from it is new, one that disappears was deleted
     access              who may work in it: {"mode": "panel_roles"} today (projects/access.py)
 
+A plain project (kind "plain"): a project with a name and an Odoo version and no repository. Instances of plain Odoo
+(no repository, no branches) live in one, so no instance is ever outside a project. Like a Workspace's project it has an
+empty `repository_id` and no GitHub operation reaches it (no_repository). Its instances are all development-less plain
+Odoo: the stage of each is its own. `origin` is "created" (made on purpose) or "adopted" (made by the upgrade that
+gathered loose instances; adopt.py).
+
 A Workspace's project (kind "workspace", made for the hub's store): the customer's own Workspace, bound to the hub's
 immutable `workspace_id` (a UUID, unique here; never a name). Its code source is a Product's repository
 (`code_source`: {"product", "repository"}): `repository` is where its instances clone from and is not that
@@ -60,6 +66,8 @@ COLLECTION = "projects"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 ORIGINS = ("linked", "created", "adopted")
 WORKSPACE = "workspace"
+PLAIN = "plain"
+SANDBOX_NAME = "Sandbox"
 FIXED_WORKSPACE_FIELDS = (
     "kind", "workspace_id", "code_source", "repository", "repository_id", "bound_to", "bound_token",
     "odoo_version", "edition",
@@ -186,6 +194,17 @@ def by_repository(repository: str) -> Document | None:
 def is_workspace(project: Mapping[str, Any]) -> bool:
     """A Workspace's project of the store (kind "workspace"): no GitHub operation belongs to it."""
     return project.get("kind") == WORKSPACE
+
+
+def is_plain(project: Mapping[str, Any]) -> bool:
+    """A plain project (kind "plain"): no repository of its own."""
+    return project.get("kind") == PLAIN
+
+
+def no_repository(project: Mapping[str, Any]) -> bool:
+    """A project with no GitHub repository of its own (a Workspace's or a plain one): nothing is read from or written
+    to GitHub for it."""
+    return is_workspace(project) or is_plain(project)
 
 
 def by_workspace(workspace_id: str) -> Document | None:
@@ -455,6 +474,38 @@ def create(*, repository: str, odoo_version: str, edition: str, origin: str, use
             "branches": {},
             "seen": None,
             # project roles (projects/project_roles.py), or the earlier model when PROJECT_ACCESS_MODEL says so
+            "access": {
+                "mode": "panel_roles",
+                "model": settings.project_access_model,
+                "github_read_role": settings.github_read_role,
+            },
+        }
+        storage().put(COLLECTION, project["id"], project)
+        return project
+
+
+def create_plain(
+    *, name: str, odoo_version: str, edition: str = "community", origin: str = "created", user: str
+) -> Document:
+    """A new plain project called `name` (NameTaken when another project has it). It has no repository."""
+    with LOCK:
+        shown = claim_name(name)
+        if not shown:
+            raise ProjectError("A project needs a name.", 400)
+        project: Document = {
+            "id": _new_id(shown),
+            "name": shown,
+            "kind": PLAIN,
+            "repository": "",
+            "repository_id": "",
+            "odoo_version": odoo_version,
+            "edition": edition,
+            "origin": origin,
+            "created_at": round(time.time()),
+            "created_by": user,
+            "options": {},
+            "branches": {},
+            "seen": None,
             "access": {
                 "mode": "panel_roles",
                 "model": settings.project_access_model,

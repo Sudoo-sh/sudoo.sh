@@ -58,10 +58,8 @@ def github_only(fn: Any) -> Any:
     def guarded(project: Mapping[str, Any], *args: Any, **kwargs: Any) -> Any:
         from sudoo import projects
 
-        if projects.is_workspace(project):
-            raise GuardError(
-                "A Workspace's project runs from the Product's repository: it has no GitHub settings.", 409
-            )
+        if projects.no_repository(project):
+            raise GuardError("This project has no GitHub repository of its own: it has no GitHub settings.", 409)
         return fn(project, *args, **kwargs)
 
     return guarded

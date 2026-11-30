@@ -13,7 +13,7 @@ import {
   setLocks,
   type DemoAccess,
 } from "./access";
-import { commitsOf, instances, OWNER, PROJECT_NAMES, REPOS, setting, type DemoRepo } from "./state";
+import { commitsOf, instances, OWNER, PROJECT_NAMES, projectReference, REPOS, setting, type DemoRepo } from "./state";
 import { branchBuilds, resetBuilds } from "./builds";
 import { seedBuildOptions } from "./build-options";
 import { iso, OPENED, DAY } from "./util";
@@ -21,7 +21,9 @@ import { iso, OPENED, DAY } from "./util";
 export interface DemoProject {
   id: string;
   name: string;
-  repository: string; // "owner/name"
+  repository: string; // "owner/name"; "" for a plain project
+  /** a plain project: no repository of its own (the upgrade gives each loose instance one) */
+  plain?: boolean;
   repo: DemoRepo | null; // null: a repository made from the panel (empty until a branch is pushed)
   version: string;
   edition: "community" | "enterprise";
@@ -42,7 +44,8 @@ const RANK: Record<Stage, number> = { development: 0, staging: 1, production: 2 
 export function seedProjects() {
   projects.clear();
   for (const id of Object.keys(PROJECT_NAMES)) {
-    const repo = REPOS.find((r) => r.name === id)!;
+    const repo = REPOS.find((r) => r.name === id);
+    if (!repo) continue; // a plain project (made below, and again on every seed)
     const members = [...instances.values()].filter((i) => i.project?.id === id);
     const lead = [...members].sort((a, b) => RANK[b.stage] - RANK[a.stage])[0];
     const stages: Record<string, Stage> = {};
@@ -72,6 +75,28 @@ export function seedProjects() {
     });
     projects.get(id)!.access.stages = stages;
     setLocks(id, projects.get(id)!.access, () => undefined);
+  }
+  // no instance is outside a project: the upgrade gave each loose instance a plain project of its own
+  for (const instance of [...instances.values()].filter((i) => !i.project)) {
+    const id = instance.name;
+    PROJECT_NAMES[id] = instance.name;
+    projects.set(id, {
+      id,
+      name: instance.name,
+      repository: "",
+      plain: true,
+      repo: null,
+      version: instance.odoo.version,
+      edition: instance.odoo.edition,
+      origin: "adopted",
+      created_at: OPENED - 74 * DAY,
+      created_by: "system",
+      own: {},
+      stages: {},
+      autoCreated: {},
+      access: seededAccess(id),
+    });
+    instance.project = projectReference(id);
   }
   seedBuildOptions();
   resetBuilds();
@@ -175,7 +200,10 @@ export function projectResource(project: DemoProject): Project {
   return {
     id: project.id,
     name: project.name,
-    repository: { full_name: project.repository, url: `https://github.com/${project.repository}` },
+    kind: project.plain ? "plain" : "repository",
+    repository: project.plain
+      ? null
+      : { full_name: project.repository, url: `https://github.com/${project.repository}` },
     odoo: { version: project.version, edition: project.edition },
     origin: project.origin,
     created_at: iso(project.created_at),

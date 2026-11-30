@@ -479,7 +479,7 @@ function PlanModal({
     [guardKey(project.id)],
   );
   const confirmed =
-    !plan.affects_production || typed.trim().toLowerCase() === project.repository.full_name.toLowerCase();
+    !plan.affects_production || typed.trim().toLowerCase() === (project.repository?.full_name ?? "").toLowerCase();
   const method = t.methodNames[plan.method] ?? plan.method;
   return (
     <Modal
@@ -544,7 +544,7 @@ function PlanModal({
           </div>
         )}
         {plan.available && plan.changes > 0 && plan.affects_production && (
-          <Field label={t.confirmLabel(project.repository.full_name)}>
+          <Field label={t.confirmLabel(project.repository?.full_name ?? "")}>
             <Input
               dir="ltr"
               autoFocus

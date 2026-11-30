@@ -1918,6 +1918,20 @@
     "description": "Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone."
   },
   {
+    "key": "show_resource_figures",
+    "env": "SHOW_RESOURCE_FIGURES",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Show administrators the resource figures (processor, memory, requests, disk, response time and the server charts) on project, branch and instance cards, the Overview and an instance page. Only administrators see them; off: nobody does, administrators included, and the API and live stream leave them out too."
+  },
+  {
     "key": "licence_required_version",
     "env": "LICENCE_REQUIRED_VERSION",
     "value": "1.0",

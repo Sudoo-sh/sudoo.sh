@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { useHistory, useInstances, useMetrics, useProjects, useSettings } from "@/api/queries";
+import { useFigures, useHistory, useInstances, useMetrics, useProjects, useSettings } from "@/api/queries";
 import { useDemoRequests, useOrders, useSales } from "@/api/sales";
 import type { Columns, Instance, InstanceStatus, Project } from "@/api/types";
 import { Bars } from "@/components/charts/Bars";
@@ -67,9 +67,9 @@ function combine(instances: Record<string, Columns> | undefined, key: string, ho
 type Measure = "cpu" | "memory" | "disk";
 const MEASURES: Record<Measure, { value: (i: Instance) => number | null | undefined; format: (v: number) => string }> =
   {
-    cpu: { value: (i) => i.usage.cpu_percent, format: (v) => percent(v, 1) },
-    memory: { value: (i) => i.usage.memory_bytes, format: (v) => bytes(v) },
-    disk: { value: (i) => i.usage.disk_bytes, format: (v) => bytes(v) },
+    cpu: { value: (i) => i.usage?.cpu_percent, format: (v) => percent(v, 1) },
+    memory: { value: (i) => i.usage?.memory_bytes, format: (v) => bytes(v) },
+    disk: { value: (i) => i.usage?.disk_bytes, format: (v) => bytes(v) },
   };
 
 function Charts({ instances }: { instances: Instance[] | undefined }) {
@@ -270,6 +270,7 @@ function Overview() {
   const { data: liveInstances } = useInstances();
   const instances = useDeferredValue(liveInstances);
   const metrics = useDeferredValue(useMetrics().data);
+  const figures = useFigures();
   const capacity = metrics?.capacity ?? null;
   const { data: settingList } = useSettings();
   const cardDays = Number(settingList?.find((s) => s.key === "expiry_card_days")?.value ?? 7);
@@ -429,16 +430,18 @@ function Overview() {
         <ExpiringSoon instances={instances} />
       </section>
 
-      <section className="stack" aria-labelledby="ov-server">
-        <div className="ov-section-head">
-          <h2 id="ov-server" className="section-title">
-            {t.server}
-          </h2>
-          <span className="small muted">{t.serverText}</span>
-        </div>
-        <ServerFigures instances={instances} />
-        <MoreCharts instances={instances} />
-      </section>
+      {figures && (
+        <section className="stack" aria-labelledby="ov-server">
+          <div className="ov-section-head">
+            <h2 id="ov-server" className="section-title">
+              {t.server}
+            </h2>
+            <span className="small muted">{t.serverText}</span>
+          </div>
+          <ServerFigures instances={instances} />
+          <MoreCharts instances={instances} />
+        </section>
+      )}
 
       <RecentActivity />
     </Page>

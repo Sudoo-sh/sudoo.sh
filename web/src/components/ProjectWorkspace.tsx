@@ -933,7 +933,7 @@ export function ProjectWorkspace({
               <pre
                 className="terminal"
                 dir="ltr"
-              >{`git init -b main\ngit add .\ngit commit -m "First modules"\ngit remote add origin ${project.repository.url}.git\ngit push -u origin main`}</pre>
+              >{`git init -b main\ngit add .\ngit commit -m "First modules"\ngit remote add origin ${project.repository?.url ?? ""}.git\ngit push -u origin main`}</pre>
             </div>
           </div>
         </div>

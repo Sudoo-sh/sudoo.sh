@@ -167,7 +167,12 @@ export const useProjects = () =>
     queryKey: keys.projects,
     queryFn: async () => {
       const answer = await api.page<Project[]>("/projects");
-      return { projects: answer.data, standalone: (answer.meta?.standalone as string[] | undefined) ?? [] };
+      return {
+        projects: answer.data,
+        standalone: (answer.meta?.standalone as string[] | undefined) ?? [],
+        /** the loose instances the one-time Sandbox choice would gather (only for those who may decide) */
+        sandboxOffer: (answer.meta?.sandbox_offer as string[] | undefined) ?? [],
+      };
     },
   });
 
@@ -301,12 +306,17 @@ export const useJob = (id: string | null) =>
 export const useMetrics = () => useQuery({ queryKey: keys.metrics, queryFn: () => api.get<Metrics>("/metrics") });
 /** How many instances the server runs comfortably (kept current by the "metrics" live event); null until measured. */
 export const useCapacity = () => useMetrics().data?.capacity ?? null;
-export const useHistory = () =>
-  useQuery({
+/** Whether this person sees resource figures (administrators, while SHOW_RESOURCE_FIGURES is on). */
+export const useFigures = () => useMetrics().data?.figures === true;
+export const useHistory = () => {
+  const figures = useFigures();
+  return useQuery({
     queryKey: keys.history,
     queryFn: () => api.get<MetricsHistory>("/metrics/history?minutes=60"),
     staleTime: Infinity,
+    enabled: figures,
   });
+};
 
 export const useServer = () => useQuery({ queryKey: ["server"], queryFn: () => api.get<Server>("/server") });
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: () => api.get<Setting[]>("/settings") });

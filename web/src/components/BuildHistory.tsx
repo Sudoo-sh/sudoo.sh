@@ -454,7 +454,7 @@ export function BranchHistory({
   const live = useMemo(() => liveBuilds(entries.filter((e): e is Build => e.type === "build")), [entries]);
   const ctx: Context = {
     project: project.id,
-    repository: project.repository.url,
+    repository: project.repository?.url ?? "",
     live,
     instances,
     access,

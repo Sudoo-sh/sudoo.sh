@@ -105,7 +105,7 @@ export function useProjectRows(projects: Project[] | undefined, instances: Map<s
 /** What a search looks through: the name, repository, branches, addresses, company and Odoo version. */
 export const searchFields = (row: ProjectRow): string[] => [
   row.project.name,
-  row.project.repository.full_name,
+  row.project.repository?.full_name ?? "",
   ...row.branches,
   ...row.addresses.map((a) => a.replace(/^https?:\/\//, "")),
   row.workspace ?? "",
@@ -202,6 +202,13 @@ function Deploy({ row, compact }: { row: ProjectRow; compact?: boolean }) {
 
 function Source({ row, query }: { row: ProjectRow; query: string }) {
   const t = useT(words).browse;
+  if (!row.project.repository)
+    return (
+      <span className="pl-source truncate">
+        <span className="pl-badge">{t.plain}</span>
+        <bdi>Odoo {row.project.odoo.version}</bdi>
+      </span>
+    );
   return row.workspace ? (
     <span className="pl-source truncate">
       <span className="pl-badge">{t.workspace}</span>

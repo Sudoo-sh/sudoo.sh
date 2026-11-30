@@ -94,7 +94,7 @@ def _modules(
 
 
 def _from_github(project: Mapping[str, Any], base_sha: str, head_sha: str) -> dict[str, Any]:
-    if projects.is_workspace(project):  # its repository is the Product's, not its own: nothing of it is read
+    if projects.no_repository(project):  # its repository is the Product's, not its own: nothing of it is read
         raise CompareError("A Workspace has no GitHub repository of its own.", 502)
     owner = str(project["repository"]).split("/")[0]
     token = github_app.token_for(owner) if github_app.connected() else None

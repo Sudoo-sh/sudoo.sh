@@ -34,12 +34,11 @@ import {
   useVersions,
 } from "@/api/queries";
 import { DeletedList } from "@/components/DeletedInstances";
-import type { Instance, Project, ProjectDetail, ProjectMeta, ProjectOptions } from "@/api/types";
+import type { Project, ProjectDetail, ProjectMeta, ProjectOptions } from "@/api/types";
 import { AccessTab } from "@/components/ProjectAccess";
 import { ClientsTab, ClosedNotice } from "@/components/ClientAccess";
 import { GitHubCheckCard } from "@/components/GitHubCheckCard";
 import { ProjectAuditLink } from "@/components/ProjectAuditLink";
-import { InstanceCard } from "@/components/InstanceCard";
 import { ProjectBackups } from "@/components/ProjectBackups";
 import { ProjectBuildDefaults } from "@/components/BuildOptions";
 import { ProjectResources } from "@/components/ProjectResources";
@@ -136,7 +135,6 @@ export function ProjectsPage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const standalone = (data?.standalone ?? []).map((n) => instances.get(n)).filter((i): i is Instance => !!i);
   // the instances deleted lately (formerly a tab of the All instances list), under the projects when there are any
   const { data: deleted } = useDeletedInstances();
   const filtered = !!query.trim() || status !== "all" || version !== "all";
@@ -152,6 +150,9 @@ export function ProjectsPage() {
       <PageHead title={t.list.title} actions={newProject} tour={PROJECTS_TOUR}>
         {t.list.text}
       </PageHead>
+      {can("projects.manage") && (data?.sandboxOffer.length ?? 0) > 0 && (
+        <SandboxOffer count={data?.sandboxOffer.length ?? 0} />
+      )}
       {(data?.projects.length ?? 0) > 0 && (
         <div className="toolbar pl-toolbar" role="search">
           <div className="input-group pl-search">
@@ -296,21 +297,34 @@ export function ProjectsPage() {
           </Empty>
         </div>
       )}
-      {standalone.length > 0 && (
-        <section className="stack">
-          <div>
-            <h2 className="section-title">{t.list.standalone}</h2>
-            <p className="small muted">{t.list.standaloneText}</p>
-          </div>
-          <div className="instance-grid">
-            {standalone.map((instance) => (
-              <InstanceCard key={instance.name} instance={instance} />
-            ))}
-          </div>
-        </section>
-      )}
       {(deleted?.length ?? 0) > 0 && <DeletedList items={deleted} query={query} />}
     </Page>
+  );
+}
+
+/** The one-time choice after the upgrade: gather the loose instances (each now in a project of its own) in one
+ *  Sandbox project, or keep them apart. Asked once; the server stops offering it after the answer. */
+function SandboxOffer({ count }: { count: number }) {
+  const t = useT(words).list;
+  const choose = useCall(
+    (keep: boolean) => api.post("/projects/sandbox", keep ? { keep: true } : {}),
+    [keys.projects, keys.instances],
+  );
+  return (
+    <Callout tone="info">
+      <p>
+        <strong>{t.sandboxTitle}</strong>
+      </p>
+      <p className="small">{t.sandboxText(count)}</p>
+      <div className="row-wrap">
+        <Button size="sm" onClick={() => choose.mutate(false)} disabled={choose.isPending}>
+          {t.sandboxGather}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => choose.mutate(true)} disabled={choose.isPending}>
+          {t.sandboxKeep}
+        </Button>
+      </div>
+    </Callout>
   );
 }
 
@@ -646,17 +660,21 @@ export function ProjectPage() {
         below={branchArea?.identity}
         side={branchArea?.tools}
         actions={
-          <Button asChild>
-            <a href={project.repository.url} target="_blank" rel="noreferrer">
-              <FolderGit2 /> {t.openOnGitHub} <ArrowUpRight className="flip-rtl" />
-            </a>
-          </Button>
+          project.repository ? (
+            <Button asChild>
+              <a href={project.repository.url} target="_blank" rel="noreferrer">
+                <FolderGit2 /> {t.openOnGitHub} <ArrowUpRight className="flip-rtl" />
+              </a>
+            </Button>
+          ) : undefined
         }
       >
         <span className="row-wrap">
-          <bdi dir="ltr" className="mono small">
-            {project.repository.full_name}
-          </bdi>
+          {project.repository && (
+            <bdi dir="ltr" className="mono small">
+              {project.repository.full_name}
+            </bdi>
+          )}
           <Tag mono>{project.odoo.version}</Tag>
           <Tag>{project.odoo.edition === "enterprise" ? "Enterprise" : "Community"}</Tag>
           <ProjectAuditLink project={project.id} />

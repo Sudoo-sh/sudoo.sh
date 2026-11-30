@@ -6,7 +6,7 @@
 import type { Instance, InstanceBackup, Job, JobRef } from "@/api/types";
 import { publish } from "./bus";
 import { stepLines, type LogContext } from "./logs";
-import { listed } from "./metrics";
+import { listed, shown } from "./metrics";
 import { addJob, backups, contextOf, instances, jobs, logs, profiles, record, session } from "./state";
 import { hex, iso, pause, SECOND } from "./util";
 
@@ -34,7 +34,7 @@ export function full(instance: Instance): Instance {
     }));
   const restorable = own.find((b) => ["manual", "daily", "deletion"].includes(b.kind));
   return {
-    ...instance,
+    ...shown(instance),
     backups: own,
     restorable_backup: restorable?.file ?? null,
     recent_jobs: jobs

@@ -618,6 +618,14 @@ class Settings(BaseSettings):
         "their page. Production instances are never counted or refused.",
     )
 
+    show_resource_figures: bool = Field(
+        True,
+        description="Show administrators the resource figures (processor, memory, requests, disk, response time and "
+        "the server charts) on project, branch and instance cards, the Overview and an instance's page. Only "
+        "administrators ever see them; off: nobody does, administrators included. The figures are left out of the "
+        "API and the live stream too, not only hidden on screen.",
+    )
+
     # ------------------------------------------------------------------ resources (instances/resources.py)
     # Priority under load, by stage: weights that only act when instances compete for the processor or memory.
     # Applied to an instance's Odoo and database containers when it next starts (or when its resources are applied).
@@ -2723,6 +2731,7 @@ EDITABLE = (
     "brand_color",
     "default_language",
     "tours_enabled",
+    "show_resource_figures",
     "licence_required_version",
     "link_deadline_days",
     "require_second_factor",

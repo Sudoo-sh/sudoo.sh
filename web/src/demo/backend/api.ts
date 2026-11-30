@@ -26,7 +26,7 @@ import { publish } from "./bus";
 import { docPage, DOCS } from "./docs";
 import { addDomain, checkName, checkNow, domainsOf, findDomain, makePrimary, removeDomain } from "./domains";
 import { announce, full, reference, startJob } from "./jobs";
-import { capacity, currentMetrics, history, listed, newProfile } from "./metrics";
+import { capacity, currentMetrics, history, listed, mayShowFigures, newProfile, setFiguresRule } from "./metrics";
 import { applied, cleanLimits, markPending, resourcesOf, setOwn } from "./resources";
 import * as sizing from "./project-resources";
 import * as promotion from "./promotion";
@@ -69,6 +69,7 @@ import {
   ROLE_DEFAULTS,
   seesProject,
   setLocks,
+  seededAccess,
   STAGE_RIGHTS,
   STAGES,
   teamResource,
@@ -1023,6 +1024,7 @@ route("POST", "/instances/:name/imports/:id/restore", ({ params, body }) => {
 
 route("GET", "/instances/:name/metrics", ({ params }) => {
   need("instances.view");
+  needFigures();
   instanceOf(params.name!);
   return ok({ latest: currentMetrics().instances[params.name!], history: history().instances[params.name!] });
 });
@@ -1191,7 +1193,38 @@ function createInstance(
   const defaults = DEFAULTS(stage);
   const now = Date.now();
   const deleteAfter = stage === "production" ? 0 : Number(body.delete_after_days ?? defaults.delete_after_days);
-  const projectId = extra.project ?? (known && PROJECT_NAMES[known.name] ? known.name : null);
+  let projectId = extra.project ?? (known && PROJECT_NAMES[known.name] ? known.name : null);
+  if (!repo && !projectId) {
+    // plain Odoo lives in a plain project: one that exists, or a new one made with the instance
+    const chosen = String(body.project ?? "");
+    if (chosen) {
+      if (!projects.get(chosen)?.plain)
+        throw new Problem(404, "Choose one of your projects without a repository, or give a name to make a new one.");
+      projectId = chosen;
+    } else {
+      const wanted = String(body.new_project ?? "").trim() || custom || "New project";
+      if ([...projects.values()].some((p) => p.name.toLowerCase() === wanted.toLowerCase()))
+        throw new Problem(409, `Another project is already called \u201c${wanted}\u201d. Choose another name.`);
+      projectId = slug(wanted) || "project";
+      PROJECT_NAMES[projectId] = wanted;
+      projects.set(projectId, {
+        id: projectId,
+        name: wanted,
+        repository: "",
+        plain: true,
+        repo: null,
+        version,
+        edition,
+        origin: "created",
+        created_at: Math.round(Date.now() / 1000),
+        created_by: ME,
+        own: {},
+        stages: {},
+        autoCreated: {},
+        access: seededAccess(projectId),
+      });
+    }
+  }
   if (stage === "production" && projectId) {
     const found = projects.get(projectId);
     const limit = Number(setting("project_production_branches") ?? 1);
@@ -2162,7 +2195,8 @@ route("GET", "/server", () => {
     version: "1.0.0",
     panel_url: "https://panel.demo.sudoo.sh",
     plugins: { exposure: "cloudflare-quick", enterprise_source: "folder", update_triggers: ["polling", "github-app"] },
-    metrics: currentMetrics().server,
+    metrics: mayShowFigures() ? currentMetrics().server : null,
+    figures: mayShowFigures(),
     live_clients: 1,
   });
 });
@@ -2243,12 +2277,24 @@ route("POST", "/server/restart", () => {
   record(ME, "panel restarted");
   return { status: 202, body: { data: { restarting: true } } };
 });
+// resource figures: administrators only, and only while SHOW_RESOURCE_FIGURES is on (as the real API)
+setFiguresRule(
+  () => (session.role === "super_admin" || session.role === "admin") && setting("show_resource_figures") !== false,
+);
+const needFigures = () => {
+  if (!mayShowFigures())
+    throw new Problem(
+      403,
+      "Resource figures are shown to administrators only, and only while the panel setting allows it.",
+    );
+};
 route("GET", "/metrics", () => {
   need("instances.view");
   return ok(currentMetrics());
 });
 route("GET", "/metrics/history", ({ query }) => {
   need("instances.view");
+  needFigures();
   return ok(history(Number(query.get("minutes") ?? 60)), { minutes: 60, interval_seconds: 3 });
 });
 route("GET", "/settings", () => {
@@ -3364,11 +3410,45 @@ route("GET", "/projects", () => {
     .filter((p) => seesProject(p.access))
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(projectResource);
-  const standalone = [...instances.values()]
-    .filter((i) => !i.project)
-    .map((i) => i.name)
+  const loose = can("projects.manage") && !sandboxChosen ? plainOffer() : [];
+  return ok(list, { standalone: [], total: list.length, sandbox_offer: loose });
+});
+
+let sandboxChosen = false;
+const loneProjects = () =>
+  [...projects.values()].filter((p) => p.plain && p.created_by === "system" && membersOf(p.id).length === 1);
+const plainOffer = () =>
+  loneProjects()
+    .flatMap((p) => membersOf(p.id).map((i) => i.name))
     .sort();
-  return ok(list, { standalone, total: list.length });
+
+route("POST", "/projects/sandbox", ({ body }) => {
+  need("projects.manage", "/api/v1/projects/sandbox");
+  const moved: string[] = [];
+  const removed: string[] = [];
+  if (body.keep !== true && !sandboxChosen) {
+    const lone = loneProjects();
+    if (lone.length) {
+      PROJECT_NAMES.sandbox = "Sandbox";
+      projects.set("sandbox", {
+        ...lone[0]!,
+        id: "sandbox",
+        name: "Sandbox",
+        created_by: "omar",
+        created_at: Math.round(Date.now() / 1000),
+      });
+      for (const p of lone) {
+        for (const instance of membersOf(p.id)) {
+          instance.project = projectReference("sandbox");
+          moved.push(instance.name);
+        }
+        projects.delete(p.id);
+        removed.push(p.id);
+      }
+    }
+  }
+  sandboxChosen = true;
+  return ok({ project: moved.length ? "sandbox" : null, moved: moved.sort(), removed });
 });
 
 route("GET", "/projects/repository-owners", () => {

@@ -245,17 +245,23 @@ def deleted_instances() -> Response:
     return ok(rows)
 
 
+def figures_for_caller(resource: dict[str, Any]) -> dict[str, Any]:
+    """The instance as the caller may see it: without its resource figures (`usage`) unless they may see them
+    (administrators, while SHOW_RESOURCE_FIGURES is on: projects/access.py figures_allowed)."""
+    return resource if access.figures_allowed(g.user) else {**resource, "usage": None}
+
+
 def any_resource(name: str) -> dict[str, Any]:
-    """An instance of this server, or of another server (premium/servers.py)."""
+    """An instance of this server, or of another server (premium/servers.py), as the caller may see it."""
     found = None if store.exists(name) or jobs.creating(name) else servers.remote_resource(name)
-    return found if found is not None else instance_resource(name)
+    return figures_for_caller(found if found is not None else instance_resource(name))
 
 
 @blueprint.get("/instances/<name>")
 @require("instances.view")
 def instance(name: str) -> Response:
     """The instance; meta.permissions: what the caller may do in it (role ∩ project access, locked branch)."""
-    resource = instance_resource(known(name), full=True)
+    resource = figures_for_caller(instance_resource(known(name), full=True))
     project, branch = access.scope_of_instance(name)
     permitted = access.permissions(g.user, project, branch, access.instance_stage(name, project))
     if store.exists(name) and permitted & {"instances.shell", "instances.credentials"}:
@@ -574,9 +580,34 @@ def create() -> Response:
     if developer_token() and (stage != stages.DEVELOPMENT or from_backup):
         refuse_developer_token(f"create a {stage} instance", "only development instances, without a backup.")
     found = projects.by_repository(github.repo_name(repo) or "") if repo else None
-    if found is not None:  # an instance of a project's branch: the caller's access in that branch
+    plain_id: str | None = None  # an instance of plain Odoo lives in a plain project: one that exists, or a new one
+    new_project = ""
+    if not repo:
+        plain_id = check.text(data, "project", max_length=40) or None
+        new_project = projects.clean_name(check.text(data, "new_project", max_length=80))
+        if plain_id and new_project:
+            abort(400, "Choose a project for this instance, or give a name to make a new one, not both.")
+        if not plain_id and not new_project:  # no instance is left outside a project: it gets one named after it
+            base = projects.clean_name(custom_name) or "New project"
+            new_project = next(
+                n for n in [base, *(f"{base} {k}" for k in range(2, 1000))] if projects.name_owner(n) is None
+            )
+        if plain_id:
+            found = projects.get(plain_id)
+            if found is None or not projects.is_plain(found):
+                abort(404, "Choose one of your projects without a repository, or give a name to make a new one.")
+            _refuse_in_branch("instances.create", found, "", f"create an instance of {found['id']}")
+        else:
+            # like an instance of a repository with no project yet: the project is made with the instance
+            refused = access.refusal(g.user, "instances.create", None)
+            if refused is not None:
+                log("refused: create a project for a new instance", ok=False, detail=refused[1])
+                abort(*refused)
+            if projects.name_owner(new_project) is not None:
+                abort(409, f"Another project is already called \u201c{new_project}\u201d. Choose another name.")
+    elif found is not None:  # an instance of a project's branch: the caller's access in that branch
         _refuse_in_branch("instances.create", found, branch, f"create an instance of {found['id']} {branch}")
-    else:  # outside every project (Sudoo.sh support: only with a grant for "all")
+    else:  # a repository with no project yet: its project is made with the instance
         refused = access.refusal(g.user, "instances.create", None)
         if refused is not None:
             log("refused: create an instance outside every project", ok=False, detail=refused[1])
@@ -590,7 +621,24 @@ def create() -> Response:
     with quotas.LOCK:  # until the job is registered: from then on it counts toward the limits
         if (same := jobs.same_request(key)) is not None:  # sent twice: the first one's creation, not a second one
             return _accepted(same)
-        return _start_creation(data, repo, branch, version, edition, custom_name, from_backup, stage, request=key)
+        made: str | None = None
+        if new_project:
+            try:
+                made = projects.create_plain(
+                    name=new_project, odoo_version=version, edition=edition, user=g.user["name"]
+                )["id"]
+            except projects.ProjectError as error:
+                abort(error.status, str(error))
+            log("Create project", detail=made)
+        try:
+            return _start_creation(
+                data, repo, branch, version, edition, custom_name, from_backup, stage,
+                project=plain_id or made, request=key,
+            )  # fmt: skip
+        except BaseException:
+            if made:  # nothing was created: the project made for it goes too
+                projects.remove(made)
+            raise
 
 
 def request_key(what: str, data: Mapping[str, Any], name: str = "") -> str:
@@ -826,7 +874,7 @@ def _change(name: str, data: Mapping[str, Any], history: bool = True) -> Respons
     if not values and not {"delete_after_days", "stage"} & set(data):
         abort(400, "Send at least one of: auto_update, auto_upgrade, auto_pause, delete_after_days, stage.")
     if not values:  # the stage it has already, or a production instance's lifetime "keep": nothing changes
-        return ok(instance_resource(name, full=True))
+        return ok(figures_for_caller(instance_resource(name, full=True)))
     if values.get("AUTO_UPDATE") == "true" or values.get("AUTO_UPGRADE") == "true":
         refuse_plain(name)
     store.update_env(name, **values)
@@ -852,7 +900,9 @@ def _change(name: str, data: Mapping[str, Any], history: bool = True) -> Respons
         mail_catcher.stage_changed(name)  # production sends its own e-mail; the other stages to the mail catcher
     log("instance settings changed", instance=name, detail=", ".join(sorted(values)))
     events.publish("instance", name)
-    return ok(instance_resource(name, full=True), meta={"restart": restart_note} if restart_note else None)
+    return ok(
+        figures_for_caller(instance_resource(name, full=True)), meta={"restart": restart_note} if restart_note else None
+    )
 
 
 def _extends(current: float | None, proposed: float | None) -> bool:

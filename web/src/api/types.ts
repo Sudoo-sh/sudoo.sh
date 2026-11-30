@@ -523,7 +523,7 @@ export interface Instance {
     commit: { sha: string; subject: string; author: string; age: string } | null;
   };
   settings: { auto_update: boolean; auto_upgrade: boolean; auto_pause: boolean; delete_after_days: number };
-  usage: Usage;
+  usage: Usage | null;
   uptime: string | null;
   gateway_error: string | null;
   /** changes made outside the panel: what they are, and whether the panel puts its configuration back */
@@ -639,7 +639,9 @@ export type BuildOptionsChange = { [K in keyof BuildOptionValues]?: BuildOptionV
 export interface Project {
   id: string;
   name: string;
-  repository: { full_name: string; url: string };
+  /** "repository": a GitHub repository (or a Workspace's Product code); "plain": no repository of its own */
+  kind?: "repository" | "plain";
+  repository: { full_name: string; url: string } | null;
   odoo: { version: string; edition: "community" | "enterprise" };
   /** linked: an existing repository; created: a new, empty one made from the panel; adopted: from existing instances */
   origin: "linked" | "created" | "adopted";
@@ -1178,6 +1180,8 @@ export interface Metrics {
   server: Partial<ServerFigures>;
   instances: Record<string, Usage & { running: boolean }>;
   capacity: Capacity | null;
+  /** may this person see resource figures (administrators, while SHOW_RESOURCE_FIGURES is on) */
+  figures?: boolean;
 }
 
 export type Columns = { t: number[] } & Record<string, (number | null)[]>;

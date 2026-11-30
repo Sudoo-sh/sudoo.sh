@@ -552,6 +552,7 @@ const en = {
     brand_color: "Accent colour",
     default_language: "Default language",
     tours_enabled: "Guided tours",
+    show_resource_figures: "Resource figures for administrators",
     marketplace: "Use the marketplace",
     mailer: "Mailer",
     second_factors: "Second factors offered",
@@ -814,6 +815,8 @@ const en = {
     brand_color: "Accent colour of e-mails, as #RRGGBB.",
     default_language: 'Language of the web app for accounts that have not chosen one: "en" or "ar".',
     tours_enabled: "Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
+    show_resource_figures:
+      "Show administrators the resource figures (processor, memory, requests, disk, response time and the server charts) on project, branch and instance cards, the Overview and an instance page. Only administrators see them; off: nobody does, administrators included, and the API and live stream leave them out too.",
     rate_limiter: 'Where request counts are kept: "memory".',
     rate_limit_reads_per_minute: "Requests that read, per minute, per signed-in user or address; 0: no limit.",
     rate_limit_changes_per_minute: "Requests that change something, per minute, per user or address; 0: no limit.",
@@ -1932,6 +1935,7 @@ const ar: typeof en = {
     brand_color: "لون التمييز",
     default_language: "اللغة الافتراضية",
     tours_enabled: "الجولات الإرشادية",
+    show_resource_figures: "أرقام استهلاك الموارد للمسؤولين",
     marketplace: "استخدام متجر الإضافات",
     mailer: "مرسل البريد",
     second_factors: "عوامل التحقق الثانية المعروضة",
@@ -2186,6 +2190,8 @@ const ar: typeof en = {
     default_language: 'لغة اللوحة للحسابات التي لم تختر لغة: "en" أو "ar".',
     tours_enabled:
       "إظهار الجولات الإرشادية في اللوحة. عند الإيقاف لا تبدأ أي جولة، لا من تلقاء نفسها ولا من المساعدة، لأي شخص.",
+    show_resource_figures:
+      "إظهار أرقام استهلاك الموارد للمسؤولين (المعالج والذاكرة والطلبات والقرص وزمن الاستجابة ومخططات الخادم) في بطاقات المشاريع والفروع والنسخ وفي النظرة العامة وصفحة النسخة. يراها المسؤولون فقط. عند الإيقاف لا يراها أحد، ولا حتى المسؤولون، وتخلو منها واجهة البرمجة والبث المباشر أيضًا.",
     rate_limiter: 'مكان حفظ عدد الطلبات: "memory".',
     rate_limit_reads_per_minute: "طلبات القراءة في الدقيقة، لكل مستخدم مسجّل الدخول أو عنوان؛ 0: دون حد.",
     rate_limit_changes_per_minute: "الطلبات التي تغيّر شيئًا في الدقيقة، لكل مستخدم أو عنوان؛ 0: دون حد.",

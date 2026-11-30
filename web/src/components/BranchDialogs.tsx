@@ -161,7 +161,7 @@ export function CreateDialog({
   const [name, setName] = useState("");
   // the name field shows the name the server would give (GET /instance-plan) until someone types in it
   const [nameEdited, setNameEdited] = useState(false);
-  const { data: plan } = usePlan(project.repository.url, branch.name, "");
+  const { data: plan } = usePlan(project.repository?.url ?? "", branch.name, "");
   // the branch's own Odoo version, else the project's; another one chosen here becomes the branch's
   const recorded = branch.odoo_version ?? project.odoo.version;
   const [version, setVersion] = useState(recorded);

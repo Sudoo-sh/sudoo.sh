@@ -36,7 +36,7 @@ def address(project: Mapping[str, Any]) -> str:
 def heads(project: Mapping[str, Any], refresh: bool = False) -> tuple[dict[str, str], str | None, str | None]:
     """({branch: sha}, default branch, error) of the project's repository. A Workspace's project (store) reads nothing:
     its repository is the Product's, not its own, so only its recorded branches are known."""
-    if projects.is_workspace(project):
+    if projects.no_repository(project):
         return {}, next(iter(project.get("branches") or {}), None), "A Workspace has no GitHub repository of its own."
     with _lock:
         cached = _heads.get(project["id"])

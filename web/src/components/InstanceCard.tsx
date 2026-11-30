@@ -100,20 +100,22 @@ export function InstanceCard({ instance }: { instance: Instance; first?: boolean
         ) : (
           <div className="ic-commit faint">{instance.source === "plain" ? t.noRepository : t.noCode}</div>
         )}
-        <div className="ic-stats">
-          <div>
-            <span className="k">{t.cpu}</span>
-            <span className="v">{percent(usage.cpu_percent, 1)}</span>
+        {usage && (
+          <div className="ic-stats">
+            <div>
+              <span className="k">{t.cpu}</span>
+              <span className="v">{percent(usage.cpu_percent, 1)}</span>
+            </div>
+            <div>
+              <span className="k">{t.memory}</span>
+              <span className="v">{percent(usage.memory_percent)}</span>
+            </div>
+            <div>
+              <span className="k">{t.requests}</span>
+              <span className="v">{usage.requests_per_minute != null ? number(usage.requests_per_minute) : "—"}</span>
+            </div>
           </div>
-          <div>
-            <span className="k">{t.memory}</span>
-            <span className="v">{percent(usage.memory_percent)}</span>
-          </div>
-          <div>
-            <span className="k">{t.requests}</span>
-            <span className="v">{usage.requests_per_minute != null ? number(usage.requests_per_minute) : "—"}</span>
-          </div>
-        </div>
+        )}
         {instance.built_seconds != null && (
           <div className="ic-built faint">{t.builtIn(buildTime(instance.built_seconds))}</div>
         )}

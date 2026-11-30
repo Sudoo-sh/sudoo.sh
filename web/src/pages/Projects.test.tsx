@@ -22,10 +22,20 @@ const project = (id: string, name: string): Project =>
     production_branches: ["main"],
     last_deploy: null,
   }) as unknown as Project;
+const state = { offer: [] as string[], plain: false, may: true };
 vi.mock("@/api/queries", () => ({
   keys: {},
+  useCall: () => ({ mutate: () => {}, isPending: false }),
   useProjects: () => ({
-    data: { projects: [project("daet-kall", "Daet Kall"), project("nile", "Nile Logistics")], standalone: [] },
+    data: {
+      projects: [
+        project("daet-kall", "Daet Kall"),
+        project("nile", "Nile Logistics"),
+        ...(state.plain ? [{ ...project("lab", "Lab"), kind: "plain", repository: null }] : []),
+      ],
+      standalone: [],
+      sandboxOffer: state.offer,
+    },
     isPending: false,
     isError: false,
   }),
@@ -37,7 +47,7 @@ vi.mock("@/components/Session", () => ({ useCan: () => () => true }));
 vi.mock("@/components/Shell", () => ({
   Page: ({ children }: { children: unknown }) => <main>{children as never}</main>,
   PageHead: ({ title }: { title: string }) => <h1>{title}</h1>,
-  useCan: () => () => true,
+  useCan: () => () => state.may,
   useSubCrumb: () => {},
 }));
 
@@ -49,6 +59,33 @@ const render = (path: string) =>
       <ProjectsPage />
     </MemoryRouter>,
   );
+
+describe("no instance is outside a project", () => {
+  it("has no 'Without a project' section any more", () => {
+    expect(render("/projects")).not.toContain("Without a project");
+  });
+
+  it("lists a plain project without a repository, labelled Plain Odoo", () => {
+    state.plain = true;
+    const html = render("/projects?view=list");
+    state.plain = false;
+    expect(html).toContain("Lab");
+    expect(html).not.toContain("acme/lab");
+  });
+
+  it("offers the one-time Sandbox choice to someone who manages projects, once, with a count", () => {
+    state.offer = ["a", "b"];
+    const html = render("/projects");
+    expect(html).toContain("Gather in Sandbox");
+    expect(html).toContain("Keep them apart");
+    expect(html).toContain("2 instances were");
+    state.may = false;
+    expect(render("/projects")).not.toContain("Gather in Sandbox");
+    state.may = true;
+    state.offer = [];
+    expect(render("/projects")).not.toContain("Gather in Sandbox");
+  });
+});
 
 describe("the Projects page's search", () => {
   it("reads the query from the address (?q=), so it can be shared and survives a reload", () => {

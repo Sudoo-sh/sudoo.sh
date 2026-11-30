@@ -172,6 +172,35 @@ def _person_role(user: Mapping[str, Any]) -> str | None:
     return roles.normalize(account["role"]) if account else None
 
 
+def figures_allowed(user: Mapping[str, Any] | None) -> bool:
+    """Whether `user` may see resource figures (processor, memory, requests, disk, response time, server charts):
+    only an administrator or a super admin (a token counts as its owner; never Sudoo.sh support or a client), and only
+    while SHOW_RESOURCE_FIGURES is on: off, nobody sees them. Enforced where the figures leave the panel: the API
+    and the live stream, not only the web app."""
+    from sudoo.config import settings
+
+    if user is None or not settings.show_resource_figures or user.get("support") or is_client(user):
+        return False
+    role = _person_role(user) if user.get("token_id") else roles.normalize(str(user.get("role") or ""))
+    return role in ("admin", "super_admin")
+
+
+FIGURE_TOPICS = frozenset({"metrics", "instance"})
+"""The live-stream topics that carry resource figures."""
+
+
+def without_figures(topic: str, data: Any) -> Any:
+    """`data` of a live event without the resource figures: no server figures and no instance figures in "metrics",
+    no `usage` in an instance."""
+    if not isinstance(data, dict):
+        return data
+    if topic == "metrics":
+        return {**data, "server": None, "instances": {}}
+    if topic == "instance" and "usage" in data:
+        return {**data, "usage": None}
+    return data
+
+
 def is_client(user: Mapping[str, Any]) -> bool:
     """A client account (projects/clients.py), or a token whose owner is one."""
     return clients.is_client(user)

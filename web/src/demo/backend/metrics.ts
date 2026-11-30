@@ -209,8 +209,18 @@ function uptimeText(seconds: number) {
 
 const tick = () => Math.floor(Date.now() / 1000 / INTERVAL) * INTERVAL;
 
+/** Who may see resource figures (administrators, while SHOW_RESOURCE_FIGURES is on); the demo API sets the rule. */
+let figuresRule: () => boolean = () => true;
+export const setFiguresRule = (rule: () => boolean) => {
+  figuresRule = rule;
+};
+export const mayShowFigures = () => figuresRule();
+/** An instance as the signed-in person may see it: without its figures when they may not see them. */
+export const shown = (instance: Instance): Instance => (mayShowFigures() ? instance : { ...instance, usage: null });
+
 export function currentMetrics(): Metrics {
-  return latest ?? measure(tick());
+  const found = latest ?? measure(tick());
+  return mayShowFigures() ? { ...found, figures: true } : { ...found, figures: false, server: {}, instances: {} };
 }
 
 export function history(minutes = 60): MetricsHistory {
@@ -247,8 +257,8 @@ export function startMetrics() {
   measure(tick()); // the first answers already carry the instances' figures
   let count = 0;
   const timer = setInterval(() => {
-    const metrics = measure(tick());
-    publish("metrics", "", metrics);
+    measure(tick());
+    publish("metrics", "", currentMetrics());
     count += 1;
     // the cards' figures (CPU, memory, requests) follow every other sample
     if (count % 2 === 0) {
@@ -273,7 +283,7 @@ export function listed(instance: Instance): Instance {
     ...rest
   } = instance;
   void [_d, _c, _s, _j, _b, _r, _o];
-  return rest;
+  return shown(rest as Instance);
 }
 
 /** The figures of one instance for its seed, at most a little random: used when a new instance appears. */

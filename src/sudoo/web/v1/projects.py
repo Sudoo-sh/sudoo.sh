@@ -266,7 +266,10 @@ def project_resource(
     return {
         "id": project["id"],
         "name": project["name"],
-        "repository": {"full_name": repository, "url": f"https://github.com/{repository}"},
+        "kind": project.get("kind") or "repository",  # "plain": no repository of its own
+        "repository": (
+            None if projects.is_plain(project) else {"full_name": repository, "url": f"https://github.com/{repository}"}
+        ),
         "odoo": {"version": project["odoo_version"], "edition": project["edition"]},
         "origin": project.get("origin", "linked"),
         "created_at": iso(project.get("created_at")),
@@ -355,8 +358,13 @@ def list_projects() -> Response:
     latest = builds.latest_builds()  # the same for the last deploys
     return ok(
         [project_resource(p, g.user, index, latest) for p in shown],
-        meta={"standalone": standalone, "total": len(shown)},
+        meta={"standalone": standalone, "total": len(shown), "sandbox_offer": _sandbox_offer()},
     )
+
+
+def _sandbox_offer() -> list[str]:
+    """The loose instances the one-time Sandbox choice would gather, for someone who may manage projects (else [])."""
+    return adopt.sandbox_offer() if access.refusal(g.user, "projects.manage", None) is None else []
 
 
 def _project_id_of(name: str) -> str | None:
@@ -445,6 +453,24 @@ def remove_project_image(project_id: str, kind: str) -> Response:
     return no_content()
 
 
+@blueprint.post("/projects/sandbox")
+def gather_in_sandbox() -> Response:
+    """The one-time choice after the upgrade: gather the loose instances the upgrade gave a project each into one
+    "Sandbox" project (projects/adopt.py). Only PROJECT in each .env changes: nothing restarts or is deleted."""
+    _refuse_unless("projects.manage", None, "gather loose instances in the Sandbox project")
+    adopt.adopt_once()
+    if check.body().get("keep") is True:  # keep each in its own project: the offer is not made again
+        adopt.keep_apart(g.user["name"])
+        log("loose instances kept in their own projects")
+        return ok({"project": None, "moved": [], "removed": []})
+    result = adopt.gather_in_sandbox(g.user["name"])
+    log("loose instances gathered in the Sandbox project", detail=f"{len(result['moved'])} moved")
+    for project_id in (*result["removed"], result["project"]):
+        if project_id:
+            events.publish("project", project_id)
+    return ok(result)
+
+
 @blueprint.get("/projects/name-check")
 def name_check() -> Response:
     """Whether a project could be called `name` now (the form asks while someone types; creating or renaming checks
@@ -506,6 +532,18 @@ def create_project() -> Response:
     data = check.body()
     version, edition = _version_and_edition(data)
     adopt.adopt_once()
+    if data.get("kind") == projects.PLAIN:  # a project with a name and an Odoo version, no repository
+        try:
+            project = projects.create_plain(
+                name=_name(data, required=True), odoo_version=version, edition=edition, user=g.user["name"]
+            )
+        except projects.NameTaken as refusal:
+            abort(409, _name_taken(refusal.name))
+        except projects.ProjectError as refusal:
+            abort(refusal.status, str(refusal))
+        log("project created", detail=f"{project['id']}: plain")
+        events.publish("project", project["id"])
+        return created(project_resource(project) | {"default_branch": None}, f"{PREFIX}/projects/{project['id']}")
     if isinstance(data.get("create"), dict):
         made, seen = _create_repository(data["create"])
         return _new_project(data, made, version, edition, "created", seen, None)
@@ -1438,8 +1476,8 @@ def check_github(project_id: str) -> Response:
     from sudoo.repos import github_check
 
     project = _project(project_id, "projects.manage")
-    if projects.is_workspace(project):  # its repository is the Product's: nothing of it is checked from here
-        abort(409, "A Workspace's project runs from the Product's repository: it has no GitHub link to check.")
+    if projects.no_repository(project):  # no repository of its own: nothing of it is checked from here
+        abort(409, "This project has no GitHub repository of its own: there is no GitHub link to check.")
     results = github_check.check(project)
     status = github_check.overall(results)
     problems = [f"{r['id']}: {r['status']}" for r in results if r["status"] in ("error", "warning")]

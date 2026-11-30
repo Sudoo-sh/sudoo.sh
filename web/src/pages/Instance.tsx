@@ -788,7 +788,7 @@ function Overview({
   busy: boolean;
   act: (action: string, title: string, body?: Record<string, unknown>) => void;
 }) {
-  const { data: history } = useHistory();
+  const { data: history } = useHistory(); // only for who may see figures (enabled inside)
   const [metric, setMetric] = useState<Metric>("cpu_percent");
   const series = history?.instances[instance.name];
   const u = instance.usage;
@@ -798,63 +798,67 @@ function Overview({
   return (
     <div className="stack">
       {instance.stage === "production" && <ProductionNote />}
-      <div className="grid-4 stagger">
-        <StatCard
-          label={t.processor}
-          value={u.cpu_percent ?? null}
-          unit="%"
-          decimals={1}
-          detail={t.ofServer}
-          trend={{ t: series?.t ?? [], values: series?.cpu_percent ?? [] }}
-        />
-        <StatCard
-          label={t.memory}
-          value={u.memory_percent != null ? Math.round(u.memory_percent) : null}
-          unit="%"
-          detail={t.memoryOf(bytes(u.memory_bytes), bytes(u.memory_limit_bytes))}
-          trend={{ t: series?.t ?? [], values: series?.memory_percent ?? [], max: 100 }}
-        />
-        <StatCard
-          label={t.requests}
-          value={u.requests_per_minute != null ? Math.round(u.requests_per_minute) : null}
-          unit={t.perMinute}
-          detail={u.error_rate_percent ? t.errors(percent(u.error_rate_percent, 1)) : t.noErrors}
-          trend={{ t: series?.t ?? [], values: series?.requests_per_minute ?? [] }}
-        />
-        <StatCard
-          label={t.responseTime}
-          value={u.response_ms_p95 != null ? Math.round(u.response_ms_p95) : null}
-          unit="ms"
-          detail={t.responseDetail(ms(u.response_ms_avg))}
-          trend={{ t: series?.t ?? [], values: series?.response_ms_p95 ?? [] }}
-        />
-      </div>
+      {u && (
+        <div className="grid-4 stagger">
+          <StatCard
+            label={t.processor}
+            value={u.cpu_percent ?? null}
+            unit="%"
+            decimals={1}
+            detail={t.ofServer}
+            trend={{ t: series?.t ?? [], values: series?.cpu_percent ?? [] }}
+          />
+          <StatCard
+            label={t.memory}
+            value={u.memory_percent != null ? Math.round(u.memory_percent) : null}
+            unit="%"
+            detail={t.memoryOf(bytes(u.memory_bytes), bytes(u.memory_limit_bytes))}
+            trend={{ t: series?.t ?? [], values: series?.memory_percent ?? [], max: 100 }}
+          />
+          <StatCard
+            label={t.requests}
+            value={u.requests_per_minute != null ? Math.round(u.requests_per_minute) : null}
+            unit={t.perMinute}
+            detail={u.error_rate_percent ? t.errors(percent(u.error_rate_percent, 1)) : t.noErrors}
+            trend={{ t: series?.t ?? [], values: series?.requests_per_minute ?? [] }}
+          />
+          <StatCard
+            label={t.responseTime}
+            value={u.response_ms_p95 != null ? Math.round(u.response_ms_p95) : null}
+            unit="ms"
+            detail={t.responseDetail(ms(u.response_ms_avg))}
+            trend={{ t: series?.t ?? [], values: series?.response_ms_p95 ?? [] }}
+          />
+        </div>
+      )}
 
       <div className="overview">
-        <section className="card chart-card">
-          <div className="chart-head">
-            <h2>{label}</h2>
-            <span className="spacer" />
-            <Segmented<Metric>
-              value={metric}
-              onChange={setMetric}
-              options={[
-                { value: "cpu_percent", label: t.cpu },
-                { value: "memory_percent", label: t.memory },
-                { value: "requests_per_minute", label: t.requests },
-                { value: "response_ms_p95", label: t.response },
-              ]}
-            />
-          </div>
-          <div className="chart-body">
-            <LiveChart
-              t={series?.t ?? []}
-              max={"max" in chosen ? chosen.max : undefined}
-              format={chosen.format}
-              series={[{ label, values: series?.[metric] ?? [], color: "--brand", fill: true }]}
-            />
-          </div>
-        </section>
+        {u && (
+          <section className="card chart-card">
+            <div className="chart-head">
+              <h2>{label}</h2>
+              <span className="spacer" />
+              <Segmented<Metric>
+                value={metric}
+                onChange={setMetric}
+                options={[
+                  { value: "cpu_percent", label: t.cpu },
+                  { value: "memory_percent", label: t.memory },
+                  { value: "requests_per_minute", label: t.requests },
+                  { value: "response_ms_p95", label: t.response },
+                ]}
+              />
+            </div>
+            <div className="chart-body">
+              <LiveChart
+                t={series?.t ?? []}
+                max={"max" in chosen ? chosen.max : undefined}
+                format={chosen.format}
+                series={[{ label, values: series?.[metric] ?? [], color: "--brand", fill: true }]}
+              />
+            </div>
+          </section>
+        )}
         <section className="card">
           <div className="card-head">
             <h2>{t.details}</h2>
@@ -894,14 +898,18 @@ function Overview({
                   <span className="faint">{instance.source === "plain" ? t.nonePlain : t.none}</span>
                 )}
               </dd>
-              <dt>{t.runningFor}</dt>
-              <dd>{duration(u.uptime_seconds)}</dd>
-              <dt>{t.disk}</dt>
-              <dd>
-                {instance.disk
-                  ? t.diskSplit(bytes(instance.disk.database_bytes), bytes(instance.disk.files_bytes))
-                  : bytes(u.disk_bytes)}
-              </dd>
+              {u && (
+                <>
+                  <dt>{t.runningFor}</dt>
+                  <dd>{duration(u.uptime_seconds)}</dd>
+                  <dt>{t.disk}</dt>
+                  <dd>
+                    {instance.disk
+                      ? t.diskSplit(bytes(instance.disk.database_bytes), bytes(instance.disk.files_bytes))
+                      : bytes(u.disk_bytes)}
+                  </dd>
+                </>
+              )}
               <dt>{t.lastVisit}</dt>
               <dd>{ago(instance.last_visit_at)}</dd>
               <dt>{t.pauses}</dt>

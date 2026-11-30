@@ -154,7 +154,7 @@ def comment_body(record: Mapping[str, Any]) -> str:
 
 def _comment(project: Mapping[str, Any], number: int) -> None:
     """Write or change the panel's comment on the pull request, in the background; never fails anything."""
-    if projects.is_workspace(project):  # a Workspace's repository is the Product's: nothing is written there
+    if projects.no_repository(project):  # a Workspace's repository is the Product's: nothing is written there
         return
     project_id = str(project["id"])
     repository = str(project["repository"])
@@ -356,7 +356,7 @@ def pull_request(payload: Mapping[str, Any]) -> dict[str, Any]:
 def poll(project: Mapping[str, Any]) -> dict[str, list[int]]:
     """Compare the project's open pull requests on GitHub with its previews (when webhooks did not arrive)."""
     report: dict[str, list[int]] = {"opened": [], "closed": []}
-    if projects.is_workspace(project) or not projects.option(project, "pr_previews") or not github_app.connected():
+    if projects.no_repository(project) or not projects.option(project, "pr_previews") or not github_app.connected():
         return report
     try:
         pulls = github_app.open_pulls(str(project["repository"]))

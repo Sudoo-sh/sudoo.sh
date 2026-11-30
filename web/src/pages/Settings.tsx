@@ -87,6 +87,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "brand_color",
           "default_language",
           "tours_enabled",
+          "show_resource_figures",
         ],
       },
       { id: "help", keys: ["support_url", "hub_support_url", "docs_url", "plan_pricing_url", "plan_account_url"] },

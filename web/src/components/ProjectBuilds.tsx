@@ -147,7 +147,7 @@ function BranchRow({
           </Link>
         </div>
         <div className="pb-actions">
-          {branch.on_github !== false && (
+          {branch.on_github !== false && project.repository && (
             <Button asChild size="sm" variant="ghost">
               <a href={`${project.repository.url}/tree/${branch.name}`} target="_blank" rel="noreferrer">
                 <FolderGit2 /> {t.github}
@@ -170,7 +170,7 @@ function BranchRow({
               build={build}
               live={live.has(build.id)}
               instance={instances.get(build.instance)}
-              repository={project.repository.url}
+              repository={project.repository?.url ?? ""}
               mayOpen={mayOpen}
               access={access(build.instance)}
               to={history}

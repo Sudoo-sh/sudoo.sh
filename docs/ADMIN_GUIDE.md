@@ -1094,7 +1094,7 @@ modules are upgraded. `SAFE_UPDATES=false` updates as before, without the backup
 before-rollback, before-repair and before-update backups stay bounded: at most one of each per instance, before-restore
 and before-rollback only for `ROLLBACK_HOURS`. Plan for about three zips per instance in use on top of the
 ones kept by hand, and check `du -sh /opt/odoo/backups` from time to time; the server's disk use is also on the
-Instances page.
+Overview page.
 
 **Lifetime.** Each instance has `DELETE_AFTER_DAYS` in its `.env` (0: kept). Every 10 minutes the panel deletes the
 instances whose lifetime is over, backup first; if the backup fails, the instance is not deleted. Code running in an
@@ -2397,7 +2397,7 @@ instances" and "instance joined a project" for each.
 
 **Plain Odoo stays standalone.** An instance created without a repository has no branch and no code, and a project
 is one repository, so it joins no project: the Projects page lists such instances under **Without a project**, and
-the All instances page shows them as before. When someone gives one a repository (**Connect a repository**), it joins
+they are reached from there as before. When someone gives one a repository (**Connect a repository**), it joins
 that repository's project. A made-up "Plain Odoo" project was not chosen: it would have branches that do not exist,
 and its rules (one production branch, staging from production) would mean nothing.
 

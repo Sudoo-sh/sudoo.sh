@@ -48,8 +48,8 @@ const en = {
       text: "Link a repository that exists on GitHub, or let the GitHub App create a new, empty one in an organisation. Then choose the Odoo version and edition of the project's instances.",
     },
     instances: {
-      title: "Instances",
-      text: "Every Odoo instance on this server, with its stage, state and use of the server. Open one to see its details, or start one that is paused; filter and sort to find one quickly.",
+      title: "Overview",
+      text: "Your projects at a glance: each one's production, branches and last deploy, then what needs attention (failed updates, instances reaching the end of their lifetime, orders and demos waiting) and the server's figures. Instances are inside their project and branch.",
     },
     newInstance: {
       title: "New instance",
@@ -214,8 +214,8 @@ const ar: typeof en = {
       text: "اربط مستودعًا موجودًا في GitHub، أو دع تطبيق GitHub ينشئ مستودعًا جديدًا فارغًا في مؤسسة. ثم اختر إصدار Odoo ونسخته لبيئات المشروع.",
     },
     instances: {
-      title: "البيئات",
-      text: "كل بيئات Odoo على هذا الخادم، مع مرحلة كل منها وحالتها واستهلاكها للخادم. افتح بيئة لترى تفاصيلها، أو شغّل بيئة متوقفة مؤقتًا؛ استخدم التصفية والترتيب للعثور على بيئة بسرعة.",
+      title: "نظرة عامة",
+      text: "مشاريعك في لمحة: إنتاج كل منها وفروعه وآخر نشر له، ثم ما يحتاج إلى انتباه (التحديثات الفاشلة، والبيئات التي تقترب نهاية مدتها، والطلبات والعروض المنتظرة) وأرقام الخادم. والبيئات داخل مشروعها وفرعها.",
     },
     newInstance: {
       title: "بيئة جديدة",

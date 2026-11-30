@@ -17,6 +17,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   level, dropping a team entry of a restricted project, a role matrix that opens no more) need no proof. Other project
   changes (a branch rule, the mode, removing a person's own grant, the GitHub read role, the access model) always need it.
   On the four project access routes a malformed body now answers 400 before the request for the password (403).
+- **Overview, the first page**: a greeting with the panel in four figures (projects, instances running and paused,
+  what needs attention), the projects as cards (name, repository, production state, branches, last deploy, a button to
+  the production Odoo), **Needs attention** (failed updates, unreachable instances, changes made outside the panel,
+  orders and demo requests waiting, the capacity queue, Expiring soon), then the server's figures, its charts on
+  request, and the recent activity. **All instances** left the menu: instances are reached inside their project and
+  branch, plain Odoo ones under **Without a project** and the deleted ones under **Deleted instances** on Projects;
+  old links (`/?filter=…`, `/instances`) open Projects. The page tour and the help follow.
+- **Projects list**: cards made for scanning (the name with its production's state, the production address, the
+  last deploy with its commit, hash, time and author, then the repository, or the customer company for a store
+  Workspace project, branches, instances and the Odoo version) or a list with the same facts in sortable columns;
+  the choice is remembered in the browser. Sort by last deploy (the default), name, or needs attention first; filter
+  by production state and Odoo version. The search matches names, repositories, branches, addresses, the company and
+  the Odoo version in any case, ignoring accents, Arabic diacritics and the tatweel, highlights what matched, keeps the
+  query in the address (`?q=`), and `/` goes to it; the command palette finds projects by the same fields. The project
+  lists give each project's `last_deploy` (the newest build of a branch the caller sees).
+- **Project names are unique**: no two projects may have the same name, compared in any case, with spaces collapsed
+  and after Unicode NFKC. Creating or renaming checks under the projects' lock and answers 409 in the person's
+  language; the name field checks while you type (`GET /api/v1/projects/name-check`). A new project's name defaults
+  to its repository's name in words ("daet-kall" becomes "Daet Kall"; a default another project has gets the owner or
+  a number). Projects that already share a name keep working until one is renamed.
+- **Sign-in page**: beside the form, a short story of how a change goes live (push to a branch, a test copy is built,
+  review on staging, live after a backup), drawn in the page without pictures to download; it waits while the
+  pointer is on it, stands still with reduced motion, and is a strip under the form on a phone. It shows the company's
+  own name and logo from the Selling settings when the panel has them (also at the client portal's address);
+  `GET /api/v1/portal` gives them (`company`).
 
 ### Fixed
 

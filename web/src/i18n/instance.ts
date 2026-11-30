@@ -402,7 +402,7 @@ const en = {
     notCreated: "Not created",
     failed: "The instance could not be created.",
     noReason: "Something went wrong in this step. The server's log has the details; your administrator can read it.",
-    back: "Back to instances",
+    back: "Back to projects",
     retry: "Try again",
   },
   job: {
@@ -826,7 +826,7 @@ const ar: typeof en = {
     notCreated: "لم تُنشأ",
     failed: "تعذّر إنشاء البيئة.",
     noReason: "حدث خطأ في هذه الخطوة. في سجل الخادم التفاصيل؛ ويستطيع مسؤول اللوحة قراءته.",
-    back: "العودة إلى البيئات",
+    back: "العودة إلى المشاريع",
     retry: "حاول مجددًا",
   },
   job: {

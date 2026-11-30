@@ -6,24 +6,35 @@ import {
   Archive,
   ArrowUpRight,
   Boxes,
-  ChevronRight,
   FolderGit2,
   FolderPlus,
   GitBranch,
   Hammer,
   Layers,
+  LayoutGrid,
   RefreshCw,
   RotateCcw,
+  Rows3,
   Search,
   ShieldCheck,
   UserRoundCheck,
   Trash2,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, errorText } from "@/api/client";
-import { keys, useCall, useInstances, useProject, useProjects, useRepositoryOwners, useVersions } from "@/api/queries";
-import type { Instance, Project, ProjectDetail, ProjectMeta, ProjectOptions, Stage } from "@/api/types";
+import {
+  keys,
+  useCall,
+  useDeletedInstances,
+  useInstances,
+  useProject,
+  useProjects,
+  useRepositoryOwners,
+  useVersions,
+} from "@/api/queries";
+import { DeletedList } from "@/components/DeletedInstances";
+import type { Instance, Project, ProjectDetail, ProjectMeta, ProjectOptions } from "@/api/types";
 import { AccessTab } from "@/components/ProjectAccess";
 import { ClientsTab, ClosedNotice } from "@/components/ClientAccess";
 import { GitHubCheckCard } from "@/components/GitHubCheckCard";
@@ -41,8 +52,20 @@ import { PullRequestPreviews } from "@/components/PullRequestPreviews";
 import { RepoGuard } from "@/components/RepoGuard";
 import { StagingRefresh } from "@/components/StagingRefresh";
 import { Page, PageHead, useCan, useSubCrumb } from "@/components/Shell";
-import { STAGE_ICON, STAGE_LABEL } from "@/components/StageTag";
-import { Button, Callout, Empty, Field, LoadFailed, Skeleton, Status, Switch, Tag } from "@/components/app/basics";
+import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
+import {
+  PRODUCTION_STATES,
+  PROJECT_SORTS,
+  ProjectCard,
+  ProjectCardSkeleton,
+  ProjectTable,
+  searchRows,
+  sortRows,
+  useProjectRows,
+  type ProductionState,
+  type ProjectSort,
+} from "@/components/ProjectList";
+import { useRemembered } from "@/lib/remembered";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { Modal, useToast } from "@/components/app/overlay";
@@ -52,13 +75,10 @@ import common from "@/i18n/common";
 import buildWords from "@/i18n/builds";
 import words from "@/i18n/projects";
 import clientWords from "@/i18n/clients";
-import { repositoryShortName } from "@/lib/naming";
+import { cleanName, friendlyName } from "@/lib/naming";
+import { ProjectNameField, useProjectNameCheck } from "@/components/ProjectNameField";
 import { PROJECTS_TOUR } from "@/lib/tour";
 import { RepositoryPicker } from "./NewInstance";
-
-const STAGES: Stage[] = ["production", "staging", "development"];
-const ASLEEP = ["paused", "switched_off", "stopped"];
-const WORKING = ["busy", "creating", "starting"];
 
 function useInstanceMap() {
   const { data } = useInstances();
@@ -67,140 +87,218 @@ function useInstanceMap() {
 
 // ---------------------------------------------------------------- the list
 
-function ProjectCard({
-  project,
-  instances,
-  first,
-}: {
-  project: Project;
-  instances: Map<string, Instance>;
-  first?: boolean;
-}) {
-  const t = useT(words).list;
-  const members = project.instances.names.map((n) => instances.get(n)).filter((i): i is Instance => !!i);
-  const running = members.filter((i) => i.status === "online").length;
-  const asleep = members.filter((i) => ASLEEP.includes(i.status)).length;
-  const working = members.filter((i) => WORKING.includes(i.status)).length;
-  return (
-    <article className="card link project-card" data-tour={first ? "projects-grid" : undefined}>
-      <div className="pc-head">
-        <span className="pc-icon">
-          <FolderGit2 />
-        </span>
-        <div className="pc-title">
-          <Link to={`/projects/${project.id}`} viewTransition className="pc-name pc-open truncate">
-            {project.name}
-          </Link>
-          <bdi className="pc-repo truncate" dir="ltr">
-            {project.repository.full_name}
-          </bdi>
-        </div>
-        <ChevronRight className="pc-chevron flip-rtl" />
-      </div>
-      <div className="row-wrap">
-        <Tag mono>{project.odoo.version}</Tag>
-        <Tag>{project.odoo.edition === "enterprise" ? "Enterprise" : "Community"}</Tag>
-        {project.origin === "created" && <Tag>{t.created}</Tag>}
-        {project.attention.length > 0 && <Tag tone="negative">{t.attention(project.attention.length)}</Tag>}
-      </div>
-      <div className="pc-stages" aria-label={t.branches}>
-        {STAGES.map((stage) => {
-          const Icon = STAGE_ICON[stage];
-          return (
-            <div key={stage} className={`pc-stage ${stage}`}>
-              <span className="k">
-                <Icon strokeWidth={1.75} /> <span className="truncate">{STAGE_LABEL[stage]}</span>
-              </span>
-              <span className="v">{project.branches[stage]}</span>
-            </div>
-          );
-        })}
-      </div>
-      <div className="pc-foot">
-        {members.length ? (
-          <>
-            {running > 0 && <Status status="online" label={t.running(running)} />}
-            {working > 0 && <Status status="busy" label={t.working(working)} />}
-            {asleep > 0 && <Status status="paused" label={t.asleep(asleep)} />}
-          </>
-        ) : (
-          <span className="faint small">{t.noInstances}</span>
-        )}
-      </div>
-    </article>
-  );
-}
-
 export function ProjectsPage() {
   const can = useCan();
   const { data, isPending, isError, error, refetch } = useProjects();
   const instances = useInstanceMap();
-  const [query, setQuery] = useState("");
-  const t = useT(words).list;
-  const shown = (data?.projects ?? []).filter((p) =>
-    `${p.name} ${p.repository.full_name}`.toLowerCase().includes(query.trim().toLowerCase()),
+  const t = useT(words);
+  const b = t.browse;
+  const [params, setParams] = useSearchParams();
+  const query = params.get("q") ?? "";
+  // the query is in the address (?q=): it can be shared, and it survives a reload
+  const setQuery = (value: string) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set("q", value);
+        else next.delete("q");
+        return next;
+      },
+      { replace: true },
+    );
+  const [view, setView] = useRemembered<"grid" | "list">("projects.view", ["grid", "list"], "grid");
+  const [sort, setSort] = useRemembered<ProjectSort>("projects.sort", PROJECT_SORTS, "recent");
+  const [status, setStatus] = useState<ProductionState | "all">("all");
+  const [version, setVersion] = useState("all");
+  const rows = useProjectRows(data?.projects, instances);
+  const versions = [...new Set(rows.map((r) => r.project.odoo.version))].sort((x, y) =>
+    y.localeCompare(x, undefined, { numeric: true }),
   );
+  const shown = sortRows(
+    searchRows(rows, query).filter(
+      (r) => (status === "all" || r.state === status) && (version === "all" || r.project.odoo.version === version),
+    ),
+    sort,
+  );
+  const searchBox = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // "/" anywhere on the page (not while typing elsewhere) goes to the search box
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = target?.closest("input, textarea, select, [contenteditable='true']");
+      if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        searchBox.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const standalone = (data?.standalone ?? []).map((n) => instances.get(n)).filter((i): i is Instance => !!i);
+  // the instances deleted lately (formerly a tab of the All instances list), under the projects when there are any
+  const { data: deleted } = useDeletedInstances();
+  const filtered = !!query.trim() || status !== "all" || version !== "all";
   const newProject = can("projects.manage") && (
     <Button asChild variant="primary" data-tour="projects-new">
       <Link to="/projects/new" viewTransition>
-        <FolderPlus /> {t.newProject}
+        <FolderPlus /> {t.list.newProject}
       </Link>
     </Button>
   );
   return (
     <Page>
-      <PageHead title={t.title} actions={newProject} tour={PROJECTS_TOUR}>
-        {t.text}
+      <PageHead title={t.list.title} actions={newProject} tour={PROJECTS_TOUR}>
+        {t.list.text}
       </PageHead>
-      {(data?.projects.length ?? 0) > 6 && (
-        <div className="toolbar">
-          <div className="input-group">
+      {(data?.projects.length ?? 0) > 0 && (
+        <div className="toolbar pl-toolbar" role="search">
+          <div className="input-group pl-search">
             <Search />
             <Input
-              placeholder={t.search}
-              aria-label={t.search}
+              ref={searchBox}
+              type="search"
+              placeholder={b.search}
+              aria-label={b.searchLabel}
+              aria-keyshortcuts="/"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  if (query) setQuery("");
+                  else e.currentTarget.blur();
+                }
+              }}
             />
+            {!query && (
+              <kbd className="pl-kbd" aria-hidden>
+                /
+              </kbd>
+            )}
           </div>
+          <SelectBox
+            className="pl-filter"
+            aria-label={b.status}
+            value={status}
+            onValueChange={(value) => setStatus(value as ProductionState | "all")}
+          >
+            <option value="all">{b.allStatuses}</option>
+            {PRODUCTION_STATES.map((s) => (
+              <option key={s} value={s}>
+                {b.states[s]}
+              </option>
+            ))}
+          </SelectBox>
+          {versions.length > 1 && (
+            <SelectBox
+              className="pl-filter"
+              dir="ltr"
+              aria-label={b.version}
+              value={version}
+              onValueChange={setVersion}
+            >
+              <option value="all">{b.allVersions}</option>
+              {versions.map((v) => (
+                <option key={v} value={v}>
+                  {v}
+                </option>
+              ))}
+            </SelectBox>
+          )}
+          <SelectBox
+            className="pl-filter"
+            aria-label={b.sort}
+            value={sort}
+            onValueChange={(value) => setSort(value as ProjectSort)}
+          >
+            <option value="recent">{b.sortRecent}</option>
+            <option value="name">{b.sortName}</option>
+            <option value="attention">{b.sortAttention}</option>
+          </SelectBox>
+          <span className="spacer" />
+          <Segmented<"grid" | "list">
+            value={view}
+            onChange={setView}
+            options={[
+              {
+                value: "grid",
+                label: (
+                  <>
+                    <LayoutGrid aria-hidden /> <span className="pl-view-word">{b.grid}</span>
+                  </>
+                ),
+              },
+              {
+                value: "list",
+                label: (
+                  <>
+                    <Rows3 aria-hidden /> <span className="pl-view-word">{b.list}</span>
+                  </>
+                ),
+              },
+            ]}
+          />
         </div>
+      )}
+      {(data?.projects.length ?? 0) > 0 && (
+        <p className="small muted pl-count" aria-live="polite">
+          {b.count(shown.length, rows.length)}
+        </p>
       )}
       {isError && !data ? (
         <div className="card">
           <LoadFailed error={error} onRetry={refetch} />
         </div>
       ) : isPending ? (
-        <div className="project-grid">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="card pad stack">
-              <Skeleton height={36} width="60%" />
-              <Skeleton height={56} />
-            </div>
+        <div className="pl-grid">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <ProjectCardSkeleton key={i} />
           ))}
         </div>
       ) : shown.length ? (
-        <div className="project-grid stagger">
-          {shown.map((project, index) => (
-            <ProjectCard key={project.id} project={project} instances={instances} first={index === 0} />
-          ))}
-        </div>
+        view === "list" ? (
+          <ProjectTable rows={shown} query={query} sort={sort} onSort={setSort} />
+        ) : (
+          <div className="pl-grid stagger">
+            {shown.map((row, index) => (
+              <ProjectCard
+                key={row.project.id}
+                row={row}
+                query={query}
+                tour={index === 0 ? "projects-grid" : undefined}
+              />
+            ))}
+          </div>
+        )
       ) : (
         <div className="card">
           <Empty
-            icon={<FolderGit2 />}
-            title={data?.projects.length ? t.nothing : t.noneTitle}
-            action={!data?.projects.length ? newProject : undefined}
+            icon={filtered ? <Search /> : <FolderGit2 />}
+            title={data?.projects.length ? (query.trim() ? b.noMatch(query.trim()) : t.list.nothing) : t.list.noneTitle}
+            action={
+              !data?.projects.length ? (
+                newProject
+              ) : filtered ? (
+                <Button
+                  onClick={() => {
+                    setQuery("");
+                    setStatus("all");
+                    setVersion("all");
+                  }}
+                >
+                  {b.clear}
+                </Button>
+              ) : undefined
+            }
           >
-            {data?.projects.length ? undefined : t.noneText}
+            {data?.projects.length ? b.noMatchText : t.list.noneText}
           </Empty>
         </div>
       )}
       {standalone.length > 0 && (
         <section className="stack">
           <div>
-            <h2 className="section-title">{t.standalone}</h2>
-            <p className="small muted">{t.standaloneText}</p>
+            <h2 className="section-title">{t.list.standalone}</h2>
+            <p className="small muted">{t.list.standaloneText}</p>
           </div>
           <div className="instance-grid">
             {standalone.map((instance) => (
@@ -209,6 +307,7 @@ export function ProjectsPage() {
           </div>
         </section>
       )}
+      {(deleted?.length ?? 0) > 0 && <DeletedList items={deleted} query={query} />}
     </Page>
   );
 }
@@ -259,6 +358,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
   const navigate = useNavigate();
   const { data: versions } = useVersions();
   const [name, setName] = useState(project.name);
+  const nameState = useProjectNameCheck(name, project.id, project.name);
   const [deleting, setDeleting] = useState(false);
   const [typed, setTyped] = useState("");
   const c = useT(common).common;
@@ -323,15 +423,17 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
         <div className="card-body stack">
           <p className="small muted">{s.generalText}</p>
           <div className="form-grid">
-            <Field label={s.name}>
-              <Input
-                value={name}
-                maxLength={60}
-                disabled={!editable}
-                onChange={(e) => setName(e.target.value)}
-                onBlur={() => name.trim() && name.trim() !== project.name && send({ name: name.trim() })}
-              />
-            </Field>
+            <ProjectNameField
+              label={s.name}
+              value={name}
+              state={nameState}
+              disabled={!editable}
+              onChange={setName}
+              onBlur={() => {
+                // never a name known to be taken; the server checks again, under its lock (409: taken meanwhile)
+                if (nameState === "free" || nameState === "checking") send({ name: cleanName(name) });
+              }}
+            />
             <Field label={s.version}>
               <SelectBox
                 dir="ltr"
@@ -679,6 +781,9 @@ export function NewProjectPage() {
     owners.data?.owners.find((o) => o.account === owner) ??
     owners.data?.owners.find((o) => o.possible) ??
     owners.data?.owners[0];
+  const suggestedName = friendlyName(mode === "link" ? repository : `${chosenOwner?.account ?? "owner"}/${repoName}`);
+  const shownName = nameEdited ? name : suggestedName;
+  const nameState = useProjectNameCheck(shownName);
   const create = useCall(
     () =>
       api.post<Project>("/projects", {
@@ -692,7 +797,7 @@ export function NewProjectPage() {
                 description: description.trim(),
               },
             }),
-        ...(nameEdited && name.trim() ? { name: name.trim() } : {}),
+        ...(cleanName(shownName) ? { name: cleanName(shownName) } : {}),
         odoo_version: chosenVersion,
         edition: enterpriseAvailable ? edition : "community",
       }),
@@ -700,6 +805,9 @@ export function NewProjectPage() {
   );
   const ready =
     !!chosenVersion &&
+    nameState !== "taken" &&
+    nameState !== "checking" &&
+    !(nameEdited && nameState === "empty") &&
     (mode === "link"
       ? repository.trim().length > 2
       : !!chosenOwner?.possible && /^[A-Za-z0-9._-]{1,100}$/.test(repoName.trim()));
@@ -712,9 +820,6 @@ export function NewProjectPage() {
       setChecking(false);
     }
   };
-  const suggestedName = repositoryShortName(
-    mode === "link" ? repository : `${chosenOwner?.account ?? "owner"}/${repoName}`,
-  );
   const shownRepo =
     mode === "link"
       ? repository.trim().replace(/^https:\/\/github\.com\//, "")
@@ -871,17 +976,17 @@ export function NewProjectPage() {
             <h2>{t.steps[1]}</h2>
           </div>
           <div className="card-body form-grid">
-            <Field label={t.projectName} hint={t.projectNameHint}>
-              <Input
-                clearable
-                value={nameEdited ? name : suggestedName}
-                maxLength={60}
-                onChange={(e) => {
-                  setNameEdited(true);
-                  setName(e.target.value);
-                }}
-              />
-            </Field>
+            <ProjectNameField
+              label={t.projectName}
+              hint={t.projectNameHint}
+              clearable
+              value={shownName}
+              state={shownName || nameEdited ? nameState : "unchanged"}
+              onChange={(value) => {
+                setNameEdited(true);
+                setName(value);
+              }}
+            />
             <Field label={t.version}>
               <SelectBox dir="ltr" value={chosenVersion} onValueChange={(value) => setVersion(value)}>
                 {(versions ?? []).map((v) => (

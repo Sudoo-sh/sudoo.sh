@@ -12,7 +12,7 @@ import {
   FolderGit2,
   FolderKanban,
   KeyRound,
-  LayoutGrid,
+  LayoutDashboard,
   LifeBuoy,
   ServerCog,
   LogOut,
@@ -112,7 +112,6 @@ export function NavItem({
 function Sidebar() {
   const me = useMe();
   const can = useCan();
-  const { data: instances } = useInstances();
   const { data: projects } = useProjects();
   const signOut = useSignOut();
   const all = useT(common);
@@ -134,11 +133,11 @@ function Sidebar() {
       <Brand />
       <div className="nav-group">{t.workspace}</div>
       <nav>
+        <NavItem to="/" end icon={<LayoutDashboard />}>
+          {t.overview}
+        </NavItem>
         <NavItem to="/projects" tour="nav-projects" icon={<FolderKanban />} count={projects?.projects.length}>
           {t.projects}
-        </NavItem>
-        <NavItem to="/" end icon={<LayoutGrid />} count={instances?.length}>
-          {t.instances}
         </NavItem>
         <NavItem to="/products" icon={<Package />}>
           {t.products}
@@ -291,7 +290,7 @@ function Reconnecting({ sync }: { sync: Sync }) {
 }
 
 const CRUMBS: Record<string, keyof (typeof common)["en"]["nav"]> = {
-  "": "instances",
+  "": "overview",
   projects: "projects",
   new: "newInstance",
   settings: "settings",
@@ -464,6 +463,10 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   const t = all.shell;
   const sub = useSyncExternalStore(followSubCrumb, () => subCrumb);
   const page = CRUMBS[parts[0] ?? ""];
+  const { data: instances } = useInstances();
+  const { data: projects } = useProjects();
+  const reference = parts[0] === "i" ? instances?.find((i) => i.name === parts[1])?.project : null;
+  const instanceProject = reference ? (projects?.projects.find((p) => p.id === reference.id) ?? reference) : null;
   return (
     <header className="topbar">
       <Button
@@ -486,8 +489,9 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
           </>
         ) : parts[0] === "i" && parts[1] ? (
           <>
-            <Link to="/" viewTransition>
-              {all.nav.instances}
+            {/* an instance is inside its project (standalone ones are listed on Projects) */}
+            <Link to={instanceProject ? `/projects/${instanceProject.id}` : "/projects"} viewTransition>
+              {instanceProject ? <bdi>{instanceProject.name}</bdi> : all.nav.projects}
             </Link>
             <ChevronRight className="flip-rtl" />
             <bdi className="current truncate">{parts[1]}</bdi>

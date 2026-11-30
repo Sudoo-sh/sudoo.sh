@@ -1,0 +1,398 @@
+// How projects are listed (components/ProjectList.tsx): cards for scanning, or one row per project. Dense but calm:
+// hairlines and text tones; the production's state is the only colour. The whole card (row) opens the project.
+@use "mixins" as *;
+
+// ---------------------------------------------------------------- the toolbar
+.pl-toolbar {
+  flex-wrap: wrap;
+  .pl-search {
+    position: relative;
+    flex: 1 1 280px;
+    max-width: 420px;
+    input[type="search"]::-webkit-search-cancel-button {
+      cursor: pointer;
+    }
+  }
+  [data-slot="toggle-group-item"] svg {
+    width: 15px;
+    height: 15px;
+  }
+  @media (max-width: 640px) {
+    .pl-search {
+      flex-basis: 100%;
+      max-width: none;
+    }
+    .pl-view-word {
+      display: none;
+    }
+  }
+}
+.pl-kbd {
+  position: absolute;
+  inset-inline-end: var(--s3);
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 20px;
+  padding: 1px 6px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 5px;
+  font: 500 var(--text-12) / 1.4 var(--mono);
+  color: var(--text-3);
+  text-align: center;
+  pointer-events: none;
+  @media (hover: none) {
+    display: none;
+  }
+}
+.pl-count {
+  margin: calc(var(--s2) * -1) 0 0;
+}
+
+// ---------------------------------------------------------------- cards
+.pl-grid {
+  display: grid;
+  gap: var(--s4);
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.pl-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+  padding: var(--s4) var(--s5);
+  transition:
+    transform var(--press) var(--ease),
+    border-color var(--quick) var(--ease),
+    box-shadow var(--quick) var(--ease),
+    background-color var(--quick) var(--ease);
+  @include hover {
+    border-color: var(--hairline-strong);
+    box-shadow: var(--shadow-float);
+    transform: translateY(-1px);
+  }
+  &:active {
+    transform: scale(0.995);
+  }
+  &:has(.pl-name:focus-visible) {
+    box-shadow: 0 0 0 3px var(--brand-ring);
+  }
+}
+.pl-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+  margin-bottom: 2px;
+}
+.pl-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-15);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: inherit !important;
+  text-decoration: none !important;
+  outline: none;
+  // the whole card (or row) opens the project; links inside it stay above
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+}
+.pl-state {
+  --c: var(--idle);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-size: var(--text-12);
+  font-weight: 500;
+  color: var(--text-2);
+  white-space: nowrap;
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+  &[data-state="live"] {
+    --c: var(--positive);
+  }
+  &[data-state="updating"] {
+    --c: var(--working);
+  }
+  &[data-state="failed"] {
+    --c: var(--negative);
+    color: var(--negative);
+  }
+  &[data-state="paused"] {
+    --c: var(--caution);
+  }
+  &[data-state="none"] .dot {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--idle);
+  }
+}
+.pl-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  font-size: var(--text-13);
+  min-height: 20px;
+}
+.pl-address {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: var(--text-12);
+  color: var(--text-2) !important;
+  text-decoration: none;
+  @include hover {
+    color: var(--brand-ink) !important;
+    text-decoration: underline;
+  }
+  &:focus-visible {
+    outline: none;
+    border-radius: 4px;
+    box-shadow: 0 0 0 3px var(--brand-ring);
+  }
+}
+.pl-none {
+  font-size: var(--text-12);
+  color: var(--text-3);
+}
+.pl-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--text-3);
+}
+.pl-deploy {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  flex: 1;
+}
+.pl-subject {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text);
+}
+// on a card: the commit's message on its line, then its hash, when and who
+.pl-commit {
+  align-items: flex-start;
+  .pl-icon {
+    margin-top: 3px;
+  }
+  .pl-deploy {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .pl-failed-dot {
+    display: none;
+  }
+  .pl-deploy:has(.pl-failed-dot) .pl-subject::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-inline-end: 6px;
+    border-radius: 50%;
+    background: var(--negative);
+    vertical-align: 2px;
+  }
+}
+.pl-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  max-width: 100%;
+  min-width: 0;
+  font-size: var(--text-12);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.pl-sha {
+  font-family: var(--mono);
+  font-size: var(--text-12);
+  color: var(--text-2);
+}
+.pl-failed-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--negative);
+}
+.pl-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px var(--s3);
+  min-width: 0;
+  margin-top: var(--s2);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--hairline);
+  font-size: var(--text-12);
+  color: var(--text-3);
+}
+.pl-foot > .pl-source {
+  flex: 1 1 100%;
+}
+.pl-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--text-12);
+  color: var(--text-3);
+  svg {
+    width: 12px;
+    height: 12px;
+    flex: none;
+  }
+  bdi {
+    font-family: var(--mono);
+  }
+}
+.pl-badge {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-tag);
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--text-2);
+  & + bdi {
+    font-family: inherit;
+  }
+}
+.pl-counts {
+  display: inline-flex;
+  gap: var(--s2);
+  white-space: nowrap;
+}
+.pl-version {
+  padding: 0 6px;
+  border-radius: var(--radius-tag);
+  background: var(--raised);
+  font: 500 11px / 18px var(--mono);
+  color: var(--text-2);
+}
+.pl-card mark,
+.pl-table mark {
+  background: color-mix(in oklab, var(--brand) 18%, transparent);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+
+// ---------------------------------------------------------------- the list
+.pl-table {
+  padding: 0;
+  overflow: hidden;
+}
+.pl-tr {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(180px, 2fr) 130px minmax(140px, 1.6fr) minmax(130px, 1.2fr) 80px minmax(110px, 1fr);
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s3) var(--s5);
+  font-size: var(--text-13);
+  > * {
+    min-width: 0;
+  }
+  & + & {
+    border-top: 1px solid var(--hairline);
+  }
+  &:not(.pl-thead) {
+    transition: background-color var(--quick) var(--ease);
+    @include hover {
+      background: var(--raised);
+    }
+    &:has(.pl-name:focus-visible) {
+      box-shadow: inset 0 0 0 2px var(--brand-ring);
+    }
+  }
+}
+.pl-thead {
+  padding-block: var(--s2);
+  background: var(--raised);
+  font-size: var(--text-12);
+  font-weight: 500;
+  color: var(--text-3);
+}
+.pl-sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  &[data-active] {
+    color: var(--text);
+  }
+  &[data-active]::after {
+    content: " ↓";
+  }
+  &:focus-visible {
+    outline: none;
+    border-radius: 4px;
+    box-shadow: 0 0 0 3px var(--brand-ring);
+  }
+}
+.pl-cell-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  .pl-name {
+    font-size: var(--text-14);
+  }
+}
+.pl-cell-address {
+  display: flex;
+}
+.pl-num {
+  font-variant-numeric: tabular-nums;
+}
+// a phone: each row a small stack of its facts
+@media (max-width: 760px) {
+  .pl-thead {
+    display: none;
+  }
+  .pl-tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px var(--s3);
+    padding: var(--s3) var(--s4);
+    .pl-cell-name {
+      grid-column: 1;
+    }
+    > :nth-child(2) {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: start;
+    }
+    .pl-cell-address,
+    .pl-cell-deploy {
+      grid-column: 1 / -1;
+    }
+    > :nth-child(5) {
+      display: none; // the card's branches count; the list on a phone keeps the instances
+    }
+    > :nth-child(6) {
+      grid-column: 1 / -1;
+      font-size: var(--text-12);
+      color: var(--text-3);
+    }
+  }
+}

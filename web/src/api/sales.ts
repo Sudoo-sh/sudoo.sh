@@ -229,8 +229,9 @@ export const useHeads = () =>
     },
   });
 
-export const useOrders = () =>
+export const useOrders = (enabled = true) =>
   useQuery({
+    enabled,
     queryKey: salesKeys.orders,
     queryFn: async () => {
       const answer = await call<Order[]>("GET", "/orders");
@@ -241,8 +242,9 @@ export const useOrders = () =>
 export const useOrder = (id: string) =>
   useQuery({ queryKey: salesKeys.order(id), queryFn: () => api.get<Order>(`/orders/${enc(id)}`), retry: false });
 
-export const useDemoRequests = () =>
+export const useDemoRequests = (enabled = true) =>
   useQuery({
+    enabled,
     queryKey: salesKeys.demos,
     queryFn: async () => {
       const answer = await call<DemoRequest[]>("GET", "/demo-requests");

@@ -58,11 +58,12 @@ export const AUDIT_TOUR: TourDef = {
   ],
 };
 
-export const INSTANCES_TOUR: TourDef = {
-  id: "instances-page",
+export const OVERVIEW_TOUR: TourDef = {
+  id: "overview-page",
   steps: [
-    { id: "instances-new", target: "instances-new", doc: "USER_MANUAL.md#5-creating-an-instance" },
-    { id: "instances-card", target: "instances-card", doc: "USER_MANUAL.md#3-the-instances-page" },
+    { id: "overview-summary", target: "overview-summary", doc: "USER_MANUAL.md#3-the-overview-page" },
+    { id: "overview-projects", target: "overview-projects", doc: "USER_MANUAL.md#3-the-overview-page" },
+    { id: "overview-attention", target: "overview-attention", doc: "USER_MANUAL.md#3-the-overview-page" },
   ],
 };
 
@@ -213,7 +214,7 @@ export const PAGE_TOURS: readonly TourDef[] = [
   PROJECTS_TOUR,
   BACKUPS_TOUR,
   AUDIT_TOUR,
-  INSTANCES_TOUR,
+  OVERVIEW_TOUR,
   SETTINGS_TOUR,
   PLUGINS_TOUR,
   ACCOUNTS_TOUR,

@@ -65,13 +65,17 @@ const en = {
       title: "Backups of an instance",
       body: "Backups are grouped by instance, newest first, with the kind, the time taken and the size.",
     },
-    "instances-new": {
-      title: "New instance",
-      body: "Start a new Odoo instance here. You choose its version and options on the next page.",
+    "overview-summary": {
+      title: "The panel at a glance",
+      body: "Your projects, the instances running and paused, and how many things need attention.",
     },
-    "instances-card": {
-      title: "Your instances",
-      body: "Each card is one instance, with its state, version and address. Open it for its own page.",
+    "overview-projects": {
+      title: "Your projects",
+      body: "Each card is a project: its production, its branches and its last deploy. Open one to see its branches and their instances.",
+    },
+    "overview-attention": {
+      title: "Needs attention",
+      body: "Failed updates, instances reaching the end of their lifetime and anything waiting for you, the most urgent first.",
     },
     "settings-tabs": {
       title: "Settings tabs",
@@ -302,13 +306,17 @@ const ar: typeof en = {
       title: "النسخ الاحتياطية لبيئة",
       body: "تُجمَّع النسخ حسب البيئة، الأحدث أولًا، مع النوع ووقت الأخذ والحجم.",
     },
-    "instances-new": {
-      title: "بيئة جديدة",
-      body: "ابدأ بيئة Odoo جديدة من هنا. تختار إصدارها وخياراتها في الصفحة التالية.",
+    "overview-summary": {
+      title: "اللوحة في لمحة",
+      body: "مشاريعك، والبيئات العاملة والمتوقفة مؤقتًا، وعدد ما يحتاج إلى انتباه.",
     },
-    "instances-card": {
-      title: "بيئاتك",
-      body: "كل بطاقة بيئة واحدة، مع حالتها وإصدارها وعنوانها. افتحها لترى صفحتها.",
+    "overview-projects": {
+      title: "مشاريعك",
+      body: "كل بطاقة مشروع: إنتاجه وفروعه وآخر نشر له. افتح أحدها لترى فروعه وبيئاتها.",
+    },
+    "overview-attention": {
+      title: "تحتاج إلى انتباه",
+      body: "التحديثات الفاشلة، والبيئات التي تقترب نهاية مدتها، وكل ما ينتظرك، الأكثر إلحاحًا أولًا.",
     },
     "settings-tabs": {
       title: "تبويبات الإعدادات",

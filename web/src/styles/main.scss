@@ -19,6 +19,9 @@
   @include meta.load-css("guard");
   @include meta.load-css("products");
   @include meta.load-css("sales");
+  @include meta.load-css("overview");
+  @include meta.load-css("project-list");
+  @include meta.load-css("story");
 }
 
 @include meta.load-css("look");

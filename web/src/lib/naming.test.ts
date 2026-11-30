@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { odooSeries, repositoryName, repositoryShortName } from "./naming";
+import { cleanName, friendlyName, normalName, odooSeries, repositoryName, repositoryShortName } from "./naming";
 
 describe("repositoryName", () => {
   it("reads GitHub addresses and owner/repo text as the server does", () => {
@@ -30,5 +30,23 @@ describe("repositoryShortName", () => {
     expect(repositoryShortName("https://github.com/OCA/web")).toBe("web");
     expect(repositoryShortName("Acme/ERP")).toBe("ERP");
     expect(repositoryShortName("not a repository")).toBe("");
+  });
+});
+
+describe("project names", () => {
+  it("names a project after its repository in words", () => {
+    expect(friendlyName("https://github.com/acme/daet-kall")).toBe("Daet Kall");
+    expect(friendlyName("acme/odoo_17.addons")).toBe("Odoo 17 Addons");
+    expect(friendlyName("Owner/ERP")).toBe("ERP");
+    expect(friendlyName("not a repository")).toBe("");
+  });
+
+  it("compares names as the server does: NFKC, any case, spaces collapsed", () => {
+    expect(cleanName("  Daet   Kall \t")).toBe("Daet Kall");
+    expect(normalName("DAET kall")).toBe(normalName("daet  KALL"));
+    expect(normalName("Ｄａｅｔ Ｋａｌｌ")).toBe(normalName("Daet Kall"));
+    expect(normalName("ﻣﺸﺮﻭﻉ")).toBe(normalName("مشروع"));
+    expect(normalName("Straße")).toBe(normalName("STRASSE"));
+    expect(normalName("Daet Kall")).not.toBe(normalName("Daet Kall 2"));
   });
 });

@@ -2,7 +2,7 @@
 // panel adopts existing ones, plus one linked repository without instances. Branches come from the demo's
 // repositories; their stages from what was recorded, else from their instances.
 
-import type { Instance, Project, ProjectBranch, ProjectOptions, Stage } from "@/api/types";
+import type { Build, Instance, Project, ProjectBranch, ProjectOptions, Stage } from "@/api/types";
 import {
   described,
   describeSwitch,
@@ -14,7 +14,7 @@ import {
   type DemoAccess,
 } from "./access";
 import { commitsOf, instances, OWNER, PROJECT_NAMES, REPOS, setting, type DemoRepo } from "./state";
-import { resetBuilds } from "./builds";
+import { branchBuilds, resetBuilds } from "./builds";
 import { seedBuildOptions } from "./build-options";
 import { iso, OPENED, DAY } from "./util";
 
@@ -188,6 +188,16 @@ export function projectResource(project: DemoProject): Project {
     },
     instances: { total: members.length, by_status: byStatus, names: members.map((i) => i.name) },
     attention: members.filter((i) => i.update_failure || i.drift || i.git.branch_deleted_on_github).map((i) => i.name),
+    last_deploy: lastDeploy(
+      listed.flatMap(
+        (b) =>
+          branchBuilds(
+            project.id,
+            b.name,
+            members.filter((i) => i.git.branch === b.name).map((i) => i.name),
+          )[0] ?? [],
+      ),
+    ),
     production_branches: listed.filter((b) => b.stage === "production").map((b) => b.name),
     options: options(project),
     own_options: { ...project.own },
@@ -204,6 +214,20 @@ export function projectResource(project: DemoProject): Project {
     },
     client_access: describeSwitch(project.access, null),
     links: { self: `/api/v1/projects/${project.id}` },
+  };
+}
+
+/** The newest of the branches' newest builds, as GET /projects shows it (web/v1/projects.py _last_deploy). */
+function lastDeploy(newest: Build[]): Project["last_deploy"] {
+  const when = (b: Build) => b.finished_at ?? b.started_at ?? b.at ?? "";
+  const found = [...newest].sort((a, b) => when(b).localeCompare(when(a)))[0];
+  if (!found) return null;
+  return {
+    branch: found.branch,
+    status: found.status,
+    at: when(found) || null,
+    by: found.by,
+    commit: found.commit ? { sha: found.commit.sha, subject: found.commit.subject, author: found.commit.author } : null,
   };
 }
 

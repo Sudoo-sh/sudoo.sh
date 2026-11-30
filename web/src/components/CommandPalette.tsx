@@ -5,6 +5,7 @@
 // Keyboard only: arrows move, Enter opens or runs, Escape goes back or closes. "/" outside a field focuses the branch
 // filter of a project's workspace (an input marked data-branch-filter).
 
+import { searchFields, useProjectRows } from "./ProjectList";
 import {
   DownloadCloud,
   FolderKanban,
@@ -119,11 +120,15 @@ function useItems(): Item[] {
   const tabs = useT(instanceWords).tabs;
   const projectTabs = useT(projectWords).page;
   const buildTab = useT(buildWords).builds.tab;
+  // a project is found by what the Projects page's search looks through (components/ProjectList.tsx searchFields)
+  const byName = useMemo(() => new Map((instances ?? []).map((i) => [i.name, i])), [instances]);
+  const rows = useProjectRows(projects?.projects, byName);
+  const fields = useMemo(() => new Map(rows.map((row) => [row.project.id, searchFields(row)])), [rows]);
   return useMemo(() => {
     const items: Item[] = [];
     const pages: [string, string, Permission | null][] = [
+      ["/", t.palette.pages.overview, null],
       ["/projects", t.palette.pages.projects, null],
-      ["/", t.palette.pages.instances, null],
       ["/new", t.palette.pages.newInstance, "instances.create"],
       ["/backups", t.palette.pages.backups, "backups.manage"],
       ["/activity", t.palette.pages.audit, "audit.view"],
@@ -145,7 +150,7 @@ function useItems(): Item[] {
         group: "projects",
         label: project.name,
         detail: project.repository.full_name,
-        keywords: [project.id, project.repository.full_name],
+        keywords: [project.id, ...(fields.get(project.id) ?? [project.repository.full_name])],
         icon: FolderKanban,
         to: `/projects/${project.id}`,
       });
@@ -240,7 +245,7 @@ function useItems(): Item[] {
         to: `/projects/${found.project}/branches/${encodeURIComponent(found.branch)}`,
       });
     return items;
-  }, [can, projects, instances, t, tabs, projectTabs, buildTab]);
+  }, [can, projects, instances, fields, t, tabs, projectTabs, buildTab]);
 }
 
 const GROUP_ORDER: Group[] = ["projects", "branches", "instances", "actions", "tabs", "pages"];

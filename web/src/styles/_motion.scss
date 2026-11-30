@@ -270,6 +270,8 @@
 .stagger-in > *,
 .instance-grid > *,
 .project-grid > *,
+.pl-grid.stagger > *,
+.ov-summary.stagger > *,
 :is(.grid-4, .grid-5).stagger > * {
   --i: var(--stagger-max);
   animation: arrive var(--dur-enter) var(--spring) backwards;

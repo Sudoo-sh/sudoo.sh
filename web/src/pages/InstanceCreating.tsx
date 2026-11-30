@@ -127,7 +127,7 @@ export function CreationFailed({ name, job, instance }: { name: string; job: Job
           <JobSteps job={job} />
           <div className="row-wrap">
             <Button asChild>
-              <Link to="/" viewTransition>
+              <Link to="/projects" viewTransition>
                 {t.back}
               </Link>
             </Button>

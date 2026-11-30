@@ -1,0 +1,292 @@
+// The Overview page (pages/Dashboard.tsx): the summary, the project cards, what needs attention; and a project's name
+// field (components/ProjectNameField.tsx). Calm by default: hairlines, one accent, motion only where it answers a hand.
+@use "mixins" as *;
+
+// ---------------------------------------------------------------- the summary: four figures in one card
+.ov-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0;
+  overflow: hidden;
+  > * + * {
+    border-inline-start: 1px solid var(--hairline);
+  }
+  @media (max-width: 760px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    > :nth-child(3) {
+      border-inline-start: 0;
+    }
+    > :nth-child(n + 3) {
+      border-top: 1px solid var(--hairline);
+    }
+  }
+}
+.ov-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+  padding: var(--s5);
+  color: inherit !important;
+  text-decoration: none !important;
+  .label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    font-size: var(--text-13);
+    color: var(--text-2);
+  }
+  .figure {
+    font-size: var(--text-28);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .detail {
+    font-size: var(--text-12);
+    color: var(--text-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &.link {
+    @include press(0.985);
+    @include hover {
+      background: var(--raised);
+    }
+    &:focus-visible {
+      outline: none;
+      box-shadow: inset 0 0 0 2px var(--brand-ring);
+    }
+  }
+  @media (max-width: 760px) {
+    padding: var(--s4);
+    .figure {
+      font-size: var(--text-18);
+    }
+  }
+}
+.ov-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--idle);
+  margin-inline-end: 6px;
+  vertical-align: 1px;
+  .label > & {
+    margin-inline-end: 0;
+  }
+  &.positive {
+    background: var(--positive);
+  }
+  &.caution {
+    background: var(--caution);
+  }
+  &.negative {
+    background: var(--negative);
+  }
+}
+
+// ---------------------------------------------------------------- section heads
+.ov-section-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+  margin-top: var(--s2);
+}
+.ov-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--brand-ink);
+  text-decoration: none;
+  svg {
+    width: 14px;
+    height: 14px;
+    transition: transform var(--quick) var(--ease);
+  }
+  @include hover {
+    svg {
+      transform: translateX(calc(2px * var(--dir, 1)));
+    }
+  }
+}
+
+// the Overview's search of the projects (Enter opens Projects with it)
+.ov-search {
+  width: min(260px, 100%);
+  @media (max-width: 640px) {
+    order: 3;
+    width: 100%;
+  }
+}
+
+// ---------------------------------------------------------------- needs attention
+.ov-attention {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  > li + li {
+    border-top: 1px solid var(--hairline);
+  }
+  > li {
+    --tone: var(--working);
+    &[data-tone="negative"] {
+      --tone: var(--negative);
+    }
+    &[data-tone="caution"] {
+      --tone: var(--caution);
+    }
+  }
+}
+.ov-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s5);
+  color: inherit !important;
+  text-decoration: none !important;
+  transition: background-color var(--quick) var(--ease);
+  @include hover {
+    background: var(--raised);
+    .ov-item-open svg {
+      transform: translateX(calc(2px * var(--dir, 1)));
+    }
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--brand-ring);
+  }
+}
+.ov-item-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: var(--radius-control);
+  color: var(--tone);
+  background: color-mix(in oklab, var(--tone) 10%, var(--surface));
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+.ov-item-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.ov-item-title {
+  font-size: var(--text-14);
+  font-weight: 500;
+}
+.ov-item-detail {
+  font-size: var(--text-12);
+  color: var(--text-3);
+}
+.ov-item-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  color: var(--text-3);
+  svg {
+    width: 14px;
+    height: 14px;
+    transition: transform var(--quick) var(--ease);
+  }
+  @media (max-width: 640px) {
+    .text {
+      display: none;
+    }
+  }
+}
+.ov-clear {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s4) var(--s5);
+  font-size: var(--text-13);
+  color: var(--text-2);
+  svg {
+    width: 16px;
+    height: 16px;
+    color: var(--positive);
+    flex: none;
+  }
+}
+
+// ---------------------------------------------------------------- the server's charts, on request
+.ov-charts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+.ov-disclosure {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  @include press(0.995);
+  @include hover {
+    background: var(--raised);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--brand-ring);
+  }
+  > span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .ov-disclosure-title {
+    font-size: var(--text-14);
+    font-weight: 500;
+  }
+  .ov-disclosure-icon {
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    flex: none;
+    color: var(--text-3);
+    transform: rotate(-90deg);
+    transition: transform var(--menu) var(--ease);
+    [dir="rtl"] & {
+      transform: rotate(90deg);
+    }
+  }
+  &[aria-expanded="true"] .ov-disclosure-icon {
+    transform: none;
+  }
+}
+
+// ---------------------------------------------------------------- a project's name field
+.name-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  svg {
+    width: 13px;
+    height: 13px;
+    flex: none;
+  }
+  &.free {
+    color: var(--positive);
+  }
+}

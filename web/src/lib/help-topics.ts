@@ -42,7 +42,7 @@ export const TOPIC_DOCS: Record<Topic, [string, string]> = {
   projects: ["docs/USER_MANUAL.md", "the-projects-page"],
   project: ["docs/USER_MANUAL.md", "a-projects-page"],
   newProject: ["docs/USER_MANUAL.md", "creating-a-project"],
-  instances: ["docs/USER_MANUAL.md", "3-the-instances-page"],
+  instances: ["docs/USER_MANUAL.md", "3-the-overview-page"],
   newInstance: ["docs/USER_MANUAL.md", "5-creating-an-instance"],
   overview: ["docs/USER_MANUAL.md", "4-an-instances-page"],
   activity: ["docs/USER_MANUAL.md", "tabs"],

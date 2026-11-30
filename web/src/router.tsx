@@ -3,7 +3,7 @@
 // page names the permission it needs; the backend checks it again on every request.
 
 import type { ComponentType } from "react";
-import { createBrowserRouter, type RouteObject } from "react-router";
+import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 import type { Permission } from "./api/types";
 import { RequirePermission, RequireSession } from "./components/Session";
 import { Spinner } from "./components/app/basics";
@@ -105,6 +105,8 @@ const routes: RouteObject[] = [
               (m) => m.DashboardPage,
             ),
           },
+          // the former All instances list: old links and bookmarks go to Projects (instances are inside their project)
+          { path: "/instances", element: <Navigate to="/projects" replace /> },
           {
             path: "/projects",
             lazy: page(

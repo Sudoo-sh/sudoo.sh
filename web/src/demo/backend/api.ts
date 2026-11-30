@@ -20,7 +20,8 @@ import type {
   UpgradeReport,
   User,
 } from "@/api/types";
-import { browserLocale, isLocale, storedLocale, type Locale } from "@/i18n";
+import { browserLocale, getLocale, isLocale, storedLocale, type Locale } from "@/i18n";
+import { cleanName, friendlyName, normalName } from "@/lib/naming";
 import { publish } from "./bus";
 import { docPage, DOCS } from "./docs";
 import { addDomain, checkName, checkNow, domainsOf, findDomain, makePrimary, removeDomain } from "./domains";
@@ -3429,6 +3430,24 @@ route("POST", "/projects/:id/github/check", ({ params }) => {
   });
 });
 
+// project names are unique in the panel, compared as normalName compares them (projects.claim_name)
+const nameOwner = (name: string, except?: string) =>
+  [...projects.values()].find((p) => p.id !== except && normalName(p.name) === normalName(name))?.id ?? null;
+const nameTaken = (name: string) =>
+  getLocale() === "ar"
+    ? `يوجد مشروع آخر باسم «${name}». اختر اسمًا آخر.`
+    : `Another project is already called “${name}”. Choose another name.`;
+
+route("GET", "/projects/name-check", ({ query }) => {
+  need("projects.manage", "/api/v1/projects/name-check");
+  const name = cleanName(String(query.get("name") ?? "").slice(0, 60));
+  if (!name) throw new Problem(400, "Give the name to check.");
+  const except = query.get("project") ?? undefined;
+  const current = except ? projects.get(except) : undefined;
+  const available = (!!current && normalName(current.name) === normalName(name)) || !nameOwner(name, except);
+  return ok({ name, available, message: available ? null : nameTaken(name) });
+});
+
 route("GET", "/projects/:id", ({ params }) => {
   need("instances.view");
   const project = projectOf(params.id!);
@@ -3467,7 +3486,16 @@ route("POST", "/projects", ({ body }) => {
   }
   if ([...projects.values()].some((p) => p.repository.toLowerCase() === repository.toLowerCase()))
     throw new Problem(409, `${repository} has a project already.`);
-  const shown = String(body.name ?? "").trim() || repository.split("/")[1]!;
+  let shown = cleanName(String(body.name ?? "").slice(0, 60));
+  if (shown && nameOwner(shown)) throw new Problem(409, nameTaken(shown));
+  if (!shown) {
+    const base = friendlyName(repository);
+    shown = [
+      base,
+      `${base} (${repository.split("/")[0]})`,
+      ...Array.from({ length: 98 }, (_, n) => `${base} ${n + 2}`),
+    ].find((n) => !nameOwner(n))!;
+  }
   let id = slug(shown).slice(0, 36) || "project";
   for (let n = 2; projects.has(id); n++) id = `${slug(shown).slice(0, 33)}-${n}`;
   const project: DemoProject = {
@@ -3862,9 +3890,11 @@ route("PATCH", "/projects/:id", ({ params, body }) => {
   const project = projectOf(params.id!);
   needInProject(project, "projects.manage");
   if ("name" in body) {
-    const name = String(body.name ?? "").trim();
+    const name = cleanName(String(body.name ?? "").slice(0, 60));
     if (!name) throw new Problem(400, "Give the project a name.");
-    project.name = name.slice(0, 60);
+    if (normalName(name) !== normalName(project.name) && nameOwner(name, project.id))
+      throw new Problem(409, nameTaken(name));
+    project.name = name;
     PROJECT_NAMES[project.id] = project.name;
     for (const instance of membersOf(project.id)) instance.project = projectReference(project.id);
   }

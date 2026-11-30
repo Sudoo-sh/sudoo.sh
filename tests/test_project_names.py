@@ -169,7 +169,11 @@ def test_the_api_answers_409_in_the_callers_language_and_checks_while_typing(adm
     tag = str(uuid.uuid4().int)[:6]
     first, second = _create(f"Daet Kall {tag}"), _create(f"Other {tag}")
     check = client.get(f"/api/v1/projects/name-check?name=daet%20%20KALL%20{tag}", headers=headers).get_json()["data"]
-    assert check["available"] is False and check["name"] == f"daet KALL {tag}" and "Choose another name" in check["message"]
+    assert (
+        check["available"] is False
+        and check["name"] == f"daet KALL {tag}"
+        and "Choose another name" in check["message"]
+    )
     mine = client.get(f"/api/v1/projects/name-check?name=DAET kall {tag}&project={first['id']}", headers=headers)
     assert mine.get_json()["data"]["available"] is True  # its own name, in another case
     free = client.get(f"/api/v1/projects/name-check?name=Brand new {tag}", headers=headers).get_json()["data"]
@@ -228,8 +232,17 @@ def test_the_list_shows_each_projects_last_deploy_of_the_branches_the_caller_see
     client, headers = admin
     tag = str(uuid.uuid4().int)[:6]
     made = _create(f"Deployed {tag}")
-    old = {"id": f"b1-{tag}", "type": "build", "project": made["id"], "branch": "dev", "status": "success",
-           "at": 100, "finished_at": 200, "by": "omar", "commit": {"sha": "a" * 40, "subject": "Old", "author": "Omar"}}
+    old = {
+        "id": f"b1-{tag}",
+        "type": "build",
+        "project": made["id"],
+        "branch": "dev",
+        "status": "success",
+        "at": 100,
+        "finished_at": 200,
+        "by": "omar",
+        "commit": {"sha": "a" * 40, "subject": "Old", "author": "Omar"},
+    }
     new = {**old, "id": f"b2-{tag}", "branch": "main", "status": "failed", "finished_at": 300,
            "commit": {"sha": "b" * 40, "subject": "New", "author": "Sara"}}  # fmt: skip
     for entry in (old, new):

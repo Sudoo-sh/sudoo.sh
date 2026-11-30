@@ -614,6 +614,9 @@ def remove(project_id: str) -> None:
     from sudoo.status import pages
 
     notifications.remove_project(project_id)  # a later project with the same id starts without them
+    from sudoo.projects import images
+
+    images.forget(project_id)
     pages.remove(project_id)
     from sudoo import repo_guard
 

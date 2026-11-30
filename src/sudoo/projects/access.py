@@ -581,14 +581,23 @@ def sees_branch(user: Mapping[str, Any], project: Mapping[str, Any], branch: str
 
 
 OPENS_DATA = frozenset(
-    {"instances.credentials", "instances.shell", "instances.database_shell", "backups.manage", "caught_mail.view"}
+    {
+        "instances.credentials",
+        "instances.connect",
+        "instances.shell",
+        "instances.database_shell",
+        "backups.manage",
+        "caught_mail.view",
+    }
 )
-"""Permissions that open an instance's data to whoever has them."""
+"""Permissions that open an instance's data to whoever has them. instances.connect is in the set because Connect as
+opens the instance's Odoo signed in as any active internal user, whatever the Odoo password is."""
 
 
-def _everyone() -> list[dict[str, Any]]:
+def everyone(with_support: bool = True) -> list[dict[str, Any]]:
     """Every principal that can act on the panel, as the panel builds it for a request: each account, each API token
-    (its owner's teams and grants, or none when its owner is gone) and Sudoo.sh support under each active grant."""
+    (its owner's teams and grants, or none when its owner is gone) and Sudoo.sh support under each active grant.
+    `with_support` False leaves support out (the panel's own check, when the support package cannot be asked)."""
     from sudoo import api_tokens
     from sudoo.premium import stubs
     from sudoo.web.security import SCOPE_ROLES
@@ -606,7 +615,8 @@ def _everyone() -> list[dict[str, Any]]:
                 "owner": str(token.get("created_by") or ""),
             }
         )
-    found.extend(dict(user) for user in stubs.support_users())
+    if with_support:
+        found.extend(dict(user) for user in stubs.support_users())
     return found
 
 
@@ -616,7 +626,7 @@ def copy_reveals(project: Mapping[str, Any], source_branch: str, target_branch: 
     grants that may open the target's data in a way the source does not let them. Empty when the copy shows nobody
     anything new."""
     found = []
-    for user in _everyone():
+    for user in everyone():
         opened = permissions(user, project, target_branch) & OPENS_DATA
         if opened - permissions(user, project, source_branch):
             found.append(str(user["name"]))

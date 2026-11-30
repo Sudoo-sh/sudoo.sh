@@ -40,7 +40,7 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
-from flask import Blueprint, Response, abort, g, request
+from flask import Blueprint, Response, abort, g, request, session
 
 from sudoo import accounts, auth, invitations, roles, teams
 from sudoo.auth import github, github_access, methods
@@ -49,6 +49,7 @@ from sudoo.core import audit
 from sudoo.mail import mailer
 from sudoo.projects import access
 
+from .. import credential_gate
 from .. import validation as check
 from ..security import log, require
 from .account import factors_of, github_resource
@@ -109,6 +110,39 @@ def _refuse_without_break_glass(name: str, values: dict[str, Any] | None) -> Non
     problem = methods.break_glass_problem(before, after)
     if problem:
         abort(400, problem)
+
+
+CREDENTIALS = "instances.credentials"
+CONFIRM = "confirm_password"  # the caller's own password: "password" already names the new one in these bodies
+
+
+def _step_up(what: str, name: str | None, data: dict[str, Any]) -> None:
+    """The caller's own current password (`confirm_password`) and a fresh check of an enrolled second factor of this
+    session. An account without a second factor is refused: private proposal for review, not an enabled policy.
+    Nothing is applied before this passes."""
+    credential_gate.confirmed(what, None, data, factor_required=True, key=CONFIRM, password_sign_in=False)
+
+
+def _gains_credentials(old_role: str | None, new_role: str) -> bool:
+    """Whether the new role carries the credentials permission and the old one did not (a comparison of the actual
+    permission sets, not of role names)."""
+    had = old_role is not None and CREDENTIALS in roles.permissions(roles.normalize(old_role))
+    return CREDENTIALS in roles.permissions(roles.normalize(new_role)) and not had
+
+
+def _holds_credentials(role: str | None) -> bool:
+    return role is not None and CREDENTIALS in roles.permissions(roles.normalize(role))
+
+
+def _identity_changed(account: dict[str, Any], values: dict[str, Any]) -> list[str]:
+    """The identity fields of `values` that differ from what the account has: what a person signs in with or receives
+    sign-in and reset mail at (e-mail, linked GitHub login, allowed sign-in methods)."""
+    shown = {"email": "email", github.LOGIN_FIELD: "github_login", methods.FIELD: "sign_in_methods"}
+    changed = []
+    for key, label in shown.items():
+        if key in values and (values[key] or None) != (account.get(key) or None):
+            changed.append(label)
+    return changed
 
 
 def _client_guard(name: str) -> None:
@@ -176,6 +210,8 @@ def create_user() -> Response:
     data = check.body()
     role = check.one_of(check.text(data, "role"), roles.ROLES, "Choose a role from the list.")
     _guard(role)
+    if _gains_credentials(None, role):
+        _step_up("account creation with the credentials permission", None, data)
     if not invitations.password_allowed(mailer().ready):
         abort(
             400,
@@ -223,6 +259,8 @@ def change_user(name: str) -> Response:
             active = [n for n in others if not accounts.is_disabled(accounts.get(n))]  # a disabled one cannot sign in
             if not others or (not accounts.is_disabled(account) and not active):
                 abort(400, "The last super admin must stay a super admin.")
+        if _gains_credentials(account["role"], role):
+            _step_up("role change that gains the credentials permission", name, data)
         values["role"] = role
     if "sign_in_methods" in data:
         try:
@@ -242,6 +280,12 @@ def change_user(name: str) -> Response:
         if raw is not None and (not isinstance(raw, int) or isinstance(raw, bool) or not 0 <= raw <= 1000):
             abort(400, "running_limit: a whole number from 0 (no limit) to 1000, or null for the setting.")
         own_limit = raw
+    identity = _identity_changed(account, values)
+    if identity:
+        # an e-mail, GitHub login or sign-in method decides who can take an account over. Which instances an account
+        # reaches also depends on project, team and GitHub grants, so the gate does not guess by role: every account's
+        # identity change needs the password and a fresh second-factor check (nothing is applied before it)
+        _step_up("identity change of an account: " + ", ".join(identity), name, data)
     _refuse_without_break_glass(name, values)
     from sudoo import projects
     from sudoo.projects import notices
@@ -254,8 +298,10 @@ def change_user(name: str) -> Response:
             abort(400, str(error))
         if own_limit != "unchanged":
             accounts.update(name, running_limit=own_limit)
-    if "role" in values:
-        accounts.end_sessions(name)  # the new permissions apply from the next sign-in
+    if "role" in values or identity:
+        version = accounts.end_sessions(name)  # the new permissions and the new identity apply from the next sign-in
+        if name == g.user["name"] and "role" not in values:
+            session["version"] = version  # one's own identity change keeps this session and ends the others
     changed = sorted(values) + (["running_limit"] if own_limit != "unchanged" else [])
     log("account changed", detail=f"{name}: {', '.join(changed)}")
     return ok(user_resource(name, accounts.get(name) or {}))
@@ -270,6 +316,7 @@ def reset_password(name: str) -> Response:
     _guard(roles.normalize(account["role"]))
     _client_guard(name)
     data = check.body()
+    _step_up("password reset of another account", name, data)
     typed, must_change = _password(data, name, account)
     password = typed or accounts.generate_password()
     accounts.set_password(name, password, must_change=must_change)
@@ -282,6 +329,7 @@ def reset_password(name: str) -> Response:
 def reset_second_factors(name: str) -> Response:
     _guard(roles.normalize(_account(name)["role"]))
     _client_guard(name)
+    _step_up("second-factor reset of another account", name, check.body())
     accounts.update(name, second_factors=None, totp_pending=None, recovery_codes=None)  # the codes go with the app
     accounts.end_sessions(name)
     log("second factors removed", detail=name)
@@ -296,6 +344,7 @@ def unlink_github(name: str) -> Response:
     link = github.link_of(account)
     if link is None:
         abort(404, "No GitHub account is linked to this account.")
+    _step_up("GitHub unlink of another account", name, check.body())
     github.unlink(name)
     github_access.forget(name)
     accounts.end_sessions(name)
@@ -351,6 +400,7 @@ def delete_user(name: str) -> Response:
         abort(400, "You cannot delete the account you are signed in with.")
     _guard(roles.normalize(account["role"]))
     _client_guard(name)
+    _step_up("deletion of an account", name, check.body())
     _refuse_without_break_glass(name, None)
     try:
         accounts.delete(name)

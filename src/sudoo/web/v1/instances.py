@@ -4,7 +4,10 @@
     GET    /api/v1/instances/<name>                  one instance, with commits, submodules and recent jobs; while
                                                      its creation is queued or running: status "creating" and the
                                                      job as current_job (404 once a failed creation left nothing)
-    GET    /api/v1/instances/<name>/credentials      Odoo admin and master passwords, ports
+    GET    /api/v1/instances/<name>/credentials      Odoo admin and master passwords, ports (null for an instance
+                                                     with its own admin password)
+    POST   /api/v1/instances/<name>/admin-password/reveal  {"password"} of the caller -> the own admin password
+    POST   /api/v1/instances/<name>/admin-password/rotate  {"password"} of the caller -> 202 job
     GET    /api/v1/instances/<name>/logs?lines=      the end of Odoo's log
     POST   /api/v1/instances                         create; {"from_backup"} optional; without "repo": plain Odoo
                                                      (no code, no branch, no update); "stage" (development by
@@ -63,17 +66,20 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import re
 import time
 from collections.abc import Callable, Mapping
 from typing import Any, NoReturn, cast
 
 from flask import Blueprint, Response, abort, g, request
 
-from sudoo import addons, engines, entitlements, link_deadline, projects, roles
+from sudoo import accounts, addons, auth, engines, entitlements, link_deadline, projects, roles
+from sudoo.auth import email_code, recovery
 from sudoo.config import settings
 from sudoo.core import events, jobs, slots, vault
 from sudoo.core.state import STATE
 from sudoo.instances import (
+    admin_credential,
     backups,
     capacity,
     naming,
@@ -86,6 +92,7 @@ from sudoo.instances import (
     store,
 )
 from sudoo.limits import queue, quotas
+from sudoo.mail import MailError
 from sudoo.mailcatcher import panel as mail_catcher
 from sudoo.premium import servers
 from sudoo.projects import access
@@ -93,8 +100,9 @@ from sudoo.repos import github, mirror
 from sudoo.repos import modules as repository_module_list
 from sudoo.repos.gitrepo import origin_url
 
+from .. import credential_gate, signin, step_up
 from .. import validation as check
-from ..security import log, message_for_user, refuse_unless, require
+from ..security import client_ip, log, message_for_user, refuse_unless, require
 from .backups import refuse_unusable
 from .resources import instance_resource, job_resource
 from .responses import PREFIX, ok, page
@@ -264,16 +272,171 @@ def instance(name: str) -> Response:
 @blueprint.get("/instances/<name>/credentials")
 @require("instances.credentials")
 def credentials(name: str) -> Response:
+    if settings.protect_instance_credentials and g.user.get("token_id"):
+        # with the protection on, a token never gets this answer: its secrets are gone for everyone, and a token read
+        # of a password would need its own scope (not built: docs/PANEL_API.md, "Reading a password with a token")
+        log("instance credentials refused: an API token", instance=name, ok=False)
+        abort(
+            403,
+            "An API token cannot read instance credentials while PROTECT_INSTANCE_CREDENTIALS is on. "
+            "A token needs the separate scope instances.credentials, which this panel does not offer yet.",
+        )
     env = store.read_env(existing(name))
+    state = store.admin_password_state(env)
     log("instance credentials viewed", instance=name)
+    # no password here when the instance has its own, or when PROTECT_INSTANCE_CREDENTIALS is on: the two POST routes
+    # below read them (admin-password/reveal, master-password/reveal). Off, a legacy instance answers as before.
+    no_secret = state != "legacy" or settings.protect_instance_credentials
     return ok(
         {
             "login": env.get("ODOO_ADMIN_LOGIN") or "admin",  # another login when started from a backup
-            "admin_password": env["ODOO_ADMIN_PASSWORD"],
-            "master_password": vault.decrypt(env["MASTER_PASSWORD"], store.master_password_label(name)),
+            "admin_password": None if no_secret else env["ODOO_ADMIN_PASSWORD"],
+            "master_password": (
+                None if no_secret else vault.decrypt(env["MASTER_PASSWORD"], store.master_password_label(name))
+            ),
+            "admin_password_state": state,
+            "secrets_read_by": "post" if no_secret else "get",
             "ports": {key.lower(): int(env[key]) for key in env if key.endswith("_PORT") and env[key].isdigit()},
         }
     )
+
+
+def _confirmed_by_password(what: str, name: str) -> None:
+    """A person signed in with a password, the body's current password checked on this request, and a fresh check of an
+    enrolled second factor in this session (POST /credential-step-up). An account without a second factor is refused
+    (403, "Set up an authenticator to view instance passwords."): there is no password-only read."""
+    credential_gate.confirmed(what, name, check.body(), factor_required=True, message=credential_gate.FACTOR_NEEDED)
+
+
+@blueprint.post("/credential-step-up/challenge")
+def credential_step_up_challenge() -> Response:
+    """Send the code of the e-mail factor for this check. The caller's password comes first: a wrong one sends
+    nothing. The code is its own kind (never a sign-in code) and belongs to this user and this session."""
+    data = check.body()
+    account = credential_gate.person("second-factor check", None)
+    credential_gate.password(account, "second-factor check", None, data)
+    plugin = auth.factor("email")
+    if not isinstance(plugin, email_code.EmailCode) or "email" not in auth.enrolled(account):
+        abort(400, "This account does not use a code that is sent.")
+    try:
+        sent = plugin.challenge_keyed(g.user["name"], account, signin.request_info(), step_up.mail_key(g.user["name"]))
+    except ValueError as error:  # asked again too soon
+        abort(429, str(error))
+    except MailError as error:
+        abort(503, str(error))
+    return ok(sent)
+
+
+@blueprint.post("/credential-step-up")
+def credential_step_up() -> Response:
+    """Check the account's second factor now, after its password: for the next CREDENTIAL_FRESH_FACTOR_SECONDS this
+    session may read or change instance passwords (each still with the account's password). A wrong password is
+    refused before any code is looked at. Wrong codes count like wrong sign-ins."""
+    data = check.body()
+    account = credential_gate.person("second-factor check", None)
+    user, ip = g.user["name"], client_ip()
+    enrolled = auth.enrolled(account)
+    if not enrolled:
+        abort(409, "This account has no second factor to check.")
+    credential_gate.password(account, "second-factor check", None, data)
+    method = check.text(data, "method", max_length=20)
+    code = check.text(data, "code", max_length=40)
+    named = method if method in (*auth.factors(), recovery.METHOD) else "unknown"  # only a known name is logged
+    digits = code.replace(" ", "")
+    if method == recovery.METHOD:
+        passed = bool(auth.factor("totp") and recovery.available(account) and recovery.use(user, code) is not None)
+    elif method == "email":
+        plugin = auth.factor("email")
+        passed = bool(
+            isinstance(plugin, email_code.EmailCode)
+            and "email" in enrolled
+            and digits.isdigit()
+            and plugin.verify_keyed(step_up.mail_key(user), digits)
+        )
+    else:
+        plugin = auth.factor(method)
+        passed = bool(plugin and method in enrolled and digits.isdigit() and plugin.verify(user, account, digits))
+    if not passed:
+        accounts.THROTTLE.failed(ip, user)
+        log("second-factor check refused", detail=named, ok=False)
+        abort(400, "The code is not correct, or it has expired.")
+    ends = step_up.grant(user, method, account["session_version"])
+    log("second-factor check passed for instance passwords", detail=named)
+    return ok({"fresh_for_seconds": step_up.window(), "expires_at": int(ends)})
+
+
+def _no_store(response: Response) -> Response:
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
+@blueprint.post("/instances/<name>/admin-password/reveal")
+@require("instances.credentials")
+def reveal_admin_password(name: str) -> Response:
+    existing(name)
+    _confirmed_by_password("admin password reveal", name)
+    try:
+        password = admin_credential.reveal(name)
+    except admin_credential.Uncertain:
+        log("admin password reveal refused: the last change is uncertain", instance=name, ok=False)
+        abort(
+            409,
+            "The last change of the password may or may not have reached Odoo. No password is shown. Set a new one to finish it.",
+        )
+    except admin_credential.Pending:
+        abort(409, "A change of the password is not finished. Set a new password to finish it.")
+    except vault.VaultError:
+        log("admin password reveal failed: cannot be read", instance=name, ok=False)
+        abort(500, "The password cannot be read.")
+    log("admin password revealed", instance=name)
+    return _no_store(ok({"login": store.read_env(name).get("ODOO_ADMIN_LOGIN") or "admin", "admin_password": password}))
+
+
+@blueprint.post("/instances/<name>/master-password/reveal")
+@require("instances.credentials")
+def reveal_master_password(name: str) -> Response:
+    """The master password: super admins only, each time with a reason that goes to the audit log."""
+    existing(name)
+    if g.user["role"] != "super_admin":
+        log("master password reveal refused: not a super admin", instance=name, ok=False)
+        abort(403, "Only a super admin can read the master password.")
+    data = check.body()
+    reason = check.text(data, "reason", max_length=30)
+    if reason not in MASTER_REASONS:  # a fixed list: free text is never written to the audit log
+        abort(400, "Choose a reason: " + ", ".join(MASTER_REASONS) + ".")
+    reference = check.text(data, "reference", max_length=20)
+    if reference and not TICKET_RE.fullmatch(reference):
+        abort(400, "The reference is a ticket number such as 4521 or OPS-4521.")
+    _confirmed_by_password("master password reveal", name)
+    try:
+        password = admin_credential.reveal_master(name)
+    except vault.VaultError:
+        log("master password reveal failed: cannot be read", instance=name, ok=False)
+        abort(500, "The password cannot be read.")
+    log(
+        "master password revealed",
+        instance=name,
+        detail=f"reason: {reason}" + (f", ticket {reference}" if reference else ""),
+    )
+    return _no_store(ok({"master_password": password}))
+
+
+MASTER_REASONS = ("restore", "incident", "support-request", "migration", "audit", "security-review")
+TICKET_RE = re.compile(r"(?:[A-Za-z]{1,10}-)?[0-9]{1,10}")  # only the shape of a ticket number: no free text
+
+
+@blueprint.post("/instances/<name>/admin-password/rotate")
+@require("instances.credentials")
+def rotate_admin_password(name: str) -> Response:
+    existing(name)
+    _confirmed_by_password("admin password change", name)
+    if jobs.unfinished(name):
+        abort(409, "This instance is busy. Try again when its current work has finished.")
+    job = jobs.start(name, "Change the admin password", "credentials", admin_credential.rotate, name,
+                     user=g.user["name"])  # fmt: skip
+    log("admin password change started", instance=name)
+    return _accepted(job)
 
 
 @blueprint.get("/instances/<name>/logs")
@@ -1119,8 +1282,7 @@ def change_resources(name: str) -> Response:
     if stages.is_production(store.read_env(name)) and check.flag(data, "confirm_production") is not True:
         abort(
             400,
-            f"{name} is a production instance: applying resources restarts it. Confirm "
-            '("confirm_production": true).',
+            f'{name} is a production instance: applying resources restarts it. Confirm ("confirm_production": true).',
         )
     stage = resources.stage_of(name)
     after = resources.resolve(resources.layers(name, stage) | {"instance": limits})

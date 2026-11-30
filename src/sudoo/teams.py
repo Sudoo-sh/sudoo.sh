@@ -19,9 +19,11 @@ team.
 
 from __future__ import annotations
 
+import contextlib
 import re
+import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 
 from sudoo.core.shared import SharedLock
 from sudoo.storage import Document, storage
@@ -51,11 +53,33 @@ def get(team_id: str) -> Document | None:
     return storage().get(COLLECTION, team_id) if team_id and ID_RE.match(team_id) else None
 
 
+_LOCAL = threading.local()
+
+
+@contextlib.contextmanager
+def overriding(team_id: str, members: Iterable[str] | None) -> Iterator[None]:
+    """For a dry run only (web/grant_gate.py removal_would_widen): inside the block, in this thread, `team_id` has
+    exactly `members` (None: the team does not exist) for of_user. Nothing is stored. A dry run is a read at one moment:
+    a change made by someone else after it is not in it."""
+    previous = getattr(_LOCAL, "override", None)
+    _LOCAL.override = {**(previous or {}), team_id: None if members is None else tuple(members)}
+    try:
+        yield
+    finally:
+        _LOCAL.override = previous
+
+
 def of_user(name: str | None) -> frozenset[str]:
     """The ids of the teams `name` is a member of."""
     if not name:
         return frozenset()
-    return frozenset(t["id"] for t in storage().all(COLLECTION).values() if name in (t.get("members") or ()))
+    members = {t["id"]: tuple(t.get("members") or ()) for t in storage().all(COLLECTION).values()}
+    for team_id, proposed in (getattr(_LOCAL, "override", None) or {}).items():
+        if proposed is None:
+            members.pop(team_id, None)
+        else:
+            members[team_id] = proposed
+    return frozenset(team_id for team_id, who in members.items() if name in who)
 
 
 def remove_members(team_id: str, names: Iterable[str], user: str) -> Document:

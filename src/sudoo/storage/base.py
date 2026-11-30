@@ -44,6 +44,11 @@ class Storage(Protocol):
         """Append an audit-log entry: {"ts", "user", "ip", "event", "ok", "instance"?, "detail"?}."""
         ...
 
+    # Optional (SqliteStorage has it): commit_line(collection, key | None, entry) is a context manager that yields a
+    # dict with "written"; inside it the first put, delete or change of the collection (of the key, when given) stores
+    # the audit entry in the same transaction as the document. A plugin without it gets the line written right after
+    # the change instead (web/grant_gate.py committing), which is not atomic.
+
     def logs(
         self, limit: int = 200, offset: int = 0, user: str | None = None, instance: str | None = None
     ) -> list[Document]:

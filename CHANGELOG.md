@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **Upgrade note, credential protection is on by default**: `PROTECT_INSTANCE_CREDENTIALS` now defaults to on for new
+  and existing installs. The old `GET /instances/<name>/credentials` never returns a password, API tokens cannot
+  read passwords, and changes to project access, teams and tokens that can read passwords need the caller's own
+  password and a fresh second-factor check. Sensitive account, user and settings routes need the same proof (see
+  the breaking-change note in `docs/PANEL_API.md`). An administrator can turn the setting off in Settings.
+  Taking people out of a team, deleting a team, and project changes that are proven not to widen access (lowering a
+  level, dropping a team entry of a restricted project, a role matrix that opens no more) need no proof. Other project
+  changes (a branch rule, the mode, removing a person's own grant, the GitHub read role, the access model) always need it.
+  On the four project access routes a malformed body now answers 400 before the request for the password (403).
+
 ### Added
 
 - **Products**: sets of Odoo modules from your company's own repositories, defined by hand, shown like an app store

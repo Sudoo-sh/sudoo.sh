@@ -15,15 +15,17 @@ setting (OFFSITE_*) also needs the permission offsite.configure.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
-from flask import Blueprint, Response, abort
+from flask import Blueprint, Response, abort, g
 from pydantic import ValidationError
 
 from sudoo import accounts, config, licence
 from sudoo.config import Settings, live, settings
 from sudoo.core import events
 
+from .. import credential_gate
 from .. import validation as check
 from ..security import log, refuse_unless, refuse_without_feature, require
 from .responses import no_content, ok
@@ -137,7 +139,58 @@ def _keep_break_glass(value: Any) -> None:
         )
 
 
-def _change(values: dict[str, Any]) -> None:
+SENSITIVE = (
+    "protect_instance_credentials",
+    "credential_fresh_factor_seconds",
+    "odoo_admin_password_per_instance",
+    "second_factors",
+    "require_second_factor",
+    "sign_in_methods",
+    "client_sign_in_methods",
+    "email_code_sign_in",
+    "sign_in_email",
+    "sign_in_email_opt_out",
+    "github_sign_in",
+    "github_sign_in_orgs",
+    "github_sign_in_role",
+    "github_sign_in_skips_second_factor",
+    "session_idle_minutes",
+    "session_max_hours",
+)
+"""The settings that decide how instance passwords are protected, who must use a second factor and how a session
+starts or lasts (including the GitHub path that can skip the second factor). Changing or resetting one needs the super
+admin's own password and a fresh check of an enrolled second factor (web/credential_gate.py); an account without a
+second factor is refused. Private proposal for review: not an enabled policy."""
+
+
+def _guard_sensitive(keys: set[str], data: dict[str, Any]) -> None:
+    """Before anything is applied: a super admin signed in with a password, with a second factor checked freshly
+    (POST /credential-step-up), and the password in `data` (never a setting, never logged)."""
+    what = "change of " + ", ".join(sorted(k.upper() for k in keys))
+    if g.user["role"] != "super_admin":
+        log(f"{what} refused: not a super admin", ok=False)
+        abort(403, "Only a super admin can change this setting.")
+    credential_gate.confirmed(what, None, data, factor_required=True)
+
+
+_PLAIN = re.compile(r"[A-Za-z0-9_,.\- ]{0,120}")
+
+
+def _scalar(value: Any) -> str:
+    """A guarded setting's value for the audit line: a number, a flag, or a short plain word list. Anything else
+    (a value with other characters) is not written. None: the .env value."""
+    if value is None:
+        return "(env)"
+    if isinstance(value, (bool, int, float)) or (isinstance(value, str) and _PLAIN.fullmatch(value)):
+        return str(value)
+    return "(not a plain value)"
+
+
+def _change(values: dict[str, Any], confirmation: dict[str, Any] | None = None) -> None:
+    sensitive = set(values) & set(SENSITIVE)
+    if sensitive:
+        _guard_sensitive(sensitive, confirmation or {})
+    before = {key: getattr(settings, key) for key in sensitive}
     if "exposure" in values:
         check_exposure(values["exposure"])
     if "sign_in_methods" in values:
@@ -154,18 +207,29 @@ def _change(values: dict[str, Any]) -> None:
         abort(400, f"{str(first['loc'][0]).upper()}: {first['msg']}.")
     except ValueError as error:
         abort(400, str(error))
-    log("settings changed", detail=", ".join(f"{k.upper()}={audit_value(k, v)}" for k, v in values.items()))
+    log(
+        "settings changed",
+        detail=", ".join(
+            (
+                f"{k.upper()}={_scalar(before[k])}->{_scalar(getattr(settings, k))}"
+                if k in sensitive
+                else f"{k.upper()}={audit_value(k, v)}"
+            )
+            for k, v in values.items()
+        ),
+    )
 
 
 @blueprint.patch("/settings")
 @require("settings.manage")
 def change() -> Response:
     values = check.body()
+    confirmation = {"password": values.pop("confirm_password")} if "confirm_password" in values else {}
     if not values:
         abort(400, 'Send the settings to change, for example {"idle_hours": 4}.')
     if values.get("offsite_backups") is True and not settings.offsite_backups:  # turning off-site copies on
         refuse_without_feature("offsite_backups", "turn off-site copies on")
-    _change(values)
+    _change(values, confirmation)
     return ok(resource())
 
 
@@ -174,7 +238,8 @@ def change() -> Response:
 def reset(key: str) -> Response:
     if key not in config.EDITABLE and key not in config.RESTART:
         abort(404, "No setting with this name can be changed in the panel.")
-    _change({key: None})
+    data = check.body()
+    _change({key: None}, {"password": data["confirm_password"]} if "confirm_password" in data else {})
     return no_content()
 
 

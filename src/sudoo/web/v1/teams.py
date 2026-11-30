@@ -14,7 +14,8 @@ out and deleting a team are always possible.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import contextlib
+from collections.abc import Iterator, Mapping
 from typing import Any, cast
 
 from flask import Blueprint, Response, abort, g
@@ -22,6 +23,7 @@ from flask import Blueprint, Response, abort, g
 from sudoo import accounts, premium, projects, teams
 from sudoo.projects import access
 
+from .. import grant_gate
 from .. import validation as check
 from ..security import PremiumRequired, can, log, refuse_unless, refuse_without_premium, require
 from .responses import PREFIX, iso, no_content, ok
@@ -131,7 +133,9 @@ def _premium_view(name: str) -> Any:
 @blueprint.post("/teams")
 @require("teams.manage")
 def create_team() -> Response:
-    return cast(Response, _premium_view("create_team")())
+    grant_gate.guard("team creation")
+    with _opened("team created"):
+        return cast(Response, _premium_view("create_team")())
 
 
 @blueprint.patch("/teams/<team_id>")
@@ -139,8 +143,29 @@ def create_team() -> Response:
 def change_team(team_id: str) -> Response:
     """Taking members out is always possible; any other change comes with the teams package. Members whose project
     roles change get the access e-mails (projects/notices.py)."""
-    with _watch():
+    before = _team(team_id)
+    data = check.body()
+    expect = None
+    if _only_removes_members(before, data):
+        grant_gate.prewarm_team(team_id)  # a GitHub refresh after the stamp would make the write refuse itself
+        stamp = grant_gate.decision_stamp()  # before the dry run: the write is bound to what the dry run read
+        if stamp is not None and not grant_gate.removal_would_widen(team_id, _members(data)):
+            expect = stamp
+    if expect is None:
+        grant_gate.guard("team change")  # anything but a removal that provably narrows (supervisor: N3 dry run)
+    with _opened("team changed", team_id, expect), _watch():
         return _change_team(team_id)
+
+
+@contextlib.contextmanager
+def _opened(what: str, team_id: str | None = None, expect: tuple[tuple[str, ...], str] | None = None) -> Iterator[None]:
+    """Audit line (fixed fields) when the change gives someone a permission that opens data in a project. Only the
+    projects whose rules name the team are read (a new team is in no rule yet, so a creation reads none)."""
+    ids = grant_gate.naming_team(team_id) if team_id else []
+    before = grant_gate.taking(ids, what)  # a failure here stops the request before anything is written
+    with grant_gate.committing(teams.COLLECTION, team_id, f"team {team_id or 'new'}", what, expect):
+        yield
+    grant_gate.record(what, before, ids)
 
 
 def _watch() -> Any:
@@ -151,10 +176,14 @@ def _watch() -> Any:
     return notices.watch([p["id"] for p in projects.all_projects()], by=by)
 
 
+def _only_removes_members(before: dict[str, Any], data: dict[str, Any]) -> bool:
+    return set(data) - {grant_gate.CONFIRM} == {"members"} and set(_members(data)) <= set(before.get("members") or [])
+
+
 def _change_team(team_id: str) -> Response:
     before = _team(team_id)
     data = check.body()
-    if set(data) == {"members"} and set(_members(data)) <= set(before.get("members") or []):
+    if _only_removes_members(before, data):
         removed = sorted(set(before.get("members") or []) - set(_members(data)))
         try:
             team = teams.remove_members(team_id, removed, g.user["name"])
@@ -171,7 +200,13 @@ def _change_team(team_id: str) -> Response:
 @blueprint.delete("/teams/<team_id>")
 @require("teams.manage")
 def delete_team(team_id: str) -> Response:
-    with _watch():
+    _team(team_id)
+    grant_gate.prewarm_team(team_id)
+    stamp = grant_gate.decision_stamp()
+    expect = stamp if stamp is not None and not grant_gate.removal_would_widen(team_id, None) else None
+    if expect is None:  # deleting a team that provably narrows needs no proof
+        grant_gate.guard("team deletion")
+    with _opened("team deleted", team_id, expect), _watch():
         return _delete_team(team_id)
 
 

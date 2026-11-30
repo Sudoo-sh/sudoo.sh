@@ -6,6 +6,7 @@ below stay as they are, so "Reset to default" only forgets the change. Texts are
 
     sign_in_code         the 6-digit code that finishes a sign-in (second factor "email")
     email_sign_in_code   the 6-digit code that signs in without a password (sign-in method "email_code")
+    step_up_code         the 6-digit code that confirms it is the account holder before a sensitive change
     email_confirmation   the code that confirms an address for e-mail codes
     sign_in_notice       "new sign-in to your account", after each sign-in (SIGN_IN_EMAIL)
     invitation           an invitation to the panel, with a link to choose a password (invitations.py)
@@ -558,6 +559,27 @@ MESSAGES: dict[str, Message] = {
                 "> Did not ask for a code? You can ignore this e-mail: nobody signs in without it. Never share it."
             ),
             placeholders=_code_placeholders("signs in"),
+            required=("code", "code_box"),
+        ),
+        Message(
+            key="step_up_code",
+            name="Confirm it's you (code)",
+            description="The code asked for before a sensitive change, such as seeing an instance password.",
+            recipients="The account holder, at the address of their e-mail factor",
+            kicker="Confirm it's you",
+            preheader="{{ code }} - valid for {{ minutes }} minutes",
+            subject="{{ code }} is your Sudoo.sh confirmation code",
+            title="Confirm it's you",
+            body=(
+                "Hello {{ name }},\n\n"
+                "Sudoo.sh asked for this code to confirm it is you before a sensitive change or before showing an "
+                "instance password. It does not sign anyone in.\n\n"
+                "{{ code_box }}\n\n"
+                "{{ request }}\n\n"
+                "> Did not ask for this? Someone may know your password. Do not share this code, and change your "
+                "password in Sudoo.sh."
+            ),
+            placeholders=_code_placeholders("confirms it is you"),
             required=("code", "code_box"),
         ),
         Message(

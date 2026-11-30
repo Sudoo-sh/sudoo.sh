@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import ADMIN_PASSWORD, authorized
 
 from conftest import sign_in
 from sudoo import accounts, projects, teams
@@ -30,6 +31,9 @@ def project() -> Iterator[str]:
     access.forget_restrictions()
     yield str(found["id"])
     projects.remove(found["id"])
+    for name in ("ta-admin", "ta-member"):  # a proof given in a test leaves no authenticator behind
+        if accounts.get(name) is not None:
+            accounts.update(name, second_factors=None, totp_pending=None, recovery_codes=None)
     storage().delete(teams.COLLECTION, TEAM)
     access.forget_restrictions()
 
@@ -45,9 +49,11 @@ def _set_access(project_id: str, value: dict[str, Any]) -> None:
     access.forget_restrictions()
 
 
-def _join(client: Client, members: list[str]) -> int:
+def _join(client: Client, members: list[str], who: str = "admin1", password: str = ADMIN_PASSWORD) -> int:
+    """Joining members is a gated change: the proof is given, so what is tested is the rule that follows it."""
     web, headers = client
-    return web.patch(f"/api/v1/teams/{TEAM}", json={"members": members}, headers=headers).status_code
+    body = authorized(web, who, password, members=members)
+    return web.patch(f"/api/v1/teams/{TEAM}", json=body, headers=headers).status_code
 
 
 def test_an_admin_the_lock_does_not_allow_cannot_join_the_team_it_allows(
@@ -56,9 +62,9 @@ def test_an_admin_the_lock_does_not_allow_cannot_join_the_team_it_allows(
     _person(app, "ta-member", "admin")
     other = _person(app, "ta-admin", "admin")
     _set_access(project, {"locks": {"main": {"by": "root", "allow": [{"type": "team", "id": TEAM}]}}})
-    assert _join(other, ["ta-member", "ta-admin"]) == 403
+    assert _join(other, ["ta-member", "ta-admin"], "ta-admin", PASSWORD.format("ta-admin")) == 403
     assert "ta-admin" not in (teams.get(TEAM) or {})["members"]
-    assert _join(other, []) == 200  # taking members out stays open
+    assert _join(other, [], "ta-admin", PASSWORD.format("ta-admin")) == 200  # taking members out stays open
     assert _join(admin, ["ta-member", "ta-admin"]) == 402  # a super admin passes (the teams package is not here)
 
 
@@ -68,12 +74,12 @@ def test_an_admin_hidden_from_a_restricted_project_cannot_join_its_team(
     _person(app, "ta-member", "admin")
     other = _person(app, "ta-admin", "admin")
     _set_access(project, {"mode": "restricted", "grants": [{"type": "team", "id": TEAM, "level": "admin"}]})
-    assert _join(other, ["ta-member", "ta-admin"]) == 403
+    assert _join(other, ["ta-member", "ta-admin"], "ta-admin", PASSWORD.format("ta-admin")) == 403
     web, headers = other
     shown = web.get(f"/api/v1/teams/{TEAM}", headers=headers).get_json()["data"]
     assert shown["projects"] == []  # the restricted project is not named to someone who cannot see it
     _set_access(project, {"branches": {"main": {"restricted": True, "grants": [{"type": "team", "id": TEAM,
                                                                                    "level": "admin"}]}}})  # fmt: skip
-    assert _join(other, ["ta-member", "ta-admin"]) == 403
+    assert _join(other, ["ta-member", "ta-admin"], "ta-admin", PASSWORD.format("ta-admin")) == 403
     _set_access(project, {"grants": [{"type": "team", "id": TEAM, "level": "admin"}]})  # open to admins: fine
-    assert _join(other, ["ta-member", "ta-admin"]) == 402
+    assert _join(other, ["ta-member", "ta-admin"], "ta-admin", PASSWORD.format("ta-admin")) == 402

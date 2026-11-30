@@ -105,6 +105,34 @@ def operator(app: Flask, passwords: dict[str, str]) -> Iterator[tuple[FlaskClien
 
 
 @pytest.fixture(autouse=True)
+def no_second_factor_left_behind() -> Iterator[None]:
+    """A test that gives the shared administrator a second factor (tests/credential_helpers.py) leaves none behind."""
+    yield
+    admin = accounts.get("admin1")
+    if admin is not None and admin.get("second_factors"):
+        accounts.update("admin1", second_factors=None, totp_pending=None, recovery_codes=None)
+
+
+@pytest.fixture(autouse=True)
+def credential_tests_leave_no_instances(request: pytest.FixtureRequest) -> Iterator[None]:
+    """The credential tests make instance folders by hand; they remove them again, so no other file finds one."""
+    if not request.module.__name__.startswith(("test_credential", "test_admin_credential", "test_grant")):
+        yield
+        return
+    import shutil
+
+    from sudoo.instances import store
+
+    root = store.folder("x").parent
+    before = {path.name for path in root.iterdir()} if root.exists() else set()
+    yield
+    if root.exists():
+        for path in root.iterdir():
+            if path.name not in before and path.is_dir():
+                shutil.rmtree(path, ignore_errors=True)
+
+
+@pytest.fixture(autouse=True)
 def unlimited_plan(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
     """The tests run without a hub, which would mean the Free plan (entitlements.py): every test but those of the
     plan itself runs as a panel whose plan allows everything, so the panel's own limits are what they test."""

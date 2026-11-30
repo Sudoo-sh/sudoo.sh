@@ -1069,8 +1069,8 @@ export interface RepositoryOwner {
 
 export interface Credentials {
   login: string;
-  admin_password: string;
-  master_password: string;
+  /** "own", "legacy", "pending" or "uncertain"; the passwords themselves are read by POST and never kept */
+  admin_password_state?: string;
   ports: Record<string, number>;
 }
 
@@ -1279,6 +1279,8 @@ export interface Factor {
 }
 
 export interface Account extends Profile {
+  /** false: the account signs in without a password, so the identity check (password and code) cannot be given */
+  has_password?: boolean;
   name: string;
   display_name: string;
   role: Role;

@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import ADMIN_PASSWORD, authorized
 
 from conftest import sign_in
 from sudoo import accounts, projects, triggers
@@ -1002,15 +1003,23 @@ def test_an_admin_hidden_from_a_restricted_branch_cannot_change_its_rule(app: Fl
     access.forget_restrictions()
     for branches_wanted in ({"qa": qa_rule}, {"main": {"restricted": True, "grants": [*rule["grants"],
                             {"type": "user", "id": "projadmin", "level": "admin"}]}, "qa": qa_rule}):  # fmt: skip
-        answer = client.put(f"/api/v1/projects/{pid}/access", json={"branches": branches_wanted}, headers=headers)
+        proof = authorized(
+            client, "projadmin", "amber-willow-sonnet-63", branches=branches_wanted
+        )  # so the refusal is the rule
+        answer = client.put(f"/api/v1/projects/{pid}/access", json=proof, headers=headers)
         assert answer.status_code == 403, answer.get_json()
         assert (projects.get(pid) or {})["access"]["branches"] == {"main": rule, "qa": qa_rule}
         assert access.level({"name": "projadmin", "role": "admin"}, projects.get(pid), "main") == "none"
     # a branch they do see stays theirs to change, and a super admin may change any
-    answer = client.put(f"/api/v1/projects/{pid}/access", json={"branches": {"main": rule}}, headers=headers)
+    proof = authorized(client, "projadmin", "amber-willow-sonnet-63", branches={"main": rule})
+    answer = client.put(f"/api/v1/projects/{pid}/access", json=proof, headers=headers)
     assert answer.status_code == 200, answer.get_json()
     a_client, a_headers = admin
-    answer = a_client.put(f"/api/v1/projects/{pid}/access", json={"branches": {}}, headers=a_headers)
+    answer = a_client.put(
+        f"/api/v1/projects/{pid}/access",
+        json=authorized(a_client, "admin1", ADMIN_PASSWORD, branches={}),
+        headers=a_headers,
+    )
     assert answer.status_code == 200, answer.get_json()
     access.forget_restrictions()
 

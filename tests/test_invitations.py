@@ -157,7 +157,16 @@ def test_who_may_invite(app: Flask, admin: Client, operator: Client, mailbox: Fa
         "/api/v1/invitations", json={"email": _address(), "role": "super_admin"}, headers=other_headers
     )
     assert refused.status_code == 403
-    made = _invite(admin, _address(), role="super_admin")
+    from tests.credential_helpers import stamped
+
+    stamped(admin[0], "admin1")  # a role that reads instance passwords is confirmed with the password and a fresh check
+    sent = admin[0].post(
+        "/api/v1/invitations",
+        json={"email": _address(), "role": "super_admin", "confirm_password": "plum-river-lantern-42"},
+        headers=admin[1],
+    )
+    assert sent.status_code == 201, sent.get_json()
+    made = dict(sent.get_json()["data"])
     assert other.delete(f"/api/v1/invitations/{made['id']}", headers=other_headers).status_code == 403
     assert other.post(f"/api/v1/invitations/{made['id']}/resend", headers=other_headers).status_code == 403
 

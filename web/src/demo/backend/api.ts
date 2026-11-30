@@ -319,6 +319,7 @@ function account(): Account {
     role_label: user.role_label,
     password_managed_here: true,
     second_factors: factors(),
+    has_password: user.has_password,
     second_factor_required: ["super_admin", "admin"].includes(user.role),
     require_second_factor: "admins",
     recovery_codes: user.second_factors.includes("totp") ? { ...recovery } : null,
@@ -757,10 +758,27 @@ route("GET", "/instances/:name/credentials", ({ params }) => {
   const n = hash(instance.name);
   return ok({
     login: "admin",
-    admin_password: `demo-${n.toString(36)}-not-real`,
-    master_password: `demo-master-${(n >>> 7).toString(36)}`,
+    admin_password_state: "own",
+    secrets_read_by: "post",
     ports: { gateway: 8069 + (n % 40), odoo: 28069 + (n % 40) },
   });
+});
+route("POST", "/credential-step-up", ({ body }) => {
+  const given = body as { password?: string; code?: string };
+  if (!given.password || given.code !== "123456") throw new Problem(400, "The code is not correct, or it has expired.");
+  return ok({ fresh_for_seconds: 300, expires_at: Math.floor(Date.now() / 1000) + 300 });
+});
+route("POST", "/instances/:name/admin-password/reveal", ({ params }) => {
+  needOn(params.name!, "instances.credentials", `/api/v1/instances/${params.name}/admin-password/reveal`);
+  const instance = instanceOf(params.name!);
+  record(ME, "admin password revealed", { instance: instance.name });
+  return ok({ login: "admin", admin_password: `demo-${hash(instance.name).toString(36)}-not-real` });
+});
+route("POST", "/instances/:name/master-password/reveal", ({ params }) => {
+  needOn(params.name!, "instances.credentials", `/api/v1/instances/${params.name}/master-password/reveal`);
+  const instance = instanceOf(params.name!);
+  record(ME, "master password revealed", { instance: instance.name });
+  return ok({ master_password: `demo-master-${(hash(instance.name) >>> 7).toString(36)}` });
 });
 route("GET", "/instances/:name/resources", ({ params }) => {
   need("instances.view");

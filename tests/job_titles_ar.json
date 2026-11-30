@@ -31,6 +31,7 @@
   "Backing up the panel's data": "نسخ بيانات اللوحة احتياطيًا",
   "Cancel the Odoo upgrade": "إلغاء ترقية Odoo",
   "Cancel the Odoo upgrade (automatic)": "إلغاء ترقية Odoo (تلقائيًا)",
+  "Change the admin password": "تغيير كلمة مرور المدير",
   "Checking GitHub for new code": "البحث في GitHub عن شيفرة جديدة",
   "Checking that Odoo answers": "التحقق من استجابة Odoo",
   "Checking that it suits this panel": "التحقق من ملاءمتها لهذه اللوحة",

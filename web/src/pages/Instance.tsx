@@ -40,13 +40,14 @@ import {
   Zap,
   CircleHelp,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, call, errorText } from "@/api/client";
 import {
   keys,
   useCall,
   useCapacity,
+  useAccount,
   useCredentials,
   useHistory,
   useInstance,
@@ -112,6 +113,8 @@ import { TabInk, useHero } from "@/components/app/motion";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/instance";
+import credential from "@/i18n/credential";
+import { StepUpDialog } from "@/components/StepUp";
 import queueWords from "@/i18n/capacity-queue";
 import toolWords from "@/i18n/tools";
 import engineWords from "@/i18n/kubernetes";
@@ -1595,10 +1598,65 @@ function SettingsTab({ instance, plain }: { instance: Instance; plain: boolean }
 
 // ---------------------------------------------------------------- access
 
+/** What a read gives back, kept only in this component's state: it is dropped after a short time and on leaving. */
+const HIDE_AFTER_SECONDS = 30;
+
+function Revealed({ value, onHide }: { value: string; onHide: () => void }) {
+  const t = useT(credential).access;
+  const [left, setLeft] = useState(HIDE_AFTER_SECONDS);
+  useEffect(() => {
+    const tick = window.setInterval(() => setLeft((n) => n - 1), 1000);
+    return () => window.clearInterval(tick);
+  }, []);
+  useEffect(() => {
+    if (left <= 0) onHide();
+  }, [left, onHide]);
+  useEffect(() => {
+    // leaving the tab or the page hides it too
+    const away = () => document.hidden && onHide();
+    document.addEventListener("visibilitychange", away);
+    return () => document.removeEventListener("visibilitychange", away);
+  }, [onHide]);
+  return (
+    <div className="stack">
+      <CopyField value={value} secret />
+      <span className="xsmall faint">
+        {t.hidesIn(Math.max(left, 0))}{" "}
+        <Button size="sm" variant="ghost" onClick={onHide}>
+          {t.hideNow}
+        </Button>
+      </span>
+    </div>
+  );
+}
+
 function AccessTab({ instance }: { instance: Instance }) {
-  const [shown, setShown] = useState(false);
-  const { data, isFetching } = useCredentials(instance.name, shown);
   const t = useT(words).access;
+  const k = useT(credential).access;
+  const { data: account } = useAccount();
+  const { data } = useCredentials(instance.name, true);
+  const [ask, setAsk] = useState<null | "admin" | "master">(null);
+  const [value, setValue] = useState<{ kind: "admin" | "master"; secret: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [reason, setReason] = useState("incident");
+  const [reference, setReference] = useState("");
+  const isSuper = account?.role === "super_admin";
+  const read = async (kind: "admin" | "master", password: string) => {
+    setProblem(null);
+    try {
+      const body = kind === "master" ? { password, reason, reference } : { password };
+      const got = await api.post<{ admin_password?: string; master_password?: string }>(
+        `/instances/${instance.name}/${kind}-password/reveal`,
+        body,
+      );
+      const secret = kind === "admin" ? got.admin_password : got.master_password;
+      setValue(secret ? { kind, secret } : null);
+    } catch (e) {
+      setValue(null);
+      setProblem(errorText(e) || k.unreadable);
+    }
+  };
+  const hide = useCallback(() => setValue(null), []);
   return (
     <div className="stack">
       <div className="card">
@@ -1608,38 +1666,93 @@ function AccessTab({ instance }: { instance: Instance }) {
           <span className="sub">{t.recorded}</span>
         </div>
         <div className="card-body">
-          {!shown ? (
-            <Button icon={<KeyRound />} onClick={() => setShown(true)}>
-              {t.show}
-            </Button>
-          ) : !data ? (
-            isFetching && <Skeleton height={100} />
-          ) : (
-            <dl className="dl">
-              <dt>{t.address}</dt>
-              <dd>{instance.url ? <CopyField value={instance.url} /> : "—"}</dd>
-              <dt>{t.login}</dt>
-              <dd>
-                <CopyField value={data.login} />
-              </dd>
-              <dt>{t.password}</dt>
-              <dd>
-                <CopyField value={data.admin_password} secret />
-              </dd>
-              <dt>{t.master}</dt>
-              <dd>
-                <CopyField value={data.master_password} secret /> <span className="xsmall faint">{t.forManager}</span>
-              </dd>
-              <dt>{t.ports}</dt>
-              <dd className="mono small" dir="ltr">
-                {Object.entries(data.ports)
-                  .map(([k, v]) => `${k} ${v}`)
-                  .join(" · ")}
-              </dd>
-            </dl>
+          <dl className="dl">
+            <dt>{t.address}</dt>
+            <dd>{instance.url ? <CopyField value={instance.url} /> : "—"}</dd>
+            <dt>{t.login}</dt>
+            <dd>{data ? <CopyField value={data.login} /> : "—"}</dd>
+            <dt>{t.password}</dt>
+            <dd>
+              {value?.kind === "admin" ? (
+                <Revealed value={value.secret} onHide={hide} />
+              ) : (
+                <Button
+                  className="h-auto max-w-full whitespace-normal py-1.5"
+                  icon={<KeyRound />}
+                  onClick={() => setAsk("admin")}
+                >
+                  {k.showAdmin}
+                </Button>
+              )}
+            </dd>
+            <dt>{t.master}</dt>
+            <dd>
+              {isSuper ? (
+                value?.kind === "master" ? (
+                  <Revealed value={value.secret} onHide={hide} />
+                ) : (
+                  <div className="stack">
+                    <select className="input" value={reason} onChange={(e) => setReason(e.target.value)}>
+                      {Object.entries(k.reasons).map(([id, label]) => (
+                        <option key={id} value={id}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                    <Input
+                      dir="ltr"
+                      placeholder={k.ticket}
+                      aria-label={k.ticket}
+                      value={reference}
+                      onChange={(e) => setReference(e.target.value)}
+                    />
+                    <Button
+                      className="h-auto max-w-full whitespace-normal py-1.5"
+                      icon={<KeyRound />}
+                      onClick={() => setAsk("master")}
+                    >
+                      {k.showMaster}
+                    </Button>
+                  </div>
+                )
+              ) : (
+                <span className="xsmall faint">{k.masterOnly}</span>
+              )}
+              {isSuper && (
+                <>
+                  {" "}
+                  <span className="xsmall faint">{t.forManager}</span>
+                </>
+              )}
+            </dd>
+            <dt>{t.ports}</dt>
+            <dd className="mono small" dir="ltr">
+              {data
+                ? Object.entries(data.ports)
+                    .map(([name, v]) => `${name} ${v}`)
+                    .join(" · ")
+                : "—"}
+            </dd>
+          </dl>
+          {data?.admin_password_state === "uncertain" && <p className="sub">{k.uncertain}</p>}
+          {data?.admin_password_state === "pending" && <p className="sub">{k.pending}</p>}
+          {problem && (
+            <p className="sub" role="alert">
+              {problem}
+            </p>
           )}
         </div>
       </div>
+      {ask && (
+        <StepUpDialog
+          onClose={() => setAsk(null)}
+          onDone={(password) => {
+            const kind = ask;
+            setAsk(null);
+            void read(kind, password);
+          }}
+        />
+      )}
     </div>
   );
 }

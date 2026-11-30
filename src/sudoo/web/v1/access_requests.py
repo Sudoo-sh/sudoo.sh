@@ -146,8 +146,13 @@ def _pending(request_id: str) -> dict[str, Any]:
 @require("accounts.manage")
 def approve(request_id: str) -> Response:
     item = _pending(request_id)
-    role = check.one_of(check.text(check.body(), "role"), roles.ROLES, "Choose a role from the list.")
+    data = check.body()
+    role = check.one_of(check.text(data, "role"), roles.ROLES, "Choose a role from the list.")
     invitation_api._guard(role)
+    if invitation_api.users_module._holds_credentials(role):  # as for POST /invitations: before anything is created
+        invitation_api.users_module._step_up(
+            "approval of an access request for a role that can read instance passwords", None, data
+        )
     invitation_api._may_send()
     if accounts.email_taken(item["email"]) or invitations.pending_for(item["email"]):
         abort(409, "This address has an account or an invitation already.")

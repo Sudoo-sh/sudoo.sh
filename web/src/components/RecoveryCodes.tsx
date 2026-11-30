@@ -1,3 +1,4 @@
+import { useCheck } from "./StepUp";
 // Recovery codes for the authenticator app: shown once when they are made (copy, download, print), how many are
 // left, and new ones (the password confirms; the old ones stop working).
 
@@ -9,10 +10,8 @@ import { keys } from "@/api/queries";
 import type { NewRecoveryCodes, RecoveryCodes } from "@/api/types";
 import { useT } from "@/i18n";
 import account from "@/i18n/account";
-import common from "@/i18n/common";
 import { ago } from "@/lib/format";
-import { Button, Callout, Field } from "./app/basics";
-import { Input } from "@/components/ui/input";
+import { Button, Callout } from "./app/basics";
 import { Modal, useToast } from "./app/overlay";
 
 /** The codes, once: copy them all, or save them as a text file, before closing. */
@@ -80,18 +79,16 @@ export function RecoveryCodesRow({
 }) {
   const toast = useToast();
   const client = useQueryClient();
-  const [asking, setAsking] = useState(false);
-  const [password, setPassword] = useState("");
+  const [check, checkDialog] = useCheck();
   const [busy, setBusy] = useState(false);
   const [codes, setCodes] = useState<string[] | null>(null);
   const t = useT(account).recovery;
-  const c = useT(common).common;
   const make = async () => {
+    const typed = await check(); // the password and a fresh second-factor check
+    if (typed === null) return;
     setBusy(true);
     try {
-      const made = await api.post<NewRecoveryCodes>("/account/recovery-codes", { password });
-      setAsking(false);
-      setPassword("");
+      const made = await api.post<NewRecoveryCodes>("/account/recovery-codes", { password: typed });
       setCodes(made.codes);
       onChange();
       client.invalidateQueries({ queryKey: keys.session }); // the banner asking for codes goes away
@@ -111,7 +108,7 @@ export function RecoveryCodesRow({
               {state ? t.usedAll : t.noneYet}
               {t.lockedOut}
             </span>
-            <Button size="sm" variant="primary" onClick={() => setAsking(true)}>
+            <Button size="sm" variant="primary" loading={busy} onClick={make}>
               {t.make}
             </Button>
           </div>
@@ -128,54 +125,13 @@ export function RecoveryCodesRow({
                 {t.each}
               </span>
             </span>
-            <Button size="sm" variant="ghost" icon={<RefreshCw />} onClick={() => setAsking(true)}>
+            <Button size="sm" variant="ghost" icon={<RefreshCw />} loading={busy} onClick={make}>
               {t.newCodes}
             </Button>
           </div>
         )
       )}
-      {asking && (
-        <Modal
-          title={state ? t.newTitle : t.make}
-          description={state ? t.newText : t.typePassword}
-          onClose={() => {
-            setAsking(false);
-            setPassword("");
-          }}
-          footer={
-            <>
-              <Button
-                onClick={() => {
-                  setAsking(false);
-                  setPassword("");
-                }}
-              >
-                {c.cancel}
-              </Button>
-              <Button variant="primary" loading={busy} disabled={!password} onClick={make}>
-                {t.makeCodes}
-              </Button>
-            </>
-          }
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (password) make();
-            }}
-          >
-            <Field label={t.password}>
-              <Input
-                type="password"
-                autoComplete="current-password"
-                autoFocus
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </Field>
-          </form>
-        </Modal>
-      )}
+      {checkDialog}
       {codes && <RecoveryCodesSheet codes={codes} onClose={() => setCodes(null)} />}
     </>
   );

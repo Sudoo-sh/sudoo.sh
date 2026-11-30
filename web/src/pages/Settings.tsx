@@ -19,6 +19,7 @@ import { Link, useSearchParams } from "react-router";
 import { api, errorText } from "@/api/client";
 import { keys, useAlerts, useCall, useCapacity, useServer, useSettings } from "@/api/queries";
 import { RESOURCE_KNOBS, type Server, type Setting, type Stage } from "@/api/types";
+import { useCheck } from "@/components/StepUp";
 import { LicenceSettings } from "@/components/LicenceSettings";
 import { MarketplaceSettings } from "@/components/Marketplace";
 import { PlanSettings } from "@/components/PlanSettings";
@@ -643,6 +644,26 @@ const RESOURCE_KEYS = [
   ...RESOURCE_KNOBS.map(maximumKey),
 ];
 const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
+/** The settings the server guards with the caller's password and a fresh second-factor check (web/v1/settings.py). */
+const GUARDED = new Set([
+  "protect_instance_credentials",
+  "credential_fresh_factor_seconds",
+  "odoo_admin_password_per_instance",
+  "second_factors",
+  "require_second_factor",
+  "sign_in_methods",
+  "client_sign_in_methods",
+  "email_code_sign_in",
+  "sign_in_email",
+  "sign_in_email_opt_out",
+  "github_sign_in",
+  "github_sign_in_orgs",
+  "github_sign_in_role",
+  "github_sign_in_skips_second_factor",
+  "session_idle_minutes",
+  "session_max_hours",
+]);
+
 const KNOWN = new Set<string>([
   ...TABS.flatMap((t) => t.groups.flatMap((g) => g.keys)),
   "marketplace",
@@ -1123,11 +1144,28 @@ export function SettingsPage() {
   const dirty = Object.keys(draft).filter(
     (k) => byKey[k] && (byKey[k]!.secret ? draft[k] !== "" : draft[k] !== byKey[k]!.value),
   );
+  const [check, checkDialog] = useCheck();
   const save = useCall(
-    (values: Record<string, Value>) => api.patch<Setting[]>("/settings", values),
+    async (values: Record<string, Value>) => {
+      // a change of one of the guarded settings is confirmed with the password and a fresh second-factor check
+      let confirm: { confirm_password?: string } = {};
+      if (Object.keys(values).some((k) => GUARDED.has(k))) {
+        const password = await check();
+        if (password === null) return null;
+        confirm = { confirm_password: password };
+      }
+      return api.patch<Setting[]>("/settings", { ...values, ...confirm });
+    },
     [keys.settings, keys.session],
   );
-  const reset = useCall((key: string) => api.del(`/settings/${key}`), [keys.settings, keys.session]);
+  const reset = useCall(
+    async (key: string) => {
+      if (!GUARDED.has(key)) return api.del(`/settings/${key}`);
+      const password = await check();
+      return password === null ? null : api.del(`/settings/${key}`, { confirm_password: password });
+    },
+    [keys.settings, keys.session],
+  );
   const pending = (settings ?? []).some((s) => s.pending_restart);
   // a setting the page does not place yet still shows, under Advanced
   const other = (settings ?? []).filter((s) => s.applies !== "env" && !KNOWN.has(s.key)).map((s) => s.key);
@@ -1159,7 +1197,8 @@ export function SettingsPage() {
 
   const submit = () =>
     save.mutate(Object.fromEntries(dirty.map((k) => [k, draft[k]!])), {
-      onSuccess: () => {
+      onSuccess: (done) => {
+        if (done === null) return; // the check was closed: nothing was saved
         setDraft({});
         toast("success", t.saved);
       },
@@ -1253,7 +1292,9 @@ export function SettingsPage() {
                   style={{ height: 24 }}
                   loading={reset.isPending && reset.variables === key}
                   onClick={() =>
-                    reset.mutate(key, { onSuccess: () => toast("success", t.env.backToEnv(t.titles[key] ?? key)) })
+                    reset.mutate(key, {
+                      onSuccess: (done) => done !== null && toast("success", t.env.backToEnv(t.titles[key] ?? key)),
+                    })
                   }
                 >
                   {t.env.useEnv}
@@ -1270,6 +1311,7 @@ export function SettingsPage() {
   useSubCrumb(t.tabs[tab]);
   return (
     <Page>
+      {checkDialog}
       <PageHead title={t.title} tour={SETTINGS_TOUR}>
         {t.lead(<code key="env">.env</code>)}
       </PageHead>

@@ -169,6 +169,27 @@ class Settings(BaseSettings):
     )
     postgres_image: str = Field("postgres:16", description="Docker image of each instance's database.")
     odoo_admin_password: str = Field("admin", description='Password of the Odoo user "admin" in new instances.')
+    odoo_admin_password_per_instance: bool = Field(
+        False,
+        description='Give each new instance its own generated password for the Odoo user "admin", kept encrypted '
+        "and shown only after the person asking confirms their own password. Off: new instances use the password "
+        "above. Existing instances never change.",
+    )
+    protect_instance_credentials: bool = Field(
+        True,
+        description="An instance's passwords are never in the answer of GET /instances/<name>/credentials: they are "
+        "read with a POST that needs the caller's own password and, for an account with a second factor, a fresh "
+        "check of it (the master password only by a super admin, with a reason). On by default (new and existing "
+        "installs): API tokens cannot read passwords, and changes to project access, teams and tokens that can read "
+        "passwords need the caller's password and a fresh check. Off: that answer and those routes are as before.",
+    )
+    credential_fresh_factor_seconds: int = Field(
+        300,
+        ge=60,
+        le=900,
+        description="How long a second-factor check stays fresh for reading or changing an instance's passwords "
+        "(60 to 900 seconds). Reading a password does not extend it.",
+    )
 
     # ------------------------------------------------------------------ instance containers (applied at their next start)
     container_pids_limit: int = Field(
@@ -2767,6 +2788,9 @@ EDITABLE = (
     "odoo_image",
     "postgres_image",
     "odoo_admin_password",
+    "odoo_admin_password_per_instance",
+    "protect_instance_credentials",
+    "credential_fresh_factor_seconds",
     *RESOURCE_SETTINGS,
     "container_pids_limit",
     "container_log_max_size",

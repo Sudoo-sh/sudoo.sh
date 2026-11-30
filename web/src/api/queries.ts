@@ -401,9 +401,16 @@ export const useDomains = (name: string) =>
 export const useCredentials = (name: string, enabled: boolean) =>
   useQuery({
     queryKey: ["credentials", name],
-    queryFn: () => api.get<Credentials>(`/instances/${name}/credentials`),
+    // a legacy answer may still carry the passwords (flag off): they are dropped here, so they never sit in the cache
+    queryFn: () =>
+      api.get<Credentials>(`/instances/${name}/credentials`).then(({ login, ports, admin_password_state }) => ({
+        login,
+        ports,
+        admin_password_state,
+      })),
     enabled,
-    staleTime: Infinity,
+    staleTime: 60_000,
+    gcTime: 0,
   });
 /** Pending and expired invitations, and what the Invite form may offer (e-mail ready, password allowed). */
 export const useInvitations = () =>

@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import grant_fresh
 
 from sudoo import accounts
 from sudoo.auth import email_code, totp
@@ -90,7 +91,9 @@ def test_authenticator_app_setup_and_sign_in(app: Flask) -> None:
     client, answer = _sign_in(app, name, password)
     assert answer.status_code == 201
     headers = _csrf(client)
-    started = client.post("/api/v1/account/second-factors/totp", json={}, headers=headers).get_json()["data"]
+    started = client.post(
+        "/api/v1/account/second-factors/totp", json={"password": password}, headers=headers
+    ).get_json()["data"]
     assert started["otpauth_uri"].startswith("otpauth://totp/Sudoo.sh:")
     wrong = client.put("/api/v1/account/second-factors/totp", json={"code": "000000"}, headers=headers)
     assert wrong.status_code == 400
@@ -142,7 +145,9 @@ def test_email_code_setup_and_sign_in(app: Flask, mailbox: FakeMailer, monkeypat
     assert (
         client.post("/api/v1/account/second-factors/email", json={"email": "bad"}, headers=headers).status_code == 400
     )
-    started = client.post("/api/v1/account/second-factors/email", json={"email": "sam@example.com"}, headers=headers)
+    started = client.post(
+        "/api/v1/account/second-factors/email", json={"email": "sam@example.com", "password": password}, headers=headers
+    )
     assert started.get_json()["data"]["sent_to"] == "s***@example.com"
     code = mailbox.sent[-1][1]
     assert "Your confirmation code" in mailbox.html and "#714B67" in mailbox.html
@@ -323,12 +328,15 @@ def test_replacing_a_second_factor_needs_the_password_and_ends_other_sessions(ap
     other, _ = _sign_in(app, name, password)
     headers = _csrf(client)
     path = "/api/v1/account/second-factors/totp"
-    started = client.post(path, json={}, headers=headers).get_json()["data"]
+    assert client.post(path, json={}, headers=headers).status_code == 400  # the first one needs the password as well
+    started = client.post(path, json={"password": password}, headers=headers).get_json()["data"]
     code = totp.code_at(started["secret"], int(time.time() // 30))
     assert client.put(path, json={"code": code}, headers=headers).status_code == 200
     enrolled = accounts.get(name)["second_factors"]["totp"]  # type: ignore[index]
     assert other.get("/api/v1/session").status_code == 200  # setting up the first one ends nothing
 
+    assert client.post(path, json={"password": password}, headers=headers).status_code == 403  # no fresh check yet
+    grant_fresh(client, name)
     assert client.post(path, json={}, headers=headers).status_code == 400  # no password
     assert client.post(path, json={"password": "wrong-password-123"}, headers=headers).status_code == 400
     started = client.post(path, json={"password": password}, headers=headers).get_json()["data"]
@@ -370,7 +378,9 @@ def test_changing_the_sign_in_email_ends_other_sessions(app: Flask) -> None:
     headers = _csrf(client)
     assert client.patch("/api/v1/account", json={"first_name": "Sam"}, headers=headers).status_code == 200
     assert other.get("/api/v1/session").status_code == 200  # a name changes nothing
-    assert client.patch("/api/v1/account", json={"email": f"{name}@example.com"}, headers=headers).status_code == 200
+    changed = {"email": f"{name}@example.com"}
+    assert client.patch("/api/v1/account", json=changed, headers=headers).status_code == 400  # the password is needed
+    assert client.patch("/api/v1/account", json={**changed, "password": password}, headers=headers).status_code == 200
     assert other.get("/api/v1/session").status_code == 401 and client.get("/api/v1/session").status_code == 200
 
 

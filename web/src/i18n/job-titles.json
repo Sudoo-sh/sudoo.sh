@@ -13,6 +13,7 @@
     "Back up before {} stops",
     "Cancel the Odoo upgrade",
     "Cancel the Odoo upgrade (automatic)",
+    "Change the admin password",
     "Connect a repository",
     "Create instance",
     "Daily backup",

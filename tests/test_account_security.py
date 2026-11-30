@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import grant_fresh, stamped
 
 import sudoo.mail
 from sudoo import accounts
@@ -26,6 +27,7 @@ from sudoo.storage import storage
 
 ORIGIN = {"Origin": "http://localhost"}
 PASSWORD = "orchid-pebble-summit-73"
+ADMIN_PASSWORD = "plum-river-lantern-42"  # conftest.passwords["admin"]
 
 
 class FakeMailer:
@@ -89,7 +91,9 @@ def _with_app(app: Flask, name: str) -> tuple[FlaskClient, dict[str, str], str, 
     client, answer = _sign_in(app, name)
     assert answer.status_code == 201
     headers = _headers(client)
-    secret = client.post("/api/v1/account/second-factors/totp", json={}, headers=headers).get_json()["data"]["secret"]
+    secret = client.post(
+        "/api/v1/account/second-factors/totp", json={"password": PASSWORD}, headers=headers
+    ).get_json()["data"]["secret"]
     code = totp.code_at(secret, int(time.time() // 30))
     done = client.put("/api/v1/account/second-factors/totp", json={"code": code}, headers=headers)
     assert done.status_code == 200
@@ -147,6 +151,9 @@ def test_wrong_recovery_codes_are_rate_limited_like_passwords(app: Flask) -> Non
 def test_new_codes_need_the_password_and_replace_the_old_ones(app: Flask) -> None:
     name = _user()
     client, headers, _secret, first = _with_app(app, name)
+    unchecked = client.post("/api/v1/account/recovery-codes", json={"password": PASSWORD}, headers=headers)
+    assert unchecked.status_code == 403  # a second factor is set up: it needs the fresh check as well
+    grant_fresh(client, name)
     wrong = client.post("/api/v1/account/recovery-codes", json={"password": "not-it-at-all-99"}, headers=headers)
     assert wrong.status_code == 400
     made = client.post("/api/v1/account/recovery-codes", json={"password": PASSWORD}, headers=headers)
@@ -162,6 +169,9 @@ def test_new_codes_need_the_password_and_replace_the_old_ones(app: Flask) -> Non
 def test_codes_go_with_the_app(app: Flask, admin: tuple[FlaskClient, dict[str, str]]) -> None:
     name = _user()
     client, headers, _secret, _codes = _with_app(app, name)
+    no_check = client.delete("/api/v1/account/second-factors/totp", json={"password": PASSWORD}, headers=headers)
+    assert no_check.status_code == 403 and "totp" in (accounts.get(name) or {}).get("second_factors", {})
+    grant_fresh(client, name)
     removed = client.delete("/api/v1/account/second-factors/totp", json={"password": PASSWORD}, headers=headers)
     assert removed.status_code == 204 and "recovery_codes" not in (accounts.get(name) or {})
     no_app = client.post("/api/v1/account/recovery-codes", json={"password": PASSWORD}, headers=headers)
@@ -170,7 +180,12 @@ def test_codes_go_with_the_app(app: Flask, admin: tuple[FlaskClient, dict[str, s
     other = _user()
     _with_app(app, other)
     admin_client, admin_headers = admin
-    reset = admin_client.delete(f"/api/v1/users/{other}/second-factors", headers=admin_headers)
+    refused = admin_client.delete(f"/api/v1/users/{other}/second-factors", headers=admin_headers)
+    assert refused.status_code == 403 and "second_factors" in (accounts.get(other) or {})  # no factor of its own
+    stamped(admin_client, "admin1")
+    reset = admin_client.delete(
+        f"/api/v1/users/{other}/second-factors", json={"confirm_password": ADMIN_PASSWORD}, headers=admin_headers
+    )
     assert reset.status_code == 204 and "recovery_codes" not in (accounts.get(other) or {})
 
 
@@ -536,6 +551,10 @@ def test_adding_a_second_factor_next_to_one_set_up_needs_the_password(
     name = _user()
     client, headers, _, _ = _with_app(app, name)
     body = {"email": f"{name}-other@example.com"}
+    assert (
+        client.post("/api/v1/account/second-factors/email", json=body, headers=headers).status_code == 403
+    )  # no check
+    grant_fresh(client, name)
     refused = client.post("/api/v1/account/second-factors/email", json=body, headers=headers)
     assert refused.status_code == 400, refused.get_json()
     assert mailbox.sent == [] or all(m["to"] != body["email"] for m in mailbox.sent)

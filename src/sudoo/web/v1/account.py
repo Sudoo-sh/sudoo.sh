@@ -37,7 +37,7 @@ from sudoo.config import settings
 from sudoo.instances import expiry
 from sudoo.mail import MailError
 
-from .. import signin
+from .. import credential_gate, signin
 from .. import validation as check
 from ..security import client_ip, log, own_session_version
 from .github import panel_address
@@ -83,6 +83,7 @@ def read() -> Response:
             "role": role,
             "role_label": accounts.ROLES[role],
             "password_managed_here": auth.authenticator().manages_passwords,
+            "has_password": bool(account.get("hash")),
             "second_factors": factors_of(account),
             "second_factor_required": auth.must_use_second_factor(account),
             "require_second_factor": settings.require_second_factor,
@@ -151,6 +152,10 @@ def change_profile() -> Response:
     if values.get("email") and accounts.email_taken(values["email"], other_than=g.user["name"]):
         abort(400, EMAIL_TAKEN)
     before = str(_account().get("email") or "").lower()
+    if "email" in values and str(values["email"] or "").lower() != before:
+        # the address receives sign-in and reset mail: changing it needs the password and, with a second factor, a
+        # fresh check. An account without a password (GitHub or e-mail sign-in only) cannot give that proof: refused
+        _confirm_password("own e-mail change", message=NO_PASSWORD)
     try:  # the address is checked again inside the write: another account may have taken it meanwhile
         accounts.update(g.user["name"], **{key: (value or None) for key, value in values.items()})
     except ValueError as error:
@@ -204,8 +209,46 @@ def _plugin(name: str) -> auth.SecondFactor:
     return auth.factor(name) or abort(404, "This kind of second factor is not offered on this panel.")
 
 
-def _confirm_password(what: str) -> None:
-    """Refuse unless the body carries the account's current password. Wrong passwords count like wrong sign-ins."""
+NO_PASSWORD = (
+    "This account signs in without a password, so it cannot change its e-mail address or link GitHub here. "
+    "Ask an administrator."
+)
+
+
+NO_PASSWORD_FACTOR = (
+    "This account signs in without a password, so it cannot set up or change a second factor here. "
+    "Ask an administrator."
+)
+NO_PASSWORD_UNLINK = "This account signs in without a password, so it cannot unlink GitHub here. Ask an administrator."
+
+
+def _first_factor_carveout(name: str, account: dict[str, Any]) -> bool:
+    """The one way an account with no password may set up a second factor: the session is the restricted one the panel
+    made at a verified first sign-in because REQUIRE_SECOND_FACTOR applies and no factor exists yet, the factor is the
+    authenticator app (it takes no address, so no e-mail can be changed through it) and the account has no factor
+    at all (nothing to replace or add next to). Anything else, such as a session that is not restricted, an e-mail
+    factor or a second factor next to an existing one, stays refused: there is no password to prove."""
+    return (
+        name == "totp"
+        and session.get("restricted") == "second_factor"
+        and session.get("first") in ("github", "email_code")
+        and not auth.enrolled(account)
+    )
+
+
+def _confirm_password(what: str, *, factor: bool = True, message: str | None = None) -> None:
+    """Refuse unless the body carries the account's current password and, for an account with a second factor, this
+    session holds a fresh check of it (POST /credential-step-up): a stolen session that only knows the password cannot
+    remove or replace the factor. `factor=False` asks for the password alone; no caller passes it now (GitHub unlink
+    asks for the fresh check too). Wrong passwords count like wrong sign-ins, and a try is reserved before the slow
+    check (THROTTLE.try_now)."""
+    account = _account()
+    if message and not account.get("hash"):
+        log(f"{what} refused: the account has no password", ok=False)
+        abort(403, message)
+    if factor:
+        credential_gate.confirmed(what, None, check.body(), password_sign_in=False)
+        return
     name, ip = g.user["name"], client_ip()
     if accounts.THROTTLE.try_now(ip, name):
         abort(429, "Too many wrong passwords. Try again in 15 minutes.")
@@ -213,18 +256,26 @@ def _confirm_password(what: str) -> None:
         accounts.THROTTLE.failed(ip, name)
         log(f"{what} refused: wrong password", ok=False)
         abort(400, "The password is not correct.")
+    del account
 
 
 @blueprint.post("/account/second-factors/<name>")
 def begin(name: str) -> Response:
-    plugin, account = _plugin(name), _account()
+    account = _account()
+    carve = not account.get("hash") and _first_factor_carveout(name, account)
+    if not account.get("hash") and not carve:  # no password to prove: fail closed, never a password bootstrap
+        log("second factor set up refused: the account has no password", ok=False)
+        abort(403, NO_PASSWORD_FACTOR)
+    plugin = _plugin(name)
     body = check.body()
     session.pop("replacing_factor", None)
     if plugin.enrolled(account):  # replacing it: as for removing it, the password confirms
         _confirm_password(f"second factor replacement ({name})")
         session["replacing_factor"] = name
-    elif auth.enrolled(account):  # adding one next to a factor already set up: the password confirms too
+    elif auth.enrolled(account):  # adding one next to a factor already set up: the same
         _confirm_password(f"second factor added ({name})")
+    elif not carve:  # the first one: the password (no factor exists yet to check), so a session alone cannot
+        _confirm_password(f"second factor set up ({name})")
     email = body.get("email")
     if isinstance(email, str) and accounts.email_taken(email, other_than=g.user["name"]):
         abort(400, EMAIL_TAKEN)
@@ -240,7 +291,11 @@ def begin(name: str) -> Response:
 
 @blueprint.put("/account/second-factors/<name>")
 def finish(name: str) -> Response:
-    plugin, account = _plugin(name), _account()
+    account = _account()
+    if not account.get("hash") and not _first_factor_carveout(name, account):  # an earlier challenge cannot finish
+        log("second factor set up refused: the account has no password", ok=False)
+        abort(403, NO_PASSWORD_FACTOR)
+    plugin = _plugin(name)
     replacing = plugin.enrolled(account)
     if replacing and session.get("replacing_factor") != name:
         abort(400, "Start again: replacing a second factor that is set up needs your password.")
@@ -315,9 +370,9 @@ def sign_out_elsewhere() -> Response:
 @blueprint.post("/account/github")
 def link_github() -> Response:
     """Start linking a GitHub account to this account (it then signs in with GitHub too)."""
-    check.body()
     if not methods.allows(_account(), "github"):
         abort(403, "Sign-in with GitHub is not turned on for your account. " + settings.contact_sentence())
+    _confirm_password("GitHub link", message=NO_PASSWORD)  # a linked GitHub account can sign in
     return ok(signin.github_start("link", panel_address(), g.user["name"]))
 
 
@@ -327,8 +382,7 @@ def unlink_github() -> Response:
     link = github.link_of(account)
     if link is None:
         abort(404, "No GitHub account is linked.")
-    if account.get("hash") and methods.allows(account, "password"):
-        _confirm_password("GitHub unlink")
+    _confirm_password("GitHub unlink", message=NO_PASSWORD_UNLINK)  # whether or not the password method is on
     rest = [m for m in methods.usable({**account, github.FIELD: None}) if m != "github"]
     if not rest:
         abort(400, "GitHub is the only way this account signs in. Ask an administrator for another way first.")

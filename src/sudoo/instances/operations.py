@@ -9,7 +9,7 @@ import re
 import secrets
 import shutil
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -190,12 +190,19 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     enterprise = plan["edition"] == "enterprise"
     engine = engines.named(plan.get("engine") or engines.DOCKER)
     addons = store.addons_dir(name)
+    # read once: the step count and the work below must agree even if a setting changes while the job runs
+    own_admin_wanted = _own_admin_password(plan)
+    configured_admin = settings.odoo_admin_password
     job.expect(
         7  # Odoo image, preparing, database container, Odoo database, public link, starting Odoo, waiting
         + bool(plan["repo"])
         + enterprise
         + bool(plan.get("modules") or plan.get("products") or (plan["install_modules"] and plan["repo"]))
-        + (settings.odoo_admin_password != "admin" or bool(plan.get("from_backup") or plan.get("from_production")))
+        + (
+            configured_admin != "admin"
+            or own_admin_wanted
+            or bool(plan.get("from_backup") or plan.get("from_production"))
+        )
         + bool(plan.get("from_backup") or plan.get("from_production"))  # neutralising another instance's data
         + bool(plan.get("from_production"))  # copying production
         + 2 * bool(plan.get("upgrade"))  # backing up the instance upgraded, upgrading the copy
@@ -232,6 +239,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
         enterprise_folder = addons_sources.prepare(version, job.write)
 
     db_password, master_password = secrets.token_urlsafe(18), secrets.token_urlsafe(16)
+    own_admin = secrets.token_urlsafe(24) if own_admin_wanted else None  # sealed below, never shown here
     store.write_env(
         name,
         {
@@ -243,7 +251,8 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
             "GIT_BRANCH": plan["branch"] if plan["repo"] else "",
             **({} if plan["repo"] else {"SOURCE": "plain"}),
             # an instance moved from another server keeps its admin password (the servers package's moves)
-            "ODOO_ADMIN_PASSWORD": plan.get("admin_password") or settings.odoo_admin_password,
+            "ODOO_ADMIN_PASSWORD": "" if own_admin else plan.get("admin_password") or configured_admin,
+            **({store.ADMIN_SEALED: vault.encrypt(own_admin, store.admin_password_label(name))} if own_admin else {}),
             "MASTER_PASSWORD": vault.encrypt(master_password, store.master_password_label(name)),
             "AUTO_UPDATE": str(plan["auto_update"]).lower(),
             "AUTO_UPGRADE": str(plan["auto_upgrade"]).lower(),
@@ -327,7 +336,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     # a new database already has the login admin / admin; a backup's administrator (user 2) gets the panel's
     # password too, so the instance's credentials in the panel work for it
     login = "admin"
-    if settings.odoo_admin_password != "admin" or source:
+    if configured_admin != "admin" or source or own_admin:
         job.step("Setting the admin password")
         if source and plan.get("moved"):  # the same instance on another server: its people keep their passwords
             login = _record_admin_login(name, db)
@@ -354,7 +363,13 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     _catch_mail(job, name)
     _wait_until_ready(job, name)
     STATE.update(name, built_seconds=int(time.time() - job.started))  # "built in 4 min 51 s" on the instance list
-    job.result = {"name": name, "url": url, "login": login, "password": settings.odoo_admin_password, "db": db}
+    job.result = {  # an instance with its own password shows none here: it is revealed on request only
+        "name": name,
+        "url": url,
+        "login": login,
+        "password": "" if own_admin else configured_admin,
+        "db": db,
+    }
     if source:
         job.note(f"Started from the backup {source['file']}")
 
@@ -433,10 +448,29 @@ def _backup_to_start_from(job: Job, plan: dict[str, Any]) -> dict[str, Any] | No
     return source
 
 
+def _own_admin_password(plan: Mapping[str, Any]) -> bool:
+    """A new instance gets its own generated admin password (the setting is on, and the instance is not one moved
+    from another server: that keeps its people's passwords and the password the other server held)."""
+    return bool(settings.odoo_admin_password_per_instance and not plan.get("admin_password") and not plan.get("moved"))
+
+
 def _set_admin_password(job: Job, name: str, db: str) -> None:
     """Give the administrator (user 2) of database `db` the instance's admin password (ODOO_ADMIN_PASSWORD)."""
-    password = store.read_env(name).get("ODOO_ADMIN_PASSWORD") or settings.odoo_admin_password
-    script = f"env['res.users'].browse(2).write({{'password': {password!r}}})\nenv.cr.commit()\n"
+    apply_admin_password(job, name, db, store.admin_password(name))
+
+
+def apply_admin_password(job: Job, name: str, db: str, password: str) -> None:
+    """Set the password of the administrator (user 2) of database `db`. The password never reaches the job's log
+    (it is masked) or an error message: the script turns any failure into a plain one."""
+    job.mask(password)
+    script = (
+        "try:\n"
+        f"    env['res.users'].browse(2).write({{'password': {password!r}}})\n"
+        "    env.cr.commit()\n"
+        "except Exception:\n"
+        "    env.cr.rollback()\n"
+        "    raise SystemExit('The admin password could not be set.') from None\n"
+    )
     job.run(odoo.run_cmd(name, "shell", "-d", db), timeout=600, input=script)
 
 

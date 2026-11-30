@@ -1,6 +1,6 @@
 """Connect as: open an instance's Odoo signed in as one of its users, without knowing (or changing) a password.
 
-1. Someone with instances.credentials asks the panel for a link (POST /api/v1/instances/<name>/connect, web/v1/
+1. Someone with instances.connect (and, with PROTECT_INSTANCE_CREDENTIALS on, the password and a fresh second factor) asks the panel for a link (POST /api/v1/instances/<name>/connect, web/v1/
    connect.py), naming an active internal Odoo user. The panel issues a token: random, single-use, valid for
    TOKEN_SECONDS, bound to that instance and that Odoo user, kept only as its SHA-256 in the panel's storage
    (core/shared.py: issued by any worker process, redeemed by the one that serves the gateway).
@@ -11,6 +11,10 @@
    container, through Odoo's own session API, so the session token is the one Odoo computes for that user), and
    the use is audit-logged too. The gateway sets Odoo's session_id cookie for the instance's address and redirects
    to /web.
+
+When the link is opened the panel checks again that the person who asked still holds instances.connect in the instance
+(a link issued just before a role change stops working). Not covered: an Odoo session that is already open is Odoo's
+own and is not ended by a change of the panel role (a known gap; ending it is a separate design).
 
 Passwords are never read, reset or changed. The session is an ordinary Odoo session: it ends when the user signs
 out, when their password changes (Odoo checks the session token), or when Odoo's session store removes it.
@@ -130,6 +134,22 @@ def redeem(instance: str, token: str, now: float | None = None) -> Grant | None:
     return grant if (time.time() if now is None else now) < grant.expires else None
 
 
+def issuer_may_connect(grant: Grant) -> bool:
+    """Whether the panel user who issued the link (an account, an API token or Sudoo.sh support, as the panel builds
+    its principals: projects/access.py everyone) still holds instances.connect in the instance now. False when the
+    principal is gone or the check cannot be made: a link is never honoured on a guess. An Odoo session that is
+    already open is not touched by this (it is Odoo's own session)."""
+    try:
+        from sudoo.projects import access
+
+        for principal in access.everyone():
+            if principal.get("name") == grant.user:
+                return access.allowed_instance(principal, "instances.connect", grant.instance)
+    except Exception:
+        return False
+    return False
+
+
 def create_session(name: str, uid: int) -> str:
     """Write an Odoo session for user `uid` into the instance's session store; return its id."""
     databases = odoo.databases(name)
@@ -162,6 +182,9 @@ def connect(name: str, token: str, ip: str | None) -> str:
     if grant is None:
         audit.record("visitor", ip, "connect as refused (link used, expired or unknown)", instance=name, ok=False)
         raise ConnectError("This link has expired or was used already. Ask the panel for a new one.")
+    if not issuer_may_connect(grant):
+        audit.record(grant.user, ip, "connect as refused (issuer no longer allowed)", instance=name, ok=False)
+        raise ConnectError("This link is no longer valid. Ask the panel for a new one.")
     try:
         sid = create_session(name, grant.uid)
     except ConnectError as error:

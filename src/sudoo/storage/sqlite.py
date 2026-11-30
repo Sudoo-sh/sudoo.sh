@@ -14,6 +14,7 @@ both add the same column ("duplicate column name"), or one is refused at once wh
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import os
 import sqlite3
@@ -52,6 +53,10 @@ CREATE INDEX IF NOT EXISTS audit_ts ON audit (ts);
 _AUDIT_SCOPE = (("project", "TEXT"), ("branch", "TEXT"))  # added in 3.2: the project and branch an entry is about
 _AUDIT_SORT = {"ts": "ts", "user": "user", "event": "event", "instance": "instance", "ip": "ip", "ok": "ok"}
 _AUDIT_KEEP = 200_000  # entries; older ones are removed now and then
+
+
+class StaleRead(Exception):
+    """A change checked against documents that have since changed (commit_line expect)."""
 
 
 class SqliteStorage:
@@ -117,9 +122,9 @@ class SqliteStorage:
     def all(self, collection: str) -> dict[str, Document]:
         rows = request_memo.remember(
             ("storage", collection),
-            lambda: self._db()
-            .execute("SELECT key, data FROM documents WHERE collection = ?", (collection,))
-            .fetchall(),
+            lambda: (
+                self._db().execute("SELECT key, data FROM documents WHERE collection = ?", (collection,)).fetchall()
+            ),
         )
         return {key: json.loads(data) for key, data in rows}
 
@@ -130,19 +135,28 @@ class SqliteStorage:
     def put(self, collection: str, key: str, document: Document) -> None:
         self._changed(collection)
         with self._connection(write=True) as db:
+            self._pending_check(db, collection, key)
             db.execute(
                 "INSERT OR REPLACE INTO documents (collection, key, data) VALUES (?, ?, ?)",
                 (collection, key, json.dumps(document)),
             )
+            self._pending_line(db, collection, key)
 
     def delete(self, collection: str, key: str) -> bool:
         self._changed(collection)
         with self._connection(write=True) as db:
-            return db.execute("DELETE FROM documents WHERE collection = ? AND key = ?", (collection, key)).rowcount > 0
+            self._pending_check(db, collection, key)
+            existed = (
+                db.execute("DELETE FROM documents WHERE collection = ? AND key = ?", (collection, key)).rowcount > 0
+            )
+            if existed:
+                self._pending_line(db, collection, key)
+            return existed
 
     def change(self, collection: str, key: str, fn: Callable[[Document | None], Document | None]) -> Document | None:
         self._changed(collection)
         with self._connection(write=True) as db:
+            self._pending_check(db, collection, key)
             row = db.execute(
                 "SELECT data FROM documents WHERE collection = ? AND key = ?", (collection, key)
             ).fetchone()
@@ -154,6 +168,7 @@ class SqliteStorage:
                     "INSERT OR REPLACE INTO documents (collection, key, data) VALUES (?, ?, ?)",
                     (collection, key, json.dumps(result)),
                 )
+            self._pending_line(db, collection, key)
             return result
 
     def bounded_change(
@@ -170,25 +185,95 @@ class SqliteStorage:
 
     # ------------------------------------------------------------ audit log
 
+    @staticmethod
+    def _insert_audit(db: sqlite3.Connection, entry: Document) -> None:
+        cursor = db.execute(
+            "INSERT INTO audit (ts, user, ip, event, instance, ok, detail, project, branch)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                entry["ts"],
+                entry["user"],
+                entry.get("ip"),
+                entry["event"],
+                entry.get("instance"),
+                int(entry.get("ok", True)),
+                entry.get("detail"),
+                entry.get("project"),
+                entry.get("branch"),
+            ),
+        )
+        if cursor.lastrowid and cursor.lastrowid % 1000 == 0:
+            db.execute("DELETE FROM audit WHERE id <= ?", (cursor.lastrowid - _AUDIT_KEEP,))
+
     def log(self, entry: Document) -> None:
         with self._connection(write=True) as db:
-            cursor = db.execute(
-                "INSERT INTO audit (ts, user, ip, event, instance, ok, detail, project, branch)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    entry["ts"],
-                    entry["user"],
-                    entry.get("ip"),
-                    entry["event"],
-                    entry.get("instance"),
-                    int(entry.get("ok", True)),
-                    entry.get("detail"),
-                    entry.get("project"),
-                    entry.get("branch"),
-                ),
-            )
-            if cursor.lastrowid and cursor.lastrowid % 1000 == 0:
-                db.execute("DELETE FROM audit WHERE id <= ?", (cursor.lastrowid - _AUDIT_KEEP,))
+            self._insert_audit(db, entry)
+
+    @contextmanager
+    def commit_line(
+        self,
+        collection: str,
+        key: str | None,
+        entry: Document,
+        expect: tuple[tuple[str, ...], str] | None = None,
+    ) -> Iterator[dict[str, bool]]:
+        """Inside the block, the first put, delete or change of `collection` (of `key`, when given) by this thread
+        stores `entry` in the SAME transaction as the document: both are kept or neither (a failure to write the line
+        undoes the change). `written` tells whether a write happened. Outside a write nothing is stored.
+        `expect` is (collections, stamp) from stamp(): when given, the first matching write first re-reads those
+        collections INSIDE its write transaction and raises StaleRead, writing nothing, when they are no longer the
+        ones the caller decided on (compare-and-set on what a dry run read)."""
+        state = {"written": False}
+        self._local.pending = (collection, key, entry, state, expect)
+        try:
+            yield state
+        finally:
+            self._local.pending = None
+
+    VOLATILE = {"api_tokens": ("last_used",), "users": ("last_login",)}
+    """Fields a digest leaves out: written by use, not by a decision (a token's last-use time, an account's last
+    sign-in time), so a busy token or a sign-in does not make every bound change fail. No permission is read from them."""
+
+    @classmethod
+    def _digest(cls, db: sqlite3.Connection, collections: tuple[str, ...]) -> str:
+        marks = ",".join("?" for _ in collections)
+        rows = db.execute(
+            f"SELECT collection, key, data FROM documents WHERE collection IN ({marks}) ORDER BY collection, key",
+            collections,
+        ).fetchall()
+        kept = []
+        for collection, key, data in rows:
+            if collection in cls.VOLATILE:
+                try:
+                    document = json.loads(data)
+                    for field in cls.VOLATILE[collection]:
+                        document.pop(field, None)
+                    data = json.dumps(document, sort_keys=True)
+                except (ValueError, AttributeError):
+                    pass  # not a document we can read: it counts as it is
+            kept.append((collection, key, data))
+        return hashlib.sha256(json.dumps(kept).encode()).hexdigest()
+
+    def stamp(self, collections: tuple[str, ...]) -> str:
+        """A digest of every document of `collections` as stored now (for commit_line's expect)."""
+        return self._digest(self._db(), collections)
+
+    def _pending_check(self, db: sqlite3.Connection, collection: str, key: str) -> None:
+        pending = getattr(self._local, "pending", None)
+        if pending is None or pending[0] != collection or pending[1] not in (None, key) or pending[4] is None:
+            return
+        collections, digest = pending[4]
+        if self._digest(db, collections) != digest:
+            self._local.pending = None
+            raise StaleRead("What this change was checked against has changed. Nothing was written: try again.")
+
+    def _pending_line(self, db: sqlite3.Connection, collection: str, key: str) -> None:
+        pending = getattr(self._local, "pending", None)
+        if pending is None or pending[0] != collection or pending[1] not in (None, key):
+            return
+        self._local.pending = None  # one line per block, written with the first matching write
+        self._insert_audit(db, pending[2])
+        pending[3]["written"] = True
 
     def rewrite_audit_details(self, event: str, fn: Callable[[str], str]) -> int:
         """Replace the detail of every entry of `event` by fn(detail) (a schema change, migrate.py); returns how

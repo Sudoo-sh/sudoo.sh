@@ -91,6 +91,7 @@ instances (409 beyond).
 
 from __future__ import annotations
 
+import contextlib
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -119,6 +120,7 @@ from sudoo.projects import (
 )
 from sudoo.repos import github, github_app
 
+from .. import grant_gate
 from .. import validation as check
 from ..security import log, refuse_unless, refuse_without_feature, refuse_without_premium
 from . import instances as instances_api
@@ -1070,6 +1072,10 @@ def change_access(project_id: str) -> Response:
         if own or restricted:
             rules[str(branch)] = {"restricted": restricted, "grants": own}
     _refuse_branch_rules(found, rules)
+    # a change the dry run shows does not widen anyone's access needs no proof; any other needs it (before any write)
+    before_open = grant_gate.snapshot([project_id])  # first: it may refresh stale GitHub records
+    asked = {**found, "access": {**access.access_of(found), "mode": mode, "grants": grants, "branches": rules}}
+    expect = grant_gate.guard_unless_narrowing("change of project access", project_id, asked)
     if not _only_removes(access.access_of(found), mode, grants, rules):  # removing restrictions is always possible
         refuse_without_premium("teams", f"change the access of {project_id}")
         refuse_without_feature("per_project_access", f"change the access of {project_id}")
@@ -1082,9 +1088,11 @@ def change_access(project_id: str) -> Response:
                        "your teams) the admin level first.")  # fmt: skip
         _read_new_github_teams(grants, rules)
         with notices.watch([project_id], by=accounts.display_name(g.user["name"], accounts.get(g.user["name"]) or {})):
-            projects.change(project_id, lambda p: {**p, "access": after["access"]})
+            with grant_gate.committing(projects.COLLECTION, project_id, project_id, "project access", expect):
+                projects.change(project_id, lambda p: {**p, "access": after["access"]})
             access.forget_restrictions()
     access.forget_restrictions()
+    grant_gate.record("project access", before_open, [project_id])
     restricted_branches = sorted(b for b, v in rules.items() if v["restricted"])
     log("project access changed", detail=f"{project_id}: mode {mode}, {len(grants)} grants, branch rules "
         f"{', '.join(sorted(rules)) or 'none'}" + (f", restricted {', '.join(restricted_branches)}" if restricted_branches
@@ -1238,9 +1246,14 @@ def change_matrix(project_id: str) -> Response:
         kept = {} if raw is None else project_roles.checked(raw)
     except ValueError as error:
         abort(400, str(error))
+    before_open = grant_gate.snapshot([project_id])  # first: it may refresh stale GitHub records
+    asked = {**found, "access": {**access.access_of(found), "matrix": kept}}
+    expect = grant_gate.guard_unless_narrowing("change of project roles", project_id, asked)
     with notices.watch([project_id], by=accounts.display_name(g.user["name"], accounts.get(g.user["name"]) or {})):
-        projects.change(project_id, lambda p: {**p, "access": {**access.access_of(p), "matrix": kept}})
+        with grant_gate.committing(projects.COLLECTION, project_id, project_id, "project roles", expect):
+            projects.change(project_id, lambda p: {**p, "access": {**access.access_of(p), "matrix": kept}})
         access.forget_restrictions()
+    grant_gate.record("project roles", before_open, [project_id])
     changed = ", ".join(f"{lv}.{sc}" for lv, scopes in kept.items() for sc in scopes) or "defaults"
     log("project roles changed", detail=f"{project_id}: {changed}"[:300])
     events.publish("project", project_id)
@@ -1254,10 +1267,17 @@ def change_github_read_role(project_id: str) -> Response:
     found = _project(project_id, "projects.access")
     role = check.one_of(check.text(check.body(), "role", max_length=20), github_access.READ_ROLES,
                         'role: "viewer" or "tester".')  # fmt: skip
+    before_open = grant_gate.snapshot([project_id])  # first: it may refresh stale GitHub records
+    asked = {**found, "access": {**access.access_of(found), "github_read_role": role}}
+    expect = grant_gate.guard_unless_narrowing("change of the GitHub read role", project_id, asked)
     if github_access.read_role(found) != role:
         with notices.watch([project_id], by=accounts.display_name(g.user["name"], accounts.get(g.user["name"]) or {})):
-            projects.change(project_id, lambda p: {**p, "access": {**access.access_of(p), "github_read_role": role}})
+            with grant_gate.committing(projects.COLLECTION, project_id, project_id, "GitHub read role", expect):
+                projects.change(
+                    project_id, lambda p: {**p, "access": {**access.access_of(p), "github_read_role": role}}
+                )
             access.forget_restrictions()
+        grant_gate.record("GitHub read role", before_open, [project_id])
         log("project access from GitHub changed", detail=f"{project_id}: GitHub read gives {role}")
         events.publish("project", project_id)
     return ok(access_resource(projects.get(project_id) or found))
@@ -1284,8 +1304,16 @@ def switch_model(project_id: str) -> Response:
     check.one_of(check.text(check.body(), "model", max_length=20), ("project_roles",), 'model: "project_roles".')
     if access.model(found) == "project_roles":
         abort(409, "This project already uses project roles.")
-    with notices.watch([project_id], by=accounts.display_name(g.user["name"], accounts.get(g.user["name"]) or {})):
+    before_open = grant_gate.snapshot([project_id])  # first: it may refresh stale GitHub records
+    asked = {**found, "access": {**access.access_of(found), "model": "project_roles"}}  # never provably narrowing
+    expect = grant_gate.guard_unless_narrowing("switch of the access model", project_id, asked)
+    by = accounts.display_name(g.user["name"], accounts.get(g.user["name"]) or {})
+    with (
+        notices.watch([project_id], by=by),
+        grant_gate.committing(projects.COLLECTION, project_id, project_id, "access model", expect),
+    ):
         changes = people.convert(project_id, g.user["name"])
+    grant_gate.record("access model", before_open, [project_id])
     kept = [c["user"] for c in changes if c["grant"]]
     log("project switched to project roles", detail=f"{project_id}: {len(changes)} people, grants kept for "
         f"{', '.join(kept) or 'nobody'}"[:300])  # fmt: skip
@@ -1354,12 +1382,22 @@ def _decide(project_id: str, request_id: str, approve: bool) -> Response:
     current = _request(project_id, request_id)
     if current["user"] == g.user["name"]:
         abort(403, "Someone else must decide on your own request.")
+    if approve:  # refusing is narrowing and stays open; an approval widens (a person gets a role for a while)
+        grant_gate.guard("approval of temporary access", project_id)
+    before_open = grant_gate.snapshot([project_id]) if approve else None
     try:
-        decided = elevation.decide(
-            request_id, g.user["name"], approve, check.text(check.body(), "note", max_length=300)
-        )
+        with (
+            grant_gate.committing(elevation.COLLECTION, request_id, project_id, "temporary access approval")
+            if approve
+            else contextlib.nullcontext()
+        ):
+            decided = elevation.decide(
+                request_id, g.user["name"], approve, check.text(check.body(), "note", max_length=300)
+            )
     except ValueError as error:
         abort(409, str(error))
+    if before_open is not None:
+        grant_gate.record("temporary access", before_open, [project_id])
     log(
         f"temporary access {'approved' if approve else 'refused'}",
         detail=f"{project_id}: {decided['user']}, {decided['level']} in {decided['stage']} for {decided['hours']} h",

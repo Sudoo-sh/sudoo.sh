@@ -135,6 +135,7 @@ AR_EXACT: dict[str, str] = {
     "Rebuild from production": "إعادة البناء من الإنتاج",
     "Scheduled refresh from production": "تحديث مجدول من الإنتاج",
     "Automatic new build": "بناء جديد تلقائي",
+    "Change the admin password": "تغيير كلمة مرور المدير",
     "Maintenance: Update the Odoo images": "صيانة: تحديث صور Odoo",
     "Maintenance: Restart": "صيانة: إعادة التشغيل",
     "Maintenance: Maintenance work": "صيانة: أعمال صيانة",

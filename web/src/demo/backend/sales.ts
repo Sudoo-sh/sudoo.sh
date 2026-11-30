@@ -34,7 +34,7 @@ const specialists: Specialist[] = [
   { name: "karim", hours: "sun-thu 09:00-13:00" },
 ];
 const leads: string[] = ["karim"];
-const brand = { name: "Plum Partners", logo: false, logo_url: null as string | null };
+export const brand = { name: "Plum Partners", logo: false, logo_url: null as string | null };
 
 type DemoOrder = Omit<Order, "view" | "waiting_for" | "can_decide" | "panel_subscription"> & { layer: number | null };
 const orders: DemoOrder[] = [];

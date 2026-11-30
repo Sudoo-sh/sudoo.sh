@@ -3,6 +3,7 @@
 // emergency access off). The "Client" perspective shows her portal; the others show the staff side: the closed
 // branch, Request access, emergency access for super admins, and the project's Clients tab.
 
+import { brand } from "./sales";
 import type {
   AccessPass,
   AccessRequest,
@@ -307,6 +308,7 @@ route("GET", "/portal", () =>
     portal: session.role === "client",
     portal_configured: true,
     name: "Example Integrators",
+    company: { name: brand.name || null, logo_url: brand.logo_url },
     brand_color: String(setting("brand_color") ?? "#714B67"),
     default_language: "en",
   }),

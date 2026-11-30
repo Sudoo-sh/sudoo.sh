@@ -649,6 +649,14 @@ export interface Project {
   instances: { total: number; by_status: Partial<Record<InstanceStatus, number>>; names: string[] };
   /** instances with a failed update, changes made by hand or a branch deleted on GitHub */
   attention: string[];
+  /** the newest build of a branch the caller sees, or null (none yet) */
+  last_deploy?: {
+    branch: string;
+    status: BuildStatus;
+    at: string | null;
+    by: string | null;
+    commit: { sha: string; subject: string; author: string } | null;
+  } | null;
   production_branches: string[];
   options: ProjectOptions;
   own_options: Partial<ProjectOptions>;
@@ -755,6 +763,8 @@ export interface PortalInfo {
   portal: boolean;
   portal_configured: boolean;
   name: string | null;
+  /** the company's own name and logo from the Selling settings (the ones its customers see on their e-mails) */
+  company?: { name: string | null; logo_url: string | null };
   brand_color: string;
   default_language: "en" | "ar";
 }

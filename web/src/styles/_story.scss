@@ -1,0 +1,481 @@
+// The sign-in page's story (components/HowItWorks.tsx): how a change travels from a push to production. Calm: one
+// scene at a time crossfades in (ease-out, 420ms), its small movement plays once, the step's bar fills while it is
+// shown. A pointer or the keyboard on the story holds it; reduced motion and narrow screens show it still.
+@use "mixins" as *;
+
+$story-ms: 3600ms; // STORY_STEP_MS
+
+.auth-story {
+  --story-ink: var(--brand);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s6);
+  min-width: 0;
+  padding: var(--s12) clamp(var(--s6), 5vw, var(--s12));
+  background:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in oklab, var(--brand) 10%, transparent), transparent 60%),
+    color-mix(in oklab, var(--brand) 4%, var(--bg));
+  border-inline-start: 1px solid var(--hairline);
+  color: var(--text);
+  animation: fade var(--enter) var(--ease) both;
+}
+
+.story-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  font-weight: 600;
+  font-size: var(--text-15);
+  letter-spacing: -0.01em;
+  .mark {
+    display: inline-flex;
+  }
+  .story-logo {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+    border-radius: 7px;
+  }
+}
+
+.story-head {
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  h2 {
+    margin: 0;
+    font-size: clamp(1.75rem, 2.6vw, 2.25rem);
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  p {
+    margin: 0;
+    color: var(--text-2);
+    font-size: var(--text-15);
+  }
+}
+
+// ---------------------------------------------------------------- the pictures
+.story-stage {
+  width: 100%;
+  max-width: 460px;
+  aspect-ratio: 360 / 200;
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-small);
+}
+.story-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  * {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .line {
+    fill: none;
+    stroke-width: 4;
+    stroke-linecap: round;
+    &.soft {
+      stroke: var(--hairline-strong);
+    }
+    &.brand {
+      stroke: var(--story-ink);
+    }
+    &.dash {
+      stroke-dasharray: 2 9;
+    }
+  }
+  .node {
+    fill: var(--surface);
+    stroke-width: 4;
+    &.soft {
+      stroke: var(--hairline-strong);
+    }
+    &.brand {
+      stroke: var(--story-ink);
+    }
+    &.fill {
+      fill: var(--story-ink);
+    }
+  }
+  .arrow {
+    fill: none;
+    stroke: var(--story-ink);
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .frame {
+    fill: var(--raised);
+    stroke: var(--hairline-strong);
+    stroke-width: 1.5;
+  }
+  .layer {
+    fill: color-mix(in oklab, var(--story-ink) 22%, var(--surface));
+    &.l2 {
+      fill: color-mix(in oklab, var(--story-ink) 45%, var(--surface));
+    }
+    &.l3 {
+      fill: var(--story-ink);
+    }
+  }
+  .track {
+    fill: var(--hairline);
+  }
+  .fill-bar {
+    fill: var(--story-ink);
+    transform-origin: left center;
+    [dir="rtl"] & {
+      transform-origin: right center;
+    }
+  }
+  .dot-soft {
+    fill: var(--hairline-strong);
+  }
+  .pill {
+    fill: color-mix(in oklab, var(--caution) 30%, var(--surface));
+  }
+  .text-line {
+    fill: var(--hairline-strong);
+  }
+  .check {
+    circle {
+      fill: var(--positive);
+    }
+    path {
+      fill: none;
+      stroke: #fff;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+  .shield {
+    fill: color-mix(in oklab, var(--story-ink) 14%, var(--surface));
+    stroke: var(--story-ink);
+    stroke-width: 3;
+    stroke-linejoin: round;
+  }
+  .shield-check,
+  .live-mark {
+    fill: none;
+    stroke: var(--story-ink);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .live-mark {
+    stroke: #fff;
+  }
+  .live {
+    fill: var(--positive);
+  }
+  .live-ring {
+    fill: none;
+    stroke: var(--positive);
+    stroke-width: 2;
+    opacity: 0.35;
+  }
+}
+
+// Arabic reads the other way: the branch grows to the left, the backup comes first on the right
+[dir="rtl"] .story-svg {
+  .flow {
+    transform: scaleX(-1);
+  }
+  .first {
+    transform: translateX(166px);
+  }
+  .then {
+    transform: translateX(-166px);
+  }
+}
+
+// one scene at a time: the others wait a little lower, transparent
+.scene {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+  transition:
+    opacity 420ms var(--ease),
+    transform 520ms var(--ease);
+}
+@for $i from 0 through 3 {
+  .auth-story[data-step="#{$i}"] .scene[data-scene="#{$i}"] {
+    opacity: 1;
+    transform: none;
+  }
+}
+// each scene's own small movement, once, when it comes in (the resting state is the final one)
+.auth-story[data-motion="play"] {
+  &[data-step="0"] .scene[data-scene="0"] {
+    .pop {
+      animation: story-pop 520ms var(--ease) 260ms both;
+    }
+    .rise {
+      animation: story-rise 640ms var(--ease) 620ms both;
+    }
+  }
+  &[data-step="1"] .scene[data-scene="1"] {
+    .layer {
+      animation: story-drop 460ms var(--ease) both;
+    }
+    .l1 {
+      animation-delay: 200ms;
+    }
+    .l2 {
+      animation-delay: 520ms;
+    }
+    .l3 {
+      animation-delay: 840ms;
+    }
+    .fill-bar {
+      animation: story-fill 2400ms cubic-bezier(0.4, 0, 0.2, 1) 160ms both;
+    }
+  }
+  &[data-step="2"] .scene[data-scene="2"] {
+    .check {
+      animation: story-pop 420ms var(--ease) both;
+    }
+    .c1 {
+      animation-delay: 360ms;
+    }
+    .c2 {
+      animation-delay: 820ms;
+    }
+    .c3 {
+      animation-delay: 1280ms;
+    }
+  }
+  &[data-step="3"] .scene[data-scene="3"] {
+    .shield {
+      animation: story-pop 480ms var(--ease) 160ms both;
+    }
+    .shield-check {
+      stroke-dasharray: 60;
+      animation: story-draw 520ms var(--ease) 520ms both;
+    }
+    .live {
+      animation: story-pop 480ms var(--ease) 1100ms both;
+    }
+    .live-mark {
+      stroke-dasharray: 60;
+      animation: story-draw 480ms var(--ease) 1400ms both;
+    }
+    .live-ring {
+      animation: story-breathe 2400ms var(--ease) 1500ms both;
+    }
+  }
+}
+
+@keyframes story-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@keyframes story-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes story-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@keyframes story-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes story-draw {
+  from {
+    stroke-dashoffset: 60;
+  }
+}
+@keyframes story-breathe {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+// ---------------------------------------------------------------- the steps
+.story-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 460px;
+  display: grid;
+  gap: var(--s1);
+}
+.story-step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s2) var(--s3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow: hidden;
+  transition: background-color var(--quick) var(--ease);
+  &:is(button) {
+    cursor: pointer;
+    @include press(0.99);
+    @include hover {
+      background: color-mix(in oklab, var(--brand) 6%, transparent);
+    }
+    &:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px var(--brand-ring);
+    }
+  }
+}
+.story-num {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  font-size: var(--text-12);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  transition:
+    background-color var(--menu) var(--ease),
+    color var(--menu) var(--ease),
+    border-color var(--menu) var(--ease);
+}
+.story-words {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.story-title {
+  font-size: var(--text-14);
+  font-weight: 500;
+}
+.story-text {
+  font-size: var(--text-13);
+  color: var(--text-2);
+}
+.story-steps li[data-state="next"] .story-step {
+  .story-title,
+  .story-text {
+    color: var(--text-2);
+  }
+}
+.story-steps li[data-state="active"] .story-step {
+  background: var(--surface);
+  box-shadow: var(--shadow-small);
+}
+.story-steps li:is([data-state="active"], [data-state="done"]) .story-num {
+  color: var(--on-brand);
+  background: var(--brand);
+  border-color: var(--brand);
+}
+// the active step's bar fills while it is shown (held: it waits too)
+.story-timer {
+  position: absolute;
+  inset-inline: var(--s3);
+  bottom: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--brand);
+  opacity: 0.5;
+  transform-origin: left center;
+  animation: story-fill $story-ms linear both;
+  [dir="rtl"] & {
+    transform-origin: right center;
+  }
+}
+.auth-story[data-held] * {
+  animation-play-state: paused !important;
+}
+
+.story-foot {
+  margin: 0;
+  font-size: var(--text-12);
+  color: var(--text-3);
+}
+
+// ---------------------------------------------------------------- still: reduced motion, narrow screens
+.auth-story[data-motion="static"] {
+  animation: none;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-story,
+  .auth-story * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+// a phone: the form first, the story a small strip of the four steps under it
+@media (max-width: 960px) {
+  .auth-story {
+    gap: var(--s3);
+    padding: var(--s5) var(--s5) var(--s8);
+    border-inline-start: 0;
+    border-top: 1px solid var(--hairline);
+    background: color-mix(in oklab, var(--brand) 4%, var(--bg));
+    &:empty {
+      display: none;
+    }
+  }
+  .story-brand,
+  .story-stage,
+  .story-head p,
+  .story-text,
+  .story-foot {
+    display: none;
+  }
+  .story-head h2 {
+    font-size: var(--text-15);
+    letter-spacing: -0.01em;
+  }
+  .story-steps {
+    max-width: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s2);
+  }
+  .story-step {
+    align-items: center;
+    padding: var(--s2);
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+  }
+  .story-title {
+    font-size: var(--text-12);
+    line-height: 1.3;
+  }
+  .story-num {
+    width: 20px;
+    height: 20px;
+    font-size: 11px;
+  }
+}

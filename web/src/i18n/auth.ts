@@ -3,14 +3,18 @@ import type { ReactNode } from "react";
 import { ltr } from "./plural.ts";
 
 const en = {
-  preview: {
-    title: "Every Odoo branch, running on your own server",
-    text: "Create an instance from any GitHub branch, share its link, and let it follow every push.",
-    instances: "4 instances",
-    now: "now",
-    updating: "updating",
-    minutesAgo: "2 min ago",
-    paused: "paused",
+  story: {
+    title: "Your Odoo, from code to live, safely",
+    text: "How every change travels, step by step.",
+    label: "How it works",
+    steps: [
+      { title: "Push to a branch", text: "The change goes to GitHub, as usual." },
+      { title: "A test copy is built", text: "The branch gets its own Odoo, with its own link." },
+      { title: "Review on staging", text: "Check it with a safe copy of the real data." },
+      { title: "Live after a backup", text: "Production is backed up first, then updated." },
+    ],
+    show: (n: number, title: string) => `Step ${n}: ${title}`,
+    poweredBy: "Runs on Sudoo.sh",
   },
   login: {
     title: "Sign in",
@@ -129,14 +133,18 @@ const en = {
 };
 
 const ar: typeof en = {
-  preview: {
-    title: "كل فرع من فروع Odoo يعمل على خادمك الخاص",
-    text: "أنشئ بيئة من أي فرع على GitHub، وشارك رابطها، ودعها تتبع كل دفع للشيفرة.",
-    instances: "4 بيئات",
-    now: "الآن",
-    updating: "قيد التحديث",
-    minutesAgo: "قبل دقيقتين",
-    paused: "متوقفة مؤقتًا",
+  story: {
+    title: "نظام Odoo الخاص بك، من الشيفرة إلى التشغيل، بأمان",
+    text: "كيف ينتقل كل تغيير، خطوةً بخطوة.",
+    label: "كيف يعمل",
+    steps: [
+      { title: "ادفع إلى فرع", text: "يصل التغيير إلى GitHub كالمعتاد." },
+      { title: "تُبنى نسخة للتجربة", text: "يحصل الفرع على Odoo خاص به، برابط خاص به." },
+      { title: "راجِع في بيئة التجهيز", text: "تحقّق منه على نسخة آمنة من البيانات الحقيقية." },
+      { title: "يعمل بعد نسخة احتياطية", text: "يُنسخ الإنتاج احتياطيًا أولًا، ثم يُحدَّث." },
+    ],
+    show: (n, title) => `الخطوة ${n}: ${title}`,
+    poweredBy: "يعمل على Sudoo.sh",
   },
   login: {
     title: "تسجيل الدخول",

@@ -207,6 +207,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
         + bool(plan.get("from_production"))  # copying production
         + 2 * bool(plan.get("upgrade"))  # backing up the instance upgraded, upgrading the copy
         + (len(plan.get("products") or ()) if plan["repo"] else 0)  # the code of each of the branch's products
+        + bool(plan.get("workspace"))  # a Workspace's Product code, added once the instance exists
         + bool(plan.get("starter_data"))  # loading the starter data
     )
     source = _backup_to_start_from(job, plan)
@@ -248,7 +249,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
             **{key: str(port) for key, port in plan["ports"].items()},
             "DB_NAME": db,
             "DB_PASSWORD": db_password,
-            "GIT_BRANCH": plan["branch"] if plan["repo"] else "",
+            "GIT_BRANCH": plan["branch"] if plan["repo"] or plan.get("workspace") else "",
             **({} if plan["repo"] else {"SOURCE": "plain"}),
             # an instance moved from another server keeps its admin password (the servers package's moves)
             "ODOO_ADMIN_PASSWORD": "" if own_admin else plan.get("admin_password") or configured_admin,
@@ -362,6 +363,8 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     engines.of(name).up(job, name)
     _catch_mail(job, name)
     _wait_until_ready(job, name)
+    if plan.get("workspace"):
+        _workspace_product_code(job, name, plan)
     STATE.update(name, built_seconds=int(time.time() - job.started))  # "built in 4 min 51 s" on the instance list
     job.result = {  # an instance with its own password shows none here: it is revealed on request only
         "name": name,
@@ -372,6 +375,25 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     }
     if source:
         job.note(f"Started from the backup {source['file']}")
+
+
+def _workspace_product_code(job: Job, name: str, plan: dict[str, Any]) -> None:
+    """A Workspace instance gets its Product's code the way an order install does (sales/install.product_code), once the
+    instance exists. Fails closed: no Product, a submodule Product, or code not recorded afterwards fails the job."""
+    from sudoo.products import apply as products_apply
+    from sudoo.sales import install
+
+    product_id = str(plan.get("workspace_product") or "")
+    if not product_id:
+        raise RuntimeError("The Workspace's Product is missing from the plan: its instance was not given any code.")
+    entry = next((e for e in products_apply.changes(name)[1] if e["id"] == product_id), None)
+    if entry is None:
+        raise RuntimeError("The Workspace's Product is not listed on its branch: its instance was not given any code.")
+    if entry.get("way") != "linked":  # a submodule would be committed and pushed to an origin: it has none
+        raise RuntimeError("A Workspace's Product code is linked, never added as a submodule: nothing was added.")
+    install.product_code(job, name, product_id)
+    if not any(e.get("id") == product_id for e in products_apply.applied(name)):
+        raise RuntimeError("The Workspace's Product code was not recorded on its instance.")
 
 
 def _prepare_products(job: Job, name: str, plan: dict[str, Any]) -> list[str]:
@@ -1189,6 +1211,12 @@ def connect_repository(job: Job, name: str, repo: str, branch: str, install_modu
     addons = store.addons_dir(name)
     if capture(git(addons, "remote", "get-url", "origin")):
         raise JobError("This instance already has a GitHub repository.")
+    from sudoo import projects  # late: projects/ reads instances' files through this package
+
+    if projects.of_workspace_instance(name):
+        raise JobError(
+            "This instance belongs to a Workspace, whose code comes from its Product: no repository can be connected."
+        )
     clone = store.folder(name) / "addons.connecting"
     shutil.rmtree(clone, ignore_errors=True)  # left over from an attempt that failed halfway
     job.step(f"Downloading the code of {github.repo_name(repo) or repo} ({branch}) from GitHub")

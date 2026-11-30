@@ -129,7 +129,10 @@ def read_results(project_id: str) -> Response:
     shas = [s for s in (request.args.get("sha") or "").split(",") if s]
     if len(shas) > MAX_SHAS or not all(SHA_RE.match(s) for s in shas):
         abort(400, f"sha: up to {MAX_SHAS} full commit hashes, comma-separated.")
-    return ok(repo_guard.results(found, shas))
+    try:
+        return ok(repo_guard.results(found, shas))
+    except repo_guard.GuardError as error:
+        _fail(error)
 
 
 @blueprint.post("/projects/<project_id>/guard/rules/preview")

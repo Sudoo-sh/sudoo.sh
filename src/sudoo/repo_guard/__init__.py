@@ -49,6 +49,24 @@ _results: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
 _lock = threading.Lock()
 
 
+def github_only(fn: Any) -> Any:
+    """The functions that act on a project's GitHub repository: a Workspace's project (store) runs from a Product's
+    repository that is not its own, so nothing is read or written there for it."""
+    import functools
+
+    @functools.wraps(fn)
+    def guarded(project: Mapping[str, Any], *args: Any, **kwargs: Any) -> Any:
+        from sudoo import projects
+
+        if projects.is_workspace(project):
+            raise GuardError(
+                "A Workspace's project runs from the Product's repository: it has no GitHub settings.", 409
+            )
+        return fn(project, *args, **kwargs)
+
+    return guarded
+
+
 class GuardError(Exception):
     """A change the guard refuses; the message is meant for people."""
 
@@ -330,6 +348,7 @@ def _plan_files(project: Mapping[str, Any], checks: Mapping[str, Any], bearer: s
     return found
 
 
+@github_only
 def preview_checks(project: Mapping[str, Any], checks: Mapping[str, Any]) -> dict[str, Any]:
     """What the pull request would contain, without changing anything (the repository is read when the app may)."""
     owner = owner_of(project)
@@ -369,6 +388,7 @@ def _pull_body(checks: Mapping[str, Any], planned: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+@github_only
 def sync_checks(project: Mapping[str, Any], checks: Mapping[str, Any], user: str,
                 dry_run: bool = False) -> dict[str, Any]:  # fmt: skip
     """Save the checks' choices and open, update or close the panel's pull request so the repository follows them.
@@ -411,6 +431,7 @@ def sync_checks(project: Mapping[str, Any], checks: Mapping[str, Any], user: str
     return {"files": planned, "pull": pull, "result": "updated" if found["updated"] else "opened"}
 
 
+@github_only
 def refresh_pull(project: Mapping[str, Any]) -> dict[str, Any] | None:
     """The panel's pull request as GitHub has it now (open, closed or merged), stored again."""
     found = stored(str(project["id"]))
@@ -442,6 +463,7 @@ def results_available(project: Mapping[str, Any]) -> bool:
     return github_app.connected() and gh.installation(owner) is not None and not gh.missing(owner, "results")
 
 
+@github_only
 def results(project: Mapping[str, Any], shas: list[str], now: float | None = None) -> dict[str, Any]:
     """{sha: result (github.commit_results) or {"state": "unknown", "error"}} for each commit, read at most once a
     minute; {} when the project's checks are off or the app may not read check runs."""
@@ -508,6 +530,7 @@ def promotion_item(project: Mapping[str, Any], sha: str | None, branch: str) -> 
 # ---------------------------------------------------------------- branch rules
 
 
+@github_only
 def _rules_token(project: Mapping[str, Any], chosen: Mapping[str, Any]) -> str:
     owner = owner_of(project)
     if not gh.installation(owner):
@@ -523,6 +546,7 @@ def _rules_token(project: Mapping[str, Any], chosen: Mapping[str, Any]) -> str:
     return gh.token(owner, wanted, str(project["repository"]))
 
 
+@github_only
 def preview_rules(project: Mapping[str, Any], chosen: Mapping[str, Any], turn_off: bool = False) -> dict[str, Any]:
     applied = stored(str(project["id"])).get("applied")
     return rules.plan(project, chosen, applied, _rules_token(project, chosen), turn_off=turn_off)

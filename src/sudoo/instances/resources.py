@@ -450,10 +450,12 @@ def reserved_bytes(stage: str, limits: Mapping[str, Any]) -> int:
         limit = memory_bytes(str(limits.get(f"{service}_memory_limit") or "0"))
         counted = limit or memory_bytes(reservation)
         if service == "odoo" and not limit and workers(limits):
-            # no container limit: the workers can each grow to the hard limit, so count the base memory of the Odoo
-            # container plus workers x hard limit per worker if that is more than the reservation
+            # no container limit: the workers and the cron workers can each grow to the hard limit, so count the base
+            # memory of the Odoo container plus (workers + cron workers) x hard limit if that is more than the
+            # reservation (the supervisor's answer of 2026-11-30: cron workers are in the accounting)
             hard = int(limits.get("odoo_limit_memory_hard_mb") or ODOO_DEFAULTS["odoo_limit_memory_hard_mb"])
-            counted = max(counted, (settings.resources_base_memory_mb + workers(limits) * hard) * 1024**2)
+            cron = int(limits.get("odoo_cron_threads") or ODOO_DEFAULTS["odoo_cron_threads"])
+            counted = max(counted, (settings.resources_base_memory_mb + (workers(limits) + cron) * hard) * 1024**2)
         total += counted
     return total if stage == stages.PRODUCTION else int(total * settings.capacity_overcommit)
 

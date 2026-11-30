@@ -158,7 +158,7 @@ def list_previews(project_id: str) -> Response:
         )
     owner = str(found["repository"]).split("/")[0]
     try:
-        can_comment = github_app.can_comment(owner)
+        can_comment = not projects.is_workspace(found) and github_app.can_comment(owner)
     except Exception:  # noqa: BLE001 - an unreadable app file: no comments
         can_comment = False
     return ok(

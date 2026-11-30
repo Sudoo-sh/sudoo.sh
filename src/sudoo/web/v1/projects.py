@@ -532,6 +532,11 @@ def change_project(project_id: str) -> Response:
         values["name"] = _name(data, required=True)
     if "odoo_version" in data or "edition" in data:
         values["odoo_version"], values["edition"] = _version_and_edition(data, found)
+        if projects.is_workspace(found) and (values["odoo_version"], values["edition"]) != (
+            found["odoo_version"],
+            found["edition"],
+        ):  # the order recorded this version and edition: a later edit would no longer match it
+            abort(409, "A Workspace's Odoo version and edition are fixed by its order and cannot be edited.")
     options = _options(data["options"]) if "options" in data else {}
     if "default_server" in data:  # where its new instances go when nobody chooses (402 without several servers)
         from sudoo.premium import servers
@@ -564,6 +569,65 @@ def change_project(project_id: str) -> Response:
     return ok(project_resource(projects.get(project_id) or found, g.user))
 
 
+@blueprint.post("/projects/<project_id>/workspace-token")
+def move_workspace_token(project_id: str) -> Response:
+    """Move this Workspace, or all the Workspaces of the same connection, to another API token (typed confirmation)."""
+    from sudoo import api_tokens, roles
+
+    found = _project(project_id, "projects.manage")
+    if g.user["role"] not in roles.ADMINISTRATORS:
+        log(f"refused: workspace token change in {project_id}", ok=False, detail="administrators only")
+        abort(403, "Only administrators can move a Workspace to another token.")
+    if not projects.is_workspace(found):
+        abort(409, "This project is not a Workspace.")
+    data = check.body()
+    new_id = check.text(data, "token_id", max_length=40)
+    scope = check.one_of(check.text(data, "scope", max_length=10) or "one", ("one", "all"), "scope: one or all.")
+    wanted = project_id if scope == "one" else "all"
+    if check.text(data, "confirm", max_length=60) != wanted:
+        abort(400, f"Type {wanted} exactly to confirm.")
+    new = next((t for t in api_tokens.all_tokens() if t["id"] == new_id), None)
+    if new is None or new.get("scope") != "orders.write":
+        abort(400, "token_id: an existing token with the orders.write scope.")
+    try:
+        moved = projects.rebind_workspaces(
+            str(found.get("bound_token") or ""), new_id, f"api:{new['name']}", None if scope == "all" else project_id
+        )
+    except projects.ProjectError as error:
+        abort(error.status, str(error))
+    log(
+        "workspace token changed",
+        detail=f"{', '.join(moved)}: from {found.get('bound_to')} to {new['name']} ({new_id})"[:300],
+    )
+    for moved_id in moved:
+        events.publish("project", moved_id)
+    return ok({"moved": moved, "token": new_id})
+
+
+def _workspace_references(project: dict[str, Any]) -> str:
+    """What still refers to a Workspace's project: orders (by project or workspace_id) and subscriptions (by project,
+    or by one of those orders; a staff renewal carries the project but no workspace_id). "" when nothing does."""
+    from sudoo.sales import orders as sales_orders
+    from sudoo.sales import subscriptions as sales_subscriptions
+
+    pid, workspace_id = str(project["id"]), str(project.get("workspace_id") or "")
+    found = [
+        o for o in sales_orders.all_orders()
+        if str(o.get("project") or "") == pid or (workspace_id and str(o.get("workspace_id") or "") == workspace_id)
+    ]  # fmt: skip
+    order_ids = {str(o["id"]) for o in found}
+    subs = [
+        s for s in sales_subscriptions.all_subscriptions()
+        if str(s.get("project") or "") == pid or str(s.get("order") or "") in order_ids
+    ]  # fmt: skip
+    parts = []
+    if found:
+        parts.append(f"has {len(found)} {'order' if len(found) == 1 else 'orders'}")
+    if subs:
+        parts.append(f"has {len(subs)} {'subscription' if len(subs) == 1 else 'subscriptions'}")
+    return " and ".join(parts)
+
+
 @blueprint.delete("/projects/<project_id>")
 def delete_project(project_id: str) -> Response:
     found = _project(project_id, "projects.manage")
@@ -572,6 +636,13 @@ def delete_project(project_id: str) -> Response:
     # the locks of a creation (create_instance, automation.branch_created), in their order: an instance of the project
     # is either registered before the check (refused here) or refused after the removal (the project is gone)
     with quotas.LOCK, projects.LOCK:
+        if projects.is_workspace(found):
+            used = _workspace_references(found)
+            if used:  # deleting it would free its workspace_id for the next first order of any token
+                abort(
+                    409,
+                    f"{found['name']} is a Workspace that {used}. It cannot be deleted while any order or subscription refers to it.",
+                )
         members = projects.instances(project_id)
         if members:
             abort(
@@ -699,20 +770,40 @@ def create_instance(project_id: str, branch: str) -> Response:
     branch = _branch(branch)
     _refuse_unless("instances.create", found, f"create an instance of {project_id} {branch}", branch)
     data = check.body()
-    heads, _, error = branches.heads(found, refresh=True)
-    if error:
-        abort(502, error)
-    if branch not in heads:
-        abort(404, f"{found['repository']} has no branch {branch} on GitHub.")
+    workspace = projects.is_workspace(found)
+    if workspace:  # its repository is the Product's, not its own: nothing is asked of GitHub; only recorded branches
+        if branch not in (found.get("branches") or {}):
+            abort(404, f"{found['name']} has no branch {branch}.")
+    else:
+        heads, _, error = branches.heads(found, refresh=True)
+        if error:
+            abort(502, error)
+        if branch not in heads:
+            abort(404, f"{found['repository']} has no branch {branch} on GitHub.")
     stage = projects.branch_stage(found, branch)
     if instances_api.developer_token() and stage != stages.DEVELOPMENT:
         instances_api.refuse_developer_token(
             f"create a {stage} instance of {project_id} {branch}", "only instances of development branches."
         )
     chosen = check.text(data, "odoo_version", max_length=10)
+    if chosen and workspace and chosen != found["odoo_version"]:
+        abort(409, "A Workspace's instance runs the Odoo version of its order.")
     if chosen:
         chosen = check.one_of(chosen, odoo.versions(), "Choose an Odoo version from the list.")
     version, edition = chosen or projects.branch_version(found, branch), found["edition"]
+    if workspace:
+        version = found["odoo_version"]
+        from sudoo import products as product_catalog
+
+        product = product_catalog.get(str((found.get("code_source") or {}).get("product") or ""))
+        if product is None:
+            abort(409, "This Workspace's Product no longer exists, so there is no code to create its instance from.")
+        if (product.get("way") or "linked") != "linked":
+            abort(409, "This Workspace's Product is added as a submodule: only a linked Product can be used here.")
+        # the branch lists its Product, as for any instance: "Apply products" then finds nothing to remove
+        product_catalog.set_branch_products(
+            project_id, branch, lambda now: now if product["id"] in now else [*now, product["id"]], g.user["name"]
+        )
     if edition == "enterprise" and not addons.available(version):
         abort(409, f"Odoo {version} Enterprise is not available on this server.")
     from_production = None
@@ -765,7 +856,9 @@ def create_instance(project_id: str, branch: str) -> Response:
                 # the starter data template picked (starter_data/); left out: the rule of the branch decides
                 **({"starter_data": data["starter_data"]} if "starter_data" in data else {}),
             },
-            f"https://github.com/{found['repository']}",
+            (
+                "" if workspace else f"https://github.com/{found['repository']}"
+            ),  # a Workspace's is plain Odoo + the Product
             branch,
             version,
             edition,
@@ -1290,6 +1383,8 @@ def check_github(project_id: str) -> Response:
     from sudoo.repos import github_check
 
     project = _project(project_id, "projects.manage")
+    if projects.is_workspace(project):  # its repository is the Product's: nothing of it is checked from here
+        abort(409, "A Workspace's project runs from the Product's repository: it has no GitHub link to check.")
     results = github_check.check(project)
     status = github_check.overall(results)
     problems = [f"{r['id']}: {r['status']}" for r in results if r["status"] in ("error", "warning")]

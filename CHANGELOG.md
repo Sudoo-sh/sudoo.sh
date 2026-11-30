@@ -45,10 +45,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **Workers per instance**: workers set on one instance or as a stage default now get computed Odoo container limits (the layer name tested was "own", which instances never carry). The reservation check counts an Odoo container with workers and no memory limit at its base memory plus workers × the hard limit per worker. The workers suggestion subtracts the Odoo container's base memory and its **Copy into the fields** button is on; nothing is applied by it.
-
+- **Workers per instance**: workers set on one instance or as a stage default now get computed Odoo container limits (the layer name tested was "own", which instances never carry). The reservation check counts an Odoo container with workers and no memory limit at its base memory plus (workers + cron threads) × the hard limit per worker; the suggestion counts the cron threads the same way (a worker count an admin set is never replaced by it: it only fills the fields when copied, and nothing is applied). The workers suggestion subtracts the Odoo container's base memory and its **Copy into the fields** button is on; nothing is applied by it.
 ### Added
 
+- **Projects for store Workspaces**: a project kind bound to the store's Workspace (its `workspace_id`), whose code
+  source is the Product's repository and whose Odoo version and edition are fixed. The store's `orders.write` token
+  creates it on the first order; staff may move a Workspace (or all of a seller's) to a new token with a typed
+  confirmation, create its instance from the project page with the Product's code at the ordered version, and delete
+  it only while no order or subscription refers to it. Every step is in the audit log.
 - **Additional servers per plan**: the plan's licence may state `max_additional_servers` (the main server is never counted). The plan page shows "Additional servers: 3 of 5". A server joining over the allowance is refused with 402 and the add-on or upgrade offer (`POST /api/v1/servers`); servers already joined keep working and nothing is switched off. A hub that states no allowance refuses nothing. The joined-server check is in the core; the servers package must call the same function on its own join path (not shown in this repository).
 - **Products**: sets of Odoo modules from your company's own repositories, defined by hand, shown like an app store
   (the **Products** page: search, filters by category, Odoo version, status, sales and project, and where each is

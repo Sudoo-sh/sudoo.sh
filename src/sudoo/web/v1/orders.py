@@ -99,11 +99,12 @@ def create() -> Response:
     refuse_while_read_only()
     key = request.headers.get("Idempotency-Key", "").strip() or None
     try:
-        fields = orders.check_new(check.body())
+        fields = orders.check_new(check.body(), g.user["name"], str(g.user.get("token_id") or ""))
         if not _manages():  # the store's token (orders.write): its orders are reported back to it (store_report.py)
             fields["store"] = True
         made, new = orders.create_once(fields, g.user["name"], "api" if str(g.user["name"]).startswith("api:") else
-                                       "panel", key)  # fmt: skip
+                                       "panel", key, str(g.user.get("token_id") or ""),
+                                       staff=_manages() and not g.user.get("token_id"))  # fmt: skip
     except orders.OrderError as error:
         abort(error.status, str(error))
     if new:
@@ -112,6 +113,7 @@ def create() -> Response:
     if shown is None:  # the store's token (orders.write) reads nothing back but what it needs to match its order
         data: dict[str, Any] = {"id": made["id"], "status": made["status"], "kind": made.get("kind", "new"),
                                 "idempotency_key": made.get("idempotency_key"),
+                                "panel_project": made.get("project"),
                                 "subscription": orders.panel_subscription(made),
                                 "panel_subscription": orders.panel_subscription(made),
                                 "trial_ends_at": iso(made.get("trial_ends_at")) if made.get("trial_ends_at") else None,
@@ -119,6 +121,23 @@ def create() -> Response:
     else:
         data = resource(shown)
     return ok(data, status=201 if new else 200)
+
+
+@blueprint.get("/orders/by-key")
+def order_by_key() -> Response:
+    """Staff only: the order made with an Idempotency-Key, for an order no token owns (entered by staff, or made before
+    owners were recorded). A token never reaches this."""
+    if not _manages() or g.user.get("token_id"):
+        refuse_unless("orders.manage", "look an order up by its Idempotency-Key")
+        abort(403, "Only staff look an order up by its Idempotency-Key.")
+    key = request.args.get("key", "").strip()
+    if not key or not orders.IDEMPOTENCY_RE.match(key):
+        abort(400, "key: the Idempotency-Key, 1 to 100 letters, digits, dots, colons, hyphens or underscores.")
+    found = orders.by_idempotency_key(key)
+    shown = orders.view(g.user, found) if found is not None else None
+    if shown is None:
+        abort(404, "No order has this Idempotency-Key.")
+    return ok(resource(shown))
 
 
 @blueprint.get("/orders/<order_id>")

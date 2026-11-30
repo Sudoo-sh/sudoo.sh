@@ -36,8 +36,11 @@ def test_a_big_server_gets_twice_the_cores_in_workers_at_the_settled_sizes() -> 
 
 
 def test_memory_can_be_the_bound_and_cron_threads_follow_the_worker_count() -> None:
-    s = _s(cores=16, total_bytes=16 * GB)["suggestion"]  # room 16 - 2.6 = 13.4 GB: 5 workers of 2.5 GB, cores allow 32
-    assert s["odoo_workers"] == 5 and s["odoo_cron_threads"] == 2
+    # room 16 - 2.6 = 13.4 GB: 5 slots of 2.5 GB. 4 workers would bring 2 cron threads (6 slots), so 3 workers + 1 cron
+    s = _s(cores=16, total_bytes=16 * GB)["suggestion"]
+    assert s["odoo_workers"] == 3 and s["odoo_cron_threads"] == 1
+    s = _s(cores=16, total_bytes=20 * GB)["suggestion"]  # room 17 GB: 6 slots: 4 workers + 2 cron threads
+    assert s["odoo_workers"] == 4 and s["odoo_cron_threads"] == 2
     s = _s(cores=16, total_bytes=8 * GB, others_reserved_bytes=2 * GB)["suggestion"]  # 8 - 1.8 - 2 = 4.2 GB: 1 worker
     assert s["odoo_workers"] == 1 and s["odoo_cron_threads"] == 1
 
@@ -49,12 +52,17 @@ def test_the_fixed_part_of_the_instance_is_taken_off_the_room() -> None:
 
 
 def test_a_small_room_scales_the_limits_down_but_never_below_the_floor() -> None:
-    s = _s(total_bytes=4 * GB, others_reserved_bytes=int(1.5 * GB))["suggestion"]  # room 4 - 1.4 - 1.5 GB
-    assert (s["odoo_workers"], s["odoo_limit_memory_hard_mb"], s["odoo_limit_memory_soft_mb"]) == (1, 1126, 900)
-    others = 3 * GB - GB - 3 * GB // 10 - 780 * MB  # leaves a room of exactly 780 MB
+    # room 4 GB - 1.4 GB - 0.5 GB: a worker and a cron thread share it, so the hard limit is half of it
+    s = _s(total_bytes=4 * GB, others_reserved_bytes=GB // 2)["suggestion"]
+    room_mb = _s(total_bytes=4 * GB, others_reserved_bytes=GB // 2)["inputs"]["room_bytes"] // MB
+    assert (s["odoo_workers"], s["odoo_cron_threads"]) == (1, 1)
+    assert (
+        s["odoo_limit_memory_hard_mb"] == room_mb // 2 and s["odoo_limit_memory_soft_mb"] == room_mb // 2 * 2048 // 2560
+    )
+    others = 3 * GB - GB - 3 * GB // 10 - 1560 * MB  # leaves a room of exactly 1560 MB: hard 780
     barely = _s(total_bytes=3 * GB, others_reserved_bytes=others)["suggestion"]
     assert (barely["odoo_limit_memory_hard_mb"], barely["odoo_limit_memory_soft_mb"]) == (780, 640)  # the soft floor
-    floor = _s(total_bytes=3 * GB, others_reserved_bytes=3 * GB - GB - 3 * GB // 10 - 700 * MB)  # 700 MB < 768
+    floor = _s(total_bytes=3 * GB, others_reserved_bytes=3 * GB - GB - 3 * GB // 10 - 1500 * MB)  # hard 750 < 768
     assert floor["suggestion"] is None and floor["reason"] == "room_too_small"
 
 
@@ -66,7 +74,8 @@ def test_workers_times_the_hard_limit_never_exceeds_the_room() -> None:
                 if found["suggestion"] is None:
                     continue
                 k = found["suggestion"]
-                assert k["odoo_workers"] * k["odoo_limit_memory_hard_mb"] * MB <= found["inputs"]["room_bytes"]
+                slots = k["odoo_workers"] + k["odoo_cron_threads"]  # cron threads count like workers
+                assert slots * k["odoo_limit_memory_hard_mb"] * MB <= found["inputs"]["room_bytes"]
                 assert k["odoo_limit_memory_soft_mb"] <= k["odoo_limit_memory_hard_mb"]
 
 
@@ -147,15 +156,20 @@ def test_the_apply_check_counts_workers_times_the_hard_limit_when_no_container_l
     base = resources.reserved_bytes("production", {})
     threaded = resources.reserved_bytes("production", {"odoo_workers": 0})
     assert threaded == base
+    cron = resources.ODOO_DEFAULTS["odoo_cron_threads"]
     with_workers = resources.reserved_bytes("production", {"odoo_workers": 6, "odoo_limit_memory_hard_mb": 2560})
-    assert with_workers >= (settings.resources_base_memory_mb + 6 * 2560) * MB > base
+    assert with_workers >= (settings.resources_base_memory_mb + (6 + cron) * 2560) * MB > base
+    one_cron = resources.reserved_bytes(
+        "production", {"odoo_workers": 6, "odoo_cron_threads": 1, "odoo_limit_memory_hard_mb": 2560}
+    )
+    assert with_workers - one_cron == (cron - 1) * 2560 * MB  # the cron threads are counted
     default_hard = resources.reserved_bytes("production", {"odoo_workers": 6})  # Odoo's default hard limit, 2560 MB
     assert default_hard == with_workers
     capped = resources.reserved_bytes("production", {"odoo_workers": 6, "odoo_memory_limit": "4g"})
     assert capped < with_workers  # a container limit caps what the workers can use: it is what counts
     staging = resources.reserved_bytes("staging", {"odoo_workers": 6})
     assert (
-        int((settings.resources_base_memory_mb + 6 * 2560) * MB * settings.capacity_overcommit)
+        int((settings.resources_base_memory_mb + (6 + cron) * 2560) * MB * settings.capacity_overcommit)
         <= staging
         < with_workers
     )
@@ -167,20 +181,43 @@ def test_a_populated_server_counts_the_other_instances_workers_and_the_suggestio
     """Synthetic: two other production instances run 1 worker each with no container limit (the case the layer-name
     bug and the missing workers x hard-limit count hid). Their share is counted, the room shrinks by it, and what is
     suggested for this instance still passes the apply check."""
+    from sudoo.config import settings
     from sudoo.instances import store
 
     empty = resources.resource(NAME)["suggestion"]["inputs"]
     real_effective, real_stage = resources.effective, resources.stage_of
-    others = {"pop-a": {"odoo_workers": 1}, "pop-b": {"odoo_workers": 1}}
+    one = {"odoo_workers": 1, "odoo_cron_threads": 1, "odoo_limit_memory_hard_mb": 1024}
+    others = {"pop-a": dict(one), "pop-b": dict(one)}
     monkeypatch.setattr(store, "names", lambda: [NAME, *others])
     monkeypatch.setattr(resources, "stage_of", lambda n: "production" if n in others else real_stage(n))
     monkeypatch.setattr(resources, "effective", lambda n, s=None: others[n] if n in others else real_effective(n, s))
     found = resources.resource(NAME)["suggestion"]
     inputs = found["inputs"]
-    each = resources.reserved_bytes("production", {"odoo_workers": 1})
-    assert each >= (512 + 2560) * MB  # base + workers x the default hard limit, not the small reservation
+    each = resources.reserved_bytes("production", one)
+    # base + (workers + cron threads) x the hard limit, not the small reservation
+    assert each >= (settings.resources_base_memory_mb + 2 * 1024) * MB
     assert inputs["others_reserved_bytes"] - empty["others_reserved_bytes"] == 2 * each
     assert inputs["room_bytes"] == empty["room_bytes"] - 2 * each
     assert found["suggestion"] is not None, found
     changed = {**real_effective(NAME), **found["suggestion"]}
     assert resources.plan({NAME: (real_stage(NAME), changed)})["refusal"] is None
+
+
+def test_the_suggestion_never_overwrites_an_admin_value(synthetic_server: dict[str, Any]) -> None:
+    """An admin-set value (workers, container limits) stays what applies, whatever the suggestion says; the computed
+    container limits fill only the knobs nobody set; reading the page, with or without a suggestion, writes nothing."""
+    found = resources.layers(NAME, resources.stage_of(NAME))
+    mine = {"odoo_workers": 3, "odoo_cron_threads": 1, "odoo_memory_limit": "6g", "odoo_cpu_limit": 2.0}
+    layered = {**found, "instance": {**found["instance"], **mine}}
+    limits = resources.resolve(layered)
+    for knob, value in mine.items():
+        assert limits[knob] == value, knob
+    assert resources.computed_for(layered) == {}  # nothing left to compute: every container limit is set
+    partial = {**found, "instance": {**found["instance"], "odoo_workers": 3}}
+    done = resources.resolve(partial)
+    assert done["odoo_workers"] == 3  # the computed part never touches the workers
+    assert set(resources.computed_for(partial)) <= {"odoo_memory_limit", "odoo_cpu_limit"}
+    before = resources.stored(NAME), resources.overrides(NAME)
+    page = resources.resource(NAME)
+    assert (resources.stored(NAME), resources.overrides(NAME)) == before
+    assert page["limits"]["odoo_workers"] == resources.effective(NAME)["odoo_workers"]

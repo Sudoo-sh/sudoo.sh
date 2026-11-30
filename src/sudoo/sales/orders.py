@@ -167,6 +167,104 @@ def _project(value: str) -> Document | None:
     return matches[0] if len(matches) == 1 else None
 
 
+def _workspace_access(project: Mapping[str, Any], by: str, token_id: str = "") -> None:
+    """Fail closed: a Workspace's project takes orders only from the connection that made it (an API token); the
+    panel's own staff may still enter a renewal, reactivation or update for it. Checked before anything else is said
+    about the project, so another connection learns nothing from the order of its checks."""
+    from sudoo import projects
+
+    if projects.is_workspace(project) and str(by).startswith("api:") and not _bound(project, token_id):
+        raise OrderError("This Workspace belongs to another connection.", 403)
+
+
+def _bound(project: Mapping[str, Any], token_id: str) -> bool:
+    """The Workspace was made by this API token (its id, not its name: a new token with a revoked one's name is not it)."""
+    return bool(token_id) and str(project.get("bound_token") or "") == token_id
+
+
+def _workspace_target(
+    data: Mapping[str, Any], by: str, token_id: str = ""
+) -> tuple[Document | None, dict[str, Any], str]:
+    """(the Workspace's project or None, what the first order will make, the order's Odoo version) for an order of
+    the hub's store that names a `workspace_id` (the Workspace's immutable id). It makes nothing: the project is made
+    by `materialize`, in the order's own creation, once every other check has passed. The project is found by that id
+    only, never by a name; the first order (`create_project: true`) is from the Product's repository (the panel reads
+    it from the Product; a `repository` the hub sends must be the same). OrderError 400/403/409 says what is wrong."""
+    import uuid
+
+    from sudoo import products, projects
+
+    if not str(by).startswith("api:") or not token_id:
+        raise OrderError("A Workspace's order comes from the store's connection (an API token).", 403)
+    raw = _text(data, "workspace_id", 64)
+    try:
+        workspace_id = str(uuid.UUID(raw))
+    except ValueError:
+        raise OrderError("workspace_id is the Workspace's id (a UUID).", 400) from None
+    found = projects.by_workspace(workspace_id)
+    if found is not None and not _bound(found, token_id):
+        raise OrderError("This Workspace belongs to another connection.", 403)
+    given = _text(data, "project", 120)
+    if found is not None and given and given != found["id"]:
+        raise OrderError("That project is not this Workspace's project.", 409)
+    if found is None and given:
+        raise OrderError("This Workspace has no project here yet; the first order asks for one (create_project).", 409)
+    product_id = _text(data, "product", 64, required=True)
+    product = products.get(product_id)
+    if product is None:
+        raise OrderError(f"There is no Product {product_id!r}.", 400)
+    offered = [str(v) for v in product.get("versions") or []]
+    version = _text(data, "version", 20)
+    if not version:
+        if found is not None:
+            version = str(found.get("odoo_version") or "")
+        elif len(offered) == 1:
+            version = offered[0]
+        else:
+            raise OrderError(
+                f"Give the Product version of the order (it supports {', '.join(offered) or 'none'}).", 400
+            )
+    if version not in offered:
+        raise OrderError(
+            f"{product['name']} has no version {version} (it supports {', '.join(offered) or 'none'}).", 400
+        )
+    repository = str(product.get("repository") or "")
+    if not repository:
+        raise OrderError(f"{product['name']} has no repository: nothing to run a Workspace from.", 400)
+    sent = _text(data, "repository", 200)
+    if sent and sent.lower() != repository.lower():
+        raise OrderError("The repository sent is not the Product's repository.", 409)
+    if found is not None:
+        code = found.get("code_source") or {}
+        if str(code.get("product") or "") != product_id:
+            raise OrderError("This Workspace runs another Product.", 409)
+        return found, {}, version
+    if data.get("create_project") is not True:
+        raise OrderError("This Workspace has no project here: the first order sets create_project to true.", 400)
+    name = _text(data, "project_name", 120) or _text(data, "customer_name", 120) or "workspace"
+    spec = {"workspace_id": workspace_id, "name": name, "product": product_id, "repository": repository,
+            "branch": products.repository_branch(product, version), "odoo_version": version}  # fmt: skip
+    return None, spec, version
+
+
+def materialize(fields: dict[str, Any], by: str, token_id: str = "") -> None:
+    """Make the Workspace's project a checked first order asks for (once; under the orders lock, with the order's
+    creation) and name it in `fields`. A crash between the two leaves a project without an order, and the retried push
+    finds it (same connection) and makes the order."""
+    from sudoo import projects
+
+    spec = fields.pop("workspace_new", None)
+    if not spec:
+        return
+    made, new = projects.create_workspace(user=by, bound_token=token_id, **spec)
+    if not _bound(made, token_id):
+        raise OrderError("This Workspace belongs to another connection.", 403)  # lost a first-order race to another
+    fields["project"] = str(made["id"])
+    if new:
+        audit.record(by, None, "workspace project created", detail=f"{made['id']}: Workspace {spec['workspace_id']}, "
+                     f"{spec['product']} {spec['odoo_version']} from {spec['repository']} {spec['branch']}")  # fmt: skip
+
+
 def product_modules(product_id: str, version: str) -> list[str]:
     """The sold modules of a Product for `version` (Odoo version), checked: OrderError 400 says what is wrong."""
     from sudoo import products
@@ -183,13 +281,20 @@ def product_modules(product_id: str, version: str) -> list[str]:
     return modules[:MAX_MODULES]
 
 
-def _check_follow_up(data: Mapping[str, Any], kind: str) -> dict[str, Any]:
+def _check_follow_up(data: Mapping[str, Any], kind: str, by: str = "api", token_id: str = "") -> dict[str, Any]:
     """A renewal or reactivation of an existing subscription: what is sold comes from it, the payment from `data`."""
     from . import subscriptions
 
     found = subscriptions.get(_text(data, "subscription", 40, required=True))
     if found is None:
         raise OrderError("There is no such subscription.", 400)
+    from sudoo import projects
+
+    owner = projects.get(str(found.get("project") or ""))
+    if owner is not None:
+        _workspace_access(
+            owner, by, token_id
+        )  # another connection's token never renews or updates a Workspace's subscription
     if kind == "renew" and found.get("status") != "active":
         raise OrderError("Only an active subscription is renewed; reactivate one that ended.", 400)
     if kind == "reactivate" and found.get("status") != "ended":
@@ -227,25 +332,40 @@ def _version_key(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in re.findall(r"\d+", version))
 
 
-def check_new(data: Mapping[str, Any]) -> dict[str, Any]:
-    """The fields of a new order, checked (OrderError 400 says what is wrong)."""
+def check_new(data: Mapping[str, Any], by: str = "api", token_id: str = "") -> dict[str, Any]:
+    """The fields of a new order, checked (OrderError 400 says what is wrong). `by`: who enters it."""
     from sudoo import accounts, projects, roles
 
     kind = data.get("kind") or "new"
     if kind not in KINDS:
         raise OrderError('The kind is "new", "renew", "reactivate" or "update".', 400)
     if kind not in ("new",):
-        return _check_follow_up(data, kind)
-    project = _project(_text(data, "project", 120, required=True))
-    if project is None:
-        raise OrderError("There is no such project.", 400)
-    project_id = str(project["id"])
-    branch = _text(data, "branch", 200, required=True)
-    known = {*projects.by_branch(project_id), *(project.get("branches") or {}), *(project.get("seen") or [])}
-    if branch not in known:
-        raise OrderError("The project has no such branch.", 400)
+        return _check_follow_up(data, kind, by, token_id)
+    workspace_id = ""
+    workspace_new: dict[str, Any] = {}
+    if data.get("workspace_id") not in (None, ""):  # the hub's store: its Workspace's own project, by its id
+        project, workspace_new, workspace_version = _workspace_target(data, by, token_id)
+        if project is not None:
+            workspace_id = str(project["workspace_id"])
+            project_id, branch = str(project["id"]), next(iter(project.get("branches") or {}))
+        else:  # the first order: the project is made with the order (materialize), nothing is made while checking
+            workspace_id = workspace_new["workspace_id"]
+            project, project_id, branch = {}, "", workspace_new["branch"]
+    else:
+        project = _project(_text(data, "project", 120, required=True))
+        if project is None:
+            raise OrderError("There is no such project.", 400)
+        if projects.is_workspace(project):  # a Workspace's project is ordered into by its workspace_id only
+            raise OrderError("That is a Workspace's project: an order for it names its workspace_id.", 409)
+        project_id = str(project["id"])
+        branch = _text(data, "branch", 200, required=True)
+        workspace_version = ""
+    if project:
+        known = {*projects.by_branch(project_id), *(project.get("branches") or {}), *(project.get("seen") or [])}
+        if branch not in known:
+            raise OrderError("The project has no such branch.", 400)
     product = _text(data, "product", 64)
-    version = _text(data, "version", 20) or projects.branch_version(project, branch)
+    version = workspace_version or _text(data, "version", 20) or projects.branch_version(project, branch)
     modules = data.get("modules")
     if not modules and product:  # the store sends the Product: its modules are the sold ones
         modules = product_modules(product, version)
@@ -275,6 +395,8 @@ def check_new(data: Mapping[str, Any]) -> dict[str, Any]:
         "modules": names,
         "project": project_id,
         "branch": branch,
+        **({"workspace_id": workspace_id} if workspace_id else {}),
+        **({"workspace_new": workspace_new} if workspace_new else {}),
         "finance": finance,
     }
 
@@ -286,18 +408,30 @@ def by_idempotency_key(key: str) -> Document | None:
     return next((o for o in storage().all(COLLECTION).values() if o.get("idempotency_key") == key), None)
 
 
-def create_once(fields: Mapping[str, Any], by: str, source: str, key: str | None) -> tuple[Document, bool]:
+def create_once(
+    fields: Mapping[str, Any], by: str, source: str, key: str | None, token_id: str = "", staff: bool = False
+) -> tuple[Document, bool]:
     """(the order, True) when made now; (the order made earlier with the same Idempotency-Key, False) for a retried
     push. The check and the creation hold one lock, so two pushes at once make one order."""
-    if not key:
-        return create(fields, by, source), True
-    if not IDEMPOTENCY_RE.match(key):
+
+    if key and not IDEMPOTENCY_RE.match(key):
         raise OrderError("The Idempotency-Key is 1 to 100 letters, digits, dots, colons, hyphens or underscores.", 400)
     with _CREATE:
-        earlier = by_idempotency_key(key)
-        if earlier is not None:
-            return earlier, False
-        return create({**fields, "idempotency_key": key}, by, source), True
+        if key:
+            earlier = by_idempotency_key(key)
+            if earlier is not None:
+                # a replay answers only the caller that made the order: another connection's key collision gets
+                # nothing of it (no id, no project), and its own order is not made either (the key is taken). An
+                # a staff caller only (no token id, may manage orders); staff find such an order by its key with the
+                # route GET /orders/by-key.
+                owner = str(earlier.get("created_token") or "")
+                if owner != token_id or (not owner and not staff):
+                    raise OrderError("This Idempotency-Key is already used by another connection.", 409)
+                return earlier, False
+        made = dict(fields)
+        materialize(made, by, token_id)  # the Workspace's first project, only now that the order is checked and new
+        stamp = {"created_token": token_id} if token_id else {}
+        return create({**made, **stamp, **({"idempotency_key": key} if key else {})}, by, source), True
 
 
 def create(fields: Mapping[str, Any], by: str, source: str = "panel") -> Document:

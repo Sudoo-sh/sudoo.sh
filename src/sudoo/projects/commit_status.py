@@ -60,6 +60,8 @@ def _spawn(fn: Callable[[], None]) -> None:
 
 
 def _post(project: Mapping[str, Any], sha: str, state: str, stage: str, description: str, branch: str) -> bool:
+    if project.get("kind") == "workspace":  # a Workspace's project has no repository of its own to mark
+        return False
     try:
         github_app.post_status(str(project["repository"]), sha, state, context(stage), description,
                                target_url(str(project["id"]), branch))  # fmt: skip

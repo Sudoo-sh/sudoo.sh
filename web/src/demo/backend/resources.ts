@@ -81,6 +81,47 @@ export function memoryLimit(instance: Instance): number {
   return memoryBytes(value) || MEMORY_TOTAL;
 }
 
+/** The workers suggestion (src/sudoo/instances/worker_suggestion.py), for the demo's server: 1 GB + 10% and the panel's
+ *  footprint kept back, the others' reservations and this instance's database taken off, 2 GB soft / 2.5 GB hard per
+ *  worker, never more than twice the cores. */
+export function suggestionOf(instance: Instance): NonNullable<InstanceResources["suggestion"]> {
+  const MB = 1024 ** 2;
+  const reserve = GIB + Math.floor(MEMORY_TOTAL / 10);
+  const panel = 290 * MB;
+  const p = priority(instance.stage);
+  const own = memoryBytes(p.memory_reservation) + memoryBytes(p.db_memory_reservation);
+  const others = Math.max(0, reservations().total_bytes - own);
+  const fixed = memoryBytes(p.db_memory_reservation);
+  const room = Math.max(0, MEMORY_TOTAL - reserve - panel - others - fixed);
+  const inputs = {
+    cores: CORES,
+    total_bytes: MEMORY_TOTAL,
+    reserve_bytes: reserve,
+    panel_bytes: panel,
+    others_reserved_bytes: others,
+    fixed_bytes: fixed,
+    room_bytes: room,
+    measurement_age_seconds: 42,
+    max_age_seconds: 900,
+  };
+  const roomMb = Math.floor(room / MB);
+  const hard = Math.min(2560, roomMb);
+  if (hard < 768) return { suggestion: null, reason: "room_too_small", inputs };
+  const soft = hard === 2560 ? 2048 : Math.max(640, Math.floor((hard * 2048) / 2560));
+  const workers = Math.max(1, Math.min(2 * CORES, Math.floor(roomMb / hard)));
+  return {
+    suggestion: {
+      odoo_workers: workers,
+      odoo_cron_threads: workers >= 4 ? 2 : 1,
+      odoo_limit_memory_soft_mb: soft,
+      odoo_limit_memory_hard_mb: hard,
+      odoo_limit_time_cpu: 600,
+      odoo_limit_time_real: 1200,
+    },
+    inputs,
+  };
+}
+
 export function resourcesOf(instance: Instance): InstanceResources {
   seed();
   const defaults = stageDefaults(instance.stage);
@@ -125,6 +166,7 @@ export function resourcesOf(instance: Instance): InstanceResources {
     pending: pending.has(instance.name),
     storage: storageOf(instance),
     warnings,
+    suggestion: suggestionOf(instance),
     server: { cores: CORES, memory_bytes: MEMORY_TOTAL, usable_bytes: USABLE, reserved_bytes: reserved },
   };
 }

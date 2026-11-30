@@ -129,13 +129,22 @@ def test_maxima_refuse_owner_values_and_clamp_values_set_before_a_lower_maximum(
     assert resources.clean({"odoo_workers": 50}, available=4, bounded=True) == {"odoo_workers": 50}
 
 
-def test_workers_an_administrator_set_get_no_implicit_cap(project: dict[str, Any]) -> None:
+def test_workers_set_on_an_instance_or_as_a_stage_default_get_computed_container_limits(
+    project: dict[str, Any],
+) -> None:
+    """The layer name was tested as "own", which the instance layers never carry ("instance"), so these ran with no
+    computed limit. Whichever layer sets the workers now gets them (a limit set anywhere still wins)."""
+    expected = f"{512 + (2 + 2) * 2048}m"  # base + (workers + the default 2 cron workers) x soft
     resources.save_overrides("pr-dev", {"odoo_workers": 2}, "admin")
-    assert (
-        "odoo_memory_limit" not in resources.effective("pr-dev")
-        or resources.effective("pr-dev")["odoo_memory_limit"] == "0"
-    )
+    assert resources.effective("pr-dev")["odoo_memory_limit"] == expected
+    resources.save_overrides("pr-dev", {"odoo_workers": 2, "odoo_memory_limit": "3g"}, "admin")
+    assert resources.effective("pr-dev")["odoo_memory_limit"] == "3g"  # a limit set anywhere wins
     resources.save_overrides("pr-dev", {}, "admin")
+    found = resources.layers("pr-dev")
+    assert (
+        resources.computed_for({**found, "stage": {**found["stage"], "odoo_workers": 2}})["odoo_memory_limit"]
+        == expected
+    )
     resources.save_branch(project["id"], "dev", {"odoo_workers": 2}, "t")
     assert resources.effective("pr-dev")["odoo_memory_limit"] == f"{512 + 4 * 2048}m"
 

@@ -731,7 +731,7 @@ class Settings(BaseSettings):
     resources_max_db_max_connections: int = Field(200, ge=0, le=10000, description=_maximum("the database connections"))
     resources_computed_limits: bool = Field(
         True,
-        description="With Odoo workers set by a project or a branch, give the Odoo container a memory and processor "
+        description="With Odoo workers set (a stage default, a project, a branch or an instance), give the Odoo container a memory and processor "
         "limit computed from them when none is set: resources_base_memory_mb + (workers + cron workers) x memory per worker before "
         "recycling, and max(1, workers) cores. A limit set anywhere wins.",
     )

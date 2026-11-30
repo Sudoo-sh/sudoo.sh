@@ -307,6 +307,27 @@ export interface InstanceResources {
   computed?: ResourceKnob[];
   maxima?: ResourceLimits;
   storage?: StorageUse;
+  /** a suggestion for the workers and limits: never applied by the panel, only copied into the fields by an admin */
+  suggestion?: ResourceSuggestion;
+}
+
+export interface ResourceSuggestion {
+  suggestion: Partial<Record<ResourceKnob, number>> | null;
+  /** what applying it would warn about (the page's warnings, for the suggested values) */
+  warnings?: { code: string; text: string; values: Record<string, number> }[];
+  /** why there is none */
+  reason?: "no_measurement" | "measurement_too_old" | "room_too_small";
+  inputs: {
+    cores: number;
+    total_bytes: number;
+    reserve_bytes: number;
+    panel_bytes: number;
+    others_reserved_bytes: number;
+    fixed_bytes: number;
+    room_bytes: number;
+    measurement_age_seconds: number | null;
+    max_age_seconds: number;
+  };
 }
 
 /** Where a resource value comes from: the stage's default, the project, the branch, the instance itself. */

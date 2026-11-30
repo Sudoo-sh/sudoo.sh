@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+<<<<<<< ours
 ### Changed
 
 - **Upgrade note, credential protection is on by default**: `PROTECT_INSTANCE_CREDENTIALS` now defaults to on for new
@@ -17,6 +18,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   level, dropping a team entry of a restricted project, a role matrix that opens no more) need no proof. Other project
   changes (a branch rule, the mode, removing a person's own grant, the GitHub read role, the access model) always need it.
   On the four project access routes a malformed body now answers 400 before the request for the password (403).
+=======
+### Fixed
+
+- **Workers per instance**: workers set on one instance or as a stage default now get computed Odoo container limits (the layer name tested was "own", which instances never carry). The reservation check counts an Odoo container with workers and no memory limit at its base memory plus workers × the hard limit per worker. The workers suggestion subtracts the Odoo container's base memory and its **Copy into the fields** button is on; nothing is applied by it.
+>>>>>>> theirs
 
 ### Added
 

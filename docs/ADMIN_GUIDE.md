@@ -210,14 +210,15 @@ refused, and one set before a maximum was lowered is lowered to it. Administrato
 own limits are not bound by them. The permission `projects.resources` belongs to administrators and super admins by
 default, and to a project's **admin** level in its access settings.
 
-**Computed container limits.** With workers set by a project or a branch and no Odoo container limit set anywhere,
+**Computed container limits.** With workers set anywhere (a stage default, a project, a branch or one instance) and no Odoo container limit set anywhere,
 the container gets limits computed from them (`RESOURCES_COMPUTED_LIMITS`): memory `RESOURCES_BASE_MEMORY_MB` + (workers + cron workers) ×
 memory per worker before recycling, and max(1, workers) cores. With 2 workers, 1 cron worker and 640 MB per
-worker that is 2.4 GB and 2 cores. A value typed anywhere wins. Workers an administrator sets as a stage default or
-for one instance get no implicit cap, as before.
+worker that is 2.4 GB and 2 cores. A value typed anywhere wins. Before this change, workers set as a stage default
+or for one instance got no computed limit (a layer-name mismatch in the code); they now do, so applying such an
+instance again gives its Odoo container a memory cap and a core limit.
 
 **The reservation check.** Every instance counts on the server with, for each container, its memory limit, else
-its stage's memory reservation; staging and development count `CAPACITY_OVERCOMMIT` of it (half by default, they
+its stage's memory reservation; an Odoo container with workers and no memory limit counts at least `RESOURCES_BASE_MEMORY_MB` + workers × the hard memory limit per worker (Odoo's 2560 MB when unset); staging and development count `CAPACITY_OVERCOMMIT` of it (half by default, they
 pause when unused), production fully. A change of resources that raises this total above the memory the server can
 spare for instances (see Capacity above) is refused with the figures; lowering is always allowed. The project's
 **Resources** section shows the line "This server: 9.1 GB of 14 GB reserved after this change" while you type.
@@ -328,6 +329,25 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 Settings you want from the start (another `PANEL_PORT`, `PANEL_DOMAIN=panel.example.com`, `EXPOSURE=proxy`...) can be
 written to `/opt/odoo/manager/.env` before installing; the installer keeps them (an `EXPOSURE` there is not asked
 again) and adds the rest.
+
+#### Workers suggestion
+
+The resources page shows a suggestion for an instance's workers and limits. It is a suggestion only: the panel never
+applies it, changes no setting and restarts nothing; an admin copies the values into the fields with **Copy into the fields**, checks them and applies them. It uses the latest
+server measurement and shows its inputs and the age of the measurement.
+
+- **Room** = the server's memory, minus a reserve of 1 GB plus 10% of that memory, minus the panel's own
+  footprint, minus the memory the other instances already reserve (at their own weights), minus this instance's fixed
+  part (its database container and the base memory of its Odoo container). The footprint and the fixed part are
+  additions to the settled reserve, so the suggestion is never larger than what the reservation check allows.
+- **Workers** = the smaller of twice the processor cores and the room divided by the hard memory limit per worker,
+  and at least 1 when the room allows one.
+- **Per worker**: soft memory 2 GB and hard memory 2.5 GB. When the room is small, the hard limit is scaled down to
+  the room and the soft limit to 0.8 of it, never below 640 MB soft and 768 MB hard; below that, no suggestion.
+- **Cron threads**: 1, or 2 with 4 or more workers. **Time limits**: 600 s of processor time, 1200 s of real time.
+- The suggestion has no stage weight: the instance's own reservation is not counted in the room. The suggested values
+  are not applied. **Copy into the fields** only fills the form: nothing is sent, applied or restarted until an admin applies the form. The button shows only when applying the values would raise no warning.
+- **No suggestion** when there is no measurement, when it is older than 15 minutes, or when the room is too small. A measurement dated in the future counts as no measurement.
 
 ### The engine
 

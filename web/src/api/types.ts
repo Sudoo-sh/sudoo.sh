@@ -2026,6 +2026,9 @@ export interface PlanStatus {
   entitlements: {
     max_production_branches: number | null;
     max_servers: number | null;
+    /** Additional servers joined to this panel (the main server is never counted); absent or unknown on an older hub. */
+    max_additional_servers?: number | null;
+    additional_servers_known?: boolean;
     max_projects: number | null;
     teams: boolean;
     features: { per_project_access: boolean; custom_domains: boolean; offsite_backups: boolean };
@@ -2040,6 +2043,7 @@ export interface PlanStatus {
   over_limit: string[];
   usage: {
     servers: number;
+    additional_servers?: number;
     projects: number;
     production_branches: number;
     production_branch_names: string[];

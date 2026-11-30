@@ -4850,6 +4850,10 @@ route("GET", "/plan", () => {
     if (!instance.project && instance.stage === "production") names.add(instance.name);
   const byStage = { production: 0, staging: 0, development: 0 };
   for (const instance of instances.values()) byStage[instance.stage] += 1;
+  // the main server is never counted: only the joined servers
+  const joinedServers = fleet.serversActive()
+    ? [...fleet.servers.values()].filter((s) => s.status === "active" || s.status === "joined").length
+    : 0;
   const plan = currentPlan();
   const entitlements = ENTITLEMENTS[plan];
   const limit = entitlements.max_production_branches ?? Infinity;
@@ -4869,9 +4873,8 @@ route("GET", "/plan", () => {
     banned: false,
     over_limit: [],
     usage: {
-      servers: fleet.serversActive()
-        ? 1 + [...fleet.servers.values()].filter((s) => s.status === "active" || s.status === "joined").length
-        : 1,
+      servers: joinedServers + 1,
+      additional_servers: joinedServers,
       projects: projects.size,
       production_branches: used,
       production_branch_names: [...names].sort(),

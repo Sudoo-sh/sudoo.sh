@@ -35,6 +35,8 @@ export const ENTITLEMENTS: Record<DemoPlan, Entitlements> = {
   free: {
     max_production_branches: 1,
     max_servers: 1,
+    max_additional_servers: 0,
+    additional_servers_known: true,
     max_projects: null,
     teams: false,
     features: { per_project_access: false, custom_domains: false, offsite_backups: false },
@@ -44,6 +46,8 @@ export const ENTITLEMENTS: Record<DemoPlan, Entitlements> = {
   pro: {
     max_production_branches: 5,
     max_servers: 1,
+    max_additional_servers: 1,
+    additional_servers_known: true,
     max_projects: null,
     teams: true,
     features: { per_project_access: true, custom_domains: false, offsite_backups: true },
@@ -55,6 +59,8 @@ export const ENTITLEMENTS: Record<DemoPlan, Entitlements> = {
   business: {
     max_production_branches: 20,
     max_servers: 5,
+    max_additional_servers: 5,
+    additional_servers_known: true,
     max_projects: null,
     teams: true,
     features: { per_project_access: true, custom_domains: true, offsite_backups: true },

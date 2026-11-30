@@ -353,8 +353,15 @@
 }
 .pl-cell-name {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  .pl-cell-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
   .pl-name {
     font-size: var(--text-14);
   }
@@ -395,4 +402,98 @@
       color: var(--text-3);
     }
   }
+}
+
+// ---------------------------------------------------------------- pictures: a project's icon and banner (components/ProjectArt.tsx)
+.pa-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  background-color: var(--surface-2, var(--bg));
+  box-shadow: 0 0 0 2px var(--surface, var(--bg));
+  color: #fff;
+  font-weight: 600;
+  font-size: var(--text-14);
+  letter-spacing: 0;
+  user-select: none;
+  &[data-size="sm"] {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    font-size: var(--text-12);
+    box-shadow: none;
+  }
+  &[data-size="lg"] {
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+    font-size: var(--text-20, 20px);
+  }
+}
+.pa-banner {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+// the banner strip on a card runs to the card's edges; the icon overlaps its lower edge
+.pl-card > .pl-banner {
+  height: 64px;
+  margin: calc(-1 * var(--s4)) calc(-1 * var(--s5)) 0;
+  overflow: hidden;
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+  background: var(--hairline);
+}
+.pl-card > .pl-head .pa-icon {
+  margin-top: -28px;
+}
+.pl-card > .pl-head .pl-name,
+.pl-card > .pl-head .pl-state {
+  align-self: flex-end;
+}
+
+// the banner across the top of a project's page, its icon overlapping the lower edge (like the Products page)
+.project-cover {
+  position: relative;
+  height: 96px;
+  margin-bottom: 36px;
+  border-radius: var(--radius-panel, 12px);
+  background: var(--hairline);
+  > .pa-banner {
+    border-radius: inherit;
+  }
+  > .pa-icon {
+    position: absolute;
+    inset-inline-start: var(--s5);
+    bottom: -32px;
+  }
+  @media (max-width: 640px) {
+    height: 72px;
+    margin-bottom: 32px;
+  }
+}
+.pictures-row {
+  .pictures-banner {
+    width: 192px;
+    height: 48px;
+    overflow: hidden;
+    border-radius: 8px;
+    flex: none;
+  }
+  @media (max-width: 640px) {
+    .option-control {
+      flex-wrap: wrap;
+    }
+  }
+}
+.palette-item .pa-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  font-size: 9px;
 }

@@ -21,7 +21,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import { useNavigate } from "react-router";
 import { api, errorText } from "@/api/client";
 import { useInstances, useProjects } from "@/api/queries";
-import { isWaiting, type Instance, type Job, type Permission, type WaitingRequest } from "@/api/types";
+import { isWaiting, type Instance, type Job, type Permission, type Project, type WaitingRequest } from "@/api/types";
 import queueWords from "@/i18n/capacity-queue";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useDirection } from "@/components/ui/direction";
@@ -29,6 +29,7 @@ import { useT } from "@/i18n";
 import instanceWords from "@/i18n/instance";
 import buildWords from "@/i18n/builds";
 import projectWords from "@/i18n/projects";
+import { ProjectIcon } from "@/components/ProjectArt";
 import words from "@/i18n/status";
 import { rank } from "@/lib/fuzzy";
 import { useToast } from "./app/overlay";
@@ -50,6 +51,8 @@ interface Item {
   /** other words that find it */
   keywords: string[];
   icon: LucideIcon;
+  /** a project: its own icon (uploaded or drawn) is shown instead of the folder */
+  project?: Pick<Project, "name" | "images">;
   /** where it goes */
   to?: string;
   /** an action, asked again before it runs */
@@ -152,6 +155,7 @@ function useItems(): Item[] {
         detail: project.repository.full_name,
         keywords: [project.id, ...(fields.get(project.id) ?? [project.repository.full_name])],
         icon: FolderKanban,
+        project,
         to: `/projects/${project.id}`,
       });
       const projectTabList: [string, string, Permission | null][] = [
@@ -483,7 +487,11 @@ function Palette({ onClose }: { onClose: () => void }) {
                       onPointerMove={() => index !== active && setActive(index)}
                       onClick={() => choose(item)}
                     >
-                      <Icon aria-hidden="true" />
+                      {item.project && !recent ? (
+                        <ProjectIcon project={item.project} size="sm" />
+                      ) : (
+                        <Icon aria-hidden="true" />
+                      )}
                       <span className="palette-label truncate">
                         <bdi>{item.label}</bdi>
                       </span>

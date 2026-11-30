@@ -668,6 +668,8 @@ export interface Project {
   access: { mode: AccessMode; grants: number; restricted_branches: string[]; locked_branches: string[] };
   /** the client's switch of the project as a whole (projects/clients.py), or null: no client */
   client_access?: ClientAccess | null;
+  /** where the uploaded icon and banner are served (with a digest to refetch on change), or null: the web app draws them */
+  images?: { icon: string | null; banner: string | null };
   links: { self: string };
 }
 

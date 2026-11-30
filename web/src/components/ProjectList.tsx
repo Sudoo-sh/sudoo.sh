@@ -9,6 +9,7 @@ import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { Instance, InstanceStatus, Project } from "@/api/types";
 import { Skeleton } from "@/components/app/basics";
+import { ProjectBanner, ProjectIcon } from "@/components/ProjectArt";
 import { useT } from "@/i18n";
 import words from "@/i18n/projects";
 import { ago, fullDateTime } from "@/lib/format";
@@ -236,7 +237,11 @@ export function ProjectCard({ row, query = "", tour }: { row: ProjectRow; query?
   const { project } = row;
   return (
     <article className="card pl-card" data-state={row.state} data-tour={tour}>
+      <div className="pl-banner" aria-hidden>
+        <ProjectBanner project={project} />
+      </div>
       <div className="pl-head">
+        <ProjectIcon project={project} size="md" />
         <Link to={`/projects/${project.id}`} viewTransition className="pl-name truncate">
           <bdi>
             <Highlight text={project.name} query={query} />
@@ -266,6 +271,7 @@ export function ProjectCard({ row, query = "", tour }: { row: ProjectRow; query?
 export function ProjectCardSkeleton() {
   return (
     <div className="card pl-card" aria-hidden>
+      <div className="pl-banner" />
       <div className="pl-head">
         <Skeleton height={18} width="55%" />
         <Skeleton height={18} width={56} />
@@ -314,12 +320,15 @@ export function ProjectTable({
       {rows.map((row) => (
         <div className="pl-tr" role="row" key={row.project.id} data-state={row.state}>
           <div role="cell" className="pl-cell-name">
-            <Link to={`/projects/${row.project.id}`} viewTransition className="pl-name truncate">
-              <bdi>
-                <Highlight text={row.project.name} query={query} />
-              </bdi>
-            </Link>
-            <Source row={row} query={query} />
+            <ProjectIcon project={row.project} size="sm" />
+            <div className="pl-cell-text">
+              <Link to={`/projects/${row.project.id}`} viewTransition className="pl-name truncate">
+                <bdi>
+                  <Highlight text={row.project.name} query={query} />
+                </bdi>
+              </Link>
+              <Source row={row} query={query} />
+            </div>
           </div>
           <div role="cell">
             <StateBadge state={row.state} />

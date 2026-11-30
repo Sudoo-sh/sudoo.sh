@@ -252,7 +252,8 @@ def _check_request() -> ResponseReturnValue | None:
         return None
     if request.path.startswith(API_PREFIX):
         if _upload_piece():
-            request.max_content_length = UPLOAD_PIECE_MAX  # one piece of an imported database (web/v1/imports.py)
+            # one piece of an imported database (web/v1/imports.py), or a project's picture (projects/images.py)
+            request.max_content_length = PROJECT_IMAGE_MAX if PROJECT_IMAGE_RE.match(request.path) else UPLOAD_PIECE_MAX
         if "Authorization" in request.headers:
             _authenticate_api_call()
         else:
@@ -271,13 +272,17 @@ UPLOAD_PIECE_RE = re.compile(r"^/api/v1/instances/[a-z0-9][a-z0-9-]{0,30}/import
 UPLOAD_PIECE_MAX = 8 * 2**20 + 1024
 """Requests are small JSON documents, except one piece of a database being imported: PUT on UPLOAD_PIECE_RE as
 application/octet-stream, at most 8 MB (instances/imports.py CHUNK_MAX)."""
+PROJECT_IMAGE_RE = re.compile(r"^/api/v1/projects/[a-z0-9][a-z0-9-]{0,39}/images/(icon|banner)$")
+PROJECT_IMAGE_MAX = 2**20 + 1024
+"""A project's icon or banner (projects/images.py): PUT on PROJECT_IMAGE_RE as application/octet-stream, the
+picture itself, at most 1 MB (the icon 256 KB, checked there)."""
 
 
 def _upload_piece() -> bool:
     return (
         request.method == "PUT"
         and request.mimetype == "application/octet-stream"
-        and UPLOAD_PIECE_RE.match(request.path) is not None
+        and (UPLOAD_PIECE_RE.match(request.path) is not None or PROJECT_IMAGE_RE.match(request.path) is not None)
     )
 
 

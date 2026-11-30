@@ -77,6 +77,8 @@ import words from "@/i18n/projects";
 import clientWords from "@/i18n/clients";
 import { cleanName, friendlyName } from "@/lib/naming";
 import { ProjectNameField, useProjectNameCheck } from "@/components/ProjectNameField";
+import { ProjectPictures } from "@/components/ProjectPictures";
+import { ProjectIcon, ProjectBanner } from "@/components/ProjectArt";
 import { PROJECTS_TOUR } from "@/lib/tour";
 import { RepositoryPicker } from "./NewInstance";
 
@@ -459,6 +461,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           </div>
         </div>
       </section>
+      <ProjectPictures project={project} editable={editable} />
       <section className="card">
         <div className="card-head">
           <h2>{s.automation}</h2>
@@ -634,6 +637,10 @@ export function ProjectPage() {
   // and menu under the project's details, its commands under Open on GitHub)
   const head = (branchArea?: ProjectHeadBranch) => (
     <>
+      <div className="project-cover" aria-hidden>
+        <ProjectBanner project={project} />
+        <ProjectIcon project={project} size="lg" />
+      </div>
       <PageHead
         title={project.name}
         below={branchArea?.identity}

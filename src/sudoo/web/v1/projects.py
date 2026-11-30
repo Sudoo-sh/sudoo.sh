@@ -16,6 +16,11 @@
                                                      unique, compared in any case after NFKC and with spaces
                                                      collapsed; `project`: the one being renamed) -> {"name",
                                                      "available", "message"}                  (projects.manage)
+    GET    /api/v1/projects/<id>/images/<kind>       the project's icon or banner (projects/images.py)
+    PUT    /api/v1/projects/<id>/images/<kind>       the picture itself, as application/octet-stream: an icon
+                                                     (square PNG, JPEG or SVG, 256 KB) or a banner (PNG, JPEG or
+                                                     WebP, at least 1200 x 300, 1 MB)        (projects.manage)
+    DELETE /api/v1/projects/<id>/images/<kind>       back to the drawn one                    (projects.manage)
     PATCH  /api/v1/projects/<id>                     {"name", "odoo_version", "edition", "options": {option: value
                                                      or null (the panel's setting)}}; a name another project has
                                                      -> 409, as when creating one
@@ -118,6 +123,7 @@ from sudoo.projects import (
     clients,
     commit_status,
     elevation,
+    images,
     notices,
     people,
     project_roles,
@@ -268,6 +274,7 @@ def project_resource(
         "branches": {"total": len(known), **by_stage},
         "instances": {"total": len(names), "by_status": _status(names), "names": names},
         "attention": _attention(names),
+        "images": images.addresses(project["id"]),  # uploaded icon and banner, or None: the web app draws them
         # a Workspace's project of the store: its customer company and Product instead of a repository of its own
         "workspace": (
             {
@@ -397,6 +404,45 @@ same while they type)."""
 def _name_taken(name: str) -> str:
     language = accounts.language(accounts.get(g.user["name"]) or {}) if g.get("user") else settings.default_language
     return NAME_TAKEN.get(language, NAME_TAKEN["en"]).format(name=name)
+
+
+@blueprint.get("/projects/<project_id>/images/<kind>")
+def project_image(project_id: str, kind: str) -> Response:
+    _project(project_id)
+    found = images.get(project_id, kind)
+    if found is None:
+        abort(404, "The project has no such picture.")
+    data, media_type, _ = found
+    response = Response(data, mimetype=media_type)
+    response.headers["Cache-Control"] = "private, max-age=86400"
+    return response  # security.py adds nosniff, and for SVG a policy that runs and loads nothing
+
+
+@blueprint.put("/projects/<project_id>/images/<kind>")
+def upload_project_image(project_id: str, kind: str) -> Response:
+    _project(project_id, "projects.manage")
+    if kind not in images.KINDS:
+        abort(404, "Choose the icon or the banner.")
+    if request.mimetype != "application/octet-stream":
+        abort(415, "Send the picture itself, as application/octet-stream.")
+    try:
+        saved = images.save(project_id, kind, request.get_data(cache=False), g.user["name"])
+    except ValueError as error:
+        abort(400, str(error))
+    log(f"project {kind} changed", detail=f"{project_id}: {saved['media_type']}, {saved['digest']}")
+    events.publish("project", project_id)
+    return ok(images.addresses(project_id))
+
+
+@blueprint.delete("/projects/<project_id>/images/<kind>")
+def remove_project_image(project_id: str, kind: str) -> Response:
+    _project(project_id, "projects.manage")
+    if kind not in images.KINDS:
+        abort(404, "Choose the icon or the banner.")
+    images.remove(project_id, kind)
+    log(f"project {kind} removed", detail=project_id)
+    events.publish("project", project_id)
+    return no_content()
 
 
 @blueprint.get("/projects/name-check")

@@ -311,3 +311,10 @@ export const TOUR_RESTART_EVENT = "sudoo:tour-restart";
 
 /** A page's "?" button asks one tour to start: the event's detail is the tour's id (none: the welcome tour). */
 export const askTour = (id: string) => window.dispatchEvent(new CustomEvent(TOUR_RESTART_EVENT, { detail: id }));
+
+/** How to scroll a step's target to the screen when the step opens: null when any of it is already on screen (the
+ *  visitor's own scrolling is left alone), "start" for a target taller than most of the screen, else "center". */
+export function bringIntoView(box: { top: number; bottom: number; height: number }, screenHeight: number) {
+  if (box.bottom > 0 && box.top < screenHeight) return null;
+  return box.height > screenHeight * 0.6 ? "start" : "center";
+}

@@ -15,6 +15,7 @@ import {
   mayAutoStart,
   mayAutoStartTour,
   place,
+  bringIntoView,
   settle,
   shouldStart,
   visibleSteps,
@@ -213,5 +214,18 @@ describe("the panel tour", () => {
     ]) {
       expect(overlaps(r, place(r, size, screen))).toBe(false);
     }
+  });
+});
+
+describe("bringing a step's target into view", () => {
+  it("leaves the page alone when part of the target is on screen, tall or not", () => {
+    expect(bringIntoView({ top: 100, bottom: 900, height: 800 }, 700)).toBeNull();
+    expect(bringIntoView({ top: -300, bottom: 200, height: 500 }, 700)).toBeNull();
+    expect(bringIntoView({ top: 600, bottom: 800, height: 200 }, 700)).toBeNull();
+  });
+  it("scrolls to a target that is entirely off screen: its top for a tall one, its middle otherwise", () => {
+    expect(bringIntoView({ top: 900, bottom: 1700, height: 800 }, 700)).toBe("start");
+    expect(bringIntoView({ top: 900, bottom: 1000, height: 100 }, 700)).toBe("center");
+    expect(bringIntoView({ top: -500, bottom: -400, height: 100 }, 700)).toBe("center");
   });
 });

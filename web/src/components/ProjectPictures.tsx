@@ -1,4 +1,5 @@
-// A project's settings card for its icon and banner: what is shown now (the uploaded picture or the drawn one), a
+// A project's settings card for its icon and banner: what is shown now (the uploaded picture or the drawn one, with
+// the size hint on hover and focus: components/PictureHint.tsx), a
 // button that opens the window to choose, crop and save another (components/PictureModal.tsx) and one to go back to
 // the drawn one. Someone who may not change them (projects.branding) sees the pictures and a "Details" button that
 // opens the same window without controls. The server decides again (src/sudoo/projects/branding.py).
@@ -11,6 +12,7 @@ import { keys } from "@/api/queries";
 import type { Project } from "@/api/types";
 import { Button } from "@/components/app/basics";
 import { useToast } from "@/components/app/overlay";
+import { PictureHint, sizeHint } from "@/components/PictureHint";
 import { PictureModal } from "@/components/PictureModal";
 import { ProjectBanner, ProjectIcon } from "@/components/ProjectArt";
 import { useCan } from "@/components/Session";
@@ -60,13 +62,15 @@ export function ProjectPictures({ project }: { project: Project }) {
           <div className="desc">{help}</div>
         </div>
         <div className="row option-control">
-          {kind === "icon" ? (
-            <ProjectIcon project={project} size="lg" />
-          ) : (
-            <div className="pictures-banner">
-              <ProjectBanner project={project} />
-            </div>
-          )}
+          <PictureHint project={project} kind={kind}>
+            {kind === "icon" ? (
+              <ProjectIcon project={project} size="lg" />
+            ) : (
+              <span className="pictures-banner">
+                <ProjectBanner project={project} />
+              </span>
+            )}
+          </PictureHint>
           <Button
             size="sm"
             icon={<ImageUp />}
@@ -100,8 +104,8 @@ export function ProjectPictures({ project }: { project: Project }) {
       <div className="card-body stack">
         <p className="small muted">{t.text}</p>
         <div className="settings-list card-flush">
-          {row("icon", t.icon, t.iconHelp)}
-          {row("banner", t.banner, t.bannerHelp)}
+          {row("icon", t.icon, sizeHint(t, "icon"))}
+          {row("banner", t.banner, sizeHint(t, "banner"))}
         </div>
         {!editable && <p className="small muted">{t.readOnlyNote}</p>}
       </div>

@@ -74,3 +74,18 @@ describe("the colours of a drawn picture", () => {
     expect(drawn("Acme Retail", 214).initials).toBe("AR");
   });
 });
+
+describe("moving and zooming the kept part", () => {
+  it("follows the pointer: dragging right shows more of the left, and never leaves the picture", async () => {
+    const { dragCrop, zoomCrop, tooSmall } = await import("@/lib/picture-crop");
+    const wide = { width: 2000, height: 1000 };
+    const moved = dragCrop(wide, "icon", CENTRED, 100, 0, 200);
+    expect(moved.x).toBeLessThan(0.5);
+    expect(dragCrop(wide, "icon", CENTRED, 100_000, 0, 200).x).toBe(0);
+    expect(dragCrop(wide, "icon", CENTRED, 0, 50, 200).y).toBe(0.5); // no room up and down at zoom 1
+    expect(zoomCrop(CENTRED, 10).zoom).toBe(4);
+    expect(zoomCrop(CENTRED, 0.1).zoom).toBe(1);
+    expect(tooSmall({ width: 1100, height: 400 }, "banner")).toBe(true);
+    expect(tooSmall({ width: 64, height: 64 }, "icon")).toBe(false);
+  });
+});

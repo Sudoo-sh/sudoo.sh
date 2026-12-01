@@ -1,16 +1,20 @@
-// The window for a project's icon or banner: choose a file (or a drawn picture and its colour), see the part that is
-// kept and how it will look, then save. The shape is fixed (a square icon, a banner four times as wide as it is tall);
-// the browser crops, resizes and converts the picture to WebP before sending it (lib/picture-crop.ts), and the server
-// checks it again by its bytes (src/sudoo/projects/images.py). Someone who may not change it sees the pictures, the
-// limits and why, with no controls. Everything is reachable with the keyboard: the part kept is set with sliders.
+// The window for a project's icon and banner, one tab each. Drag a picture in, paste it (Ctrl+V) or choose a file, or
+// use the drawn one and its colour; move the kept part by dragging it and zoom with the slider or the mouse wheel (the
+// keyboard: arrow keys and + / -). The shape is fixed (a square icon, a banner four times as wide as it is tall); a
+// small copy of the project's card shows the result as it will look. The browser crops, resizes and converts the
+// picture to WebP so it fits the server's limits (lib/picture-crop.ts), and the server checks it again by its bytes
+// (src/sudoo/projects/images.py). Someone who may not change the pictures sees them, the size hint and why, with no
+// controls. Esc closes the window and focus goes back to the button that opened it (components/app/overlay.tsx).
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ApiError, csrfHeaders, errorText } from "@/api/client";
+import { ImageUp } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { csrfHeaders } from "@/api/client";
 import { keys } from "@/api/queries";
 import type { Project } from "@/api/types";
 import { Button, Callout, Progress, Segmented } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
+import { currentSize, sizeHint } from "@/components/PictureHint";
 import { ProjectBanner, ProjectIcon } from "@/components/ProjectArt";
 import { useT } from "@/i18n";
 import words from "@/i18n/pictures";
@@ -18,18 +22,24 @@ import {
   CENTRED,
   type Crop,
   cropRect,
+  dragCrop,
   drawn,
   encodeWithin,
   HINTS,
   HUES,
   isSoft,
+  MAX_SOURCE_BYTES,
   OUTPUT,
   RATIO,
+  tooSmall,
+  ZOOM_MAX,
+  zoomCrop,
 } from "@/lib/picture-crop";
 import { PICTURE_LIMIT, type PictureKind as Kind, pictureProblem } from "@/lib/project-art";
 
 type Source = "upload" | "drawn";
 type Phase = "idle" | "reading" | "processing" | "saving";
+/** a picture read into memory, or an SVG icon sent as it is (shown from a data: address: the policy allows no blob:) */
 type Picked = { name: string; bitmap: ImageBitmap } | { name: string; svg: File; url: string };
 
 /** A canvas holding the picture as it will be saved: the kept part of the file, or the drawn one. */
@@ -74,9 +84,59 @@ function paint(
 const toBlob = (canvas: HTMLCanvasElement, quality: number) =>
   new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", quality));
 
+const readAsDataUrl = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+
+/** PUT the picture with its upload progress (fetch cannot report it); the server's problem detail on failure. */
+function upload(url: string, body: Blob, onProgress: (percent: number) => void) {
+  return new Promise<void>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", url);
+    request.withCredentials = true;
+    request.setRequestHeader("Content-Type", "application/octet-stream");
+    request.setRequestHeader("Accept", "application/json");
+    for (const [name, value] of Object.entries(csrfHeaders())) request.setRequestHeader(name, String(value));
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+    };
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) return resolve();
+      let detail = request.statusText;
+      try {
+        detail = (JSON.parse(request.responseText) as { detail?: string }).detail ?? detail;
+      } catch {
+        // not JSON: the status text
+      }
+      reject(new Error(detail || String(request.status)));
+    };
+    request.onerror = () => reject(new Error(request.statusText || "network"));
+    request.send(body);
+  });
+}
+
+/** The first picture among pasted or dropped items. */
+function firstPicture(list: DataTransfer | null): File | undefined {
+  if (!list) return undefined;
+  const files = Array.from(list.files ?? []);
+  const found = files.find((f) => f.type.startsWith("image/")) ?? files[0];
+  if (found) return found;
+  for (const item of Array.from(list.items ?? [])) {
+    if (item.kind === "file") {
+      const file = item.getAsFile();
+      if (file) return file;
+    }
+  }
+  return undefined;
+}
+
 export function PictureModal({
   project,
-  kind,
+  kind: initialKind,
   canChange,
   onClose,
 }: {
@@ -91,72 +151,170 @@ export function PictureModal({
   const client = useQueryClient();
   const id = useId();
   const canvas = useRef<HTMLCanvasElement>(null);
+  const cardCanvas = useRef<HTMLCanvasElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const crop = useRef<HTMLDivElement>(null);
+  const [kind, setKind] = useState<Kind>(initialKind);
   const [source, setSource] = useState<Source>("upload");
   const [picked, setPicked] = useState<Picked | null>(null);
-  const [crop, setCrop] = useState<Crop>(CENTRED);
+  const [area, setArea] = useState<Crop>(CENTRED);
   const [hue, setHue] = useState<number | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
+  const [percent, setPercent] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
 
   const bitmap = picked && "bitmap" in picked ? picked.bitmap : null;
   const svg = picked && "svg" in picked ? picked : null;
-  const soft = useMemo(
-    () => (bitmap ? isSoft({ width: bitmap.width, height: bitmap.height }, kind, crop) : false),
-    [bitmap, kind, crop],
-  );
+  const size = bitmap ? { width: bitmap.width, height: bitmap.height } : null;
+  const soft = useMemo(() => (size ? isSoft(size, kind, area) : false), [size, kind, area]);
   const ready = source === "drawn" || picked !== null;
+  const busy = phase !== "idle";
 
-  // the preview is the saved picture itself, at a smaller size
+  // another tab starts again: its own shape, nothing chosen
+  const switchKind = (next: Kind) => {
+    if (busy || next === kind) return;
+    setKind(next);
+    setPicked(null);
+    setArea(CENTRED);
+    setSource("upload");
+    setError(null);
+  };
+
+  // the preview is the saved picture itself, at a smaller size; the card's copy is smaller still
   useEffect(() => {
-    const target = canvas.current;
-    if (!target || svg) return;
-    if (source === "drawn") paint(target, kind, 0.5, { name: project.name, hue });
-    else if (bitmap) paint(target, kind, 0.5, { bitmap, crop });
-    else target.getContext("2d")?.clearRect(0, 0, target.width, target.height);
-  }, [source, bitmap, svg, crop, hue, kind, project.name]);
+    for (const [target, scale] of [
+      [canvas.current, 0.5],
+      [cardCanvas.current, 0.25],
+    ] as const) {
+      if (!target || svg) continue;
+      if (source === "drawn") paint(target, kind, scale, { name: project.name, hue });
+      else if (bitmap) paint(target, kind, scale, { bitmap, crop: area });
+      else target.getContext("2d")?.clearRect(0, 0, target.width, target.height);
+    }
+  }, [source, bitmap, svg, area, hue, kind, project.name]);
 
   useEffect(
     () => () => {
       if (picked && "bitmap" in picked) picked.bitmap.close();
-      if (picked && "url" in picked) URL.revokeObjectURL(picked.url);
     },
     [picked],
   );
 
-  const choose = async (file: File | undefined) => {
-    if (!file) return;
-    setError(null);
-    // a big photo is fine: it is resized here, and what is sent is checked against the limit (an SVG is sent as it is)
-    if (pictureProblem(kind, { size: 0, type: file.type }) === "wrongType") return setError(t.wrongType);
-    if (file.size > 30 * 1024 * 1024) return setError(m.cannotRead);
-    setPhase("reading");
-    try {
-      if (file.type === "image/svg+xml") {
-        // an SVG icon is sent as it is; the server refuses one that could run or load anything
-        if (kind !== "icon") return setError(t.wrongType);
-        if (file.size > PICTURE_LIMIT.icon) return setError(t.tooBig(t.icon.toLowerCase(), PICTURE_LIMIT.icon / 1024));
-        setPicked({ name: file.name, svg: file, url: URL.createObjectURL(file) });
-      } else {
-        setPicked({ name: file.name, bitmap: await createImageBitmap(file) });
-        setCrop(CENTRED);
+  const choose = useCallback(
+    async (file: File | undefined) => {
+      if (!file || !canChange) return;
+      setError(null);
+      setSource("upload");
+      // a big photo is fine: it is resized here, and what is sent is checked against the limit (an SVG is sent as is)
+      if (pictureProblem(kind, { size: 0, type: file.type }) === "wrongType") return setError(t.wrongType);
+      if (file.size > MAX_SOURCE_BYTES) return setError(m.tooBigFile(MAX_SOURCE_BYTES / 1024 / 1024));
+      setPhase("reading");
+      try {
+        if (file.type === "image/svg+xml") {
+          // an SVG icon is sent as it is; the server refuses one that could run or load anything
+          if (kind !== "icon") return setError(t.wrongType);
+          if (file.size > PICTURE_LIMIT.icon)
+            return setError(t.tooBig(t.icon.toLowerCase(), PICTURE_LIMIT.icon / 1024));
+          setPicked({ name: file.name, svg: file, url: await readAsDataUrl(file) });
+        } else {
+          const read = await createImageBitmap(file);
+          if (tooSmall(read, kind)) {
+            const { min } = HINTS[kind];
+            setError(m.tooSmall(read.width, read.height, min.width, min.height));
+            read.close();
+            return;
+          }
+          setPicked({ name: file.name, bitmap: read });
+          setArea(CENTRED);
+        }
+      } catch {
+        setError(m.cannotRead);
+      } finally {
+        setPhase("idle");
       }
-    } catch {
-      setError(m.cannotRead);
-    } finally {
-      setPhase("idle");
+    },
+    [canChange, kind, m, t],
+  );
+
+  // Ctrl+V anywhere in the window pastes a picture
+  useEffect(() => {
+    if (!canChange) return;
+    const onPaste = (event: ClipboardEvent) => {
+      const file = firstPicture(event.clipboardData);
+      if (!file) return;
+      event.preventDefault();
+      void choose(file);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [canChange, choose]);
+
+  // the mouse wheel zooms the kept part (a listener that may prevent the page from scrolling)
+  useEffect(() => {
+    const target = crop.current;
+    if (!target || !bitmap) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      setArea((now) => zoomCrop(now, Math.exp(-event.deltaY * 0.0015)));
+    };
+    target.addEventListener("wheel", onWheel, { passive: false });
+    return () => target.removeEventListener("wheel", onWheel);
+  }, [bitmap]);
+
+  // dragging moves the kept part; the picture follows the pointer
+  const drag = useRef<{ x: number; y: number; pointer: number } | null>(null);
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!bitmap || busy) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { x: event.clientX, y: event.clientY, pointer: event.pointerId };
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const start = drag.current;
+    if (!start || !size || start.pointer !== event.pointerId) return;
+    const shown = event.currentTarget.getBoundingClientRect().width;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    drag.current = { ...start, x: event.clientX, y: event.clientY };
+    // in a right-to-left page the pointer still moves on the screen's own axes
+    setArea((now) => dragCrop(size, kind, now, dx, dy, shown));
+  };
+  const onPointerUp = () => {
+    drag.current = null;
+  };
+  const onCropKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!size) return;
+    const step = event.shiftKey ? 40 : 10;
+    const shown = event.currentTarget.getBoundingClientRect().width || 200;
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [step, 0],
+      ArrowRight: [-step, 0],
+      ArrowUp: [0, step],
+      ArrowDown: [0, -step],
+    };
+    if (event.key in moves) {
+      event.preventDefault();
+      const [dx, dy] = moves[event.key]!;
+      setArea((now) => dragCrop(size, kind, now, dx, dy, shown));
+    } else if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      setArea((now) => zoomCrop(now, 1.1));
+    } else if (event.key === "-" || event.key === "_") {
+      event.preventDefault();
+      setArea((now) => zoomCrop(now, 1 / 1.1));
     }
   };
 
   const save = async () => {
     setError(null);
     try {
-      let body: Blob | File;
+      let body: Blob;
       if (svg) body = svg.svg;
       else {
         setPhase("processing");
         const work = document.createElement("canvas");
         const found = await encodeWithin(PICTURE_LIMIT[kind], kind, async (quality, scale) =>
-          paint(work, kind, scale, source === "drawn" ? { name: project.name, hue } : { bitmap: bitmap!, crop })
+          paint(work, kind, scale, source === "drawn" ? { name: project.name, hue } : { bitmap: bitmap!, crop: area })
             ? toBlob(work, quality)
             : null,
         );
@@ -166,14 +324,8 @@ export function PictureModal({
         body = found.blob;
       }
       setPhase("saving");
-      const response = await fetch(`/api/v1/projects/${project.id}/images/${kind}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/octet-stream", Accept: "application/json", ...csrfHeaders() },
-        credentials: "same-origin",
-        body,
-      });
-      const json = await response.json().catch(() => ({}));
-      if (!response.ok) throw new ApiError(response.status, json.detail ?? response.statusText);
+      setPercent(0);
+      await upload(`/api/v1/projects/${project.id}/images/${kind}`, body, setPercent);
       await Promise.all([
         client.invalidateQueries({ queryKey: keys.project(project.id) }),
         client.invalidateQueries({ queryKey: keys.projects }),
@@ -181,15 +333,47 @@ export function PictureModal({
       toast("success", m.saved);
       onClose();
     } catch (failure) {
-      setError(failure instanceof Error && !(failure instanceof ApiError) ? failure.message : errorText(failure));
+      setError(failure instanceof Error ? failure.message : m.failed);
       setPhase("idle");
+      setPercent(null);
     }
   };
 
-  const hint = HINTS[kind];
-  const busy = phase !== "idle";
   const shape = kind === "icon" ? m.shapeIcon : m.shapeBanner;
-  const phaseText = { idle: "", reading: m.reading, processing: m.processing, saving: m.saving }[phase];
+  const phaseText = {
+    idle: "",
+    reading: m.reading,
+    processing: m.processing,
+    saving: percent === null ? m.saving : m.uploading(percent),
+  }[phase];
+  const hintId = `${id}-hint`;
+  const editing = canChange && ready;
+
+  /** the small card: the picture being made in its place, the other one as it is now */
+  const cardPreview = (
+    <figure className="picture-card" aria-label={m.cardPreview}>
+      <figcaption className="small muted">{m.cardPreview}</figcaption>
+      <div className="picture-card-body" aria-hidden>
+        <div className="picture-card-banner">
+          {kind === "banner" && editing && !svg ? <canvas ref={cardCanvas} /> : <ProjectBanner project={project} />}
+        </div>
+        <div className="picture-card-head">
+          <span className="picture-card-icon">
+            {kind === "icon" && editing ? (
+              svg ? (
+                <img src={svg.url} alt="" />
+              ) : (
+                <canvas ref={cardCanvas} />
+              )
+            ) : (
+              <ProjectIcon project={project} size="lg" />
+            )}
+          </span>
+          <bdi className="truncate">{project.name}</bdi>
+        </div>
+      </div>
+    </figure>
+  );
 
   return (
     <Modal
@@ -213,9 +397,17 @@ export function PictureModal({
       }
     >
       <div className="picture-modal stack" data-kind={kind}>
-        <p className="small muted">
-          {m.hint(hint.kb, hint.formats.join(", "), hint.min.width, hint.min.height)}
-          {kind === "icon" ? ` ${m.hintSvg}` : ""}
+        <Segmented<Kind>
+          value={kind}
+          onChange={switchKind}
+          options={[
+            { value: "icon", label: t.icon },
+            { value: "banner", label: t.banner },
+          ]}
+        />
+        <p className="small muted" id={hintId}>
+          {sizeHint(t, kind)} {currentSize(t, project.image_details?.[kind])}
+          {canChange && kind === "icon" ? ` ${m.hintSvg}` : ""}
         </p>
         <div className="picture-now">
           <span className="small muted">{m.current}</span>
@@ -243,13 +435,32 @@ export function PictureModal({
               />
             </fieldset>
             {source === "upload" ? (
-              <div className="stack">
-                <label htmlFor={`${id}-file`} className="small">
+              <div
+                className="picture-drop"
+                data-over={over || undefined}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "copy";
+                  setOver(true);
+                }}
+                onDragLeave={() => setOver(false)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setOver(false);
+                  void choose(firstPicture(event.dataTransfer));
+                }}
+              >
+                <ImageUp aria-hidden />
+                <span className="small">{over ? m.dropOver : m.drop}</span>
+                <Button size="sm" disabled={busy} onClick={() => fileInput.current?.click()} aria-describedby={hintId}>
                   {m.choose}
-                </label>
+                </Button>
                 <input
+                  ref={fileInput}
                   id={`${id}-file`}
                   type="file"
+                  hidden
+                  tabIndex={-1}
                   disabled={busy}
                   accept={
                     kind === "icon"
@@ -262,7 +473,7 @@ export function PictureModal({
                     void choose(file);
                   }}
                 />
-                {picked && <p className="small muted">{m.chosen(picked.name)}</p>}
+                {picked && <span className="small muted">{m.chosen(picked.name)}</span>}
               </div>
             ) : (
               <div role="radiogroup" aria-label={m.colour} className="picture-colours">
@@ -292,52 +503,65 @@ export function PictureModal({
                 ))}
               </div>
             )}
-            <div className="picture-preview" style={{ aspectRatio: String(RATIO[kind]) }}>
-              {svg ? (
-                <img src={svg.url} alt={m.preview} />
-              ) : (
-                <canvas
-                  ref={canvas}
-                  role="img"
-                  aria-label={ready ? m.preview : m.previewNone}
-                  data-empty={!ready || undefined}
-                />
-              )}
-              {!ready && <span className="small muted picture-empty">{m.previewNone}</span>}
+            <div className="picture-work">
+              <div
+                ref={crop}
+                className="picture-preview"
+                style={{ aspectRatio: String(RATIO[kind]) }}
+                data-movable={(bitmap && source === "upload") || undefined}
+                tabIndex={bitmap && source === "upload" ? 0 : undefined}
+                role={bitmap && source === "upload" ? "group" : undefined}
+                aria-label={bitmap && source === "upload" ? m.cropLabel : undefined}
+                onPointerDown={source === "upload" ? onPointerDown : undefined}
+                onPointerMove={source === "upload" ? onPointerMove : undefined}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerUp}
+                onKeyDown={source === "upload" ? onCropKey : undefined}
+              >
+                {svg && source === "upload" ? (
+                  <img src={svg.url} alt={m.preview} />
+                ) : (
+                  <canvas
+                    ref={canvas}
+                    role="img"
+                    aria-label={ready ? m.preview : m.previewNone}
+                    data-empty={!ready || undefined}
+                  />
+                )}
+                {!ready && <span className="small muted picture-empty">{m.previewNone}</span>}
+              </div>
+              {cardPreview}
             </div>
             {bitmap && source === "upload" && (
-              <div className="picture-sliders">
-                {(
-                  [
-                    ["zoom", m.zoom, 1, 4, 0.05],
-                    ["x", m.moveX, 0, 1, 0.01],
-                    ["y", m.moveY, 0, 1, 0.01],
-                  ] as const
-                ).map(([field, label, min, max, step]) => (
-                  <label key={field} className="small picture-slider">
-                    <span>{label}</span>
-                    <input
-                      type="range"
-                      min={min}
-                      max={max}
-                      step={step}
-                      value={crop[field]}
-                      disabled={busy}
-                      onChange={(event) => setCrop({ ...crop, [field]: Number(event.target.value) })}
-                    />
-                  </label>
-                ))}
-              </div>
+              <>
+                <p className="xsmall faint">{m.dragHelp}</p>
+                <label className="small picture-slider">
+                  <span>{m.zoom}</span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={ZOOM_MAX}
+                    step={0.05}
+                    value={area.zoom}
+                    disabled={busy}
+                    onChange={(event) => setArea({ ...area, zoom: Number(event.target.value) })}
+                  />
+                </label>
+              </>
             )}
-            {soft && <Callout tone="warning">{m.soft}</Callout>}
+            {soft && source === "upload" && <Callout tone="warning">{m.soft}</Callout>}
             <div aria-live="polite" className="picture-status">
               {busy && (
                 <>
                   <span className="small">{phaseText}</span>
-                  <Progress value={null} />
+                  <Progress value={phase === "saving" && percent !== null ? percent : null} />
                 </>
               )}
-              {error && <Callout tone="danger">{error}</Callout>}
+              {error && (
+                <Callout tone="danger">
+                  <span role="alert">{error}</span>
+                </Callout>
+              )}
             </div>
           </>
         )}

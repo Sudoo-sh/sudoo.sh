@@ -59,11 +59,37 @@ export function isSoft(source: Size, kind: PictureKind, crop: Crop): boolean {
   return sw < SOFT_BELOW[kind].width || sh < SOFT_BELOW[kind].height;
 }
 
-/** The server's limits (projects/images.py), as the window shows them next to each picture. */
-export const HINTS: Record<PictureKind, { kb: number; formats: string[]; min: Size }> = {
-  icon: { kb: 256, formats: ["PNG", "JPEG", "WebP", "SVG"], min: { width: 64, height: 64 } },
-  banner: { kb: 1024, formats: ["PNG", "JPEG", "WebP"], min: { width: 1200, height: 300 } },
+/** The server's limits (projects/images.py; tests/test_project_list_extras.py checks they match), as the window and
+ *  the size hint on the icon and banner show them: the size to make it, the formats, the bytes and the minimum. */
+export const HINTS: Record<PictureKind, { kb: number; formats: string[]; min: Size; best: Size }> = {
+  icon: { kb: 256, formats: ["PNG", "WebP", "JPG", "SVG"], min: { width: 64, height: 64 }, best: OUTPUT.icon },
+  banner: { kb: 1024, formats: ["PNG", "WebP", "JPG"], min: { width: 1200, height: 300 }, best: OUTPUT.banner },
 };
+
+/** The biggest file the window reads (it is resized before sending, so only reading it is limited). */
+export const MAX_SOURCE_BYTES = 30 * 1024 * 1024;
+
+/** Whether a chosen picture is below the minimum the hint names (the whole picture, before cropping). */
+export const tooSmall = (source: Size, kind: PictureKind) =>
+  source.width < HINTS[kind].min.width || source.height < HINTS[kind].min.height;
+
+/** The crop after dragging the picture by (dx, dy) pixels of a preview `shown` pixels wide: the picture follows the
+ *  pointer, so the kept part moves the other way; it never leaves the picture. */
+export function dragCrop(source: Size, kind: PictureKind, crop: Crop, dx: number, dy: number, shown: number): Crop {
+  const { sw, sh } = cropRect(source, kind, crop);
+  const perPixel = shown > 0 ? sw / shown : 0;
+  const roomX = source.width - sw;
+  const roomY = source.height - sh;
+  const x = roomX > 0 ? clamp(crop.x - (dx * perPixel) / roomX, 0, 1) : crop.x;
+  const y = roomY > 0 ? clamp(crop.y - (dy * perPixel) / roomY, 0, 1) : crop.y;
+  return { ...crop, x, y };
+}
+
+/** The crop after a zoom step (a wheel turn or a key): `factor` above 1 zooms in, kept between 1 and ZOOM_MAX. */
+export const zoomCrop = (crop: Crop, factor: number): Crop => ({
+  ...crop,
+  zoom: clamp(crop.zoom * factor, 1, ZOOM_MAX),
+});
 
 const QUALITIES = [0.92, 0.82, 0.72, 0.62, 0.5, 0.4];
 const SCALES = [1, 0.85, 0.7, 0.55];

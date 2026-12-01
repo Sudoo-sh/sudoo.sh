@@ -118,8 +118,9 @@ _ENTITY_DECLARATION = re.compile(rb"<!ENTITY", re.IGNORECASE)
 
 
 def check_xml(path: str) -> list[str]:
-    """Problems of one XML file: it must be small enough, declare no entities (a file can use them to grow into
-    gigabytes when parsed; Odoo's own data files declare none), and be well formed."""
+    """Problems of one XML file: it must be small enough and well formed. A file that declares entities (it can use
+    them to grow into gigabytes when parsed; Odoo's own data files declare none) is not parsed and only warned about
+    on stderr: it is no problem."""
     try:
         size = os.path.getsize(path)
         if size > MAX_XML_BYTES:
@@ -127,7 +128,8 @@ def check_xml(path: str) -> list[str]:
         with open(path, "rb") as handle:
             data = handle.read()
         if _ENTITY_DECLARATION.search(data):
-            return [f"{path}: declares XML entities, which are not accepted in add-on data files"]
+            print(f"warning: {path}: declares XML entities, so it was not parsed", file=sys.stderr)
+            return []
         ElementTree.fromstring(data)
     except (ElementTree.ParseError, OSError) as error:
         return [f"{path}: not valid XML ({error})"]

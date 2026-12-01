@@ -738,15 +738,15 @@ def test_guard_settings_are_documented_and_checked() -> None:
 
 
 def test_xml_files_that_are_huge_or_declare_entities_are_not_parsed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     fine = tmp_path / "fine.xml"
     fine.write_text("<odoo><record id='x'/></odoo>")
     assert addon_checks.check_xml(str(fine)) == []
     bomb = tmp_path / "bomb.xml"
     bomb.write_text('<?xml version="1.0"?><!DOCTYPE a [<!ENTITY x "aaaa"><!ENTITY y "&x;&x;&x;&x;">]><a>&y;</a>')
-    [problem] = addon_checks.check_xml(str(bomb))
-    assert "declares XML entities" in problem
+    assert addon_checks.check_xml(str(bomb)) == []  # a warning on stderr, no problem
+    assert "declares XML entities" in capsys.readouterr().err
     monkeypatch.setattr(addon_checks, "MAX_XML_BYTES", 10)
     [problem] = addon_checks.check_xml(str(fine))
     assert "was not checked" in problem

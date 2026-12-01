@@ -8,6 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Projects, round 2**: bigger project cards with the facts in a grid (production address, last deploy, branches,
+  running instances, Odoo version), a health dot (green, amber or red from production's state and checks, with the
+  reasons in its tooltip), each person's own star to pin projects first, tags set by administrators with a **Tag**
+  filter, the people with access (at most four and +N), and quick actions (open Odoo, deploy, logs, settings) shown
+  only to those whose role allows them; friendlier empty states. New live settings `PROJECT_PINS`,
+  `PROJECT_PINS_MAX`, `PROJECT_TAGS_MAX`, `PROJECT_CARD_PEOPLE`, `PROJECT_HEALTH_DOT` and `PROJECT_QUICK_ACTIONS`.
+  Instances in the trash (stopped at the end of their lifetime) and the deleted ones left the Overview, Projects and
+  a project's branches for a **Recently deleted** page. The Demos page shows the demo instances and the booking
+  requests in two tabs. The icon and banner window has a tab for each, drag and drop, paste, a crop moved by dragging
+  and zoomed with the wheel, a preview of the card, upload progress and clearer errors; the icon and banner show
+  their size hint on hover and focus.
+
 - **Upgrade note, credential protection is on by default**: `PROTECT_INSTANCE_CREDENTIALS` now defaults to on for new
   and existing installs. The old `GET /instances/<name>/credentials` never returns a password, API tokens cannot
   read passwords, and changes to project access, teams and tokens that can read passwords need the caller's own

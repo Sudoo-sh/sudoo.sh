@@ -178,21 +178,50 @@ that repository's project.
 
 ### The Projects page
 
-**Grid** shows one card per project, made to be scanned: its name with the state of its production (**Live**,
-**Updating**, **Failed**, **Paused**, **Switched off** or **No production**), the production address (click it to open
-the production Odoo), the last deploy (the commit's message, its short hash, when and by whom), then its repository
-(or, for a Workspace project the store made, the customer's company), how many branches it has, its instances running
-and paused, and its Odoo version. **List** shows the same facts as one row per project; click a column's name to sort
-by it. The page remembers your choice in this browser. Click a card or a row to open the project.
+**Grid** shows one card per project, made to be scanned: its banner and icon, its name with a **health dot** and
+your **star**, the state of its production (**Live**, **Updating**, **Failed**, **Paused**, **Switched off** or **No
+production**) and its repository (or, for a Workspace project the store made, the customer's company). Under them, the
+facts: the production address (click it to open the production Odoo), the last deploy (the commit's message, its short
+hash, when and by whom), how many branches it has, how many of its instances are running, and its Odoo version. Then
+its **tags**, the **people** who have access (their initials, at most four and **+N** for the others; panel
+administrators are not counted), and the **quick actions**: **Open Odoo**, **Deploy** (the production instance gets
+the newest code of its branch, after you confirm), **Logs** and **Settings**. You only see the actions your role
+allows; the panel checks again. On a phone the cards are one column and the actions show their icons only. **List**
+shows the same main facts as one row per project; click a column's name to sort by it. The page remembers your choice
+in this browser. Click a card or a row to open the project.
+
+* **Health dot.** Green: production is running and its checks found nothing. Amber: production is paused, switched
+  off, being updated, changed by hand, its branch was deleted on GitHub, it ends its lifetime within 7 days, or another
+  instance of the project needs attention. Red: its last update or deploy failed, it cannot be reached, or its link
+  reports an error. Grey ring: no production yet. Hover over the dot, or move to it with `Tab`, to read why.
+* **Star (pin).** Click the star on a card or row to pin the project; pinned projects come first on Projects and on the
+  Overview, for you only. Click again to unpin.
+* **Tags.** Administrators group projects with short tags (the tags button on a card). Everyone who sees a project sees
+  its tags, can search by them and can filter the list with **Tag**.
 
 **Search** (press `/` to go to it, `Esc` to clear it) finds projects as you type by their name, repository, branches,
-addresses, company or Odoo version, in any case and ignoring accents, Arabic diacritics and the tatweel; what matched
-is highlighted. The search is kept in the page's address, so you can share it. Next to it: **Status**, **Odoo
-version**, and the order (**Last deploy**, the default; **Name**; **Needs attention first**, failed productions
-first). The command palette (`Ctrl K`) finds projects by the same things. Under the
-projects: **Without a project** (instances of plain Odoo) and **Deleted instances**, the instances deleted lately (its
-project and branch, who deleted it or that its lifetime ended, and when; kept `DELETED_HISTORY_DAYS` days, 90 by
-default).
+addresses, company, Odoo version or tags, in any case and ignoring accents, Arabic diacritics and the tatweel; what
+matched is highlighted. The search is kept in the page's address, so you can share it. Next to it: **Status**, **Odoo
+version**, **Tag**, and the order (**Last deploy**, the default; **Name**; **Needs attention first**, failed
+productions first). The command palette (`Ctrl K`) finds projects by the same things. When nothing matches, the page
+says so with a button that clears the search and the filters; with no project at all, it offers **Create the first
+project** (roles that may create projects) and **How projects work**.
+
+**Recently deleted.** Instances stopped at the end of their lifetime (waiting for deletion) and those deleted lately are
+not shown on the Overview, on Projects or in a project's branches. When there are any, **Recently deleted (N)** above
+the projects opens their page: the stopped ones, each with **Extend** to bring it back, then the deleted ones (project
+and branch, who deleted it or that its lifetime ended, and when; kept `DELETED_HISTORY_DAYS` days, 90 by default).
+
+**Icon and banner.** A project's **Settings** tab has its icon and banner. Hover over either one, or move to it with
+`Tab`, to see the size to make it and the picture's own size: the icon 512 x 512 px, square, PNG, WebP, JPG or SVG, up
+to 256 KB; the banner 1600 x 400 px (4:1), at least 1200 x 300, PNG, WebP or JPG, up to 1 MB. **Upload** (or
+**Replace**) opens a window with a tab for each: drag a picture into it, paste one (`Ctrl V`) or choose a file, then
+drag the picture to choose the part that is kept and zoom with the slider or the mouse wheel (with the keyboard: the
+arrow keys and `+` / `-`). A small copy of the project's card shows how it will look. The browser resizes the picture
+and saves it as WebP, so a big photo is fine; the window says when a file is of the wrong type, too big to read or too
+small, and shows the upload's progress. **Use the drawn one** goes back to the initials and the soft banner. `Esc`
+closes the window. Without the right to change them (`projects.branding`), you see the pictures and the size hint
+only.
 
 **Project names.** A project has a name people read everywhere in the panel ("Daet Kall"), with its repository
 ("acme/daet-kall") shown smaller under it. The name is unique in the panel: two projects cannot both be called "Daet

@@ -3612,6 +3612,12 @@ the branch's starter data rule still decides when it locks the choice), deleted 
 it). It counts like a development instance the panel creates by itself: a locked branch, `MAX_INSTANCES` or the
 running limits refuse it, and the booking is then kept without one.
 
+**The Demos page** (Selling, **Demos**; `demos.manage` and the specialists) is the one place for demos. When there are
+demo instances, or the panel can make them, it has two tabs: **Demo instances** (each instance made for a booking, and
+any other instance named `demo-<product>`, with its Product and project, its status, a sleeping one being paused and
+woken by the next visit, when it ends and its link) and **Booking requests** (the queue, the booked and the past
+demos, as before). Only the instances the person may see are listed.
+
 **Orders of a Product.** An order that names a Product and no modules sells the Product's modules for the branch's
 Odoo version. Installing it adds the Product to the branch first (its code linked or as a submodule, as the Product
 says), so the branch's other instances and new ones get it too; then the modules are installed after the backup.

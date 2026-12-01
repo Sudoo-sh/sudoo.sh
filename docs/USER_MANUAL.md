@@ -28,6 +28,8 @@ your computer.
 15. [Questions and answers](#15-questions-and-answers)
 16. [Client portal](#16-client-portal)
 17. [Maintenance](#17-maintenance)
+18. [Panel updates](#18-panel-updates)
+19. [Selling and suggestions](#19-selling-and-suggestions)
 
 Words used in this manual:
 
@@ -171,10 +173,12 @@ each branch has a **stage**: production, staging or development
 page) and **Projects** lead to them, and an instance is reached inside its project and branch. An old link or bookmark
 to the former **All instances** list opens **Projects**.
 
-Instances that existed before projects joined their repository's project by themselves, with their names, stages,
-links and backups unchanged. Instances of plain Odoo (without a repository) belong to no project: the Projects page
-lists them under **Without a project**. Give one a repository (**Connect a repository** on its page) and it joins
-that repository's project.
+Every instance is in a project. Instances that existed before projects joined their repository's project by
+themselves, with their names, stages, links and backups unchanged. Plain Odoo (an instance without a repository) lives
+in a **plain project**: a project with a name and an Odoo version and no repository, marked **Plain Odoo** in the
+lists. When you create plain Odoo (**New instance**, **Plain Odoo**), pick one of the plain projects or name a new
+one. Give a plain instance a repository (**Connect a repository** on its page) and it moves to that repository's
+project.
 
 ### The Projects page
 
@@ -569,9 +573,10 @@ needs you; instances are reached inside their project and branch. The sidebar on
 
 | Sidebar | Pages | Shown to |
 | :--- | :--- | :--- |
-| Top | **Overview** (this page), **Projects**, **New instance**, **Help** | everyone (New instance: roles that may create instances) |
+| **Workspace** | **Overview** (this page), **Projects**, **Products**, **Starter data**, **New instance**, **Maintenance**, **Updates**, **Suggestions**, **Help** | everyone (New instance: roles that may create instances; Updates: super admins; Suggestions: when the board is on) |
+| **Selling** | **Orders**, **Demos**, **Subscriptions** | those who manage them, the members of an approval layer (Orders) and the demo specialists (Demos) |
 | **Operations** | **Backups**, **GitHub access**, **Audit log** | administrators and super admins; GitHub access also to maintainers |
-| **Administration** | **Settings**, **Accounts**, **API tokens** | Settings: super admins; Accounts and API tokens: administrators and super admins |
+| **Administration** | **Settings**, **E-mail templates**, **Plugins**, **Accounts**, **Teams**, **API tokens**, **Support access**, **Servers** | each page to the roles allowed to use it, mostly super admins and administrators |
 | Bottom | your name and role (opens **My account**), the theme button | everyone |
 
 On a small screen the sidebar opens with the menu button at the top left.
@@ -604,6 +609,9 @@ When nothing needs attention, the page says so in one line.
 
 ### The server
 
+Only administrators and super admins see this part, and only while `SHOW_RESOURCE_FIGURES` is on (the default). The
+same rule applies to the resource figures on project, branch and instance cards.
+
 **Server figures** (five cards). Each shows the figure now and, inside it, a small line of the last hour:
 
 | Card | What it shows |
@@ -627,8 +635,8 @@ you go ahead.
 | **Response time** | How long Odoo takes to start answering: the slowest instance's 95th percentile (95% of its requests were faster) and the average. |
 | **By instance** | Bars of the instances that use the most now. Switch between **CPU**, **Memory** and **Disk**. Click a bar to open that instance. In Arabic the chart reads from right to left. |
 
-**Recent activity** (last, for those who may read the audit log): the last 10 events, with a link to the **Audit
-log**.
+**Recent activity** (last, for those who may read the audit log, when an administrator turned on
+`OVERVIEW_RECENT_ACTIVITY`; off by default): the last 10 events, with a link to the **Audit log**.
 
 The page updates by itself: new instances, status changes and job progress appear without reloading. When the
 connection to the server is lost for a moment, a small **Reconnecting** notice shows until it is back.
@@ -702,7 +710,7 @@ wait: one job per instance at a time.
 | **Backups** | The **Backups** card on its own ([The Backups card](#the-backups-card)): the instance's backups, **Back up now** and the restores. |
 | **Domains** | The instance's own domains, such as `erp.client.com`: their state, the DNS record to create, the certificate and its expiry ([Custom domains](#custom-domains)). Everyone sees them; administrators add and remove them. |
 | **Settings** | The stage ([Stages](#stages-production-staging-and-development)), the automation switches and the lifetime ([section 6](#6-keeping-the-code-up-to-date)), saved at once; and **Resources** ([Resources](#resources)). |
-| **Access** | The Odoo sign-in (**Connect as**, next to **Open Odoo** at the top of the page, opens Odoo signed in as any of its users without their password: [Connect as](#connect-as)): address, login, password, and the master password (for Odoo's database manager). Click **Show the passwords**; each viewing is recorded in the audit log. |
+| **Access** | The Odoo sign-in (**Connect as**, next to **Open Odoo** at the top of the page, opens Odoo signed in as any of its users without their password: [Connect as](#connect-as)): address, login, password, and the master password (for Odoo's database manager). The passwords are hidden: **Show the Odoo admin password** (and, for super admins, **Show the master password**, with a reason) first asks for your own password and a code from your second factor (the check lasts a few minutes); the password is then shown for 30 seconds and hidden again. Each viewing is recorded in the audit log. |
 | **Mail** | Staging and development only: the e-mails the instance sent, caught before they reached anyone ([The Mail tab](#the-mail-tab)). Developers and up. |
 | **Shell** | A terminal in the browser, inside the instance's own containers: a command line in the Odoo container, `odoo shell`, or `psql` on its database ([The Shell tab](#the-shell-tab)). Only for the roles allowed to. |
 | **Tools** | The code profiler: record what Odoo spends its time on for a few minutes, then read it as a flame graph ([The Tools tab](#the-tools-tab)). Maintainers and up, by default. |
@@ -1081,13 +1089,14 @@ Click **New instance** in the sidebar (roles that may create instances). Under *
 * **From a repository**: a branch of your GitHub repository, with its modules (the steps below).
 * **Plain Odoo (no repository)**: the official Odoo only, Community or Enterprise, any version offered. Only
   **Name** is asked (optional: empty gives `odoo-<version>-<edition>-<4 random characters>`, for example
-  `odoo-18-0-community-3f9a`, shown in the hint), then the version, edition and options; go on with step 6.
+  `odoo-18-0-community-3f9a`, shown in the hint), then **Project**: one of the plain projects, or **A new project**
+  with its name (every instance lives in a project), then the version, edition and options; go on with step 6.
   Such an instance has no code to update: **Get latest code**, **Switch branch**, **Update submodules**, the
   **Code** tab and the automatic update settings do not appear. Everything else works the same: pausing and
   starting, backups and restore, lifetime, its link, figures and the integrity checks. To add code later, open
   the instance, click **⋯** then **Connect a repository…**, pick the repository and branch, and choose whether to
   install its modules. The database and files stay; the instance restarts with the code and from then on works
-  like one created from that repository.
+  like one created from that repository, in that repository's project.
 
 1. **GitHub repository**: when the GitHub App is connected, type part of the repository's name and pick it from the
    list. A repository missing from the list is not among those the app may read: the link under the list
@@ -1648,7 +1657,9 @@ running at that time, the backups start as soon as it is back. When an instance 
 with it: the backup taken before the deletion is newer and is kept.
 
 Backups taken by hand and before deletions are kept until someone deletes them, so look at the list from time to
-time; the disk usage is on the Overview page.
+time; the disk usage is on the Overview page. An administrator can also have old backups deleted by age
+(`BACKUP_RETENTION`, off by default; the newest good backup of each instance is always kept;
+[Admin guide, Backups](ADMIN_GUIDE.md#instances)).
 
 What a backup contains: one zip file in Odoo's own backup format, with
 
@@ -1682,8 +1693,10 @@ off-site copy's status:
 | **Verified** | Downloaded again and checked: its signature and every checksum match (the date says when). |
 | **Failed** | The copy or its check failed; the reason is shown next to it. The backup on the server is not affected. |
 
-On an off-site copy, **Verify now** checks it again, **Copy again** retries a failed copy (while the backup is still
-on the server), and **Restore** puts it back into an instance: the copy is downloaded and checked first, and if
+The off-site storage can be S3-compatible storage, an SFTP server, a WebDAV folder or Google Drive, as the
+administrator chooses. **Copy now** copies a backup off-site at once. On an off-site copy, **Verify now** checks it
+again, **Copy again** retries a failed copy (while the backup is still on the server), **Download** saves the copy's
+file (checked against its checksum first), and **Restore** puts it back into an instance: the copy is downloaded and checked first, and if
 anything does not match, nothing is restored. After that it works like any restore: the current state is saved
 first and **Rollback** is offered. Restoring needs the right to restore instances and off-site copies
 (administrators); deleting a copy needs the right to delete off-site copies. See
@@ -2021,3 +2034,29 @@ of work, such as a restart, take no backup.
 **Clients** see the maintenance of their projects under **Maintenance** in the client portal. When the project is
 closed or locked, the maintenance skips it unless the client lets it run there. If the provider allows it, the client
 can choose the time too. Both are confirmed by e-mail. See [Admin guide, Maintenance windows](ADMIN_GUIDE.md#32-maintenance-windows).
+
+---
+
+## 18. Panel updates
+
+**Updates** in the sidebar (super admins only) shows the version of the panel you run and, when the administrator has
+turned on reading the releases (**Settings, Maintenance, Panel updates**; off by default), the latest release and
+whether it is a major, minor or patch update. When a newer version appears, every super admin gets one e-mail for it;
+nothing is installed by itself. Plan the update for now, the default maintenance window or another time: it then runs
+like other maintenance ([section 17](#17-maintenance)). A major update always waits until a super admin confirms it.
+See [Admin guide, The Updates page](ADMIN_GUIDE.md#the-updates-page).
+
+## 19. Selling and suggestions
+
+These pages show only to the people who use them:
+
+* **Products** and **Starter data** (in the Workspace menu): the sets of modules your company sells or installs, and
+  what a new instance's database starts with ([Products of a branch](#products-of-a-branch),
+  [Starter data](#starter-data)).
+* **Orders**, **Demos** and **Subscriptions** (the **Selling** menu): customers' orders and their approvals, demo
+  bookings and demo instances (two tabs), and the subscriptions with their end dates. When a demo instance is ready,
+  the customer gets a **Your demo is ready** e-mail, in English or Arabic.
+* **Suggestions**: your company's own people post ideas, vote and comment; leads set the status with a reply. Client
+  accounts never see it.
+
+Step by step: [Selling](manual/15-selling.md). For administrators: [Admin guide, Selling](ADMIN_GUIDE.md#37-selling).

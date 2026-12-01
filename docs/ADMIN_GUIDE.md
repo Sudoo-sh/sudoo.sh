@@ -559,7 +559,8 @@ Settings come from two places:
 | `/opt/odoo/manager/settings.json` | The changes made on the panel's **Settings** page, applied on top of `.env`. Passwords in it are encrypted with the vault key. |
 
 A super admin changes most settings in the browser (**Settings** in the sidebar, grouped in tabs: General, Instances,
-Odoo, Backups, Sign-in and security, E-mail, Alerts, GitHub and updates, Marketplace, Advanced; [User manual](USER_MANUAL.md#12-settings)).
+Resources, Odoo, Backups, Sign-in and security, Addresses and domains, E-mail, Servers, Alerts, GitHub and updates,
+Marketplace, Plan, Support access, Client portal, Maintenance, Selling, Advanced, About; [User manual](USER_MANUAL.md#12-settings)).
 A tab can be linked directly, for example `/settings?tab=email`.
 Every setting belongs to one of three classes:
 
@@ -594,7 +595,7 @@ The two choices that shape a server are plugins ([Plugins](PLUGINS.md)):
 
 | Setting | Options |
 | :--- | :--- |
-| `EXPOSURE` | `direct` (the default of new installations: the server answers on ports 80 and 443 with automatic certificates), `proxy` (behind your own reverse proxy) or `tunnel` (no open port; addresses change when a connector restarts); the earlier `cloudflare-quick` (= `tunnel`) and `host-ports` still work ([section 14](#14-changing-how-the-server-is-reached)) |
+| `EXPOSURE` | `direct` (the default of new installations: the server answers on ports 80 and 443 with automatic certificates), `proxy` (behind your own reverse proxy), `tunnel` (no open port; addresses change when a connector restarts) or `cloudflare-tunnel` (no open port, stable addresses under your own domain on Cloudflare: `TUNNEL_TOKEN`, `TUNNEL_DOMAIN`; [section 7](#7-public-addresses)); the earlier `cloudflare-quick` (= `tunnel`) and `host-ports` still work ([section 14](#14-changing-how-the-server-is-reached)) |
 | `ENTERPRISE_SOURCE` | `folder` (default), `git` (a branch per version) or `none` |
 
 Per instance, the **Settings** tab of the instance's page changes the stage, automation and lifetime (stored as
@@ -607,7 +608,31 @@ applies at once) is the language of every account that has not chosen one; each 
 **My account** or with the switch at the bottom of the sidebar, and the choice is kept on the account, so it follows
 them to every browser. Before signing in, the sign-in and setup pages use the browser's language (or a `sudoo_lang`
 cookie, which the other Sudoo.sh sites set), and the default when the browser asks for neither. Messages written by
-the server (problem details, error details, Odoo's logs) and most e-mails the panel sends stay in English (the e-mail to the person who pushed has an Arabic version).
+the server (problem details, error details, Odoo's logs) stay in English. Many e-mails have an Arabic version, sent to
+people whose language is Arabic, for example: access changes, the failed-push e-mail, the client portal's e-mails, maintenance,
+the panel update e-mail, and the selling e-mails (orders, demos, "Your demo is ready", subscriptions); the others are
+in English.
+
+### What the web app shows
+
+A few settings in **Settings, General** change what people see (all apply at once;
+[Configuration](CONFIGURATION.md#contact)):
+
+| Setting | Default | What it does |
+| :--- | :--- | :--- |
+| `SHOW_RESOURCE_FIGURES` | on | Resource figures (processor, memory, requests, disk, response time, the server's charts) on the Overview and on project, branch and instance cards. Only administrators and super admins ever see them; off hides them from everyone. The API refuses them too. |
+| `OVERVIEW_RECENT_ACTIVITY` | off | The last audit events at the bottom of the Overview, for those who may read the audit log. The Audit log page is not affected. |
+| `PANEL_TEXT_SELECTION` | off | Off: the page's text cannot be selected, except code, addresses, tokens, form fields, logs and tables of names. It is a display choice only, not a protection. |
+| `PROJECT_PINS`, `PROJECT_TAGS_MAX`, `PROJECT_CARD_PEOPLE`, `PROJECT_HEALTH_DOT`, `PROJECT_QUICK_ACTIONS` | on, 8, 4, on, on | The star, the tags, the people, the health dot and the quick actions on project cards ([User manual, The Projects page](USER_MANUAL.md#the-projects-page)). |
+
+### Instance passwords
+
+`PROTECT_INSTANCE_CREDENTIALS` is on by default, for new and existing installations. An instance's Odoo admin
+password is then shown only after the person types their own password and a code from their second factor (the check
+lasts `CREDENTIAL_FRESH_FACTOR_SECONDS`, 5 minutes); only a super admin can read the master password, with a reason.
+API tokens never read passwords. Changes to project access, teams and tokens that could give someone the passwords
+need the same check. Every reading is in the audit log. An administrator can turn it off in Settings; the change itself
+needs the same check ([Configuration](CONFIGURATION.md#odoo)).
 
 ### Instance stages
 
@@ -1142,8 +1167,8 @@ what is older than `BACKUP_KEEP_MANUAL_DAYS` (manual backups and those taken bef
 an instance (manual, daily or deletion, a readable zip), the before-restore and before-rollback safety copies (they
 end after `ROLLBACK_HOURS`), or before-update backups kept for a restore by hand after an automatic rollback failed.
 Nothing is deleted while a job runs, a second run deletes nothing more, and each deletion is written to the audit log
-(file, kind, size). Off-site copies follow `OFFSITE_KEEP_*` and are not touched. Not in this version: an override per
-project or instance, and off-site providers other than S3.
+(file, kind, size). Off-site copies follow `OFFSITE_KEEP_*` and are not touched. The four settings are on the Settings page under
+**Advanced**. Not in this version: an override per project or instance.
 
 ### The panel itself
 
@@ -2475,11 +2500,14 @@ stage of each branch is recorded from its instances (the highest when several in
 instance keeps its own stage). Running it again changes nothing. The audit log has "project created from existing
 instances" and "instance joined a project" for each.
 
-**Plain Odoo stays standalone.** An instance created without a repository has no branch and no code, and a project
-is one repository, so it joins no project: the Projects page lists such instances under **Without a project**, and
-they are reached from there as before. When someone gives one a repository (**Connect a repository**), it joins
-that repository's project. A made-up "Plain Odoo" project was not chosen: it would have branches that do not exist,
-and its rules (one production branch, staging from production) would mean nothing.
+**Plain Odoo lives in a plain project.** An instance created without a repository has no branch and no code, so it
+goes into a plain project: a project with a name, an Odoo version and an edition, and no repository (nothing is read
+from or written to GitHub for it). **New instance**, **Plain Odoo** asks for one of the plain projects or the name of a
+new one. At the upgrade, each plain instance that was in no project got a plain project of its own, named after the
+instance. Administrators then see a one-time question on Projects: **Gather in Sandbox** moves all these instances into
+one project called Sandbox (the emptied projects go), **Keep them apart** leaves them as they are. Only
+`PROJECT=<id>` in each `.env` changes; nothing restarts and nothing is deleted. When someone gives a plain instance a
+repository (**Connect a repository**), it moves to that repository's project.
 
 ### What each stage does
 
@@ -2824,6 +2852,24 @@ their branches need `projects.manage` (maintainers, administrators, super admins
 needs `instances.create`, a staging one and a rebuild also `instances.restore` (they replace data with production's).
 Projects are documents in the panel's storage (collection `projects`); each records its access (below).
 
+### Project cards, icons and banners
+
+Each project has an icon and a banner, uploaded on its **Settings** tab or drawn from its name. Super admins,
+administrators and the project's admins (permission `projects.branding`) may change them; with
+`PROJECT_BRANDING_BY_CLIENTS` on, the company heads of the project may too. Every change and refusal is in the audit
+log. Administrators also give projects tags (at most `PROJECT_TAGS_MAX`). Each person's star (pin) is their own.
+Instances stopped at the end of their lifetime, and those deleted lately, are listed on the **Recently deleted** page
+instead of on Projects ([User manual](USER_MANUAL.md#the-projects-page)).
+
+### Workspace projects (the store)
+
+A store Workspace is a project of its own kind: it is bound to the store's Workspace (`workspace_id`), its code comes
+from the Product's repository, and its Odoo version and edition are fixed. The store's API token with the
+`orders.write` scope creates it with the first order; the project lists show the customer's company instead of a
+repository. Staff can create its instance from the project page (the Product's code at the ordered version). An
+administrator can move one Workspace, or all the Workspaces bound to the same token, to another `orders.write` token by typing a confirmation. A
+Workspace project can be deleted only while no order or subscription refers to it. Every step is in the audit log.
+
 ### Teams, project access and locked branches
 
 > Teams and access per project and branch (branch locks are on every plan) is a premium feature: it installs automatically from Sudoo.sh when your plan includes it. See
@@ -3100,6 +3146,13 @@ it, move or delete them first, or remove it with **Forget its instances**.
 
 On a server: `sudo sudoo-install agent status` shows whether it joined, whether it is approved and connected, its
 fingerprint and the panel's.
+
+### Additional servers in the plan
+
+A plan may limit the **additional servers** (the main server is never counted); the plan page shows, for example,
+"Additional servers: 3 of 5". A server that would go over the allowance cannot join, and the panel shows the add-on or
+upgrade offer. Servers already joined keep working, and nothing is switched off. A plan that states no limit refuses
+nothing.
 
 ### When the plan no longer includes several servers
 
@@ -3433,9 +3486,9 @@ Instances on other servers are skipped (their agents do not run maintenance yet)
 **Afterwards.** Each step's result is shown on the Maintenance page and sent to Sudoo.sh, signed. Administrators and
 clients are e-mailed the result (`maintenance_result`). Everything is in the audit log.
 
----
+### The Updates page
 
-**Updates page (super admins).** The Updates page shows the installed version, the latest release and its class: a
+**Updates** in the menu (super admins only). The page shows the installed version, the latest release and its class: a
 *major* release changes the first number, *minor* the second, *patch* the third. Reading the latest release is off by
 default (`UPDATE_RELEASE_SOURCE=off`): the panel contacts no outside source until a super admin sets it to `github` in
 Settings, Panel updates (the public release list of `UPDATE_RELEASE_REPO`, read-only, no sign-in, at most every 6
@@ -3447,6 +3500,8 @@ window or at a time you choose, and it then runs as the maintenance above (remin
 is the confirmation, and neither the default window nor `UPDATE_AUTO_RULE` confirms it. With `UPDATE_AUTO_RULE=window`
 minor and patch updates are planned in the default window by themselves. Only super admins have the permission
 `updates.manage`.
+
+---
 
 ## 33. Kubernetes engine (beta)
 

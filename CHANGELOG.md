@@ -38,7 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   the production Odoo), **Needs attention** (failed updates, unreachable instances, changes made outside the panel,
   orders and demo requests waiting, the capacity queue, Expiring soon), then the server's figures, its charts on
   request, and the recent activity. **All instances** left the menu: instances are reached inside their project and
-  branch, plain Odoo ones under **Without a project** and the deleted ones under **Deleted instances** on Projects;
+  branch, plain Odoo ones in a plain project, and the stopped and deleted ones on **Recently deleted**;
   old links (`/?filter=…`, `/instances`) open Projects. The page tour and the help follow.
 - **Projects list**: cards made for scanning (the name with its production's state, the production address, the
   last deploy with its commit, hash, time and author, then the repository, or the customer company for a store
@@ -162,8 +162,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   push has `panel_subscription` (and `subscription`), and the panel reports each pushed order's progress to the hub
   (`/api/v1/store/panel/orders/<id>/progress`, approved, installing, ready, cancelled), always with
   `panel_subscription`; a report the hub could not take is sent again by the selling timer.
-- One menu for both: **Workspace** (Projects, All instances, Products, Starter data, New instance, Maintenance,
-  Suggestions, Help) and **Selling** (Orders, Demos, Subscriptions). The selling workflow guide is now chapter 15 and
+- One menu for both: **Workspace** (Overview, Projects, Products, Starter data, New instance, Maintenance,
+  Updates, Suggestions, Help) and **Selling** (Orders, Demos, Subscriptions). The selling workflow guide is now chapter 15 and
   the Administrator guide's sections are 35 Products, 36 Starter data, 37 Selling.
 
 ### Upgrade notes

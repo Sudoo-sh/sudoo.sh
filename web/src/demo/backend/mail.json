@@ -4141,7 +4141,7 @@
       "preheader": "{{ when }}",
       "default": {
         "subject": "عرض {{ solution }} في {{ when }}",
-        "title": "لديك عرض",
+        "title": "لديك عرض جديد",
         "body": "مرحبًا {{ name }}،\n\nستقدّم عرض **{{ solution }}** لـ **{{ who }}** في **{{ when }}** (لمدة {{ minutes }} دقيقة).\n\nيضيف الملف المرفق الموعد إلى تقويمك.\n\n[افتح الحجز]({{ link }})"
       },
       "placeholders": [

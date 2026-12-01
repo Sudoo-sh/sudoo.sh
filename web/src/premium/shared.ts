@@ -10,6 +10,7 @@ import * as ReactDOM from "react-dom";
 import * as JsxRuntime from "react/jsx-runtime";
 import * as ReactRouter from "react-router";
 import * as ReactQuery from "@tanstack/react-query";
+import * as ShellModule from "@/components/Shell";
 
 /** The version of this shared scope: a premium package states the one it was built for (it only grows). */
 export const SHARED_VERSION = 1;
@@ -22,7 +23,7 @@ const PANEL_MODULES: Record<string, Loader> = {
   "api/queries": () => import("@/api/queries"),
   "api/types": () => import("@/api/types"),
   "components/Session": () => import("@/components/Session"),
-  "components/Shell": () => import("@/components/Shell"),
+  "components/Shell": async () => ShellModule,
   "components/ui/basics": () => import("@/components/app/basics"),
   "components/ui/overlay": () => import("@/components/app/overlay"),
   "components/JobDrawer": () => import("@/components/JobDrawer"),

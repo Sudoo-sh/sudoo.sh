@@ -1,9 +1,11 @@
 // The demo's off-site copies (GET /api/v1/offsite, /offsite/copies): the production instances' backups copied to a
 // sample R2 bucket, several days of them, one verified, one that failed and was not copied again; a new backup of a
 // production instance is copied (uploading, then stored) and "Verify now" goes through verifying to verified, with
-// the live event "offsite", as on a real server. Nothing leaves the browser.
+// the live event "offsite", as on a real server. The two oldest nights were copied to an SFTP server before the storage
+// was switched to the bucket: they stay listed with their storage. "Copy now" copies a chosen backup at once; the
+// storage can be switched to SFTP, WebDAV or Google Drive in Settings. Nothing leaves the browser.
 
-import type { Backup, OffsiteCopy, OffsiteState } from "@/api/types";
+import type { Backup, OffsiteCopy, OffsiteProvider, OffsiteState } from "@/api/types";
 import { publish } from "./bus";
 import { startJob } from "./jobs";
 import { backups, instances, record, session, setting } from "./state";
@@ -20,8 +22,47 @@ const copies: OffsiteCopy[] = [];
 let seeded = false;
 
 const stampOf = (at: number) => new Date(at).toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
-const location = () =>
-  `${String(setting("offsite_bucket") || "acme-backups")}/${String(setting("offsite_prefix") ?? "sudoo")}`;
+export const provider = (): OffsiteProvider => String(setting("offsite_provider") || "s3") as OffsiteProvider;
+const text = (key: string) => String(setting(key) ?? "");
+/** Where copies of `which` storage go, as people read it (never a secret). */
+export const locationOf = (which: OffsiteProvider): string =>
+  which === "sftp"
+    ? `${text("offsite_sftp_user") || "sudoo"}@${text("offsite_sftp_host") || "backup.example.com"}:${text("offsite_sftp_path") || "sudoo-backups"}`
+    : which === "webdav"
+      ? text("offsite_webdav_url") || "https://cloud.example.com/remote.php/dav/files/backup/sudoo"
+      : which === "gdrive"
+        ? `Google Drive folder ${text("offsite_gdrive_folder_id") || "1AbCdEfGhIjKlMnOpQrStUv"}`
+        : `${text("offsite_bucket") || "acme-backups"}/${String(setting("offsite_prefix") ?? "sudoo")}`;
+const location = () => locationOf(provider());
+/** Whether the chosen storage's settings are filled in. */
+function configuredNow(): boolean {
+  switch (provider()) {
+    case "sftp":
+      return Boolean(
+        setting("offsite_sftp_host") &&
+        setting("offsite_sftp_user") &&
+        setting("offsite_sftp_host_key") &&
+        (setting("offsite_sftp_password") || setting("offsite_sftp_private_key")),
+      );
+    case "webdav":
+      return Boolean(setting("offsite_webdav_url"));
+    case "gdrive":
+      return Boolean(
+        setting("offsite_gdrive_folder_id") &&
+        (setting("offsite_gdrive_service_account") ||
+          (setting("offsite_gdrive_client_id") &&
+            setting("offsite_gdrive_client_secret") &&
+            setting("offsite_gdrive_refresh_token"))),
+      );
+    default:
+      return Boolean(
+        setting("offsite_endpoint") &&
+        setting("offsite_bucket") &&
+        setting("offsite_access_key_id") &&
+        setting("offsite_secret_access_key"),
+      );
+  }
+}
 
 function copy(
   instance: string,
@@ -43,7 +84,8 @@ function copy(
     reason: null,
     size,
     files: [{ name: `${instance}__${database}__${stamp}__${kind}.zip`, db: database, size }],
-    location: location(),
+    provider: values.provider ?? provider(),
+    location: values.provider ? locationOf(values.provider) : location(),
     uploaded_at: (at + 3 * MINUTE) / 1000,
     verified_at: null,
     verified_with: null,
@@ -79,7 +121,11 @@ function seed() {
         "daily",
         at,
         size,
-        night === 2 ? { status: "verified", verified_at: (at + 2 * HOUR) / 1000, verified_with: FINGERPRINT } : {},
+        night === 2
+          ? { status: "verified", verified_at: (at + 2 * HOUR) / 1000, verified_with: FINGERPRINT }
+          : night >= 3
+            ? { provider: "sftp" } // copied before the storage was switched to the bucket
+            : {},
       );
     }
   }
@@ -99,18 +145,14 @@ const changed = (found: OffsiteCopy) => publish("offsite", found.id, null);
 
 export function state(): OffsiteState {
   const enabled = Boolean(setting("offsite_backups"));
-  const configured = Boolean(
-    setting("offsite_endpoint") &&
-    setting("offsite_bucket") &&
-    setting("offsite_access_key_id") &&
-    setting("offsite_secret_access_key"),
-  );
+  const configured = configuredNow();
   return {
     enabled,
+    provider: provider(),
     configured,
     active: enabled && configured,
     location: configured ? location() : null,
-    endpoint: String(setting("offsite_endpoint") ?? "") || null,
+    endpoint: provider() === "s3" ? String(setting("offsite_endpoint") ?? "") || null : null,
     other_stages: Boolean(setting("offsite_other_stages")),
     kinds: String(setting("offsite_kinds") ?? "")
       .split(",")
@@ -234,4 +276,34 @@ export function remove(found: OffsiteCopy) {
   copies.splice(copies.indexOf(found), 1);
   changed(found);
   record(session.user, "off-site copy deleted", { instance: found.instance, detail: found.id });
+}
+
+/** "Copy now": copy a backup on this server off-site at once, whatever the rules say (the API checks the rest). */
+export function copyNow(backup: Backup) {
+  seed();
+  const id = `${backup.instance}__${backup.stamp}__${backup.kind}`;
+  const earlier = find(id);
+  if (earlier) copies.splice(copies.indexOf(earlier), 1);
+  const found = copy(backup.instance, backup.kind, backup.created * 1000, backup.size, {
+    status: "uploading",
+    uploaded_at: null,
+  });
+  copies.sort((a, b) => (b.created ?? 0) - (a.created ?? 0));
+  changed(found);
+  const job = startJob({
+    instance: JOB_INSTANCE,
+    action: `Off-site copy of ${backup.instance}`,
+    kind: "offsite-upload",
+    panel: true,
+    seconds: 2.5,
+    steps: ["Reading the backup files", `Copying ${backup.file} to ${location()}`, "Signing and writing the manifest"],
+    onDone: () => {
+      found.status = "stored";
+      found.uploaded_at = Date.now() / 1000;
+      changed(found);
+    },
+  });
+  found.job = job.id;
+  record(session.user, "off-site copy started by hand", { instance: backup.instance, detail: id });
+  return job;
 }

@@ -1539,14 +1539,19 @@ export type BackupKind =
   | "before-update"
   | "staging-copy"
   | "before-upgrade";
+/** Where off-site copies go (OFFSITE_PROVIDER): S3-compatible storage, an SFTP server, a WebDAV folder or Google Drive */
+export type OffsiteProvider = "s3" | "sftp" | "webdav" | "gdrive";
+
 /** GET /offsite: where off-site copies go, and the panel's signing key (never the storage's secret) */
 export interface OffsiteState {
   enabled: boolean;
-  /** address, bucket, access key ID and secret are set */
+  /** the storage new copies go to */
+  provider: OffsiteProvider;
+  /** the chosen storage's settings are filled in (for S3: address, bucket, access key ID and secret) */
   configured: boolean;
   /** enabled and configured: backups are being copied */
   active: boolean;
-  /** bucket/folder */
+  /** where copies go, as people read it (bucket/folder, user@host:folder, the folder's address...), never a secret */
   location: string | null;
   endpoint: string | null;
   other_stages: boolean;
@@ -1574,6 +1579,8 @@ export interface OffsiteCopy {
   reason: string | null;
   size: number;
   files: { name: string; db: string | null; size: number | null }[];
+  /** the storage it is in (copies made before the storage was changed stay in the earlier one) */
+  provider: OffsiteProvider;
   location: string;
   uploaded_at: number | null;
   verified_at: number | null;

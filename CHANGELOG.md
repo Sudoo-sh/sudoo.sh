@@ -67,6 +67,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Workers per instance**: workers set on one instance or as a stage default now get computed Odoo container limits (the layer name tested was "own", which instances never carry). The reservation check counts an Odoo container with workers and no memory limit at its base memory plus (workers + cron threads) × the hard limit per worker; the suggestion counts the cron threads the same way (a worker count an admin set is never replaced by it: it only fills the fields when copied, and nothing is applied). The workers suggestion subtracts the Odoo container's base memory and its **Copy into the fields** button is on; nothing is applied by it.
 ### Added
 
+- **Off-site copies to more storage**: besides S3-compatible storage, off-site copies can go to an SFTP server (the
+  system's `sftp` client, password or private key, pinned host key), a WebDAV folder or Google Drive (a service
+  account's JSON key or an OAuth refresh token). Choose it with `OFFSITE_PROVIDER` (default `s3`: earlier settings keep
+  working) and change it at any time; copies made before stay listed with their storage. The Backups page adds **Copy
+  now**, **Download** of a copy's file (checked against its recorded checksum first, audit-logged) and **Test
+  connection**. Every new secret is stored encrypted and never shown again (docs/ADMIN_GUIDE.md, Off-site copies).
 - **Projects for store Workspaces**: a project kind bound to the store's Workspace (its `workspace_id`), whose code
   source is the Product's repository and whose Odoo version and edition are fixed. The store's `orders.write` token
   creates it on the first order; staff may move a Workspace (or all of a seller's) to a new token with a typed

@@ -37,7 +37,7 @@ from sudoo.instances import (
 )
 from sudoo.instances.store import compose
 from sudoo.mailcatcher import panel as mail_catcher
-from sudoo.repos import github
+from sudoo.repos import github, submodule_guard
 from sudoo.repos.gitrepo import branch_on_github, changed_modules, git, module_folders, own_modules, snapshot
 
 # --------------------------------------------------------------------------- helpers
@@ -222,10 +222,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     if plan["repo"]:
         job.step("Downloading the code from GitHub")
         try:
-            job.run(
-                ["git", "clone", "--recurse-submodules", "-b", plan["branch"], "--", plan["repo"], str(addons)],
-                timeout=1800,
-            )
+            submodule_guard.clone(job, plan["repo"], plan["branch"], addons)
         except JobError:
             found = github.diagnose(plan["repo"])  # the GitHub App says what keeps it from the repository
             if found:
@@ -1221,7 +1218,7 @@ def connect_repository(job: Job, name: str, repo: str, branch: str, install_modu
     shutil.rmtree(clone, ignore_errors=True)  # left over from an attempt that failed halfway
     job.step(f"Downloading the code of {github.repo_name(repo) or repo} ({branch}) from GitHub")
     try:
-        job.run(["git", "clone", "--recurse-submodules", "-b", branch, "--", repo, str(clone)], timeout=1800)
+        submodule_guard.clone(job, repo, branch, clone)
     except JobError:
         shutil.rmtree(clone, ignore_errors=True)
         found = github.diagnose(repo)

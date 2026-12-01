@@ -13,7 +13,17 @@ import {
   setLocks,
   type DemoAccess,
 } from "./access";
-import { commitsOf, instances, OWNER, PROJECT_NAMES, projectReference, REPOS, setting, type DemoRepo } from "./state";
+import {
+  commitsOf,
+  instances,
+  OWNER,
+  PROJECT_NAMES,
+  projectReference,
+  REPOS,
+  setting,
+  users,
+  type DemoRepo,
+} from "./state";
 import { branchBuilds, resetBuilds } from "./builds";
 import { seedBuildOptions } from "./build-options";
 import { iso, OPENED, DAY } from "./util";
@@ -36,13 +46,40 @@ export interface DemoProject {
   /** branches' own Odoo versions (projects.branch_version): missing, the project's */
   versions?: Record<string, string>;
   access: DemoAccess;
+  /** the project's tags, set by administrators (projects/listing.py) */
+  tags?: string[];
 }
 
 export const projects = new Map<string, DemoProject>();
+
+/** The visitor's own pins (projects/listing.py keeps them on the account): Zahra Clinic is pinned in the demo. */
+export const pins = new Set<string>();
+
+const SEEDED_TAGS: Record<string, string[]> = {
+  "acme-retail": ["Retail", "POS"],
+  "nile-logistics": ["Logistics"],
+  "zahra-clinic": ["Clinic", "Gaza"],
+  "cedar-hotels": ["Hotels", "Workspace"],
+};
+
+/** The people with access shown on a card (PROJECT_CARD_PEOPLE): not administrators, not clients. */
+function peopleOf(project: DemoProject): Project["people"] {
+  const limit = Number(setting("project_card_people") ?? 4);
+  if (limit <= 0) return null;
+  const granted = new Set(project.access.grants.filter((g) => g.type === "user").map((g) => g.id));
+  const found = users
+    .filter((u) => !["super_admin", "admin", "client"].includes(u.role))
+    .filter((u) => project.access.mode !== "restricted" || granted.has(u.name))
+    .map((u) => ({ name: u.name, display_name: u.display_name }))
+    .sort((a, b) => a.display_name.localeCompare(b.display_name));
+  return { shown: found.slice(0, limit), total: found.length };
+}
 const RANK: Record<Stage, number> = { development: 0, staging: 1, production: 2 };
 
 export function seedProjects() {
   projects.clear();
+  pins.clear();
+  pins.add("zahra-clinic");
   for (const id of Object.keys(PROJECT_NAMES)) {
     const repo = REPOS.find((r) => r.name === id);
     if (!repo) continue; // a plain project (made below, and again on every seed)
@@ -72,6 +109,7 @@ export function seedProjects() {
       stages,
       autoCreated: id === "acme-retail" ? { "pos-refunds": "acme-retail-pos-refunds" } : {},
       access: seededAccess(id),
+      tags: [...(SEEDED_TAGS[id] ?? [])],
     });
     projects.get(id)!.access.stages = stages;
     setLocks(id, projects.get(id)!.access, () => undefined);
@@ -243,6 +281,10 @@ export function projectResource(project: DemoProject): Project {
         .sort(),
     },
     client_access: describeSwitch(project.access, null),
+    image_details: { icon: null, banner: null },
+    pinned: setting("project_pins") !== false && pins.has(project.id),
+    tags: Number(setting("project_tags_max") ?? 8) > 0 ? [...(project.tags ?? [])] : [],
+    people: peopleOf(project),
     links: { self: `/api/v1/projects/${project.id}` },
   };
 }

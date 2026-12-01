@@ -292,6 +292,7 @@ function Reconnecting({ sync }: { sync: Sync }) {
 const CRUMBS: Record<string, keyof (typeof common)["en"]["nav"]> = {
   "": "overview",
   projects: "projects",
+  "recently-deleted": "projects",
   new: "newInstance",
   settings: "settings",
   "email-templates": "emailTemplates",

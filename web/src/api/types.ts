@@ -96,6 +96,9 @@ export interface Session extends Profile {
   licence_required: boolean;
   /** the address this session belongs to: the panel's, or the client portal's (PORTAL_DOMAIN) */
   address?: "panel" | "portal";
+  /** what the project lists show (PROJECT_PINS, PROJECT_TAGS_MAX, PROJECT_CARD_PEOPLE, PROJECT_HEALTH_DOT,
+   *  PROJECT_QUICK_ACTIONS); missing from older panels: everything on */
+  project_list?: ProjectListSettings;
 }
 
 export type LicenceUse = "personal" | "company" | "service_provider";
@@ -677,7 +680,32 @@ export interface Project {
   images?: { icon: string | null; banner: string | null };
   /** whether the caller may change the icon and the banner here (projects.branding, or a company head: projects/branding.py) */
   can_change_pictures?: boolean;
+  /** the stored pictures' size (pixels; 0 for an SVG), bytes and type, or null: the drawn one */
+  image_details?: { icon: PictureDetails | null; banner: PictureDetails | null };
+  /** the caller's own star (PROJECT_PINS) */
+  pinned?: boolean;
+  /** the project's tags, set by administrators (PROJECT_TAGS_MAX) */
+  tags?: string[];
+  /** people with access, for the card (PROJECT_CARD_PEOPLE), or null: not shown */
+  people?: { shown: { name: string; display_name: string }[]; total: number } | null;
   links: { self: string };
+}
+
+export interface PictureDetails {
+  width: number;
+  height: number;
+  bytes: number;
+  media_type: string;
+}
+
+/** What the project lists show (session.project_list) */
+export interface ProjectListSettings {
+  pins: boolean;
+  tags: boolean;
+  tags_max: number;
+  people: number;
+  health: boolean;
+  quick_actions: boolean;
 }
 
 /** A client's switch of a project or a branch (projects/clients.py). "timed": open until `until`. */

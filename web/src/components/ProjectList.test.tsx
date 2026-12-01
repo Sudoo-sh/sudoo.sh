@@ -1,12 +1,24 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import type { Project } from "@/api/types";
+import type { Instance, Project, ProjectListSettings } from "@/api/types";
 
 vi.mock("@/i18n", async () => {
   const projects = (await import("@/i18n/projects")).default;
-  return { useT: () => projects.en, words: () => projects.en };
+  const cards = (await import("@/i18n/project-cards")).default;
+  const common = (await import("@/i18n/common")).default;
+  const pick = (d: unknown) => (d === cards ? cards.en : d === common ? common.en : projects.en);
+  return { useT: pick, words: pick, useLocale: () => "en", getLocale: () => "en" };
 });
+const session = {
+  permissions: new Set<string>(["instances.update", "instances.logs", "projects.manage"]),
+  list: undefined as ProjectListSettings | undefined,
+};
+vi.mock("@/components/Session", () => ({
+  useCan: () => (permission: string) => session.permissions.has(permission),
+  useMe: () => ({ project_list: session.list }),
+}));
 vi.mock("@/lib/format", () => ({ ago: () => "2 hours ago", fullDateTime: () => "" }));
 
 import { ProjectCard, searchRows, sortRows, type ProjectRow } from "./ProjectList";
@@ -45,6 +57,8 @@ const row = (p: Project, extra: Partial<ProjectRow> = {}): ProjectRow => ({
   workspace: null,
   deployedAt: p.last_deploy?.at ?? null,
   expired: false,
+  members: [],
+  pinned: !!p.pinned,
   ...extra,
 });
 
@@ -82,9 +96,11 @@ describe("sorting projects", () => {
 describe("a project's card", () => {
   const card = (r: ProjectRow, query = "") =>
     renderToStaticMarkup(
-      <MemoryRouter>
-        <ProjectCard row={r} query={query} />
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ProjectCard row={r} query={query} />
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
 
   it("shows the name, state, address, last deploy and repository, and marks what the search matched", () => {
@@ -117,5 +133,73 @@ describe("a project's card", () => {
     const html = card(row(project("long", long, null)));
     expect(html).toContain(long);
     expect(html).toMatch(/class="pl-name truncate"/);
+  });
+});
+
+describe("pins, tags, people, health and quick actions", () => {
+  const production = {
+    name: "daet-prod",
+    status: "online",
+    source: "repository",
+    stage: "production",
+    git: { branch: "main", branch_deleted_on_github: false },
+    update_failure: null,
+    gateway_error: null,
+    drift: null,
+    expires_at: null,
+  } as unknown as Instance;
+  const card = (r: ProjectRow) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ProjectCard row={r} onTags={() => {}} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+  it("puts pinned projects first, each group in the chosen order", () => {
+    const pinned = rows.map((r) => (r.project.id === "old" ? { ...r, pinned: true } : r));
+    expect(names(sortRows(pinned, "recent", true))).toEqual(["old", "zahra", "daet-kall", "store-one"]);
+    expect(names(sortRows(pinned, "recent", false))[0]).toBe("zahra");
+  });
+
+  it("finds a project by its tag", () => {
+    const tagged = [row(project("t", "Tagged", null, { tags: ["Retail"] })), ...rows];
+    expect(names(searchRows(tagged, "retail"))).toEqual(["t"]);
+  });
+
+  it("shows the star, the tags, at most the people sent with +N, and the quick actions the role allows", () => {
+    const p = project("daet-kall", "Daet Kall", null, {
+      pinned: true,
+      tags: ["Retail", "Gaza"],
+      people: { shown: [{ name: "sara", display_name: "Sara Haddad" }], total: 3 },
+    });
+    const html = card(row(p, { production }));
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain("Unpin Daet Kall");
+    expect(html).toContain("Retail");
+    expect(html).toContain(">SH<");
+    expect(html).toContain("+2");
+    expect(html).toContain("Open Odoo");
+    expect(html).toContain("Deploy");
+    expect(html).toContain('href="/i/daet-prod/logs"');
+    expect(html).toContain('href="/projects/daet-kall/settings"');
+    expect(html).toContain('data-level="green"');
+  });
+
+  it("hides the actions a role does not allow, and what the panel turned off", () => {
+    session.permissions = new Set();
+    const html = card(row(project("daet-kall", "Daet Kall", null, { tags: ["Retail"] }), { production }));
+    expect(html).not.toContain("Deploy");
+    expect(html).not.toContain("/logs");
+    expect(html).not.toContain("/settings");
+    session.list = { pins: false, tags: false, tags_max: 0, people: 0, health: false, quick_actions: false };
+    const off = card(row(project("daet-kall", "Daet Kall", null, { tags: ["Retail"] }), { production }));
+    expect(off).not.toContain("aria-pressed");
+    expect(off).not.toContain("Retail");
+    expect(off).not.toContain("data-level");
+    expect(off).not.toContain("Open Odoo");
+    session.list = undefined;
+    session.permissions = new Set(["instances.update", "instances.logs", "projects.manage"]);
   });
 });

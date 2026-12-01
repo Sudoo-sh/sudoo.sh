@@ -48,6 +48,7 @@ import {
   branchList,
   membersOf,
   productionInstance,
+  pins,
   projectResource,
   projects,
   stageOf,
@@ -244,6 +245,14 @@ export function me(): Session {
     recovery_codes_needed: users.find((u) => u.name === ME)!.second_factors.includes("totp") && recovery.left === 0,
     brand_color: String(setting("brand_color") ?? "#714B67"),
     text_selection: setting("panel_text_selection") === true,
+    project_list: {
+      pins: setting("project_pins") !== false,
+      tags: Number(setting("project_tags_max") ?? 8) > 0,
+      tags_max: Number(setting("project_tags_max") ?? 8),
+      people: Number(setting("project_card_people") ?? 4),
+      health: setting("project_health_dot") !== false,
+      quick_actions: setting("project_quick_actions") !== false,
+    },
     language: language(),
     tours: toursState(),
     licence_required: role.name === "super_admin" && licencePending(),
@@ -3971,6 +3980,46 @@ const BUILD_OPTIONS = [
   "staging_tests",
   "commit_statuses",
 ];
+
+// each person's own star, and the tags administrators give (src/sudoo/projects/listing.py)
+route("PUT", "/projects/:id/pin", ({ params }) => {
+  const project = projectOf(params.id!);
+  if (setting("project_pins") === false) throw new Problem(403, "Pinning projects is turned off on this panel.");
+  const limit = Number(setting("project_pins_max") ?? 50);
+  if (!pins.has(project.id) && pins.size >= limit)
+    throw new Problem(409, `You can pin at most ${limit} projects. Unpin one first.`);
+  pins.add(project.id);
+  return ok({ pinned: [...pins] });
+});
+
+route("DELETE", "/projects/:id/pin", ({ params }) => {
+  const project = projectOf(params.id!);
+  if (setting("project_pins") === false) throw new Problem(403, "Pinning projects is turned off on this panel.");
+  pins.delete(project.id);
+  return none();
+});
+
+const TAG = /^[\p{L}\p{N}_][\p{L}\p{N}_ -]{0,23}$/u;
+route("PUT", "/projects/:id/tags", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const max = Number(setting("project_tags_max") ?? 8);
+  if (max <= 0) throw new Problem(403, "Project tags are turned off on this panel.");
+  if (!["super_admin", "admin"].includes(session.role)) throw new Problem(403, "Only administrators tag projects.");
+  if (!Array.isArray(body.tags) || !body.tags.every((t: unknown) => typeof t === "string"))
+    throw new Problem(400, "Send the tags as a list of names.");
+  const tags: string[] = [];
+  for (const raw of body.tags as string[]) {
+    const tag = raw.normalize("NFKC").split(/\s+/).filter(Boolean).join(" ");
+    if (!tag) continue;
+    if (!TAG.test(tag))
+      throw new Problem(400, `A tag is 1 to 24 letters, digits, spaces, - or _; "${tag}" is not one.`);
+    if (!tags.some((t) => t.toLocaleLowerCase() === tag.toLocaleLowerCase())) tags.push(tag);
+  }
+  if (tags.length > max) throw new Problem(400, `A project can have at most ${max} tags.`);
+  project.tags = tags;
+  publishProject(project);
+  return ok(projectResource(project));
+});
 
 route("PATCH", "/projects/:id", ({ params, body }) => {
   const project = projectOf(params.id!);

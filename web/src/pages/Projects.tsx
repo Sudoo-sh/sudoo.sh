@@ -27,13 +27,16 @@ import {
   keys,
   useCall,
   useDeletedInstances,
+  isTrashed,
   useInstances,
+  useLiveInstances,
   useProject,
   useProjects,
   useRepositoryOwners,
   useVersions,
 } from "@/api/queries";
-import { DeletedList } from "@/components/DeletedInstances";
+import { TagsEditor } from "@/components/ProjectTags";
+import cardWords from "@/i18n/project-cards";
 import type { Project, ProjectDetail, ProjectMeta, ProjectOptions } from "@/api/types";
 import { AccessTab } from "@/components/ProjectAccess";
 import { ClientsTab, ClosedNotice } from "@/components/ClientAccess";
@@ -50,7 +53,7 @@ import { ProjectWorkspace, type ProjectHeadBranch } from "@/components/ProjectWo
 import { PullRequestPreviews } from "@/components/PullRequestPreviews";
 import { RepoGuard } from "@/components/RepoGuard";
 import { StagingRefresh } from "@/components/StagingRefresh";
-import { Page, PageHead, useCan, useSubCrumb } from "@/components/Shell";
+import { Page, PageHead, useCan, useMe, useSubCrumb } from "@/components/Shell";
 import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
 import {
   PRODUCTION_STATES,
@@ -60,6 +63,7 @@ import {
   ProjectTable,
   searchRows,
   sortRows,
+  useListSettings,
   useProjectRows,
   type ProductionState,
   type ProjectSort,
@@ -82,7 +86,7 @@ import { PROJECTS_TOUR } from "@/lib/tour";
 import { RepositoryPicker } from "./NewInstance";
 
 function useInstanceMap() {
-  const { data } = useInstances();
+  const { data } = useLiveInstances();
   return useMemo(() => new Map((data ?? []).map((i) => [i.name, i])), [data]);
 }
 
@@ -111,15 +115,28 @@ export function ProjectsPage() {
   const [sort, setSort] = useRemembered<ProjectSort>("projects.sort", PROJECT_SORTS, "recent");
   const [status, setStatus] = useState<ProductionState | "all">("all");
   const [version, setVersion] = useState("all");
+  const [tag, setTag] = useState("all");
+  const listSettings = useListSettings();
+  const me = useMe();
+  const mayTag = listSettings.tags && (me.role === "super_admin" || me.role === "admin");
+  const [tagging, setTagging] = useState<Project | null>(null);
+  const c = useT(cardWords);
   const rows = useProjectRows(data?.projects, instances);
   const versions = [...new Set(rows.map((r) => r.project.odoo.version))].sort((x, y) =>
     y.localeCompare(x, undefined, { numeric: true }),
   );
+  const tags = listSettings.tags
+    ? [...new Set(rows.flatMap((r) => r.project.tags ?? []))].sort((x, y) => x.localeCompare(y))
+    : [];
   const shown = sortRows(
     searchRows(rows, query).filter(
-      (r) => (status === "all" || r.state === status) && (version === "all" || r.project.odoo.version === version),
+      (r) =>
+        (status === "all" || r.state === status) &&
+        (version === "all" || r.project.odoo.version === version) &&
+        (tag === "all" || (r.project.tags ?? []).includes(tag)),
     ),
     sort,
+    listSettings.pins,
   );
   const searchBox = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -135,9 +152,16 @@ export function ProjectsPage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  // the instances deleted lately (formerly a tab of the All instances list), under the projects when there are any
+  // the instances in the trash (stopped at the end of their lifetime) and those deleted lately are on their own page
   const { data: deleted } = useDeletedInstances();
-  const filtered = !!query.trim() || status !== "all" || version !== "all";
+  const { data: everyInstance } = useInstances();
+  const trashed = (deleted?.length ?? 0) + (everyInstance?.filter(isTrashed).length ?? 0);
+  const clearAll = () => {
+    setQuery("");
+    setStatus("all");
+    setVersion("all");
+    setTag("all");
+  };
   const newProject = can("projects.manage") && (
     <Button asChild variant="primary" data-tour="projects-new">
       <Link to="/projects/new" viewTransition>
@@ -207,6 +231,16 @@ export function ProjectsPage() {
               ))}
             </SelectBox>
           )}
+          {tags.length > 0 && (
+            <SelectBox className="pl-filter" aria-label={c.tags.filter} value={tag} onValueChange={setTag}>
+              <option value="all">{c.tags.all}</option>
+              {tags.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </SelectBox>
+          )}
           <SelectBox
             className="pl-filter"
             aria-label={b.sort}
@@ -243,8 +277,19 @@ export function ProjectsPage() {
         </div>
       )}
       {(data?.projects.length ?? 0) > 0 && (
-        <p className="small muted pl-count" aria-live="polite">
-          {b.count(shown.length, rows.length)}
+        <p className="small muted pl-count row-wrap" aria-live="polite">
+          <span>
+            {b.count(shown.length, rows.length)}
+            {listSettings.pins && rows.some((r) => r.pinned) ? ` · ${c.pinnedFirst}` : ""}
+          </span>
+          {trashed > 0 && (
+            <>
+              <span className="spacer" />
+              <Link to="/recently-deleted" viewTransition className="pl-trash-link">
+                <Trash2 aria-hidden /> {c.trash.link(trashed)}
+              </Link>
+            </>
+          )}
         </p>
       )}
       {isError && !data ? (
@@ -268,36 +313,48 @@ export function ProjectsPage() {
                 row={row}
                 query={query}
                 tour={index === 0 ? "projects-grid" : undefined}
+                onTags={mayTag ? setTagging : undefined}
               />
             ))}
           </div>
         )
       ) : (
-        <div className="card">
-          <Empty
-            icon={filtered ? <Search /> : <FolderGit2 />}
-            title={data?.projects.length ? (query.trim() ? b.noMatch(query.trim()) : t.list.nothing) : t.list.noneTitle}
-            action={
-              !data?.projects.length ? (
-                newProject
-              ) : filtered ? (
-                <Button
-                  onClick={() => {
-                    setQuery("");
-                    setStatus("all");
-                    setVersion("all");
-                  }}
-                >
-                  {b.clear}
-                </Button>
-              ) : undefined
-            }
-          >
-            {data?.projects.length ? b.noMatchText : t.list.noneText}
-          </Empty>
+        <div className="card pl-empty">
+          {data?.projects.length ? (
+            <Empty
+              icon={<Search />}
+              title={query.trim() ? c.empty.noMatchTitle(query.trim()) : c.empty.noMatchFilters}
+              action={<Button onClick={clearAll}>{c.empty.clear}</Button>}
+            >
+              {c.empty.noMatchText}
+            </Empty>
+          ) : (
+            <Empty
+              icon={<FolderGit2 />}
+              title={c.empty.noneTitle}
+              action={
+                <div className="row-wrap pl-empty-actions">
+                  {can("projects.manage") && (
+                    <Button asChild variant="primary">
+                      <Link to="/projects/new" viewTransition>
+                        <FolderPlus /> {c.empty.create}
+                      </Link>
+                    </Button>
+                  )}
+                  <Button asChild variant="ghost">
+                    <Link to="/help" viewTransition>
+                      {c.empty.learn}
+                    </Link>
+                  </Button>
+                </div>
+              }
+            >
+              {can("projects.manage") ? c.empty.noneText : c.empty.noneReader}
+            </Empty>
+          )}
         </div>
       )}
-      {(deleted?.length ?? 0) > 0 && <DeletedList items={deleted} query={query} />}
+      {tagging && <TagsEditor project={tagging} max={listSettings.tags_max} onClose={() => setTagging(null)} />}
     </Page>
   );
 }

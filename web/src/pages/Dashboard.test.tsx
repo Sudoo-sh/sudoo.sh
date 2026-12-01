@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Instance, Project } from "@/api/types";
@@ -7,7 +8,10 @@ import type { Instance, Project } from "@/api/types";
 vi.mock("@/i18n", async () => {
   const dashboard = (await import("@/i18n/dashboard")).default;
   const projects = (await import("@/i18n/projects")).default;
-  const pick = (d: unknown) => (d === projects ? projects.en : dashboard.en);
+  const cards = (await import("@/i18n/project-cards")).default;
+  const common = (await import("@/i18n/common")).default;
+  const pick = (d: unknown) =>
+    d === projects ? projects.en : d === cards ? cards.en : d === common ? common.en : dashboard.en;
   return { useT: pick, words: pick };
 });
 vi.mock("@/lib/format", () => ({
@@ -36,6 +40,7 @@ const data: {
 vi.mock("@/api/queries", () => ({
   useProjects: () => ({ data: { projects: data.projects, standalone: [] } }),
   useInstances: () => ({ data: data.instances }),
+  useLiveInstances: () => ({ data: data.instances.filter((i) => !i.expired_at) }),
   useMetrics: () => ({ data: undefined }),
   useFigures: () => data.figures,
   useHistory: () => ({ data: undefined }),
@@ -58,7 +63,7 @@ vi.mock("@/components/Shell", () => ({
   useCan: () => (permission: string) => data.can || permission === "instances.view",
   useMe: () => ({ first_name: "Sara", display_name: "Sara Haddad" }),
 }));
-vi.mock("@/components/Session", () => ({ useCan: () => () => data.can }));
+vi.mock("@/components/Session", () => ({ useCan: () => () => data.can, useMe: () => null }));
 vi.mock("@/components/CapacityQueue", () => ({ CapacityQueue: () => null }));
 vi.mock("@/components/ExpiringSoon", () => ({ ExpiringSoon: () => null }));
 vi.mock("@/components/RecentActivity", () => ({ RecentActivity: () => null }));
@@ -107,9 +112,11 @@ const instance = (name: string, extra: Partial<Instance> = {}): Instance =>
 
 const render = (path = "/") =>
   renderToStaticMarkup(
-    <MemoryRouter initialEntries={[path]}>
-      <DashboardPage />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <DashboardPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 
 describe("the Overview page", () => {

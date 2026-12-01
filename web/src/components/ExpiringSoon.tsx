@@ -110,7 +110,7 @@ export function useExtendChoices(): number[] {
   );
 }
 
-function Row({ instance, at, choices }: { instance: Instance; at: number; choices: number[] }) {
+export function ExpiryRow({ instance, at, choices }: { instance: Instance; at: number; choices: number[] }) {
   const t = useT(words);
   const roleCan = useCan();
   const { data: allowed } = useInstancePermissions(
@@ -174,7 +174,7 @@ export function ExpiringSoon({ instances }: { instances: Instance[] | undefined 
       </div>
       <ul className="expiry-list">
         {list.map(({ instance, at }) => (
-          <Row key={instance.name} instance={instance} at={at} choices={choices} />
+          <ExpiryRow key={instance.name} instance={instance} at={at} choices={choices} />
         ))}
       </ul>
     </section>

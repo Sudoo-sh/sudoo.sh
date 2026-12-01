@@ -51,8 +51,9 @@
 // ---------------------------------------------------------------- cards
 .pl-grid {
   display: grid;
-  gap: var(--s4);
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--s5);
+  // bigger cards: room for the facts grid, the tags, the people and the actions; one column on a phone
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
 }
 .pl-card {
   position: relative;
@@ -442,19 +443,18 @@
 }
 // the banner strip on a card runs to the card's edges; the icon overlaps its lower edge
 .pl-card > .pl-banner {
-  height: 64px;
+  height: 88px;
   margin: calc(-1 * var(--s4)) calc(-1 * var(--s5)) 0;
   overflow: hidden;
   border-start-start-radius: inherit;
   border-start-end-radius: inherit;
   background: var(--hairline);
 }
-.pl-card > .pl-head .pa-icon {
-  margin-top: -28px;
-}
-.pl-card > .pl-head .pl-name,
-.pl-card > .pl-head .pl-state {
-  align-self: flex-end;
+.pl-card > .pl-head {
+  align-items: flex-end;
+  .pa-icon {
+    margin-top: -36px;
+  }
 }
 
 // the banner across the top of a project's page, its icon overlapping the lower edge (like the Products page)
@@ -479,6 +479,7 @@
 }
 .pictures-row {
   .pictures-banner {
+    display: block;
     width: 192px;
     height: 48px;
     overflow: hidden;
@@ -597,4 +598,389 @@
   height: 18px;
   border-radius: 5px;
   font-size: 9px;
+}
+
+// ---------------------------------------------------------------- the card's parts (round 2)
+.pl-card {
+  gap: var(--s3);
+  padding: var(--s4) var(--s5) var(--s3);
+  &[data-pinned] {
+    border-color: color-mix(in oklab, var(--caution) 35%, var(--hairline));
+  }
+}
+.pl-title {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.pl-title-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  .pl-name {
+    font-size: var(--text-16, 1rem);
+  }
+}
+.pl-title-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px var(--s3);
+  min-width: 0;
+}
+.pl-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s2) var(--s3);
+  margin: 0;
+  > div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .pl-fact-wide {
+    grid-column: 1 / -1;
+  }
+  dt {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+  dd {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--text-13);
+    color: var(--text-2);
+  }
+  @media (max-width: 380px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.pl-foot {
+  justify-content: space-between;
+  margin-top: auto;
+}
+.pl-pin,
+.pl-health-dot {
+  position: relative;
+  z-index: 1; // above the link that covers the card
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.pl-pin {
+  width: 28px;
+  height: 28px;
+  margin-inline-start: auto;
+  border-radius: 8px;
+  transition:
+    color var(--quick) var(--ease),
+    transform var(--press) var(--ease);
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+  @include hover {
+    color: var(--text);
+    background: var(--raised);
+  }
+  &:active {
+    transform: scale(0.97);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--brand-ring);
+    outline-offset: 1px;
+  }
+  &[aria-pressed="true"] {
+    color: var(--caution);
+    svg {
+      fill: currentColor;
+    }
+  }
+}
+.pl-health {
+  --c: var(--idle);
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  &[data-level="green"] {
+    --c: var(--positive);
+  }
+  &[data-level="amber"] {
+    --c: var(--caution);
+  }
+  &[data-level="red"] {
+    --c: var(--negative);
+  }
+}
+.pl-health-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  &::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--c);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--c) 22%, transparent);
+  }
+  [data-level="none"] > &::before {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--idle);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--brand-ring);
+  }
+}
+// a tooltip shown while its owner is hovered or focused (the text is also its aria-describedby)
+.pl-tip {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-start: -6px;
+  width: max-content;
+  max-width: min(280px, 80vw);
+  padding: var(--s2) var(--s3);
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg, #fff);
+  font-size: var(--text-12);
+  font-weight: 400;
+  line-height: 1.45;
+  white-space: normal;
+  box-shadow: var(--shadow-float);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--quick) var(--ease);
+  strong {
+    font-weight: 600;
+  }
+}
+.pl-health:hover > .pl-tip,
+.pl-health:focus-within > .pl-tip,
+.picture-hint:hover > .pl-tip,
+.picture-hint:focus-visible > .pl-tip {
+  opacity: 1;
+  visibility: visible;
+}
+.pl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pl-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--brand) 10%, var(--raised));
+  color: var(--text-2);
+  font-size: var(--text-12);
+  line-height: 22px;
+  button {
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    margin-inline-end: -4px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--brand-ring);
+    }
+  }
+}
+.pl-people {
+  display: inline-flex;
+  align-items: center;
+  padding-inline-start: 6px;
+}
+.pl-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-inline-start: -6px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--brand) 22%, var(--surface));
+  box-shadow: 0 0 0 2px var(--surface);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+  &.pl-more {
+    background: var(--raised);
+    color: var(--text-2);
+  }
+}
+.pl-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+  @media (max-width: 480px) {
+    .pl-action-word {
+      display: none;
+    }
+  }
+}
+.pl-count {
+  align-items: center;
+}
+.pl-trash-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+.pl-empty .empty {
+  padding-block: var(--s10);
+}
+.pl-empty-actions {
+  justify-content: center;
+}
+.pl-tr .pl-title-line .pl-pin {
+  margin-inline-start: 0;
+}
+
+// ---------------------------------------------------------------- the picture window (round 2)
+.picture-hint {
+  position: relative;
+  display: inline-flex;
+  border-radius: 10px;
+  &:focus-visible {
+    outline: 2px solid var(--brand-ring);
+    outline-offset: 2px;
+  }
+}
+.picture-modal {
+  .picture-drop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s2) var(--s3);
+    padding: var(--s4);
+    border: 1.5px dashed var(--hairline-strong);
+    border-radius: 12px;
+    text-align: center;
+    color: var(--text-2);
+    transition:
+      border-color var(--quick) var(--ease),
+      background-color var(--quick) var(--ease);
+    > svg {
+      width: 20px;
+      height: 20px;
+    }
+    &[data-over] {
+      border-color: var(--brand);
+      background: color-mix(in oklab, var(--brand) 8%, transparent);
+    }
+  }
+  .picture-work {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: var(--s4);
+    align-items: start;
+    @media (max-width: 640px) {
+      grid-template-columns: 1fr;
+    }
+  }
+  .picture-preview[data-movable] {
+    cursor: grab;
+    touch-action: none;
+    &:active {
+      cursor: grabbing;
+    }
+    &:focus-visible {
+      outline: 3px solid var(--ring, var(--brand-ring));
+      outline-offset: 2px;
+    }
+  }
+  .picture-card {
+    margin: 0;
+    display: grid;
+    gap: var(--s2);
+  }
+  .picture-card-body {
+    overflow: hidden;
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .picture-card-banner {
+    aspect-ratio: 4;
+    background: var(--hairline);
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  }
+  .picture-card-head {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--s2);
+    padding: 0 var(--s3) var(--s3);
+    font-weight: 600;
+    font-size: var(--text-13);
+  }
+  .picture-card-icon {
+    display: inline-grid;
+    flex: none;
+    width: 48px;
+    height: 48px;
+    margin-top: -20px;
+    overflow: hidden;
+    border-radius: 12px;
+    box-shadow: 0 0 0 2px var(--surface);
+    canvas,
+    img,
+    .pa-icon {
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      object-fit: cover;
+    }
+  }
+}
+.demo-tabs {
+  margin-bottom: var(--s2);
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+  }
 }

@@ -115,6 +115,14 @@ const routes: RouteObject[] = [
             ),
           },
           {
+            path: "/recently-deleted",
+            lazy: page(
+              () => import("./pages/RecentlyDeleted"),
+              (m) => m.RecentlyDeletedPage,
+              "instances.view",
+            ),
+          },
+          {
             path: "/products",
             lazy: page(
               () => import("./pages/Products"),

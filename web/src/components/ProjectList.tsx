@@ -1,19 +1,52 @@
 // How projects are listed (the Projects page, and the Overview's projects): cards made for scanning, or one row per
-// project in a list. Each shows the same few facts, one per line: the name with its production's state (the only
-// colour), the production address, the last deploy (commit, hash, when, who), then the repository (or, for a
-// Workspace project of the store, the customer company), branches, instances and the Odoo version. Search matches
-// the name, repository, branches, addresses, company and version (lib/search.ts), and highlights what matched.
+// project in a list. A card has the banner and icon, the name with the person's star (PROJECT_PINS) and the health dot
+// (PROJECT_HEALTH_DOT), the production's state, then its facts in a grid: production address, last deploy, branches,
+// running instances and the Odoo version; the tags (PROJECT_TAGS_MAX), the people with access (PROJECT_CARD_PEOPLE)
+// and the quick actions (PROJECT_QUICK_ACTIONS), each only for those whose role allows it. Search matches the name,
+// repository, branches, addresses, company, version and tags (lib/search.ts), and highlights what matched.
 
-import { GitBranch, GitCommitHorizontal } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
-import { Link } from "react-router";
-import type { Instance, InstanceStatus, Project } from "@/api/types";
-import { Skeleton } from "@/components/app/basics";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  ExternalLink,
+  GitBranch,
+  GitCommitHorizontal,
+  Rocket,
+  ScrollText,
+  Settings2,
+  Star,
+  Tags as TagsIcon,
+} from "lucide-react";
+import { useId, useMemo, useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router";
+import { api, errorText } from "@/api/client";
+import { keys } from "@/api/queries";
+import type { Instance, InstanceStatus, Project, ProjectListSettings } from "@/api/types";
+import { Button, Skeleton } from "@/components/app/basics";
+import { Modal, useToast } from "@/components/app/overlay";
 import { ProjectBanner, ProjectIcon } from "@/components/ProjectArt";
+import { useCan, useMe } from "@/components/Session";
 import { useT } from "@/i18n";
+import cardWords from "@/i18n/project-cards";
 import words from "@/i18n/projects";
 import { ago, fullDateTime } from "@/lib/format";
+import { initials } from "@/lib/initials";
+import { healthOf } from "@/lib/project-health";
 import { matches, matchRanges } from "@/lib/search";
+
+const ALL_ON: ProjectListSettings = {
+  pins: true,
+  tags: true,
+  tags_max: 8,
+  people: 4,
+  health: true,
+  quick_actions: true,
+};
+
+/** What the project lists show on this panel (the session says; an older panel: everything). */
+export function useListSettings(): ProjectListSettings {
+  const me = useMe() as ReturnType<typeof useMe> | null;
+  return me?.project_list ?? ALL_ON;
+}
 
 export type ProductionState = "live" | "updating" | "failed" | "paused" | "off" | "none";
 export type ProjectSort = "recent" | "name" | "attention";
@@ -59,6 +92,10 @@ export interface ProjectRow {
   deployedAt: string | null;
   /** its production ended its lifetime (stopped, waiting for deletion) */
   expired: boolean;
+  /** its instances the caller sees, production first */
+  members: Instance[];
+  /** the caller pinned it (PROJECT_PINS) */
+  pinned: boolean;
 }
 
 const RANK: Record<Stage3, number> = { production: 0, staging: 1, development: 2 };
@@ -96,6 +133,8 @@ export function useProjectRows(projects: Project[] | undefined, instances: Map<s
           workspace: project.workspace ? (project.workspace.customer ?? project.workspace.product ?? "") : null,
           deployedAt: project.last_deploy?.at ?? null,
           expired: !!instance?.expired_at,
+          members,
+          pinned: !!project.pinned,
         };
       }),
     [projects, instances],
@@ -110,6 +149,7 @@ export const searchFields = (row: ProjectRow): string[] => [
   ...row.addresses.map((a) => a.replace(/^https?:\/\//, "")),
   row.workspace ?? "",
   row.project.odoo.version,
+  ...(row.project.tags ?? []),
 ];
 
 export const searchRows = (rows: ProjectRow[], query: string) =>
@@ -120,15 +160,19 @@ const ATTENTION: Record<ProductionState, number> = { failed: 0, paused: 2, off: 
 const attentionOf = (row: ProjectRow) =>
   row.expired ? 1 : ATTENTION[row.state] - (row.project.attention.length ? 0.5 : 0);
 
-export function sortRows(rows: ProjectRow[], sort: ProjectSort): ProjectRow[] {
+/** Sorted by `sort`; with `pinsFirst`, the pinned projects come first (each group sorted the same way). */
+export function sortRows(rows: ProjectRow[], sort: ProjectSort, pinsFirst = false): ProjectRow[] {
   const byName = (a: ProjectRow, b: ProjectRow) => a.project.name.localeCompare(b.project.name);
   const recent = (a: ProjectRow, b: ProjectRow) => (b.deployedAt ?? "").localeCompare(a.deployedAt ?? "");
-  return [...rows].sort((a, b) =>
-    sort === "name"
-      ? byName(a, b)
-      : sort === "attention"
-        ? attentionOf(a) - attentionOf(b) || recent(a, b) || byName(a, b)
-        : recent(a, b) || byName(a, b),
+  const pins = (a: ProjectRow, b: ProjectRow) => (pinsFirst ? Number(b.pinned) - Number(a.pinned) : 0);
+  return [...rows].sort(
+    (a, b) =>
+      pins(a, b) ||
+      (sort === "name"
+        ? byName(a, b)
+        : sort === "attention"
+          ? attentionOf(a) - attentionOf(b) || recent(a, b) || byName(a, b)
+          : recent(a, b) || byName(a, b)),
   );
 }
 
@@ -238,38 +282,288 @@ function Instances({ row }: { row: ProjectRow }) {
   );
 }
 
-/** A project as a card: the whole card opens the project; the address opens its production Odoo. */
-export function ProjectCard({ row, query = "", tour }: { row: ProjectRow; query?: string; tour?: string }) {
-  const t = useT(words).browse;
+/** The person's star on a project: pinned projects come first in their lists (PROJECT_PINS). */
+export function PinButton({ project }: { project: Project }) {
+  const t = useT(cardWords);
+  const toast = useToast();
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const on = !!project.pinned;
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      if (on) await api.del(`/projects/${project.id}/pin`);
+      else await api.put(`/projects/${project.id}/pin`, {});
+      await client.invalidateQueries({ queryKey: keys.projects });
+    } catch (error) {
+      toast("error", t.pinFailed, errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      className="pl-pin"
+      aria-pressed={on}
+      aria-label={on ? t.unpin(project.name) : t.pin(project.name)}
+      title={on ? t.pinned : undefined}
+      disabled={busy}
+      onClick={() => void toggle()}
+    >
+      <Star aria-hidden />
+    </button>
+  );
+}
+
+/** Green, amber or red from the production instance's state and checks; the tooltip says why (PROJECT_HEALTH_DOT). */
+export function HealthDot({ row }: { row: ProjectRow }) {
+  const t = useT(cardWords).health;
+  const id = useId();
+  const { level, reasons } = healthOf(row.production, {
+    deployFailed: row.project.last_deploy?.status === "failed",
+    attention: row.project.attention.some((name) => name !== row.production?.name),
+  });
+  const text = reasons.map((reason) => t.reasons[reason]).join(" ");
+  return (
+    <span className="pl-health" data-level={level}>
+      <button type="button" className="pl-health-dot" aria-label={t.label(t.levels[level])} aria-describedby={id} />
+      <span role="tooltip" id={id} className="pl-tip">
+        <strong>{t.label(t.levels[level])}</strong> {text}
+      </span>
+    </span>
+  );
+}
+
+/** Up to PROJECT_CARD_PEOPLE people with access, as initials, and "+N" for the others. */
+function People({ project }: { project: Project }) {
+  const t = useT(cardWords).people;
+  const people = project.people;
+  if (!people || !people.total) return <span />;
+  const more = people.total - people.shown.length;
+  return (
+    <span
+      className="pl-people"
+      role="img"
+      aria-label={t.label(people.total)}
+      title={people.shown.map((p) => p.display_name).join(", ")}
+    >
+      {people.shown.map((p) => {
+        const [first, ...rest] = p.display_name.split(/\s+/);
+        return (
+          <span key={p.name} className="pl-avatar" aria-hidden>
+            {initials(first, rest.at(-1)).toLocaleUpperCase()}
+          </span>
+        );
+      })}
+      {more > 0 && (
+        <span className="pl-avatar pl-more" aria-hidden title={t.more(more)}>
+          +{more}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function Tags({ project, query }: { project: Project; query: string }) {
+  const t = useT(cardWords).tags;
+  if (!project.tags?.length) return null;
+  return (
+    <ul className="pl-tags" aria-label={t.label}>
+      {project.tags.map((tag) => (
+        <li key={tag} className="pl-tag">
+          <bdi>
+            <Highlight text={tag} query={query} />
+          </bdi>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Open Odoo, deploy, logs and settings: each only when the role allows it (the server checks again). */
+function CardActions({ row, onTags }: { row: ProjectRow; onTags?: () => void }) {
+  const t = useT(cardWords);
+  const a = t.actions;
+  const can = useCan();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { project, production } = row;
+  const canDeploy = !!production && !!project.repository && production.source !== "plain" && can("instances.update");
+  const deploy = async () => {
+    if (!production) return;
+    setBusy(true);
+    try {
+      const job = await api.post<{ id?: string }>(`/instances/${production.name}/actions/update`, {});
+      toast("success", a.deployStarted, a.deployStartedText);
+      await client.invalidateQueries({ queryKey: keys.instances });
+      setConfirm(false);
+      if (job && typeof job === "object" && "id" in job && job.id)
+        navigate(`/i/${production.name}/activity?job=${encodeURIComponent(job.id)}`);
+    } catch (error) {
+      toast("error", a.deployFailed, errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const items: ReactNode[] = [];
+  if (row.address)
+    items.push(
+      <Button key="open" asChild size="sm" variant="ghost">
+        <a href={row.address} target="_blank" rel="noreferrer" aria-label={a.openLabel(project.name)}>
+          <ExternalLink aria-hidden /> <span className="pl-action-word">{a.open}</span>
+        </a>
+      </Button>,
+    );
+  if (canDeploy)
+    items.push(
+      <Button
+        key="deploy"
+        size="sm"
+        variant="ghost"
+        icon={<Rocket aria-hidden />}
+        aria-label={a.deployLabel(project.name)}
+        onClick={() => setConfirm(true)}
+      >
+        <span className="pl-action-word">{a.deploy}</span>
+      </Button>,
+    );
+  if (production && can("instances.logs"))
+    items.push(
+      <Button key="logs" asChild size="sm" variant="ghost">
+        <Link to={`/i/${production.name}/logs`} aria-label={a.logsLabel(project.name)}>
+          <ScrollText aria-hidden /> <span className="pl-action-word">{a.logs}</span>
+        </Link>
+      </Button>,
+    );
+  if (can("projects.manage"))
+    items.push(
+      <Button key="settings" asChild size="sm" variant="ghost">
+        <Link to={`/projects/${project.id}/settings`} viewTransition aria-label={a.settingsLabel(project.name)}>
+          <Settings2 aria-hidden /> <span className="pl-action-word">{a.settings}</span>
+        </Link>
+      </Button>,
+    );
+  if (onTags)
+    items.push(
+      <Button
+        key="tags"
+        size="sm"
+        variant="ghost"
+        icon={<TagsIcon aria-hidden />}
+        aria-label={t.tags.editLabel(project.name)}
+        title={t.tags.edit}
+        onClick={onTags}
+      />,
+    );
+  if (!items.length) return null;
+  return (
+    <div className="pl-actions" role="group" aria-label={a.label(project.name)}>
+      {items}
+      {confirm && production && (
+        <Modal
+          title={a.deployTitle(project.name)}
+          description={a.deployText(production.git.branch ?? project.production_branches[0] ?? "")}
+          onClose={() => setConfirm(false)}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setConfirm(false)} disabled={busy}>
+                {a.cancel}
+              </Button>
+              <Button variant="primary" loading={busy} onClick={() => void deploy()}>
+                {a.deployConfirm}
+              </Button>
+            </>
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+/** A project as a card: the whole card opens the project; the star, the address and the actions stay above it. */
+export function ProjectCard({
+  row,
+  query = "",
+  tour,
+  onTags,
+}: {
+  row: ProjectRow;
+  query?: string;
+  tour?: string;
+  /** an administrator edits its tags (the page opens the window) */
+  onTags?: (project: Project) => void;
+}) {
+  const b = useT(words).browse;
+  const t = useT(cardWords);
+  const shown = useListSettings();
   const { project } = row;
   return (
-    <article className="card pl-card" data-state={row.state} data-tour={tour}>
+    <article className="card pl-card" data-state={row.state} data-pinned={row.pinned || undefined} data-tour={tour}>
       <div className="pl-banner" aria-hidden>
         <ProjectBanner project={project} />
       </div>
       <div className="pl-head">
-        <ProjectIcon project={project} size="md" />
-        <Link to={`/projects/${project.id}`} viewTransition className="pl-name truncate">
-          <bdi>
-            <Highlight text={project.name} query={query} />
-          </bdi>
-        </Link>
-        <StateBadge state={row.state} />
+        <ProjectIcon project={project} size="lg" />
+        <div className="pl-title">
+          <div className="pl-title-line">
+            {shown.health && <HealthDot row={row} />}
+            <Link to={`/projects/${project.id}`} viewTransition className="pl-name truncate">
+              <bdi>
+                <Highlight text={project.name} query={query} />
+              </bdi>
+            </Link>
+            {shown.pins && <PinButton project={project} />}
+          </div>
+          <div className="pl-title-sub">
+            <StateBadge state={row.state} />
+            <Source row={row} query={query} />
+          </div>
+        </div>
       </div>
-      <div className="pl-line">
-        <Address row={row} query={query} />
-      </div>
-      <div className="pl-line pl-commit">
-        <GitCommitHorizontal aria-hidden className="pl-icon" />
-        <Deploy row={row} />
-      </div>
+      <dl className="pl-facts">
+        <div className="pl-fact-wide">
+          <dt>{t.facts.production}</dt>
+          <dd>
+            <Address row={row} query={query} />
+          </dd>
+        </div>
+        <div className="pl-fact-wide">
+          <dt>{t.facts.deploy}</dt>
+          <dd className="pl-commit">
+            <GitCommitHorizontal aria-hidden className="pl-icon" />
+            <Deploy row={row} />
+          </dd>
+        </div>
+        <div>
+          <dt>{t.facts.branches}</dt>
+          <dd>{b.branches(project.branches.total)}</dd>
+        </div>
+        <div>
+          <dt>{t.facts.running}</dt>
+          <dd>{t.runningOf(row.running, row.members.length)}</dd>
+        </div>
+        <div>
+          <dt>{t.facts.version}</dt>
+          <dd>
+            <span className="pl-version" dir="ltr">
+              <Highlight
+                text={`${project.odoo.version}${project.odoo.edition === "enterprise" ? " EE" : ""}`}
+                query={query}
+              />
+            </span>
+          </dd>
+        </div>
+      </dl>
+      {shown.tags && <Tags project={project} query={query} />}
       <div className="pl-foot">
-        <Source row={row} query={query} />
-        <span className="pl-fact">{t.branches(project.branches.total)}</span>
-        <Instances row={row} />
-        <span className="pl-version" dir="ltr">
-          <Highlight text={project.odoo.version} query={query} />
-        </span>
+        <People project={project} />
+        {shown.quick_actions && (
+          <CardActions row={row} onTags={onTags && shown.tags ? () => onTags(project) : undefined} />
+        )}
       </div>
     </article>
   );
@@ -280,12 +574,13 @@ export function ProjectCardSkeleton() {
     <div className="card pl-card" aria-hidden>
       <div className="pl-banner" />
       <div className="pl-head">
+        <Skeleton height={64} width={64} />
         <Skeleton height={18} width="55%" />
-        <Skeleton height={18} width={56} />
       </div>
       <Skeleton height={14} width="70%" />
       <Skeleton height={14} width="85%" />
       <Skeleton height={14} width="60%" />
+      <Skeleton height={28} width="100%" />
     </div>
   );
 }
@@ -304,6 +599,7 @@ export function ProjectTable({
 }) {
   const t = useT(words).browse;
   const c = t.columns;
+  const shown = useListSettings();
   const header = (label: string, by?: ProjectSort) =>
     by ? (
       <div role="columnheader" aria-sort={sort === by ? (by === "name" ? "ascending" : "descending") : "none"}>
@@ -329,11 +625,15 @@ export function ProjectTable({
           <div role="cell" className="pl-cell-name">
             <ProjectIcon project={row.project} size="sm" />
             <div className="pl-cell-text">
-              <Link to={`/projects/${row.project.id}`} viewTransition className="pl-name truncate">
-                <bdi>
-                  <Highlight text={row.project.name} query={query} />
-                </bdi>
-              </Link>
+              <span className="pl-title-line">
+                {shown.health && <HealthDot row={row} />}
+                <Link to={`/projects/${row.project.id}`} viewTransition className="pl-name truncate">
+                  <bdi>
+                    <Highlight text={row.project.name} query={query} />
+                  </bdi>
+                </Link>
+                {shown.pins && <PinButton project={row.project} />}
+              </span>
               <Source row={row} query={query} />
             </div>
           </div>

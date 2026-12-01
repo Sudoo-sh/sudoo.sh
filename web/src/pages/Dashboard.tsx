@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { useFigures, useHistory, useInstances, useMetrics, useProjects, useSettings } from "@/api/queries";
+import { useFigures, useHistory, useLiveInstances, useMetrics, useProjects, useSettings } from "@/api/queries";
 import { useDemoRequests, useOrders, useSales } from "@/api/sales";
 import type { Columns, Instance, InstanceStatus, Project } from "@/api/types";
 import { Bars } from "@/components/charts/Bars";
@@ -38,7 +38,7 @@ import { expiringSoon } from "@/lib/expiry";
 import { bytes, duration, ms, number, percent } from "@/lib/format";
 import { useRemembered } from "@/lib/remembered";
 import { OVERVIEW_TOUR } from "@/lib/tour";
-import { ProjectCard, ProjectCardSkeleton, sortRows, useProjectRows } from "@/components/ProjectList";
+import { ProjectCard, ProjectCardSkeleton, sortRows, useListSettings, useProjectRows } from "@/components/ProjectList";
 import { Input } from "@/components/ui/input";
 import projectWords from "@/i18n/projects";
 
@@ -267,7 +267,7 @@ function Overview() {
   const searchWords = useT(projectWords).browse;
   // the figures arrive several times a minute: drawn at low priority, so a click never waits for them
   const projectsQuery = useProjects();
-  const { data: liveInstances } = useInstances();
+  const { data: liveInstances } = useLiveInstances();
   const instances = useDeferredValue(liveInstances);
   const metrics = useDeferredValue(useMetrics().data);
   const figures = useFigures();
@@ -279,6 +279,7 @@ function Overview() {
   const byName = useMemo(() => new Map((instances ?? []).map((i) => [i.name, i])), [instances]);
   const projects = projectsQuery.data?.projects;
   const rows = useProjectRows(projects, byName);
+  const listSettings = useListSettings();
   const navigate = useNavigate();
   const counts = useMemo(() => {
     const count = (statuses: InstanceStatus[]) => instances?.filter((i) => statuses.includes(i.status)).length ?? 0;
@@ -391,7 +392,7 @@ function Overview() {
           </div>
         ) : projects.length ? (
           <div className="pl-grid stagger">
-            {sortRows(rows, "recent")
+            {sortRows(rows, "recent", listSettings.pins)
               .slice(0, SHOWN_PROJECTS)
               .map((row) => (
                 <ProjectCard key={row.project.id} row={row} />

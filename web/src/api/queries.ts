@@ -153,6 +153,16 @@ export async function allInstances(): Promise<Instance[]> {
 
 export const useInstances = () => useQuery({ queryKey: keys.instances, queryFn: allInstances });
 
+/** Whether an instance is in the trash: stopped at the end of its lifetime and waiting for deletion (it comes back by
+ *  extending it). The main pages leave these out; the Recently deleted page lists them. */
+export const isTrashed = (instance: Pick<Instance, "expired_at">) => !!instance.expired_at;
+
+const withoutTrash = (list: Instance[]) => list.filter((instance) => !isTrashed(instance));
+
+/** The instances the main pages show (Overview, Projects, a project's branches): every one not in the trash. */
+export const useLiveInstances = () =>
+  useQuery({ queryKey: keys.instances, queryFn: allInstances, select: withoutTrash });
+
 /** The instances deleted lately (kept for the DELETED_HISTORY_DAYS setting) */
 export const useDeletedInstances = (enabled = true) =>
   useQuery({

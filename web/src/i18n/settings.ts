@@ -556,6 +556,12 @@ const en = {
     panel_text_selection: "Selecting and copying page text",
     overview_recent_activity: "Recent activity on the Overview",
     show_resource_figures: "Resource figures for administrators",
+    project_pins: "Pinning projects",
+    project_pins_max: "Pins per person",
+    project_tags_max: "Tags per project",
+    project_card_people: "People on a project card",
+    project_health_dot: "Health dot on projects",
+    project_quick_actions: "Quick actions on project cards",
     marketplace: "Use the marketplace",
     mailer: "Mailer",
     second_factors: "Second factors offered",
@@ -822,6 +828,17 @@ const en = {
       "On: people can select and copy any text of the web app. Off: page text cannot be selected, except code, addresses, tokens, form fields, logs and tables of identifiers.",
     overview_recent_activity:
       "On: the Overview lists the last audit events, for those who may read the audit log. Off: it shows none, and the panel does not send them for it. The Audit log page is not affected.",
+    project_pins:
+      "On: each person pins projects with a star, and pinned projects come first in their lists. Off: no stars; the pins are kept for later.",
+    project_pins_max: "Projects one person may pin at most.",
+    project_tags_max:
+      "Tags an administrator may give one project, to group the list and filter it. 0: no tags (those given are kept).",
+    project_card_people:
+      "People with access shown on a project card, with +N for the others. Administrators are not counted. 0: none, and the panel does not send them.",
+    project_health_dot:
+      "A green, amber or red dot on each project, from its production instance's state and checks, with the reasons in its tooltip.",
+    project_quick_actions:
+      "Open Odoo, deploy, logs and settings on each project card, each only for those whose role allows it. Off: the card only opens the project.",
     show_resource_figures:
       "Show administrators the resource figures (processor, memory, requests, disk, response time and the server charts) on project, branch and instance cards, the Overview and an instance page. Only administrators see them; off: nobody does, administrators included, and the API and live stream leave them out too.",
     rate_limiter: 'Where request counts are kept: "memory".',
@@ -1948,6 +1965,12 @@ const ar: typeof en = {
     panel_text_selection: "تحديد نص الصفحات ونسخه",
     overview_recent_activity: "النشاط الأخير في النظرة العامة",
     show_resource_figures: "أرقام استهلاك الموارد للمسؤولين",
+    project_pins: "تثبيت المشاريع",
+    project_pins_max: "عدد التثبيتات لكل شخص",
+    project_tags_max: "عدد الوسوم لكل مشروع",
+    project_card_people: "الأشخاص على بطاقة المشروع",
+    project_health_dot: "نقطة الحالة الصحية للمشاريع",
+    project_quick_actions: "الإجراءات السريعة على بطاقات المشاريع",
     marketplace: "استخدام متجر الإضافات",
     mailer: "مرسل البريد",
     second_factors: "عوامل التحقق الثانية المعروضة",
@@ -2206,6 +2229,17 @@ const ar: typeof en = {
       "عند التشغيل: يمكن تحديد أي نص في اللوحة ونسخه. عند الإيقاف: لا يمكن تحديد نص الصفحات، إلا الشيفرة والعناوين والرموز وحقول النماذج والسجلات وجداول المعرّفات.",
     overview_recent_activity:
       "عند التشغيل: تعرض النظرة العامة آخر أحداث سجل التدقيق لمن يحق له قراءته. عند الإيقاف: لا تعرض شيئًا ولا ترسل اللوحة لها أي بيانات. صفحة سجل التدقيق لا تتأثر.",
+    project_pins:
+      "عند التشغيل: يثبّت كل شخص المشاريع بنجمة، وتظهر المثبّتة أولًا في قوائمه. عند الإيقاف: لا نجوم، وتبقى التثبيتات محفوظة لوقت لاحق.",
+    project_pins_max: "أقصى عدد من المشاريع يثبّته الشخص الواحد.",
+    project_tags_max:
+      "عدد الوسوم التي يعطيها المسؤول لمشروع واحد، لتجميع القائمة وتصفيتها. 0: بلا وسوم (وتبقى المعطاة محفوظة).",
+    project_card_people:
+      "عدد من لديهم وصول ممن يظهرون على بطاقة المشروع، مع +N للباقين. لا يُحسب المسؤولون. 0: لا أحد، ولا ترسلهم اللوحة.",
+    project_health_dot:
+      "نقطة خضراء أو كهرمانية أو حمراء على كل مشروع، من حالة بيئة الإنتاج وفحوصها، مع الأسباب في تلميحها.",
+    project_quick_actions:
+      "فتح Odoo والنشر والسجلات والإعدادات على كل بطاقة مشروع، كلٌّ لمن يسمح له دوره فقط. عند الإيقاف: البطاقة تفتح المشروع فقط.",
     show_resource_figures:
       "إظهار أرقام استهلاك الموارد للمسؤولين (المعالج والذاكرة والطلبات والقرص وزمن الاستجابة ومخططات الخادم) في بطاقات المشاريع والفروع والنسخ وفي النظرة العامة وصفحة النسخة. يراها المسؤولون فقط. عند الإيقاف لا يراها أحد، ولا حتى المسؤولون، وتخلو منها واجهة البرمجة والبث المباشر أيضًا.",
     rate_limiter: 'مكان حفظ عدد الطلبات: "memory".',

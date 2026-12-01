@@ -460,7 +460,7 @@ export function NewInstancePage() {
                       )}
                     </div>
                   </Field>
-                  <Field label={t.branch}>
+                  <Field label={t.branch} hint={t.branchHint}>
                     {branches ? (
                       <SelectBox dir="ltr" value={branch} onValueChange={(value) => setBranch(value)}>
                         {branches.map((b) => (
@@ -545,7 +545,7 @@ export function NewInstancePage() {
               <h2>Odoo</h2>
             </div>
             <div className="card-body stack">
-              <Field label={t.version}>
+              <Field label={t.version} hint={t.versionHint}>
                 {versions ? (
                   <div className="segmented" style={{ alignSelf: "flex-start", flexWrap: "wrap" }}>
                     {versions.map((v) => (
@@ -737,15 +737,18 @@ export function NewInstancePage() {
                   checked={installModules}
                   onChange={setInstallModules}
                   label={useBackup ? t.installMissing : t.install}
+                  hint={useBackup ? t.installMissingHint : t.installHint}
                 />
               )}
-              {!useBackup && <Switch checked={demo} onChange={setDemo} label={t.demo} />}
-              {!plain && <Switch checked={autoUpdate} onChange={setAutoUpdate} label={t.autoUpdate} />}
+              {!useBackup && <Switch checked={demo} onChange={setDemo} label={t.demo} hint={t.demoHint} />}
+              {!plain && (
+                <Switch checked={autoUpdate} onChange={setAutoUpdate} label={t.autoUpdate} hint={t.autoUpdateHint} />
+              )}
               {production ? (
                 <p className="small muted">{t.productionNote}</p>
               ) : (
                 <>
-                  <Switch checked={autoPause} onChange={setAutoPause} label={t.autoPause} />
+                  <Switch checked={autoPause} onChange={setAutoPause} label={t.autoPause} hint={t.autoPauseHint} />
                   <Field label={t.lifetime} hint={t.lifetimeHint}>
                     <SelectBox value={lifetime ?? 30} onValueChange={(value) => setLifetime(Number(value))}>
                       {[...new Set([...LIFETIMES, lifetime ?? 30])]

@@ -53,6 +53,16 @@ const en = {
   autoUpdate: "Get new code automatically",
   productionNote: "A production instance is never paused or deleted automatically, and is backed up every day.",
   autoPause: "Pause when nobody uses it",
+  installHint:
+    "On: the modules in your repository are installed in the new database. Off: it starts with Odoo's base only.",
+  installMissingHint:
+    "On: the repository's modules that the backup does not have are installed after it is restored. Off: only what the backup holds is there.",
+  demoHint: "On: Odoo's sample records are loaded. Off: the database starts empty of samples.",
+  autoUpdateHint: "On: a push to the branch updates this instance by itself. Off: it changes only when you ask.",
+  autoPauseHint:
+    "On: it stops after a while without use and starts again when someone opens it. Off: it keeps running.",
+  branchHint: "The instance runs the latest commit of this branch.",
+  versionHint: "The Odoo version the new database is created with.",
   lifetime: "Lifetime",
   lifetimeHint: "Deleted after this, with a backup first.",
   days: (n: number) => `${n} days`,
@@ -128,6 +138,14 @@ const ar: typeof en = {
   autoUpdate: "اجلب الشيفرة الجديدة تلقائيًا",
   productionNote: "بيئة الإنتاج لا تتوقف مؤقتًا ولا تُحذف تلقائيًا أبدًا، وتُنسخ احتياطيًا كل يوم.",
   autoPause: "أوقفها مؤقتًا حين لا يستخدمها أحد",
+  installHint: "عند التشغيل: تُثبَّت وحدات مستودعك في قاعدة البيانات الجديدة. عند الإيقاف: تبدأ بأساس Odoo فقط.",
+  installMissingHint:
+    "عند التشغيل: تُثبَّت بعد الاستعادة وحدات المستودع التي ليست في النسخة الاحتياطية. عند الإيقاف: لا يوجد إلا ما تحويه النسخة.",
+  demoHint: "عند التشغيل: تُحمَّل سجلات Odoo التجريبية. عند الإيقاف: تبدأ قاعدة البيانات دون سجلات تجريبية.",
+  autoUpdateHint: "عند التشغيل: يحدّث كل دفع إلى الفرع هذه البيئة تلقائيًا. عند الإيقاف: لا تتغير إلا حين تطلب ذلك.",
+  autoPauseHint: "عند التشغيل: تتوقف بعد مدة دون استخدام وتعمل من جديد حين يفتحها أحد. عند الإيقاف: تبقى تعمل.",
+  branchHint: "تعمل البيئة بآخر إيداع في هذا الفرع.",
+  versionHint: "إصدار Odoo الذي تُنشأ به قاعدة البيانات الجديدة.",
   lifetime: "مدة البقاء",
   lifetimeHint: "تُحذف بعدها، بعد أخذ نسخة احتياطية أولًا.",
   days: (n) => (n <= 10 ? `${n} أيام` : `${n} يومًا`),

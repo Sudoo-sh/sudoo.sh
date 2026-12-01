@@ -152,6 +152,8 @@ const en = {
     stagingWithout: "Staging copies production's data, and this project has no production instance yet.",
     development: "A fresh database.",
     demo: "With Odoo's demo data",
+    demoHint: "On: Odoo's sample records are loaded. Off: the database has none.",
+    modulesHint: "On: the modules in the repository are installed in the new database. Off: only Odoo's base is.",
     modules: "Install the repository's modules",
     version: "Odoo version",
     versionHint: "The branch keeps this version: its next instances get it too.",
@@ -202,6 +204,19 @@ const en = {
     delete: "Back up and delete its instance",
     lifetimes: "Lifetimes",
     lifetimesText: "Days a new instance is kept, 0: kept until deleted. Production is always kept.",
+    hint_auto_development:
+      "On: a branch pushed to the repository gets a development instance by itself. Off: someone creates it by hand.",
+    hint_max_auto_development:
+      "How many development instances the project creates by itself at the same time; a new branch then waits for a free place.",
+    hint_staging_on_push:
+      "Rebuild replaces the staging data with a new copy of production on each push. The other choice keeps the data and only takes the new code.",
+    hint_branch_deleted: "What happens to the instance of a branch when that branch is deleted on GitHub.",
+    hint_upgrade_test_on_push:
+      "On: each push to the upgrade branch runs the upgrade test again. Off: it runs only when asked.",
+    hint_email_pusher:
+      "On: the person who pushed gets an e-mail when the deployment their push started fails. Off: no e-mail is sent.",
+    hint_development_lifetime_days: "After this many days a development instance is deleted, with a backup first.",
+    hint_staging_lifetime_days: "After this many days a staging instance is deleted, with a backup first.",
     development_lifetime_days: "Development, days",
     staging_lifetime_days: "Staging, days",
     ownValue: "Set for this project",
@@ -236,6 +251,10 @@ const en = {
     repositoryName: "Repository name",
     repositoryNameHint: "Letters, digits, '.', '-' and '_'",
     private: "Private repository",
+    privateHint: "On: only people you give access on GitHub can see it. Off: anyone on GitHub can see it.",
+    descriptionHint: "A short line shown on the repository's GitHub page. You can leave it empty.",
+    versionHint: "The Odoo version the project's new instances get.",
+    editionHint: "Enterprise adds Odoo's licensed apps. Community is the free edition.",
     description: "Description",
     projectName: "Project name",
     projectNameHint: "Suggested from the repository's name. You can change it.",
@@ -462,6 +481,8 @@ const ar: typeof en = {
     stagingWithout: "ينسخ التجهيز بيانات الإنتاج، وليس لهذا المشروع بيئة إنتاج بعد.",
     development: "قاعدة بيانات جديدة.",
     demo: "مع بيانات Odoo التجريبية",
+    demoHint: "عند التشغيل: تُحمَّل سجلات Odoo التجريبية. عند الإيقاف: لا سجلات تجريبية في قاعدة البيانات.",
+    modulesHint: "عند التشغيل: تُثبَّت وحدات المستودع في قاعدة البيانات الجديدة. عند الإيقاف: يُثبَّت أساس Odoo فقط.",
     modules: "تثبيت وحدات المستودع",
     version: "إصدار Odoo",
     versionHint: "يحتفظ الفرع بهذا الإصدار: تأخذه بيئاته التالية أيضًا.",
@@ -509,6 +530,18 @@ const ar: typeof en = {
     delete: "نسخ بيئته احتياطيًا وحذفها",
     lifetimes: "مدد البقاء",
     lifetimesText: "عدد الأيام التي تبقى فيها البيئة الجديدة، و0: تبقى حتى تُحذف. ويبقى الإنتاج دائمًا.",
+    hint_auto_development:
+      "عند التشغيل: يحصل الفرع المدفوع إلى المستودع على بيئة تطوير تلقائيًا. عند الإيقاف: ينشئها أحد يدويًا.",
+    hint_max_auto_development:
+      "عدد بيئات التطوير التي ينشئها المشروع تلقائيًا في الوقت نفسه، ثم ينتظر الفرع الجديد مكانًا شاغرًا.",
+    hint_staging_on_push:
+      "إعادة البناء تستبدل بيانات التجهيز بنسخة جديدة من الإنتاج عند كل دفع. والخيار الآخر يُبقي البيانات ويأخذ الشيفرة الجديدة فقط.",
+    hint_branch_deleted: "ما يحدث لبيئة الفرع حين يُحذف هذا الفرع في GitHub.",
+    hint_upgrade_test_on_push:
+      "عند التشغيل: يعيد كل دفع إلى فرع الترقية اختبار الترقية. عند الإيقاف: لا يعمل إلا عند الطلب.",
+    hint_email_pusher: "عند التشغيل: يصل بريد إلى من دفع الإيداع حين يفشل النشر الذي بدأه. عند الإيقاف: لا يُرسل بريد.",
+    hint_development_lifetime_days: "بعد هذا العدد من الأيام تُحذف بيئة التطوير، بعد أخذ نسخة احتياطية أولًا.",
+    hint_staging_lifetime_days: "بعد هذا العدد من الأيام تُحذف بيئة التجهيز، بعد أخذ نسخة احتياطية أولًا.",
     development_lifetime_days: "التطوير، بالأيام",
     staging_lifetime_days: "التجهيز، بالأيام",
     ownValue: "محدّد لهذا المشروع",
@@ -542,6 +575,10 @@ const ar: typeof en = {
     repositoryName: "اسم المستودع",
     repositoryNameHint: "حروف لاتينية وأرقام و'.' و'-' و'_'",
     private: "مستودع خاص",
+    privateHint: "عند التشغيل: لا يراه في GitHub إلا من تمنحه الوصول. عند الإيقاف: يراه كل من في GitHub.",
+    descriptionHint: "سطر قصير يظهر في صفحة المستودع في GitHub. يمكنك تركه فارغًا.",
+    versionHint: "إصدار Odoo الذي تحصل عليه بيئات المشروع الجديدة.",
+    editionHint: "تضيف Enterprise تطبيقات Odoo المرخّصة. أما Community فهي النسخة المجانية.",
     description: "الوصف",
     projectName: "اسم المشروع",
     projectNameHint: "مقترح من اسم المستودع. يمكنك تغييره.",

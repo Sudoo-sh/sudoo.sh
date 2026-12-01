@@ -202,6 +202,8 @@ const en = {
     followsPanel: (policy: string) => `Follows the panel: ${policy}`,
     followsStage: "Follows its stage's rule.",
     template: "Template offered first",
+    templateHint:
+      "The starter data that is shown first when an instance is created; people may pick another where the rule allows.",
     lockedTemplate: "Template",
     noTemplate: "None",
     allowed: "Allowed templates",
@@ -660,6 +662,7 @@ const ar: Dict = {
     followsPanel: (policy: string) => `تتبع اللوحة: ${policy}`,
     followsStage: "يتبع قاعدة مرحلته.",
     template: "القالب المقترح أولًا",
+    templateHint: "بيانات البداية التي تظهر أولًا عند إنشاء بيئة، ويمكن اختيار غيرها حيث تسمح القاعدة.",
     lockedTemplate: "القالب",
     noTemplate: "لا شيء",
     allowed: "القوالب المسموح بها",

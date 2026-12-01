@@ -90,7 +90,7 @@ function RuleEditor({
       {rule && <p className="xsmall faint">{t.policyHints[rule.policy]}</p>}
       {rule && (
         <div className="grid-2">
-          <Field label={rule.policy === "lock" ? t.lockedTemplate : t.template}>
+          <Field label={rule.policy === "lock" ? t.lockedTemplate : t.template} hint={t.templateHint}>
             <SelectBox
               value={rule.template ?? ""}
               disabled={!editable}

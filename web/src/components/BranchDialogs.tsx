@@ -266,9 +266,9 @@ export function CreateDialog({
         </Field>
         {starter.field}
         {branch.stage === "development" && !starter.decidesDemo && (
-          <Switch checked={demo} onChange={setDemo} label={d.demo} />
+          <Switch checked={demo} onChange={setDemo} label={d.demo} hint={d.demoHint} />
         )}
-        <Switch checked={modules} onChange={setModules} label={d.modules} />
+        <Switch checked={modules} onChange={setModules} label={d.modules} hint={d.modulesHint} />
         <Field label={m.title}>
           <ModulePicker
             choice={apps}

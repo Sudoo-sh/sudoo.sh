@@ -79,7 +79,7 @@ export function StagingRefresh({ project }: { project: ProjectDetail }) {
       </div>
       <div className="card-body stack">
         <p className="small muted">{t.text}</p>
-        <Field label={t.frequency}>
+        <Field label={t.frequency} hint={t.frequencyHint}>
           <Segmented<RefreshFrequency>
             value={draft.frequency}
             onChange={(frequency) => editable && set({ frequency })}
@@ -98,7 +98,7 @@ export function StagingRefresh({ project }: { project: ProjectDetail }) {
               />
             </Field>
             {draft.frequency === "weekly" && (
-              <Field label={t.weekday}>
+              <Field label={t.weekday} hint={t.weekdayHint}>
                 <SelectBox
                   value={String(draft.weekday)}
                   disabled={!editable}
@@ -116,6 +116,7 @@ export function StagingRefresh({ project }: { project: ProjectDetail }) {
         )}
         <fieldset className="sr-branches">
           <legend className="small">{t.branches}</legend>
+          <p className="xsmall muted">{t.branchesHint}</p>
           {meta.branches.length ? (
             <>
               <label className="sr-branch">

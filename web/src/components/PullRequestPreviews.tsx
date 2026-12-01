@@ -66,6 +66,7 @@ export function PullRequestPreviews({ project }: { project: ProjectDetail }) {
           disabled={!editable}
           onChange={(v) => set({ pr_previews: v })}
           label={t.enabled}
+          hint={t.enabledHint}
         />
         {options.pr_previews && (
           <>
@@ -90,6 +91,7 @@ export function PullRequestPreviews({ project }: { project: ProjectDetail }) {
               disabled={!editable}
               onChange={(v) => set({ pr_previews_forks: v })}
               label={t.forks}
+              hint={t.forksHint}
             />
             {options.pr_previews_forks && <Callout tone="danger">{t.forksWarning}</Callout>}
           </>

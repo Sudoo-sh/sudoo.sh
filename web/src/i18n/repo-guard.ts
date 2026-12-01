@@ -41,11 +41,18 @@ const en = {
   checksText:
     "The panel opens a pull request that adds a GitHub Actions workflow, a pre-commit configuration and docs/CHECKS.md. Nothing changes until someone merges it. Turning a check off opens a pull request that updates or removes the files.",
   checksOn: "Run CI checks on this repository",
+  checksOnHint:
+    "On: the panel opens a pull request that adds the checks, and nothing changes until it is merged. Off: it opens one that removes them.",
   lint: "Lint Python code",
+  lintHint: "On: Python files are checked for style and common mistakes. Off: they are not.",
   linter: "Linter",
   pylintOdoo: "pylint-odoo (the Odoo community's rules)",
+  pylintOdooHint: "On: the code is also checked against the Odoo community's rules. Off: those rules are skipped.",
   manifest: "Manifests: required keys, licence, version of the branch's Odoo series",
   xmlCsv: "XML and CSV files are valid",
+  xmlCsvHint: "On: XML and CSV files that cannot be read fail the check. Off: they are not looked at.",
+  manifestHint:
+    "On: a module manifest with a missing key, licence or wrong version fails the check. Off: manifests are not checked.",
   tests: "Run the modules' tests in Odoo's official image",
   testsHint: "Slower: each run installs the modules in a new database.",
   strictness: "Strictness",
@@ -93,9 +100,15 @@ const en = {
   production: "Production",
   staging: "Staging",
   stagingOn: "Protect the staging branches too",
+  stagingOnHint: "On: the staging branches get rules like production's. Off: they stay without rules.",
   approvals: "Approvals required",
   requireChecks: (name: string) => `The check ${name} must pass`,
   linearHistory: "Linear history (no merge commits)",
+  linearHistoryHint: "On: GitHub refuses merge commits on the branch. Off: merge commits are allowed.",
+  requireChecksHint: "On: a change cannot be merged until this check passes. Off: it can be merged without it.",
+  signedCommitsHint: "On: GitHub refuses commits without a verified signature. Off: unsigned commits are allowed.",
+  codeOwnerReviewHint:
+    "On: a change to the .github folder needs a review by its owners, when owners are set. Off: it does not.",
   signedCommits: "Signed commits",
   codeOwnerReview: "Changes to .github/ need review",
   checkSourceNote: (name: string) =>
@@ -208,11 +221,17 @@ const ar: typeof en = {
   checksText:
     "تفتح اللوحة طلب سحب يضيف سير عمل GitHub Actions وإعدادات pre-commit والملف ⁦docs/CHECKS.md⁩. لا يتغير شيء حتى يدمجه أحد. وإيقاف فحص يفتح طلب سحب يحدّث الملفات أو يحذفها.",
   checksOn: "شغّل فحوصات CI على هذا المستودع",
+  checksOnHint: "عند التشغيل: تفتح اللوحة طلب سحب يضيف الفحوصات ولا يتغير شيء حتى يُدمج. عند الإيقاف: تفتح طلبًا يزيلها.",
   lint: "تدقيق شيفرة Python",
+  lintHint: "عند التشغيل: تُفحص ملفات Python بحثًا عن مشكلات الأسلوب والأخطاء الشائعة. عند الإيقاف: لا تُفحص.",
   linter: "أداة التدقيق",
   pylintOdoo: "‏pylint-odoo (قواعد مجتمع Odoo)",
+  pylintOdooHint: "عند التشغيل: تُفحص الشيفرة أيضًا بقواعد مجتمع Odoo. عند الإيقاف: تُتجاوز هذه القواعد.",
   manifest: "ملفات البيان: المفاتيح المطلوبة والترخيص وإصدار سلسلة Odoo للفرع",
   xmlCsv: "ملفات XML وCSV سليمة",
+  xmlCsvHint: "عند التشغيل: تفشل الفحص ملفات XML وCSV التي لا يمكن قراءتها. عند الإيقاف: لا تُفحص.",
+  manifestHint:
+    "عند التشغيل: يفشل الفحص إذا نقص مفتاح في ملف بيان الوحدة أو الترخيص أو كان الإصدار خاطئًا. عند الإيقاف: لا تُفحص ملفات البيان.",
   tests: "شغّل اختبارات الوحدات في صورة Odoo الرسمية",
   testsHint: "أبطأ: كل تشغيل يثبّت الوحدات في قاعدة بيانات جديدة.",
   strictness: "الصرامة",
@@ -251,9 +270,15 @@ const ar: typeof en = {
   production: "الإنتاج",
   staging: "التجهيز",
   stagingOn: "احمِ فروع التجهيز أيضًا",
+  stagingOnHint: "عند التشغيل: تحصل فروع التجهيز على قواعد مثل قواعد الإنتاج. عند الإيقاف: تبقى دون قواعد.",
   approvals: "الموافقات المطلوبة",
   requireChecks: (name) => `يجب أن ينجح الفحص ${name}`,
   linearHistory: "سجل خطي (دون إيداعات دمج)",
+  linearHistoryHint: "عند التشغيل: يرفض GitHub إيداعات الدمج في الفرع. عند الإيقاف: تُسمح إيداعات الدمج.",
+  requireChecksHint: "عند التشغيل: لا يُدمج التغيير قبل نجاح هذا الفحص. عند الإيقاف: يُدمج دونه.",
+  signedCommitsHint: "عند التشغيل: يرفض GitHub الإيداعات التي بلا توقيع موثّق. عند الإيقاف: تُسمح الإيداعات غير الموقّعة.",
+  codeOwnerReviewHint:
+    "عند التشغيل: يحتاج تغيير مجلد .github/ مراجعة من أصحابه، حين يكون له أصحاب. عند الإيقاف: لا يحتاج.",
   signedCommits: "إيداعات موقّعة",
   codeOwnerReview: "تغييرات المجلد .github/ تحتاج مراجعة",
   checkSourceNote: (name) =>

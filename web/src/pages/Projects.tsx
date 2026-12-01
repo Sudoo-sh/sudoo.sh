@@ -334,11 +334,13 @@ type Own = Partial<Record<keyof ProjectOptions, ProjectOptions[keyof ProjectOpti
 
 function OptionRow({
   label,
+  hint,
   children,
   onReset,
   own,
 }: {
   label: string;
+  hint?: string;
   children: ReactNode;
   onReset: () => void;
   own: boolean;
@@ -349,6 +351,7 @@ function OptionRow({
       <div>
         <div className="name">{label}</div>
         <div className="desc">{own ? s.ownValue : s.follows}</div>
+        {hint && <div className="desc">{hint}</div>}
       </div>
       <div className="row option-control">
         {children}
@@ -394,12 +397,12 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
   const own = project.own_options;
   const value = <K extends keyof ProjectOptions>(key: K) => project.options[key];
   const flag = (key: "auto_development" | "upgrade_test_on_push" | "email_pusher") => (
-    <OptionRow label={s[key]} own={key in own} onReset={() => setOption(key, null)}>
+    <OptionRow label={s[key]} hint={s[`hint_${key}`]} own={key in own} onReset={() => setOption(key, null)}>
       <Switch checked={Boolean(value(key))} disabled={!editable} onChange={(v) => setOption(key, v)} label="" />
     </OptionRow>
   );
   const choice = (key: "staging_on_push" | "branch_deleted", options: string[]) => (
-    <OptionRow label={s[key]} own={key in own} onReset={() => setOption(key, null)}>
+    <OptionRow label={s[key]} hint={s[`hint_${key}`]} own={key in own} onReset={() => setOption(key, null)}>
       <SelectBox
         value={String(value(key))}
         disabled={!editable}
@@ -414,7 +417,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
     </OptionRow>
   );
   const days = (key: "max_auto_development" | "development_lifetime_days" | "staging_lifetime_days") => (
-    <OptionRow label={s[key]} own={key in own} onReset={() => setOption(key, null)}>
+    <OptionRow label={s[key]} hint={s[`hint_${key}`]} own={key in own} onReset={() => setOption(key, null)}>
       <Input
         className="number"
         type="number"
@@ -985,11 +988,11 @@ export function NewProjectPage() {
                     </Callout>
                   </div>
                 )}
-                <Field className="full" label={t.description}>
+                <Field className="full" label={t.description} hint={t.descriptionHint}>
                   <Input value={description} maxLength={350} onChange={(e) => setDescription(e.target.value)} />
                 </Field>
                 <div className="full">
-                  <Switch checked={isPrivate} onChange={setPrivate} label={t.private} />
+                  <Switch checked={isPrivate} onChange={setPrivate} label={t.private} hint={t.privateHint} />
                 </div>
               </>
             )}
@@ -1012,14 +1015,14 @@ export function NewProjectPage() {
                 setName(value);
               }}
             />
-            <Field label={t.version}>
+            <Field label={t.version} hint={t.versionHint}>
               <SelectBox dir="ltr" value={chosenVersion} onValueChange={(value) => setVersion(value)}>
                 {(versions ?? []).map((v) => (
                   <option key={v.version}>{v.version}</option>
                 ))}
               </SelectBox>
             </Field>
-            <Field label={t.edition}>
+            <Field label={t.edition} hint={t.editionHint}>
               <SelectBox
                 value={enterpriseAvailable ? edition : "community"}
                 onValueChange={(value) => setEdition(value as "community" | "enterprise")}

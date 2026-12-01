@@ -360,7 +360,12 @@ function RulesForm({
   return (
     <div className="stack access-form">
       {problem && <Callout tone="danger">{problem}</Callout>}
-      <Switch checked={rules.enabled} onChange={(enabled) => set({ enabled })} label={rules.enabled ? t.on : t.off} />
+      <Switch
+        checked={rules.enabled}
+        onChange={(enabled) => set({ enabled })}
+        label={rules.enabled ? t.on : t.off}
+        hint={t.enabledHint}
+      />
       <fieldset disabled={!rules.enabled} className="stack">
         <Field label={t.modeLabel} hint={t.modeText[rules.mode]}>
           <Segmented<AccessMode>
@@ -400,6 +405,7 @@ function RulesForm({
                         : rules.exceptions.presets.filter((p) => p !== preset),
                     })
                   }
+                  hint={t.presetHints[preset]}
                   label={
                     <span>
                       {t.presets[preset]}{" "}

@@ -248,11 +248,23 @@ function ChecksSection({ project, guard }: { project: ProjectDetail; guard: Guar
     <div className="guard-section">
       <h3>{t.checks}</h3>
       <p className="small muted">{t.checksText}</p>
-      <Switch checked={checks.enabled} disabled={!editable} onChange={(v) => set({ enabled: v })} label={t.checksOn} />
+      <Switch
+        checked={checks.enabled}
+        disabled={!editable}
+        onChange={(v) => set({ enabled: v })}
+        label={t.checksOn}
+        hint={t.checksOnHint}
+      />
       {checks.enabled && (
         <div className="guard-options">
           <div className="row-wrap">
-            <Switch checked={checks.lint} disabled={!editable} onChange={(v) => set({ lint: v })} label={t.lint} />
+            <Switch
+              checked={checks.lint}
+              disabled={!editable}
+              onChange={(v) => set({ lint: v })}
+              label={t.lint}
+              hint={t.lintHint}
+            />
             {checks.lint && (
               <SelectBox
                 className="guard-linter"
@@ -272,18 +284,21 @@ function ChecksSection({ project, guard }: { project: ProjectDetail; guard: Guar
             disabled={!editable}
             onChange={(v) => set({ pylint_odoo: v })}
             label={t.pylintOdoo}
+            hint={t.pylintOdooHint}
           />
           <Switch
             checked={checks.manifest}
             disabled={!editable}
             onChange={(v) => set({ manifest: v })}
             label={t.manifest}
+            hint={t.manifestHint}
           />
           <Switch
             checked={checks.xml_csv}
             disabled={!editable}
             onChange={(v) => set({ xml_csv: v })}
             label={t.xmlCsv}
+            hint={t.xmlCsvHint}
           />
           <Field hint={t.testsHint}>
             <Switch checked={checks.tests} disabled={!editable} onChange={(v) => set({ tests: v })} label={t.tests} />
@@ -612,18 +627,21 @@ function RulesSection({ project, guard }: { project: ProjectDetail; guard: Guard
         disabled={!editable}
         onChange={(v) => stage(key, { require_checks: v })}
         label={t.requireChecks(guard.required_check)}
+        hint={t.requireChecksHint}
       />
       <Switch
         checked={rules[key].linear_history}
         disabled={!editable}
         onChange={(v) => stage(key, { linear_history: v })}
         label={t.linearHistory}
+        hint={t.linearHistoryHint}
       />
       <Switch
         checked={rules[key].signed_commits}
         disabled={!editable}
         onChange={(v) => stage(key, { signed_commits: v })}
         label={t.signedCommits}
+        hint={t.signedCommitsHint}
       />
       {key === "production" && (
         <>
@@ -632,6 +650,7 @@ function RulesSection({ project, guard }: { project: ProjectDetail; guard: Guard
             disabled={!editable}
             onChange={(v) => stage("production", { code_owner_review: v })}
             label={t.codeOwnerReview}
+            hint={t.codeOwnerReviewHint}
           />
           <p className="muted">{t.checkSourceNote(guard.required_check)}</p>
         </>
@@ -666,6 +685,7 @@ function RulesSection({ project, guard }: { project: ProjectDetail; guard: Guard
             disabled={!editable}
             onChange={(v) => setRules({ ...rules, staging: { ...rules.staging, enabled: v } })}
             label={t.stagingOn}
+            hint={t.stagingOnHint}
           />
           {rules.staging.enabled && (
             <>

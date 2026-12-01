@@ -4,6 +4,10 @@
     PATCH  /api/v1/settings              change settings: {"idle_hours": 4, "smtp_password": "..."}; null resets
     DELETE /api/v1/settings/<key>        bring back the .env value -> 204
     POST   /api/v1/settings/test-email   send the test e-mail to {"to"} with the current mail settings
+    GET    /api/v1/settings/tunnel-switch          the guided switch from the quick tunnel to your own domain: step, addresses
+    POST   /api/v1/settings/tunnel-switch/start    start the named connector next to the old ones (nothing the people use changes)
+    POST   /api/v1/settings/tunnel-switch/confirm  {"confirm": true}: save EXPOSURE=cloudflare-tunnel, remove the old connectors
+    POST   /api/v1/settings/tunnel-switch/cancel   before confirming: stop the new connector, keep the old ones
 
 "applies" says when a change takes effect: "now", "restart" (it chooses a plugin; restart the panel with
 POST /api/v1/server/restart) or "env" (only in .env: folders, ports, storage). EXPOSURE applies at restart, and
@@ -266,6 +270,50 @@ def test_email() -> Response:
         abort(502, f"{error} For Gmail, the password must be an app password.")
     log("test e-mail sent", detail=to)
     return ok({"sent_to": to})
+
+
+def _switch(action: str) -> Response:
+    from sudoo.exposure import tunnel_switch
+
+    try:
+        if action == "confirm":
+            if check.body().get("confirm") is not True:
+                abort(400, 'Send {"confirm": true} to remove the old connectors.')
+            check_exposure(tunnel_switch.NAMED)
+            result = tunnel_switch.confirm()
+        else:
+            result = tunnel_switch.start() if action == "start" else tunnel_switch.cancel()
+    except tunnel_switch.SwitchError as error:
+        log(f"tunnel switch {action} refused", ok=False, detail=str(error)[:200])
+        abort(409, str(error))
+    log(f"tunnel switch {action}", detail=f"step={result['step']}")
+    return ok(result)
+
+
+@blueprint.get("/settings/tunnel-switch")
+@require("settings.manage")
+def tunnel_switch_overview() -> Response:
+    from sudoo.exposure import tunnel_switch
+
+    return ok(tunnel_switch.overview())
+
+
+@blueprint.post("/settings/tunnel-switch/start")
+@require("settings.manage")
+def tunnel_switch_start() -> Response:
+    return _switch("start")
+
+
+@blueprint.post("/settings/tunnel-switch/confirm")
+@require("settings.manage")
+def tunnel_switch_confirm() -> Response:
+    return _switch("confirm")
+
+
+@blueprint.post("/settings/tunnel-switch/cancel")
+@require("settings.manage")
+def tunnel_switch_cancel() -> Response:
+    return _switch("cancel")
 
 
 def publish_changes(changed: dict[str, Any]) -> None:

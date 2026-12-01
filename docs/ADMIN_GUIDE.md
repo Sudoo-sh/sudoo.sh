@@ -739,6 +739,20 @@ such as those in e-mails, follow). The GitHub App's webhook address follows too,
 ([section 15](#15-the-github-app)). Addresses shared earlier, and webhook addresses registered at other services
 (such as a per-repository `github-webhook`), must be updated by hand. Direct and proxy addresses do not change.
 
+**Moving from the quick tunnel to your own domain (guided switch).** On a server that uses `tunnel`, **Settings,
+Addresses and domains** shows **Move to your own domain**. **Start** works once the tunnel token (`TUNNEL_TOKEN`) and
+the base domain (`TUNNEL_DOMAIN`) are saved. It has three steps, and no instance is stopped, restarted or recreated by any of them:
+
+1. **Start.** The new connector (`sudoo-connector-server`) starts next to the old quick-tunnel connectors and every
+   instance gets its new name. The screen shows the old and the new address of the panel and of each instance side
+   by side. The old addresses keep working.
+2. **Check.** Open the new addresses. Add the two public hostnames in Cloudflare first if you have not
+   ([setup](concepts/PUBLIC_ADDRESSES.md#5b-cloudflare-tunnel-with-your-own-domain-exposurecloudflare-tunnel)).
+   **Cancel** stops the new connector and frees the names; the old connectors were never touched.
+3. **Confirm.** Saves `EXPOSURE=cloudflare-tunnel` (it applies when the panel restarts) and removes the old
+   connectors. Restart the panel afterwards (the Settings page offers the restart). Going back later means setting
+   `EXPOSURE=tunnel` again; new quick-tunnel addresses are then random again.
+
 Updating Sudoo.sh never changes `EXPOSURE` and does not touch the connector containers, so the addresses stay the
 same through an update.
 

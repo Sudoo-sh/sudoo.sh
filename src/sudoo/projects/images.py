@@ -101,3 +101,23 @@ def addresses(project_id: str, portal: bool = False) -> dict[str, str | None]:
         digest = (found or {}).get("digest")
         shown[kind] = f"{base}/{project_id}/images/{kind}?v={digest}" if digest else None
     return shown
+
+
+def details(project_id: str) -> dict[str, dict[str, Any] | None]:
+    """{"icon", "banner"}: the stored picture's size in pixels (0 for an SVG, which has none of its own), its bytes and
+    its type, or None without one: the picture window shows them next to the limits."""
+    shown: dict[str, dict[str, Any] | None] = {}
+    for kind in KINDS:
+        found = storage().get(COLLECTION, _key(project_id, kind))
+        data = str((found or {}).get("data") or "")
+        if not found or not data:
+            shown[kind] = None
+            continue
+        size = len(data) * 3 // 4 - data[-2:].count("=")
+        shown[kind] = {
+            "width": int(found.get("width") or 0),
+            "height": int(found.get("height") or 0),
+            "bytes": size,
+            "media_type": found.get("media_type"),
+        }
+    return shown

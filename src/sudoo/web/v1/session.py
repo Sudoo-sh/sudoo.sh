@@ -76,6 +76,16 @@ def me() -> dict[str, Any]:
         "brand_color": settings.brand_color,
         "text_selection": settings.panel_text_selection,  # PANEL_TEXT_SELECTION: the web app marks its page text
         "language": accounts.language(account),
+        # what the project lists show (PROJECT_PINS, PROJECT_TAGS_MAX, PROJECT_CARD_PEOPLE, PROJECT_HEALTH_DOT,
+        # PROJECT_QUICK_ACTIONS); the API leaves out what is off, this tells the web app not to draw its place
+        "project_list": {
+            "pins": settings.project_pins,
+            "tags": settings.project_tags_max > 0,
+            "tags_max": settings.project_tags_max,
+            "people": settings.project_card_people,
+            "health": settings.project_health_dot,
+            "quick_actions": settings.project_quick_actions,
+        },
         # the guided tours: the ones this person has seen, their tips choice, and the panel's switch (TOURS_ENABLED)
         "tours": {**accounts.tours(account), "enabled": settings.tours_enabled},
         # a super admin must accept the licence agreement before anything else (security.py)

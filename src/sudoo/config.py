@@ -636,6 +636,41 @@ class Settings(BaseSettings):
         "API and the live stream too, not only hidden on screen.",
     )
 
+    # ------------------------------------------------------------------ the project list (web/v1/projects.py)
+    project_pins: bool = Field(
+        True,
+        description="Let each person pin projects with a star; pinned projects come first in their lists. Off: no "
+        "stars, and the lists ignore pins (they are kept on each account for when it is on again).",
+    )
+    project_pins_max: int = Field(
+        50, ge=1, le=500, description="Projects one person may pin at most; one more is refused."
+    )
+    project_tags_max: int = Field(
+        8,
+        ge=0,
+        le=30,
+        description="Tags an administrator may give one project (groups to filter the project list by); 0: no tags "
+        "at all (the lists show none, and none can be set; tags already given are kept).",
+    )
+    project_card_people: int = Field(
+        4,
+        ge=0,
+        le=12,
+        description="People with access shown on a project's card (their initials; a + with the number of the "
+        "others). Panel administrators, who see every project, are not counted. 0: none shown, and the API sends "
+        "none.",
+    )
+    project_health_dot: bool = Field(
+        True,
+        description="Show a health dot on each project (green, amber or red, from its production instance's state "
+        "and checks), with what it is based on.",
+    )
+    project_quick_actions: bool = Field(
+        True,
+        description="Show quick actions on each project card (open Odoo, deploy, logs, settings), each only to "
+        "those who may do it. Off: the card only opens the project.",
+    )
+
     # ------------------------------------------------------------------ resources (instances/resources.py)
     # Priority under load, by stage: weights that only act when instances compete for the processor or memory.
     # Applied to an instance's Odoo and database containers when it next starts (or when its resources are applied).
@@ -2750,6 +2785,12 @@ EDITABLE = (
     "panel_text_selection",
     "overview_recent_activity",
     "show_resource_figures",
+    "project_pins",
+    "project_pins_max",
+    "project_tags_max",
+    "project_card_people",
+    "project_health_dot",
+    "project_quick_actions",
     "licence_required_version",
     "link_deadline_days",
     "require_second_factor",

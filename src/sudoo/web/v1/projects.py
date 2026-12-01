@@ -21,6 +21,10 @@
                                                      (square PNG, JPEG or SVG, 256 KB) or a banner (PNG, JPEG or
                                                      WebP, at least 1200 x 300, 1 MB)        (projects.branding)
     DELETE /api/v1/projects/<id>/images/<kind>       back to the drawn one                    (projects.branding)
+    PUT    /api/v1/projects/<id>/pin                 pin the project for yourself (a star; pinned projects come first)
+    DELETE /api/v1/projects/<id>/pin                 unpin it -> 204       (anyone who sees it; PROJECT_PINS, _MAX)
+    PUT    /api/v1/projects/<id>/tags                {"tags": [names]}: replaces the project's tags (administrators;
+                                                     PROJECT_TAGS_MAX, 0: off)
     PATCH  /api/v1/projects/<id>                     {"name", "odoo_version", "edition", "options": {option: value
                                                      or null (the panel's setting)}}; a name another project has
                                                      -> 409, as when creating one
@@ -125,6 +129,7 @@ from sudoo.projects import (
     commit_status,
     elevation,
     images,
+    listing,
     notices,
     people,
     project_roles,
@@ -249,11 +254,14 @@ def project_resource(
     user: Mapping[str, Any] | None = None,
     index: Mapping[str, list[str]] | None = None,
     latest: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None,
+    pins: set[str] | None = None,
+    staff: list[tuple[str, dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """A project as lists show it: no branches from GitHub (those are on its own page), only the branches it knows
     (seen on GitHub, recorded, or followed by an instance) counted by stage, and its last deploy (the newest build of
     a branch the caller sees). With `user`: what that user may see (branches hidden from them, and their instances,
-    are left out). `index`: projects.index(), `latest`: builds.latest_builds(), for a list."""
+    are left out), and whether they pinned it. `index`: projects.index(), `latest`: builds.latest_builds(), `pins`:
+    the user's pins and `staff`: listing.staff_accounts(), each read once for a list."""
     grouped = projects.by_branch(project["id"], index)
     known = set(project.get("seen") or []) | set(project.get("branches") or {}) | {b for b in grouped if b}
     hidden = _hidden_branches(project, known | set(grouped), user)
@@ -279,6 +287,12 @@ def project_resource(
         "instances": {"total": len(names), "by_status": _status(names), "names": names},
         "attention": _attention(names),
         "images": images.addresses(project["id"]),  # uploaded icon and banner, or None: the web app draws them
+        "image_details": images.details(project["id"]),  # their size in pixels and bytes, for the picture window
+        # the caller's own star (PROJECT_PINS), the project's tags (PROJECT_TAGS_MAX) and who has access to it
+        # (PROJECT_CARD_PEOPLE; None: not shown)
+        "pinned": project["id"] in (pins if pins is not None else _pins(user)),
+        "tags": listing.tags_of(project),
+        "people": _people(project, user, staff),
         # whether this person may change the pictures here (projects/branding.py)
         "can_change_pictures": branding.allowed(user, project) if user is not None else False,
         # a Workspace's project of the store: its customer company and Product instead of a repository of its own
@@ -309,6 +323,19 @@ def project_resource(
         "client_access": clients.describe(project, None, user),
         "links": {"self": f"{PREFIX}/projects/{project['id']}"},
     }
+
+
+def _pins(user: Mapping[str, Any] | None) -> set[str]:
+    return listing.pinned(access.person(user)) if user is not None else set()
+
+
+def _people(
+    project: Mapping[str, Any], user: Mapping[str, Any] | None, staff: list[tuple[str, dict[str, Any]]] | None
+) -> Any:
+    """Who has access, for the card; never to a client account (they see the client portal) or without a user."""
+    if user is None or access.is_client(user):
+        return None
+    return listing.people_of(project, staff)
 
 
 def _capacity() -> dict[str, Any] | None:
@@ -359,8 +386,10 @@ def list_projects() -> Response:
     standalone = [name for name in sorted(set(store.names()) | set(jobs.being_created())) if not _project_id_of(name)]
     index = projects.index()  # once for the whole list, not once per project
     latest = builds.latest_builds()  # the same for the last deploys
+    pins = _pins(g.user)
+    staff = listing.staff_accounts() if settings.project_card_people > 0 else []
     return ok(
-        [project_resource(p, g.user, index, latest) for p in shown],
+        [project_resource(p, g.user, index, latest, pins, staff) for p in shown],
         meta={"standalone": standalone, "total": len(shown), "sandbox_offer": _sandbox_offer()},
     )
 
@@ -469,6 +498,45 @@ def remove_project_image(project_id: str, kind: str) -> Response:
     log(f"project {kind} removed", detail=f"{project_id}, by {branding.via(g.user, found)}")
     events.publish("project", project_id)
     return no_content()
+
+
+def _pin(project_id: str, on: bool) -> list[str]:
+    _project(project_id)
+    who = access.person(g.user)
+    if who is None or access.is_client(g.user):
+        abort(403, "Only panel accounts pin projects.")
+    try:
+        return listing.set_pin(who, project_id, on, (p["id"] for p in projects.all_projects()))
+    except listing.ListingError as error:
+        abort(error.status, str(error))
+
+
+@blueprint.put("/projects/<project_id>/pin")
+def pin_project(project_id: str) -> Response:
+    return ok({"pinned": _pin(project_id, True)})
+
+
+@blueprint.delete("/projects/<project_id>/pin")
+def unpin_project(project_id: str) -> Response:
+    _pin(project_id, False)
+    return no_content()
+
+
+@blueprint.put("/projects/<project_id>/tags")
+def change_tags(project_id: str) -> Response:
+    found = _project(project_id)
+    if not listing.may_tag(g.user):
+        log(f"refused: tags of project {project_id}", ok=False, detail="administrators only")
+        abort(403, "Only administrators tag projects.")
+    data = check.body()
+    try:
+        tags = listing.clean_tags(data.get("tags"))
+    except listing.ListingError as error:
+        abort(error.status, str(error))
+    projects.change(project_id, lambda project: {**project, listing.TAGS_FIELD: tags})
+    log("project tags changed", detail=f"{project_id}: {', '.join(tags) or '(none)'}"[:300])
+    events.publish("project", project_id)
+    return ok(project_resource(projects.get(project_id) or found, g.user))
 
 
 @blueprint.post("/projects/sandbox")

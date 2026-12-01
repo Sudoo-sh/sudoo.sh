@@ -9,6 +9,7 @@ export type Permission =
   | "instances.extend_unlimited"
   | "instances.create"
   | "projects.manage"
+  | "projects.branding"
   | "projects.access"
   | "teams.manage"
   | "products.manage"
@@ -672,6 +673,8 @@ export interface Project {
   client_access?: ClientAccess | null;
   /** where the uploaded icon and banner are served (with a digest to refetch on change), or null: the web app draws them */
   images?: { icon: string | null; banner: string | null };
+  /** whether the caller may change the icon and the banner here (projects.branding, or a company head: projects/branding.py) */
+  can_change_pictures?: boolean;
   links: { self: string };
 }
 

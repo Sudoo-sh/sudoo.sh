@@ -113,6 +113,7 @@ PROJECT_PERMISSIONS = frozenset(
         "projects.manage",
         "projects.access",
         "projects.resources",
+        "projects.branding",
     }
 )
 """Permissions that apply inside a project (and its branches and instances); the others are panel-wide."""

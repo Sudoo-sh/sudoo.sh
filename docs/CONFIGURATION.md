@@ -990,6 +990,7 @@ and Suggestions pages (`PUT /api/v1/sales/...`, [Panel API](PANEL_API.md#16-sell
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
 | `SALES_LEASE_GRACE_HOURS` | int | `72` | **live** | Hours orders, demo bookings and subscriptions keep working after the hub lease expired; then they are read-only until the panel hears from the hub again. Running instances keep running in every case. 0 to 720. |
+| `PROJECT_BRANDING_BY_CLIENTS` | bool | `false` | **live** | Off (the default): only super admins, administrators and the admins of the project (permission `projects.branding`, a right of the project's Admin level) change its icon and banner. On: the company heads of the project (client accounts) may too. Maintainers and other client accounts never may. Every change and every refusal is in the audit log. |
 | `SALES_COMPANY_HEADS_MAX` | int | `2` | **live** | At most this many client accounts of a project are its company heads: they get the subscription e-mails and the "subscription ended" page; the others see a short notice. With none set, the client account on the order is the head. 1 to 10. |
 | `ORDERS_SEPARATE_APPROVERS` | bool | `true` | **live** | One person approves at most one layer of an order. |
 | `ORDERS_INSTALL_ON_APPROVAL` | bool | `true` | **live** | Install the sold modules on the order's branch (backup first) as soon as the last layer approves; off: an administrator starts it (**Install now**). |

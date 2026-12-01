@@ -19,8 +19,8 @@
     GET    /api/v1/projects/<id>/images/<kind>       the project's icon or banner (projects/images.py)
     PUT    /api/v1/projects/<id>/images/<kind>       the picture itself, as application/octet-stream: an icon
                                                      (square PNG, JPEG or SVG, 256 KB) or a banner (PNG, JPEG or
-                                                     WebP, at least 1200 x 300, 1 MB)        (projects.manage)
-    DELETE /api/v1/projects/<id>/images/<kind>       back to the drawn one                    (projects.manage)
+                                                     WebP, at least 1200 x 300, 1 MB)        (projects.branding)
+    DELETE /api/v1/projects/<id>/images/<kind>       back to the drawn one                    (projects.branding)
     PATCH  /api/v1/projects/<id>                     {"name", "odoo_version", "edition", "options": {option: value
                                                      or null (the panel's setting)}}; a name another project has
                                                      -> 409, as when creating one
@@ -118,6 +118,7 @@ from sudoo.projects import (
     access,
     adopt,
     branches,
+    branding,
     build_options,
     builds,
     clients,
@@ -278,6 +279,8 @@ def project_resource(
         "instances": {"total": len(names), "by_status": _status(names), "names": names},
         "attention": _attention(names),
         "images": images.addresses(project["id"]),  # uploaded icon and banner, or None: the web app draws them
+        # whether this person may change the pictures here (projects/branding.py)
+        "can_change_pictures": branding.allowed(user, project) if user is not None else False,
         # a Workspace's project of the store: its customer company and Product instead of a repository of its own
         "workspace": (
             {
@@ -426,9 +429,21 @@ def project_image(project_id: str, kind: str) -> Response:
     return response  # security.py adds nosniff, and for SVG a policy that runs and loads nothing
 
 
+def _branding(project_id: str, action: str) -> dict[str, Any]:
+    """The project, when the caller may change its pictures (projects/branding.py); a refusal is audit-logged."""
+    found = _project(project_id)
+    if access.is_client(g.user):  # a client account, or a token owned by one: the portal routes (web/v1/clients.py)
+        log(f"refused: {branding.PERMISSION} in project {project_id}", ok=False, detail=f"{action} (client account)")
+        abort(403, "Client accounts change a project's pictures in the client portal.")
+    if not branding.allowed(g.user, found):
+        log(f"refused: {branding.PERMISSION} in project {project_id}", ok=False, detail=action)
+        abort(403, branding.refusal(g.user, found))
+    return found
+
+
 @blueprint.put("/projects/<project_id>/images/<kind>")
 def upload_project_image(project_id: str, kind: str) -> Response:
-    _project(project_id, "projects.manage")
+    found = _branding(project_id, f"change the {kind}")
     if kind not in images.KINDS:
         abort(404, "Choose the icon or the banner.")
     if request.mimetype != "application/octet-stream":
@@ -437,18 +452,21 @@ def upload_project_image(project_id: str, kind: str) -> Response:
         saved = images.save(project_id, kind, request.get_data(cache=False), g.user["name"])
     except ValueError as error:
         abort(400, str(error))
-    log(f"project {kind} changed", detail=f"{project_id}: {saved['media_type']}, {saved['digest']}")
+    log(
+        f"project {kind} changed",
+        detail=f"{project_id}: {saved['media_type']}, {saved['digest']}, by {branding.via(g.user, found)}",
+    )
     events.publish("project", project_id)
     return ok(images.addresses(project_id))
 
 
 @blueprint.delete("/projects/<project_id>/images/<kind>")
 def remove_project_image(project_id: str, kind: str) -> Response:
-    _project(project_id, "projects.manage")
+    found = _branding(project_id, f"remove the {kind}")
     if kind not in images.KINDS:
         abort(404, "Choose the icon or the banner.")
     images.remove(project_id, kind)
-    log(f"project {kind} removed", detail=project_id)
+    log(f"project {kind} removed", detail=f"{project_id}, by {branding.via(g.user, found)}")
     events.publish("project", project_id)
     return no_content()
 

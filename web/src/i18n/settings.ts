@@ -508,6 +508,7 @@ const en = {
     project_guard_pushers: "Repository guard: who may merge to production",
     project_guard_blocks_promotion: "Repository guard: failing checks stop a promotion",
     upgrade_methods: "Upgrade methods allowed",
+    project_branding_by_clients: "Company heads change the project icon and banner",
     upgrade_service_url: "Odoo's upgrade service",
     openupgrade_repository: "OpenUpgrade repository",
     openupgrade_refs: "OpenUpgrade commits",
@@ -1163,6 +1164,8 @@ const en = {
       "GitHub's Admin and Maintain roles, or anyone with write access; a project can also name teams or people.",
     project_guard_blocks_promotion:
       "Off: failing checks are shown as worth reading in the pre-promotion checklist (each project can change it).",
+    project_branding_by_clients:
+      "On: the company heads of a project (client accounts) can change its icon and banner too. Off (the default): administrators and the project's admins only. Every change is in the audit log.",
     upgrade_methods:
       "Comma-separated: enterprise (Odoo S.A.'s upgrade service, with the customer's own Enterprise subscription code) and openupgrade (OCA OpenUpgrade, Community). Empty: no upgrades.",
     upgrade_service_url:
@@ -1891,6 +1894,7 @@ const ar: typeof en = {
     project_guard_pushers: "حارس المستودع: من يدمج في الإنتاج",
     project_guard_blocks_promotion: "حارس المستودع: الفحوصات الفاشلة توقف الترقية",
     upgrade_methods: "طرق الترقية المسموح بها",
+    project_branding_by_clients: "رؤساء الشركة يغيّرون صورة المشروع وغلافه",
     upgrade_service_url: "خدمة الترقية من Odoo",
     openupgrade_repository: "مستودع OpenUpgrade",
     openupgrade_refs: "إيداعات OpenUpgrade",
@@ -2522,6 +2526,8 @@ const ar: typeof en = {
       "دورا Admin وMaintain في GitHub، أو كل من له صلاحية الكتابة؛ ويمكن للمشروع أيضًا تسمية فرق أو أشخاص.",
     project_guard_blocks_promotion:
       "عند الإيقاف: تظهر الفحوصات الفاشلة في قائمة ما قبل الترقية كبند يستحق القراءة (ويمكن لكل مشروع تغييره).",
+    project_branding_by_clients:
+      "عند التشغيل: يمكن لرؤساء شركة المشروع (حسابات العملاء) تغيير أيقونته وغلافه أيضًا. عند الإيقاف (الوضع الافتراضي): المسؤولون ومسؤولو المشروع فقط. كل تغيير يُسجَّل في سجل التدقيق.",
     upgrade_methods:
       "مفصولة بفواصل: enterprise (خدمة الترقية من Odoo S.A. برمز اشتراك Enterprise الخاص بالعميل) وopenupgrade (OpenUpgrade من OCA لـ Community). فارغ: لا ترقيات.",
     upgrade_service_url:

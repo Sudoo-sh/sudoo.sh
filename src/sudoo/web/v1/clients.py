@@ -37,6 +37,11 @@ The client (a client account, in the portal; security.CLIENT_ENDPOINTS)
                                                          downloaded with GET /api/v1/backups/<file>
     GET    /api/v1/client/projects/<id>/activity         the project's audit entries (limit, offset, kind=access|all)
     GET    /api/v1/client/projects/<id>/activity/export  the same as CSV (core/audit.py), a year at most
+    GET    /api/v1/client/projects/<id>/images/<kind>    the project's icon or banner (projects/images.py)
+    PUT    /api/v1/client/projects/<id>/images/<kind>    the project's icon or banner, as application/octet-stream
+                                                         (projects/images.py); the project's company heads only,
+                                                         while PROJECT_BRANDING_BY_CLIENTS is on (projects/branding.py)
+    DELETE /api/v1/client/projects/<id>/images/<kind>    back to the drawn one; the same
 
 Premium: adding a client to a project (POST, and PATCH that gives more) is part of the Business plan, like access
 per project: it needs the premium "teams" package and the plan feature client_portal (entitlements.py). Everything
@@ -54,10 +59,10 @@ from flask import Blueprint, Response, abort, g, request, session
 
 from sudoo import accounts, invitations, projects, roles
 from sudoo.config import settings
-from sudoo.core import audit
+from sudoo.core import audit, events
 from sudoo.instances import backups, stages, store
 from sudoo.mail import MailError, mailer
-from sudoo.projects import access, client_confirm, clients
+from sudoo.projects import access, branding, client_confirm, clients, images
 from sudoo.repos import github
 from sudoo.storage import Document
 
@@ -382,6 +387,8 @@ def _summary(project: Mapping[str, Any]) -> dict[str, Any]:
         "pending_requests": len(pending),
         "emergency_active": any(p.get("kind") == "emergency" for p in active),
         "instances": len(projects.instances(str(project["id"]))),
+        "images": images.addresses(str(project["id"]), portal=True),
+        "can_change_pictures": branding.allowed(g.user, project),  # projects/branding.py: this client, here
     }
 
 
@@ -730,3 +737,53 @@ def export_activity(project_id: str) -> Response:
     response.headers["Content-Disposition"] = f'attachment; filename="activity-{project_id}-{stamp}.csv"'
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+def _my_pictures(project_id: str, kind: str, action: str) -> Document:
+    """The project, when the caller is one of its clients and may change its pictures (projects/branding.py).
+    Another project is a 404, like every client route; a refusal is audit-logged."""
+    found = _mine(project_id)
+    if kind not in images.KINDS:
+        abort(404, "Choose the icon or the banner.")
+    if not branding.allowed(g.user, found):
+        log(f"refused: {branding.PERMISSION} in project {project_id}", ok=False, detail=action)
+        abort(403, branding.refusal(g.user, found))
+    return found
+
+
+@blueprint.get("/client/projects/<project_id>/images/<kind>")
+def my_picture(project_id: str, kind: str) -> Response:
+    _mine(project_id)
+    found = images.get(project_id, kind) if kind in images.KINDS else None
+    if found is None:
+        abort(404, "The project has no such picture.")
+    data, media_type, _ = found
+    response = Response(data, mimetype=media_type)
+    response.headers["Cache-Control"] = "private, max-age=86400"
+    return response  # security.py adds nosniff, and for SVG a policy that runs and loads nothing
+
+
+@blueprint.put("/client/projects/<project_id>/images/<kind>")
+def set_my_picture(project_id: str, kind: str) -> Response:
+    found = _my_pictures(project_id, kind, f"change the {kind}")
+    if request.mimetype != "application/octet-stream":
+        abort(415, "Send the picture itself, as application/octet-stream.")
+    try:
+        saved = images.save(project_id, kind, request.get_data(cache=False), g.user["name"])
+    except ValueError as error:
+        abort(400, str(error))
+    log(
+        f"project {kind} changed",
+        detail=f"{project_id}: {saved['media_type']}, {saved['digest']}, by {branding.via(g.user, found)}",
+    )
+    events.publish("project", project_id)
+    return ok(images.addresses(project_id, portal=True))
+
+
+@blueprint.delete("/client/projects/<project_id>/images/<kind>")
+def remove_my_picture(project_id: str, kind: str) -> Response:
+    found = _my_pictures(project_id, kind, f"remove the {kind}")
+    images.remove(project_id, kind)
+    log(f"project {kind} removed", detail=f"{project_id}, by {branding.via(g.user, found)}")
+    events.publish("project", project_id)
+    return no_content()

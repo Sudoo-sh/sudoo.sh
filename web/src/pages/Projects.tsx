@@ -475,7 +475,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           </div>
         </div>
       </section>
-      <ProjectPictures project={project} editable={editable} />
+      <ProjectPictures project={project} />
       <section className="card">
         <div className="card-head">
           <h2>{s.automation}</h2>

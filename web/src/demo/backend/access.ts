@@ -247,6 +247,7 @@ export const PROJECT_PERMISSIONS: Permission[] = [
   "projects.manage",
   "projects.access",
   "projects.resources",
+  "projects.branding",
 ];
 const VIEW: Permission[] = ["instances.view", "instances.logs"];
 const DEVELOP: Permission[] = [...VIEW, "instances.update", "caught_mail.view", "instances.shell", "instances.profile"];

@@ -48,6 +48,7 @@ const ALL: Permission[] = [
   "instances.create",
   "projects.manage",
   "projects.access",
+  "projects.branding",
   "teams.manage",
   "products.manage",
   "products.sell",
@@ -99,6 +100,8 @@ export const PERMISSIONS: Record<Permission, string> = {
   "instances.create": "Create instances",
   "projects.manage":
     "Create and link projects (one GitHub repository each), change their settings and the stages of their branches",
+  "projects.branding":
+    "Change a project's icon and banner (super admins and administrators; the company heads of the project's clients while PROJECT_BRANDING_BY_CLIENTS is on)",
   "projects.access":
     "Choose who may see and work in a project and its branches (grants, restricted projects and branches) and lock or unlock branches",
   "teams.manage": "Create, change and delete teams (named groups of accounts that project access is given to)",

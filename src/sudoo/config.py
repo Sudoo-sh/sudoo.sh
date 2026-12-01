@@ -1958,6 +1958,12 @@ class Settings(BaseSettings):
     subscription_check_minutes: int = Field(
         10, ge=1, le=1440, description="How often the panel looks for subscription reminders and ends, in minutes."
     )
+    project_branding_by_clients: bool = Field(
+        False,
+        description="Off (the default): only super admins, administrators and the project's admins (permission "
+        "projects.branding) change a project's icon and banner. On: the company heads of the project (client accounts) "
+        "may too. Every change is audit-logged.",
+    )
     suggestions_enabled: bool = Field(
         True,
         description="The Suggestions board: the panel's people submit ideas, vote and comment; leads answer.",

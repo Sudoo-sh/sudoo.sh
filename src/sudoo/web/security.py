@@ -272,10 +272,10 @@ UPLOAD_PIECE_RE = re.compile(r"^/api/v1/instances/[a-z0-9][a-z0-9-]{0,30}/import
 UPLOAD_PIECE_MAX = 8 * 2**20 + 1024
 """Requests are small JSON documents, except one piece of a database being imported: PUT on UPLOAD_PIECE_RE as
 application/octet-stream, at most 8 MB (instances/imports.py CHUNK_MAX)."""
-PROJECT_IMAGE_RE = re.compile(r"^/api/v1/projects/[a-z0-9][a-z0-9-]{0,39}/images/(icon|banner)$")
+PROJECT_IMAGE_RE = re.compile(r"^/api/v1/(client/)?projects/[a-z0-9][a-z0-9-]{0,39}/images/(icon|banner)$")
 PROJECT_IMAGE_MAX = 2**20 + 1024
-"""A project's icon or banner (projects/images.py): PUT on PROJECT_IMAGE_RE as application/octet-stream, the
-picture itself, at most 1 MB (the icon 256 KB, checked there)."""
+"""A project's icon or banner (projects/images.py): PUT on PROJECT_IMAGE_RE (the staff route, or the client portal's
+under /client) as application/octet-stream, the picture itself, at most 1 MB (the icon 256 KB, checked there)."""
 
 
 def _upload_piece() -> bool:

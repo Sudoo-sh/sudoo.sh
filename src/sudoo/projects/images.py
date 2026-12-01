@@ -1,5 +1,5 @@
-"""A project's own pictures: its icon (square, PNG, JPEG or SVG, at most 256 KB) and its banner (wide, PNG, JPEG or
-WebP, at least 1200 x 300, at most 1 MB). Stored like the company's logo (sales/brand.py): storage "project_images",
+"""A project's own pictures: its icon (square, PNG, JPEG, WebP or SVG, at most 256 KB) and its banner (wide, PNG, JPEG
+or WebP, at least 1200 x 300, at most 1 MB). Stored like the company's logo (sales/brand.py): storage "project_images",
 key "<project id>:<kind>": {"data" (base64), "media_type", "digest", "width", "height", "changed_by", "changed_at"}.
 
 What arrives is checked by its first bytes, never by its name or the type the browser claims (the products' checks,
@@ -21,7 +21,7 @@ from sudoo.storage import storage
 COLLECTION = "project_images"
 KINDS = ("icon", "banner")
 LIMITS = {"icon": 256 * 1024, "banner": 1024 * 1024}
-ALLOWED = {"icon": ("png", "jpeg", "svg"), "banner": ("png", "jpeg", "webp")}
+ALLOWED = {"icon": ("png", "jpeg", "webp", "svg"), "banner": ("png", "jpeg", "webp")}
 BANNER_MIN = (1200, 300)
 MEDIA = {"png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp", "svg": "image/svg+xml"}
 
@@ -91,11 +91,13 @@ def get(project_id: str, kind: str) -> tuple[bytes, str, str] | None:
     return base64.b64decode(found["data"]), str(found["media_type"]), str(found["digest"])
 
 
-def addresses(project_id: str) -> dict[str, str | None]:
-    """{"icon", "banner"}: where each picture is served (with its digest, so a new one is fetched), or None."""
+def addresses(project_id: str, portal: bool = False) -> dict[str, str | None]:
+    """{"icon", "banner"}: where each picture is served (with its digest, so a new one is fetched), or None; for a
+    client account (`portal`) the client portal's route."""
+    base = "/api/v1/client/projects" if portal else "/api/v1/projects"
     shown: dict[str, str | None] = {}
     for kind in KINDS:
         found = storage().get(COLLECTION, _key(project_id, kind))
         digest = (found or {}).get("digest")
-        shown[kind] = f"/api/v1/projects/{project_id}/images/{kind}?v={digest}" if digest else None
+        shown[kind] = f"{base}/{project_id}/images/{kind}?v={digest}" if digest else None
     return shown

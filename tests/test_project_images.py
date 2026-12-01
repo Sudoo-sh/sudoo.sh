@@ -61,8 +61,8 @@ def test_an_icon_must_be_square_small_and_a_real_png_jpeg_or_svg() -> None:
         (_png(32, 32), "square"),
         (_png(128, 128, extra=300 * 1024), "256 KB"),
         (b"", "Choose a picture"),
-        (b"GIF89a" + b"\0" * 40, "PNG, JPEG or SVG"),
-        (b"<html><script>alert(1)</script></html>", "PNG, JPEG or SVG"),
+        (b"GIF89a" + b"\0" * 40, "PNG, JPEG, WEBP or SVG"),
+        (b"<html><script>alert(1)</script></html>", "PNG, JPEG, WEBP or SVG"),
     ]:
         with pytest.raises(ValueError, match=why):
             images.check("icon", data)

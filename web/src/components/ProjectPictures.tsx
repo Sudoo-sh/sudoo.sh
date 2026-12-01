@@ -1,62 +1,42 @@
 // A project's settings card for its icon and banner: what is shown now (the uploaded picture or the drawn one), a
-// button to upload another and one to go back to the drawn one. The browser checks the size and the kind of file
-// first so a wrong choice is answered at once; the server checks again by the file's own bytes (projects/images.py).
+// button that opens the window to choose, crop and save another (components/PictureModal.tsx) and one to go back to
+// the drawn one. Someone who may not change them (projects.branding) sees the pictures and a "Details" button that
+// opens the same window without controls. The server decides again (src/sudoo/projects/branding.py).
 
 import { useQueryClient } from "@tanstack/react-query";
 import { ImageUp, RotateCcw } from "lucide-react";
-import { useRef, useState } from "react";
-import { ApiError, csrfHeaders, errorText } from "@/api/client";
-import { api } from "@/api/client";
+import { useState } from "react";
+import { api, errorText } from "@/api/client";
 import { keys } from "@/api/queries";
 import type { Project } from "@/api/types";
 import { Button } from "@/components/app/basics";
 import { useToast } from "@/components/app/overlay";
+import { PictureModal } from "@/components/PictureModal";
 import { ProjectBanner, ProjectIcon } from "@/components/ProjectArt";
+import { useCan } from "@/components/Session";
 import { useT } from "@/i18n";
-import { PICTURE_LIMIT, pictureProblem, type PictureKind as Kind } from "@/lib/project-art";
 import words from "@/i18n/pictures";
+import type { PictureKind as Kind } from "@/lib/project-art";
 
-export function ProjectPictures({ project, editable }: { project: Project; editable: boolean }) {
+/** Whether the caller may change this project's pictures: what the server said for them in this project, else the
+ *  role's permission (the demo has no per-project answer). */
+export function useCanChangePictures(project: Pick<Project, "can_change_pictures">) {
+  const can = useCan();
+  return project.can_change_pictures ?? can("projects.branding");
+}
+
+export function ProjectPictures({ project }: { project: Project }) {
   const t = useT(words);
   const toast = useToast();
   const client = useQueryClient();
+  const editable = useCanChangePictures(project);
   const [busy, setBusy] = useState<Kind | null>(null);
-  const inputs = { icon: useRef<HTMLInputElement>(null), banner: useRef<HTMLInputElement>(null) };
+  const [open, setOpen] = useState<Kind | null>(null);
   const refresh = () =>
     Promise.all([
       client.invalidateQueries({ queryKey: keys.project(project.id) }),
       client.invalidateQueries({ queryKey: keys.projects }),
     ]);
-  const kindWord = { icon: t.icon.toLowerCase(), banner: t.banner.toLowerCase() };
-
-  const send = async (kind: Kind, file: File) => {
-    const problem = pictureProblem(kind, file);
-    if (problem) {
-      toast(
-        "error",
-        t.notSaved,
-        problem === "tooBig" ? t.tooBig(kindWord[kind], PICTURE_LIMIT[kind] / 1024) : t.wrongType,
-      );
-      return;
-    }
-    setBusy(kind);
-    try {
-      const response = await fetch(`/api/v1/projects/${project.id}/images/${kind}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/octet-stream", Accept: "application/json", ...csrfHeaders() },
-        credentials: "same-origin",
-        body: file,
-      });
-      const json = await response.json().catch(() => ({}));
-      if (!response.ok) throw new ApiError(response.status, json.detail ?? response.statusText);
-      await refresh();
-      toast("success", t.uploaded);
-    } catch (error) {
-      toast("error", t.notSaved, errorText(error));
-    } finally {
-      setBusy(null);
-    }
-  };
 
   const clear = async (kind: Kind) => {
     setBusy(kind);
@@ -87,39 +67,25 @@ export function ProjectPictures({ project, editable }: { project: Project; edita
               <ProjectBanner project={project} />
             </div>
           )}
-          {editable && (
-            <>
-              <input
-                ref={inputs[kind]}
-                type="file"
-                hidden
-                accept={kind === "icon" ? "image/png,image/jpeg,image/svg+xml" : "image/png,image/jpeg,image/webp"}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (file) void send(kind, file);
-                }}
-              />
-              <Button
-                size="sm"
-                icon={<ImageUp />}
-                disabled={busy !== null}
-                onClick={() => inputs[kind].current?.click()}
-              >
-                {has ? t.replace : t.upload}
-              </Button>
-              {has && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={<RotateCcw />}
-                  disabled={busy !== null}
-                  onClick={() => void clear(kind)}
-                >
-                  {t.remove}
-                </Button>
-              )}
-            </>
+          <Button
+            size="sm"
+            icon={<ImageUp />}
+            disabled={busy !== null}
+            aria-label={`${editable ? t.change : t.details}: ${label}`}
+            onClick={() => setOpen(kind)}
+          >
+            {editable ? (has ? t.replace : t.upload) : t.details}
+          </Button>
+          {editable && has && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<RotateCcw />}
+              disabled={busy !== null}
+              onClick={() => void clear(kind)}
+            >
+              {t.remove}
+            </Button>
           )}
         </div>
       </div>
@@ -137,7 +103,9 @@ export function ProjectPictures({ project, editable }: { project: Project; edita
           {row("icon", t.icon, t.iconHelp)}
           {row("banner", t.banner, t.bannerHelp)}
         </div>
+        {!editable && <p className="small muted">{t.readOnlyNote}</p>}
       </div>
+      {open && <PictureModal project={project} kind={open} canChange={editable} onClose={() => setOpen(null)} />}
     </section>
   );
 }

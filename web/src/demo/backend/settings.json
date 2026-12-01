@@ -3317,6 +3317,20 @@
     "description": "Failing CI checks of the repository guard stop a promotion to production (a red item of the pre-promotion checklist); off: they are shown in amber. Each project can change it."
   },
   {
+    "key": "project_branding_by_clients",
+    "env": "PROJECT_BRANDING_BY_CLIENTS",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Off (the default): only super admins, administrators and the project's admins (permission projects.branding) change a project's icon and banner. On: the company heads of the project (client accounts) may too. Every change is audit-logged."
+  },
+  {
     "key": "project_builds_kept",
     "env": "PROJECT_BUILDS_KEPT",
     "value": 200,

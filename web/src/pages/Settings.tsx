@@ -148,6 +148,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "project_guard_protect_github_dir",
           "project_guard_pushers",
           "project_guard_blocks_promotion",
+          "project_branding_by_clients",
         ],
       },
       {

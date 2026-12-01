@@ -68,6 +68,8 @@ PERMISSIONS: dict[str, str] = {
     "capacity.manage": "See every request waiting in the capacity queue, move one to the front and cancel any",
     "projects.manage": "Create and link projects (one GitHub repository each), change their settings and the stages "
     "of their branches",
+    "projects.branding": "Change a project's icon and banner (super admins and administrators; the company heads of "
+    "the project's clients when PROJECT_BRANDING_BY_CLIENTS is on, off by default)",
     "projects.access": "Choose who may see and work in a project and its branches (grants, restricted projects and "
     "branches) and lock or unlock branches",
     "teams.manage": "Create, change and delete teams (named groups of accounts that project access is given to)",

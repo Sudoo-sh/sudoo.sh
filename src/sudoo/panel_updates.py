@@ -179,7 +179,7 @@ def approval_words(kind: str, arabic: bool) -> str:
     """What happens to a newer release next, in a sentence (the same rules the Updates page shows)."""
     if kind == "major" and not settings.update_auto_major:
         return (
-            "هذا تحديث رئيسي: لا يعمل حتى يؤكّده مدير النظام في صفحة التحديثات."
+            "هذا تحديث رئيسي: لا يبدأ حتى يؤكّده مسؤول أعلى في صفحة التحديثات."
             if arabic
             else "This is a major update. It does not run until a super admin confirms it on the Updates page."
         )
@@ -189,7 +189,7 @@ def approval_words(kind: str, arabic: bool) -> str:
             if arabic
             else "The panel will plan it for the next default maintenance window by itself."
         )
-    return "يبدأه مدير النظام من صفحة التحديثات." if arabic else "A super admin starts it from the Updates page."
+    return "يبدأه مسؤول أعلى من صفحة التحديثات." if arabic else "A super admin starts it from the Updates page."
 
 
 def announce(now: float | None = None) -> int:

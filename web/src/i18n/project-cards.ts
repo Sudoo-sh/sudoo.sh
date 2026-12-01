@@ -135,7 +135,7 @@ const ar: typeof en = {
   actions: {
     label: (name) => `إجراءات سريعة لـ ${name}`,
     open: "فتح Odoo",
-    openLabel: (name) => `فتح Odoo الإنتاج لـ ${name}`,
+    openLabel: (name) => `فتح Odoo في بيئة الإنتاج لـ ${name}`,
     deploy: "نشر",
     deployLabel: (name) => `نشر أحدث شيفرة إلى إنتاج ${name}`,
     logs: "السجلات",
@@ -171,7 +171,7 @@ const ar: typeof en = {
     save: "حفظ",
     saved: "حُفظت الوسوم",
     notSaved: "لم تُحفظ الوسوم",
-    tooMany: (max) => `للمشروع ${max} وسوم على الأكثر.`,
+    tooMany: (max) => `لا يتجاوز عدد وسوم المشروع ${max}.`,
     badTag: "الوسم من 1 إلى 24 حرفًا أو رقمًا أو مسافة أو - أو _.",
   },
   empty: {
@@ -181,9 +181,9 @@ const ar: typeof en = {
     create: "أنشئ أول مشروع",
     learn: "كيف تعمل المشاريع",
     noMatchTitle: (q) => `لا شيء يطابق «${q}»`,
-    noMatchFilters: "لا مشروع يطابق هذه المرشحات",
-    noMatchText: "جرّب كلمات أقل أو مرشحًا آخر، أو ابحث بالمستودع أو الفرع أو العنوان أو إصدار Odoo.",
-    clear: "مسح البحث والمرشحات",
+    noMatchFilters: "لا مشروع يطابق عوامل التصفية هذه",
+    noMatchText: "جرّب كلمات أقل أو عامل تصفية آخر، أو ابحث بالمستودع أو الفرع أو العنوان أو إصدار Odoo.",
+    clear: "مسح البحث وعوامل التصفية",
   },
   trash: {
     link: (n) => `المحذوفة مؤخرًا (${n})`,

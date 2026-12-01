@@ -603,6 +603,10 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "maintenance_update_wait_hours",
         ],
       },
+      {
+        id: "panelUpdates",
+        keys: ["update_release_source", "update_release_repo", "update_auto_rule", "update_auto_major"],
+      },
     ],
   },
   {

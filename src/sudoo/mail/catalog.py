@@ -32,6 +32,8 @@ below stay as they are, so "Reset to default" only forgets the change. Texts are
                          (projects/client_confirm.py); client_action_confirm_ar in Arabic
     client_emergency_access  a super admin forced access to a client's closed project or branch, at once;
                          client_emergency_access_ar in Arabic
+    panel_update_available  a newer panel release exists: to the super admins, once per version
+                         (panel_updates.py); _ar in Arabic
     maintenance_planned  Sudoo.sh planned maintenance on the panel: to administrators (and the clients of affected
                          projects), with a link to choose its time (maintenance.py); _ar in Arabic
     maintenance_reminder its time comes soon (MAINTENANCE_REMINDER_HOURS), or the default window was chosen; _ar
@@ -289,6 +291,16 @@ _MAINTENANCE_PLACEHOLDERS = (
     Placeholder(
         "link", "The page where the time is chosen and the work is shown", "https://panel.example.com/maintenance", LINK
     ),
+)
+
+
+_UPDATE_PLACEHOLDERS = (
+    Placeholder("name", "The person's name", "Sara Nassar"),
+    Placeholder("version", "The new version", "3.5.0"),
+    Placeholder("current", "The version this panel runs", "3.4.1"),
+    Placeholder("kind", "major, minor or patch, in words", "minor"),
+    Placeholder("approval", "What happens next, in a sentence", "A super admin starts it from the Updates page."),
+    Placeholder("link", "The Updates page", "https://panel.example.com/updates", LINK),
 )
 
 
@@ -1118,6 +1130,42 @@ MESSAGES: dict[str, Message] = {
             ),
             placeholders=_CONFIRM_PLACEHOLDERS,
             required=("code",),
+        ),
+        Message(
+            key="panel_update_available",
+            name="Panel update available",
+            description="A newer release of the panel exists. Sent once per version, only while UPDATE_RELEASE_SOURCE is on. Nothing is installed by this e-mail.",
+            recipients="Super admins",
+            kicker="Updates",
+            preheader="Version {{ version }} is available",
+            subject="Panel update available: {{ version }}",
+            title="A new panel version is available",
+            body=(
+                "Hello {{ name }},\n\n"
+                "Version **{{ version }}** of the panel is available. This panel runs **{{ current }}**. It is a "
+                "{{ kind }} update.\n\n"
+                "{{ approval }}\n\n"
+                "[Open the Updates page]({{ link }})"
+            ),
+            placeholders=_UPDATE_PLACEHOLDERS,
+        ),
+        Message(
+            key="panel_update_available_ar",
+            name="Panel update available (Arabic)",
+            description="The same e-mail in Arabic, for people whose account (or the panel) uses Arabic.",
+            recipients="Super admins",
+            kicker="التحديثات",
+            preheader="الإصدار {{ version }} متاح",
+            subject="تحديث متاح للوحة: {{ version }}",
+            title="إصدار جديد من اللوحة متاح",
+            body=(
+                "مرحبًا {{ name }}،\n\n"
+                "الإصدار **{{ version }}** من اللوحة متاح. تعمل هذه اللوحة بالإصدار **{{ current }}**. وهو تحديث "
+                "{{ kind }}.\n\n"
+                "{{ approval }}\n\n"
+                "[افتح صفحة التحديثات]({{ link }})"
+            ),
+            placeholders=_UPDATE_PLACEHOLDERS,
         ),
         Message(
             key="maintenance_planned",

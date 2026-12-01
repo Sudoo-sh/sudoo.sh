@@ -157,6 +157,10 @@ const en = {
       title: "Reminders and running",
       text: "Who is told and when, whether clients choose, and how the work runs",
     },
+    panelUpdates: {
+      title: "Panel updates",
+      text: "Where the Updates page looks for new panel releases, and the standing rule for minor and patch updates. A major update always waits for a super admin unless you allow it here",
+    },
     salesOrders: {
       title: "Orders and selling",
       text: "How long selling keeps working without the hub's lease, who approves, and when sold modules are installed. The approval layers and their members are on the Orders page",
@@ -358,6 +362,10 @@ const en = {
     maintenance_client_choice: "Clients may choose the time",
     maintenance_backup_first: "Back up before new images",
     maintenance_update_wait_hours: "A panel update waits for the new version (hours)",
+    update_release_source: "Look for new panel releases",
+    update_release_repo: "Releases of the repository",
+    update_auto_rule: "Standing rule for minor and patch updates",
+    update_auto_major: "Major updates run without a super admin",
     sales_lease_grace_hours: "Selling keeps working without the lease (hours)",
     sales_company_heads_max: "Company heads per project (at most)",
     subscription_retention_days: "Reactivation possible for (days after the end)",
@@ -687,6 +695,8 @@ const en = {
       sat: "Saturday",
       sun: "Sunday",
     },
+    update_release_source: { off: "Off", github: "GitHub (public releases)" },
+    update_auto_rule: { off: "Off: a super admin starts each update", window: "Plan it for the next default window" },
     mailer: { smtp: "SMTP", none: "No e-mail" },
     custom_domains: {
       off: "Off",
@@ -929,6 +939,13 @@ const en = {
     maintenance_backup_first: "Back up production and staging instances before maintenance updates their images.",
     maintenance_update_wait_hours:
       "How long a planned panel update waits for the new version (sudoo-install update) before it counts as failed.",
+    update_release_source:
+      "Off: nothing leaves the panel. GitHub: the panel reads the public release list of the repository below, read-only, to tell super admins when a new version exists.",
+    update_release_repo: "The repository, as owner/name, whose public releases are read.",
+    update_auto_rule:
+      "Off: a super admin starts each update. Window: plan each minor and patch update for the next default maintenance window.",
+    update_auto_major:
+      "Off: a major update always waits until a super admin confirms it, whatever the rule says. On: it runs in the default window without confirmation.",
     sales_lease_grace_hours:
       "After the hub lease expired, orders, bookings and subscriptions keep working this long, then become read-only. Running instances always keep running.",
     sales_company_heads_max:
@@ -1647,6 +1664,10 @@ const ar: typeof en = {
       text: "موعد تنفيذ الصيانة التي تخطّط لها Sudoo.sh على هذه اللوحة: الخيارات السريعة، والنافذة الافتراضية التي تُطبَّق حين لا يختار أحد. الأوقات بتوقيت اللوحة",
     },
     maintenanceRuns: { title: "التذكيرات والتنفيذ", text: "من يُبلَّغ ومتى، وهل يختار العملاء، وطريقة تنفيذ العمل" },
+    panelUpdates: {
+      title: "تحديثات اللوحة",
+      text: "أين تبحث صفحة التحديثات عن إصدارات جديدة للوحة، والقاعدة الدائمة للتحديثات الفرعية والإصلاحية. التحديث الرئيسي ينتظر مدير النظام دائمًا ما لم تسمح به هنا",
+    },
     salesOrders: {
       title: "الطلبات والبيع",
       text: "كم يستمر البيع دون عقد Sudoo.sh، ومن يوافق، ومتى تُثبَّت الوحدات المبيعة. مراحل الموافقة وأعضاؤها في صفحة الطلبات",
@@ -1830,6 +1851,10 @@ const ar: typeof en = {
     maintenance_client_choice: "يمكن للعملاء اختيار الموعد",
     maintenance_backup_first: "انسخ احتياطيًا قبل الصور الجديدة",
     maintenance_update_wait_hours: "مدة انتظار تحديث اللوحة للإصدار الجديد (بالساعات)",
+    update_release_source: "البحث عن إصدارات جديدة للوحة",
+    update_release_repo: "إصدارات المستودع",
+    update_auto_rule: "القاعدة الدائمة للتحديثات الفرعية والإصلاحية",
+    update_auto_major: "تشغيل التحديثات الرئيسية دون مدير النظام",
     sales_lease_grace_hours: "يستمر البيع دون العقد (ساعات)",
     sales_company_heads_max: "رؤساء الشركة لكل مشروع (على الأكثر)",
     subscription_retention_days: "إعادة التفعيل ممكنة لمدة (أيام بعد النهاية)",
@@ -2155,6 +2180,8 @@ const ar: typeof en = {
       sat: "السبت",
       sun: "الأحد",
     },
+    update_release_source: { off: "متوقف", github: "GitHub (الإصدارات العامة)" },
+    update_auto_rule: { off: "متوقف: يبدأ مدير النظام كل تحديث", window: "خطّطه لأقرب نافذة افتراضية" },
     mailer: { smtp: "SMTP", none: "دون بريد" },
     custom_domains: {
       off: "متوقف",
@@ -2391,6 +2418,13 @@ const ar: typeof en = {
     maintenance_backup_first: "انسخ بيئات الإنتاج والتجهيز احتياطيًا قبل أن تحدّث الصيانة صورها.",
     maintenance_update_wait_hours:
       "المدة التي ينتظر فيها تحديث اللوحة المخطّط الإصدارَ الجديد (sudoo-install update) قبل أن يُعدّ فاشلًا.",
+    update_release_source:
+      "متوقف: لا يخرج شيء من اللوحة. GitHub: تقرأ اللوحة قائمة الإصدارات العامة للمستودع أدناه، للقراءة فقط، لتخبر مديري النظام بوجود إصدار جديد.",
+    update_release_repo: "المستودع، بصيغة المالك/الاسم، الذي تُقرأ إصداراته العامة.",
+    update_auto_rule:
+      "متوقف: يبدأ مدير النظام كل تحديث. نافذة: يُخطَّط كل تحديث فرعي أو إصلاحي لأقرب نافذة صيانة افتراضية.",
+    update_auto_major:
+      "متوقف: ينتظر التحديث الرئيسي دائمًا تأكيد مدير النظام مهما كانت القاعدة. مفعّل: يعمل في النافذة الافتراضية دون تأكيد.",
     sales_lease_grace_hours:
       "بعد انتهاء عقد Sudoo.sh، تستمر الطلبات والحجوزات والاشتراكات هذه المدة، ثم تصبح للقراءة فقط. البيئات العاملة تستمر دائمًا.",
     sales_company_heads_max: "حسابات العملاء في المشروع التي تقود شركة العميل: تصلها رسائل الاشتراك وصفحة الانتهاء.",

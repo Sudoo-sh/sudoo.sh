@@ -144,9 +144,96 @@ def fetch_release() -> tuple[str, str, str | None]:
 
 
 def check_now(now: float | None = None) -> Document:
-    """The Check now button: ask the source, remember the answer."""
+    """The Check now button: ask the source, remember the answer, tell the super admins when it is new."""
     tag, notes, url = fetch_release()
-    return record_release(tag, notes, url, str(settings.update_release_source), now)
+    found = record_release(tag, notes, url, str(settings.update_release_source), now)
+    announce(now)
+    return found
+
+
+STATE = "state"
+CHECK_EVERY_SECONDS = 6 * 3600
+
+
+def refresh(now: float | None = None) -> None:
+    """One round of the background loop: while the release source is on, ask it at most every CHECK_EVERY_SECONDS
+    (a failed answer is not asked again sooner), and announce a new release. Never raises."""
+    if settings.update_release_source != "github":
+        return
+    now = time.time() if now is None else now
+    state = storage().get(COLLECTION, STATE) or {"id": STATE}
+    if now - float(state.get("attempted_at") or 0) < CHECK_EVERY_SECONDS:
+        return
+    storage().put(COLLECTION, STATE, {**state, "attempted_at": now})
+    try:
+        tag, notes, url = fetch_release()
+        record_release(tag, notes, url, str(settings.update_release_source), now)
+        announce(now)
+    except UpdateError as error:
+        log.info("panel updates: the release check failed: %s", error)
+    except Exception:  # noqa: BLE001 - a failed check never stops the loop
+        log.exception("panel updates: the release check")
+
+
+def approval_words(kind: str, arabic: bool) -> str:
+    """What happens to a newer release next, in a sentence (the same rules the Updates page shows)."""
+    if kind == "major" and not settings.update_auto_major:
+        return (
+            "هذا تحديث رئيسي: لا يعمل حتى يؤكّده مدير النظام في صفحة التحديثات."
+            if arabic
+            else "This is a major update. It does not run until a super admin confirms it on the Updates page."
+        )
+    if settings.update_auto_rule == "window":
+        return (
+            "ستخطّطه اللوحة تلقائيًا لأقرب نافذة صيانة افتراضية."
+            if arabic
+            else "The panel will plan it for the next default maintenance window by itself."
+        )
+    return "يبدأه مدير النظام من صفحة التحديثات." if arabic else "A super admin starts it from the Updates page."
+
+
+def announce(now: float | None = None) -> int:
+    """E-mail the super admins once per version when the latest release known is newer than this panel; returns how
+    many e-mails went out. Nothing is marked while e-mail is not set up, so it is tried again later; a version is
+    marked after one round, whatever the individual sends did."""
+    found = latest()
+    if found is None:
+        return 0
+    version = str(found["version"])
+    kind = classify(current_version(), version)
+    if kind is None:
+        return 0
+    state = storage().get(COLLECTION, STATE) or {"id": STATE}
+    if state.get("announced_version") == version:
+        return 0
+    from sudoo import accounts
+    from sudoo.mail import MailError, mailer, send
+    from sudoo.mail.render import panel_url
+
+    if not mailer().ready:
+        return 0
+    base = panel_url() or ""
+    sent = 0
+    for name, account in sorted(accounts.all_users().items()):
+        if account.get("role") != "super_admin" or not account.get("email"):
+            continue
+        arabic = accounts.language(account) == "ar"
+        try:
+            send(
+                str(account["email"]),
+                "panel_update_available_ar" if arabic else "panel_update_available",
+                name=accounts.display_name(name, account),
+                version=version,
+                current=current_version(),
+                kind=KIND_AR[kind] if arabic else kind,
+                approval=approval_words(kind, arabic),
+                link=f"{base}/updates" if base else "",
+            )
+            sent += 1
+        except (MailError, KeyError, ValueError) as error:
+            audit.record(RULE_WHO, None, "update e-mail not sent", ok=False, detail=f"{version}: {name}: {error}")
+    storage().put(COLLECTION, STATE, {**(storage().get(COLLECTION, STATE) or state), "announced_version": version})
+    return sent
 
 
 # ---------------------------------------------------------------- proposing an update

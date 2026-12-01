@@ -662,6 +662,7 @@ def tick(now: float | None = None) -> None:
     try:
         from sudoo import panel_updates
 
+        panel_updates.refresh(now)
         panel_updates.auto_rule(now)
     except Exception:  # noqa: BLE001 - a failed rule never stops the others
         log.exception("maintenance: update rule")

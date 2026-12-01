@@ -1451,6 +1451,126 @@
       }
     },
     {
+      "key": "panel_update_available",
+      "name": "Panel update available",
+      "description": "A newer release of the panel exists. Sent once per version, only while UPDATE_RELEASE_SOURCE is on. Nothing is installed by this e-mail.",
+      "recipients": "Super admins",
+      "kicker": "Updates",
+      "preheader": "Version {{ version }} is available",
+      "default": {
+        "subject": "Panel update available: {{ version }}",
+        "title": "A new panel version is available",
+        "body": "Hello {{ name }},\n\nVersion **{{ version }}** of the panel is available. This panel runs **{{ current }}**. It is a {{ kind }} update.\n\n{{ approval }}\n\n[Open the Updates page]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The person's name",
+          "kind": "text"
+        },
+        {
+          "name": "version",
+          "description": "The new version",
+          "kind": "text"
+        },
+        {
+          "name": "current",
+          "description": "The version this panel runs",
+          "kind": "text"
+        },
+        {
+          "name": "kind",
+          "description": "major, minor or patch, in words",
+          "kind": "text"
+        },
+        {
+          "name": "approval",
+          "description": "What happens next, in a sentence",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The Updates page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Sara Nassar",
+        "version": "3.5.0",
+        "current": "3.4.1",
+        "kind": "minor",
+        "approval": "A super admin starts it from the Updates page.",
+        "link": "https://panel.example.com/updates",
+        "panel_link": "https://demo.sudoo.sh"
+      }
+    },
+    {
+      "key": "panel_update_available_ar",
+      "name": "Panel update available (Arabic)",
+      "description": "The same e-mail in Arabic, for people whose account (or the panel) uses Arabic.",
+      "recipients": "Super admins",
+      "kicker": "التحديثات",
+      "preheader": "الإصدار {{ version }} متاح",
+      "default": {
+        "subject": "تحديث متاح للوحة: {{ version }}",
+        "title": "إصدار جديد من اللوحة متاح",
+        "body": "مرحبًا {{ name }}،\n\nالإصدار **{{ version }}** من اللوحة متاح. تعمل هذه اللوحة بالإصدار **{{ current }}**. وهو تحديث {{ kind }}.\n\n{{ approval }}\n\n[افتح صفحة التحديثات]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The person's name",
+          "kind": "text"
+        },
+        {
+          "name": "version",
+          "description": "The new version",
+          "kind": "text"
+        },
+        {
+          "name": "current",
+          "description": "The version this panel runs",
+          "kind": "text"
+        },
+        {
+          "name": "kind",
+          "description": "major, minor or patch, in words",
+          "kind": "text"
+        },
+        {
+          "name": "approval",
+          "description": "What happens next, in a sentence",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The Updates page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Sara Nassar",
+        "version": "3.5.0",
+        "current": "3.4.1",
+        "kind": "minor",
+        "approval": "A super admin starts it from the Updates page.",
+        "link": "https://panel.example.com/updates",
+        "panel_link": "https://demo.sudoo.sh"
+      }
+    },
+    {
       "key": "maintenance_planned",
       "name": "Maintenance planned",
       "description": "Sudoo.sh planned maintenance on this panel (an update, new images, a restart): choose when it runs before the deadline, or the default window applies.",

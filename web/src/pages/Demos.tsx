@@ -1,4 +1,5 @@
-// The Demos page (/demos): "Book a demo" requests (src/sudoo/sales/demos.py). demos.manage sees the queue, books a
+// The Demos page (/demos), the one place for demos: the demo instances (components/DemoInstances.tsx) and the
+// "Book a demo" requests (src/sudoo/sales/demos.py), in two tabs when there are both. demos.manage sees the queue, books a
 // free specialist (the day's free times come from the server: working hours and bookings, in the company's time
 // zone) and sets the specialists' working hours; a specialist sees the demos booked for them.
 
@@ -19,7 +20,11 @@ import {
 import { PeoplePicker } from "@/components/PeoplePicker";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { SalesGate, useSellingOpen } from "@/components/SalesNav";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { useInstances } from "@/api/queries";
+import { DemoInstances } from "@/components/DemoInstances";
+import { demoInstanceRows } from "@/lib/demo-instances";
+import tabWords from "@/i18n/demo-instances";
 import { Button, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
@@ -45,6 +50,24 @@ export function DemosPage() {
   const [creating, setCreating] = useState(false);
   const [reason, setReason] = useState("");
   const manage = can("demos.manage");
+  const tw = useT(tabWords);
+  const [params, setParams] = useSearchParams();
+  const { data: instanceList } = useInstances();
+  const demoRows = demoInstanceRows(data?.requests ?? [], instanceList ?? []);
+  // tabs only when there are both: demo instances (or the panel can make them) and requests
+  const tabbed = demoRows.length > 0 || Boolean(data?.meta.demo_instances);
+  const wanted = params.get("tab");
+  const tab: "instances" | "requests" =
+    tabbed && (wanted === "instances" || (wanted !== "requests" && demoRows.length > 0)) ? "instances" : "requests";
+  const showTab = (next: "instances" | "requests") =>
+    setParams(
+      (current) => {
+        const copy = new URLSearchParams(current);
+        copy.set("tab", next);
+        return copy;
+      },
+      { replace: true },
+    );
   const zone = data?.meta.timezone ?? "UTC";
   const finish = useCall(
     ({ id, action, body }: { id: string; action: "done" | "cancel"; body?: object }) =>
@@ -81,127 +104,166 @@ export function DemosPage() {
         {manage ? t.lead : t.leadSpecialist} {all.common.timezone(zone)}
       </PageHead>
       <SalesGate />
-      {isError && !data ? (
-        <section className="card rise">
-          <LoadFailed error={error} onRetry={refetch} />
-        </section>
-      ) : isPending ? (
-        <section className="card rise">
-          <div className="card-body">
-            <Skeleton height={140} />
-          </div>
-        </section>
-      ) : !groups.length ? (
-        <section className="card rise" data-tour="demos-queue">
-          <Empty icon={<CalendarClock />} title={t.none}>
-            {t.noneText}
-          </Empty>
-        </section>
-      ) : (
-        groups.map((group, index) => (
-          <section className="card rise" key={group.id} data-tour={index === 0 ? "demos-queue" : undefined}>
-            <div className="card-head">
-              <h2 className="spacer">{group.title}</h2>
-              <Tag>{group.rows.length}</Tag>
-            </div>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t.columns.who}</TableHead>
-                  <TableHead>{t.columns.solution}</TableHead>
-                  <TableHead>{group.id === "queue" ? t.columns.preferred : t.columns.when}</TableHead>
-                  <TableHead className="hide-sm">{t.columns.with}</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {group.rows.map((request) => (
-                  <TableRow key={request.id}>
-                    <TableCell>
-                      <div>
-                        <bdi>{request.name}</bdi>
-                        {request.company && (
-                          <span className="muted">
-                            {" "}
-                            · <bdi>{request.company}</bdi>
-                          </span>
-                        )}
-                      </div>
-                      <div className="xsmall faint">
-                        <span dir="ltr">{request.email}</span> · {t.source[request.source]} · {ago(request.created_at)}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <bdi>{request.solution}</bdi>
-                      {request.note && <div className="xsmall faint">{request.note}</div>}
-                      {request.instance && (
-                        <div className="xsmall">
-                          {t.demoInstanceMade}{" "}
-                          <Link className="mono" to={`/i/${encodeURIComponent(request.instance)}`}>
-                            {request.instance}
-                          </Link>
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="small">
-                      {request.start ? (
-                        <span className="nowrap">{zonedDateTime(request.start, zone)}</span>
-                      ) : (
-                        <bdi className="muted">{request.preferred || "—"}</bdi>
-                      )}
-                      <div>
-                        <Tag tone={TONE[request.status]}>{t.status[request.status]}</Tag>
-                      </div>
-                    </TableCell>
-                    <TableCell className="small hide-sm">
-                      {request.assignee_name ? <bdi>{request.assignee_name}</bdi> : "—"}
-                    </TableCell>
-                    <TableCell className="actions nowrap">
-                      {manage && (request.status === "new" || request.status === "scheduled") && (
-                        <Button
-                          size="sm"
-                          variant={request.status === "new" ? "primary" : "soft"}
-                          icon={<CalendarCheck />}
-                          disabled={!open}
-                          onClick={() => setBooking(request)}
-                          data-tour={index === 0 ? "demos-book" : undefined}
-                        >
-                          {request.status === "new" ? t.book : t.move}
-                        </Button>
-                      )}{" "}
-                      {request.status === "scheduled" && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          icon={<Check />}
-                          disabled={!open}
-                          onClick={() => finish.mutate({ id: request.id, action: "done" })}
-                        >
-                          {t.done}
-                        </Button>
-                      )}
-                      {manage && (request.status === "new" || request.status === "scheduled") && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          icon={<CalendarX />}
-                          aria-label={all.common.cancel}
-                          disabled={!open}
-                          onClick={() => {
-                            setReason("");
-                            setCancelling(request);
-                          }}
-                        />
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </section>
-        ))
+      {tabbed && (
+        <div className="tabs demo-tabs" role="tablist" aria-label={tw.tabs.label}>
+          {(["instances", "requests"] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`demos-tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls={`demos-panel-${id}`}
+              tabIndex={tab === id ? 0 : -1}
+              className={`tab ${tab === id ? "active" : ""}`}
+              onClick={() => showTab(id)}
+              onKeyDown={(event) => {
+                if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+                  event.preventDefault();
+                  const next = id === "instances" ? "requests" : "instances";
+                  showTab(next);
+                  document.getElementById(`demos-tab-${next}`)?.focus();
+                }
+              }}
+            >
+              {id === "instances" ? tw.tabs.instances : tw.tabs.requests}
+              {id === "instances" && demoRows.length > 0 && <Tag>{demoRows.length}</Tag>}
+              {id === "requests" && (data?.requests.length ?? 0) > 0 && <Tag>{data?.requests.length}</Tag>}
+            </button>
+          ))}
+        </div>
       )}
-      {manage && <SpecialistsCard />}
+      <div
+        role={tabbed ? "tabpanel" : undefined}
+        id={tabbed ? `demos-panel-${tab}` : undefined}
+        aria-labelledby={tabbed ? `demos-tab-${tab}` : undefined}
+        className="stack"
+      >
+        {tabbed && tab === "instances" ? (
+          <DemoInstances requests={data?.requests ?? []} />
+        ) : isError && !data ? (
+          <section className="card rise">
+            <LoadFailed error={error} onRetry={refetch} />
+          </section>
+        ) : isPending ? (
+          <section className="card rise">
+            <div className="card-body">
+              <Skeleton height={140} />
+            </div>
+          </section>
+        ) : !groups.length ? (
+          <section className="card rise" data-tour="demos-queue">
+            <Empty icon={<CalendarClock />} title={t.none}>
+              {t.noneText}
+            </Empty>
+          </section>
+        ) : (
+          groups.map((group, index) => (
+            <section className="card rise" key={group.id} data-tour={index === 0 ? "demos-queue" : undefined}>
+              <div className="card-head">
+                <h2 className="spacer">{group.title}</h2>
+                <Tag>{group.rows.length}</Tag>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t.columns.who}</TableHead>
+                    <TableHead>{t.columns.solution}</TableHead>
+                    <TableHead>{group.id === "queue" ? t.columns.preferred : t.columns.when}</TableHead>
+                    <TableHead className="hide-sm">{t.columns.with}</TableHead>
+                    <TableHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {group.rows.map((request) => (
+                    <TableRow key={request.id}>
+                      <TableCell>
+                        <div>
+                          <bdi>{request.name}</bdi>
+                          {request.company && (
+                            <span className="muted">
+                              {" "}
+                              · <bdi>{request.company}</bdi>
+                            </span>
+                          )}
+                        </div>
+                        <div className="xsmall faint">
+                          <span dir="ltr">{request.email}</span> · {t.source[request.source]} ·{" "}
+                          {ago(request.created_at)}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <bdi>{request.solution}</bdi>
+                        {request.note && <div className="xsmall faint">{request.note}</div>}
+                        {request.instance && (
+                          <div className="xsmall">
+                            {t.demoInstanceMade}{" "}
+                            <Link className="mono" to={`/i/${encodeURIComponent(request.instance)}`}>
+                              {request.instance}
+                            </Link>
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="small">
+                        {request.start ? (
+                          <span className="nowrap">{zonedDateTime(request.start, zone)}</span>
+                        ) : (
+                          <bdi className="muted">{request.preferred || "—"}</bdi>
+                        )}
+                        <div>
+                          <Tag tone={TONE[request.status]}>{t.status[request.status]}</Tag>
+                        </div>
+                      </TableCell>
+                      <TableCell className="small hide-sm">
+                        {request.assignee_name ? <bdi>{request.assignee_name}</bdi> : "—"}
+                      </TableCell>
+                      <TableCell className="actions nowrap">
+                        {manage && (request.status === "new" || request.status === "scheduled") && (
+                          <Button
+                            size="sm"
+                            variant={request.status === "new" ? "primary" : "soft"}
+                            icon={<CalendarCheck />}
+                            disabled={!open}
+                            onClick={() => setBooking(request)}
+                            data-tour={index === 0 ? "demos-book" : undefined}
+                          >
+                            {request.status === "new" ? t.book : t.move}
+                          </Button>
+                        )}{" "}
+                        {request.status === "scheduled" && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            icon={<Check />}
+                            disabled={!open}
+                            onClick={() => finish.mutate({ id: request.id, action: "done" })}
+                          >
+                            {t.done}
+                          </Button>
+                        )}
+                        {manage && (request.status === "new" || request.status === "scheduled") && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            icon={<CalendarX />}
+                            aria-label={all.common.cancel}
+                            disabled={!open}
+                            onClick={() => {
+                              setReason("");
+                              setCancelling(request);
+                            }}
+                          />
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </section>
+          ))
+        )}
+      </div>
+      {manage && tab === "requests" && <SpecialistsCard />}
       {booking && data && <BookModal request={booking} meta={data.meta} onClose={() => setBooking(null)} />}
       {creating && <NewRequest onClose={() => setCreating(false)} />}
       {cancelling && (

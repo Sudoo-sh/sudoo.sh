@@ -730,6 +730,22 @@ const SEEDS: Seed[] = [
     deleteAfter: 30,
   },
   {
+    // the demo instance made for Lena Weber's booked demo of the Retail POS Product (products/demo.py), asleep
+    name: "demo-retail-pos",
+    repo: "acme-retail",
+    branch: "18.0-retail-pos",
+    stage: "development",
+    version: "18.0",
+    edition: "enterprise",
+    status: "paused",
+    createdAgo: 2 * DAY,
+    createdBy: "karim",
+    visitedAgo: 20 * HOUR,
+    profile: { cpu: 0.5, memory: 0.7 * GIB, rpm: 2, ms: 80, errors: 0 },
+    upFor: 0,
+    deleteAfter: 7,
+  },
+  {
     name: "odoo-19-0-community-7c2e",
     stage: "development",
     version: "19.0",

@@ -225,8 +225,6 @@ export function LoginPage() {
     <div className={look === "portal" ? "auth portal-auth" : "auth"}>
       <div className="auth-mesh" aria-hidden="true">
         <span />
-        <span />
-        <span />
       </div>
       <main className="auth-panel">
         <div className="auth-card" key={step} data-dir={direction}>

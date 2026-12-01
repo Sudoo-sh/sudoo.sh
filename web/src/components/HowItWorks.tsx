@@ -24,8 +24,7 @@ export interface StoryCompany {
 }
 
 export default function HowItWorks({ company }: { company?: StoryCompany | null }) {
-  const all = useT(auth);
-  const t = all.story;
+  const t = useT(auth).story;
   const reduced = useReducedMotion();
   const narrow = useMedia(NARROW);
   const fine = useMedia("(pointer: fine)");
@@ -83,7 +82,6 @@ export default function HowItWorks({ company }: { company?: StoryCompany | null 
         )}
         <span>
           <span className="story-brand-name">{name ?? "Sudoo.sh"}</span>
-          <span className="story-tagline">{all.login.tagline}</span>
         </span>
       </div>
       <header className="story-head">

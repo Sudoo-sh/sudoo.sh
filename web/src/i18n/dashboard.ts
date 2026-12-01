@@ -52,9 +52,6 @@ const en = {
   },
   overview: {
     title: "Overview",
-    morning: (name: string) => `Good morning, ${name}`,
-    afternoon: (name: string) => `Good afternoon, ${name}`,
-    evening: (name: string) => `Good evening, ${name}`,
     text: "Your projects at a glance, and anything that needs you.",
     newProject: "New project",
     newInstance: "New instance",
@@ -173,9 +170,6 @@ const ar: typeof en = {
   },
   overview: {
     title: "نظرة عامة",
-    morning: (name) => `صباح الخير، ${name}`,
-    afternoon: (name) => `نهارك سعيد، ${name}`,
-    evening: (name) => `مساء الخير، ${name}`,
     text: "مشاريعك في لمحة، وكل ما يحتاج إليك.",
     newProject: "مشروع جديد",
     newInstance: "بيئة جديدة",

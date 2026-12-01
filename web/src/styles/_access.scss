@@ -296,7 +296,8 @@
   }
 }
 
-// a calm mark: a plum dot that breathes, a soft ring that grows from it (still when less motion is asked for)
+// a calm mark: a plum dot that breathes, a soft ring that grows from it, while the job runs (still when it is queued
+// or when less motion is asked for)
 .job-hero-mark {
   position: relative;
   display: grid;
@@ -320,8 +321,15 @@
     animation: job-ring 2.4s cubic-bezier(0.23, 1, 0.32, 1) infinite;
   }
 }
-.job-hero[data-status="queued"] .job-hero-mark span {
-  background: var(--idle);
+// a queued job waits: its mark stands still, only a running one breathes
+.job-hero[data-status="queued"] .job-hero-mark {
+  span {
+    background: var(--idle);
+  }
+  span,
+  &::before {
+    animation: none;
+  }
 }
 
 .job-banner {

@@ -3,7 +3,7 @@
 // section that says which plans include it.
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Sparkles } from "lucide-react";
+import { ChevronDown, PackagePlus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { PageMark } from "@/components/Shell";
 import { Tag } from "@/components/app/basics";
@@ -44,7 +44,7 @@ export function DemoPlanMenu() {
     <Menu
       trigger={() => (
         <button type="button" className="demo-plan" aria-label={`${t.plan}: ${t.plans[plan]}`}>
-          <Sparkles aria-hidden="true" />
+          <PackagePlus aria-hidden="true" />
           <span className="demo-long">{t.plan}</span>
           <b>{t.plans[plan]}</b>
           <ChevronDown aria-hidden="true" />
@@ -84,7 +84,7 @@ function PlanMark({ plans }: { plans: string }) {
   const t = useT(words);
   return (
     <span className="demo-mark" title={t.markHint}>
-      <Tag tone="accent" icon={<Sparkles aria-hidden="true" />}>
+      <Tag tone="accent" icon={<PackagePlus aria-hidden="true" />}>
         {t.mark(plans)}
       </Tag>
     </span>

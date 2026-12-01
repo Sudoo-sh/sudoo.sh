@@ -55,6 +55,16 @@ export function RequireSession() {
   );
 }
 
-export function RequirePermission({ permission, children }: { permission: Permission; children: ReactNode }) {
-  return useCan()(permission) ? <>{children}</> : <Navigate to="/" replace />;
+/** A page that needs a permission: the page itself, or `fallback` (what to say instead) for a role without it. */
+export function RequirePermission({
+  permission,
+  children,
+  fallback,
+}: {
+  permission: Permission;
+  children: ReactNode;
+  fallback?: ReactNode;
+}) {
+  if (useCan()(permission)) return <>{children}</>;
+  return fallback ?? <Navigate to="/" replace />;
 }

@@ -4,13 +4,27 @@
 import { Trash2 } from "lucide-react";
 import { useSettings } from "@/api/queries";
 import type { DeletedInstance } from "@/api/types";
+import { LoadFailed, Skeleton } from "@/components/app/basics";
 import { StageTag } from "@/components/StageTag";
 import { useT } from "@/i18n";
 import dashboard from "@/i18n/dashboard";
 import { ago, fullDateTime } from "@/lib/format";
 
-/** The list itself; `query` narrows it by name or branch. */
-export function DeletedList({ items, query }: { items: DeletedInstance[] | undefined; query: string }) {
+/** The list itself; `query` narrows it by name or branch. While the list loads it shows a placeholder, and when it
+ *  could not be loaded it says so with a retry (never "nothing deleted"). */
+export function DeletedList({
+  items,
+  query,
+  loading,
+  error,
+  onRetry,
+}: {
+  items: DeletedInstance[] | undefined;
+  query: string;
+  loading?: boolean;
+  error?: unknown;
+  onRetry?: () => unknown;
+}) {
   const words = useT(dashboard).card.deletedList;
   const { data: settingList } = useSettings();
   const days = Number(settingList?.find((s) => s.key === "deleted_history_days")?.value ?? 90);
@@ -24,7 +38,13 @@ export function DeletedList({ items, query }: { items: DeletedInstance[] | undef
           <p className="sub">{days ? words.text(days) : words.off}</p>
         </div>
       </div>
-      {shown.length ? (
+      {error && onRetry ? (
+        <LoadFailed error={error} onRetry={onRetry} />
+      ) : loading ? (
+        <div className="card-body">
+          <Skeleton height={48} />
+        </div>
+      ) : shown.length ? (
         <ul className="expiry-list">
           {shown.map((d) => (
             <li key={`${d.name}-${d.deleted_at}`} className="expiry-row">

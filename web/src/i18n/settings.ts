@@ -237,7 +237,23 @@ const en = {
     },
     offsiteStorage: {
       title: "Off-site copies",
-      text: "Backups copied to S3-compatible storage away from this server (Cloudflare R2, AWS S3, Backblaze B2, MinIO). Every backup of a production instance is copied while this is on. The secret is stored encrypted and never shown",
+      text: "Backups copied to storage away from this server: S3-compatible storage, an SFTP server, a WebDAV folder or Google Drive. Every backup of a production instance is copied while this is on. You can change the storage at any time: copies made before stay where they are, listed with their storage. Secrets are stored encrypted and never shown",
+    },
+    offsiteS3: {
+      title: "S3-compatible storage",
+      text: "Cloudflare R2, AWS S3, Backblaze B2, MinIO or any storage with the S3 API",
+    },
+    offsiteSftp: {
+      title: "SFTP server",
+      text: "A server you reach over SSH. Sign in with a password or a private key; the server's host key is pinned, so a server that shows another key is refused",
+    },
+    offsiteWebdav: {
+      title: "WebDAV folder",
+      text: "A folder on Nextcloud, ownCloud or any WebDAV server. Use an app password where the server offers one",
+    },
+    offsiteGdrive: {
+      title: "Google Drive",
+      text: "A folder in Google Drive, reached with a service account's JSON key or with an OAuth refresh token",
     },
     offsiteRules: {
       title: "What is copied and checked",
@@ -589,6 +605,22 @@ const en = {
     offsite_addressing: "Bucket addressing",
     offsite_access_key_id: "Access key ID",
     offsite_secret_access_key: "Secret access key",
+    offsite_provider: "Storage",
+    offsite_sftp_host: "Server",
+    offsite_sftp_port: "SSH port",
+    offsite_sftp_user: "User name",
+    offsite_sftp_password: "Password",
+    offsite_sftp_private_key: "Private key",
+    offsite_sftp_host_key: "Host key of the server",
+    offsite_sftp_path: "Folder",
+    offsite_webdav_url: "Folder address",
+    offsite_webdav_user: "User name",
+    offsite_webdav_password: "Password",
+    offsite_gdrive_folder_id: "Folder ID",
+    offsite_gdrive_service_account: "Service account key (JSON)",
+    offsite_gdrive_client_id: "OAuth client ID",
+    offsite_gdrive_client_secret: "OAuth client secret",
+    offsite_gdrive_refresh_token: "OAuth refresh token",
     offsite_other_stages: "Also staging and development instances",
     offsite_kinds: "Kinds of backup copied",
     offsite_verify_days: "Check the newest copy every, days",
@@ -692,6 +724,12 @@ const en = {
     offsite_addressing: {
       path: "Path: address/bucket/file (R2, B2, MinIO, S3)",
       virtual: "Virtual host: bucket.address/file",
+    },
+    offsite_provider: {
+      s3: "S3-compatible storage",
+      sftp: "SFTP server",
+      webdav: "WebDAV folder",
+      gdrive: "Google Drive",
     },
     enterprise_source: { folder: "Folder", git: "Git repository", none: "None (Community only)" },
     shell_roles: {
@@ -1230,7 +1268,7 @@ const en = {
       "Alert when a custom domain's certificate cannot be issued or renewed, or expires within alert_certificate_days.",
     alert_certificate_days: "Days before a certificate expires from which it is shown and alerted as expiring.",
     offsite_backups:
-      "Copy backups to S3-compatible storage off this server (Cloudflare R2, AWS S3, Backblaze B2, MinIO...), each copy with a manifest of SHA-256 checksums signed with the panel's Ed25519 key.",
+      "Copy backups off this server, to the storage OFFSITE_PROVIDER chooses (S3-compatible storage, an SFTP server, a WebDAV folder or Google Drive), each copy with a manifest of SHA-256 checksums signed with the panel's Ed25519 key.",
     offsite_endpoint:
       "Address of the storage's S3 API, e.g. https://<account>.r2.cloudflarestorage.com or https://s3.eu-central-1.amazonaws.com (https; http only for localhost).",
     offsite_region: 'Region of the bucket ("auto" for Cloudflare R2; us-east-1, eu-central-1, ... otherwise).',
@@ -1240,6 +1278,28 @@ const en = {
       'How the bucket is addressed: "path" (endpoint/bucket/file: R2, MinIO, B2, S3) or "virtual" (bucket.endpoint/file).',
     offsite_access_key_id: "Access key ID of a key that may read and write the bucket.",
     offsite_secret_access_key: "The secret of that access key (stored encrypted).",
+    offsite_provider:
+      "Where new off-site copies go. Copies made before a change stay where they are and stay listed, with their storage.",
+    offsite_sftp_host: "SFTP: the server's host name or IP address.",
+    offsite_sftp_port: "SFTP: the server's SSH port.",
+    offsite_sftp_user: "SFTP: the user name to sign in with.",
+    offsite_sftp_password: "SFTP: the password (stored encrypted); leave it empty when a private key is used.",
+    offsite_sftp_private_key:
+      "SFTP: a private key without a passphrase, in OpenSSH or PEM format (stored encrypted); used instead of the password when set.",
+    offsite_sftp_host_key:
+      "SFTP: the server's public host key, as ssh-keyscan prints it (ssh-ed25519 AAAA...). Required: a server that shows another key is refused.",
+    offsite_sftp_path: "SFTP: the folder copies go to (in the user's home folder, or absolute); made when missing.",
+    offsite_webdav_url:
+      "WebDAV: the address of the folder copies go to, e.g. https://cloud.example.com/remote.php/dav/files/backup/sudoo (https; http only for localhost).",
+    offsite_webdav_user: "WebDAV: the user name.",
+    offsite_webdav_password: "WebDAV: the password or app password (stored encrypted).",
+    offsite_gdrive_folder_id:
+      "Google Drive: the ID of the folder copies go to (the last part of its address). A service account needs a folder in a shared drive it is a member of.",
+    offsite_gdrive_service_account:
+      "Google Drive: the JSON key of a service account (stored encrypted). Leave it empty to use an OAuth refresh token instead.",
+    offsite_gdrive_client_id: "Google Drive, OAuth: the client ID of your OAuth client.",
+    offsite_gdrive_client_secret: "Google Drive, OAuth: the client secret of that client (stored encrypted).",
+    offsite_gdrive_refresh_token: "Google Drive, OAuth: a refresh token with the Drive scope (stored encrypted).",
     offsite_other_stages:
       "Copy the backups of staging and development instances off-site too (production instances' backups are always copied while off-site copies are on).",
     offsite_kinds:
@@ -1635,7 +1695,23 @@ const ar: typeof en = {
     certificateAlerts: { title: "الشهادات", text: "تعذّر إصدار شهادة نطاق مخصص أو تجديدها، أو ستنتهي قريبًا" },
     offsiteStorage: {
       title: "النسخ خارج الخادم",
-      text: "تُنسخ النسخ الاحتياطية إلى تخزين متوافق مع S3 بعيدًا عن هذا الخادم (Cloudflare R2 وAWS S3 وBackblaze B2 وMinIO). تُنسخ كل نسخة احتياطية لبيئة إنتاج ما دام هذا مفعّلًا. يُخزَّن المفتاح السري مشفّرًا ولا يُعرض أبدًا",
+      text: "تُنسخ النسخ الاحتياطية إلى تخزين بعيد عن هذا الخادم: تخزين متوافق مع S3، أو خادم SFTP، أو مجلد WebDAV، أو Google Drive. تُنسخ كل نسخة احتياطية لبيئة إنتاج ما دام هذا مفعّلًا. يمكنك تغيير التخزين في أي وقت: تبقى النسخ السابقة في مكانها، ومعروضة مع تخزينها. تُخزَّن الأسرار مشفّرة ولا تُعرض أبدًا",
+    },
+    offsiteS3: {
+      title: "تخزين متوافق مع S3",
+      text: "Cloudflare R2 أو AWS S3 أو Backblaze B2 أو MinIO أو أي تخزين يدعم واجهة S3",
+    },
+    offsiteSftp: {
+      title: "خادم SFTP",
+      text: "خادم تصل إليه عبر SSH. سجّل الدخول بكلمة مرور أو بمفتاح خاص؛ ومفتاح المضيف للخادم مثبّت، فيُرفض الخادم الذي يعرض مفتاحًا آخر",
+    },
+    offsiteWebdav: {
+      title: "مجلد WebDAV",
+      text: "مجلد على Nextcloud أو ownCloud أو أي خادم WebDAV. استخدم كلمة مرور تطبيق حين يتيحها الخادم",
+    },
+    offsiteGdrive: {
+      title: "Google Drive",
+      text: "مجلد في Google Drive، يُوصل إليه بمفتاح JSON لحساب خدمة أو برمز تحديث OAuth",
     },
     offsiteRules: {
       title: "ما يُنسخ ويُفحص",
@@ -1981,6 +2057,22 @@ const ar: typeof en = {
     offsite_addressing: "طريقة عنونة الحاوية",
     offsite_access_key_id: "معرّف مفتاح الوصول",
     offsite_secret_access_key: "مفتاح الوصول السري",
+    offsite_provider: "التخزين",
+    offsite_sftp_host: "الخادم",
+    offsite_sftp_port: "منفذ SSH",
+    offsite_sftp_user: "اسم المستخدم",
+    offsite_sftp_password: "كلمة المرور",
+    offsite_sftp_private_key: "المفتاح الخاص",
+    offsite_sftp_host_key: "مفتاح المضيف للخادم",
+    offsite_sftp_path: "المجلد",
+    offsite_webdav_url: "عنوان المجلد",
+    offsite_webdav_user: "اسم المستخدم",
+    offsite_webdav_password: "كلمة المرور",
+    offsite_gdrive_folder_id: "معرّف المجلد",
+    offsite_gdrive_service_account: "مفتاح حساب الخدمة (JSON)",
+    offsite_gdrive_client_id: "معرّف عميل OAuth",
+    offsite_gdrive_client_secret: "سرّ عميل OAuth",
+    offsite_gdrive_refresh_token: "رمز تحديث OAuth",
     offsite_other_stages: "بيئات التجهيز والتطوير أيضًا",
     offsite_kinds: "أنواع النسخ التي تُنسخ",
     offsite_verify_days: "افحص أحدث نسخة كل، أيام",
@@ -2076,6 +2168,12 @@ const ar: typeof en = {
     offsite_addressing: {
       path: "مسار: العنوان/الحاوية/الملف (R2 وB2 وMinIO وS3)",
       virtual: "مضيف افتراضي: الحاوية.العنوان/الملف",
+    },
+    offsite_provider: {
+      s3: "تخزين متوافق مع S3",
+      sftp: "خادم SFTP",
+      webdav: "مجلد WebDAV",
+      gdrive: "Google Drive",
     },
     enterprise_source: { folder: "مجلد", git: "مستودع Git", none: "لا شيء (Community فقط)" },
     shell_roles: {
@@ -2596,7 +2694,7 @@ const ar: typeof en = {
     alert_certificate: "نبّه حين يتعذّر إصدار شهادة نطاق مخصص أو تجديدها، أو تنتهي خلال alert_certificate_days.",
     alert_certificate_days: "الأيام قبل انتهاء الشهادة التي تُعرض ابتداءً منها ويُنبَّه بها على أنها قاربت الانتهاء.",
     offsite_backups:
-      "انسخ النسخ الاحتياطية إلى تخزين متوافق مع S3 خارج هذا الخادم (Cloudflare R2 وAWS S3 وBackblaze B2 وMinIO…)، ومع كل نسخة بيان بمجاميع SHA-256 موقّع بمفتاح Ed25519 الخاص باللوحة.",
+      "انسخ النسخ الاحتياطية خارج هذا الخادم، إلى التخزين الذي يختاره OFFSITE_PROVIDER (تخزين متوافق مع S3، أو خادم SFTP، أو مجلد WebDAV، أو Google Drive)، ومع كل نسخة بيان بمجاميع SHA-256 موقّع بمفتاح Ed25519 الخاص باللوحة.",
     offsite_endpoint:
       "عنوان واجهة S3 للتخزين، مثل https://<account>.r2.cloudflarestorage.com أو https://s3.eu-central-1.amazonaws.com (https؛ وhttp لـ localhost فقط).",
     offsite_region: "منطقة الحاوية (auto لـ Cloudflare R2، وإلا us-east-1 أو eu-central-1 أو غيرها).",
@@ -2606,6 +2704,27 @@ const ar: typeof en = {
       "طريقة عنونة الحاوية: path (العنوان/الحاوية/الملف: R2 وMinIO وB2 وS3) أو virtual (الحاوية.العنوان/الملف).",
     offsite_access_key_id: "معرّف مفتاح وصول يُسمح له بالقراءة والكتابة في الحاوية.",
     offsite_secret_access_key: "المفتاح السري لمفتاح الوصول هذا (يُخزَّن مشفّرًا).",
+    offsite_provider: "أين تذهب النسخ الجديدة خارج الخادم. تبقى النسخ السابقة لأي تغيير في مكانها، ومعروضة مع تخزينها.",
+    offsite_sftp_host: "SFTP: اسم مضيف الخادم أو عنوان IP الخاص به.",
+    offsite_sftp_port: "SFTP: منفذ SSH للخادم.",
+    offsite_sftp_user: "SFTP: اسم المستخدم لتسجيل الدخول.",
+    offsite_sftp_password: "SFTP: كلمة المرور (تُخزَّن مشفّرة)؛ اتركها فارغة حين يُستخدم مفتاح خاص.",
+    offsite_sftp_private_key:
+      "SFTP: مفتاح خاص دون عبارة مرور، بصيغة OpenSSH أو PEM (يُخزَّن مشفّرًا)؛ يُستخدم بدل كلمة المرور حين يُضبط.",
+    offsite_sftp_host_key:
+      "SFTP: مفتاح المضيف العام للخادم كما يطبعه ssh-keyscan (ssh-ed25519 AAAA...). مطلوب: يُرفض الخادم الذي يعرض مفتاحًا آخر.",
+    offsite_sftp_path: "SFTP: المجلد الذي تذهب إليه النسخ (في مجلد المستخدم، أو مسار مطلق)؛ يُنشأ إن لم يوجد.",
+    offsite_webdav_url:
+      "WebDAV: عنوان المجلد الذي تذهب إليه النسخ، مثل https://cloud.example.com/remote.php/dav/files/backup/sudoo (https؛ وhttp لـ localhost فقط).",
+    offsite_webdav_user: "WebDAV: اسم المستخدم.",
+    offsite_webdav_password: "WebDAV: كلمة المرور أو كلمة مرور التطبيق (تُخزَّن مشفّرة).",
+    offsite_gdrive_folder_id:
+      "Google Drive: معرّف المجلد الذي تذهب إليه النسخ (الجزء الأخير من عنوانه). يحتاج حساب الخدمة إلى مجلد في محرك مشترك هو عضو فيه.",
+    offsite_gdrive_service_account:
+      "Google Drive: مفتاح JSON لحساب خدمة (يُخزَّن مشفّرًا). اتركه فارغًا لاستخدام رمز تحديث OAuth بدلًا منه.",
+    offsite_gdrive_client_id: "Google Drive، OAuth: معرّف عميل OAuth الخاص بك.",
+    offsite_gdrive_client_secret: "Google Drive، OAuth: سرّ ذلك العميل (يُخزَّن مشفّرًا).",
+    offsite_gdrive_refresh_token: "Google Drive، OAuth: رمز تحديث بصلاحية Drive (يُخزَّن مشفّرًا).",
     offsite_other_stages:
       "انسخ النسخ الاحتياطية لبيئات التجهيز والتطوير خارج الخادم أيضًا (تُنسخ نسخ بيئات الإنتاج دائمًا ما دامت النسخ خارج الخادم مفعّلة).",
     offsite_kinds:

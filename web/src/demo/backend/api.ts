@@ -2953,12 +2953,10 @@ route("POST", "/offsite/test", () => {
   need("offsite.configure");
   const state = offsite.state();
   if (!state.configured)
-    throw new Problem(
-      409,
-      "Off-site storage is not set up yet: fill in its address, bucket and access key in Settings, Backups.",
-    );
-  record(ME, "off-site storage tested", { detail: state.location ?? "" });
+    throw new Problem(409, "Off-site storage is not set up yet: fill in its settings in Settings, Backups.");
+  record(ME, "off-site storage tested", { detail: `${state.provider}: ${state.location ?? ""}` });
   return ok({
+    provider: state.provider,
     location: state.location,
     steps: ["wrote a test file", "read it back", "listed the folder", "deleted it"],
   });
@@ -2970,6 +2968,29 @@ route("POST", "/offsite/scan", () => {
 route("GET", "/offsite/copies", () => {
   need("backups.manage", "/api/v1/offsite/copies");
   return ok(offsite.all());
+});
+route("POST", "/offsite/copies", ({ body }) => {
+  need("backups.manage");
+  const state = offsite.state();
+  if (!state.configured)
+    throw new Problem(409, "Off-site storage is not set up yet: fill in its settings in Settings, Backups.");
+  const file = String(body.backup ?? "");
+  const backup = backups.find((b: Backup) => b.file === file);
+  if (!backup) throw new Problem(404, "This backup does not exist.");
+  const id = `${backup.instance}__${backup.stamp}__${backup.kind}`;
+  const earlier = offsite.find(id);
+  if (earlier) {
+    busyCopy(earlier);
+    if (earlier.status !== "failed")
+      throw new Problem(
+        409,
+        `This backup is copied off-site already (${earlier.location}). Delete that copy first to copy it again.`,
+      );
+  }
+  return accepted(offsite.copyNow(backup));
+});
+route("GET", "/offsite/copies/:id/files/:name", () => {
+  throw offline("Downloading an off-site copy");
 });
 route("POST", "/offsite/copies/:id/verify", ({ params, body }) => {
   need("backups.manage");

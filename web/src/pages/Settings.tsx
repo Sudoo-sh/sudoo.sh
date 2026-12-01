@@ -29,6 +29,7 @@ import { PlanCard, PremiumFeaturesCard, PremiumSlot } from "@/premium/components
 import { usePremium } from "@/premium/loader";
 import { Page, PageHead, useCan, useMe, useSubCrumb } from "@/components/Shell";
 import { SETTINGS_TOUR } from "@/lib/tour";
+import { PROVIDER_GROUPS, shownForProvider } from "@/lib/offsite-providers";
 import { Button, Callout, Skeleton, Switch, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
@@ -267,10 +268,10 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "import_max_gb",
         ],
       },
+      { id: "offsiteStorage", keys: ["offsite_backups", "offsite_provider"] },
       {
-        id: "offsiteStorage",
+        id: "offsiteS3",
         keys: [
-          "offsite_backups",
           "offsite_endpoint",
           "offsite_region",
           "offsite_bucket",
@@ -278,6 +279,29 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "offsite_addressing",
           "offsite_access_key_id",
           "offsite_secret_access_key",
+        ],
+      },
+      {
+        id: "offsiteSftp",
+        keys: [
+          "offsite_sftp_host",
+          "offsite_sftp_port",
+          "offsite_sftp_user",
+          "offsite_sftp_password",
+          "offsite_sftp_private_key",
+          "offsite_sftp_host_key",
+          "offsite_sftp_path",
+        ],
+      },
+      { id: "offsiteWebdav", keys: ["offsite_webdav_url", "offsite_webdav_user", "offsite_webdav_password"] },
+      {
+        id: "offsiteGdrive",
+        keys: [
+          "offsite_gdrive_folder_id",
+          "offsite_gdrive_service_account",
+          "offsite_gdrive_client_id",
+          "offsite_gdrive_client_secret",
+          "offsite_gdrive_refresh_token",
         ],
       },
       {
@@ -1353,6 +1377,9 @@ export function SettingsPage() {
           >
             {current.groups
               .filter((group) => !group.id.startsWith("offsite") || offsiteRuns)
+              .filter((group) =>
+                shownForProvider(group.id, String(draft.offsite_provider ?? byKey.offsite_provider?.value ?? "s3")),
+              )
               .map((group, index) => (
                 <Section
                   key={group.id}
@@ -1361,7 +1388,7 @@ export function SettingsPage() {
                   icon={
                     group.id === "email" ? (
                       <Mail />
-                    ) : group.id === "offsiteStorage" ? (
+                    ) : group.id === "offsiteStorage" || group.id in PROVIDER_GROUPS ? (
                       <CloudUpload />
                     ) : group.test === "email" ? (
                       <Bell />

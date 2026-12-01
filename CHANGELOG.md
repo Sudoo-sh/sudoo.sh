@@ -67,6 +67,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Workers per instance**: workers set on one instance or as a stage default now get computed Odoo container limits (the layer name tested was "own", which instances never carry). The reservation check counts an Odoo container with workers and no memory limit at its base memory plus (workers + cron threads) × the hard limit per worker; the suggestion counts the cron threads the same way (a worker count an admin set is never replaced by it: it only fills the fields when copied, and nothing is applied). The workers suggestion subtracts the Odoo container's base memory and its **Copy into the fields** button is on; nothing is applied by it.
 ### Added
 
+- **Updates page** (super admins): the installed version, the latest release and whether it is a major, minor or patch
+  update. Plan an update now, in the default maintenance window or at another time; it then runs like maintenance. A
+  major update waits for a super admin's confirmation (`UPDATE_AUTO_MAJOR`), and `UPDATE_AUTO_RULE=window` plans the
+  others by itself. Reading GitHub releases is off by default (`UPDATE_RELEASE_SOURCE=off`); when on, the panel looks
+  at most every 6 hours and e-mails each super admin once per new version (`panel_update_available`, EN or AR).
+  Settings, Maintenance, **Panel updates**; permission `updates.manage`.
+- **Backup retention**: with `BACKUP_RETENTION` on (off by default), an hourly job deletes local backups older than
+  `BACKUP_KEEP_DAYS_PRODUCTION` (14), `BACKUP_KEEP_DAYS_OTHER` (7) or `BACKUP_KEEP_MANUAL_DAYS` (30). The newest good
+  backup of each instance and the safety copies are always kept; each deletion is in the audit log.
+- **Cloudflare named tunnel with your own domain** (`EXPOSURE=cloudflare-tunnel`, `TUNNEL_TOKEN`, `TUNNEL_DOMAIN`):
+  stable addresses (`panel.<domain>`, `<branch>-<project>.<domain>`), one connector for the server, no open port. The
+  token's shape is checked before it is saved or used. On a quick-tunnel server, **Move to your own domain** (Settings,
+  Addresses and domains) switches step by step: start the new connector next to the old ones, check the new
+  addresses, then confirm or cancel; no instance restarts.
+- **Plain projects**: every instance is now in a project. Plain Odoo goes into a plain project (a name and an Odoo
+  version, no repository), chosen or named on **New instance**. At the upgrade each loose plain instance gets a project
+  of its own; administrators may gather them once in a **Sandbox** project. **Without a project** is gone.
+- **Project icons and banners** may be changed by super admins, administrators and the project's admins
+  (`projects.branding`), and by company heads with `PROJECT_BRANDING_BY_CLIENTS` (off by default); audit-logged.
+- **Resource figures for administrators only** (`SHOW_RESOURCE_FIGURES`, on): processor, memory, requests, disk and
+  the server charts are shown to administrators and super admins only, enforced in the API and the live stream. Off:
+  nobody sees them.
+- **Text selection** (`PANEL_TEXT_SELECTION`, off by default): page text cannot be selected, except code, addresses,
+  tokens, form fields, logs and tables of names. **Recent activity on the Overview** (`OVERVIEW_RECENT_ACTIVITY`, off
+  by default): the last audit events for those who may read the audit log.
 - **Off-site copies to more storage**: besides S3-compatible storage, off-site copies can go to an SFTP server (the
   system's `sftp` client, password or private key, pinned host key), a WebDAV folder or Google Drive (a service
   account's JSON key or an OAuth refresh token). Choose it with `OFFSITE_PROVIDER` (default `s3`: earlier settings keep
@@ -165,6 +190,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - One menu for both: **Workspace** (Overview, Projects, Products, Starter data, New instance, Maintenance,
   Updates, Suggestions, Help) and **Selling** (Orders, Demos, Subscriptions). The selling workflow guide is now chapter 15 and
   the Administrator guide's sections are 35 Products, 36 Starter data, 37 Selling.
+
+### Security
+
+- **Customer repositories**: git may use only https and ssh, and every submodule address in `.gitmodules` (down to 8
+  levels) is checked before it is fetched: a relative one stays on the parent's host, any other must resolve to
+  public addresses only.
+- **Client portal activity**: clients no longer see the audit detail of a project's entries, and other people's names
+  show as "Team".
+- **Odoo system parameters**: their keys are quoted in the SQL the panel writes, like their values.
+- **Alert webhooks**: `https://` only (`http://` only for `localhost`), no user name or password in the address, and
+  the host must resolve to public addresses unless listed in `NOTIFICATION_ALLOWED_HOSTS`.
+- **Repository guard**: an XML data file over 20 MB fails the check without being read, and one that declares XML
+  entities is not parsed (a warning).
 
 ### Upgrade notes
 

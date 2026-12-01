@@ -1,5 +1,6 @@
 /** Settings › Addresses and domains: the guided switch from the quick tunnel to your own domain (Task 101).
  *  "Tunnel" is "نفق", "connector" "موصل", "domain" "نطاق". */
+import { countIn } from "./plural.ts";
 
 const en = {
   title: "Move to your own domain",
@@ -59,7 +60,13 @@ const ar: typeof en = {
   columns: { name: "الاسم", old: "العنوان القديم", next: "العنوان الجديد" },
   none: "لا توجد بيئات بعد.",
   oldConnectors: (count: number) =>
-    count === 1 ? "يبقى موصل قديم واحد حتى تؤكد." : `تبقى ${count} موصلات قديمة حتى تؤكد.`,
+    countIn("ar", count, {
+      one: "يبقى موصل قديم واحد حتى تؤكد.",
+      two: "يبقى موصلان قديمان حتى تؤكد.",
+      few: "تبقى # موصلات قديمة حتى تؤكد.",
+      many: "يبقى # موصلًا قديمًا حتى تؤكد.",
+      other: "يبقى # موصل قديم حتى تؤكد.",
+    }),
   start: "ابدأ",
   back: "رجوع",
   confirm: "أكّد واحذف الموصلات القديمة",

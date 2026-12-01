@@ -1,5 +1,7 @@
 /** The Overview page (the dashboard, the first page): the projects, what needs attention, the server's figures and
  *  charts; and the words of the instance cards (components/InstanceCard.tsx). */
+import { countIn } from "./plural.ts";
+
 const en = {
   howMany: "How many instances can this server run?",
   measures: { cpu: "Processor", memory: "Memory", disk: "Disk" },
@@ -179,9 +181,9 @@ const ar: typeof en = {
     newInstance: "بيئة جديدة",
     tiles: {
       projects: "المشاريع",
-      projectsDetail: (branches) => `${branches} فروع إجمالًا`,
+      projectsDetail: (branches) => `الفروع إجمالًا: ${branches}`,
       running: "قيد التشغيل",
-      runningDetail: (all) => `من ${all} بيئات`,
+      runningDetail: (all) => `من إجمالي البيئات (${all})`,
       paused: "متوقفة مؤقتًا",
       pausedDetail: "تعود للعمل حين تُفتح",
       attention: "تحتاج إلى انتباه",
@@ -202,9 +204,23 @@ const ar: typeof en = {
       drift: "تغيّرت خارج اللوحة",
       branchDeleted: "حُذف فرعها على GitHub",
       noProject: "بلا مشروع",
-      orders: (n) => (n === 1 ? "طلب واحد ينتظر الموافقة" : `${n} طلبات تنتظر الموافقة`),
+      orders: (n) =>
+        countIn("ar", n, {
+          one: "طلب واحد ينتظر الموافقة",
+          two: "طلبان ينتظران الموافقة",
+          few: "# طلبات تنتظر الموافقة",
+          many: "# طلبًا تنتظر الموافقة",
+          other: "# طلب تنتظر الموافقة",
+        }),
       ordersText: "الطلبات",
-      demos: (n) => (n === 1 ? "طلب عرض واحد ينتظر الجدولة" : `${n} طلبات عرض تنتظر الجدولة`),
+      demos: (n) =>
+        countIn("ar", n, {
+          one: "طلب عرض واحد ينتظر الحجز",
+          two: "طلبا عرض ينتظران الحجز",
+          few: "# طلبات عروض تنتظر الحجز",
+          many: "# طلبَ عرض تنتظر الحجز",
+          other: "# طلب عرض تنتظر الحجز",
+        }),
       demosText: "العروض",
       open: "فتح",
     },

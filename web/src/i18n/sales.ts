@@ -3,6 +3,8 @@
  *  a demo "عرض تجريبي", a specialist "مختص", a subscription "اشتراك", a suggestion "اقتراح". Sold things are Solutions
  *  ("حلول") and Products ("منتجات"). */
 
+import { countIn } from "./plural.ts";
+
 const en = {
   nav: {
     group: "Selling",
@@ -366,7 +368,7 @@ const ar: typeof en = {
       installing: "قيد التثبيت",
       installed: "مُثبَّت",
       install_failed: "فشل التثبيت",
-      completed: "تمّ",
+      completed: "مكتمل",
       cancelled: "مُلغى",
     },
     kinds: { finance: "المالية", technical: "التقنية" },
@@ -392,7 +394,7 @@ const ar: typeof en = {
     returnText: "يعود إلى من أدخله، مع ذكر سببك.",
     approved: "تمت الموافقة",
     returned: "أُعيد مع سببك",
-    conflict: "أجاب شخص آخر على هذا الطلب قبل لحظة. أُعيد تحميله.",
+    conflict: "ردّ شخص آخر على هذا الطلب قبل لحظة. أُعيد تحميله.",
     resubmit: "إرسال من جديد",
     cancelOrder: "إلغاء الطلب",
     cancelTitle: "إلغاء هذا الطلب؟",
@@ -417,8 +419,8 @@ const ar: typeof en = {
     notFound: "هذا الطلب غير موجود، أو ليس لمراحلك.",
     back: "كل الطلبات",
     form: {
-      customer: "رأس شركة العميل (حساب عميل)",
-      customerHint: "حساب العميل الخاص برأس شركة العميل: تصله رسائل الاشتراك.",
+      customer: "رئيس شركة العميل (حساب عميل)",
+      customerHint: "حساب العميل الخاص برئيس شركة العميل: تصله رسائل الاشتراك.",
       customerName: "شركة العميل",
       solution: "الحل",
       modules: "الوحدات المبيعة",
@@ -449,7 +451,7 @@ const ar: typeof en = {
       logo: "الشعار",
       choose: "اختر صورة",
       remove: "إزالة الشعار",
-      tooBig: "لا يتجاوز الشعار 40 كيلوبايت.",
+      tooBig: "يجب ألا يتجاوز الشعار 40 كيلوبايت.",
     },
   },
   demos: {
@@ -462,7 +464,7 @@ const ar: typeof en = {
     queue: "بانتظار الحجز",
     booked: "محجوزة",
     past: "منتهية وملغاة",
-    status: { new: "بانتظار الحجز", scheduled: "محجوز", done: "تمّ", cancelled: "مُلغى" },
+    status: { new: "بانتظار الحجز", scheduled: "محجوز", done: "مكتمل", cancelled: "مُلغى" },
     source: { client: "بوابة العملاء", panel: "أُدخل هنا", api: "المتجر" },
     columns: { who: "لمن", solution: "الحل", when: "الموعد", with: "مع", preferred: "المفضّل" },
     book: "حجز",
@@ -515,7 +517,7 @@ const ar: typeof en = {
   subscriptions: {
     title: "الاشتراكات",
     lead: (zone: string) =>
-      `حتى متى يستخدم كل عميل ما اشتراه. ينتهي الاشتراك في نهاية يومه الأخير (${zone}). قبل ذلك تصل رأسَ الشركة تذكيرات؛ وعند النهاية تُؤخذ نسخة احتياطية أولًا، ثم تُزال الوحدات المبيعة أو تُوقف البيئة مؤقتًا.`,
+      `حتى متى يستخدم كل عميل ما اشتراه. ينتهي الاشتراك في نهاية يومه الأخير (${zone}). قبل ذلك تصل رئيسَ الشركة تذكيرات؛ وعند النهاية تُؤخذ نسخة احتياطية أولًا، ثم تُزال الوحدات المبيعة أو تُوقف البيئة مؤقتًا.`,
     none: "لا اشتراكات",
     noneText: "يبدأ الاشتراك حين يُثبَّت طلب. ويمكنك إدخال اشتراك لعميل سابق.",
     new: "اشتراك جديد",
@@ -527,7 +529,16 @@ const ar: typeof en = {
       cancelled: "مُلغى",
     },
     columns: { customer: "العميل", solution: "الحل", ends: "اليوم الأخير", left: "المتبقي", status: "الحالة" },
-    daysLeft: (days: number) => (days < 1 ? "أقل من يوم" : `${Math.floor(days)} يوم`),
+    daysLeft: (days: number) =>
+      days < 1
+        ? "أقل من يوم"
+        : countIn("ar", Math.floor(days), {
+            one: "يوم واحد",
+            two: "يومان",
+            few: "# أيام",
+            many: "# يومًا",
+            other: "# يوم",
+          }),
     lifetime: "مدى الحياة",
     changeEnd: "تغيير اليوم الأخير",
     changeEndText: "ينتهي في نهاية ذلك اليوم. تبدأ التذكيرات من جديد لليوم الجديد.",
@@ -571,22 +582,24 @@ const ar: typeof en = {
     status: { new: "جديد", planned: "مخطّط", done: "منجز", declined: "مرفوض" },
     filterAll: "الكل",
     vote: "تصويت",
-    voted: "صوّتّ",
-    votes: (n: number) => (n === 1 ? "صوت واحد" : `${n} أصوات`),
-    comments: (n: number) => (n === 1 ? "تعليق واحد" : `${n} تعليقات`),
+    voted: "تم التصويت",
+    votes: (n: number) =>
+      countIn("ar", n, { one: "صوت واحد", two: "صوتان", few: "# أصوات", many: "# صوتًا", other: "# صوت" }),
+    comments: (n: number) =>
+      countIn("ar", n, { one: "تعليق واحد", two: "تعليقان", few: "# تعليقات", many: "# تعليقًا", other: "# تعليق" }),
     comment: "تعليق",
     commentPlaceholder: "أضف تعليقًا",
     answer: "الإجابة",
     answerTitle: "تحديد الحالة",
     reply: "الرد",
-    replyHint: "يراه الجميع. مطلوب لكل حالة عدا جديد.",
+    replyHint: "يراه الجميع. مطلوب لكل حالة عدا «جديد».",
     leadReply: (who: string) => `رد ${who}`,
     remove: "حذف",
     removeTitle: "حذف هذا الاقتراح؟",
     form: { title: "العنوان", body: "التفاصيل", kind: "النوع", created: "أُضيف الاقتراح مع صوتك." },
     leads: {
       title: "القادة",
-      text: "إضافة إلى المديرين، من يستطيع الرد على الاقتراحات.",
+      text: "إلى جانب المسؤولين، من يستطيع الرد على الاقتراحات.",
     },
   },
   portal: {
@@ -596,7 +609,7 @@ const ar: typeof en = {
     endedText: (solution: string, day: string) =>
       `انتهى اشتراكك في ${solution} في ${day}. أُخذت نسخة احتياطية أولًا، فلم يضع شيء. للاستمرار، تواصل مع البائع.`,
     contact: "التواصل",
-    notice: (solution: string) => `انتهى الاشتراك في ${solution}. التفاصيل لدى رأس شركتك.`,
+    notice: (solution: string) => `انتهى الاشتراك في ${solution}. التفاصيل لدى رئيس شركتك.`,
     active: "اشتراكاتك",
     endsOn: (day: string) => `حتى ${day}`,
     lifetimeText: "بلا نهاية",

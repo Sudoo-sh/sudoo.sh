@@ -101,7 +101,7 @@ const ar: typeof en = {
   willBe: (name, database) => ["سيكون ", name, " · قاعدة البيانات ", database],
   suggestedPlain: "مقترح من إصدار Odoo ونسخته. يمكنك تغييره.",
   project: "المشروع",
-  projectHint: "كل نسخة تعيش داخل مشروع. اختر مشروعًا، أو أنشئ مشروعًا جديدًا.",
+  projectHint: "كل بيئة تنتمي إلى مشروع. اختر مشروعًا، أو أنشئ مشروعًا جديدًا.",
   projectNew: "مشروع جديد",
   projectNewName: "اسم المشروع الجديد",
   projectNewPlaceholder: "عروض المبيعات",

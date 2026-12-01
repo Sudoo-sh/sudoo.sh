@@ -1,6 +1,7 @@
 /** The Projects pages: the list of projects, a project's branches and settings, and the new-project wizard. A
  *  project is one GitHub repository ("مشروع"), a branch "فرع", a repository "مستودع". */
 import type { ReactNode } from "react";
+import { countIn } from "./plural.ts";
 
 const en = {
   list: {
@@ -342,9 +343,9 @@ const ar: typeof en = {
     noneTitle: "لا مشاريع بعد",
     noneText: "أنشئ مشروعًا من مستودع على GitHub، أو دع اللوحة تنشئ مستودعًا جديدًا فارغًا.",
     nothing: "لا مشروع مطابق",
-    sandboxTitle: "هل تجمع النسخ غير المنتمية في مشروع واحد اسمه Sandbox؟",
+    sandboxTitle: "هل تجمع البيئات التي بلا مشروع في مشروع واحد اسمه Sandbox؟",
     sandboxText: (n) =>
-      `عدد النسخ التي كانت خارج أي مشروع: ${n}. منحتها الترقية مشروعًا لكل نسخة. يمكنك جمعها في مشروع واحد اسمه Sandbox بدلًا من ذلك. لا شيء يُعاد تشغيله ولا شيء يُحذف. تختار مرة واحدة فقط.`,
+      `عدد البيئات التي كانت خارج أي مشروع: ${n}. منحت الترقية كل واحدة منها مشروعًا خاصًا بها. يمكنك جمعها في مشروع واحد اسمه Sandbox بدلًا من ذلك. لا شيء يُعاد تشغيله ولا شيء يُحذف. تختار مرة واحدة فقط.`,
     sandboxGather: "اجمعها في Sandbox",
     sandboxKeep: "أبقِها منفصلة",
     sandboxDone: "تم",
@@ -635,7 +636,7 @@ const ar: typeof en = {
     noAddress: "لا فرع إنتاج بعد",
     noDeploy: "لا نشر بعد",
     deployBy: (who) => `بواسطة ${who}`,
-    branches: (n) => (n === 1 ? "فرع واحد" : `${n} فروع`),
+    branches: (n) => countIn("ar", n, { one: "فرع واحد", two: "فرعان", few: "# فروع", many: "# فرعًا", other: "# فرع" }),
     running: (n) => `${n} تعمل`,
     paused: (n) => `${n} متوقفة مؤقتًا`,
     workspace: "مساحة عمل",
@@ -648,7 +649,10 @@ const ar: typeof en = {
       branches: "الفروع",
       instances: "البيئات",
     },
-    count: (shown, all) => (shown === all ? `${all} مشاريع` : `${shown} من ${all} مشاريع`),
+    count: (shown, all) =>
+      shown === all
+        ? countIn("ar", all, { one: "مشروع واحد", two: "مشروعان", few: "# مشاريع", many: "# مشروعًا", other: "# مشروع" })
+        : `${shown} من ${all}`,
   },
   instanceProject: "المشروع",
 };

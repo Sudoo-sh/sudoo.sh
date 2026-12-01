@@ -72,6 +72,12 @@ data), in the project of the Product's repository. The request then shows **Demo
 deleted after `DEMO_INSTANCE_DAYS` (7 by default). If it cannot be made (the Product is archived, the server is at its
 limits), the demo is booked without it and the audit log says why.
 
+**Demos** has two tabs when there are demo instances, or the panel can make them: **Demo instances** (each instance
+made for a booked demo, with its Product, project and status) and **Booking requests**. When a demo instance is ready,
+the customer gets one e-mail, **Your demo is ready** (in the language of their request), with its address, when it
+ends, a note that outgoing e-mail is off inside the demo and an **Open my demos** button. `DEMO_READY_EMAIL` turns it
+off.
+
 ## Specialists and working hours
 On **Demos**, people with `demos.manage` list the specialists and their working hours, written like
 `mon-fri 09:00-17:00` or `sun-thu 08:00-12:00, sun-thu 13:00-16:00`. A specialist without hours of their own uses

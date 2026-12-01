@@ -49,23 +49,25 @@ reset with **Use .env**.
 11. [Custom domains](#custom-domains)
 12. [Ports](#ports)
 13. [Behaviour](#behaviour)
-14. [Database upgrades](#database-upgrades)
-15. [Off-site copies](#off-site-copies)
-16. [Alerts](#alerts)
-17. [Project status and notifications](#project-status-and-notifications)
-18. [Web shell](#web-shell)
-19. [Code profiler](#code-profiler)
-20. [Audit log](#audit-log)
-21. [Servers](#servers)
-22. [Mail catcher](#mail-catcher)
-23. [Help panel](#help-panel)
-24. [Marketplace](#marketplace)
-25. [Premium features](#premium-features)
-26. [Support access](#support-access)
-27. [Client portal](#client-portal)
-28. [Maintenance windows](#maintenance-windows)
-29. [Kubernetes engine (beta)](#kubernetes-engine-beta)
-30. [Locations](#locations)
+14. [Products and starter data](#products-and-starter-data)
+15. [Database upgrades](#database-upgrades)
+16. [Off-site copies](#off-site-copies)
+17. [Alerts](#alerts)
+18. [Project status and notifications](#project-status-and-notifications)
+19. [Web shell](#web-shell)
+20. [Code profiler](#code-profiler)
+21. [Audit log](#audit-log)
+22. [Servers](#servers)
+23. [Mail catcher](#mail-catcher)
+24. [Help panel](#help-panel)
+25. [Marketplace](#marketplace)
+26. [Premium features](#premium-features)
+27. [Support access](#support-access)
+28. [Client portal](#client-portal)
+29. [Maintenance windows](#maintenance-windows)
+30. [Selling](#selling)
+31. [Kubernetes engine (beta)](#kubernetes-engine-beta)
+32. [Locations](#locations)
 
 ---
 
@@ -531,6 +533,18 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | `SAFE_UPDATES` | bool | `true` | **live** | Before an update that changes an instance's code (a push to its branch, **Get latest code**, **Update submodules**), back up its database and files (kind `before-update`); if the update then fails, put the previous code back, restore that backup when the database may have changed, and start Odoo again. `false`: updates run as before, without the backup and the automatic rollback. See [Keeping the code up to date](USER_MANUAL.md#6-keeping-the-code-up-to-date). |
 | `IMPORT_MAX_GB` | float | `20` | **live** | The largest database dump that can be uploaded with **Import database** on an instance's Backups card (up to 1000). The upload is kept in `BACKUPS_DIR/.imports/` until the import ends, so the server needs this much free disk space besides the backups. |
 | `LOG_DOWNLOAD_MAX_LINES` | integer | `100000` | **live** | How many lines **Download** on an instance's Logs tab saves at most (the last ones; 1000 to 1000000), and how far back the tab pages through `odoo.log`. |
+
+### Fixed intervals
+
+These four are read from `.env` only and are not on the Settings page. They are rarely changed; the defaults suit
+every server.
+
+| Setting | Type | Default | Applies | Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| `PAUSE_CHECK_INTERVAL_SECONDS` | int | `120` | `.env` only | Seconds between two looks for idle instances to pause. |
+| `INTEGRITY_CHECK_INTERVAL_SECONDS` | int | `20` | `.env` only | Shortest time, in seconds, between two checks for changes made outside the panel. |
+| `EXPIRY_CHECK_INTERVAL_SECONDS` | int | `600` | `.env` only | Seconds between two looks for instances at the end of their lifetime. |
+| `HISTORY_SAMPLES` | int | `120` | `.env` only | Measurements kept for the short history of the server and of each instance. |
 
 ### Stages
 
@@ -1008,7 +1022,7 @@ the server), and when it runs. Settings page, **Maintenance**; how it works:
 | `MAINTENANCE_CLIENT_CHOICE` | bool | `false` | **live** | Clients may choose the time of maintenance that works on their projects, in the client portal (confirmed by e-mail when `CLIENT_CONFIRMATIONS` is on). |
 | `MAINTENANCE_BACKUP_FIRST` | bool | `true` | **live** | Back up production and staging instances before maintenance updates their images. |
 | `MAINTENANCE_UPDATE_WAIT_HOURS` | number | `6` | **live** | How long a planned panel update waits for the new version to be installed (`sudoo-install update`) before it counts as failed. |
-| `UPDATE_RELEASE_SOURCE` | `off` \| `github` | `off` | **live** | Where the Updates page looks for the latest panel release: `off` (nowhere; no outside request is made) or `github` (the public release list of `UPDATE_RELEASE_REPO`, read-only, over HTTPS; asked at most every 6 hours, and the super admins are e-mailed once per new version). It is `off` for every installation until a super admin turns it on in Settings, Panel updates, so no outside request is made before that. |
+| `UPDATE_RELEASE_SOURCE` | `off` \| `github` | `off` | **live** | Where the Updates page looks for the latest panel release: `off` (nowhere; no outside request is made) or `github` (the public release list of `UPDATE_RELEASE_REPO`, read-only, over HTTPS; asked at most every 6 hours, and the super admins are e-mailed once per new version). It is `off` for every installation until a super admin turns it on in Settings, Maintenance, Panel updates, so no outside request is made before that. |
 | `UPDATE_RELEASE_REPO` | text | `Sudoo-sh/sudoo-panel` | **live** | The repository (owner/name) whose releases the Updates page reads when `UPDATE_RELEASE_SOURCE` is `github`. |
 | `UPDATE_AUTO_RULE` | `off` \| `window` | `off` | **live** | Standing rule for minor and patch panel updates: `off` (a super admin starts each one) or `window` (plan each one for the next default maintenance window). |
 | `UPDATE_AUTO_MAJOR` | bool | `false` | **live** | Let a major panel update run in the default window without a super admin's confirmation. Off: a major update always waits for a super admin, whatever `UPDATE_AUTO_RULE` says. |

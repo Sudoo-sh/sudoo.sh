@@ -35,4 +35,4 @@ The card shows the new end date or the instance leaves the card. A toast says ho
 ## Common problems
 - **Extend is refused:** the limit of days or times was reached. Ask someone with the extend-unlimited right.
 - **The instance already stopped:** it shows as ended, waiting for deletion. Only someone with the extend-unlimited right can extend it. After the grace days it is deleted (after a backup). The backup stays in Backups.
-- **Deleted instances** (on the Projects page, under the projects): shows recently deleted instances for DELETED_HISTORY_DAYS (shipped 90, 0 keeps nothing).
+- **Recently deleted** (the link **Recently deleted (N)** above the projects on Projects, when there are any): the instances that stopped and wait for deletion, each with **Extend**, then the ones deleted in the last DELETED_HISTORY_DAYS days (shipped 90, 0 keeps nothing). These instances are not shown on the Overview, on Projects or in a project's branches.

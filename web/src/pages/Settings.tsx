@@ -25,6 +25,7 @@ import { MarketplaceSettings } from "@/components/Marketplace";
 import { PlanSettings } from "@/components/PlanSettings";
 import { KubernetesCard } from "@/components/KubernetesCard";
 import { ManagedSubdomainsCard } from "@/components/ManagedSubdomainsCard";
+import { TunnelSwitch } from "@/components/TunnelSwitch";
 import { PlanCard, PremiumFeaturesCard, PremiumSlot } from "@/premium/components";
 import { usePremium } from "@/premium/loader";
 import { Page, PageHead, useCan, useMe, useSubCrumb } from "@/components/Shell";
@@ -1455,6 +1456,7 @@ export function SettingsPage() {
               />
             )}
             {tab === "backups" && <PremiumSlot name="settings.offsite" props={{ dirty }} />}
+            {tab === "domains" && <TunnelSwitch />}
             {tab === "domains" && <ManagedSubdomainsCard />}
             {tab === "servers" && <KubernetesCard />}
             {tab === "marketplace" && (

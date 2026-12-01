@@ -449,6 +449,23 @@ export interface ManagedName {
   url: string | null;
 }
 
+/** GET /settings/tunnel-switch: the guided switch from the quick tunnel to your own domain (never the token). */
+export interface TunnelSwitch {
+  step: "idle" | "started" | "confirmed";
+  exposure: string;
+  token_set: boolean;
+  token_problem: string | null;
+  domain: string | null;
+  domain_ok: boolean;
+  panel: { current_address: string | null; new_address: string | null };
+  instances: { name: string; current_address: string | null; new_address: string | null }[];
+  old_connectors: string[];
+  connector_running: boolean;
+  can_start: boolean;
+  can_confirm: boolean;
+  can_cancel: boolean;
+}
+
 /** GET /server/managed-subdomains */
 export interface ManagedSubdomains {
   setting: boolean;

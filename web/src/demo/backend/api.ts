@@ -2233,6 +2233,49 @@ function managedSubdomains() {
 }
 route("GET", "/server/managed-subdomains", () => ok(managedSubdomains()));
 
+// the guided switch from the quick tunnel to the owner's own domain (src/sudoo/web/v1/settings.py)
+let tunnelStep: "idle" | "started" | "confirmed" = "idle";
+function tunnelSwitch() {
+  const names = ["northwind-main", "northwind-staging", "demo-sales"];
+  const label = (n: string) => n.replace(/-main$/, "");
+  return {
+    step: tunnelStep,
+    exposure: tunnelStep === "confirmed" ? "cloudflare-tunnel" : "tunnel",
+    token_set: true,
+    token_problem: null,
+    domain: "sudoo.cloud",
+    domain_ok: true,
+    panel: { current_address: "https://rapid-lotus-demo.trycloudflare.com", new_address: "https://panel.sudoo.cloud" },
+    instances: names.map((n, i) => ({
+      name: n,
+      current_address: `https://quiet-river-${i + 1}.trycloudflare.com`,
+      new_address: `https://${label(n)}.sudoo.cloud`,
+    })),
+    old_connectors:
+      tunnelStep === "confirmed" ? [] : ["sudoo-connector-panel", ...names.map((n) => `sudoo-connector-${n}`)],
+    connector_running: tunnelStep === "started",
+    can_start: tunnelStep === "idle",
+    can_confirm: tunnelStep === "started",
+    can_cancel: tunnelStep === "started",
+  };
+}
+route("GET", "/settings/tunnel-switch", () => ok(tunnelSwitch()));
+route("POST", "/settings/tunnel-switch/start", () => {
+  need("settings.manage");
+  tunnelStep = "started";
+  return ok(tunnelSwitch());
+});
+route("POST", "/settings/tunnel-switch/confirm", () => {
+  need("settings.manage");
+  tunnelStep = "confirmed";
+  return ok(tunnelSwitch());
+});
+route("POST", "/settings/tunnel-switch/cancel", () => {
+  need("settings.manage");
+  tunnelStep = "idle";
+  return ok(tunnelSwitch());
+});
+
 // the Kubernetes engine (beta): a small k3s cluster of two nodes (src/sudoo/web/v1/kubernetes.py)
 const GIB = 1024 ** 3;
 function kubernetes() {

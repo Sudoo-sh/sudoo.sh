@@ -1459,10 +1459,16 @@ class Settings(BaseSettings):
         14, ge=1, le=3650, description="Days a production instance's daily and before-update backups are kept."
     )
     backup_keep_days_other: int = Field(
-        7, ge=1, le=3650, description="Days staging and development instances' daily and before-update backups are kept."
+        7,
+        ge=1,
+        le=3650,
+        description="Days staging and development instances' daily and before-update backups are kept.",
     )
     backup_keep_manual_days: int = Field(
-        30, ge=1, le=3650, description="Days manual backups and the backups taken before an instance was deleted are kept."
+        30,
+        ge=1,
+        le=3650,
+        description="Days manual backups and the backups taken before an instance was deleted are kept.",
     )
 
     # ------------------------------------------------------------------ off-site copies (offsite/, docs/ADMIN_GUIDE.md "Off-site copies")

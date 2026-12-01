@@ -172,7 +172,11 @@ class DomainRoutes:
         return {**wanted, HTTP_LISTENER: ("", self.http_port), HTTPS_LISTENER: ("", self.https_port)}
 
 
-HTTP_LISTENER, HTTPS_LISTENER, TUNNEL_LISTENER = "*http", "*https", "*tunnel"  # listener names next to the instances' (never an instance name)
+HTTP_LISTENER, HTTPS_LISTENER, TUNNEL_LISTENER = (
+    "*http",
+    "*https",
+    "*tunnel",
+)  # listener names next to the instances' (never an instance name)
 SERVER_CERTIFICATE = "*server"  # the panel's own certificate, in _CONTEXT_DOMAIN (never a domain)
 PANEL_CLIENT_IP_HEADER = "X-Sudoo-Client-IP"  # the visitor's address, for the panel (exposure/direct.py)
 CHALLENGE_PATH = "/.well-known/acme-challenge/"

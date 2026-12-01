@@ -1132,6 +1132,18 @@ docker exec odoo-$NAME-db-1 pg_dump -U odoo -Fc $DB > $NAME.dump
 docker run --rm -v odoo-${NAME}_odoo-data:/data -v "$PWD":/backup alpine tar czf /backup/$NAME-files.tgz -C /data .
 ```
 
+
+**Automatic deletion by age (`BACKUP_RETENTION`, off by default).** Without it nothing in `BACKUPS_DIR` is deleted by
+age: manual backups stay until someone deletes them. When a super admin turns it on in Settings, an hourly job deletes
+what is older than `BACKUP_KEEP_MANUAL_DAYS` (manual backups and those taken before an instance was deleted, 30 days),
+`BACKUP_KEEP_DAYS_PRODUCTION` (daily and before-update backups of production instances, 14 days) or
+`BACKUP_KEEP_DAYS_OTHER` (the same for staging and development, 7 days). It never deletes the newest good backup of
+an instance (manual, daily or deletion, a readable zip), the before-restore and before-rollback safety copies (they
+end after `ROLLBACK_HOURS`), or before-update backups kept for a restore by hand after an automatic rollback failed.
+Nothing is deleted while a job runs, a second run deletes nothing more, and each deletion is written to the audit log
+(file, kind, size). Off-site copies follow `OFFSITE_KEEP_*` and are not touched. Not in this version: an override per
+project or instance, and off-site providers other than S3.
+
 ### The panel itself
 
 Back up `/opt/odoo/manager`. The parts that cannot be recreated:

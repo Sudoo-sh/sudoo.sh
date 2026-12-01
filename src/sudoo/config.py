@@ -1433,6 +1433,21 @@ class Settings(BaseSettings):
         description="Lines a log download holds at most (the last ones).",
     )
 
+    backup_retention: bool = Field(
+        False,
+        description="Delete local backups by age (instances/backup_retention.py). Off: nothing is deleted by age, "
+        "as before. The newest good backup of each instance is never deleted.",
+    )
+    backup_keep_days_production: int = Field(
+        14, ge=1, le=3650, description="Days a production instance's daily and before-update backups are kept."
+    )
+    backup_keep_days_other: int = Field(
+        7, ge=1, le=3650, description="Days staging and development instances' daily and before-update backups are kept."
+    )
+    backup_keep_manual_days: int = Field(
+        30, ge=1, le=3650, description="Days manual backups and the backups taken before an instance was deleted are kept."
+    )
+
     # ------------------------------------------------------------------ off-site copies (offsite/, docs/ADMIN_GUIDE.md "Off-site copies")
     offsite_backups: bool = Field(
         False,
@@ -2748,6 +2763,14 @@ STATUS_SETTINGS = tuple(name for name in Settings.model_fields if name.startswit
 """Every setting of project status checks (status/) and notifications (notifications/); all can be changed in the
 panel."""
 
+BACKUP_RETENTION_SETTINGS = (
+    "backup_retention",
+    "backup_keep_days_production",
+    "backup_keep_days_other",
+    "backup_keep_manual_days",
+)
+"""The settings of local backup retention (instances/backup_retention.py); all can be changed in the panel."""
+
 MAINTENANCE_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("maintenance_"))
 """Every setting of maintenance windows (maintenance.py); all of them can be changed in the panel."""
 
@@ -2941,6 +2964,7 @@ EDITABLE = (
     *SERVER_SETTINGS,
     *MAINTENANCE_SETTINGS,
     *UPDATE_SETTINGS,
+    *BACKUP_RETENTION_SETTINGS,
     *SALES_SETTINGS,
 )
 """Settings that can be changed in the panel, taking effect at once."""

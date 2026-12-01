@@ -240,6 +240,14 @@ const routes: RouteObject[] = [
               "instances.view",
             ),
           },
+          {
+            path: "/updates",
+            lazy: page(
+              () => import("./pages/Updates"),
+              (m) => m.UpdatesPage,
+              "updates.manage",
+            ),
+          },
           // selling (pages/Orders.tsx...): a layer member or a specialist may have no permission of their own, so
           // the server decides what each sees; subscriptions need subscriptions.manage
           {

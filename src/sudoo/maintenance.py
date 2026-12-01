@@ -660,6 +660,12 @@ def tick(now: float | None = None) -> None:
         except Exception:  # noqa: BLE001 - one item never stops the others
             log.exception("maintenance %s", doc.get("id"))
     try:
+        from sudoo import panel_updates
+
+        panel_updates.auto_rule(now)
+    except Exception:  # noqa: BLE001 - a failed rule never stops the others
+        log.exception("maintenance: update rule")
+    try:
         flush()
     except Exception:  # noqa: BLE001 - tried again at the next round
         log.exception("maintenance: reports")
@@ -669,16 +675,24 @@ def tick(now: float | None = None) -> None:
 def _advance(doc: Document, now: float) -> None:
     status = doc.get("status")
     if status == "proposed" and now >= auto_at(doc):
-        _apply_default(doc, now)
+        if not _held(doc):
+            _apply_default(doc, now)
     elif status == "scheduled":
         _remind(doc, now)
-        if now >= float(doc.get("window_start") or 0):
+        if now >= float(doc.get("window_start") or 0) and not _held(doc):
             start_run(str(doc["id"]))
     elif status == "running":
         if doc["kind"] == "custom" and now >= float(doc.get("window_end") or 0):
             _finish(doc["id"], "done", "The maintenance window ended.", now)
         elif doc["kind"] == "panel_update":
             _check_update(doc, now)
+
+
+def _held(doc: Document) -> bool:
+    """A major panel update nobody confirmed is never started or given a default window (Task 104)."""
+    from sudoo import panel_updates
+
+    return panel_updates.needs_confirmation(doc)
 
 
 def _apply_default(doc: Document, now: float) -> None:
@@ -721,7 +735,11 @@ def _remind(doc: Document, now: float) -> None:
 
 
 def start_run(item_id: str) -> bool:
-    """Run the item in a thread of its own, unless another one runs; True when it started."""
+    """Run the item in a thread of its own, unless another one runs; True when it started. A major panel update
+    nobody confirmed does not start, whoever asks (Task 104)."""
+    found = get(item_id)
+    if found is not None and _held(found):
+        return False
     if not _RUNNING.acquire(blocking=False):
         return False
 

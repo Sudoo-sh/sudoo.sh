@@ -83,6 +83,7 @@ const ALL: Permission[] = [
   "support_access.manage",
   "clients.manage",
   "maintenance.manage",
+  "updates.manage",
   "orders.manage",
   "demos.manage",
   "subscriptions.manage",
@@ -145,6 +146,8 @@ export const PERMISSIONS: Record<Permission, string> = {
   "clients.manage":
     "Invite clients to projects and take them out (the client portal); only clients open and close access to their projects",
   "maintenance.manage": "Choose when maintenance Sudoo.sh planned on the panel runs (an update, new images, a restart)",
+  "updates.manage":
+    "See the panel's version and the latest release, check for one and plan the update (super admins only)",
   "orders.manage":
     "Set the approval layers of orders and who is in each, enter orders, send a returned order again, cancel one and see every order (members of a layer see only their own layer's orders without it)",
   "demos.manage":
@@ -166,7 +169,12 @@ export const ROLES: RoleInfo[] = [
     label: "Administrator",
     description: "Everything except the panel's settings and e-mail texts.",
     permissions: ALL.filter(
-      (p) => p !== "settings.manage" && p !== "mail.manage" && p !== "offsite.configure" && p !== "shells.supervise",
+      (p) =>
+        p !== "settings.manage" &&
+        p !== "mail.manage" &&
+        p !== "offsite.configure" &&
+        p !== "shells.supervise" &&
+        p !== "updates.manage",
     ),
   },
   {

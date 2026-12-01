@@ -1857,6 +1857,26 @@ class Settings(BaseSettings):
     maintenance_backup_first: bool = Field(
         True, description="Back up production and staging instances before maintenance updates their images."
     )
+    update_release_source: Literal["off", "github"] = Field(
+        "off",
+        description="Where the Updates page looks for the latest panel release: off (nowhere; no outside request is "
+        "made), or github (the public release list of the panel's repository, read-only, over HTTPS).",
+    )
+    update_release_repo: str = Field(
+        "Sudoo-sh/sudoo-panel",
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,38}/[A-Za-z0-9._-]{1,100}$",
+        description="The repository (owner/name) whose releases the Updates page reads when UPDATE_RELEASE_SOURCE is github.",
+    )
+    update_auto_rule: Literal["off", "window"] = Field(
+        "off",
+        description="Standing rule for minor and patch panel updates: off (a super admin starts each one), or window "
+        "(plan each one for the next default maintenance window, MAINTENANCE_DEFAULT_WINDOW on MAINTENANCE_DEFAULT_DAYS).",
+    )
+    update_auto_major: bool = Field(
+        False,
+        description="Let a major panel update run in the default window without a super admin's confirmation. Off: a "
+        "major update always waits until a super admin confirms it, whatever UPDATE_AUTO_RULE says.",
+    )
     maintenance_update_wait_hours: float = Field(
         6,
         gt=0,
@@ -2731,6 +2751,9 @@ panel."""
 MAINTENANCE_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("maintenance_"))
 """Every setting of maintenance windows (maintenance.py); all of them can be changed in the panel."""
 
+UPDATE_SETTINGS = ("update_release_source", "update_release_repo", "update_auto_rule", "update_auto_major")
+"""The settings of the Updates page (panel_updates.py); not update_triggers, which chooses a plugin."""
+
 MAIL_CATCHER_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("mail_catcher_"))
 """Every setting of the mail catcher (mailcatcher/); all of them can be changed in the panel."""
 
@@ -2917,6 +2940,7 @@ EDITABLE = (
     *PRODUCT_SETTINGS,
     *SERVER_SETTINGS,
     *MAINTENANCE_SETTINGS,
+    *UPDATE_SETTINGS,
     *SALES_SETTINGS,
 )
 """Settings that can be changed in the panel, taking effect at once."""

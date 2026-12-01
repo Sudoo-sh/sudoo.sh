@@ -978,6 +978,10 @@ the server), and when it runs. Settings page, **Maintenance**; how it works:
 | `MAINTENANCE_CLIENT_CHOICE` | bool | `false` | **live** | Clients may choose the time of maintenance that works on their projects, in the client portal (confirmed by e-mail when `CLIENT_CONFIRMATIONS` is on). |
 | `MAINTENANCE_BACKUP_FIRST` | bool | `true` | **live** | Back up production and staging instances before maintenance updates their images. |
 | `MAINTENANCE_UPDATE_WAIT_HOURS` | number | `6` | **live** | How long a planned panel update waits for the new version to be installed (`sudoo-install update`) before it counts as failed. |
+| `UPDATE_RELEASE_SOURCE` | `off` \| `github` | `off` | **live** | Where the Updates page looks for the latest panel release: `off` (nowhere; no outside request is made) or `github` (the public release list of `UPDATE_RELEASE_REPO`, read-only, over HTTPS). |
+| `UPDATE_RELEASE_REPO` | text | `Sudoo-sh/sudoo-panel` | **live** | The repository (owner/name) whose releases the Updates page reads when `UPDATE_RELEASE_SOURCE` is `github`. |
+| `UPDATE_AUTO_RULE` | `off` \| `window` | `off` | **live** | Standing rule for minor and patch panel updates: `off` (a super admin starts each one) or `window` (plan each one for the next default maintenance window). |
+| `UPDATE_AUTO_MAJOR` | bool | `false` | **live** | Let a major panel update run in the default window without a super admin's confirmation. Off: a major update always waits for a super admin, whatever `UPDATE_AUTO_RULE` says. |
 
 ---
 

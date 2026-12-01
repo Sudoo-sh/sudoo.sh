@@ -28,6 +28,7 @@ import {
   Users,
   UsersRound,
   Wrench,
+  ArrowUpCircle,
 } from "lucide-react";
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
@@ -37,6 +38,7 @@ import { keys, useAlerts, useInstances, useMetrics, usePluginNotices, useProject
 import type { Alert } from "@/api/types";
 import { useT } from "@/i18n";
 import tourWords from "@/i18n/tour";
+import updatesDict from "@/i18n/updates";
 import { askTour, type TourDef } from "@/lib/tour";
 import common from "@/i18n/common";
 import { ago, percent } from "@/lib/format";
@@ -117,6 +119,7 @@ function Sidebar() {
   const all = useT(common);
   const t = all.nav;
   const maintenance = useT(maintenanceWords).nav;
+  const updatesWords = useT(updatesDict);
   const operations = can("backups.manage") || can("audit.view") || can("github.manage");
   // a page a premium feature adds to the menu (only Servers so far; Teams and Support access are always listed)
   const servers = usePremiumRoutes().some(({ route }) => route.path === "/servers");
@@ -153,6 +156,11 @@ function Sidebar() {
         <NavItem to="/maintenance" icon={<Wrench />}>
           {maintenance}
         </NavItem>
+        {can("updates.manage") && (
+          <NavItem to="/updates" icon={<ArrowUpCircle />}>
+            {updatesWords.nav}
+          </NavItem>
+        )}
         <SuggestionsNav />
         <NavItem to="/help" tour="nav-help" icon={<BookOpen />}>
           {t.help}

@@ -3355,6 +3355,16 @@ clients are e-mailed the result (`maintenance_result`). Everything is in the aud
 
 ---
 
+**Updates page (super admins).** The Updates page shows the installed version, the latest release and its class: a
+*major* release changes the first number, *minor* the second, *patch* the third. Reading the latest release is off by
+default (`UPDATE_RELEASE_SOURCE=off`): the panel contacts no outside source until a super admin sets it to `github`
+(the public release list of `UPDATE_RELEASE_REPO`, read-only, no sign-in). You plan an update now, in the default
+window or at a time you choose, and it then runs as the maintenance above (reminders, the request for the host's
+`sudoo-install update`). A major update never starts until a super admin confirms it on this page: planning it there
+is the confirmation, and neither the default window nor `UPDATE_AUTO_RULE` confirms it. With `UPDATE_AUTO_RULE=window`
+minor and patch updates are planned in the default window by themselves. Only super admins have the permission
+`updates.manage`.
+
 ## 33. Kubernetes engine (beta)
 
 > A **beta**: try it on a server you can rebuild. Docker stays the default engine, and the instances you have stay on

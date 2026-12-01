@@ -32,6 +32,7 @@ export type Permission =
   | "audit.view"
   | "plugins.view"
   | "settings.manage"
+  | "updates.manage"
   | "mail.manage"
   | "offsite.configure"
   | "offsite.restore"

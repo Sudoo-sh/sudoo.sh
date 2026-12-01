@@ -1758,6 +1758,17 @@ An item: `id`, `kind` (`panel_update`, `odoo_images`, `restart`, `custom`), `sco
 | `PUT /client/maintenance/<id>/window` | as above | 200 `{"done": true}`, or **202** `{"confirmation"}` while `CLIENT_CONFIRMATIONS` is on; 403 unless `MAINTENANCE_CLIENT_CHOICE` |
 | `POST /client/maintenance/<id>/approve` | `{"project"?}` | the same: lets it run on that closed or locked project |
 
+**Updates** (`src/sudoo/panel_updates.py`, super admins only: `updates.manage`, which the administrator role does not
+have). The answer of each call is the page: `current`, `latest` (`version`, `class`: `major`, `minor` or `patch`,
+`newer`, `notes`, `url`, `checked_at`, `source`; `null` until a release is known), `planned` (the maintenance item),
+`needs_confirmation`, `history`, `rules`.
+
+| Method and path | Body | Answer |
+| :--- | :--- | :--- |
+| `GET /updates` | | 200 |
+| `POST /updates/check` | | 200 after reading the latest release; 409 while `UPDATE_RELEASE_SOURCE` is `off` (the default: nothing is read from outside) |
+| `POST /updates/plan` | `{"version", "mode": "now" \| "window" \| "at", "start"?}` | 200; a major update is confirmed by this call, a standing rule never confirms one; 409 for a version that is not newer than the installed one, or while it runs |
+
 `GET /public-status/<token>` also has `maintenance`: running or scheduled within 14 days on the project's instances
 (`kind`, `title`, `status`, `window_start`, `window_end`; never the reason).
 

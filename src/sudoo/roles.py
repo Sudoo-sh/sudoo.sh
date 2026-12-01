@@ -115,6 +115,8 @@ PERMISSIONS: dict[str, str] = {
     "clients.manage": "Invite clients to projects and take them out (the client portal); only clients open and "
     "close access to their projects",
     "maintenance.manage": "Choose when maintenance Sudoo.sh planned on the panel runs (an update, new images, a restart)",
+    "updates.manage": "See the panel's updates, check for a new release, and update the panel now, at a chosen time or in "
+    "the maintenance window; confirm a major update",
     "orders.manage": "Set the approval layers of orders and who is in each, enter orders, send a returned order "
     "again, cancel one and see every order (members of a layer see only their own layer's orders without it)",
     "orders.create": "Enter new orders, nothing else (the store's API token, scope orders.write)",
@@ -144,7 +146,13 @@ _MAINTAIN = _DEVELOP | {
     "github.manage",
     "projects.manage",
 }
-_ADMIN = frozenset(PERMISSIONS) - {"settings.manage", "mail.manage", "offsite.configure", "shells.supervise"}
+_ADMIN = frozenset(PERMISSIONS) - {
+    "settings.manage",
+    "mail.manage",
+    "offsite.configure",
+    "shells.supervise",
+    "updates.manage",
+}
 CLIENT = "client"
 _CLIENT = frozenset({"instances.view", "instances.logs", "backups.manage", "instances.shell"})
 """The most a client may do, and only in the projects it is a client of: its level there (projects/access.py) gives

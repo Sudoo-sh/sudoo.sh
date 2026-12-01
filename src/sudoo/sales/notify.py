@@ -170,6 +170,33 @@ def demo_cancelled(request: Mapping[str, Any], reason: str) -> None:
           attachments=_calendar(request, cancel=True))  # fmt: skip
 
 
+def demo_ready(request: Mapping[str, Any]) -> bool:
+    """ "Your demo is ready" (DEMO_READY_EMAIL): to the customer who asked, in the language of their request; when
+    the request has no address, to the person who booked it, in theirs."""
+    from sudoo.exposure import address
+    from sudoo.instances import operations, store
+
+    if not _ready():
+        return False
+    name = str(request.get("instance") or "")
+    try:
+        ends = operations.expires_at(store.read_env(name))
+    except (OSError, KeyError, ValueError):
+        ends = None
+    values = {
+        "solution": request.get("solution") or "",
+        "demo_link": address(name) or "",
+        "expires": _at(ends) if ends else "",
+        "company": brand.name() or settings.admin_contact_name,
+        "link": f"{_base()}/demos?tab=instances",
+    }
+    if request.get("email"):
+        return _send(str(request["email"]), "demo_ready", request.get("language") == "ar",
+                     name=request.get("name") or "", **values)  # fmt: skip
+    booked = next((s.get("by") for s in reversed(request.get("history") or []) if s.get("action") == "scheduled"), "")
+    return _to_account(str(booked), "demo_ready", **values) if booked else False
+
+
 # ---------------------------------------------------------------- subscriptions
 
 

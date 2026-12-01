@@ -11,6 +11,7 @@ Storage "sales_demo_requests", one document per request:
                                                     assignee: the first of them, for earlier readers
     reminders       the reminders sent for this booking ("24", "1": hours before)
     instance        the demo instance, when one was made from the Product (products_hook.py)
+    ready_mailed    when the "Your demo is ready" e-mail was claimed (DEMO_READY_EMAIL): sent once per demo
     history         [{"action", "by", "at", "reason"}]
     version
 
@@ -353,6 +354,74 @@ def remind(now: float | None = None) -> list[str]:
             notify.demo_reminder(*claimed, moment)
             sent.append(f"{found['id']}:{claimed[1]}")
     return sent
+
+
+# ---------------------------------------------------------------- the demo is ready
+
+
+READY_STATUSES = ("online", "paused")
+"""An instance in one of these states is ready to use (a paused one wakes on the first visit)."""
+
+
+def instance_ready(name: str) -> bool:
+    """Whether the demo instance `name` exists, is not being created and is running or asleep."""
+    from sudoo.core import jobs
+    from sudoo.instances import monitor, store
+
+    return store.exists(name) and jobs.creating(name) is None and monitor.status(name) in READY_STATUSES
+
+
+def _claim_ready(request_id: str, now: float) -> Document | None:
+    """Mark the ready e-mail of a request as sent, in one stored change; the request when this call claimed it, None
+    when it was claimed before (or the demo is no longer booked)."""
+    claimed: list[bool] = []
+
+    def apply(found: Document) -> Document:
+        if found.get("ready_mailed") or found.get("status") != "scheduled" or not found.get("instance"):
+            return found
+        found["ready_mailed"] = now
+        claimed.append(True)
+        return found
+
+    try:
+        changed = _change(request_id, apply)
+    except DemoError:
+        return None
+    return changed if claimed else None
+
+
+def mail_ready(now: float | None = None, only: str | None = None) -> list[str]:
+    """Send "Your demo is ready" for every booked demo whose instance is ready and was not told yet (`only`: the
+    requests of that instance); each once, whoever calls this at the same time. Nothing while DEMO_READY_EMAIL is
+    off (the requests are not marked, so turning it on later still tells the demos booked now)."""
+    from . import notify
+
+    if not settings.demo_ready_email:
+        return []
+    moment = time.time() if now is None else now
+    sent = []
+    for found in all_requests():
+        name = str(found.get("instance") or "")
+        if not name or found.get("ready_mailed") or found.get("status") != "scheduled":
+            continue
+        if (only is not None and name != only) or not instance_ready(name):
+            continue
+        claimed = _claim_ready(str(found["id"]), moment)
+        if claimed is not None:
+            notify.demo_ready(claimed)
+            audit.record(notify.WHO, None, "demo ready e-mail sent", instance=name, detail=str(found["id"]))
+            sent.append(str(found["id"]))
+    return sent
+
+
+def job_ended(job: Any) -> None:
+    """A demo instance's creation ended: tell its customer at once (the minute timer would, a little later)."""
+    if job.kind != "create" or job.status != "success":
+        return
+    try:
+        mail_ready(only=str(job.instance))
+    except Exception as error:  # noqa: BLE001 - a listener never changes how a job ends; the timer tries again
+        print(f"demo ready e-mail: {job.instance}: {error!r}", flush=True)
 
 
 # ---------------------------------------------------------------- who sees what and the calendar file

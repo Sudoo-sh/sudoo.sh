@@ -19,6 +19,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   requests in two tabs. The icon and banner window has a tab for each, drag and drop, paste, a crop moved by dragging
   and zoomed with the wheel, a preview of the card, upload progress and clearer errors; the icon and banner show
   their size hint on hover and focus.
+- **Your demo is ready**: when the demo instance of a booked demo is ready, the customer gets one branded e-mail (EN
+  or AR) with its address, when it ends, a note that outgoing e-mail is off inside the demo and an **Open my demos**
+  button; sent once per demo. New live setting `DEMO_READY_EMAIL` (on by default); templates `demo_ready` and
+  `demo_ready_ar`.
 
 - **Upgrade note, credential protection is on by default**: `PROTECT_INSTANCE_CREDENTIALS` now defaults to on for new
   and existing installs. The old `GET /instances/<name>/credentials` never returns a password, API tokens cannot

@@ -9,6 +9,8 @@ demo_booked           the customer's confirmation: the booked time, with an .ics
 demo_assigned         the specialist booked for a demo, with the same .ics file
 demo_reminder         before a booked demo (DEMO_REMINDER_HOURS): to the customer (branded) and the specialist
 demo_cancelled        a booked demo was cancelled, with the reason (branded)
+demo_ready            the demo instance made for a booked demo is ready: its address, when it ends, a note that
+                      outgoing e-mail is off inside it, and a button to the Demos page (branded; DEMO_READY_EMAIL)
 subscription_ending   a subscription ends soon (SUBSCRIPTION_REMINDER_DAYS, then daily): to the customer's head (branded)
 subscription_ended    it ended: backed up, then the sold modules uninstalled or the instance paused (branded)
 """
@@ -38,6 +40,9 @@ _ASSIGNED = (_NAME, _SOLUTION, _WHEN, _MINUTES, Placeholder("who", "Who the demo
 _REMINDER = (_NAME, _SOLUTION, _WHEN, Placeholder("hours", "Hours until it starts", 24), _COMPANY)
 _CANCELLED = (_NAME, _SOLUTION, _WHEN, Placeholder("reason", "Why it was cancelled", "The specialist is ill."), _COMPANY,
               _CONTACT)  # fmt: skip
+_READY = (_NAME, _SOLUTION, Placeholder("demo_link", "The demo's address", "https://demo-retail-pos.example.com", LINK),
+          Placeholder("expires", "When the demo ends (empty: it is kept)", "Tuesday 09 December 2026, 10:00"),
+          _COMPANY, Placeholder("link", "The Demos page", "https://panel.example.com/demos", LINK))  # fmt: skip
 _ENDING = (_NAME, _SOLUTION, Placeholder("ends", "When it ends (end of that day)", "Sunday 30 November 2026, 23:59"),
            Placeholder("days", "Days left, rounded up", 7), _COMPANY, _CONTACT)  # fmt: skip
 _ENDED = (_NAME, _SOLUTION, Placeholder("ended", "When it ended", "Sunday 30 November 2026, 23:59"), _COMPANY, _CONTACT,
@@ -243,6 +248,38 @@ MESSAGES = (
         "مرحبًا {{ name }}،\n\nأُلغي عرض **{{ solution }}** في {{ when }}.\n\n**السبب:** {{ reason }}\n\n"
         "لاختيار موعد آخر، تواصل مع {{ contact }}.",
         _CANCELLED,
+        branded=True,
+    ),
+    _m(
+        "demo_ready",
+        "Demo ready",
+        "The demo instance made for a booked demo is ready to use (DEMO_READY_EMAIL).",
+        "The customer who asked, or the person who booked it",
+        "{{ company }}",
+        "{{ solution }}",
+        "Your demo is ready: {{ solution }}",
+        "Your demo is ready",
+        "Hello {{ name }},\n\nYour demo of **{{ solution }}** is ready. Open it at [{{ demo_link }}]({{ demo_link }}).\n\n"
+        "It is available until **{{ expires }}**.\n\n"
+        "> Outgoing e-mail is turned off inside the demo: nothing it sends leaves it.\n\n"
+        "[Open my demos]({{ link }})",
+        _READY,
+        branded=True,
+    ),
+    _m(
+        "demo_ready_ar",
+        "Demo ready (Arabic)",
+        _SAME,
+        "The customer who asked, or the person who booked it",
+        "{{ company }}",
+        "{{ solution }}",
+        "عرضك جاهز: {{ solution }}",
+        "عرضك جاهز",
+        "مرحبًا {{ name }}،\n\nعرض **{{ solution }}** جاهز. افتحه على [{{ demo_link }}]({{ demo_link }}).\n\n"
+        "يبقى متاحًا حتى **{{ expires }}**.\n\n"
+        "> البريد الصادر متوقف داخل العرض: لا يخرج منه أي بريد يرسله.\n\n"
+        "[افتح عروضي]({{ link }})",
+        _READY,
         branded=True,
     ),
     _m(

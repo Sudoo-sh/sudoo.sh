@@ -29,6 +29,15 @@ TICK_SECONDS = 60
 WAKE = threading.Event()
 
 
+def listen() -> None:
+    """Follow the jobs that create demo instances (called once when the panel starts)."""
+    from sudoo.core import jobs
+
+    from . import demos
+
+    jobs.on_end(demos.job_ended)
+
+
 def run_forever() -> None:
     """Every minute: demo reminders; every SUBSCRIPTION_CHECK_MINUTES: subscription reminders and ends, and the store's
     progress reports the hub did not take. Each round
@@ -43,6 +52,10 @@ def run_forever() -> None:
             demos.remind()
         except Exception:  # noqa: BLE001 - the loop survives anything; the next round tries again
             log.exception("demo reminders")
+        try:
+            demos.mail_ready()  # "Your demo is ready", once per demo (also sent at once when its creation ends)
+        except Exception:  # noqa: BLE001
+            log.exception("demo ready e-mails")
         if time.monotonic() - last >= int(settings.subscription_check_minutes) * 60:
             last = time.monotonic()
             try:

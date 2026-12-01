@@ -3618,6 +3618,14 @@ any other instance named `demo-<product>`, with its Product and project, its sta
 woken by the next visit, when it ends and its link) and **Booking requests** (the queue, the booked and the past
 demos, as before). Only the instances the person may see are listed.
 
+**Your demo is ready.** When the demo instance of a booked demo is ready (created, and running or asleep), the customer
+who asked gets one branded e-mail in the language of the request (the person who booked it, when the request has no
+address): the demo's address, when it ends (left out when it is kept), a note that outgoing e-mail is turned off inside
+the demo, and an **Open my demos** button to the Demos page. It goes as soon as the creation ends, and the minute timer
+catches any it missed (a restart); the request records it, so it is sent once whoever notices first. A cancelled or
+finished demo gets none. `DEMO_READY_EMAIL` (on by default) turns it off; the demos booked while it is off are told
+when it is turned on again, if they are still booked.
+
 **Orders of a Product.** An order that names a Product and no modules sells the Product's modules for the branch's
 Odoo version. Installing it adds the Product to the branch first (its code linked or as a submodule, as the Product
 says), so the branch's other instances and new ones get it too; then the modules are installed after the backup.
@@ -3663,5 +3671,5 @@ hub could not take is sent again by the selling timer.
 Arabic-Indic (default: Western digits). This applies to the selling and the maintenance e-mails.
 
 **E-mails** (E-mail templates page): `order_waiting`, `order_returned`, `demo_requested`, `demo_booked`,
-`demo_assigned`, `demo_reminder`, `demo_cancelled`, `subscription_ending`, `subscription_ended`, each with an Arabic
-twin. Those to customers carry the company's name and logo.
+`demo_assigned`, `demo_reminder`, `demo_cancelled`, `demo_ready`, `subscription_ending`, `subscription_ended`, each
+with an Arabic twin. Those to customers carry the company's name and logo.

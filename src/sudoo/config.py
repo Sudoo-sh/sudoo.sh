@@ -1973,6 +1973,12 @@ class Settings(BaseSettings):
         description="Working hours of a specialist who has none of their own, in the panel's time zone "
         "(TIMEZONE), such as mon-fri 09:00-17:00 or sun-thu 08:00-16:00.",
     )
+    demo_ready_email: bool = Field(
+        True,
+        description="E-mail the person a demo instance was made for (the customer who asked, else the person who "
+        "booked it) once it is ready: its address, when it ends and a link to the Demos page. Sent once per demo. "
+        "Off: no such e-mail.",
+    )
     demo_instance_days: int = Field(
         7,
         ge=0,

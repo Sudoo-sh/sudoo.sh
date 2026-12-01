@@ -4301,6 +4301,126 @@
       }
     },
     {
+      "key": "demo_ready",
+      "name": "Demo ready",
+      "description": "The demo instance made for a booked demo is ready to use (DEMO_READY_EMAIL).",
+      "recipients": "The customer who asked, or the person who booked it",
+      "kicker": "{{ company }}",
+      "preheader": "{{ solution }}",
+      "default": {
+        "subject": "Your demo is ready: {{ solution }}",
+        "title": "Your demo is ready",
+        "body": "Hello {{ name }},\n\nYour demo of **{{ solution }}** is ready. Open it at [{{ demo_link }}]({{ demo_link }}).\n\nIt is available until **{{ expires }}**.\n\n> Outgoing e-mail is turned off inside the demo: nothing it sends leaves it.\n\n[Open my demos]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "demo_link",
+          "description": "The demo's address",
+          "kind": "link"
+        },
+        {
+          "name": "expires",
+          "description": "When the demo ends (empty: it is kept)",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The Demos page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "demo_link": "https://demo-retail-pos.example.com",
+        "expires": "Tuesday 09 December 2026, 10:00",
+        "company": "Plum Partners",
+        "link": "https://panel.example.com/demos",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "demo_ready_ar",
+      "name": "Demo ready (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The customer who asked, or the person who booked it",
+      "kicker": "{{ company }}",
+      "preheader": "{{ solution }}",
+      "default": {
+        "subject": "عرضك جاهز: {{ solution }}",
+        "title": "عرضك جاهز",
+        "body": "مرحبًا {{ name }}،\n\nعرض **{{ solution }}** جاهز. افتحه على [{{ demo_link }}]({{ demo_link }}).\n\nيبقى متاحًا حتى **{{ expires }}**.\n\n> البريد الصادر متوقف داخل العرض: لا يخرج منه أي بريد يرسله.\n\n[افتح عروضي]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "demo_link",
+          "description": "The demo's address",
+          "kind": "link"
+        },
+        {
+          "name": "expires",
+          "description": "When the demo ends (empty: it is kept)",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The Demos page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "demo_link": "https://demo-retail-pos.example.com",
+        "expires": "Tuesday 09 December 2026, 10:00",
+        "company": "Plum Partners",
+        "link": "https://panel.example.com/demos",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
       "key": "subscription_ending",
       "name": "Subscription ends soon",
       "description": "A subscription ends soon: SUBSCRIPTION_REMINDER_DAYS before (a week, half a week), then every day.",

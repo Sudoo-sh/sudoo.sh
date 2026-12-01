@@ -515,6 +515,16 @@ class Settings(BaseSettings):
         True,
         description="Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
     )
+    panel_text_selection: bool = Field(
+        False,
+        description="Let people select and copy the text of the web app. Off (the default): page text cannot be "
+        "selected, except code, addresses, tokens, form fields, logs and tables of identifiers.",
+    )
+    overview_recent_activity: bool = Field(
+        False,
+        description="Show the last audit events on the Overview. Off (the default): the Overview shows none and the "
+        "API sends none for it; the Audit log page is not affected.",
+    )
     licence_required_version: str = Field(
         "1.0",
         pattern=r"^\d{1,3}\.\d{1,3}$",
@@ -2737,6 +2747,8 @@ EDITABLE = (
     "brand_color",
     "default_language",
     "tours_enabled",
+    "panel_text_selection",
+    "overview_recent_activity",
     "show_resource_figures",
     "licence_required_version",
     "link_deadline_days",

@@ -553,6 +553,8 @@ const en = {
     brand_color: "Accent colour",
     default_language: "Default language",
     tours_enabled: "Guided tours",
+    panel_text_selection: "Selecting and copying page text",
+    overview_recent_activity: "Recent activity on the Overview",
     show_resource_figures: "Resource figures for administrators",
     marketplace: "Use the marketplace",
     mailer: "Mailer",
@@ -816,6 +818,10 @@ const en = {
     brand_color: "Accent colour of e-mails, as #RRGGBB.",
     default_language: 'Language of the web app for accounts that have not chosen one: "en" or "ar".',
     tours_enabled: "Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
+    panel_text_selection:
+      "On: people can select and copy any text of the web app. Off: page text cannot be selected, except code, addresses, tokens, form fields, logs and tables of identifiers.",
+    overview_recent_activity:
+      "On: the Overview lists the last audit events, for those who may read the audit log. Off: it shows none, and the panel does not send them for it. The Audit log page is not affected.",
     show_resource_figures:
       "Show administrators the resource figures (processor, memory, requests, disk, response time and the server charts) on project, branch and instance cards, the Overview and an instance page. Only administrators see them; off: nobody does, administrators included, and the API and live stream leave them out too.",
     rate_limiter: 'Where request counts are kept: "memory".',
@@ -1939,6 +1945,8 @@ const ar: typeof en = {
     brand_color: "لون التمييز",
     default_language: "اللغة الافتراضية",
     tours_enabled: "الجولات الإرشادية",
+    panel_text_selection: "تحديد نص الصفحات ونسخه",
+    overview_recent_activity: "النشاط الأخير في النظرة العامة",
     show_resource_figures: "أرقام استهلاك الموارد للمسؤولين",
     marketplace: "استخدام متجر الإضافات",
     mailer: "مرسل البريد",
@@ -2194,6 +2202,10 @@ const ar: typeof en = {
     default_language: 'لغة اللوحة للحسابات التي لم تختر لغة: "en" أو "ar".',
     tours_enabled:
       "إظهار الجولات الإرشادية في اللوحة. عند الإيقاف لا تبدأ أي جولة، لا من تلقاء نفسها ولا من المساعدة، لأي شخص.",
+    panel_text_selection:
+      "عند التشغيل: يمكن تحديد أي نص في اللوحة ونسخه. عند الإيقاف: لا يمكن تحديد نص الصفحات، إلا الشيفرة والعناوين والرموز وحقول النماذج والسجلات وجداول المعرّفات.",
+    overview_recent_activity:
+      "عند التشغيل: تعرض النظرة العامة آخر أحداث سجل التدقيق لمن يحق له قراءته. عند الإيقاف: لا تعرض شيئًا ولا ترسل اللوحة لها أي بيانات. صفحة سجل التدقيق لا تتأثر.",
     show_resource_figures:
       "إظهار أرقام استهلاك الموارد للمسؤولين (المعالج والذاكرة والطلبات والقرص وزمن الاستجابة ومخططات الخادم) في بطاقات المشاريع والفروع والنسخ وفي النظرة العامة وصفحة النسخة. يراها المسؤولون فقط. عند الإيقاف لا يراها أحد، ولا حتى المسؤولون، وتخلو منها واجهة البرمجة والبث المباشر أيضًا.",
     rate_limiter: 'مكان حفظ عدد الطلبات: "memory".',

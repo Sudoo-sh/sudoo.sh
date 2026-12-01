@@ -1918,6 +1918,34 @@
     "description": "Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone."
   },
   {
+    "key": "panel_text_selection",
+    "env": "PANEL_TEXT_SELECTION",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Let people select and copy the text of the web app. Off (the default): page text cannot be selected, except code, addresses, tokens, form fields, logs and tables of identifiers."
+  },
+  {
+    "key": "overview_recent_activity",
+    "env": "OVERVIEW_RECENT_ACTIVITY",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Show the last audit events on the Overview. Off (the default): the Overview shows none and the API sends none for it; the Audit log page is not affected."
+  },
+  {
     "key": "show_resource_figures",
     "env": "SHOW_RESOURCE_FIGURES",
     "value": true,

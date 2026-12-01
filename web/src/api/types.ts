@@ -86,6 +86,8 @@ export interface Session extends Profile {
   /** the account uses the authenticator app but has no recovery codes: it is asked to make them */
   recovery_codes_needed: boolean;
   brand_color: string;
+  /** PANEL_TEXT_SELECTION: false (the default): the page text of the web app cannot be selected, except where copying is needed */
+  text_selection: boolean;
   /** the web app's language: the account's own choice, or the server's DEFAULT_LANGUAGE */
   language: "en" | "ar";
   /** the guided tours: the ones this person has seen, whether they want tips, and the panel's switch (TOURS_ENABLED) */

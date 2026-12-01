@@ -304,3 +304,36 @@ pre,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+// PANEL_TEXT_SELECTION off (the default; lib/theme.ts marks the page): the text of the pages cannot be selected, as in
+// a native app. Selection stays where copying is needed: form fields, code, addresses and tokens (.mono, code, kbd,
+// samp, pre), logs, the terminal, the audit table (identifiers), recovery codes and anything marked data-selectable.
+// Only the selection is changed: screen readers, keyboard focus, find in page and links are not affected.
+:root[data-text-select="off"] body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+:root[data-text-select="off"]
+  :is(
+    input,
+    textarea,
+    select,
+    option,
+    [contenteditable="true"],
+    code,
+    kbd,
+    samp,
+    pre,
+    .mono,
+    .logs-surface,
+    .audit-table,
+    .recovery-codes,
+    .xterm,
+    [data-selectable]
+  ),
+:root[data-text-select="off"]
+  :is(code, kbd, samp, pre, .mono, .logs-surface, .audit-table, .recovery-codes, .xterm, [data-selectable])
+  * {
+  -webkit-user-select: text;
+  user-select: text;
+}

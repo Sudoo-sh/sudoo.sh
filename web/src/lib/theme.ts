@@ -28,6 +28,13 @@ export function applyTheme(choice: ThemeChoice, fade = true) {
   }
 }
 
+/** PANEL_TEXT_SELECTION: marks the page (data-text-select="off") so that its text cannot be selected, except where
+ *  copying is needed (styles/_base.scss lists them). Signed out, nothing is marked. */
+export function applyTextSelection(allowed: boolean | undefined) {
+  if (allowed === false) document.documentElement.dataset.textSelect = "off";
+  else delete document.documentElement.dataset.textSelect;
+}
+
 export function applyBrandColor(color: string | undefined) {
   if (color && /^#[0-9a-f]{6}$/i.test(color) && color.toLowerCase() !== "#714b67") {
     document.documentElement.style.setProperty("--primary", color);

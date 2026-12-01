@@ -243,6 +243,7 @@ export function me(): Session {
     must_set_up_second_factor: false,
     recovery_codes_needed: users.find((u) => u.name === ME)!.second_factors.includes("totp") && recovery.left === 0,
     brand_color: String(setting("brand_color") ?? "#714B67"),
+    text_selection: setting("panel_text_selection") === true,
     language: language(),
     tours: toursState(),
     licence_required: role.name === "super_admin" && licencePending(),
@@ -2856,6 +2857,11 @@ route("GET", "/audit", ({ query }) => {
   const value = (e: (typeof found)[number]) => (column === "ts" ? e.ts : String(e[column] ?? ""));
   found.sort((a, b) => (value(a) < value(b) ? -1 : value(a) > value(b) ? 1 : 0) * (sort.startsWith("-") ? -1 : 1));
   return ok(found.slice(offset, offset + limit), { total: found.length, limit, offset });
+});
+route("GET", "/overview/activity", () => {
+  need("audit.view", "/api/v1/overview/activity");
+  if (setting("overview_recent_activity") !== true) return ok({ enabled: false, entries: [] });
+  return ok({ enabled: true, entries: [...audit].sort((a, b) => b.ts - a.ts).slice(0, 10) });
 });
 route("GET", "/audit/facets", () => {
   need("audit.view", "/api/v1/audit/facets");

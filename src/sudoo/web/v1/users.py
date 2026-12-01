@@ -20,6 +20,8 @@
                                                  for descending), filters user, event, instance, ip, ok
                                                  (allowed|refused), since, until (ISO 8601 or Unix time), project,
                                                  branch, q (text in any field); meta.total, meta.limit, meta.offset
+    GET    /api/v1/overview/activity             the last 10 entries for the Overview: {"enabled", "entries"}; none
+                                                 read or sent while OVERVIEW_RECENT_ACTIVITY is off (the default)
     GET    /api/v1/audit/facets                  the users, events and projects there are, for the filters
     GET    /api/v1/audit/export?format=csv|xlsx  the entries the same filters choose as a file: a year at most
                                                  (since defaults to a year before until), AUDIT_EXPORT_MAX_ROWS rows
@@ -477,6 +479,16 @@ def audit_log() -> Response:
     column, descending = _sort()
     found, total = audit.search(_audit_filters(), column, descending, limit, offset)
     return ok([_with_support(entry) for entry in found], meta={"total": total, "limit": limit, "offset": offset})
+
+
+@blueprint.get("/overview/activity")
+@require("audit.view")
+def overview_activity() -> Response:
+    """The Overview's last audit events: none are read, and none sent, while OVERVIEW_RECENT_ACTIVITY is off."""
+    if not settings.overview_recent_activity:
+        return ok({"enabled": False, "entries": []})
+    found, _ = audit.search({}, "ts", True, 10, 0)
+    return ok({"enabled": True, "entries": [_with_support(entry) for entry in found]})
 
 
 @blueprint.get("/audit/facets")

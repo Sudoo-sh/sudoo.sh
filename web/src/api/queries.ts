@@ -389,6 +389,13 @@ export const useAudit = (params: string) =>
     },
     placeholderData: keepPreviousData,
   });
+/** The Overview's last audit events (GET /overview/activity): none while OVERVIEW_RECENT_ACTIVITY is off. */
+export const useOverviewActivity = (allowed: boolean) =>
+  useQuery({
+    queryKey: ["overview-activity"],
+    queryFn: () => api.get<{ enabled: boolean; entries: AuditEntry[] }>("/overview/activity"),
+    enabled: allowed,
+  });
 export const useAuditFacets = () =>
   useQuery({ queryKey: ["audit-facets"], queryFn: () => api.get<AuditFacets>("/audit/facets"), staleTime: 60_000 });
 /** The Tools tab: the profiler's state, refreshed every second while a recording is made. */

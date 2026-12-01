@@ -74,6 +74,7 @@ def me() -> dict[str, Any]:
         "must_set_up_second_factor": session.get("restricted") == "second_factor",
         "recovery_codes_needed": recovery.needed(account),
         "brand_color": settings.brand_color,
+        "text_selection": settings.panel_text_selection,  # PANEL_TEXT_SELECTION: the web app marks its page text
         "language": accounts.language(account),
         # the guided tours: the ones this person has seen, their tips choice, and the panel's switch (TOURS_ENABLED)
         "tours": {**accounts.tours(account), "enabled": settings.tours_enabled},

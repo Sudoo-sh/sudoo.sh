@@ -87,6 +87,8 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "brand_color",
           "default_language",
           "tours_enabled",
+          "panel_text_selection",
+          "overview_recent_activity",
           "show_resource_figures",
         ],
       },

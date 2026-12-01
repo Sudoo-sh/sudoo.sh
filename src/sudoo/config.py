@@ -41,7 +41,7 @@ MEMORY_PATTERN = r"^(0|\d+(\.\d+)?[bkmg])$"
 MIN_CONTAINER_MEMORY = 128 * 1024**2
 
 
-EXPOSURE_MODES = ("direct", "proxy", "tunnel")
+EXPOSURE_MODES = ("direct", "proxy", "tunnel", "cloudflare-tunnel")
 """The ways the panel and the instances are reached that the Settings page offers (EXPOSURE)."""
 
 EXPOSURE_ALIASES = {"cloudflare-quick": "tunnel"}
@@ -252,6 +252,23 @@ class Settings(BaseSettings):
         "PUBLIC_HOST when it is a name, else the server's public address with the panel's own certificate.",
     )
     cloudflared_image: str = Field("cloudflare/cloudflared:latest", description="tunnel: connector image.")
+    tunnel_token: str = Field(
+        "",
+        description="cloudflare-tunnel: the token of your named Cloudflare Tunnel (a secret: stored encrypted, never "
+        "shown again, never logged). Empty: no connector is started.",
+    )
+    tunnel_domain: str = Field(
+        "",
+        description="cloudflare-tunnel: the domain whose DNS is on Cloudflare (for example sudoo.cloud). The panel is "
+        "panel.<domain>, an instance <branch>-<project>.<domain>.",
+    )
+    tunnel_gateway_port: int = Field(
+        20380,
+        ge=1024,
+        le=65535,
+        description="cloudflare-tunnel: the local port (127.0.0.1) of the gateway's listener that answers the "
+        "instances' names; the Cloudflare public hostname *.<domain> points to it.",
+    )
     connector_prefix: str = Field("sudoo-connector-", description="tunnel: container name prefix.")
     connector_status_port_start: int = Field(20300, description="tunnel: first status port of a connector.")
     panel_connector_status_port: int = Field(20242, description="tunnel: status port of the panel connector.")
@@ -1468,6 +1485,27 @@ class Settings(BaseSettings):
         description="Lines a log download holds at most (the last ones).",
     )
 
+    backup_retention: bool = Field(
+        False,
+        description="Delete local backups by age (instances/backup_retention.py). Off: nothing is deleted by age, "
+        "as before. The newest good backup of each instance is never deleted.",
+    )
+    backup_keep_days_production: int = Field(
+        14, ge=1, le=3650, description="Days a production instance's daily and before-update backups are kept."
+    )
+    backup_keep_days_other: int = Field(
+        7,
+        ge=1,
+        le=3650,
+        description="Days staging and development instances' daily and before-update backups are kept.",
+    )
+    backup_keep_manual_days: int = Field(
+        30,
+        ge=1,
+        le=3650,
+        description="Days manual backups and the backups taken before an instance was deleted are kept.",
+    )
+
     # ------------------------------------------------------------------ off-site copies (offsite/, docs/ADMIN_GUIDE.md "Off-site copies")
     offsite_backups: bool = Field(
         False,
@@ -1891,6 +1929,26 @@ class Settings(BaseSettings):
     )
     maintenance_backup_first: bool = Field(
         True, description="Back up production and staging instances before maintenance updates their images."
+    )
+    update_release_source: Literal["off", "github"] = Field(
+        "off",
+        description="Where the Updates page looks for the latest panel release: off (nowhere; no outside request is "
+        "made), or github (the public release list of the panel's repository, read-only, over HTTPS).",
+    )
+    update_release_repo: str = Field(
+        "Sudoo-sh/sudoo-panel",
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,38}/[A-Za-z0-9._-]{1,100}$",
+        description="The repository (owner/name) whose releases the Updates page reads when UPDATE_RELEASE_SOURCE is github.",
+    )
+    update_auto_rule: Literal["off", "window"] = Field(
+        "off",
+        description="Standing rule for minor and patch panel updates: off (a super admin starts each one), or window "
+        "(plan each one for the next default maintenance window, MAINTENANCE_DEFAULT_WINDOW on MAINTENANCE_DEFAULT_DAYS).",
+    )
+    update_auto_major: bool = Field(
+        False,
+        description="Let a major panel update run in the default window without a super admin's confirmation. Off: a "
+        "major update always waits until a super admin confirms it, whatever UPDATE_AUTO_RULE says.",
     )
     maintenance_update_wait_hours: float = Field(
         6,
@@ -2769,8 +2827,19 @@ STATUS_SETTINGS = tuple(name for name in Settings.model_fields if name.startswit
 """Every setting of project status checks (status/) and notifications (notifications/); all can be changed in the
 panel."""
 
+BACKUP_RETENTION_SETTINGS = (
+    "backup_retention",
+    "backup_keep_days_production",
+    "backup_keep_days_other",
+    "backup_keep_manual_days",
+)
+"""The settings of local backup retention (instances/backup_retention.py); all can be changed in the panel."""
+
 MAINTENANCE_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("maintenance_"))
 """Every setting of maintenance windows (maintenance.py); all of them can be changed in the panel."""
+
+UPDATE_SETTINGS = ("update_release_source", "update_release_repo", "update_auto_rule", "update_auto_major")
+"""The settings of the Updates page (panel_updates.py); not update_triggers, which chooses a plugin."""
 
 MAIL_CATCHER_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("mail_catcher_"))
 """Every setting of the mail catcher (mailcatcher/); all of them can be changed in the panel."""
@@ -2881,6 +2950,8 @@ EDITABLE = (
     "smtp_security",
     "smtp_username",
     "smtp_password",
+    "tunnel_token",
+    "tunnel_domain",
     "mail_templates_dir",
     "mail_arabic_digits",
     "recovery_codes_count",
@@ -2964,6 +3035,8 @@ EDITABLE = (
     *PRODUCT_SETTINGS,
     *SERVER_SETTINGS,
     *MAINTENANCE_SETTINGS,
+    *UPDATE_SETTINGS,
+    *BACKUP_RETENTION_SETTINGS,
     *SALES_SETTINGS,
 )
 """Settings that can be changed in the panel, taking effect at once."""
@@ -2975,6 +3048,7 @@ SECRET = (
     "odoo_admin_password",
     "github_webhook_secret",
     "smtp_password",
+    "tunnel_token",
     "offsite_secret_access_key",
     *(f"alert_webhook_{n}_{part}" for n in (1, 2, 3) for part in ("url", "secret")),
 )

@@ -268,6 +268,9 @@ reached.
 | `PROXY_CLIENT_IP_HEADER` | str | `X-Real-IP` | `.env` only | proxy: the request header in which your proxy sends the visitor's address. The proxy must set it on every request, replacing any the visitor sent. For `X-Forwarded-For` the last address is taken. |
 | `CLOUDFLARED_IMAGE` | str | `cloudflare/cloudflared:latest` | **live** | tunnel: connector image, used for connectors started after the change. |
 | `CONNECTOR_PREFIX` | str | `sudoo-connector-` | `.env` only | tunnel: container name prefix. |
+| `TUNNEL_TOKEN` | str | _empty_ | **live** (secret) | cloudflare-tunnel: the token of your named Cloudflare Tunnel; stored encrypted, never shown again, never logged. Empty: no connector is started. |
+| `TUNNEL_DOMAIN` | str | _empty_ | **live** | cloudflare-tunnel: the domain whose DNS is on Cloudflare. The panel is `panel.<domain>`, an instance `<branch>-<project>.<domain>`. |
+| `TUNNEL_GATEWAY_PORT` | int | `20380` | `.env` only | cloudflare-tunnel: the local port (127.0.0.1) of the gateway listener the public hostname `*.<domain>` points to. |
 | `CONNECTOR_STATUS_PORT_START` | int | `20300` | `.env` only | tunnel: first status port of a connector. |
 | `PANEL_CONNECTOR_STATUS_PORT` | int | `20242` | `.env` only | tunnel: status port of the panel connector. |
 
@@ -520,6 +523,10 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | `DAILY_BACKUPS` | bool | `true` | **live** | Once a day, back up every instance that was used since its last daily backup. Each instance keeps only its latest daily backup; they are removed when the instance is deleted. |
 | `DAILY_BACKUP_TIME` | text | `00:00` | **live** | When the daily backups run, `HH:MM` on a 24-hour clock, in `TIMEZONE`. |
 | `TIMEZONE` | text | `UTC` | **live** | Time zone of `DAILY_BACKUP_TIME` and of the times in backup names shown in the panel, for example `Africa/Cairo`. |
+| `BACKUP_RETENTION` | bool | `false` | **live** | Delete local backups by age (the next three settings). Off: nothing is deleted by age. The newest good backup of each instance is never deleted. |
+| `BACKUP_KEEP_DAYS_PRODUCTION` | int | `14` | **live** | Days a production instance's daily and before-update backups are kept (1 to 3650). |
+| `BACKUP_KEEP_DAYS_OTHER` | int | `7` | **live** | The same for staging and development instances (1 to 3650). |
+| `BACKUP_KEEP_MANUAL_DAYS` | int | `30` | **live** | Days manual backups and the backups taken before an instance was deleted are kept (1 to 3650). |
 | `ROLLBACK_HOURS` | float | `24` | **live** | After a restore, the state the instance had before it is kept this many hours (up to 720), and the instance page offers **Rollback** meanwhile. Then that backup is removed. |
 | `SAFE_UPDATES` | bool | `true` | **live** | Before an update that changes an instance's code (a push to its branch, **Get latest code**, **Update submodules**), back up its database and files (kind `before-update`); if the update then fails, put the previous code back, restore that backup when the database may have changed, and start Odoo again. `false`: updates run as before, without the backup and the automatic rollback. See [Keeping the code up to date](USER_MANUAL.md#6-keeping-the-code-up-to-date). |
 | `IMPORT_MAX_GB` | float | `20` | **live** | The largest database dump that can be uploaded with **Import database** on an instance's Backups card (up to 1000). The upload is kept in `BACKUPS_DIR/.imports/` until the import ends, so the server needs this much free disk space besides the backups. |
@@ -984,6 +991,10 @@ the server), and when it runs. Settings page, **Maintenance**; how it works:
 | `MAINTENANCE_CLIENT_CHOICE` | bool | `false` | **live** | Clients may choose the time of maintenance that works on their projects, in the client portal (confirmed by e-mail when `CLIENT_CONFIRMATIONS` is on). |
 | `MAINTENANCE_BACKUP_FIRST` | bool | `true` | **live** | Back up production and staging instances before maintenance updates their images. |
 | `MAINTENANCE_UPDATE_WAIT_HOURS` | number | `6` | **live** | How long a planned panel update waits for the new version to be installed (`sudoo-install update`) before it counts as failed. |
+| `UPDATE_RELEASE_SOURCE` | `off` \| `github` | `off` | **live** | Where the Updates page looks for the latest panel release: `off` (nowhere; no outside request is made) or `github` (the public release list of `UPDATE_RELEASE_REPO`, read-only, over HTTPS). |
+| `UPDATE_RELEASE_REPO` | text | `Sudoo-sh/sudoo-panel` | **live** | The repository (owner/name) whose releases the Updates page reads when `UPDATE_RELEASE_SOURCE` is `github`. |
+| `UPDATE_AUTO_RULE` | `off` \| `window` | `off` | **live** | Standing rule for minor and patch panel updates: `off` (a super admin starts each one) or `window` (plan each one for the next default maintenance window). |
+| `UPDATE_AUTO_MAJOR` | bool | `false` | **live** | Let a major panel update run in the default window without a super admin's confirmation. Off: a major update always waits for a super admin, whatever `UPDATE_AUTO_RULE` says. |
 
 ---
 

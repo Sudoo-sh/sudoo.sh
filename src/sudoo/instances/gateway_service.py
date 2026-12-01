@@ -230,7 +230,21 @@ def _parse_domains(raw: Any, instances: dict[str, tuple[int, gateway.Route]], po
         except ValueError:
             if _DOMAIN_RE.match(name):  # anything else (a name without a dot) is left out
                 server_names.add(name)
-    return gateway.DomainRoutes(http_port, https_port, hosts, panel_port, frozenset(server_names))
+    tunnel_port, tunnel_hosts = None, {}
+    if raw.get("tunnel_port") is not None:  # EXPOSURE=cloudflare-tunnel
+        tunnel_port = _port(raw["tunnel_port"])
+        if tunnel_port in ports | {http_port, https_port, panel_port}:
+            raise ValueError("the tunnel's port is taken")
+        given = raw.get("tunnel_hosts", {})
+        if not isinstance(given, dict) or len(given) > 5000:
+            raise ValueError("tunnel_hosts is not as expected")
+        for domain, instance in given.items():
+            if not isinstance(domain, str) or not _DOMAIN_RE.match(domain) or instance not in instances:
+                raise ValueError(f"not a tunnel name: {str(domain)[:80]!r}")
+            tunnel_hosts[domain] = str(instance)
+    return gateway.DomainRoutes(
+        http_port, https_port, hosts, panel_port, frozenset(server_names), tunnel_port, tunnel_hosts
+    )
 
 
 def routes_document(
@@ -265,6 +279,9 @@ def routes_document(
                 for domain, host in domains.hosts.items()
             },
         }
+        if domains.tunnel_port is not None:
+            document["domains"]["tunnel_port"] = domains.tunnel_port
+            document["domains"]["tunnel_hosts"] = dict(sorted(domains.tunnel_hosts.items()))
         if domains.panel_port is not None:
             document["domains"]["panel_port"] = domains.panel_port
             document["domains"]["server_names"] = sorted(domains.server_names)

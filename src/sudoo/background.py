@@ -23,6 +23,7 @@ from sudoo.core.shell import redact, succeeds
 from sudoo.core.state import STATE
 from sudoo.hub import marketplace
 from sudoo.instances import (
+    backup_retention,
     backups,
     custom_domains,
     domain_worker,
@@ -67,6 +68,7 @@ def start() -> None:
         _daily_backups,
         _prepull_images,
         _remove_expired_snapshots,
+        backup_retention.run_forever,
         _keep_github_webhook_current,
         marketplace.heartbeat_forever,
         topology_share.share_forever,

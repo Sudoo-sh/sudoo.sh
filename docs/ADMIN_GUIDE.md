@@ -695,6 +695,7 @@ The panel and every instance have their own public https address. How they get i
 | `direct` (default of new installations) | `https://<PANEL_DOMAIN>`, else the server's public name, else its managed name from Sudoo.sh (`panel.<company>.<base>`, a linked panel), else `https://<server address>` with the panel's own certificate (browsers warn once) | its primary custom domain, else its managed name (`<branch>.<stage>.<company>.<base>`), else `https://<server address>:<gateway port>` |
 | `proxy` | `https://<PANEL_DOMAIN or PUBLIC_HOST>`, served by your proxy | its custom domain, else `https://<PUBLIC_HOST>:<gateway port>` |
 | `tunnel` | `https://<words>.trycloudflare.com` | the same, one per instance |
+| `cloudflare-tunnel` | `https://panel.<TUNNEL_DOMAIN>` | `https://<branch>-<project>.<TUNNEL_DOMAIN>`; stable, one connector for the server, no open port ([setup](concepts/PUBLIC_ADDRESSES.md#5b-cloudflare-tunnel-with-your-own-domain-exposurecloudflare-tunnel)) |
 
 **Firewall with `direct`:** open TCP 80 and 443 to the internet (at the hosting provider too). The certificate
 authority checks port 80; everything else is https on 443. Open the gateway ports (from `GATEWAY_PORT_START`, 8069)
@@ -1131,6 +1132,18 @@ NAME=sales-main; DB=sales_main
 docker exec odoo-$NAME-db-1 pg_dump -U odoo -Fc $DB > $NAME.dump
 docker run --rm -v odoo-${NAME}_odoo-data:/data -v "$PWD":/backup alpine tar czf /backup/$NAME-files.tgz -C /data .
 ```
+
+
+**Automatic deletion by age (`BACKUP_RETENTION`, off by default).** Without it nothing in `BACKUPS_DIR` is deleted by
+age: manual backups stay until someone deletes them. When a super admin turns it on in Settings, an hourly job deletes
+what is older than `BACKUP_KEEP_MANUAL_DAYS` (manual backups and those taken before an instance was deleted, 30 days),
+`BACKUP_KEEP_DAYS_PRODUCTION` (daily and before-update backups of production instances, 14 days) or
+`BACKUP_KEEP_DAYS_OTHER` (the same for staging and development, 7 days). It never deletes the newest good backup of
+an instance (manual, daily or deletion, a readable zip), the before-restore and before-rollback safety copies (they
+end after `ROLLBACK_HOURS`), or before-update backups kept for a restore by hand after an automatic rollback failed.
+Nothing is deleted while a job runs, a second run deletes nothing more, and each deletion is written to the audit log
+(file, kind, size). Off-site copies follow `OFFSITE_KEEP_*` and are not touched. Not in this version: an override per
+project or instance, and off-site providers other than S3.
 
 ### The panel itself
 
@@ -3354,6 +3367,16 @@ Instances on other servers are skipped (their agents do not run maintenance yet)
 clients are e-mailed the result (`maintenance_result`). Everything is in the audit log.
 
 ---
+
+**Updates page (super admins).** The Updates page shows the installed version, the latest release and its class: a
+*major* release changes the first number, *minor* the second, *patch* the third. Reading the latest release is off by
+default (`UPDATE_RELEASE_SOURCE=off`): the panel contacts no outside source until a super admin sets it to `github`
+(the public release list of `UPDATE_RELEASE_REPO`, read-only, no sign-in). You plan an update now, in the default
+window or at a time you choose, and it then runs as the maintenance above (reminders, the request for the host's
+`sudoo-install update`). A major update never starts until a super admin confirms it on this page: planning it there
+is the confirmation, and neither the default window nor `UPDATE_AUTO_RULE` confirms it. With `UPDATE_AUTO_RULE=window`
+minor and patch updates are planned in the default window by themselves. Only super admins have the permission
+`updates.manage`.
 
 ## 33. Kubernetes engine (beta)
 

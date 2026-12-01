@@ -40,6 +40,7 @@ role (roles.py), and the same permission checks apply.
     licence.py     the Sudoo.sh Licence Agreement: its text, acceptances
     mail_templates.py  the texts of the e-mails the panel sends
     maintenance.py the maintenance Sudoo.sh plans on the panel, and choosing its time (staff and clients)
+    updates.py     updating the panel from the panel (super admins): the latest release, planning, the major gate
     server.py      the server's resource use, the panel's address and plugins
     kubernetes.py  the Kubernetes engine (beta): the cluster's nodes, the command that adds one
     users.py       roles, accounts and the audit log
@@ -114,6 +115,7 @@ from . import (  # selling (sales/)
     suggestions,
     teams,
     tokens,
+    updates,
     upgrades,
     users,
 )
@@ -178,6 +180,7 @@ def register(app: Flask) -> None:
         teams,
         clients,
         upgrades,
+        updates,
         products,
         starter_data,
         sales,

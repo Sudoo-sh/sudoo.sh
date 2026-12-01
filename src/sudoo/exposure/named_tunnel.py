@@ -19,7 +19,10 @@ added once in the Cloudflare dashboard (docs/ADMIN_GUIDE.md, "Public addresses")
 
 from __future__ import annotations
 
+import base64
+import binascii
 import contextlib
+import json
 import os
 import re
 import subprocess
@@ -44,6 +47,28 @@ def dns_label(text: str) -> str:
     if len(found) >= 4 and found[2:4] == "--":  # no "xn--" look-alikes
         found = (found[:2] + "-" + found[4:].lstrip("-")).strip("-")
     return found
+
+
+def token_problem(value: str) -> str | None:
+    """Why `value` cannot be a Cloudflare Tunnel token, or None when it has the shape of one: base64 of a JSON object
+    with the account (a), the tunnel (t) and its secret (s) as text. Only the shape is checked, here, never against
+    Cloudflare; the message never contains the value."""
+    text = (value or "").strip()
+    if not text:
+        return None
+    wrong = (
+        "This is not a tunnel token. In Cloudflare, open the tunnel, choose the Docker connector and copy only the "
+        "token (the long text after --token)."
+    )
+    if len(text) > 4096 or re.search(r"\s", text):
+        return wrong
+    try:
+        data = json.loads(base64.b64decode(text + "=" * (-len(text) % 4), altchars=b"-_", validate=True))
+    except (binascii.Error, ValueError):
+        return wrong
+    if not isinstance(data, dict) or not all(isinstance(data.get(k), str) and data.get(k) for k in ("a", "t", "s")):
+        return wrong
+    return None
 
 
 def valid_domain(value: str) -> bool:
@@ -106,7 +131,8 @@ class NamedTunnel:
         return str(self.settings.tunnel_domain or "").strip().lower().strip(".")
 
     def ready(self) -> bool:
-        return bool(self.settings.tunnel_token) and valid_domain(self.domain())
+        token = str(self.settings.tunnel_token or "")
+        return bool(token) and token_problem(token) is None and valid_domain(self.domain())
 
     def container(self) -> str:
         return f"{self.settings.connector_prefix}{CONNECTOR}"

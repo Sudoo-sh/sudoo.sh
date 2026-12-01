@@ -193,6 +193,12 @@ def _change(values: dict[str, Any], confirmation: dict[str, Any] | None = None) 
     before = {key: getattr(settings, key) for key in sensitive}
     if "exposure" in values:
         check_exposure(values["exposure"])
+    if values.get("tunnel_token"):
+        from sudoo.exposure import named_tunnel
+
+        problem = named_tunnel.token_problem(str(values["tunnel_token"]))
+        if problem:
+            abort(400, f"TUNNEL_TOKEN: {problem}")
     if "sign_in_methods" in values:
         _keep_break_glass(values["sign_in_methods"])
     offsite = sorted(set(values) & set(config.OFFSITE_SETTINGS))

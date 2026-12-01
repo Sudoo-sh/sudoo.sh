@@ -4,6 +4,7 @@ one connector and its secret token, the gateway's tunnel listener and its routes
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import subprocess
 from collections.abc import Iterator
@@ -21,7 +22,7 @@ from sudoo.instances import gateway
 from sudoo.instances import gateway_service as service
 from sudoo.storage import storage
 
-SECRET = "eyJhIjoiYWNjb3VudC1zZWNyZXQtdG9rZW4ifQ"
+SECRET = base64.b64encode(json.dumps({"a": "acct", "t": "tunnel-id", "s": "sekrit"}).encode()).decode()
 
 
 @pytest.fixture(autouse=True)
@@ -173,3 +174,34 @@ def test_the_tunnel_listener_answers_only_the_names_the_panel_gave(monkeypatch: 
     found = asyncio.run(main())
     assert found[0] == (200, "acme-main") and found[1][0] == 404 and found[2][0] == 404
     assert seen[0][1].https and seen[0][1].client_ip_header == "CF-Connecting-IP"
+
+
+def test_only_the_shape_of_a_tunnel_token_is_checked_and_the_message_never_holds_it() -> None:
+    assert named_tunnel.token_problem("") is None and named_tunnel.token_problem(SECRET) is None
+    urlsafe = base64.urlsafe_b64encode(json.dumps({"a": "x", "t": "y", "s": "z?>"}).encode()).decode().rstrip("=")
+    assert named_tunnel.token_problem(urlsafe) is None  # url-safe, no padding
+    for bad in (
+        "not a token",
+        "cloudflared service install " + SECRET,
+        base64.b64encode(b"[]").decode(),
+        base64.b64encode(json.dumps({"a": "x", "t": "y"}).encode()).decode(),
+        base64.b64encode(json.dumps({"a": "x", "t": "y", "s": 1}).encode()).decode(),
+        "A" * 5000,
+    ):
+        problem = named_tunnel.token_problem(bad)
+        assert problem and "not a tunnel token" in problem and bad[:20] not in problem
+
+
+def test_a_connector_is_not_started_for_a_malformed_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert tunnel().ready()
+    broken = NamedTunnel(Settings(_env_file=None, tunnel_domain="sudoo.cloud", tunnel_token="eyJhIjoiYWJjIn0"))
+    assert not broken.ready()
+
+
+def test_the_settings_page_refuses_a_malformed_token_without_echoing_it(admin: Any) -> None:
+    client, headers = admin
+    bad = "cloudflared service install notatoken-SECRETPART"
+    refused = client.patch("/api/v1/settings", json={"tunnel_token": bad}, headers=headers)
+    assert refused.status_code == 400, refused.get_json()
+    text = refused.get_data(as_text=True)
+    assert "TUNNEL_TOKEN" in text and "not a tunnel token" in text and "SECRETPART" not in text

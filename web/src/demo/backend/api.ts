@@ -82,6 +82,7 @@ import { acceptLicence, LICENCE, licencePending, licenceStatus } from "./licence
 import { catalog, categories, marketplace, recommendations } from "./marketplace";
 import { currentPlan, ENTITLEMENTS, gatedBy, needPremium, premiumOverview } from "./premium";
 import * as fleet from "./servers";
+import * as projectMove from "./projectMove";
 import { checkModules, maxModules, odooApps, repositoryModules } from "./modules";
 import { odooLogText, page as logPage } from "./odoo-log";
 import * as support from "./support";
@@ -4501,6 +4502,27 @@ route("POST", "/projects/:id/staging-refresh/run", ({ params }) => {
     }
   record(ME, "staging refreshed from production", { detail: `${project.id}: started ${started.join(", ") || "none"}` });
   return ok({ started, skipped }, undefined, started.length ? 202 : 200);
+});
+route("GET", "/projects/:id/move", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.move");
+  const { data, meta } = projectMove.listMoves(project);
+  return ok(data, meta);
+});
+route("POST", "/projects/:id/move", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.move");
+  return ok(projectMove.planMove(project, body), undefined, 202);
+});
+route("POST", "/projects/:id/move/:move/cancel", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.move");
+  return ok(projectMove.cancelMove(project, params.move!));
+});
+route("POST", "/projects/:id/move/:move/back", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.move");
+  return ok(projectMove.moveBack(project, params.move!), undefined, 202);
 });
 route("GET", "/projects/:id/previews", ({ params }) => {
   const project = projectOf(params.id!);

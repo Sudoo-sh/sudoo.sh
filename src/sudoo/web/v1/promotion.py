@@ -204,7 +204,17 @@ def _refuse_move(error: project_move.MoveError) -> None:
 @blueprint.get("/projects/<project_id>/move")
 def list_moves(project_id: str) -> Response:
     _project(project_id, "instances.move")
-    return ok([_move_resource(doc) for doc in project_move.of_project(project_id)[:20]])
+    from sudoo.config import settings
+    from sudoo.premium import servers
+
+    where = sorted({servers.server_of(n) for n in projects.instances(project_id)})
+    meta = {
+        "enabled": bool(settings.project_move),
+        "servers": servers.choices(),  # where a project may go (the main server first)
+        "current": where,  # the servers its instances run on now (more than one: it cannot be moved)
+        "max_instances": int(settings.project_move_max_instances),
+    }
+    return ok([_move_resource(doc) for doc in project_move.of_project(project_id)[:20]], meta=meta)
 
 
 @blueprint.post("/projects/<project_id>/move")
@@ -254,3 +264,28 @@ def move_back(project_id: str, move_id: str) -> Response:
     except project_move.MoveError as error:
         _refuse_move(error)
     return ok(_move_resource(doc), status=202)
+
+
+_CHANGING = ("POST", "PUT", "PATCH", "DELETE")
+
+
+@blueprint.before_app_request
+def _refuse_changes_while_moving() -> None:
+    """409 for every change to an instance or project whose project is being moved (a running move); reading and the
+    move's own routes are not refused. Nothing here touches the instance move of the servers package."""
+    if request.method not in _CHANGING or not project_move.any_running() or not getattr(g, "user", None):
+        return
+    parts = request.path.strip("/").split("/")
+    if len(parts) < 4 or parts[:2] != ["api", "v1"]:
+        return
+    if parts[2] == "projects" and not (len(parts) >= 5 and parts[4] == "move"):
+        project_id = parts[3]
+    elif parts[2] == "instances":
+        from sudoo.premium import servers
+
+        project_id = servers.env(parts[3]).get("PROJECT")
+    else:
+        return
+    if project_move.moving(project_id):
+        log("refused: change while the project moves", detail=request.path[:200], ok=False)
+        abort(409, "This project is being moved to another server. Try again when the move is done.")

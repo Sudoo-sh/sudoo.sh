@@ -2375,6 +2375,29 @@ export interface StagingRefreshRun {
   skipped: { instance: string; reason: string }[];
 }
 
+export type ProjectMoveState = "planned" | "running" | "done" | "rolled_back" | "needs_attention" | "cancelled";
+export type ProjectMoveStepState = "pending" | "moving" | "moved" | "moving_back" | "back" | "failed";
+
+/** GET /projects/<id>/move: one move of the whole project to another server */
+export interface ProjectMove {
+  id: string;
+  project: string;
+  source: string;
+  target: string;
+  state: ProjectMoveState;
+  error: string | null;
+  actor: string | null;
+  start_at: string | null;
+  steps: { instance: string; stage: string; state: ProjectMoveStepState; error: string | null }[];
+}
+export interface ProjectMoveMeta {
+  enabled: boolean;
+  servers: ServerChoice[];
+  /** the servers the project's instances run on now (more than one: it cannot be moved) */
+  current: string[];
+  max_instances: number;
+}
+
 export type PreviewStatus = "creating" | "building" | "ready" | "failed" | "deleted" | "refused";
 
 /** GET /projects/<id>/previews: one pull request's preview */

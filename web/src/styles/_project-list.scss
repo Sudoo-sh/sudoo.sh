@@ -752,7 +752,7 @@
   inset-block-start: calc(100% + 6px);
   inset-inline-start: -6px;
   width: max-content;
-  max-width: min(280px, 80vw);
+  max-width: min(280px, calc(100vw - 64px));
   padding: var(--s2) var(--s3);
   border-radius: 8px;
   background: var(--text);
@@ -762,20 +762,28 @@
   line-height: 1.45;
   white-space: normal;
   box-shadow: var(--shadow-float);
-  opacity: 0;
-  visibility: hidden;
   pointer-events: none;
-  transition: opacity var(--quick) var(--ease);
+  // not drawn at all while hidden, so it never widens the page on a phone
+  display: none;
   strong {
     font-weight: 600;
   }
+  @starting-style {
+    opacity: 0;
+  }
+  transition: opacity var(--quick) var(--ease);
 }
 .pl-health:hover > .pl-tip,
 .pl-health:focus-within > .pl-tip,
 .picture-hint:hover > .pl-tip,
 .picture-hint:focus-visible > .pl-tip {
-  opacity: 1;
-  visibility: visible;
+  display: block;
+}
+// the picture hints sit at the end of their row: their tooltip opens towards the start
+.picture-hint > .pl-tip {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  max-width: min(320px, calc(100vw - 48px));
 }
 .pl-tags {
   display: flex;
@@ -983,4 +991,7 @@
     align-items: center;
     gap: var(--s2);
   }
+}
+.demo-instances .mono {
+  white-space: nowrap;
 }

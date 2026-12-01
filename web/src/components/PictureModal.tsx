@@ -557,11 +557,7 @@ export function PictureModal({
                   <Progress value={phase === "saving" && percent !== null ? percent : null} />
                 </>
               )}
-              {error && (
-                <Callout tone="danger">
-                  <span role="alert">{error}</span>
-                </Callout>
-              )}
+              {error && <Callout tone="danger">{error}</Callout>}
             </div>
           </>
         )}

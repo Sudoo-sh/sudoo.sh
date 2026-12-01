@@ -689,7 +689,13 @@ def my_backups(project_id: str) -> Response:
     return ok(shown, meta={"given": True})
 
 
-def _activity(project_id: str, kind: str) -> list[dict[str, Any]]:
+TEAM_LABEL = "Team"
+
+
+def _activity(project: Document, project_id: str, kind: str) -> list[dict[str, Any]]:
+    """The project's entries as a client may see them: the event, when and whether it was allowed. A name is shown
+    for the caller and the project's other clients only (everyone else is "Team"), and the audit detail is never
+    shown: it can name accounts, branches or settings that were not meant for a client."""
     found, _ = audit.search({"project": project_id}, "ts", True, ACTIVITY_SCAN, 0)
     me = access.person(g.user)
     shown = []
@@ -697,17 +703,19 @@ def _activity(project_id: str, kind: str) -> list[dict[str, Any]]:
         event = str(entry.get("event") or "")
         if kind == "access" and not any(word in event for word in ACCESS_WORDS):
             continue
-        shown.append({**entry, "ip": entry.get("ip") if entry.get("user") == me else None})
+        who = str(entry.get("user") or "")
+        name = who if who == me or clients.entry(project, who) else TEAM_LABEL
+        shown.append({**entry, "user": name, "detail": None, "ip": entry.get("ip") if who == me else None})
     return shown
 
 
 @blueprint.get("/client/projects/<project_id>/activity")
 def my_activity(project_id: str) -> Response:
-    _mine(project_id)
+    found = _mine(project_id)
     limit = check.whole_number(request.args.get("limit", "100"), "limit", minimum=1, maximum=500)
     offset = check.whole_number(request.args.get("offset", "0"), "offset", minimum=0, maximum=ACTIVITY_SCAN)
     kind = check.one_of(request.args.get("kind", "all"), ("all", "access"), 'kind is "all" or "access".')
-    entries = _activity(project_id, kind)
+    entries = _activity(found, project_id, kind)
     chosen = [
         {
             "at": iso(e.get("ts")),
@@ -727,10 +735,10 @@ def my_activity(project_id: str) -> Response:
 
 @blueprint.get("/client/projects/<project_id>/activity/export")
 def export_activity(project_id: str) -> Response:
-    _mine(project_id)
+    found = _mine(project_id)
     kind = check.one_of(request.args.get("kind", "all"), ("all", "access"), 'kind is "all" or "access".')
     since = time.time() - audit.EXPORT_MAX_DAYS * 86400
-    rows = [audit.row(e) for e in _activity(project_id, kind) if e["ts"] >= since]
+    rows = [audit.row(e) for e in _activity(found, project_id, kind) if e["ts"] >= since]
     log("activity log exported", detail=f"{project_id}: {len(rows)} entries ({kind})")
     response = Response(audit.to_csv(rows[: int(settings.audit_export_max_rows)]), mimetype="text/csv; charset=utf-8")
     stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())

@@ -107,13 +107,31 @@ def check_files(folder: str) -> list[str]:
         for name in sorted(files):
             path = os.path.join(current, name)
             if name.endswith(".xml"):
-                try:
-                    ElementTree.parse(path)
-                except (ElementTree.ParseError, OSError) as error:
-                    problems.append(f"{path}: not valid XML ({error})")
+                problems += check_xml(path)
             elif name.endswith(".csv"):
                 problems += check_csv(path)
     return problems
+
+
+MAX_XML_BYTES = 20_000_000  # a data file larger than this is not parsed (a hostile file could use all the memory)
+_ENTITY_DECLARATION = re.compile(rb"<!ENTITY", re.IGNORECASE)
+
+
+def check_xml(path: str) -> list[str]:
+    """Problems of one XML file: it must be small enough, declare no entities (a file can use them to grow into
+    gigabytes when parsed; Odoo's own data files declare none), and be well formed."""
+    try:
+        size = os.path.getsize(path)
+        if size > MAX_XML_BYTES:
+            return [f"{path}: larger than {MAX_XML_BYTES // 1_000_000} MB, so it was not checked"]
+        with open(path, "rb") as handle:
+            data = handle.read()
+        if _ENTITY_DECLARATION.search(data):
+            return [f"{path}: declares XML entities, which are not accepted in add-on data files"]
+        ElementTree.fromstring(data)
+    except (ElementTree.ParseError, OSError) as error:
+        return [f"{path}: not valid XML ({error})"]
+    return []
 
 
 def check_csv(path: str) -> list[str]:

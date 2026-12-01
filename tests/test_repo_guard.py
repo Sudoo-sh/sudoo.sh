@@ -735,3 +735,30 @@ def test_guard_settings_are_documented_and_checked() -> None:
     for name in Settings.model_fields:
         if name.startswith("project_guard_"):
             assert f"`{name.upper()}`" in configuration and f"{name.upper()}=" in example
+
+
+def test_xml_files_that_are_huge_or_declare_entities_are_not_parsed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fine = tmp_path / "fine.xml"
+    fine.write_text("<odoo><record id='x'/></odoo>")
+    assert addon_checks.check_xml(str(fine)) == []
+    bomb = tmp_path / "bomb.xml"
+    bomb.write_text('<?xml version="1.0"?><!DOCTYPE a [<!ENTITY x "aaaa"><!ENTITY y "&x;&x;&x;&x;">]><a>&y;</a>')
+    [problem] = addon_checks.check_xml(str(bomb))
+    assert "declares XML entities" in problem
+    monkeypatch.setattr(addon_checks, "MAX_XML_BYTES", 10)
+    [problem] = addon_checks.check_xml(str(fine))
+    assert "was not checked" in problem
+    broken = tmp_path / "broken.xml"
+    monkeypatch.setattr(addon_checks, "MAX_XML_BYTES", 1000)
+    broken.write_text("<odoo>")
+    assert "not valid XML" in addon_checks.check_xml(str(broken))[0]
+    assert addon_checks.check_xml(str(tmp_path / "missing.xml"))[0].endswith(")")
+
+
+def test_parameter_sql_quotes_the_key() -> None:
+    from sudoo.instances import odoo
+
+    sql = odoo.parameter_sql({"a'b": "v'1"})
+    assert "VALUES ('a''b', 'v''1'" in sql

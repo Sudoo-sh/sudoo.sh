@@ -1717,7 +1717,9 @@ def genuine(body: bytes, header: str, secret: str) -> bool:
 
 Rules the panel keeps for every webhook:
 
-* Only `https://` addresses (`http://` only for `localhost`), without a user name or password in them.
+* Only `https://` addresses (`http://` only for `localhost`), without a user name or password in them. An `https://` host must resolve to public addresses only (no private, loopback, link-local or shared
+  address); a receiver inside your own network must be listed in `NOTIFICATION_ALLOWED_HOSTS`. The connection goes to
+  the address that was checked.
 * Redirects are never followed: a 3xx answer counts as a failed delivery.
 * Each request may take `ALERT_WEBHOOK_TIMEOUT_SECONDS` (10); the body is at most 64 KB, and at most 64 KB of the
   answer is read.

@@ -323,6 +323,21 @@ def test_a_client_sees_only_its_own_projects(app: Flask, project: str) -> None:
     assert exported.status_code == 200 and exported.mimetype == "text/csv"
 
 
+def test_a_client_sees_no_audit_detail_and_no_staff_names(app: Flask, project: str) -> None:
+    audit.record("cp-admin", "10.0.0.9", "instance restarted", "cp-main", detail="secret-branch-note token=abc")
+    audit.record("cp-client", "10.0.0.8", "instance restarted", "cp-main", detail="own-note")
+    audit.record("cp-client2", "10.0.0.7", "instance restarted", "cp-main", detail="other-client-note")
+    client, _ = _sign_in(app, "cp-client")
+    shown = client.get(f"/api/v1/client/projects/{project}/activity").get_json()["data"]
+    mine = [e for e in shown if e["event"] == "instance restarted"]
+    assert {e["user"] for e in mine} == {"cp-client", "Team"}
+    assert all(e["detail"] is None for e in shown)
+    assert all(e["address"] is None for e in shown if e["user"] != "cp-client")
+    text = client.get(f"/api/v1/client/projects/{project}/activity/export").get_data(as_text=True)
+    assert "cp-admin" not in text and "secret-branch-note" not in text and "own-note" not in text
+    assert "10.0.0.9" not in text and "cp-client2" not in text
+
+
 def test_adding_a_client_is_premium(app: Flask, project: str, admin: Client, monkeypatch: pytest.MonkeyPatch) -> None:
     web, headers = admin
     body = {"email": "cp-client2@example.com"}

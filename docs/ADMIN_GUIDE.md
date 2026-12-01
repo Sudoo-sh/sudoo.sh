@@ -695,6 +695,7 @@ The panel and every instance have their own public https address. How they get i
 | `direct` (default of new installations) | `https://<PANEL_DOMAIN>`, else the server's public name, else its managed name from Sudoo.sh (`panel.<company>.<base>`, a linked panel), else `https://<server address>` with the panel's own certificate (browsers warn once) | its primary custom domain, else its managed name (`<branch>.<stage>.<company>.<base>`), else `https://<server address>:<gateway port>` |
 | `proxy` | `https://<PANEL_DOMAIN or PUBLIC_HOST>`, served by your proxy | its custom domain, else `https://<PUBLIC_HOST>:<gateway port>` |
 | `tunnel` | `https://<words>.trycloudflare.com` | the same, one per instance |
+| `cloudflare-tunnel` | `https://panel.<TUNNEL_DOMAIN>` | `https://<branch>-<project>.<TUNNEL_DOMAIN>`; stable, one connector for the server, no open port ([setup](concepts/PUBLIC_ADDRESSES.md#5b-cloudflare-tunnel-with-your-own-domain-exposurecloudflare-tunnel)) |
 
 **Firewall with `direct`:** open TCP 80 and 443 to the internet (at the hosting provider too). The certificate
 authority checks port 80; everything else is https on 443. Open the gateway ports (from `GATEWAY_PORT_START`, 8069)

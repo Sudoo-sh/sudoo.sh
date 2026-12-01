@@ -262,6 +262,9 @@ reached.
 | `PROXY_CLIENT_IP_HEADER` | str | `X-Real-IP` | `.env` only | proxy: the request header in which your proxy sends the visitor's address. The proxy must set it on every request, replacing any the visitor sent. For `X-Forwarded-For` the last address is taken. |
 | `CLOUDFLARED_IMAGE` | str | `cloudflare/cloudflared:latest` | **live** | tunnel: connector image, used for connectors started after the change. |
 | `CONNECTOR_PREFIX` | str | `sudoo-connector-` | `.env` only | tunnel: container name prefix. |
+| `TUNNEL_TOKEN` | str | _empty_ | **live** (secret) | cloudflare-tunnel: the token of your named Cloudflare Tunnel; stored encrypted, never shown again, never logged. Empty: no connector is started. |
+| `TUNNEL_DOMAIN` | str | _empty_ | **live** | cloudflare-tunnel: the domain whose DNS is on Cloudflare. The panel is `panel.<domain>`, an instance `<branch>-<project>.<domain>`. |
+| `TUNNEL_GATEWAY_PORT` | int | `20380` | `.env` only | cloudflare-tunnel: the local port (127.0.0.1) of the gateway listener the public hostname `*.<domain>` points to. |
 | `CONNECTOR_STATUS_PORT_START` | int | `20300` | `.env` only | tunnel: first status port of a connector. |
 | `PANEL_CONNECTOR_STATUS_PORT` | int | `20242` | `.env` only | tunnel: status port of the panel connector. |
 

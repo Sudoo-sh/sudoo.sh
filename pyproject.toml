@@ -39,6 +39,7 @@ direct = "sudoo.exposure.direct:Direct"
 proxy = "sudoo.exposure.proxy:Proxy"
 tunnel = "sudoo.exposure.cloudflare:CloudflareQuickTunnel"
 cloudflare-quick = "sudoo.exposure.cloudflare:CloudflareQuickTunnel"
+cloudflare-tunnel = "sudoo.exposure.named_tunnel:NamedTunnel"
 host-ports = "sudoo.exposure.ports:HostPorts"
 
 [project.entry-points."sudoo.addon_sources"]

@@ -41,7 +41,7 @@ MEMORY_PATTERN = r"^(0|\d+(\.\d+)?[bkmg])$"
 MIN_CONTAINER_MEMORY = 128 * 1024**2
 
 
-EXPOSURE_MODES = ("direct", "proxy", "tunnel")
+EXPOSURE_MODES = ("direct", "proxy", "tunnel", "cloudflare-tunnel")
 """The ways the panel and the instances are reached that the Settings page offers (EXPOSURE)."""
 
 EXPOSURE_ALIASES = {"cloudflare-quick": "tunnel"}
@@ -252,6 +252,23 @@ class Settings(BaseSettings):
         "PUBLIC_HOST when it is a name, else the server's public address with the panel's own certificate.",
     )
     cloudflared_image: str = Field("cloudflare/cloudflared:latest", description="tunnel: connector image.")
+    tunnel_token: str = Field(
+        "",
+        description="cloudflare-tunnel: the token of your named Cloudflare Tunnel (a secret: stored encrypted, never "
+        "shown again, never logged). Empty: no connector is started.",
+    )
+    tunnel_domain: str = Field(
+        "",
+        description="cloudflare-tunnel: the domain whose DNS is on Cloudflare (for example sudoo.cloud). The panel is "
+        "panel.<domain>, an instance <branch>-<project>.<domain>.",
+    )
+    tunnel_gateway_port: int = Field(
+        20380,
+        ge=1024,
+        le=65535,
+        description="cloudflare-tunnel: the local port (127.0.0.1) of the gateway's listener that answers the "
+        "instances' names; the Cloudflare public hostname *.<domain> points to it.",
+    )
     connector_prefix: str = Field("sudoo-connector-", description="tunnel: container name prefix.")
     connector_status_port_start: int = Field(20300, description="tunnel: first status port of a connector.")
     panel_connector_status_port: int = Field(20242, description="tunnel: status port of the panel connector.")
@@ -2880,6 +2897,8 @@ EDITABLE = (
     "smtp_security",
     "smtp_username",
     "smtp_password",
+    "tunnel_token",
+    "tunnel_domain",
     "mail_templates_dir",
     "mail_arabic_digits",
     "recovery_codes_count",
@@ -2976,6 +2995,7 @@ SECRET = (
     "odoo_admin_password",
     "github_webhook_secret",
     "smtp_password",
+    "tunnel_token",
     "offsite_secret_access_key",
     *(f"alert_webhook_{n}_{part}" for n in (1, 2, 3) for part in ("url", "secret")),
 )

@@ -1999,9 +1999,20 @@ address) and the managed name is released. It is checked with the managed subdom
 > Off-site copies is a premium feature: it installs automatically from Sudoo.sh when your plan includes it. See
 > [Premium features](PREMIUM.md).
 
-Backups on the server's own disk are lost with the server. Off-site copies send them to S3-compatible storage
-somewhere else (Cloudflare R2, AWS S3, Backblaze B2, MinIO on another machine), each with a signed list of
-checksums, and check them before they are ever used.
+Backups on the server's own disk are lost with the server. Off-site copies send them to storage somewhere else, each
+with a signed list of checksums, and check them before they are ever used. Choose the storage with
+`OFFSITE_PROVIDER`:
+
+| Storage | `OFFSITE_PROVIDER` | Examples |
+| :--- | :--- | :--- |
+| S3-compatible storage | `s3` (the default) | Cloudflare R2, AWS S3, Backblaze B2, MinIO on another machine |
+| SFTP server | `sftp` | any server you reach over SSH, a storage box, a NAS |
+| WebDAV folder | `webdav` | Nextcloud, ownCloud, any WebDAV server |
+| Google Drive | `gdrive` | a folder in Google Drive (a shared drive for a service account) |
+
+You can change the storage at any time. Copies made before stay in the storage they were copied to, and stay listed
+on the Backups page with that storage's name; you can still restore, download, check and delete them, as long as that
+storage's settings are kept (each storage keeps its own settings, so switching only changes where new copies go).
 
 ### What is copied
 
@@ -2012,10 +2023,10 @@ While **Off-site copies** is on, after each backup that finished:
 * **Staging and development instances:** only when `OFFSITE_OTHER_STAGES` is on.
 
 One copy is one backup: its zip (one per database), a `manifest.json` and its signature `manifest.json.sig`, in the
-bucket under:
+bucket (or the SFTP folder, the WebDAV folder, the Drive folder) under:
 
 ```
-<OFFSITE_PREFIX>/<instance>/<YYYYMMDD-HHMMSS>__<kind>/
+<folder>/<instance>/<YYYYMMDD-HHMMSS>__<kind>/
 ├── <instance>__<database>__<YYYYMMDD-HHMMSS>__<kind>.zip    the backup, exactly as on the server
 ├── manifest.json        instance (name and id), stage, kind, time, and each file's name, size and SHA-256
 └── manifest.json.sig    Ed25519 signature of manifest.json (64 raw bytes)
@@ -2023,7 +2034,7 @@ bucket under:
 
 The zips go first, the signature next, and the manifest last: a folder without `manifest.json` is an unfinished copy.
 Every request to the storage carries the SHA-256 of its data, signed, so the storage refuses data changed on the
-way. Files above 64 MB go in 64 MB parts. Copies run one at a time, as jobs of the panel itself, so a long upload never
+way (S3; the other storages are checked when a copy is verified). On S3, files above 64 MB go in 64 MB parts. Copies run one at a time, as jobs of the panel itself, so a long upload never
 holds up an instance's own actions.
 
 ### Setting it up
@@ -2054,6 +2065,49 @@ Typical addresses:
 | Backblaze B2 | `https://s3.<region>.backblazeb2.com` | `us-west-004` and so on |
 | MinIO | `https://minio.example.com` | `us-east-1` |
 
+### Other storage: SFTP, WebDAV and Google Drive
+
+Choose the storage in **Settings**, **Backups**, **Off-site copies**, **Storage**: only the chosen storage's settings
+are shown. Fill them in, save, then choose **Test connection** (on the Settings page or the Backups page). Every
+secret (passwords, the private key, the service account key, the OAuth secret and refresh token) is stored encrypted
+and never shown again: the page says **Set**, and typing a new value replaces it.
+
+**SFTP server.** The panel uses the system's own `sftp` client (OpenSSH) in batch mode; nothing else is installed.
+
+1. Make a user on the backup server that may write only its own folder (a `ChrootDirectory` with
+   `ForceCommand internal-sftp` is a good choice).
+2. Sign in with a password (`OFFSITE_SFTP_PASSWORD`) or, better, a private key without a passphrase
+   (`OFFSITE_SFTP_PRIVATE_KEY`): make one with `ssh-keygen -t ed25519 -N "" -f sudoo-backups`, add
+   `sudoo-backups.pub` to the user's `~/.ssh/authorized_keys`, and paste the content of `sudoo-backups`.
+3. Pin the server's host key: run `ssh-keyscan -t ed25519 backup.example.com` from a machine you trust and paste its
+   line into **Host key of the server** (`OFFSITE_SFTP_HOST_KEY`). The panel refuses a server that shows another key,
+   so a server in the middle cannot receive your backups.
+4. Set the folder (`OFFSITE_SFTP_PATH`, `sudoo-backups` by default, in the user's home folder): it is made when
+   missing.
+
+The key and the password are written to a private temporary folder (mode 700) only while a transfer runs, and
+removed afterwards; they never appear on a command line or in a log.
+
+**WebDAV folder.** Set the folder's address (`OFFSITE_WEBDAV_URL`, for Nextcloud
+`https://cloud.example.com/remote.php/dav/files/<user>/sudoo`), the user and the password. On Nextcloud and ownCloud
+make an **app password** for the panel (Personal settings, Security) rather than using your own. Folders are made
+when missing.
+
+**Google Drive.** Make a folder for the copies and copy its ID (the last part of its address; pasting the whole
+address works too) into **Folder ID** (`OFFSITE_GDRIVE_FOLDER_ID`). Then either:
+
+* **A service account** (for a Google Workspace with shared drives): in Google Cloud, enable the Google Drive API,
+  create a service account and a JSON key for it, and paste the JSON into **Service account key**. A service account
+  has no storage of its own: put the folder in a **shared drive** and add the service account's e-mail address to
+  that shared drive as a Content manager.
+* **An OAuth refresh token** (for a personal Google account): create an OAuth client (type Desktop app) with the
+  Google Drive API enabled, get a refresh token for the scope `https://www.googleapis.com/auth/drive` once (for
+  example with Google's OAuth Playground using your own client), and fill in the client ID, the client secret and the
+  refresh token. Leave **Service account key** empty.
+
+The panel talks to the Drive API directly (no Google library). Inside the Drive folder each file is named by its
+path (`<instance>/<stamp>__<kind>/manifest.json` and so on), as a flat list.
+
 ### Statuses
 
 The **Backups** page lists, per instance, the backups on this server and the off-site copies, each with a location
@@ -2066,6 +2120,16 @@ badge (**This server** or **Off-site**):
 | Verifying | Being downloaded and checked. |
 | Verified | Downloaded again; the signature and every checksum were checked (when, and with which key). |
 | Failed | The copy or its check failed; the reason is shown. The backup on the server is not affected. |
+
+Each copy also shows its **storage** (S3, SFTP, WebDAV or Google Drive) and where it is.
+
+**Copy now** (at the top of the off-site copies) copies a backup on this server off-site at once, to the storage
+chosen now, whatever `OFFSITE_KINDS` and `OFFSITE_OTHER_STAGES` say: choose the backup in the list. A backup that has
+a copy already is not copied twice (delete that copy first). It needs `backups.manage` on the backup's instance.
+
+**Download** (in a copy's menu) downloads one of the copy's files from its storage to your browser. The file is
+fetched into the panel's private work folder, its size and SHA-256 are compared with what was recorded when it was
+copied, and only then is it sent; it needs `backups.manage` and is in the audit log ("off-site copy downloaded").
 
 **Verify now** downloads a copy and checks it. The panel also checks the newest copy of each instance by itself when
 none was verified for `OFFSITE_VERIFY_DAYS` (7). **Copy again** retries a failed copy from the backup on the server,
@@ -2085,7 +2149,8 @@ most recent months, as `restic --keep-daily --keep-monthly` count them:
 
 The rules run after each copy and once a day. They never remove the newest verified copy of an instance (before any
 check: its newest stored copy), copies being uploaded or checked, or failed copies (delete those by hand). Days are
-counted only when they have a copy, so the copies of a deleted instance stay until removed by hand. Every removal is
+counted only when they have a copy, so the copies of a deleted instance stay until removed by hand. The rules apply to
+the copies in the storage chosen now; copies in a storage used before stay listed until you delete them by hand. Every removal is
 in the audit log ("off-site copy removed by the retention rules").
 
 ### Restoring from an off-site copy

@@ -628,8 +628,9 @@ How databases move to a newer Odoo version ([User Manual](USER_MANUAL.md#upgradi
 
 ## Off-site copies
 
-Backups copied to S3-compatible storage off this server, each with a manifest of SHA-256 checksums signed with the
-panel's Ed25519 key, and checked before they are used. How it works, what to set up and the trust model:
+Backups copied off this server, to S3-compatible storage, an SFTP server, a WebDAV folder or Google Drive
+(`OFFSITE_PROVIDER`), each with a manifest of SHA-256 checksums signed with the panel's Ed25519 key, and checked
+before they are used. How it works, what to set up and the trust model:
 [Admin guide, Off-site copies](ADMIN_GUIDE.md#20-off-site-copies) and [Security](SECURITY.md#14-off-site-copies). All
 of them are on the Settings page, **Backups** tab (with **Test connection** and the signing key); changing them needs
 the permission `offsite.configure` (super admins).
@@ -644,6 +645,22 @@ the permission `offsite.configure` (super admins).
 | `OFFSITE_ADDRESSING` | text | `path` | **live** | `path` (`endpoint/bucket/file`, works with R2, B2, MinIO and S3) or `virtual` (`bucket.endpoint/file`). |
 | `OFFSITE_ACCESS_KEY_ID` | text | empty | **live** | Access key ID of a key that may read, write, list and delete in the bucket (that bucket only). |
 | `OFFSITE_SECRET_ACCESS_KEY` | text | empty | **live** | Its secret. Secret: write-only on the Settings page, stored encrypted with the vault key. |
+| `OFFSITE_PROVIDER` | text | `s3` | **live** | Where new copies go: `s3` (S3-compatible storage, the settings above), `sftp` (an SFTP server), `webdav` (a WebDAV folder) or `gdrive` (a Google Drive folder). Change it at any time: copies made before stay in the storage they were copied to and stay listed, labelled with it. Each storage keeps its own settings, so switching back needs no typing again. A panel upgraded from an earlier version keeps `s3` and its `OFFSITE_*` settings work as before. |
+| `OFFSITE_SFTP_HOST` | text | empty | **live** | SFTP: the server's host name or IP address. |
+| `OFFSITE_SFTP_PORT` | int | `22` | **live** | SFTP: the server's SSH port (1 to 65535). |
+| `OFFSITE_SFTP_USER` | text | empty | **live** | SFTP: the user name. |
+| `OFFSITE_SFTP_PASSWORD` | text | empty | **live** | SFTP: the password; leave it empty when a private key is used. Secret: write-only, stored encrypted. |
+| `OFFSITE_SFTP_PRIVATE_KEY` | text | empty | **live** | SFTP: a private key without a passphrase (OpenSSH or PEM format), used instead of the password when set. A key pasted on one line gets its line breaks back. Secret: write-only, stored encrypted; written to a private temporary file only while a transfer runs. |
+| `OFFSITE_SFTP_HOST_KEY` | text | empty | **live** | SFTP: the server's public host key, as `ssh-keyscan -t ed25519 <host>` prints it (`ssh-ed25519 AAAA...`; a whole `ssh-keyscan` line is accepted). Required: the connection is refused when the server shows another key. |
+| `OFFSITE_SFTP_PATH` | text | `sudoo-backups` | **live** | SFTP: the folder copies go to, relative to the user's home folder or absolute; made when missing. |
+| `OFFSITE_WEBDAV_URL` | text | empty | **live** | WebDAV: the address of the folder copies go to, for example `https://cloud.example.com/remote.php/dav/files/backup/sudoo` (Nextcloud). `https://` only (`http://` only for `localhost`). |
+| `OFFSITE_WEBDAV_USER` | text | empty | **live** | WebDAV: the user name. |
+| `OFFSITE_WEBDAV_PASSWORD` | text | empty | **live** | WebDAV: the password, or an app password where the server offers one. Secret: write-only, stored encrypted. |
+| `OFFSITE_GDRIVE_FOLDER_ID` | text | empty | **live** | Google Drive: the ID of the folder copies go to (the last part of its address; the whole address is accepted). A service account has no storage of its own: give it a folder in a shared drive it is a member of. |
+| `OFFSITE_GDRIVE_SERVICE_ACCOUNT` | text | empty | **live** | Google Drive: the JSON key of a service account (as Google Cloud downloads it). Leave it empty to use an OAuth refresh token instead. Secret: write-only, stored encrypted. |
+| `OFFSITE_GDRIVE_CLIENT_ID` | text | empty | **live** | Google Drive, OAuth: the client ID of your OAuth client (used when no service account key is set). |
+| `OFFSITE_GDRIVE_CLIENT_SECRET` | text | empty | **live** | Google Drive, OAuth: that client's secret. Secret: write-only, stored encrypted. |
+| `OFFSITE_GDRIVE_REFRESH_TOKEN` | text | empty | **live** | Google Drive, OAuth: a refresh token with the `https://www.googleapis.com/auth/drive` scope. Secret: write-only, stored encrypted. |
 | `OFFSITE_OTHER_STAGES` | bool | `false` | **live** | Copy the backups of staging and development instances too. Production instances' backups are always copied while `OFFSITE_BACKUPS` is on. |
 | `OFFSITE_KINDS` | text | `manual,daily,deletion` | **live** | Which backups are copied, comma-separated: `manual`, `daily`, `deletion`, `before-update`, `before-restore`, `before-rollback`, `before-repair`, `staging-copy`, `before-upgrade`. |
 | `OFFSITE_KEEP_DAILY_PRODUCTION` | int | `30` | **live** | Production: keep the newest copy of each of this many most recent days that have a copy (1 to 3650). |

@@ -1436,8 +1436,9 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------ off-site copies (offsite/, docs/ADMIN_GUIDE.md "Off-site copies")
     offsite_backups: bool = Field(
         False,
-        description="Copy backups to S3-compatible storage off this server (Cloudflare R2, AWS S3, Backblaze B2, "
-        "MinIO...), each copy with a manifest of SHA-256 checksums signed with the panel's Ed25519 key.",
+        description="Copy backups off this server, to the storage OFFSITE_PROVIDER chooses (S3-compatible storage, "
+        "an SFTP server, a WebDAV folder or Google Drive), each copy with a manifest of SHA-256 checksums signed with "
+        "the panel's Ed25519 key.",
     )
     offsite_endpoint: str = Field(
         "",
@@ -1458,6 +1459,57 @@ class Settings(BaseSettings):
     )
     offsite_access_key_id: str = Field("", description="Access key ID of a key that may read and write the bucket.")
     offsite_secret_access_key: str = Field("", description="The secret of that access key (stored encrypted).")
+    offsite_provider: Literal["s3", "sftp", "webdav", "gdrive"] = Field(
+        "s3",
+        description='Where new off-site copies go: "s3" (S3-compatible storage: the OFFSITE_ENDPOINT... settings), '
+        '"sftp" (a server reached over SSH), "webdav" (a WebDAV folder) or "gdrive" (a Google Drive folder). Copies '
+        "made before a change stay where they are and stay listed.",
+    )
+    offsite_sftp_host: str = Field("", description="SFTP: the server's host name or IP address.")
+    offsite_sftp_port: int = Field(22, ge=1, le=65535, description="SFTP: the server's SSH port.")
+    offsite_sftp_user: str = Field("", description="SFTP: the user name to sign in with.")
+    offsite_sftp_password: str = Field(
+        "", description="SFTP: the password (stored encrypted); leave it empty when a private key is used."
+    )
+    offsite_sftp_private_key: str = Field(
+        "",
+        description="SFTP: a private key without a passphrase, in OpenSSH or PEM format (stored encrypted); used "
+        "instead of the password when set.",
+    )
+    offsite_sftp_host_key: str = Field(
+        "",
+        description="SFTP: the server's public host key (as ssh-keyscan prints it: type and key, e.g. ssh-ed25519 "
+        "AAAA...). Required: the connection is refused when the server shows another key.",
+    )
+    offsite_sftp_path: str = Field(
+        "sudoo-backups",
+        description="SFTP: the folder copies go to (relative to the user's home folder, or absolute); made when "
+        "missing.",
+    )
+    offsite_webdav_url: str = Field(
+        "",
+        description="WebDAV: the address of the folder copies go to, e.g. https://cloud.example.com/remote.php/dav/"
+        "files/backup/sudoo (https; http only for localhost).",
+    )
+    offsite_webdav_user: str = Field("", description="WebDAV: the user name.")
+    offsite_webdav_password: str = Field("", description="WebDAV: the password or app password (stored encrypted).")
+    offsite_gdrive_folder_id: str = Field(
+        "",
+        description="Google Drive: the ID of the folder copies go to (the last part of its address). A service "
+        "account needs a folder in a shared drive that it is a member of.",
+    )
+    offsite_gdrive_service_account: str = Field(
+        "",
+        description="Google Drive: the JSON key of a service account (stored encrypted). Leave it empty to use an "
+        "OAuth refresh token instead.",
+    )
+    offsite_gdrive_client_id: str = Field("", description="Google Drive, OAuth: the client ID of your OAuth client.")
+    offsite_gdrive_client_secret: str = Field(
+        "", description="Google Drive, OAuth: the client secret of that client (stored encrypted)."
+    )
+    offsite_gdrive_refresh_token: str = Field(
+        "", description="Google Drive, OAuth: a refresh token with the Drive scope (stored encrypted)."
+    )
     offsite_other_stages: bool = Field(
         False,
         description="Copy the backups of staging and development instances off-site too (production instances' "
@@ -1550,6 +1602,131 @@ class Settings(BaseSettings):
         if value and not re.fullmatch(r"[A-Za-z0-9._+/=-]{1,256}", value):
             raise ValueError("is not an access key ID")
         return value
+
+    @field_validator("offsite_sftp_host")
+    @classmethod
+    def _offsite_sftp_host(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value.startswith("[") and value.endswith("]"):
+            value = value[1:-1]
+        if value and (not re.fullmatch(r"[a-z0-9:._-]{1,253}", value) or value.startswith(("-", "."))):
+            raise ValueError("must be a host name or an IP address")
+        return value
+
+    @field_validator("offsite_sftp_user", "offsite_webdav_user")
+    @classmethod
+    def _offsite_user(cls, value: str) -> str:
+        value = value.strip()
+        if value and (not re.fullmatch(r"[A-Za-z0-9@._+-]{1,128}", value) or value.startswith("-")):
+            raise ValueError("must be a user name of letters, digits and . _ + - @")
+        return value
+
+    @field_validator("offsite_sftp_private_key")
+    @classmethod
+    def _offsite_sftp_private_key(cls, value: str) -> str:
+        """A private key pasted into one line (its line breaks lost) is put back into lines."""
+        value = value.replace("\\n", "\n").replace("\r", "").strip()
+        if not value:
+            return ""
+        found = re.fullmatch(r"(-----BEGIN ([A-Z0-9 ]+)-----)\s*(.+?)\s*(-----END \2-----)", value, re.DOTALL)
+        if not found or "PRIVATE KEY" not in found[2]:
+            raise ValueError(
+                "must be a private key (-----BEGIN ... PRIVATE KEY----- ... -----END ... PRIVATE KEY-----)"
+            )
+        if "ENCRYPTED" in found[2] or "Proc-Type: 4,ENCRYPTED" in value:
+            raise ValueError("must be a private key without a passphrase")
+        body = "".join(found[3].split())
+        if not re.fullmatch(r"[A-Za-z0-9+/=]+", body):
+            raise ValueError("is not a private key: its middle part must be base64")
+        lines = [body[i : i + 70] for i in range(0, len(body), 70)]
+        return "\n".join([found[1], *lines, found[4]]) + "\n"
+
+    @field_validator("offsite_sftp_host_key")
+    @classmethod
+    def _offsite_sftp_host_key(cls, value: str) -> str:
+        """`type base64`, also accepted as a whole ssh-keyscan or known_hosts line (host first, comment last)."""
+        parts = value.split()
+        if not parts:
+            return ""
+        types = r"(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)"
+        for index, part in enumerate(parts[:-1]):
+            if re.fullmatch(types, part) and re.fullmatch(r"[A-Za-z0-9+/]{40,}={0,3}", parts[index + 1]):
+                return f"{part} {parts[index + 1]}"
+        raise ValueError("must be the server's public host key, e.g. ssh-ed25519 AAAA... (ssh-keyscan prints it)")
+
+    @field_validator("offsite_sftp_path")
+    @classmethod
+    def _offsite_sftp_path(cls, value: str) -> str:
+        value = value.strip()
+        value = value.rstrip("/") or value
+        if value and (not re.fullmatch(r"[A-Za-z0-9._/~-]{1,300}", value) or ".." in value.split("/")):
+            raise ValueError("must be a folder of letters, digits, dots, hyphens, underscores and slashes")
+        return value
+
+    @field_validator("offsite_webdav_url")
+    @classmethod
+    def _offsite_webdav_url(cls, value: str) -> str:
+        from urllib.parse import urlsplit
+
+        value = value.strip().rstrip("/")
+        if not value:
+            return ""
+        try:
+            parts = urlsplit(value)
+            host = parts.hostname
+        except ValueError:
+            raise ValueError("must be an https:// address") from None
+        local = host in ("localhost", "127.0.0.1", "::1")
+        if parts.scheme not in ("https", "http") or not host or (parts.scheme == "http" and not local):
+            raise ValueError("must be an https:// address (http:// only for localhost)")
+        if parts.username or parts.password or parts.query or parts.fragment:
+            raise ValueError("must be an address without a user name, password, query or fragment")
+        return value
+
+    @field_validator("offsite_gdrive_folder_id")
+    @classmethod
+    def _offsite_gdrive_folder_id(cls, value: str) -> str:
+        value = value.strip()
+        found = re.search(r"/folders/([A-Za-z0-9_-]+)", value)  # the whole address pasted
+        value = found[1] if found else value
+        if value and not re.fullmatch(r"[A-Za-z0-9_-]{10,200}", value):
+            raise ValueError("must be a folder ID (the last part of the folder's address)")
+        return value
+
+    @field_validator("offsite_gdrive_service_account")
+    @classmethod
+    def _offsite_gdrive_service_account(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            return ""
+        try:
+            found = json.loads(value)
+        except ValueError:
+            raise ValueError("must be the JSON key of a service account") from None
+        if not isinstance(found, dict) or found.get("type") != "service_account":
+            raise ValueError('must be the JSON key of a service account ("type": "service_account")')
+        for key in ("client_email", "private_key"):
+            if not isinstance(found.get(key), str) or not found[key]:
+                raise ValueError(f"must be the JSON key of a service account (it has no {key})")
+        token_uri = found.get("token_uri", "https://oauth2.googleapis.com/token")
+        if token_uri != "https://oauth2.googleapis.com/token":
+            raise ValueError("must be a Google service account key (token_uri https://oauth2.googleapis.com/token)")
+        return json.dumps(found, separators=(",", ":"))
+
+    @field_validator("offsite_gdrive_client_id")
+    @classmethod
+    def _offsite_gdrive_client_id(cls, value: str) -> str:
+        value = value.strip()
+        if value and not re.fullmatch(r"[A-Za-z0-9._-]{1,200}", value):
+            raise ValueError("must be an OAuth client ID, e.g. 1234-abc.apps.googleusercontent.com")
+        return value
+
+    @field_validator("offsite_gdrive_refresh_token", "offsite_gdrive_client_secret", "offsite_webdav_password")
+    @classmethod
+    def _offsite_one_line(cls, value: str) -> str:
+        if "\n" in value.strip() or "\r" in value:
+            raise ValueError("must be one line")
+        return value.strip()
 
     @field_validator("offsite_kinds")
     @classmethod
@@ -2929,6 +3106,12 @@ SECRET = (
     "github_webhook_secret",
     "smtp_password",
     "offsite_secret_access_key",
+    "offsite_sftp_password",
+    "offsite_sftp_private_key",
+    "offsite_webdav_password",
+    "offsite_gdrive_service_account",
+    "offsite_gdrive_client_secret",
+    "offsite_gdrive_refresh_token",
     *(f"alert_webhook_{n}_{part}" for n in (1, 2, 3) for part in ("url", "secret")),
 )
 """Settings whose value is never shown, only whether they are set; kept encrypted in settings.json."""

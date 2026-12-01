@@ -2699,6 +2699,22 @@ production's branch is hidden from. Each branch's history gets a **refresh** ent
 what was skipped (the web app is told at once, and the project's notification channels with the event `staging_refreshed`); the run is in the audit log ("staging refreshed from production").
 **Refresh now** runs it at once. Changing the schedule needs `projects.manage` and `instances.restore`.
 
+### Moving a project to another server
+
+A project's whole set of instances can be moved to another server in one request (`POST /projects/<id>/move`, needs
+`instances.move` and the servers package). The panel plans it first: it checks that every instance is on the same
+server, that the target is another one, that the package sees no reason against it, and that you confirmed the
+production instance (production is switched off for a short time while it moves). **When** is now, the next default
+maintenance window (the one in Settings, Maintenance) or a time you choose; until it starts you can cancel it.
+
+Instances move one after the other, development first, then staging, production last, each with the servers
+package's own instance move (backup, restore, start check, switch, and the old copy kept for the package's keep
+period). Only one move per project runs at a time (a second request answers 409). If a step fails, the instances
+already switched are moved back, last first, and the move ends as **rolled back** with the reason. If moving one
+back fails as well, it ends as **needs attention** and lists where each instance is now; nothing is hidden. After
+a restart of the panel a move continues from its stored steps and asks where an instance is before moving it. A
+finished move can be moved back: that is a new move to the server it came from. Every step is in the audit log.
+
 ### Pull-request previews
 
 With a project's **Pull-request previews** on (`PROJECT_PR_PREVIEWS`, off by default), each open pull request gets a

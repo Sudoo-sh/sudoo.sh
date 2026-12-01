@@ -94,6 +94,9 @@ def start() -> None:
     from sudoo.projects import clients
 
     resilience.start_thread("client-portal", clients.run_forever)
+    from sudoo.projects import move as project_move
+
+    resilience.start_thread("project-moves", project_move.run_forever)
     from sudoo import maintenance
 
     resilience.start_thread("maintenance", maintenance.run_forever)

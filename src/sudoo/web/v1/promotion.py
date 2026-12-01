@@ -20,6 +20,13 @@ of staging from production, and pull-request previews.
     GET    /api/v1/projects/<id>/previews            the project's pull-request previews and whether the GitHub App
                                                      may comment on pull requests (projects/previews.py)
 
+    GET    /api/v1/projects/<id>/move                the latest moves of the project to another server, newest first
+    POST   /api/v1/projects/<id>/move                {"server", "when" ("now", "window", or a Unix time), "confirm_production"}
+                                                     plan the move of the whole project -> 202; 409 while another move
+                                                     of the project is active (projects/move.py)
+    POST   /api/v1/projects/<id>/move/<move>/cancel  a planned move, before it starts
+    POST   /api/v1/projects/<id>/move/<move>/back    a finished move: a new move to the server it came from
+
 Reading needs instances.view in the project (and in both branches compared); changing the schedule needs
 projects.manage and instances.restore (staging gets production's data), running it now instances.restore. Turning
 previews on and off is a project option (PATCH /projects/<id>: pr_previews, pr_preview_limit, pr_previews_forks).
@@ -34,6 +41,7 @@ from flask import Blueprint, Response, abort, g, request
 from sudoo import projects
 from sudoo.instances import store
 from sudoo.projects import access, compare, previews, promotion, refresh
+from sudoo.projects import move as project_move
 from sudoo.repos import github_app
 
 from .. import validation as check
@@ -172,3 +180,77 @@ def list_previews(project_id: str) -> Response:
             "created": previews.created_count(found),
         },
     )
+
+
+# ---------------------------------------------------------------- moving a whole project to another server
+
+
+def _move_resource(doc: dict[str, Any]) -> dict[str, Any]:
+    shown = {key: doc.get(key) for key in ("id", "project", "source", "target", "state", "error", "actor")}
+    shown["start_at"] = iso(doc["start_at"]) if doc.get("start_at") else None
+    shown["steps"] = [
+        {key: step.get(key) for key in ("instance", "stage", "state", "error")}
+        for step in doc.get("steps", [])
+        if access.sees_instance(g.user, str(step["instance"]))
+    ]
+    return shown
+
+
+def _refuse_move(error: project_move.MoveError) -> None:
+    log("project move refused", detail=error.message[:300], ok=False)
+    abort(error.status, error.message)
+
+
+@blueprint.get("/projects/<project_id>/move")
+def list_moves(project_id: str) -> Response:
+    _project(project_id, "instances.move")
+    return ok([_move_resource(doc) for doc in project_move.of_project(project_id)[:20]])
+
+
+@blueprint.post("/projects/<project_id>/move")
+def plan_move(project_id: str) -> Response:
+    _project(project_id, "instances.move")
+    from sudoo.web.security import refuse_without_premium
+
+    refuse_without_premium("servers", f"moving project {project_id} to another server")
+    values = check.body()
+    server = values.get("server")
+    if not isinstance(server, str) or not server:
+        abort(400, '"server" is the server to move to.')
+    try:
+        doc = project_move.request(
+            project_id, server, g.user["name"], values.get("when"), values.get("confirm_production") is True
+        )
+    except project_move.MoveError as error:
+        _refuse_move(error)
+    log("project move planned", detail=f"{project_id} to {server}")
+    return ok(_move_resource(doc), status=202)
+
+
+@blueprint.post("/projects/<project_id>/move/<move_id>/cancel")
+def cancel_move(project_id: str, move_id: str) -> Response:
+    _project(project_id, "instances.move")
+    found = project_move.get(move_id)
+    if found is None or found.get("project") != project_id:
+        abort(404, "There is no such move.")
+    try:
+        doc = project_move.cancel(move_id, g.user["name"])
+    except project_move.MoveError as error:
+        _refuse_move(error)
+    return ok(_move_resource(doc))
+
+
+@blueprint.post("/projects/<project_id>/move/<move_id>/back")
+def move_back(project_id: str, move_id: str) -> Response:
+    _project(project_id, "instances.move")
+    found = project_move.get(move_id)
+    if found is None or found.get("project") != project_id:
+        abort(404, "There is no such move.")
+    from sudoo.web.security import refuse_without_premium
+
+    refuse_without_premium("servers", f"moving project {project_id} back")
+    try:
+        doc = project_move.move_back(move_id, g.user["name"])
+    except project_move.MoveError as error:
+        _refuse_move(error)
+    return ok(_move_resource(doc), status=202)

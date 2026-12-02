@@ -266,7 +266,7 @@ def wake_sequence():
     for x1, x2, text, style in steps:
         c.arrow((x1, y), (x2, y), label=text, at=((x1 + x2) / 2, y - 7), style=style)
         y += 46
-    c.box(b - 95, y - 18, 270, 44, None, ["the page reloads itself every 4 s;", "API clients retry"], "decision")
+    c.box(b - 95, y - 18, 270, 44, None, ["the page asks every 3 s in place;", "API clients retry"], "decision")
     y += 58
     for x1, x2, text, style in [
         (b, g, "GET /odoo", ""),

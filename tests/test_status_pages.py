@@ -270,3 +270,86 @@ def test_step_and_progress_are_shown_in_arabic_to_an_arabic_visitor() -> None:
     shown = status_pages.status_json(situation, "ar")
     assert shown["step"] == "تشغيل Odoo" and shown["progress"] == "تنزيل \u2066Odoo 19.0\u2069: 2 من 5 أجزاء"
     assert shown.keys() <= ALLOWED_KEYS
+
+
+# ---------------------------------------------------------------- the starting page: one sun, no reload loop
+
+
+def _script(page: str) -> str:
+    return "".join(re.findall(r"<script nonce=\"[^\"]+\">(.*?)</script>", page, re.S))
+
+
+def test_the_starting_page_polls_in_the_page_and_reloads_only_to_open_odoo() -> None:
+    page = status_pages.render(_request(), "acme", "waking", since=time.time() - 11).text or ""
+    script = _script(page)
+    assert "fetch(" in script and "setTimeout(poll" in script
+    # one reload, when the status address says Odoo is ready (or the situation changed): never on a failed ask
+    assert script.count("location.reload()") == 1 and 'j.state=="ready"' in script
+    assert ".catch(function(){f++})" in script
+    # the meta refresh is for browsers without JavaScript only
+    assert page.count('http-equiv="refresh"') == 1
+    assert '<noscript><meta http-equiv="refresh" content="4"></noscript>' in page
+
+
+def test_the_sun_rises_once_and_stays_still_on_later_loads() -> None:
+    page = status_pages.render(_request(), "acme", "waking", since=time.time()).text or ""
+    rules = dict(re.findall(r"(?<![ \w])(\.rise|\.rays)\{([^}]*)\}", page))  # the rules themselves, not .still's
+    assert "infinite" not in rules[".rise"] and "infinite" not in rules[".rays"]
+    assert "animation:rise" in rules[".rise"] and "animation:fade" in rules[".rays"]
+    assert ".still main,.still .rise,.still .rays{animation:none}" in page
+    # the flag is read in the head, before the first paint, per instance address, and a refused storage is harmless
+    head = page.split("</head>")[0]
+    assert "sessionStorage" in _script(head) and "location.host" in _script(head) and "catch(e)" in _script(head)
+    assert 'classList.add("still")' in head
+    assert "@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important" in page
+
+
+@pytest.mark.parametrize("language", ["en", "ar"])
+def test_the_starting_page_keeps_its_strict_policy(language: str) -> None:
+    progress = {"step": "Waiting for Odoo to be ready", "overall": 66, "steps": {"current": 2, "total": 2}}
+    answer = status_pages.render(_request(language=language), "acme", "waking", since=time.time(), progress=progress)
+    page = answer.text or ""
+    assert "#bar{--w:66%}" in page
+    nonce = re.search(r"'nonce-([^']+)'", answer.headers["Content-Security-Policy"])
+    assert nonce
+    assert answer.headers["Content-Security-Policy"] == (
+        f"default-src 'none'; style-src 'nonce-{nonce.group(1)}'; script-src 'nonce-{nonce.group(1)}'; "
+        "img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
+    # every script and style carries the nonce; nothing inline without it (no event handlers, no style attributes)
+    assert page.count("<script") == page.count(f'<script nonce="{nonce.group(1)}">') == 2
+    assert page.count("<style") == page.count(f'<style nonce="{nonce.group(1)}">') == 1
+    assert not re.search(r"\son[a-z]+=", page) and " style=" not in page
+    assert (
+        answer.status == 503 and answer.headers["Retry-After"] == "4" and answer.headers["Cache-Control"] == "no-store"
+    )
+    api = status_pages.render(_request("application/json", language=language), "acme", "waking", since=time.time())
+    assert api.status == 503 and api.headers["Retry-After"] == "4" and api.content_type == "text/plain"
+    assert api.text == "Starting up. " + status_pages._PAGES["waking"][1]
+
+
+def test_odoo_is_ready_only_when_it_answers_http() -> None:
+    """Docker's port proxy accepts a connection before Odoo listens: that is not "ready" (it sent the starting page
+    into a loop of reloads)."""
+
+    async def main() -> None:
+        async def hang_up(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+            writer.close()
+
+        proxy = await asyncio.start_server(hang_up, "127.0.0.1", 0)
+        proxy_port = proxy.sockets[0].getsockname()[1]
+        odoo = TestServer(web.Application())
+        await odoo.start_server()
+        await gateway._create_session()
+        try:
+            assert await gateway._odoo_answers(gateway.Route(proxy_port)) is False
+            assert await gateway._odoo_answers(gateway.Route(odoo.port)) is True
+            await odoo.close()
+            assert await gateway._odoo_answers(gateway.Route(odoo.port)) is False
+        finally:
+            proxy.close()
+            await proxy.wait_closed()
+            assert gateway._SESSION is not None
+            await gateway._SESSION.close()
+
+    asyncio.run(main())

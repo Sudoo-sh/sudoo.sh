@@ -457,14 +457,22 @@
   }
 }
 
-// the banner across the top of a project's page, its icon overlapping the lower edge (like the Products page)
+// the banner across the top of a project's page, its icon overlapping the lower edge (like the Products page). The
+// cover has the banner's own 4:1 shape (the size people are asked to upload, 1600x400), so the picture shows whole;
+// on a very wide screen its height stops at 260px, the picture stays whole in the middle and a blurred copy of it
+// fills the sides (a drawn banner is a gradient, it simply fills the cover)
 .project-cover {
   position: relative;
-  height: 96px;
+  width: 100%;
+  aspect-ratio: 4 / 1;
+  max-height: 260px;
   margin-bottom: 36px;
   border-radius: var(--radius-panel, 12px);
   background: var(--hairline);
-  > .pa-banner {
+  > .pa-banner,
+  > .pa-banner-frame {
+    position: absolute;
+    inset: 0;
     border-radius: inherit;
   }
   > .pa-icon {
@@ -473,8 +481,26 @@
     bottom: -32px;
   }
   @media (max-width: 640px) {
-    height: 72px;
     margin-bottom: 32px;
+  }
+}
+.pa-banner-frame {
+  display: block;
+  overflow: hidden;
+  isolation: isolate;
+  > .pa-banner-backdrop {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(28px) saturate(1.2);
+    transform: scale(1.2);
+    opacity: 0.9;
+  }
+  > .pa-banner[data-fit="whole"] {
+    position: relative;
+    object-fit: contain;
   }
 }
 .pictures-row {

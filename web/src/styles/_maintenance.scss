@@ -216,3 +216,43 @@
     animation: none;
   }
 }
+
+// ---------------------------------------------------------------- the Updates page (pages/Updates.tsx)
+// The same parts as a maintenance card: a heading, the facts in a list of terms, then what to do.
+.updates-card {
+  display: grid;
+  gap: var(--s3);
+  h2 {
+    margin: 0;
+    font-size: var(--text-15);
+  }
+}
+.updates-notes {
+  margin: 0;
+  white-space: pre-line;
+}
+.updates-plan {
+  display: grid;
+  justify-items: start;
+  gap: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--hairline);
+  h3 {
+    margin: 0;
+  }
+}
+.updates-rules {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding-inline-start: var(--s5);
+  color: var(--text-2);
+}
+.updates-history-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s5);
+  border-top: 1px solid var(--hairline);
+}

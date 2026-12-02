@@ -5,7 +5,7 @@
 import { ArrowLeft, CalendarX } from "lucide-react";
 import { Link } from "react-router";
 import { isTrashed, useDeletedInstances, useInstances } from "@/api/queries";
-import { Button, Empty, Skeleton } from "@/components/app/basics";
+import { Button, Empty, LoadFailed, Skeleton } from "@/components/app/basics";
 import { DeletedList } from "@/components/DeletedInstances";
 import { ExpiryRow, useExtendChoices } from "@/components/ExpiringSoon";
 import { Page, PageHead, useSubCrumb } from "@/components/Shell";
@@ -15,8 +15,8 @@ import words from "@/i18n/project-cards";
 export function RecentlyDeletedPage() {
   const t = useT(words).trash;
   useSubCrumb(t.title);
-  const { data: instances, isPending } = useInstances();
-  const { data: deleted } = useDeletedInstances();
+  const { data: instances, isPending, error, refetch } = useInstances();
+  const deleted = useDeletedInstances();
   const choices = useExtendChoices();
   const stopped = (instances ?? [])
     .filter(isTrashed)
@@ -43,7 +43,9 @@ export function RecentlyDeletedPage() {
             <p className="sub">{t.stoppedText}</p>
           </div>
         </div>
-        {isPending ? (
+        {error && !instances ? (
+          <LoadFailed error={error} onRetry={refetch} />
+        ) : isPending ? (
           <div className="card-body">
             <Skeleton height={48} />
           </div>
@@ -62,7 +64,13 @@ export function RecentlyDeletedPage() {
           <Empty icon={<CalendarX />} title={t.noneStopped} />
         )}
       </section>
-      <DeletedList items={deleted} query="" />
+      <DeletedList
+        items={deleted.data}
+        query=""
+        loading={deleted.isPending}
+        error={deleted.data ? null : deleted.error}
+        onRetry={deleted.refetch}
+      />
     </Page>
   );
 }

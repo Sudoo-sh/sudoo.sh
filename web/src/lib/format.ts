@@ -137,6 +137,25 @@ export function money(cents: number | null | undefined, currency: string | null 
   }
 }
 
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+/** A setting's list of days ("sat,sun") as words in the panel's language ("Saturday and Sunday"); anything it does not
+ *  know stays as written. */
+export function weekdays(days: string): string {
+  const names = days
+    .split(",")
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean)
+    .map((d) => {
+      const index = WEEKDAYS.indexOf(d.slice(0, 3));
+      // 7 January 2024 was a Sunday
+      return index < 0
+        ? d
+        : new Date(Date.UTC(2024, 0, 7 + index)).toLocaleDateString(tag(), { weekday: "long", timeZone: "UTC" });
+    });
+  return new Intl.ListFormat(tag(), { type: "conjunction" }).format(names);
+}
+
 export function day(value: string | number | null | undefined): string {
   const parsed = toDate(value);
   return parsed ? parsed.toLocaleDateString(tag(), { dateStyle: "medium" }) : "—";

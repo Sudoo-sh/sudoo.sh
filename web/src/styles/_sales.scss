@@ -309,6 +309,11 @@
     transform: scale(0.94);
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .sales-chip {
+    animation: none;
+  }
+}
 
 .sales-people-search {
   position: relative;

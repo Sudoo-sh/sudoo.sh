@@ -581,7 +581,7 @@ needs you; instances are reached inside their project and branch. The sidebar on
 
 On a small screen the sidebar opens with the menu button at the top left.
 
-**The summary** (under the greeting): how many projects there are (and their branches), how many instances run, how
+**The summary** (under the title): how many projects there are (and their branches), how many instances run, how
 many are paused (they start again when someone opens them), and how many things need attention. Click **Projects** to
 open the list, **Needs attention** to go to the list below.
 

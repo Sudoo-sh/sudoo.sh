@@ -1,13 +1,15 @@
-// The sign-in page (pages/Login.tsx, components/HowItWorks.tsx): the panel's best-looking page, still light. A soft
-// plum mesh drifts slowly behind everything (transform only, on the compositor); the form sits on a frosted card; the
+// The sign-in page (pages/Login.tsx, components/HowItWorks.tsx): the panel's best-looking page, still light. A still
+// wash of the brand colour sits behind everything; the form sits on a frosted card; the
 // story is a deck of floating cards, one per step, that comes forward in turn on a spring, leans a little toward a
-// real mouse, and shows its progress. Everything stands still with prefers-reduced-motion, and on a phone the mesh
-// rests, the card is solid and the story is a strip under the form.
+// real mouse, and shows its progress. Everything stands still with prefers-reduced-motion, and on a phone the wash
+// fades, the card is solid and the story is a strip under the form.
 @use "mixins" as *;
 
 $story-ms: 3600ms; // STORY_STEP_MS
 
-// ---------------------------------------------------------------- the mesh behind the page
+// ---------------------------------------------------------------- the ground behind the page
+// One still wash of the brand colour from the top corner, so the page is the panel's own without decoration: nothing
+// drifts, and no colour outside the tokens.
 .auth {
   position: relative;
   isolation: isolate;
@@ -22,46 +24,12 @@ $story-ms: 3600ms; // STORY_STEP_MS
   background: var(--bg);
   span {
     position: absolute;
+    inset-inline-end: -14vmax;
+    top: -22vmax;
     width: 62vmax;
     height: 62vmax;
     border-radius: 50%;
-    filter: blur(60px);
-    opacity: 0.8;
-    will-change: transform;
-    animation: mesh-drift 26s ease-in-out infinite alternate;
-  }
-  span:nth-child(1) {
-    inset-inline-end: -14vmax;
-    top: -22vmax;
-    background: radial-gradient(closest-side, color-mix(in oklab, var(--brand) 42%, transparent), transparent);
-  }
-  span:nth-child(2) {
-    inset-inline-end: 8vmax;
-    bottom: -30vmax;
-    background: radial-gradient(closest-side, color-mix(in oklab, #d9a5c8 40%, transparent), transparent);
-    animation-duration: 32s;
-    animation-delay: -8s;
-  }
-  span:nth-child(3) {
-    inset-inline-start: -26vmax;
-    top: 20vh;
-    width: 48vmax;
-    height: 48vmax;
-    background: radial-gradient(closest-side, color-mix(in oklab, #b6a3d9 30%, transparent), transparent);
-    animation-duration: 38s;
-    animation-delay: -16s;
-    opacity: 0.4;
-  }
-}
-@keyframes mesh-drift {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(-4vmax, 3vmax, 0) scale(1.08);
-  }
-  to {
-    transform: translate3d(3vmax, -2vmax, 0) scale(0.96);
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--brand) 16%, transparent), transparent);
   }
 }
 
@@ -75,7 +43,6 @@ $story-ms: 3600ms; // STORY_STEP_MS
     backdrop-filter: blur(22px) saturate(160%);
     box-shadow:
       0 1px 0 rgb(255 255 255 / 0.4) inset,
-      0 24px 60px -24px color-mix(in oklab, var(--brand) 35%, transparent),
       var(--shadow-small);
     width: min(440px, 100%);
   }
@@ -206,10 +173,6 @@ $story-ms: 3600ms; // STORY_STEP_MS
   font-weight: 600;
   font-size: var(--text-15);
   letter-spacing: -0.01em;
-}
-.story-tagline {
-  font-size: var(--text-12);
-  color: var(--text-2);
 }
 .story-head {
   max-width: 460px;
@@ -661,7 +624,6 @@ $story-ms: 3600ms; // STORY_STEP_MS
 @media (prefers-reduced-motion: reduce) {
   .auth-story,
   .auth-story *,
-  .auth-mesh span,
   .auth-panel .auth-card,
   .auth-done-check * {
     animation: none !important;
@@ -675,8 +637,7 @@ $story-ms: 3600ms; // STORY_STEP_MS
 // a phone: the form first on a solid ground, the story a strip of the four steps under it
 @media (max-width: 960px) {
   .auth-mesh span {
-    animation: none;
-    opacity: 0.35;
+    opacity: 0.5;
   }
   .auth-story {
     gap: var(--s3);

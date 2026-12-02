@@ -115,7 +115,7 @@ const en = {
     unknown: "Unknown",
     never: "Never",
     menu: "Menu",
-    error: "Something went wrong.",
+    error: "The panel answered with an error and gave no reason. Try again; the server's log has the details.",
     unreachable: "The panel cannot be reached. Check the connection and try again.",
     loadFailed: "This could not be loaded",
   },
@@ -223,7 +223,12 @@ const en = {
   notFound: {
     title: "This page does not exist",
     text: "The link may be old, or the instance was deleted.",
-    home: "Back to instances",
+    home: "Go to the Overview",
+  },
+  notAllowed: {
+    title: "Your role cannot open this page",
+    text: "Ask a super admin for a role that includes it, or go back to the Overview.",
+    home: "Go to the Overview",
   },
 };
 
@@ -272,7 +277,7 @@ const ar: Common = {
     unknown: "غير معروف",
     never: "أبدًا",
     menu: "القائمة",
-    error: "حدث خطأ ما.",
+    error: "ردّت اللوحة بخطأ دون أن تذكر السبب. حاول مرة أخرى؛ التفاصيل في سجل الخادم.",
     unreachable: "يتعذّر الوصول إلى اللوحة. تحقّق من الاتصال وحاول مجددًا.",
     loadFailed: "تعذّر تحميل هذا المحتوى",
   },
@@ -378,7 +383,12 @@ const ar: Common = {
   notFound: {
     title: "هذه الصفحة غير موجودة",
     text: "ربما يكون الرابط قديمًا، أو حُذفت البيئة.",
-    home: "العودة إلى البيئات",
+    home: "الانتقال إلى نظرة عامة",
+  },
+  notAllowed: {
+    title: "دورك لا يسمح بفتح هذه الصفحة",
+    text: "اطلب من مسؤول أعلى دورًا يشملها، أو عُد إلى نظرة عامة.",
+    home: "الانتقال إلى نظرة عامة",
   },
 };
 

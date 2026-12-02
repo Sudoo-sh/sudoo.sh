@@ -72,7 +72,7 @@ vi.mock("@/components/charts/LiveChart", () => ({ LiveChart: () => null }));
 vi.mock("@/components/charts/Ring", () => ({ Ring: () => null }));
 vi.mock("@/components/StatCard", () => ({ StatCard: ({ label }: { label: string }) => <div>{label}</div> }));
 
-import { DashboardPage, greetingOf, productionOf } from "./Dashboard";
+import { DashboardPage, productionOf } from "./Dashboard";
 
 const project = (id: string, name: string, names: string[]): Project =>
   ({
@@ -131,9 +131,10 @@ describe("the Overview page", () => {
     data.figures = true;
   });
 
-  it("greets, then counts projects, running and paused instances and what needs attention", () => {
+  it("names the page, then counts projects, running and paused instances and what needs attention", () => {
     const html = render();
-    expect(html).toMatch(/Good (morning|afternoon|evening), Sara/);
+    expect(html).toMatch(/<h1[^>]*>Overview<\/h1>/);
+    expect(html).not.toContain("Good ");
     expect(html).toContain("Projects");
     expect(html).toContain("of 2 instances");
     expect(html).toContain("All clear");
@@ -179,12 +180,12 @@ describe("the Overview page", () => {
   });
 
   it("sends the former instance list's links (?filter=, ?view=) to Projects", () => {
-    expect(render("/?filter=expiring")).not.toContain("Good");
-    expect(render("/?view=deleted")).not.toContain("Good");
+    expect(render("/?filter=expiring")).not.toContain("Your projects at a glance");
+    expect(render("/?view=deleted")).not.toContain("Your projects at a glance");
   });
 });
 
-describe("productionOf and greetingOf", () => {
+describe("productionOf", () => {
   it("takes the worst state of a project's production instances, a failure first", () => {
     expect(productionOf([]).state).toBe("none");
     expect(productionOf([instance("a", { stage: "staging" })]).state).toBe("none");
@@ -192,16 +193,5 @@ describe("productionOf and greetingOf", () => {
     expect(productionOf([instance("a", { status: "paused" }), instance("b")]).state).toBe("live");
     expect(productionOf([instance("a"), instance("b", { status: "unreachable" })]).state).toBe("failed");
     expect(productionOf([instance("a", { status: "busy" })]).state).toBe("updating");
-  });
-
-  it("says good morning before noon, good afternoon until six, then good evening", () => {
-    expect([0, 11, 12, 17, 18, 23].map(greetingOf)).toEqual([
-      "morning",
-      "morning",
-      "afternoon",
-      "afternoon",
-      "evening",
-      "evening",
-    ]);
   });
 });

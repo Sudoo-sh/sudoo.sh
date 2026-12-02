@@ -1,5 +1,5 @@
 // A project without an uploaded picture is drawn: its icon is the initials of its name on a colour chosen from the
-// name, its banner a soft gradient of the same colour. The same name always gives the same colours (so a card, the
+// name, its banner a flat, soft tint of the same colour (no gradient: surfaces carry no decoration). The same name always gives the same colours (so a card, the
 // project's page and the palette agree), and nothing is fetched.
 
 /** The first letters of the first two words of a name ("Daet Kall" -> "DK", "مشروع جديد" -> "مج"); "?" for none. */
@@ -24,13 +24,13 @@ export function hueOf(name: string): number {
 }
 
 /** The colours of a project's drawn icon and banner: a deep colour for the icon (white initials on it keep a
- *  contrast of at least 4.5 : 1) and a soft gradient, light and dark themes alike (it is a tint over the surface). */
+ *  contrast of at least 4.5 : 1) and a soft flat tint of it for the banner, light and dark themes alike (it is a tint
+ *  over the surface). */
 export function artOf(name: string): { icon: string; banner: string } {
   const hue = hueOf(name);
-  const other = (hue + 38) % 360;
   return {
     icon: `hsl(${hue} 52% 36%)`,
-    banner: `linear-gradient(120deg, hsl(${hue} 70% 62% / 0.34), hsl(${other} 70% 58% / 0.22))`,
+    banner: `hsl(${hue} 60% 60% / 0.22)`,
   };
 }
 

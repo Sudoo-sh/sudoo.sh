@@ -1,4 +1,5 @@
 import {
+  Dices,
   ExternalLink,
   KeyRound,
   MailPlus,
@@ -8,7 +9,6 @@ import {
   PowerOff,
   Send,
   ShieldOff,
-  Sparkles,
   Trash2,
   UserPlus,
   Users,
@@ -113,7 +113,7 @@ function PasswordChoiceFields({
             value: "generate",
             label: (
               <>
-                <Sparkles size={14} /> {t.generate}
+                <Dices size={14} /> {t.generate}
               </>
             ),
           },
@@ -134,7 +134,7 @@ function PasswordChoiceFields({
             <Button
               size="sm"
               variant="ghost"
-              icon={<Sparkles />}
+              icon={<Dices />}
               onClick={() => {
                 const made = generatePassword();
                 onChange({ ...choice, value: [made, made] });

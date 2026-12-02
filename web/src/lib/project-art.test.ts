@@ -16,6 +16,9 @@ describe("a project's drawn icon and banner", () => {
     expect(hueOf("Daet Kall")).toBeGreaterThanOrEqual(0);
     expect(hueOf("Daet Kall")).toBeLessThan(360);
   });
+  it("draws the banner as one flat tint, never a gradient", () => {
+    expect(artOf("Zahra Clinic").banner).not.toContain("gradient");
+  });
   it("spreads different names over different colours", () => {
     const hues = new Set(
       ["Nile Logistics", "Zahra Clinic", "Acme Retail", "Sand Box", "Blue Mill", "Oud House"].map(hueOf),

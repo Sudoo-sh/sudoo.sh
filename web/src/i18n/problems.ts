@@ -7,9 +7,9 @@
 const en = {
   screen: {
     title: "This page could not be shown",
-    text: "Something went wrong while drawing it. The panel and your instances keep running; reload the page, or go back to the dashboard.",
+    text: "The web app stopped while drawing it. The panel and your instances keep running: reload the page, or go to the Overview.",
     reload: "Reload the page",
-    home: "Go to the dashboard",
+    home: "Go to the Overview",
     details: "Technical details",
   },
   banner: {
@@ -32,9 +32,9 @@ const en = {
 const ar: typeof en = {
   screen: {
     title: "تعذّر عرض هذه الصفحة",
-    text: "حدث خطأ أثناء رسمها. تبقى اللوحة وبيئاتك تعمل؛ أعد تحميل الصفحة أو ارجع إلى لوحة المعلومات.",
+    text: "توقف تطبيق الويب أثناء رسمها. تبقى اللوحة وبيئاتك تعمل: أعد تحميل الصفحة، أو انتقل إلى نظرة عامة.",
     reload: "أعد تحميل الصفحة",
-    home: "اذهب إلى لوحة المعلومات",
+    home: "الانتقال إلى نظرة عامة",
     details: "التفاصيل التقنية",
   },
   banner: {

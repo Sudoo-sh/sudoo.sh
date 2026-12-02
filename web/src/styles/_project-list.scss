@@ -644,10 +644,8 @@
     grid-column: 1 / -1;
   }
   dt {
-    font-size: 11px;
+    font-size: var(--text-12);
     font-weight: 500;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
     color: var(--text-3);
   }
   dd {

@@ -1,4 +1,4 @@
-// The Overview page, the first page after signing in: a greeting with the panel in four figures, the projects (each
+// The Overview page, the first page after signing in: the panel in four figures, the projects (each
 // with its production, its branches and its last deploy), what needs attention (failed updates, instances reaching
 // the end of their lifetime, the queue for a place to run, orders and demos waiting), then the server's figures and,
 // on request, its charts. Instances are reached inside their project and branch; standalone ones are on Projects.
@@ -28,7 +28,7 @@ import { Ring } from "@/components/charts/Ring";
 import { CapacityQueue } from "@/components/CapacityQueue";
 import { ExpiringSoon } from "@/components/ExpiringSoon";
 import { RecentActivity } from "@/components/RecentActivity";
-import { Page, PageHead, useCan, useMe } from "@/components/Shell";
+import { Page, PageHead, useCan } from "@/components/Shell";
 import { StatCard } from "@/components/StatCard";
 import { AnimatedNumber } from "@/components/app/motion";
 import { Button, Callout, Empty, LoadFailed, Segmented, Skeleton } from "@/components/app/basics";
@@ -255,14 +255,8 @@ export function DashboardPage() {
   return <Overview />;
 }
 
-/** "Good morning" until noon, "Good afternoon" until six, then "Good evening" (the browser's own clock). */
-export function greetingOf(hour: number): "morning" | "afternoon" | "evening" {
-  return hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
-}
-
 function Overview() {
   const can = useCan();
-  const me = useMe();
   const { overview: t, howMany } = useT(dashboard);
   const searchWords = useT(projectWords).browse;
   // the figures arrive several times a minute: drawn at low priority, so a click never waits for them
@@ -286,13 +280,11 @@ function Overview() {
     return { running: count(RUNNING), paused: count(ASLEEP) };
   }, [instances]);
   const attention = items.length + expiring;
-  const name = me.first_name || me.display_name;
-  const greeting = t[greetingOf(new Date().getHours())](name);
 
   return (
     <Page>
       <PageHead
-        title={greeting}
+        title={t.title}
         tour={OVERVIEW_TOUR}
         actions={
           <>

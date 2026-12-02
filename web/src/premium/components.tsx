@@ -1,7 +1,7 @@
 // Where premium features appear in the panel: their pages (routes), their sections in the panel's own pages
 // (slots), and a plan card while a feature is absent. Settings › Plan shows every premium feature with its state.
 
-import { ArrowUpRight, RefreshCcw, Sparkles } from "lucide-react";
+import { ArrowUpRight, PackagePlus, RefreshCcw } from "lucide-react";
 import { Component, useEffect, useState, type ComponentType, type ErrorInfo, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -204,7 +204,7 @@ export function PlanCard({ id, compact }: { id: PremiumId; compact?: boolean }) 
     <section className={compact ? "callout" : "card"} aria-label={name}>
       <div className={compact ? undefined : "card-body"}>
         <div className="premium-card">
-          <Sparkles aria-hidden />
+          <PackagePlus aria-hidden />
           <div className="text">
             <b>{t.planCardTitle(name)}</b>
             <span className="small muted">{t.about[id]}</span>

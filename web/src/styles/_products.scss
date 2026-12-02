@@ -363,7 +363,7 @@
 }
 .product-banner {
   aspect-ratio: 4 / 1;
-  background: linear-gradient(120deg, var(--brand-soft), color-mix(in oklab, var(--brand) 22%, var(--surface)));
+  background: var(--brand-soft);
   overflow: hidden;
   img {
     width: 100%;

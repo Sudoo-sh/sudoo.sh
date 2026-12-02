@@ -14,7 +14,7 @@ import type {
   MaintenancePreset,
   PublicMaintenance,
 } from "@/api/types";
-import { Button, Callout, Empty, Field, Skeleton, Tag } from "@/components/app/basics";
+import { Button, Callout, Empty, Field, LoadFailed, Skeleton, Tag } from "@/components/app/basics";
 import { useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { useLocale, useT, type Locale } from "@/i18n";
@@ -105,9 +105,14 @@ export function MaintenanceBanner({ client = false, to = "/maintenance" }: { cli
 
 export function MaintenanceList({ client = false }: { client?: boolean }) {
   const t = useT(words);
-  const { data, isPending, error } = useMaintenance(client);
+  const { data, isPending, error, refetch } = useMaintenance(client);
   if (isPending) return <Skeleton height={180} />;
-  if (error) return <Callout tone="warning">{errorText(error)}</Callout>;
+  if (error && !data)
+    return (
+      <div className="card">
+        <LoadFailed error={error} onRetry={refetch} />
+      </div>
+    );
   const items = data?.items ?? [];
   if (!items.length)
     return (

@@ -5187,7 +5187,7 @@ export async function answer(method: string, path: string, query: URLSearchParam
     } catch (error) {
       if (error instanceof Problem) return problem(error.status, error.detail, path);
       console.error(error);
-      return problem(500, "Something went wrong in the demo. Reload the page to start again.", path);
+      return problem(500, "The demo's in-browser server failed on this request. Reload the page to start again.", path);
     }
   }
   return problem(404, "Not found.", path);

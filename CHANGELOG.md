@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **Clearer pages**: every page names itself in the top bar (Products, Starter data, Maintenance, Updates, Orders,
+  Demos, Subscriptions and Suggestions showed "Sudoo.sh"); a page your role may not open says so where you landed
+  instead of moving you to the Overview; **Recently deleted**, **Maintenance** and **Updates** say when their list
+  could not be loaded and offer **Try again** instead of showing an empty list or a bare message. The **Updates**
+  page is laid out like the Maintenance cards: the versions as facts, the update planned with a segmented choice, the
+  default window's days in words, and the history with each item's date and status in your language. Errors without
+  a reason say what failed and where the details are. The Overview is titled Overview, the drawn project banners are
+  a flat tint, labels are in sentence case, the Overview has no greeting, the sign-in background stands still, a queued job's mark no longer
+  breathes, and the sparkle icons gave way to icons that name the action.
+
 ## [3.8.0] - 2026-12-02
 
 ### Changed

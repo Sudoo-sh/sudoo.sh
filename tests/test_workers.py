@@ -468,6 +468,8 @@ print(json.dumps(elevation.get(request_id)["status"]), flush=True)
         elevation.forget_cache()
         storage().delete(projects.COLLECTION, project)
         live.change(dict.fromkeys(live.overrides()))
+
+
 def test_two_instances_named_by_two_processes_at_once_never_share_an_address() -> None:
     from sudoo.exposure import named_tunnel
 
@@ -495,6 +497,8 @@ print(json.dumps(named_tunnel.assign(name, {"GIT_BRANCH": "main", "PROJECT": "ac
         for key in list(storage().all(named_tunnel.COLLECTION)):
             if key.startswith("mw-"):
                 storage().delete(named_tunnel.COLLECTION, key)
+
+
 def test_a_project_asked_to_move_by_two_processes_at_once_plans_one_move() -> None:
     from sudoo.projects import move
 
@@ -538,6 +542,8 @@ except move.MoveError as error:
         for key in list(storage().all(move.COLLECTION)):
             storage().delete(move.COLLECTION, key)
         live.change(dict.fromkeys(live.overrides()))
+
+
 def test_installations_recorded_by_two_processes_at_once_are_all_kept() -> None:
     from sudoo.repos import github_app
 
@@ -571,6 +577,8 @@ print(json.dumps(number), flush=True)
             github_app._file().unlink(missing_ok=True)
         else:
             github_app._file().write_bytes(before)
+
+
 def test_a_pseudonym_key_dropped_in_one_process_is_dropped_in_the_others_too() -> None:
     from sudoo.topology import privacy
 
@@ -583,6 +591,27 @@ sys.stdin.readline()
 print(json.dumps(privacy.pseudonym("node", "alpha")), flush=True)
 sys.stdin.readline()
 print(json.dumps(privacy.pseudonym("node", "alpha")), flush=True)
+"""
+    proc = child(code)
+    try:
+        assert proc.stdin is not None and proc.stdout is not None
+        assert proc.stdout.readline().strip() == "ready"
+        proc.stdin.write("go\n")
+        proc.stdin.flush()
+        first = json.loads(proc.stdout.readline())
+        assert first == privacy.pseudonym("node", "alpha")  # one key for both processes
+        privacy.forget()
+        proc.stdin.write("go\n")
+        proc.stdin.flush()
+        second = json.loads(proc.stdout.readline())
+        assert second != first, errors_of(proc)  # ids made after the key was dropped differ from every earlier one
+        assert second == privacy.pseudonym("node", "alpha")
+    finally:
+        proc.kill()
+        proc.errors.close()  # type: ignore[attr-defined]
+        privacy.forget()
+
+
 def test_a_github_level_refreshed_in_one_process_is_seen_in_the_others_too() -> None:
     from sudoo.auth import github_access
 
@@ -605,20 +634,6 @@ print(json.dumps((found.get("repos") or {}).get("acme/erp", {}).get("level")), f
     try:
         assert proc.stdin is not None and proc.stdout is not None
         assert proc.stdout.readline().strip() == "ready"
-        proc.stdin.write("go\n")
-        proc.stdin.flush()
-        first = json.loads(proc.stdout.readline())
-        assert first == privacy.pseudonym("node", "alpha")  # one key for both processes
-        privacy.forget()
-        proc.stdin.write("go\n")
-        proc.stdin.flush()
-        second = json.loads(proc.stdout.readline())
-        assert second != first, errors_of(proc)  # ids made after the key was dropped differ from every earlier one
-        assert second == privacy.pseudonym("node", "alpha")
-    finally:
-        proc.kill()
-        proc.errors.close()  # type: ignore[attr-defined]
-        privacy.forget()
         storage().put(
             github_access.COLLECTION,
             "dev1",

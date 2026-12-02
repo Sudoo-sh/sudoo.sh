@@ -538,6 +538,39 @@ except move.MoveError as error:
         for key in list(storage().all(move.COLLECTION)):
             storage().delete(move.COLLECTION, key)
         live.change(dict.fromkeys(live.overrides()))
+def test_installations_recorded_by_two_processes_at_once_are_all_kept() -> None:
+    from sudoo.repos import github_app
+
+    before = github_app._file().read_bytes() if github_app._file().exists() else None
+    github_app._write({"id": 1, "installations": {}})
+    code = """
+import json, os, sys, time
+from sudoo.repos import github_app
+
+_read = github_app._read
+
+def slow_read():  # time between reading the record and writing it back, made long enough to hit
+    found = _read()
+    time.sleep(0.3)
+    return found
+
+github_app._read = slow_read
+number = os.getpid()
+github_app._read()  # the first use opens what it needs: done before the start
+print("ready", flush=True)
+sys.stdin.readline()
+github_app.record_installation({"id": number, "account": {"login": "acme%d" % number}})
+print(json.dumps(number), flush=True)
+"""
+    try:
+        numbers = [json.loads(out[-1]) for out in together(code, count=4)]
+        kept = {int(key) for key in github_app._read()["installations"]}
+        assert kept == set(numbers), (kept, numbers)
+    finally:
+        if before is None:
+            github_app._file().unlink(missing_ok=True)
+        else:
+            github_app._file().write_bytes(before)
 
 
 def test_shared_lock_excludes_another_process(tmp_path: Path) -> None:

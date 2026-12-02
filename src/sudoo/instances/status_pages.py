@@ -9,8 +9,10 @@ Browsers get one small page per situation, in one visual family: a calm animated
 CSS, no file and no request to anywhere else), the panel's plum accent, light or dark as the visitor's system says,
 English or Arabic (right to left) as the browser's Accept-Language prefers, and no motion when the visitor asked for
 reduced motion. While something is under way the page shows the job's current step and progress, and asks the
-gateway's public status address (STATUS_PATH, status_json) every few seconds; it opens Odoo by itself when it is
-ready. That address tells only the state, the current step's title, its progress text and percentages, and an
+gateway's public status address (STATUS_PATH, status_json) every few seconds with fetch, keeping the page as it is; it
+opens Odoo by itself when it is ready (when Odoo answers HTTP, not merely when its port accepts a connection). The
+entrance and the sun play once: a later load of the page in the same tab shows them still (a sessionStorage flag per
+instance address). That address tells only the state, the current step's title, its progress text and percentages, and an
 estimate of the time left: never logs, names of people, or anything else of the job. Without JavaScript the page
 refreshes itself every 4 seconds, as before.
 """
@@ -258,8 +260,9 @@ animation:turn 9s linear infinite}
 .lock{fill:var(--accent)}.shackle{fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linecap:round}
 .wide{stroke-width:6}.hole{fill:var(--card)}.hole-line{stroke:var(--card);stroke-width:4;stroke-linecap:round}
 .pulse{fill:var(--tint2);transform-box:fill-box;transform-origin:center;animation:pulse 3.2s ease-out infinite}
-.sun{fill:var(--accent);opacity:.9}.rise{animation:rise 4s cubic-bezier(.4,0,.2,1) infinite alternate}
-.rays{animation:fade 4s ease-in-out infinite alternate}
+.sun{fill:var(--accent);opacity:.9}.rise{animation:rise 1.6s cubic-bezier(.2,.8,.2,1) both}
+.rays{opacity:.9;animation:fade .9s ease-out .7s both}
+.still main,.still .rise,.still .rays{animation:none}
 .ground{fill:var(--bg)}
 .hand{stroke:var(--accent);stroke-width:3;stroke-linecap:round;transform-origin:80px 64px}
 .minute{animation:spin 6s linear infinite}.hour{animation:spin 48s linear infinite}.dotc{fill:var(--accent)}
@@ -277,8 +280,8 @@ animation:turn 9s linear infinite}
 @keyframes in{from{opacity:0;transform:translateY(6px)}}
 @keyframes turn{0%{transform:scaleX(1)}50%{transform:scaleX(.04)}100%{transform:scaleX(1)}}
 @keyframes pulse{0%{transform:scale(.82);opacity:.9}70%{opacity:0}100%{transform:scale(1.35);opacity:0}}
-@keyframes rise{from{transform:translateY(10px)}to{transform:translateY(-2px)}}
-@keyframes fade{from{opacity:.15}to{opacity:.9}}
+@keyframes rise{from{transform:translateY(16px)}}
+@keyframes fade{from{opacity:0}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes lift{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @keyframes zz{0%{opacity:0;transform:translateY(6px)}40%{opacity:.9}100%{opacity:0;transform:translateY(-10px)}}
@@ -292,6 +295,11 @@ animation:turn 9s linear infinite}
 .z{opacity:.7}.bar.unknown i{width:100%;opacity:.35}}
 """
 
+# in the head, before the first paint: the entrance and the sun play once per instance and browser tab; a later load of
+# the page (a refresh, or the reload when its state changes) shows them still
+_ONCE = """(function(){var k="sudoo-shown:"+location.host;try{if(sessionStorage.getItem(k))
+document.documentElement.classList.add("still");else sessionStorage.setItem(k,"1")}catch(e){}})();"""
+
 _SCRIPT = """(function(){var d=document,b=d.body,s=+b.dataset.elapsed||0,k=b.dataset.kind,f=0,el=d.getElementById("elapsed");
 function t(n){return n<90?b.dataset.sec.replace("{n}",n):b.dataset.min.replace("{n}",Math.round(n/60))}
 setInterval(function(){s++;if(el)el.textContent=t(s)},1000);
@@ -304,7 +312,7 @@ var w=j.overall!=null?j.overall:j.percent;var bar=d.getElementById("bar");if(bar
 if(w!=null)bar.style.setProperty("--w",w+"%")}set("pct",w!=null?w+"%":"");
 set("count",j.steps?b.dataset.stepof.replace("{n}",j.steps.current).replace("{t}",j.steps.total):"")}
 set("eta",j.eta_seconds==null?"":j.eta_seconds<60?b.dataset.soon:b.dataset.left.replace("{n}",Math.round(j.eta_seconds/60)))})
-.catch(function(){if(++f>3)location.reload()}).then(function(){setTimeout(poll,3000)})}
+.catch(function(){f++}).then(function(){setTimeout(poll,f>3?6000:3000)})}
 setTimeout(poll,2000)})();"""
 
 
@@ -364,16 +372,19 @@ def _eta_text(lang: str, eta: int | None) -> str:
     return words["left_soon"] if eta < 60 else words["left"].format(n=round(eta / 60))
 
 
-def _document(lang: str, title: str, name: str, body: str, *, nonce: str, data: str = "", script: bool = False) -> str:
+def _document(
+    lang: str, title: str, name: str, body: str, *, nonce: str, data: str = "", script: bool = False, css: str = ""
+) -> str:
     direction = "rtl" if lang == "ar" else "ltr"
     refresh = '<noscript><meta http-equiv="refresh" content="4"></noscript>' if script else ""
+    once = f'<script nonce="{nonce}">{_ONCE}</script>' if script else ""
     code = f'<script nonce="{nonce}">{_SCRIPT}</script>' if script else ""
     return (
         f'<!doctype html><html lang="{lang}" dir="{direction}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
         f'<meta name="color-scheme" content="light dark">{refresh}'
         f"<title>{html.escape(title)} - {html.escape(name)}</title>"
-        f'<link rel="icon" href="{_ICON}"><style nonce="{nonce}">{_CSS}</style></head>'
+        f'<link rel="icon" href="{_ICON}"><style nonce="{nonce}">{_CSS}{css}</style>{once}</head>'
         f"<body{data}><main>{body}</main>{code}</body></html>"
     )
 
@@ -522,7 +533,7 @@ def render(
         f'<p class="name">{html.escape(name)}</p><h1>{html.escape(title)}</h1><p class="lead">{html.escape(text)}</p>',
     ]
     nonce = secrets.token_urlsafe(12)
-    data = ""
+    data = css = ""
     if waiting:
         info = _shown(clean_progress(dict(progress)), lang) if progress else None
         overall = info.get("overall") if info else None
@@ -533,11 +544,13 @@ def render(
             f'<div class="panel" id="progress"{"" if info else " hidden"} aria-live="polite">'
             f'<div class="step"><span class="dot"></span><bdi id="step" dir="auto">'
             f'{html.escape(info["step"] if info else "")}</bdi></div>'
-            f'<div class="bar{"" if shown is not None else " unknown"}" id="bar" style="--w:{shown or 0}%"><i></i></div>'
+            f'<div class="bar{"" if shown is not None else " unknown"}" id="bar"><i></i></div>'
             f'<div class="row"><span id="ptext" dir="auto"{"" if info and info["progress"] else " hidden"}>'
             f'{html.escape((info or {}).get("progress") or "")}</span><span id="count">{html.escape(count)}</span>'
             f'<span id="pct" class="mono">{f"{shown}%" if shown is not None else ""}</span></div></div>'
         )
+        # the bar's first width in the page's own style sheet: a style attribute is refused by the CSP
+        css = f"#bar{{--w:{int(shown or 0)}%}}"
         eta = _eta_text(lang, info.get("eta_seconds") if info else None)
         parts.append(
             f'<p class="meta"><span id="elapsed">{html.escape(_elapsed_text(lang, elapsed))}</span>'
@@ -551,7 +564,7 @@ def render(
         }  # fmt: skip
         data = "".join(f' data-{key}="{html.escape(value)}"' for key, value in values.items())
     parts.append(contact)
-    page = _document(lang, title, name, "".join(parts), nonce=nonce, data=data, script=waiting)
+    page = _document(lang, title, name, "".join(parts), nonce=nonce, data=data, script=waiting, css=css)
     return web.Response(
         status=503,
         text=page,

@@ -72,6 +72,8 @@ import {
 import { useRemembered } from "@/lib/remembered";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
+import { OdooUpdatesSetting } from "@/components/OdooUpdates";
+import odooUpdateWords from "@/i18n/odoo-updates";
 import { Modal, useToast } from "@/components/app/overlay";
 import { TabInk } from "@/components/app/motion";
 import { useT } from "@/i18n";
@@ -439,6 +441,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
   const [deleting, setDeleting] = useState(false);
   const [typed, setTyped] = useState("");
   const c = useT(common).common;
+  const updatesWords = useT(odooUpdateWords);
   const editable = can("projects.manage");
   const save = useCall(
     (body: Record<string, unknown>) => api.patch<Project>(`/projects/${project.id}`, body),
@@ -553,6 +556,15 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           </div>
         </div>
       </section>
+      {project.odoo_updates && (
+        <OdooUpdatesSetting
+          summary={project.odoo_updates}
+          editable={editable}
+          readOnly={updatesWords.project.readOnly}
+          busy={save.isPending}
+          onChoose={(choice) => setOption("odoo_auto_update", choice)}
+        />
+      )}
       <ProjectBuildDefaults project={project} meta={meta} editable={editable} />
       <ProjectResources project={project} meta={meta} />
       <ProjectStarterData project={project} />
@@ -714,7 +726,7 @@ export function ProjectPage() {
   const head = (branchArea?: ProjectHeadBranch) => (
     <>
       <div className="project-cover" aria-hidden>
-        <ProjectBanner project={project} />
+        <ProjectBanner project={project} whole />
         <ProjectIcon project={project} size="lg" />
       </div>
       <PageHead

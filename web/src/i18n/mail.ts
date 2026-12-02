@@ -44,7 +44,7 @@ const en = {
   noText: "This e-mail has no text part.",
   noHtml: "This e-mail has no HTML part.",
   frameTitle: (subject: string) => `The e-mail "${subject}", as HTML`,
-  blocked: "Scripts, forms and images from other sites are blocked.",
+  blocked: "Scripts, forms and pictures from other sites are blocked.",
   download: "Download .eml",
   release: "Release…",
   delete: "Delete",

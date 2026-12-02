@@ -189,11 +189,11 @@ export function cleanLimits(data: unknown): Partial<ResourceLimits> {
       const cores = Number(text);
       if (!Number.isFinite(cores) || cores < 0)
         throw new Problem(400, `${k}: a number of processor cores from 0 is expected.`);
-      if (cores > CORES) throw new Problem(400, `${k}: this server has ${CORES} cores; Docker refuses more.`);
+      if (cores > CORES) throw new Problem(400, `${k}: this server has ${CORES} cores; no more can be given.`);
       found[k] = Math.round(cores * 100) / 100;
     } else {
       if (text !== "0" && !/^\d+(\.\d+)?[bkmg]$/.test(text))
-        throw new Problem(400, `${k}: a quantity of memory in Docker units is expected (512m, 2g), or 0.`);
+        throw new Problem(400, `${k}: a quantity of memory is expected (512m, 2g), or 0.`);
       if (text !== "0" && memoryBytes(text) < 128 * 1024 ** 2)
         throw new Problem(400, `${k}: at least 128m, or 0 for no limit.`);
       found[k] = text;

@@ -94,12 +94,24 @@ def test_a_banner_must_be_wide_and_at_most_a_megabyte_and_never_an_svg() -> None
         b"<foreignObject><div/></foreignObject>",
         b"<!DOCTYPE svg [<!ENTITY a 'b'>]>",
         b'<!ENTITY a SYSTEM "file:///etc/passwd">',
+        b'<a href="&#106;avascript:alert(1)"><rect/></a>',  # a character reference spells the scheme
+        b'<a href="java&#x09;script:alert(1)"><rect/></a>',
+        b"<style>@import url(http://evil.example/x.css);</style>",
+        b'<rect style="fill:url(https://evil.example/p.svg#a)"/>',
     ],
 )
 def test_an_svg_with_anything_that_could_run_or_load_is_refused(body: bytes) -> None:
     svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' + body + b"</svg>"
     with pytest.raises(ValueError):
         images.check("icon", svg)
+
+
+def test_an_svg_with_local_references_and_plain_styles_is_still_accepted() -> None:
+    body = (
+        b'<defs><linearGradient id="g"/></defs><rect fill="url(#g)" style="stroke:#333;fill:url(#g)"/><use href="#g"/>'
+    )
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' + body + b"</svg>"
+    assert images.check("icon", svg)[0] == "svg"
 
 
 def test_the_type_is_decided_by_the_bytes_not_by_the_name_or_the_claimed_type(

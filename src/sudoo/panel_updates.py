@@ -115,6 +115,14 @@ def record_release(version: str, notes: str, url: str | None, source: str, now: 
     return doc
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None  # a 3xx ends as an HTTPError: the check asks api.github.com and nothing it points to
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def fetch_release() -> tuple[str, str, str | None]:
     """(version, notes, url) of the latest release at the source in UPDATE_RELEASE_SOURCE. Only github is known:
     the public releases/latest of one repository over HTTPS, read-only, no credentials, no redirects followed."""
@@ -125,7 +133,7 @@ def fetch_release() -> tuple[str, str, str | None]:
         headers={"Accept": "application/vnd.github+json", "User-Agent": "sudoo-panel-updates"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as answer:  # noqa: S310
+        with _OPENER.open(request, timeout=TIMEOUT_SECONDS) as answer:  # noqa: S310
             raw = answer.read(ANSWER_MAX + 1)
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         raise UpdateError(f"The release source did not answer ({type(error).__name__}).", 502) from None

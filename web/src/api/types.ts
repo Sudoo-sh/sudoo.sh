@@ -602,8 +602,10 @@ export interface Instance {
   restorable_backup?: string | null;
   /** while the state before the last restore is kept (ROLLBACK_HOURS): what Rollback puts back, and until when */
   rollback?: { backups: string[]; taken_at: string; until: string } | null;
-  /** a newer copy of its Odoo image is on this server: "Update Odoo and PostgreSQL images" moves it there */
+  /** a newer Odoo of its version is on this server: "Update Odoo" moves it there */
   newer_odoo_image?: boolean;
+  /** automatic Odoo updates of this instance (instances/odoo_updates.py); missing from older panels */
+  odoo_updates?: InstanceOdooUpdates | null;
   /** for callers who may open a shell or see the credentials: the names a command needs (never a password) */
   containers?: { odoo: string; db: string; db_user: string; host: string | null };
 }
@@ -643,6 +645,30 @@ export interface ProjectOptions {
   pr_preview_limit: number;
   /** pull requests from forks get previews too (their code is untrusted) */
   pr_previews_forks: boolean;
+  /** automatic Odoo updates: follow the server, on or off (instances/odoo_updates.py) */
+  odoo_auto_update?: OdooAutoUpdateChoice;
+}
+
+/** A project's choice of automatic Odoo updates; "server" follows ODOO_AUTO_UPDATE */
+export type OdooAutoUpdateChoice = "server" | "on" | "off";
+export type OdooAutoUpdateMode = "off" | "automatic" | "per_project";
+
+/** A project's automatic Odoo updates: its choice, the server's mode (which decides unless per_project) and what
+ *  applies in each stage */
+export interface ProjectOdooUpdates {
+  choice: OdooAutoUpdateChoice;
+  server_mode: OdooAutoUpdateMode;
+  production_follows_server: boolean;
+  applies: Record<Stage, boolean>;
+}
+
+/** An instance's automatic Odoo updates. reason: server_off, server_automatic, project_on, project_off,
+ *  server_default, undone_before. next_window: when the next automatic update runs, while a newer Odoo waits */
+export interface InstanceOdooUpdates {
+  automatic: boolean;
+  reason: string;
+  next_window: string | null;
+  failure: { message: string; failed_at: string | null; rolled_back: boolean; job: string | null } | null;
 }
 
 /** What a new commit does: the same database updated, a new build from scratch, or only a line in the history */
@@ -714,6 +740,8 @@ export interface Project {
   production_branches: string[];
   options: ProjectOptions;
   own_options: Partial<ProjectOptions>;
+  /** automatic Odoo updates (missing from older panels) */
+  odoo_updates?: ProjectOdooUpdates;
   /** where its new instances go when nobody chooses ("main", or another server's id) */
   default_server?: string;
   /** panel_roles: everyone's role applies; restricted: only the teams and people granted see it */
@@ -821,6 +849,8 @@ export interface ProjectClients {
     email: string | null;
     backups: boolean;
     shell: boolean;
+    /** may choose the project's automatic Odoo updates (missing from older panels) */
+    updates?: boolean;
     added_by: string | null;
     added_at: string | null;
   })[];
@@ -883,7 +913,10 @@ export interface ClientProject extends ClientProjectSummary {
   passes: AccessPass[];
   requests: AccessRequest[];
   notices: AccessPass[];
-  given: { backups: boolean; shell: boolean };
+  /** updates: the client may choose the project's automatic Odoo updates (missing from older panels) */
+  given: { backups: boolean; shell: boolean; updates?: boolean };
+  /** the project's automatic Odoo updates (missing from older panels) */
+  odoo_updates?: ProjectOdooUpdates;
   /** the client's lock of the whole project, or null */
   locked: ClientAccess["locked"];
   confirmations: ClientConfirmation[];

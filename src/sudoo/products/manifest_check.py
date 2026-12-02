@@ -156,8 +156,12 @@ def image_size(data: bytes) -> tuple[str, int, int] | None:
 
 
 SVG_UNSAFE = re.compile(
-    rb"<\s*script|\son[a-z]+\s*=|javascript:|<\s*foreignobject|href\s*=\s*[\"']?\s*(?!#)[a-z]+:", re.I
+    rb"<\s*script|\son[a-z]+\s*=|javascript:|<\s*foreignobject|href\s*=\s*[\"']?\s*(?!#)[a-z]+:"
+    rb"|&#|@import|url\(\s*[\"']?\s*(?!#)[a-z]+:",
+    re.I,
 )
+"""What an SVG must not hold: a script, an event handler, a foreignObject, a link or a url() to another place, a
+numeric character reference (it can spell "javascript:" or hide a scheme from the checks above) or an @import."""
 
 
 def _image(root: Path, path: str, what: str, kinds: Iterable[str], checks: list[Check],

@@ -6,7 +6,7 @@ digest and keeps a record of what it applied (storage collection "instance_integ
 containers, the compose file and odoo.conf as written, the SHA-256 of every file it wrote, and the image of each
 container. The values that shape the containers come from that record from then on, never from the .env file, so
 a hand-edited .env cannot change an image, a port or a password; the panel changes them on purpose only (creation,
-"Update Odoo and PostgreSQL images").
+"Update Odoo").
 
 Every INTEGRITY_CHECK_INTERVAL seconds (from the monitor) the panel compares, for each instance that is not busy:
 
@@ -334,7 +334,7 @@ def local_pinned(reference: str) -> str | None:
 
 def newer_odoo_image(name: str) -> bool:
     """Whether this server has a newer copy of the Odoo image the instance is pinned to (the same name and tag at
-    another digest): "Update Odoo and PostgreSQL images" moves it to that copy without downloading anything."""
+    another digest): "Update Odoo" (instances/odoo_updates.py) moves it to that copy without downloading anything."""
     current = ((record(name) or {}).get("inputs") or {}).get("ODOO_IMAGE_REF") or ""
     if "@" not in current:
         return False
@@ -376,7 +376,7 @@ def pin_images(job: Job, name: str, pull: bool) -> dict[str, str]:
             pull_image(job, configured)
             image = _image(configured)
         if image is None:
-            raise JobError(f"The image {configured} is not available.")
+            raise JobError(f"{configured} is not available on this server and could not be downloaded.")
         values[key] = pinned(configured, image)
         job.write(f"{service} image: {values[key]}\n")
     store.update_env(name, **values)
@@ -521,12 +521,26 @@ def retarget(job: Job, name: str, odoo_image: str, enterprise_folder: str) -> No
     apply(job, name)
 
 
+def put_back_images(job: Job, name: str, refs: dict[str, str]) -> None:
+    """Pin the instance to the Odoo and PostgreSQL references it had before (a failed Odoo update,
+    instances/odoo_updates.py): the record's inputs change, then the instance's files are written again (apply)."""
+    refs = {key: value for key, value in refs.items() if key in ("ODOO_IMAGE_REF", "DB_IMAGE_REF") and value}
+    if not refs:
+        raise JobError("The Odoo the instance ran before is not known.")
+    with _LOCK:
+        found = record(name)
+        if found is not None:
+            storage().put(COLLECTION, name, {**found, "inputs": {**found.get("inputs", {}), **refs}})
+        store.update_env(name, **refs)
+    apply(job, name)
+
+
 def pinned_reference(job: Job, reference: str) -> str:
     """`reference` (an image name and tag) pinned by digest: the copy on this server, downloaded when missing."""
     ensure_image(job, reference)
     image = _image(reference)
     if image is None:
-        raise JobError(f"The image {reference} is not available.")
+        raise JobError(f"{reference} is not available on this server and could not be downloaded.")
     return pinned(reference, image)
 
 
@@ -731,12 +745,12 @@ def findings(name: str, containers: dict[str, dict[str, Any]] | None = None) -> 
     for container, service in expected.items():
         c = containers.get(container)
         if c is None:
-            found.append(Finding(service, f"the {service} container was removed"))
+            found.append(Finding(service, f"{'Odoo' if service == 'odoo' else 'the database server'} was removed"))
             continue
         found += [Finding(service, f"{service}: {text}") for text in compare(name, service, spec, kept, c)]
     connector = _connector_name(name)
     for container in _strangers(name, containers, connector):
-        found.append(Finding("stranger", f"a container that is not the panel's carries this instance's label: "
+        found.append(Finding("stranger", f"something the panel did not start claims to belong to this instance: "
                                          f"{container}"))  # fmt: skip
     if connector and connector in containers:
         found += [
@@ -835,13 +849,13 @@ def _notify(name: str, items: list[str]) -> None:
     if settings.drift_action == "restore":
         then = (
             "The panel puts its own configuration back as soon as nothing else runs on the instance, backing the "
-            "database up first when its container is affected. Find out who made the change: only root and members "
-            "of the docker group on the server can."
+            "database up first when the database server is affected. Find out who made the change: only the "
+            "server's administrators (root) can."
         )
     else:
         then = (
             "The panel only reports this (DRIFT_ACTION=warn). Undo the change, or restart the instance from the "
-            "panel to recreate its containers from the panel's configuration."
+            "panel to start it again from the panel's configuration."
         )
     alerts.send(
         alerts.Alert(

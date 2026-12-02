@@ -87,7 +87,7 @@ PERMISSIONS: dict[str, str] = {
     "that was stopped at the end of its lifetime (which starts it again)",
     "instances.credentials": "See Odoo passwords and ports",
     "instances.connect": "Open an instance's Odoo signed in as one of its users (Connect), and its login link",
-    "instances.resources": "Set an instance's resources: Odoo workers, time and memory limits, container limits",
+    "instances.resources": "Set an instance's resources: Odoo workers, time and memory limits, Odoo and database limits",
     "projects.resources": "Set a project's and its branches' resources (workers, timeouts, memory) within the "
     "administrator's maxima, and apply them",
     "caught_mail.view": "Read the e-mails caught from staging and development instances (the Mail tab)",
@@ -104,8 +104,8 @@ PERMISSIONS: dict[str, str] = {
     "plugins.view": "See installed plugins, the marketplace and purchases",
     "settings.manage": "Change the panel's settings, install and buy plugins, and restart it",
     "mail.manage": "Change the texts of the e-mails the panel sends",
-    "instances.shell": "Open a terminal in instances' Odoo containers (odoo shell too)",
-    "instances.database_shell": "Open psql in instances' database containers",
+    "instances.shell": "Open a terminal in instances' Odoo (odoo shell too)",
+    "instances.database_shell": "Open psql in instances' databases",
     "instances.profile": "Record what an instance's Odoo workers spend their time on (code profiler), and read, "
     "download and delete its recordings",
     "shells.supervise": "See open and past shells, end them and play their recordings",
@@ -114,7 +114,7 @@ PERMISSIONS: dict[str, str] = {
     "support_access.manage": "Grant Sudoo.sh support temporary access to the panel, see it and withdraw it",
     "clients.manage": "Invite clients to projects and take them out (the client portal); only clients open and "
     "close access to their projects",
-    "maintenance.manage": "Choose when maintenance Sudoo.sh planned on the panel runs (an update, new images, a restart)",
+    "maintenance.manage": "Choose when maintenance Sudoo.sh planned on the panel runs (an update, a newer Odoo, a restart)",
     "updates.manage": "See the panel's updates, check for a new release, and update the panel now, at a chosen time or in "
     "the maintenance window; confirm a major update",
     "orders.manage": "Set the approval layers of orders and who is in each, enter orders, send a returned order "

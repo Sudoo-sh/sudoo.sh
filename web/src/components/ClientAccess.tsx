@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n";
 import words from "@/i18n/clients";
+import odooUpdateWords from "@/i18n/odoo-updates";
 import { dateTime } from "@/lib/format";
 import { useCan, useMe } from "./Session";
 
@@ -259,11 +260,19 @@ function InviteDialog({ projectId, onClose }: { projectId: string; onClose: () =
   const [firstName, setFirstName] = useState("");
   const [backups, setBackups] = useState(true);
   const [shell, setShell] = useState(false);
+  const [updates, setUpdates] = useState(false);
+  const u = useT(odooUpdateWords).client;
   const [busy, setBusy] = useState(false);
   const add = async () => {
     setBusy(true);
     try {
-      const answer = await clientCalls.addClient(projectId, { email, first_name: firstName, backups, shell });
+      const answer = await clientCalls.addClient(projectId, {
+        email,
+        first_name: firstName,
+        backups,
+        shell,
+        updates,
+      });
       toast("success", answer.invited ? t.invited : t.added);
       void client.invalidateQueries({ queryKey: clientKeys.staff(projectId) });
       void client.invalidateQueries({ queryKey: keys.project(projectId) });
@@ -302,6 +311,8 @@ function InviteDialog({ projectId, onClose }: { projectId: string; onClose: () =
         </Field>
         <Switch checked={backups} onChange={setBackups} label={t.backups} />
         <Switch checked={shell} onChange={setShell} label={t.shell} />
+        <Switch checked={updates} onChange={setUpdates} label={u.right} />
+        <p className="xsmall faint">{u.rightHint}</p>
         <p className="xsmall faint">{t.planNote}</p>
       </div>
     </Modal>
@@ -318,6 +329,8 @@ export function ClientsTab({ project }: { project: ProjectDetail }) {
   const { data, isPending, error } = useProjectClients(project.id);
   const [inviting, setInviting] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
+  const updateWords = useT(odooUpdateWords).client;
+  const updateSaved = useT(odooUpdateWords).project;
   if (error)
     return (
       <div className="stack tab-panel">
@@ -340,6 +353,15 @@ export function ClientsTab({ project }: { project: ProjectDetail }) {
       toast("error", t.notRemoved, errorText(err));
     } finally {
       setRemoving(null);
+    }
+  };
+  const giveUpdates = async (name: string, on: boolean) => {
+    try {
+      await clientCalls.changeClient(project.id, name, { updates: on });
+      toast("success", updateSaved.saved);
+      void client.invalidateQueries({ queryKey: clientKeys.staff(project.id) });
+    } catch (err) {
+      toast("error", updateSaved.notSaved, errorText(err));
     }
   };
   const closedBranches = Object.entries(found.branches).filter(([, v]) => v && v.state !== "open");
@@ -379,6 +401,14 @@ export function ClientsTab({ project }: { project: ProjectDetail }) {
                   {c.backups && <Tag>{t.backups}</Tag>}
                   {c.shell && <Tag>{t.shell}</Tag>}
                   <span className="spacer" />
+                  {c.updates !== undefined && (
+                    <Switch
+                      checked={Boolean(c.updates)}
+                      disabled={!(meta.may_manage && can("clients.manage"))}
+                      label={updateWords.right}
+                      onChange={(on) => void giveUpdates(c.name, on)}
+                    />
+                  )}
                   {can("clients.manage") && (
                     <Button
                       size="sm"

@@ -114,9 +114,6 @@ def start(instance: str, user: str, file_name: str, size: int) -> dict[str, Any]
     if size > max_bytes():
         raise ImportProblem(f"The file is larger than the {settings.import_max_gb:g} GB this panel accepts.")
     remove_stale()
-    free = shutil.disk_usage(folder()).free
-    if free < size + FREE_SPACE_MARGIN:
-        raise ImportProblem("There is not enough free disk space on the server for this file.")
     meta: dict[str, Any] = {
         "id": secrets.token_urlsafe(18),
         "instance": instance,
@@ -129,9 +126,26 @@ def start(instance: str, user: str, file_name: str, size: int) -> dict[str, Any]
         "touched": time.time(),
     }
     with _LOCK:
+        # the space other uploads still have to fill counts as taken: a file is empty when its upload starts, so
+        # several started at once would each find the disk free
+        free = shutil.disk_usage(folder()).free - _still_to_arrive()
+        if free < size + FREE_SPACE_MARGIN:
+            raise ImportProblem("There is not enough free disk space on the server for this file.")
         data_path(meta["id"]).touch(mode=0o600)
         _write_meta(meta)
     return meta
+
+
+def _still_to_arrive() -> int:
+    """Bytes the uploads under way have announced and not yet sent."""
+    total = 0
+    for path in folder().glob("*.json"):
+        try:
+            other = json.loads(path.read_text())
+            total += max(0, int(other["size"]) - int(other["received"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return total
 
 
 def get(upload_id: str, instance: str, user: str) -> dict[str, Any] | None:
@@ -386,8 +400,19 @@ def _load(job: Job, name: str, db: str, meta: dict[str, Any]) -> None:
         container = store.container(name, "db")
         with open(path, "rb") as dump, tempfile.TemporaryFile() as errors:
             code = subprocess.run(
-                ["docker", "exec", "-i", container, "pg_restore", "--no-owner", "--no-privileges", "-U", "odoo",
-                 "-d", db],  # fmt: skip
+                [
+                    "docker",
+                    "exec",
+                    "-i",
+                    container,
+                    "pg_restore",
+                    "--no-owner",
+                    "--no-privileges",
+                    "-U",
+                    "odoo",
+                    "-d",
+                    db,
+                ],  # fmt: skip
                 stdin=dump,
                 stdout=subprocess.DEVNULL,
                 stderr=errors,
@@ -402,4 +427,4 @@ def _load(job: Job, name: str, db: str, meta: dict[str, Any]) -> None:
             backups.load_sql(name, db, dump)  # type: ignore[arg-type]
     backups.check_database(job, name, db)
     backups.replace_filestore(job, name, db, None)
-    job.note("The dump has no filestore: attachments and images stored as files are not part of it.", "warning")
+    job.note("The dump has no filestore: attachments and pictures stored as files are not part of it.", "warning")

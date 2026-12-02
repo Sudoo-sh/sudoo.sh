@@ -25,7 +25,7 @@
     "secret": false,
     "type": "string",
     "minimum": null,
-    "description": "Docker image of Odoo; the tag is the Odoo version."
+    "description": "Where Odoo is downloaded from: the package name in the public registry (odoo: Odoo's official one), followed by the Odoo version as its tag."
   },
   {
     "key": "odoo_versions",
@@ -39,7 +39,7 @@
     "secret": false,
     "type": "string",
     "minimum": null,
-    "description": "Versions offered: \"auto\" (every published version of the official image from odoo_min_version) or a comma-separated list such as 17.0,18.0,saas-18.2."
+    "description": "Versions offered: \"auto\" (every version Odoo publishes in its official package, from odoo_min_version) or a comma-separated list such as 17.0,18.0,saas-18.2."
   },
   {
     "key": "odoo_min_version",
@@ -67,7 +67,7 @@
     "secret": false,
     "type": "boolean",
     "minimum": null,
-    "description": "Download the Odoo image of every offered version, and the PostgreSQL image, in the background, so the first instance of a version does not wait for the download (each Odoo image takes 1-3 GB of disk)."
+    "description": "Download Odoo for every offered version, and PostgreSQL, in the background, so the first instance of a version does not wait for the download (each Odoo version takes 1-3 GB of disk)."
   },
   {
     "key": "odoo_image_check_hours",
@@ -81,7 +81,35 @@
     "secret": false,
     "type": "integer",
     "minimum": 1,
-    "description": "How often, in hours, the panel checks Docker Hub in the background for a newer Odoo image of every version in use (and of the default version for new instances). New instances use the newest image on this server at once; existing instances keep theirs until Update Odoo and PostgreSQL images."
+    "description": "How often, in hours, the panel checks where Odoo is downloaded from, in the background, for a newer Odoo of every version in use (and of the default version for new instances). New instances use the newest Odoo on this server at once; existing instances keep theirs until Update Odoo."
+  },
+  {
+    "key": "odoo_auto_update",
+    "env": "ODOO_AUTO_UPDATE",
+    "value": "per_project",
+    "env_value": "per_project",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "Automatic Odoo updates, when a newer Odoo of an instance's version is on this server: off (each instance is updated by hand with Update Odoo), automatic (every instance is updated in the next default maintenance window), or per_project (each project chooses; a project that follows the server updates its development and staging instances, and its production instances only with ODOO_AUTO_UPDATE_PRODUCTION). Updates run only inside the default maintenance window, one instance at a time, never while a job or a project move runs, with a backup first and the previous Odoo put back when Odoo does not answer afterwards."
+  },
+  {
+    "key": "odoo_auto_update_production",
+    "env": "ODOO_AUTO_UPDATE_PRODUCTION",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "With ODOO_AUTO_UPDATE=per_project: projects that follow the server also have their production instances updated automatically in the maintenance window. Off: production waits until someone clicks Update Odoo (or the project turns automatic updates on)."
   },
   {
     "key": "postgres_image",
@@ -95,7 +123,7 @@
     "secret": false,
     "type": "string",
     "minimum": null,
-    "description": "Docker image of each instance's database."
+    "description": "The PostgreSQL package each instance's database runs, as the public registry names it, with its version (postgres:16)."
   },
   {
     "key": "odoo_admin_password",
@@ -893,7 +921,7 @@
     "secret": false,
     "type": "string",
     "minimum": null,
-    "description": "The most a project owner may set for the Odoo container's memory (Docker units), per project or per branch (projects.resources). Administrators' stage defaults and an instance's own limits are not bound by it. 0: no maximum."
+    "description": "The most a project owner may set for Odoo's memory (as 512m or 4g), per project or per branch (projects.resources). Administrators' stage defaults and an instance's own limits are not bound by it. 0: no maximum."
   },
   {
     "key": "resources_max_odoo_cpu_limit",
@@ -907,7 +935,7 @@
     "secret": false,
     "type": "number",
     "minimum": 0,
-    "description": "The most a project owner may set for the Odoo container's cores, per project or per branch (projects.resources). Administrators' stage defaults and an instance's own limits are not bound by it. 0: no maximum."
+    "description": "The most a project owner may set for Odoo's cores, per project or per branch (projects.resources). Administrators' stage defaults and an instance's own limits are not bound by it. 0: no maximum."
   },
   {
     "key": "resources_max_db_memory_limit",
@@ -921,7 +949,7 @@
     "secret": false,
     "type": "string",
     "minimum": null,
-    "description": "The most a project owner may set for the database container's memory (Docker units), per project or per branch (projects.resources). Administrators' stage defaults and an instance's own limits are not bound by it. 0: no maximum."
+    "description": "The most a project owner may set for the database's memory (as 512m or 4g), per project or per branch (projects.resources). Administrators' stage defaults and an instance's own limits are not bound by it. 0: no maximum."
   },
   {
     "key": "resources_max_db_cpu_limit",
@@ -935,7 +963,7 @@
     "secret": false,
     "type": "number",
     "minimum": 0,
-    "description": "The most a project owner may set for the database container's cores, per project or per branch (projects.resources). Administrators' stage defaults and an instance's own limits are not bound by it. 0: no maximum."
+    "description": "The most a project owner may set for the database's cores, per project or per branch (projects.resources). Administrators' stage defaults and an instance's own limits are not bound by it. 0: no maximum."
   },
   {
     "key": "resources_max_db_max_connections",
@@ -963,7 +991,7 @@
     "secret": false,
     "type": "boolean",
     "minimum": null,
-    "description": "With Odoo workers, give the Odoo container a memory and processor limit computed from them when none is set: resources_base_memory_mb + (workers + cron workers) x memory per worker before recycling, and max(1, workers) cores. A limit set anywhere wins."
+    "description": "With Odoo workers set (a stage default, a project, a branch or an instance), give Odoo a memory and processor limit computed from them when none is set: resources_base_memory_mb + (workers + cron workers) x memory per worker before recycling, and max(1, workers) cores. A limit set anywhere wins."
   },
   {
     "key": "resources_base_memory_mb",
@@ -977,7 +1005,7 @@
     "secret": false,
     "type": "integer",
     "minimum": 0,
-    "description": "The Odoo container's memory beside its workers, in MB, in the computed limit."
+    "description": "Odoo's memory beside its workers, in MB, in the computed limit."
   },
   {
     "key": "resources_reservation_check",
@@ -1089,7 +1117,7 @@
     "secret": false,
     "type": "integer",
     "minimum": 64,
-    "description": "Processes and threads one instance container may run at the same time."
+    "description": "Processes and threads each part of an instance (Odoo, its database) may run at the same time."
   },
   {
     "key": "container_log_max_size",
@@ -1103,7 +1131,7 @@
     "secret": false,
     "type": "string",
     "minimum": null,
-    "description": "Size of a container log file before it is rotated (10m)."
+    "description": "Size of an instance's log file (Odoo or its database) before it is rotated (10m)."
   },
   {
     "key": "container_log_max_files",
@@ -1117,7 +1145,7 @@
     "secret": false,
     "type": "integer",
     "minimum": 1,
-    "description": "Rotated log files kept per container."
+    "description": "Rotated log files kept for Odoo and for the database of each instance."
   },
   {
     "key": "drift_action",
@@ -1131,7 +1159,7 @@
     "secret": false,
     "type": "string",
     "minimum": null,
-    "description": "What happens when an instance's containers or files were changed outside the panel: \"warn\" (report it) or \"restore\" (report it, then recreate Odoo and its database from the panel's own configuration). Connectors are only ever reported."
+    "description": "What happens when an instance's Odoo, database server or files were changed outside the panel: \"warn\" (report it) or \"restore\" (report it, then recreate Odoo and its database from the panel's own configuration). Connectors are only ever reported."
   },
   {
     "key": "enterprise_source",
@@ -1229,7 +1257,7 @@
     "secret": false,
     "type": "string",
     "minimum": null,
-    "description": "cloudflare-quick: connector image."
+    "description": "tunnel: where the connector is downloaded from."
   },
   {
     "key": "connector_prefix",
@@ -1243,7 +1271,7 @@
     "secret": false,
     "type": "string",
     "minimum": null,
-    "description": "cloudflare-quick: container name prefix."
+    "description": "tunnel: prefix of each connector's name on the server."
   },
   {
     "key": "connector_status_port_start",
@@ -2195,7 +2223,7 @@
     "secret": false,
     "type": "integer",
     "minimum": 0,
-    "description": "Memory kept free for the operating system and Docker, in MB (the larger of this and capacity_reserve_percent is used)."
+    "description": "Memory kept free for the operating system and the server's own services, in MB (the larger of this and capacity_reserve_percent is used)."
   },
   {
     "key": "capacity_reserve_percent",
@@ -2209,7 +2237,7 @@
     "secret": false,
     "type": "number",
     "minimum": 0,
-    "description": "Memory kept free for the operating system and Docker, in % of the server's."
+    "description": "Memory kept free for the operating system and the server's own services, in % of the server's."
   },
   {
     "key": "capacity_instance_memory_mb",
@@ -2306,7 +2334,7 @@
     "secret": false,
     "type": "string",
     "minimum": null,
-    "description": "Where the gateways run: \"service\" (their own container, sudoo-gateway: instances keep answering while the panel restarts; the panel serves them itself while that container is not running) or \"embedded\" (inside the panel process, as before 3.0)."
+    "description": "Where the gateways run: \"service\" (a service of their own, sudoo-gateway: instances keep answering while the panel restarts; the panel serves them itself while that service is not running) or \"embedded\" (inside the panel process, as before 3.0)."
   },
   {
     "key": "gateway_takeover_seconds",
@@ -3107,6 +3135,20 @@
     "description": "A push to a staging branch: \"rebuild\" (a new neutralised copy of production, then the new code) or \"keep_data\" (only the new code, like a development instance). Each project can change it."
   },
   {
+    "key": "project_odoo_auto_update",
+    "env": "PROJECT_ODOO_AUTO_UPDATE",
+    "value": "server",
+    "env_value": "server",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "What new projects choose for automatic Odoo updates when ODOO_AUTO_UPDATE is per_project: server (follow the server: development and staging yes, production as ODOO_AUTO_UPDATE_PRODUCTION says), on, or off. Each project can change it."
+  },
+  {
     "key": "project_branch_deleted",
     "env": "PROJECT_BRANCH_DELETED",
     "value": "archive",
@@ -3370,7 +3412,7 @@
     "secret": false,
     "type": "integer",
     "minimum": 0,
-    "description": "Pull-request previews one project may have at the same time (each project can change it); 0: no limit (the server's and the plan's limits still apply)."
+    "description": "Pull request previews one project may have at the same time (each project can change it); 0: no limit (the server's and the plan's limits still apply)."
   },
   {
     "key": "project_pr_previews_forks",
@@ -3580,7 +3622,7 @@
     "secret": false,
     "type": "string",
     "minimum": null,
-    "description": "GitHub repository of OpenUpgrade (OCA, AGPL-3.0). Its sources are downloaded at the pinned commit by the temporary container that runs the upgrade, never bundled with the panel."
+    "description": "GitHub repository of OpenUpgrade (OCA, AGPL-3.0). Its sources are downloaded at the pinned commit by the temporary process that runs the upgrade, never bundled with the panel."
   },
   {
     "key": "openupgrade_refs",
@@ -4980,7 +5022,7 @@
     "secret": false,
     "type": "boolean",
     "minimum": null,
-    "description": "People whose role allows it can open a terminal in an instance's containers from the panel (the Shell tab); off: nobody can, and open shells close."
+    "description": "People whose role allows it can open a terminal in an instance's Odoo or database from the panel (the Shell tab); off: nobody can, and open shells close."
   },
   {
     "key": "shell_roles",
@@ -4994,7 +5036,7 @@
     "secret": false,
     "type": "string",
     "minimum": null,
-    "description": "Who may open a shell in an instance's Odoo container: \"admins\" (super admins and administrators), \"maintainers\" (and maintainers) or \"developers\" (and developers). Viewers never can; psql in the database container stays with super admins and administrators."
+    "description": "Who may open a shell in an instance's Odoo: \"admins\" (super admins and administrators), \"maintainers\" (and maintainers) or \"developers\" (and developers). Viewers never can; psql in the database stays with super admins and administrators."
   },
   {
     "key": "shell_production",
@@ -5022,7 +5064,7 @@
     "secret": false,
     "type": "boolean",
     "minimum": null,
-    "description": "Super admins may open the Odoo container's shell as root (the container's capabilities stay dropped); off: every shell runs as the container's own user."
+    "description": "Super admins may open Odoo's shell as root (its extra system rights stay removed); off: every shell runs as Odoo's own user."
   },
   {
     "key": "shell_idle_minutes",
@@ -5246,7 +5288,7 @@
     "secret": false,
     "type": "string",
     "minimum": null,
-    "description": "Container image with py-spy that records profiles (its entry point is not used: the panel runs `sh` and `py-spy` in it). Empty: the panel builds sudoo-profiler from python:3.12-slim and a pinned, hash-checked py-spy release the first time it is needed."
+    "description": "Package with py-spy that records profiles, as the public registry names it (its entry point is not used: the panel runs `sh` and `py-spy` in it). Empty: the panel builds sudoo-profiler from python:3.12-slim and a pinned, hash-checked py-spy release the first time it is needed."
   },
   {
     "key": "audit_export_max_rows",
@@ -5330,7 +5372,7 @@
     "secret": false,
     "type": "number",
     "minimum": 0,
-    "description": "Hours a command of a job (docker, git, a backup) may run when it has no time limit of its own; then it is stopped and the job fails, so a stuck job never holds its instance for good. 0: no limit."
+    "description": "Hours a command of a job (starting Odoo, git, a backup) may run when it has no time limit of its own; then it is stopped and the job fails, so a stuck job never holds its instance for good. 0: no limit."
   },
   {
     "key": "client_confirmations",
@@ -5512,7 +5554,7 @@
     "secret": false,
     "type": "boolean",
     "minimum": null,
-    "description": "Back up production and staging instances before maintenance updates their images."
+    "description": "Back up production and staging instances before maintenance updates their Odoo and PostgreSQL."
   },
   {
     "key": "maintenance_update_wait_hours",

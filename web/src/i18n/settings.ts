@@ -80,15 +80,15 @@ const en = {
     },
     resourceRules: {
       title: "Computed limits and the reservation check",
-      text: "How container limits follow the workers, and whether a change the server cannot hold is refused",
+      text: "How the limits of Odoo and its database follow the workers, and whether a change the server cannot hold is refused",
     },
     storageQuotas: {
       title: "Storage",
       text: "Database and files of each instance, measured every hour, against a soft quota per stage. Alerts only: nothing is refused or stopped",
     },
     containers: {
-      title: "Instance containers",
-      text: "Process limit and logs of each instance's containers, applied when an instance next starts, and what happens when someone changes them by hand. Processor and memory: the Resources tab",
+      title: "Instance processes and logs",
+      text: "Process limit and logs of each instance's Odoo and database, applied when an instance next starts, and what happens when someone changes them by hand. Processor and memory: the Resources tab",
     },
     gateway: {
       title: "Gateway",
@@ -99,7 +99,7 @@ const en = {
       text: "Let production instances limit who may open them, by country and by address; the rules themselves are in each instance's Settings tab",
     },
     versions: {
-      title: "Odoo versions and images",
+      title: "Odoo versions and downloads",
       text: "Which versions are offered and where Odoo and PostgreSQL come from",
     },
     enterprise: { title: "Enterprise add-ons", text: "Where the Enterprise add-ons of each version are" },
@@ -176,7 +176,7 @@ const en = {
     salesSuggestions: { title: "Suggestions board", text: "Ideas, votes and comments of the company's own people" },
     webShell: {
       title: "Web shell",
-      text: "Who may open a terminal in an instance's containers from the panel, where, for how long, and how many at once. Viewers never can",
+      text: "Who may open a terminal in an instance's Odoo or database from the panel, where, for how long, and how many at once. Viewers never can",
     },
     shellRecordings: {
       title: "Shell recordings",
@@ -285,7 +285,7 @@ const en = {
     },
     monitoring: {
       title: "Monitoring",
-      text: "How often figures are measured, and the image of the Cloudflare connector",
+      text: "How often figures are measured, and where the Cloudflare connector is downloaded from",
     },
     stayingUp: {
       title: "When something fails",
@@ -366,7 +366,7 @@ const en = {
     maintenance_reminder_hours: "Reminders before the start (hours)",
     maintenance_remind_clients: "E-mail the clients of affected projects",
     maintenance_client_choice: "Clients may choose the time",
-    maintenance_backup_first: "Back up before new images",
+    maintenance_backup_first: "Back up before updating Odoo",
     maintenance_update_wait_hours: "A panel update waits for the new version (hours)",
     update_release_source: "Look for new panel releases",
     update_release_repo: "Releases of the repository",
@@ -398,7 +398,7 @@ const en = {
     profiler_max_minutes: "Longest recording, minutes",
     profiler_keep: "Recordings kept per instance",
     profiler_rate: "Samples per second",
-    profiler_image: "Profiler image",
+    profiler_image: "Profiler package",
     audit_export_max_rows: "Most entries in an audit export",
     shell_roles: "Who may open a shell",
     shell_production: "Shells in production instances",
@@ -453,12 +453,12 @@ const en = {
     resources_max_odoo_limit_time_cpu: "Processor time per request, at most, seconds",
     resources_max_odoo_limit_time_real: "HTTP timeout, at most, seconds",
     resources_max_odoo_limit_time_real_cron: "Scheduled actions timeout, at most, seconds",
-    resources_max_odoo_memory_limit: "Odoo container memory, at most",
-    resources_max_odoo_cpu_limit: "Odoo container cores, at most",
+    resources_max_odoo_memory_limit: "Odoo memory, at most",
+    resources_max_odoo_cpu_limit: "Odoo cores, at most",
     resources_max_db_memory_limit: "Database memory, at most",
     resources_max_db_cpu_limit: "Database cores, at most",
     resources_max_db_max_connections: "Database connections, at most",
-    resources_computed_limits: "Compute container limits from the workers",
+    resources_computed_limits: "Compute Odoo's limits from the workers",
     resources_base_memory_mb: "Odoo memory beside its workers, MB",
     resources_reservation_check: "Refuse changes the server cannot hold",
     capacity_overcommit: "Share of staging and development memory counted",
@@ -513,6 +513,7 @@ const en = {
     project_max_auto_development: "Development instances created this way, per project",
     project_development_demo_data: "Development instances start with demo data",
     project_staging_on_push: "A push to a staging branch",
+    project_odoo_auto_update: "New projects: keep Odoo up to date automatically",
     project_branch_deleted: "A branch deleted on GitHub",
     project_upgrade_test_on_push: "A push to the upgrade branch runs the upgrade test again",
     project_development_on_new_commit: "A new commit on a development branch",
@@ -526,8 +527,8 @@ const en = {
     project_email_pusher: "E-mail the pusher when a deployment fails",
     project_promotion_backup_hours: "Freshest production backup before promotion, hours",
     project_promotion_blocks: "Red checklist items stop a promotion",
-    project_pr_previews: "Pull-request previews",
-    project_pr_preview_limit: "Pull-request previews per project",
+    project_pr_previews: "Pull request previews",
+    project_pr_preview_limit: "Pull request previews per project",
     project_pr_previews_forks: "Previews for pull requests from forks",
     project_guard_checks: "Repository guard: CI checks on by default",
     project_guard_strictness: "Repository guard: strictness of the checks",
@@ -550,11 +551,13 @@ const en = {
     odoo_admin_password: "Odoo admin password",
     odoo_versions: "Versions offered",
     odoo_min_version: "Oldest version offered",
-    prepull_images: "Download images ahead of time",
-    odoo_image_check_hours: "Check for newer Odoo images every, hours",
-    odoo_image: "Odoo image",
-    postgres_image: "PostgreSQL image",
-    container_pids_limit: "Processes per container",
+    prepull_images: "Download Odoo ahead of time",
+    odoo_image_check_hours: "Check for a newer Odoo every, hours",
+    odoo_auto_update: "Automatic Odoo updates",
+    odoo_auto_update_production: "Production follows the server too",
+    odoo_image: "Where Odoo is downloaded from",
+    postgres_image: "Where PostgreSQL is downloaded from",
+    container_pids_limit: "Processes of Odoo or its database, at most",
     container_log_max_size: "Log file size before rotation",
     container_log_max_files: "Rotated log files kept",
     drift_action: "When changed outside the panel",
@@ -577,7 +580,7 @@ const en = {
     background_restart_max_seconds: "Longest pause before restarting background work, seconds",
     background_queue_max: "Alerts and notifications waiting, at most",
     job_command_max_hours: "Longest command of a job, hours",
-    cloudflared_image: "Cloudflare connector image",
+    cloudflared_image: "Where the Cloudflare connector is downloaded from",
     admin_contact_name: "Contact name",
     admin_contact_email: "Contact e-mail",
     admin_contact_phone: "Contact phone",
@@ -724,6 +727,12 @@ const en = {
       closed: "Let nobody in by country (fail closed)",
     },
     project_staging_on_push: { rebuild: "Rebuild it from production", keep_data: "Keep its data, take the new code" },
+    project_odoo_auto_update: { server: "Use the server's setting", on: "On", off: "Off" },
+    odoo_auto_update: {
+      off: "Off: update by hand",
+      automatic: "Automatic: every instance",
+      per_project: "Each project chooses",
+    },
     project_branch_deleted: {
       keep: "Keep the instance",
       archive: "Back up and switch it off",
@@ -787,21 +796,28 @@ const en = {
     link_deadline_days:
       "Days after the panel's first run to link it to a Sudoo.sh account (Settings, Marketplace). Until then super admins and administrators see a banner; after that, while it is not linked, no new instances, no stage changes into production and no updates or deploys. Instances keep serving and backups keep running. The first run is recorded once and never changes.",
     odoo_root: "Folder that holds instances, backups and panel data.",
-    odoo_image: "Docker image of Odoo; the tag is the Odoo version.",
+    odoo_image:
+      "Where Odoo is downloaded from: the package name in the public registry (odoo: Odoo's official one), followed by the Odoo version as its tag.",
     odoo_versions:
-      'Versions offered: "auto" (every published version of the official image from odoo_min_version) or a comma-separated list such as 17.0,18.0,saas-18.2.',
+      'Versions offered: "auto" (every version Odoo publishes in its official package, from odoo_min_version) or a comma-separated list such as 17.0,18.0,saas-18.2.',
     odoo_min_version: 'Oldest version offered when odoo_versions is "auto".',
     prepull_images:
-      "Download the Odoo image of every offered version, and the PostgreSQL image, in the background, so the first instance of a version does not wait for the download (each Odoo image takes 1-3 GB of disk).",
+      "Download Odoo for every offered version, and PostgreSQL, in the background, so the first instance of a version does not wait for the download (each Odoo version takes 1-3 GB of disk).",
     odoo_image_check_hours:
-      "How often, in hours, the panel checks Docker Hub in the background for a newer Odoo image of every version in use (and of the default version for new instances). New instances use the newest image on this server at once; existing instances keep theirs until Update Odoo and PostgreSQL images.",
-    postgres_image: "Docker image of each instance's database.",
+      "How often, in hours, the panel checks where Odoo is downloaded from, in the background, for a newer Odoo of every version in use (and of the default version for new instances). New instances use the newest Odoo on this server at once; existing instances keep theirs until Update Odoo.",
+    odoo_auto_update:
+      "Automatic Odoo updates, when a newer Odoo of an instance's version is on this server: off (each instance is updated by hand with Update Odoo), automatic (every instance is updated in the next default maintenance window), or per_project (each project chooses; a project that follows the server updates its development and staging instances, and its production instances only with ODOO_AUTO_UPDATE_PRODUCTION). Updates run only inside the default maintenance window, one instance at a time, never while a job or a project move runs, with a backup first and the previous Odoo put back when Odoo does not answer afterwards.",
+    odoo_auto_update_production:
+      "With ODOO_AUTO_UPDATE=per_project: projects that follow the server also have their production instances updated automatically in the maintenance window. Off: production waits until someone clicks Update Odoo (or the project turns automatic updates on).",
+    postgres_image:
+      "The PostgreSQL package each instance's database runs, as the public registry names it, with its version (postgres:16).",
     odoo_admin_password: 'Password of the Odoo user "admin" in new instances.',
-    container_pids_limit: "Processes and threads one instance container may run at the same time.",
-    container_log_max_size: "Size of a container log file before it is rotated (10m).",
-    container_log_max_files: "Rotated log files kept per container.",
+    container_pids_limit:
+      "Processes and threads each part of an instance (Odoo, its database) may run at the same time.",
+    container_log_max_size: "Size of an instance's log file (Odoo or its database) before it is rotated (10m).",
+    container_log_max_files: "Rotated log files kept for Odoo and for the database of each instance.",
     drift_action:
-      'What happens when an instance\'s containers or files were changed outside the panel: "warn" (report it) or "restore" (report it, then recreate Odoo and its database from the panel\'s own configuration). Connectors are only ever reported.',
+      'What happens when an instance\'s Odoo, database server or files were changed outside the panel: "warn" (report it) or "restore" (report it, then recreate Odoo and its database from the panel\'s own configuration). Connectors are only ever reported.',
     enterprise_source: 'Where Enterprise add-ons come from: "folder", "git" or "none".',
     enterprise_path:
       "folder source: where the add-ons of a version are; {version} (19.0) and {major} (19) are replaced.",
@@ -812,8 +828,8 @@ const en = {
       'How people reach the panel and the instances: "direct" (this server answers on ports 80 and 443 itself), "proxy" (your own reverse proxy or load balancer in front) or "tunnel" (an outgoing tunnel, for servers that cannot open ports).',
     panel_domain:
       "direct and proxy: the name people open the panel with (its DNS points at this server, or at your proxy). Empty with direct: the server's public name or address.",
-    cloudflared_image: "tunnel: connector image.",
-    connector_prefix: "tunnel: container name prefix.",
+    cloudflared_image: "tunnel: where the connector is downloaded from.",
+    connector_prefix: "tunnel: prefix of each connector's name on the server.",
     connector_status_port_start: "tunnel: first status port of a connector.",
     panel_connector_status_port: "tunnel: status port of the panel connector.",
     public_host:
@@ -951,7 +967,8 @@ const en = {
       "Clients of the projects a maintenance works on get its e-mails too: planned, reminders, result.",
     maintenance_client_choice:
       "Clients may choose the time in the client portal (confirmed by e-mail when confirmations are on).",
-    maintenance_backup_first: "Back up production and staging instances before maintenance updates their images.",
+    maintenance_backup_first:
+      "Back up production and staging instances before maintenance updates their Odoo and PostgreSQL.",
     maintenance_update_wait_hours:
       "How long a planned panel update waits for the new version (sudoo-install update) before it counts as failed.",
     update_release_source:
@@ -991,7 +1008,7 @@ const en = {
     subscription_check_minutes: "How often the panel sends due reminders and carries out ends.",
     suggestions_enabled: "The board where the company's people submit ideas, vote and comment.",
     shell_enabled:
-      "People whose role allows it can open a terminal in an instance's containers from the panel (the Shell tab); off: nobody can, and open shells close.",
+      "People whose role allows it can open a terminal in an instance's Odoo or database from the panel (the Shell tab); off: nobody can, and open shells close.",
     profiler_enabled:
       "People whose role allows it can record what an instance's Odoo workers spend their time on (the Tools tab); off: nobody can.",
     profiler_roles:
@@ -1002,15 +1019,15 @@ const en = {
     profiler_keep: "Recordings kept per instance; the oldest is deleted when a new one is made.",
     profiler_rate: "Samples per second taken of each Odoo process while recording.",
     profiler_image:
-      "Container image with py-spy that records profiles. Empty: the panel builds one from python:3.12-slim and a pinned, hash-checked py-spy the first time it is needed.",
+      "Package with py-spy that records profiles, as the public registry names it. Empty: the panel builds one from python:3.12-slim and a pinned, hash-checked py-spy the first time it is needed.",
     audit_export_max_rows:
       "Most entries one export of the audit log (CSV or XLSX) contains; an export covers a year at most.",
     shell_roles:
-      'Who may open a shell in an instance\'s Odoo container: "admins" (super admins and administrators), "maintainers" (and maintainers) or "developers" (and developers). Viewers never can; psql in the database container stays with super admins and administrators.',
+      'Who may open a shell in an instance\'s Odoo: "admins" (super admins and administrators), "maintainers" (and maintainers) or "developers" (and developers). Viewers never can; psql in the database stays with super admins and administrators.',
     shell_production:
       'Shells in production instances: "off" (nobody), "super_admins" (super admins only) or "allowed" (whoever may open shells in other instances). Each one is confirmed when it is opened.',
     shell_root:
-      "Super admins may open the Odoo container's shell as root (the container's capabilities stay dropped); off: every shell runs as the container's own user.",
+      "Super admins may open Odoo's shell as root (its extra system rights stay removed); off: every shell runs as Odoo's own user.",
     shell_idle_minutes: "A shell nobody types in for this long closes.",
     shell_max_minutes: "Longest a shell stays open; it then closes (a new one can be opened).",
     shell_max_per_user: "Shells one person may have open at the same time.",
@@ -1063,8 +1080,9 @@ const en = {
     max_initial_modules:
       "How many modules people may choose to install in a new instance's database (New instance and Create instance). Odoo installs their dependencies as well.",
     capacity_reserve_mb:
-      "Memory kept free for the operating system and Docker, in MB (the larger of this and capacity_reserve_percent is used).",
-    capacity_reserve_percent: "Memory kept free for the operating system and Docker, in % of the server's.",
+      "Memory kept free for the operating system and the server's own services, in MB (the larger of this and capacity_reserve_percent is used).",
+    capacity_reserve_percent:
+      "Memory kept free for the operating system and the server's own services, in % of the server's.",
     capacity_instance_memory_mb: "Memory one running instance is counted with while none has been measured yet, in MB.",
     capacity_warning_percent: "Server memory use, in %, from which the dashboard warns that instances may slow down.",
     resources_max_odoo_workers:
@@ -1092,8 +1110,8 @@ const en = {
     resources_max_db_max_connections:
       "The most a project owner may set per project or per branch; 0: no maximum. Stage defaults and an instance's own limits are not bound by it.",
     resources_computed_limits:
-      "With workers set by a project or a branch and no Odoo container limit set anywhere, give the container memory base + (workers + cron workers) × memory per worker before recycling, and max(1, workers) cores.",
-    resources_base_memory_mb: "The Odoo container's memory beside its workers, in the computed limit.",
+      "With workers set by a project or a branch and no Odoo limit set anywhere, give Odoo memory base + (workers + cron workers) × memory per worker before recycling, and max(1, workers) cores.",
+    resources_base_memory_mb: "Odoo's memory beside its workers, in the computed limit.",
     resources_reservation_check:
       "Refuse a change of resources that raises the memory reserved by all instances above what the server can spare for them. Lowering is always allowed.",
     capacity_overcommit:
@@ -1115,7 +1133,7 @@ const en = {
     capacity_queue:
       "When a running-instances limit is reached, a new non-production instance or a start waits in line and starts by itself when there is room, instead of being refused. Production is never queued.",
     gateway_mode:
-      'Where the gateways run: "service" (their own container, sudoo-gateway: instances keep answering while the panel restarts; the panel serves them itself while that container is not running) or "embedded" (inside the panel process, as before 3.0).',
+      'Where the gateways run: "service" (a service of their own, sudoo-gateway: instances keep answering while the panel restarts; the panel serves them itself while that service is not running) or "embedded" (inside the panel process, as before 3.0).',
     gateway_takeover_seconds:
       "service mode: seconds the gateway service may not answer the panel before the panel serves the instances itself (at once when the service stopped normally).",
     gateway_max_upload_mb: "Largest request body a visitor may send to an instance (uploads, imports), in MB.",
@@ -1213,6 +1231,8 @@ const en = {
       "Development instances of projects start with Odoo's demo data; staging and production never do.",
     project_staging_on_push:
       "Rebuild: a new neutralised copy of production, then the new code. Keep data: only the new code.",
+    project_odoo_auto_update:
+      "What new projects choose for automatic Odoo updates when ODOO_AUTO_UPDATE is per_project: server (follow the server: development and staging yes, production as ODOO_AUTO_UPDATE_PRODUCTION says), on, or off. Each project can change it.",
     project_branch_deleted:
       "What happens to the development instance of a branch deleted on GitHub. Staging is archived at most; production is only marked.",
     project_upgrade_test_on_push:
@@ -1267,10 +1287,10 @@ const en = {
     upgrade_service_url:
       "Where Odoo's upgrade script is downloaded from when an upgrade runs. Only in .env: the subscription code is sent there.",
     openupgrade_repository:
-      "GitHub repository of OpenUpgrade (AGPL-3.0); its sources are downloaded unmodified by the temporary container that runs an upgrade.",
+      "GitHub repository of OpenUpgrade (AGPL-3.0); its sources are downloaded unmodified by the temporary process that runs an upgrade.",
     openupgrade_refs:
       "The commit used to reach each version, as version=commit pairs, comma-separated (full 40-character commits).",
-    openupgrade_lib: "The pip requirement installed in the temporary container, such as openupgradelib==3.13.7.",
+    openupgrade_lib: "The pip requirement installed for the temporary upgrade run, such as openupgradelib==3.13.7.",
     upgrade_rollback_minutes:
       "After production was upgraded: how long Cancel the upgrade is offered and Odoo is watched (put back by itself when it stops answering); 0: neither.",
     upgrade_max_hours: "Longest time one upgrade may take before it is stopped.",
@@ -1290,7 +1310,7 @@ const en = {
     background_queue_max:
       "Alerts and notifications waiting to be delivered, at most; beyond that the oldest waiting one is dropped (and logged), so a mail server or webhook that is down never fills the memory.",
     job_command_max_hours:
-      "Hours a command of a job (docker, git, a backup) may run when it has no time limit of its own; then it is stopped and the job fails, so a stuck job never holds its instance for good. 0: no limit.",
+      "Hours a command of a job (starting Odoo, git, a backup) may run when it has no time limit of its own; then it is stopped and the job fails, so a stuck job never holds its instance for good. 0: no limit.",
     daily_backups:
       "Back up every instance that was used since its last daily backup, once a day; each keeps only its latest daily backup.",
     daily_backup_time: "When the daily backups run (HH:MM, 24 hours).",
@@ -1473,7 +1493,7 @@ const en = {
       "When the server is busy, production gets the processor and memory first, then staging, then development. These weights only act under contention: on a quiet server every instance gets all it asks for",
     defaultsTitle: "Default limits of each stage",
     defaultsText:
-      "All off by default: instances may use the whole server. 0 means not set: no container limit, or Odoo's own default. A project can set its own per stage and each branch its own (within the last column), and an administrator any of them for one instance on its Settings tab. Changes apply when an instance next starts",
+      "All off by default: instances may use the whole server. 0 means not set: no limit, or Odoo's own default. A project can set its own per stage and each branch its own (within the last column), and an administrator any of them for one instance on its Settings tab. Changes apply when an instance next starts",
     knob: "Setting",
     maximum: "Project owners, at most",
     maximumText:
@@ -1482,7 +1502,7 @@ const en = {
     rows: {
       priority_cpu_weight: {
         label: "Processor weight",
-        hint: "Share of the processor under load; Docker's default is 1024",
+        hint: "Share of the processor under load; the default is 1024",
       },
       priority_memory_reservation: {
         label: "Odoo memory kept under pressure",
@@ -1490,7 +1510,7 @@ const en = {
       },
       priority_db_memory_reservation: {
         label: "Database memory kept under pressure",
-        hint: "The same for the database container",
+        hint: "The same for the database",
       },
       priority_oom_score: {
         label: "Out-of-memory score",
@@ -1502,10 +1522,10 @@ const en = {
       odoo_limit_memory_hard_mb: { label: "Memory per worker at most, MB", hint: "0: Odoo's default (2560)" },
       odoo_limit_time_cpu: { label: "Processor time per request, seconds", hint: "0: Odoo's default (60)" },
       odoo_limit_time_real: { label: "Total time per request, seconds", hint: "0: Odoo's default (120)" },
-      odoo_memory_limit: { label: "Odoo container memory", hint: "512m, 4g; 0: no limit" },
-      odoo_cpu_limit: { label: "Odoo container processors", hint: "Cores; 0: no limit" },
-      db_memory_limit: { label: "Database container memory", hint: "512m, 4g; 0: no limit" },
-      db_cpu_limit: { label: "Database container processors", hint: "Cores; 0: no limit" },
+      odoo_memory_limit: { label: "Odoo memory", hint: "512m, 4g; 0: no limit" },
+      odoo_cpu_limit: { label: "Odoo processors", hint: "Cores; 0: no limit" },
+      db_memory_limit: { label: "Database memory", hint: "512m, 4g; 0: no limit" },
+      db_cpu_limit: { label: "Database processors", hint: "Cores; 0: no limit" },
       odoo_limit_time_real_cron: {
         label: "Scheduled actions timeout, seconds",
         hint: "0: Odoo's default (the HTTP timeout)",
@@ -1611,22 +1631,22 @@ const ar: typeof en = {
     },
     resourceRules: {
       title: "الحدود المحسوبة وفحص الحجز",
-      text: "كيف تتبع حدود الحاوية عدد العمّال، وهل يُرفض تغيير لا يتحمله الخادم",
+      text: "كيف تتبع حدود Odoo وقاعدة بياناته عدد العمّال، وهل يُرفض تغيير لا يتحمله الخادم",
     },
     storageQuotas: {
       title: "التخزين",
       text: "قاعدة بيانات كل بيئة وملفاتها، تُقاس كل ساعة، مقابل حصة مرنة لكل مرحلة. تنبيهات فقط: لا يُرفض شيء ولا يتوقف",
     },
     containers: {
-      title: "حاويات البيئات",
-      text: "حد العمليات والسجلات لحاويات كل بيئة، تُطبَّق عند تشغيل البيئة في المرة التالية، وما يحدث حين يغيّرها أحد يدويًا. المعالج والذاكرة: تبويب الموارد",
+      title: "عمليات البيئات وسجلاتها",
+      text: "حد العمليات والسجلات لـ Odoo وقاعدة البيانات في كل بيئة، تُطبَّق عند تشغيل البيئة في المرة التالية، وما يحدث حين يغيّرها أحد يدويًا. المعالج والذاكرة: تبويب الموارد",
     },
     gateway: { title: "البوابة", text: "ما يمكن للزوار إرساله إلى بيئة عبر البوابة التي تتشاركها كل البيئات" },
     accessRules: {
       title: "قواعد الوصول إلى الإنتاج (تجريبي)",
       text: "تتيح لبيئات الإنتاج تحديد من يمكنه فتحها حسب الدولة والعنوان؛ والقواعد نفسها في تبويب الإعدادات لكل بيئة",
     },
-    versions: { title: "إصدارات Odoo وصورها", text: "الإصدارات المعروضة، ومن أين يأتي Odoo وPostgreSQL" },
+    versions: { title: "إصدارات Odoo ومصادر تنزيلها", text: "الإصدارات المعروضة، ومن أين يأتي Odoo وPostgreSQL" },
     enterprise: { title: "إضافات Enterprise", text: "مكان إضافات Enterprise لكل إصدار" },
     upgrades: {
       title: "ترقيات قواعد البيانات",
@@ -1698,7 +1718,7 @@ const ar: typeof en = {
     salesSuggestions: { title: "لوحة الاقتراحات", text: "أفكار موظفي الشركة وتصويتهم وتعليقاتهم" },
     webShell: {
       title: "الطرفية في المتصفح",
-      text: "من يمكنه فتح طرفية داخل حاويات البيئات من اللوحة، وأين، ولأي مدة، وكم طرفية في وقت واحد. لا يستطيع المشاهدون ذلك أبدًا",
+      text: "من يمكنه فتح طرفية داخل Odoo أو قاعدة البيانات في البيئات من اللوحة، وأين، ولأي مدة، وكم طرفية في وقت واحد. لا يستطيع المشاهدون ذلك أبدًا",
     },
     shellRecordings: {
       title: "تسجيلات الطرفية",
@@ -1790,7 +1810,7 @@ const ar: typeof en = {
       title: "تحديثات الشيفرة",
       text: "كيف تصل الشيفرة الجديدة إلى البيئات: كم مرة يُفحص GitHub، وما الذي يبدأ التحديث أيضًا",
     },
-    monitoring: { title: "المراقبة", text: "كم مرة تُقاس الأرقام، وصورة موصل Cloudflare" },
+    monitoring: { title: "المراقبة", text: "كم مرة تُقاس الأرقام، ومن أين يُنزَّل موصل Cloudflare" },
     stayingUp: {
       title: "عند حدوث عطل",
       text: "متى تُوقَف الإضافة التي تتعطل، ومتى يُعاد تشغيل عمل الخلفية الذي فشل، والحدود التي تمنع مهمة عالقة أو قائمة انتظار ممتلئة من تعطيل اللوحة",
@@ -1870,7 +1890,7 @@ const ar: typeof en = {
     maintenance_reminder_hours: "التذكيرات قبل البداية (بالساعات)",
     maintenance_remind_clients: "راسل عملاء المشاريع المعنية",
     maintenance_client_choice: "يمكن للعملاء اختيار الموعد",
-    maintenance_backup_first: "انسخ احتياطيًا قبل الصور الجديدة",
+    maintenance_backup_first: "انسخ احتياطيًا قبل تحديث Odoo",
     maintenance_update_wait_hours: "مدة انتظار تحديث اللوحة للإصدار الجديد (بالساعات)",
     update_release_source: "البحث عن إصدارات جديدة للوحة",
     update_release_repo: "إصدارات المستودع",
@@ -1902,7 +1922,7 @@ const ar: typeof en = {
     profiler_max_minutes: "أطول تسجيل بالدقائق",
     profiler_keep: "التسجيلات المحفوظة لكل بيئة",
     profiler_rate: "العيّنات في الثانية",
-    profiler_image: "صورة محلل الأداء",
+    profiler_image: "حزمة محلل الأداء",
     audit_export_max_rows: "أقصى عدد إدخالات في تصدير السجل",
     shell_roles: "من يمكنه فتح طرفية",
     shell_production: "الطرفيات في بيئات الإنتاج",
@@ -1957,12 +1977,12 @@ const ar: typeof en = {
     resources_max_odoo_limit_time_cpu: "وقت المعالج لكل طلب، حد أقصى، ثوانٍ",
     resources_max_odoo_limit_time_real: "مهلة HTTP، حد أقصى، ثوانٍ",
     resources_max_odoo_limit_time_real_cron: "مهلة الإجراءات المجدولة، حد أقصى، ثوانٍ",
-    resources_max_odoo_memory_limit: "ذاكرة حاوية Odoo، حد أقصى",
-    resources_max_odoo_cpu_limit: "أنوية حاوية Odoo، حد أقصى",
+    resources_max_odoo_memory_limit: "ذاكرة Odoo، حد أقصى",
+    resources_max_odoo_cpu_limit: "أنوية Odoo، حد أقصى",
     resources_max_db_memory_limit: "ذاكرة قاعدة البيانات، حد أقصى",
     resources_max_db_cpu_limit: "أنوية قاعدة البيانات، حد أقصى",
     resources_max_db_max_connections: "اتصالات قاعدة البيانات، حد أقصى",
-    resources_computed_limits: "حساب حدود الحاوية من العمّال",
+    resources_computed_limits: "حساب حدود Odoo من العمّال",
     resources_base_memory_mb: "ذاكرة Odoo إلى جانب عمّاله، MB",
     resources_reservation_check: "رفض التغييرات التي لا يتحملها الخادم",
     capacity_overcommit: "نسبة ذاكرة الاختبار والتطوير المحتسبة",
@@ -2017,6 +2037,7 @@ const ar: typeof en = {
     project_max_auto_development: "بيئات التطوير المنشأة بهذه الطريقة، لكل مشروع",
     project_development_demo_data: "تبدأ بيئات التطوير ببيانات تجريبية",
     project_staging_on_push: "الدفع إلى فرع تجهيز",
+    project_odoo_auto_update: "المشاريع الجديدة: إبقاء Odoo محدّثًا تلقائيًا",
     project_branch_deleted: "فرع حُذف في GitHub",
     project_upgrade_test_on_push: "الدفع إلى فرع الترقية يعيد اختبار الترقية",
     project_development_on_new_commit: "إيداع جديد في فرع تطوير",
@@ -2054,11 +2075,13 @@ const ar: typeof en = {
     odoo_admin_password: "كلمة مرور admin في Odoo",
     odoo_versions: "الإصدارات المعروضة",
     odoo_min_version: "أقدم إصدار معروض",
-    prepull_images: "تنزيل الصور مسبقًا",
-    odoo_image_check_hours: "البحث عن صور Odoo أحدث كل، ساعات",
-    odoo_image: "صورة Odoo",
-    postgres_image: "صورة PostgreSQL",
-    container_pids_limit: "العمليات لكل حاوية",
+    prepull_images: "تنزيل Odoo مسبقًا",
+    odoo_image_check_hours: "البحث عن Odoo أحدث كل، ساعات",
+    odoo_auto_update: "تحديثات Odoo التلقائية",
+    odoo_auto_update_production: "الإنتاج يتبع الخادم أيضًا",
+    odoo_image: "مصدر تنزيل Odoo",
+    postgres_image: "مصدر تنزيل PostgreSQL",
+    container_pids_limit: "أقصى عدد للعمليات في Odoo أو قاعدة بياناته",
     container_log_max_size: "حجم ملف السجل قبل تدويره",
     container_log_max_files: "ملفات السجل المدوَّرة المحفوظة",
     drift_action: "عند التغيير خارج اللوحة",
@@ -2081,7 +2104,7 @@ const ar: typeof en = {
     background_restart_max_seconds: "أطول مهلة قبل إعادة تشغيل عمل الخلفية، بالثواني",
     background_queue_max: "أقصى عدد للتنبيهات والإشعارات المنتظرة",
     job_command_max_hours: "أطول مدة لأمر في مهمة، بالساعات",
-    cloudflared_image: "صورة موصل Cloudflare",
+    cloudflared_image: "مصدر تنزيل موصل Cloudflare",
     admin_contact_name: "اسم جهة التواصل",
     admin_contact_email: "بريد جهة التواصل",
     admin_contact_phone: "هاتف جهة التواصل",
@@ -2224,6 +2247,8 @@ const ar: typeof en = {
       closed: "لا تُدخل أحدًا عبر الدولة (إغلاق عند الإخفاق)",
     },
     project_staging_on_push: { rebuild: "إعادة بنائه من الإنتاج", keep_data: "إبقاء بياناته وأخذ الشيفرة الجديدة" },
+    project_odoo_auto_update: { server: "استخدم إعداد الخادم", on: "تشغيل", off: "إيقاف" },
+    odoo_auto_update: { off: "إيقاف: التحديث يدويًا", automatic: "تلقائي: كل البيئات", per_project: "يختار كل مشروع" },
     project_branch_deleted: {
       keep: "إبقاء البيئة",
       archive: "نسخها احتياطيًا وإيقاف تشغيلها",
@@ -2285,21 +2310,26 @@ const ar: typeof en = {
     link_deadline_days:
       "عدد الأيام بعد أول تشغيل للوحة لربطها بحساب Sudoo.sh (الإعدادات، متجر الإضافات). حتى ذلك الحين يرى المسؤولون الأعلون والمسؤولون شريطًا تنبيهيًا؛ وبعده، ما دامت غير مرتبطة، لا بيئات جديدة ولا نقل إلى الإنتاج ولا تحديثات أو نشر. تستمر البيئات في الخدمة ويستمر النسخ الاحتياطي. يُسجَّل أول تشغيل مرة واحدة ولا يتغير أبدًا.",
     odoo_root: "المجلد الذي يضم البيئات والنسخ الاحتياطية وبيانات اللوحة.",
-    odoo_image: "صورة Docker لـ Odoo؛ الوسم (tag) هو إصدار Odoo.",
+    odoo_image: "مصدر تنزيل Odoo: اسم الحزمة في السجل العام (odoo: حزمة Odoo الرسمية)، يليه إصدار Odoo وسمًا (tag).",
     odoo_versions:
-      'الإصدارات المعروضة: "auto" (كل إصدار منشور من الصورة الرسمية ابتداءً من odoo_min_version) أو قائمة مفصولة بفواصل مثل 17.0,18.0,saas-18.2.',
+      'الإصدارات المعروضة: "auto" (كل إصدار ينشره Odoo في حزمته الرسمية ابتداءً من odoo_min_version) أو قائمة مفصولة بفواصل مثل 17.0,18.0,saas-18.2.',
     odoo_min_version: 'أقدم إصدار يُعرض حين تكون odoo_versions بالقيمة "auto".',
     prepull_images:
-      "نزّل صورة Odoo لكل إصدار معروض، وصورة PostgreSQL، في الخلفية، كي لا تنتظر أول بيئة من إصدار ما التنزيل (تأخذ كل صورة Odoo من 1 إلى 3 GB من القرص).",
+      "نزّل Odoo لكل إصدار معروض، وPostgreSQL، في الخلفية، كي لا تنتظر أول بيئة من إصدار ما التنزيل (يأخذ كل إصدار من Odoo من 1 إلى 3 GB من القرص).",
     odoo_image_check_hours:
-      "كل كم ساعة تبحث اللوحة في الخلفية على Docker Hub عن صورة Odoo أحدث لكل إصدار مستخدم (وللإصدار الافتراضي للبيئات الجديدة). تستخدم البيئات الجديدة أحدث صورة على هذا الخادم فورًا؛ وتبقى البيئات الحالية على صورتها حتى «تحديث صور Odoo وPostgreSQL».",
-    postgres_image: "صورة Docker لقاعدة بيانات كل بيئة.",
+      "كل كم ساعة تبحث اللوحة في الخلفية، في مصدر تنزيل Odoo، عن Odoo أحدث لكل إصدار مستخدم (وللإصدار الافتراضي للبيئات الجديدة). تستخدم البيئات الجديدة أحدث Odoo على هذا الخادم فورًا؛ وتبقى البيئات الحالية على ما لديها حتى «تحديث Odoo».",
+    odoo_auto_update:
+      "تحديثات Odoo التلقائية، حين يتوفر على هذا الخادم Odoo أحدث لإصدار البيئة: off (تُحدَّث كل بيئة يدويًا بزر «تحديث Odoo»)، أو automatic (تُحدَّث كل بيئة في نافذة الصيانة الافتراضية التالية)، أو per_project (يختار كل مشروع؛ والمشروع الذي يتبع الخادم تُحدَّث فيه بيئات التطوير والتجهيز، ولا تُحدَّث بيئات الإنتاج إلا مع ODOO_AUTO_UPDATE_PRODUCTION). لا تجري التحديثات إلا داخل نافذة الصيانة الافتراضية، بيئة واحدة في كل مرة، ولا تجري أبدًا أثناء مهمة أو نقل مشروع، مع نسخة احتياطية أولًا، ويُعاد Odoo السابق إن لم يستجب Odoo بعد التحديث.",
+    odoo_auto_update_production:
+      "مع ODOO_AUTO_UPDATE=per_project: المشاريع التي تتبع الخادم تُحدَّث بيئات الإنتاج فيها تلقائيًا أيضًا في نافذة الصيانة. عند الإيقاف ينتظر الإنتاج حتى يضغط أحد «تحديث Odoo» (أو يشغّل المشروع التحديثات التلقائية).",
+    postgres_image: "حزمة PostgreSQL التي تشغّلها قاعدة بيانات كل بيئة، باسمها في السجل العام مع إصدارها (postgres:16).",
     odoo_admin_password: 'كلمة مرور مستخدم Odoo ‏"admin" في البيئات الجديدة.',
-    container_pids_limit: "العمليات والخيوط التي يمكن أن تشغّلها حاوية بيئة واحدة في الوقت نفسه.",
-    container_log_max_size: "حجم ملف سجل الحاوية قبل تدويره (10m).",
-    container_log_max_files: "ملفات السجل المدوَّرة المحفوظة لكل حاوية.",
+    container_pids_limit:
+      "العمليات والخيوط التي يمكن أن يشغّلها كل جزء من البيئة (Odoo أو قاعدة بياناته) في الوقت نفسه.",
+    container_log_max_size: "حجم ملف سجل البيئة (Odoo أو قاعدة بياناته) قبل تدويره (10m).",
+    container_log_max_files: "ملفات السجل المدوَّرة المحفوظة لـ Odoo ولقاعدة بيانات كل بيئة.",
     drift_action:
-      'ما يحدث حين تُغيَّر حاويات بيئة أو ملفاتها خارج اللوحة: "warn" (أبلغ عنه) أو "restore" (أبلغ عنه، ثم أعد إنشاء Odoo وقاعدة بياناته من إعدادات اللوحة نفسها). أما الموصلات فيُبلَّغ عنها فقط.',
+      'ما يحدث حين يُغيَّر Odoo أو خادم قاعدة البيانات أو ملفات بيئة خارج اللوحة: "warn" (أبلغ عنه) أو "restore" (أبلغ عنه، ثم أعد إنشاء Odoo وقاعدة بياناته من إعدادات اللوحة نفسها). أما الموصلات فيُبلَّغ عنها فقط.',
     enterprise_source: 'مصدر إضافات Enterprise: "folder" أو "git" أو "none".',
     enterprise_path: "مصدر folder: مكان إضافات الإصدار؛ ويُستبدل {version} ‏(19.0) و{major} ‏(19).",
     enterprise_git_url: "مصدر git: المستودع الذي يضم فرعًا لكل إصدار من Odoo.",
@@ -2309,8 +2339,8 @@ const ar: typeof en = {
       'طريقة وصول الناس إلى اللوحة والبيئات: "direct" ‏(يجيب هذا الخادم بنفسه على المنفذين 80 و443)، أو "proxy" ‏(وكيل عكسي أو موزّع أحمال خاص بك أمامه)، أو "tunnel" ‏(نفق صادر لخادم لا يمكنه فتح منافذ).',
     panel_domain:
       "direct وproxy: الاسم الذي تُفتح به اللوحة (يشير DNS الخاص به إلى هذا الخادم أو إلى وكيلك). فارغ مع direct: الاسم العام للخادم أو عنوانه.",
-    cloudflared_image: "tunnel: صورة الموصل.",
-    connector_prefix: "tunnel: بادئة أسماء الحاويات.",
+    cloudflared_image: "tunnel: مصدر تنزيل الموصل.",
+    connector_prefix: "tunnel: بادئة اسم كل موصل على الخادم.",
     connector_status_port_start: "tunnel: أول منفذ حالة للموصل.",
     panel_connector_status_port: "tunnel: منفذ حالة موصل اللوحة.",
     public_host: "الاسم العام للخادم أو عنوانه، للعناوين التي ليس لها اسم خاص. فارغ مع direct: العنوان العام للخادم.",
@@ -2445,7 +2475,7 @@ const ar: typeof en = {
       "رسائل التذكير قبل بدء الصيانة، بالساعات ومفصولة بفواصل (6 على الأكثر)؛ فارغ: بلا تذكير.",
     maintenance_remind_clients: "يتلقى عملاء المشاريع التي تشملها الصيانة رسائلها أيضًا: التخطيط والتذكيرات والنتيجة.",
     maintenance_client_choice: "يمكن للعملاء اختيار الموعد من بوابة العملاء (مع تأكيد بالبريد حين يكون التأكيد مفعّلًا).",
-    maintenance_backup_first: "انسخ بيئات الإنتاج والتجهيز احتياطيًا قبل أن تحدّث الصيانة صورها.",
+    maintenance_backup_first: "انسخ بيئات الإنتاج والتجهيز احتياطيًا قبل أن تحدّث الصيانة Odoo وPostgreSQL فيها.",
     maintenance_update_wait_hours:
       "المدة التي ينتظر فيها تحديث اللوحة المخطّط الإصدارَ الجديد (sudoo-install update) قبل أن يُعدّ فاشلًا.",
     update_release_source:
@@ -2480,7 +2510,7 @@ const ar: typeof en = {
     subscription_check_minutes: "كم مرة ترسل اللوحة التذكيرات المستحقة وتنفّذ النهايات.",
     suggestions_enabled: "اللوحة التي يقترح فيها موظفو الشركة الأفكار ويصوّتون ويعلّقون.",
     shell_enabled:
-      "يستطيع من يسمح له دوره فتح طرفية داخل حاويات البيئة من اللوحة (تبويب الطرفية)؛ عند الإيقاف لا يستطيع أحد ذلك، وتُغلق الطرفيات المفتوحة.",
+      "يستطيع من يسمح له دوره فتح طرفية داخل Odoo أو قاعدة البيانات في البيئة من اللوحة (تبويب الطرفية)؛ عند الإيقاف لا يستطيع أحد ذلك، وتُغلق الطرفيات المفتوحة.",
     profiler_enabled:
       "يستطيع من يسمح له دوره تسجيل ما تقضي فيه عمليات Odoo في البيئة وقتها (تبويب الأدوات)؛ عند الإيقاف لا يستطيع أحد ذلك.",
     profiler_roles:
@@ -2491,14 +2521,14 @@ const ar: typeof en = {
     profiler_keep: "عدد التسجيلات المحفوظة لكل بيئة؛ يُحذف الأقدم عند حفظ تسجيل جديد.",
     profiler_rate: "عدد العيّنات المأخوذة في الثانية من كل عملية Odoo أثناء التسجيل.",
     profiler_image:
-      "صورة حاوية فيها py-spy تسجّل تحليل الأداء. إن تُركت فارغة تبني اللوحة صورة من python:3.12-slim ونسخة مثبّتة من py-spy يُتحقق من بصمتها، عند أول حاجة إليها.",
+      "حزمة فيها py-spy تسجّل تحليل الأداء، باسمها في السجل العام. إن تُركت فارغة تبني اللوحة حزمة من python:3.12-slim ونسخة مثبّتة من py-spy يُتحقق من بصمتها، عند أول حاجة إليها.",
     audit_export_max_rows: "أقصى عدد إدخالات في تصدير واحد لسجل التدقيق (CSV أو XLSX)؛ ويغطي التصدير سنة على الأكثر.",
     shell_roles:
-      'من يمكنه فتح طرفية في حاوية Odoo الخاصة بالبيئة: "admins" (المسؤولون الأعلون والمسؤولون) أو "maintainers" (ومعهم مشرفو الصيانة) أو "developers" (ومعهم المطوّرون). لا يستطيع المشاهدون ذلك أبدًا، ويبقى psql في حاوية قاعدة البيانات للمسؤولين الأعلين والمسؤولين.',
+      'من يمكنه فتح طرفية في Odoo الخاص بالبيئة: "admins" (المسؤولون الأعلون والمسؤولون) أو "maintainers" (ومعهم مشرفو الصيانة) أو "developers" (ومعهم المطوّرون). لا يستطيع المشاهدون ذلك أبدًا، ويبقى psql في قاعدة البيانات للمسؤولين الأعلين والمسؤولين.',
     shell_production:
       'الطرفيات في بيئات الإنتاج: "off" (لا أحد) أو "super_admins" (المسؤولون الأعلون فقط) أو "allowed" (من يمكنه فتح الطرفيات في البيئات الأخرى). ويُطلب تأكيد كل طرفية عند فتحها.',
     shell_root:
-      "يستطيع المسؤولون الأعلون فتح طرفية حاوية Odoo بصلاحيات root (وتبقى قدرات الحاوية مسحوبة)؛ عند الإيقاف تعمل كل طرفية باسم مستخدم الحاوية نفسه.",
+      "يستطيع المسؤولون الأعلون فتح طرفية Odoo بصلاحيات root (وتبقى صلاحيات النظام الإضافية منزوعة)؛ عند الإيقاف تعمل كل طرفية باسم مستخدم Odoo نفسه.",
     shell_idle_minutes: "تُغلق الطرفية إذا لم يكتب فيها أحد طوال هذه المدة.",
     shell_max_minutes: "أطول مدة تبقى فيها الطرفية مفتوحة، ثم تُغلق (ويمكن فتح طرفية جديدة).",
     shell_max_per_user: "عدد الطرفيات التي يمكن لشخص واحد فتحها في وقت واحد.",
@@ -2549,8 +2579,8 @@ const ar: typeof en = {
     max_initial_modules:
       "كم وحدة يمكن اختيارها لتثبيتها في قاعدة بيانات البيئة الجديدة (بيئة جديدة وإنشاء بيئة). ويثبّت Odoo اعتمادياتها أيضًا.",
     capacity_reserve_mb:
-      "الذاكرة المتروكة حرة لنظام التشغيل وDocker، بالـ MB ‏(يُستخدم الأكبر بين هذه وcapacity_reserve_percent).",
-    capacity_reserve_percent: "الذاكرة المتروكة حرة لنظام التشغيل وDocker، نسبةً مئوية من ذاكرة الخادم.",
+      "الذاكرة المتروكة حرة لنظام التشغيل وخدمات الخادم نفسه، بالـ MB ‏(يُستخدم الأكبر بين هذه وcapacity_reserve_percent).",
+    capacity_reserve_percent: "الذاكرة المتروكة حرة لنظام التشغيل وخدمات الخادم نفسه، نسبةً مئوية من ذاكرة الخادم.",
     capacity_instance_memory_mb: "الذاكرة التي تُحسب لبيئة عاملة ما دامت لم تُقس أي بيئة بعد، بالـ MB.",
     capacity_warning_percent: "نسبة استخدام ذاكرة الخادم التي تنبّه لوحة المعلومات ابتداءً منها إلى أن البيئات قد تبطؤ.",
     resources_max_odoo_workers:
@@ -2578,8 +2608,8 @@ const ar: typeof en = {
     resources_max_db_max_connections:
       "أقصى ما يضبطه مالك المشروع لكل مشروع أو فرع؛ 0: دون حد أقصى. لا تتقيد به القيم الافتراضية للمراحل ولا حدود البيئة الخاصة.",
     resources_computed_limits:
-      "مع عمّال يضبطهم مشروع أو فرع ودون حد مضبوط لحاوية Odoo، تُعطى الحاوية ذاكرة = الأساس + (العمّال + عمّال المهام المجدولة) × ذاكرة العامل قبل استبداله، وأنوية = الأكبر من 1 وعدد العمّال.",
-    resources_base_memory_mb: "ذاكرة حاوية Odoo إلى جانب عمّاله، في الحد المحسوب.",
+      "مع عمّال يضبطهم مشروع أو فرع ودون حد مضبوط لـ Odoo، يُعطى Odoo ذاكرة = الأساس + (العمّال + عمّال المهام المجدولة) × ذاكرة العامل قبل استبداله، وأنوية = الأكبر من 1 وعدد العمّال.",
+    resources_base_memory_mb: "ذاكرة Odoo إلى جانب عمّاله، في الحد المحسوب.",
     resources_reservation_check:
       "رفض تغيير الموارد الذي يرفع الذاكرة المحجوزة لكل البيئات فوق ما يستطيع الخادم توفيره لها. الإنقاص مسموح دائمًا.",
     capacity_overcommit:
@@ -2600,7 +2630,7 @@ const ar: typeof en = {
     capacity_queue:
       "عند بلوغ حد البيئات العاملة تنتظر البيئة غير الإنتاجية الجديدة أو تشغيلها في طابور وتبدأ تلقائيًا عند توفر مكان بدل أن تُرفض. لا يدخل الإنتاج الطابور أبدًا.",
     gateway_mode:
-      'مكان عمل البوابات: "service" ‏(حاويتها الخاصة sudoo-gateway: تبقى البيئات تجيب أثناء إعادة تشغيل اللوحة؛ وتخدمها اللوحة بنفسها ما دامت تلك الحاوية لا تعمل) أو "embedded" ‏(داخل عملية اللوحة، كما قبل 3.0).',
+      'مكان عمل البوابات: "service" ‏(خدمتها الخاصة sudoo-gateway: تبقى البيئات تجيب أثناء إعادة تشغيل اللوحة؛ وتخدمها اللوحة بنفسها ما دامت تلك الخدمة لا تعمل) أو "embedded" ‏(داخل عملية اللوحة، كما قبل 3.0).',
     gateway_takeover_seconds:
       "وضع service: الثواني التي يمكن ألا تجيب فيها خدمة البوابة اللوحةَ قبل أن تخدم اللوحة البيئات بنفسها (فورًا إن توقفت الخدمة توقفًا عاديًا).",
     gateway_max_upload_mb: "أكبر محتوى طلب يمكن أن يرسله زائر إلى بيئة (عمليات الرفع والاستيراد)، بالـ MB.",
@@ -2693,6 +2723,8 @@ const ar: typeof en = {
       "تبدأ بيئات التطوير في المشاريع ببيانات Odoo التجريبية؛ ولا يحدث ذلك للتجهيز والإنتاج أبدًا.",
     project_staging_on_push:
       "إعادة البناء: نسخة جديدة محيّدة من الإنتاج ثم الشيفرة الجديدة. إبقاء البيانات: الشيفرة الجديدة فقط.",
+    project_odoo_auto_update:
+      "ما تختاره المشاريع الجديدة للتحديثات التلقائية لـ Odoo حين تكون قيمة ODOO_AUTO_UPDATE هي per_project: server (اتباع الخادم: التطوير والتجهيز نعم، والإنتاج كما يقول ODOO_AUTO_UPDATE_PRODUCTION)، أو on، أو off. ويمكن لكل مشروع تغييره.",
     project_branch_deleted:
       "ما يحدث لبيئة التطوير لفرع حُذف في GitHub. ويُؤرشف التجهيز على الأكثر، ولا يُعلَّم الإنتاج إلا بعلامة.",
     project_upgrade_test_on_push:
@@ -2729,9 +2761,9 @@ const ar: typeof en = {
     project_guard_strictness:
       "متساهلة: الأخطاء التي تعطّل العمل. عادية: ومعها أعراف Odoo المعتادة. صارمة: كل القواعد (ويمكن لكل مشروع تغييرها).",
     project_guard_production_approvals:
-      "عدد الموافقات التي يحتاجها طلب سحب إلى الإنتاج في قواعد الفروع على GitHub، من 0 إلى 10 (ويمكن لكل مشروع تغييره).",
+      "عدد الموافقات التي يحتاجها طلب دمج إلى الإنتاج في قواعد الفروع على GitHub، من 0 إلى 10 (ويمكن لكل مشروع تغييره).",
     project_guard_staging_approvals:
-      "عدد الموافقات التي يحتاجها طلب سحب إلى التجهيز في قواعد الفروع على GitHub، من 0 إلى 10 (ويمكن لكل مشروع تغييره).",
+      "عدد الموافقات التي يحتاجها طلب دمج إلى التجهيز في قواعد الفروع على GitHub، من 0 إلى 10 (ويمكن لكل مشروع تغييره).",
     project_guard_linear_history: "ترفض قواعد فرع الإنتاج إيداعات الدمج (ويمكن لكل مشروع تغييره).",
     project_guard_signed_commits: "لا تقبل قواعد فرع الإنتاج إلا الإيداعات الموقّعة (ويمكن لكل مشروع تغييره).",
     project_guard_protect_github_dir:
@@ -2747,10 +2779,10 @@ const ar: typeof en = {
     upgrade_service_url:
       "المكان الذي يُنزَّل منه سكربت الترقية من Odoo عند تشغيل الترقية. في ملف .env فقط: يُرسل إليه رمز الاشتراك.",
     openupgrade_repository:
-      "مستودع OpenUpgrade في GitHub (رخصة AGPL-3.0)؛ تنزّل الحاوية المؤقتة التي تشغّل الترقية مصادره دون تعديل.",
+      "مستودع OpenUpgrade في GitHub (رخصة AGPL-3.0)؛ تنزّل العملية المؤقتة التي تشغّل الترقية مصادره دون تعديل.",
     openupgrade_refs:
       "الإيداع المستخدم للوصول إلى كل إصدار، على شكل أزواج version=commit مفصولة بفواصل (إيداعات كاملة من 40 محرفًا).",
-    openupgrade_lib: "متطلب pip الذي يُثبَّت في الحاوية المؤقتة، مثل openupgradelib==3.13.7.",
+    openupgrade_lib: "متطلب pip الذي يُثبَّت لتشغيل الترقية المؤقت، مثل openupgradelib==3.13.7.",
     upgrade_rollback_minutes:
       "بعد ترقية الإنتاج: مدة إتاحة إلغاء الترقية ومراقبة Odoo (يُعاد تلقائيًا إن توقف عن الاستجابة)؛ 0: لا هذا ولا ذاك.",
     upgrade_max_hours: "أطول مدة قد تستغرقها ترقية واحدة قبل إيقافها.",
@@ -2769,7 +2801,7 @@ const ar: typeof en = {
     background_queue_max:
       "أقصى عدد للتنبيهات والإشعارات التي تنتظر الإرسال؛ وما زاد عليه يُحذف أقدمها (ويُسجَّل ذلك)، كي لا يملأ خادم بريد أو Webhook متوقف الذاكرة.",
     job_command_max_hours:
-      "الساعات التي يُسمح بها لأمر في مهمة (docker أو git أو نسخة احتياطية) ليس له حد زمني خاص؛ ثم يُوقَف وتفشل المهمة، كي لا تحجز مهمة عالقة بيئتها إلى الأبد. 0: بلا حد.",
+      "الساعات التي يُسمح بها لأمر في مهمة (تشغيل Odoo أو git أو نسخة احتياطية) ليس له حد زمني خاص؛ ثم يُوقَف وتفشل المهمة، كي لا تحجز مهمة عالقة بيئتها إلى الأبد. 0: بلا حد.",
     daily_backups:
       "انسخ احتياطيًا مرة في اليوم كل بيئة استُخدمت منذ آخر نسخة يومية لها؛ وتحتفظ كل بيئة بآخر نسخة يومية فقط.",
     daily_backup_time: "وقت تشغيل النسخ الاحتياطية اليومية (HH:MM، بنظام 24 ساعة).",
@@ -2953,21 +2985,21 @@ const ar: typeof en = {
       "حين يكون الخادم مشغولًا، يحصل الإنتاج على المعالج والذاكرة أولًا، ثم التجهيز، ثم التطوير. لا تعمل هذه الأوزان إلا عند التنافس: على خادم هادئ تحصل كل بيئة على كل ما تطلبه",
     defaultsTitle: "الحدود الافتراضية لكل مرحلة",
     defaultsText:
-      "كلها متوقفة افتراضيًا: يمكن للبيئات استخدام الخادم كله. 0 تعني غير محدد: دون حد للحاوية، أو القيمة الافتراضية لـ Odoo نفسه. ولكل مشروع أن يضبط قيمه لكل مرحلة ولكل فرع قيمه (ضمن العمود الأخير)، وللمسؤول أن يتجاوز أيًّا منها لبيئة واحدة من تبويب إعداداتها. تُطبَّق التغييرات عند تشغيل البيئة في المرة التالية",
+      "كلها متوقفة افتراضيًا: يمكن للبيئات استخدام الخادم كله. 0 تعني غير محدد: دون حد، أو القيمة الافتراضية لـ Odoo نفسه. ولكل مشروع أن يضبط قيمه لكل مرحلة ولكل فرع قيمه (ضمن العمود الأخير)، وللمسؤول أن يتجاوز أيًّا منها لبيئة واحدة من تبويب إعداداتها. تُطبَّق التغييرات عند تشغيل البيئة في المرة التالية",
     knob: "الإعداد",
     maximum: "مالكو المشاريع، حد أقصى",
     maximumText:
       "العمود الأخير هو أقصى ما يضبطه مالك المشروع (صلاحية موارد المشاريع) لمشروع أو فرع؛ 0: دون حد أقصى. ولا يتقيد به المسؤولون، هنا أو في تبويب إعدادات البيئة",
     cell: (row: string, stage: string) => `${row}، ${stage}`,
     rows: {
-      priority_cpu_weight: { label: "وزن المعالج", hint: "حصة المعالج تحت الضغط؛ القيمة الافتراضية لـ Docker هي 1024" },
+      priority_cpu_weight: { label: "وزن المعالج", hint: "حصة المعالج تحت الضغط؛ القيمة الافتراضية هي 1024" },
       priority_memory_reservation: {
         label: "ذاكرة Odoo المحفوظة تحت الضغط",
         hint: "حد مرن (512m، 1g)؛ تُستعاد الذاكرة من غيرها أولًا. 0: لا شيء",
       },
       priority_db_memory_reservation: {
         label: "ذاكرة قاعدة البيانات المحفوظة تحت الضغط",
-        hint: "الأمر نفسه لحاوية قاعدة البيانات",
+        hint: "الأمر نفسه لقاعدة البيانات",
       },
       priority_oom_score: {
         label: "درجة نفاد الذاكرة",
@@ -2982,10 +3014,10 @@ const ar: typeof en = {
       odoo_limit_memory_hard_mb: { label: "أقصى ذاكرة للعامل، MB", hint: "0: القيمة الافتراضية لـ Odoo ‏(2560)" },
       odoo_limit_time_cpu: { label: "وقت المعالج لكل طلب، بالثواني", hint: "0: القيمة الافتراضية لـ Odoo ‏(60)" },
       odoo_limit_time_real: { label: "الوقت الكلي لكل طلب، بالثواني", hint: "0: القيمة الافتراضية لـ Odoo ‏(120)" },
-      odoo_memory_limit: { label: "ذاكرة حاوية Odoo", hint: "512m، 4g؛ 0: دون حد" },
-      odoo_cpu_limit: { label: "معالجات حاوية Odoo", hint: "أنوية؛ 0: دون حد" },
-      db_memory_limit: { label: "ذاكرة حاوية قاعدة البيانات", hint: "512m، 4g؛ 0: دون حد" },
-      db_cpu_limit: { label: "معالجات حاوية قاعدة البيانات", hint: "أنوية؛ 0: دون حد" },
+      odoo_memory_limit: { label: "ذاكرة Odoo", hint: "512m، 4g؛ 0: دون حد" },
+      odoo_cpu_limit: { label: "معالجات Odoo", hint: "أنوية؛ 0: دون حد" },
+      db_memory_limit: { label: "ذاكرة قاعدة البيانات", hint: "512m، 4g؛ 0: دون حد" },
+      db_cpu_limit: { label: "معالجات قاعدة البيانات", hint: "أنوية؛ 0: دون حد" },
       odoo_limit_time_real_cron: { label: "مهلة الإجراءات المجدولة، ثوانٍ", hint: "0: الافتراضي في Odoo (مهلة HTTP)" },
       db_max_connections: {
         label: "اتصالات قاعدة البيانات",

@@ -253,6 +253,24 @@ def test_stale_uploads_are_removed() -> None:
     assert imports.get(meta["id"], "imp", "admin1") is None
 
 
+def test_uploads_under_way_count_against_the_free_disk_space(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    free = imports.FREE_SPACE_MARGIN + 100
+    monkeypatch.setattr(shutil, "disk_usage", lambda path: SimpleNamespace(free=free))
+    first = imports.start("imp", "admin1", "a.sql", 60)
+    try:
+        with pytest.raises(imports.ImportProblem, match="not enough free disk space"):
+            imports.start("imp", "admin1", "b.sql", 60)  # each fits alone; together they do not
+        imports.append(first, 0, b"x" * 30)  # what arrived is on the disk (the real free space), no longer owed
+        assert imports._still_to_arrive() == 30
+    finally:
+        imports.remove(first["id"])
+    assert imports.start("imp", "admin1", "c.sql", 60)["size"] == 60
+    for path in imports.folder().glob("*"):
+        path.unlink()
+
+
 # ---------------------------------------------------------------- backups' revision and comment
 
 

@@ -19,7 +19,7 @@ const en = {
   odooDefault: "Odoo's default",
   noLimit: "No limit",
   computed: "Computed from the workers",
-  computedValue: (memory: string, cores: string) => `Odoo container: ${memory}, ${cores} cores`,
+  computedValue: (memory: string, cores: string) => `Odoo: ${memory}, ${cores} cores`,
   follows: (where: string, value: string) => `${where}: ${value}`,
   source: {
     stage: "Stage default",
@@ -93,8 +93,8 @@ const en = {
       unit: "MB",
     },
     odoo_limit_memory_hard_mb: { label: "Memory per worker at most", hint: "MB; the request is stopped", unit: "MB" },
-    odoo_memory_limit: { label: "Odoo container memory", hint: "512m, 4g. Empty with workers: computed" },
-    odoo_cpu_limit: { label: "Odoo container cores", hint: "0.5, 2. Empty with workers: computed" },
+    odoo_memory_limit: { label: "Odoo memory", hint: "512m, 4g. Empty with workers: computed" },
+    odoo_cpu_limit: { label: "Odoo cores", hint: "0.5, 2. Empty with workers: computed" },
     db_memory_limit: { label: "Database memory", hint: "512m, 4g" },
     db_cpu_limit: { label: "Database cores", hint: "0.5, 2" },
     db_max_connections: {
@@ -127,7 +127,7 @@ const ar: typeof en = {
   odooDefault: "الافتراضي في Odoo",
   noLimit: "بلا حد",
   computed: "محسوبة من العمّال",
-  computedValue: (memory, cores) => `حاوية Odoo: ${memory}، ${cores} أنوية`,
+  computedValue: (memory, cores) => `Odoo: ${memory}، ${cores} أنوية`,
   follows: (where, value) => `${where}: ${value}`,
   source: {
     stage: "افتراضي المرحلة",
@@ -200,8 +200,8 @@ const ar: typeof en = {
       unit: "MB",
     },
     odoo_limit_memory_hard_mb: { label: "ذاكرة العامل القصوى", hint: "ميغابايت؛ يُوقف الطلب", unit: "MB" },
-    odoo_memory_limit: { label: "ذاكرة حاوية Odoo", hint: "512m، 4g. فارغة مع العمّال: محسوبة" },
-    odoo_cpu_limit: { label: "أنوية حاوية Odoo", hint: "0.5، 2. فارغة مع العمّال: محسوبة" },
+    odoo_memory_limit: { label: "ذاكرة Odoo", hint: "512m، 4g. فارغة مع العمّال: محسوبة" },
+    odoo_cpu_limit: { label: "أنوية Odoo", hint: "0.5، 2. فارغة مع العمّال: محسوبة" },
     db_memory_limit: { label: "ذاكرة قاعدة البيانات", hint: "512m، 4g" },
     db_cpu_limit: { label: "أنوية قاعدة البيانات", hint: "0.5، 2" },
     db_max_connections: {

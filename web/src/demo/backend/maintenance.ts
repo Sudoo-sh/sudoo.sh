@@ -132,10 +132,10 @@ export function seedMaintenance() {
       scope: "project",
       targets: ["acme-retail"],
       version: null,
-      title: { en: "Update the Odoo images", ar: "تحديث صور Odoo" },
+      title: { en: "Update Odoo", ar: "تحديث Odoo" },
       reason: {
-        en: "A security fix in the Odoo 18.0 image. Each instance restarts once, for about a minute; production is backed up first.",
-        ar: "إصلاح أمني في صورة Odoo 18.0. تُعاد تشغيل كل بيئة مرة واحدة لنحو دقيقة؛ ويُنسخ الإنتاج احتياطيًا أولًا.",
+        en: "A security fix in Odoo 18.0. Each instance restarts once, for about a minute; production is backed up first.",
+        ar: "إصلاح أمني في Odoo 18.0. تُعاد تشغيل كل بيئة مرة واحدة لنحو دقيقة؛ ويُنسخ الإنتاج احتياطيًا أولًا.",
       },
       estimated_minutes: 30,
       earliest_start: iso(now + 2 * HOUR)!,

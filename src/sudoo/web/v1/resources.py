@@ -239,6 +239,7 @@ def creating_resource(job: jobs.Job, full: bool = False) -> dict[str, Any]:
             "restorable_backup": None,
             "rollback": None,
             "newer_odoo_image": False,
+            "odoo_updates": None,
             "recent_jobs": [job_reference(job)],
         }
     return resource
@@ -311,6 +312,9 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
 
         monitor.disk_usage(name)  # measured again first when it is due
         latest = backups.latest(name)
+        from sudoo.instances import odoo_updates
+
+        newer = integrity.newer_odoo_image(name)
         resource |= {
             "disk": disk_use.usage(name, stages.of(env)),
             "recent_commits": recent_commits,
@@ -329,8 +333,10 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
             ],
             "restorable_backup": (latest or {}).get("file"),
             "rollback": rollback(name),
-            # a newer copy of its Odoo image is on this server: "Update Odoo and PostgreSQL images" moves it there
-            "newer_odoo_image": integrity.newer_odoo_image(name),
+            # a newer copy of its Odoo image is on this server: "Update Odoo" moves it there (instances/odoo_updates.py)
+            "newer_odoo_image": newer,
+            # automatic Odoo updates: whether they apply, why, the next window, the last failed update
+            "odoo_updates": odoo_updates.resource(name, newer),
             "recent_jobs": [
                 job_reference(job)
                 for job in reversed(jobs.JOBS.values())

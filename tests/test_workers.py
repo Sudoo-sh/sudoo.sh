@@ -571,6 +571,37 @@ print(json.dumps(number), flush=True)
             github_app._file().unlink(missing_ok=True)
         else:
             github_app._file().write_bytes(before)
+def test_a_pseudonym_key_dropped_in_one_process_is_dropped_in_the_others_too() -> None:
+    from sudoo.topology import privacy
+
+    privacy.forget()
+    code = """
+import json, sys
+from sudoo.topology import privacy
+print("ready", flush=True)
+sys.stdin.readline()
+print(json.dumps(privacy.pseudonym("node", "alpha")), flush=True)
+sys.stdin.readline()
+print(json.dumps(privacy.pseudonym("node", "alpha")), flush=True)
+"""
+    proc = child(code)
+    try:
+        assert proc.stdin is not None and proc.stdout is not None
+        assert proc.stdout.readline().strip() == "ready"
+        proc.stdin.write("go\n")
+        proc.stdin.flush()
+        first = json.loads(proc.stdout.readline())
+        assert first == privacy.pseudonym("node", "alpha")  # one key for both processes
+        privacy.forget()
+        proc.stdin.write("go\n")
+        proc.stdin.flush()
+        second = json.loads(proc.stdout.readline())
+        assert second != first, errors_of(proc)  # ids made after the key was dropped differ from every earlier one
+        assert second == privacy.pseudonym("node", "alpha")
+    finally:
+        proc.kill()
+        proc.errors.close()  # type: ignore[attr-defined]
+        privacy.forget()
 
 
 def test_shared_lock_excludes_another_process(tmp_path: Path) -> None:

@@ -12,7 +12,6 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
-import threading
 
 from sudoo.storage import storage
 
@@ -20,21 +19,21 @@ COLLECTION = "topology"
 PREFIXES = {"node": "n", "project": "p", "instance": "i", "group": "g"}
 LENGTH = 10
 
-_LOCK = threading.Lock()
-_KEY: bytes | None = None
+
+def _valid(found: dict | None) -> bool:
+    return found is not None and len(str((found or {}).get("value") or "")) == 64
 
 
 def _key() -> bytes:
-    global _KEY
-    with _LOCK:
-        if _KEY is None:
-            found = storage().get(COLLECTION, "key") or {}
-            value = str(found.get("value") or "")
-            if len(value) != 64:
-                value = secrets.token_hex(32)
-                storage().put(COLLECTION, "key", {"value": value})
-            _KEY = bytes.fromhex(value)
-        return _KEY
+    """The key as stored now: another worker process may have made it (the first pseudonym) or dropped it (forget),
+    and this process cannot hear of it, so it is not kept here. Made in one atomic change: two processes at the first
+    pseudonym end with one key."""
+    found = storage().get(COLLECTION, "key")
+    if not _valid(found):
+        found = storage().change(
+            COLLECTION, "key", lambda current: current if _valid(current) else {"value": secrets.token_hex(32)}
+        )
+    return bytes.fromhex(str((found or {})["value"]))
 
 
 def pseudonym(kind: str, name: str) -> str:
@@ -45,13 +44,9 @@ def pseudonym(kind: str, name: str) -> str:
 
 def has_key() -> bool:
     """Whether a pseudonym key is kept (it is made at the first pseudonym, so not before something is shared)."""
-    with _LOCK:
-        return _KEY is not None or storage().get(COLLECTION, "key") is not None
+    return storage().get(COLLECTION, "key") is not None
 
 
 def forget() -> None:
     """Drop the key: ids made from now on differ from every earlier one."""
-    global _KEY
-    with _LOCK:
-        storage().delete(COLLECTION, "key")
-        _KEY = None
+    storage().delete(COLLECTION, "key")

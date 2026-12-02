@@ -306,6 +306,8 @@ reached.
 | `INVITATION_HOURS` | int | `72` | **live** | How long an invitation link works (1 to 720 hours). New people are invited by e-mail from **Accounts** and choose their own password; the link works once, and sending it again makes the old one stop working. |
 | `INVITATION_PASSWORD_FALLBACK` | `no_mail`, `always`, `never` | `no_mail` | **live** | When administrators may still type or generate a new account's password instead of inviting: only while e-mail is not set up (`no_mail`), `always`, or `never`. |
 | `INVITATIONS_PER_HOUR` | int | `20` | **live** | Invitations one administrator may send, new or again, per hour. |
+| `ACCESS_RULE_WRONG_CODES` | int | `5` | **live** | Wrong confirmation codes one person may send for one instance's access rules within the minutes below, counted in the panel's storage for every worker process. |
+| `ACCESS_RULE_WRONG_CODES_MINUTES` | int | `10` | **live** | The minutes the wrong access-rule codes are counted over, and the wait after the limit. |
 | `ACCESS_REQUEST_DOMAINS` | str | empty | **live** | E-mail domains (comma separated, such as `example.com`; a subdomain is not the domain) whose people may ask for an account at `/request-access`: they confirm their address, then an administrator approves or rejects. Empty: off, and everyone is invited instead. |
 | `SIGN_IN_EMAIL` | bool | `true` | **live** | E-mail people each time their account signs in: when, from which address and device, and how. Sent only when e-mail is set up and the account has an address. |
 | `SIGN_IN_EMAIL_OPT_OUT` | bool | `true` | **live** | People may turn the sign-in e-mail off for their own account (Account, Security). Off: everyone gets it while `SIGN_IN_EMAIL` is on. |

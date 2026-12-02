@@ -23,12 +23,11 @@ from __future__ import annotations
 
 import logging
 import threading
-import time
-from collections import deque
 from collections.abc import Callable
 
 from sudoo import accounts
 from sudoo.config import settings
+from sudoo.core import shared
 
 from . import codes, methods
 from .base import Account, RequestInfo
@@ -55,44 +54,29 @@ def panel_account(address: str) -> tuple[str, Account] | None:
 
 class SendLimit:
     """At most a number of codes per key in any hour: per address (IP, as its /64 for IPv6) with
-    EMAIL_CODE_SENDS_PER_HOUR, and per account with EMAIL_CODE_SENDS_PER_HOUR_PER_ACCOUNT."""
+    EMAIL_CODE_SENDS_PER_HOUR, and per account with EMAIL_CODE_SENDS_PER_HOUR_PER_ACCOUNT. Counted in the panel's
+    storage, so every worker process shares the count (core/shared.py SharedWindow); fails closed."""
 
     WINDOW_SECONDS = 3600
 
-    def __init__(self, limit: Callable[[], int] = lambda: settings.email_code_sends_per_hour) -> None:
+    def __init__(self, limit: Callable[[], int] = lambda: settings.email_code_sends_per_hour, name: str = "ip") -> None:
         self._limit = limit
-        self._lock = threading.Lock()
-        self._asked: dict[str, deque[float]] = {}
+        self._window = shared.SharedWindow(f"throttle_email_code_{name}")
 
     def full(self, ip: str) -> bool:
         """Whether `ip` has used up its share for the hour (nothing is counted)."""
-        ip = accounts.rate_key(ip)
-        now = time.time()
-        with self._lock:
-            return len([t for t in self._asked.get(ip, ()) if now - t <= self.WINDOW_SECONDS]) >= self._limit()
+        return self._window.full(accounts.rate_key(ip), self._limit(), self.WINDOW_SECONDS)
 
     def allow(self, ip: str) -> bool:
         """Count one request from `ip`; False when it is over the limit (and then it is not counted)."""
-        ip = accounts.rate_key(ip)
-        now = time.time()
-        with self._lock:
-            for key in [k for k, v in self._asked.items() if not v or now - v[-1] > self.WINDOW_SECONDS]:
-                del self._asked[key]
-            asked = self._asked.setdefault(ip, deque())
-            while asked and now - asked[0] > self.WINDOW_SECONDS:
-                asked.popleft()
-            if len(asked) >= self._limit():
-                return False
-            asked.append(now)
-            return True
+        return self._window.allow(accounts.rate_key(ip), self._limit(), self.WINDOW_SECONDS)
 
     def clear(self) -> None:
-        with self._lock:
-            self._asked.clear()
+        self._window.clear()
 
 
 SEND_LIMIT = SendLimit()
-ACCOUNT_SEND_LIMIT = SendLimit(lambda: settings.email_code_sends_per_hour_per_account)
+ACCOUNT_SEND_LIMIT = SendLimit(lambda: settings.email_code_sends_per_hour_per_account, name="account")
 
 
 def _deliver(job: Callable[[], None]) -> None:

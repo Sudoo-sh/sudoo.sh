@@ -238,6 +238,78 @@ class SharedMap:
                 storage().change(self.collection, key, gone)
 
 
+class SharedWindow:
+    """A throttle for every process: the times of the last events per key, in the panel's storage (collection
+    `collection`), each check-and-count one atomic write (storage().change), the same pattern as the hub's
+    UPDATE ... WHERE count < limit. The window and the limit are passed at each call, so a setting changed by an
+    administrator applies at once. It fails closed: when the storage cannot be read or written, `allow` is False,
+    `full` is True and `wait_seconds` is the whole window (nothing is let through because the count is unknown)."""
+
+    def __init__(self, collection: str) -> None:
+        self.collection = collection
+
+    @staticmethod
+    def _recent(doc: Document | None, now: float, window: float) -> list[float]:
+        return [float(t) for t in (doc or {}).get("times", []) if now - float(t) < window]
+
+    def allow(self, key: str, limit: int, window: float) -> bool:
+        """Count one event for `key`; False (and not counted) when `limit` events already happened in `window`."""
+        counted: list[bool] = []
+
+        def apply(doc: Document | None) -> Document | None:
+            now = time.time()
+            times = self._recent(doc, now, window)
+            if len(times) >= limit:
+                counted.append(False)
+                return {"times": times, "expires": now + window} if times else None
+            counted.append(True)
+            return {"times": [*times, now], "expires": now + window}
+
+        try:
+            storage().change(self.collection, key, apply)
+        except Exception:
+            return False
+        return bool(counted and counted[-1])
+
+    def add(self, key: str, window: float) -> None:
+        """Count one event for `key` whatever the count (an invitation sent is counted after the send)."""
+
+        def apply(doc: Document | None) -> Document | None:
+            now = time.time()
+            return {"times": [*self._recent(doc, now, window), now], "expires": now + window}
+
+        storage().change(self.collection, key, apply)
+
+    def release(self, key: str, window: float) -> None:
+        """Give back the newest counted event of `key` (an attempt that turned out right), in one write."""
+
+        def apply(doc: Document | None) -> Document | None:
+            now = time.time()
+            times = self._recent(doc, now, window)[:-1]
+            return {"times": times, "expires": now + window} if times else None
+
+        with contextlib.suppress(Exception):  # a slot not given back only makes the limit stricter
+            storage().change(self.collection, key, apply)
+
+    def wait_seconds(self, key: str, limit: int, window: float) -> int:
+        """0 while fewer than `limit` events happened in `window`; else the seconds until one of them leaves it."""
+        try:
+            now = time.time()
+            times = self._recent(storage().get(self.collection, key), now, window)
+        except Exception:
+            return int(window)
+        if len(times) < limit:
+            return 0
+        return int(window - (now - min(times))) + 1
+
+    def full(self, key: str, limit: int, window: float) -> bool:
+        return self.wait_seconds(key, limit, window) > 0
+
+    def clear(self) -> None:
+        for key in list(storage().all(self.collection)):
+            storage().delete(self.collection, key)
+
+
 # ---------------------------------------------------------------- which process runs the background work
 
 

@@ -17,8 +17,6 @@ Reading needs instances.view. Changing needs a person (never an API token) who m
 
 from __future__ import annotations
 
-import threading
-import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -26,6 +24,7 @@ from flask import Blueprint, Response, abort, g
 
 from sudoo import accounts, exposure
 from sudoo.config import settings
+from sudoo.core.shared import SharedWindow
 from sudoo.instances import access_confirm, access_gate, access_rules, geoip
 from sudoo.mail import MailError
 
@@ -37,10 +36,7 @@ from .responses import ok
 
 blueprint = Blueprint("access_rules", __name__)
 
-MAX_WRONG_CODES = 5
-WRONG_CODES_SECONDS = 600
-_WRONG: dict[tuple[str, str], list[float]] = {}
-_WRONG_LOCK = threading.Lock()
+_WRONG = SharedWindow("throttle_access_rule_codes")  # wrong codes per (person, instance): every worker process
 
 
 def _iso(at: Any) -> str | None:
@@ -142,16 +138,24 @@ def send_code(name: str) -> Response:
     return ok({"method": method, **told})
 
 
-def _too_many_wrong(key: tuple[str, str], now: float) -> bool:
-    with _WRONG_LOCK:
-        recent = [at for at in _WRONG.get(key, []) if now - at < WRONG_CODES_SECONDS]
-        _WRONG[key] = recent
-        return len(recent) >= MAX_WRONG_CODES
+def _wrong_key(key: tuple[str, str]) -> str:
+    return f"{key[0]}\x1f{key[1]}"
 
 
-def _wrong(key: tuple[str, str], now: float) -> None:
-    with _WRONG_LOCK:
-        _WRONG.setdefault(key, []).append(now)
+def _window() -> float:
+    return settings.access_rule_wrong_codes_minutes * 60
+
+
+def _reserve_try(key: tuple[str, str]) -> bool:
+    """Take one of the tries before the code is checked, in one atomic write for every worker process: at most
+    ACCESS_RULE_WRONG_CODES codes are ever checked in the window, however many requests arrive together. False when
+    none is left, or when the count cannot be read (fail closed)."""
+    return _WRONG.allow(_wrong_key(key), settings.access_rule_wrong_codes, _window())
+
+
+def _give_back_try(key: tuple[str, str]) -> None:
+    """The code was right: the try is given back (wrong codes stay counted)."""
+    _WRONG.release(_wrong_key(key), _window())
 
 
 @blueprint.put("/instances/<name>/access-rules")
@@ -169,17 +173,16 @@ def change(name: str) -> Response:
     method = check.text(data, "method", max_length=20)
     code = check.text(data, "code", max_length=12)
     key = (username, name)
-    now = time.time()
-    if _too_many_wrong(key, now):
-        log("access rules: change refused (too many wrong codes)", instance=name, ok=False)
-        abort(429, "Too many wrong codes. Wait ten minutes, then ask for a new code.")
     channel = access_confirm.CHANNELS.get(method)
     if channel is None or method not in access_confirm.available(username, account):
         abort(400, "Choose how you confirm: a code by e-mail, or your authenticator app.")
+    if not _reserve_try(key):  # the try is counted before the code is checked, not after
+        log("access rules: change refused (too many wrong codes)", instance=name, ok=False)
+        abort(429, "Too many wrong codes. Wait ten minutes, then ask for a new code.")
     if not code or not channel.verify(username, account, name, code):
-        _wrong(key, now)
         log("access rules: change refused (wrong code)", instance=name, ok=False, detail=method)
         abort(400, "The code is not right, or it has expired. Ask for a new one.")
+    _give_back_try(key)
     access_rules.save(name, rules, username, client_ip())
     return ok(_resource(name))
 

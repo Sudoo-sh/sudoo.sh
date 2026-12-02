@@ -1,7 +1,7 @@
 # Administrator Guide
 
 **Audience:** the person responsible for the server and the panel.
-**Covers:** installing, updating, rolling back and uninstalling, the first account, settings, e-mail, links, files and containers, Enterprise
+**Covers:** installing, updating, rolling back and uninstalling, the first account, settings, e-mail, links, files and services, Enterprise
 add-ons, backups, daily backups and restores, the command line, checks and troubleshooting, the GitHub App, custom
 domains and certificates, off-site copies of backups.
 **You need:** SSH access to the server as root (or with `sudo`).
@@ -17,7 +17,7 @@ domains and certificates, off-site copies of backups.
 5. [Settings](#5-settings)
 6. [E-mail](#6-e-mail)
 7. [Public addresses](#7-public-addresses)
-8. [Containers, files and folders on the server](#8-containers-files-and-folders-on-the-server)
+8. [Services, files and folders on the server](#8-services-files-and-folders-on-the-server)
 9. [Odoo Enterprise add-ons](#9-odoo-enterprise-add-ons)
 10. [Backups](#10-backups)
 11. [Accounts from the command line](#11-accounts-from-the-command-line)
@@ -54,11 +54,11 @@ domains and certificates, off-site copies of backups.
 
 | Need | Why |
 | :--- | :--- |
-| Ubuntu 22.04+ or Debian 12+ (others may work, with a warning), amd64 or arm64, booted with systemd | Every part runs in Docker containers ([Docker](concepts/DOCKER.md)); the images exist for both architectures. |
+| Ubuntu 22.04+ or Debian 12+ (others may work, with a warning), amd64 or arm64, booted with systemd | Every part runs on Docker ([Docker](concepts/DOCKER.md)), built for both architectures. |
 | 2 CPU cores, 2 GB of memory or more (4 GB recommended); about 0.7 to 1.5 GB per running instance | Odoo and PostgreSQL. Paused instances use none; [how many instances a server runs](#how-many-instances-can-my-server-run). |
-| 20 GB of free disk on `/opt` and on Docker's folder (`/var/lib/docker`) | Odoo images (about 1.5 GB per version), databases, attachments, backups. |
+| 20 GB of free disk on `/opt` and on Docker's folder (`/var/lib/docker`) | Odoo downloads (about 1.5 GB per version), databases, attachments, backups. |
 | Docker Engine 24+ with the Compose v2 plugin (the installer installs them after asking) | The panel and every instance are Compose projects. |
-| Outgoing HTTPS to github.com, ghcr.io and registry-1.docker.io (443); GitHub SSH (22) for private repositories | Releases and code, the Sudoo.sh images, the Odoo images. |
+| Outgoing HTTPS to github.com, ghcr.io and registry-1.docker.io (443); GitHub SSH (22) for private repositories | Releases and code, the Sudoo.sh and Odoo downloads. |
 | **Incoming TCP 80 and 443** (the default, `EXPOSURE=direct`) | The server answers the panel's and the instances' addresses itself, with certificates from Let's Encrypt; the certificate authority checks port 80 ([Public addresses](concepts/PUBLIC_ADDRESSES.md)). Nothing else on the server may use these ports. Plus SSH for administration. |
 | Or: behind your own reverse proxy (`proxy`) | The proxy handles https and forwards to the panel's and the gateways' local ports; no port of the server is opened to the internet. |
 | Or: no incoming port at all (`tunnel`) | For a server that cannot accept connections: public access goes through connections the server opens itself, which needs outgoing TCP and UDP 7844. Addresses change when a connector restarts. |
@@ -81,7 +81,7 @@ makes instances take turns. Paused and switched-off instances use no memory and 
 The panel works the number out from what it measures (the dashboard shows it on the **Running** card, and
 `GET /api/v1/server/capacity` returns it, see the [Panel API](PANEL_API.md#9-metrics)):
 
-1. **The server's memory**, minus a **reserve** for the operating system, Docker and the file cache: 1 GB or 10 %
+1. **The server's memory**, minus a **reserve** for the operating system, the engine and the file cache: 1 GB or 10 %
    of the memory, whichever is larger (`CAPACITY_RESERVE_MB`, `CAPACITY_RESERVE_PERCENT`).
 2. Minus **the panel itself**: its backend, its web service and the Cloudflare connectors, at the most they used
    in the last hour. The dashboard shows it on the **Panel** card, now and at its highest; usually 150 to 400 MB.
@@ -106,7 +106,7 @@ ones nobody uses pause (Settings, **Pause after, hours without visits**) and sta
 
 **Disk.** Paused instances keep their database and files. The **Disk** card says how many more instances of the
 average size fit on the free disk (for example 120 GB free and 1.5 GB per instance: about 80 more). Backups and the
-Odoo images (about 1.5 GB per version) take disk too.
+Odoo downloads (about 1.5 GB per version) take disk too.
 
 **Warnings.** When as many instances run as the server takes comfortably, **New instance** and **Start** say so:
 "This server can run about 9 instances at once; 9 are running. Starting another may slow every instance." They do
@@ -164,12 +164,12 @@ the default until it has measured again.
 **No limits by default.** An instance has no processor or memory cap and Odoo runs with its own defaults
 (threaded mode, no `workers`). It may use the whole server when nothing else needs it.
 
-**Production first under load.** Each instance's Odoo and database containers carry its stage's weights:
+**Production first under load.** Each instance's Odoo and database server carry its stage's weights:
 
 | | Production | Staging | Development |
 | :--- | ---: | ---: | ---: |
-| Processor weight (Docker `cpu_shares`; Docker's default is 1024) | 4096 | 2048 | 1024 |
-| Memory reservation, Odoo / database (Docker `mem_reservation`) | 1 GB / 512 MB | none | none |
+| Processor weight (`cpu_shares`; the engine's default is 1024) | 4096 | 2048 | 1024 |
+| Memory reservation, Odoo / database (`mem_reservation`) | 1 GB / 512 MB | none | none |
 | Out-of-memory score (`oom_score_adj`) | 0 | 300 | 600 |
 
 What each one does:
@@ -178,10 +178,10 @@ What each one does:
    production instance gets four times the share of a development one, twice that of a staging one. A heavy import
    on a development branch then slows the development branch, not the client's live system.
 2. **Memory reservation.** A soft limit: when the server runs short of memory, the kernel takes memory back from
-   containers above their reservation first, so production keeps up to its reservation longest. It reserves
+   processes above their reservation first, so production keeps up to its reservation longest. It reserves
    nothing in advance and caps nothing.
 3. **Out-of-memory score.** When memory runs out completely, the kernel stops the process with the highest score
-   first: development first, then staging, production last. Docker restarts the stopped container. The panel
+   first: development first, then staging, production last. What was stopped starts again by itself. The panel
    never switches the out-of-memory killer off (`-1000` is refused).
 
 Be honest with yourself about what this does: **the weights only act under contention.** On a quiet server they
@@ -197,7 +197,7 @@ after moving an instance to another stage, its **Settings** tab says when a rest
 workers and cron workers, memory per worker (`limit_memory_soft`, `limit_memory_hard`), time per request
 (`limit_time_cpu`, `limit_time_real`: the HTTP timeout), the scheduled actions timeout (`limit_time_real_cron`),
 the database's connections (PostgreSQL `max_connections`, from which the panel shares out Odoo's `db_maxconn`
-between its processes), and the processor and memory of the Odoo and database containers. They stay off, so
+between its processes), and the processor and memory of Odoo and of the database server. They stay off, so
 existing instances do not change until someone sets a value. Each layer below overrides the one before:
 
 1. the stage's default (administrators, **Settings**, **Resources**);
@@ -210,15 +210,15 @@ refused, and one set before a maximum was lowered is lowered to it. Administrato
 own limits are not bound by them. The permission `projects.resources` belongs to administrators and super admins by
 default, and to a project's **admin** level in its access settings.
 
-**Computed container limits.** With workers set anywhere (a stage default, a project, a branch or one instance) and no Odoo container limit set anywhere,
-the container gets limits computed from them (`RESOURCES_COMPUTED_LIMITS`): memory `RESOURCES_BASE_MEMORY_MB` + (workers + cron workers) ×
+**Computed limits.** With workers set anywhere (a stage default, a project, a branch or one instance) and no Odoo limit set anywhere,
+Odoo gets limits computed from them (`RESOURCES_COMPUTED_LIMITS`): memory `RESOURCES_BASE_MEMORY_MB` + (workers + cron workers) ×
 memory per worker before recycling, and max(1, workers) cores. With 2 workers, 1 cron worker and 640 MB per
 worker that is 2.4 GB and 2 cores. A value typed anywhere wins. Before this change, workers set as a stage default
 or for one instance got no computed limit (a layer-name mismatch in the code); they now do, so applying such an
-instance again gives its Odoo container a memory cap and a core limit.
+instance again gives its Odoo a memory cap and a core limit.
 
-**The reservation check.** Every instance counts on the server with, for each container, its memory limit, else
-its stage's memory reservation; an Odoo container with workers and no memory limit counts at least `RESOURCES_BASE_MEMORY_MB` + (workers + cron threads) × the hard memory limit per worker (Odoo's 2560 MB when unset); staging and development count `CAPACITY_OVERCOMMIT` of it (half by default, they
+**The reservation check.** Every instance counts on the server with, for its Odoo and its database server, the memory limit, else
+its stage's memory reservation; an Odoo with workers and no memory limit counts at least `RESOURCES_BASE_MEMORY_MB` + (workers + cron threads) × the hard memory limit per worker (Odoo's 2560 MB when unset); staging and development count `CAPACITY_OVERCOMMIT` of it (half by default, they
 pause when unused), production fully. A change of resources that raises this total above the memory the server can
 spare for instances (see Capacity above) is refused with the figures; lowering is always allowed. The project's
 **Resources** section shows the line "This server: 9.1 GB of 14 GB reserved after this change" while you type.
@@ -227,22 +227,22 @@ spare for instances (see Capacity above) is refused with the figures; lowering i
 The pages show what applies, where it comes from, and warn (without refusing) when:
 
 - the memory reserved by all instances is more than the server has, or than it can spare for instances;
-- the Odoo container's memory limit looks too small for its workers;
+- Odoo's memory limit looks too small for its workers;
 - there are more workers than Odoo suggests for the processor (cores × 2 + 1).
 
-**Apply** writes `odoo.conf` and the compose file and restarts Odoo (its container is recreated when its limits
+**Apply** writes `odoo.conf` and the compose file and restarts Odoo (it is recreated when its limits
 change; the data stays). On a production instance it asks for confirmation, takes a backup first, and puts the
 previous limits back if Odoo does not answer with the new ones. A paused instance gets them when it next starts.
 
 **Workers.** With workers, Odoo serves WebSockets (live chat, notifications) on a second port, its gevent server
-(8072 in the container). The panel reserves it the first time (`ODOO_GEVENT_PORT` in the instance's `.env`),
+(8072 inside the instance). The panel reserves it the first time (`ODOO_GEVENT_PORT` in the instance's `.env`),
 publishes it on `127.0.0.1` only, and the gateway sends WebSocket traffic there, and the long-polling bus of Odoo 15
 and earlier (`/longpolling/`) too. A rule of thumb: one worker for about six people using Odoo at the same time.
 
 **Applying from a project.** Saving a stage of a project (or a branch) applies it at once to the instances it
 changes: a job "Apply resources" each, as above (production: confirmation, backup, the previous values put back if
 Odoo does not answer). An instance with a job running, or on a locked branch you may not change, keeps its
-containers and shows "Restart pending" until it next starts.
+current limits and shows "Restart pending" until it next starts.
 
 **Storage.** The monitor measures each running instance's database (`pg_database_size`) and files (its filestore)
 every `STORAGE_MEASURE_MINUTES` (an hour) and keeps the result, so a paused instance still shows its size. Each
@@ -265,7 +265,7 @@ On a fresh server, one command does everything:
 curl -fsSL https://github.com/Sudoo-sh/sudoo.sh/releases/latest/download/sudoo-install.sh | sudo bash
 ```
 
-`sudoo-install.sh` is one file attached to every release; nothing else is downloaded except the release's images. To
+`sudoo-install.sh` is one file attached to every release; nothing else is downloaded except the release's own packages. To
 read it before running it:
 
 ```bash
@@ -338,7 +338,7 @@ server measurement and shows its inputs and the age of the measurement.
 
 - **Room** = the server's memory, minus a reserve of 1 GB plus 10% of that memory, minus the panel's own
   footprint, minus the memory the other instances already reserve (at their own weights), minus this instance's fixed
-  part (its database container and the base memory of its Odoo container). The footprint and the fixed part are
+  part (its database server and the base memory of its Odoo). The footprint and the fixed part are
   additions to the settled reserve, so the suggestion is never larger than what the reservation check allows.
 - **Workers** = the smaller of twice the processor cores and the room divided by the hard memory limit per worker,
   and at least 1 when the room allows one.
@@ -469,24 +469,24 @@ downloads the latest release's installer and checks it against that release's `S
 installed, its signature by that release's workflow (a missing or failing signature stops the update), then:
 
 1. backs up `/opt/odoo/manager` to `/opt/odoo/manager-backup-<date>.tgz`;
-2. keeps the running images under a name, for a rollback;
+2. keeps the running version under a name, for a rollback;
 3. adds the new settings to `.env` with their defaults (every value already set is kept) and writes the new
    `compose.yaml`. The one exception: an `ODOO_ADMIN_PASSWORD` still set to the well-known `admin` is replaced by a
    random value (the old `.env` is in the backup of step 1). New instances get the new password; existing instances
    keep theirs until it is changed in the panel, and a password set on the Settings page still applies;
-4. recreates **only the panel's own containers** (`sudoo-panel`, `sudoo-gateway`, `sudoo-mail` and `sudoo-web`; an
+4. recreates **only the panel's own services** (`sudoo-panel`, `sudoo-gateway`, `sudoo-mail` and `sudoo-web`; an
    update from a release without the gateway service or the mail catcher adds them), waits until they are healthy, and
-   checks that every instance and connector container is still the same container with the same start time.
+   checks that every instance and connector still runs unchanged, with the same start time.
 
 | Kept | Replaced or restarted |
 | :--- | :--- |
 | Instances, their databases, files and links | `sudoo-panel`, `sudoo-gateway`, `sudoo-mail` and `sudoo-web` (a few seconds) |
-| The connector containers (tunnel), so every public address stays the same, and `EXPOSURE` | `compose.yaml`; new settings in `.env` |
+| The connectors (tunnel), so every public address stays the same, and `EXPOSURE` | `compose.yaml`; new settings in `.env` |
 | Accounts, API tokens, audit log (`sudoo.db`), deploy keys, vault key, secret key | |
 | Settings in `.env` and `settings.json` | |
 | Caught e-mails (`/opt/odoo/mail`) | |
 
-Running instances are not restarted. From version 3.0 on, the instances' gateway ports belong to their own container,
+Running instances are not restarted. From version 3.0 on, the instances' gateway ports belong to their own service,
 `sudoo-gateway`, so the instances keep answering while `sudoo-panel` is recreated; while `sudoo-gateway` itself is
 recreated, the panel serves them ([section 8](#what-keeps-running-when-the-panel-is-down)). Read the release notes before updating to a new major version. A specific
 version: `sudo sudoo-install update --version 1.2.0`.
@@ -502,29 +502,29 @@ webhook secret after updating.
 sudo sudoo-install update --rollback
 ```
 
-Puts back the images and `compose.yaml` of the version that ran before the last update (the `.env` stays). Running it
+Puts back the panel and `compose.yaml` of the version that ran before the last update (the `.env` stays). Running it
 again switches forward. The backup of `/opt/odoo/manager` taken by the update is there if data must go back too.
 Going back to a version without the mail catcher (or the gateway service) removes `sudoo-mail` (or `sudoo-gateway`);
 the caught e-mails stay in `/opt/odoo/mail` and are shown again after the next update.
 
 ### Following main (edge)
 
-Every commit on `main` that passes the checks publishes images tagged `edge` and `sha-<commit>`. A test server can
+Every commit on `main` that passes the checks publishes a build tagged `edge` and `sha-<commit>`. A test server can
 follow them:
 
 ```bash
 sudo sudoo-install update --version edge
 ```
 
-The images are pinned to their digest at that moment, with the `compose.yaml` and `.env.example` of the same commit.
+The build is pinned to its digest at that moment, with the `compose.yaml` and `.env.example` of the same commit.
 Later `sudo sudoo-install update` runs keep following `edge`; `--version 1.2.0` goes back to releases.
 
 ### Servers installed with the earlier install.sh
 
-Servers installed by the earlier `get.sh` / `install.sh` (images built on the server, the kit in
-`/opt/sudoo.sh-kit`) update with the same command. The containers keep their names, `/opt/odoo` and `.env` stay, the
+Servers installed by the earlier `get.sh` / `install.sh` (the panel built on the server, the kit in
+`/opt/sudoo.sh-kit`) update with the same command. The services keep their names, `/opt/odoo` and `.env` stay, the
 connectors and instances are not touched. The source files in `/opt/odoo/manager` and `/opt/sudoo.sh-kit` are removed
-afterwards (they are in the backup), and the images built on the server are kept for `update --rollback`.
+afterwards (they are in the backup), and the builds made on the server are kept for `update --rollback`.
 
 ### Updating by hand
 
@@ -540,7 +540,7 @@ and `sudoo-web`; never use `--remove-orphans` or restart the connectors.
 sudo sudoo-install uninstall
 ```
 
-Removes `sudoo-panel`, `sudoo-gateway`, `sudoo-mail`, `sudoo-web`, their images, the tunnel connectors, if any (the public addresses stop working) and the
+Removes `sudoo-panel`, `sudoo-gateway`, `sudoo-mail`, `sudoo-web`, their downloads, the tunnel connectors, if any (the public addresses stop working) and the
 `sudoo-install` command, and stops the instances. `/opt/odoo` (settings, accounts, keys, backups, caught e-mails) and
 the instances' databases and files are kept; installing again brings them back, with new links.
 
@@ -566,7 +566,7 @@ Every setting belongs to one of three classes:
 
 | Class | Settings | How a change applies |
 | :--- | :--- | :--- |
-| **Now** | Almost everything: second factor requirement, session times, e-mail (including the mail password), limits, defaults for new instances, daily backups (`DAILY_BACKUPS`, `DAILY_BACKUP_TIME`, `TIMEZONE`), `SAFE_UPDATES`, Odoo versions and images, instance containers (limits, `DRIFT_ACTION`), Enterprise paths, update checks, webhook secret, contact, accent colour, `METRICS_INTERVAL_SECONDS`. | At once, when saved on the Settings page. Container limits reach an instance when it next starts or restarts. |
+| **Now** | Almost everything: second factor requirement, session times, e-mail (including the mail password), limits, defaults for new instances, daily backups (`DAILY_BACKUPS`, `DAILY_BACKUP_TIME`, `TIMEZONE`), `SAFE_UPDATES`, Odoo versions and downloads, instance limits and `DRIFT_ACTION`, Enterprise paths, update checks, webhook secret, contact, accent colour, `METRICS_INTERVAL_SECONDS`. | At once, when saved on the Settings page. Instance limits reach an instance when it next starts or restarts. |
 | **Restart** | The settings that choose plugins: `MAILER`, `SECOND_FACTORS`, `UPDATE_TRIGGERS`, `ENTERPRISE_SOURCE`, `AUTH`, `RATE_LIMITER`. | After **Restart the panel** (Settings, Advanced, or the notice above the tabs while a restart waits). The restart stops only the backend for a few seconds and is refused while jobs run. |
 | **.env only** | `ODOO_ROOT`, `DOCS_DIR`, `MEMORY_DIR`, `EXPOSURE`, `STORAGE`, `PUBLIC_HOST`, `PUBLIC_SCHEME`, all ports (`PANEL_PORT`, `API_PORT`, `EVENTS_PORT`, `GATEWAY_PORT_START`, `ODOO_PORT_START`, connector ports), `CONNECTOR_PREFIX`. | Edit `.env`, then `cd /opt/odoo/manager && docker compose up -d`. The Settings page lists them under **Advanced**, **Server**, read only. |
 
@@ -733,7 +733,7 @@ gets its certificate within a minute or two (the page shows its state). Until th
 on the server's address with its own certificate. A panel linked to a Sudoo.sh account needs no name of its own:
 it gets one from Sudoo.sh ([The panel's own managed name](#the-panels-own-managed-name)).
 
-**With `tunnel`, addresses change when the server restarts, or when a connector container restarts.** The panel
+**With `tunnel`, addresses change when the server restarts, or when a connector restarts.** The panel
 always shows the current ones and tells every Odoo its new address within about 15 seconds (so links inside Odoo,
 such as those in e-mails, follow). The GitHub App's webhook address follows too, within two minutes
 ([section 15](#15-the-github-app)). Addresses shared earlier, and webhook addresses registered at other services
@@ -753,7 +753,7 @@ the base domain (`TUNNEL_DOMAIN`) are saved. It has three steps, and no instance
    connectors. Restart the panel afterwards (the Settings page offers the restart). Going back later means setting
    `EXPOSURE=tunnel` again; new quick-tunnel addresses are then random again.
 
-Updating Sudoo.sh never changes `EXPOSURE` and does not touch the connector containers, so the addresses stay the
+Updating Sudoo.sh never changes `EXPOSURE` and does not touch the connectors, so the addresses stay the
 same through an update.
 
 To see the current addresses on the server:
@@ -772,22 +772,23 @@ then open `http://localhost:9000`.
 
 ---
 
-## 8. Containers, files and folders on the server
 
-### Containers
+## 8. Services, files and folders on the server
 
-| Container | What it is |
+### Services
+
+| Service | What it is |
 | :--- | :--- |
 | `sudoo-web` | The web app (React, served by Caddy) on `PANEL_PORT` (9000). Forwards `/api`, `/hooks` and `/docs` to the backend and `/api/v1/events` to the live events. |
-| `sudoo-panel` | The backend: the API on `127.0.0.1:API_PORT` (9002), live events on `127.0.0.1:EVENTS_PORT` (9001), the monitor and the jobs; it starts, stops and changes the instances through the server's Docker. |
-| `sudoo-gateway` | The gateways in front of the instances: every instance's `GATEWAY_PORT`, where its connector points. Same image as `sudoo-panel`, without Docker access or the panel's data ([Gateway](concepts/GATEWAY.md#5-where-it-runs-its-own-container)). |
-| `sudoo-mail` | The mail catcher: the e-mail of staging and development instances ends here, never at real addresses ([Mail catcher](#23-mail-catcher)). Same image as `sudoo-panel`, without Docker access, `.env` or a published port. |
+| `sudoo-panel` | The backend: the API on `127.0.0.1:API_PORT` (9002), live events on `127.0.0.1:EVENTS_PORT` (9001), the monitor and the jobs; it starts, stops and changes the instances through the engine. |
+| `sudoo-gateway` | The gateways in front of the instances: every instance's `GATEWAY_PORT`, where its connector points. Same program as `sudoo-panel`, without access to the engine or the panel's data ([Gateway](concepts/GATEWAY.md#5-where-it-runs-its-own-container)). |
+| `sudoo-mail` | The mail catcher: the e-mail of staging and development instances ends here, never at real addresses ([Mail catcher](#23-mail-catcher)). Same program as `sudoo-panel`, without access to the engine, `.env` or a published port. |
 | `sudoo-connector-panel` | The panel's Cloudflare connector. |
 | `sudoo-connector-<name>` | One connector per instance. |
 | `odoo-<name>-odoo-1`, `odoo-<name>-db-1` | The instance's Odoo and PostgreSQL. |
 | volumes `odoo-<name>_db-data`, `odoo-<name>_odoo-data` | The instance's database and its attachments (filestore). |
 
-Do not restart or recreate the connector containers by hand: their links would change.
+Do not restart or recreate the connectors by hand: their links would change.
 
 ### Files and folders
 
@@ -795,7 +796,7 @@ Do not restart or recreate the connector containers by hand: their links would c
 /opt/odoo/                                   root only
 ├── manager/
 │   ├── .env                                 settings (mode 600)
-│   ├── compose.yaml                         sudoo-panel, sudoo-gateway, sudoo-mail and sudoo-web, images pinned (written by
+│   ├── compose.yaml                         sudoo-panel, sudoo-gateway, sudoo-mail and sudoo-web, versions pinned (written by
 │   │                                        the installer)
 │   ├── installer/                           sudoo-install.sh (the sudoo-install command), the running and the
 │   │                                        previous version (release, previous-release)
@@ -811,7 +812,7 @@ Do not restart or recreate the connector containers by hand: their links would c
 │   ├── keys/deploy/<owner>__<repo>.key      deploy key, ENCRYPTED (mode 600)
 │   ├── keys/deploy/<owner>__<repo>.pub      its public part (what is added on GitHub)
 │   ├── keys/deploy/<owner>__<repo>.name     the repository name as written on GitHub
-│   └── documentation, code                  none: they are inside the images (the documentation of the running
+│   └── documentation, code                  none: they ship inside the release (the documentation of the running
 │                                            version is in sudoo-panel under /app/documentation)
 ├── gateway/                                 shared by sudoo-panel and sudoo-gateway (mode 700), nothing secret:
 │   ├── routes.json                          the instances and their ports, written by the panel
@@ -825,11 +826,11 @@ Do not restart or recreate the connector containers by hand: their links would c
 ├── enterprise-git/<version>/                Enterprise add-ons downloaded by the git source
 ├── backups/                                 Odoo-format backup zips (mode 600)
 └── instances/<name>/
-    ├── .env                                 version, edition, ports, database, automation, pinned images
+    ├── .env                                 version, edition, ports, database, automation, pinned Odoo
     │                                        (mode 600); MASTER_PASSWORD in it is ENCRYPTED
-    ├── docker-compose.yml                   the instance's two containers, written by the panel (mode 600)
+    ├── docker-compose.yml                   the instance's Odoo and database server, written by the panel (mode 600)
     ├── config/odoo.conf                     Odoo configuration; master password as a HASH only (mode 600,
-    │                                        owned by the Odoo image's user)
+    │                                        owned by Odoo's user)
     └── addons/                              the repository, with its submodules (empty for plain Odoo)
 ```
 
@@ -847,10 +848,10 @@ Do not restart or recreate the connector containers by hand: their links would c
 | Current links | `docker exec sudoo-panel sudoo.sh urls` |
 | Effective settings | `docker exec sudoo-panel sudoo.sh config` |
 | Memory | `free -m` |
-| Disk per container and volume | `docker system df -v` |
+| Disk per instance part and volume | `docker system df -v` |
 
 Do not run `docker compose up` or `down` for an instance by hand: use the panel, which also keeps its gateway,
-connector and state in step. A change made by hand to an instance's containers or files is found and, with
+connector and state in step. A change made by hand to an instance's Odoo, database server or files is found and, with
 `DRIFT_ACTION=restore`, undone (next section).
 
 ### What keeps running when the panel is down
@@ -875,7 +876,7 @@ A server that runs a version before 3.0 has the gateways inside `sudoo-panel`. U
 
 1. Update as usual ([section 4](#4-updating-rolling-back-uninstalling)), so that `compose.yaml` has the `gateway`
    service. Leave `GATEWAY_MODE` unset (or set it to `service`).
-2. `sudoo-panel` is recreated with the new image. While it starts, the instances do not answer for a few seconds,
+2. `sudoo-panel` is recreated with the new version. While it starts, the instances do not answer for a few seconds,
    as with every update before 3.0. It writes `/opt/odoo/gateway/routes.json` and, while no gateway service
    answers yet, opens the gateway ports itself.
 3. `sudoo-gateway` starts, reads `routes.json` and opens the same ports next to the panel (both use
@@ -892,41 +893,24 @@ To keep the gateways in the panel, set `GATEWAY_MODE=embedded` in `.env` and rec
 `docker compose stop gateway`). To move back to `service`, remove the line, recreate `sudoo-panel` and start
 `sudoo-gateway` (`docker compose up -d`). Either way the ports change hands without a connector restart.
 
-### Hardened containers and changes made by hand
 
-Each instance's `odoo` and `db` containers run with no extra privileges, read-only system files, as few Linux
-capabilities as the images need, limits, rotated logs, images pinned by digest, and the database on an internal
+### Hardened instances and changes made by hand
+
+Each instance's `odoo` and `db` services run with no extra privileges, read-only system files, as few Linux
+capabilities as they need, limits, rotated logs, versions pinned by digest, and the database on an internal
 network only. What exactly, and what cannot be protected: [Security](SECURITY.md#10-instance-containers).
 
 **Limits.** Processor and memory have no limit by default (see [Resources and priority](#resources-and-priority)).
-The others are set on the Settings page (**Instances**, **Instance containers**) or in `.env`:
+The others are set on the Settings page (**Instances**) or in `.env`:
 
 | Setting | Default | Meaning |
 | :--- | :--- | :--- |
-| `CONTAINER_PIDS_LIMIT` | `1024` | Processes and threads per container |
-| `CONTAINER_LOG_MAX_SIZE`, `CONTAINER_LOG_MAX_FILES` | `10m`, `3` | Log rotation per container |
+| `CONTAINER_PIDS_LIMIT` | `1024` | Processes and threads for each of an instance's Odoo and database server |
+| `CONTAINER_LOG_MAX_SIZE`, `CONTAINER_LOG_MAX_FILES` | `10m`, `3` | Log rotation for each of an instance's Odoo and database server |
 
 A change reaches an instance the next time it starts or restarts through the panel; running instances are never
-restarted for it. The same is true of instances made before this version: they get the hardened containers at their
-next start or restart (the database container is recreated too; its data stays in its volume).
-
-**Images.** An instance keeps the exact Odoo and PostgreSQL images it was created with (pinned by digest in its
-`.env` as `ODOO_IMAGE_REF` and `DB_IMAGE_REF`). **Update Odoo and PostgreSQL images** in the instance's menu
-(`POST /api/v1/instances/<name>/actions/update-images`, permission `instances.operate`) moves it to the newest copy of
-the same image names and tags on this server (downloaded only when missing), pins the new digests and recreates the
-containers; a paused instance gets them at its next start.
-
-Creating an instance uses the Odoo and PostgreSQL images already on the server at once; only a missing image is
-downloaded, as a step of its own ("Downloading Odoo 19.0, first time on this server", with its progress). Newer images
-arrive in the background: every `ODOO_IMAGE_CHECK_HOURS` (24 by default, 1 to 168, Settings, Odoo) the panel runs
-`docker pull` for the Odoo image of every version an instance uses and of the newest offered version, quietly (no job;
-its output is in `docker logs sudoo-panel`), waiting while a job downloads an image. An image that did not change
-costs one manifest check. New instances then get the newest image; existing ones stay on the image they are pinned
-to, and their page says "A newer Odoo 19.0 image is on this server" with **Update Odoo and PostgreSQL images**. The
-panel never deletes images: Docker keeps every image an instance is pinned to, and removing unused ones
-(`docker image prune`) is up to you.
-`ODOO_IMAGE` and `POSTGRES_IMAGE` apply to new instances only, so an instance never jumps to another PostgreSQL major
-version.
+restarted for it. The same is true of instances made before this version: they get these protections at their
+next start or restart (the database server is recreated too; its data stays in its volume).
 
 **Changes made by hand (drift).** Every 20 seconds the panel compares each instance with what it applied. When
 something differs twice in a row:
@@ -938,14 +922,14 @@ something differs twice in a row:
 
 What happens next is `DRIFT_ACTION`:
 
-| `DRIFT_ACTION` | Odoo and database containers, compose file, odoo.conf | Connector, `.env` |
+| `DRIFT_ACTION` | Odoo and database server, compose file, odoo.conf | Connector, `.env` |
 | :--- | :--- | :--- |
-| `restore` (default) | A job **Restore the panel's configuration** runs as soon as no other job runs on the instance: database backup first if its container is affected (kind "Before a repair", one kept per instance), the panel's files written back, strange containers stopped, affected containers recreated. A paused instance stays paused. Tried once per set of differences, again after 30 minutes if they remain. | Reported only. |
+| `restore` (default) | A job **Restore the panel's configuration** runs as soon as no other job runs on the instance: database backup first if the database server is affected (kind "Before a repair", one kept per instance), the panel's files written back, anything extra the panel did not start stopped, what was affected recreated. A paused instance stays paused. Tried once per set of differences, again after 30 minutes if they remain. | Reported only. |
 | `warn` | Reported only; the banner has a **Restore the panel's configuration** button (`instances.operate`, action `repair`). | Reported only. |
 
 The banner goes away by itself once the instance matches again. A connector is never recreated by the panel (its
 link would change): undo the change by hand, or remove the connector and let the panel create a new one (new link).
-A hand-edited `.env` never changes the containers; **Restore the panel's configuration** accepts it as it is, after
+A hand-edited `.env` never changes the running instance; **Restore the panel's configuration** accepts it as it is, after
 you have checked it.
 
 To see what the check sees, without changing anything:
@@ -953,6 +937,60 @@ To see what the check sees, without changing anything:
 ```bash
 docker exec sudoo-panel python -c "from sudoo.instances import integrity; print(*integrity.findings('<name>'), sep='\n')"
 ```
+
+### Odoo updates
+
+An instance keeps the exact Odoo and database server (PostgreSQL) it was created with, pinned by digest in its
+`.env` as `ODOO_IMAGE_REF` and `DB_IMAGE_REF`. Creating an instance uses the Odoo already on this server at once; only
+a version that is not here yet is downloaded, as a step of its own ("Downloading Odoo 19.0, first time on this
+server", with its progress). `ODOO_IMAGE` and `POSTGRES_IMAGE` apply to new instances only, so an instance never jumps
+to another PostgreSQL major version.
+
+**A newer Odoo in the background.** Every `ODOO_IMAGE_CHECK_HOURS` (24 by default, 1 to 168, Settings, Odoo) the
+panel downloads the newest Odoo of every version an instance uses and of the newest offered version, quietly (no job;
+its output is in `docker logs sudoo-panel`), waiting while a job is downloading. When nothing changed, this costs one
+check. New instances then get the newest Odoo; existing ones keep theirs, and their page says "A newer Odoo 19.0 is
+available on this server." The panel never deletes an older Odoo download: every one an instance is pinned to stays
+on the server, and removing unused ones (`docker image prune`) is up to you.
+
+**Update Odoo**, in the instance's menu or on that notice (`POST /api/v1/instances/<name>/actions/update-images`,
+permission `instances.operate`), moves the instance to the newest copy on this server of its Odoo version and of its
+database server, same versions (downloaded only when missing): a backup first, then both started on the new copy and
+pinned, then Odoo must answer. When it does not, the previous Odoo is put back and started.
+
+**Automatic Odoo updates** (`ODOO_AUTO_UPDATE`, Settings, Odoo, **Automatic Odoo updates**):
+
+| Value | When a newer Odoo of an instance's version is on this server |
+| :--- | :--- |
+| `off` | Nothing happens by itself: each instance is updated with **Update Odoo**. |
+| `automatic` | Every instance is updated in the next default maintenance window. |
+| `per_project` (default) | Each project chooses on its **Settings** tab, **Keep Odoo up to date automatically**: **Use the server's setting** (the default: development and staging instances are updated automatically, production only with `ODOO_AUTO_UPDATE_PRODUCTION`), **On** (every instance of the project) or **Off** (none). |
+
+`ODOO_AUTO_UPDATE_PRODUCTION` (**Production follows the server too**, off by default): with `per_project`, the
+production instances of projects that use the server's setting are updated automatically too. Off, production shows
+the notice with **Update Odoo** and waits for someone. `PROJECT_ODOO_AUTO_UPDATE` (`server` by default, or `on`,
+`off`) is what new projects choose. With `off` or `automatic` the server decides for every project; the project's
+choice is kept and shown, and its page says it has no effect.
+
+A project's choice can be changed by the people who may manage the project (`projects.manage`) and by its clients
+who were given **Choose automatic Odoo updates** ([Client portal](#30-client-portal)), on the **Odoo updates** card
+of the project in the portal. An instance that will be updated automatically shows "Odoo will be updated in the next
+maintenance window" with its date, and **Update now** for the people with `instances.operate`.
+
+**How an automatic update runs.**
+
+* Only inside the default maintenance window (`MAINTENANCE_DEFAULT_WINDOW` on `MAINTENANCE_DEFAULT_DAYS`, Settings,
+  Maintenance; [Maintenance windows](#32-maintenance-windows)), one instance at a time: development first, then
+  staging, production last. After a failure, no production instance is touched in that window.
+* Never while a job runs on the instance, while a planned maintenance works on it, or while its project has a move
+  planned or running; never on a branch that is locked, or closed by its client. Switched-off instances are skipped;
+  a paused instance is started for the check and paused again.
+* Each update is the same as **Update Odoo**: a backup first, then Odoo (and the database server) updated with the
+  copy already on this server, then Odoo must answer. When it does not, the previous Odoo is put back and started,
+  and the instance shows "The last Odoo update failed and was undone" (or "could not be undone": restore the backup
+  by hand). An update that was undone is not tried again automatically for the same Odoo release; **Update now**
+  still can.
+* The audit log has each one: "Odoo updated automatically" or "automatic Odoo update failed".
 
 ---
 
@@ -989,7 +1027,7 @@ Each folder holds the modules directly:
 | :--- | :--- | :--- |
 | Modules sit directly inside the version's folder | `19.0/web_enterprise/` | `19.0/enterprise/web_enterprise/` |
 | The add-ons match the version | Odoo 19 add-ons for 19.0 | Odoo 18 add-ons for 19.0 |
-| Readable by the Odoo containers | `chmod -R a+rX <folder>` | files readable by root only |
+| Readable by Odoo | `chmod -R a+rX <folder>` | files readable by root only |
 
 **Git source**: set `ENTERPRISE_SOURCE=git`, `ENTERPRISE_GIT_URL` (a private repository you control, with one branch
 per version) and `ENTERPRISE_GIT_BRANCH` (for example `{version}`). Give the server a deploy key for that repository
@@ -1007,8 +1045,8 @@ tar czf - -C "<folder with the add-ons>" . | ssh <user>@<server> \
   'mkdir -p /opt/odoo/enterprise/21.0 && tar xzf - -C /opt/odoo/enterprise/21.0 && chmod -R a+rX /opt/odoo/enterprise/21.0'
 ```
 
-(for the default `ENTERPRISE_PATH`; use your own path otherwise.) The new version is offered as soon as the Odoo
-image of that version is published (`ODOO_VERSIONS=auto`) or listed in `ODOO_VERSIONS`. After updating a version,
+(for the default `ENTERPRISE_PATH`; use your own path otherwise.) The new version is offered as soon as Odoo
+of that version is published (`ODOO_VERSIONS=auto`) or listed in `ODOO_VERSIONS`. After updating a version,
 restart its Enterprise instances and upgrade modules where needed. Enterprise databases must be registered with an
 Odoo subscription or partner code, otherwise Odoo shows its expiry notice after the trial period.
 
@@ -1024,7 +1062,7 @@ Odoo subscription or partner code, otherwise Odoo shows its expiry notice after 
 ```
 /opt/odoo/backups/<instance>__<database>__<YYYYMMDD-HHMMSS>__<kind>.zip      mode 600
 ├── dump.sql          the database (pg_dump --no-owner)
-├── filestore/        attachments and images
+├── filestore/        attachments and pictures
 └── manifest.json     database name, Odoo version, edition (backups of this version of Sudoo.sh on), instance
 ```
 
@@ -1038,7 +1076,7 @@ part and count as `manual`.
 | `deletion` | Before every deletion, automatic or by hand. If it fails, the instance is not deleted. | Until someone deletes it. |
 | `before-restore` | At the start of every restore: the state just before it, offered as **Rollback**. | Only the latest per instance, for `ROLLBACK_HOURS` (24 by default). Removed when the instance is deleted. |
 | `before-rollback` | At the start of every rollback: the state just before it. | Only the latest per instance, for `ROLLBACK_HOURS`. Removed when the instance is deleted. |
-| `before-repair` | Before the panel recreates a database container that was changed outside the panel ([drift](#hardened-containers-and-changes-made-by-hand)). | Only the latest per instance. Removed when the instance is deleted. |
+| `before-repair` | Before the panel recreates a database server that was changed outside the panel ([drift](#hardened-instances-and-changes-made-by-hand)). | Only the latest per instance. Removed when the instance is deleted. |
 | `before-update` | Before an update changes an instance's code (a push, **Get latest code**, **Update submodules**), when `SAFE_UPDATES` is on; for a paused instance only when modules will be upgraded. Put back automatically when the update fails (below). | Only the latest per instance; one is kept for a restore by hand when the automatic rollback failed. Removed when the instance is deleted. |
 
 This is Odoo's own backup format, with both the database and the filestore: restore it with **Restore Database**
@@ -1055,12 +1093,12 @@ daily backup (`used_since` in the instance state) and clears it when the daily b
 * An instance nobody used gets no new daily backup, so its last one stays.
 * A **production** instance is backed up every day, used or not, even with `DAILY_BACKUPS=false`
   ([Instance stages](#instance-stages)). `STAGING_DAILY_BACKUPS=false` leaves staging instances out.
-* A running instance keeps running during the backup; a paused one stays paused (only its database container is
+* A running instance keeps running during the backup; a paused one stays paused (only its database server is
   started for the backup, then stopped again).
 * An instance with a job running is tried again a minute later. A daily backup that fails waits for the next day.
 * If the panel was down at the backup time, the backups run as soon as it is back.
 * `DAILY_BACKUPS=false` turns them off. All three settings are on the Settings page under **Backups** and apply at
-  once. `TIMEZONE` takes a name of the time zone database, such as `UTC` or `Africa/Cairo` (the panel image includes
+  once. `TIMEZONE` takes a name of the time zone database, such as `UTC` or `Africa/Cairo` (the panel includes
   the time zone data).
 
 **Restoring.** Roles with the `instances.restore` permission (maintainer, administrator, super admin) restore an
@@ -1090,7 +1128,7 @@ maintainer only restores an instance's own backups), and creating also needs `in
 The backup's database is loaded under the target instance's database name (the dump has no database name or owner
 in it), and its filestore goes to the target's `filestore/<database>`. Then, because the data comes from another
 instance, the job neutralises it: on Odoo 16 and later it runs `odoo neutralize -d <database>` in a temporary
-container of the instance, which switches off mail servers, scheduled actions, payment providers and the other
+copy of the instance's Odoo, which switches off mail servers, scheduled actions, payment providers and the other
 integrations each installed app declares; on older versions, or if that command fails, it switches off
 `ir_mail_server`, incoming mail servers and every scheduled action except Odoo's database cleanup directly in SQL.
 In both cases the copy gets a new `database.uuid` and `database.secret`, so it is not taken for the original and
@@ -1119,7 +1157,7 @@ about to read one); the Rollback offer ends with the file. After a rollback the 
 
 **Safe updates.** With `SAFE_UPDATES` on (the default, on the Settings page under **Backups**), an update that
 changes an instance's code first saves a `before-update` backup (database and filestore) and records the commit of
-the repository and of every submodule. When a later step fails (the pull cannot fast-forward, a submodule cannot be
+the repository and of every submodule. When a later step fails (the new commits cannot be fast-forwarded, a submodule cannot be
 checked out, the module upgrade fails, or Odoo does not answer within the usual wait after the restart), the panel
 puts the instance back on its own: the previous commits, the `before-update` backup when an upgrade ran or started
 (the database may have changed), then Odoo restarted and checked. The job fails with "The update to `<sha>` failed
@@ -1197,7 +1235,7 @@ Back up `/opt/odoo/manager`. The parts that cannot be recreated:
 | `secret_key` | Signs session cookies | A new one is made; everyone signs in again. |
 | `keys/` | Deploy keys (encrypted) | Deploy keys must be created and added on GitHub again. |
 
-`compose.yaml` and `installer/` are written again by the installer; the code and the documentation are in the images.
+`compose.yaml` and `installer/` are written again by the installer; the code and the documentation come with the release.
 
 **The vault key** deserves its own place:
 
@@ -1212,7 +1250,7 @@ See [Security](SECURITY.md) for why it works this way.
 
 ## 11. Accounts from the command line
 
-For the first account, and for when nobody can sign in. Every command runs inside the panel's container:
+For the first account, and for when nobody can sign in. Every command runs inside the panel's backend, `sudoo-panel`:
 
 | Command | What it does |
 | :--- | :--- |
@@ -1294,7 +1332,7 @@ After installing or updating:
 | Module changes not visible | The module was not upgraded | **Upgrade modules**, or turn on **Upgrade changed modules** |
 | Instance "Stopped" | Odoo crashed, often out of memory | **Start**; pause other instances; `free -m` |
 | "Cannot decrypt the value" in a log | `vault.key` was replaced or lost | Restore `vault.key` from its backup; otherwise recreate deploy keys, set the passwords on the Settings page again and reset account passwords |
-| Deletion failed: "the database did not start, so no backup could be taken" | The instance's database container is broken | Nothing was deleted. Check `docker logs odoo-<name>-db-1`; to delete anyway, fix or remove the database by hand |
+| Deletion failed: "the database did not start, so no backup could be taken" | The instance's database server is broken | Nothing was deleted. Check `docker logs odoo-<name>-db-1`; to delete anyway, fix or remove the database by hand |
 | JSON-2 API: 401 with a valid key | Odoo 20 API key without an expiry date | Create the key with an expiry date ([API](API.md)) |
 | Requests over 100 MB, or over 100 seconds, fail | Limits of the free tunnel (`EXPOSURE=tunnel`) | Split uploads; run long operations in the background, or switch to `direct` ([section 14](#14-changing-how-the-server-is-reached)) |
 | The browser warns about the panel's certificate | `EXPOSURE=direct` without a name for the panel: it uses its own certificate | Point a name at the server and set **Panel's name** (`PANEL_DOMAIN`) |
@@ -1311,13 +1349,13 @@ The panel is built to stay up whatever goes wrong inside it, and to say what wen
 | A second-factor plugin fails | It is still asked for (shown as "not available right now"): an account that set it up is never let in without a second factor because it broke. It signs in with another factor it set up, or a recovery code. |
 | A plugin raises on a call | Counted and shown the same way. Sign-in and rate limits are answered by the built-in default for that call; an e-mail plugin's error is an e-mail error the panel already handles. After `PLUGIN_FAILURE_LIMIT` failures in a row (5) it is switched off until an administrator clicks **Switch on again** in the banner. |
 | A setting has a wrong value | That setting takes its default; the banner names it. |
-| Docker, the database, the mail server or the hub do not answer when the panel starts | The panel starts anyway (health check, sign-in, the banner); the work that needs them is tried again with growing pauses until they answer. |
+| The engine, the database, the mail server or the hub do not answer when the panel starts | The panel starts anyway (health check, sign-in, the banner); the work that needs them is tried again with growing pauses until they answer. |
 | A request raises | A clean error with a `request_id`; the same id is in `docker logs sudoo-panel` next to the error. The panel goes on serving. |
 | A background job raises (monitor, backups, heartbeat, ...) | It is started again after `BACKGROUND_RESTART_SECONDS`, doubling up to `BACKGROUND_RESTART_MAX_SECONDS`; the other jobs never notice. |
 | A job's command hangs | It is stopped after `JOB_COMMAND_MAX_HOURS` when it has no limit of its own, and the job fails. |
-| The panel's process exits | Docker starts it again (`restart: unless-stopped`). |
+| The panel's process exits | The engine starts it again (`restart: unless-stopped`). |
 
-`GET /api/v1/health` (super admins and administrators) lists the same problems. `/healthz`, which Docker's health
+`GET /api/v1/health` (super admins and administrators) lists the same problems. `/healthz`, which the engine's health
 check calls, answers `ok`, `degraded` (the panel works around a problem: see the banner) or, with 503,
 `unavailable` when the panel's own storage cannot be read.
 
@@ -1370,7 +1408,7 @@ gateway, the instances and their data stay as they are; only the addresses chang
 
 | From | To | Before switching |
 | :--- | :--- | :--- |
-| `tunnel` | `direct` | Open TCP 80 and 443; point a name at the server and set **Panel's name**. A `.env` written by an earlier release has `CUSTOM_DOMAINS=off`: set it to `acme` (or empty) to serve custom domains. The `sudoo-connector-*` containers keep running until removed (`docker rm -f $(docker ps -aq --filter name=sudoo-connector-)`). |
+| `tunnel` | `direct` | Open TCP 80 and 443; point a name at the server and set **Panel's name**. A `.env` written by an earlier release has `CUSTOM_DOMAINS=off`: set it to `acme` (or empty) to serve custom domains. The `sudoo-connector-*` connectors keep running until removed (`docker rm -f $(docker ps -aq --filter name=sudoo-connector-)`). |
 | `tunnel` or `direct` | `proxy` | Set up the proxy first ([Public addresses](concepts/PUBLIC_ADDRESSES.md#4-proxy)), with `PANEL_DOMAIN` or `PUBLIC_HOST`. |
 | `direct` or `proxy` | `tunnel` | Nothing; the connectors start with the panel. |
 
@@ -1699,7 +1737,7 @@ setting with a default ([Configuration, Alerts](CONFIGURATION.md#alerts)).
 | Disk almost full | The disk holding the instances and backups has less than `ALERT_DISK_FREE_PERCENT` (10 %) free. | `ALERT_DISK` |
 | Storage near or over its quota | An instance's database and files reach `STORAGE_WARNING_PERCENT` (80 %) of its stage's storage quota, and again when they are over it (production: every day until it is back under) ([Resources and priority](#resources-and-priority)). Nothing is stopped. | `ALERT_STORAGE` |
 | Memory high | Server memory stays at or above the capacity warning (`CAPACITY_WARNING_PERCENT`, 85 %) for `ALERT_MEMORY_MINUTES` (10). | `ALERT_MEMORY` |
-| Changed outside the panel | An instance's containers or files were changed by hand ([Hardened containers](#hardened-containers-and-changes-made-by-hand)). | `ALERT_DRIFT` |
+| Changed outside the panel | An instance's Odoo, database server or files were changed by hand ([Hardened instances](#hardened-instances-and-changes-made-by-hand)). | `ALERT_DRIFT` |
 | No public link | The panel, or an instance that is online, has had no public address for `ALERT_PUBLIC_LINK_MINUTES` (10): its tunnel connector stopped, for example. | `ALERT_PUBLIC_LINK` |
 
 When a problem that lasts is over (the instance answers again, the disk has room, memory is back below the warning,
@@ -2307,9 +2345,9 @@ key can always be made, but copies signed with the old one then need its public 
 
 ## 21. Web shell
 
-The **Shell** tab of an instance opens a terminal in the browser inside that instance's containers
-([User manual](USER_MANUAL.md#the-shell-tab)): bash in the Odoo container as the container's user `odoo`,
-`odoo shell` on the instance's database, or `psql` in its database container. It is on by default for super admins
+The **Shell** tab of an instance opens a terminal in the browser inside that instance
+([User manual](USER_MANUAL.md#the-shell-tab)): bash next to its Odoo as Odoo's user `odoo`,
+`odoo shell` on the instance's database, or `psql` on its database server. It is on by default for super admins
 and administrators. How it is protected is in [Security](SECURITY.md#15-web-shell).
 
 ### Who may open one
@@ -2317,9 +2355,9 @@ and administrators. How it is protected is in [Security](SECURITY.md#15-web-shel
 | Setting (**Settings, Sign-in and security, Web shell**) | Default | What it does |
 | :--- | :--- | :--- |
 | `SHELL_ENABLED` | `true` | Off: nobody can open a shell, the tab disappears and open shells close within 15 seconds. |
-| `SHELL_ROLES` | `admins` | Who may open the Odoo container's terminal and `odoo shell`: `admins` (super admins and administrators), `maintainers` (and maintainers) or `developers` (and developers). Viewers never can. `psql` stays with super admins and administrators. |
+| `SHELL_ROLES` | `admins` | Who may open the instance's terminal and `odoo shell`: `admins` (super admins and administrators), `maintainers` (and maintainers) or `developers` (and developers). Viewers never can. `psql` stays with super admins and administrators. |
 | `SHELL_PRODUCTION` | `super_admins` | Shells in production instances: `off` (nobody), `super_admins` or `allowed` (whoever may open shells elsewhere). Each production shell is confirmed when it is opened. |
-| `SHELL_ROOT` | `false` | Super admins may choose **As root** for the Odoo container's terminal. The container keeps every limit (capabilities dropped, no new privileges, read-only system files): root there cannot reach the server. |
+| `SHELL_ROOT` | `false` | Super admins may choose **As root** for the instance's terminal. The instance keeps every limit (capabilities dropped, no new privileges, read-only system files): root there cannot reach the server. |
 
 No API token can open a shell, whatever its scope: a shell is opened by a person in the panel.
 
@@ -2333,8 +2371,8 @@ No API token can open a shell, whatever its scope: a shell is opened by a person
 | `SHELL_MAX_PER_INSTANCE` | `3` | Shells open in one instance at once. |
 | `SHELL_TICKET_SECONDS` | `15` | How long the one-time ticket that connects a new shell stays valid. |
 
-At most 100 shells are open on the panel at once. A shell's programs run inside the instance's container, so the
-container's memory, processor and process limits (`ODOO_MEMORY_LIMIT`, `ODOO_CPU_LIMIT`, `CONTAINER_PIDS_LIMIT`,
+At most 100 shells are open on the panel at once. A shell's programs run inside the instance, so its
+memory, processor and process limits (`ODOO_MEMORY_LIMIT`, `ODOO_CPU_LIMIT`, `CONTAINER_PIDS_LIMIT`,
 and the `DB_` ones) apply to them, and they run with a lower priority than Odoo itself (`nice 10`). A heavy command
 can still use the instance's memory up to its limit: that slows or restarts that instance, never the others.
 
@@ -2344,13 +2382,13 @@ started in the background or with `nohup`: each carries the shell's id in its en
 SIGHUP, then SIGKILL a second later. A shell left open when the panel crashed is ended the same way when it starts
 again.
 
-The Odoo container's **Terminal** starts with the panel's welcome, useful commands (`odoo-shell`, `odoo-update`,
+The instance's **Terminal** starts with the panel's welcome, useful commands (`odoo-shell`, `odoo-update`,
 `odoo-install`, `psql`) and a prompt in the stage's colour ([The Shell tab](USER_MANUAL.md#the-shell-tab)). The panel
 passes its start file to bash in the environment of the process it starts, never as a file: nothing is written or
-mounted in the container and nothing is changed in the image, so every instance has it, those made before too, without
-being recreated. The person's own `~/.bashrc` in the container is read first. Only commands that work in the container
-are listed (images without `psql` do not show it; root terminals do not show the Odoo commands). Images without bash
-get a plain `sh` as before.
+mounted in the instance and nothing in its Odoo is changed, so every instance has it, those made before too, without
+being recreated. The person's own `~/.bashrc` in the instance is read first. Only commands that work there
+are listed (an Odoo without `psql` does not show it; root terminals do not show the Odoo commands). An Odoo without
+bash gets a plain `sh` as before.
 
 ### Recordings
 
@@ -2370,7 +2408,7 @@ in the audit log. **Download (.cast)** saves a recording for `asciinema play`.
 
 | Entry | Detail |
 | :--- | :--- |
-| `shell opened` | What was opened, as which container user, recorded or not, and the shell's id. |
+| `shell opened` | What was opened, as which user, recorded or not, and the shell's id. |
 | `shell closed` | How long it was open and why it closed (`exit`, `closed`, `idle`, `max-length`, `not-allowed`, `ended`, `stopping`, `recording-full`, `error`). |
 | `shell refused` | A refused ticket or connection, with the reason (no permission, production rules, limits, wrong origin, expired ticket). |
 | `shell ended by a super admin`, `shell recording played` | Supervision by super admins. |
@@ -2455,7 +2493,7 @@ update changes it. The clock used never goes back, so changing the server's time
   are told that a super admin links it. Other roles see nothing.
 - **After the deadline, while it is not linked,** managing is limited: no new instances (by hand, through the API, or
   for a new branch), no stage change into production (an instance or a branch), and no updates or deploys (get
-  latest code, submodules, switch branch, connect a repository, upgrade modules, new images, rebuild staging;
+  latest code, submodules, switch branch, connect a repository, upgrade modules, Odoo updates, rebuild staging;
   pushes do not update instances either). Each refusal says why and is in the audit log. Nothing stops serving:
   instances keep running and serving, and start, pause, restart, backups (daily and by hand), restores, monitoring and
   certificates go on.
@@ -2470,17 +2508,17 @@ The licence acceptance and the link flow itself are unchanged.
 
 Like Odoo.sh, staging and development instances never send real e-mail: a test that confirms an order, resets a
 password or runs a mass mailing must not reach customers. Their e-mail goes to the **mail catcher**, a small SMTP
-service in its own container, `sudoo-mail`, and each instance's **Mail** tab shows what it sent
+service of its own, `sudoo-mail`, and each instance's **Mail** tab shows what it sent
 ([User manual](USER_MANUAL.md#the-mail-tab)). Production instances keep their own mail settings and are never
 touched. How it is protected: [Security](SECURITY.md#16-mail-catcher).
 
 ### How e-mail reaches it
 
-* **The service.** `sudoo-mail` runs the panel's own image (`sudoo.sh mailcatcher`), started with the others by
-  `docker compose up -d`. It has no Docker access, no `.env`, no published port, read-only system files and every
+* **The service.** `sudoo-mail` runs the panel's own program (`sudoo.sh mailcatcher`), started with the others by
+  `docker compose up -d`. It has no access to the engine, no `.env`, no published port, read-only system files and every
   capability dropped, and its own network has no way out. It writes only `/opt/odoo/mail`.
 * **The network.** The panel connects `sudoo-mail` to the network of each staging and development instance's Odoo
-  container (`odoo-<name>_default`; the database is on another network) and disconnects it from production
+  (`odoo-<name>_default`; the database is on another network) and disconnects it from production
   instances, within 30 seconds of a change and at once when an instance starts.
 * **odoo.conf.** For staging and development the panel writes `smtp_server = sudoo-mail`, `smtp_port = 2525`,
   `smtp_user = <instance>` and a password of the instance's own (`.env`, `MAIL_CATCHER_PASSWORD`); production's
@@ -2550,7 +2588,7 @@ repository belongs to that repository's project. What people do with projects is
 When the panel starts, every instance that is in no project joins its repository's project, and a project is
 created for each repository that has none ("adopted"; its Odoo version and edition are those of its production
 instance, else its staging instance, else its newest instance). Only `PROJECT=<id>` is added to the instance's
-`.env`: its name, stage, address, backups, containers and settings stay as they are, and **nothing restarts**. The
+`.env`: its name, stage, address, backups, Odoo and settings stay as they are, and **nothing restarts**. The
 stage of each branch is recorded from its instances (the highest when several instances follow one branch; each
 instance keeps its own stage). Running it again changes nothing. The audit log has "project created from existing
 instances" and "instance joined a project" for each.
@@ -2689,7 +2727,7 @@ is never built by these options: its new code always comes through the safe upda
 rollback, and its tests never run on its database.
 
 **How the tests run.** When a build creates or updates an instance of a development branch whose test suite is not
-`off`, the panel stops Odoo and runs, in a one-off container of the instance's own image,
+`off`, the panel stops Odoo and runs, in a one-off copy of the instance's own Odoo,
 `odoo -d <database> --test-enable --stop-after-init --no-http -u <the repository's installed modules>` with
 `--test-tags=/<module>,...` (`selection`) or `--test-tags=<test_tags>` (`custom`); Odoo 15 and earlier run the tests
 of the upgraded modules instead (no `--test-tags`). Only then is the instance started. Staging runs them too when the
@@ -2853,7 +2891,7 @@ work on. The files:
 
 * `.github/workflows/sudoo-checks.yml`: on every push and pull request. A first job picks the Odoo series of the
   branch (the project's, or the branch's own version); lint (ruff or flake8), pylint-odoo, the manifest, XML and CSV
-  checks and the tests run once per series (the matrix). The tests run in the official `odoo:<series>` image with a
+  checks and the tests run once per series (the matrix). The tests run on Odoo's official `odoo:<series>` release with a
   PostgreSQL service; any `ERROR` or `CRITICAL` line in Odoo's log fails them. Every action is pinned to a full commit
   hash, the Python tools to exact versions, and the workflow's token may only read the repository. The last job,
   `sudoo-checks`, fails when any other failed: it is the check branch rules require.
@@ -3007,9 +3045,9 @@ admins); upgrading or cancelling on a production instance also needs `"confirm_p
   Odoo when there is none. It belongs to the project and follows that branch. **Run the test again** reuses it.
 * **The promotion** runs as one job on the instance itself (kind `db-upgrade`): Odoo stopped (the gateway shows
   **Upgrading**), backup kind `before-upgrade` (the instance keeps its latest one), the method on the live data, the
-  code switched to the upgrade branch, the image switched to the target version (pinned by digest; Enterprise
+  code switched to the upgrade branch, Odoo switched to the target version (pinned by digest; Enterprise
   add-ons of the target prepared by the Enterprise source), the database's version checked, Odoo started and waited
-  for. Any failure puts back the image, the add-ons, the commit and the backup, and starts Odoo again. The project
+  for. Any failure puts back the previous Odoo, the add-ons, the commit and the backup, and starts Odoo again. The project
   records the upgrade branch as its production branch.
 * **The rollback window.** For `UPGRADE_ROLLBACK_MINUTES` the instance offers **Cancel the upgrade**, and the panel
   checks Odoo every 30 seconds: after two minutes without an answer (not while a job runs, not when paused or
@@ -3019,16 +3057,16 @@ admins); upgrading or cancelling on a production instance also needs `"confirm_p
 
 ### The methods and what the server needs
 
-* **Odoo's upgrade service (Enterprise databases).** A temporary container of the instance's PostgreSQL image, on the
+* **Odoo's upgrade service (Enterprise databases).** A temporary helper with the instance's PostgreSQL version, on the
   instance's database network and with Internet access, installs python3, rsync and ssh, downloads Odoo's upgrade
   script from `UPGRADE_SERVICE_URL/upgrade` at that moment and runs it as Odoo documents it (`test` or `production`,
   `--no-restore`). The script dumps the database, sends it to Odoo's platform with the customer's subscription code
   and downloads the upgraded dump; the panel loads it and merges the new filestore files. The server must reach
-  Odoo's platform on port 443 and on a TCP port between 32768 and 60999. The code is passed in a file the container
+  Odoo's platform on port 443 and on a TCP port between 32768 and 60999. The code is passed in a file the helper
   deletes when it has read it, masked in the job's log, and never stored. Using the service needs a valid Odoo
   Enterprise subscription for the database, and it is subject to Odoo S.A.'s terms (Enterprise Subscription
   Agreement, Upgrade Services); the panel asks people to accept that each time.
-* **OpenUpgrade (Community databases).** A temporary container of the instance's own Odoo image of the target version
+* **OpenUpgrade (Community databases).** A temporary helper with the instance's own Odoo of the target version
   downloads OpenUpgrade's sources from `OPENUPGRADE_REPOSITORY` at the commit pinned in `OPENUPGRADE_REFS`, installs
   `OPENUPGRADE_LIB` in its own `/tmp`, and runs Odoo with OpenUpgrade's framework and migration scripts (`-u all`).
   It needs Internet access to GitHub and PyPI. Move a pinned commit forward only after reading OpenUpgrade's changes
@@ -3051,7 +3089,7 @@ admins); upgrading or cancelling on a production instance also needs `"confirm_p
 ### Third-party software (notice)
 
 The panel bundles, copies and imports none of the following; it starts them as separate, unmodified programs in
-temporary containers that download them when an upgrade runs:
+temporary helpers that download them when an upgrade runs:
 
 * **OpenUpgrade** by the Odoo Community Association (OCA), licensed under the GNU Affero General Public License
   v3.0 (AGPL-3.0); source: https://github.com/OCA/OpenUpgrade. Run unmodified, at the commit pinned in
@@ -3080,7 +3118,7 @@ A grant says:
 | :--- | :--- |
 | **View** | See instances, their activity and logs (the viewer role). |
 | **Panel admin** | What an administrator does to instances: restart, update, back up, change, restore, delete. Never accounts, API tokens, teams, project access and locks, GitHub, the panel's settings, plugins or support access itself, and no shells. |
-| **Panel admin + shell** | The same with terminals in instances' containers (never as root). Every support shell is recorded, whatever `SHELL_RECORDING` says; production shells follow `SHELL_PRODUCTION`. |
+| **Panel admin + shell** | The same with terminals in instances (never as root). Every support shell is recorded, whatever `SHELL_RECORDING` says; production shells follow `SHELL_PRODUCTION`. |
 | **For how long** | 1 hour, 1 day or 3 days, up to `SUPPORT_ACCESS_MAX_HOURS`. It ends on its own then. |
 | **Where** | All projects and instances (restricted projects and branches stay closed), or chosen projects and instances (a chosen project's restricted branches stay closed; a chosen instance is open whatever restricts it). **Locked branches stay locked** in every case: support is never allowed by a lock and cannot unlock one. |
 | **Ticket** | Optional: the Sudoo.sh support ticket it is for. |
@@ -3120,7 +3158,7 @@ Support access runs inside the panel: when the panel itself is down, it cannot h
 
 One panel can manage instances on several servers: the **main server** (where the panel runs) and **other
 servers**, for example one in another region, closer to a customer. Each other server runs a small agent
-(`sudoo-agent`, the panel's own image) with its own gateway and mail catcher. How many servers you may have comes
+(`sudoo-agent`, the panel's own program) with its own gateway and mail catcher. How many servers you may have comes
 from your plan (the main server counts), shown on **Servers**. Without several servers, every instance runs on this
 server, shown under its name (`SERVER_NAME`, `SERVER_REGION`).
 
@@ -3163,7 +3201,7 @@ Good to know:
 * Each server needs its own Enterprise add-ons (`ENTERPRISE_SOURCE` in its `.env`) and its own exposure. Private
   repositories are read through the panel's GitHub App: the server asks the panel for a short-lived token when it
   needs one. Deploy keys stay on the main server.
-* The panel's instance settings (pausing, backups, time zone, stages, resources, images, shells, mail catcher)
+* The panel's instance settings (pausing, backups, time zone, stages, resources, Odoo updates, shells, mail catcher)
   apply on every server; its own secrets never leave it.
 
 ### Moving an instance
@@ -3240,18 +3278,18 @@ tab of Odoo.sh does. Nothing in the instance is restarted or changed.
 
 ### How it records
 
-1. The panel makes sure the profiler image is on the server. With `PROFILER_IMAGE` empty (the default) it builds
+1. The panel makes sure the profiler is on the server. With `PROFILER_IMAGE` empty (the default) it builds
    `sudoo-profiler:py-spy-<version>` the first time, from `python:3.12-slim` and the py-spy wheel from PyPI, pinned
    to one version and checked against its sha256 (`pip install --require-hashes`); this needs the server to reach
-   Docker Hub and PyPI once. Set `PROFILER_IMAGE` to an image of your own (with `sh` and `py-spy`) to avoid that.
-2. It checks that the instance's Odoo container is running and is the one the panel made for it (name and labels).
-3. It starts a one-off sidecar container, `sudoo-profiler-<instance>`, that joins the PID namespace of the Odoo
-   container (`--pid=container:odoo-<instance>-odoo-1`) with only the `SYS_PTRACE` capability, no network, no new
+   Docker Hub and PyPI once. Set `PROFILER_IMAGE` to a build of your own (with `sh` and `py-spy`) to avoid that.
+2. It checks that the instance's Odoo is running and is the one the panel made for it (name and labels).
+3. It starts a one-off helper, `sudoo-profiler-<instance>`, that joins the process namespace of the instance's
+   Odoo (`--pid=container:odoo-<instance>-odoo-1`) with only the `SYS_PTRACE` capability, no network, no new
    privileges, 256 MB of memory, one processor and 64 processes. It finds the Odoo main process and runs
    `py-spy record --format speedscope --subprocesses --duration <seconds> --rate <PROFILER_RATE>`: the main process,
    its HTTP and cron workers and the gevent process are all sampled. **Stop now** sends py-spy SIGINT; it then writes
    what it has.
-4. The file is copied out (`docker cp`), the sidecar removed, the processes' command lines are taken out of the file
+4. The file is copied out (`docker cp`), the helper removed, the processes' command lines are taken out of the file
    (they may hold passwords), and a compact call tree for the flame graph is computed once.
 
 Recordings are kept in `/opt/odoo/manager/profiles/<instance>/` (mode 600): the speedscope file, the call tree and a
@@ -3272,7 +3310,7 @@ on hosts with AppArmor or SELinux policies of their own, that they allow it.
 | `PROFILER_MAX_MINUTES` | `5` | Longest recording (people choose from 1 minute up to this). |
 | `PROFILER_KEEP` | `5` | Recordings kept per instance. |
 | `PROFILER_RATE` | `100` | Samples per second. Each sample pauses the Odoo processes for a fraction of a millisecond. |
-| `PROFILER_IMAGE` | (empty) | The image with py-spy; empty: built here as described above. |
+| `PROFILER_IMAGE` | (empty) | The build with py-spy; empty: built here as described above. |
 
 Audit log entries: `profiler started` (with the minutes, and `production, confirmed`), `profiler stopped`,
 `profile recorded`, `profile failed` (with the reason), `profile downloaded`, `profile deleted`.
@@ -3326,8 +3364,9 @@ hub to keep its DNS records; until it does, use a name of your own.
 Open a project's **Clients** tab and click **Add a client** (administrators and super admins: the permission
 `clients.manage`, and the project's access). An address that belongs to a client account adds it at once; a new address
 gets an invitation by e-mail (it opens the portal's address), and the client joins the project when it accepts.
-Choose whether the client may download the project's backups and open a shell in its Odoo containers (only while
-shells are on, `SHELL_ENABLED`). Add the same client to more projects the same way; **Remove** takes it out (not the
+Choose whether the client may download the project's backups, open a shell in its instances (only while shells are
+on, `SHELL_ENABLED`) and **Choose automatic Odoo updates** (the project's **Keep Odoo up to date automatically**, in
+the portal: [Odoo updates](#odoo-updates)); the project's **Clients** tab changes them later. Add the same client to more projects the same way; **Remove** takes it out (not the
 last client of a project it closed). A client account (role **Client**) sees its projects and nothing else of the
 panel: no settings, accounts, other projects or instances outside its projects. A client stays a client: its role
 cannot be changed to a staff role, nor the other way round.
@@ -3366,8 +3405,8 @@ The e-mails are on **E-mail templates**: **Access request (client portal)**, **E
 **Confirm a change (client portal)**, each with its Arabic version, sent in the client's language. Everything is in the audit log, scoped to the project,
 and the client reads it as its activity log (its CSV export uses the audit log's).
 
-**The limit.** The switch is an audited control inside the panel. Whoever has root on the server, or access to its
-Docker, can reach the instances' containers, databases and files without the panel (and could reset a client's
+**The limit.** The switch is an audited control inside the panel. Whoever has root on the server can reach the
+instances, their databases and files without the panel (and could reset a client's
 password from the command line). Say so to clients who ask; a client that needs stronger isolation runs its
 projects on its own server.
 
@@ -3504,7 +3543,7 @@ the database can be wrong for some addresses. Address rules are much stronger; u
 ## 32. Maintenance windows
 
 Sometimes Sudoo.sh plans work on your panel that needs a restart or a short downtime: an update to a new panel
-version, new Odoo images, a restart, or work on the server itself. You choose when it runs. Settings:
+version, a newer Odoo, a restart, or work on the server itself. You choose when it runs. Settings:
 [Configuration, Maintenance windows](CONFIGURATION.md#maintenance-windows).
 
 **How it reaches you.** The panel must be linked to Sudoo.sh (`MARKETPLACE` on). Planned maintenance arrives with the
@@ -3538,10 +3577,12 @@ page, and the project's public status page shows upcoming maintenance.
 
 **How it runs.** One item at a time, at its window:
 
-- **Instances** (new Odoo images, restarts): through the usual jobs, one instance at a time. Development first, then
-  staging, production last. Before new images, production and staging instances are backed up
+- **Instances** (a newer Odoo, restarts): through the usual jobs, one instance at a time. Development first, then
+  staging, production last. Before a newer Odoo, production and staging instances are backed up
   (`MAINTENANCE_BACKUP_FIRST`). Afterwards Odoo must answer, otherwise the step fails. After a failure, no production
-  instance is touched. A paused instance stays paused; it starts with the new images when someone opens it.
+  instance is touched. A paused instance stays paused; it starts with the newer Odoo when someone opens it.
+- **Automatic Odoo updates** are not sent by Sudoo.sh: the panel runs them itself in the default window, in the same
+  order and with the same backup first ([Odoo updates](#odoo-updates)).
 - **Closed and locked projects**: an instance whose branch its client closed or locked is skipped, unless that client
   let this maintenance run (in the portal, confirmed by e-mail). A branch your team locked is skipped too.
 - **A restart of the panel**: the backend restarts once no job runs. Instances keep serving.
@@ -3627,7 +3668,7 @@ your cluster's certificate authority, so the new node refuses any other server. 
 
 ### Good to know
 
-* Each node downloads the Odoo and PostgreSQL images the first time it runs them; the first instance on a node takes
+* Each node downloads Odoo and the database server the first time it runs them; the first instance on a node takes
   longer to start.
 * Volumes are folders on the node (`local-path`): an instance stays on the node it started on, and if that node is
   lost, its instances' data is lost with it. Back up as usual: more nodes give more room, not high availability
@@ -3717,7 +3758,7 @@ the manifest or the product can name another branch for a version.
 ### Checks
 
 Each version branch has a **Checked** status: Passed, Warning, Failed or Not checked. The checks (the manifest
-against its schema, images, modules present, the manifest's versions matching the branch, dependencies) are those of
+against its schema, pictures, modules present, the manifest's versions matching the branch, dependencies) are those of
 [Product manifest, The checks](PRODUCT_MANIFEST.md#the-checks); open a version on the product's page to see each one.
 With `PRODUCTS_CHECKS_BLOCK_PRODUCTION` (on by default) a version that failed, or was never checked, is not added to a
 production branch; elsewhere the panel adds it and warns. A product defined by hand has no manifest: that is only a

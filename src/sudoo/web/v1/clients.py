@@ -3,11 +3,12 @@
 The panel's people (a project's staff)
     GET    /api/v1/projects/<id>/clients                 the project's clients, its switch and its branches', who
                                                          the client let in, active access, requests (instances.view)
-    POST   /api/v1/projects/<id>/clients                 {"email", "first_name"?, "last_name"?, "backups"?, "shell"?}:
+    POST   /api/v1/projects/<id>/clients                 {"email", "first_name"?, "last_name"?, "backups"?, "shell"?,
+                                                         "updates"? (may choose automatic Odoo updates)}:
                                                          an existing client account becomes a client of the project;
                                                          a new address is invited (e-mail) and joins when it accepts
                                                          -> 201 (clients.manage and projects.access; premium, below)
-    PATCH  /api/v1/projects/<id>/clients/<name>          {"backups"?, "shell"?} (as POST)
+    PATCH  /api/v1/projects/<id>/clients/<name>          {"backups"?, "shell"?, "updates"?} (as POST)
     DELETE /api/v1/projects/<id>/clients/<name>          take a client out -> 204 (clients.manage; always possible,
                                                          except the only client of a closed project)
     GET    /api/v1/projects/<id>/access-requests         the project's access requests
@@ -25,6 +26,9 @@ The client (a client account, in the portal; security.CLIENT_ENDPOINTS)
     PUT    /api/v1/client/projects/<id>/allow            {"people": [account names]}: who a closure lets through
     PUT    /api/v1/client/projects/<id>/emergency        {"allowed": bool}
     PUT    /api/v1/client/projects/<id>/lock             {"branch"?, "locked": bool, "reason"?}: the client's lock
+    PUT    /api/v1/client/projects/<id>/odoo-updates     {"choice": server|on|off}: the project's automatic Odoo
+                                                         updates (instances/odoo_updates.py); clients given "updates"
+                                                         only -> 200 with the project's odoo_updates
     POST   /api/v1/client/confirmations/<id>             {"code"} or {"token"}: confirm an action that waits -> 200
     DELETE /api/v1/client/confirmations/<id>             cancel it -> 204
     The switch, the lock, emergency access, the people let in and approving a request answer 202 {"confirmation"}
@@ -68,6 +72,7 @@ from sudoo.storage import Document
 
 from .. import validation as check
 from ..security import log, refuse_unless, refuse_without_feature, refuse_without_premium
+from .projects import odoo_update_summary
 from .responses import PREFIX, created, iso, no_content, ok
 
 blueprint = Blueprint("clients", __name__)
@@ -160,6 +165,7 @@ def read_clients(project_id: str) -> Response:
             "email": account.get("email") if manages else None,
             "backups": bool(item.get("backups")),
             "shell": bool(item.get("shell")),
+            "updates": bool(item.get("updates")),
             "added_by": item.get("added_by"),
             "added_at": iso(item.get("added_at")),
         })  # fmt: skip
@@ -207,7 +213,7 @@ def add_client(project_id: str) -> Response:
     data = check.body()
     email = check.text(data, "email", max_length=254).strip()
     names = {key: check.text(data, key, max_length=60).strip() for key in ("first_name", "last_name")}
-    given = {"backups": check.flag(data, "backups"), "shell": check.flag(data, "shell")}
+    given = {key: check.flag(data, key) for key in ("backups", "shell", "updates")}
     if not email:
         abort(400, "Enter the client's e-mail address.")
     _gate(project_id)
@@ -266,6 +272,7 @@ def change_client(project_id: str, name: str) -> Response:
     given = {
         "backups": check.flag(data, "backups", bool(known.get("backups"))),
         "shell": check.flag(data, "shell", bool(known.get("shell"))),
+        "updates": check.flag(data, "updates", bool(known.get("updates"))),
     }
     if any(on and not known.get(key) for key, on in given.items()):  # gives more: as adding
         _gate(project_id)
@@ -442,7 +449,12 @@ def my_project(project_id: str) -> Response:
             "passes": [_pass_resource(p) for p in active],
             "requests": [_request_resource(r) for r in clients.requests(project_id)[:50]],
             "notices": notices,
-            "given": {"backups": bool(me.get("backups")), "shell": bool(me.get("shell"))},
+            "given": {
+                "backups": bool(me.get("backups")),
+                "shell": bool(me.get("shell")),
+                "updates": bool(me.get("updates")),
+            },
+            "odoo_updates": odoo_update_summary(found),
             "locked": (clients.describe(found) or {}).get("locked"),
             "confirmations": [
                 client_confirm.resource(c) for c in client_confirm.pending(project_id, str(access.person(g.user)))
@@ -530,6 +542,28 @@ def _act(project: Mapping[str, Any], kind: str, action: dict[str, Any]) -> Respo
     except client_confirm.ConfirmError as error:
         abort(error.status, str(error))
     return ok({"done": False, "confirmation": client_confirm.resource(made)}, status=202)
+
+
+@blueprint.put("/client/projects/<project_id>/odoo-updates")
+def set_my_odoo_updates(project_id: str) -> Response:
+    """The project's automatic Odoo updates, chosen by a client that was given the right (projects/clients.py)."""
+    found = _mine(project_id)
+    if not clients.may_choose_updates(found, access.person(g.user)):
+        log(f"refused: automatic Odoo updates of project {project_id}", ok=False, detail="not given to this client")
+        abort(403, "You were not given the choice of automatic Odoo updates for this project. Ask the company that "
+                   "runs the panel.")  # fmt: skip
+    data = check.body()
+    choice = check.one_of(
+        check.text(data, "choice", max_length=20), ("server", "on", "off"), "choice: server, on or off."
+    )
+
+    def update(project: dict[str, Any]) -> dict[str, Any]:
+        return {**project, "options": {**(project.get("options") or {}), "odoo_auto_update": choice}}
+
+    projects.change(project_id, update)
+    log("project changed", detail=f"{project_id}: options.odoo_auto_update={choice}, by the client")
+    events.publish("project", project_id)
+    return ok({"odoo_updates": odoo_update_summary(projects.get(project_id) or found)})
 
 
 @blueprint.put("/client/projects/<project_id>/switch")

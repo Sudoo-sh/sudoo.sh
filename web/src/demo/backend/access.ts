@@ -57,7 +57,7 @@ export interface DemoPass {
   reason: string;
 }
 export interface DemoClient {
-  clients: { id: string; backups: boolean; shell: boolean }[];
+  clients: { id: string; backups: boolean; shell: boolean; updates?: boolean }[];
   sw: DemoSwitch;
   branches: Record<string, DemoSwitch>;
   allow: string[];

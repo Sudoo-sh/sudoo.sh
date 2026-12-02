@@ -280,8 +280,8 @@ _PUSH_PLACEHOLDERS = (
 
 _MAINTENANCE_PLACEHOLDERS = (
     Placeholder("name", "The person's name", "Sara Nassar"),
-    Placeholder("what", "What is done", "Update the Odoo images"),
-    Placeholder("reason", "Why, in Sudoo.sh's words", "A security fix in the Odoo 18.0 image."),
+    Placeholder("what", "What is done", "Update Odoo"),
+    Placeholder("reason", "Why, in Sudoo.sh's words", "A security fix in Odoo 18.0."),
     Placeholder("where", "The instances it works on, or the panel", "shop-main, shop-staging"),
     Placeholder("window", "When it runs, in the panel's time zone", "2026-11-29 02:00 (Africa/Cairo)"),
     Placeholder("duration", "How many minutes it takes, about", 30),
@@ -780,7 +780,7 @@ MESSAGES: dict[str, Message] = {
                 Placeholder(
                     "details",
                     "Technical details, in a monospace box",
-                    lines_block(["Last answer: 09:36 UTC", "Container: odoo-shop-main"]),
+                    lines_block(["Last answer: 09:36 UTC", "Instance: shop-main"]),
                     BLOCK,
                 ),
                 Placeholder("repeats", "How many times it was seen; empty when once", "3"),
@@ -1172,7 +1172,7 @@ MESSAGES: dict[str, Message] = {
         Message(
             key="maintenance_planned",
             name="Maintenance planned",
-            description="Sudoo.sh planned maintenance on this panel (an update, new images, a restart): choose when it runs before the deadline, or the default window applies.",
+            description="Sudoo.sh planned maintenance on this panel (an update, a newer Odoo, a restart): choose when it runs before the deadline, or the default window applies.",
             recipients="Super admins and admins; clients of the affected projects (MAINTENANCE_REMIND_CLIENTS)",
             kicker="Maintenance",
             preheader="{{ what }}, by {{ deadline }}",

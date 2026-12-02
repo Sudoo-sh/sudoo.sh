@@ -66,6 +66,8 @@ import words from "@/i18n/clients";
 import maintenanceWords from "@/i18n/maintenance";
 import salesWords from "@/i18n/sales";
 import { bytes, dateTime } from "@/lib/format";
+import { OdooUpdatesSetting } from "@/components/OdooUpdates";
+import odooUpdateWords from "@/i18n/odoo-updates";
 
 const AccountPage = lazy(() => import("./Account").then((m) => ({ default: m.AccountPage })));
 const ShellTab = lazy(() => import("@/components/shell/ShellTab").then((m) => ({ default: m.ShellTab })));
@@ -489,6 +491,7 @@ function RefuseDialog({
 function ProjectPage({ id }: { id: string }) {
   const all = useT(words);
   const t = all.project;
+  const updateWords = useT(odooUpdateWords);
   const toast = useToast();
   const after = useAfterChange(id);
   const { data, isPending, error } = useClientProject(id);
@@ -806,6 +809,16 @@ function ProjectPage({ id }: { id: string }) {
           </div>
         </section>
       </div>
+
+      {project.odoo_updates && (
+        <OdooUpdatesSetting
+          summary={project.odoo_updates}
+          editable={Boolean(project.given.updates)}
+          readOnly={updateWords.project.clientReadOnly}
+          busy={busy}
+          onChoose={(choice) => run(() => clientCalls.setOdooUpdates(id, choice), updateWords.project.saved)}
+        />
+      )}
 
       <section className="card">
         <div className="card-head">

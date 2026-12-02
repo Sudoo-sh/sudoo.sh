@@ -98,6 +98,8 @@ OPTIONS: dict[str, str] = {
     "pr_previews": "project_pr_previews",
     "pr_preview_limit": "project_pr_preview_limit",
     "pr_previews_forks": "project_pr_previews_forks",
+    # automatic Odoo updates (instances/odoo_updates.py): server (follow ODOO_AUTO_UPDATE), on, off
+    "odoo_auto_update": "project_odoo_auto_update",
 }
 """A project's options and the panel settings that give their defaults."""
 

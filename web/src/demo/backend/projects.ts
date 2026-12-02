@@ -27,6 +27,7 @@ import {
 import { branchBuilds, resetBuilds } from "./builds";
 import { seedBuildOptions } from "./build-options";
 import { iso, OPENED, DAY } from "./util";
+import { projectSummary } from "./odoo-updates";
 
 export interface DemoProject {
   id: string;
@@ -160,6 +161,7 @@ const OPTION_SETTINGS: Record<keyof ProjectOptions, string> = {
   pr_previews: "project_pr_previews",
   pr_preview_limit: "project_pr_preview_limit",
   pr_previews_forks: "project_pr_previews_forks",
+  odoo_auto_update: "project_odoo_auto_update",
 };
 
 export function options(project: DemoProject): ProjectOptions {
@@ -269,6 +271,7 @@ export function projectResource(project: DemoProject): Project {
     production_branches: listed.filter((b) => b.stage === "production").map((b) => b.name),
     options: options(project),
     own_options: { ...project.own },
+    odoo_updates: projectSummary(project),
     access: {
       mode: project.access.mode,
       grants: project.access.grants.length,

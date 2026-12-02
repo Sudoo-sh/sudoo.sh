@@ -22,7 +22,7 @@ const en = {
     string,
     string
   >,
-  preparingHint: "The first time, the panel builds its profiler image; this can take a minute.",
+  preparingHint: "The first time, the panel prepares its profiler; this can take a minute.",
   left: (time: string) => `${ltr(time)} left`,
   startedBy: (who: ReactNode): ReactNode[] => ["Started by ", who],
   notRunning: "The instance is not running. Start it, then record a profile.",
@@ -103,7 +103,7 @@ const ar: typeof en = {
   stop: "أوقف الآن",
   stopping: "جارٍ الإيقاف…",
   phases: { preparing: "جارٍ تجهيز محلل الأداء…", recording: "جارٍ التسجيل", saving: "جارٍ حفظ التسجيل…" },
-  preparingHint: "في المرة الأولى تبني اللوحة صورة محلل الأداء، وقد يستغرق ذلك دقيقة.",
+  preparingHint: "في المرة الأولى تجهّز اللوحة محلل الأداء، وقد يستغرق ذلك دقيقة.",
   left: (time) => `بقي ${ltr(time)}`,
   startedBy: (who) => ["بدأه ", who],
   notRunning: "البيئة لا تعمل. شغّلها ثم سجّل تحليل الأداء.",

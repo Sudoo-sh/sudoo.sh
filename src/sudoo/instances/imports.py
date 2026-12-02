@@ -402,4 +402,4 @@ def _load(job: Job, name: str, db: str, meta: dict[str, Any]) -> None:
             backups.load_sql(name, db, dump)  # type: ignore[arg-type]
     backups.check_database(job, name, db)
     backups.replace_filestore(job, name, db, None)
-    job.note("The dump has no filestore: attachments and images stored as files are not part of it.", "warning")
+    job.note("The dump has no filestore: attachments and pictures stored as files are not part of it.", "warning")

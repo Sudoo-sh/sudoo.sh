@@ -18,14 +18,14 @@ const odooLine = (database: string, logger: string, text: string) =>
 export function stepLines(title: string, c: LogContext): string[] {
   const repo = c.repository?.replace(/^https:\/\/github\.com\//, "") ?? "";
   const t = title.toLowerCase();
-  if (t.startsWith("downloading odoo") || t.startsWith("checking for a newer odoo"))
+  if (t.startsWith("downloading odoo") || t.startsWith("using odoo") || t.startsWith("checking for a newer odoo"))
     return [
       `$ docker pull odoo:${c.version}`,
       `${c.version}: Pulling from library/odoo`,
       "Digest: sha256:4c1f0e9a7b2d…",
       `Status: Image is up to date for odoo:${c.version}`,
     ];
-  if (t.startsWith("downloading the images"))
+  if (t.startsWith("preparing the new odoo"))
     return [
       `$ docker pull odoo:${c.version}`,
       `Status: Downloaded newer image for odoo:${c.version}`,

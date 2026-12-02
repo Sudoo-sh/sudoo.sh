@@ -175,7 +175,7 @@ const en = {
   },
   limit: {
     title: "What the switch protects",
-    text: "Closing a project stops everyone in the panel, including its super admins, from opening or changing it, and every attempt is recorded. It is a control inside the panel: whoever administers the server itself (its root account or Docker) can still reach the data without the panel.",
+    text: "Closing a project stops everyone in the panel, including its super admins, from opening or changing it, and every attempt is recorded. It is a control inside the panel: whoever administers the server itself (its root account) can still reach the data without the panel.",
     stronger: "For stronger isolation, run your projects on a server of your own.",
   },
   staff: {
@@ -406,7 +406,7 @@ const ar: typeof en = {
   },
   limit: {
     title: "ما الذي يحميه مفتاح الوصول",
-    text: "إغلاق المشروع يمنع كل من في اللوحة، بمن فيهم المسؤولون الأعلى، من فتحه أو تغييره، وتُسجَّل كل محاولة. إنه ضابط داخل اللوحة: من يدير الخادم نفسه (حساب الجذر أو Docker) يستطيع الوصول إلى البيانات دون اللوحة.",
+    text: "إغلاق المشروع يمنع كل من في اللوحة، بمن فيهم المسؤولون الأعلى، من فتحه أو تغييره، وتُسجَّل كل محاولة. إنه ضابط داخل اللوحة: من يدير الخادم نفسه (حساب الجذر) يستطيع الوصول إلى البيانات دون اللوحة.",
     stronger: "لعزل أقوى، شغّل مشاريعك على خادم خاص بك.",
   },
   staff: {

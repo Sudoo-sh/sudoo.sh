@@ -85,6 +85,7 @@ from sudoo.instances import (
     naming,
     odoo,
     odoo_apps,
+    odoo_updates,
     operations,
     planning,
     resources,
@@ -123,7 +124,7 @@ ACTIONS = {
     "switch-branch": ("Switch branch", "update", "instances.operate"),
     "connect-repository": ("Connect a repository", "update", "instances.operate"),
     "backup": ("Back up", "backup", "instances.operate"),
-    "update-images": ("Update Odoo and PostgreSQL images", "update", "instances.operate"),
+    "update-images": ("Update Odoo", "update", "instances.operate"),  # instances/odoo_updates.py
     "repair": ("Restore the panel's configuration", "repair", "instances.operate"),
     "restore": ("Restore a backup", "restore", "instances.restore"),
     "rollback": ("Roll back the restore", "restore", "instances.restore"),
@@ -1136,7 +1137,7 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
         "pause": (operations.pause, (name,)),
         "backup": (operations.backup, (name, "manual", check.text(data, "comment", max_length=backups.COMMENT_MAX))),
         "switch-off": (operations.switch_off, (name,)),
-        "update-images": (operations.update_images, (name,)),
+        "update-images": (odoo_updates.update, (name,)),
         "repair": (operations.repair, (name,)),
     }
     production = stages.is_production(store.read_env(name))

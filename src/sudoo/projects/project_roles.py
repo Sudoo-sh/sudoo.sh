@@ -77,7 +77,7 @@ RIGHT_LABELS = {
     "instances.create": "create instances",
     "instances.delete": "delete instances",
     "instances.credentials": "see Odoo passwords and ports",
-    "instances.shell": "open the Odoo container's shell",
+    "instances.shell": "open the Odoo shell",
     "instances.database_shell": "open the database (SQL)",
     "backups.manage": "list and download backups",
     "instances.restore": "restore and roll back",

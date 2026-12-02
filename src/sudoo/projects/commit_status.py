@@ -94,9 +94,9 @@ DESCRIPTION_MAX = 140  # what GitHub keeps of a status description (repos/github
 # the start of the title; a title that starts otherwise gets no step at all.
 _STEP_CATEGORIES: tuple[tuple[str, str], ...] = (
     ("Downloading the latest code", "Code download"),
-    ("Downloading Odoo", "Odoo image"),
-    ("Using the Odoo", "Odoo image"),
-    ("Preparing the Odoo", "Odoo image"),
+    ("Downloading Odoo", "Odoo download"),
+    ("Using Odoo", "Odoo download"),
+    ("Preparing the Odoo", "Odoo download"),
     ("Creating a new database", "Database"),
     ("Creating the Odoo", "Database"),
     ("Loading the", "Database"),

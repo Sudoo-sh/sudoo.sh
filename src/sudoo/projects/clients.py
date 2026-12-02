@@ -7,9 +7,9 @@ two questions for every check: the level of a client in a project, and whether a
 someone through.
 
 A project's client part (project["access"]["client"])
-    clients     [{"id": account, "backups": bool, "shell": bool, "added_by", "added_at"}]: the project's clients;
-                each sees the project (instances.view, instances.logs) and, when given, downloads its backups and
-                opens a shell in its Odoo containers
+    clients     [{"id": account, "backups": bool, "shell": bool, "updates": bool, "added_by", "added_at"}]: the
+                project's clients; each sees the project (instances.view, instances.logs) and, when given, downloads
+                its backups, opens a shell in its Odoo, and chooses its automatic Odoo updates (may_choose_updates)
     state       "open" (normal access), "closed" or "timed" (open until `until`, then closed again by itself)
     until       timed: when it closes again (Unix time)
     branches    {branch: {"state", "until", "changed_by", "changed_at"}}: a branch's own switch, which replaces the
@@ -348,15 +348,22 @@ def _change(project_id: str, fn: Any) -> Document:
     return changed
 
 
-def add_client(project_id: str, name: str, by: str, backups: bool = False, shell: bool = False) -> Document:
+def add_client(
+    project_id: str, name: str, by: str, backups: bool = False, shell: bool = False, updates: bool = False
+) -> Document:
     """Make the client account `name` a client of the project, or change what it is given."""
     from sudoo import projects
 
     with projects.LOCK:  # the checks and the change together: two additions at once stay within the limits
-        return _add_client(project_id, name, by, backups, shell)
+        return _add_client(project_id, name, by, backups, shell, updates)
 
 
-def _add_client(project_id: str, name: str, by: str, backups: bool, shell: bool) -> Document:
+def may_choose_updates(project: Mapping[str, Any] | None, name: str | None) -> bool:
+    """Whether the client `name` was given the right to choose the project's automatic Odoo updates."""
+    return bool((entry(project, name) or {}).get("updates"))
+
+
+def _add_client(project_id: str, name: str, by: str, backups: bool, shell: bool, updates: bool = False) -> Document:
     from sudoo import projects
 
     account = accounts.get(name)
@@ -375,14 +382,17 @@ def _add_client(project_id: str, name: str, by: str, backups: bool, shell: bool)
     def apply(found: dict[str, Any]) -> dict[str, Any]:
         listed = [e for e in entries({"access": {"client": found}}) if e.get("id") != name]
         before = known or {"added_by": by, "added_at": int(_now())}
-        listed.append({**before, "id": name, "backups": bool(backups), "shell": bool(shell)})
+        listed.append({**before, "id": name, "backups": bool(backups), "shell": bool(shell), "updates": bool(updates)})
         found["clients"] = sorted(listed, key=lambda e: str(e["id"]))
         found.setdefault("state", "open")
         found.setdefault("emergency", bool(settings.client_emergency_access))
         return found
 
     changed = _change(project_id, apply)
-    given = ", ".join(w for w, on in (("backups", backups), ("shell", shell)) if on) or "seeing the project"
+    given = (
+        ", ".join(w for w, on in (("backups", backups), ("shell", shell), ("Odoo updates", updates)) if on)
+        or "seeing the project"
+    )
     audit.record(by, _ip(), "client added to the project" if known is None else "client's access changed",
                  detail=f"{project_id}: {name} ({given})")  # fmt: skip
     return changed

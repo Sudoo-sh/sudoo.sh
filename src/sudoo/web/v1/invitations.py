@@ -232,7 +232,8 @@ def _join_projects(username: str, invitation: Document) -> None:
     for project in invitation.get("projects") or ():
         try:
             clients.add_client(str(project.get("id")), username, str(invitation.get("invited_by") or "system"),
-                               backups=bool(project.get("backups")), shell=bool(project.get("shell")))  # fmt: skip
+                               backups=bool(project.get("backups")), shell=bool(project.get("shell")),
+                               updates=bool(project.get("updates")))  # fmt: skip
         except clients.ClientError as error:
             audit.record(username, client_ip(), "client not added to the project", ok=False,
                          detail=f"{project.get('id')}: {error}")  # fmt: skip

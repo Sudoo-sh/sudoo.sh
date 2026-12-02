@@ -673,7 +673,7 @@ panel, and a change made to them by hand is found, reported and undone.
 | Limits | processes (`CONTAINER_PIDS_LIMIT`); the stage's priority weights (`cpu_shares`, `mem_reservation`, `oom_score_adj`, never `-1000`); memory and processors only when an admin sets them (`<STAGE>_ODOO_MEMORY_LIMIT`, `<STAGE>_ODOO_CPU_LIMIT` or the instance's own) | the same, with `<STAGE>_DB_MEMORY_LIMIT`, `<STAGE>_DB_CPU_LIMIT` | 256 processes, 256 MB |
 | Logs | rotated (`CONTAINER_LOG_MAX_SIZE`, `CONTAINER_LOG_MAX_FILES`) | rotated | rotated (10 MB, 3 files) |
 | Init process, restart policy | yes, `unless-stopped`, set by the panel | the same | the same |
-| Image | pinned by digest when the instance is created; changes only with **Update Odoo and PostgreSQL images** | the same | `CLOUDFLARED_IMAGE` |
+| Image | pinned by digest when the instance is created; changes only with **Update Odoo** | the same | `CLOUDFLARED_IMAGE` |
 | Docker socket | never mounted | never mounted | never mounted |
 
 These were checked by running the official images: Odoo 16.0, 17.0, 18.0 and 19.0 start, create databases,

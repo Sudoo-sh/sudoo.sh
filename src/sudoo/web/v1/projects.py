@@ -154,6 +154,7 @@ OPTION_CHOICES = {
     "development_on_new_commit": build_options.ON_NEW_COMMIT,
     "module_install": build_options.MODULE_INSTALL,
     "test_suite": build_options.TEST_SUITE,
+    "odoo_auto_update": ("server", "on", "off"),  # instances/odoo_updates.py
 }
 OPTION_FLAGS = (
     "auto_development", "development_demo_data", "upgrade_test_on_push", "staging_tests", "commit_statuses",
@@ -311,6 +312,8 @@ def project_resource(
         "options": projects.options(project),
         "default_server": project.get("default_server") or "main",  # where its new instances go (premium/servers.py)
         "own_options": {k: v for k, v in (project.get("options") or {}).items() if v is not None},
+        # automatic Odoo updates (instances/odoo_updates.py): the server's mode, which decides unless per_project
+        "odoo_updates": odoo_update_summary(project),
         "access": {
             "mode": access.mode(project),
             "grants": len(found_access.get("grants") or ()),
@@ -322,6 +325,18 @@ def project_resource(
         # the client's switch of the project as a whole (projects/clients.py), or None: no client
         "client_access": clients.describe(project, None, user),
         "links": {"self": f"{PREFIX}/projects/{project['id']}"},
+    }
+
+
+def odoo_update_summary(project: Mapping[str, Any]) -> dict[str, Any]:
+    """The project's automatic Odoo updates: its choice, the server's mode, and what applies in each stage."""
+    from sudoo.instances import odoo_updates
+
+    return {
+        "choice": odoo_updates.project_choice(project),
+        "server_mode": str(settings.odoo_auto_update),
+        "production_follows_server": bool(settings.odoo_auto_update_production),
+        "applies": {stage: odoo_updates.decision(stage, project)["automatic"] for stage in stages.STAGES},
     }
 
 

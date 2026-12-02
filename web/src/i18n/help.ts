@@ -85,7 +85,7 @@ const en = {
     },
     shell: {
       title: "Shell",
-      text: "A terminal inside the instance's own containers: a command line, odoo shell or psql. What you type runs at once on the instance.",
+      text: "A terminal inside the instance itself: a command line, odoo shell or psql. What you type runs at once on the instance.",
     },
     mail: {
       title: "Mail",
@@ -251,7 +251,7 @@ const ar: typeof en = {
     },
     shell: {
       title: "الطرفية",
-      text: "طرفية داخل حاويات البيئة نفسها: سطر أوامر أو odoo shell أو psql. ما تكتبه يُنفَّذ فورًا على البيئة.",
+      text: "طرفية داخل البيئة نفسها: سطر أوامر أو odoo shell أو psql. ما تكتبه يُنفَّذ فورًا على البيئة.",
     },
     mail: {
       title: "البريد",

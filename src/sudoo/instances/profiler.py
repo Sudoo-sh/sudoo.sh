@@ -151,10 +151,10 @@ def ensure_image() -> str:
             return wanted
         if settings.profiler_image:
             result = docker(["pull", "--", wanted], timeout=600)
-            what = f"The profiler image {wanted} could not be pulled"
+            what = f"The profiler {wanted} could not be downloaded"
         else:
             result = docker(["build", "--quiet", "--tag", wanted, "-"], timeout=900, stdin=DOCKERFILE)
-            what = "The profiler image could not be built (it needs python:3.12-slim and py-spy from PyPI)"
+            what = "The profiler could not be prepared (it needs python:3.12-slim and py-spy from PyPI)"
         if result.returncode != 0:
             raise ProfilerError(502, "image", f"{what}: {_last_line(result.stderr)}")
     return wanted
@@ -188,11 +188,11 @@ def check_container(name: str) -> str:
         and labels.get(odoo.LABEL_SERVICE) == "odoo"
     )
     if not ours:
-        raise ProfilerError(409, "not-ours", "This container is not one the panel made for this instance.")
+        raise ProfilerError(409, "not-ours", "This Odoo is not one the panel started for this instance.")
     if not (found.get("State") or {}).get("Running"):
         raise ProfilerError(409, "not-running", "The instance is not running: start it, then record a profile.")
     if host.get("Privileged") or host.get("PidMode") == "host":
-        raise ProfilerError(409, "exposed", "This container was changed to reach the server's processes: restore its "
+        raise ProfilerError(409, "exposed", "This Odoo was changed to reach the server's processes: restore its "
                             "configuration first.")  # fmt: skip
     return target
 
@@ -457,8 +457,8 @@ def _work(run: Run) -> None:
         if waited.returncode != 0 or code not in ("0", "130"):  # 130: ended by SIGINT before writing
             message = _last_line(output.stderr or output.stdout)
             if "Permission denied" in message or "Operation not permitted" in message:
-                message = ("The server does not allow reading the Odoo processes (ptrace). Check that Docker grants "
-                           f"SYS_PTRACE to containers. ({message})")  # fmt: skip
+                message = ("The server does not allow reading the Odoo processes (ptrace). Check that the server grants "
+                           f"SYS_PTRACE to the instances. ({message})")  # fmt: skip
             raise ProfilerError(502, "failed", f"py-spy stopped with an error: {message}")
         _save(run)
     except ProfilerError as error:

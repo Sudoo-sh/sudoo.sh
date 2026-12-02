@@ -407,7 +407,7 @@ def clean(data: Mapping[str, Any], available: int | None = None, bounded: bool =
             if isinstance(value, bool) or cpus < 0 or cpus != cpus:
                 raise Invalid(f"{knob}: a number of processor cores from 0 is expected.")
             if cpus > available:
-                raise Invalid(f"{knob}: this server has {available} cores; Docker refuses more.")
+                raise Invalid(f"{knob}: this server has {available} cores; no more can be given.")
             found[knob] = round(cpus, 2)
         else:
             text = str(value).strip().lower()
@@ -416,7 +416,7 @@ def clean(data: Mapping[str, Any], available: int | None = None, bounded: bool =
             except ValueError:
                 size = -1
             if size < 0:
-                raise Invalid(f"{knob}: a quantity of memory in Docker units is expected (512m, 2g), or 0.")
+                raise Invalid(f"{knob}: a quantity of memory is expected (512m, 2g), or 0.")
             if size and size < MIN_CONTAINER_MEMORY:
                 raise Invalid(f"{knob}: at least 128m, or 0 for no limit.")
             found[knob] = text
@@ -537,14 +537,14 @@ def warnings(name: str, limits: Mapping[str, Any], stage: str | None = None) -> 
     if container and count and container < (count + cron) * soft // 2:
         found.append(_warning(
             "workers_memory",
-            f"{count} workers and {cron} cron workers may need more memory than the Odoo container's limit "
+            f"{count} workers and {cron} cron workers may need more memory than Odoo's memory limit "
             f"({_mb(container)}): Odoo may be stopped by the kernel. Raise the limit or lower the workers.",
             workers=count, cron=cron, limit_bytes=container,
         ))  # fmt: skip
     if total and container and container > total:
         found.append(_warning(
             "limit_over_total",
-            f"The Odoo container's memory limit ({_mb(container)}) is more than this server has ({_mb(total)}).",
+            f"Odoo's memory limit ({_mb(container)}) is more than this server has ({_mb(total)}).",
             limit_bytes=container, total_bytes=total,
         ))  # fmt: skip
     cpu, real = int(limits.get("odoo_limit_time_cpu") or 0), int(limits.get("odoo_limit_time_real") or 0)

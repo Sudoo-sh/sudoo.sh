@@ -53,7 +53,7 @@ const en = {
   xmlCsvHint: "On: XML and CSV files that cannot be read fail the check. Off: they are not looked at.",
   manifestHint:
     "On: a module manifest with a missing key, licence or wrong version fails the check. Off: manifests are not checked.",
-  tests: "Run the modules' tests in Odoo's official image",
+  tests: "Run the modules' tests in Odoo's official release",
   testsHint: "Slower: each run installs the modules in a new database.",
   strictness: "Strictness",
   strictnessNames: { relaxed: "Relaxed", standard: "Standard", strict: "Strict" } as Record<string, string>,
@@ -232,7 +232,7 @@ const ar: typeof en = {
   xmlCsvHint: "عند التشغيل: يفشل الفحص إذا تعذّرت قراءة ملف XML أو CSV. عند الإيقاف: لا تُفحص.",
   manifestHint:
     "عند التشغيل: يفشل الفحص إذا نقص مفتاح في ملف بيان الوحدة أو الترخيص أو كان الإصدار خاطئًا. عند الإيقاف: لا تُفحص ملفات البيان.",
-  tests: "شغّل اختبارات الوحدات في صورة Odoo الرسمية",
+  tests: "شغّل اختبارات الوحدات في إصدار Odoo الرسمي",
   testsHint: "أبطأ: كل تشغيل يثبّت الوحدات في قاعدة بيانات جديدة.",
   strictness: "الصرامة",
   strictnessNames: { relaxed: "متساهلة", standard: "عادية", strict: "صارمة" },

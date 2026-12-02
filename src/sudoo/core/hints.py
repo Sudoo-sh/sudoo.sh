@@ -27,7 +27,7 @@ _HINTS: list[tuple[str, str]] = [
     (
         r"manifest unknown|manifest for odoo:.* not found|pull access denied for odoo"
         r'|failed to resolve reference "[^"]*/odoo:[^"]*": .*not found',
-        "This Odoo version is not published on Docker Hub yet. Choose another version.",
+        "This Odoo version is not published for download yet. Choose another version.",
     ),
     (
         r"Not possible to fast-forward|diverging branches|have diverged|would be overwritten by merge",
@@ -35,7 +35,10 @@ _HINTS: list[tuple[str, str]] = [
         "on the server). A developer needs to sort this out before updates can continue.",
     ),
     (r"No space left on device", "The server's disk is full. Delete instances that are no longer needed."),
-    (r"Cannot connect to the Docker daemon", "The panel cannot reach Docker on the server. Docker may not be running."),
+    (
+        r"Cannot connect to the Docker daemon",
+        "The panel cannot reach the service that runs the instances on the server. It may not be running.",
+    ),
     (
         r"ParseError|odoo\.tools\.convert",
         "One of the modules has an error in its XML files (views or data). A developer needs to fix the module; the "
@@ -47,7 +50,7 @@ _HINTS: list[tuple[str, str]] = [
     ),
     (
         r"Could not resolve host|Temporary failure in name resolution|Network is unreachable",
-        "The server could not reach the internet (GitHub or Docker Hub).",
+        "The server could not reach the internet (GitHub or the site Odoo is downloaded from).",
     ),
     (
         r"took too long",

@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Automatic Odoo updates**: when a newer Odoo of an instance's version is on the server, the panel can update the
+  instance by itself in the default maintenance window, one instance at a time (production last), never while a job,
+  planned maintenance or a project move runs, nor on a locked or closed branch, with a backup first and the previous
+  Odoo put back when Odoo does not answer. New live settings `ODOO_AUTO_UPDATE` (`off`, `automatic`, `per_project`;
+  default `per_project`), `ODOO_AUTO_UPDATE_PRODUCTION` (off) and `PROJECT_ODOO_AUTO_UPDATE` (`server`); each project
+  chooses "Keep Odoo up to date automatically" (use the server's setting, on, off) in its Settings tab, and clients
+  given the new right "Choose automatic Odoo updates" choose it in the client portal. The instance's notice says when
+  Odoo will be updated, with **Update now**.
+
+### Changed
+
+- **Update Odoo** (formerly "Update Odoo and PostgreSQL images") takes a backup first and puts the previous Odoo back
+  when Odoo does not answer afterwards. Texts people read (the panel in English and Arabic, job titles, notices,
+  e-mails, Settings labels and help, the user manual and the administrator guide) no longer speak of images,
+  containers, Docker or pulls.
+
 ## [3.8.1] - 2026-12-02
 
 ### Added

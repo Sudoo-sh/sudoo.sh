@@ -36,7 +36,11 @@ Condition = Callable[[Mapping[str, Any]], str | None]
 
 _conditions: list[Condition] = []
 _cache: dict[str, dict[str, Any]] | None = None
+_cache_at = 0.0
 _lock = threading.Lock()
+CACHE_SECONDS = 1.0
+"""How long this process keeps what it read: another worker process may have approved, ended or asked since, and
+this process cannot hear of it. Its own changes reach the cache at once. (As access.any_restriction: one second.)"""
 
 
 def add_condition(condition: Condition) -> None:
@@ -53,10 +57,11 @@ def refusal(request: Mapping[str, Any]) -> str | None:
 
 
 def _all() -> dict[str, dict[str, Any]]:
-    global _cache
+    global _cache, _cache_at
     with _lock:
-        if _cache is None:
+        if _cache is None or time.monotonic() - _cache_at >= CACHE_SECONDS:
             _cache = storage().all(COLLECTION)
+            _cache_at = time.monotonic()
         return _cache
 
 
@@ -75,6 +80,12 @@ def forget_cache() -> None:
     global _cache
     with _lock:
         _cache = None
+
+
+def _stored(request_id: str) -> dict[str, Any] | None:
+    """The request as stored now (a decision looks at the storage, not at what this process read a moment ago)."""
+    found = storage().get(COLLECTION, request_id)
+    return state(dict(found)) if found else None
 
 
 def of_project(project_id: str) -> list[dict[str, Any]]:
@@ -165,10 +176,10 @@ def _transition(request_id: str, fn: Callable[[dict[str, Any]], dict[str, Any]])
 
 
 def decide(request_id: str, by: str, approve: bool, note: str = "") -> dict[str, Any]:
-    if get(request_id) is None:
+    if _stored(request_id) is None:
         raise ValueError("This request is not waiting for a decision any more.")
     if approve:
-        blocked = refusal(get(request_id) or {})  # other documents (the conditions): checked before, not atomic
+        blocked = refusal(_stored(request_id) or {})  # other documents (the conditions): checked before, not atomic
         if blocked:
             raise ValueError(blocked)
 
@@ -193,7 +204,7 @@ def end(request_id: str, by: str) -> dict[str, Any]:
         return {**request, "status": "withdrawn", "decided_by": request.get("decided_by") or by,
                 "ended_by": by, "decided": request.get("decided") or now, "expires": now}  # fmt: skip
 
-    if get(request_id) is None:
+    if _stored(request_id) is None:
         raise ValueError("This request is not waiting or running.")
     return _transition(request_id, change)
 

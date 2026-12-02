@@ -419,6 +419,57 @@ print(json.dumps(found), flush=True)
                 invitations.revoke(key)
 
 
+def test_temporary_access_ended_in_one_process_ends_in_the_others_too() -> None:
+    from sudoo import projects
+    from sudoo.projects import elevation
+
+    live.change({"access_requests": True})
+    made = projects.create(repository=f"Acme/mw-{time.time_ns()}", odoo_version="18.0", edition="community",
+                           origin="linked", user="admin1")  # fmt: skip
+    project = made["id"]
+    code = f"""
+import json, sys, time
+from sudoo.projects import elevation
+print("ready", flush=True)
+sys.stdin.readline()
+print(json.dumps(len(elevation.active("dev1", {project!r}))), flush=True)  # the process now holds what it read
+sys.stdin.readline()
+time.sleep(2.5)  # longer than the time a read may be kept
+print(json.dumps(len(elevation.active("dev1", {project!r}))), flush=True)
+request_id = sys.stdin.readline().strip()
+elevation.decide(request_id, "admin1", True)  # asked in another process after this one read
+print(json.dumps(elevation.get(request_id)["status"]), flush=True)
+"""
+    proc = child(code)
+    request_ids: list[str] = []
+    try:
+        assert proc.stdin is not None and proc.stdout is not None
+        assert proc.stdout.readline().strip() == "ready"
+        first = elevation.ask(project, "dev1", "production", "developer", 1, "testing two processes")
+        request_ids.append(first["id"])
+        elevation.decide(first["id"], "admin1", True)
+        proc.stdin.write("go\n")
+        proc.stdin.flush()
+        assert json.loads(proc.stdout.readline()) == 1
+        elevation.end(first["id"], "admin1")
+        proc.stdin.write("go\n")
+        proc.stdin.flush()
+        assert json.loads(proc.stdout.readline()) == 0, errors_of(proc)
+        second = elevation.ask(project, "dev2", "production", "developer", 1, "testing two processes")
+        request_ids.append(second["id"])
+        proc.stdin.write(second["id"] + "\n")
+        proc.stdin.flush()
+        assert json.loads(proc.stdout.readline()) == "approved", errors_of(proc)
+    finally:
+        proc.kill()
+        proc.errors.close()  # type: ignore[attr-defined]
+        for request_id in request_ids:
+            storage().delete(elevation.COLLECTION, request_id)
+        elevation.forget_cache()
+        storage().delete(projects.COLLECTION, project)
+        live.change(dict.fromkeys(live.overrides()))
+
+
 def test_shared_lock_excludes_another_process(tmp_path: Path) -> None:
     from sudoo.core import shared
 

@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- **Several worker processes**: decisions that must be shared now hold across every worker of the panel. Ending or
+  refusing temporary access takes effect in every worker within a second; two instances can no longer be given the
+  same address under your own domain; a project has one active move at a time and a cancel cannot be lost; GitHub App
+  installations recorded at the same time are all kept; the topology's pseudonym key is renewed for every worker; a
+  changed GitHub access level reaches every worker within a second.
+
 ## [3.8.3] - 2026-12-02
 
 ### Changed

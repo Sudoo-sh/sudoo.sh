@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Pausing an instance**: the job's progress bar no longer sweeps for ever after the job has finished (every
+  progress bar now shows its real share, and a finished job a full, still bar). Pausing and switching off no longer
+  open the job panel: a message says the job started, the instance's header shows it while it runs, and the panel
+  opens only if it fails, to show why.
+- **"Starting up" page**: it no longer reloads itself over and over while Odoo starts. The gateway now says Odoo is
+  ready only once Odoo answers HTTP (Docker accepts connections a few seconds earlier, which sent the page into a
+  loop of reloads), a failed status check keeps the page as it is, and the sun rises once instead of moving up and
+  down; a reload in the same tab shows it still. The progress bar shows its first width at once (the page's security
+  policy refused it before). API clients still get `503` with `Retry-After: 4`.
+- **Project page banner**: the banner at the top of a project's page is shown whole at its 4:1 shape (the 1600x400
+  size people are asked to upload) instead of a short strip that cut its top and bottom off. On a very wide screen
+  its height stops at 260px; the picture stays whole in the middle and a blurred copy of it fills the sides.
+
 ## [3.8.1] - 2026-12-02
 
 ### Added

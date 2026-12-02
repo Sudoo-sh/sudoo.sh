@@ -29,12 +29,35 @@ export function ProjectIcon({ project, size = "md" }: { project: Pick<Project, "
   );
 }
 
-export function ProjectBanner({ project }: { project: Pick<Project, "name" | "images"> }) {
+// `whole` (the project page's cover): the uploaded picture is shown whole at its 4:1 shape, never cropped; when the
+// cover is capped in height on a wide screen, a blurred copy of the same picture fills the sides
+export function ProjectBanner({
+  project,
+  whole = false,
+}: {
+  project: Pick<Project, "name" | "images">;
+  whole?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   const url = project.images?.banner;
-  return url && !failed ? (
-    <img className="pa-banner" src={url} alt="" loading="lazy" onError={() => setFailed(true)} />
+  if (!url || failed)
+    return <span className="pa-banner pa-drawn" aria-hidden style={{ background: artOf(project.name).banner }} />;
+  const picture = (
+    <img
+      className="pa-banner"
+      data-fit={whole ? "whole" : undefined}
+      src={url}
+      alt=""
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+  return whole ? (
+    <span className="pa-banner-frame">
+      <img className="pa-banner-backdrop" src={url} alt="" aria-hidden loading="lazy" />
+      {picture}
+    </span>
   ) : (
-    <span className="pa-banner pa-drawn" aria-hidden style={{ background: artOf(project.name).banner }} />
+    picture
   );
 }

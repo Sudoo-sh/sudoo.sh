@@ -577,22 +577,27 @@ async def _status(request: web.Request, name: str, route: Route, edge: Edge) -> 
         return web.json_response({"error": "Too many requests."}, status=429, headers={**headers, "Retry-After": "30"})
     if route.switched_off:
         return web.json_response({"state": "off"}, headers=headers)
-    if await _odoo_answers(route.odoo_port):
+    if await _odoo_answers(route):
         return web.json_response(status_pages.status_json(None), headers=headers)
     lang = status_pages.language(request.headers.get("Accept-Language", ""))
     return web.json_response(status_pages.status_json(await HOST.situation(name), lang), headers=headers)
 
 
-async def _odoo_answers(port: int) -> bool:
-    """Whether Odoo accepts a connection on its port now."""
+async def _odoo_answers(route: Route) -> bool:
+    """Whether Odoo answers HTTP now, where the gateway forwards to (route.odoo_host). Accepting a connection is not
+    enough: Docker's port proxy accepts one as soon as the container runs, seconds before Odoo itself listens, and a
+    "ready" given then sent the starting page into a loop of reloads (each one answered by the same page again)."""
+    host = f"[{route.odoo_host}]" if ":" in route.odoo_host else route.odoo_host
     try:
-        _, writer = await asyncio.wait_for(asyncio.open_connection("127.0.0.1", port), 1.5)
-    except (OSError, TimeoutError):
+        assert _SESSION is not None  # created when the event loop starts
+        async with _SESSION.head(
+            f"http://{host}:{route.odoo_port}/web/login",
+            allow_redirects=False,
+            timeout=aiohttp.ClientTimeout(total=3),
+        ):
+            return True  # any answer at all: a forwarded visit now reaches Odoo
+    except (aiohttp.ClientError, OSError, TimeoutError):
         return False
-    writer.close()
-    with contextlib.suppress(OSError):
-        await writer.wait_closed()
-    return True
 
 
 LONGPOLLING_PATH = "/longpolling/"  # the bus of Odoo 15 and earlier: served by the gevent server too, with workers

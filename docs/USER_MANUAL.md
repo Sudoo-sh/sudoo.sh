@@ -958,7 +958,8 @@ When an instance cannot answer, its visitors see a page from the gateway instead
 
 While a job runs (an update, a restart, a creation), the page shows the step it is on, its progress, which step of
 how many, how long it has waited and, when the panel knows how long the same work took before, about how long is
-left. It opens Odoo by itself as soon as Odoo is ready. Programs that call the instance (APIs, webhooks) get the same
+left. It updates in place, without reloading, and opens Odoo by itself as soon as Odoo is ready. Its picture plays
+once: reloading the page in the same tab shows it still. Programs that call the instance (APIs, webhooks) get the same
 `503` answer with `Retry-After: 4` as before, and try again.
 
 In the panel, the instance's header shows the same job at a glance: its current step, a progress bar and the time

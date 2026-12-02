@@ -70,12 +70,14 @@ the instance's connector ([Public addresses](PUBLIC_ADDRESSES.md)). For every re
 ```
  09:00:00  Visitor opens https://river-stone-apple.example.com/odoo
  09:00:00  Gateway: Odoo is not answering, instance is paused → start it (once), answer "Starting up"
- 09:00:04  Browser reloads the page by itself → still starting → "Starting up, waiting for 4 seconds"
- 09:00:08  ...
- 09:00:31  Browser reloads → Odoo answers → the visitor sees Odoo
+ 09:00:02  The page asks /__sudoo/status every 3 seconds, in place → step and progress update, nothing reloads
+ 09:00:05  ...
+ 09:00:31  /__sudoo/status: Odoo answers HTTP → "ready" → the page reloads once → the visitor sees Odoo
 ```
 
-An API client gets the same `503` with `Retry-After: 4` as plain text, and tries again.
+"Ready" means Odoo answered an HTTP request, not merely that its port accepted a connection (Docker accepts one
+before Odoo listens). Browsers without JavaScript reload the page every 4 seconds instead. An API client gets the same
+`503` with `Retry-After: 4` as plain text, and tries again.
 
 ---
 

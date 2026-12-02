@@ -714,7 +714,7 @@ export function ProjectPage() {
   const head = (branchArea?: ProjectHeadBranch) => (
     <>
       <div className="project-cover" aria-hidden>
-        <ProjectBanner project={project} />
+        <ProjectBanner project={project} whole />
         <ProjectIcon project={project} size="lg" />
       </div>
       <PageHead

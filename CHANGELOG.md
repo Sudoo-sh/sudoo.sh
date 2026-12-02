@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- The check for changes made outside the panel failed every minute on servers using their own domain (one shared connection); it runs again.
+
 ## [3.8.5] - 2026-12-02
 
 ### Security

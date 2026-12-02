@@ -122,6 +122,7 @@ class NamedTunnel:
     listen_host = "127.0.0.1"
     https = True
     client_ip_header = "CF-Connecting-IP"  # set by Cloudflare: the visitor's real address
+    shared_connector = True  # one connector for the panel and every instance: no instance owns it
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings

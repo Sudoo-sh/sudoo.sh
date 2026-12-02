@@ -86,6 +86,7 @@ import { checkModules, maxModules, odooApps, repositoryModules } from "./modules
 import { odooLogText, page as logPage } from "./odoo-log";
 import * as support from "./support";
 import { installCatalog } from "./catalog";
+import { installPasskeys, passkeyStatus } from "./passkeys";
 import { endShell, issueTicket, recordingOf, shellOptions, shellSessions } from "./shell";
 import { deleteProfile, profileOf, profilerState, startProfiler, stopProfiler } from "./profiler";
 import {
@@ -331,6 +332,7 @@ function account(): Account {
     role_label: user.role_label,
     password_managed_here: true,
     second_factors: factors(),
+    passkeys: passkeyStatus(),
     has_password: user.has_password,
     second_factor_required: ["super_admin", "admin"].includes(user.role),
     require_second_factor: "admins",
@@ -551,7 +553,7 @@ route("POST", "/session/second-factor", () => {
   return created(me());
 });
 route("POST", "/session/second-factor/:method", () => ok({ sent_to: "s***@example.com" }));
-route("GET", "/session/options", () => ok(signInOptions()));
+route("GET", "/session/options", () => ok({ ...signInOptions(), passkey: true }));
 route("POST", "/session/email-code", ({ body }) => {
   const email = String(body.email ?? "").trim();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Problem(400, "Enter a valid e-mail address.");
@@ -5149,6 +5151,18 @@ export { created, none, ok, route };
 
 // products and starter data (demo/backend/catalog.ts)
 installCatalog({ route, ok, created, none, need, can, projectOf, needInProject });
+installPasskeys({
+  route,
+  ok,
+  created,
+  none,
+  signedIn,
+  signIn: () => {
+    session.signedIn = true;
+    remember();
+    return created(me());
+  },
+});
 
 export async function answer(method: string, path: string, query: URLSearchParams, body: unknown): Promise<Answer> {
   for (const r of routes) {

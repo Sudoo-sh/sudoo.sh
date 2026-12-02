@@ -12,15 +12,15 @@ import { GitHubReturnPage, LoginPage } from "./pages/Login";
 
 function page<M>(load: () => Promise<M>, pick: (module: M) => ComponentType, permission?: Permission) {
   return async () => {
-    const Page = pick(await load());
+    if (!permission) return { Component: pick(await load()) };
+    // a role without the permission sees why, on the page it opened (a link or a bookmark), not the Overview
+    const [Page, { NotAllowedPage }] = await Promise.all([load().then(pick), import("./pages/NotFound")]);
     return {
-      Component: permission
-        ? () => (
-            <RequirePermission permission={permission}>
-              <Page />
-            </RequirePermission>
-          )
-        : Page,
+      Component: () => (
+        <RequirePermission permission={permission} fallback={<NotAllowedPage />}>
+          <Page />
+        </RequirePermission>
+      ),
     };
   };
 }

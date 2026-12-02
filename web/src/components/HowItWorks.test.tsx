@@ -49,11 +49,16 @@ describe("HowItWorks, the sign-in page's story", () => {
     expect(render()).toContain('data-motion="static"');
   });
 
-  it("stops every animation of the story in the stylesheet with reduced motion", () => {
+  it("keeps the ground still, and stops every animation of the story in the stylesheet with reduced motion", () => {
     const css = readFileSync(new URL("../styles/_story.scss", import.meta.url), "utf8");
+    const ground = css.slice(
+      css.indexOf(".auth-mesh {"),
+      css.indexOf("// ---------------------------------------------------------------- the form's card"),
+    );
+    expect(ground).not.toContain("animation");
     const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
     expect(reduced).toMatch(/animation: none !important;\s*transition: none !important;/);
-    for (const part of [".auth-mesh span", ".auth-panel .auth-card", ".auth-story *"]) expect(reduced).toContain(part);
+    for (const part of [".auth-panel .auth-card", ".auth-story *"]) expect(reduced).toContain(part);
   });
 
   it("shows the company's own name and logo when the panel has them, else Sudoo.sh", () => {

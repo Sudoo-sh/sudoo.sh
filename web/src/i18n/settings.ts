@@ -206,6 +206,10 @@ const en = {
       title: "How people reach this server",
       text: "Direct: this server answers on ports 80 and 443 itself and gets certificates from the certificate authority (recommended). Proxy: your own reverse proxy or load balancer in front handles https. Tunnel: an outgoing tunnel, for a server that cannot open ports. A change applies when the panel restarts",
     },
+    ownDomain: {
+      title: "Your own domain (Cloudflare Tunnel)",
+      text: "The domain whose DNS is on Cloudflare and the token of your named tunnel. Save both, then use Move to your own domain below",
+    },
     customDomains: {
       title: "Custom domains",
       text: "Instances answering on your clients' own domains over https. acme: ports 80 and 443 of this server must be open, and choosing it agrees to the certificate authority's terms. external: your own proxy handles https",
@@ -326,6 +330,8 @@ const en = {
     access_review: "Send access reviews to project admins",
     access_review_days: "Days between access reviews",
     recovery_codes_count: "Recovery codes per account",
+    passkeys: "Passkeys",
+    passkeys_max_per_account: "Passkeys per account",
     invitation_hours: "Invitation link works for, hours",
     invitation_password_fallback: "Setting a password instead of inviting",
     invitations_per_hour: "Invitations per administrator per hour",
@@ -651,6 +657,8 @@ const en = {
     panel_domain: "Panel's name",
     public_host: "Server's public name or address",
     panel_managed_name: "Panel name from Sudoo.sh",
+    tunnel_domain: "Your domain",
+    tunnel_token: "Tunnel token",
     custom_domains: "Custom domains",
     domain_dns_target: "Server's public name (DNS target)",
     domains_per_instance: "Domains per instance",
@@ -812,6 +820,10 @@ const en = {
       "The server's public name or address, for addresses without a name of their own. Empty with direct: the server's public address.",
     panel_managed_name:
       "direct: when the panel has no name of its own (Panel's name, or a public name of the server), use panel.<company>.<base> from the linked Sudoo.sh account, with its own certificate. Needs managed subdomains. Off: the panel goes back to the server's address.",
+    tunnel_domain:
+      "The domain whose DNS is on Cloudflare, for example sudoo.cloud. The panel becomes panel.<domain> and an instance <branch>-<project>.<domain>.",
+    tunnel_token:
+      "The token of your named Cloudflare Tunnel (Cloudflare: Networking, Tunnels, your tunnel, Tunnel token). A secret: stored encrypted and never shown again.",
     public_scheme:
       "proxy and host-ports: scheme of the public addresses; empty: https with proxy, http with host-ports.",
     proxy_listen: "proxy: the address the panel and the gateways listen on.",
@@ -833,6 +845,9 @@ const en = {
     smtp_password: "smtp: password or app password.",
     mail_templates_dir: "Folder with a layout.html that replaces the built-in frame of every e-mail.",
     recovery_codes_count: "Recovery codes made for an account that uses an authenticator app.",
+    passkeys:
+      "Let people add passkeys (a fingerprint, face or PIN on their device or password manager) to sign in and as a second factor. Off: no new passkey can be added; passkeys already added keep working.",
+    passkeys_max_per_account: "Passkeys one account may have at most (1 to 10).",
     invitation_hours: "Hours an invitation link works before it expires (it works once).",
     invitation_password_fallback:
       'When administrators may set a new account\'s password instead of inviting the person by e-mail: "no_mail" (only while e-mail is not set up), "always" or "never".',
@@ -1707,6 +1722,10 @@ const ar: typeof en = {
       title: "كيف يصل الناس إلى هذا الخادم",
       text: "مباشر: يجيب هذا الخادم بنفسه على المنفذين 80 و443 ويحصل على الشهادات من جهة إصدار الشهادات (موصى به). وكيل: يتولى https وكيلٌ عكسي أو موزّع أحمال خاص بك أمامه. نفق: نفق صادر لخادم لا يمكنه فتح منافذ. يُطبَّق التغيير حين تُعاد تشغيل اللوحة",
     },
+    ownDomain: {
+      title: "نطاقك الخاص (نفق Cloudflare)",
+      text: "النطاق الذي يدار DNS الخاص به في Cloudflare ورمز النفق المسمّى. احفظهما، ثم استخدم «الانتقال إلى نطاقك الخاص» أدناه",
+    },
     customDomains: {
       title: "النطاقات المخصصة",
       text: "بيئات تجيب على نطاقات عملائك الخاصة عبر https. ‏acme: يجب أن يكون المنفذان 80 و443 مفتوحين على هذا الخادم، واختياره موافقة على شروط جهة إصدار الشهادات. ‏external: يتولى https الوكيل الخاص بك",
@@ -1815,6 +1834,8 @@ const ar: typeof en = {
     access_review: "أرسل مراجعات الوصول إلى مديري المشاريع",
     access_review_days: "الأيام بين مراجعتين للوصول",
     recovery_codes_count: "رموز الاسترداد لكل حساب",
+    passkeys: "مفاتيح المرور",
+    passkeys_max_per_account: "مفاتيح المرور لكل حساب",
     invitation_hours: "مدة عمل رابط الدعوة بالساعات",
     invitation_password_fallback: "تحديد كلمة مرور بدل الدعوة",
     invitations_per_hour: "الدعوات لكل مسؤول في الساعة",
@@ -2140,6 +2161,8 @@ const ar: typeof en = {
     panel_domain: "اسم اللوحة",
     public_host: "الاسم العام للخادم أو عنوانه",
     panel_managed_name: "اسم اللوحة من Sudoo.sh",
+    tunnel_domain: "نطاقك",
+    tunnel_token: "رمز النفق",
     custom_domains: "النطاقات المخصصة",
     domain_dns_target: "الاسم العام للخادم (هدف DNS)",
     domains_per_instance: "النطاقات لكل بيئة",
@@ -2293,6 +2316,10 @@ const ar: typeof en = {
     public_host: "الاسم العام للخادم أو عنوانه، للعناوين التي ليس لها اسم خاص. فارغ مع direct: العنوان العام للخادم.",
     panel_managed_name:
       "direct: حين لا يكون للوحة اسم خاص بها (اسم اللوحة، أو اسم عام للخادم)، تُستخدم panel.<company>.<base> من حساب Sudoo.sh المرتبط، بشهادتها الخاصة. يتطلب النطاقات الفرعية المُدارة. عند الإيقاف: تعود اللوحة إلى عنوان الخادم.",
+    tunnel_domain:
+      "النطاق الذي يدار DNS الخاص به في Cloudflare، مثل sudoo.cloud. تصبح اللوحة panel.<domain> والبيئة <branch>-<project>.<domain>.",
+    tunnel_token:
+      "رمز نفق Cloudflare المسمّى (في Cloudflare: الشبكات، الأنفاق، نفقك، رمز النفق). رمز سري: يُحفظ مشفرًا ولا يُعرض مرة أخرى.",
     public_scheme: "proxy وhost-ports: بروتوكول العناوين العامة؛ فارغ: https مع proxy وhttp مع host-ports.",
     proxy_listen: "proxy: العنوان الذي تستمع عليه اللوحة والبوابات.",
     proxy_client_ip_header: "proxy: الترويسة التي يرسل فيها وكيلك عنوان الزائر.",
@@ -2313,6 +2340,9 @@ const ar: typeof en = {
     smtp_password: "smtp: كلمة المرور أو كلمة مرور التطبيق.",
     mail_templates_dir: "مجلد فيه layout.html يحل محل الإطار المدمج لكل رسالة.",
     recovery_codes_count: "رموز الاسترداد التي تُنشأ للحساب الذي يستخدم تطبيق المصادقة.",
+    passkeys:
+      "السماح بإضافة مفاتيح المرور (بصمة أو وجه أو رمز على الجهاز أو في مدير كلمات المرور) لتسجيل الدخول وعاملَ تحقق ثانيًا. عند الإيقاف لا يُضاف مفتاح جديد، وتبقى المفاتيح المضافة تعمل.",
+    passkeys_max_per_account: "أكبر عدد من مفاتيح المرور للحساب الواحد (من 1 إلى 10).",
     invitation_hours: "عدد الساعات التي يعمل فيها رابط الدعوة قبل انتهاء صلاحيته (يعمل مرة واحدة).",
     invitation_password_fallback:
       'متى يمكن للمسؤولين تحديد كلمة مرور حساب جديد بدل دعوة الشخص بالبريد: "no_mail" (فقط ما دام البريد غير مُعدّ) أو "always" أو "never".',

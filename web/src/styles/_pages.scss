@@ -970,8 +970,6 @@
   h3 {
     margin: 0;
     font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
   }
   .choice {
     align-items: center;
@@ -1715,8 +1713,6 @@ tr.invited {
     padding: var(--s3) var(--s5) var(--s1);
     color: var(--text-3);
     font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
   }
 }
 
@@ -1814,6 +1810,14 @@ tr.invited {
   legend {
     font-weight: 500;
     margin-bottom: var(--s2);
+  }
+  // every choice keeps its icon beside its words, however long the description
+  .choice {
+    flex-wrap: nowrap;
+    > span {
+      flex: 1;
+      min-width: 0;
+    }
   }
 }
 .licence-check {
@@ -3317,10 +3321,8 @@ tr.invited {
   flex-wrap: wrap;
   font-size: var(--text-13);
   .bh-kind {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: var(--text-12);
+    font-weight: 500;
     color: var(--text-3);
   }
   s {

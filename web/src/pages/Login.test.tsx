@@ -65,7 +65,7 @@ describe("the sign-in page", () => {
     expect(render()).toContain('aria-label="Theme"');
   });
 
-  it("draws the moving background as decoration only, behind a main landmark", () => {
+  it("draws the background as decoration only, behind a main landmark", () => {
     const html = render();
     expect(html).toMatch(/<div class="auth-mesh" aria-hidden="true">/);
     expect(html).toContain('<main class="auth-panel">');

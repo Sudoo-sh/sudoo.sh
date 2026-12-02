@@ -10,7 +10,7 @@ const en = {
     "Only the lines that explain the failure. The server's log has everything; your administrator can read it.",
   copy: "Copy the error details",
   copied: "Copied",
-  noReason: "Something went wrong in this step. The server's log has the details; your administrator can read it.",
+  noReason: "This step failed without a message. The server's log has the details; your administrator can read it.",
   kinds: {
     repository: "Repository access",
     git: "Git",
@@ -118,7 +118,7 @@ const ar: typeof en = {
   detailsHint: "الأسطر التي تشرح الفشل فقط. في سجل الخادم كل شيء؛ ويستطيع مسؤول اللوحة قراءته.",
   copy: "نسخ تفاصيل الخطأ",
   copied: "نُسخت",
-  noReason: "حدث خطأ في هذه الخطوة. في سجل الخادم التفاصيل؛ ويستطيع مسؤول اللوحة قراءته.",
+  noReason: "فشلت هذه الخطوة دون رسالة. في سجل الخادم التفاصيل؛ ويستطيع مسؤول اللوحة قراءته.",
   kinds: {
     repository: "الوصول إلى المستودع",
     git: "Git",

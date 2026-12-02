@@ -14,8 +14,8 @@ import {
   Receipt,
   Search,
   ShoppingBag,
-  Sparkles,
   Star,
+  ThumbsUp,
   Trash2,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -675,7 +675,7 @@ function Catalogue({
       {browsing && !!recommended?.length && (
         <section className="stack-sm rise" aria-labelledby="recommended">
           <h2 id="recommended" className="row small">
-            <Sparkles className="faint" /> {t.recommended}
+            <ThumbsUp className="faint" /> {t.recommended}
           </h2>
           <div className="reco-row">
             {recommended.map((pick) => (

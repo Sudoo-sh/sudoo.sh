@@ -171,8 +171,34 @@ export interface SecondFactorChallenge {
 /** The ways to sign in: password, a code by e-mail (no password), GitHub (auth/methods.py) */
 export type SignInMethod = "password" | "email_code" | "github";
 
-/** GET /session/options: which ways the sign-in page offers */
-export type SignInOptions = Record<SignInMethod, boolean>;
+/** GET /session/options: which ways the sign-in page offers; `passkey`: sign in with a passkey (only in that answer) */
+export type SignInOptions = Record<SignInMethod, boolean> & { passkey?: boolean };
+
+/** One of the account's passkeys (GET /account/passkeys): never the key itself */
+export interface Passkey {
+  id: string;
+  name: string;
+  created_at: string | null;
+  last_used_at: string | null;
+  /** kept by a password manager or the device's account, so it is on the person's other devices too */
+  synced: boolean;
+  transports: string[];
+}
+
+/** The account's passkeys in short: how many, the most it may have, whether new ones may be added (PASSKEYS) and
+ *  whether the panel can use passkeys at all (it has a public address) */
+export interface PasskeyStatus {
+  count: number;
+  max: number;
+  registration_open: boolean;
+  available: boolean;
+}
+
+/** The options of a passkey ceremony, and the token that names it on the server (works once, for a few minutes) */
+export interface PasskeyCeremony {
+  ceremony: string;
+  options: Record<string, unknown>;
+}
 
 /** The GitHub account linked to a panel account (only its id, login and verified address are kept) */
 export interface GitHubLink {
@@ -1378,6 +1404,8 @@ export interface Account extends Profile {
   email: string | null;
   password_managed_here: boolean;
   second_factors: Factor[];
+  /** missing from older panels */
+  passkeys?: PasskeyStatus;
   second_factor_required: boolean;
   require_second_factor: "none" | "admins" | "everyone";
   recovery_codes: RecoveryCodes | null;

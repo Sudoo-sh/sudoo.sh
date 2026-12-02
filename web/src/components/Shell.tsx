@@ -59,6 +59,7 @@ import { PlanBanner } from "./PlanSettings";
 import { MaintenanceBanner } from "./Maintenance";
 import { SalesNav, SuggestionsNav } from "./SalesNav";
 import maintenanceWords from "@/i18n/maintenance";
+import salesWords from "@/i18n/sales";
 import { PremiumSlot, usePremiumRoutes } from "@/premium/components";
 import { Menu, MenuItem, MenuSeparator, useToast } from "./app/overlay";
 
@@ -315,6 +316,8 @@ const CRUMBS: Record<string, keyof (typeof common)["en"]["nav"]> = {
   github: "github",
   account: "myAccount",
   help: "help",
+  products: "products",
+  "starter-data": "starterData",
 };
 
 // A page's own last crumb, after the page's name (Settings › E-mail): the page sets it, the top bar shows it. The top
@@ -471,7 +474,20 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   const all = useT(common);
   const t = all.shell;
   const sub = useSyncExternalStore(followSubCrumb, () => subCrumb);
-  const page = CRUMBS[parts[0] ?? ""];
+  const sales = useT(salesWords).nav;
+  const maintenance = useT(maintenanceWords).nav;
+  const updates = useT(updatesDict).nav;
+  // the pages whose names live with their own words, so every page names itself in the top bar
+  const others: Record<string, string> = {
+    maintenance,
+    updates,
+    orders: sales.orders,
+    demos: sales.demos,
+    subscriptions: sales.subscriptions,
+    suggestions: sales.suggestions,
+  };
+  const key = CRUMBS[parts[0] ?? ""];
+  const pageName = key ? all.nav[key] : others[parts[0] ?? ""];
   const { data: instances } = useInstances();
   const { data: projects } = useProjects();
   const reference = parts[0] === "i" ? instances?.find((i) => i.name === parts[1])?.project : null;
@@ -486,10 +502,10 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         aria-label={all.common.menu}
       />
       <nav className="crumbs" aria-label={t.breadcrumb}>
-        {page && sub ? (
+        {pageName && sub ? (
           <>
-            <Link to={`/${parts[0]}`} viewTransition>
-              {all.nav[page]}
+            <Link to={parts[0] === "recently-deleted" ? "/projects" : `/${parts[0]}`} viewTransition>
+              {pageName}
             </Link>
             <ChevronRight className="flip-rtl" aria-hidden="true" />
             <span className="current truncate" aria-current="page">
@@ -506,7 +522,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
             <bdi className="current truncate">{parts[1]}</bdi>
           </>
         ) : (
-          <span className="current">{page ? all.nav[page] : "Sudoo.sh"}</span>
+          <span className="current">{pageName ?? "Sudoo.sh"}</span>
         )}
       </nav>
       <span className="spacer" />

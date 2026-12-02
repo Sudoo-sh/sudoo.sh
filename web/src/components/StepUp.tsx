@@ -4,6 +4,9 @@ import { useAccount } from "@/api/queries";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import credential from "@/i18n/credential";
+import passkeyWords from "@/i18n/passkeys";
+import type { PasskeyCeremony } from "@/api/types";
+import { getPasskey, PasskeyPromptError, passkeysSupported } from "@/lib/webauthn";
 import { Input } from "@/components/ui/input";
 import { Button, Field } from "./app/basics";
 import { Modal } from "./app/overlay";
@@ -31,7 +34,11 @@ export function StepUpDialog({ onClose, onDone }: { onClose: () => void; onDone:
   const c = useT(common).common;
   const { data: account } = useAccount();
   const enrolled = (account?.second_factors ?? []).filter((f) => f.enrolled).map((f) => f.name);
+  const pk = useT(passkeyWords);
+  // a passkey first when the account has one and this browser can use it: nothing to type but the password
+  const passkey = (account?.passkeys?.count ?? 0) > 0 && passkeysSupported();
   const methods = [
+    ...(passkey ? ["passkey"] : []),
     ...enrolled.filter((m) => m === "totp" || m === "email"),
     ...(enrolled.includes("totp") ? ["recovery"] : []),
   ];
@@ -45,7 +52,7 @@ export function StepUpDialog({ onClose, onDone }: { onClose: () => void; onDone:
     if (!method && methods.length) setMethod(methods[0]!);
   }, [method, methods]);
   const noPassword = account?.has_password === false;
-  const none = account && !noPassword && methods.length === 0;
+  const none = account && !noPassword && methods.length === 0 && !(account.passkeys?.count ?? 0);
   const send = async () => {
     setBusy(true);
     setError(null);
@@ -62,28 +69,37 @@ export function StepUpDialog({ onClose, onDone }: { onClose: () => void; onDone:
     setBusy(true);
     setError(null);
     try {
-      await api.post("/credential-step-up", { password, method, code });
+      if (method === "passkey") {
+        const started = await api.post<PasskeyCeremony>("/credential-step-up/passkey/options", {});
+        const answer = await getPasskey(started.options);
+        await api.post("/credential-step-up/passkey", { password, ceremony: started.ceremony, credential: answer });
+      } else await api.post("/credential-step-up", { password, method, code });
       const given = password;
       setCode("");
       setPassword("");
       onDone(given);
     } catch (e) {
       setCode("");
-      setError(failure(e, t));
+      setError(e instanceof PasskeyPromptError ? { field: "form", text: pk.prompt[e.problem] } : failure(e, t));
       setBusy(false);
     }
   };
   return (
     <Modal
       title={t.title}
-      description={noPassword ? t.noPassword : none ? t.noFactor : t.text}
+      description={noPassword ? t.noPassword : none ? t.noFactor : method === "passkey" ? pk.check.text : t.text}
       onClose={onClose}
       footer={
         <>
           <Button onClick={onClose}>{c.cancel}</Button>
           {none || noPassword ? null : (
-            <Button variant="primary" disabled={busy || !password || !code || !method} onClick={confirm}>
-              {t.confirm}
+            <Button
+              variant="primary"
+              loading={busy}
+              disabled={busy || !password || (!code && method !== "passkey") || !method}
+              onClick={confirm}
+            >
+              {method === "passkey" ? pk.check.use : t.confirm}
             </Button>
           )}
         </>
@@ -95,7 +111,7 @@ export function StepUpDialog({ onClose, onDone }: { onClose: () => void; onDone:
           autoComplete="off"
           onSubmit={(e) => {
             e.preventDefault();
-            if (password && code && method && !busy) void confirm();
+            if (password && (code || method === "passkey") && method && !busy) void confirm();
           }}
         >
           <Field label={t.password} error={error?.field === "password" ? error.text : null}>
@@ -112,7 +128,7 @@ export function StepUpDialog({ onClose, onDone }: { onClose: () => void; onDone:
               <select className="input" value={method} onChange={(e) => setMethod(e.target.value)}>
                 {methods.map((m) => (
                   <option key={m} value={m}>
-                    {t.methods[m] ?? m}
+                    {m === "passkey" ? pk.check.method : (t.methods[m] ?? m)}
                   </option>
                 ))}
               </select>
@@ -129,16 +145,18 @@ export function StepUpDialog({ onClose, onDone }: { onClose: () => void; onDone:
             </p>
           )}
           {sent && method === "email" && <p className="sub">{t.codeSent}</p>}
-          <Field label={t.code} error={error?.field === "code" ? error.text : null}>
-            <Input
-              className="mono"
-              dir="ltr"
-              inputMode={method === "recovery" ? "text" : "numeric"}
-              autoComplete="one-time-code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-          </Field>
+          {method !== "passkey" && (
+            <Field label={t.code} error={error?.field === "code" ? error.text : null}>
+              <Input
+                className="mono"
+                dir="ltr"
+                inputMode={method === "recovery" ? "text" : "numeric"}
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </Field>
+          )}
         </form>
       )}
     </Modal>

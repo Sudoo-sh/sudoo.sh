@@ -27,6 +27,7 @@ __all__ = [
     "enrolled",
     "factor",
     "factors",
+    "has_second_factor",
     "must_use_second_factor",
 ]
 
@@ -125,6 +126,14 @@ def enrolled(account: Account) -> list[str]:
         if yes:
             found.append(name)
     return found
+
+
+def has_second_factor(account: Account) -> bool:
+    """Whether the account has a second factor: a usable factor of SECOND_FACTORS, or a passkey (auth/passkeys.py,
+    whatever PASSKEYS says: switching it off only stops new ones)."""
+    from . import passkeys
+
+    return bool(enrolled(account)) or passkeys.has_any(account)
 
 
 def must_use_second_factor(account: Account) -> bool:

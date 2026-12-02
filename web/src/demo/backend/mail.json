@@ -4779,6 +4779,282 @@
         "link": "https://panel.example.com/subscriptions",
         "panel_link": "https://panel.example.com"
       }
+    },
+    {
+      "key": "passkey_added",
+      "name": "Passkey added",
+      "description": "A passkey was added to the account, so people notice one that was not theirs.",
+      "recipients": "The account whose passkeys changed",
+      "kicker": "Security",
+      "preheader": "{{ passkey }}, {{ time }}",
+      "default": {
+        "subject": "A passkey was added to your Sudoo.sh account",
+        "title": "Passkey added",
+        "body": "Hello {{ name }},\n\nThe passkey **{{ passkey }}** was added to your account. It can now sign in to Sudoo.sh.\n\n{{ details }}\n\nIf this was you, there is nothing to do.\n\n> Not you? Remove the passkey and change your password now from your account page, or ask an administrator.\n\n[Open your account]({{ account_link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The person's first name, or their user name",
+          "kind": "text"
+        },
+        {
+          "name": "passkey",
+          "description": "The passkey's name",
+          "kind": "text"
+        },
+        {
+          "name": "time",
+          "description": "When it changed",
+          "kind": "text"
+        },
+        {
+          "name": "ip",
+          "description": "The address the change came from",
+          "kind": "text"
+        },
+        {
+          "name": "device",
+          "description": "Browser and system, from the browser's description",
+          "kind": "text"
+        },
+        {
+          "name": "details",
+          "description": "When, from where, which device and which passkey, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "account_link",
+          "description": "The account page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["passkey"],
+      "samples": {
+        "name": "Huda",
+        "passkey": "MacBook",
+        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "ip": "203.0.113.9",
+        "device": "Firefox on macOS",
+        "details": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Device</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Passkey</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">MacBook</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "When: Tuesday 18 November 2026, 09:41 UTC\nFrom: 203.0.113.9\nDevice: Firefox on macOS\nPasskey: MacBook"
+        },
+        "account_link": "https://panel.example.com/account",
+        "panel_link": "https://demo.sudoo.sh"
+      }
+    },
+    {
+      "key": "passkey_added_ar",
+      "name": "Passkey added (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The account whose passkeys changed",
+      "kicker": "الأمان",
+      "preheader": "{{ passkey }}، {{ time }}",
+      "default": {
+        "subject": "أُضيف مفتاح مرور إلى حسابك في Sudoo.sh",
+        "title": "أُضيف مفتاح مرور",
+        "body": "مرحبًا {{ name }}،\n\nأُضيف مفتاح المرور **{{ passkey }}** إلى حسابك، ويمكنه الآن تسجيل الدخول إلى Sudoo.sh.\n\n{{ details }}\n\nإن كنت أنت من أضافه فلا شيء عليك فعله.\n\n> لست أنت؟ احذف مفتاح المرور وغيّر كلمة المرور الآن من صفحة حسابك، أو اطلب ذلك من المسؤول.\n\n[افتح حسابك]({{ account_link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The person's first name, or their user name",
+          "kind": "text"
+        },
+        {
+          "name": "passkey",
+          "description": "The passkey's name",
+          "kind": "text"
+        },
+        {
+          "name": "time",
+          "description": "When it changed",
+          "kind": "text"
+        },
+        {
+          "name": "ip",
+          "description": "The address the change came from",
+          "kind": "text"
+        },
+        {
+          "name": "device",
+          "description": "Browser and system, from the browser's description",
+          "kind": "text"
+        },
+        {
+          "name": "details",
+          "description": "When, from where, which device and which passkey, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "account_link",
+          "description": "The account page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["passkey"],
+      "samples": {
+        "name": "Huda",
+        "passkey": "MacBook",
+        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "ip": "203.0.113.9",
+        "device": "Firefox on macOS",
+        "details": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">الثلاثاء 18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">العنوان</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">الجهاز</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">مفتاح المرور</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">MacBook</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "الوقت: الثلاثاء 18 نوفمبر 2026، 09:41 UTC\nالعنوان: 203.0.113.9\nالجهاز: Firefox on macOS\nمفتاح المرور: MacBook"
+        },
+        "account_link": "https://panel.example.com/account",
+        "panel_link": "https://demo.sudoo.sh"
+      }
+    },
+    {
+      "key": "passkey_removed",
+      "name": "Passkey removed",
+      "description": "A passkey was removed from the account.",
+      "recipients": "The account whose passkeys changed",
+      "kicker": "Security",
+      "preheader": "{{ passkey }}, {{ time }}",
+      "default": {
+        "subject": "A passkey was removed from your Sudoo.sh account",
+        "title": "Passkey removed",
+        "body": "Hello {{ name }},\n\nThe passkey **{{ passkey }}** was removed from your account. It can no longer sign in to Sudoo.sh.\n\n{{ details }}\n\nIf this was you, there is nothing to do.\n\n> Not you? Change your password now from your account page, or ask an administrator.\n\n[Open your account]({{ account_link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The person's first name, or their user name",
+          "kind": "text"
+        },
+        {
+          "name": "passkey",
+          "description": "The passkey's name",
+          "kind": "text"
+        },
+        {
+          "name": "time",
+          "description": "When it changed",
+          "kind": "text"
+        },
+        {
+          "name": "ip",
+          "description": "The address the change came from",
+          "kind": "text"
+        },
+        {
+          "name": "device",
+          "description": "Browser and system, from the browser's description",
+          "kind": "text"
+        },
+        {
+          "name": "details",
+          "description": "When, from where, which device and which passkey, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "account_link",
+          "description": "The account page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["passkey"],
+      "samples": {
+        "name": "Huda",
+        "passkey": "MacBook",
+        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "ip": "203.0.113.9",
+        "device": "Firefox on macOS",
+        "details": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Device</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Passkey</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">MacBook</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "When: Tuesday 18 November 2026, 09:41 UTC\nFrom: 203.0.113.9\nDevice: Firefox on macOS\nPasskey: MacBook"
+        },
+        "account_link": "https://panel.example.com/account",
+        "panel_link": "https://demo.sudoo.sh"
+      }
+    },
+    {
+      "key": "passkey_removed_ar",
+      "name": "Passkey removed (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The account whose passkeys changed",
+      "kicker": "الأمان",
+      "preheader": "{{ passkey }}، {{ time }}",
+      "default": {
+        "subject": "حُذف مفتاح مرور من حسابك في Sudoo.sh",
+        "title": "حُذف مفتاح مرور",
+        "body": "مرحبًا {{ name }}،\n\nحُذف مفتاح المرور **{{ passkey }}** من حسابك، ولم يعد يستطيع تسجيل الدخول إلى Sudoo.sh.\n\n{{ details }}\n\nإن كنت أنت من حذفه فلا شيء عليك فعله.\n\n> لست أنت؟ غيّر كلمة المرور الآن من صفحة حسابك، أو اطلب ذلك من المسؤول.\n\n[افتح حسابك]({{ account_link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The person's first name, or their user name",
+          "kind": "text"
+        },
+        {
+          "name": "passkey",
+          "description": "The passkey's name",
+          "kind": "text"
+        },
+        {
+          "name": "time",
+          "description": "When it changed",
+          "kind": "text"
+        },
+        {
+          "name": "ip",
+          "description": "The address the change came from",
+          "kind": "text"
+        },
+        {
+          "name": "device",
+          "description": "Browser and system, from the browser's description",
+          "kind": "text"
+        },
+        {
+          "name": "details",
+          "description": "When, from where, which device and which passkey, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "account_link",
+          "description": "The account page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["passkey"],
+      "samples": {
+        "name": "Huda",
+        "passkey": "MacBook",
+        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "ip": "203.0.113.9",
+        "device": "Firefox on macOS",
+        "details": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">الثلاثاء 18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">العنوان</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">الجهاز</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">مفتاح المرور</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">MacBook</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "الوقت: الثلاثاء 18 نوفمبر 2026، 09:41 UTC\nالعنوان: 203.0.113.9\nالجهاز: Firefox on macOS\nمفتاح المرور: MacBook"
+        },
+        "account_link": "https://panel.example.com/account",
+        "panel_link": "https://demo.sudoo.sh"
+      }
     }
   ]
 }

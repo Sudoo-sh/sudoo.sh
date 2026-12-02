@@ -361,7 +361,16 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "access_review_days",
         ],
       },
-      { id: "signInEmail", keys: ["sign_in_email", "sign_in_email_opt_out", "recovery_codes_count"] },
+      {
+        id: "signInEmail",
+        keys: [
+          "sign_in_email",
+          "sign_in_email_opt_out",
+          "recovery_codes_count",
+          "passkeys",
+          "passkeys_max_per_account",
+        ],
+      },
       {
         id: "invitations",
         keys: ["invitation_hours", "invitation_password_fallback", "invitations_per_hour", "access_request_domains"],
@@ -426,6 +435,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
     id: "domains",
     groups: [
       { id: "publicAddress", keys: ["exposure", "panel_domain", "public_host", "panel_managed_name"] },
+      { id: "ownDomain", keys: ["tunnel_domain", "tunnel_token"] },
       { id: "customDomains", keys: ["custom_domains", "domain_dns_target", "domains_per_instance"] },
       {
         id: "certificates",
@@ -691,6 +701,8 @@ const GUARDED = new Set([
   "odoo_admin_password_per_instance",
   "second_factors",
   "require_second_factor",
+  "passkeys",
+  "passkeys_max_per_account",
   "sign_in_methods",
   "client_sign_in_methods",
   "email_code_sign_in",

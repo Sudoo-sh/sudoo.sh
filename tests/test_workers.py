@@ -495,6 +495,49 @@ print(json.dumps(named_tunnel.assign(name, {"GIT_BRANCH": "main", "PROJECT": "ac
         for key in list(storage().all(named_tunnel.COLLECTION)):
             if key.startswith("mw-"):
                 storage().delete(named_tunnel.COLLECTION, key)
+def test_a_project_asked_to_move_by_two_processes_at_once_plans_one_move() -> None:
+    from sudoo.projects import move
+
+    live.change({"project_move": True, "project_move_max_active": 10})
+    code = """
+import json, os, sys, time
+from sudoo import projects
+from sudoo.instances import stages
+from sudoo.projects import move
+
+class Driver(move.Driver):
+    def server_of(self, name): return "main"
+    def blockers(self, names, server_id): return []
+
+move.driver = Driver()
+_active = move.active
+
+def slow_active(project_id):  # the time between reading "no move yet" and keeping one, made long enough to hit
+    found = _active(project_id)
+    time.sleep(0.4)
+    return found
+
+move.active = slow_active
+projects.get = lambda pid: {"id": pid}
+projects.instances = lambda pid, known=None: ["acme-dev", "acme-main"]
+projects.stage_of_instance = lambda name: stages.PRODUCTION if name.endswith("main") else stages.DEVELOPMENT
+move.of_project("acme")  # the first use of the storage opens it (one process at a time): done before the start
+print("ready", flush=True)
+sys.stdin.readline()
+try:
+    move.request("acme", "s%d" % os.getpid(), "admin1", confirm_production=True)
+    print(json.dumps("planned"), flush=True)
+except move.MoveError as error:
+    print(json.dumps(str(error.status)), flush=True)
+"""
+    try:
+        outcomes = sorted(json.loads(out[-1]) for out in together(code, count=4))
+        assert outcomes == ["409"] * 3 + ["planned"], outcomes
+        assert len(move.of_project("acme")) == 1
+    finally:
+        for key in list(storage().all(move.COLLECTION)):
+            storage().delete(move.COLLECTION, key)
+        live.change(dict.fromkeys(live.overrides()))
 
 
 def test_shared_lock_excludes_another_process(tmp_path: Path) -> None:

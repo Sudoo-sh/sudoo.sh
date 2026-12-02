@@ -426,6 +426,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
     id: "domains",
     groups: [
       { id: "publicAddress", keys: ["exposure", "panel_domain", "public_host", "panel_managed_name"] },
+      { id: "ownDomain", keys: ["tunnel_domain", "tunnel_token"] },
       { id: "customDomains", keys: ["custom_domains", "domain_dns_target", "domains_per_instance"] },
       {
         id: "certificates",

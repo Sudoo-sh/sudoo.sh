@@ -1270,6 +1270,11 @@ need an e-mail address that no other account uses; the password is generated or 
 (checked against the [password rules](USER_MANUAL.md#password-rules)); super admins, including your own account,
 can be edited; and the last super admin cannot be demoted or deleted.
 
+A person who forgot their password presses **the administrator** under the sign-in form ("Forgot your password?
+Contact the administrator."): a card shows how to reach you, from `ADMIN_CONTACT_NAME`, `ADMIN_CONTACT_EMAIL` and
+`ADMIN_CONTACT_PHONE` (only the ones you set; the sign-in page itself shows no address or number). Give them a new
+password with **Set a new password** on the Accounts page.
+
 A person who is locked out by a lost second factor does not need the command line: an administrator uses **Remove
 second factors** on the Accounts page. If no administrator can sign in, create a new super admin with
 `create-user NAME super_admin`.

@@ -75,9 +75,9 @@ reset with **Use .env**.
 
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| `ADMIN_CONTACT_NAME` | str | `the administrator` | **live** | Who users are told to contact. |
-| `ADMIN_CONTACT_PHONE` | str | empty | **live** | Phone number added to that message. |
-| `ADMIN_CONTACT_EMAIL` | str | empty | **live** | E-mail address added to that message. |
+| `ADMIN_CONTACT_NAME` | str | `the administrator` | **live** | Who users are told to contact. Shown on the sign-in page's contact card (**Contact the administrator**) unless it is the default. |
+| `ADMIN_CONTACT_PHONE` | str | empty | **live** | Phone number added to that message. On the sign-in page it is shown only inside the contact card, with **Call** and **Copy**. |
+| `ADMIN_CONTACT_EMAIL` | str | empty | **live** | E-mail address added to that message. On the sign-in page it is shown only inside the contact card, with **Send an e-mail** and **Copy**. |
 | `BRAND_COLOR` | str | `#714B67` | **live** | Accent colour of the web app and of e-mails (title mark, buttons), as `#RRGGBB`. |
 | `DEFAULT_LANGUAGE` | str | `en` | **live** | Language of the web app for accounts that have not chosen one: `en` (English) or `ar` (Arabic, right to left). Each person can choose their own on the Account page; before signing in, the browser's language decides. E-mails stay in English. |
 | `TOURS_ENABLED` | bool | `true` | **live** | Show the guided tours of the web app. Off: no tour starts by itself or from Help, for everyone; what each person has seen stays on their account. |

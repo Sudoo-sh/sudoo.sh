@@ -348,6 +348,13 @@ export const useSetup = () =>
     queryFn: () => api.get<{ needed: boolean; contact: string; default_language?: string }>("/setup"),
     retry: false,
   });
+/** Who to ask when a password is forgotten (public): asked for only when the sign-in page's contact card opens. */
+export const useAdminContact = () =>
+  useQuery({
+    queryKey: ["contact"],
+    queryFn: () => api.get<{ name: string; email: string; phone: string; default_language?: string }>("/contact"),
+    retry: false,
+  });
 export const useDocs = () =>
   useQuery({ queryKey: ["docs"], queryFn: () => api.get<DocsContents>("/docs"), staleTime: Infinity });
 export const useDocPage = (path: string) =>

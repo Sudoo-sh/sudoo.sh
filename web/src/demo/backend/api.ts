@@ -374,15 +374,11 @@ let setUp = false;
 route("GET", "/setup", () =>
   ok({ needed: !setUp && location.pathname === "/setup", contact: CONTACT, default_language: defaultLanguage() }),
 );
-route("GET", "/contact", () =>
-  ok({
-    sentence: CONTACT,
-    name: "Operations team",
-    phone: "",
-    email: "ops@example.com",
-    default_language: defaultLanguage(),
-  }),
-);
+// who to contact: the sign-in page's contact card opens with it, so it follows the demo's Settings page
+route("GET", "/contact", () => {
+  const [name, phone, email] = ["name", "phone", "email"].map((key) => String(setting(`admin_contact_${key}`) ?? ""));
+  return ok({ sentence: CONTACT, name, phone, email, default_language: defaultLanguage() });
+});
 // the setup wizard (web/v1/setup_wizard.py): a 16 GB virtual machine with Ubuntu, so the engine step recommends
 // Kubernetes (beta) while Docker stays pre-selected; the draft lives in memory until the final confirm
 const setupDraft: Record<string, unknown> = {

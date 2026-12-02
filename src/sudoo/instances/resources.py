@@ -592,7 +592,7 @@ def pending(name: str) -> bool:
 
 def suggestion(name: str, stage: str) -> dict[str, Any]:
     """A suggestion for the instance's workers and limits (worker_suggestion.py); never applied by itself. Room is
-    the server's memory less the settled reserve and the panel's footprint, less the other instances' reservations at their current
+    the server's memory less the reserve (CAPACITY_RESERVE_MB plus CAPACITY_RESERVE_PERCENT) and the panel's footprint, less the other instances' reservations at their current
     weights and this instance's database container and base memory. `warnings`: the ones applying the suggestion
     would show."""
     from sudoo.instances import metrics, worker_suggestion
@@ -616,6 +616,8 @@ def suggestion(name: str, stage: str) -> dict[str, Any]:
         panel_bytes=panel,
         others_reserved_bytes=max(0, everything - own),
         fixed_bytes=db + base,
+        reserve_mb=settings.capacity_reserve_mb,
+        reserve_percent=settings.capacity_reserve_percent,
         measured_at=metrics.snapshot().get("at"),
     )
     if found["suggestion"] is not None:

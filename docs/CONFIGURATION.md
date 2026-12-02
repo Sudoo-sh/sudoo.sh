@@ -426,8 +426,8 @@ an instance because of these figures unless `MAX_RUNNING_INSTANCES` is set; how 
 
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| `CAPACITY_RESERVE_MB` | int | `1024` | **live** | Memory kept free for the operating system, Docker and the file cache, in MB. The larger of this and `CAPACITY_RESERVE_PERCENT` is used. |
-| `CAPACITY_RESERVE_PERCENT` | float | `10` | **live** | The same reserve as a share of the server's memory, 0 to 90. |
+| `CAPACITY_RESERVE_MB` | int | `1024` | **live** | Memory kept free for the operating system, Docker and the file cache, in MB. `CAPACITY_RESERVE_PERCENT` of the server's memory is added to it. |
+| `CAPACITY_RESERVE_PERCENT` | float | `10` | **live** | A share of the server's memory kept free in addition to `CAPACITY_RESERVE_MB`, 0 to 90. |
 | `CAPACITY_INSTANCE_MEMORY_MB` | int | `700` | **live** | Memory one running instance is counted with until the panel has measured one (a few measurements of a running instance in the last hour), in MB. |
 | `CAPACITY_WARNING_PERCENT` | float | `85` | **live** | Server memory use, in %, from which the dashboard warns that instances may slow down; also the share of the processor the estimate lets instances use. |
 | `MAX_RUNNING_INSTANCES` | int | `0` | **live** | Instances running at once at most, those being created or started included: creating or starting one more (in the panel or the API) is refused with 403. A visitor opening a paused instance starts it only while the limits leave room (this one and the per-person limits); otherwise they see a "Not starting right now" page and the instance starts when there is room or by hand. 0: never refused, only warned. Production instances are never refused by it. |

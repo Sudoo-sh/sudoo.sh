@@ -81,8 +81,13 @@ makes instances take turns. Paused and switched-off instances use no memory and 
 The panel works the number out from what it measures (the dashboard shows it on the **Running** card, and
 `GET /api/v1/server/capacity` returns it, see the [Panel API](PANEL_API.md#9-metrics)):
 
+<<<<<<< ours
 1. **The server's memory**, minus a **reserve** for the operating system, the engine and the file cache: 1 GB or 10 %
    of the memory, whichever is larger (`CAPACITY_RESERVE_MB`, `CAPACITY_RESERVE_PERCENT`).
+=======
+1. **The server's memory**, minus a **reserve** for the operating system, Docker and the file cache: 1 GB plus 10 %
+   of the memory, added together (`CAPACITY_RESERVE_MB`, `CAPACITY_RESERVE_PERCENT`).
+>>>>>>> theirs
 2. Minus **the panel itself**: its backend, its web service and the Cloudflare connectors, at the most they used
    in the last hour. The dashboard shows it on the **Panel** card, now and at its highest; usually 150 to 400 MB.
 3. Divided by **the memory of one running instance**: the most each running instance used in the last hour,
@@ -336,10 +341,15 @@ The resources page shows a suggestion for an instance's workers and limits. It i
 applies it, changes no setting and restarts nothing; an admin copies the values into the fields with **Copy into the fields**, checks them and applies them. It uses the latest
 server measurement and shows its inputs and the age of the measurement.
 
-- **Room** = the server's memory, minus a reserve of 1 GB plus 10% of that memory, minus the panel's own
+- **Room** = the server's memory, minus the reserve (1 GB plus 10% of that memory added together, the same as the capacity estimate: `CAPACITY_RESERVE_MB`, `CAPACITY_RESERVE_PERCENT`), minus the panel's own
   footprint, minus the memory the other instances already reserve (at their own weights), minus this instance's fixed
+<<<<<<< ours
   part (its database server and the base memory of its Odoo). The footprint and the fixed part are
   additions to the settled reserve, so the suggestion is never larger than what the reservation check allows.
+=======
+  part (its database container and the base memory of its Odoo container). The footprint and the fixed part are
+  taken off as well, so the suggestion is never larger than what the reservation check allows.
+>>>>>>> theirs
 - **Workers** = the smaller of twice the processor cores and the room divided by the hard memory limit per worker,
   and at least 1 when the room allows one.
 - **Per worker**: soft memory 2 GB and hard memory 2.5 GB. When the room is small, the hard limit is scaled down to

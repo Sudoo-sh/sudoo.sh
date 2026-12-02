@@ -3,13 +3,11 @@ suggestion only: nothing here writes a setting, applies a limit or restarts anyt
 inputs; an admin copies it into the fields.
 
 The formula (the supervisor's settled values; the readings marked "reading" are ours, not his):
-  room      = total memory - (1 GB + 10% of the total: the settled reserve for the panel and the system) - the
-              panel's own footprint - what the other instances already reserve - this instance's fixed part (its
-              database container and the base memory of its Odoo container)
-              (reading: the footprint and the fixed part are also taken off; the apply-time check keeps the LARGER
-              of 1 GB and 10% as its reserve, not their sum, so the settled sum is the stricter of the two and the
-              suggestion never asks for more than the apply check allows. Whether to follow the check's rule
-              instead is for the supervisor to say.)
+  room      = total memory - reserve - the panel's own footprint - what the other instances already reserve - this
+              instance's fixed part (its database container and the base memory of its Odoo container)
+  reserve   = CAPACITY_RESERVE_MB (1 GB) PLUS CAPACITY_RESERVE_PERCENT (10 %) of the total: the sum, the same
+              figure the capacity estimate and the apply-time check use (instances/capacity.py); resources.suggestion
+              passes both settings in
   workers   = min(2 x cores, floor(room / hard limit per worker) - cron threads): the cron threads count like workers
               (the supervisor's answer of 2026-11-30), at least 1 worker when the room allows a worker and one cron
   per worker: soft 2 GB, hard 2.5 GB; a smaller room scales the hard limit down to the room and the soft limit to
@@ -42,13 +40,15 @@ def suggest(
     panel_bytes: int = 0,
     others_reserved_bytes: int,
     fixed_bytes: int = 0,
+    reserve_mb: int = 1024,
+    reserve_percent: float = 10,
     measured_at: float | None,
     now: float | None = None,
 ) -> dict[str, Any]:
     """{"suggestion": {...knobs}, "inputs": {...}} or {"suggestion": None, "reason": code, "inputs": {...}}."""
     clock = time.time() if now is None else now
     age = None if not measured_at else int(clock - measured_at)
-    reserve = GB + total_bytes * 10 // 100
+    reserve = int(reserve_mb * MB + total_bytes * reserve_percent / 100)
     room = max(0, total_bytes - reserve - panel_bytes - others_reserved_bytes - fixed_bytes)
     inputs = {
         "cores": cores,

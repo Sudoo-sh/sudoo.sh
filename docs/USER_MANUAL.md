@@ -13,7 +13,7 @@ your computer.
 
 1. [First run and signing in](#1-first-run-and-signing-in)
 2. [Projects](#2-projects)
-3. [The Instances page](#3-the-instances-page)
+3. [The Overview page](#3-the-overview-page)
 4. [An instance's page](#4-an-instances-page)
 5. [Creating an instance](#5-creating-an-instance)
 6. [Keeping the code up to date](#6-keeping-the-code-up-to-date)
@@ -28,6 +28,8 @@ your computer.
 15. [Questions and answers](#15-questions-and-answers)
 16. [Client portal](#16-client-portal)
 17. [Maintenance](#17-maintenance)
+18. [Panel updates](#18-panel-updates)
+19. [Selling and suggestions](#19-selling-and-suggestions)
 
 Words used in this manual:
 
@@ -95,6 +97,11 @@ The setup code works once: after the first account exists, the page no longer ap
 ### Signing in
 
 The sign-in page offers up to three ways in. Which of them work for your account is chosen by an administrator.
+Beside the form, a short story shows how a change goes live (push to a branch, a test copy is built, review on
+staging, live after a backup); pointing at it holds it, and a step can be clicked. The eye button in the password
+field shows what you typed; the language and the theme are in the form's corner. It stands still when your device
+asks for reduced motion, and on a phone it is a small strip under the form. When the panel has its company's own
+name and logo (Selling settings), the page shows them instead of Sudoo.sh.
 
 1. Open the panel's link.
 2. Sign in one of these ways:
@@ -162,19 +169,69 @@ By default super admins and administrators must use a second factor. A super adm
 
 A **project** is one GitHub repository, as on Odoo.sh. Each branch of the repository can run as an instance, and
 each branch has a **stage**: production, staging or development
-([Stages](#stages-production-staging-and-development)). **Projects** is the first entry of the sidebar; **All
-instances** still lists every instance of the server.
+([Stages](#stages-production-staging-and-development)). The panel is organised by project: **Overview** (the first
+page) and **Projects** lead to them, and an instance is reached inside its project and branch. An old link or bookmark
+to the former **All instances** list opens **Projects**.
 
-Instances that existed before projects joined their repository's project by themselves, with their names, stages,
-links and backups unchanged. Instances of plain Odoo (without a repository) belong to no project: the Projects page
-lists them under **Without a project**. Give one a repository (**Connect a repository** on its page) and it joins
-that repository's project.
+Every instance is in a project. Instances that existed before projects joined their repository's project by
+themselves, with their names, stages, links and backups unchanged. Plain Odoo (an instance without a repository) lives
+in a **plain project**: a project with a name and an Odoo version and no repository, marked **Plain Odoo** in the
+lists. When you create plain Odoo (**New instance**, **Plain Odoo**), pick one of the plain projects or name a new
+one. Give a plain instance a repository (**Connect a repository** on its page) and it moves to that repository's
+project.
 
 ### The Projects page
 
-One card per project: its name and repository, its Odoo version and edition, how many branches it has in each stage,
-and how many of its instances run, are paused or are working. A **needs attention** mark counts instances with a
-failed update, changes made by hand, or a branch deleted on GitHub. Click a card to open the project.
+**Grid** shows one card per project, made to be scanned: its banner and icon, its name with a **health dot** and
+your **star**, the state of its production (**Live**, **Updating**, **Failed**, **Paused**, **Switched off** or **No
+production**) and its repository (or, for a Workspace project the store made, the customer's company). Under them, the
+facts: the production address (click it to open the production Odoo), the last deploy (the commit's message, its short
+hash, when and by whom), how many branches it has, how many of its instances are running, and its Odoo version. Then
+its **tags**, the **people** who have access (their initials, at most four and **+N** for the others; panel
+administrators are not counted), and the **quick actions**: **Open Odoo**, **Deploy** (the production instance gets
+the newest code of its branch, after you confirm), **Logs** and **Settings**. You only see the actions your role
+allows; the panel checks again. On a phone the cards are one column and the actions show their icons only. **List**
+shows the same main facts as one row per project; click a column's name to sort by it. The page remembers your choice
+in this browser. Click a card or a row to open the project.
+
+* **Health dot.** Green: production is running and its checks found nothing. Amber: production is paused, switched
+  off, being updated, changed by hand, its branch was deleted on GitHub, it ends its lifetime within 7 days, or another
+  instance of the project needs attention. Red: its last update or deploy failed, it cannot be reached, or its link
+  reports an error. Grey ring: no production yet. Hover over the dot, or move to it with `Tab`, to read why.
+* **Star (pin).** Click the star on a card or row to pin the project; pinned projects come first on Projects and on the
+  Overview, for you only. Click again to unpin.
+* **Tags.** Administrators group projects with short tags (the tags button on a card). Everyone who sees a project sees
+  its tags, can search by them and can filter the list with **Tag**.
+
+**Search** (press `/` to go to it, `Esc` to clear it) finds projects as you type by their name, repository, branches,
+addresses, company, Odoo version or tags, in any case and ignoring accents, Arabic diacritics and the tatweel; what
+matched is highlighted. The search is kept in the page's address, so you can share it. Next to it: **Status**, **Odoo
+version**, **Tag**, and the order (**Last deploy**, the default; **Name**; **Needs attention first**, failed
+productions first). The command palette (`Ctrl K`) finds projects by the same things. When nothing matches, the page
+says so with a button that clears the search and the filters; with no project at all, it offers **Create the first
+project** (roles that may create projects) and **How projects work**.
+
+**Recently deleted.** Instances stopped at the end of their lifetime (waiting for deletion) and those deleted lately are
+not shown on the Overview, on Projects or in a project's branches. When there are any, **Recently deleted (N)** above
+the projects opens their page: the stopped ones, each with **Extend** to bring it back, then the deleted ones (project
+and branch, who deleted it or that its lifetime ended, and when; kept `DELETED_HISTORY_DAYS` days, 90 by default).
+
+**Icon and banner.** A project's **Settings** tab has its icon and banner. Hover over either one, or move to it with
+`Tab`, to see the size to make it and the picture's own size: the icon 512 x 512 px, square, PNG, WebP, JPG or SVG, up
+to 256 KB; the banner 1600 x 400 px (4:1), at least 1200 x 300, PNG, WebP or JPG, up to 1 MB. **Upload** (or
+**Replace**) opens a window with a tab for each: drag a picture into it, paste one (`Ctrl V`) or choose a file, then
+drag the picture to choose the part that is kept and zoom with the slider or the mouse wheel (with the keyboard: the
+arrow keys and `+` / `-`). A small copy of the project's card shows how it will look. The browser resizes the picture
+and saves it as WebP, so a big photo is fine; the window says when a file is of the wrong type, too big to read or too
+small, and shows the upload's progress. **Use the drawn one** goes back to the initials and the soft banner. `Esc`
+closes the window. Without the right to change them (`projects.branding`), you see the pictures and the size hint
+only.
+
+**Project names.** A project has a name people read everywhere in the panel ("Daet Kall"), with its repository
+("acme/daet-kall") shown smaller under it. The name is unique in the panel: two projects cannot both be called "Daet
+Kall", whatever the capitals, extra spaces or width of the letters ("daet  KALL" and the full-width "Ｄａｅｔ Ｋａｌｌ" are
+the same name). The field says so while you type, and the panel checks again when you save. Change it in the project's
+**Settings** tab (roles that may manage the project).
 
 ### Creating a project
 
@@ -186,8 +243,9 @@ failed update, changes made by hand, or a branch deleted on GitHub. Click a card
    Creating needs the app's **Administration: write** permission; when it is missing, the page says what to do on
    GitHub (an owner of the organisation accepts the change), then **Check again**. A personal account cannot get
    repositories from an app: create an empty one on GitHub and link it.
-2. **Odoo.** The project's name (filled in with the repository's name; change it if you like, or clear it with the
-   **x** to keep the repository's name), and the Odoo version and edition its new instances get. A branch can choose
+2. **Odoo.** The project's name (filled in from the repository's name in words, "daet-kall" becomes "Daet Kall";
+   change it if you like; it must not be another project's name), and the Odoo version and edition its new instances
+   get. A branch can choose
    another Odoo version when you create its instance.
 3. **Create project.** A linked repository's branches are listed at once; a new repository has none until you push
    the first branch.
@@ -493,22 +551,68 @@ for how it works and what each permission is for.
 
 ---
 
-## 3. The Instances page
+### Products of a branch
 
-This is the first page after signing in (**All instances** in the sidebar). The sidebar on the left leads to the
-other pages:
+**Products** (in the sidebar) are your company's own sets of Odoo modules, like apps in a store: open one to see what it
+adds, its screenshots, its versions and whether each was checked, and where it is installed. To add one to a branch,
+open the branch's **Settings** tab (or **Add to a branch** on the product's page): the branch's instances are rebuilt
+after a backup and get the product's modules. Removing it uninstalls them, after a backup. Only the project's leads add
+and remove products; a product in draft or archived is not offered. See [Products](ADMIN_GUIDE.md#35-products).
+
+### Starter data
+
+When you create an instance of a branch, **Starter data** says what its new database starts with: Odoo's sample data,
+a template of your company (a language, the company, records), or nothing. The project's leads decide per stage and
+branch whether you pick, must pick, or always get one template. The **Starter data** page shows each template, its
+check and what it creates. See [Starter data](ADMIN_GUIDE.md#36-starter-data).
+
+## 3. The Overview page
+
+This is the first page after signing in (**Overview** in the sidebar). It shows your projects at a glance and what
+needs you; instances are reached inside their project and branch. The sidebar on the left leads to the other pages:
 
 | Sidebar | Pages | Shown to |
 | :--- | :--- | :--- |
-| Top | **Projects**, **All instances** (this page), **New instance**, **Help** | everyone (New instance: roles that may create instances) |
+| **Workspace** | **Overview** (this page), **Projects**, **Products**, **Starter data**, **New instance**, **Maintenance**, **Updates**, **Suggestions**, **Help** | everyone (New instance: roles that may create instances; Updates: super admins; Suggestions: when the board is on) |
+| **Selling** | **Orders**, **Demos**, **Subscriptions** | those who manage them, the members of an approval layer (Orders) and the demo specialists (Demos) |
 | **Operations** | **Backups**, **GitHub access**, **Audit log** | administrators and super admins; GitHub access also to maintainers |
-| **Administration** | **Settings**, **Accounts**, **API tokens** | Settings: super admins; Accounts and API tokens: administrators and super admins |
+| **Administration** | **Settings**, **E-mail templates**, **Plugins**, **Accounts**, **Teams**, **API tokens**, **Support access**, **Servers** | each page to the roles allowed to use it, mostly super admins and administrators |
 | Bottom | your name and role (opens **My account**), the theme button | everyone |
 
 On a small screen the sidebar opens with the menu button at the top left.
 
-**Server figures** (the five cards at the top). Each card shows the figure now and, inside it, a small line of the
-last hour:
+**The summary** (under the greeting): how many projects there are (and their branches), how many instances run, how
+many are paused (they start again when someone opens them), and how many things need attention. Click **Projects** to
+open the list, **Needs attention** to go to the list below.
+
+**Projects.** A card for each project (the first six; **All projects** opens the whole list): its name, its repository
+under it, the state of its production (**Running**, **Paused**, **Working**, **Switched off**, **Needs attention**, or
+**No production yet**), how many branches it has, and its **last deploy** (when the newest build of any branch ended,
+with a green dot when it worked and a red one when it failed). Click the card to open the project; the arrow at its
+corner opens its production Odoo in a new tab.
+
+### Needs attention
+
+The most urgent first:
+
+* instances whose last code update failed (and whether they were put back), and those the panel cannot reach,
+* instances changed outside the panel, and those whose branch was deleted on GitHub,
+* orders waiting for approval and demo requests to schedule, when Selling is on and you may see them,
+* **Waiting for capacity**: creations waiting in line for a place to run,
+* **Expiring soon**: the instances that end soonest, at most `EXPIRY_CARD_ROWS` (5 by default) within
+  `EXPIRY_CARD_DAYS` (7 by default), each with its project and branch, its stage and the time left (under 24 hours
+  turns amber, an ended one red). **Extend** opens a menu with the extensions the administrator offers
+  (`EXPIRY_EXTEND_PRESETS`) and **Another number of days**; the panel applies the same limits as the instance's
+  Settings tab. **See all** shows every one inside the window in the card.
+
+When nothing needs attention, the page says so in one line.
+
+### The server
+
+Only administrators and super admins see this part, and only while `SHOW_RESOURCE_FIGURES` is on (the default). The
+same rule applies to the resource figures on project, branch and instance cards.
+
+**Server figures** (five cards). Each shows the figure now and, inside it, a small line of the last hour:
 
 | Card | What it shows |
 | :--- | :--- |
@@ -518,53 +622,21 @@ last hour:
 | Panel | Memory the panel itself uses (its backend, its web service and the public-link connectors), the most it used in the last hour, and its share of the processor. |
 | Running | How many instances are running now, of about how many the server runs comfortably at once ([How many instances can my server run?](ADMIN_GUIDE.md#how-many-instances-can-my-server-run)). |
 
-When the server's memory is nearly full, or more instances run than it takes comfortably, a warning above the
-cards says so. **New instance** and **Start** show the same kind of warning before one more instance starts; they
-still let you go ahead.
+When the server's memory is nearly full, or more instances run than it takes comfortably, a warning above the summary
+says so. **New instance** and **Start** show the same kind of warning before one more instance starts; they still let
+you go ahead.
 
-**Expiring soon.** Under the server cards, three figures count the instances that expire within the window
-(`EXPIRY_CARD_DAYS`, 7 by default), the ones stopped at the end of their lifetime and waiting for deletion (with the
-date of the next deletion), and the ones that failed (a failed code update, or an instance the panel cannot reach).
-The **Expiring soon** card below lists the nearest ends first, at most `EXPIRY_CARD_ROWS` (5 by default), each with
-its project and branch, its stage and the time left (the exact date and time show when you hover it; under 24 hours
-turns amber, an ended one red). **Extend** opens a menu with the extensions the administrator offers
-(`EXPIRY_EXTEND_PRESETS`) and **Another number of days** for any other. The panel applies the same limits as the
-instance's Settings tab and says why when it refuses. The button shows only to people who may change that
-instance. When nothing expires in the window the card is not drawn. **See all** opens the list below filtered by
-**With end date** (every instance that has one, not only those inside the window of the card), the nearest end first.
-
-**Instance list tabs.** Above the list: **Current** (not stopped), **Failed** (a failed update or unreachable),
-**Stopped** (waiting for deletion), **Deleted** and **All**. **Deleted** lists the instances deleted lately: its
-project and branch, who deleted it (or that its lifetime ended), and when. It remembers them for
-`DELETED_HISTORY_DAYS` days (90 by default; 0 keeps nothing). Each card shows how long its creation took ("Built in
-4m 51s") and the actions the person may do: **Errors** (the latest log, when it failed), **Extend** (when it has an end
-date) and **Delete**, which asks the same confirmation as the instance page.
-
-**Recent activity** (below the charts, for those who may read the audit log): the last 10 events, with a link to the
-**Audit log**.
-
-**Charts.** Below the cards, four charts show what the cards do not:
+**Traffic and response times** (click to open; this browser remembers it) shows four charts of the last hour:
 
 | Chart | What it shows |
 | :--- | :--- |
-| **Requests** | Requests per minute of all instances together over the last hour, with the errors (answers 500 to 599) as a second line. |
+| **Requests** | Requests per minute of all instances together, with the errors (answers 500 to 599) as a second line. |
 | **Instances** | A ring of the instances by state (**Online**, **Working**, **Paused**, **Switched off**), with the total in the middle. |
-| **Response time** | How long Odoo takes to start answering, over the last hour: the slowest instance's 95th percentile (95% of its requests were faster) and the average. |
-| **By instance** | Bars of the instances that use the most now, each with its value (inside the bar when it fits, otherwise just after it). Switch between **CPU**, **Memory** and **Disk**. Click a bar to open that instance. In Arabic the chart reads from right to left. |
+| **Response time** | How long Odoo takes to start answering: the slowest instance's 95th percentile (95% of its requests were faster) and the average. |
+| **By instance** | Bars of the instances that use the most now. Switch between **CPU**, **Memory** and **Disk**. Click a bar to open that instance. In Arabic the chart reads from right to left. |
 
-**The list of instances.** Use **Search** to find an instance by name, the filters **All**, **Online**,
-**Paused** and **Working** (each with its count), and the stage menu (**All stages**, **Production**, **Staging**,
-**Development**). Production instances come first. Each instance has a card with:
-
-* its name and status ([statuses](#statuses)),
-* its stage: **Production** stands out, **Staging** and **Development** stay quiet
-  ([Stages](#stages-production-staging-and-development)),
-* its Odoo version, edition (Community or Enterprise) and branch,
-* the last commit, or, while a job runs, that job with its progress,
-* processor, memory and requests per minute,
-* **Open**, which opens Odoo in a new tab.
-
-Click the card to open the instance's page.
+**Recent activity** (last, for those who may read the audit log, when an administrator turned on
+`OVERVIEW_RECENT_ACTIVITY`; off by default): the last 10 events, with a link to the **Audit log**.
 
 The page updates by itself: new instances, status changes and job progress appear without reloading. When the
 connection to the server is lost for a moment, a small **Reconnecting** notice shows until it is back.
@@ -638,7 +710,7 @@ wait: one job per instance at a time.
 | **Backups** | The **Backups** card on its own ([The Backups card](#the-backups-card)): the instance's backups, **Back up now** and the restores. |
 | **Domains** | The instance's own domains, such as `erp.client.com`: their state, the DNS record to create, the certificate and its expiry ([Custom domains](#custom-domains)). Everyone sees them; administrators add and remove them. |
 | **Settings** | The stage ([Stages](#stages-production-staging-and-development)), the automation switches and the lifetime ([section 6](#6-keeping-the-code-up-to-date)), saved at once; and **Resources** ([Resources](#resources)). |
-| **Access** | The Odoo sign-in (**Connect as**, next to **Open Odoo** at the top of the page, opens Odoo signed in as any of its users without their password: [Connect as](#connect-as)): address, login, password, and the master password (for Odoo's database manager). Click **Show the passwords**; each viewing is recorded in the audit log. |
+| **Access** | The Odoo sign-in (**Connect as**, next to **Open Odoo** at the top of the page, opens Odoo signed in as any of its users without their password: [Connect as](#connect-as)): address, login, password, and the master password (for Odoo's database manager). The passwords are hidden: **Show the Odoo admin password** (and, for super admins, **Show the master password**, with a reason) first asks for your own password and a code from your second factor (the check lasts a few minutes); the password is then shown for 30 seconds and hidden again. Each viewing is recorded in the audit log. |
 | **Mail** | Staging and development only: the e-mails the instance sent, caught before they reached anyone ([The Mail tab](#the-mail-tab)). Developers and up. |
 | **Shell** | A terminal in the browser, inside the instance's own containers: a command line in the Odoo container, `odoo shell`, or `psql` on its database ([The Shell tab](#the-shell-tab)). Only for the roles allowed to. |
 | **Tools** | The code profiler: record what Odoo spends its time on for a few minutes, then read it as a flame graph ([The Tools tab](#the-tools-tab)). Maintainers and up, by default. |
@@ -1017,13 +1089,14 @@ Click **New instance** in the sidebar (roles that may create instances). Under *
 * **From a repository**: a branch of your GitHub repository, with its modules (the steps below).
 * **Plain Odoo (no repository)**: the official Odoo only, Community or Enterprise, any version offered. Only
   **Name** is asked (optional: empty gives `odoo-<version>-<edition>-<4 random characters>`, for example
-  `odoo-18-0-community-3f9a`, shown in the hint), then the version, edition and options; go on with step 6.
+  `odoo-18-0-community-3f9a`, shown in the hint), then **Project**: one of the plain projects, or **A new project**
+  with its name (every instance lives in a project), then the version, edition and options; go on with step 6.
   Such an instance has no code to update: **Get latest code**, **Switch branch**, **Update submodules**, the
   **Code** tab and the automatic update settings do not appear. Everything else works the same: pausing and
   starting, backups and restore, lifetime, its link, figures and the integrity checks. To add code later, open
   the instance, click **⋯** then **Connect a repository…**, pick the repository and branch, and choose whether to
   install its modules. The database and files stay; the instance restarts with the code and from then on works
-  like one created from that repository.
+  like one created from that repository, in that repository's project.
 
 1. **GitHub repository**: when the GitHub App is connected, type part of the repository's name and pick it from the
    list. A repository missing from the list is not among those the app may read: the link under the list
@@ -1584,7 +1657,9 @@ running at that time, the backups start as soon as it is back. When an instance 
 with it: the backup taken before the deletion is newer and is kept.
 
 Backups taken by hand and before deletions are kept until someone deletes them, so look at the list from time to
-time; the disk usage is on the Instances page.
+time; the disk usage is on the Overview page. An administrator can also have old backups deleted by age
+(`BACKUP_RETENTION`, off by default; the newest good backup of each instance is always kept;
+[Admin guide, Backups](ADMIN_GUIDE.md#instances)).
 
 What a backup contains: one zip file in Odoo's own backup format, with
 
@@ -1618,8 +1693,10 @@ off-site copy's status:
 | **Verified** | Downloaded again and checked: its signature and every checksum match (the date says when). |
 | **Failed** | The copy or its check failed; the reason is shown next to it. The backup on the server is not affected. |
 
-On an off-site copy, **Verify now** checks it again, **Copy again** retries a failed copy (while the backup is still
-on the server), and **Restore** puts it back into an instance: the copy is downloaded and checked first, and if
+The off-site storage can be S3-compatible storage, an SFTP server, a WebDAV folder or Google Drive, as the
+administrator chooses. **Copy now** copies a backup off-site at once. On an off-site copy, **Verify now** checks it
+again, **Copy again** retries a failed copy (while the backup is still on the server), **Download** saves the copy's
+file (checked against its checksum first), and **Restore** puts it back into an instance: the copy is downloaded and checked first, and if
 anything does not match, nothing is restored. After that it works like any restore: the current state is saved
 first and **Rollback** is offered. Restoring needs the right to restore instances and off-site copies
 (administrators); deleting a copy needs the right to delete off-site copies. See
@@ -1756,7 +1833,7 @@ as in the repository.
 
 ### Page tours
 
-A short tour starts by itself the first time you open **Projects**, **All instances**, **Backups**, the **Audit log**, **Settings**, **Plugins**, **Accounts**, **API tokens**, **E-mail templates**, **GitHub access**, **Maintenance**, **New instance** or an **instance's own page**, once you have seen the first-visit
+A short tour starts by itself the first time you open the **Overview**, **Projects**, **Backups**, the **Audit log**, **Settings**, **Plugins**, **Accounts**, **API tokens**, **E-mail templates**, **GitHub access**, **Maintenance**, **New instance** or an **instance's own page**, once you have seen the first-visit
 tour. It outlines one item at a time in plum and never clicks anything for you; the **bin** on a backup is only
 pointed at, and deleting still asks you first. **Next**, **Back** and **Skip** work, and **Esc** closes it. To see a
 tour again, press the small **?** beside the page title (**Take the tour**; it is not the **?** at the top right,
@@ -1957,3 +2034,29 @@ of work, such as a restart, take no backup.
 **Clients** see the maintenance of their projects under **Maintenance** in the client portal. When the project is
 closed or locked, the maintenance skips it unless the client lets it run there. If the provider allows it, the client
 can choose the time too. Both are confirmed by e-mail. See [Admin guide, Maintenance windows](ADMIN_GUIDE.md#32-maintenance-windows).
+
+---
+
+## 18. Panel updates
+
+**Updates** in the sidebar (super admins only) shows the version of the panel you run and, when the administrator has
+turned on reading the releases (**Settings, Maintenance, Panel updates**; off by default), the latest release and
+whether it is a major, minor or patch update. When a newer version appears, every super admin gets one e-mail for it;
+nothing is installed by itself. Plan the update for now, the default maintenance window or another time: it then runs
+like other maintenance ([section 17](#17-maintenance)). A major update always waits until a super admin confirms it.
+See [Admin guide, The Updates page](ADMIN_GUIDE.md#the-updates-page).
+
+## 19. Selling and suggestions
+
+These pages show only to the people who use them:
+
+* **Products** and **Starter data** (in the Workspace menu): the sets of modules your company sells or installs, and
+  what a new instance's database starts with ([Products of a branch](#products-of-a-branch),
+  [Starter data](#starter-data)).
+* **Orders**, **Demos** and **Subscriptions** (the **Selling** menu): customers' orders and their approvals, demo
+  bookings and demo instances (two tabs), and the subscriptions with their end dates. When a demo instance is ready,
+  the customer gets a **Your demo is ready** e-mail, in English or Arabic.
+* **Suggestions**: your company's own people post ideas, vote and comment; leads set the status with a reply. Client
+  accounts never see it.
+
+Step by step: [Selling](manual/15-selling.md). For administrators: [Admin guide, Selling](ADMIN_GUIDE.md#37-selling).

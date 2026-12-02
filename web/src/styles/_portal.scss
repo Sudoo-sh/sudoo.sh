@@ -223,7 +223,6 @@
 
 // the sign-in page on the portal's address: one column, the card in the middle
 .auth.portal-auth {
-  grid-template-columns: minmax(0, 1fr);
   background: var(--bg);
   .portal-auth-name {
     font-weight: 500;

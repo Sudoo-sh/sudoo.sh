@@ -7,6 +7,7 @@ import {
   TOUR_RESTART_EVENT,
   mayAutoStartTour,
   place,
+  bringIntoView,
   settle,
   shouldStart,
   visibleSteps,
@@ -60,6 +61,8 @@ export function Tour({ def = PANEL_TOUR_DEF }: { def?: TourDef }) {
   const box = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const mounted = useRef(true);
+  // the step the page was last scrolled to (so a later scroll of the visitor's own is left alone)
+  const brought = useRef<string | null>(null);
   /** Counts the times this tour's page or account went away: an answer that began before that is obsolete. */
   const life = useRef(0);
   const open = useRef(false);
@@ -208,7 +211,10 @@ export function Tour({ def = PANEL_TOUR_DEF }: { def?: TourDef }) {
   }, [active]);
 
   useLayoutEffect(() => {
-    if (!active) return;
+    if (!active) {
+      brought.current = null;
+      return;
+    }
     if (overlayOpen()) {
       clearHighlight();
       setPaused(true);
@@ -228,10 +234,15 @@ export function Tour({ def = PANEL_TOUR_DEF }: { def?: TourDef }) {
     const step = now.steps.find((s) => s.id === stepId);
     const target = step?.target ? targetOf(step.target) : null;
     target?.setAttribute("data-tour-current", "");
-    // a step further down the page: bring it into view first (only when it is not fully on screen)
+    // a step further down the page: bring it into view once, when the step opens, and only when it is not on screen.
+    // Not again when the page scrolls or changes: this effect also runs on every scroll, and pulling the page back to
+    // the step each time would hold it still (a target taller than the screen is never fully on it).
     const box0 = target?.getBoundingClientRect();
-    if (target && box0 && (box0.top < 0 || box0.bottom > window.innerHeight)) {
-      target.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
+    const stepKey = `${def.id}:${stepId}`;
+    if (target && box0 && brought.current !== stepKey) {
+      brought.current = stepKey;
+      const how = bringIntoView(box0, window.innerHeight);
+      if (how) target.scrollIntoView({ block: how, behavior: "instant" as ScrollBehavior });
     }
     const size = box.current?.getBoundingClientRect() ?? { width: 320, height: 200 };
     const screen = { width: window.innerWidth, height: window.innerHeight };

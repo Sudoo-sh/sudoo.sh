@@ -8,7 +8,8 @@ only a named set of permissions:
     admin         Administrator   everything except the panel's settings, the e-mail texts and where off-site copies
                                   go (sees plugins, cannot install them); adds and removes instances' custom domains;
                                   restores from and deletes off-site copies; manages teams, project access and
-                                  locked branches; upgrades databases to newer Odoo versions
+                                  locked branches; upgrades databases to newer Odoo versions; defines products and
+                                  starter data templates (products.manage, starter_data.manage)
                                   (instances.upgrade); grants and withdraws Sudoo.sh support access
     maintainer    Maintainer      creates projects and instances and does everything on them except deleting
                                   and database upgrades (restoring backups too); GitHub access
@@ -67,9 +68,17 @@ PERMISSIONS: dict[str, str] = {
     "capacity.manage": "See every request waiting in the capacity queue, move one to the front and cancel any",
     "projects.manage": "Create and link projects (one GitHub repository each), change their settings and the stages "
     "of their branches",
+    "projects.branding": "Change a project's icon and banner (super admins and administrators; the company heads of "
+    "the project's clients when PROJECT_BRANDING_BY_CLIENTS is on, off by default)",
     "projects.access": "Choose who may see and work in a project and its branches (grants, restricted projects and "
     "branches) and lock or unlock branches",
     "teams.manage": "Create, change and delete teams (named groups of accounts that project access is given to)",
+    "products.manage": "Create, change and delete products (sets of Odoo modules from the company's repositories); "
+    "adding one to a branch needs projects.manage there",
+    "products.sell": "Put products on sale in the store, pause and stop their sales (Partner plan); only "
+    "administrators",
+    "starter_data.manage": "Create, change and delete starter data templates (the data new databases start with); "
+    "the rules of a project's stages and branches need projects.manage there",
     "instances.restore": "Restore an instance from a backup (replaces its database and files)",
     "instances.upgrade": "Upgrade an instance's database to a newer Odoo version: test it on a new staging instance, "
     "then upgrade production (with its backup and rollback)",
@@ -106,6 +115,16 @@ PERMISSIONS: dict[str, str] = {
     "clients.manage": "Invite clients to projects and take them out (the client portal); only clients open and "
     "close access to their projects",
     "maintenance.manage": "Choose when maintenance Sudoo.sh planned on the panel runs (an update, new images, a restart)",
+    "updates.manage": "See the panel's updates, check for a new release, and update the panel now, at a chosen time or in "
+    "the maintenance window; confirm a major update",
+    "orders.manage": "Set the approval layers of orders and who is in each, enter orders, send a returned order "
+    "again, cancel one and see every order (members of a layer see only their own layer's orders without it)",
+    "orders.create": "Enter new orders, nothing else (the store's API token, scope orders.write)",
+    "demos.manage": "See the demo requests, book a free specialist for one, reschedule and cancel bookings, and set "
+    "the specialists' working hours",
+    "subscriptions.manage": "See and change the subscriptions of customers (their end date, what happens at the end)",
+    "suggestions.manage": "Set the status of a suggestion (new, planned, done, declined) with a reply, and choose the "
+    "other people who may",
 }
 
 
@@ -127,7 +146,13 @@ _MAINTAIN = _DEVELOP | {
     "github.manage",
     "projects.manage",
 }
-_ADMIN = frozenset(PERMISSIONS) - {"settings.manage", "mail.manage", "offsite.configure", "shells.supervise"}
+_ADMIN = frozenset(PERMISSIONS) - {
+    "settings.manage",
+    "mail.manage",
+    "offsite.configure",
+    "shells.supervise",
+    "updates.manage",
+}
 CLIENT = "client"
 _CLIENT = frozenset({"instances.view", "instances.logs", "backups.manage", "instances.shell"})
 """The most a client may do, and only in the projects it is a client of: its level there (projects/access.py) gives
@@ -163,7 +188,13 @@ _DEVELOPER_TOKEN = frozenset(
         "caught_mail.view",
     }
 )
+ORDERS_APP = "orders_app"
 TOKEN_ROLES: dict[str, Role] = {
+    ORDERS_APP: Role(
+        "Store (orders)",
+        "Enters new orders, which then wait for the approval layers; reads and changes nothing else.",
+        frozenset({"orders.create"}),
+    ),
     CONNECTED_APP: Role(
         "Connected app",
         "Lists, creates, starts, pauses, restarts, backs up, extends and deletes instances; nothing else.",

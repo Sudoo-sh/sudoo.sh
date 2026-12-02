@@ -197,10 +197,22 @@ def _sees_everything(user: dict[str, str]) -> bool:
     return access.sees_everything(user)
 
 
+def _same_for_everyone(user: dict[str, str], event: Event) -> bool:
+    """Whether the event's published frame is exactly what `user` may receive: they see everything and the event
+    carries no resource figures they may not have."""
+    if event.topic in access.FIGURE_TOPICS and not access.figures_allowed(user):
+        return False
+    return access.sees_everything(user)
+
+
 def for_caller(user: dict[str, str], event: Event, data: Any) -> Any:
     """The event's data as `user` may receive it (projects/access.py): None for an instance, job or project hidden
     from them (a project they lost access to is sent as deleted), metrics without the hidden instances."""
-    if data is None or access.sees_everything(user):
+    if data is None:
+        return data
+    if event.topic in access.FIGURE_TOPICS and not access.figures_allowed(user):
+        data = access.without_figures(event.topic, data)  # figures only for administrators, and only while enabled
+    if access.sees_everything(user):
         return data
     topic, key = event.topic, event.key
     if topic in ("instance", "instance.deleted", "domains"):
@@ -326,7 +338,7 @@ async def _send(request: web.Request, user: dict[str, str], session: dict[str, A
             else:
                 if event is None:  # too slow: closed; the browser reconnects with Last-Event-ID
                     break
-                if event.data is not None and await loop.run_in_executor(None, _sees_everything, user):
+                if event.data is not None and await loop.run_in_executor(None, _same_for_everyone, user, event):
                     await response.write(_published_frame(event))
                 else:
                     data = (

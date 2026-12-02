@@ -12,8 +12,22 @@
     GET    /api/v1/projects/<id>?refresh=            the project with its branches (read from GitHub at most every
                                                      30 seconds; refresh=1 reads them again) and the server's
                                                      capacity
+    GET    /api/v1/projects/name-check?name=&project=  whether a project could be called `name` (the panel's names are
+                                                     unique, compared in any case after NFKC and with spaces
+                                                     collapsed; `project`: the one being renamed) -> {"name",
+                                                     "available", "message"}                  (projects.manage)
+    GET    /api/v1/projects/<id>/images/<kind>       the project's icon or banner (projects/images.py)
+    PUT    /api/v1/projects/<id>/images/<kind>       the picture itself, as application/octet-stream: an icon
+                                                     (square PNG, JPEG or SVG, 256 KB) or a banner (PNG, JPEG or
+                                                     WebP, at least 1200 x 300, 1 MB)        (projects.branding)
+    DELETE /api/v1/projects/<id>/images/<kind>       back to the drawn one                    (projects.branding)
+    PUT    /api/v1/projects/<id>/pin                 pin the project for yourself (a star; pinned projects come first)
+    DELETE /api/v1/projects/<id>/pin                 unpin it -> 204       (anyone who sees it; PROJECT_PINS, _MAX)
+    PUT    /api/v1/projects/<id>/tags                {"tags": [names]}: replaces the project's tags (administrators;
+                                                     PROJECT_TAGS_MAX, 0: off)
     PATCH  /api/v1/projects/<id>                     {"name", "odoo_version", "edition", "options": {option: value
-                                                     or null (the panel's setting)}}
+                                                     or null (the panel's setting)}}; a name another project has
+                                                     -> 409, as when creating one
     DELETE /api/v1/projects/<id>                     {"confirm": "<id>"}; only a project without instances -> 204
     PUT    /api/v1/projects/<id>/branches/<branch>/stage
                                                      {"stage", "confirm_production", "promote_anyway"?}: the branch
@@ -23,7 +37,7 @@
     POST   /api/v1/projects/<id>/branches/<branch>/instances
                                                      a new instance of the branch in the branch's stage ({"name"?,
                                                      "demo"?, "install_modules"?, "modules"?, "odoo_version"?,
-                                                     "another"?}); 409 when
+                                                     "starter_data"?, "another"?}); 409 when
                                                      the branch has an instance or one is being created, unless
                                                      "another": true; staging starts
                                                      from a neutralised copy of production; "odoo_version" (one of
@@ -91,6 +105,7 @@ instances (409 beyond).
 
 from __future__ import annotations
 
+import contextlib
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -107,11 +122,14 @@ from sudoo.projects import (
     access,
     adopt,
     branches,
+    branding,
     build_options,
     builds,
     clients,
     commit_status,
     elevation,
+    images,
+    listing,
     notices,
     people,
     project_roles,
@@ -119,6 +137,7 @@ from sudoo.projects import (
 )
 from sudoo.repos import github, github_app
 
+from .. import grant_gate
 from .. import validation as check
 from ..security import log, refuse_unless, refuse_without_feature, refuse_without_premium
 from . import instances as instances_api
@@ -214,12 +233,35 @@ def _hidden_branches(project: Mapping[str, Any], branches_known: set[str], user:
     return {branch for branch in branches_known if not access.sees_branch(user, project, branch)}
 
 
+def _last_deploy(newest: Mapping[str, Mapping[str, Any]], hidden: set[str]) -> dict[str, Any] | None:
+    """The newest build of the branches the caller sees ({branch: newest build}), as the project lists show it."""
+    shown = [entry for branch, entry in newest.items() if branch not in hidden]
+    if not shown:
+        return None
+    entry = max(shown, key=lambda e: float(e.get("finished_at") or e.get("started_at") or e.get("at") or 0))
+    commit = entry.get("commit") or None
+    return {
+        "branch": entry["branch"],
+        "status": entry.get("status"),
+        "at": iso(entry.get("finished_at") or entry.get("started_at") or entry.get("at")),
+        "by": entry.get("by") or None,
+        "commit": {key: commit.get(key) or "" for key in ("sha", "subject", "author")} if commit else None,
+    }
+
+
 def project_resource(
-    project: Mapping[str, Any], user: Mapping[str, Any] | None = None, index: Mapping[str, list[str]] | None = None
+    project: Mapping[str, Any],
+    user: Mapping[str, Any] | None = None,
+    index: Mapping[str, list[str]] | None = None,
+    latest: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None,
+    pins: set[str] | None = None,
+    staff: list[tuple[str, dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """A project as lists show it: no branches from GitHub (those are on its own page), only the branches it knows
-    (seen on GitHub, recorded, or followed by an instance) counted by stage. With `user`: what that user may see
-    (branches hidden from them, and their instances, are left out). `index`: projects.index(), for a list."""
+    (seen on GitHub, recorded, or followed by an instance) counted by stage, and its last deploy (the newest build of
+    a branch the caller sees). With `user`: what that user may see (branches hidden from them, and their instances,
+    are left out), and whether they pinned it. `index`: projects.index(), `latest`: builds.latest_builds(), `pins`:
+    the user's pins and `staff`: listing.staff_accounts(), each read once for a list."""
     grouped = projects.by_branch(project["id"], index)
     known = set(project.get("seen") or []) | set(project.get("branches") or {}) | {b for b in grouped if b}
     hidden = _hidden_branches(project, known | set(grouped), user)
@@ -233,7 +275,10 @@ def project_resource(
     return {
         "id": project["id"],
         "name": project["name"],
-        "repository": {"full_name": repository, "url": f"https://github.com/{repository}"},
+        "kind": project.get("kind") or "repository",  # "plain": no repository of its own
+        "repository": (
+            None if projects.is_plain(project) else {"full_name": repository, "url": f"https://github.com/{repository}"}
+        ),
         "odoo": {"version": project["odoo_version"], "edition": project["edition"]},
         "origin": project.get("origin", "linked"),
         "created_at": iso(project.get("created_at")),
@@ -241,6 +286,27 @@ def project_resource(
         "branches": {"total": len(known), **by_stage},
         "instances": {"total": len(names), "by_status": _status(names), "names": names},
         "attention": _attention(names),
+        "images": images.addresses(project["id"]),  # uploaded icon and banner, or None: the web app draws them
+        "image_details": images.details(project["id"]),  # their size in pixels and bytes, for the picture window
+        # the caller's own star (PROJECT_PINS), the project's tags (PROJECT_TAGS_MAX) and who has access to it
+        # (PROJECT_CARD_PEOPLE; None: not shown)
+        "pinned": project["id"] in (pins if pins is not None else _pins(user)),
+        "tags": listing.tags_of(project),
+        "people": _people(project, user, staff),
+        # whether this person may change the pictures here (projects/branding.py)
+        "can_change_pictures": branding.allowed(user, project) if user is not None else False,
+        # a Workspace's project of the store: its customer company and Product instead of a repository of its own
+        "workspace": (
+            {
+                "customer": project.get("customer_name") or None,
+                "product": (project.get("code_source") or {}).get("product") or None,
+            }
+            if projects.is_workspace(project)
+            else None
+        ),
+        "last_deploy": _last_deploy(
+            (latest if latest is not None else builds.latest_builds(project["id"])).get(project["id"]) or {}, hidden
+        ),
         "production_branches": [b for b in projects.production_branches(project, grouped) if b not in hidden],
         "options": projects.options(project),
         "default_server": project.get("default_server") or "main",  # where its new instances go (premium/servers.py)
@@ -257,6 +323,19 @@ def project_resource(
         "client_access": clients.describe(project, None, user),
         "links": {"self": f"{PREFIX}/projects/{project['id']}"},
     }
+
+
+def _pins(user: Mapping[str, Any] | None) -> set[str]:
+    return listing.pinned(access.person(user)) if user is not None else set()
+
+
+def _people(
+    project: Mapping[str, Any], user: Mapping[str, Any] | None, staff: list[tuple[str, dict[str, Any]]] | None
+) -> Any:
+    """Who has access, for the card; never to a client account (they see the client portal) or without a user."""
+    if user is None or access.is_client(user):
+        return None
+    return listing.people_of(project, staff)
 
 
 def _capacity() -> dict[str, Any] | None:
@@ -306,7 +385,18 @@ def list_projects() -> Response:
     shown = access.visible(g.user, projects.all_projects())
     standalone = [name for name in sorted(set(store.names()) | set(jobs.being_created())) if not _project_id_of(name)]
     index = projects.index()  # once for the whole list, not once per project
-    return ok([project_resource(p, g.user, index) for p in shown], meta={"standalone": standalone, "total": len(shown)})
+    latest = builds.latest_builds()  # the same for the last deploys
+    pins = _pins(g.user)
+    staff = listing.staff_accounts() if settings.project_card_people > 0 else []
+    return ok(
+        [project_resource(p, g.user, index, latest, pins, staff) for p in shown],
+        meta={"standalone": standalone, "total": len(shown), "sandbox_offer": _sandbox_offer()},
+    )
+
+
+def _sandbox_offer() -> list[str]:
+    """The loose instances the one-time Sandbox choice would gather, for someone who may manage projects (else [])."""
+    return adopt.sandbox_offer() if access.refusal(g.user, "projects.manage", None) is None else []
 
 
 def _project_id_of(name: str) -> str | None:
@@ -337,10 +427,151 @@ def _version_and_edition(data: Mapping[str, Any], current: Mapping[str, Any] | N
 
 
 def _name(data: Mapping[str, Any], required: bool = False) -> str:
-    name = check.text(data, "name", max_length=NAME_MAX)
+    name = projects.clean_name(check.text(data, "name", max_length=NAME_MAX))
     if required and not name:
         abort(400, "Give the project a name.")
     return name
+
+
+NAME_TAKEN = {
+    "en": "Another project is already called “{name}”. Choose another name.",
+    "ar": "يوجد مشروع آخر باسم «{name}». اختر اسمًا آخر.",
+}
+"""What a name another project has is answered with, in the language of the person asking (lib/naming.ts says the
+same while they type)."""
+
+
+def _name_taken(name: str) -> str:
+    language = accounts.language(accounts.get(g.user["name"]) or {}) if g.get("user") else settings.default_language
+    return NAME_TAKEN.get(language, NAME_TAKEN["en"]).format(name=name)
+
+
+@blueprint.get("/projects/<project_id>/images/<kind>")
+def project_image(project_id: str, kind: str) -> Response:
+    _project(project_id)
+    found = images.get(project_id, kind)
+    if found is None:
+        abort(404, "The project has no such picture.")
+    data, media_type, _ = found
+    response = Response(data, mimetype=media_type)
+    response.headers["Cache-Control"] = "private, max-age=86400"
+    return response  # security.py adds nosniff, and for SVG a policy that runs and loads nothing
+
+
+def _branding(project_id: str, action: str) -> dict[str, Any]:
+    """The project, when the caller may change its pictures (projects/branding.py); a refusal is audit-logged."""
+    found = _project(project_id)
+    if access.is_client(g.user):  # a client account, or a token owned by one: the portal routes (web/v1/clients.py)
+        log(f"refused: {branding.PERMISSION} in project {project_id}", ok=False, detail=f"{action} (client account)")
+        abort(403, "Client accounts change a project's pictures in the client portal.")
+    if not branding.allowed(g.user, found):
+        log(f"refused: {branding.PERMISSION} in project {project_id}", ok=False, detail=action)
+        abort(403, branding.refusal(g.user, found))
+    return found
+
+
+@blueprint.put("/projects/<project_id>/images/<kind>")
+def upload_project_image(project_id: str, kind: str) -> Response:
+    found = _branding(project_id, f"change the {kind}")
+    if kind not in images.KINDS:
+        abort(404, "Choose the icon or the banner.")
+    if request.mimetype != "application/octet-stream":
+        abort(415, "Send the picture itself, as application/octet-stream.")
+    try:
+        saved = images.save(project_id, kind, request.get_data(cache=False), g.user["name"])
+    except ValueError as error:
+        abort(400, str(error))
+    log(
+        f"project {kind} changed",
+        detail=f"{project_id}: {saved['media_type']}, {saved['digest']}, by {branding.via(g.user, found)}",
+    )
+    events.publish("project", project_id)
+    return ok(images.addresses(project_id))
+
+
+@blueprint.delete("/projects/<project_id>/images/<kind>")
+def remove_project_image(project_id: str, kind: str) -> Response:
+    found = _branding(project_id, f"remove the {kind}")
+    if kind not in images.KINDS:
+        abort(404, "Choose the icon or the banner.")
+    images.remove(project_id, kind)
+    log(f"project {kind} removed", detail=f"{project_id}, by {branding.via(g.user, found)}")
+    events.publish("project", project_id)
+    return no_content()
+
+
+def _pin(project_id: str, on: bool) -> list[str]:
+    _project(project_id)
+    who = access.person(g.user)
+    if who is None or access.is_client(g.user):
+        abort(403, "Only panel accounts pin projects.")
+    try:
+        return listing.set_pin(who, project_id, on, (p["id"] for p in projects.all_projects()))
+    except listing.ListingError as error:
+        abort(error.status, str(error))
+
+
+@blueprint.put("/projects/<project_id>/pin")
+def pin_project(project_id: str) -> Response:
+    return ok({"pinned": _pin(project_id, True)})
+
+
+@blueprint.delete("/projects/<project_id>/pin")
+def unpin_project(project_id: str) -> Response:
+    _pin(project_id, False)
+    return no_content()
+
+
+@blueprint.put("/projects/<project_id>/tags")
+def change_tags(project_id: str) -> Response:
+    found = _project(project_id)
+    if not listing.may_tag(g.user):
+        log(f"refused: tags of project {project_id}", ok=False, detail="administrators only")
+        abort(403, "Only administrators tag projects.")
+    data = check.body()
+    try:
+        tags = listing.clean_tags(data.get("tags"))
+    except listing.ListingError as error:
+        abort(error.status, str(error))
+    projects.change(project_id, lambda project: {**project, listing.TAGS_FIELD: tags})
+    log("project tags changed", detail=f"{project_id}: {', '.join(tags) or '(none)'}"[:300])
+    events.publish("project", project_id)
+    return ok(project_resource(projects.get(project_id) or found, g.user))
+
+
+@blueprint.post("/projects/sandbox")
+def gather_in_sandbox() -> Response:
+    """The one-time choice after the upgrade: gather the loose instances the upgrade gave a project each into one
+    "Sandbox" project (projects/adopt.py). Only PROJECT in each .env changes: nothing restarts or is deleted."""
+    _refuse_unless("projects.manage", None, "gather loose instances in the Sandbox project")
+    adopt.adopt_once()
+    if check.body().get("keep") is True:  # keep each in its own project: the offer is not made again
+        adopt.keep_apart(g.user["name"])
+        log("loose instances kept in their own projects")
+        return ok({"project": None, "moved": [], "removed": []})
+    result = adopt.gather_in_sandbox(g.user["name"])
+    log("loose instances gathered in the Sandbox project", detail=f"{len(result['moved'])} moved")
+    for project_id in (*result["removed"], result["project"]):
+        if project_id:
+            events.publish("project", project_id)
+    return ok(result)
+
+
+@blueprint.get("/projects/name-check")
+def name_check() -> Response:
+    """Whether a project could be called `name` now (the form asks while someone types; creating or renaming checks
+    again, under the projects' lock). Only whether it is free: never which project has it."""
+    _refuse_unless("projects.manage", None, request.path)
+    name = projects.clean_name(request.args.get("name", "")[:NAME_MAX])
+    if not name:
+        abort(400, "Give the name to check.")
+    except_id = request.args.get("project") or None
+    current = projects.get(except_id) if except_id else None
+    unchanged = current is not None and projects.normal_name(str(current.get("name") or "")) == projects.normal_name(
+        name
+    )
+    available = unchanged or projects.name_owner(name, except_id) is None
+    return ok({"name": name, "available": available, "message": None if available else _name_taken(name)})
 
 
 @blueprint.get("/projects/repository-owners")
@@ -387,6 +618,18 @@ def create_project() -> Response:
     data = check.body()
     version, edition = _version_and_edition(data)
     adopt.adopt_once()
+    if data.get("kind") == projects.PLAIN:  # a project with a name and an Odoo version, no repository
+        try:
+            project = projects.create_plain(
+                name=_name(data, required=True), odoo_version=version, edition=edition, user=g.user["name"]
+            )
+        except projects.NameTaken as refusal:
+            abort(409, _name_taken(refusal.name))
+        except projects.ProjectError as refusal:
+            abort(refusal.status, str(refusal))
+        log("project created", detail=f"{project['id']}: plain")
+        events.publish("project", project["id"])
+        return created(project_resource(project) | {"default_branch": None}, f"{PREFIX}/projects/{project['id']}")
     if isinstance(data.get("create"), dict):
         made, seen = _create_repository(data["create"])
         return _new_project(data, made, version, edition, "created", seen, None)
@@ -420,6 +663,8 @@ def _new_project(
             user=g.user["name"],
             name=_name(data),
         )
+    except projects.NameTaken as refusal:
+        abort(409, _name_taken(refusal.name))
     except projects.ProjectError as refusal:
         abort(refusal.status, str(refusal))
     projects.change(project["id"], lambda p: {**p, "seen": seen})  # its branches today are not "new"
@@ -466,6 +711,11 @@ def change_project(project_id: str) -> Response:
         values["name"] = _name(data, required=True)
     if "odoo_version" in data or "edition" in data:
         values["odoo_version"], values["edition"] = _version_and_edition(data, found)
+        if projects.is_workspace(found) and (values["odoo_version"], values["edition"]) != (
+            found["odoo_version"],
+            found["edition"],
+        ):  # the order recorded this version and edition: a later edit would no longer match it
+            abort(409, "A Workspace's Odoo version and edition are fixed by its order and cannot be edited.")
     options = _options(data["options"]) if "options" in data else {}
     if "default_server" in data:  # where its new instances go when nobody chooses (402 without several servers)
         from sudoo.premium import servers
@@ -485,11 +735,76 @@ def change_project(project_id: str) -> Response:
         refused = build_options.problem({key: projects.option(merged, key) for key in keys})
         if refused:
             abort(400, refused)
-    projects.change(project_id, update)
+    try:
+        if "name" in values:  # checked and stored under the projects' lock: two renames cannot take one name
+            projects.rename(project_id, values["name"], update)
+        else:
+            projects.change(project_id, update)
+    except projects.NameTaken as refusal:
+        abort(409, _name_taken(refusal.name))
     changed = sorted(values) + [f"options.{k}={v}" for k, v in sorted(options.items())]
     log("project changed", detail=f"{project_id}: {', '.join(changed)}"[:300])
     events.publish("project", project_id)
     return ok(project_resource(projects.get(project_id) or found, g.user))
+
+
+@blueprint.post("/projects/<project_id>/workspace-token")
+def move_workspace_token(project_id: str) -> Response:
+    """Move this Workspace, or all the Workspaces of the same connection, to another API token (typed confirmation)."""
+    from sudoo import api_tokens, roles
+
+    found = _project(project_id, "projects.manage")
+    if g.user["role"] not in roles.ADMINISTRATORS:
+        log(f"refused: workspace token change in {project_id}", ok=False, detail="administrators only")
+        abort(403, "Only administrators can move a Workspace to another token.")
+    if not projects.is_workspace(found):
+        abort(409, "This project is not a Workspace.")
+    data = check.body()
+    new_id = check.text(data, "token_id", max_length=40)
+    scope = check.one_of(check.text(data, "scope", max_length=10) or "one", ("one", "all"), "scope: one or all.")
+    wanted = project_id if scope == "one" else "all"
+    if check.text(data, "confirm", max_length=60) != wanted:
+        abort(400, f"Type {wanted} exactly to confirm.")
+    new = next((t for t in api_tokens.all_tokens() if t["id"] == new_id), None)
+    if new is None or new.get("scope") != "orders.write":
+        abort(400, "token_id: an existing token with the orders.write scope.")
+    try:
+        moved = projects.rebind_workspaces(
+            str(found.get("bound_token") or ""), new_id, f"api:{new['name']}", None if scope == "all" else project_id
+        )
+    except projects.ProjectError as error:
+        abort(error.status, str(error))
+    log(
+        "workspace token changed",
+        detail=f"{', '.join(moved)}: from {found.get('bound_to')} to {new['name']} ({new_id})"[:300],
+    )
+    for moved_id in moved:
+        events.publish("project", moved_id)
+    return ok({"moved": moved, "token": new_id})
+
+
+def _workspace_references(project: dict[str, Any]) -> str:
+    """What still refers to a Workspace's project: orders (by project or workspace_id) and subscriptions (by project,
+    or by one of those orders; a staff renewal carries the project but no workspace_id). "" when nothing does."""
+    from sudoo.sales import orders as sales_orders
+    from sudoo.sales import subscriptions as sales_subscriptions
+
+    pid, workspace_id = str(project["id"]), str(project.get("workspace_id") or "")
+    found = [
+        o for o in sales_orders.all_orders()
+        if str(o.get("project") or "") == pid or (workspace_id and str(o.get("workspace_id") or "") == workspace_id)
+    ]  # fmt: skip
+    order_ids = {str(o["id"]) for o in found}
+    subs = [
+        s for s in sales_subscriptions.all_subscriptions()
+        if str(s.get("project") or "") == pid or str(s.get("order") or "") in order_ids
+    ]  # fmt: skip
+    parts = []
+    if found:
+        parts.append(f"has {len(found)} {'order' if len(found) == 1 else 'orders'}")
+    if subs:
+        parts.append(f"has {len(subs)} {'subscription' if len(subs) == 1 else 'subscriptions'}")
+    return " and ".join(parts)
 
 
 @blueprint.delete("/projects/<project_id>")
@@ -500,6 +815,13 @@ def delete_project(project_id: str) -> Response:
     # the locks of a creation (create_instance, automation.branch_created), in their order: an instance of the project
     # is either registered before the check (refused here) or refused after the removal (the project is gone)
     with quotas.LOCK, projects.LOCK:
+        if projects.is_workspace(found):
+            used = _workspace_references(found)
+            if used:  # deleting it would free its workspace_id for the next first order of any token
+                abort(
+                    409,
+                    f"{found['name']} is a Workspace that {used}. It cannot be deleted while any order or subscription refers to it.",
+                )
         members = projects.instances(project_id)
         if members:
             abort(
@@ -627,20 +949,40 @@ def create_instance(project_id: str, branch: str) -> Response:
     branch = _branch(branch)
     _refuse_unless("instances.create", found, f"create an instance of {project_id} {branch}", branch)
     data = check.body()
-    heads, _, error = branches.heads(found, refresh=True)
-    if error:
-        abort(502, error)
-    if branch not in heads:
-        abort(404, f"{found['repository']} has no branch {branch} on GitHub.")
+    workspace = projects.is_workspace(found)
+    if workspace:  # its repository is the Product's, not its own: nothing is asked of GitHub; only recorded branches
+        if branch not in (found.get("branches") or {}):
+            abort(404, f"{found['name']} has no branch {branch}.")
+    else:
+        heads, _, error = branches.heads(found, refresh=True)
+        if error:
+            abort(502, error)
+        if branch not in heads:
+            abort(404, f"{found['repository']} has no branch {branch} on GitHub.")
     stage = projects.branch_stage(found, branch)
     if instances_api.developer_token() and stage != stages.DEVELOPMENT:
         instances_api.refuse_developer_token(
             f"create a {stage} instance of {project_id} {branch}", "only instances of development branches."
         )
     chosen = check.text(data, "odoo_version", max_length=10)
+    if chosen and workspace and chosen != found["odoo_version"]:
+        abort(409, "A Workspace's instance runs the Odoo version of its order.")
     if chosen:
         chosen = check.one_of(chosen, odoo.versions(), "Choose an Odoo version from the list.")
     version, edition = chosen or projects.branch_version(found, branch), found["edition"]
+    if workspace:
+        version = found["odoo_version"]
+        from sudoo import products as product_catalog
+
+        product = product_catalog.get(str((found.get("code_source") or {}).get("product") or ""))
+        if product is None:
+            abort(409, "This Workspace's Product no longer exists, so there is no code to create its instance from.")
+        if (product.get("way") or "linked") != "linked":
+            abort(409, "This Workspace's Product is added as a submodule: only a linked Product can be used here.")
+        # the branch lists its Product, as for any instance: "Apply products" then finds nothing to remove
+        product_catalog.set_branch_products(
+            project_id, branch, lambda now: now if product["id"] in now else [*now, product["id"]], g.user["name"]
+        )
     if edition == "enterprise" and not addons.available(version):
         abort(409, f"Odoo {version} Enterprise is not available on this server.")
     from_production = None
@@ -690,8 +1032,12 @@ def create_instance(project_id: str, branch: str) -> Response:
                 "install_modules": check.flag(data, "install_modules", True),
                 # Odoo apps and other modules installed with the repository's (the branch's build options decide those)
                 "modules": data.get("modules"),
+                # the starter data template picked (starter_data/); left out: the rule of the branch decides
+                **({"starter_data": data["starter_data"]} if "starter_data" in data else {}),
             },
-            f"https://github.com/{found['repository']}",
+            (
+                "" if workspace else f"https://github.com/{found['repository']}"
+            ),  # a Workspace's is plain Odoo + the Product
             branch,
             version,
             edition,
@@ -1068,6 +1414,10 @@ def change_access(project_id: str) -> Response:
         if own or restricted:
             rules[str(branch)] = {"restricted": restricted, "grants": own}
     _refuse_branch_rules(found, rules)
+    # a change the dry run shows does not widen anyone's access needs no proof; any other needs it (before any write)
+    before_open = grant_gate.snapshot([project_id])  # first: it may refresh stale GitHub records
+    asked = {**found, "access": {**access.access_of(found), "mode": mode, "grants": grants, "branches": rules}}
+    expect = grant_gate.guard_unless_narrowing("change of project access", project_id, asked)
     if not _only_removes(access.access_of(found), mode, grants, rules):  # removing restrictions is always possible
         refuse_without_premium("teams", f"change the access of {project_id}")
         refuse_without_feature("per_project_access", f"change the access of {project_id}")
@@ -1080,9 +1430,11 @@ def change_access(project_id: str) -> Response:
                        "your teams) the admin level first.")  # fmt: skip
         _read_new_github_teams(grants, rules)
         with notices.watch([project_id], by=accounts.display_name(g.user["name"], accounts.get(g.user["name"]) or {})):
-            projects.change(project_id, lambda p: {**p, "access": after["access"]})
+            with grant_gate.committing(projects.COLLECTION, project_id, project_id, "project access", expect):
+                projects.change(project_id, lambda p: {**p, "access": after["access"]})
             access.forget_restrictions()
     access.forget_restrictions()
+    grant_gate.record("project access", before_open, [project_id])
     restricted_branches = sorted(b for b, v in rules.items() if v["restricted"])
     log("project access changed", detail=f"{project_id}: mode {mode}, {len(grants)} grants, branch rules "
         f"{', '.join(sorted(rules)) or 'none'}" + (f", restricted {', '.join(restricted_branches)}" if restricted_branches
@@ -1210,6 +1562,8 @@ def check_github(project_id: str) -> Response:
     from sudoo.repos import github_check
 
     project = _project(project_id, "projects.manage")
+    if projects.no_repository(project):  # no repository of its own: nothing of it is checked from here
+        abort(409, "This project has no GitHub repository of its own: there is no GitHub link to check.")
     results = github_check.check(project)
     status = github_check.overall(results)
     problems = [f"{r['id']}: {r['status']}" for r in results if r["status"] in ("error", "warning")]
@@ -1236,9 +1590,14 @@ def change_matrix(project_id: str) -> Response:
         kept = {} if raw is None else project_roles.checked(raw)
     except ValueError as error:
         abort(400, str(error))
+    before_open = grant_gate.snapshot([project_id])  # first: it may refresh stale GitHub records
+    asked = {**found, "access": {**access.access_of(found), "matrix": kept}}
+    expect = grant_gate.guard_unless_narrowing("change of project roles", project_id, asked)
     with notices.watch([project_id], by=accounts.display_name(g.user["name"], accounts.get(g.user["name"]) or {})):
-        projects.change(project_id, lambda p: {**p, "access": {**access.access_of(p), "matrix": kept}})
+        with grant_gate.committing(projects.COLLECTION, project_id, project_id, "project roles", expect):
+            projects.change(project_id, lambda p: {**p, "access": {**access.access_of(p), "matrix": kept}})
         access.forget_restrictions()
+    grant_gate.record("project roles", before_open, [project_id])
     changed = ", ".join(f"{lv}.{sc}" for lv, scopes in kept.items() for sc in scopes) or "defaults"
     log("project roles changed", detail=f"{project_id}: {changed}"[:300])
     events.publish("project", project_id)
@@ -1252,10 +1611,17 @@ def change_github_read_role(project_id: str) -> Response:
     found = _project(project_id, "projects.access")
     role = check.one_of(check.text(check.body(), "role", max_length=20), github_access.READ_ROLES,
                         'role: "viewer" or "tester".')  # fmt: skip
+    before_open = grant_gate.snapshot([project_id])  # first: it may refresh stale GitHub records
+    asked = {**found, "access": {**access.access_of(found), "github_read_role": role}}
+    expect = grant_gate.guard_unless_narrowing("change of the GitHub read role", project_id, asked)
     if github_access.read_role(found) != role:
         with notices.watch([project_id], by=accounts.display_name(g.user["name"], accounts.get(g.user["name"]) or {})):
-            projects.change(project_id, lambda p: {**p, "access": {**access.access_of(p), "github_read_role": role}})
+            with grant_gate.committing(projects.COLLECTION, project_id, project_id, "GitHub read role", expect):
+                projects.change(
+                    project_id, lambda p: {**p, "access": {**access.access_of(p), "github_read_role": role}}
+                )
             access.forget_restrictions()
+        grant_gate.record("GitHub read role", before_open, [project_id])
         log("project access from GitHub changed", detail=f"{project_id}: GitHub read gives {role}")
         events.publish("project", project_id)
     return ok(access_resource(projects.get(project_id) or found))
@@ -1282,8 +1648,16 @@ def switch_model(project_id: str) -> Response:
     check.one_of(check.text(check.body(), "model", max_length=20), ("project_roles",), 'model: "project_roles".')
     if access.model(found) == "project_roles":
         abort(409, "This project already uses project roles.")
-    with notices.watch([project_id], by=accounts.display_name(g.user["name"], accounts.get(g.user["name"]) or {})):
+    before_open = grant_gate.snapshot([project_id])  # first: it may refresh stale GitHub records
+    asked = {**found, "access": {**access.access_of(found), "model": "project_roles"}}  # never provably narrowing
+    expect = grant_gate.guard_unless_narrowing("switch of the access model", project_id, asked)
+    by = accounts.display_name(g.user["name"], accounts.get(g.user["name"]) or {})
+    with (
+        notices.watch([project_id], by=by),
+        grant_gate.committing(projects.COLLECTION, project_id, project_id, "access model", expect),
+    ):
         changes = people.convert(project_id, g.user["name"])
+    grant_gate.record("access model", before_open, [project_id])
     kept = [c["user"] for c in changes if c["grant"]]
     log("project switched to project roles", detail=f"{project_id}: {len(changes)} people, grants kept for "
         f"{', '.join(kept) or 'nobody'}"[:300])  # fmt: skip
@@ -1352,12 +1726,22 @@ def _decide(project_id: str, request_id: str, approve: bool) -> Response:
     current = _request(project_id, request_id)
     if current["user"] == g.user["name"]:
         abort(403, "Someone else must decide on your own request.")
+    if approve:  # refusing is narrowing and stays open; an approval widens (a person gets a role for a while)
+        grant_gate.guard("approval of temporary access", project_id)
+    before_open = grant_gate.snapshot([project_id]) if approve else None
     try:
-        decided = elevation.decide(
-            request_id, g.user["name"], approve, check.text(check.body(), "note", max_length=300)
-        )
+        with (
+            grant_gate.committing(elevation.COLLECTION, request_id, project_id, "temporary access approval")
+            if approve
+            else contextlib.nullcontext()
+        ):
+            decided = elevation.decide(
+                request_id, g.user["name"], approve, check.text(check.body(), "note", max_length=300)
+            )
     except ValueError as error:
         abort(409, str(error))
+    if before_open is not None:
+        grant_gate.record("temporary access", before_open, [project_id])
     log(
         f"temporary access {'approved' if approve else 'refused'}",
         detail=f"{project_id}: {decided['user']}, {decided['level']} in {decided['stage']} for {decided['hours']} h",

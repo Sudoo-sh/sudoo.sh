@@ -20,6 +20,7 @@ from flask import Blueprint, Response, abort, g
 from sudoo import exposure
 from sudoo.instances import access_rules, connect_as, stages, store
 
+from .. import grant_gate
 from .. import validation as check
 from ..security import log, require
 from .instances import existing
@@ -45,6 +46,7 @@ def odoo_users(name: str) -> Response:
 @require("instances.connect")
 def connect(name: str) -> Response:
     existing(name)
+    grant_gate.guard("connect as", name)  # protection on: the caller's password and a fresh second factor first
     data = check.body()
     uid = data.get("uid")
     if not isinstance(uid, int) or isinstance(uid, bool) or uid < 1:

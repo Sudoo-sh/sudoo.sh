@@ -19,6 +19,7 @@ from flask import Blueprint, Response, abort, g
 from sudoo import api_tokens
 from sudoo.projects import access
 
+from .. import grant_gate
 from .. import validation as check
 from ..security import log, require
 from .responses import PREFIX, created, no_content, ok
@@ -38,13 +39,21 @@ def create_token() -> Response:
     data = check.body()
     name = check.text(data, "name", max_length=40)
     scope = check.one_of(
-        check.text(data, "scope"), api_tokens.SCOPES, "Choose the scope read, instances, developer or write."
+        check.text(data, "scope"),
+        api_tokens.SCOPES,
+        "Choose the scope read, instances, developer, write or orders.write.",
     )
     owner = access.person(g.user) if g.user.get("token_id") else g.user["name"]
     if not owner:
         abort(403, "This API token has no account behind it any more: it cannot create tokens.")
+    credentials = grant_gate.token_has_credentials(scope, owner)
+    if credentials:  # a token that can read instance passwords needs the person's password and a fresh factor
+        grant_gate.guard("creation of a token that can read instance passwords")
     try:
-        token, signing_secret = api_tokens.create(name, scope, owner)
+        with grant_gate.committing(
+            api_tokens.TOKENS, None, "token", "token creation with credentials" if credentials else "token creation"
+        ):
+            token, signing_secret = api_tokens.create(name, scope, owner)
     except ValueError as error:
         abort(400, str(error))
     log("API token created", detail=f"{name} ({scope})")

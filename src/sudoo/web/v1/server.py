@@ -50,10 +50,17 @@ def server() -> Response:
                 "enterprise_source": settings.enterprise_source,
                 "update_triggers": [t.strip() for t in settings.update_triggers.split(",") if t.strip()],
             },
-            "metrics": metrics.snapshot()["server"],
+            "metrics": metrics.snapshot()["server"] if access.figures_allowed(g.user) else None,
+            "figures": access.figures_allowed(g.user),  # may this caller see resource figures (SHOW_RESOURCE_FIGURES)
             "live_clients": events.BUS.subscriber_count,
         }
     )
+
+
+def _figures() -> None:
+    """403 unless the caller may see resource figures: administrators only, and only while SHOW_RESOURCE_FIGURES is on."""
+    if not access.figures_allowed(g.user):
+        abort(403, "Resource figures are shown to administrators only, and only while the panel setting allows it.")
 
 
 def _minutes() -> int:
@@ -63,8 +70,13 @@ def _minutes() -> int:
 @blueprint.get("/metrics")
 @require("instances.view")
 def current() -> Response:
-    found = capacity.snapshot()
-    if not access.sees_everything(g.user):  # instances of hidden projects and branches are left out
+    """The latest figures, and the capacity estimate. Without the right to see figures (administrators, while
+    SHOW_RESOURCE_FIGURES is on) the server and instance figures are left out and `figures` is false; the capacity
+    estimate stays, because the panel's warnings use it."""
+    found = {**capacity.snapshot(), "figures": access.figures_allowed(g.user)}
+    if not found["figures"]:
+        found = {**found, "server": {}, "instances": {}}
+    elif not access.sees_everything(g.user):  # instances of hidden projects and branches are left out
         found = {**found, "instances": access.visible_map(g.user, found.get("instances") or {})}
     return ok(found)
 
@@ -84,6 +96,7 @@ def server_capacity() -> Response:
 def history() -> Response:
     """The dashboard's charts: every instance's last hour, the largest answer of the API. It changes only with each
     measurement, so it is built once per measurement for every caller."""
+    _figures()
     minutes = _minutes()
     interval = settings.metrics_interval_seconds
     if not access.sees_everything(g.user):  # built for this caller alone: hidden instances are left out
@@ -100,6 +113,7 @@ def history() -> Response:
 @blueprint.get("/instances/<name>/metrics")
 @require("instances.view")
 def instance(name: str) -> Response:
+    _figures()
     minutes = _minutes()
     existing(name)
     interval = settings.metrics_interval_seconds

@@ -1,13 +1,16 @@
 // Fuzzy matching for the command palette: the letters typed must appear in order in the text, not necessarily next to
 // each other ("acmprd" finds "acme-prod"). A match scores higher when the letters follow each other, start words, or
-// start the text; the best matches come first. Several words typed ("logs acme") must each match.
+// start the text; the best matches come first. Several words typed ("logs acme") must each match. Texts and query
+// are folded alike (lib/search.ts: any case, accents and Arabic diacritics ignored).
+
+import { fold, queryWords } from "./search";
 
 const WORD_START = /[\s\-_./:]/;
 
 /** How well `query` (one word, lower case) matches `text`; null when it does not. Higher is better. */
 export function scoreWord(query: string, text: string): number | null {
   if (!query) return 0;
-  const haystack = text.toLowerCase();
+  const haystack = fold(text);
   const direct = haystack.indexOf(query);
   if (direct >= 0) {
     // the whole word appears as written: best at the start, then at a word's start
@@ -32,7 +35,7 @@ export function scoreWord(query: string, text: string): number | null {
 
 /** The score of `query` (any number of words) against an item's texts, or null when a word matches none of them. */
 export function score(query: string, texts: string[]): number | null {
-  const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const words = queryWords(query);
   let total = 0;
   for (const word of words) {
     let best: number | null = null;

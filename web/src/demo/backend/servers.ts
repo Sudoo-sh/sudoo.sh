@@ -500,6 +500,13 @@ export function removeServer(id: string, body: Record<string, unknown>) {
   record(ME, "server removed", { detail: `${server.name} (${id})${left.length ? ", instances forgotten" : ""}` });
 }
 
+/** Put an instance on a server at once (a whole-project move finishing in the demo). */
+export function place(name: string, target: string) {
+  if (target === MAIN) placement.delete(name);
+  else placement.set(name, target);
+  applyPlacement();
+}
+
 /** POST /instances/<name>/move: a job; the instance runs on the other server when it ends. */
 export function moveInstance(instance: Instance, body: Record<string, unknown>) {
   const target = typeof body.server === "string" ? body.server : "";

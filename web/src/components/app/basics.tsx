@@ -132,17 +132,35 @@ export function Switch({
   checked,
   onChange,
   label,
+  hint,
   disabled,
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
   label?: ReactNode;
+  /** One plain sentence under the words: what the switch does, and what changes on or off. */
+  hint?: ReactNode;
   disabled?: boolean;
 }) {
+  const hintId = useId();
   return (
     <label className="switch-field" data-disabled={disabled || undefined}>
-      <UISwitch checked={checked} disabled={disabled} onCheckedChange={onChange} />
-      {label && <span>{label}</span>}
+      <UISwitch
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onChange}
+        aria-describedby={hint ? hintId : undefined}
+      />
+      {(label || hint) && (
+        <span className="switch-text">
+          {label && <span>{label}</span>}
+          {hint && (
+            <span id={hintId} className="switch-hint">
+              {hint}
+            </span>
+          )}
+        </span>
+      )}
     </label>
   );
 }

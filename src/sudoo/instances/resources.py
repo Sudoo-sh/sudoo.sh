@@ -241,15 +241,12 @@ def computed(limits: Mapping[str, Any], available: int | None = None) -> dict[st
     return found
 
 
-OWNER_LAYERS = ("project", "branch", "own")
-"""The layers project owners set: container limits are computed only from workers set there, so workers an
-administrator set before (a stage default, an instance's own) keep running without an implicit cap."""
-
-
 def computed_for(found: Mapping[str, Mapping[str, Any]], available: int | None = None) -> dict[str, Any]:
-    """`computed` for the layers `found`, when their workers come from a project or a branch."""
-    workers_from = next((layer for layer in reversed(list(found)) if "odoo_workers" in found[layer]), "stage")
-    return computed(merged(found), available) if workers_from in OWNER_LAYERS else {}
+    """`computed` for the layers `found`, whichever layer the workers come from (stage default, project, branch,
+    instance, or a project's own values). An earlier version tested the layer name "own", which the instance layers
+    never carry (they say "instance"), so workers set on an instance or as a stage default ran with no computed
+    container limit."""
+    return computed(merged(found), available)
 
 
 def resolve(found: Mapping[str, Mapping[str, Any]], available: int | None = None) -> dict[str, Any]:
@@ -451,7 +448,15 @@ def reserved_bytes(stage: str, limits: Mapping[str, Any]) -> int:
     total = 0
     for service, reservation in (("odoo", weights["memory_reservation"]), ("db", weights["db_memory_reservation"])):
         limit = memory_bytes(str(limits.get(f"{service}_memory_limit") or "0"))
-        total += limit or memory_bytes(reservation)
+        counted = limit or memory_bytes(reservation)
+        if service == "odoo" and not limit and workers(limits):
+            # no container limit: the workers and the cron workers can each grow to the hard limit, so count the base
+            # memory of the Odoo container plus (workers + cron workers) x hard limit if that is more than the
+            # reservation (the supervisor's answer of 2026-11-30: cron workers are in the accounting)
+            hard = int(limits.get("odoo_limit_memory_hard_mb") or ODOO_DEFAULTS["odoo_limit_memory_hard_mb"])
+            cron = int(limits.get("odoo_cron_threads") or ODOO_DEFAULTS["odoo_cron_threads"])
+            counted = max(counted, (settings.resources_base_memory_mb + (workers(limits) + cron) * hard) * 1024**2)
+        total += counted
     return total if stage == stages.PRODUCTION else int(total * settings.capacity_overcommit)
 
 
@@ -585,6 +590,40 @@ def pending(name: str) -> bool:
     return any(conf.get("options", option, fallback=None) != value for option, value in conf_options(limits).items())
 
 
+def suggestion(name: str, stage: str) -> dict[str, Any]:
+    """A suggestion for the instance's workers and limits (worker_suggestion.py); never applied by itself. Room is
+    the server's memory less the settled reserve and the panel's footprint, less the other instances' reservations at their current
+    weights and this instance's database container and base memory. `warnings`: the ones applying the suggestion
+    would show."""
+    from sudoo.instances import metrics, worker_suggestion
+
+    everything = int(reservations()["total_bytes"])
+    mine = name in store.names()
+    own = reserved_bytes(stage, effective(name, stage)) if mine else 0
+    from sudoo.instances import capacity
+
+    total, _ = _server_memory()
+    measured = capacity.current()
+    panel = int(measured["memory"].get("panel_bytes") or 0) if measured else 0
+    weights = priority(stage)
+    db = memory_bytes(str(effective(name, stage).get("db_memory_limit") or "0")) or memory_bytes(
+        weights["db_memory_reservation"]
+    )
+    base = settings.resources_base_memory_mb * 1024**2 if settings.resources_computed_limits else 0
+    found = worker_suggestion.suggest(
+        cores=cores(),
+        total_bytes=total,
+        panel_bytes=panel,
+        others_reserved_bytes=max(0, everything - own),
+        fixed_bytes=db + base,
+        measured_at=metrics.snapshot().get("at"),
+    )
+    if found["suggestion"] is not None:
+        applied = {**effective(name, stage), **found["suggestion"]}
+        found["warnings"] = warnings(name, applied, stage)
+    return found
+
+
 def resource(name: str) -> dict[str, Any]:
     """GET /api/v1/instances/<name>/resources."""
     from sudoo.instances import disk_use
@@ -612,6 +651,7 @@ def resource(name: str) -> dict[str, Any]:
         "unlimited": not any(memory_bytes(str(limits[k])) for k in _MEMORY) and not any(limits[k] for k in _CORES),
         "pending": pending(name),
         "warnings": warnings(name, limits, stage),
+        "suggestion": suggestion(name, stage),
         "server": {
             "cores": cores(),
             "memory_bytes": total or None,

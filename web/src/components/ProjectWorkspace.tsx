@@ -46,12 +46,14 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { useBranchHistory, useInstance, useInstances } from "@/api/queries";
+import { useBranchHistory, useInstance, useLiveInstances } from "@/api/queries";
 import type { Instance, Permission, ProjectBranch, ProjectDetail, ProjectMeta, Stage } from "@/api/types";
 import { BranchCommands } from "@/components/BranchCommands";
 import { BranchHistory } from "@/components/BuildHistory";
 import { BranchSettings } from "@/components/BuildOptions";
 import { BranchResources } from "@/components/ProjectResources";
+import { BranchProducts } from "@/components/BranchProducts";
+import { BranchStarterData } from "@/components/StarterDataRules";
 import {
   BranchCommit,
   CreateDialog,
@@ -676,6 +678,8 @@ function BranchPane({
       )}
       <BranchSettings project={project} branch={branch} editable={can(branch, "projects.manage")} />
       <BranchResources project={project} branch={branch} />
+      <BranchProducts project={project} branch={branch} editable={can(branch, "projects.manage")} />
+      <BranchStarterData project={project} branch={branch} editable={can(branch, "projects.manage")} />
     </div>
   );
   // without an instance the branch's History shows only when it has entries (a branch that ran before)
@@ -830,7 +834,7 @@ export function ProjectWorkspace({
   const t = useT(words).page;
   const w = useT(words).workspace;
   const branchCan = useBranchCan();
-  const { data: list } = useInstances();
+  const { data: list } = useLiveInstances();
   const instances = useMemo(() => new Map((list ?? []).map((i) => [i.name, i])), [list]);
   // how many backups each instance has, for the branch menu's backups link
   const { data: backupList } = useProjectBackups(project.id, mayManageBackups);
@@ -929,7 +933,7 @@ export function ProjectWorkspace({
               <pre
                 className="terminal"
                 dir="ltr"
-              >{`git init -b main\ngit add .\ngit commit -m "First modules"\ngit remote add origin ${project.repository.url}.git\ngit push -u origin main`}</pre>
+              >{`git init -b main\ngit add .\ngit commit -m "First modules"\ngit remote add origin ${project.repository?.url ?? ""}.git\ngit push -u origin main`}</pre>
             </div>
           </div>
         </div>

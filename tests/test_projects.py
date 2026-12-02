@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import ADMIN_PASSWORD, authorized
 
 from conftest import sign_in
 from sudoo import accounts, projects, triggers
@@ -134,9 +135,9 @@ def test_existing_instances_join_one_project_per_repository(started: list[Any]) 
     _existing_instances()
     envs = {name: store.read_env(name) for name in NAMES if store.exists(name)}
     report = adopt.adopt()
-    assert sorted(report["joined"]) == ["erp-dev", "erp-main", "erp-old", "shop-main"]
-    assert report["standalone"] == ["plain-one"]
-    assert len(report["created"]) == 2
+    assert sorted(report["joined"]) == ["erp-dev", "erp-main", "erp-old", "plain-one", "shop-main"]
+    assert report["standalone"] == []  # no instance stays outside a project
+    assert len(report["created"]) == 3  # two repositories and the plain instance's own plain project
     erp = projects.by_repository("ACME/erp")
     shop = projects.by_repository("acme/shop")
     assert erp and shop and erp["origin"] == "adopted" and erp["repository"] == "Acme/ERP"
@@ -145,7 +146,8 @@ def test_existing_instances_join_one_project_per_repository(started: list[Any]) 
     for name, before in envs.items():
         after = store.read_env(name)
         assert {k: v for k, v in after.items() if k != "PROJECT"} == before
-    assert "PROJECT" not in store.read_env("plain-one")
+    plain = projects.get(store.read_env("plain-one")["PROJECT"])
+    assert plain and projects.is_plain(plain) and plain["name"] == "plain-one" and plain["repository_id"] == ""
     assert started == []
     # the branches got the stage their instances have (the highest when several share a branch)
     assert projects.branch_stage(erp, "main") == "production"
@@ -155,7 +157,7 @@ def test_existing_instances_join_one_project_per_repository(started: list[Any]) 
 
     # again: nothing changes
     snapshot = storage().all(projects.COLLECTION)
-    assert adopt.adopt() == {"joined": [], "created": [], "standalone": ["plain-one"]}
+    assert adopt.adopt() == {"joined": [], "created": [], "standalone": []}
     assert storage().all(projects.COLLECTION) == snapshot
 
 
@@ -180,8 +182,9 @@ def test_list_and_read_projects(admin: Client, viewer: Client, started: list[Any
     HEADS["https://github.com/Acme/ERP"] = {"main": "a" * 40, "feature-x": "b" * 40, "fresh": "c" * 40}
     client, _ = viewer
     answer = client.get("/api/v1/projects").get_json()
-    listed = {p["repository"]["full_name"]: p for p in answer["data"]}
-    assert set(listed) == {"Acme/ERP", "Acme/Shop"} and answer["meta"]["standalone"] == ["plain-one"]
+    listed = {(p["repository"] or {}).get("full_name") or p["name"]: p for p in answer["data"]}
+    assert set(listed) == {"Acme/ERP", "Acme/Shop", "plain-one"} and answer["meta"]["standalone"] == []
+    assert listed["plain-one"]["kind"] == "plain" and listed["plain-one"]["repository"] is None
     assert listed["Acme/ERP"]["branches"]["production"] == 1 and listed["Acme/ERP"]["instances"]["total"] == 3
 
     found = client.get(f"/api/v1/projects/{erp['id']}").get_json()
@@ -195,7 +198,7 @@ def test_list_and_read_projects(admin: Client, viewer: Client, started: list[Any
     assert client.get("/api/v1/projects/..%2F").status_code == 404
     instance = client.get("/api/v1/instances/erp-main").get_json()["data"]
     assert instance["project"]["id"] == erp["id"]
-    assert client.get("/api/v1/instances/plain-one").get_json()["data"]["project"] is None
+    assert client.get("/api/v1/instances/plain-one").get_json()["data"]["project"]["id"] == "plain-one"
 
 
 def _count_scans(monkeypatch: pytest.MonkeyPatch) -> list[int]:
@@ -509,7 +512,8 @@ def test_creating_an_instance_of_a_repository_puts_it_in_its_project(admin: Clie
     assert projects.branch_stage(projects.get(shop["id"]) or {}, "main") == "development"
     plain = {"version": "18.0", "edition": "community"}
     assert client.post("/api/v1/instances", json=plain, headers=headers).status_code == 202
-    assert _plan(started)["project"] == ""
+    made = projects.get(_plan(started)["project"])  # plain Odoo gets a plain project of its own, never none
+    assert made and projects.is_plain(made) and made["name"] == "New project"
 
     # the project allows one production branch: a production instance of another branch is refused
     live.change({"max_production_instances": 0})
@@ -1002,15 +1006,23 @@ def test_an_admin_hidden_from_a_restricted_branch_cannot_change_its_rule(app: Fl
     access.forget_restrictions()
     for branches_wanted in ({"qa": qa_rule}, {"main": {"restricted": True, "grants": [*rule["grants"],
                             {"type": "user", "id": "projadmin", "level": "admin"}]}, "qa": qa_rule}):  # fmt: skip
-        answer = client.put(f"/api/v1/projects/{pid}/access", json={"branches": branches_wanted}, headers=headers)
+        proof = authorized(
+            client, "projadmin", "amber-willow-sonnet-63", branches=branches_wanted
+        )  # so the refusal is the rule
+        answer = client.put(f"/api/v1/projects/{pid}/access", json=proof, headers=headers)
         assert answer.status_code == 403, answer.get_json()
         assert (projects.get(pid) or {})["access"]["branches"] == {"main": rule, "qa": qa_rule}
         assert access.level({"name": "projadmin", "role": "admin"}, projects.get(pid), "main") == "none"
     # a branch they do see stays theirs to change, and a super admin may change any
-    answer = client.put(f"/api/v1/projects/{pid}/access", json={"branches": {"main": rule}}, headers=headers)
+    proof = authorized(client, "projadmin", "amber-willow-sonnet-63", branches={"main": rule})
+    answer = client.put(f"/api/v1/projects/{pid}/access", json=proof, headers=headers)
     assert answer.status_code == 200, answer.get_json()
     a_client, a_headers = admin
-    answer = a_client.put(f"/api/v1/projects/{pid}/access", json={"branches": {}}, headers=a_headers)
+    answer = a_client.put(
+        f"/api/v1/projects/{pid}/access",
+        json=authorized(a_client, "admin1", ADMIN_PASSWORD, branches={}),
+        headers=a_headers,
+    )
     assert answer.status_code == 200, answer.get_json()
     access.forget_restrictions()
 
@@ -1072,3 +1084,218 @@ def test_jobs_of_an_instance_this_server_does_not_know_go_only_to_who_sees_every
     assert published == []
     projects.change(pid, lambda p: {**p, "access": {}})
     access.forget_restrictions()
+
+
+# ---------------------------------------------------------------- plain projects: no instance outside a project
+
+
+def test_a_plain_project_has_no_repository_and_no_github_operation_reaches_it(admin: Client) -> None:
+    client, headers = admin
+    made = client.post(
+        "/api/v1/projects",
+        json={"kind": "plain", "name": "Lab", "odoo_version": "18.0", "edition": "community"},
+        headers=headers,
+    )
+    assert made.status_code == 201
+    data = made.get_json()["data"]
+    assert data["kind"] == "plain" and data["repository"] is None and data["name"] == "Lab"
+    project = projects.get(data["id"])
+    assert project and projects.is_plain(project) and projects.no_repository(project) and project["repository_id"] == ""
+    assert projects.by_repository("acme/erp") is None  # an empty repository id never matches a real one
+    assert (
+        client.post(
+            "/api/v1/projects", json={"kind": "plain", "name": " lab ", "odoo_version": "18.0"}, headers=headers
+        ).status_code
+        == 409
+    )  # names are unique as for every project
+    assert (
+        client.post(
+            "/api/v1/projects", json={"kind": "plain", "name": "", "odoo_version": "18.0"}, headers=headers
+        ).status_code
+        == 400
+    )
+    refused = client.post(f"/api/v1/projects/{data['id']}/github/check", headers=headers)
+    assert refused.status_code == 409 and "no GitHub repository" in refused.get_data(as_text=True)
+
+
+def test_a_new_plain_instance_asks_for_a_project_or_makes_one(admin: Client, started: list[Any]) -> None:
+    client, headers = admin
+    lab = projects.create_plain(name="Lab", odoo_version="18.0", user="t")
+    body = {"version": "18.0", "edition": "community"}
+    assert client.post("/api/v1/instances", json={**body, "project": lab["id"]}, headers=headers).status_code == 202
+    assert _plan(started)["project"] == lab["id"]
+    assert client.post("/api/v1/instances", json={**body, "new_project": "Fresh"}, headers=headers).status_code == 202
+    fresh = projects.get(_plan(started)["project"])
+    assert fresh and projects.is_plain(fresh) and fresh["name"] == "Fresh"
+    both = {**body, "project": lab["id"], "new_project": "Other"}
+    assert client.post("/api/v1/instances", json=both, headers=headers).status_code == 400
+    taken = {**body, "new_project": "lab"}
+    assert client.post("/api/v1/instances", json=taken, headers=headers).status_code == 409
+    missing = {**body, "project": "no-such"}
+    assert client.post("/api/v1/instances", json=missing, headers=headers).status_code == 404
+    repo = projects.create(repository="Acme/Shop", odoo_version="18.0", edition="community", origin="linked", user="t")
+    assert client.post("/api/v1/instances", json={**body, "project": repo["id"]}, headers=headers).status_code == 404
+
+
+def test_a_project_made_for_an_instance_that_is_refused_is_not_left_behind(
+    admin: Client, started: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, headers = admin
+
+    def refuse(*args: Any, **kwargs: Any) -> None:
+        raise quotas.QuotaError("Too many instances.", 429)
+
+    monkeypatch.setattr(quotas, "claim", refuse)
+    before = {p["id"] for p in projects.all_projects()}
+    body = {"version": "18.0", "edition": "community", "new_project": "Never"}
+    assert client.post("/api/v1/instances", json=body, headers=headers).status_code == 429
+    assert {p["id"] for p in projects.all_projects()} == before
+
+
+def test_loose_instances_gather_in_one_sandbox_once_and_nothing_else_changes(admin: Client, started: list[Any]) -> None:
+    client, headers = admin
+    _instance("plain-one", None, None)
+    _instance("erp-stage", None, None)
+    _instance("erp-main", "production", "Acme/ERP")
+    adopt.adopt()
+    before = {n: store.read_env(n) for n in ("plain-one", "erp-stage", "erp-main")}
+    assert {projects.get(before[n]["PROJECT"])["name"] for n in ("plain-one", "erp-stage")} == {
+        "plain-one",
+        "erp-stage",
+    }
+    storage().delete(adopt.FLAGS, adopt.CHOICE)
+    offer = client.get("/api/v1/projects").get_json()["meta"]["sandbox_offer"]
+    assert offer == ["erp-stage", "plain-one"]  # the one-time choice is offered to someone who manages projects
+    answer = client.post("/api/v1/projects/sandbox", headers=headers)
+    assert answer.status_code == 200
+    result = answer.get_json()["data"]
+    assert sorted(result["moved"]) == ["erp-stage", "plain-one"] and len(result["removed"]) == 2
+    sandbox = projects.get(result["project"])
+    assert sandbox and sandbox["name"] == "Sandbox" and projects.is_plain(sandbox)
+    assert projects.instances(sandbox["id"]) == ["erp-stage", "plain-one"]
+    after = {n: store.read_env(n) for n in before}
+    assert after["erp-main"] == before["erp-main"]  # an instance of a repository stays in its project
+    for name in ("plain-one", "erp-stage"):
+        assert {k: v for k, v in after[name].items() if k != "PROJECT"} == {
+            k: v for k, v in before[name].items() if k != "PROJECT"
+        }
+        assert store.exists(name)  # nothing was deleted
+    assert started == []  # and nothing restarted
+    snapshot = storage().all(projects.COLLECTION)
+    again = client.post("/api/v1/projects/sandbox", headers=headers).get_json()["data"]
+    assert again["moved"] == [] and storage().all(projects.COLLECTION) == snapshot
+    assert client.get("/api/v1/projects").get_json()["meta"]["sandbox_offer"] == []  # made once: not offered again
+    storage().delete(adopt.FLAGS, adopt.CHOICE)
+
+
+def test_keeping_the_loose_instances_apart_ends_the_offer_and_moves_nothing(admin: Client, viewer: Client) -> None:
+    client, headers = admin
+    _instance("plain-one", None, None)
+    adopt.adopt()
+    storage().delete(adopt.FLAGS, adopt.CHOICE)
+    assert client.get("/api/v1/projects").get_json()["meta"]["sandbox_offer"] == ["plain-one"]
+    seen, _ = viewer
+    assert seen.get("/api/v1/projects").get_json()["meta"]["sandbox_offer"] == []  # not for those who cannot decide
+    before = store.read_env("plain-one")["PROJECT"]
+    assert client.post("/api/v1/projects/sandbox", json={"keep": True}, headers=headers).status_code == 200
+    assert store.read_env("plain-one")["PROJECT"] == before
+    assert client.get("/api/v1/projects").get_json()["meta"]["sandbox_offer"] == []
+    assert client.post("/api/v1/projects/sandbox", headers=headers).get_json()["data"]["moved"] == []  # choice made
+    storage().delete(adopt.FLAGS, adopt.CHOICE)
+
+
+def test_the_sandbox_choice_is_for_projects_managers_only(viewer: Client) -> None:
+    client, headers = viewer
+    assert client.post("/api/v1/projects/sandbox", headers=headers).status_code == 403
+
+
+# ---------------------------------------------------------------- resource figures: administrators only, switchable
+
+
+@pytest.fixture(scope="module")
+def role_admin(app: Flask) -> Client:
+    accounts.create("figadmin", "admin", "ember-glacier-orchid-71")
+    return sign_in(app, "figadmin", "ember-glacier-orchid-71")
+
+
+def _measured(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    from sudoo.instances import metrics
+
+    monkeypatch.setitem(metrics.INSTANCES, name, {"running": True, "cpu_percent": 41.5, "memory_bytes": 123456789})
+    monkeypatch.setattr(metrics, "SERVER", {"cpu_percent": 33.0, "memory_percent": 44.0})
+
+
+def test_resource_figures_reach_administrators_only(
+    admin: Client, role_admin: Client, developer: Client, viewer: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _instance("erp-main", "production", "Acme/ERP", "main")
+    _measured(monkeypatch, "erp-main")
+    for who, may in ((admin, True), (role_admin, True), (developer, False), (viewer, False)):
+        client, _ = who
+        server = client.get("/api/v1/server").get_json()["data"]
+        assert server["figures"] is may and (server["metrics"] is not None) is may
+        shown = client.get("/api/v1/metrics").get_json()["data"]
+        assert shown["figures"] is may and (shown["server"] != {}) is may and (shown["instances"] != {}) is may
+        assert client.get("/api/v1/metrics/history").status_code == (200 if may else 403)
+        assert client.get("/api/v1/instances/erp-main/metrics").status_code == (200 if may else 403)
+        listed = {i["name"]: i for i in client.get("/api/v1/instances").get_json()["data"]}
+        one = client.get("/api/v1/instances/erp-main").get_json()["data"]
+        for shown in (listed["erp-main"], one):
+            assert (shown["usage"] is not None) is may
+            assert not may or shown["usage"]["cpu_percent"] == 41.5
+
+
+def test_the_setting_off_hides_the_figures_from_administrators_too(
+    admin: Client, role_admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _instance("erp-main", "production", "Acme/ERP", "main")
+    _measured(monkeypatch, "erp-main")
+    live.change({"show_resource_figures": False})
+    for client, _ in (admin, role_admin):
+        server = client.get("/api/v1/server").get_json()["data"]
+        assert server["figures"] is False and server["metrics"] is None
+        shown = client.get("/api/v1/metrics").get_json()["data"]
+        assert shown["figures"] is False and shown["server"] == {} and shown["instances"] == {}
+        for path in ("/api/v1/metrics/history", "/api/v1/instances/erp-main/metrics"):
+            assert client.get(path).status_code == 403
+        assert client.get("/api/v1/instances/erp-main").get_json()["data"]["usage"] is None
+    live.change({"show_resource_figures": True})
+    assert admin[0].get("/api/v1/metrics/history").status_code == 200
+
+
+def test_the_live_stream_carries_figures_only_to_who_may_see_them() -> None:
+    from sudoo.core.events import Event
+    from sudoo.web.v1 import events as live_events
+
+    metrics_data = {"at": 1, "server": {"cpu_percent": 5}, "instances": {"a": {"cpu_percent": 9}}}
+    instance_data = {"name": "a", "status": "running", "usage": {"cpu_percent": 9, "memory_bytes": 1}}
+    metrics_event, instance_event = Event(1, "metrics", "", metrics_data), Event(2, "instance", "a", instance_data)
+    super_admin = {"name": "x", "role": "super_admin"}
+    administrator = {"name": "y", "role": "admin"}
+    developer = {"name": "z", "role": "developer"}
+    for who in (super_admin, administrator):
+        assert live_events.for_caller(who, metrics_event, metrics_data) == metrics_data
+        assert live_events.for_caller(who, instance_event, instance_data) == instance_data
+        assert live_events._same_for_everyone(who, metrics_event)
+    assert live_events.for_caller(developer, metrics_event, metrics_data) == {
+        **metrics_data,
+        "server": None,
+        "instances": {},
+    }
+    assert live_events.for_caller(developer, instance_event, instance_data)["usage"] is None
+    assert not live_events._same_for_everyone(developer, metrics_event)  # not the shared frame: figures are cut
+    job = Event(3, "build", "k", {"x": 1})
+    assert live_events._same_for_everyone(developer, job) == access.sees_everything(developer)
+    live.change({"show_resource_figures": False})
+    assert live_events.for_caller(administrator, metrics_event, metrics_data)["server"] is None
+    assert not live_events._same_for_everyone(super_admin, instance_event)
+    live.change({"show_resource_figures": True})
+
+
+def test_who_may_see_figures_is_decided_by_role_never_by_a_token_scope_alone() -> None:
+    assert access.figures_allowed({"name": "a", "role": "super_admin"})
+    assert access.figures_allowed({"name": "a", "role": "admin"})
+    for role in ("developer", "viewer", "operator", ""):
+        assert not access.figures_allowed({"name": "a", "role": role})
+    assert not access.figures_allowed(None)
+    assert not access.figures_allowed({"name": "a", "role": "admin", "support": True})  # Sudoo.sh support never

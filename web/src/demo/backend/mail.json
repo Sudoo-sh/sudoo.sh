@@ -158,6 +158,84 @@
       }
     },
     {
+      "key": "step_up_code",
+      "name": "Confirm it's you (code)",
+      "description": "The code asked for before a sensitive change, such as seeing an instance password.",
+      "recipients": "The account holder, at the address of their e-mail factor",
+      "kicker": "Confirm it's you",
+      "preheader": "{{ code }} - valid for {{ minutes }} minutes",
+      "default": {
+        "subject": "{{ code }} is your Sudoo.sh confirmation code",
+        "title": "Confirm it's you",
+        "body": "Hello {{ name }},\n\nSudoo.sh asked for this code to confirm it is you before a sensitive change or before showing an instance password. It does not sign anyone in.\n\n{{ code_box }}\n\n{{ request }}\n\n> Did not ask for this? Someone may know your password. Do not share this code, and change your password in Sudoo.sh."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The account's user name",
+          "kind": "text"
+        },
+        {
+          "name": "code",
+          "description": "The 6-digit code that confirms it is you",
+          "kind": "text"
+        },
+        {
+          "name": "minutes",
+          "description": "How many minutes the code is valid",
+          "kind": "text"
+        },
+        {
+          "name": "code_box",
+          "description": "The code, large and easy to copy",
+          "kind": "block"
+        },
+        {
+          "name": "time",
+          "description": "When it was asked for",
+          "kind": "text"
+        },
+        {
+          "name": "ip",
+          "description": "The address it was asked from",
+          "kind": "text"
+        },
+        {
+          "name": "device",
+          "description": "Browser and system, from the browser's description",
+          "kind": "text"
+        },
+        {
+          "name": "request",
+          "description": "When, from where and from which device, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["code", "code_box"],
+      "samples": {
+        "name": "sam",
+        "code": "482913",
+        "minutes": 10,
+        "code_box": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0;\"><tr><td align=\"center\" style=\"padding:8px 0 4px 0;\"><div style=\"display:inline-block; background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:14px 28px; direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:32px; font-weight:bold; letter-spacing:10px; color:#212529; -webkit-user-select:all; user-select:all; cursor:text;\">482913</div></td></tr><tr><td align=\"center\" style=\"padding:4px 0 0 0; font-size:12px; color:#8F8F8F;\">Tap the code to select it, then copy &middot; valid for 10 minutes &middot; works once</td></tr></table>",
+          "text": "    482913\n\nValid for 10 minutes, works once."
+        },
+        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "ip": "203.0.113.9",
+        "device": "Firefox on macOS",
+        "request": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">Requested</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">Device</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Firefox on macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "Requested\nWhen: Tuesday 18 November 2026, 09:41 UTC\nFrom: 203.0.113.9\nDevice: Firefox on macOS"
+        },
+        "panel_link": "https://demo.sudoo.sh"
+      }
+    },
+    {
       "key": "email_confirmation",
       "name": "E-mail address confirmation",
       "description": "The code that confirms an address when someone sets up e-mail codes.",
@@ -1369,6 +1447,126 @@
         "code": "482913",
         "minutes": 15,
         "link": "https://portal.example.com/confirm#sample",
+        "panel_link": "https://demo.sudoo.sh"
+      }
+    },
+    {
+      "key": "panel_update_available",
+      "name": "Panel update available",
+      "description": "A newer release of the panel exists. Sent once per version, only while UPDATE_RELEASE_SOURCE is on. Nothing is installed by this e-mail.",
+      "recipients": "Super admins",
+      "kicker": "Updates",
+      "preheader": "Version {{ version }} is available",
+      "default": {
+        "subject": "Panel update available: {{ version }}",
+        "title": "A new panel version is available",
+        "body": "Hello {{ name }},\n\nVersion **{{ version }}** of the panel is available. This panel runs **{{ current }}**. It is a {{ kind }} update.\n\n{{ approval }}\n\n[Open the Updates page]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The person's name",
+          "kind": "text"
+        },
+        {
+          "name": "version",
+          "description": "The new version",
+          "kind": "text"
+        },
+        {
+          "name": "current",
+          "description": "The version this panel runs",
+          "kind": "text"
+        },
+        {
+          "name": "kind",
+          "description": "major, minor or patch, in words",
+          "kind": "text"
+        },
+        {
+          "name": "approval",
+          "description": "What happens next, in a sentence",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The Updates page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Sara Nassar",
+        "version": "3.5.0",
+        "current": "3.4.1",
+        "kind": "minor",
+        "approval": "A super admin starts it from the Updates page.",
+        "link": "https://panel.example.com/updates",
+        "panel_link": "https://demo.sudoo.sh"
+      }
+    },
+    {
+      "key": "panel_update_available_ar",
+      "name": "Panel update available (Arabic)",
+      "description": "The same e-mail in Arabic, for people whose account (or the panel) uses Arabic.",
+      "recipients": "Super admins",
+      "kicker": "التحديثات",
+      "preheader": "الإصدار {{ version }} متاح",
+      "default": {
+        "subject": "تحديث متاح للوحة: {{ version }}",
+        "title": "إصدار جديد من اللوحة متاح",
+        "body": "مرحبًا {{ name }}،\n\nالإصدار **{{ version }}** من اللوحة متاح. تعمل هذه اللوحة بالإصدار **{{ current }}**. وهو تحديث {{ kind }}.\n\n{{ approval }}\n\n[افتح صفحة التحديثات]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The person's name",
+          "kind": "text"
+        },
+        {
+          "name": "version",
+          "description": "The new version",
+          "kind": "text"
+        },
+        {
+          "name": "current",
+          "description": "The version this panel runs",
+          "kind": "text"
+        },
+        {
+          "name": "kind",
+          "description": "major, minor or patch, in words",
+          "kind": "text"
+        },
+        {
+          "name": "approval",
+          "description": "What happens next, in a sentence",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The Updates page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Sara Nassar",
+        "version": "3.5.0",
+        "current": "3.4.1",
+        "kind": "minor",
+        "approval": "A super admin starts it from the Updates page.",
+        "link": "https://panel.example.com/updates",
         "panel_link": "https://demo.sudoo.sh"
       }
     },
@@ -3391,6 +3589,1194 @@
         "expires": "Tuesday 02 December 2026, 09:41 UTC",
         "link": "https://panel.example.com/i/acme-dev-3",
         "delete_on": "Tuesday 09 December 2026, 09:41 UTC",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "order_waiting",
+      "name": "Order waits for approval",
+      "description": "An order reached a layer of the approval chain.",
+      "recipients": "The members of the layer the order waits for",
+      "kicker": "Orders",
+      "preheader": "{{ solution }} for {{ customer }}",
+      "default": {
+        "subject": "Order to approve: {{ solution }} for {{ customer }}",
+        "title": "An order waits for you",
+        "body": "Hello {{ name }},\n\nThe order of **{{ customer }}** for **{{ solution }}** waits for the **{{ layer }}** layer. Approve it, or return it with a reason.\n\nNothing is installed before the last layer approves.\n\n[Open the order]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "customer",
+          "description": "The customer company",
+          "kind": "text"
+        },
+        {
+          "name": "layer",
+          "description": "The approval layer",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The page in the panel",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "customer": "Acme Trading",
+        "layer": "Finance",
+        "link": "https://panel.example.com/orders",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "order_waiting_ar",
+      "name": "Order waits for approval (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The members of the layer the order waits for",
+      "kicker": "الطلبات",
+      "preheader": "{{ solution }} لـ {{ customer }}",
+      "default": {
+        "subject": "طلب بانتظار الموافقة: {{ solution }} لـ {{ customer }}",
+        "title": "طلب بانتظارك",
+        "body": "مرحبًا {{ name }}،\n\nطلب **{{ customer }}** لـ **{{ solution }}** بانتظار مرحلة **{{ layer }}**. وافق عليه، أو أعده مع ذكر السبب.\n\nلا يُثبَّت شيء قبل موافقة المرحلة الأخيرة.\n\n[افتح الطلب]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "customer",
+          "description": "The customer company",
+          "kind": "text"
+        },
+        {
+          "name": "layer",
+          "description": "The approval layer",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The page in the panel",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "customer": "Acme Trading",
+        "layer": "Finance",
+        "link": "https://panel.example.com/orders",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "order_returned",
+      "name": "Order returned",
+      "description": "A layer returned an order, with its reason.",
+      "recipients": "Whoever entered the order",
+      "kicker": "Orders",
+      "preheader": "{{ layer }}: {{ reason }}",
+      "default": {
+        "subject": "Order returned: {{ solution }} for {{ customer }}",
+        "title": "An order came back",
+        "body": "Hello {{ name }},\n\n{{ by }} returned the order of **{{ customer }}** for **{{ solution }}** at the **{{ layer }}** layer.\n\n**Why:** {{ reason }}\n\nCorrect what is needed and send it again.\n\n[Open the order]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "customer",
+          "description": "The customer company",
+          "kind": "text"
+        },
+        {
+          "name": "layer",
+          "description": "The approval layer",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The page in the panel",
+          "kind": "link"
+        },
+        {
+          "name": "reason",
+          "description": "Why it was returned",
+          "kind": "text"
+        },
+        {
+          "name": "by",
+          "description": "Who returned it",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "customer": "Acme Trading",
+        "layer": "Finance",
+        "link": "https://panel.example.com/orders",
+        "reason": "The payment did not arrive yet.",
+        "by": "Karim Saleh",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "order_returned_ar",
+      "name": "Order returned (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "Whoever entered the order",
+      "kicker": "الطلبات",
+      "preheader": "{{ layer }}: {{ reason }}",
+      "default": {
+        "subject": "أُعيد الطلب: {{ solution }} لـ {{ customer }}",
+        "title": "عاد إليك طلب",
+        "body": "مرحبًا {{ name }}،\n\nأعاد {{ by }} طلب **{{ customer }}** لـ **{{ solution }}** في مرحلة **{{ layer }}**.\n\n**السبب:** {{ reason }}\n\nصحّح ما يلزم وأرسله من جديد.\n\n[افتح الطلب]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "customer",
+          "description": "The customer company",
+          "kind": "text"
+        },
+        {
+          "name": "layer",
+          "description": "The approval layer",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The page in the panel",
+          "kind": "link"
+        },
+        {
+          "name": "reason",
+          "description": "Why it was returned",
+          "kind": "text"
+        },
+        {
+          "name": "by",
+          "description": "Who returned it",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "customer": "Acme Trading",
+        "layer": "Finance",
+        "link": "https://panel.example.com/orders",
+        "reason": "The payment did not arrive yet.",
+        "by": "Karim Saleh",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "demo_requested",
+      "name": "Demo requested",
+      "description": "A customer asked for a demo; it waits in the queue.",
+      "recipients": "The people who book demos (demos.manage)",
+      "kicker": "Demos",
+      "preheader": "{{ who }}",
+      "default": {
+        "subject": "Demo requested: {{ solution }}",
+        "title": "Someone asks for a demo",
+        "body": "Hello {{ name }},\n\n**{{ who }}** asks for a demo of **{{ solution }}**.\n\n**Preferred:** {{ preferred }}\n\nBook a free specialist for it.\n\n[Open the demo requests]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "who",
+          "description": "Who asked",
+          "kind": "text"
+        },
+        {
+          "name": "preferred",
+          "description": "When they would like it",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The page in the panel",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "who": "Lena Brandt (lena@acme.example)",
+        "preferred": "Mornings next week",
+        "link": "https://panel.example.com/orders",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "demo_requested_ar",
+      "name": "Demo requested (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The people who book demos (demos.manage)",
+      "kicker": "العروض",
+      "preheader": "{{ who }}",
+      "default": {
+        "subject": "طلب عرض: {{ solution }}",
+        "title": "طلب عرض جديد",
+        "body": "مرحبًا {{ name }}،\n\nيطلب **{{ who }}** عرضًا لـ **{{ solution }}**.\n\n**الموعد المفضّل:** {{ preferred }}\n\nاحجز له مختصًّا متاحًا.\n\n[افتح طلبات العروض]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "who",
+          "description": "Who asked",
+          "kind": "text"
+        },
+        {
+          "name": "preferred",
+          "description": "When they would like it",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The page in the panel",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "who": "Lena Brandt (lena@acme.example)",
+        "preferred": "Mornings next week",
+        "link": "https://panel.example.com/orders",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "demo_booked",
+      "name": "Demo booked",
+      "description": "The customer's confirmation of a booked demo, with a calendar file (.ics).",
+      "recipients": "The customer who asked",
+      "kicker": "{{ company }}",
+      "preheader": "{{ when }}",
+      "default": {
+        "subject": "Your demo of {{ solution }}: {{ when }}",
+        "title": "Your demo is booked",
+        "body": "Hello {{ name }},\n\nYour demo of **{{ solution }}** is booked for **{{ when }}** ({{ minutes }} minutes), with {{ specialist }}.\n\nThe attached file adds it to your calendar.\n\n> Need another time? Contact {{ contact }}."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "when",
+          "description": "The booked time, in the panel's time zone",
+          "kind": "text"
+        },
+        {
+          "name": "minutes",
+          "description": "How long it lasts, in minutes",
+          "kind": "text"
+        },
+        {
+          "name": "specialist",
+          "description": "Who gives the demo",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "contact",
+          "description": "Who to contact at the selling company",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "when": "Tuesday 02 December 2026, 10:00 Asia/Gaza",
+        "minutes": 60,
+        "specialist": "Karim Saleh",
+        "company": "Plum Partners",
+        "contact": "Sara Nassar (sales@plum.example)",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "demo_booked_ar",
+      "name": "Demo booked (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The customer who asked",
+      "kicker": "{{ company }}",
+      "preheader": "{{ when }}",
+      "default": {
+        "subject": "عرض {{ solution }}: {{ when }}",
+        "title": "حُجز عرضك",
+        "body": "مرحبًا {{ name }}،\n\nحُجز عرض **{{ solution }}** لك في **{{ when }}** (لمدة {{ minutes }} دقيقة)، مع {{ specialist }}.\n\nيضيف الملف المرفق الموعد إلى تقويمك.\n\n> تحتاج موعدًا آخر؟ تواصل مع {{ contact }}."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "when",
+          "description": "The booked time, in the panel's time zone",
+          "kind": "text"
+        },
+        {
+          "name": "minutes",
+          "description": "How long it lasts, in minutes",
+          "kind": "text"
+        },
+        {
+          "name": "specialist",
+          "description": "Who gives the demo",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "contact",
+          "description": "Who to contact at the selling company",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "when": "Tuesday 02 December 2026, 10:00 Asia/Gaza",
+        "minutes": 60,
+        "specialist": "Karim Saleh",
+        "company": "Plum Partners",
+        "contact": "Sara Nassar (sales@plum.example)",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "demo_assigned",
+      "name": "Demo assigned to you",
+      "description": "A specialist was booked for a demo, with a calendar file (.ics).",
+      "recipients": "The specialist",
+      "kicker": "Demos",
+      "preheader": "{{ when }}",
+      "default": {
+        "subject": "Demo of {{ solution }} at {{ when }}",
+        "title": "You give a demo",
+        "body": "Hello {{ name }},\n\nYou give the demo of **{{ solution }}** for **{{ who }}** at **{{ when }}** ({{ minutes }} minutes).\n\nThe attached file adds it to your calendar.\n\n[Open the booking]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "when",
+          "description": "The booked time, in the panel's time zone",
+          "kind": "text"
+        },
+        {
+          "name": "minutes",
+          "description": "How long it lasts, in minutes",
+          "kind": "text"
+        },
+        {
+          "name": "who",
+          "description": "Who the demo is for",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The page in the panel",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "when": "Tuesday 02 December 2026, 10:00 Asia/Gaza",
+        "minutes": 60,
+        "who": "Lena Brandt, Acme Trading",
+        "link": "https://panel.example.com/orders",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "demo_assigned_ar",
+      "name": "Demo assigned to you (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The specialist",
+      "kicker": "العروض",
+      "preheader": "{{ when }}",
+      "default": {
+        "subject": "عرض {{ solution }} في {{ when }}",
+        "title": "لديك عرض جديد",
+        "body": "مرحبًا {{ name }}،\n\nستقدّم عرض **{{ solution }}** لـ **{{ who }}** في **{{ when }}** (لمدة {{ minutes }} دقيقة).\n\nيضيف الملف المرفق الموعد إلى تقويمك.\n\n[افتح الحجز]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "when",
+          "description": "The booked time, in the panel's time zone",
+          "kind": "text"
+        },
+        {
+          "name": "minutes",
+          "description": "How long it lasts, in minutes",
+          "kind": "text"
+        },
+        {
+          "name": "who",
+          "description": "Who the demo is for",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The page in the panel",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "when": "Tuesday 02 December 2026, 10:00 Asia/Gaza",
+        "minutes": 60,
+        "who": "Lena Brandt, Acme Trading",
+        "link": "https://panel.example.com/orders",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "demo_reminder",
+      "name": "Demo reminder",
+      "description": "A booked demo starts soon (DEMO_REMINDER_HOURS).",
+      "recipients": "The customer and the specialist",
+      "kicker": "{{ company }}",
+      "preheader": "{{ when }}",
+      "default": {
+        "subject": "Reminder: demo of {{ solution }} at {{ when }}",
+        "title": "Your demo is coming",
+        "body": "Hello {{ name }},\n\nThe demo of **{{ solution }}** starts at **{{ when }}**, in about {{ hours }} hours."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "when",
+          "description": "The booked time, in the panel's time zone",
+          "kind": "text"
+        },
+        {
+          "name": "hours",
+          "description": "Hours until it starts",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "when": "Tuesday 02 December 2026, 10:00 Asia/Gaza",
+        "hours": 24,
+        "company": "Plum Partners",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "demo_reminder_ar",
+      "name": "Demo reminder (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The customer and the specialist",
+      "kicker": "{{ company }}",
+      "preheader": "{{ when }}",
+      "default": {
+        "subject": "تذكير: عرض {{ solution }} في {{ when }}",
+        "title": "اقترب موعد العرض",
+        "body": "مرحبًا {{ name }}،\n\nيبدأ عرض **{{ solution }}** في **{{ when }}**، بعد نحو {{ hours }} ساعة."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "when",
+          "description": "The booked time, in the panel's time zone",
+          "kind": "text"
+        },
+        {
+          "name": "hours",
+          "description": "Hours until it starts",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "when": "Tuesday 02 December 2026, 10:00 Asia/Gaza",
+        "hours": 24,
+        "company": "Plum Partners",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "demo_cancelled",
+      "name": "Demo cancelled",
+      "description": "A booked demo was cancelled, with the reason.",
+      "recipients": "The customer who asked",
+      "kicker": "{{ company }}",
+      "preheader": "{{ when }}",
+      "default": {
+        "subject": "Demo cancelled: {{ solution }}",
+        "title": "The demo is cancelled",
+        "body": "Hello {{ name }},\n\nThe demo of **{{ solution }}** on {{ when }} is cancelled.\n\n**Why:** {{ reason }}\n\nTo choose another time, contact {{ contact }}."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "when",
+          "description": "The booked time, in the panel's time zone",
+          "kind": "text"
+        },
+        {
+          "name": "reason",
+          "description": "Why it was cancelled",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "contact",
+          "description": "Who to contact at the selling company",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "when": "Tuesday 02 December 2026, 10:00 Asia/Gaza",
+        "reason": "The specialist is ill.",
+        "company": "Plum Partners",
+        "contact": "Sara Nassar (sales@plum.example)",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "demo_cancelled_ar",
+      "name": "Demo cancelled (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The customer who asked",
+      "kicker": "{{ company }}",
+      "preheader": "{{ when }}",
+      "default": {
+        "subject": "أُلغي العرض: {{ solution }}",
+        "title": "أُلغي العرض",
+        "body": "مرحبًا {{ name }}،\n\nأُلغي عرض **{{ solution }}** في {{ when }}.\n\n**السبب:** {{ reason }}\n\nلاختيار موعد آخر، تواصل مع {{ contact }}."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "when",
+          "description": "The booked time, in the panel's time zone",
+          "kind": "text"
+        },
+        {
+          "name": "reason",
+          "description": "Why it was cancelled",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "contact",
+          "description": "Who to contact at the selling company",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "when": "Tuesday 02 December 2026, 10:00 Asia/Gaza",
+        "reason": "The specialist is ill.",
+        "company": "Plum Partners",
+        "contact": "Sara Nassar (sales@plum.example)",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "demo_ready",
+      "name": "Demo ready",
+      "description": "The demo instance made for a booked demo is ready to use (DEMO_READY_EMAIL).",
+      "recipients": "The customer who asked, or the person who booked it",
+      "kicker": "{{ company }}",
+      "preheader": "{{ solution }}",
+      "default": {
+        "subject": "Your demo is ready: {{ solution }}",
+        "title": "Your demo is ready",
+        "body": "Hello {{ name }},\n\nYour demo of **{{ solution }}** is ready. Open it at [{{ demo_link }}]({{ demo_link }}).\n\nIt is available until **{{ expires }}**.\n\n> Outgoing e-mail is turned off inside the demo: nothing it sends leaves it.\n\n[Open my demos]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "demo_link",
+          "description": "The demo's address",
+          "kind": "link"
+        },
+        {
+          "name": "expires",
+          "description": "When the demo ends (empty: it is kept)",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The Demos page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "demo_link": "https://demo-retail-pos.example.com",
+        "expires": "Tuesday 09 December 2026, 10:00",
+        "company": "Plum Partners",
+        "link": "https://panel.example.com/demos",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "demo_ready_ar",
+      "name": "Demo ready (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The customer who asked, or the person who booked it",
+      "kicker": "{{ company }}",
+      "preheader": "{{ solution }}",
+      "default": {
+        "subject": "عرضك جاهز: {{ solution }}",
+        "title": "عرضك جاهز",
+        "body": "مرحبًا {{ name }}،\n\nعرضك التجريبي لـ **{{ solution }}** جاهز. افتحه من [{{ demo_link }}]({{ demo_link }}).\n\nيبقى متاحًا حتى **{{ expires }}**.\n\n> البريد الصادر متوقف داخل العرض: لا تخرج منه أي رسالة.\n\n[افتح عروضي]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "demo_link",
+          "description": "The demo's address",
+          "kind": "link"
+        },
+        {
+          "name": "expires",
+          "description": "When the demo ends (empty: it is kept)",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The Demos page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "demo_link": "https://demo-retail-pos.example.com",
+        "expires": "Tuesday 09 December 2026, 10:00",
+        "company": "Plum Partners",
+        "link": "https://panel.example.com/demos",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "subscription_ending",
+      "name": "Subscription ends soon",
+      "description": "A subscription ends soon: SUBSCRIPTION_REMINDER_DAYS before (a week, half a week), then every day.",
+      "recipients": "The head of the customer company",
+      "kicker": "{{ company }}",
+      "preheader": "Ends {{ ends }}",
+      "default": {
+        "subject": "{{ solution }} ends in {{ days }} days",
+        "title": "Your subscription ends soon",
+        "body": "Hello {{ name }},\n\nYour subscription to **{{ solution }}** ends on **{{ ends }}**, in {{ days }} days.\n\nAt the end a backup is taken, then what it added is removed from your Odoo.\n\nTo keep it, contact {{ contact }}."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "ends",
+          "description": "When it ends (end of that day)",
+          "kind": "text"
+        },
+        {
+          "name": "days",
+          "description": "Days left, rounded up",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "contact",
+          "description": "Who to contact at the selling company",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "ends": "Sunday 30 November 2026, 23:59",
+        "days": 7,
+        "company": "Plum Partners",
+        "contact": "Sara Nassar (sales@plum.example)",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "subscription_ending_ar",
+      "name": "Subscription ends soon (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The head of the customer company",
+      "kicker": "{{ company }}",
+      "preheader": "ينتهي في {{ ends }}",
+      "default": {
+        "subject": "ينتهي {{ solution }} قريبًا (الأيام المتبقية: {{ days }})",
+        "title": "اشتراكك ينتهي قريبًا",
+        "body": "مرحبًا {{ name }}،\n\nينتهي اشتراكك في **{{ solution }}** في **{{ ends }}** (الأيام المتبقية: {{ days }}).\n\nعند الانتهاء تُؤخذ نسخة احتياطية، ثم يُزال ما أضافه إلى Odoo لديك.\n\nللإبقاء عليه، تواصل مع {{ contact }}."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "ends",
+          "description": "When it ends (end of that day)",
+          "kind": "text"
+        },
+        {
+          "name": "days",
+          "description": "Days left, rounded up",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "contact",
+          "description": "Who to contact at the selling company",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "ends": "Sunday 30 November 2026, 23:59",
+        "days": 7,
+        "company": "Plum Partners",
+        "contact": "Sara Nassar (sales@plum.example)",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "subscription_ended",
+      "name": "Subscription ended",
+      "description": "A subscription ended: a backup was taken, then the sold modules were uninstalled or the instance paused.",
+      "recipients": "The head of the customer company",
+      "kicker": "{{ company }}",
+      "preheader": "Ended {{ ended }}",
+      "default": {
+        "subject": "Your subscription to {{ solution }} ended",
+        "title": "Your subscription ended",
+        "body": "Hello {{ name }},\n\nYour subscription to **{{ solution }}** ended on {{ ended }}. A backup was taken first, so nothing is lost.\n\nTo continue, contact {{ contact }}.\n\n[Open your portal]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "ended",
+          "description": "When it ended",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "contact",
+          "description": "Who to contact at the selling company",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The client portal",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "ended": "Sunday 30 November 2026, 23:59",
+        "company": "Plum Partners",
+        "contact": "Sara Nassar (sales@plum.example)",
+        "link": "https://panel.example.com/subscriptions",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "subscription_ended_ar",
+      "name": "Subscription ended (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The head of the customer company",
+      "kicker": "{{ company }}",
+      "preheader": "انتهى في {{ ended }}",
+      "default": {
+        "subject": "انتهى اشتراكك في {{ solution }}",
+        "title": "انتهى اشتراكك",
+        "body": "مرحبًا {{ name }}،\n\nانتهى اشتراكك في **{{ solution }}** في {{ ended }}. أُخذت نسخة احتياطية أولًا، فلم يضع شيء.\n\nللاستمرار، تواصل مع {{ contact }}.\n\n[افتح بوابتك]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "ended",
+          "description": "When it ended",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "contact",
+          "description": "Who to contact at the selling company",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The client portal",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "ended": "Sunday 30 November 2026, 23:59",
+        "company": "Plum Partners",
+        "contact": "Sara Nassar (sales@plum.example)",
+        "link": "https://panel.example.com/subscriptions",
         "panel_link": "https://panel.example.com"
       }
     }

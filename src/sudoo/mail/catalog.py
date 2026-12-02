@@ -6,6 +6,7 @@ below stay as they are, so "Reset to default" only forgets the change. Texts are
 
     sign_in_code         the 6-digit code that finishes a sign-in (second factor "email")
     email_sign_in_code   the 6-digit code that signs in without a password (sign-in method "email_code")
+    step_up_code         the 6-digit code that confirms it is the account holder before a sensitive change
     email_confirmation   the code that confirms an address for e-mail codes
     sign_in_notice       "new sign-in to your account", after each sign-in (SIGN_IN_EMAIL)
     invitation           an invitation to the panel, with a link to choose a password (invitations.py)
@@ -31,6 +32,8 @@ below stay as they are, so "Reset to default" only forgets the change. Texts are
                          (projects/client_confirm.py); client_action_confirm_ar in Arabic
     client_emergency_access  a super admin forced access to a client's closed project or branch, at once;
                          client_emergency_access_ar in Arabic
+    panel_update_available  a newer panel release exists: to the super admins, once per version
+                         (panel_updates.py); _ar in Arabic
     maintenance_planned  Sudoo.sh planned maintenance on the panel: to administrators (and the clients of affected
                          projects), with a link to choose its time (maintenance.py); _ar in Arabic
     maintenance_reminder its time comes soon (MAINTENANCE_REMINDER_HOURS), or the default window was chosen; _ar
@@ -65,6 +68,7 @@ class Message:
     body: str
     placeholders: tuple[Placeholder, ...]
     required: tuple[str, ...] = ()  # at least one of these must stay in the text (the code of a code e-mail)
+    branded: bool = False  # sent to the company's customers: its own name and logo in the header (sales/brand.py)
     spec: dict[str, Placeholder] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -287,6 +291,16 @@ _MAINTENANCE_PLACEHOLDERS = (
     Placeholder(
         "link", "The page where the time is chosen and the work is shown", "https://panel.example.com/maintenance", LINK
     ),
+)
+
+
+_UPDATE_PLACEHOLDERS = (
+    Placeholder("name", "The person's name", "Sara Nassar"),
+    Placeholder("version", "The new version", "3.5.0"),
+    Placeholder("current", "The version this panel runs", "3.4.1"),
+    Placeholder("kind", "major, minor or patch, in words", "minor"),
+    Placeholder("approval", "What happens next, in a sentence", "A super admin starts it from the Updates page."),
+    Placeholder("link", "The Updates page", "https://panel.example.com/updates", LINK),
 )
 
 
@@ -557,6 +571,27 @@ MESSAGES: dict[str, Message] = {
                 "> Did not ask for a code? You can ignore this e-mail: nobody signs in without it. Never share it."
             ),
             placeholders=_code_placeholders("signs in"),
+            required=("code", "code_box"),
+        ),
+        Message(
+            key="step_up_code",
+            name="Confirm it's you (code)",
+            description="The code asked for before a sensitive change, such as seeing an instance password.",
+            recipients="The account holder, at the address of their e-mail factor",
+            kicker="Confirm it's you",
+            preheader="{{ code }} - valid for {{ minutes }} minutes",
+            subject="{{ code }} is your Sudoo.sh confirmation code",
+            title="Confirm it's you",
+            body=(
+                "Hello {{ name }},\n\n"
+                "Sudoo.sh asked for this code to confirm it is you before a sensitive change or before showing an "
+                "instance password. It does not sign anyone in.\n\n"
+                "{{ code_box }}\n\n"
+                "{{ request }}\n\n"
+                "> Did not ask for this? Someone may know your password. Do not share this code, and change your "
+                "password in Sudoo.sh."
+            ),
+            placeholders=_code_placeholders("confirms it is you"),
             required=("code", "code_box"),
         ),
         Message(
@@ -1097,6 +1132,42 @@ MESSAGES: dict[str, Message] = {
             required=("code",),
         ),
         Message(
+            key="panel_update_available",
+            name="Panel update available",
+            description="A newer release of the panel exists. Sent once per version, only while UPDATE_RELEASE_SOURCE is on. Nothing is installed by this e-mail.",
+            recipients="Super admins",
+            kicker="Updates",
+            preheader="Version {{ version }} is available",
+            subject="Panel update available: {{ version }}",
+            title="A new panel version is available",
+            body=(
+                "Hello {{ name }},\n\n"
+                "Version **{{ version }}** of the panel is available. This panel runs **{{ current }}**. It is a "
+                "{{ kind }} update.\n\n"
+                "{{ approval }}\n\n"
+                "[Open the Updates page]({{ link }})"
+            ),
+            placeholders=_UPDATE_PLACEHOLDERS,
+        ),
+        Message(
+            key="panel_update_available_ar",
+            name="Panel update available (Arabic)",
+            description="The same e-mail in Arabic, for people whose account (or the panel) uses Arabic.",
+            recipients="Super admins",
+            kicker="التحديثات",
+            preheader="الإصدار {{ version }} متاح",
+            subject="تحديث متاح للوحة: {{ version }}",
+            title="إصدار جديد من اللوحة متاح",
+            body=(
+                "مرحبًا {{ name }}،\n\n"
+                "الإصدار **{{ version }}** من اللوحة متاح. تعمل هذه اللوحة بالإصدار **{{ current }}**. وهو تحديث "
+                "{{ kind }}.\n\n"
+                "{{ approval }}\n\n"
+                "[افتح صفحة التحديثات]({{ link }})"
+            ),
+            placeholders=_UPDATE_PLACEHOLDERS,
+        ),
+        Message(
             key="maintenance_planned",
             name="Maintenance planned",
             description="Sudoo.sh planned maintenance on this panel (an update, new images, a restart): choose when it runs before the deadline, or the default window applies.",
@@ -1243,3 +1314,8 @@ MESSAGES.update({message.key: message for message in _ACCESS_MESSAGES})
 from .catalog_expiry import MESSAGES as _EXPIRY_MESSAGES  # noqa: E402
 
 MESSAGES.update({message.key: message for message in _EXPIRY_MESSAGES})
+
+# the e-mails of selling (orders, demo bookings, subscriptions) live in their own module (catalog_sales.py)
+from .catalog_sales import MESSAGES as _SALES_MESSAGES  # noqa: E402
+
+MESSAGES.update({message.key: message for message in _SALES_MESSAGES})

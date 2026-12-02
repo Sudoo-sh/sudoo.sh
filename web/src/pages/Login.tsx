@@ -1,63 +1,64 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, KeyRound, LifeBuoy, Lock, Mail, Smartphone } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
+import { ArrowLeft, Eye, EyeOff, KeyRound, LifeBuoy, Lock, Mail, Smartphone } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError, errorText, setCsrfToken } from "@/api/client";
 import { usePortal } from "@/api/clients";
 import { keys, useSession, useSetup } from "@/api/queries";
-import type { SecondFactorChallenge, Session, SignInOptions } from "@/api/types";
-import { Brand } from "@/components/app/Brand";
+import type { PortalInfo, SecondFactorChallenge, Session, SignInOptions } from "@/api/types";
+import { Brand, Mark } from "@/components/app/Brand";
 import { Button, Callout, Field, Spinner } from "@/components/app/basics";
 import { GitHubMark } from "@/components/app/GitHubMark";
 import { useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { OtpInput } from "@/components/app/OtpInput";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { ThemeButton } from "@/components/ThemeButton";
+import { SuccessCheck } from "@/components/app/motion";
+import { reducedMotion } from "@/lib/motion";
 import { useT } from "@/i18n";
 import auth from "@/i18n/auth";
 import clientWords from "@/i18n/clients";
 import { redirectTarget, signInLookFor } from "@/lib/frame";
 
-const PREVIEW = [
-  { name: "sales-main", branch: "main", version: "19.0", status: "var(--positive)", when: "now" },
-  {
-    name: "crm-lead-scoring",
-    branch: "feature/lead-scoring",
-    version: "19.0",
-    status: "var(--working)",
-    when: "updating",
-  },
-  { name: "pos-restaurant", branch: "17.0-restaurant", version: "17.0", status: "var(--positive)", when: "minutesAgo" },
-  { name: "invoicing-demo", branch: "demo/customer-a", version: "18.0", status: "var(--caution)", when: "paused" },
-] as const;
+// the story beside the form: its own small file, loaded once the form is drawn (the form never waits for it); the
+// empty column it takes is there from the start, so nothing moves when it arrives
+const HowItWorks = lazy(() => import("@/components/HowItWorks"));
 
-/** The sign-in page's one rich moment: the product itself, branches running as Odoo instances. */
-export function Preview() {
-  const t = useT(auth).preview;
+type Company = NonNullable<PortalInfo["company"]>;
+
+/** The company's own name and logo when the panel has them (Selling settings: what its customers see on their
+ *  e-mails), so a partner's clients see the partner; otherwise Sudoo.sh. */
+function SignInBrand({ company }: { company: Company | null }) {
+  if (!company?.name) return <Brand to="/login" />;
   return (
-    <section className="auth-preview" aria-hidden="true">
-      <div className="pitch">
-        <h1>{t.title}</h1>
-        <p>{t.text}</p>
-      </div>
-      <div className="window">
-        <div className="bar">
-          <span dir="ltr">sudoo.sh</span> · {t.instances}
-        </div>
-        {PREVIEW.map((item, i) => (
-          <div className="item" key={item.name} style={{ animationDelay: `${150 + i * 60}ms` }}>
-            <span className="dot" style={{ background: item.status }} />
-            <span className="truncate">
-              <bdi className="name">{item.name}</bdi> <bdi className="branch">{item.branch}</bdi>
-            </span>
-            <span className="ver">{item.version}</span>
-            <span className="when">{t[item.when]}</span>
-          </div>
-        ))}
-      </div>
-      <div className="foot">Sudoo.sh</div>
-    </section>
+    <Link to="/login" className="brand" viewTransition>
+      {company.logo_url ? (
+        <img src={company.logo_url} alt="" className="brand-logo" />
+      ) : (
+        <span className="mark">
+          <Mark />
+        </span>
+      )}
+      <span className="truncate">{company.name}</span>
+    </Link>
   );
+}
+
+/** The story of how a change goes live, beside the sign-in form (below it on a phone). */
+export function Story({ company }: { company: Company | null }) {
+  return (
+    <Suspense fallback={<section className="auth-story" aria-hidden="true" />}>
+      <HowItWorks company={company} />
+    </Suspense>
+  );
+}
+
+/** The brand to show: the company's own (Selling settings), else, at the client portal's address, its name. */
+function companyOf(portal: PortalInfo | undefined): Company | null {
+  if (portal?.company?.name) return portal.company;
+  if (portal?.portal && portal.name) return { name: portal.name, logo_url: null };
+  return null;
 }
 
 const FACTOR_ICON: Record<string, React.ReactNode> = { totp: <Smartphone size={16} />, email: <Mail size={16} /> };
@@ -102,7 +103,12 @@ export function LoginPage() {
   const p = useT(clientWords).portal;
   const { data: portalInfo } = usePortal();
   const look = signInLookFor(portalInfo);
+  const company = companyOf(portalInfo);
   const [elsewhere, setElsewhere] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  // which way the card moves to the next step: on to the code, or back to the start
+  const [direction, setDirection] = useState<"forward" | "back">("forward");
+  const [done, setDone] = useState(false); // signed in: the tick shows a moment before the panel opens
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -111,12 +117,19 @@ export function LoginPage() {
   }, [resendIn]);
 
   if (setup?.needed) return <Navigate to="/setup" replace />;
-  if (session) return <Navigate to={next} replace />;
+  if (session && !done) return <Navigate to={next} replace />; // (while the tick draws, it waits for it)
 
   const signedIn = (me: Session) => {
     setCsrfToken(me.csrf_token);
-    client.setQueryData(keys.session, me);
-    navigate(next, { replace: true, viewTransition: true });
+    setDone(true);
+    // the session is kept (and the page left) once the tick has drawn; at once with reduced motion
+    setTimeout(
+      () => {
+        client.setQueryData(keys.session, me);
+        navigate(next, { replace: true, viewTransition: true });
+      },
+      reducedMotion() ? 0 : 900,
+    );
   };
   const fail = (err: unknown) => {
     setError(errorText(err));
@@ -131,6 +144,7 @@ export function LoginPage() {
       const target = redirectTarget(answer.redirect);
       if (target) setTimeout(() => window.location.assign(target), 1500);
     } else if ("second_factor" in answer) {
+      setDirection("forward");
       setInbox(null);
       setChallenge(answer.second_factor);
       setMethod(answer.second_factor.methods[0]!.name);
@@ -160,6 +174,7 @@ export function LoginPage() {
     }
     void run("code", async () => {
       await api.post<{ sent_to: string }>("/session/email-code", { email: username.trim() });
+      setDirection("forward");
       setInbox(username.trim());
       setCode("");
       setResendIn(60);
@@ -198,22 +213,35 @@ export function LoginPage() {
     }
   };
   const back = () => {
+    setDirection("back");
     setChallenge(null);
     setInbox(null);
     setCode("");
     setError("");
   };
 
-  const step = challenge ? "factor" : inbox ? "inbox" : "start";
+  const step = done ? "done" : challenge ? "factor" : inbox ? "inbox" : "start";
   return (
     <div className={look === "portal" ? "auth portal-auth" : "auth"}>
-      <section className="auth-panel">
-        <div className="auth-card" key={step}>
+      <div className="auth-mesh" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+      <main className="auth-panel">
+        <div className="auth-card" key={step} data-dir={direction}>
           <div className="row">
-            <Brand to="/login" />
+            <SignInBrand company={company} />
             <span className="spacer" />
             <LanguageSwitch />
+            <ThemeButton />
           </div>
+          {step === "done" && (
+            <header className="auth-done" role="status">
+              <SuccessCheck className="auth-done-check" />
+              <h1>{t.signedIn}</h1>
+            </header>
+          )}
           {step === "start" && (
             <>
               {look === "portal" ? (
@@ -271,12 +299,22 @@ export function LoginPage() {
                     <Lock />
                     <Input
                       id="password"
-                      type="password"
+                      type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
                     />
+                    <button
+                      type="button"
+                      className="pw-toggle"
+                      aria-label={showPassword ? t.hidePassword : t.showPassword}
+                      aria-pressed={showPassword}
+                      aria-controls="password"
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                    </button>
                   </div>
                 </Field>
                 {error && <Callout tone="danger">{error}</Callout>}
@@ -436,8 +474,8 @@ export function LoginPage() {
             </>
           )}
         </div>
-      </section>
-      {look === "panel" && <Preview />}
+      </main>
+      <Story company={company} />
     </div>
   );
 }
@@ -448,6 +486,7 @@ export function LoginPage() {
  * that started from its account page.
  */
 export function GitHubReturnPage() {
+  const { data: portalInfo } = usePortal();
   const client = useQueryClient();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -492,7 +531,7 @@ export function GitHubReturnPage() {
 
   return (
     <div className="auth">
-      <section className="auth-panel">
+      <main className="auth-panel">
         <div className="auth-card">
           <div className="row">
             <Brand to="/login" />
@@ -521,8 +560,8 @@ export function GitHubReturnPage() {
             </header>
           )}
         </div>
-      </section>
-      <Preview />
+      </main>
+      <Story company={companyOf(portalInfo)} />
     </div>
   );
 }

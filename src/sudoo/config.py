@@ -20,6 +20,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -40,7 +41,7 @@ MEMORY_PATTERN = r"^(0|\d+(\.\d+)?[bkmg])$"
 MIN_CONTAINER_MEMORY = 128 * 1024**2
 
 
-EXPOSURE_MODES = ("direct", "proxy", "tunnel")
+EXPOSURE_MODES = ("direct", "proxy", "tunnel", "cloudflare-tunnel")
 """The ways the panel and the instances are reached that the Settings page offers (EXPOSURE)."""
 
 EXPOSURE_ALIASES = {"cloudflare-quick": "tunnel"}
@@ -168,6 +169,27 @@ class Settings(BaseSettings):
     )
     postgres_image: str = Field("postgres:16", description="Docker image of each instance's database.")
     odoo_admin_password: str = Field("admin", description='Password of the Odoo user "admin" in new instances.')
+    odoo_admin_password_per_instance: bool = Field(
+        False,
+        description='Give each new instance its own generated password for the Odoo user "admin", kept encrypted '
+        "and shown only after the person asking confirms their own password. Off: new instances use the password "
+        "above. Existing instances never change.",
+    )
+    protect_instance_credentials: bool = Field(
+        True,
+        description="An instance's passwords are never in the answer of GET /instances/<name>/credentials: they are "
+        "read with a POST that needs the caller's own password and, for an account with a second factor, a fresh "
+        "check of it (the master password only by a super admin, with a reason). On by default (new and existing "
+        "installs): API tokens cannot read passwords, and changes to project access, teams and tokens that can read "
+        "passwords need the caller's password and a fresh check. Off: that answer and those routes are as before.",
+    )
+    credential_fresh_factor_seconds: int = Field(
+        300,
+        ge=60,
+        le=900,
+        description="How long a second-factor check stays fresh for reading or changing an instance's passwords "
+        "(60 to 900 seconds). Reading a password does not extend it.",
+    )
 
     # ------------------------------------------------------------------ instance containers (applied at their next start)
     container_pids_limit: int = Field(
@@ -230,6 +252,23 @@ class Settings(BaseSettings):
         "PUBLIC_HOST when it is a name, else the server's public address with the panel's own certificate.",
     )
     cloudflared_image: str = Field("cloudflare/cloudflared:latest", description="tunnel: connector image.")
+    tunnel_token: str = Field(
+        "",
+        description="cloudflare-tunnel: the token of your named Cloudflare Tunnel (a secret: stored encrypted, never "
+        "shown again, never logged). Empty: no connector is started.",
+    )
+    tunnel_domain: str = Field(
+        "",
+        description="cloudflare-tunnel: the domain whose DNS is on Cloudflare (for example sudoo.cloud). The panel is "
+        "panel.<domain>, an instance <branch>-<project>.<domain>.",
+    )
+    tunnel_gateway_port: int = Field(
+        20380,
+        ge=1024,
+        le=65535,
+        description="cloudflare-tunnel: the local port (127.0.0.1) of the gateway's listener that answers the "
+        "instances' names; the Cloudflare public hostname *.<domain> points to it.",
+    )
     connector_prefix: str = Field("sudoo-connector-", description="tunnel: container name prefix.")
     connector_status_port_start: int = Field(20300, description="tunnel: first status port of a connector.")
     panel_connector_status_port: int = Field(20242, description="tunnel: status port of the panel connector.")
@@ -493,6 +532,16 @@ class Settings(BaseSettings):
         True,
         description="Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
     )
+    panel_text_selection: bool = Field(
+        False,
+        description="Let people select and copy the text of the web app. Off (the default): page text cannot be "
+        "selected, except code, addresses, tokens, form fields, logs and tables of identifiers.",
+    )
+    overview_recent_activity: bool = Field(
+        False,
+        description="Show the last audit events on the Overview. Off (the default): the Overview shows none and the "
+        "API sends none for it; the Audit log page is not affected.",
+    )
     licence_required_version: str = Field(
         "1.0",
         pattern=r"^\d{1,3}\.\d{1,3}$",
@@ -594,6 +643,49 @@ class Settings(BaseSettings):
         description="Non-production instances one person may have running or starting at once (the ones they "
         "created); one more is refused. 0: no limit. An administrator can set another number for a person on "
         "their page. Production instances are never counted or refused.",
+    )
+
+    show_resource_figures: bool = Field(
+        True,
+        description="Show administrators the resource figures (processor, memory, requests, disk, response time and "
+        "the server charts) on project, branch and instance cards, the Overview and an instance's page. Only "
+        "administrators ever see them; off: nobody does, administrators included. The figures are left out of the "
+        "API and the live stream too, not only hidden on screen.",
+    )
+
+    # ------------------------------------------------------------------ the project list (web/v1/projects.py)
+    project_pins: bool = Field(
+        True,
+        description="Let each person pin projects with a star; pinned projects come first in their lists. Off: no "
+        "stars, and the lists ignore pins (they are kept on each account for when it is on again).",
+    )
+    project_pins_max: int = Field(
+        50, ge=1, le=500, description="Projects one person may pin at most; one more is refused."
+    )
+    project_tags_max: int = Field(
+        8,
+        ge=0,
+        le=30,
+        description="Tags an administrator may give one project (groups to filter the project list by); 0: no tags "
+        "at all (the lists show none, and none can be set; tags already given are kept).",
+    )
+    project_card_people: int = Field(
+        4,
+        ge=0,
+        le=12,
+        description="People with access shown on a project's card (their initials; a + with the number of the "
+        "others). Panel administrators, who see every project, are not counted. 0: none shown, and the API sends "
+        "none.",
+    )
+    project_health_dot: bool = Field(
+        True,
+        description="Show a health dot on each project (green, amber or red, from its production instance's state "
+        "and checks), with what it is based on.",
+    )
+    project_quick_actions: bool = Field(
+        True,
+        description="Show quick actions on each project card (open Odoo, deploy, logs, settings), each only to "
+        "those who may do it. Off: the card only opens the project.",
     )
 
     # ------------------------------------------------------------------ resources (instances/resources.py)
@@ -709,7 +801,7 @@ class Settings(BaseSettings):
     resources_max_db_max_connections: int = Field(200, ge=0, le=10000, description=_maximum("the database connections"))
     resources_computed_limits: bool = Field(
         True,
-        description="With Odoo workers set by a project or a branch, give the Odoo container a memory and processor "
+        description="With Odoo workers set (a stage default, a project, a branch or an instance), give the Odoo container a memory and processor "
         "limit computed from them when none is set: resources_base_memory_mb + (workers + cron workers) x memory per worker before "
         "recycling, and max(1, workers) cores. A limit set anywhere wins.",
     )
@@ -1119,6 +1211,31 @@ class Settings(BaseSettings):
         description="Red items of the pre-promotion checklist (a failed build, another Odoo version, a lock) stop a "
         'branch from moving into production unless someone who manages the project chooses "Promote anyway".',
     )
+    project_move: bool = Field(
+        False,
+        description="Moving a whole project to another server (projects/move.py) is allowed. Off by default: nothing "
+        "starts or is planned until an administrator turns it on.",
+    )
+    project_move_poll_seconds: int = Field(
+        30,
+        ge=10,
+        le=3600,
+        description="How often, in seconds, the panel looks for planned project moves whose time has come and for "
+        "interrupted ones.",
+    )
+    project_move_max_instances: int = Field(
+        20,
+        ge=0,
+        le=500,
+        description="Most instances one project may have to be moved in one request; 0: no limit.",
+    )
+    project_move_max_active: int = Field(
+        1,
+        ge=1,
+        le=10,
+        description="Most project moves planned or running at the same time on this panel (each project has one at "
+        "most).",
+    )
     project_pr_previews: bool = Field(
         False,
         description="Pull requests get a development instance of their branch (a preview), linked from a comment on "
@@ -1186,6 +1303,67 @@ class Settings(BaseSettings):
         description="Failing CI checks of the repository guard stop a promotion to production (a red item of the "
         "pre-promotion checklist); off: they are shown in amber. Each project can change it.",
     )
+    # products (products/): building blocks of Odoo modules a company defines, added to branches
+    products_enabled: bool = Field(
+        True,
+        description="Products: sets of Odoo modules from the company's repositories, defined by hand and added to "
+        "projects' branches (the Products page). Off: the page and adding products to branches are hidden; products "
+        "already on branches stay.",
+    )
+    products_module_way: Literal["linked", "submodule"] = Field(
+        "linked",
+        description="How a new product's modules reach instances: \"linked\" (the panel downloads the product's branch "
+        "and adds it to Odoo's addons path) or \"submodule\" (the panel adds it to the project's repository as a git "
+        "submodule, committed and pushed).",
+    )
+    products_module_way_locked: bool = Field(
+        False,
+        description="Every product uses PRODUCTS_MODULE_WAY: the way cannot be chosen per product.",
+    )
+    products_branch_pattern: str = Field(
+        "{version}",
+        pattern=r"^[A-Za-z0-9_{][A-Za-z0-9._/{}-]{0,79}$",
+        description="The name of a product repository's branch for an Odoo version, used when a product does not name "
+        "its own: {version} (19.0) and {major} (19) are replaced. The recommended naming is {version}.",
+    )
+    products_max: int = Field(200, ge=0, le=10000, description="Products this panel may have; 0: no limit.")
+    products_archive_needs_no_subscriptions: bool = Field(
+        True,
+        description="A product whose sales are paused is archived, moved back to draft or taken off the store only "
+        "once no customer subscription of it is still running (the store is asked).",
+    )
+    products_checks_block_production: bool = Field(
+        True,
+        description="A product version whose checks failed (or that was never checked) cannot be added to a "
+        "production branch; elsewhere the panel only warns.",
+    )
+    # starter data (starter_data/): what the database of a new instance starts with
+    starter_data_enabled: bool = Field(
+        True,
+        description="Starter data: templates of the data a new instance's database starts with (the Starter data "
+        "page), and each project's rules for them per stage and branch. Off: new instances start as before.",
+    )
+    starter_data_policy: Literal["ask", "always"] = Field(
+        "ask",
+        description='What happens in a stage whose project sets no rule: "ask" (whoever creates an instance may pick '
+        'a starter data template, or none) or "always" (they must pick one). Projects can lock a stage or a branch '
+        "to one template.",
+    )
+    starter_data_max_records: int = Field(
+        500, ge=1, le=5000, description="Records one starter data template may create."
+    )
+    starter_data_max_templates: int = Field(100, ge=1, le=1000, description="Starter data templates this panel keeps.")
+
+    @field_validator("products_branch_pattern")
+    @classmethod
+    def _branch_pattern_valid(cls, value: str) -> str:
+        try:  # as addons/folder.expand does (that module cannot be imported while the settings are read)
+            expanded = value.format(version="19.0", major="19")
+        except (KeyError, IndexError, ValueError):
+            raise ValueError("Use {version} or {major} only, such as {version} or odoo-{major}.") from None
+        if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]{0,99}", expanded) or ".." in expanded:
+            raise ValueError("The pattern must give a valid branch name, such as 19.0.")
+        return value
 
     @field_validator("project_modules")
     @classmethod
@@ -1332,11 +1510,33 @@ class Settings(BaseSettings):
         description="Lines a log download holds at most (the last ones).",
     )
 
+    backup_retention: bool = Field(
+        False,
+        description="Delete local backups by age (instances/backup_retention.py). Off: nothing is deleted by age, "
+        "as before. The newest good backup of each instance is never deleted.",
+    )
+    backup_keep_days_production: int = Field(
+        14, ge=1, le=3650, description="Days a production instance's daily and before-update backups are kept."
+    )
+    backup_keep_days_other: int = Field(
+        7,
+        ge=1,
+        le=3650,
+        description="Days staging and development instances' daily and before-update backups are kept.",
+    )
+    backup_keep_manual_days: int = Field(
+        30,
+        ge=1,
+        le=3650,
+        description="Days manual backups and the backups taken before an instance was deleted are kept.",
+    )
+
     # ------------------------------------------------------------------ off-site copies (offsite/, docs/ADMIN_GUIDE.md "Off-site copies")
     offsite_backups: bool = Field(
         False,
-        description="Copy backups to S3-compatible storage off this server (Cloudflare R2, AWS S3, Backblaze B2, "
-        "MinIO...), each copy with a manifest of SHA-256 checksums signed with the panel's Ed25519 key.",
+        description="Copy backups off this server, to the storage OFFSITE_PROVIDER chooses (S3-compatible storage, "
+        "an SFTP server, a WebDAV folder or Google Drive), each copy with a manifest of SHA-256 checksums signed with "
+        "the panel's Ed25519 key.",
     )
     offsite_endpoint: str = Field(
         "",
@@ -1357,6 +1557,57 @@ class Settings(BaseSettings):
     )
     offsite_access_key_id: str = Field("", description="Access key ID of a key that may read and write the bucket.")
     offsite_secret_access_key: str = Field("", description="The secret of that access key (stored encrypted).")
+    offsite_provider: Literal["s3", "sftp", "webdav", "gdrive"] = Field(
+        "s3",
+        description='Where new off-site copies go: "s3" (S3-compatible storage: the OFFSITE_ENDPOINT... settings), '
+        '"sftp" (a server reached over SSH), "webdav" (a WebDAV folder) or "gdrive" (a Google Drive folder). Copies '
+        "made before a change stay where they are and stay listed.",
+    )
+    offsite_sftp_host: str = Field("", description="SFTP: the server's host name or IP address.")
+    offsite_sftp_port: int = Field(22, ge=1, le=65535, description="SFTP: the server's SSH port.")
+    offsite_sftp_user: str = Field("", description="SFTP: the user name to sign in with.")
+    offsite_sftp_password: str = Field(
+        "", description="SFTP: the password (stored encrypted); leave it empty when a private key is used."
+    )
+    offsite_sftp_private_key: str = Field(
+        "",
+        description="SFTP: a private key without a passphrase, in OpenSSH or PEM format (stored encrypted); used "
+        "instead of the password when set.",
+    )
+    offsite_sftp_host_key: str = Field(
+        "",
+        description="SFTP: the server's public host key (as ssh-keyscan prints it: type and key, e.g. ssh-ed25519 "
+        "AAAA...). Required: the connection is refused when the server shows another key.",
+    )
+    offsite_sftp_path: str = Field(
+        "sudoo-backups",
+        description="SFTP: the folder copies go to (relative to the user's home folder, or absolute); made when "
+        "missing.",
+    )
+    offsite_webdav_url: str = Field(
+        "",
+        description="WebDAV: the address of the folder copies go to, e.g. https://cloud.example.com/remote.php/dav/"
+        "files/backup/sudoo (https; http only for localhost).",
+    )
+    offsite_webdav_user: str = Field("", description="WebDAV: the user name.")
+    offsite_webdav_password: str = Field("", description="WebDAV: the password or app password (stored encrypted).")
+    offsite_gdrive_folder_id: str = Field(
+        "",
+        description="Google Drive: the ID of the folder copies go to (the last part of its address). A service "
+        "account needs a folder in a shared drive that it is a member of.",
+    )
+    offsite_gdrive_service_account: str = Field(
+        "",
+        description="Google Drive: the JSON key of a service account (stored encrypted). Leave it empty to use an "
+        "OAuth refresh token instead.",
+    )
+    offsite_gdrive_client_id: str = Field("", description="Google Drive, OAuth: the client ID of your OAuth client.")
+    offsite_gdrive_client_secret: str = Field(
+        "", description="Google Drive, OAuth: the client secret of that client (stored encrypted)."
+    )
+    offsite_gdrive_refresh_token: str = Field(
+        "", description="Google Drive, OAuth: a refresh token with the Drive scope (stored encrypted)."
+    )
     offsite_other_stages: bool = Field(
         False,
         description="Copy the backups of staging and development instances off-site too (production instances' "
@@ -1449,6 +1700,131 @@ class Settings(BaseSettings):
         if value and not re.fullmatch(r"[A-Za-z0-9._+/=-]{1,256}", value):
             raise ValueError("is not an access key ID")
         return value
+
+    @field_validator("offsite_sftp_host")
+    @classmethod
+    def _offsite_sftp_host(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value.startswith("[") and value.endswith("]"):
+            value = value[1:-1]
+        if value and (not re.fullmatch(r"[a-z0-9:._-]{1,253}", value) or value.startswith(("-", "."))):
+            raise ValueError("must be a host name or an IP address")
+        return value
+
+    @field_validator("offsite_sftp_user", "offsite_webdav_user")
+    @classmethod
+    def _offsite_user(cls, value: str) -> str:
+        value = value.strip()
+        if value and (not re.fullmatch(r"[A-Za-z0-9@._+-]{1,128}", value) or value.startswith("-")):
+            raise ValueError("must be a user name of letters, digits and . _ + - @")
+        return value
+
+    @field_validator("offsite_sftp_private_key")
+    @classmethod
+    def _offsite_sftp_private_key(cls, value: str) -> str:
+        """A private key pasted into one line (its line breaks lost) is put back into lines."""
+        value = value.replace("\\n", "\n").replace("\r", "").strip()
+        if not value:
+            return ""
+        found = re.fullmatch(r"(-----BEGIN ([A-Z0-9 ]+)-----)\s*(.+?)\s*(-----END \2-----)", value, re.DOTALL)
+        if not found or "PRIVATE KEY" not in found[2]:
+            raise ValueError(
+                "must be a private key (-----BEGIN ... PRIVATE KEY----- ... -----END ... PRIVATE KEY-----)"
+            )
+        if "ENCRYPTED" in found[2] or "Proc-Type: 4,ENCRYPTED" in value:
+            raise ValueError("must be a private key without a passphrase")
+        body = "".join(found[3].split())
+        if not re.fullmatch(r"[A-Za-z0-9+/=]+", body):
+            raise ValueError("is not a private key: its middle part must be base64")
+        lines = [body[i : i + 70] for i in range(0, len(body), 70)]
+        return "\n".join([found[1], *lines, found[4]]) + "\n"
+
+    @field_validator("offsite_sftp_host_key")
+    @classmethod
+    def _offsite_sftp_host_key(cls, value: str) -> str:
+        """`type base64`, also accepted as a whole ssh-keyscan or known_hosts line (host first, comment last)."""
+        parts = value.split()
+        if not parts:
+            return ""
+        types = r"(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)"
+        for index, part in enumerate(parts[:-1]):
+            if re.fullmatch(types, part) and re.fullmatch(r"[A-Za-z0-9+/]{40,}={0,3}", parts[index + 1]):
+                return f"{part} {parts[index + 1]}"
+        raise ValueError("must be the server's public host key, e.g. ssh-ed25519 AAAA... (ssh-keyscan prints it)")
+
+    @field_validator("offsite_sftp_path")
+    @classmethod
+    def _offsite_sftp_path(cls, value: str) -> str:
+        value = value.strip()
+        value = value.rstrip("/") or value
+        if value and (not re.fullmatch(r"[A-Za-z0-9._/~-]{1,300}", value) or ".." in value.split("/")):
+            raise ValueError("must be a folder of letters, digits, dots, hyphens, underscores and slashes")
+        return value
+
+    @field_validator("offsite_webdav_url")
+    @classmethod
+    def _offsite_webdav_url(cls, value: str) -> str:
+        from urllib.parse import urlsplit
+
+        value = value.strip().rstrip("/")
+        if not value:
+            return ""
+        try:
+            parts = urlsplit(value)
+            host = parts.hostname
+        except ValueError:
+            raise ValueError("must be an https:// address") from None
+        local = host in ("localhost", "127.0.0.1", "::1")
+        if parts.scheme not in ("https", "http") or not host or (parts.scheme == "http" and not local):
+            raise ValueError("must be an https:// address (http:// only for localhost)")
+        if parts.username or parts.password or parts.query or parts.fragment:
+            raise ValueError("must be an address without a user name, password, query or fragment")
+        return value
+
+    @field_validator("offsite_gdrive_folder_id")
+    @classmethod
+    def _offsite_gdrive_folder_id(cls, value: str) -> str:
+        value = value.strip()
+        found = re.search(r"/folders/([A-Za-z0-9_-]+)", value)  # the whole address pasted
+        value = found[1] if found else value
+        if value and not re.fullmatch(r"[A-Za-z0-9_-]{10,200}", value):
+            raise ValueError("must be a folder ID (the last part of the folder's address)")
+        return value
+
+    @field_validator("offsite_gdrive_service_account")
+    @classmethod
+    def _offsite_gdrive_service_account(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            return ""
+        try:
+            found = json.loads(value)
+        except ValueError:
+            raise ValueError("must be the JSON key of a service account") from None
+        if not isinstance(found, dict) or found.get("type") != "service_account":
+            raise ValueError('must be the JSON key of a service account ("type": "service_account")')
+        for key in ("client_email", "private_key"):
+            if not isinstance(found.get(key), str) or not found[key]:
+                raise ValueError(f"must be the JSON key of a service account (it has no {key})")
+        token_uri = found.get("token_uri", "https://oauth2.googleapis.com/token")
+        if token_uri != "https://oauth2.googleapis.com/token":
+            raise ValueError("must be a Google service account key (token_uri https://oauth2.googleapis.com/token)")
+        return json.dumps(found, separators=(",", ":"))
+
+    @field_validator("offsite_gdrive_client_id")
+    @classmethod
+    def _offsite_gdrive_client_id(cls, value: str) -> str:
+        value = value.strip()
+        if value and not re.fullmatch(r"[A-Za-z0-9._-]{1,200}", value):
+            raise ValueError("must be an OAuth client ID, e.g. 1234-abc.apps.googleusercontent.com")
+        return value
+
+    @field_validator("offsite_gdrive_refresh_token", "offsite_gdrive_client_secret", "offsite_webdav_password")
+    @classmethod
+    def _offsite_one_line(cls, value: str) -> str:
+        if "\n" in value.strip() or "\r" in value:
+            raise ValueError("must be one line")
+        return value.strip()
 
     @field_validator("offsite_kinds")
     @classmethod
@@ -1756,6 +2132,26 @@ class Settings(BaseSettings):
     maintenance_backup_first: bool = Field(
         True, description="Back up production and staging instances before maintenance updates their images."
     )
+    update_release_source: Literal["off", "github"] = Field(
+        "off",
+        description="Where the Updates page looks for the latest panel release: off (nowhere; no outside request is "
+        "made), or github (the public release list of the panel's repository, read-only, over HTTPS).",
+    )
+    update_release_repo: str = Field(
+        "Sudoo-sh/sudoo-panel",
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,38}/[A-Za-z0-9._-]{1,100}$",
+        description="The repository (owner/name) whose releases the Updates page reads when UPDATE_RELEASE_SOURCE is github.",
+    )
+    update_auto_rule: Literal["off", "window"] = Field(
+        "off",
+        description="Standing rule for minor and patch panel updates: off (a super admin starts each one), or window "
+        "(plan each one for the next default maintenance window, MAINTENANCE_DEFAULT_WINDOW on MAINTENANCE_DEFAULT_DAYS).",
+    )
+    update_auto_major: bool = Field(
+        False,
+        description="Let a major panel update run in the default window without a super admin's confirmation. Off: a "
+        "major update always waits until a super admin confirms it, whatever UPDATE_AUTO_RULE says.",
+    )
     maintenance_update_wait_hours: float = Field(
         6,
         gt=0,
@@ -1784,6 +2180,137 @@ class Settings(BaseSettings):
         if len(hours) > 6 or any(not 0 < h <= 720 for h in hours):
             raise ValueError("must be up to 6 durations between 0 and 720 hours, such as 24,1")
         return ",".join(f"{h:g}" for h in sorted(set(hours), reverse=True))
+
+    # ------------------------------------------------------------------ selling (sales/, docs/ADMIN_GUIDE.md "Selling")
+    sales_lease_grace_hours: int = Field(
+        72,
+        ge=0,
+        le=720,
+        description="Hours the selling features (orders, demo bookings, subscriptions) keep working after the hub "
+        "lease expired; then they are read-only until the panel hears from the hub again. Running instances keep "
+        "running in every case.",
+    )
+    sales_company_heads_max: int = Field(
+        2,
+        ge=1,
+        le=10,
+        description="At most this many client accounts of a project are its company heads (they get the "
+        'subscription e-mails and the "subscription ended" page).',
+    )
+    subscription_retention_days: int = Field(
+        30,
+        ge=0,
+        le=3650,
+        description="An ended subscription can be reactivated this many days after its end (its backup and "
+        "data are kept as the deletion rules say); later, reactivation is refused.",
+    )
+    mail_arabic_digits: bool = Field(
+        False,
+        description="Arabic e-mails write numbers in dates with Arabic-Indic digits (٠١٢...); off: Western digits.",
+    )
+    orders_separate_approvers: bool = Field(
+        True,
+        description="One person approves at most one layer of an order: someone in both the finance and the "
+        "technical layer approves only one of them.",
+    )
+    orders_install_on_approval: bool = Field(
+        True,
+        description="Install the sold modules on the order's branch as soon as its last layer approves (with a "
+        "backup first). Off: an administrator starts the installation.",
+    )
+    demo_minutes: int = Field(60, ge=15, le=480, description="Default length of a booked demo, in minutes.")
+    demo_slot_minutes: int = Field(
+        30, ge=5, le=240, description="Demo times are offered on this grid, in minutes (30: 09:00, 09:30, ...)."
+    )
+    demo_days_ahead: int = Field(30, ge=1, le=365, description="How many days ahead a demo can be booked.")
+    demo_reminder_hours: str = Field(
+        "24,1",
+        description="Reminders before a booked demo, to the customer and the assigned person, in hours, "
+        "comma-separated (at most 6). Empty: no reminders.",
+    )
+    demo_working_hours: str = Field(
+        "mon-fri 09:00-17:00",
+        description="Working hours of a specialist who has none of their own, in the panel's time zone "
+        "(TIMEZONE), such as mon-fri 09:00-17:00 or sun-thu 08:00-16:00.",
+    )
+    demo_ready_email: bool = Field(
+        True,
+        description="E-mail the person a demo instance was made for (the customer who asked, else the person who "
+        "booked it) once it is ready: its address, when it ends and a link to the Demos page. Sent once per demo. "
+        "Off: no such e-mail.",
+    )
+    demo_instance_days: int = Field(
+        7,
+        ge=0,
+        le=365,
+        description="A demo instance made from a Product for a booked demo is deleted this many days after it is "
+        "created (0: kept until someone deletes it).",
+    )
+    sales_trial_days: int = Field(
+        14,
+        ge=1,
+        le=365,
+        description="Length of a free trial order in days, when the order does not say (the store sends its own).",
+    )
+    subscription_reminder_days: str = Field(
+        "7,3.5",
+        description="E-mails to the customer before a subscription ends, in days, comma-separated (at most 6; "
+        "3.5 is half a week). Empty: none.",
+    )
+    subscription_daily_reminders: bool = Field(
+        True,
+        description="After the last of SUBSCRIPTION_REMINDER_DAYS, one more e-mail every day until the end.",
+    )
+    subscription_end_action: Literal["uninstall", "pause", "both"] = Field(
+        "uninstall",
+        description='What happens when a subscription ends, always after a backup: "uninstall" the sold modules, '
+        '"pause" the instance, or "both".',
+    )
+    subscription_check_minutes: int = Field(
+        10, ge=1, le=1440, description="How often the panel looks for subscription reminders and ends, in minutes."
+    )
+    project_branding_by_clients: bool = Field(
+        False,
+        description="Off (the default): only super admins, administrators and the project's admins (permission "
+        "projects.branding) change a project's icon and banner. On: the company heads of the project (client accounts) "
+        "may too. Every change is audit-logged.",
+    )
+    suggestions_enabled: bool = Field(
+        True,
+        description="The Suggestions board: the panel's people submit ideas, vote and comment; leads answer.",
+    )
+
+    @field_validator("demo_reminder_hours")
+    @classmethod
+    def _demo_reminders(cls, value: str) -> str:
+        parts = [part.strip() for part in value.split(",") if part.strip()]
+        try:
+            hours = [float(part) for part in parts]
+        except ValueError:
+            raise ValueError("must be hours separated by commas, such as 24,1") from None
+        if len(hours) > 6 or any(not 0 < h <= 720 for h in hours):
+            raise ValueError("must be up to 6 durations between 0 and 720 hours, such as 24,1")
+        return ",".join(f"{h:g}" for h in sorted(set(hours), reverse=True))
+
+    @field_validator("subscription_reminder_days")
+    @classmethod
+    def _subscription_reminders(cls, value: str) -> str:
+        parts = [part.strip() for part in value.split(",") if part.strip()]
+        try:
+            days = [float(part) for part in parts]
+        except ValueError:
+            raise ValueError("must be days separated by commas, such as 7,3.5") from None
+        if len(days) > 6 or any(not 0 < d <= 365 for d in days):
+            raise ValueError("must be up to 6 durations between 0 and 365 days, such as 7,3.5")
+        return ",".join(f"{d:g}" for d in sorted(set(days), reverse=True))
+
+    @field_validator("demo_working_hours")
+    @classmethod
+    def _demo_working_hours(cls, value: str) -> str:
+        from sudoo.sales.hours import parse
+
+        parse(value)  # raises ValueError with what is wrong
+        return value.strip()
 
     # ------------------------------------------------------------------ web shell (webshell/, docs/ADMIN_GUIDE.md "Web shell")
     shell_enabled: bool = Field(
@@ -2492,6 +3019,9 @@ SERVER_SETTINGS = tuple(name for name in Settings.model_fields if name.startswit
 PROJECT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("project_"))
 """Every setting of projects (projects/); all of them can be changed in the panel."""
 
+PRODUCT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith(("products_", "starter_data_")))
+"""Every setting of products (products/) and starter data (starter_data/); all of them can be changed in the panel."""
+
 CLIENT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith(("client_", "portal_")))
 """Every setting of the client portal (projects/clients.py); all of them can be changed in the panel."""
 
@@ -2499,17 +3029,45 @@ STATUS_SETTINGS = tuple(name for name in Settings.model_fields if name.startswit
 """Every setting of project status checks (status/) and notifications (notifications/); all can be changed in the
 panel."""
 
+BACKUP_RETENTION_SETTINGS = (
+    "backup_retention",
+    "backup_keep_days_production",
+    "backup_keep_days_other",
+    "backup_keep_manual_days",
+)
+"""The settings of local backup retention (instances/backup_retention.py); all can be changed in the panel."""
+
 MAINTENANCE_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("maintenance_"))
 """Every setting of maintenance windows (maintenance.py); all of them can be changed in the panel."""
 
+UPDATE_SETTINGS = ("update_release_source", "update_release_repo", "update_auto_rule", "update_auto_major")
+"""The settings of the Updates page (panel_updates.py); not update_triggers, which chooses a plugin."""
+
 MAIL_CATCHER_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("mail_catcher_"))
 """Every setting of the mail catcher (mailcatcher/); all of them can be changed in the panel."""
+
+SALES_SETTINGS = tuple(
+    name
+    for name in Settings.model_fields
+    if name.startswith(("sales_", "orders_", "demo_", "subscription_", "suggestions_"))
+)
+"""Every setting of selling (sales/: orders, demo bookings, subscriptions, the Suggestions board); all of them can be
+changed in the panel."""
 
 EDITABLE = (
     # take effect at once
     "brand_color",
     "default_language",
     "tours_enabled",
+    "panel_text_selection",
+    "overview_recent_activity",
+    "show_resource_figures",
+    "project_pins",
+    "project_pins_max",
+    "project_tags_max",
+    "project_card_people",
+    "project_health_dot",
+    "project_quick_actions",
     "licence_required_version",
     "link_deadline_days",
     "require_second_factor",
@@ -2575,6 +3133,9 @@ EDITABLE = (
     "odoo_image",
     "postgres_image",
     "odoo_admin_password",
+    "odoo_admin_password_per_instance",
+    "protect_instance_credentials",
+    "credential_fresh_factor_seconds",
     *RESOURCE_SETTINGS,
     "container_pids_limit",
     "container_log_max_size",
@@ -2591,7 +3152,10 @@ EDITABLE = (
     "smtp_security",
     "smtp_username",
     "smtp_password",
+    "tunnel_token",
+    "tunnel_domain",
     "mail_templates_dir",
+    "mail_arabic_digits",
     "recovery_codes_count",
     "invitation_hours",
     "invitation_password_fallback",
@@ -2670,8 +3234,12 @@ EDITABLE = (
     "support_access",
     "support_access_max_hours",
     *CLIENT_SETTINGS,
+    *PRODUCT_SETTINGS,
     *SERVER_SETTINGS,
     *MAINTENANCE_SETTINGS,
+    *UPDATE_SETTINGS,
+    *BACKUP_RETENTION_SETTINGS,
+    *SALES_SETTINGS,
 )
 """Settings that can be changed in the panel, taking effect at once."""
 
@@ -2682,7 +3250,14 @@ SECRET = (
     "odoo_admin_password",
     "github_webhook_secret",
     "smtp_password",
+    "tunnel_token",
     "offsite_secret_access_key",
+    "offsite_sftp_password",
+    "offsite_sftp_private_key",
+    "offsite_webdav_password",
+    "offsite_gdrive_service_account",
+    "offsite_gdrive_client_secret",
+    "offsite_gdrive_refresh_token",
     *(f"alert_webhook_{n}_{part}" for n in (1, 2, 3) for part in ("url", "secret")),
 )
 """Settings whose value is never shown, only whether they are set; kept encrypted in settings.json."""

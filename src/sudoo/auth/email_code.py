@@ -28,7 +28,7 @@ def masked(address: str) -> str:
 
 
 def send_code(address: str, name: str, code: str, origin: RequestInfo, template: str) -> None:
-    """E-mail a code (mail/catalog.py: sign_in_code, email_confirmation or email_sign_in_code) with when, from where
+    """E-mail a code (mail/catalog.py: sign_in_code, step_up_code, email_confirmation or email_sign_in_code) with when, from where
     and from which device it was asked for. Raises MailError."""
     when = datetime.fromtimestamp(origin.at or time.time(), UTC).strftime("%A %d %B %Y, %H:%M UTC")
     minutes = codes.VALID_SECONDS // 60
@@ -60,8 +60,11 @@ class EmailCode:
     def enrolled(self, account: Account) -> bool:
         return "email" in account.get("second_factors", {}) and bool(account.get("email"))
 
-    def _send(self, address: str, username: str, code: str, origin: RequestInfo, *, setup: bool) -> None:
-        send_code(address, username, code, origin, "email_confirmation" if setup else "sign_in_code")
+    def _send(
+        self, address: str, username: str, code: str, origin: RequestInfo, *, setup: bool, step_up: bool = False
+    ) -> None:
+        template = "email_confirmation" if setup else "step_up_code" if step_up else "sign_in_code"
+        send_code(address, username, code, origin, template)
 
     def challenge(self, username: str, account: Account, origin: RequestInfo) -> dict[str, Any]:
         code = codes.new((username, "sign-in"))
@@ -70,6 +73,20 @@ class EmailCode:
 
     def verify(self, username: str, account: Account, code: str) -> bool:
         return codes.check((username, "sign-in"), code)[0]
+
+    def challenge_keyed(
+        self, username: str, account: Account, origin: RequestInfo, key: tuple[str, str]
+    ) -> dict[str, Any]:
+        """A code of another purpose than signing in, kept under `key` (the caller names the purpose and what it is tied
+        to). The sign-in code of the same account is neither replaced nor accepted for it, and the other way round."""
+        if key[1] == "sign-in":
+            raise ValueError("The sign-in code has its own challenge.")
+        code = codes.new(key)
+        self._send(account["email"], username, code, origin, setup=False, step_up=True)
+        return {"sent_to": masked(account["email"])}
+
+    def verify_keyed(self, key: tuple[str, str], code: str) -> bool:
+        return key[1] != "sign-in" and codes.check(key, code)[0]
 
     def begin_setup(
         self, username: str, account: Account, details: dict[str, Any], origin: RequestInfo

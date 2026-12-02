@@ -173,6 +173,10 @@ export default defineConfig(({ mode }) => ({
             { name: "react", test: /node_modules[\\/](react|react-dom|scheduler|react-router|@tanstack)[\\/]/ },
             { name: "charts", test: /node_modules[\\/](chart\.js|@kurkle)[\\/]/ },
             { name: "icons", test: /node_modules[\\/]lucide-react[\\/]/ }, // one file, not one per icon
+            // libraries of the frame (components/Shell.tsx) in chunks of their own, so its own chunk is smaller
+            // (sizes: see the build output of `npm run build`)
+            { name: "radix", test: /node_modules[\\/](radix-ui|@radix-ui)[\\/]/ },
+            { name: "dnd", test: /node_modules[\\/]@dnd-kit[\\/]/ },
           ],
         },
       },

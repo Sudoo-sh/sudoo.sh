@@ -9,9 +9,8 @@
   min-height: 100vh;
   @media (max-width: 960px) {
     grid-template-columns: minmax(0, 1fr);
-    .auth-preview {
-      display: none;
-    }
+    grid-template-rows: auto auto;
+    align-content: start;
   }
 }
 .auth-panel {
@@ -72,93 +71,13 @@
     text-align: center;
   }
 }
-// the moment of the sign-in page: the product itself, a list of running branches
-.auth-preview {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--s8);
-  padding: var(--s12);
-  background: #0f0f10;
-  color: #ededed;
-  border-inline-start: 1px solid var(--hairline);
-  .pitch {
-    max-width: 440px;
-    display: flex;
-    flex-direction: column;
-    gap: var(--s3);
-    h1 {
-      font-size: 40px;
-      line-height: 1.05;
-      letter-spacing: -0.03em;
-      font-weight: 600;
-    }
-    p {
-      color: #a1a1a6;
-      font-size: var(--text-15);
-    }
-  }
-  .window {
-    max-width: 560px;
-    border-radius: var(--radius-panel);
-    background: #19191b;
-    border: 1px solid rgb(237 237 237 / 0.08);
-    overflow: hidden;
-    .bar {
-      display: flex;
-      align-items: center;
-      gap: var(--s2);
-      height: 40px;
-      padding: 0 var(--s4);
-      border-bottom: 1px solid rgb(237 237 237 / 0.08);
-      color: #85858b;
-      font-family: var(--mono);
-      font-size: var(--text-12);
-    }
-    .item {
-      display: grid;
-      grid-template-columns: 12px minmax(0, 1fr) auto auto;
-      align-items: center;
-      gap: var(--s3);
-      height: 52px;
-      padding: 0 var(--s4);
-      border-bottom: 1px solid rgb(237 237 237 / 0.06);
-      font-size: var(--text-13);
-      animation: rise var(--enter) var(--ease) both;
-      &:last-child {
-        border-bottom: 0;
-      }
-      .dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-      }
-      .name {
-        color: #ededed;
-      }
-      .branch {
-        color: #85858b;
-        font-family: var(--mono);
-        font-size: var(--text-12);
-      }
-      .ver {
-        color: #a1a1a6;
-        font-family: var(--mono);
-        font-size: var(--text-12);
-      }
-      .when {
-        color: #85858b;
-        font-family: var(--mono);
-        font-size: var(--text-12);
-        min-width: 64px;
-        text-align: end;
-      }
-    }
-  }
-  .foot {
-    color: #85858b;
-    font-size: var(--text-12);
-  }
+// the story beside the form: components/HowItWorks.tsx, styles/_story.scss
+.brand .brand-logo {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  object-fit: contain;
+  border-radius: 6px;
 }
 
 // ---------------------------------------------------------------- figures

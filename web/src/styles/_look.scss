@@ -981,7 +981,7 @@
 .copy [data-slot="button"]:is([data-size="sm"], [data-size="icon-sm"]) {
   height: 24px;
 }
-.toolbar [data-slot="select-trigger"].stage-filter {
+.toolbar [data-slot="select-trigger"]:is(.stage-filter, .pl-filter) {
   width: auto;
   min-width: 160px;
 }

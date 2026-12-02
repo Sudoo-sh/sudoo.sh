@@ -18,6 +18,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer, make_mocked_request
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import ADMIN_PASSWORD, authorized
 
 from sudoo import exposure
 from sudoo.config import live, settings
@@ -727,7 +728,9 @@ def test_open_odoo_and_connect_as_go_through_a_pass(app: Flask, admin: Client, b
     connect_as.odoo_users = lambda name, now=None: monkeypatch_users  # type: ignore[assignment]
     try:
         link = client.post(
-            f"/api/v1/instances/{PROD}/connect", json={"uid": 2, "confirm_stage": "production"}, headers=headers
+            f"/api/v1/instances/{PROD}/connect",
+            json=authorized(client, "admin1", ADMIN_PASSWORD, uid=2, confirm_stage="production"),
+            headers=headers,
         ).get_json()["data"]["url"]
     finally:
         connect_as.odoo_users = original  # type: ignore[assignment]

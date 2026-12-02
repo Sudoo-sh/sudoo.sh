@@ -20,6 +20,7 @@ import promotionWords from "@/i18n/promotion";
 import moduleWords from "@/i18n/modules";
 import { ago } from "@/lib/format";
 import { odooSeries } from "@/lib/naming";
+import { useStarterDataChoice } from "@/components/StarterDataRules";
 
 export function BranchCommit({ branch }: { branch: ProjectBranch }) {
   const t = useT(words).page;
@@ -160,7 +161,7 @@ export function CreateDialog({
   const [name, setName] = useState("");
   // the name field shows the name the server would give (GET /instance-plan) until someone types in it
   const [nameEdited, setNameEdited] = useState(false);
-  const { data: plan } = usePlan(project.repository.url, branch.name, "");
+  const { data: plan } = usePlan(project.repository?.url ?? "", branch.name, "");
   // the branch's own Odoo version, else the project's; another one chosen here becomes the branch's
   const recorded = branch.odoo_version ?? project.odoo.version;
   const [version, setVersion] = useState(recorded);
@@ -179,6 +180,8 @@ export function CreateDialog({
     branch.stage === "staging" && !!productionVersion && odooSeries(productionVersion) !== odooSeries(version);
   // Odoo apps and other modules installed with the repository's (the switch below)
   const apps = useModuleChoice({ version, edition: project.odoo.edition });
+  // the starter data template (a staging instance that copies production's data has none)
+  const starter = useStarterDataChoice(project.id, branch.name, !(branch.stage === "staging" && !otherSeries));
   const [modules, setModules] = useState(true);
   const m = useT(moduleWords);
   const create = useCall(
@@ -190,6 +193,7 @@ export function CreateDialog({
         ...(branch.stage === "development" ? { demo } : {}),
         install_modules: modules,
         ...apps.request,
+        ...starter.request,
       }),
     [keys.project(project.id), keys.instances],
   );
@@ -206,7 +210,7 @@ export function CreateDialog({
             variant="primary"
             icon={<Plus />}
             loading={create.isPending}
-            disabled={blocked || apps.tooMany}
+            disabled={blocked || apps.tooMany || starter.blocked}
             onClick={() =>
               create.mutate(undefined, {
                 onSuccess: (job) => {
@@ -260,8 +264,11 @@ export function CreateDialog({
             }}
           />
         </Field>
-        {branch.stage === "development" && <Switch checked={demo} onChange={setDemo} label={d.demo} />}
-        <Switch checked={modules} onChange={setModules} label={d.modules} />
+        {starter.field}
+        {branch.stage === "development" && !starter.decidesDemo && (
+          <Switch checked={demo} onChange={setDemo} label={d.demo} hint={d.demoHint} />
+        )}
+        <Switch checked={modules} onChange={setModules} label={d.modules} hint={d.modulesHint} />
         <Field label={m.title}>
           <ModulePicker
             choice={apps}

@@ -12,20 +12,23 @@ import {
   FolderGit2,
   FolderKanban,
   KeyRound,
-  LayoutGrid,
+  LayoutDashboard,
   LifeBuoy,
   ServerCog,
   LogOut,
   Mail,
   Menu as MenuIcon,
+  Package,
   Plus,
   Puzzle,
   ScrollText,
   Settings2,
+  Sprout,
   UserRound,
   Users,
   UsersRound,
   Wrench,
+  ArrowUpCircle,
 } from "lucide-react";
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
@@ -35,6 +38,7 @@ import { keys, useAlerts, useInstances, useMetrics, usePluginNotices, useProject
 import type { Alert } from "@/api/types";
 import { useT } from "@/i18n";
 import tourWords from "@/i18n/tour";
+import updatesDict from "@/i18n/updates";
 import { askTour, type TourDef } from "@/lib/tour";
 import common from "@/i18n/common";
 import { ago, percent } from "@/lib/format";
@@ -53,6 +57,7 @@ import { PanelProblems } from "./Problems";
 import { PageMotion } from "./PageMotion";
 import { PlanBanner } from "./PlanSettings";
 import { MaintenanceBanner } from "./Maintenance";
+import { SalesNav, SuggestionsNav } from "./SalesNav";
 import maintenanceWords from "@/i18n/maintenance";
 import { PremiumSlot, usePremiumRoutes } from "@/premium/components";
 import { Menu, MenuItem, MenuSeparator, useToast } from "./app/overlay";
@@ -76,7 +81,7 @@ export function useSignOut() {
   };
 }
 
-function NavItem({
+export function NavItem({
   to,
   icon,
   children,
@@ -109,12 +114,12 @@ function NavItem({
 function Sidebar() {
   const me = useMe();
   const can = useCan();
-  const { data: instances } = useInstances();
   const { data: projects } = useProjects();
   const signOut = useSignOut();
   const all = useT(common);
   const t = all.nav;
   const maintenance = useT(maintenanceWords).nav;
+  const updatesWords = useT(updatesDict);
   const operations = can("backups.manage") || can("audit.view") || can("github.manage");
   // a page a premium feature adds to the menu (only Servers so far; Teams and Support access are always listed)
   const servers = usePremiumRoutes().some(({ route }) => route.path === "/servers");
@@ -131,11 +136,17 @@ function Sidebar() {
       <Brand />
       <div className="nav-group">{t.workspace}</div>
       <nav>
+        <NavItem to="/" end icon={<LayoutDashboard />}>
+          {t.overview}
+        </NavItem>
         <NavItem to="/projects" tour="nav-projects" icon={<FolderKanban />} count={projects?.projects.length}>
           {t.projects}
         </NavItem>
-        <NavItem to="/" end icon={<LayoutGrid />} count={instances?.length}>
-          {t.instances}
+        <NavItem to="/products" icon={<Package />}>
+          {t.products}
+        </NavItem>
+        <NavItem to="/starter-data" icon={<Sprout />}>
+          {t.starterData}
         </NavItem>
         {can("instances.create") && (
           <NavItem to="/new" tour="nav-new-instance" icon={<Plus />}>
@@ -145,10 +156,17 @@ function Sidebar() {
         <NavItem to="/maintenance" icon={<Wrench />}>
           {maintenance}
         </NavItem>
+        {can("updates.manage") && (
+          <NavItem to="/updates" icon={<ArrowUpCircle />}>
+            {updatesWords.nav}
+          </NavItem>
+        )}
+        <SuggestionsNav />
         <NavItem to="/help" tour="nav-help" icon={<BookOpen />}>
           {t.help}
         </NavItem>
       </nav>
+      <SalesNav />
       {operations && (
         <>
           <div className="nav-group">{t.operations}</div>
@@ -280,8 +298,9 @@ function Reconnecting({ sync }: { sync: Sync }) {
 }
 
 const CRUMBS: Record<string, keyof (typeof common)["en"]["nav"]> = {
-  "": "instances",
+  "": "overview",
   projects: "projects",
+  "recently-deleted": "projects",
   new: "newInstance",
   settings: "settings",
   "email-templates": "emailTemplates",
@@ -453,6 +472,10 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   const t = all.shell;
   const sub = useSyncExternalStore(followSubCrumb, () => subCrumb);
   const page = CRUMBS[parts[0] ?? ""];
+  const { data: instances } = useInstances();
+  const { data: projects } = useProjects();
+  const reference = parts[0] === "i" ? instances?.find((i) => i.name === parts[1])?.project : null;
+  const instanceProject = reference ? (projects?.projects.find((p) => p.id === reference.id) ?? reference) : null;
   return (
     <header className="topbar">
       <Button
@@ -475,8 +498,9 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
           </>
         ) : parts[0] === "i" && parts[1] ? (
           <>
-            <Link to="/" viewTransition>
-              {all.nav.instances}
+            {/* an instance is inside its project (standalone ones are listed on Projects) */}
+            <Link to={instanceProject ? `/projects/${instanceProject.id}` : "/projects"} viewTransition>
+              {instanceProject ? <bdi>{instanceProject.name}</bdi> : all.nav.projects}
             </Link>
             <ChevronRight className="flip-rtl" />
             <bdi className="current truncate">{parts[1]}</bdi>

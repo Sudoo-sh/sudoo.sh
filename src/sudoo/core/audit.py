@@ -52,6 +52,40 @@ def _scope(instance: str | None, detail: str | None) -> tuple[str | None, str | 
     return None, None
 
 
+def entry_for(
+    user: str,
+    ip: str | None,
+    event: str,
+    instance: str | None = None,
+    ok: bool = True,
+    detail: object = None,
+    *,
+    whole: bool = False,
+) -> dict[str, Any]:
+    """The entry `record` would store (with its project and branch scope), without storing it: for a line that the
+    storage writes in the same transaction as a change (storage commit_line)."""
+    entry: dict[str, Any] = {"ts": round(time.time()), "user": user, "ip": ip, "event": event, "ok": ok}
+    if instance:
+        entry["instance"] = instance
+    if detail:
+        entry["detail"] = str(detail) if whole else str(detail)[:300]
+    project, branch = _scope(instance, entry.get("detail"))
+    if project:
+        entry["project"] = project
+        if branch:
+            entry["branch"] = branch
+    return entry
+
+
+def notify(entry: dict[str, Any]) -> None:
+    """Tell the listeners about an entry that is stored already."""
+    for listener in LISTENERS:
+        try:
+            listener(entry)
+        except Exception as error:  # noqa: BLE001 - recording never fails because of a listener
+            print(f"audit listener: {error!r}", flush=True)
+
+
 def record(
     user: str,
     ip: str | None,
@@ -64,22 +98,9 @@ def record(
 ) -> None:
     """Record an event. `detail` is cut to 300 characters, unless `whole`: for a text made of parts whose length the
     caller has checked already (such as an account's reason), which must be kept to the last character."""
-    entry: dict[str, Any] = {"ts": round(time.time()), "user": user, "ip": ip, "event": event, "ok": ok}
-    if instance:
-        entry["instance"] = instance
-    if detail:
-        entry["detail"] = str(detail) if whole else str(detail)[:300]
-    project, branch = _scope(instance, entry.get("detail"))
-    if project:
-        entry["project"] = project
-        if branch:
-            entry["branch"] = branch
+    entry = entry_for(user, ip, event, instance, ok, detail, whole=whole)
     storage().log(entry)
-    for listener in LISTENERS:
-        try:
-            listener(entry)
-        except Exception as error:  # noqa: BLE001 - recording never fails because of a listener
-            print(f"audit listener: {error!r}", flush=True)
+    notify(entry)
 
 
 def latest(

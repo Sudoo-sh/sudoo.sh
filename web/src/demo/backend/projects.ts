@@ -2,7 +2,7 @@
 // panel adopts existing ones, plus one linked repository without instances. Branches come from the demo's
 // repositories; their stages from what was recorded, else from their instances.
 
-import type { Instance, Project, ProjectBranch, ProjectOptions, Stage } from "@/api/types";
+import type { Build, Instance, Project, ProjectBranch, ProjectOptions, Stage } from "@/api/types";
 import {
   described,
   describeSwitch,
@@ -13,15 +13,27 @@ import {
   setLocks,
   type DemoAccess,
 } from "./access";
-import { commitsOf, instances, OWNER, PROJECT_NAMES, REPOS, setting, type DemoRepo } from "./state";
-import { resetBuilds } from "./builds";
+import {
+  commitsOf,
+  instances,
+  OWNER,
+  PROJECT_NAMES,
+  projectReference,
+  REPOS,
+  setting,
+  users,
+  type DemoRepo,
+} from "./state";
+import { branchBuilds, resetBuilds } from "./builds";
 import { seedBuildOptions } from "./build-options";
 import { iso, OPENED, DAY } from "./util";
 
 export interface DemoProject {
   id: string;
   name: string;
-  repository: string; // "owner/name"
+  repository: string; // "owner/name"; "" for a plain project
+  /** a plain project: no repository of its own (the upgrade gives each loose instance one) */
+  plain?: boolean;
   repo: DemoRepo | null; // null: a repository made from the panel (empty until a branch is pushed)
   version: string;
   edition: "community" | "enterprise";
@@ -34,15 +46,43 @@ export interface DemoProject {
   /** branches' own Odoo versions (projects.branch_version): missing, the project's */
   versions?: Record<string, string>;
   access: DemoAccess;
+  /** the project's tags, set by administrators (projects/listing.py) */
+  tags?: string[];
 }
 
 export const projects = new Map<string, DemoProject>();
+
+/** The visitor's own pins (projects/listing.py keeps them on the account): Zahra Clinic is pinned in the demo. */
+export const pins = new Set<string>();
+
+const SEEDED_TAGS: Record<string, string[]> = {
+  "acme-retail": ["Retail", "POS"],
+  "nile-logistics": ["Logistics"],
+  "zahra-clinic": ["Clinic", "Gaza"],
+  "cedar-hotels": ["Hotels", "Workspace"],
+};
+
+/** The people with access shown on a card (PROJECT_CARD_PEOPLE): not administrators, not clients. */
+function peopleOf(project: DemoProject): Project["people"] {
+  const limit = Number(setting("project_card_people") ?? 4);
+  if (limit <= 0) return null;
+  const granted = new Set(project.access.grants.filter((g) => g.type === "user").map((g) => g.id));
+  const found = users
+    .filter((u) => !["super_admin", "admin", "client"].includes(u.role))
+    .filter((u) => project.access.mode !== "restricted" || granted.has(u.name))
+    .map((u) => ({ name: u.name, display_name: u.display_name }))
+    .sort((a, b) => a.display_name.localeCompare(b.display_name));
+  return { shown: found.slice(0, limit), total: found.length };
+}
 const RANK: Record<Stage, number> = { development: 0, staging: 1, production: 2 };
 
 export function seedProjects() {
   projects.clear();
+  pins.clear();
+  pins.add("zahra-clinic");
   for (const id of Object.keys(PROJECT_NAMES)) {
-    const repo = REPOS.find((r) => r.name === id)!;
+    const repo = REPOS.find((r) => r.name === id);
+    if (!repo) continue; // a plain project (made below, and again on every seed)
     const members = [...instances.values()].filter((i) => i.project?.id === id);
     const lead = [...members].sort((a, b) => RANK[b.stage] - RANK[a.stage])[0];
     const stages: Record<string, Stage> = {};
@@ -69,9 +109,32 @@ export function seedProjects() {
       stages,
       autoCreated: id === "acme-retail" ? { "pos-refunds": "acme-retail-pos-refunds" } : {},
       access: seededAccess(id),
+      tags: [...(SEEDED_TAGS[id] ?? [])],
     });
     projects.get(id)!.access.stages = stages;
     setLocks(id, projects.get(id)!.access, () => undefined);
+  }
+  // no instance is outside a project: the upgrade gave each loose instance a plain project of its own
+  for (const instance of [...instances.values()].filter((i) => !i.project)) {
+    const id = instance.name;
+    PROJECT_NAMES[id] = instance.name;
+    projects.set(id, {
+      id,
+      name: instance.name,
+      repository: "",
+      plain: true,
+      repo: null,
+      version: instance.odoo.version,
+      edition: instance.odoo.edition,
+      origin: "adopted",
+      created_at: OPENED - 74 * DAY,
+      created_by: "system",
+      own: {},
+      stages: {},
+      autoCreated: {},
+      access: seededAccess(id),
+    });
+    instance.project = projectReference(id);
   }
   seedBuildOptions();
   resetBuilds();
@@ -175,7 +238,10 @@ export function projectResource(project: DemoProject): Project {
   return {
     id: project.id,
     name: project.name,
-    repository: { full_name: project.repository, url: `https://github.com/${project.repository}` },
+    kind: project.plain ? "plain" : "repository",
+    repository: project.plain
+      ? null
+      : { full_name: project.repository, url: `https://github.com/${project.repository}` },
     odoo: { version: project.version, edition: project.edition },
     origin: project.origin,
     created_at: iso(project.created_at),
@@ -188,6 +254,18 @@ export function projectResource(project: DemoProject): Project {
     },
     instances: { total: members.length, by_status: byStatus, names: members.map((i) => i.name) },
     attention: members.filter((i) => i.update_failure || i.drift || i.git.branch_deleted_on_github).map((i) => i.name),
+    // the store's Workspace in the demo: Cedar Hotels runs the Retail POS Product (src/sudoo/projects create_workspace)
+    workspace: project.id === "cedar-hotels" ? { customer: "Cedar Hotels Group", product: "retail-pos" } : null,
+    last_deploy: lastDeploy(
+      listed.flatMap(
+        (b) =>
+          branchBuilds(
+            project.id,
+            b.name,
+            members.filter((i) => i.git.branch === b.name).map((i) => i.name),
+          )[0] ?? [],
+      ),
+    ),
     production_branches: listed.filter((b) => b.stage === "production").map((b) => b.name),
     options: options(project),
     own_options: { ...project.own },
@@ -203,7 +281,25 @@ export function projectResource(project: DemoProject): Project {
         .sort(),
     },
     client_access: describeSwitch(project.access, null),
+    image_details: { icon: null, banner: null },
+    pinned: setting("project_pins") !== false && pins.has(project.id),
+    tags: Number(setting("project_tags_max") ?? 8) > 0 ? [...(project.tags ?? [])] : [],
+    people: peopleOf(project),
     links: { self: `/api/v1/projects/${project.id}` },
+  };
+}
+
+/** The newest of the branches' newest builds, as GET /projects shows it (web/v1/projects.py _last_deploy). */
+function lastDeploy(newest: Build[]): Project["last_deploy"] {
+  const when = (b: Build) => b.finished_at ?? b.started_at ?? b.at ?? "";
+  const found = [...newest].sort((a, b) => when(b).localeCompare(when(a)))[0];
+  if (!found) return null;
+  return {
+    branch: found.branch,
+    status: found.status,
+    at: when(found) || null,
+    by: found.by,
+    commit: found.commit ? { sha: found.commit.sha, subject: found.commit.subject, author: found.commit.author } : null,
   };
 }
 

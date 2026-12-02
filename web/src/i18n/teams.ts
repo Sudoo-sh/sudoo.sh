@@ -75,6 +75,7 @@ const en = {
       "projects.manage": "Project settings and stages",
       "projects.access": "Access, roles and locks",
       "projects.resources": "Project resources",
+      "projects.branding": "Project icon and banner",
     } as Record<string, string>,
   },
   people: {
@@ -295,6 +296,7 @@ const ar: typeof en = {
       "projects.manage": "إعدادات المشروع ومراحله",
       "projects.access": "الوصول والأدوار والأقفال",
       "projects.resources": "موارد المشروع",
+      "projects.branding": "أيقونة المشروع وغلافه",
     },
   },
   people: {

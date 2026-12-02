@@ -5,9 +5,9 @@
 import { lazy, Suspense } from "react";
 import { frameFor } from "@/lib/frame";
 import { Spinner } from "./app/basics";
+import { Shell } from "./Shell";
 import { useMe } from "./Session";
 
-const Shell = lazy(() => import("./Shell").then((m) => ({ default: m.Shell })));
 const ClientPortal = lazy(() => import("@/pages/ClientPortal").then((m) => ({ default: m.ClientPortal })));
 
 export function Frame() {

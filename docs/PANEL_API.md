@@ -43,6 +43,7 @@ Every endpoint needs a **permission** (for example `instances.create`). A person
 13. [Code profiler](#13-code-profiler)
 14. [Client portal](#14-client-portal)
 15. [Maintenance windows](#15-maintenance-windows)
+16. [Selling](#16-selling)
 
 ---
 
@@ -57,6 +58,7 @@ Someone with the permission `tokens.manage` (super admins and administrators) cr
 | `instances` | Connected app | For connected apps such as the Odoo module: list, create, start, pause, restart, back up, extend and delete instances; nothing else ([below](#the-instances-scope)). |
 | `developer` | Developer (API) | For developers' tools and CI: list and read projects, branches and instances, their logs, jobs and caught e-mails; start, pause, restart, get latest code, update submodules; create and delete development instances. Never settings, accounts, teams, access, stages, production, restores, domains, off-site copies or shells ([below](#the-developer-scope)). |
 | `write` | Administrator | Everything an Administrator may do: create, change, run actions on and delete instances, read Odoo passwords, manage accounts, tokens, backups and deploy keys. Not the panel's settings. |
+| `orders.write` | Store (orders) | For the store, through the hub: `POST /orders` only, with an `Idempotency-Key` ([Selling](#16-selling)). Everything else is refused with 403. |
 
 The panel shows two values **once**: the **token** (`sudoo_...`) and the **signing secret**. Store both where the other
 system keeps secrets. A token can be revoked at any time on the same page; it stops working at once.
@@ -218,7 +220,7 @@ All paths start with `/api/v1`, and every answer follows the same conventions:
 | Times | ISO 8601 in UTC: `2026-11-12T08:30:00Z` |
 | Request id | Every answer has `X-Request-ID`; send your own (8 to 64 letters, digits, `-`, `_`, `.`) to find a call in both logs |
 | Links | Each resource has `links.self`, the path to read it again |
-| Secrets | Never in a resource: no Odoo passwords, no master password, no ports. They are only in `GET /instances/<name>/credentials` (permission `instances.credentials`) |
+| Secrets | Never in a resource: no Odoo passwords, no master password, no ports. They are only in `GET /instances/<name>/credentials` (permission `instances.credentials`) while `PROTECT_INSTANCE_CREDENTIALS` is off, and in `POST /instances/<name>/admin-password/reveal` and `.../master-password/reveal` (see below) |
 
 The **Permission** column names what the caller needs. Without it the answer is 403, and `detail` says what the
 role is missing. "public" means no sign-in; "signed in" means any account or token.
@@ -230,7 +232,12 @@ role is missing. "public" means no sign-in; "signed in" means any account or tok
 | `GET /instances?limit=100&offset=0` | `instances.view` | | 200, a list of instances (those being created too, status `creating`); `meta`: `total`, `count`, `limit` (1 to 500), `offset` |
 | `GET /deleted-instances` | `instances.view` | | 200, the instances deleted in the last `DELETED_HISTORY_DAYS` days, latest first: `name`, `project` (`id`, `name`, or `null`), `branch`, `stage`, `created_at`, `deleted_at`, `deleted_by` (`null` when its lifetime ended) and `expired`. Those of a project the caller may not see are left out |
 | `GET /instances/<name>` | `instances.view` | | 200, the instance with `disk`, `recent_commits`, `submodules`, `backups`, `restorable_backup`, `newer_odoo_image` (a newer copy of its Odoo image is on this server: `update-images` moves it there) and `recent_jobs` ([below](#instances-jobs-and-actions-in-detail)); also while it is being created (status `creating`). For callers with `instances.shell` or `instances.credentials` in it, `containers`: `odoo` and `db` (container names), `db_user` and `host` (PUBLIC_HOST, or `null`), for the SSH and psql commands of a project's branch; never a password |
-| `GET /instances/<name>/credentials` | `instances.credentials` | | 200, Odoo `login`, `admin_password`, `master_password`, `ports`; written to the audit log |
+| `GET /instances/<name>/credentials` | `instances.credentials` | | 200, Odoo `login`, `admin_password`, `master_password`, `ports`, `admin_password_state` (`legacy`, `sealed`, `pending`, `uncertain`) and `secrets_read_by` (`get` or `post`); written to the audit log. `admin_password` and `master_password` are `null` for an instance with its own password and, with the setting `PROTECT_INSTANCE_CREDENTIALS` on, for every instance (the two POST routes below read them). A password is never sent in a URL or query string |
+| `POST /credential-step-up` | `instances.credentials` | `{"method": "totp" \| "email" \| "recovery", "code", "password"}` | 200, `{"fresh_for_seconds", "expires_at"}`: this session's second factor is checked now, for `CREDENTIAL_FRESH_FACTOR_SECONDS` (60 to 900, default 300). 409 when the account has no second factor, 400 for a wrong password (checked first, before any code is looked at, and counted like a wrong sign-in) or a wrong code. The e-mail code of this step is a separate kind from the sign-in code: neither works for the other, and it is tied to the session that asked, 403 for a token or an account without a password. A person only, never an API token |
+| `POST /credential-step-up/challenge` | `instances.credentials` | `{"method": "email", "password"}` | 200: sends the code of a factor that is sent, only after the password is right (400 and nothing sent otherwise); one a minute, 5 tries. The app's code needs nothing sent |
+| `POST /instances/<name>/admin-password/reveal` | `instances.credentials` | `{"password"}` | 200, `{"login", "admin_password"}` (`Cache-Control: no-store`). The caller's own current password in the body, on every request; an account with a second factor also needs a fresh `POST /credential-step-up` in the same session (403 otherwise). 409 while the password is `pending` or `uncertain`: nothing is shown and nothing is deleted. A person only |
+| `POST /instances/<name>/master-password/reveal` | `instances.credentials` | `{"password", "reason", "reference"?}` | 200, `{"master_password"}` (`no-store`). Super admins only (403 otherwise); `reason` is required and is one of `restore`, `incident`, `support-request`, `migration`, `audit`, `security-review` (no free text is accepted or kept); `reference` is an optional ticket number (`4521` or `OPS-4521`). Both go to the audit log. Same password and fresh-check rules as above |
+| `POST /instances/<name>/admin-password/rotate` | `instances.credentials` | `{"password"}` | **202**, a job that gives the instance a new generated admin password. Same password and fresh-check rules. A failed or interrupted change leaves the state `uncertain` (the database may hold the old or the new password), keeps both, and is finished by running the change again; no rollback is made |
 | `GET /instances/<name>/logs?lines=300` | `instances.logs` | | 200, `{"text"}`: the end of Odoo's log (1 to 5000 lines) |
 | `GET /instances/<name>/logs/files` | `instances.logs` | | 200, the logs that can be read, as `{"name", "job", "status", "started_at"}`: `odoo.log` (Odoo's container), then `install.log` and `update.log` when the panel keeps such a run of Odoo (`started_at`: the latest; `job` and `status` always `null`) ([Reading logs](#reading-logs)). Jobs' technical logs are server logs: they are never listed, streamed or downloaded |
 | `GET /instances/<name>/logs/entries?log=odoo.log&limit=500&before=\|after=\|around=&level=&logger=&q=&regex=&since=&until=&tracebacks=` | `instances.logs` | | 200, a page of entries, oldest first: `[{"id", "time", "level", "pid", "database", "logger", "traceback", "text"}]` (`text`: the line and the lines that belong to it, such as its traceback). Without a cursor the last `limit` (1 to 2000); `before` and `after` page from an entry's `id`, `around` gives the entry and about `limit` entries around it. `meta`: `log`, `has_before`, `has_after`, `first`, `last`. Filters below; 400 for a bad value or a pattern that could take very long, **422** when a pattern takes too long on this log ([Reading logs](#reading-logs)) |
@@ -248,7 +255,7 @@ role is missing. "public" means no sign-in; "signed in" means any account or tok
 | `PUT /instances/<name>/imports/<id>?offset=0` | `instances.restore` | the next piece as `application/octet-stream` (at most 8 MB) | 200, the upload; **409** with `meta.received` when `offset` is not where the upload stands |
 | `DELETE /instances/<name>/imports/<id>` | `instances.restore` | | **204**, the upload removed |
 | `POST /instances/<name>/imports/<id>/restore` | `instances.restore` | `{"neutralize": true}` (default `true`, `false` in production); a production instance also `"confirm_production": true` and `"confirm_stage": "production"` | **202**, the job "Import a database"; 400 when the file is not a valid dump, unsafe (paths outside the archive), or of another major Odoo version |
-| `GET /instances/<name>/resources` | `instances.view` | | 200, `stage`, `priority` (`rank` 1 production to 3 development, `cpu_weight`, `oom_score_adj`, `memory_reservation`, `db_memory_reservation`), `limits` (what applies), `own` (set for this instance), `stage_defaults`, `odoo_defaults`, `unlimited`, `pending` (the containers run with older values until a restart), `warnings` (each `code`, `text`, `values`; they never refuse anything), `server` (`cores`, `memory_bytes`, `usable_bytes`, `reserved_bytes`), `project` and `branch` (the values its project sets for its stage and its branch sets), `inherited` (what applies without its own), `sources` (each knob's layer: `stage`, `project`, `branch`, `instance`), `computed` (container limits computed from the workers), `maxima`, `storage` (`database_bytes`, `files_bytes`, `total_bytes`, `measured_at`, `quota_bytes`, `percent`, `level`: `none`, `ok`, `warning`, `over`) ([Resources and priority](ADMIN_GUIDE.md#resources-and-priority)) |
+| `GET /instances/<name>/resources` | `instances.view` | | 200, `stage`, `priority` (`rank` 1 production to 3 development, `cpu_weight`, `oom_score_adj`, `memory_reservation`, `db_memory_reservation`), `limits` (what applies), `own` (set for this instance), `stage_defaults`, `odoo_defaults`, `suggestion` (a suggested `odoo_workers` and limits, never applied: `{"suggestion": {...knobs}, "inputs": {...}}`, or `{"suggestion": null, "reason": "no_measurement"|"measurement_too_old"|"room_too_small", "inputs": {...}}`; [Workers suggestion](ADMIN_GUIDE.md#workers-suggestion)), `unlimited`, `pending` (the containers run with older values until a restart), `warnings` (each `code`, `text`, `values`; they never refuse anything), `server` (`cores`, `memory_bytes`, `usable_bytes`, `reserved_bytes`), `project` and `branch` (the values its project sets for its stage and its branch sets), `inherited` (what applies without its own), `sources` (each knob's layer: `stage`, `project`, `branch`, `instance`), `computed` (container limits computed from the workers), `maxima`, `storage` (`database_bytes`, `files_bytes`, `total_bytes`, `measured_at`, `quota_bytes`, `percent`, `level`: `none`, `ok`, `warning`, `over`) ([Resources and priority](ADMIN_GUIDE.md#resources-and-priority)) |
 | `PUT /instances/<name>/resources` | `instances.resources` | `{"limits": {"odoo_workers": 2, "odoo_memory_limit": "4g"}}`: the instance's own limits, each of `odoo_workers`, `odoo_cron_threads`, `odoo_limit_memory_soft_mb`, `odoo_limit_memory_hard_mb`, `odoo_limit_time_cpu`, `odoo_limit_time_real`, `odoo_limit_time_real_cron`, `odoo_memory_limit`, `odoo_cpu_limit`, `db_memory_limit`, `db_cpu_limit`, `db_max_connections` (a missing one or `null` follows the branch, the project and the stage); a production instance also `"confirm_production": true` | **202**, the job "Apply resources"; 400 for a value Docker or Odoo cannot use; **409** when the change raises the memory reserved by all instances above what the server can spare (`RESOURCES_RESERVATION_CHECK`) |
 | `GET /projects/<id>/resources` | `instances.view` in the project | | 200, `stages` (for each stage: `own`, `inherited`, `applies`, `computed`, `sources`, `quota_bytes`), `maxima`, `odoo_defaults`, `instances` (each `name`, `branch`, `stage`, `limits`, `pending`, `storage`), `storage` (`instances`, `by_stage`, `total_bytes`), `server`, `changed` |
 | `PUT /projects/<id>/resources` | `projects.resources` in the project | `{"stage": "production", "limits": {"odoo_workers": 2, "odoo_limit_time_real": 300}}`: replaces the project's values for that stage (the same knobs as above; left out or `null`: the stage's default); `"preview": true` changes nothing; a change that restarts production instances also `"confirm_production": true` | 200, the resources with `plan` (`before_bytes`, `after_bytes`, `usable_bytes`, `refusal`), `jobs` (one "Apply resources" per instance it changes) and `waiting` (instances busy or locked: they apply at their next start); a preview answers `plan`, `changes` and `view`; 400 above a maximum (`RESOURCES_MAX_*`), **409** when the server cannot hold it |
@@ -316,9 +323,10 @@ instance; `null` for plain Odoo). See [Projects and branches](ADMIN_GUIDE.md#24-
 | :--- | :--- | :--- | :--- |
 | `GET /projects` | `instances.view` | | 200, every project: `id`, `name`, `repository` (`full_name`, `url`), `odoo` (`version`, `edition`), `origin` (`linked`, `created`, `adopted`), `created_at`, `created_by`, `branches` (`total` and the count per stage of the branches it knows), `instances` (`total`, `by_status`, `names`), `attention` (instances with a failed update, changes made by hand or a deleted branch), `production_branches`, `options` (what applies), `own_options` (set for the project), `access` (`mode`: `panel_roles` or `restricted`, `grants` (how many), `restricted_branches`, `locked_branches`); `meta.standalone`: the instances in no project (plain Odoo). Only the projects, branches and instances the caller may see are listed |
 | `GET /projects/repository-owners?refresh=1` | `projects.manage` | | 200, each account the GitHub App is installed on: `account`, `account_type`, `possible`, `reason` (`ok`, `no_app`, `not_installed`, `suspended`, `personal_account`, `permission_missing`), `message`, `url` and `label` (where to fix it), `accept_url` (where an owner accepts a new permission); `refresh=1` reads the installations from GitHub now |
-| `POST /projects` | `projects.manage` | link: `{"repository": "https://github.com/acme/erp", "odoo_version": "19.0", "edition": "community", "name"?}`; or create a new, empty repository (also `github.manage`): `{"create": {"owner": "acme", "name": "erp", "private": true, "description"?}, "odoo_version", "edition", "name"?}` | **201**, the project (`origin` `linked` or `created`) and `default_branch`, `Location`; 400 when the server cannot read the repository (the GitHub App's explanation) or the name is not one GitHub accepts, 409 when it has a project already, the name is taken on GitHub, or the app may not create repositories there (`detail` says what to do) |
+| `POST /projects` | `projects.manage` | link: `{"repository": "https://github.com/acme/erp", "odoo_version": "19.0", "edition": "community", "name"?}`; or create a new, empty repository (also `github.manage`): `{"create": {"owner": "acme", "name": "erp", "private": true, "description"?}, "odoo_version", "edition", "name"?}` | **201**, the project (`origin` `linked` or `created`) and `default_branch`, `Location`; 400 when the server cannot read the repository (the GitHub App's explanation) or the name is not one GitHub accepts, 409 when it has a project already, the name is taken on GitHub, the app may not create repositories there, or another project has the `name` (`detail` says what to do, in the caller's language). Without `name` the project is named after the repository in words ("daet-kall": "Daet Kall") |
+| `GET /projects/name-check?name=&project=` | `projects.manage` | | 200 `{"name", "available", "message"}`: whether a project could be called `name` now (names are unique in the panel, compared in any case, with spaces collapsed, after NFKC; `project`: the one being renamed, whose own name stays free for it). Never says which project has it |
 | `GET /projects/<id>?refresh=1` | `instances.view` | | 200, the project with `branches_list`: each branch's `name`, `stage`, `default`, `on_github` (`null` when GitHub could not be read), `commit` (`sha`, `full_sha`, `subject`, `when`, `author`), `instances`, `auto_created`, `odoo_version` (the branch's own Odoo version; `null`: the project's), `lock` (`locked_by`, `locked_at`, `reason`, `allow`; `null`), `restricted`, `permissions` (what the caller may do in that branch); production first; branches hidden from the caller are left out. 404 for a project the caller may not see. `meta`: `permissions` (in the project as a whole), `default_branch`, `branches_error`, `branches_read_at` (GitHub is read at most every 30 seconds; `refresh=1` reads it now), `capacity` (`comfortable`, `running`, `headroom`, `warning`, `message`, `overloaded`), `production_limit`, `server_production_limit`, `commit_statuses` (`available`: whether the GitHub App may write commit statuses in the repository) |
-| `PATCH /projects/<id>` | `projects.manage` | any of `name`, `odoo_version` and `edition` (for new instances), `options`: `{"auto_development": false, "max_auto_development": 5, "development_demo_data": true, "staging_on_push": "rebuild" or "keep_data", "branch_deleted": "keep", "archive" or "delete", "development_lifetime_days": 7, "staging_lifetime_days": 30, "development_on_new_commit": "update", "new_build" or "nothing", "module_install": "repository", "all" or "list", "modules": "sale_custom,stock_custom", "test_suite": "off", "selection" or "custom", "test_tags": "/sale_custom,-slow", "staging_tests": false, "commit_statuses": true, "email_pusher": true, "pr_previews": false, "pr_preview_limit": 3, "pr_previews_forks": false}`; `null` follows the panel's setting again | 200, the project; 400 for an unknown option or value, a module name or test tag Odoo would not accept, `module_install` `list` without `modules`, or `test_suite` `custom` without `test_tags` |
+| `PATCH /projects/<id>` | `projects.manage` | any of `name`, `odoo_version` and `edition` (for new instances), `options`: `{"auto_development": false, "max_auto_development": 5, "development_demo_data": true, "staging_on_push": "rebuild" or "keep_data", "branch_deleted": "keep", "archive" or "delete", "development_lifetime_days": 7, "staging_lifetime_days": 30, "development_on_new_commit": "update", "new_build" or "nothing", "module_install": "repository", "all" or "list", "modules": "sale_custom,stock_custom", "test_suite": "off", "selection" or "custom", "test_tags": "/sale_custom,-slow", "staging_tests": false, "commit_statuses": true, "email_pusher": true, "pr_previews": false, "pr_preview_limit": 3, "pr_previews_forks": false}`; `null` follows the panel's setting again | 200, the project; 400 for an unknown option or value, a module name or test tag Odoo would not accept, `module_install` `list` without `modules`, or `test_suite` `custom` without `test_tags`; 409 when another project has the `name` (checked under the projects' lock) |
 | `DELETE /projects/<id>` | `projects.manage` | `{"confirm": "<id>"}` | **204**; 409 while it has instances. The repository on GitHub is never touched |
 | `PUT /projects/<id>/branches/<branch>/stage` | `projects.manage` | `{"stage": "production", "confirm_production": true}` | 200, the branch; every instance of it moves to the stage (the checks of `PATCH /instances/<name>`). Making a branch production, or moving it out of production, needs `"confirm_production": true` (400), and moving it out also `instances.delete` (403); **409** beyond `PROJECT_PRODUCTION_BRANCHES` in the project or `MAX_PRODUCTION_INSTANCES` on the server, and when the pre-promotion checklist has red items (below) unless the body has `"promote_anyway": true` (audit-logged as "promotion checklist overridden"; never while `PROJECT_PROMOTION_BLOCKS` is off). A branch name may contain `/` |
 | `GET /projects/<id>/branches/<branch>/promotion-check?refresh=1&mode=merge` | `instances.view` in the branch | | 200, the [pre-promotion checklist](ADMIN_GUIDE.md#promoting-to-production) of the branch going into production (`mode=merge`: being merged into production's branch on GitHub, without the capacity item): `branch`, `mode` (`move` or `merge`), `production` (`branch`, `instance`; `null` when there is none), `items`: each `key` (`build`, `ci` (only with the [repository guard](#repository-guard)'s checks on: `ci` has `state`, `total`, `failed`, `pending`, `url`), `backup`, `modules`, `migrations`, `odoo`, `lock`, `capacity`), `status` (`ok`, `warning`, `blocked`), `text` (the explanation) and its facts (`build`: `id`, `status`, `at`, `commit`, `tests`; `backup`: `file`, `created`, `instance`, `max_hours`, `busy`; `modules`: `added`, `removed`, `changed`, `known`, with `ahead` and `behind`; `migrations`: `module`, `version`, `scripts`; `branch_series` and `production_series`; `branches` (locked)); `blocked` (the keys of the red items), `blocking` (whether they stop the move), `compare` (`ahead`, `behind`, `files_changed`, `github_url`, `source`; `null` when the branches could not be compared), `checked_at`. `refresh=1` reads GitHub again |
@@ -326,6 +334,10 @@ instance; `null` for plain Odoo). See [Projects and branches](ADMIN_GUIDE.md#24-
 | `GET /projects/<id>/staging-refresh` | `instances.view` | | 200, the [scheduled staging refresh](ADMIN_GUIDE.md#scheduled-staging-refresh): `frequency` (`off`, `daily`, `weekly`), `time` (`HH:MM` in the panel's time zone), `weekday` (0 Monday to 6 Sunday), `branches` (empty: every staging branch), `last_run` (the last refresh that started a rebuild, null before the first), `next_run`, `changed_by`; `meta.branches`: the staging branches and their staging instances, `meta.timezone` |
 | `PUT /projects/<id>/staging-refresh` | `projects.manage` and `instances.restore` | `{"frequency": "weekly", "time": "03:00", "weekday": 6, "branches": ["staging"]}` | 200, the schedule; a time already past waits for the next one. 400 for a value it does not accept |
 | `POST /projects/<id>/staging-refresh/run` | `instances.restore` | | **202** (200 when nothing started), `{"started": [instances], "skipped": [{"instance", "reason"}]}`: each started instance has a job "Scheduled refresh from production"; 403 when production's branch is locked against the caller |
+| `GET /projects/<id>/move` | `instances.move` | | 200, the latest 20 [moves of the whole project](ADMIN_GUIDE.md#moving-a-project-to-another-server), newest first: `id`, `source`, `target`, `state` (`planned`, `running`, `done`, `rolled_back`, `needs_attention`, `cancelled`), `error`, `actor`, `start_at`, `steps` (each `instance`, `stage`, `state` (`pending`, `moving`, `moved`, `moving_back`, `back`, `failed`), `error`; instances hidden from the caller are left out); `meta`: `enabled` (`PROJECT_MOVE`), `servers` (`id`, `name`, `region`: where a project may go), `current` (the servers its instances run on now), `max_instances` |
+| `POST /projects/<id>/move` | `instances.move` | `{"server": "s2", "when": "window", "confirm_production": true}` | **202**, the planned move. `when`: `now` (default), `window` (the next default maintenance window) or a Unix time. Development and staging instances go first, production last; a failed step moves the instances already switched back. 400 without `server` or for a past time, **403** while `PROJECT_MOVE` is off (the default), 402 without the servers package, 404 for an unknown project, **409** when the instances are not all on one server, the project is on that server already, production is in it and `confirm_production` is not `true`, the package names a reason against it, the project has more instances than `PROJECT_MOVE_MAX_INSTANCES`, `PROJECT_MOVE_MAX_ACTIVE` moves are planned or running, or another move of the project is planned or running. While a move **runs**, every change (`POST`, `PUT`, `PATCH`, `DELETE`) to the project's instances (`/instances/<name>...`) and to the project (`/projects/<id>...`, except its move routes) answers **409** "This project is being moved to another server"; reading is not refused. A planned move locks nothing and is cancelled at its start when the project's instances or their server changed |
+| `POST /projects/<id>/move/<move>/cancel` | `instances.move` | | 200, the move; 409 once it has started |
+| `POST /projects/<id>/move/<move>/back` | `instances.move` | | **202**, a new move to the server the finished move came from; 409 when the move is not finished or a later move exists |
 | `GET /projects/<id>/previews` | `instances.view` | | 200, the project's [pull-request previews](ADMIN_GUIDE.md#pull-request-previews), newest first: `number`, `title`, `url`, `branch`, `repository`, `fork`, `head_sha`, `instance` (`null` when there is none or it is hidden from the caller), `instance_exists`, `existing` (the branch's instance from before the pull request: never deleted for it), `status` (`creating`, `building`, `ready`, `failed`, `deleted`, `refused`), `reason`, `commented`, `opened_at`; `meta`: `enabled`, `limit`, `forks`, `app_connected`, `can_comment` (the GitHub App may comment on pull requests), `created` |
 | `POST /projects/<id>/branches/<branch>/instances` | `instances.create`; staging also `instances.restore` | `{"name"?, "demo"? (development only; the project's option by default), "install_modules"? (true), "modules"? (more modules, [Choosing the modules](#choosing-the-modules)), "odoo_version"? (one of `GET /versions`)}` | **202**, the creation's job: an instance of the branch in the branch's stage, with the branch's Odoo version (`"odoo_version"` when given, which the branch keeps from then on; else the branch's own; else the project's) and the project's edition and lifetime. Staging starts from a neutralised copy of the project's production instance (**409** when it has none, or another Odoo version or edition; **403** when the caller may not restore production's instance); a staging branch with its own Odoo version of another series than production's starts with an empty database instead. **400** for a version the panel does not offer; **409** when the branch has an instance, or one is being created for it (the panel's own for a new branch included), unless the body has `"another": true`; 404 when GitHub has no such branch |
 | `POST /projects/<id>/branches/<branch>/rebuild` | `instances.restore` | `{"instance"?}` (the branch's first instance by default) | **202**, the job "Rebuild from production"; 409 for an instance that is not staging, or a project without a production instance; 403 when production's branch is locked against the caller, or the caller may not restore production's instance |
@@ -370,7 +382,7 @@ GitHub's reason.
 
 | Method and path | Permission | Body | Answer |
 | :--- | :--- | :--- | :--- |
-| `GET /plan` | `instances.view` | | 200, `plan`, `source` (`hub`, `grace`: the hub cannot be reached and the last licence applies, `expired`: no new production branches until it is heard again, `unlinked`, `default`: the Free plan), `linked`, `account_name`, `received_at`, `valid_until`, `entitlements` (`max_production_branches`, `max_servers`, `max_projects` (`null`: unlimited), `teams`, `features` (`per_project_access`, `custom_domains`, `offsite_backups`), `support_level`, `addons`, and `period`, `renews_at`, `trial_plan` when the hub says them), `production_withheld`, `banned`, `over_limit`, `usage` (`servers`, `projects`, `production_branches`, `production_branch_names`, `instances_by_stage`), `production_refusal` (why one more production branch would be refused, or `null`), `production_keep`, `leaving_production`, `links` (`pricing`, `account`, `keep`), `link_deadline` (for super admins and administrators, `null` for everyone else: `linked`, `first_run`, `deadline_days`, `deadline`, `days_left`, `restricted`: the panel was not linked to a Sudoo.sh account within `LINK_DEADLINE_DAYS` of its first run, so new instances, moves into production and updates are refused until it is) |
+| `GET /plan` | `instances.view` | | 200, `plan`, `source` (`hub`, `grace`: the hub cannot be reached and the last licence applies, `expired`: no new production branches until it is heard again, `unlinked`, `default`: the Free plan), `linked`, `account_name`, `received_at`, `valid_until`, `entitlements` (`max_production_branches`, `max_servers`, `max_additional_servers` (the servers that may join besides the main one, which is never counted; `null`: no limit, or unknown when `additional_servers_known` is false: an older hub), `additional_servers_known`, `max_projects` (`null`: unlimited), `teams`, `features` (`per_project_access`, `custom_domains`, `offsite_backups`), `support_level`, `addons`, and `period`, `renews_at`, `trial_plan` when the hub says them), `production_withheld`, `banned`, `over_limit`, `usage` (`servers`, `projects`, `production_branches`, `production_branch_names`, `instances_by_stage`), `production_refusal` (why one more production branch would be refused, or `null`), `production_keep`, `leaving_production`, `links` (`pricing`, `account`, `keep`), `link_deadline` (for super admins and administrators, `null` for everyone else: `linked`, `first_run`, `deadline_days`, `deadline`, `days_left`, `restricted`: the panel was not linked to a Sudoo.sh account within `LINK_DEADLINE_DAYS` of its first run, so new instances, moves into production and updates are refused until it is) |
 
 A request the plan does not allow answers 403 with a sentence naming the plans that have it and the addresses of the
 pricing page and the account site (`POST /teams`, `PATCH /teams/<id>` beyond taking members out, `PUT /projects/<id>/access`
@@ -429,6 +441,61 @@ code or the agent's signature).
 | `PATCH /teams/<id>` | `teams.manage` | any of `name`, `description`, `members` | 200, the team |
 | `DELETE /teams/<id>` | `teams.manage` | | **204**; the team leaves every grant and lock |
 
+### Products
+
+A product is a set of Odoo modules from one of the company's repositories (Admin Guide, [Products](ADMIN_GUIDE.md#35-products)); its
+repository describes it in `sudoo-product.yaml` ([Product manifest](PRODUCT_MANIFEST.md)). `PRODUCTS_ENABLED=false`:
+404 for everything here but reading a branch's products.
+
+| Method and path | Permission | Body | Answer |
+| :--- | :--- | :--- | :--- |
+| `GET /products` | `instances.view` | | 200, every product the caller may see (drafts only with `products.manage`; `pricing`: the selling options): `id`, `name`, `name_ar`, `description` (the short one), `summary_ar`, `long_description`(`_ar`), `author`, `category`, `tags`, `licence`, `depends` (`products`, `odoo`), `starter_data`, `logo`, `banner`, `screenshots` (addresses), `repository`, `path`, `modules`, `versions`, `branches` (version → the repository's branch), `own_branches`, `way`, `scope`, `from_manifest`, `overrides` (fields set by hand), `checks` (per version: `status` `passed` / `warning` / `failed` / `unchecked`, `branch`, `commit`, `at`, `checks`), `checked` (the worst of them), `status`, `sales_status`, `price`, `history`, `used_by` (`project`, `project_name`, `branch`, `stage`, `instances`), `revision`; meta: `way`, `way_locked`, `branch_pattern`, `versions`, `max`, `checks_block_production`, `may_sell` |
+| `POST /products` | `products.manage` | by hand: `{"name", "repository", "modules", "versions", "description"?, "logo"?, "path"?, "branches"?, "way"?, "scope"?}`; from the repository: `{"from_manifest": true, "repository", "branch"?}` (and fields to set by hand on top) | **201**, the product, in `draft`; **422** when the repository cannot be read or has no valid manifest; 409 for a name or id in use, or beyond `PRODUCTS_MAX` |
+| `GET /products/<id>` | `instances.view` | | 200, the product with `description_html`(`_ar`) and `changelog_html` (Markdown made safe: raw HTML escaped, no images, only web and e-mail links) |
+| `PATCH /products/<id>` | `products.manage` | any field above; `null` on a product read from its repository puts the manifest's value back; `"revision"`: refused (409) when someone changed it meanwhile | 200, the product |
+| `POST /products/<id>/refresh` | `products.manage` | | 200, the product read again: each version branch downloaded and checked; meta `warnings` (starter data it offers that was left out) |
+| `GET /products/<id>/assets/<logo\|banner>`, `GET /products/<id>/assets/screenshot/<n>` | `instances.view` | | 200, the image the manifest names (PNG, JPEG, WebP or SVG without scripts), only when it is what it claims to be; 404 otherwise |
+| `PUT /products/<id>/status` | `products.manage` | `{"status": "draft" \| "active" \| "archived", "reason"?, "revision"?}` (a reason is needed to archive) | 200, the product; 409 with the reason a move is refused ([statuses](ADMIN_GUIDE.md#product-statuses)) |
+| `PUT /products/<id>/sales` | `products.sell` | `{"sales_status": "not_for_sale" \| "on_sale" \| "paused", "reason"?, "pricing"?, "revision"?}` (a reason is needed to pause; on sale needs selling options) | 200, the product; 403 without the Partner plan and a valid hub lease; 409 with the reason; **503** when the store could not be told (nothing changed) |
+| `PUT /products/<id>/pricing` | `products.sell` | `{"pricing": {"currency", "terms": {"monthly" \| "yearly" \| "two_years" \| "lifetime": price, ...}, "update_policy": "current" \| "follow", "options": [{"id", "name", "kind": "percent" \| "fixed", "value"}]}, "revision"?}` | 200, the product; on sale, the store is told first (**503**, nothing changed, when it cannot be) |
+| `DELETE /products/<id>` | `products.manage` | | **204**; 409 while a branch has it |
+| `GET /projects/<id>/branches/<branch>/products` | `instances.view` in the branch | | 200, `products` (each with `repository_branch`, `instances`: whether each instance has it, and `update_available`: a newer version was read and is not applied yet), `available` (`id`, `name`, `refusal`), `stage`, `odoo_version`; meta `enabled` |
+| `POST /projects/<id>/branches/<branch>/products` | `projects.manage` in the branch | `{"product"}` | **202** with `jobs` (an "Apply products" job per instance: a backup first, then code, modules and a restart) and `warnings`, 200 when the branch has no instance; the product is read from its repository first; 409 for a product that is not active, out of its scope or Odoo versions, or whose version failed its checks on a production branch (`PRODUCTS_CHECKS_BLOCK_PRODUCTION`) |
+| `DELETE /projects/<id>/branches/<branch>/products/<product>` | `projects.manage` in the branch | | **202** with the jobs (its modules are uninstalled, after a backup); 404 when the branch does not have it |
+| `POST /projects/<id>/branches/<branch>/products/apply` | `projects.manage` in the branch | | **202**, the jobs again (after a failed one) |
+
+#### Products and the store
+
+When a product's sales status changes, the panel tells the hub first, with its signed installation identity, and
+changes nothing when the hub does not answer 200 (the store is built on the hub; this is the panel's side of it):
+
+| Call to the hub | Body | Expected answer |
+| :--- | :--- | :--- |
+| `PUT /api/v1/store/products/<id>/sales-status` | `{"product", "sales_status": "on_sale" \| "paused" \| "not_for_sale", "reason", "pricing" (as `PUT /products/<id>/pricing` takes it; also sent again, `on_sale`, when the selling options of a product on sale change), "name", "name_ar", "summary", "summary_ar", "versions", "checks": {version: status}, "repository", "changed_at"}` | 200 once recorded |
+| `GET /api/v1/store/products/<id>/subscriptions` | | 200, `{"active": <customer subscriptions still running>}`: asked before a product whose sales are paused is archived, moved to draft or taken off the store (`PRODUCTS_ARCHIVE_NEEDS_NO_SUBSCRIPTIONS`) |
+
+### Starter data
+
+Templates of the data a new database starts with, and the rules of a project's stages and branches (Admin Guide,
+[Starter data](ADMIN_GUIDE.md#36-starter-data)). `STARTER_DATA_ENABLED=false`: 404 for every change.
+
+| Method and path | Permission | Body | Answer |
+| :--- | :--- | :--- | :--- |
+| `GET /starter-data` | `instances.view` | | 200, every template, the built-in `sample` first: `id`, `name`, `description`, `builtin`, `product` (the product that offers it), `demo`, `language`, `company`, `modules`, `records`, `versions`, `ok`, `problems` (`where`, `message`), `revision`, `created_*`, `changed_*`; meta `enabled`, `policy`, `max_records`, `max_templates` |
+| `POST /starter-data/validate` | `instances.view` | a template | 200, `{"ok", "problems", "steps", "models"}`: nothing is kept |
+| `POST /starter-data` | `starter_data.manage` | `{"name", "description"?, "demo"?, "language"?, "company"?: {"name", "country", "currency"}, "modules"?, "records"?: [{"model", "values", "key"?}], "versions"?}` | **201**, the template; 400 with `problems` when it has some |
+| `GET /starter-data/<id>` | `instances.view` | | 200, the template with `used_by` and `rules` (each rule that names it: `project`, `project_name`, `stage` or `branch`, `policy`, `mandatory`, `locked`, `changed_by`, `changed_at`) |
+| `GET /starter-data/<id>/preview` | `instances.view` | | 200, what loading it does |
+| `PATCH /starter-data/<id>` | `starter_data.manage` | any field, and `"revision"` | 200; 409 when changed meanwhile, or for `sample` |
+| `DELETE /starter-data/<id>` | `starter_data.manage` | | **204**; 409 while a rule names it, or for `sample` |
+| `GET /projects/<id>/starter-data` | `instances.view` | | 200, `stages` (a rule or null each), `branches`, `panel`, `may_change` |
+| `PUT /projects/<id>/starter-data` | `projects.manage` (in the branch for a branch) | `{"stage" \| "branch", "rule": {"policy": "ask" \| "always" \| "lock", "template"?, "allowed"?} \| null}` | 200, the rules; 400 for `lock` without a template; 404 for an unknown template; 409 for a template with problems |
+| `GET /projects/<id>/branches/<branch>/starter-data` | `instances.view` in the branch | | 200, what someone creating an instance may pick: `policy`, `template`, `source` (`branch`, `stage`, `panel`), `required`, `choices` |
+
+`POST /instances` and `POST /projects/<id>/branches/<branch>/instances` take `"starter_data"`: a template id, or
+`null` for none; left out, the rule decides. A pick the rule does not allow is refused (400, 403 or 409) before
+anything is counted.
+
 ### Server, metrics and settings
 
 | Method and path | Permission | Body | Answer |
@@ -445,6 +512,10 @@ code or the agent's signature).
 | `PATCH /settings` | `settings.manage` | `{"idle_hours": 4}` | 200, the settings |
 | `DELETE /settings/<key>` | `settings.manage` | | **204**, back to the `.env` value |
 | `POST /settings/test-email` | `settings.manage` | `{"to": "you@example.com"}` | 200 `{"sent_to"}`; 400 when e-mail is not set up, 502 with the mail server's answer when sending fails |
+| `GET /settings/tunnel-switch` | `settings.manage` | | 200, the guided switch from the quick tunnel to your own domain: `step` (`idle`, `started`, `confirmed`), `token_set`, `token_problem` (never the token), `domain`, the panel's and every instance's `current_address` and `new_address`, `old_connectors`, and `can_start`, `can_confirm`, `can_cancel` |
+| `POST /settings/tunnel-switch/start` | `settings.manage` | | 200, the same after starting the new connector next to the old ones; 409 with the reason (not on the quick tunnel, no usable token or domain, the connector did not start) |
+| `POST /settings/tunnel-switch/confirm` | `settings.manage` | `{"confirm": true}` | 200, the same after saving `EXPOSURE=cloudflare-tunnel` (it applies at the panel's restart) and removing the old connectors; 409 when not started or the new connector is not running |
+| `POST /settings/tunnel-switch/cancel` | `settings.manage` | | 200, back to `idle`: the new connector is stopped and the new names are freed; the old connectors were never touched |
 | `GET /licence/text` | public | | 200, the licence agreement this release bundles: `version`, `effective`, `sha256`, `url`, `version_url`, `statements`, `summary_html`, `summary_ar_html`, `html` ([Administrator Guide](ADMIN_GUIDE.md#22-the-licence-agreement)) |
 | `GET /licence` | signed in | | 200, `bundled_version`, `required_version`, `pending`, `update_needed`, `accepted` (the latest acceptance: version, time, who, declared use); with `settings.manage` also `history`: every acceptance with its address, browser and `synced_at`, and the installer's |
 | `POST /licence/acceptances` | a super admin's session | `{"accepted": true, "version", "sha256", "use": "personal"\|"company"\|"service_provider", "on_behalf", "language"}` | **201**, the licence state; 400 when the version or SHA-256 is not the bundled text's, or a company use without `"on_behalf": true`. While acceptance is pending, every other endpoint answers a super admin's session with 403 |
@@ -498,8 +569,8 @@ the web app. `resolved_at` is set when the problem is over. Webhooks are named b
 | `POST /invitation` | public | `{"token"}` (the part of the link after `#`) | 200, `{"email", "first_name", "last_name", "role", "role_label", "invited_by", "expires_at", "second_factor_required"}`; **410** for a used, replaced, revoked or expired link (counted like a wrong password) |
 | `POST /invitation/accept` | public | `{"token", "password", "first_name"}`; optional `last_name`, `phone` | **201**, signed in (as `GET /session`; `restricted: "second_factor"` when one is required); the link is used up |
 | `PATCH /users/<name>` | `accounts.manage` | any of `role`, `first_name`, `last_name`, `email`, `phone` (`""` clears one), `running_limit` (the most non-production instances this person runs at once: a number 0 to 1000, 0 for no limit, `null` for `MAX_RUNNING_NON_PRODUCTION_PER_USER`; 400 otherwise); also for your own account | 200, the account; a new role ends its sessions |
-| `POST /users/<name>/password` | `accounts.manage` | `{}` to generate one, or `{"password", "must_change_password"}` | 200, `{"password"}`, shown once; the account's sessions end |
-| `DELETE /users/<name>/second-factors` | `accounts.manage` | | **204**: removes the account's second factors and recovery codes (a lost phone) and signs it out |
+| `POST /users/<name>/password` | `accounts.manage` | `{"confirm_password"}` (the caller's own), plus `{"password", "must_change_password"}` to choose one | 200, `{"password"}`, shown once; the account's sessions end. Needs a fresh second-factor check of the caller (403 without one or without a second factor), see "Sensitive routes" below |
+| `DELETE /users/<name>/second-factors` | `accounts.manage` | `{"confirm_password"}` | **204** (the same fresh check as above): removes the account's second factors and recovery codes (a lost phone) and signs it out |
 | `DELETE /users/<name>` | `accounts.manage` | | **204** |
 | `POST /users/<name>/disable` | `accounts.manage` | `{"reason": "..."}` (required, up to 300 characters; 400 without it) | 200, `meta.changed` is false when it was already disabled (nothing changed, no reason kept); the account with `disabled`, `disabled_at`, `disabled_by`, `disabled_reason`: it cannot sign in, its sessions end and the API tokens it owns are refused (403). 400 for your own account and for the last active super admin; only a super admin changes a super admin |
 | `POST /users/<name>/enable` | `accounts.manage` | `{"reason": "..."}` (required, up to 300 characters; 400 without it) | 200, the account, enabled again; the audit log keeps both reasons. `meta.changed` is false when it was already enabled (nothing changed, no reason kept) |
@@ -559,16 +630,18 @@ An account:
 | Method and path | Permission | Body | Answer |
 | :--- | :--- | :--- | :--- |
 | `GET /tokens` | `tokens.manage` | | 200, API tokens (never their secrets) |
-| `POST /tokens` | `tokens.manage` | `{"name", "scope"}` (`read`, `instances`, `developer` or `write`) | **201**, with `token` and `signing_secret`, shown once. Created by a token, the new token acts for the same account (403 when that account no longer exists) |
+| `POST /tokens` | `tokens.manage` | `{"name", "scope"}` (`read`, `instances`, `developer`, `write` or `orders.write`) | **201**, with `token` and `signing_secret`, shown once. Created by a token, the new token acts for the same account (403 when that account no longer exists) |
 | `DELETE /tokens/<id>` | `tokens.manage` | | **204**, revoked |
 | `GET /backups` | `backups.manage` | `?instance=<name>`, `?project=<id>` optional | 200, backups, newest first (below); `instance` keeps those taken from that instance, `project` those of the project's instances (the ones it has now). The project's access applies either way: those of a hidden project or branch are not listed |
 | `GET /backups/<file>` | `backups.manage` | | the zip (`dump.sql`, the filestore, `manifest.json`) |
 | `DELETE /backups/<file>` | `backups.manage` | | **204** |
-| `GET /offsite` | `backups.manage` | | 200, `{"enabled", "configured", "active", "location", "endpoint", "other_stages", "kinds", "public_key", "fingerprint", "last_scan"}` (never the secret) |
+| `GET /offsite` | `backups.manage` | | 200, `{"enabled", "provider", "configured", "active", "location", "endpoint", "other_stages", "kinds", "public_key", "fingerprint", "last_scan"}` (never the secret) |
 | `GET /offsite/public-key` | `backups.manage` | | the public signing key, `sudoo-offsite-signing.pub.pem` |
-| `POST /offsite/test` | `offsite.configure` | | 200, `{"location", "steps"}`: a test file written, read back, listed and deleted with the saved settings; 502 with the storage's reason |
+| `POST /offsite/test` | `offsite.configure` | | 200, `{"provider", "location", "steps"}`: a test file written, read back, listed and deleted with the saved settings of the chosen storage; 502 with the storage's reason |
 | `POST /offsite/scan` | `backups.manage` | | 200, `{"found", "missing"}`: the bucket's list read again |
-| `GET /offsite/copies` | `backups.manage` | | 200, off-site copies, newest first: `{"id", "instance", "stage", "kind", "stamp", "created", "status", "reason", "size", "files", "location", "uploaded_at", "verified_at", "verified_with", "job", "found_in_bucket"}`; `status` is `uploading`, `stored`, `verifying`, `verified` or `failed` |
+| `GET /offsite/copies` | `backups.manage` | | 200, off-site copies, newest first: `{"id", "instance", "stage", "kind", "stamp", "created", "status", "reason", "size", "files", "provider" (`s3`, `sftp`, `webdav` or `gdrive`: the storage it is in), "location", "uploaded_at", "verified_at", "verified_with", "job", "found_in_bucket"}`; `status` is `uploading`, `stored`, `verifying`, `verified` or `failed` |
+| `POST /offsite/copies` | `backups.manage` (in the backup's instance) | `{"backup"}`: the file name of a backup on this server | **202**, the job that copies it now to the chosen storage ("Copy now"); 409 when it has a copy already or the storage is not set up |
+| `GET /offsite/copies/<id>/files/<file>` | `backups.manage` | | the file, downloaded from the copy's storage and checked against its recorded size and SHA-256 first; audit-logged |
 | `POST /offsite/copies/<id>/verify` | `backups.manage` | `{"public_key"}` optional (PEM, a key kept off the server) | **202**, the job that downloads and checks the copy |
 | `POST /offsite/copies/<id>/retry` | `backups.manage` | | **202**, the job that copies a failed copy again from the backup on the server; 409 when that backup is gone |
 | `POST /offsite/copies/<id>/restore` | `offsite.restore` and `instances.restore` | `{"instance"}` (default: the copy's), `{"public_key"}` optional, `"confirm_production": true` for a production instance | **202**, the job: download, check (fails closed), then the usual restore with Rollback |
@@ -722,11 +795,11 @@ to `/help/<path>`, the web app's Help pages.
 | `GET /session` | signed in | | 200, the signed-in account (below) |
 | `DELETE /session` | signed in | | **204**, signed out; the session ends on the server too, so a copy of its cookie stops working |
 | `PUT /session/password` | signed in | `{"current", "new"}` | **204**; other sessions of the account end, and a `password` restriction is lifted |
-| `GET /account` | signed in | | 200, own account: profile, role, second factors, whether one is required, `recovery_codes` (`{"left", "total", "created_at"}` or `null`), `recovery_codes_needed`, `sign_in_email` (`{"enabled", "own_choice", "default", "can_turn_off", "mail_ready"}`), `expiry_email` (`true`, `false` or `null`: the person's own choice for the e-mails about instances that expire), `language` (`{"value", "own_choice", "default"}`: the web app's language, the person's own choice or `null`, and `DEFAULT_LANGUAGE`) and `tours` (`{"seen", "tips", "enabled"}`: the guided tours this person has seen, whether they want tips, and `TOURS_ENABLED`) |
+| `GET /account` | signed in | | 200, own account: profile, role, `has_password` (a boolean, never the hash), second factors, whether one is required, `recovery_codes` (`{"left", "total", "created_at"}` or `null`), `recovery_codes_needed`, `sign_in_email` (`{"enabled", "own_choice", "default", "can_turn_off", "mail_ready"}`), `expiry_email` (`true`, `false` or `null`: the person's own choice for the e-mails about instances that expire), `language` (`{"value", "own_choice", "default"}`: the web app's language, the person's own choice or `null`, and `DEFAULT_LANGUAGE`) and `tours` (`{"seen", "tips", "enabled"}`: the guided tours this person has seen, whether they want tips, and `TOURS_ENABLED`) |
 | `PATCH /account` | signed in | any of `first_name`, `last_name`, `email`, `phone`, `sign_in_email` (`true`, `false`, or `null` for the server's default), `expiry_email` (`true`, `false` or `null`), `language` (`"en"`, `"ar"`, or `null` for the server's default), and `tours` (`{"mark": [tour names], "seen": [], "tips": true\|false}`, any key; `mark` adds to the tours seen as stored at that moment, so two browsers cannot drop each other's; `"seen": []` is the only form of `seen` and shows every tour again; 400 for anything else) | 200, the account. `sign_in_email: false` is **403** when `SIGN_IN_EMAIL_OPT_OUT` is off. The e-mail address cannot change while it receives sign-in codes. An address another account uses is refused: 400 "Another account already uses this e-mail address." A new address ends the account's other sessions |
-| `POST /account/second-factors/<name>` | signed in | `email`: `{"email"}`; `totp`: `{}`. To replace a factor that is already set up, or to add one when another is set up, add `"password"` | 200: a code was sent, or `{"secret", "otpauth_uri"}` for the app. 400 when the password is missing or wrong, or the e-mail address belongs to another account |
+| `POST /account/second-factors/<name>` | signed in | `email`: `{"email"}`; `totp`: `{}`. Always add `"password"` (the first factor too); to replace, add or remove a factor, or to make new recovery codes, the session also needs a fresh `POST /credential-step-up` | 200: a code was sent, or `{"secret", "otpauth_uri"}` for the app. 400 when the password is missing or wrong, or the e-mail address belongs to another account |
 | `PUT /account/second-factors/<name>` | signed in | `{"code"}` | 200, the factors; it is set up. Setting up `totp` on an account without recovery codes also returns them, once, in `meta.recovery_codes`. Replacing a factor, or a new e-mail address, ends the account's other sessions |
-| `DELETE /account/second-factors/<name>` | signed in | `{"password"}` | **204**; the account's other sessions end; removing `totp` removes the recovery codes |
+| `DELETE /account/second-factors/<name>` | signed in | `{"password"}` (and a fresh second-factor check) | **204**; the account's other sessions end; removing `totp` removes the recovery codes |
 | `POST /account/recovery-codes` | signed in | `{"password"}` | **201**, `{"codes", "left", "total", "created_at"}`: new codes, shown once; the earlier ones stop working. 400 without the authenticator app or with a wrong password |
 | `DELETE /account/sessions` | signed in | | **204**; every other session of the account ends, this one continues |
 
@@ -1665,8 +1738,9 @@ waits until the client confirms it (`POST /client/confirmations/<id>`), and `GET
 waiting in `confirmations` (and the project's lock in `locked`; each switch has `locked` too). With it off they answer
 200 `{"done": true}` at once.
 
-`GET /portal` (public) says whether the address is the portal's (`portal`), with `name` (`PORTAL_NAME`) and
-`brand_color`; `POST /session` answers 200 `{"redirect": {"address", "url"}}` when the account signs in at the other
+`GET /portal` (public) says whether the address is the portal's (`portal`), with `name` (`PORTAL_NAME`),
+`brand_color` and `company` (`{"name", "logo_url"}`: the company's own name and logo from the Selling settings, or
+nulls; the sign-in page shows them); `POST /session` answers 200 `{"redirect": {"address", "url"}}` when the account signs in at the other
 address.
 
 ---
@@ -1694,6 +1768,17 @@ An item: `id`, `kind` (`panel_update`, `odoo_images`, `restart`, `custom`), `sco
 | `PUT /client/maintenance/<id>/window` | as above | 200 `{"done": true}`, or **202** `{"confirmation"}` while `CLIENT_CONFIRMATIONS` is on; 403 unless `MAINTENANCE_CLIENT_CHOICE` |
 | `POST /client/maintenance/<id>/approve` | `{"project"?}` | the same: lets it run on that closed or locked project |
 
+**Updates** (`src/sudoo/panel_updates.py`, super admins only: `updates.manage`, which the administrator role does not
+have). The answer of each call is the page: `current`, `latest` (`version`, `class`: `major`, `minor` or `patch`,
+`newer`, `notes`, `url`, `checked_at`, `source`; `null` until a release is known), `planned` (the maintenance item),
+`needs_confirmation`, `history`, `rules`.
+
+| Method and path | Body | Answer |
+| :--- | :--- | :--- |
+| `GET /updates` | | 200 |
+| `POST /updates/check` | | 200 after reading the latest release; 409 while `UPDATE_RELEASE_SOURCE` is `off` (the default: nothing is read from outside) |
+| `POST /updates/plan` | `{"version", "mode": "now" \| "window" \| "at", "start"?}` | 200; a major update is confirmed by this call, a standing rule never confirms one; 409 for a version that is not newer than the installed one, or while it runs |
+
 `GET /public-status/<token>` also has `maintenance`: running or scheduled within 14 days on the project's instances
 (`kind`, `title`, `status`, `window_start`, `window_end`; never the reason).
 
@@ -1704,3 +1789,188 @@ allow-list's reason, and the lease's claim `maintenance` (each item with `status
 `window_source`, `chosen_by`, `updated_at`). The panel reports with `POST /api/v1/maintenance/<id>/report`
 (`status`: `scheduled` with `window_start`, `window_end`, `window_source`, `chosen_by`; `running`, `done` or
 `failed` with `steps` and `detail`).
+
+### Sensitive routes and settings
+
+A fresh second-factor check is `POST /credential-step-up` (password first, then the code; open to any person with an enrolled factor, not only to those who may read credentials). It lasts `CREDENTIAL_FRESH_FACTOR_SECONDS` in that session and is never renewed by use.
+
+| Route | Needs |
+| --- | --- |
+| `POST /instances/<name>/admin-password/reveal`, `.../master-password/reveal`, `.../admin-password/rotate` | the caller's `password`, a fresh check, and an enrolled factor: an account without one gets 403 "Set up an authenticator to view instance passwords." (no password-only read). Master: super admin only |
+| `DELETE`/`POST /account/second-factors/<name>`, `POST /account/recovery-codes` | the caller's `password`; with a factor set up, also a fresh check. The first factor needs the password. An account with no password is refused (403, "signs in without a password"), for begin and finish alike, so a challenge made earlier cannot finish either. One exception: the authenticator app (`totp`) as the first and only factor, from the restricted session the panel made at a GitHub or e-mail-code sign-in because a second factor is required and none exists. It takes no address; an e-mail factor, a session that is not restricted, or a second factor next to an existing one stays refused |
+| `POST /users/<name>/password`, `DELETE /users/<name>/second-factors` | the caller's `confirm_password`, a fresh check and an enrolled factor of the caller |
+| `POST /users`, `PATCH /users/<name>` (role) | the same, only when the role carries `instances.credentials` and (for a change) the old role did not: a comparison of the permission sets, not of role names |
+| `PATCH /users/<name>` when the e-mail, `github_login` or `sign_in_methods` really changes, `DELETE /users/<name>`, `DELETE /users/<name>/github` | the same, for every account whatever its role: access to instances also comes from project, team and GitHub grants, so the gate does not guess by role. The changed account's sessions end. This widens what an admin must do today |
+| `POST /invitations`, `POST /invitations/<id>/resend` | the same, only for a role that carries `instances.credentials` (the invited person sets their own password; grants made later are not covered) |
+| `PATCH /account` (own e-mail, when it changes), `POST`/`DELETE /account/github` | the caller's `password`; with a factor set up, also a fresh check. An account with no password is refused (403, "signs in without a password"); there is no password bootstrap, so such an account cannot change its own e-mail or link or unlink GitHub from the panel. Unlinking asks for the password whether or not the password sign-in method is on |
+| `PATCH /settings`, `DELETE /settings/<key>` for `PROTECT_INSTANCE_CREDENTIALS`, `CREDENTIAL_FRESH_FACTOR_SECONDS`, `ODOO_ADMIN_PASSWORD_PER_INSTANCE`, `SECOND_FACTORS`, `REQUIRE_SECOND_FACTOR`, `SIGN_IN_METHODS`, `CLIENT_SIGN_IN_METHODS`, `EMAIL_CODE_SIGN_IN`, `SIGN_IN_EMAIL`, `SIGN_IN_EMAIL_OPT_OUT`, `GITHUB_SIGN_IN`, `GITHUB_SIGN_IN_ORGS`, `GITHUB_SIGN_IN_ROLE`, `GITHUB_SIGN_IN_SKIPS_SECOND_FACTOR`, `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS` | a super admin (a person), `confirm_password` in the body (never stored, never logged) and a fresh check; no enrolled factor means 403. A refused request changes nothing, including other keys in the same body. The audit line holds only the old and new plain value |
+
+**Breaking change for existing clients.** Every row above applies as soon as this version runs; no setting switches it off (only the data-access gate for projects, teams and tokens follows `PROTECT_INSTANCE_CREDENTIALS`, which is on by default, so that gate also applies after an upgrade until an administrator turns the setting off). These routes already existed and used to work with a session (or, for some, an API token) and no extra proof: `DELETE`/`POST /account/second-factors/<name>`, `POST /account/recovery-codes`, `POST /users/<name>/password`, `DELETE /users/<name>/second-factors`, `DELETE /users/<name>`, `DELETE /users/<name>/github`, `PATCH /users/<name>` (identity or credentials role), `PATCH /account` (own e-mail), `POST`/`DELETE /account/github`, and `PATCH /settings` / `DELETE /settings/<key>` for the listed keys. They now answer 403 or 400 until the caller sends the password field the row names and holds a fresh check, and an account with no enrolled factor, no password, or an API token is refused. A script that calls them must be changed first. The routes under `/instances/<name>/` and `POST /credential-step-up` are new.
+
+A change to a project's access document needs no password and no second factor only when it is proven, from the two documents themselves, not to widen anyone's access, and a dry run with the panel's own resolver agrees; it is audited. The proof covers: no change; a role matrix that opens no more data rights in any level and stage; and a list of grants that only lowers entries or drops team or GitHub team entries of a restricted project, under a matrix in which a higher level never opens less than a lower one. Everything else needs both: raising or adding a grant, removing a person's own grant, a branch rule, the mode, the GitHub read role, a matrix that is not ordered by level, and the switch to project roles (always). A check that cannot be completed also needs both. A change is bound to the documents the check read: if one of them changes in between, nothing is written and the answer is 409.
+
+A person only: an API token is refused. While `PROTECT_INSTANCE_CREDENTIALS` is on (the default) the old `GET /instances/<name>/credentials` never returns a password and a token gets 403 naming the scope `instances.credentials`, which is not offered yet. With the setting turned off the old answer is as before for everyone, tokens included. Not covered: the roles list itself, and a sign-in that needs no password (GitHub-only or e-mail-only accounts cannot take these steps at all).
+
+#### What this does not protect
+
+Reading a stored password is one way to reach an instance. These give equivalent access and have no new guard here: connect-as, the shell and the database shell (`instances.shell`), downloading a backup, project, team and GitHub-derived access grants, changing an instance's image or source, and the settings outside the list above (mail transport, authentication plugins, exposure and proxy address settings, support access, the shared Odoo password, domains, enterprise, plugin install). Do not describe this contract as protection of instance access. A sole super admin who lost both the factor and the recovery codes has no panel path; no off-panel recovery is provided or documented as a feature.
+
+---
+
+## 16. Selling
+
+Orders and their approval chain, demo bookings, subscriptions and the Suggestions board (src/sudoo/sales/). How they
+work: [Admin guide, Selling](ADMIN_GUIDE.md#37-selling); settings: [Configuration, Selling](CONFIGURATION.md#selling).
+Changes to orders, bookings and subscriptions need the hub lease: without it they are refused with 403 once
+`SALES_LEASE_GRACE_HOURS` have passed (reading still works). Every change is in the audit log.
+
+**Least privilege.** Members of an approval layer need no permission of their own. The server decides what each caller
+reads: `orders.manage` reads every order whole (`view`: `all`); a finance layer's member reads the orders waiting for
+or decided by their layers without the technical part (`modules`, `project`, `branch`, `product`, `instance`,
+`install`; `view`: `finance`); a technical layer's member reads them without `finance` and only for projects they can
+see (`view`: `technical`). Reasons written by the other kind of layer come back empty. An order the caller may not
+read answers 404, as one that does not exist.
+
+### Settings of selling
+
+| Method and path | Body | Answer |
+| :--- | :--- | :--- |
+| `GET /sales` | | 200: `gate` (`state`: `on`, `grace`, `read_only` or `off`; `until`), `me` (`layers`, `specialist`, `lead`), `timezone`, `demo_instances`, `suggestions`; with the permission, `layers`, `specialists` (and `default_hours`), `leads` |
+| `PUT /sales/layers` | `{"layers": [{"id", "name", "kind": "finance" \| "technical", "members": [account]}]}` | 200, the layers (`orders.manage`); 400 unless every finance layer comes first, 2 to 6 layers, members are the panel's own accounts |
+| `PUT /sales/specialists` | `{"specialists": [{"name", "hours": "mon-fri 09:00-17:00" \| ""}]}` | 200 (`demos.manage`) |
+| `GET /sales/people` | | 200, the company's own active accounts (never clients): `name`, `display_name`, `role` (`orders.manage`, `demos.manage` or `suggestions.manage`) |
+| `GET /sales/heads` | | 200, every project with client accounts and which are its company heads; `meta.max` (`subscriptions.manage`) |
+| `PUT /sales/heads/<project>` | `{"heads": [client account]}` | 200 (`subscriptions.manage`); 400 for an account that is not a client of the project or more than `SALES_COMPANY_HEADS_MAX` |
+| `PUT /sales/leads` | `{"leads": [account]}` | 200 (`suggestions.manage`) |
+| `GET /company/brand` | | 200 `{"name", "logo", "logo_url"}` (`orders.manage` or `demos.manage`) |
+| `PUT /company/brand` | `{"name"?, "logo"?: base64 PNG or JPEG (40 KB at most), "remove_logo"?}` | 200 (`orders.manage`) |
+| `GET /company/logo` | | the logo itself, without a session (mail programs fetch it); 404 without one |
+
+### Orders
+
+An order: `id`, `version`, `view`, `kind` (`new`; `renew` or `reactivate` an existing subscription, `renews`;
+`update`: a paid move of the subscription `renews` to a newer version of its Product), `idempotency_key`, `status`
+(`pending`, `returned`, `approved`, `installing`, `installed`, `install_failed`, `completed`: a renewal, reactivation
+or update applied, `cancelled`), `customer` (the head's client account), `customer_name`, `solution`, `product` (the
+Product's id), `product_version` (the Product's version sold, an Odoo version; for an update, the version it moves
+to), `modules`, `project`, `branch`, `instance`, `finance` (`amount`, `currency`, `term`: `monthly`, `yearly`, `2y`,
+`lifetime`; `updates`: `stay`, `follow`; `payment` (`trial` for a free trial), `reference`, `options`: the ids of the
+priced options chosen, `trial_days`), `trial_ends_at` (a trial: the end of its last day), `steps` (`layer`,
+`layer_name`, `kind`, `action`: `submitted`, `skipped` (a trial skips finance), `approved`, `returned`,
+`resubmitted`, `cancelled`; `by`, `at`, `reason`), `waiting_for` (the layer, while pending), `can_decide` (the caller
+may answer it now), `subscription`, `panel_subscription` (the panel's subscription of the order once there is one:
+the one its installation made, or the one it renews, reactivates or updates; else `null`), `created_at`,
+`created_by`, `source`.
+
+**The Product of an order.** With `product` and no `modules` (or an empty list), the sold modules are the Product's
+for `version` (left out: the branch's Odoo version); a Product that does not exist or has no such version is 400.
+Installing an order of a Product adds the Product to the branch first (its code linked or as a submodule, as the
+Product says), then installs the modules after the backup. A paid update installs the newer version's code and
+updates the modules (`-i`/`-u`) after a backup; the instance must already run that Odoo version (otherwise the order
+is `install_failed` with that sentence: upgrade the database first, then **Install now**).
+
+**Trials.** `finance.payment: "trial"` is a free trial: nothing for finance to approve, so the order starts at the
+first technical layer (a `skipped` step says so) and finance members never see it. It ends at the end of its last
+day in `TIMEZONE`: `finance.trial_days` days (1 to 365), else `SALES_TRIAL_DAYS`; its subscription ends then. A
+renewal, reactivation or update is never a trial (400).
+
+| Method and path | Body | Answer |
+| :--- | :--- | :--- |
+| `GET /orders[?status=]` | | 200, the orders the caller may read, newest first; `meta.manage` |
+| `POST /orders` | `{"customer"?, "customer_name", "solution", "product"?, "version"?, "modules"?, "project", "branch", "finance"}` (`modules` or `product`; `project`: the project's id, or its name when only one project has it), or `{"kind": "renew" \| "reactivate", "subscription", "finance"}`, or `{"kind": "update", "subscription", "version", "finance"}` (what is sold comes from the subscription; `version` newer than the subscription's and one of its Product's) | 201 (`orders.manage`, or a token of the `orders.write` scope); the first layer's members are e-mailed. With `Idempotency-Key`: the same key answers 200 with the order made the first time. Every answer has `panel_subscription` |
+| `GET /orders/<id>` | | 200; 404 when the caller may not read it |
+| `POST /orders/<id>/approve` | `{"version"?}` | 200 (a member of the layer it waits for); 403 when it waits for another layer or the caller approved another layer of it (`ORDERS_SEPARATE_APPROVERS`); **409** when `version` is older (someone answered first) or it is not pending. The last approval starts the installation (`ORDERS_INSTALL_ON_APPROVAL`) |
+| `POST /orders/<id>/return` | `{"reason", "version"?}` | 200: back to whoever entered it, who is e-mailed; 400 without a reason |
+| `POST /orders/<id>/resubmit` | `{"note"?}` | 200: a returned order waits for the first layer again (`orders.manage`) |
+| `POST /orders/<id>/cancel` | `{"reason"}` | 200 (`orders.manage`); 409 once installing or installed |
+| `POST /orders/<id>/install` | | **202** with the job (`orders.manage`): an approved order, or again after a failure; a backup first. 409 otherwise, or while the instance is busy or a running limit refuses it |
+
+**The store's orders.** The hub pushes each paid store order with `POST /api/v1/orders`, signed with an API token of
+the `orders.write` scope (a role that only enters orders: every other endpoint answers 403, and it reads back only
+`id`, `status`, `kind`, `idempotency_key`, `subscription` and `panel_subscription` (both the panel's subscription id,
+`null` until there is one), `trial_ends_at` and `links`) and the header `Idempotency-Key: <the store's order id>`
+(1 to 100 letters, digits, `.`, `:`, `-`, `_`). A retried push, even two at the same moment, never makes a second
+order: the second answer is 200 with the first order. The order then waits for the approval layers like any other.
+The store sends the Product and no modules, `finance.options`, trials (`payment: "trial"`), and paid renewals and
+updates against the panel's subscription id it was given.
+
+**Progress reports to the store.** For each order the store pushed, the panel tells the hub how it is coming along,
+signed with its installation identity: `POST <hub>/api/v1/store/panel/orders/<the store's order id>/progress`
+`{"status": "provisioning" | "ready" | "failed", "step", "apps_installed", "installed_version"?, "last_backup_at"?,
+"panel_subscription"}` when the last layer approves (`provisioning`), while it installs, when it is installed or
+applied (`ready`, with `panel_subscription` and, for an update, `installed_version`) and when it is cancelled
+(`failed`). `panel_subscription` is in every report (`null` until the subscription exists). A report the hub could
+not take is kept on the order (`store_report`) and sent again by the selling timer (every
+`SUBSCRIPTION_CHECK_MINUTES`, up to 10 times); a refusal from the hub is not sent again.
+
+```http
+POST /api/v1/orders
+Authorization: Bearer sudoo_<id>_<secret>
+X-Sudoo-Timestamp: ... X-Sudoo-Nonce: ... X-Sudoo-Signature: sha256=...
+Idempotency-Key: store-order-1001
+Content-Type: application/json
+
+{"customer_name": "Gaza Sweets", "solution": "Retail POS", "product": "retail-pos", "modules": [],
+ "project": "acme-retail", "branch": "main", "finance": {"amount": "300", "currency": "USD", "term": "yearly",
+ "updates": "follow", "payment": "paddle", "reference": "store-order-1001", "options": ["priority-support"]}}
+```
+
+```json
+{"data": {"id": "3qL9xY2a", "status": "pending", "kind": "new", "idempotency_key": "store-order-1001",
+          "subscription": null, "panel_subscription": null, "trial_ends_at": null, "links": {"self": "..."}}}
+```
+
+### Demo requests
+
+A request: `id`, `name`, `email`, `company`, `language` (`en`, `ar`), `solution`, `product`, `note`, `preferred`,
+`status` (`new`, `scheduled`, `done`, `cancelled`), `source` (`client`, `panel`, `api`), `assignees` (one or several
+specialists), `assignee_names`, `assignee` and `assignee_name` (the first, and all names joined, for earlier readers),
+`start`, `end`, `minutes`, `instance`, `history`, `created_at`.
+
+| Method and path | Body | Answer |
+| :--- | :--- | :--- |
+| `GET /demo-requests` | | 200, every request (`demos.manage`) or the demos booked for the caller (a specialist); `meta`: `manage`, `timezone`, `minutes`, `slot_minutes`, `days_ahead`, `specialists`, `demo_instances` |
+| `POST /demo-requests` | `{"name", "email", "company"?, "language"?, "solution", "product"?, "note"?, "preferred"?}` | 201 (`demos.manage`; another system with a write token: `source` `api`) |
+| `GET /demo-requests/slots?day=YYYY-MM-DD[&minutes=60]` | | 200, `[{"start", "free": [{"name", "display_name"}]}]`: the times of that day (`TIMEZONE`) when a specialist is free (`demos.manage`) |
+| `GET /demo-requests/availability?start=&end=[&request=<id>]` | | 200, every specialist for that time: `name`, `display_name`, `free`, `reason` (a sentence), `busy` (the clashing booking's `[start, end]`), `hours` (outside their working hours); `request` leaves that booking out (moving it) (`demos.manage`) |
+| `POST /demo-requests/<id>/schedule` | `{"assignees": [account], "start": "2026-12-03T07:00:00Z", "end": "2026-12-03T08:00:00Z", "demo_instance"?}` (or `"minutes"` instead of `end`; `"assignee"` for one) | 200: booked or moved; the customer gets the confirmation with an `.ics` file listing every specialist, each specialist too. **409** when one of them has another booking that overlaps (any overlap; 10:00-11:00 then 11:00-12:00 is fine) or does not work then, naming them and the clashing booking; checked again under a lock. 400 without a specialist, or with the end not after the start. `demo_instance: true` with a request that names a Product starts its demo instance (a development instance of the Product's newest usable version, in the project of its repository, on that version's branch, with its modules and its starter data or the sample data, deleted after `DEMO_INSTANCE_DAYS`); the request's `instance` names it. When it cannot be made (an archived Product, no version this panel runs, a locked branch, a running limit) the booking is kept without it and the reason is in the audit log |
+| `POST /demo-requests/<id>/done` | | 200 (`demos.manage` or the specialist) |
+| `POST /demo-requests/<id>/cancel` | `{"reason"}` | 200 (`demos.manage`); the customer is told, with a cancelling `.ics` |
+| `GET /client/demo-requests` | | 200 (a client): its own requests, without the seller's history |
+| `POST /client/demo-requests` | `{"solution", "note"?, "preferred"?}` | 201 (a client): name, e-mail and language come from its account; 429 with five waiting |
+
+### Subscriptions
+
+A subscription: `id`, `order`, `customer`, `customer_name`, `project`, `branch`, `instance`, `solution`, `modules`,
+`term`, `status` (`active`, `ending`, `ended`, `cancelled`), `starts_at`, `ends_at` (always the last second of a day
+in `TIMEZONE`; `null`: lifetime), `ends_on` (that day), `days_left`, `reminders` (sent, in days before the end), `end`
+(`done`: `backup`, `uninstall`, `pause`; `attempts`, `error`, `claimed_at`, `finished_at`), `reactivate_until`
+(ended ones), `history` (`renewed`, `reactivated`, with `by`, `at`, `reason`, `order`), `reactivation`. Status
+`reactivating` while a reactivation runs.
+
+| Method and path | Body | Answer |
+| :--- | :--- | :--- |
+| `GET /subscriptions` | | 200 (`subscriptions.manage`); `meta`: `timezone`, `reminder_days`, `end_action` |
+| `POST /subscriptions` | `{"customer"?, "customer_name", "project", "branch", "instance"?, "solution", "modules", "term", "starts_on"?, "ends_on"?}` | 201 (`subscriptions.manage`): one for a customer who bought earlier |
+| `PATCH /subscriptions/<id>` | `{"ends_on": "YYYY-MM-DD" \| null}` | 200: a new last day, reminders start again (`subscriptions.manage`); 409 unless active |
+| `POST /subscriptions/<id>/cancel` | | 200: no longer followed, nothing uninstalled (`subscriptions.manage`) |
+| `POST /subscriptions/<id>/renew` | `{"reason", "term"?}` | 200: a new term from the old end, no gap (`subscriptions.manage`, directly with a reason; a paid renewal is an order of kind `renew`); 409 unless active with an end |
+| `POST /subscriptions/<id>/reactivate` | `{"reason"}` | **202** with the job: backup first, then the sold modules installed again (when the end uninstalled them) and the instance started; 200 when no instance is left. 409 unless ended, and after the retention window (`SUBSCRIPTION_RETENTION_DAYS`) with the date it closed |
+| `GET /client/subscriptions` | | 200 (a client): the subscriptions of its projects; in full for a company head (flagged with `PUT /sales/heads`, else the order's client account; with `reactivate_until`) (`head`: true, `ended`, `ended_at`, `ends_at`, `term`...), `{"id", "head": false, "solution", "status", "ended"}` for the others; `meta.contact` |
+
+### Suggestions
+
+The company's own accounts only (403 for client accounts and API tokens; 404 while `SUGGESTIONS_ENABLED` is off).
+A suggestion: `id`, `title`, `body`, `kind` (`feature`, `product`, `starter_data`, `other`), `by`, `by_name`, `at`,
+`status` (`new`, `planned`, `done`, `declined`), `reply` (`text`, `by`, `by_name`, `at`), `votes`, `voted`, `mine`,
+`comments`.
+
+| Method and path | Body | Answer |
+| :--- | :--- | :--- |
+| `GET /suggestions` | | 200, most votes first; `meta.lead` |
+| `POST /suggestions` | `{"title", "body"?, "kind"?}` | 201, with the author's vote |
+| `PATCH /suggestions/<id>` | `{"title"?, "body"?}` | 200 (the author, while it is new) |
+| `DELETE /suggestions/<id>` | | 204 (the author while it is new, or a lead) |
+| `POST /suggestions/<id>/vote` | `{"on": true \| false}` | 200 (one vote per person) |
+| `POST /suggestions/<id>/comments` | `{"text"}` | 201 |
+| `POST /suggestions/<id>/status` | `{"status", "reply"}` | 200 (leads); 400 without a reply for every status but `new` |

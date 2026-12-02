@@ -153,6 +153,16 @@ export async function allInstances(): Promise<Instance[]> {
 
 export const useInstances = () => useQuery({ queryKey: keys.instances, queryFn: allInstances });
 
+/** Whether an instance is in the trash: stopped at the end of its lifetime and waiting for deletion (it comes back by
+ *  extending it). The main pages leave these out; the Recently deleted page lists them. */
+export const isTrashed = (instance: Pick<Instance, "expired_at">) => !!instance.expired_at;
+
+const withoutTrash = (list: Instance[]) => list.filter((instance) => !isTrashed(instance));
+
+/** The instances the main pages show (Overview, Projects, a project's branches): every one not in the trash. */
+export const useLiveInstances = () =>
+  useQuery({ queryKey: keys.instances, queryFn: allInstances, select: withoutTrash });
+
 /** The instances deleted lately (kept for the DELETED_HISTORY_DAYS setting) */
 export const useDeletedInstances = (enabled = true) =>
   useQuery({
@@ -167,7 +177,12 @@ export const useProjects = () =>
     queryKey: keys.projects,
     queryFn: async () => {
       const answer = await api.page<Project[]>("/projects");
-      return { projects: answer.data, standalone: (answer.meta?.standalone as string[] | undefined) ?? [] };
+      return {
+        projects: answer.data,
+        standalone: (answer.meta?.standalone as string[] | undefined) ?? [],
+        /** the loose instances the one-time Sandbox choice would gather (only for those who may decide) */
+        sandboxOffer: (answer.meta?.sandbox_offer as string[] | undefined) ?? [],
+      };
     },
   });
 
@@ -301,12 +316,17 @@ export const useJob = (id: string | null) =>
 export const useMetrics = () => useQuery({ queryKey: keys.metrics, queryFn: () => api.get<Metrics>("/metrics") });
 /** How many instances the server runs comfortably (kept current by the "metrics" live event); null until measured. */
 export const useCapacity = () => useMetrics().data?.capacity ?? null;
-export const useHistory = () =>
-  useQuery({
+/** Whether this person sees resource figures (administrators, while SHOW_RESOURCE_FIGURES is on). */
+export const useFigures = () => useMetrics().data?.figures === true;
+export const useHistory = () => {
+  const figures = useFigures();
+  return useQuery({
     queryKey: keys.history,
     queryFn: () => api.get<MetricsHistory>("/metrics/history?minutes=60"),
     staleTime: Infinity,
+    enabled: figures,
   });
+};
 
 export const useServer = () => useQuery({ queryKey: ["server"], queryFn: () => api.get<Server>("/server") });
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: () => api.get<Setting[]>("/settings") });
@@ -379,6 +399,13 @@ export const useAudit = (params: string) =>
     },
     placeholderData: keepPreviousData,
   });
+/** The Overview's last audit events (GET /overview/activity): none while OVERVIEW_RECENT_ACTIVITY is off. */
+export const useOverviewActivity = (allowed: boolean) =>
+  useQuery({
+    queryKey: ["overview-activity"],
+    queryFn: () => api.get<{ enabled: boolean; entries: AuditEntry[] }>("/overview/activity"),
+    enabled: allowed,
+  });
 export const useAuditFacets = () =>
   useQuery({ queryKey: ["audit-facets"], queryFn: () => api.get<AuditFacets>("/audit/facets"), staleTime: 60_000 });
 /** The Tools tab: the profiler's state, refreshed every second while a recording is made. */
@@ -401,9 +428,16 @@ export const useDomains = (name: string) =>
 export const useCredentials = (name: string, enabled: boolean) =>
   useQuery({
     queryKey: ["credentials", name],
-    queryFn: () => api.get<Credentials>(`/instances/${name}/credentials`),
+    // a legacy answer may still carry the passwords (flag off): they are dropped here, so they never sit in the cache
+    queryFn: () =>
+      api.get<Credentials>(`/instances/${name}/credentials`).then(({ login, ports, admin_password_state }) => ({
+        login,
+        ports,
+        admin_password_state,
+      })),
     enabled,
-    staleTime: Infinity,
+    staleTime: 60_000,
+    gcTime: 0,
   });
 /** Pending and expired invitations, and what the Invite form may offer (e-mail ready, password allowed). */
 export const useInvitations = () =>

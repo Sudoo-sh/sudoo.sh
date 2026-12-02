@@ -75,6 +75,11 @@ AR_EXACT: dict[str, str] = {
     "Cancel the Odoo upgrade (automatic)": "إلغاء ترقية Odoo (تلقائيًا)",
     "Putting Odoo into maintenance": "وضع Odoo في الصيانة",
     "Putting the instance back": "إعادة البيئة كما كانت",
+    # products (products/apply.py)
+    "Apply products": "تطبيق المنتجات",
+    "Backing up the database and files before changing the products": (
+        "نسخ قاعدة البيانات والملفات احتياطيًا قبل تغيير المنتجات"
+    ),
     "Asking the marketplace about the plugin": "الاستعلام عن الإضافة من متجر الإضافات",
     "Backing up the database and files": "نسخ قاعدة البيانات والملفات احتياطيًا",
     "Backing up the database and files before the update": "نسخ قاعدة البيانات والملفات احتياطيًا قبل التحديث",
@@ -130,6 +135,7 @@ AR_EXACT: dict[str, str] = {
     "Rebuild from production": "إعادة البناء من الإنتاج",
     "Scheduled refresh from production": "تحديث مجدول من الإنتاج",
     "Automatic new build": "بناء جديد تلقائي",
+    "Change the admin password": "تغيير كلمة مرور المدير",
     "Maintenance: Update the Odoo images": "صيانة: تحديث صور Odoo",
     "Maintenance: Restart": "صيانة: إعادة التشغيل",
     "Maintenance: Maintenance work": "صيانة: أعمال صيانة",
@@ -156,6 +162,22 @@ AR_EXACT: dict[str, str] = {
 }
 
 AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
+    # products and starter data (products/apply.py, starter_data/load.py)
+    (
+        re.compile(r"^Adding (.+) as the submodule (\S+)$"),
+        lambda name, path: f"إضافة {ltr(name)} كوحدة فرعية {ltr(path)}",
+    ),
+    (
+        re.compile(r"^Removing the submodule (\S+) of (.+)$"),
+        lambda path, name: f"إزالة الوحدة الفرعية {ltr(path)} الخاصة بـ {ltr(name)}",
+    ),
+    (re.compile(r"^Installing the products' modules \((\d+)\)$"), lambda n: f"تثبيت وحدات المنتجات ({n})"),
+    (
+        re.compile(r"^Uninstalling the modules of the products removed \((\d+)\)$"),
+        lambda n: f"إلغاء تثبيت وحدات المنتجات المُزالة ({n})",
+    ),
+    (re.compile(r"^Loading the starter data (.+)$"), lambda name: f"تحميل البيانات الأولية {ltr(name)}"),
+    (re.compile(r"^Downloading (.+) \(([^()]+)\)$"), lambda name, branch: f"تنزيل {ltr(name)} ({ltr(branch)})"),
     (re.compile(r"^Upgrade to Odoo (\S+)$"), lambda version: f"الترقية إلى Odoo {ltr(version)}"),
     (
         re.compile(r"^Run the Odoo (\S+) upgrade test again$"),
@@ -205,6 +227,10 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     (re.compile(r"^Installing modules \((\d+)\)$"), lambda n: f"تثبيت الوحدات ({n})"),
     (re.compile(r"^Installing the repository's modules \((\d+)\)$"), lambda n: f"تثبيت وحدات المستودع ({n})"),
     (re.compile(r"^Installing the chosen modules \((\d+)\)$"), lambda n: f"تثبيت الوحدات المختارة ({n})"),
+    (re.compile(r"^Installing (.+)$"), lambda modules: f"تثبيت {ltr(modules)}"),
+    (re.compile(r"^Uninstalling (.+)$"), lambda modules: f"إزالة {ltr(modules)}"),
+    (re.compile(r"^Updating (.+)$"), lambda modules: f"تحديث {ltr(modules)}"),
+    (re.compile(r"^Adding the code of (.+)$"), lambda name: f"إضافة شيفرة {ltr(name)}"),
     (re.compile(r"^Loading the copy into database (.+)$"), lambda db: f"تحميل النسخة في قاعدة البيانات {ltr(db)}"),
     (re.compile(r"^Upgrading the repository's modules \((\d+)\)$"), lambda n: f"ترقية وحدات المستودع ({n})"),
     (
@@ -226,6 +252,8 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     ),
     (re.compile(r"^Back up before (.+) stops$"), lambda name: f"نسخ احتياطي قبل توقف {ltr(name)}"),
     (re.compile(r"^Install (.+)$"), lambda name: f"تثبيت {ltr(name)}"),
+    (re.compile(r"^End of subscription: (.+)$"), lambda name: f"نهاية الاشتراك: {ltr(name)}"),
+    (re.compile(r"^Reactivate (.+)$"), lambda name: f"إعادة تفعيل {ltr(name)}"),
     (re.compile(r"^Update (.+)$"), lambda name: f"تحديث {ltr(name)}"),
     (re.compile(r"^Uninstall (.+)$"), lambda name: f"إلغاء تثبيت {ltr(name)}"),
     (re.compile(r"^Adding submodule (.+)$"), lambda path: f"إضافة الوحدة الفرعية {ltr(path)}"),

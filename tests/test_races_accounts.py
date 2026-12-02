@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import enrol_totp, grant_fresh
 
 from sudoo import accounts, auth
 from sudoo.auth import email_code
@@ -23,6 +24,7 @@ from sudoo.core import vault
 
 ORIGIN = {"Origin": "http://localhost"}
 PASSWORD = "harbor-quartz-meadow-61"
+ADMIN_PASSWORD = "plum-river-lantern-42"  # conftest's admin1
 
 
 class ReadyMailer:
@@ -39,6 +41,19 @@ def fresh_throttle(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(accounts, "THROTTLE", accounts.SignInThrottle(f"sign_in_throttle_{uuid.uuid4().hex[:8]}"))
     monkeypatch.setattr(email_code, "mailer", lambda: ReadyMailer())
     yield
+    accounts.update("admin1", second_factors={}, recovery_codes=None)  # the tests below may enrol the administrator
+
+
+def _admin_proof(admin_client: FlaskClient) -> dict[str, str]:
+    """What the administrator's request now carries for these routes: own password and a fresh second-factor check."""
+    enrol_totp("admin1")
+    grant_fresh(admin_client, "admin1")
+    return {"confirm_password": ADMIN_PASSWORD}
+
+
+def _fresh(name: str, client: FlaskClient) -> None:
+    """The person's session holds a fresh check of an authenticator app the account has."""
+    grant_fresh(client, name)
 
 
 def _user(role: str = "viewer", email: bool = True) -> str:
@@ -70,6 +85,7 @@ def test_a_session_ended_by_an_administrator_stays_ended_when_it_signs_out_elsew
     """A stolen cookie asks "sign out everywhere else" while an administrator ends every session of the account
     (here: removes its second factors). The stolen session must not come out of it with a fresh, valid version."""
     admin_client, admin_headers = admin
+    proof = _admin_proof(admin_client)
     name = _user()
     client, headers = _signed_in(app, name)
     real = accounts.end_sessions
@@ -79,7 +95,7 @@ def test_a_session_ended_by_an_administrator_stays_ended_when_it_signs_out_elsew
         if threading.current_thread() is not threading.main_thread() or done.is_set():
             return real(username, *args, **kwargs)
         thread, _ = _in_thread(
-            lambda: admin_client.delete(f"/api/v1/users/{name}/second-factors", headers=admin_headers)
+            lambda: admin_client.delete(f"/api/v1/users/{name}/second-factors", json=proof, headers=admin_headers)
         )
         thread.join(10)
         done.set()
@@ -97,6 +113,7 @@ def test_a_password_reset_by_an_administrator_wins_over_a_password_change_in_fli
     """The holder of the old password changes it while an administrator resets it: the reset ends that session and
     its password; the change must not overwrite the reset and keep the session."""
     admin_client, admin_headers = admin
+    proof = _admin_proof(admin_client)
     name = _user()
     client, headers = _signed_in(app, name)
     real = accounts.set_password
@@ -106,7 +123,9 @@ def test_a_password_reset_by_an_administrator_wins_over_a_password_change_in_fli
         if threading.current_thread() is threading.main_thread() and not reset:
             thread, result = _in_thread(
                 lambda: admin_client.post(
-                    f"/api/v1/users/{name}/password", json={"password": "violet-anchor-ridge-28"}, headers=admin_headers
+                    f"/api/v1/users/{name}/password",
+                    json={"password": "violet-anchor-ridge-28", **proof},
+                    headers=admin_headers,
                 )
             )
             thread.join(10)
@@ -156,6 +175,46 @@ def test_wrong_passwords_sent_at_the_same_moment_are_limited_like_ones_sent_one_
     assert codes.count(429) == guesses - codes.count(401)
 
 
+def test_wrong_passwords_sent_together_to_a_credential_gate_are_limited_like_ones_sent_one_by_one(
+    app: Flask, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The step-up gate (own password plus fresh factor) reserves a try before the slow check, like sign-in does:
+    guesses sent at the same moment cannot all be checked before the first failure is recorded."""
+    name = _user()
+    client, headers = _signed_in(app, name)
+    secret = vault.encrypt("JBSWY3DPEHPK3PXP", f"totp:{name}")
+    accounts.update(name, second_factors={"email": {"added": 1}, "totp": {"secret": secret, "last_step": 0}})
+    _fresh(name, client)
+    real = accounts.verify_password
+
+    def slow(password: str, stored: str) -> bool:
+        time.sleep(0.2)
+        return real(password, stored)
+
+    monkeypatch.setattr(accounts, "verify_password", slow)
+    guesses = 12
+    gate = threading.Barrier(guesses)
+    codes: list[int] = []
+
+    def guess(n: int) -> None:
+        other = app.test_client()
+        with client.session_transaction() as cookie, other.session_transaction() as copy:
+            copy.update(dict(cookie))
+        gate.wait()
+        answer = other.delete("/api/v1/account/second-factors/email", json={"password": f"wrong-{n}"}, headers=headers)
+        codes.append(answer.status_code)
+
+    threads = [threading.Thread(target=guess, args=(n,)) for n in range(guesses)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+    limit = accounts.SignInThrottle.MAX_PER_ACCOUNT_AND_ADDRESS
+    assert len(codes) == guesses and codes.count(400) <= limit, codes
+    assert codes.count(429) == guesses - codes.count(400), codes
+    assert auth.enrolled(accounts.get(name) or {}) == ["email", "totp"]
+
+
 def test_a_right_password_after_the_limit_still_waits_and_a_reserved_try_is_given_back(app: Flask) -> None:
     """The reservation of a try never outlives its request: a right password signs in, and the next sign-in is
     not refused for tries that were in flight."""
@@ -178,17 +237,19 @@ def test_a_second_factor_removed_by_an_administrator_does_not_come_back_with_a_c
     """The person removes their e-mail code while an administrator removes every second factor of the account: the
     person's request wrote back the authenticator app it had read before, so the app came back."""
     admin_client, admin_headers = admin
+    proof = _admin_proof(admin_client)
     name = _user()
     client, headers = _signed_in(app, name)
     secret = vault.encrypt("JBSWY3DPEHPK3PXP", f"totp:{name}")
     accounts.update(name, second_factors={"email": {"added": 1}, "totp": {"secret": secret, "last_step": 0}})
+    _fresh(name, client)
     real = email_code.EmailCode.remove
     done = threading.Event()
 
     def administrator_first(self: Any, account: dict[str, Any]) -> dict[str, Any]:
         if not done.is_set():
             thread, _ = _in_thread(
-                lambda: admin_client.delete(f"/api/v1/users/{name}/second-factors", headers=admin_headers)
+                lambda: admin_client.delete(f"/api/v1/users/{name}/second-factors", json=proof, headers=admin_headers)
             )
             thread.join(10)
             done.set()
@@ -209,6 +270,7 @@ def test_a_used_authenticator_code_is_not_given_back_by_a_change_in_flight(
     client, headers = _signed_in(app, name)
     secret = vault.encrypt("JBSWY3DPEHPK3PXP", f"totp:{name}")
     accounts.update(name, second_factors={"email": {"added": 1}, "totp": {"secret": secret, "last_step": 0}})
+    _fresh(name, client)
     real = email_code.EmailCode.remove
     step = int(time.time() // 30)
 
@@ -235,6 +297,7 @@ def test_two_removals_at_once_leave_the_second_factor_an_account_must_have(
     client, headers = _signed_in(app, name)
     secret = vault.encrypt("JBSWY3DPEHPK3PXP", f"totp:{name}")
     accounts.update(name, second_factors={"email": {"added": 1}, "totp": {"secret": secret, "last_step": 0}})
+    _fresh(name, client)  # before the copy: both sessions hold the check
     other = app.test_client()
     with client.session_transaction() as cookie, other.session_transaction() as copy:
         copy.update(dict(cookie))

@@ -122,7 +122,7 @@ export function BranchCommands({
     tabs.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
   };
 
-  const repository = `${project.repository.url}.git`;
+  const repository = `${project.repository?.url ?? ""}.git`;
   const typed = forkName.trim();
   const newBranch = BRANCH_NAME.test(typed) ? typed : "new-branch";
   const names = instance?.containers;

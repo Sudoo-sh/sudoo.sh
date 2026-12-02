@@ -113,6 +113,7 @@ PROJECT_PERMISSIONS = frozenset(
         "projects.manage",
         "projects.access",
         "projects.resources",
+        "projects.branding",
     }
 )
 """Permissions that apply inside a project (and its branches and instances); the others are panel-wide."""
@@ -170,6 +171,35 @@ def _person_role(user: Mapping[str, Any]) -> str | None:
     name = person(user)
     account = accounts.get(name) if name else None
     return roles.normalize(account["role"]) if account else None
+
+
+def figures_allowed(user: Mapping[str, Any] | None) -> bool:
+    """Whether `user` may see resource figures (processor, memory, requests, disk, response time, server charts):
+    only an administrator or a super admin (a token counts as its owner; never Sudoo.sh support or a client), and only
+    while SHOW_RESOURCE_FIGURES is on: off, nobody sees them. Enforced where the figures leave the panel: the API
+    and the live stream, not only the web app."""
+    from sudoo.config import settings
+
+    if user is None or not settings.show_resource_figures or user.get("support") or is_client(user):
+        return False
+    role = _person_role(user) if user.get("token_id") else roles.normalize(str(user.get("role") or ""))
+    return role in ("admin", "super_admin")
+
+
+FIGURE_TOPICS = frozenset({"metrics", "instance"})
+"""The live-stream topics that carry resource figures."""
+
+
+def without_figures(topic: str, data: Any) -> Any:
+    """`data` of a live event without the resource figures: no server figures and no instance figures in "metrics",
+    no `usage` in an instance."""
+    if not isinstance(data, dict):
+        return data
+    if topic == "metrics":
+        return {**data, "server": None, "instances": {}}
+    if topic == "instance" and "usage" in data:
+        return {**data, "usage": None}
+    return data
 
 
 def is_client(user: Mapping[str, Any]) -> bool:
@@ -581,14 +611,23 @@ def sees_branch(user: Mapping[str, Any], project: Mapping[str, Any], branch: str
 
 
 OPENS_DATA = frozenset(
-    {"instances.credentials", "instances.shell", "instances.database_shell", "backups.manage", "caught_mail.view"}
+    {
+        "instances.credentials",
+        "instances.connect",
+        "instances.shell",
+        "instances.database_shell",
+        "backups.manage",
+        "caught_mail.view",
+    }
 )
-"""Permissions that open an instance's data to whoever has them."""
+"""Permissions that open an instance's data to whoever has them. instances.connect is in the set because Connect as
+opens the instance's Odoo signed in as any active internal user, whatever the Odoo password is."""
 
 
-def _everyone() -> list[dict[str, Any]]:
+def everyone(with_support: bool = True) -> list[dict[str, Any]]:
     """Every principal that can act on the panel, as the panel builds it for a request: each account, each API token
-    (its owner's teams and grants, or none when its owner is gone) and Sudoo.sh support under each active grant."""
+    (its owner's teams and grants, or none when its owner is gone) and Sudoo.sh support under each active grant.
+    `with_support` False leaves support out (the panel's own check, when the support package cannot be asked)."""
     from sudoo import api_tokens
     from sudoo.premium import stubs
     from sudoo.web.security import SCOPE_ROLES
@@ -606,7 +645,8 @@ def _everyone() -> list[dict[str, Any]]:
                 "owner": str(token.get("created_by") or ""),
             }
         )
-    found.extend(dict(user) for user in stubs.support_users())
+    if with_support:
+        found.extend(dict(user) for user in stubs.support_users())
     return found
 
 
@@ -616,7 +656,7 @@ def copy_reveals(project: Mapping[str, Any], source_branch: str, target_branch: 
     grants that may open the target's data in a way the source does not let them. Empty when the copy shows nobody
     anything new."""
     found = []
-    for user in _everyone():
+    for user in everyone():
         opened = permissions(user, project, target_branch) & OPENS_DATA
         if opened - permissions(user, project, source_branch):
             found.append(str(user["name"]))

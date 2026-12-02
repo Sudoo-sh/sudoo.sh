@@ -16,18 +16,18 @@
 5. The deletion first takes a backup. If the backup fails the instance is not deleted. After 3 failed automatic deletions in a row the panel switches the instance off instead and stops trying, until someone deletes it or gives it another lifetime. *(Source: operations.expire, DELETION_BACKUP_FAILED.)*
 
 ## Steps: extend an instance
-1. Open the **Instances** page. The **Expiring soon** card lists instances ending within the window (EXPIRY_CARD_DAYS, shipped default 7), nearest first, at most EXPIRY_CARD_ROWS (shipped default 5). Under 24 hours turns amber, an ended one red. (Figure 1)
+1. Open the **Overview** page (the first page). Under **Needs attention**, the **Expiring soon** card lists instances ending within the window (EXPIRY_CARD_DAYS, shipped default 7), nearest first, at most EXPIRY_CARD_ROWS (shipped default 5). Under 24 hours turns amber, an ended one red. (Figure 1)
 2. Click **Extend** on the instance. Choose one of the extensions the administrator offers (EXPIRY_EXTEND_PRESETS, shipped "1,7,30" days) or **Another number of days...** and type a number.
 3. The panel applies the same limits as the instance's **Settings** tab and says why when it refuses. Without the extend-unlimited right, one extension is limited to EXPIRY_EXTEND_MAX_DAYS (shipped 30) and to EXPIRY_EXTEND_MAX_COUNT times (shipped 1).
-4. To see every instance with an end date, click **See all**. It opens the list filtered by **With end date**.
+4. When more end within the window than the card shows, click **See all**: the card shows every one of them.
 5. To keep an instance for good, open its **Settings** tab and choose **Keep until deleted by hand** under Lifetime. A maintainer can make the lifetime longer, not shorter. Making an instance production also sets its lifetime to keep.
 
 ## Screenshots
 From the demo with invented sample data. Nothing shown is a real account.
 
-![The Instances page: Expiring soon, with Extend](../images/manual/expiry-1-dashboard-en.png)
+![Expiring soon, with Extend](../images/manual/expiry-1-dashboard-en.png)
 
-*Figure 1. The Instances page: Expiring soon, with Extend. Shown in step 1.*
+*Figure 1. Expiring soon, with Extend. Shown in step 1.*
 
 ## What you see when it worked
 The card shows the new end date or the instance leaves the card. A toast says how many days were added.
@@ -35,4 +35,4 @@ The card shows the new end date or the instance leaves the card. A toast says ho
 ## Common problems
 - **Extend is refused:** the limit of days or times was reached. Ask someone with the extend-unlimited right.
 - **The instance already stopped:** it shows as ended, waiting for deletion. Only someone with the extend-unlimited right can extend it. After the grace days it is deleted (after a backup). The backup stays in Backups.
-- **Deleted tab:** shows recently deleted instances for DELETED_HISTORY_DAYS (shipped 90, 0 keeps nothing).
+- **Recently deleted** (the link **Recently deleted (N)** above the projects on Projects, when there are any): the instances that stopped and wait for deletion, each with **Extend**, then the ones deleted in the last DELETED_HISTORY_DAYS days (shipped 90, 0 keeps nothing). These instances are not shown on the Overview, on Projects or in a project's branches.

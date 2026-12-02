@@ -400,6 +400,13 @@ After checking, values are only passed to commands as **separate arguments, neve
 (`core/shell.py`, `core/jobs.py`), and git commands put `--` before addresses, so nothing typed can become a command or an
 option. Refused input gets HTTP 400 with a sentence saying what to enter instead.
 
+**Products' repositories** (`sudoo-product.yaml`, [Product manifest](PRODUCT_MANIFEST.md)) are read with PyYAML's
+`safe_load` only, which builds plain data (no Python objects, no code), and checked against the manifest's JSON Schema
+before any of it is used. Odoo modules' `__manifest__.py` files are read as data (`ast.literal_eval`), never run.
+Paths a manifest names are resolved inside the downloaded branch (no `..`, no link leaving it); images are served only
+when their content is the kind they claim (an SVG with scripts or outside links is refused), and Markdown from a
+repository is shown with every raw HTML tag escaped, no images, and only web and e-mail links.
+
 ---
 
 ## 7. What is not protected
@@ -516,6 +523,9 @@ refuses the call anyway, with 403 naming the missing permission, and the refusal
 | `projects.manage` | Create and link projects (one GitHub repository each), change their settings and the stages of their branches | yes | yes | yes | | |
 | `projects.access` | Choose who may see and work in a project and its branches (grants, restricted projects and branches); lock and unlock branches | yes | yes | | | |
 | `teams.manage` | Create, change and delete teams | yes | yes | | | |
+| `products.manage` | Create, change and delete products (sets of Odoo modules from the company's repositories); adding one to a branch needs `projects.manage` there | yes | yes | | | |
+| `products.sell` | Put products on sale in the store, pause and stop their sales (Partner plan) | yes | yes | | | |
+| `starter_data.manage` | Create, change and delete starter data templates; the rules of a project's stages and branches need `projects.manage` there | yes | yes | | | |
 | `instances.restore` | Restore an instance from a backup (replaces its database and files) | yes | yes | yes | | |
 | `instances.upgrade` | Upgrade an instance's database to a newer Odoo version: the pre-check, the test on a new staging instance, upgrading production (with `"confirm_production": true`) and cancelling it | yes | yes | | | |
 | `instances.delete` | Delete instances, also by giving one a shorter lifetime | yes | yes | | | |
@@ -1093,3 +1103,45 @@ With the Docker engine the panel holds the Docker socket, which is root on the s
 the Docker ones), and the panel keeps the Docker socket for Docker instances while both engines are used. Root on a
 node reaches every pod on it. The beta's runner Jobs and exec run as the images' own users, inside the instance's
 quota.
+
+## 25. Changes to who can open data
+
+The setting `protect_instance_credentials` is on by default, for new and existing installs. An administrator can turn
+it off in Settings; with it off, none of the checks in this section apply.
+
+When the setting is on, these changes ask for the signed-in person's password and a fresh second factor (an API token
+is refused, because it is not a person): changing a project's roles, matrix, GitHub read role or access model, approving
+temporary access, adding people to a team, creating a team, issuing a Connect-as link, and creating an API token that can
+read instance passwords (the write scope, or an owner whose grants or teams give `instances.credentials`). Other tokens
+are not gated; their creation is only written to the audit log.
+
+Taking people out of a team or deleting a team is first run as a dry run with the panel's own resolver. If nobody would
+hold a data-opening permission they do not hold now, the change needs no proof. If anyone would, or the dry run cannot be
+shown to narrow (it stopped at its row budget, or the storage cannot bind a write), it is treated as a widening and gated.
+An ungated removal is bound to every stored input of the panel's resolver that the dry run read: teams, projects,
+accounts (their roles), API tokens, temporary role requests and the GitHub access records. The storage compares them
+again inside the write transaction and writes nothing, answering 409, if any document of those collections changed in
+between (so any unrelated account or project edit in that window gives a harmless retry). Still not bound: the clock (a
+temporary request ends by itself, which can only narrow), the in-process cache of temporary requests (a worker's copy
+can lag the stored one for a short time: a security residual shared with every other read of it), a token's last-use
+time (left out on purpose) and anything the resolver reads outside storage. When Sudoo.sh support access is installed,
+the dry run also counts what support could open, but the stamp covers the panel's own documents only: a change to
+support's grants between the dry run and the write is not in it (a security residual). If the support package fails
+when it is asked, the panel's own check is used for that removal, on both sides of it, and one fixed audit line says
+so (never the error text); a failing support package is not refused for it and gives no server error from that failure. This covers an error raised by the support package only: a failure to store an audit line still ends the request with a server error and leaves the team unchanged. How a real support package behaves (its grants independent of teams) is unverified: no such package is available to this source, and the stand-in used in the tests is an assumption. A removal that does not widen
+is never gated, with or without support, and an administrator can always revoke. If the storage cannot stamp, the
+removal is gated. The dry run and the write are not one atomic step for everything else: the
+post-change audit records the real before and after.
+
+Connect as is a data-opening permission (`instances.connect`). A link records who issued it; when the link is used the
+panel checks again that the issuer still exists and still holds the right, and refuses (with an audit line, before any
+session is made) if not. **Open Odoo sessions already made by a link are not ended by this change.** Revoking them is a
+separate design that is not part of this proposal.
+
+The audit has two lines. "data access change committed" is a fixed line (subject and kind of change, never a body or a
+name) stored in the same SQLite transaction as the document it describes, so it exists exactly when the change was kept;
+if the line cannot be stored the change is undone. Heavier detail ("data access widened", counts of known accounts) is
+written afterwards in a separate transaction and may fail; a failure leaves the change and one incomplete line. Counts
+cover known accounts only and are never a claim of completeness. The clean-up of a deleted team's grants in other project
+documents is a later write and is not covered by the committed line. Accounts without a password are handled as before:
+this adds no new sign-in path for them.

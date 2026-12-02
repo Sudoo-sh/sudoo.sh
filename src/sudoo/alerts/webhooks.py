@@ -31,6 +31,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from sudoo.config import settings
+from sudoo.notifications import guard
 
 FORMATS = ("json", "slack", "discord", "teams")
 NUMBERS = (1, 2, 3)
@@ -193,6 +194,13 @@ def post(url: str, secret: str, form: str, record: dict[str, Any], link: str | N
     headers = {"Content-Type": "application/json", "User-Agent": "Sudoo.sh-alerts", "X-Sudoo-Event": record["type"]}
     if secret:
         headers[SIGNATURE_HEADER] = signature(secret, data)
+    if urlsplit(url).scheme == "https":
+        # the same rules as a project's notification channels: the host must resolve to public addresses only (or be
+        # listed in NOTIFICATION_ALLOWED_HOSTS), the connection goes to the address that was checked
+        try:
+            return guard.post(url, data, headers, timeout)
+        except (guard.Refused, guard.DeliveryError) as error:
+            raise WebhookError(str(error)) from None
     request = urllib.request.Request(url, data=data, headers=headers, method="POST")
     try:
         with _OPENER.open(request, timeout=timeout) as answer:

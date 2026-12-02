@@ -313,6 +313,22 @@ const en = {
       workers_over_cores: (workers: string, cores: string, suggested: string) =>
         `${workers} workers on ${cores} cores: Odoo suggests at most ${suggested} for the whole server.`,
     },
+    suggestion: {
+      title: "Suggested workers",
+      text: "A suggestion only. It does not change the limits above and nothing is applied. Copy it into the fields, check the values, then apply them yourself.",
+      suggested: "Suggested",
+      now: "Now",
+      copy: "Copy into the fields",
+      copied: "Copied to the fields",
+      copiedText: "Nothing is applied yet. Check the values, then apply.",
+      reasons: {
+        no_measurement: "No suggestion yet: the server has not been measured.",
+        measurement_too_old: "No suggestion: the last measurement is too old.",
+        room_too_small: "No suggestion: there is too little memory left on this server for even one worker.",
+      } as Record<string, string>,
+      inputs: (cores: string, total: string, kept: string, others: string, room: string, age: string) =>
+        `From ${cores} cores and ${total} of memory, less ${kept} kept for the system and the panel and ${others} reserved by other instances and this instance's database: ${room} of room. Measured ${age} ago.`,
+    },
   },
   access: {
     title: "Odoo sign-in",
@@ -386,7 +402,7 @@ const en = {
     notCreated: "Not created",
     failed: "The instance could not be created.",
     noReason: "Something went wrong in this step. The server's log has the details; your administrator can read it.",
-    back: "Back to instances",
+    back: "Back to projects",
     retry: "Try again",
   },
   job: {
@@ -722,6 +738,22 @@ const ar: typeof en = {
       workers_over_cores: (workers: string, cores: string, suggested: string) =>
         `${workers} من العمّال على ${cores} من الأنوية: يقترح Odoo ‏${suggested} على الأكثر للخادم كله.`,
     },
+    suggestion: {
+      title: "العمّال المقترحون",
+      text: "اقتراح فقط. لا يغيّر الحدود أعلاه ولا يُطبَّق شيء. انسخه إلى الحقول، وراجع القيم، ثم طبّقها بنفسك.",
+      suggested: "المقترح",
+      now: "الحالي",
+      copy: "انسخ إلى الحقول",
+      copied: "نُسخت القيم إلى الحقول",
+      copiedText: "لم يُطبَّق شيء بعد. راجع القيم ثم طبّق.",
+      reasons: {
+        no_measurement: "لا اقتراح بعد: لم يُقَس الخادم.",
+        measurement_too_old: "لا اقتراح: آخر قياس قديم جدًا.",
+        room_too_small: "لا اقتراح: الذاكرة المتبقية على هذا الخادم لا تكفي حتى لعامل واحد.",
+      } as Record<string, string>,
+      inputs: (cores: string, total: string, kept: string, others: string, room: string, age: string) =>
+        `من ${cores} من الأنوية و${total} من الذاكرة، بعد خصم ${kept} للنظام واللوحة و${others} تحجزها بيئات أخرى وقاعدة بيانات هذه البيئة: ${room} متاحة. القياس قبل ${age}.`,
+    },
   },
   access: {
     title: "تسجيل الدخول إلى Odoo",
@@ -794,7 +826,7 @@ const ar: typeof en = {
     notCreated: "لم تُنشأ",
     failed: "تعذّر إنشاء البيئة.",
     noReason: "حدث خطأ في هذه الخطوة. في سجل الخادم التفاصيل؛ ويستطيع مسؤول اللوحة قراءته.",
-    back: "العودة إلى البيئات",
+    back: "العودة إلى المشاريع",
     retry: "حاول مجددًا",
   },
   job: {

@@ -660,3 +660,31 @@ def test_new_alerts_are_published_live() -> None:
     alerts.send(alerts.Alert("disk", "Disk almost full", "x"))
     published = BUS.missed(before, BUS.last_id, frozenset({"alert"})) or []
     assert published and published[-1].data["title"] == "Disk almost full"
+
+
+@pytest.mark.parametrize("address", ["10.0.0.5", "127.0.0.1", "169.254.169.254", "[::1]", "[::ffff:10.0.0.1]"])
+def test_an_https_webhook_may_not_reach_a_private_address(address: str) -> None:
+    with pytest.raises(webhooks.WebhookError, match="private or local") as error:
+        webhooks.post(f"https://{address}/hook", "", "json", RECORD, None, 2)
+    assert address.strip("[]") not in str(error.value)
+
+
+def test_an_https_webhook_goes_through_the_checked_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo.notifications import guard
+
+    seen: list[tuple[str, dict[str, str]]] = []
+
+    def post(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+        seen.append((url, headers))
+        return 204
+
+    monkeypatch.setattr(guard, "post", post)
+    assert webhooks.post("https://hooks.example/x", "s", "json", RECORD, None, 2) == 204
+    assert seen[0][0] == "https://hooks.example/x" and "X-Sudoo-Signature" in seen[0][1]
+
+    def failing(url: str, body: bytes, headers: dict[str, str], timeout: float) -> int:
+        raise guard.DeliveryError("answered HTTP 500", True, 500)
+
+    monkeypatch.setattr(guard, "post", failing)
+    with pytest.raises(webhooks.WebhookError, match="HTTP 500"):
+        webhooks.post("https://hooks.example/x", "", "json", RECORD, None, 2)

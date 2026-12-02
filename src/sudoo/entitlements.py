@@ -102,6 +102,16 @@ class Current:
         value = self.values.get(f"max_{name}")
         return None if value is None else max(0, int(value))
 
+    @property
+    def additional_servers_known(self) -> bool:
+        """Whether the hub states an allowance of additional servers (an older hub does not: nothing new is enforced)."""
+        return "max_additional_servers" in self.values
+
+    def additional_servers_limit(self) -> int | None:
+        """The additional servers (joined to this panel, never the main one) the plan allows; None: no limit or unknown."""
+        value = self.values.get("max_additional_servers")
+        return None if value is None else max(0, int(value))
+
     def has(self, feature: str) -> bool:
         if feature == "teams":
             return bool(self.values.get("teams"))
@@ -147,6 +157,9 @@ def normalize(raw: Mapping[str, Any]) -> dict[str, Any]:
         "banned": raw.get("banned") is True,
         "over_limit": [str(x)[:40] for x in raw.get("over_limit") or [] if isinstance(x, str)][:10],
     }
+    # newer hubs: the main server is never counted, only joined servers (None: no limit)
+    if "max_additional_servers" in raw:
+        keep["max_additional_servers"] = _int_or_none(raw.get("max_additional_servers"))
     kept = raw.get("production_keep")
     keep["production_keep"] = [str(k)[:200] for k in kept][:1000] if isinstance(kept, list) else None
     for key in ("period", "renews_at", "trial_plan", "api_requests_per_day"):  # newer hubs say more; kept as given
@@ -302,6 +315,37 @@ def production_refusal(key: str, replacing: str | None = None) -> str | None:
     )
 
 
+def additional_servers() -> int:
+    """The servers joined to this panel besides the main one (which is never counted)."""
+    from sudoo.premium import servers
+
+    return max(0, servers.counted() - 1)
+
+
+def server_join_refusal() -> str | None:
+    """Why one more server may not join this panel under the plan, or None. Only a new join is refused: servers
+    already joined keep working and nothing is switched off. Moving a project to a server already joined never calls
+    this. An older hub that states no allowance refuses nothing."""
+    found = current()
+    if not found.additional_servers_known:
+        return None
+    limit = found.additional_servers_limit()
+    joined = additional_servers()
+    if limit is None or joined < limit:
+        return None
+    plan = found.plan.capitalize()
+    count = f"{limit} additional {'server' if limit == 1 else 'servers'}" if limit else "no additional servers"
+    linked = "" if found.linked else " This panel is not linked to a Sudoo.sh account, so it has the Free plan."
+    if found.plan == "free" or not found.linked:
+        more = "Upgrade the plan to join another server."
+    else:
+        more = "Buy the additional server add-on, or upgrade the plan, to join another one."
+    return upsell(
+        f"The {plan} plan includes {count}, and {joined} {'is' if joined == 1 else 'are'} joined (the main server is "
+        f"not counted).{linked} {more} The servers already joined keep working."
+    )
+
+
 # ---------------------------------------------------------------- features
 
 
@@ -331,6 +375,7 @@ def usage() -> dict[str, Any]:
     keys = production_keys()
     return {
         "servers": servers.counted(),
+        "additional_servers": max(0, servers.counted() - 1),
         "projects": len(projects.all_projects()),
         "production_branches": len(keys),
         "production_branch_names": keys,
@@ -343,12 +388,16 @@ REPORTED_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$")  # the hub's 
 
 def usage_report() -> dict[str, Any]:
     """The heartbeat's "usage", as the hub's UsageIn names it: servers, projects, production_branches,
-    production_branch_names (at most 1,000; a name the hub would not take is left out, its count stays) and
+    additional_servers (only once the hub's lease states `max_additional_servers`, so an older hub never sees the
+    field), production_branch_names (at most 1,000; a name the hub would not take is left out, its count stays) and
     instances_by_stage ({production, staging, development}: counts, as Settings › Plan shows them)."""
     found = usage()
     report: dict[str, Any] = {
         key: min(int(found[key]), 100_000) for key in ("servers", "projects", "production_branches")
     }
+    # an older hub rejects a field it does not know: only a hub that sends the claim is sent the field
+    if current().additional_servers_known:
+        report["additional_servers"] = min(int(found["additional_servers"]), 100_000)
     report["production_branch_names"] = [n for n in found["production_branch_names"] if REPORTED_NAME.match(n)][:1000]
     report["instances_by_stage"] = {stage: min(int(n), 100_000) for stage, n in found["instances_by_stage"].items()}
     return report
@@ -446,6 +495,8 @@ def status() -> dict[str, Any]:
         "entitlements": {
             "max_production_branches": found.limit("production_branches"),
             "max_servers": found.limit("servers"),
+            "max_additional_servers": found.additional_servers_limit() if found.additional_servers_known else None,
+            "additional_servers_known": found.additional_servers_known,
             "max_projects": found.limit("projects"),
             "teams": found.has("teams"),
             "features": {feature: found.has(feature) for feature in FEATURES if feature != "teams"},

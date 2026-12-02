@@ -44,6 +44,15 @@ const en = {
   exceptions: "Always allowed",
   exceptionsText:
     "These paths and addresses are let through whatever the rules say: payment providers and webhooks must reach Odoo from anywhere.",
+  enabledHint:
+    "On: the rules below decide who may reach this production instance, while the beta is on. Off: the rules are not applied.",
+  presetHints: {
+    payments: "On: payment providers can send their notifications from anywhere. Off: the rules apply to them.",
+    webhooks: "On: webhooks of automation rules get through from anywhere. Off: the rules apply to them.",
+    portal: "On: customers can sign in to the portal from anywhere. Off: the rules apply to them.",
+    livechat: "On: website visitors can use live chat from anywhere. Off: the rules apply to them.",
+    mail_links: "On: the links in e-mails work from anywhere. Off: the rules apply to them.",
+  } as Record<string, string>,
   presets: {
     payments: "Payment providers' notifications",
     webhooks: "Webhooks of automation rules",
@@ -152,6 +161,15 @@ const ar: typeof en = {
   exceptions: "مسموح دائمًا",
   exceptionsText:
     "تمرّ هذه المسارات والعناوين مهما قالت القواعد: يجب أن تصل مزوّدات الدفع والإشعارات الآلية إلى Odoo من أي مكان.",
+  enabledHint:
+    "عند التشغيل: تحدد القواعد أدناه من يصل إلى بيئة الإنتاج هذه، ما دامت الميزة التجريبية مفعّلة. عند الإيقاف: لا تُطبَّق القواعد.",
+  presetHints: {
+    payments: "عند التشغيل: يرسل مزودو الدفع إشعاراتهم من أي مكان. عند الإيقاف: تسري القواعد عليهم.",
+    webhooks: "عند التشغيل: تصل خطافات قواعد الأتمتة من أي مكان. عند الإيقاف: تسري القواعد عليها.",
+    portal: "عند التشغيل: يسجّل العملاء الدخول إلى البوابة من أي مكان. عند الإيقاف: تسري القواعد عليهم.",
+    livechat: "عند التشغيل: يستخدم زوار الموقع الدردشة المباشرة من أي مكان. عند الإيقاف: تسري القواعد عليهم.",
+    mail_links: "عند التشغيل: تعمل الروابط في رسائل البريد من أي مكان. عند الإيقاف: تسري القواعد عليها.",
+  } as Record<string, string>,
   presets: {
     payments: "إشعارات مزوّدي الدفع",
     webhooks: "إشعارات قواعد الأتمتة",

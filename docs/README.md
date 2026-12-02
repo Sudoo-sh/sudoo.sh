@@ -29,7 +29,7 @@ Everything about Sudoo.sh, in one place. The same pages are on GitHub and inside
 | Get a developer's latest push into an instance | [User manual: Keeping the code up to date](USER_MANUAL.md#6-keeping-the-code-up-to-date) |
 | Add an OCA repository | [User manual: Submodules](USER_MANUAL.md#7-submodules) |
 | Understand a status (Paused, Switched off...) | [User manual: Statuses](USER_MANUAL.md#statuses) |
-| Read the charts on the Instances page | [User manual: The Instances page](USER_MANUAL.md#3-the-instances-page) |
+| Read the Overview page and its charts | [User manual: The Overview page](USER_MANUAL.md#3-the-overview-page) |
 | Create an account or set a new password | [User manual: Accounts and roles](USER_MANUAL.md#9-accounts-and-roles) |
 | Know which passwords are accepted | [User manual: Password rules](USER_MANUAL.md#password-rules) |
 | Find the panel's and the instances' addresses, or open ports 80 and 443 | [Administrator guide: Public addresses](ADMIN_GUIDE.md#7-public-addresses) |
@@ -88,3 +88,4 @@ starts with an everyday comparison, then shows what it looks like on a Sudoo.sh 
 | [Performance](PERFORMANCE.md) | How fast the panel and the gateway are, how it is measured, and what keeps them fast |
 | [Plugins](PLUGINS.md) | Choosing how instances are reached and where Enterprise comes from; writing your own |
 | [Marketplace](MARKETPLACE.md) | Installing and buying plugins, licences, the hub connection, what is protected |
+| [Product manifest](PRODUCT_MANIFEST.md) | `sudoo-product.yaml`: how a product's repository describes it, its JSON Schema and the checks |

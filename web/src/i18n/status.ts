@@ -179,7 +179,7 @@ const en = {
     hints: { move: "to move", open: "to open", close: "to close" },
     pages: {
       projects: "Projects",
-      instances: "All instances",
+      overview: "Overview",
       newInstance: "New instance",
       backups: "Backups",
       audit: "Audit log",
@@ -370,7 +370,7 @@ const ar: typeof en = {
     hints: { move: "للتنقل", open: "للفتح", close: "للإغلاق" },
     pages: {
       projects: "المشاريع",
-      instances: "كل البيئات",
+      overview: "نظرة عامة",
       newInstance: "بيئة جديدة",
       backups: "النسخ الاحتياطية",
       audit: "سجل التدقيق",

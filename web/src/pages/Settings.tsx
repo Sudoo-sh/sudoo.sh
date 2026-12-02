@@ -19,15 +19,18 @@ import { Link, useSearchParams } from "react-router";
 import { api, errorText } from "@/api/client";
 import { keys, useAlerts, useCall, useCapacity, useServer, useSettings } from "@/api/queries";
 import { RESOURCE_KNOBS, type Server, type Setting, type Stage } from "@/api/types";
+import { useCheck } from "@/components/StepUp";
 import { LicenceSettings } from "@/components/LicenceSettings";
 import { MarketplaceSettings } from "@/components/Marketplace";
 import { PlanSettings } from "@/components/PlanSettings";
 import { KubernetesCard } from "@/components/KubernetesCard";
 import { ManagedSubdomainsCard } from "@/components/ManagedSubdomainsCard";
+import { TunnelSwitch } from "@/components/TunnelSwitch";
 import { PlanCard, PremiumFeaturesCard, PremiumSlot } from "@/premium/components";
 import { usePremium } from "@/premium/loader";
 import { Page, PageHead, useCan, useMe, useSubCrumb } from "@/components/Shell";
 import { SETTINGS_TOUR } from "@/lib/tour";
+import { PROVIDER_GROUPS, shownForProvider } from "@/lib/offsite-providers";
 import { Button, Callout, Skeleton, Switch, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
@@ -49,6 +52,7 @@ type TabId =
   | "support"
   | "clients"
   | "maintenance"
+  | "sales"
   | "general"
   | "instances"
   | "resources"
@@ -85,6 +89,15 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "brand_color",
           "default_language",
           "tours_enabled",
+          "panel_text_selection",
+          "overview_recent_activity",
+          "show_resource_figures",
+          "project_pins",
+          "project_pins_max",
+          "project_tags_max",
+          "project_card_people",
+          "project_health_dot",
+          "project_quick_actions",
         ],
       },
       { id: "help", keys: ["support_url", "hub_support_url", "docs_url", "plan_pricing_url", "plan_account_url"] },
@@ -145,6 +158,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "project_guard_protect_github_dir",
           "project_guard_pushers",
           "project_guard_blocks_promotion",
+          "project_branding_by_clients",
         ],
       },
       {
@@ -261,10 +275,10 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "import_max_gb",
         ],
       },
+      { id: "offsiteStorage", keys: ["offsite_backups", "offsite_provider"] },
       {
-        id: "offsiteStorage",
+        id: "offsiteS3",
         keys: [
-          "offsite_backups",
           "offsite_endpoint",
           "offsite_region",
           "offsite_bucket",
@@ -272,6 +286,29 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "offsite_addressing",
           "offsite_access_key_id",
           "offsite_secret_access_key",
+        ],
+      },
+      {
+        id: "offsiteSftp",
+        keys: [
+          "offsite_sftp_host",
+          "offsite_sftp_port",
+          "offsite_sftp_user",
+          "offsite_sftp_password",
+          "offsite_sftp_private_key",
+          "offsite_sftp_host_key",
+          "offsite_sftp_path",
+        ],
+      },
+      { id: "offsiteWebdav", keys: ["offsite_webdav_url", "offsite_webdav_user", "offsite_webdav_password"] },
+      {
+        id: "offsiteGdrive",
+        keys: [
+          "offsite_gdrive_folder_id",
+          "offsite_gdrive_service_account",
+          "offsite_gdrive_client_id",
+          "offsite_gdrive_client_secret",
+          "offsite_gdrive_refresh_token",
         ],
       },
       {
@@ -418,6 +455,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "smtp_username",
           "smtp_password",
           "mail_templates_dir",
+          "mail_arabic_digits",
           "kubernetes_mail_egress",
         ],
       },
@@ -566,6 +604,48 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "maintenance_update_wait_hours",
         ],
       },
+      {
+        id: "panelUpdates",
+        keys: ["update_release_source", "update_release_repo", "update_auto_rule", "update_auto_major"],
+      },
+    ],
+  },
+  {
+    id: "sales",
+    groups: [
+      {
+        id: "salesOrders",
+        keys: [
+          "sales_lease_grace_hours",
+          "orders_separate_approvers",
+          "orders_install_on_approval",
+          "sales_company_heads_max",
+          "sales_trial_days",
+        ],
+      },
+      {
+        id: "salesDemos",
+        keys: [
+          "demo_minutes",
+          "demo_slot_minutes",
+          "demo_days_ahead",
+          "demo_reminder_hours",
+          "demo_working_hours",
+          "demo_instance_days",
+          "demo_ready_email",
+        ],
+      },
+      {
+        id: "salesSubscriptions",
+        keys: [
+          "subscription_reminder_days",
+          "subscription_daily_reminders",
+          "subscription_end_action",
+          "subscription_check_minutes",
+          "subscription_retention_days",
+        ],
+      },
+      { id: "salesSuggestions", keys: ["suggestions_enabled"] },
     ],
   },
   {
@@ -604,6 +684,26 @@ const RESOURCE_KEYS = [
   ...RESOURCE_KNOBS.map(maximumKey),
 ];
 const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
+/** The settings the server guards with the caller's password and a fresh second-factor check (web/v1/settings.py). */
+const GUARDED = new Set([
+  "protect_instance_credentials",
+  "credential_fresh_factor_seconds",
+  "odoo_admin_password_per_instance",
+  "second_factors",
+  "require_second_factor",
+  "sign_in_methods",
+  "client_sign_in_methods",
+  "email_code_sign_in",
+  "sign_in_email",
+  "sign_in_email_opt_out",
+  "github_sign_in",
+  "github_sign_in_orgs",
+  "github_sign_in_role",
+  "github_sign_in_skips_second_factor",
+  "session_idle_minutes",
+  "session_max_hours",
+]);
+
 const KNOWN = new Set<string>([
   ...TABS.flatMap((t) => t.groups.flatMap((g) => g.keys)),
   "marketplace",
@@ -1084,11 +1184,28 @@ export function SettingsPage() {
   const dirty = Object.keys(draft).filter(
     (k) => byKey[k] && (byKey[k]!.secret ? draft[k] !== "" : draft[k] !== byKey[k]!.value),
   );
+  const [check, checkDialog] = useCheck();
   const save = useCall(
-    (values: Record<string, Value>) => api.patch<Setting[]>("/settings", values),
+    async (values: Record<string, Value>) => {
+      // a change of one of the guarded settings is confirmed with the password and a fresh second-factor check
+      let confirm: { confirm_password?: string } = {};
+      if (Object.keys(values).some((k) => GUARDED.has(k))) {
+        const password = await check();
+        if (password === null) return null;
+        confirm = { confirm_password: password };
+      }
+      return api.patch<Setting[]>("/settings", { ...values, ...confirm });
+    },
     [keys.settings, keys.session],
   );
-  const reset = useCall((key: string) => api.del(`/settings/${key}`), [keys.settings, keys.session]);
+  const reset = useCall(
+    async (key: string) => {
+      if (!GUARDED.has(key)) return api.del(`/settings/${key}`);
+      const password = await check();
+      return password === null ? null : api.del(`/settings/${key}`, { confirm_password: password });
+    },
+    [keys.settings, keys.session],
+  );
   const pending = (settings ?? []).some((s) => s.pending_restart);
   // a setting the page does not place yet still shows, under Advanced
   const other = (settings ?? []).filter((s) => s.applies !== "env" && !KNOWN.has(s.key)).map((s) => s.key);
@@ -1120,7 +1237,8 @@ export function SettingsPage() {
 
   const submit = () =>
     save.mutate(Object.fromEntries(dirty.map((k) => [k, draft[k]!])), {
-      onSuccess: () => {
+      onSuccess: (done) => {
+        if (done === null) return; // the check was closed: nothing was saved
         setDraft({});
         toast("success", t.saved);
       },
@@ -1214,7 +1332,9 @@ export function SettingsPage() {
                   style={{ height: 24 }}
                   loading={reset.isPending && reset.variables === key}
                   onClick={() =>
-                    reset.mutate(key, { onSuccess: () => toast("success", t.env.backToEnv(t.titles[key] ?? key)) })
+                    reset.mutate(key, {
+                      onSuccess: (done) => done !== null && toast("success", t.env.backToEnv(t.titles[key] ?? key)),
+                    })
                   }
                 >
                   {t.env.useEnv}
@@ -1231,6 +1351,7 @@ export function SettingsPage() {
   useSubCrumb(t.tabs[tab]);
   return (
     <Page>
+      {checkDialog}
       <PageHead title={t.title} tour={SETTINGS_TOUR}>
         {t.lead(<code key="env">.env</code>)}
       </PageHead>
@@ -1268,6 +1389,9 @@ export function SettingsPage() {
           >
             {current.groups
               .filter((group) => !group.id.startsWith("offsite") || offsiteRuns)
+              .filter((group) =>
+                shownForProvider(group.id, String(draft.offsite_provider ?? byKey.offsite_provider?.value ?? "s3")),
+              )
               .map((group, index) => (
                 <Section
                   key={group.id}
@@ -1276,7 +1400,7 @@ export function SettingsPage() {
                   icon={
                     group.id === "email" ? (
                       <Mail />
-                    ) : group.id === "offsiteStorage" ? (
+                    ) : group.id === "offsiteStorage" || group.id in PROVIDER_GROUPS ? (
                       <CloudUpload />
                     ) : group.test === "email" ? (
                       <Bell />
@@ -1332,6 +1456,7 @@ export function SettingsPage() {
               />
             )}
             {tab === "backups" && <PremiumSlot name="settings.offsite" props={{ dirty }} />}
+            {tab === "domains" && <TunnelSwitch />}
             {tab === "domains" && <ManagedSubdomainsCard />}
             {tab === "servers" && <KubernetesCard />}
             {tab === "marketplace" && (

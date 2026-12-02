@@ -79,6 +79,10 @@ const en = {
     title: "Scheduled refresh of staging",
     text: "Rebuild staging from a new, neutralised copy of production on a schedule, as Rebuild from production does. Locked or busy branches are skipped, and each run is written in the branch's history.",
     frequency: "Frequency",
+    frequencyHint:
+      "Off: staging is rebuilt only when someone asks. Daily or weekly: it is rebuilt from production by itself at the time below.",
+    weekdayHint: "The day of the week the rebuild runs.",
+    branchesHint: "Choose which staging branches are rebuilt, or all of them.",
     off: "Off",
     daily: "Every day",
     weekly: "Every week",
@@ -105,9 +109,11 @@ const en = {
     title: "Pull-request previews",
     text: "Each open pull request gets a development instance of its branch. The panel comments on the pull request with its link, updates the comment on new builds, and deletes the preview when the pull request is closed or merged.",
     enabled: "Previews for pull requests",
+    enabledHint: "On: each open pull request gets a development instance of its branch. Off: no preview is made.",
     limit: "Previews at the same time",
     limitHint: "0: no limit (the server's limits still apply)",
     forks: "Previews for pull requests from forks",
+    forksHint: "On: pull requests from forks get a preview too. Off: only pull requests from this repository do.",
     forksWarning:
       "A fork's code is written by people outside the repository and runs on this server. Turn this on only for contributors you trust.",
     noApp: "Connect the GitHub App to receive pull requests: without it the panel cannot see them.",
@@ -207,6 +213,10 @@ const ar: typeof en = {
     title: "التحديث المجدول للتجهيز",
     text: "أعد بناء التجهيز من نسخة جديدة محيّدة من الإنتاج وفق جدول، كما تفعل «إعادة البناء من الإنتاج». تُتخطّى الفروع المقفلة أو المشغولة، ويُكتب كل تشغيل في سجل الفرع.",
     frequency: "التكرار",
+    frequencyHint:
+      "متوقف: لا يُعاد بناء التجهيز إلا عند الطلب. يوميًا أو أسبوعيًا: يُعاد بناؤه من الإنتاج تلقائيًا في الوقت أدناه.",
+    weekdayHint: "يوم الأسبوع الذي تجري فيه إعادة البناء.",
+    branchesHint: "اختر فروع التجهيز التي يُعاد بناؤها، أو كلها.",
     off: "معطّل",
     daily: "كل يوم",
     weekly: "كل أسبوع",
@@ -232,9 +242,12 @@ const ar: typeof en = {
     title: "معاينات طلبات الدمج",
     text: "يحصل كل طلب دمج مفتوح على بيئة تطوير لفرعه. تعلّق اللوحة على طلب الدمج برابطها، وتحدّث التعليق مع كل بناء جديد، وتحذف المعاينة حين يُغلق طلب الدمج أو يُدمج.",
     enabled: "معاينات لطلبات الدمج",
+    enabledHint: "عند التشغيل: يحصل كل طلب دمج مفتوح على بيئة تطوير لفرعه. عند الإيقاف: لا تُنشأ معاينة.",
     limit: "المعاينات في الوقت نفسه",
     limitHint: "0: بلا حد (وتبقى حدود الخادم سارية)",
     forks: "معاينات لطلبات الدمج القادمة من النسخ المتفرعة",
+    forksHint:
+      "عند التشغيل: تحصل طلبات الدمج من النسخ المتفرعة على معاينة أيضًا. عند الإيقاف: لا تحصل عليها إلا طلبات هذا المستودع.",
     forksWarning:
       "يكتب شيفرة النسخة المتفرعة أشخاص من خارج المستودع، وتعمل على هذا الخادم. فعّل هذا فقط للمساهمين الذين تثق بهم.",
     noApp: "اربط تطبيق GitHub لتصل طلبات الدمج: لا تراها اللوحة دونه.",

@@ -7,6 +7,7 @@ cost is a delay of up to POLL_MINUTES after a push. When a branch has been delet
 
 from __future__ import annotations
 
+import logging
 import subprocess
 import threading
 import time
@@ -40,6 +41,17 @@ class Polling:
             for name in store.names():
                 if self.idle_and_new(name):
                     request_update(name, "new code on GitHub")
+            self.poll_products()
+
+    @staticmethod
+    def poll_products() -> None:
+        """Products whose repository has new commits are read and checked again (products/watch.py); never applied."""
+        from sudoo.products import watch  # late: products/ imports the instances package
+
+        try:
+            watch.poll()
+        except Exception:  # noqa: BLE001 - the next round tries again; one product's trouble never stops instances'
+            logging.getLogger(__name__).exception("polling products failed")
 
     def idle_and_new(self, name: str) -> bool:
         """has_new_commits(), only while no job works on the instance, and holding its lock while git fetches: a

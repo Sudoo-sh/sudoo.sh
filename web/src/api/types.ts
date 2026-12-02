@@ -9,8 +9,12 @@ export type Permission =
   | "instances.extend_unlimited"
   | "instances.create"
   | "projects.manage"
+  | "projects.branding"
   | "projects.access"
   | "teams.manage"
+  | "products.manage"
+  | "products.sell"
+  | "starter_data.manage"
   | "instances.restore"
   | "instances.upgrade"
   | "instances.delete"
@@ -28,6 +32,7 @@ export type Permission =
   | "audit.view"
   | "plugins.view"
   | "settings.manage"
+  | "updates.manage"
   | "mail.manage"
   | "offsite.configure"
   | "offsite.restore"
@@ -41,7 +46,11 @@ export type Permission =
   | "instances.move"
   | "support_access.manage"
   | "clients.manage"
-  | "maintenance.manage";
+  | "maintenance.manage"
+  | "orders.manage"
+  | "demos.manage"
+  | "subscriptions.manage"
+  | "suggestions.manage";
 
 export interface Profile {
   first_name: string | null;
@@ -78,6 +87,8 @@ export interface Session extends Profile {
   /** the account uses the authenticator app but has no recovery codes: it is asked to make them */
   recovery_codes_needed: boolean;
   brand_color: string;
+  /** PANEL_TEXT_SELECTION: false (the default): the page text of the web app cannot be selected, except where copying is needed */
+  text_selection: boolean;
   /** the web app's language: the account's own choice, or the server's DEFAULT_LANGUAGE */
   language: "en" | "ar";
   /** the guided tours: the ones this person has seen, whether they want tips, and the panel's switch (TOURS_ENABLED) */
@@ -86,6 +97,9 @@ export interface Session extends Profile {
   licence_required: boolean;
   /** the address this session belongs to: the panel's, or the client portal's (PORTAL_DOMAIN) */
   address?: "panel" | "portal";
+  /** what the project lists show (PROJECT_PINS, PROJECT_TAGS_MAX, PROJECT_CARD_PEOPLE, PROJECT_HEALTH_DOT,
+   *  PROJECT_QUICK_ACTIONS); missing from older panels: everything on */
+  project_list?: ProjectListSettings;
 }
 
 export type LicenceUse = "personal" | "company" | "service_provider";
@@ -300,6 +314,27 @@ export interface InstanceResources {
   computed?: ResourceKnob[];
   maxima?: ResourceLimits;
   storage?: StorageUse;
+  /** a suggestion for the workers and limits: never applied by the panel, only copied into the fields by an admin */
+  suggestion?: ResourceSuggestion;
+}
+
+export interface ResourceSuggestion {
+  suggestion: Partial<Record<ResourceKnob, number>> | null;
+  /** what applying it would warn about (the page's warnings, for the suggested values) */
+  warnings?: { code: string; text: string; values: Record<string, number> }[];
+  /** why there is none */
+  reason?: "no_measurement" | "measurement_too_old" | "room_too_small";
+  inputs: {
+    cores: number;
+    total_bytes: number;
+    reserve_bytes: number;
+    panel_bytes: number;
+    others_reserved_bytes: number;
+    fixed_bytes: number;
+    room_bytes: number;
+    measurement_age_seconds: number | null;
+    max_age_seconds: number;
+  };
 }
 
 /** Where a resource value comes from: the stage's default, the project, the branch, the instance itself. */
@@ -414,6 +449,23 @@ export interface ManagedName {
   url: string | null;
 }
 
+/** GET /settings/tunnel-switch: the guided switch from the quick tunnel to your own domain (never the token). */
+export interface TunnelSwitch {
+  step: "idle" | "started" | "confirmed";
+  exposure: string;
+  token_set: boolean;
+  token_problem: string | null;
+  domain: string | null;
+  domain_ok: boolean;
+  panel: { current_address: string | null; new_address: string | null };
+  instances: { name: string; current_address: string | null; new_address: string | null }[];
+  old_connectors: string[];
+  connector_running: boolean;
+  can_start: boolean;
+  can_confirm: boolean;
+  can_cancel: boolean;
+}
+
 /** GET /server/managed-subdomains */
 export interface ManagedSubdomains {
   setting: boolean;
@@ -495,7 +547,7 @@ export interface Instance {
     commit: { sha: string; subject: string; author: string; age: string } | null;
   };
   settings: { auto_update: boolean; auto_upgrade: boolean; auto_pause: boolean; delete_after_days: number };
-  usage: Usage;
+  usage: Usage | null;
   uptime: string | null;
   gateway_error: string | null;
   /** changes made outside the panel: what they are, and whether the panel puts its configuration back */
@@ -611,7 +663,9 @@ export type BuildOptionsChange = { [K in keyof BuildOptionValues]?: BuildOptionV
 export interface Project {
   id: string;
   name: string;
-  repository: { full_name: string; url: string };
+  /** "repository": a GitHub repository (or a Workspace's Product code); "plain": no repository of its own */
+  kind?: "repository" | "plain";
+  repository: { full_name: string; url: string } | null;
   odoo: { version: string; edition: "community" | "enterprise" };
   /** linked: an existing repository; created: a new, empty one made from the panel; adopted: from existing instances */
   origin: "linked" | "created" | "adopted";
@@ -621,6 +675,16 @@ export interface Project {
   instances: { total: number; by_status: Partial<Record<InstanceStatus, number>>; names: string[] };
   /** instances with a failed update, changes made by hand or a branch deleted on GitHub */
   attention: string[];
+  /** a Workspace's project of the store: its customer company and Product (no repository of its own); else null */
+  workspace?: { customer: string | null; product: string | null } | null;
+  /** the newest build of a branch the caller sees, or null (none yet) */
+  last_deploy?: {
+    branch: string;
+    status: BuildStatus;
+    at: string | null;
+    by: string | null;
+    commit: { sha: string; subject: string; author: string } | null;
+  } | null;
   production_branches: string[];
   options: ProjectOptions;
   own_options: Partial<ProjectOptions>;
@@ -630,7 +694,36 @@ export interface Project {
   access: { mode: AccessMode; grants: number; restricted_branches: string[]; locked_branches: string[] };
   /** the client's switch of the project as a whole (projects/clients.py), or null: no client */
   client_access?: ClientAccess | null;
+  /** where the uploaded icon and banner are served (with a digest to refetch on change), or null: the web app draws them */
+  images?: { icon: string | null; banner: string | null };
+  /** whether the caller may change the icon and the banner here (projects.branding, or a company head: projects/branding.py) */
+  can_change_pictures?: boolean;
+  /** the stored pictures' size (pixels; 0 for an SVG), bytes and type, or null: the drawn one */
+  image_details?: { icon: PictureDetails | null; banner: PictureDetails | null };
+  /** the caller's own star (PROJECT_PINS) */
+  pinned?: boolean;
+  /** the project's tags, set by administrators (PROJECT_TAGS_MAX) */
+  tags?: string[];
+  /** people with access, for the card (PROJECT_CARD_PEOPLE), or null: not shown */
+  people?: { shown: { name: string; display_name: string }[]; total: number } | null;
   links: { self: string };
+}
+
+export interface PictureDetails {
+  width: number;
+  height: number;
+  bytes: number;
+  media_type: string;
+}
+
+/** What the project lists show (session.project_list) */
+export interface ProjectListSettings {
+  pins: boolean;
+  tags: boolean;
+  tags_max: number;
+  people: number;
+  health: boolean;
+  quick_actions: boolean;
 }
 
 /** A client's switch of a project or a branch (projects/clients.py). "timed": open until `until`. */
@@ -727,6 +820,8 @@ export interface PortalInfo {
   portal: boolean;
   portal_configured: boolean;
   name: string | null;
+  /** the company's own name and logo from the Selling settings (the ones its customers see on their e-mails) */
+  company?: { name: string | null; logo_url: string | null };
   brand_color: string;
   default_language: "en" | "ar";
 }
@@ -1062,8 +1157,8 @@ export interface RepositoryOwner {
 
 export interface Credentials {
   login: string;
-  admin_password: string;
-  master_password: string;
+  /** "own", "legacy", "pending" or "uncertain"; the passwords themselves are read by POST and never kept */
+  admin_password_state?: string;
   ports: Record<string, number>;
 }
 
@@ -1136,6 +1231,8 @@ export interface Metrics {
   server: Partial<ServerFigures>;
   instances: Record<string, Usage & { running: boolean }>;
   capacity: Capacity | null;
+  /** may this person see resource figures (administrators, while SHOW_RESOURCE_FIGURES is on) */
+  figures?: boolean;
 }
 
 export type Columns = { t: number[] } & Record<string, (number | null)[]>;
@@ -1272,6 +1369,8 @@ export interface Factor {
 }
 
 export interface Account extends Profile {
+  /** false: the account signs in without a password, so the identity check (password and code) cannot be given */
+  has_password?: boolean;
   name: string;
   display_name: string;
   role: Role;
@@ -1441,7 +1540,7 @@ export interface DocPage {
 export interface Token {
   id: string;
   name: string;
-  scope: "read" | "instances" | "developer" | "write";
+  scope: "read" | "instances" | "developer" | "write" | "orders.write";
   created: number;
   created_by: string;
   last_used: number | null;
@@ -1457,14 +1556,19 @@ export type BackupKind =
   | "before-update"
   | "staging-copy"
   | "before-upgrade";
+/** Where off-site copies go (OFFSITE_PROVIDER): S3-compatible storage, an SFTP server, a WebDAV folder or Google Drive */
+export type OffsiteProvider = "s3" | "sftp" | "webdav" | "gdrive";
+
 /** GET /offsite: where off-site copies go, and the panel's signing key (never the storage's secret) */
 export interface OffsiteState {
   enabled: boolean;
-  /** address, bucket, access key ID and secret are set */
+  /** the storage new copies go to */
+  provider: OffsiteProvider;
+  /** the chosen storage's settings are filled in (for S3: address, bucket, access key ID and secret) */
   configured: boolean;
   /** enabled and configured: backups are being copied */
   active: boolean;
-  /** bucket/folder */
+  /** where copies go, as people read it (bucket/folder, user@host:folder, the folder's address...), never a secret */
   location: string | null;
   endpoint: string | null;
   other_stages: boolean;
@@ -1492,6 +1596,8 @@ export interface OffsiteCopy {
   reason: string | null;
   size: number;
   files: { name: string; db: string | null; size: number | null }[];
+  /** the storage it is in (copies made before the storage was changed stay in the earlier one) */
+  provider: OffsiteProvider;
   location: string;
   uploaded_at: number | null;
   verified_at: number | null;
@@ -1996,6 +2102,9 @@ export interface PlanStatus {
   entitlements: {
     max_production_branches: number | null;
     max_servers: number | null;
+    /** Additional servers joined to this panel (the main server is never counted); absent or unknown on an older hub. */
+    max_additional_servers?: number | null;
+    additional_servers_known?: boolean;
     max_projects: number | null;
     teams: boolean;
     features: { per_project_access: boolean; custom_domains: boolean; offsite_backups: boolean };
@@ -2010,6 +2119,7 @@ export interface PlanStatus {
   over_limit: string[];
   usage: {
     servers: number;
+    additional_servers?: number;
     projects: number;
     production_branches: number;
     production_branch_names: string[];
@@ -2263,6 +2373,29 @@ export interface StagingRefreshMeta {
 export interface StagingRefreshRun {
   started: string[];
   skipped: { instance: string; reason: string }[];
+}
+
+export type ProjectMoveState = "planned" | "running" | "done" | "rolled_back" | "needs_attention" | "cancelled";
+export type ProjectMoveStepState = "pending" | "moving" | "moved" | "moving_back" | "back" | "failed";
+
+/** GET /projects/<id>/move: one move of the whole project to another server */
+export interface ProjectMove {
+  id: string;
+  project: string;
+  source: string;
+  target: string;
+  state: ProjectMoveState;
+  error: string | null;
+  actor: string | null;
+  start_at: string | null;
+  steps: { instance: string; stage: string; state: ProjectMoveStepState; error: string | null }[];
+}
+export interface ProjectMoveMeta {
+  enabled: boolean;
+  servers: ServerChoice[];
+  /** the servers the project's instances run on now (more than one: it cannot be moved) */
+  current: string[];
+  max_instances: number;
 }
 
 export type PreviewStatus = "creating" | "building" | "ready" | "failed" | "deleted" | "refused";

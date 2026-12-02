@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from flask import Flask
+from tests.credential_helpers import ADMIN_PASSWORD, authorized
 
 from sudoo import accounts, projects
 from sudoo.auth import github, github_access
@@ -146,17 +147,21 @@ def test_a_customised_matrix(app: Flask, project: dict[str, Any], admin: Any) ->
     user = _person("member")
     _grant(project, user["name"], "maintainer")
     answer = client.put(f"/api/v1/projects/{project['id']}/access/matrix",
-                        json={"matrix": {"maintainer": {"production": ["instances.view", "instances.logs",
-                                                                       "instances.shell"]}}}, headers=headers)  # fmt: skip
+                        json=authorized(client, "admin1", ADMIN_PASSWORD, matrix={"maintainer": {"production": [
+                            "instances.view", "instances.logs", "instances.shell"]}}), headers=headers)  # fmt: skip
     assert answer.status_code == 200, answer.get_json()
     found = projects.get(project["id"]) or {}
     assert access.allowed(user, "instances.shell", found, "main")
     assert not access.allowed(user, "backups.manage", found, "main")  # unticked by the new row
     assert answer.get_json()["data"]["roles"]["changed"] == {"maintainer": ["production"]}
     bad = client.put(f"/api/v1/projects/{project['id']}/access/matrix",
-                     json={"matrix": {"admin": {"production": []}}}, headers=headers)  # fmt: skip
+                     json=authorized(client, "admin1", ADMIN_PASSWORD, matrix={"admin": {"production": []}}), headers=headers)  # fmt: skip
     assert bad.status_code == 400
-    reset = client.put(f"/api/v1/projects/{project['id']}/access/matrix", json={"matrix": None}, headers=headers)
+    reset = client.put(
+        f"/api/v1/projects/{project['id']}/access/matrix",
+        json=authorized(client, "admin1", ADMIN_PASSWORD, matrix=None),
+        headers=headers,
+    )
     assert reset.status_code == 200
     assert not access.allowed(user, "instances.shell", projects.get(project["id"]) or {}, "main")
 
@@ -259,7 +264,12 @@ def test_temporary_access_is_approved_and_ends(app: Flask, project: dict[str, An
     found = projects.get(project["id"]) or {}
     assert not access.allowed(user, "instances.logs", found, "main")
     assert asker.post(f"{path}/{request_id}/approve", json={}, headers=asker_headers).status_code == 403
-    assert client.post(f"{path}/{request_id}/approve", json={}, headers=headers).status_code == 200
+    assert (
+        client.post(
+            f"{path}/{request_id}/approve", json=authorized(client, "admin1", ADMIN_PASSWORD), headers=headers
+        ).status_code
+        == 200
+    )  # granting the credentials role needs the proof
     assert access.allowed(user, "instances.logs", found, "main")
     assert not access.allowed(user, "instances.shell", found, "main")  # Maintainer's rights, not more
     assert not access.allowed(user, "instances.logs", found, "staging") or True  # staging keeps its own
@@ -356,14 +366,14 @@ def test_switching_keeps_peoples_roles(app: Flask, admin: Any) -> None:
     preview = client.get(f"/api/v1/projects/{made['id']}/access/model").get_json()["data"]
     changes = {c["user"]: c for c in preview["changes"]}
     assert changes[developer["name"]]["after"] == "view" and changes[viewer["name"]]["after"] == "view"
-    switched = client.post(f"/api/v1/projects/{made['id']}/access/model", json={"model": "project_roles"},
+    switched = client.post(f"/api/v1/projects/{made['id']}/access/model", json=authorized(client, "admin1", ADMIN_PASSWORD, model="project_roles"),
                            headers=headers)  # fmt: skip
     assert switched.status_code == 200
     after = projects.get(made["id"]) or {}
     assert access.model(after) == "project_roles"
     assert access.level(developer, after) == "view" and access.level(viewer, after) == "view"
     assert before[developer["name"]] == "view"
-    assert client.post(f"/api/v1/projects/{made['id']}/access/model", json={"model": "project_roles"},
+    assert client.post(f"/api/v1/projects/{made['id']}/access/model", json=authorized(client, "admin1", ADMIN_PASSWORD, model="project_roles"),
                        headers=headers).status_code == 409  # fmt: skip
 
 

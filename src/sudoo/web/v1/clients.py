@@ -37,6 +37,11 @@ The client (a client account, in the portal; security.CLIENT_ENDPOINTS)
                                                          downloaded with GET /api/v1/backups/<file>
     GET    /api/v1/client/projects/<id>/activity         the project's audit entries (limit, offset, kind=access|all)
     GET    /api/v1/client/projects/<id>/activity/export  the same as CSV (core/audit.py), a year at most
+    GET    /api/v1/client/projects/<id>/images/<kind>    the project's icon or banner (projects/images.py)
+    PUT    /api/v1/client/projects/<id>/images/<kind>    the project's icon or banner, as application/octet-stream
+                                                         (projects/images.py); the project's company heads only,
+                                                         while PROJECT_BRANDING_BY_CLIENTS is on (projects/branding.py)
+    DELETE /api/v1/client/projects/<id>/images/<kind>    back to the drawn one; the same
 
 Premium: adding a client to a project (POST, and PATCH that gives more) is part of the Business plan, like access
 per project: it needs the premium "teams" package and the plan feature client_portal (entitlements.py). Everything
@@ -54,10 +59,10 @@ from flask import Blueprint, Response, abort, g, request, session
 
 from sudoo import accounts, invitations, projects, roles
 from sudoo.config import settings
-from sudoo.core import audit
+from sudoo.core import audit, events
 from sudoo.instances import backups, stages, store
 from sudoo.mail import MailError, mailer
-from sudoo.projects import access, client_confirm, clients
+from sudoo.projects import access, branding, client_confirm, clients, images
 from sudoo.repos import github
 from sudoo.storage import Document
 
@@ -382,6 +387,8 @@ def _summary(project: Mapping[str, Any]) -> dict[str, Any]:
         "pending_requests": len(pending),
         "emergency_active": any(p.get("kind") == "emergency" for p in active),
         "instances": len(projects.instances(str(project["id"]))),
+        "images": images.addresses(str(project["id"]), portal=True),
+        "can_change_pictures": branding.allowed(g.user, project),  # projects/branding.py: this client, here
     }
 
 
@@ -682,7 +689,13 @@ def my_backups(project_id: str) -> Response:
     return ok(shown, meta={"given": True})
 
 
-def _activity(project_id: str, kind: str) -> list[dict[str, Any]]:
+TEAM_LABEL = "Team"
+
+
+def _activity(project: Document, project_id: str, kind: str) -> list[dict[str, Any]]:
+    """The project's entries as a client may see them: the event, when and whether it was allowed. A name is shown
+    for the caller and the project's other clients only (everyone else is "Team"), and the audit detail is never
+    shown: it can name accounts, branches or settings that were not meant for a client."""
     found, _ = audit.search({"project": project_id}, "ts", True, ACTIVITY_SCAN, 0)
     me = access.person(g.user)
     shown = []
@@ -690,17 +703,19 @@ def _activity(project_id: str, kind: str) -> list[dict[str, Any]]:
         event = str(entry.get("event") or "")
         if kind == "access" and not any(word in event for word in ACCESS_WORDS):
             continue
-        shown.append({**entry, "ip": entry.get("ip") if entry.get("user") == me else None})
+        who = str(entry.get("user") or "")
+        name = who if who == me or clients.entry(project, who) else TEAM_LABEL
+        shown.append({**entry, "user": name, "detail": None, "ip": entry.get("ip") if who == me else None})
     return shown
 
 
 @blueprint.get("/client/projects/<project_id>/activity")
 def my_activity(project_id: str) -> Response:
-    _mine(project_id)
+    found = _mine(project_id)
     limit = check.whole_number(request.args.get("limit", "100"), "limit", minimum=1, maximum=500)
     offset = check.whole_number(request.args.get("offset", "0"), "offset", minimum=0, maximum=ACTIVITY_SCAN)
     kind = check.one_of(request.args.get("kind", "all"), ("all", "access"), 'kind is "all" or "access".')
-    entries = _activity(project_id, kind)
+    entries = _activity(found, project_id, kind)
     chosen = [
         {
             "at": iso(e.get("ts")),
@@ -720,13 +735,63 @@ def my_activity(project_id: str) -> Response:
 
 @blueprint.get("/client/projects/<project_id>/activity/export")
 def export_activity(project_id: str) -> Response:
-    _mine(project_id)
+    found = _mine(project_id)
     kind = check.one_of(request.args.get("kind", "all"), ("all", "access"), 'kind is "all" or "access".')
     since = time.time() - audit.EXPORT_MAX_DAYS * 86400
-    rows = [audit.row(e) for e in _activity(project_id, kind) if e["ts"] >= since]
+    rows = [audit.row(e) for e in _activity(found, project_id, kind) if e["ts"] >= since]
     log("activity log exported", detail=f"{project_id}: {len(rows)} entries ({kind})")
     response = Response(audit.to_csv(rows[: int(settings.audit_export_max_rows)]), mimetype="text/csv; charset=utf-8")
     stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
     response.headers["Content-Disposition"] = f'attachment; filename="activity-{project_id}-{stamp}.csv"'
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+def _my_pictures(project_id: str, kind: str, action: str) -> Document:
+    """The project, when the caller is one of its clients and may change its pictures (projects/branding.py).
+    Another project is a 404, like every client route; a refusal is audit-logged."""
+    found = _mine(project_id)
+    if kind not in images.KINDS:
+        abort(404, "Choose the icon or the banner.")
+    if not branding.allowed(g.user, found):
+        log(f"refused: {branding.PERMISSION} in project {project_id}", ok=False, detail=action)
+        abort(403, branding.refusal(g.user, found))
+    return found
+
+
+@blueprint.get("/client/projects/<project_id>/images/<kind>")
+def my_picture(project_id: str, kind: str) -> Response:
+    _mine(project_id)
+    found = images.get(project_id, kind) if kind in images.KINDS else None
+    if found is None:
+        abort(404, "The project has no such picture.")
+    data, media_type, _ = found
+    response = Response(data, mimetype=media_type)
+    response.headers["Cache-Control"] = "private, max-age=86400"
+    return response  # security.py adds nosniff, and for SVG a policy that runs and loads nothing
+
+
+@blueprint.put("/client/projects/<project_id>/images/<kind>")
+def set_my_picture(project_id: str, kind: str) -> Response:
+    found = _my_pictures(project_id, kind, f"change the {kind}")
+    if request.mimetype != "application/octet-stream":
+        abort(415, "Send the picture itself, as application/octet-stream.")
+    try:
+        saved = images.save(project_id, kind, request.get_data(cache=False), g.user["name"])
+    except ValueError as error:
+        abort(400, str(error))
+    log(
+        f"project {kind} changed",
+        detail=f"{project_id}: {saved['media_type']}, {saved['digest']}, by {branding.via(g.user, found)}",
+    )
+    events.publish("project", project_id)
+    return ok(images.addresses(project_id, portal=True))
+
+
+@blueprint.delete("/client/projects/<project_id>/images/<kind>")
+def remove_my_picture(project_id: str, kind: str) -> Response:
+    found = _my_pictures(project_id, kind, f"remove the {kind}")
+    images.remove(project_id, kind)
+    log(f"project {kind} removed", detail=f"{project_id}, by {branding.via(g.user, found)}")
+    events.publish("project", project_id)
+    return no_content()

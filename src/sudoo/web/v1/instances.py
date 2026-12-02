@@ -4,7 +4,10 @@
     GET    /api/v1/instances/<name>                  one instance, with commits, submodules and recent jobs; while
                                                      its creation is queued or running: status "creating" and the
                                                      job as current_job (404 once a failed creation left nothing)
-    GET    /api/v1/instances/<name>/credentials      Odoo admin and master passwords, ports
+    GET    /api/v1/instances/<name>/credentials      Odoo admin and master passwords, ports (null for an instance
+                                                     with its own admin password)
+    POST   /api/v1/instances/<name>/admin-password/reveal  {"password"} of the caller -> the own admin password
+    POST   /api/v1/instances/<name>/admin-password/rotate  {"password"} of the caller -> 202 job
     GET    /api/v1/instances/<name>/logs?lines=      the end of Odoo's log
     POST   /api/v1/instances                         create; {"from_backup"} optional; without "repo": plain Odoo
                                                      (no code, no branch, no update); "stage" (development by
@@ -63,17 +66,20 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import re
 import time
 from collections.abc import Callable, Mapping
 from typing import Any, NoReturn, cast
 
 from flask import Blueprint, Response, abort, g, request
 
-from sudoo import addons, engines, entitlements, link_deadline, projects, roles
+from sudoo import accounts, addons, auth, engines, entitlements, link_deadline, projects, roles
+from sudoo.auth import email_code, recovery
 from sudoo.config import settings
 from sudoo.core import events, jobs, slots, vault
 from sudoo.core.state import STATE
 from sudoo.instances import (
+    admin_credential,
     backups,
     capacity,
     naming,
@@ -86,6 +92,7 @@ from sudoo.instances import (
     store,
 )
 from sudoo.limits import queue, quotas
+from sudoo.mail import MailError
 from sudoo.mailcatcher import panel as mail_catcher
 from sudoo.premium import servers
 from sudoo.projects import access
@@ -93,8 +100,9 @@ from sudoo.repos import github, mirror
 from sudoo.repos import modules as repository_module_list
 from sudoo.repos.gitrepo import origin_url
 
+from .. import credential_gate, signin, step_up
 from .. import validation as check
-from ..security import log, message_for_user, refuse_unless, require
+from ..security import client_ip, log, message_for_user, refuse_unless, require
 from .backups import refuse_unusable
 from .resources import instance_resource, job_resource
 from .responses import PREFIX, ok, page
@@ -237,17 +245,23 @@ def deleted_instances() -> Response:
     return ok(rows)
 
 
+def figures_for_caller(resource: dict[str, Any]) -> dict[str, Any]:
+    """The instance as the caller may see it: without its resource figures (`usage`) unless they may see them
+    (administrators, while SHOW_RESOURCE_FIGURES is on: projects/access.py figures_allowed)."""
+    return resource if access.figures_allowed(g.user) else {**resource, "usage": None}
+
+
 def any_resource(name: str) -> dict[str, Any]:
-    """An instance of this server, or of another server (premium/servers.py)."""
+    """An instance of this server, or of another server (premium/servers.py), as the caller may see it."""
     found = None if store.exists(name) or jobs.creating(name) else servers.remote_resource(name)
-    return found if found is not None else instance_resource(name)
+    return figures_for_caller(found if found is not None else instance_resource(name))
 
 
 @blueprint.get("/instances/<name>")
 @require("instances.view")
 def instance(name: str) -> Response:
     """The instance; meta.permissions: what the caller may do in it (role ∩ project access, locked branch)."""
-    resource = instance_resource(known(name), full=True)
+    resource = figures_for_caller(instance_resource(known(name), full=True))
     project, branch = access.scope_of_instance(name)
     permitted = access.permissions(g.user, project, branch, access.instance_stage(name, project))
     if store.exists(name) and permitted & {"instances.shell", "instances.credentials"}:
@@ -264,16 +278,171 @@ def instance(name: str) -> Response:
 @blueprint.get("/instances/<name>/credentials")
 @require("instances.credentials")
 def credentials(name: str) -> Response:
+    if settings.protect_instance_credentials and g.user.get("token_id"):
+        # with the protection on, a token never gets this answer: its secrets are gone for everyone, and a token read
+        # of a password would need its own scope (not built: docs/PANEL_API.md, "Reading a password with a token")
+        log("instance credentials refused: an API token", instance=name, ok=False)
+        abort(
+            403,
+            "An API token cannot read instance credentials while PROTECT_INSTANCE_CREDENTIALS is on. "
+            "A token needs the separate scope instances.credentials, which this panel does not offer yet.",
+        )
     env = store.read_env(existing(name))
+    state = store.admin_password_state(env)
     log("instance credentials viewed", instance=name)
+    # no password here when the instance has its own, or when PROTECT_INSTANCE_CREDENTIALS is on: the two POST routes
+    # below read them (admin-password/reveal, master-password/reveal). Off, a legacy instance answers as before.
+    no_secret = state != "legacy" or settings.protect_instance_credentials
     return ok(
         {
             "login": env.get("ODOO_ADMIN_LOGIN") or "admin",  # another login when started from a backup
-            "admin_password": env["ODOO_ADMIN_PASSWORD"],
-            "master_password": vault.decrypt(env["MASTER_PASSWORD"], store.master_password_label(name)),
+            "admin_password": None if no_secret else env["ODOO_ADMIN_PASSWORD"],
+            "master_password": (
+                None if no_secret else vault.decrypt(env["MASTER_PASSWORD"], store.master_password_label(name))
+            ),
+            "admin_password_state": state,
+            "secrets_read_by": "post" if no_secret else "get",
             "ports": {key.lower(): int(env[key]) for key in env if key.endswith("_PORT") and env[key].isdigit()},
         }
     )
+
+
+def _confirmed_by_password(what: str, name: str) -> None:
+    """A person signed in with a password, the body's current password checked on this request, and a fresh check of an
+    enrolled second factor in this session (POST /credential-step-up). An account without a second factor is refused
+    (403, "Set up an authenticator to view instance passwords."): there is no password-only read."""
+    credential_gate.confirmed(what, name, check.body(), factor_required=True, message=credential_gate.FACTOR_NEEDED)
+
+
+@blueprint.post("/credential-step-up/challenge")
+def credential_step_up_challenge() -> Response:
+    """Send the code of the e-mail factor for this check. The caller's password comes first: a wrong one sends
+    nothing. The code is its own kind (never a sign-in code) and belongs to this user and this session."""
+    data = check.body()
+    account = credential_gate.person("second-factor check", None)
+    credential_gate.password(account, "second-factor check", None, data)
+    plugin = auth.factor("email")
+    if not isinstance(plugin, email_code.EmailCode) or "email" not in auth.enrolled(account):
+        abort(400, "This account does not use a code that is sent.")
+    try:
+        sent = plugin.challenge_keyed(g.user["name"], account, signin.request_info(), step_up.mail_key(g.user["name"]))
+    except ValueError as error:  # asked again too soon
+        abort(429, str(error))
+    except MailError as error:
+        abort(503, str(error))
+    return ok(sent)
+
+
+@blueprint.post("/credential-step-up")
+def credential_step_up() -> Response:
+    """Check the account's second factor now, after its password: for the next CREDENTIAL_FRESH_FACTOR_SECONDS this
+    session may read or change instance passwords (each still with the account's password). A wrong password is
+    refused before any code is looked at. Wrong codes count like wrong sign-ins."""
+    data = check.body()
+    account = credential_gate.person("second-factor check", None)
+    user, ip = g.user["name"], client_ip()
+    enrolled = auth.enrolled(account)
+    if not enrolled:
+        abort(409, "This account has no second factor to check.")
+    credential_gate.password(account, "second-factor check", None, data)
+    method = check.text(data, "method", max_length=20)
+    code = check.text(data, "code", max_length=40)
+    named = method if method in (*auth.factors(), recovery.METHOD) else "unknown"  # only a known name is logged
+    digits = code.replace(" ", "")
+    if method == recovery.METHOD:
+        passed = bool(auth.factor("totp") and recovery.available(account) and recovery.use(user, code) is not None)
+    elif method == "email":
+        plugin = auth.factor("email")
+        passed = bool(
+            isinstance(plugin, email_code.EmailCode)
+            and "email" in enrolled
+            and digits.isdigit()
+            and plugin.verify_keyed(step_up.mail_key(user), digits)
+        )
+    else:
+        plugin = auth.factor(method)
+        passed = bool(plugin and method in enrolled and digits.isdigit() and plugin.verify(user, account, digits))
+    if not passed:
+        accounts.THROTTLE.failed(ip, user)
+        log("second-factor check refused", detail=named, ok=False)
+        abort(400, "The code is not correct, or it has expired.")
+    ends = step_up.grant(user, method, account["session_version"])
+    log("second-factor check passed for instance passwords", detail=named)
+    return ok({"fresh_for_seconds": step_up.window(), "expires_at": int(ends)})
+
+
+def _no_store(response: Response) -> Response:
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
+@blueprint.post("/instances/<name>/admin-password/reveal")
+@require("instances.credentials")
+def reveal_admin_password(name: str) -> Response:
+    existing(name)
+    _confirmed_by_password("admin password reveal", name)
+    try:
+        password = admin_credential.reveal(name)
+    except admin_credential.Uncertain:
+        log("admin password reveal refused: the last change is uncertain", instance=name, ok=False)
+        abort(
+            409,
+            "The last change of the password may or may not have reached Odoo. No password is shown. Set a new one to finish it.",
+        )
+    except admin_credential.Pending:
+        abort(409, "A change of the password is not finished. Set a new password to finish it.")
+    except vault.VaultError:
+        log("admin password reveal failed: cannot be read", instance=name, ok=False)
+        abort(500, "The password cannot be read.")
+    log("admin password revealed", instance=name)
+    return _no_store(ok({"login": store.read_env(name).get("ODOO_ADMIN_LOGIN") or "admin", "admin_password": password}))
+
+
+@blueprint.post("/instances/<name>/master-password/reveal")
+@require("instances.credentials")
+def reveal_master_password(name: str) -> Response:
+    """The master password: super admins only, each time with a reason that goes to the audit log."""
+    existing(name)
+    if g.user["role"] != "super_admin":
+        log("master password reveal refused: not a super admin", instance=name, ok=False)
+        abort(403, "Only a super admin can read the master password.")
+    data = check.body()
+    reason = check.text(data, "reason", max_length=30)
+    if reason not in MASTER_REASONS:  # a fixed list: free text is never written to the audit log
+        abort(400, "Choose a reason: " + ", ".join(MASTER_REASONS) + ".")
+    reference = check.text(data, "reference", max_length=20)
+    if reference and not TICKET_RE.fullmatch(reference):
+        abort(400, "The reference is a ticket number such as 4521 or OPS-4521.")
+    _confirmed_by_password("master password reveal", name)
+    try:
+        password = admin_credential.reveal_master(name)
+    except vault.VaultError:
+        log("master password reveal failed: cannot be read", instance=name, ok=False)
+        abort(500, "The password cannot be read.")
+    log(
+        "master password revealed",
+        instance=name,
+        detail=f"reason: {reason}" + (f", ticket {reference}" if reference else ""),
+    )
+    return _no_store(ok({"master_password": password}))
+
+
+MASTER_REASONS = ("restore", "incident", "support-request", "migration", "audit", "security-review")
+TICKET_RE = re.compile(r"(?:[A-Za-z]{1,10}-)?[0-9]{1,10}")  # only the shape of a ticket number: no free text
+
+
+@blueprint.post("/instances/<name>/admin-password/rotate")
+@require("instances.credentials")
+def rotate_admin_password(name: str) -> Response:
+    existing(name)
+    _confirmed_by_password("admin password change", name)
+    if jobs.unfinished(name):
+        abort(409, "This instance is busy. Try again when its current work has finished.")
+    job = jobs.start(name, "Change the admin password", "credentials", admin_credential.rotate, name,
+                     user=g.user["name"])  # fmt: skip
+    log("admin password change started", instance=name)
+    return _accepted(job)
 
 
 @blueprint.get("/instances/<name>/logs")
@@ -411,9 +580,34 @@ def create() -> Response:
     if developer_token() and (stage != stages.DEVELOPMENT or from_backup):
         refuse_developer_token(f"create a {stage} instance", "only development instances, without a backup.")
     found = projects.by_repository(github.repo_name(repo) or "") if repo else None
-    if found is not None:  # an instance of a project's branch: the caller's access in that branch
+    plain_id: str | None = None  # an instance of plain Odoo lives in a plain project: one that exists, or a new one
+    new_project = ""
+    if not repo:
+        plain_id = check.text(data, "project", max_length=40) or None
+        new_project = projects.clean_name(check.text(data, "new_project", max_length=80))
+        if plain_id and new_project:
+            abort(400, "Choose a project for this instance, or give a name to make a new one, not both.")
+        if not plain_id and not new_project:  # no instance is left outside a project: it gets one named after it
+            base = projects.clean_name(custom_name) or "New project"
+            new_project = next(
+                n for n in [base, *(f"{base} {k}" for k in range(2, 1000))] if projects.name_owner(n) is None
+            )
+        if plain_id:
+            found = projects.get(plain_id)
+            if found is None or not projects.is_plain(found):
+                abort(404, "Choose one of your projects without a repository, or give a name to make a new one.")
+            _refuse_in_branch("instances.create", found, "", f"create an instance of {found['id']}")
+        else:
+            # like an instance of a repository with no project yet: the project is made with the instance
+            refused = access.refusal(g.user, "instances.create", None)
+            if refused is not None:
+                log("refused: create a project for a new instance", ok=False, detail=refused[1])
+                abort(*refused)
+            if projects.name_owner(new_project) is not None:
+                abort(409, f"Another project is already called \u201c{new_project}\u201d. Choose another name.")
+    elif found is not None:  # an instance of a project's branch: the caller's access in that branch
         _refuse_in_branch("instances.create", found, branch, f"create an instance of {found['id']} {branch}")
-    else:  # outside every project (Sudoo.sh support: only with a grant for "all")
+    else:  # a repository with no project yet: its project is made with the instance
         refused = access.refusal(g.user, "instances.create", None)
         if refused is not None:
             log("refused: create an instance outside every project", ok=False, detail=refused[1])
@@ -427,7 +621,24 @@ def create() -> Response:
     with quotas.LOCK:  # until the job is registered: from then on it counts toward the limits
         if (same := jobs.same_request(key)) is not None:  # sent twice: the first one's creation, not a second one
             return _accepted(same)
-        return _start_creation(data, repo, branch, version, edition, custom_name, from_backup, stage, request=key)
+        made: str | None = None
+        if new_project:
+            try:
+                made = projects.create_plain(
+                    name=new_project, odoo_version=version, edition=edition, user=g.user["name"]
+                )["id"]
+            except projects.ProjectError as error:
+                abort(error.status, str(error))
+            log("Create project", detail=made)
+        try:
+            return _start_creation(
+                data, repo, branch, version, edition, custom_name, from_backup, stage,
+                project=plain_id or made, request=key,
+            )  # fmt: skip
+        except BaseException:
+            if made:  # nothing was created: the project made for it goes too
+                projects.remove(made)
+            raise
 
 
 def request_key(what: str, data: Mapping[str, Any], name: str = "") -> str:
@@ -444,6 +655,30 @@ def _refuse_in_branch(permission: str, project: Mapping[str, Any], branch: str, 
     if found is not None:
         log(f"refused: {what}", ok=False, detail=found[1])
         abort(*found)
+
+
+def _starter_data(
+    data: Mapping[str, Any], project_id: str | None, repo: str, branch: str, stage: str, version: str, copied: bool
+) -> dict[str, Any] | None:
+    """The starter data template a new instance gets (starter_data/): the one picked ("starter_data": an id, or null
+    for none), checked against the rule of its project's stage and branch; left out: the rule's own. None for an
+    instance started from a backup or a copy of production (its data comes from there)."""
+    from sudoo import starter_data
+
+    if copied:
+        if data.get("starter_data") not in (None, ""):
+            abort(400, "Starter data is for new, empty databases; this instance starts from a backup or a copy.")
+        return None
+    project = projects.get(project_id) if project_id else None
+    if project is None and repo:
+        project = projects.by_repository(str(github.repo_name(repo) or ""))
+    requested = data.get("starter_data", starter_data.UNSET)
+    try:
+        chosen = starter_data.resolve(project, branch if project else "", stage, version, requested)
+    except starter_data.StarterDataError as error:
+        log("instance creation refused (starter data)", ok=False, detail=str(error)[:300])
+        abort(error.status, str(error))
+    return starter_data.plan_entry(chosen) if chosen else None
 
 
 def _start_creation(
@@ -464,6 +699,7 @@ def _start_creation(
     the request_key of the API request (the same request sent again answers with this creation)."""
     refuse_unlinked("creating instances", "instance creation refused (panel not linked)")
     modules = check.initial_modules(data)  # before anything counts toward the limits
+    starter = _starter_data(data, project, repo, branch, stage, version, bool(from_backup or from_production))
     server_id = _placement(data, project, repo, from_backup, from_production)
     engine = check.one_of(
         check.text(data, "engine", default=engines.DOCKER, max_length=20),
@@ -516,6 +752,7 @@ def _start_creation(
         from_backup=from_backup,
         from_production=from_production,
         project=project,
+        starter_data=starter,
     )
     name = plan_data["name"]
     if engine != engines.DOCKER:
@@ -637,7 +874,7 @@ def _change(name: str, data: Mapping[str, Any], history: bool = True) -> Respons
     if not values and not {"delete_after_days", "stage"} & set(data):
         abort(400, "Send at least one of: auto_update, auto_upgrade, auto_pause, delete_after_days, stage.")
     if not values:  # the stage it has already, or a production instance's lifetime "keep": nothing changes
-        return ok(instance_resource(name, full=True))
+        return ok(figures_for_caller(instance_resource(name, full=True)))
     if values.get("AUTO_UPDATE") == "true" or values.get("AUTO_UPGRADE") == "true":
         refuse_plain(name)
     store.update_env(name, **values)
@@ -663,7 +900,9 @@ def _change(name: str, data: Mapping[str, Any], history: bool = True) -> Respons
         mail_catcher.stage_changed(name)  # production sends its own e-mail; the other stages to the mail catcher
     log("instance settings changed", instance=name, detail=", ".join(sorted(values)))
     events.publish("instance", name)
-    return ok(instance_resource(name, full=True), meta={"restart": restart_note} if restart_note else None)
+    return ok(
+        figures_for_caller(instance_resource(name, full=True)), meta={"restart": restart_note} if restart_note else None
+    )
 
 
 def _extends(current: float | None, proposed: float | None) -> bool:
@@ -836,6 +1075,11 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
     if action == "connect-repository":
         if has_repository(name):
             abort(409, f"{name} has a GitHub repository already. Switch branch changes its code.")
+        if projects.of_workspace_instance(name):
+            abort(
+                409,
+                f"{name} belongs to a Workspace, whose code comes from its Product: no repository can be connected.",
+            )
         repo = check.repo_address(check.text(data, "repo"))
         branch = check.branch(check.text(data, "branch", default="main"))
         joined = projects.by_repository(github.repo_name(repo) or "")
@@ -1093,8 +1337,7 @@ def change_resources(name: str) -> Response:
     if stages.is_production(store.read_env(name)) and check.flag(data, "confirm_production") is not True:
         abort(
             400,
-            f"{name} is a production instance: applying resources restarts it. Confirm "
-            '("confirm_production": true).',
+            f'{name} is a production instance: applying resources restarts it. Confirm ("confirm_production": true).',
         )
     stage = resources.stage_of(name)
     after = resources.resolve(resources.layers(name, stage) | {"instance": limits})

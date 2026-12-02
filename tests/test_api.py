@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import ADMIN_PASSWORD, authorized, protection_off
 from werkzeug.test import TestResponse
 
 from sudoo.config import Settings
@@ -52,9 +53,12 @@ class Caller:
         return self.client.open(path, method=method, data=data, headers=headers, content_type="application/json")
 
 
-def _token(admin: Client, name: str, scope: str) -> tuple[str, str, str]:
+def _token(
+    admin: Client, name: str, scope: str, user: str = "admin1", password: str = ADMIN_PASSWORD
+) -> tuple[str, str, str]:
     client, headers = admin
-    created = client.post("/api/v1/tokens", json={"name": name, "scope": scope}, headers=headers).get_json()["data"]
+    body = authorized(client, user, password, name=name, scope=scope)  # a write token reads credentials: it is proven
+    created = client.post("/api/v1/tokens", json=body, headers=headers).get_json()["data"]
     return created["token"], created["signing_secret"], created["id"]
 
 
@@ -262,9 +266,12 @@ def test_a_token_made_by_a_token_acts_for_the_same_account(app: Flask) -> None:
     accounts.create("tokenlead", "admin", "saffron-ledger-pilot-55")
     try:
         lead = sign_in(app, "tokenlead", "saffron-ledger-pilot-55")
-        token, secret, _ = _token(lead, f"parent {secrets.token_hex(3)}", "write")
+        token, secret, _ = _token(
+            lead, f"parent {secrets.token_hex(3)}", "write", "tokenlead", "saffron-ledger-pilot-55"
+        )
         parent = Caller(app.test_client(), token, secret)
-        made = parent.call("POST", "/api/v1/tokens", {"name": f"child {secrets.token_hex(3)}", "scope": "write"})
+        with protection_off("a token making a token for its owner; with the protection on a token is refused instead"):
+            made = parent.call("POST", "/api/v1/tokens", {"name": f"child {secrets.token_hex(3)}", "scope": "write"})
         assert made.status_code == 201, made.get_json()
         child_id = made.get_json()["data"]["id"]
         assert next(t for t in api_tokens.all_tokens() if t["id"] == child_id)["created_by"] == "tokenlead"

@@ -48,6 +48,7 @@ const en = {
     support: "Support access",
     clients: "Client portal",
     maintenance: "Maintenance",
+    sales: "Selling",
     advanced: "Advanced",
     about: "About",
   },
@@ -156,6 +157,23 @@ const en = {
       title: "Reminders and running",
       text: "Who is told and when, whether clients choose, and how the work runs",
     },
+    panelUpdates: {
+      title: "Panel updates",
+      text: "Where the Updates page looks for new panel releases, and the standing rule for minor and patch updates. A major update always waits for a super admin unless you allow it here",
+    },
+    salesOrders: {
+      title: "Orders and selling",
+      text: "How long selling keeps working without the hub's lease, who approves, and when sold modules are installed. The approval layers and their members are on the Orders page",
+    },
+    salesDemos: {
+      title: "Demo bookings",
+      text: "Default length, the grid of times, how far ahead, reminders and the default working hours. Specialists are on the Demos page",
+    },
+    salesSubscriptions: {
+      title: "Subscriptions",
+      text: "Reminders before the end, what the end does (always after a backup) and how often the panel looks",
+    },
+    salesSuggestions: { title: "Suggestions board", text: "Ideas, votes and comments of the company's own people" },
     webShell: {
       title: "Web shell",
       text: "Who may open a terminal in an instance's containers from the panel, where, for how long, and how many at once. Viewers never can",
@@ -223,7 +241,23 @@ const en = {
     },
     offsiteStorage: {
       title: "Off-site copies",
-      text: "Backups copied to S3-compatible storage away from this server (Cloudflare R2, AWS S3, Backblaze B2, MinIO). Every backup of a production instance is copied while this is on. The secret is stored encrypted and never shown",
+      text: "Backups copied to storage away from this server: S3-compatible storage, an SFTP server, a WebDAV folder or Google Drive. Every backup of a production instance is copied while this is on. You can change the storage at any time: copies made before stay where they are, listed with their storage. Secrets are stored encrypted and never shown",
+    },
+    offsiteS3: {
+      title: "S3-compatible storage",
+      text: "Cloudflare R2, AWS S3, Backblaze B2, MinIO or any storage with the S3 API",
+    },
+    offsiteSftp: {
+      title: "SFTP server",
+      text: "A server you reach over SSH. Sign in with a password or a private key; the server's host key is pinned, so a server that shows another key is refused",
+    },
+    offsiteWebdav: {
+      title: "WebDAV folder",
+      text: "A folder on Nextcloud, ownCloud or any WebDAV server. Use an app password where the server offers one",
+    },
+    offsiteGdrive: {
+      title: "Google Drive",
+      text: "A folder in Google Drive, reached with a service account's JSON key or with an OAuth refresh token",
     },
     offsiteRules: {
       title: "What is copied and checked",
@@ -328,6 +362,29 @@ const en = {
     maintenance_client_choice: "Clients may choose the time",
     maintenance_backup_first: "Back up before new images",
     maintenance_update_wait_hours: "A panel update waits for the new version (hours)",
+    update_release_source: "Look for new panel releases",
+    update_release_repo: "Releases of the repository",
+    update_auto_rule: "Standing rule for minor and patch updates",
+    update_auto_major: "Major updates run without a super admin",
+    sales_lease_grace_hours: "Selling keeps working without the lease (hours)",
+    sales_company_heads_max: "Company heads per project (at most)",
+    subscription_retention_days: "Reactivation possible for (days after the end)",
+    mail_arabic_digits: "Arabic-Indic digits in Arabic e-mails",
+    orders_separate_approvers: "One person approves one layer only",
+    orders_install_on_approval: "Install as soon as the last layer approves",
+    demo_minutes: "Length of a demo (minutes)",
+    demo_slot_minutes: "Grid of demo times (minutes)",
+    demo_days_ahead: "Book up to (days ahead)",
+    demo_reminder_hours: "Reminders before a demo (hours)",
+    demo_working_hours: "Default working hours",
+    demo_instance_days: "Delete a demo instance after (days)",
+    demo_ready_email: "“Your demo is ready” e-mail",
+    sales_trial_days: "Length of a free trial (days)",
+    subscription_reminder_days: "Reminders before the end (days)",
+    subscription_daily_reminders: "Then one reminder every day",
+    subscription_end_action: "At the end",
+    subscription_check_minutes: "Look for reminders and ends every (minutes)",
+    suggestions_enabled: "Suggestions board",
     shell_enabled: "Shells in the panel",
     profiler_enabled: "Code profiler",
     profiler_roles: "Who may record profiles",
@@ -476,6 +533,7 @@ const en = {
     project_guard_pushers: "Repository guard: who may merge to production",
     project_guard_blocks_promotion: "Repository guard: failing checks stop a promotion",
     upgrade_methods: "Upgrade methods allowed",
+    project_branding_by_clients: "Company heads change the project icon and banner",
     upgrade_service_url: "Odoo's upgrade service",
     openupgrade_repository: "OpenUpgrade repository",
     openupgrade_refs: "OpenUpgrade commits",
@@ -520,6 +578,15 @@ const en = {
     brand_color: "Accent colour",
     default_language: "Default language",
     tours_enabled: "Guided tours",
+    panel_text_selection: "Selecting and copying page text",
+    overview_recent_activity: "Recent activity on the Overview",
+    show_resource_figures: "Resource figures for administrators",
+    project_pins: "Pinning projects",
+    project_pins_max: "Pins per person",
+    project_tags_max: "Tags per project",
+    project_card_people: "People on a project card",
+    project_health_dot: "Health dot on projects",
+    project_quick_actions: "Quick actions on project cards",
     marketplace: "Use the marketplace",
     mailer: "Mailer",
     second_factors: "Second factors offered",
@@ -553,6 +620,22 @@ const en = {
     offsite_addressing: "Bucket addressing",
     offsite_access_key_id: "Access key ID",
     offsite_secret_access_key: "Secret access key",
+    offsite_provider: "Storage",
+    offsite_sftp_host: "Server",
+    offsite_sftp_port: "SSH port",
+    offsite_sftp_user: "User name",
+    offsite_sftp_password: "Password",
+    offsite_sftp_private_key: "Private key",
+    offsite_sftp_host_key: "Host key of the server",
+    offsite_sftp_path: "Folder",
+    offsite_webdav_url: "Folder address",
+    offsite_webdav_user: "User name",
+    offsite_webdav_password: "Password",
+    offsite_gdrive_folder_id: "Folder ID",
+    offsite_gdrive_service_account: "Service account key (JSON)",
+    offsite_gdrive_client_id: "OAuth client ID",
+    offsite_gdrive_client_secret: "OAuth client secret",
+    offsite_gdrive_refresh_token: "OAuth refresh token",
     offsite_other_stages: "Also staging and development instances",
     offsite_kinds: "Kinds of backup copied",
     offsite_verify_days: "Check the newest copy every, days",
@@ -589,6 +672,7 @@ const en = {
     ...webhookTitles("Address", "Format", "Signing secret (json)"),
   } as Record<string, string>,
   choices: {
+    subscription_end_action: { uninstall: "Uninstall the sold modules", pause: "Pause the instance", both: "Both" },
     default_language: { en: "English", ar: "العربية" },
     require_second_factor: { none: "Nobody", admins: "Super admins and administrators", everyone: "Everyone" },
     invitation_password_fallback: {
@@ -611,6 +695,8 @@ const en = {
       sat: "Saturday",
       sun: "Sunday",
     },
+    update_release_source: { off: "Off", github: "GitHub (public releases)" },
+    update_auto_rule: { off: "Off: a super admin starts each update", window: "Plan it for the next default window" },
     mailer: { smtp: "SMTP", none: "No e-mail" },
     custom_domains: {
       off: "Off",
@@ -655,6 +741,12 @@ const en = {
     offsite_addressing: {
       path: "Path: address/bucket/file (R2, B2, MinIO, S3)",
       virtual: "Virtual host: bucket.address/file",
+    },
+    offsite_provider: {
+      s3: "S3-compatible storage",
+      sftp: "SFTP server",
+      webdav: "WebDAV folder",
+      gdrive: "Google Drive",
     },
     enterprise_source: { folder: "Folder", git: "Git repository", none: "None (Community only)" },
     shell_roles: {
@@ -781,6 +873,23 @@ const en = {
     brand_color: "Accent colour of e-mails, as #RRGGBB.",
     default_language: 'Language of the web app for accounts that have not chosen one: "en" or "ar".',
     tours_enabled: "Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
+    panel_text_selection:
+      "On: people can select and copy any text of the web app. Off: page text cannot be selected, except code, addresses, tokens, form fields, logs and tables of identifiers.",
+    overview_recent_activity:
+      "On: the Overview lists the last audit events, for those who may read the audit log. Off: it shows none, and the panel does not send them for it. The Audit log page is not affected.",
+    project_pins:
+      "On: each person pins projects with a star, and pinned projects come first in their lists. Off: no stars; the pins are kept for later.",
+    project_pins_max: "Projects one person may pin at most.",
+    project_tags_max:
+      "Tags an administrator may give one project, to group the list and filter it. 0: no tags (those given are kept).",
+    project_card_people:
+      "People with access shown on a project card, with +N for the others. Administrators are not counted. 0: none, and the panel does not send them.",
+    project_health_dot:
+      "A green, amber or red dot on each project, from its production instance's state and checks, with the reasons in its tooltip.",
+    project_quick_actions:
+      "Open Odoo, deploy, logs and settings on each project card, each only for those whose role allows it. Off: the card only opens the project.",
+    show_resource_figures:
+      "Show administrators the resource figures (processor, memory, requests, disk, response time and the server charts) on project, branch and instance cards, the Overview and an instance page. Only administrators see them; off: nobody does, administrators included, and the API and live stream leave them out too.",
     rate_limiter: 'Where request counts are kept: "memory".',
     rate_limit_reads_per_minute: "Requests that read, per minute, per signed-in user or address; 0: no limit.",
     rate_limit_changes_per_minute: "Requests that change something, per minute, per user or address; 0: no limit.",
@@ -830,6 +939,42 @@ const en = {
     maintenance_backup_first: "Back up production and staging instances before maintenance updates their images.",
     maintenance_update_wait_hours:
       "How long a planned panel update waits for the new version (sudoo-install update) before it counts as failed.",
+    update_release_source:
+      "Off: nothing leaves the panel. GitHub: the panel reads the public release list of the repository below, read-only, to tell super admins when a new version exists.",
+    update_release_repo: "The repository, as owner/name, whose public releases are read.",
+    update_auto_rule:
+      "Off: a super admin starts each update. Window: plan each minor and patch update for the next default maintenance window.",
+    update_auto_major:
+      "Off: a major update always waits until a super admin confirms it, whatever the rule says. On: it runs in the default window without confirmation.",
+    sales_lease_grace_hours:
+      "After the hub lease expired, orders, bookings and subscriptions keep working this long, then become read-only. Running instances always keep running.",
+    sales_company_heads_max:
+      "Client accounts of a project that lead the customer company: they get the subscription e-mails and the ended page.",
+    subscription_retention_days:
+      "An ended subscription can be reactivated this long after its end; later it is refused. Nothing new is deleted.",
+    mail_arabic_digits: "Write the dates of Arabic e-mails with Arabic-Indic digits; off: Western digits.",
+    orders_separate_approvers: "Someone in both a finance and a technical layer approves only one of them.",
+    orders_install_on_approval:
+      "Install the sold modules (with a backup first) as soon as the last layer approves; off: an administrator starts it.",
+    demo_minutes: "How long a booked demo lasts unless the booking says otherwise.",
+    demo_slot_minutes: "Demo times are offered every this many minutes: 30 gives 09:00, 09:30...",
+    demo_days_ahead: "How far ahead a demo can be booked.",
+    demo_reminder_hours:
+      "Reminders to the customer and the specialist, in hours, comma-separated (at most 6); empty: none.",
+    demo_working_hours:
+      "For specialists without their own: like mon-fri 09:00-17:00, in the panel's time zone; several ranges comma-separated.",
+    demo_ready_email:
+      "On: once a demo instance is ready, the customer who asked (else the person who booked it) gets one e-mail with its address, when it ends and a link to the Demos page.",
+    demo_instance_days:
+      "A demo instance made from a Product is deleted this many days after it is created; 0 keeps it.",
+    sales_trial_days:
+      "When the order does not say (the store sends its own); the trial ends at the end of its last day.",
+    subscription_reminder_days:
+      "E-mails to the customer's head before the end, in days, comma-separated (3.5 is half a week); empty: none.",
+    subscription_daily_reminders: "After the last of those, one more e-mail every day until the end.",
+    subscription_end_action: "Always after a backup: uninstall the sold modules, pause the instance, or both.",
+    subscription_check_minutes: "How often the panel sends due reminders and carries out ends.",
+    suggestions_enabled: "The board where the company's people submit ideas, vote and comment.",
     shell_enabled:
       "People whose role allows it can open a terminal in an instance's containers from the panel (the Shell tab); off: nobody can, and open shells close.",
     profiler_enabled:
@@ -1100,6 +1245,8 @@ const en = {
       "GitHub's Admin and Maintain roles, or anyone with write access; a project can also name teams or people.",
     project_guard_blocks_promotion:
       "Off: failing checks are shown as worth reading in the pre-promotion checklist (each project can change it).",
+    project_branding_by_clients:
+      "On: the company heads of a project (client accounts) can change its icon and banner too. Off (the default): administrators and the project's admins only. Every change is in the audit log.",
     upgrade_methods:
       "Comma-separated: enterprise (Odoo S.A.'s upgrade service, with the customer's own Enterprise subscription code) and openupgrade (OCA OpenUpgrade, Community). Empty: no upgrades.",
     upgrade_service_url:
@@ -1158,7 +1305,7 @@ const en = {
       "Alert when a custom domain's certificate cannot be issued or renewed, or expires within alert_certificate_days.",
     alert_certificate_days: "Days before a certificate expires from which it is shown and alerted as expiring.",
     offsite_backups:
-      "Copy backups to S3-compatible storage off this server (Cloudflare R2, AWS S3, Backblaze B2, MinIO...), each copy with a manifest of SHA-256 checksums signed with the panel's Ed25519 key.",
+      "Copy backups off this server, to the storage OFFSITE_PROVIDER chooses (S3-compatible storage, an SFTP server, a WebDAV folder or Google Drive), each copy with a manifest of SHA-256 checksums signed with the panel's Ed25519 key.",
     offsite_endpoint:
       "Address of the storage's S3 API, e.g. https://<account>.r2.cloudflarestorage.com or https://s3.eu-central-1.amazonaws.com (https; http only for localhost).",
     offsite_region: 'Region of the bucket ("auto" for Cloudflare R2; us-east-1, eu-central-1, ... otherwise).',
@@ -1168,6 +1315,28 @@ const en = {
       'How the bucket is addressed: "path" (endpoint/bucket/file: R2, MinIO, B2, S3) or "virtual" (bucket.endpoint/file).',
     offsite_access_key_id: "Access key ID of a key that may read and write the bucket.",
     offsite_secret_access_key: "The secret of that access key (stored encrypted).",
+    offsite_provider:
+      "Where new off-site copies go. Copies made before a change stay where they are and stay listed, with their storage.",
+    offsite_sftp_host: "SFTP: the server's host name or IP address.",
+    offsite_sftp_port: "SFTP: the server's SSH port.",
+    offsite_sftp_user: "SFTP: the user name to sign in with.",
+    offsite_sftp_password: "SFTP: the password (stored encrypted); leave it empty when a private key is used.",
+    offsite_sftp_private_key:
+      "SFTP: a private key without a passphrase, in OpenSSH or PEM format (stored encrypted); used instead of the password when set.",
+    offsite_sftp_host_key:
+      "SFTP: the server's public host key, as ssh-keyscan prints it (ssh-ed25519 AAAA...). Required: a server that shows another key is refused.",
+    offsite_sftp_path: "SFTP: the folder copies go to (in the user's home folder, or absolute); made when missing.",
+    offsite_webdav_url:
+      "WebDAV: the address of the folder copies go to, e.g. https://cloud.example.com/remote.php/dav/files/backup/sudoo (https; http only for localhost).",
+    offsite_webdav_user: "WebDAV: the user name.",
+    offsite_webdav_password: "WebDAV: the password or app password (stored encrypted).",
+    offsite_gdrive_folder_id:
+      "Google Drive: the ID of the folder copies go to (the last part of its address). A service account needs a folder in a shared drive it is a member of.",
+    offsite_gdrive_service_account:
+      "Google Drive: the JSON key of a service account (stored encrypted). Leave it empty to use an OAuth refresh token instead.",
+    offsite_gdrive_client_id: "Google Drive, OAuth: the client ID of your OAuth client.",
+    offsite_gdrive_client_secret: "Google Drive, OAuth: the client secret of that client (stored encrypted).",
+    offsite_gdrive_refresh_token: "Google Drive, OAuth: a refresh token with the Drive scope (stored encrypted).",
     offsite_other_stages:
       "Copy the backups of staging and development instances off-site too (production instances' backups are always copied while off-site copies are on).",
     offsite_kinds:
@@ -1398,6 +1567,7 @@ const ar: typeof en = {
     support: "وصول الدعم",
     clients: "بوابة العملاء",
     maintenance: "الصيانة",
+    sales: "البيع",
     advanced: "متقدّم",
     about: "حول",
   },
@@ -1494,6 +1664,23 @@ const ar: typeof en = {
       text: "موعد تنفيذ الصيانة التي تخطّط لها Sudoo.sh على هذه اللوحة: الخيارات السريعة، والنافذة الافتراضية التي تُطبَّق حين لا يختار أحد. الأوقات بتوقيت اللوحة",
     },
     maintenanceRuns: { title: "التذكيرات والتنفيذ", text: "من يُبلَّغ ومتى، وهل يختار العملاء، وطريقة تنفيذ العمل" },
+    panelUpdates: {
+      title: "تحديثات اللوحة",
+      text: "أين تبحث صفحة التحديثات عن إصدارات جديدة للوحة، والقاعدة الدائمة للتحديثات الفرعية والإصلاحية. التحديث الرئيسي ينتظر مسؤولًا أعلى دائمًا ما لم تسمح به هنا",
+    },
+    salesOrders: {
+      title: "الطلبات والبيع",
+      text: "كم يستمر البيع دون عقد Sudoo.sh، ومن يوافق، ومتى تُثبَّت الوحدات المبيعة. مراحل الموافقة وأعضاؤها في صفحة الطلبات",
+    },
+    salesDemos: {
+      title: "حجز العروض",
+      text: "المدة الافتراضية، وشبكة الأوقات، وأقصى مدة مسبقة، والتذكيرات، وساعات العمل الافتراضية. المختصون في صفحة العروض",
+    },
+    salesSubscriptions: {
+      title: "الاشتراكات",
+      text: "التذكيرات قبل النهاية، وما يحدث عند النهاية (دائمًا بعد نسخة احتياطية)، وكم مرة تفحص اللوحة",
+    },
+    salesSuggestions: { title: "لوحة الاقتراحات", text: "أفكار موظفي الشركة وتصويتهم وتعليقاتهم" },
     webShell: {
       title: "الطرفية في المتصفح",
       text: "من يمكنه فتح طرفية داخل حاويات البيئات من اللوحة، وأين، ولأي مدة، وكم طرفية في وقت واحد. لا يستطيع المشاهدون ذلك أبدًا",
@@ -1549,7 +1736,23 @@ const ar: typeof en = {
     certificateAlerts: { title: "الشهادات", text: "تعذّر إصدار شهادة نطاق مخصص أو تجديدها، أو ستنتهي قريبًا" },
     offsiteStorage: {
       title: "النسخ خارج الخادم",
-      text: "تُنسخ النسخ الاحتياطية إلى تخزين متوافق مع S3 بعيدًا عن هذا الخادم (Cloudflare R2 وAWS S3 وBackblaze B2 وMinIO). تُنسخ كل نسخة احتياطية لبيئة إنتاج ما دام هذا مفعّلًا. يُخزَّن المفتاح السري مشفّرًا ولا يُعرض أبدًا",
+      text: "تُنسخ النسخ الاحتياطية إلى تخزين بعيد عن هذا الخادم: تخزين متوافق مع S3، أو خادم SFTP، أو مجلد WebDAV، أو Google Drive. تُنسخ كل نسخة احتياطية لبيئة إنتاج ما دام هذا مفعّلًا. يمكنك تغيير التخزين في أي وقت: تبقى النسخ السابقة في مكانها، ومعروضة مع تخزينها. تُخزَّن الأسرار مشفّرة ولا تُعرض أبدًا",
+    },
+    offsiteS3: {
+      title: "تخزين متوافق مع S3",
+      text: "Cloudflare R2 أو AWS S3 أو Backblaze B2 أو MinIO أو أي تخزين يدعم واجهة S3",
+    },
+    offsiteSftp: {
+      title: "خادم SFTP",
+      text: "خادم تصل إليه عبر SSH. سجّل الدخول بكلمة مرور أو بمفتاح خاص؛ ومفتاح المضيف للخادم مثبّت، فيُرفض الخادم الذي يعرض مفتاحًا آخر",
+    },
+    offsiteWebdav: {
+      title: "مجلد WebDAV",
+      text: "مجلد على Nextcloud أو ownCloud أو أي خادم WebDAV. استخدم كلمة مرور تطبيق حين يتيحها الخادم",
+    },
+    offsiteGdrive: {
+      title: "Google Drive",
+      text: "مجلد في Google Drive، يُوصل إليه بمفتاح JSON لحساب خدمة أو برمز تحديث OAuth",
     },
     offsiteRules: {
       title: "ما يُنسخ ويُفحص",
@@ -1648,6 +1851,29 @@ const ar: typeof en = {
     maintenance_client_choice: "يمكن للعملاء اختيار الموعد",
     maintenance_backup_first: "انسخ احتياطيًا قبل الصور الجديدة",
     maintenance_update_wait_hours: "مدة انتظار تحديث اللوحة للإصدار الجديد (بالساعات)",
+    update_release_source: "البحث عن إصدارات جديدة للوحة",
+    update_release_repo: "إصدارات المستودع",
+    update_auto_rule: "القاعدة الدائمة للتحديثات الفرعية والإصلاحية",
+    update_auto_major: "تشغيل التحديثات الرئيسية دون مسؤول أعلى",
+    sales_lease_grace_hours: "يستمر البيع دون العقد (ساعات)",
+    sales_company_heads_max: "رؤساء الشركة لكل مشروع (على الأكثر)",
+    subscription_retention_days: "إعادة التفعيل ممكنة لمدة (أيام بعد النهاية)",
+    mail_arabic_digits: "أرقام هندية في الرسائل العربية",
+    orders_separate_approvers: "يوافق الشخص الواحد على مرحلة واحدة فقط",
+    orders_install_on_approval: "التثبيت فور موافقة المرحلة الأخيرة",
+    demo_minutes: "مدة العرض (دقائق)",
+    demo_slot_minutes: "شبكة أوقات العروض (دقائق)",
+    demo_days_ahead: "الحجز حتى (أيام مقدمًا)",
+    demo_reminder_hours: "التذكيرات قبل العرض (ساعات)",
+    demo_working_hours: "ساعات العمل الافتراضية",
+    demo_instance_days: "حذف بيئة العرض بعد (أيام)",
+    demo_ready_email: "بريد «عرضك جاهز»",
+    sales_trial_days: "مدة التجربة المجانية (أيام)",
+    subscription_reminder_days: "التذكيرات قبل النهاية (أيام)",
+    subscription_daily_reminders: "ثم تذكير كل يوم",
+    subscription_end_action: "عند النهاية",
+    subscription_check_minutes: "البحث عن التذكيرات والنهايات كل (دقائق)",
+    suggestions_enabled: "لوحة الاقتراحات",
     shell_enabled: "الطرفيات في اللوحة",
     profiler_enabled: "محلل أداء الشيفرة",
     profiler_roles: "من يمكنه تسجيل تحليل الأداء",
@@ -1796,6 +2022,7 @@ const ar: typeof en = {
     project_guard_pushers: "حارس المستودع: من يدمج في الإنتاج",
     project_guard_blocks_promotion: "حارس المستودع: الفحوصات الفاشلة توقف الترقية",
     upgrade_methods: "طرق الترقية المسموح بها",
+    project_branding_by_clients: "رؤساء الشركة يغيّرون صورة المشروع وغلافه",
     upgrade_service_url: "خدمة الترقية من Odoo",
     openupgrade_repository: "مستودع OpenUpgrade",
     openupgrade_refs: "إيداعات OpenUpgrade",
@@ -1840,6 +2067,15 @@ const ar: typeof en = {
     brand_color: "لون التمييز",
     default_language: "اللغة الافتراضية",
     tours_enabled: "الجولات الإرشادية",
+    panel_text_selection: "تحديد نص الصفحات ونسخه",
+    overview_recent_activity: "النشاط الأخير في النظرة العامة",
+    show_resource_figures: "أرقام استهلاك الموارد للمسؤولين",
+    project_pins: "تثبيت المشاريع",
+    project_pins_max: "عدد التثبيتات لكل شخص",
+    project_tags_max: "عدد الوسوم لكل مشروع",
+    project_card_people: "الأشخاص على بطاقة المشروع",
+    project_health_dot: "نقطة الحالة الصحية للمشاريع",
+    project_quick_actions: "الإجراءات السريعة على بطاقات المشاريع",
     marketplace: "استخدام متجر الإضافات",
     mailer: "مرسل البريد",
     second_factors: "عوامل التحقق الثانية المعروضة",
@@ -1873,6 +2109,22 @@ const ar: typeof en = {
     offsite_addressing: "طريقة عنونة الحاوية",
     offsite_access_key_id: "معرّف مفتاح الوصول",
     offsite_secret_access_key: "مفتاح الوصول السري",
+    offsite_provider: "التخزين",
+    offsite_sftp_host: "الخادم",
+    offsite_sftp_port: "منفذ SSH",
+    offsite_sftp_user: "اسم المستخدم",
+    offsite_sftp_password: "كلمة المرور",
+    offsite_sftp_private_key: "المفتاح الخاص",
+    offsite_sftp_host_key: "مفتاح المضيف للخادم",
+    offsite_sftp_path: "المجلد",
+    offsite_webdav_url: "عنوان المجلد",
+    offsite_webdav_user: "اسم المستخدم",
+    offsite_webdav_password: "كلمة المرور",
+    offsite_gdrive_folder_id: "معرّف المجلد",
+    offsite_gdrive_service_account: "مفتاح حساب الخدمة (JSON)",
+    offsite_gdrive_client_id: "معرّف عميل OAuth",
+    offsite_gdrive_client_secret: "سرّ عميل OAuth",
+    offsite_gdrive_refresh_token: "رمز تحديث OAuth",
     offsite_other_stages: "بيئات التجهيز والتطوير أيضًا",
     offsite_kinds: "أنواع النسخ التي تُنسخ",
     offsite_verify_days: "افحص أحدث نسخة كل، أيام",
@@ -1909,6 +2161,7 @@ const ar: typeof en = {
     ...webhookTitles("العنوان", "الصيغة", "سرّ التوقيع (json)"),
   },
   choices: {
+    subscription_end_action: { uninstall: "إزالة الوحدات المبيعة", pause: "إيقاف البيئة مؤقتًا", both: "كلاهما" },
     default_language: { en: "English", ar: "العربية" },
     require_second_factor: { none: "لا أحد", admins: "المسؤولون الأعلون والمسؤولون", everyone: "الجميع" },
     invitation_password_fallback: {
@@ -1927,6 +2180,8 @@ const ar: typeof en = {
       sat: "السبت",
       sun: "الأحد",
     },
+    update_release_source: { off: "متوقف", github: "GitHub (الإصدارات العامة)" },
+    update_auto_rule: { off: "متوقف: يبدأ مسؤول أعلى كل تحديث", window: "خطّطه لأقرب نافذة افتراضية" },
     mailer: { smtp: "SMTP", none: "دون بريد" },
     custom_domains: {
       off: "متوقف",
@@ -1967,6 +2222,12 @@ const ar: typeof en = {
     offsite_addressing: {
       path: "مسار: العنوان/الحاوية/الملف (R2 وB2 وMinIO وS3)",
       virtual: "مضيف افتراضي: الحاوية.العنوان/الملف",
+    },
+    offsite_provider: {
+      s3: "تخزين متوافق مع S3",
+      sftp: "خادم SFTP",
+      webdav: "مجلد WebDAV",
+      gdrive: "Google Drive",
     },
     enterprise_source: { folder: "مجلد", git: "مستودع Git", none: "لا شيء (Community فقط)" },
     shell_roles: {
@@ -2093,6 +2354,23 @@ const ar: typeof en = {
     default_language: 'لغة اللوحة للحسابات التي لم تختر لغة: "en" أو "ar".',
     tours_enabled:
       "إظهار الجولات الإرشادية في اللوحة. عند الإيقاف لا تبدأ أي جولة، لا من تلقاء نفسها ولا من المساعدة، لأي شخص.",
+    panel_text_selection:
+      "عند التشغيل: يمكن تحديد أي نص في اللوحة ونسخه. عند الإيقاف: لا يمكن تحديد نص الصفحات، إلا الشيفرة والعناوين والرموز وحقول النماذج والسجلات وجداول المعرّفات.",
+    overview_recent_activity:
+      "عند التشغيل: تعرض النظرة العامة آخر أحداث سجل التدقيق لمن يحق له قراءته. عند الإيقاف: لا تعرض شيئًا ولا ترسل اللوحة لها أي بيانات. صفحة سجل التدقيق لا تتأثر.",
+    project_pins:
+      "عند التشغيل: يثبّت كل شخص المشاريع بنجمة، وتظهر المثبّتة أولًا في قوائمه. عند الإيقاف: لا نجوم، وتبقى التثبيتات محفوظة لوقت لاحق.",
+    project_pins_max: "أقصى عدد من المشاريع يثبّته الشخص الواحد.",
+    project_tags_max:
+      "عدد الوسوم التي يضيفها المسؤول إلى مشروع واحد، لتجميع القائمة وتصفيتها. 0: بلا وسوم (وتبقى المضافة محفوظة).",
+    project_card_people:
+      "عدد من لديهم وصول ممن يظهرون على بطاقة المشروع، مع +N للباقين. لا يُحسب المسؤولون. 0: لا أحد، ولا ترسلهم اللوحة.",
+    project_health_dot:
+      "نقطة خضراء أو كهرمانية أو حمراء على كل مشروع، من حالة بيئة الإنتاج وفحوصها، مع الأسباب في تلميحها.",
+    project_quick_actions:
+      "فتح Odoo والنشر والسجلات والإعدادات على كل بطاقة مشروع، كلٌّ لمن يسمح له دوره فقط. عند الإيقاف: البطاقة تفتح المشروع فقط.",
+    show_resource_figures:
+      "إظهار أرقام استهلاك الموارد للمسؤولين (المعالج والذاكرة والطلبات والقرص وزمن الاستجابة ومخططات الخادم) في بطاقات المشاريع والفروع والبيئات وفي النظرة العامة وصفحة البيئة. يراها المسؤولون فقط. عند الإيقاف لا يراها أحد، ولا حتى المسؤولون، وتخلو منها واجهة البرمجة والبث المباشر أيضًا.",
     rate_limiter: 'مكان حفظ عدد الطلبات: "memory".',
     rate_limit_reads_per_minute: "طلبات القراءة في الدقيقة، لكل مستخدم مسجّل الدخول أو عنوان؛ 0: دون حد.",
     rate_limit_changes_per_minute: "الطلبات التي تغيّر شيئًا في الدقيقة، لكل مستخدم أو عنوان؛ 0: دون حد.",
@@ -2140,6 +2418,37 @@ const ar: typeof en = {
     maintenance_backup_first: "انسخ بيئات الإنتاج والتجهيز احتياطيًا قبل أن تحدّث الصيانة صورها.",
     maintenance_update_wait_hours:
       "المدة التي ينتظر فيها تحديث اللوحة المخطّط الإصدارَ الجديد (sudoo-install update) قبل أن يُعدّ فاشلًا.",
+    update_release_source:
+      "متوقف: لا يخرج شيء من اللوحة. GitHub: تقرأ اللوحة قائمة الإصدارات العامة للمستودع أدناه، للقراءة فقط، لتخبر المسؤولين الأعلى بوجود إصدار جديد.",
+    update_release_repo: "المستودع، بصيغة المالك/الاسم، الذي تُقرأ إصداراته العامة.",
+    update_auto_rule:
+      "متوقف: يبدأ مسؤول أعلى كل تحديث. نافذة: يُخطَّط كل تحديث فرعي أو إصلاحي لأقرب نافذة صيانة افتراضية.",
+    update_auto_major:
+      "متوقف: ينتظر التحديث الرئيسي دائمًا تأكيد مسؤول أعلى مهما كانت القاعدة. مفعّل: يعمل في النافذة الافتراضية دون تأكيد.",
+    sales_lease_grace_hours:
+      "بعد انتهاء عقد Sudoo.sh، تستمر الطلبات والحجوزات والاشتراكات هذه المدة، ثم تصبح للقراءة فقط. البيئات العاملة تستمر دائمًا.",
+    sales_company_heads_max: "حسابات العملاء في المشروع التي تقود شركة العميل: تصلها رسائل الاشتراك وصفحة الانتهاء.",
+    subscription_retention_days:
+      "يمكن إعادة تفعيل الاشتراك المنتهي خلال هذه المدة بعد نهايته؛ وبعدها يُرفض. لا يُحذف شيء جديد.",
+    mail_arabic_digits: "كتابة تواريخ الرسائل العربية بالأرقام الهندية؛ عند الإيقاف: الأرقام الغربية.",
+    orders_separate_approvers: "من كان في مرحلة مالية وأخرى تقنية يوافق على إحداهما فقط.",
+    orders_install_on_approval:
+      "تثبيت الوحدات المبيعة (بعد نسخة احتياطية) فور موافقة المرحلة الأخيرة؛ عند الإيقاف يبدأه أحد المسؤولين.",
+    demo_minutes: "مدة العرض المحجوز ما لم يحدد الحجز غيرها.",
+    demo_slot_minutes: "تُعرض أوقات العروض كل هذا العدد من الدقائق: 30 تعطي 09:00 و09:30...",
+    demo_days_ahead: "أقصى مدة مسبقة لحجز عرض.",
+    demo_reminder_hours: "تذكيرات للعميل والمختص، بالساعات، مفصولة بفواصل (6 على الأكثر)؛ الفراغ: لا شيء.",
+    demo_working_hours: "للمختصين الذين لا ساعات لهم: مثل mon-fri 09:00-17:00 بتوقيت اللوحة؛ عدة فترات مفصولة بفواصل.",
+    demo_ready_email:
+      "عند التشغيل: حين تجهز بيئة العرض، يتلقى العميل الذي طلبها (أو من حجزها) رسالة واحدة فيها عنوانها وموعد انتهائها ورابط صفحة العروض.",
+    demo_instance_days: "تُحذف بيئة العرض المنشأة من منتج بعد هذا العدد من الأيام من إنشائها؛ 0 يُبقيها.",
+    sales_trial_days: "حين لا يذكرها الطلب (يرسل المتجر مدته)؛ تنتهي التجربة بنهاية يومها الأخير.",
+    subscription_reminder_days:
+      "رسائل إلى رئيس شركة العميل قبل النهاية، بالأيام، مفصولة بفواصل (3.5 نصف أسبوع)؛ الفراغ: لا شيء.",
+    subscription_daily_reminders: "بعد آخرها، رسالة أخرى كل يوم حتى النهاية.",
+    subscription_end_action: "دائمًا بعد نسخة احتياطية: إزالة الوحدات المبيعة، أو إيقاف البيئة مؤقتًا، أو كلاهما.",
+    subscription_check_minutes: "كم مرة ترسل اللوحة التذكيرات المستحقة وتنفّذ النهايات.",
+    suggestions_enabled: "اللوحة التي يقترح فيها موظفو الشركة الأفكار ويصوّتون ويعلّقون.",
     shell_enabled:
       "يستطيع من يسمح له دوره فتح طرفية داخل حاويات البيئة من اللوحة (تبويب الطرفية)؛ عند الإيقاف لا يستطيع أحد ذلك، وتُغلق الطرفيات المفتوحة.",
     profiler_enabled:
@@ -2401,6 +2710,8 @@ const ar: typeof en = {
       "دورا Admin وMaintain في GitHub، أو كل من له صلاحية الكتابة؛ ويمكن للمشروع أيضًا تسمية فرق أو أشخاص.",
     project_guard_blocks_promotion:
       "عند الإيقاف: تظهر الفحوصات الفاشلة في قائمة ما قبل الترقية كبند يستحق القراءة (ويمكن لكل مشروع تغييره).",
+    project_branding_by_clients:
+      "عند التشغيل: يمكن لرؤساء شركة المشروع (حسابات العملاء) تغيير أيقونته وغلافه أيضًا. عند الإيقاف (الوضع الافتراضي): المسؤولون ومسؤولو المشروع فقط. كل تغيير يُسجَّل في سجل التدقيق.",
     upgrade_methods:
       "مفصولة بفواصل: enterprise (خدمة الترقية من Odoo S.A. برمز اشتراك Enterprise الخاص بالعميل) وopenupgrade (OpenUpgrade من OCA لـ Community). فارغ: لا ترقيات.",
     upgrade_service_url:
@@ -2457,7 +2768,7 @@ const ar: typeof en = {
     alert_certificate: "نبّه حين يتعذّر إصدار شهادة نطاق مخصص أو تجديدها، أو تنتهي خلال alert_certificate_days.",
     alert_certificate_days: "الأيام قبل انتهاء الشهادة التي تُعرض ابتداءً منها ويُنبَّه بها على أنها قاربت الانتهاء.",
     offsite_backups:
-      "انسخ النسخ الاحتياطية إلى تخزين متوافق مع S3 خارج هذا الخادم (Cloudflare R2 وAWS S3 وBackblaze B2 وMinIO…)، ومع كل نسخة بيان بمجاميع SHA-256 موقّع بمفتاح Ed25519 الخاص باللوحة.",
+      "انسخ النسخ الاحتياطية خارج هذا الخادم، إلى التخزين الذي يختاره OFFSITE_PROVIDER (تخزين متوافق مع S3، أو خادم SFTP، أو مجلد WebDAV، أو Google Drive)، ومع كل نسخة بيان بمجاميع SHA-256 موقّع بمفتاح Ed25519 الخاص باللوحة.",
     offsite_endpoint:
       "عنوان واجهة S3 للتخزين، مثل https://<account>.r2.cloudflarestorage.com أو https://s3.eu-central-1.amazonaws.com (https؛ وhttp لـ localhost فقط).",
     offsite_region: "منطقة الحاوية (auto لـ Cloudflare R2، وإلا us-east-1 أو eu-central-1 أو غيرها).",
@@ -2467,6 +2778,27 @@ const ar: typeof en = {
       "طريقة عنونة الحاوية: path (العنوان/الحاوية/الملف: R2 وMinIO وB2 وS3) أو virtual (الحاوية.العنوان/الملف).",
     offsite_access_key_id: "معرّف مفتاح وصول يُسمح له بالقراءة والكتابة في الحاوية.",
     offsite_secret_access_key: "المفتاح السري لمفتاح الوصول هذا (يُخزَّن مشفّرًا).",
+    offsite_provider: "أين تذهب النسخ الجديدة خارج الخادم. تبقى النسخ السابقة لأي تغيير في مكانها، ومعروضة مع تخزينها.",
+    offsite_sftp_host: "SFTP: اسم مضيف الخادم أو عنوان IP الخاص به.",
+    offsite_sftp_port: "SFTP: منفذ SSH للخادم.",
+    offsite_sftp_user: "SFTP: اسم المستخدم لتسجيل الدخول.",
+    offsite_sftp_password: "SFTP: كلمة المرور (تُخزَّن مشفّرة)؛ اتركها فارغة حين يُستخدم مفتاح خاص.",
+    offsite_sftp_private_key:
+      "SFTP: مفتاح خاص دون عبارة مرور، بصيغة OpenSSH أو PEM (يُخزَّن مشفّرًا)؛ يُستخدم بدل كلمة المرور حين يُضبط.",
+    offsite_sftp_host_key:
+      "SFTP: مفتاح المضيف العام للخادم كما يطبعه ssh-keyscan (ssh-ed25519 AAAA...). مطلوب: يُرفض الخادم الذي يعرض مفتاحًا آخر.",
+    offsite_sftp_path: "SFTP: المجلد الذي تذهب إليه النسخ (في مجلد المستخدم، أو مسار مطلق)؛ يُنشأ إن لم يوجد.",
+    offsite_webdav_url:
+      "WebDAV: عنوان المجلد الذي تذهب إليه النسخ، مثل https://cloud.example.com/remote.php/dav/files/backup/sudoo (https؛ وhttp لـ localhost فقط).",
+    offsite_webdav_user: "WebDAV: اسم المستخدم.",
+    offsite_webdav_password: "WebDAV: كلمة المرور أو كلمة مرور التطبيق (تُخزَّن مشفّرة).",
+    offsite_gdrive_folder_id:
+      "Google Drive: معرّف المجلد الذي تذهب إليه النسخ (الجزء الأخير من عنوانه). يحتاج حساب الخدمة إلى مجلد في محرك مشترك هو عضو فيه.",
+    offsite_gdrive_service_account:
+      "Google Drive: مفتاح JSON لحساب خدمة (يُخزَّن مشفّرًا). اتركه فارغًا لاستخدام رمز تحديث OAuth بدلًا منه.",
+    offsite_gdrive_client_id: "Google Drive، OAuth: معرّف عميل OAuth الخاص بك.",
+    offsite_gdrive_client_secret: "Google Drive، OAuth: سرّ ذلك العميل (يُخزَّن مشفّرًا).",
+    offsite_gdrive_refresh_token: "Google Drive، OAuth: رمز تحديث بصلاحية Drive (يُخزَّن مشفّرًا).",
     offsite_other_stages:
       "انسخ النسخ الاحتياطية لبيئات التجهيز والتطوير خارج الخادم أيضًا (تُنسخ نسخ بيئات الإنتاج دائمًا ما دامت النسخ خارج الخادم مفعّلة).",
     offsite_kinds:

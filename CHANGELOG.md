@@ -6,6 +6,209 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **Projects, round 2**: bigger project cards with the facts in a grid (production address, last deploy, branches,
+  running instances, Odoo version), a health dot (green, amber or red from production's state and checks, with the
+  reasons in its tooltip), each person's own star to pin projects first, tags set by administrators with a **Tag**
+  filter, the people with access (at most four and +N), and quick actions (open Odoo, deploy, logs, settings) shown
+  only to those whose role allows them; friendlier empty states. New live settings `PROJECT_PINS`,
+  `PROJECT_PINS_MAX`, `PROJECT_TAGS_MAX`, `PROJECT_CARD_PEOPLE`, `PROJECT_HEALTH_DOT` and `PROJECT_QUICK_ACTIONS`.
+  Instances in the trash (stopped at the end of their lifetime) and the deleted ones left the Overview, Projects and
+  a project's branches for a **Recently deleted** page. The Demos page shows the demo instances and the booking
+  requests in two tabs. The icon and banner window has a tab for each, drag and drop, paste, a crop moved by dragging
+  and zoomed with the wheel, a preview of the card, upload progress and clearer errors; the icon and banner show
+  their size hint on hover and focus.
+- **Your demo is ready**: when the demo instance of a booked demo is ready, the customer gets one branded e-mail (EN
+  or AR) with its address, when it ends, a note that outgoing e-mail is off inside the demo and an **Open my demos**
+  button; sent once per demo. New live setting `DEMO_READY_EMAIL` (on by default); templates `demo_ready` and
+  `demo_ready_ar`.
+
+- **Upgrade note, credential protection is on by default**: `PROTECT_INSTANCE_CREDENTIALS` now defaults to on for new
+  and existing installs. The old `GET /instances/<name>/credentials` never returns a password, API tokens cannot
+  read passwords, and changes to project access, teams and tokens that can read passwords need the caller's own
+  password and a fresh second-factor check. Sensitive account, user and settings routes need the same proof (see
+  the breaking-change note in `docs/PANEL_API.md`). An administrator can turn the setting off in Settings.
+  Taking people out of a team, deleting a team, and project changes that are proven not to widen access (lowering a
+  level, dropping a team entry of a restricted project, a role matrix that opens no more) need no proof. Other project
+  changes (a branch rule, the mode, removing a person's own grant, the GitHub read role, the access model) always need it.
+  On the four project access routes a malformed body now answers 400 before the request for the password (403).
+- **Overview, the first page**: a greeting with the panel in four figures (projects, instances running and paused,
+  what needs attention), the projects as cards (name, repository, production state, branches, last deploy, a button to
+  the production Odoo), **Needs attention** (failed updates, unreachable instances, changes made outside the panel,
+  orders and demo requests waiting, the capacity queue, Expiring soon), then the server's figures, its charts on
+  request, and the recent activity. **All instances** left the menu: instances are reached inside their project and
+  branch, plain Odoo ones in a plain project, and the stopped and deleted ones on **Recently deleted**;
+  old links (`/?filter=…`, `/instances`) open Projects. The page tour and the help follow.
+- **Projects list**: cards made for scanning (the name with its production's state, the production address, the
+  last deploy with its commit, hash, time and author, then the repository, or the customer company for a store
+  Workspace project, branches, instances and the Odoo version) or a list with the same facts in sortable columns;
+  the choice is remembered in the browser. Sort by last deploy (the default), name, or needs attention first; filter
+  by production state and Odoo version. The search matches names, repositories, branches, addresses, the company and
+  the Odoo version in any case, ignoring accents, Arabic diacritics and the tatweel, highlights what matched, keeps the
+  query in the address (`?q=`), and `/` goes to it; the command palette finds projects by the same fields. The project
+  lists give each project's `last_deploy` (the newest build of a branch the caller sees).
+- **Project names are unique**: no two projects may have the same name, compared in any case, with spaces collapsed
+  and after Unicode NFKC. Creating or renaming checks under the projects' lock and answers 409 in the person's
+  language; the name field checks while you type (`GET /api/v1/projects/name-check`). A new project's name defaults
+  to its repository's name in words ("daet-kall" becomes "Daet Kall"; a default another project has gets the owner or
+  a number). Projects that already share a name keep working until one is renamed.
+- **Sign-in page**: a soft plum background that drifts slowly; the form on a frosted card (solid on a phone) with a
+  button to show the password, a step that slides to the second factor and back, and a tick when signed in; the
+  language and theme in its corner. Beside it, a short story of how a change goes live (push to a branch, a test copy
+  is built, review on staging, live after a backup) as a deck of cards that comes forward in turn, leans a little
+  toward a mouse, and shows its progress; drawn in the page without pictures to download. It waits while the pointer
+  is on it, everything stands still with reduced motion, and the story is a strip under the form on a phone. It shows the company's
+  own name and logo from the Selling settings when the panel has them (also at the client portal's address);
+  `GET /api/v1/portal` gives them (`company`).
+
+### Fixed
+
+- **Workers per instance**: workers set on one instance or as a stage default now get computed Odoo container limits (the layer name tested was "own", which instances never carry). The reservation check counts an Odoo container with workers and no memory limit at its base memory plus (workers + cron threads) × the hard limit per worker; the suggestion counts the cron threads the same way (a worker count an admin set is never replaced by it: it only fills the fields when copied, and nothing is applied). The workers suggestion subtracts the Odoo container's base memory and its **Copy into the fields** button is on; nothing is applied by it.
+### Added
+
+- **Updates page** (super admins): the installed version, the latest release and whether it is a major, minor or patch
+  update. Plan an update now, in the default maintenance window or at another time; it then runs like maintenance. A
+  major update waits for a super admin's confirmation (`UPDATE_AUTO_MAJOR`), and `UPDATE_AUTO_RULE=window` plans the
+  others by itself. Reading GitHub releases is off by default (`UPDATE_RELEASE_SOURCE=off`); when on, the panel looks
+  at most every 6 hours and e-mails each super admin once per new version (`panel_update_available`, EN or AR).
+  Settings, Maintenance, **Panel updates**; permission `updates.manage`.
+- **Backup retention**: with `BACKUP_RETENTION` on (off by default), an hourly job deletes local backups older than
+  `BACKUP_KEEP_DAYS_PRODUCTION` (14), `BACKUP_KEEP_DAYS_OTHER` (7) or `BACKUP_KEEP_MANUAL_DAYS` (30). The newest good
+  backup of each instance and the safety copies are always kept; each deletion is in the audit log.
+- **Cloudflare named tunnel with your own domain** (`EXPOSURE=cloudflare-tunnel`, `TUNNEL_TOKEN`, `TUNNEL_DOMAIN`):
+  stable addresses (`panel.<domain>`, `<branch>-<project>.<domain>`), one connector for the server, no open port. The
+  token's shape is checked before it is saved or used. On a quick-tunnel server, **Move to your own domain** (Settings,
+  Addresses and domains) switches step by step: start the new connector next to the old ones, check the new
+  addresses, then confirm or cancel; no instance restarts.
+- **Plain projects**: every instance is now in a project. Plain Odoo goes into a plain project (a name and an Odoo
+  version, no repository), chosen or named on **New instance**. At the upgrade each loose plain instance gets a project
+  of its own; administrators may gather them once in a **Sandbox** project. **Without a project** is gone.
+- **Project icons and banners** may be changed by super admins, administrators and the project's admins
+  (`projects.branding`), and by company heads with `PROJECT_BRANDING_BY_CLIENTS` (off by default); audit-logged.
+- **Resource figures for administrators only** (`SHOW_RESOURCE_FIGURES`, on): processor, memory, requests, disk and
+  the server charts are shown to administrators and super admins only, enforced in the API and the live stream. Off:
+  nobody sees them.
+- **Text selection** (`PANEL_TEXT_SELECTION`, off by default): page text cannot be selected, except code, addresses,
+  tokens, form fields, logs and tables of names. **Recent activity on the Overview** (`OVERVIEW_RECENT_ACTIVITY`, off
+  by default): the last audit events for those who may read the audit log.
+- **Off-site copies to more storage**: besides S3-compatible storage, off-site copies can go to an SFTP server (the
+  system's `sftp` client, password or private key, pinned host key), a WebDAV folder or Google Drive (a service
+  account's JSON key or an OAuth refresh token). Choose it with `OFFSITE_PROVIDER` (default `s3`: earlier settings keep
+  working) and change it at any time; copies made before stay listed with their storage. The Backups page adds **Copy
+  now**, **Download** of a copy's file (checked against its recorded checksum first, audit-logged) and **Test
+  connection**. Every new secret is stored encrypted and never shown again (docs/ADMIN_GUIDE.md, Off-site copies).
+- **Projects for store Workspaces**: a project kind bound to the store's Workspace (its `workspace_id`), whose code
+  source is the Product's repository and whose Odoo version and edition are fixed. The store's `orders.write` token
+  creates it on the first order; staff may move a Workspace (or all of a seller's) to a new token with a typed
+  confirmation, create its instance from the project page with the Product's code at the ordered version, and delete
+  it only while no order or subscription refers to it. Every step is in the audit log.
+- **Additional servers per plan**: the plan's licence may state `max_additional_servers` (the main server is never counted). The plan page shows "Additional servers: 3 of 5". A server joining over the allowance is refused with 402 and the add-on or upgrade offer (`POST /api/v1/servers`); servers already joined keep working and nothing is switched off. A hub that states no allowance refuses nothing. The joined-server check is in the core; the servers package must call the same function on its own join path (not shown in this repository).
+- **Products**: sets of Odoo modules from your company's own repositories, defined by hand, shown like an app store
+  (the **Products** page: search, filters by category, Odoo version, status, sales and project, and where each is
+  installed) with a page per product (banner, description, screenshots, modules, versions, dependencies, changelog,
+  the branches it is on). A product is described by `sudoo-product.yaml` in each version branch of its repository
+  ([Product manifest](docs/PRODUCT_MANIFEST.md); JSON Schema in `src/sudoo/products/schema/` and `docs/schemas/`);
+  fields set by hand stay on top of the manifest. Each version branch is checked (`products/manifest_check.py`, also
+  a command line); a version that failed its checks is kept out of production (`PRODUCTS_CHECKS_BLOCK_PRODUCTION`).
+  Odoo versions map to branches by name (`PRODUCTS_BRANCH_PATTERN`); modules are linked by the panel or added as git
+  submodules (`PRODUCTS_MODULE_WAY`, `PRODUCTS_MODULE_WAY_LOCKED`); a product can be limited to stages and branches.
+  Adding or removing one on a branch rebuilds its instances after a backup ("Apply products"), and puts them back
+  when a step fails.
+- **Selling options** of a product on sale (Partner plan): a price per term (monthly, yearly, 2 years, lifetime, any
+  of them), the update policy (customers stay on their version, or follow new ones) and options priced as a percent
+  of the base price or a fixed amount; shown on the product's Sales card and sent to the store.
+- **New commits in a product's repository** (a push, or polling) make the panel read and check it again and tell its
+  editors; branches keep their version and show "new version available" until someone applies it.
+- **Products defined by hand** are checked against what was entered (modules in the branch, versions, dependencies);
+  a missing manifest is only a warning.
+- **Product statuses**: draft, active and archived, and on the Partner plan the sales status (not for sale, on sale,
+  paused), each change with who, when and why; the store is told of every sales change, and a product with running
+  customer subscriptions is not archived (`PRODUCTS_ARCHIVE_NEEDS_NO_SUBSCRIPTIONS`). New permissions
+  `products.manage` and `products.sell` (administrators).
+- **Starter data**: templates of what a new instance's database starts with (Odoo's sample data, a language, the
+  company, modules and records), made, checked and previewed on the **Starter data** page with no file to edit, in a
+  two-pane editor. Each project's leads choose per stage and per branch whether people pick a template, must pick
+  one, or always get one (mandatory and locked); the new instance dialog offers what the rule allows. Templates never
+  write Odoo's system models. New permission `starter_data.manage` (administrators); settings `STARTER_DATA_*`.
+- **Order approval chain**: a customer's order passes every finance layer (payment, terms), then every technical
+  layer (team lead, tech lead); each layer approves or returns it with a reason, and the sold modules are installed,
+  after a backup, only once the last layer approved. The layers and their members are set on the new Orders page.
+  Members see only their own layers' orders, cut by the server to their part (finance never reads the modules,
+  technical never reads the payment, and only for projects they can see). Two answers at the same moment decide once.
+  Every step is in the order's history and the audit log.
+- **Book a demo**: customers ask for a demo of a Solution in the client portal (or the store); the new Demos page
+  books a free specialist within their working hours, in the panel's time zone, never twice at the same time. The
+  customer gets a confirmation with the company's own name and logo, the booked time and a calendar file (.ics), and
+  reminders; the specialist is told. A demo instance made from a Product waits for the Products feature behind one
+  named hook.
+- **Subscriptions**: each customer's subscription ends at the end of its last day in the panel's time zone. Its head
+  gets reminders a week and half a week before, then every day; at the end the panel backs up first, then uninstalls
+  the sold modules and/or pauses the instance. A timer that fires twice sends and ends once, and a retry never backs
+  up twice. In the client portal the head sees a "subscription ended" page; the others a short notice.
+- **Suggestions board** for the company's own people: submit ideas, vote, comment; leads set the status with a reply.
+  Client accounts never see it.
+- Selling needs the hub lease: without it, orders, bookings and subscriptions stay usable for
+  `SALES_LEASE_GRACE_HOURS` (72), then read-only. Running instances are never affected.
+- New settings (Settings, **Selling**): `SALES_LEASE_GRACE_HOURS`, `ORDERS_SEPARATE_APPROVERS`,
+  `ORDERS_INSTALL_ON_APPROVAL`, `DEMO_MINUTES`, `DEMO_SLOT_MINUTES`, `DEMO_DAYS_AHEAD`, `DEMO_REMINDER_HOURS`,
+  `DEMO_WORKING_HOURS`, `SUBSCRIPTION_REMINDER_DAYS`, `SUBSCRIPTION_DAILY_REMINDERS`, `SUBSCRIPTION_END_ACTION`,
+  `SUBSCRIPTION_CHECK_MINUTES`, `SUGGESTIONS_ENABLED`; new permissions `orders.manage`, `demos.manage`,
+  `subscriptions.manage`, `suggestions.manage` (super admins and administrators).
+- New API under `/api/v1/sales`, `/orders`, `/demo-requests`, `/subscriptions`, `/suggestions`, `/company/brand`,
+  and the client portal's `/client/subscriptions` and `/client/demo-requests` ([Panel API, Selling](docs/PANEL_API.md#16-selling)).
+- E-mails `order_waiting`, `order_returned`, `demo_requested`, `demo_booked`, `demo_assigned`, `demo_reminder`,
+  `demo_cancelled`, `subscription_ending`, `subscription_ended`, each in English and Arabic; a mailer may now send
+  attachments.
+- **Company heads** per project (at most `SALES_COMPANY_HEADS_MAX`, 2): they get the subscription e-mails and the
+  "subscription ended" page; without one, the order's client account leads.
+- **Renew and reactivate subscriptions**: renewing adds a term from the old end with no gap; reactivating within
+  `SUBSCRIPTION_RETENTION_DAYS` (30) backs up first, then installs the sold modules again and starts the instance;
+  later it is refused with the reason. Paid ones go through the approval layers as orders; staff can do them directly
+  with a reason.
+- **The store's orders**: a new API token scope `orders.write` that only enters orders, and `Idempotency-Key` on
+  `POST /api/v1/orders` so a retried push never makes two orders.
+- Dates in Arabic e-mails (selling and maintenance) use Arabic day and month names; `MAIL_ARABIC_DIGITS` writes
+  Arabic-Indic digits (default: Western digits).
+- People are chosen with a searchable picker (approval layers, demo specialists, suggestion leads, company heads).
+- Guided tours and help for the new pages, in English and Arabic; the workflow guide
+  [Selling](docs/manual/15-selling.md).
+- **Selling and Products together**: an order can name a Product instead of listing modules (its modules for the
+  branch's Odoo version are sold, and installing adds the Product to the branch first, then installs them after the
+  backup); the new order form offers the company's active Products. Booking a demo can prepare a **demo instance**
+  from the request's Product: a development instance of its newest version this panel runs, in the project of its
+  repository (never an orphan), with its modules and its own starter data (else the sample data), deleted after
+  `DEMO_INSTANCE_DAYS` (7); the Demos page links to it.
+- **The hub's store** (contract v2): `POST /api/v1/orders` takes free trials (`finance.payment: "trial"`: no finance
+  layer, straight to the technical ones, ending at the end of the last trial day, `finance.trial_days` or
+  `SALES_TRIAL_DAYS`, 14), the priced options chosen (`finance.options`, kept with the subscription) and paid updates
+  to a newer Product version (`kind: "update"`: finance, technical, then a backup, the newer code and the modules
+  updated; the instance must run that Odoo version already). `project` may be the project's name. Every answer to a
+  push has `panel_subscription` (and `subscription`), and the panel reports each pushed order's progress to the hub
+  (`/api/v1/store/panel/orders/<id>/progress`, approved, installing, ready, cancelled), always with
+  `panel_subscription`; a report the hub could not take is sent again by the selling timer.
+- One menu for both: **Workspace** (Overview, Projects, Products, Starter data, New instance, Maintenance,
+  Updates, Suggestions, Help) and **Selling** (Orders, Demos, Subscriptions). The selling workflow guide is now chapter 15 and
+  the Administrator guide's sections are 35 Products, 36 Starter data, 37 Selling.
+
+### Security
+
+- **Customer repositories**: git may use only https and ssh, and every submodule address in `.gitmodules` (down to 8
+  levels) is checked before it is fetched: a relative one stays on the parent's host, any other must resolve to
+  public addresses only.
+- **Client portal activity**: clients no longer see the audit detail of a project's entries, and other people's names
+  show as "Team".
+- **Odoo system parameters**: their keys are quoted in the SQL the panel writes, like their values.
+- **Alert webhooks**: `https://` only (`http://` only for `localhost`), no user name or password in the address, and
+  the host must resolve to public addresses unless listed in `NOTIFICATION_ALLOWED_HOSTS`.
+- **Repository guard**: an XML data file over 20 MB fails the check without being read, and one that declares XML
+  entities is not parsed (a warning).
+
+### Upgrade notes
+
+- **PyYAML** (`>=6.0,<7`) is now a dependency of the panel: it reads product manifests, with `safe_load` only
+  ([Security](docs/SECURITY.md#6-checking-every-input)).
+
 ## [3.7.2] - 2026-11-28
 
 ### Fixed

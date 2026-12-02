@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import ADMIN_PASSWORD, authorized
 from werkzeug.datastructures import Headers
 from werkzeug.test import TestResponse
 
@@ -74,7 +75,8 @@ class Caller:
 def _caller(app: Flask, admin: Client, scope: str) -> Caller:
     client, headers = admin
     name = f"{scope} {secrets.token_hex(3)}"
-    created = client.post("/api/v1/tokens", json={"name": name, "scope": scope}, headers=headers).get_json()["data"]
+    body = authorized(client, "admin1", ADMIN_PASSWORD, name=name, scope=scope)  # a write token reads credentials
+    created = client.post("/api/v1/tokens", json=body, headers=headers).get_json()["data"]
     return Caller(app.test_client(), created["token"], created["signing_secret"], name)
 
 

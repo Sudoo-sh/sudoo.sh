@@ -6,7 +6,7 @@ import { Navigate, Outlet, useLocation } from "react-router";
 import { setCsrfToken } from "@/api/client";
 import { useSession } from "@/api/queries";
 import type { Permission, Session } from "@/api/types";
-import { applyBrandColor } from "@/lib/theme";
+import { applyBrandColor, applyTextSelection } from "@/lib/theme";
 import { LoadFailed, Spinner } from "./app/basics";
 
 const SessionContext = createContext<Session | null>(null);
@@ -24,6 +24,10 @@ export function RequireSession() {
   const { data: session, isPending, isError, error, refetch } = useSession();
   const location = useLocation();
   useEffect(() => applyBrandColor(session?.brand_color), [session?.brand_color]);
+  useEffect(() => {
+    applyTextSelection(session?.text_selection);
+    return () => applyTextSelection(undefined);
+  }, [session?.text_selection]);
   if (isPending)
     return (
       <div style={{ display: "grid", placeItems: "center", height: "100vh" }}>

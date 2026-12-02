@@ -351,9 +351,10 @@ def parameter_sql(params: dict[str, str]) -> str:
     statements = []
     for key, value in params.items():
         quoted = value.replace("'", "''")
+        quoted_key = key.replace("'", "''")
         statements.append(
             "INSERT INTO ir_config_parameter (key, value, create_date, write_date) "
-            f"VALUES ('{key}', '{quoted}', now(), now()) "
+            f"VALUES ('{quoted_key}', '{quoted}', now(), now()) "
             "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, write_date = now();"
         )
     return "".join(statements)

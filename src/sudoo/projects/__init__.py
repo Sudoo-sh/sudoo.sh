@@ -2,7 +2,9 @@
 
 A project is a document in the storage (collection "projects", key: the project's id):
 
-    id, name            "acme-erp" (letters, digits, hyphens; never changes) and the name people read
+    id, name            "acme-erp" (letters, digits, hyphens; never changes) and the name people read ("Acme ERP"):
+                        unique in the panel as normal_name() compares them (claim_name); a new project without one
+                        is named after its repository (friendly_name: "acme-erp" -> "Acme Erp")
     repository          "Owner/Repo" as GitHub spells it (repository_id: the same in lower case, unique)
     odoo_version, edition   what new instances of its branches get (a branch can choose its own version: below)
     origin              how it came: "linked" (an existing repository), "created" (a new, empty repository made from
@@ -19,6 +21,24 @@ A project is a document in the storage (collection "projects", key: the project'
                         from it is new, one that disappears was deleted
     access              who may work in it: {"mode": "panel_roles"} today (projects/access.py)
 
+A plain project (kind "plain"): a project with a name and an Odoo version and no repository. Instances of plain Odoo
+(no repository, no branches) live in one, so no instance is ever outside a project. Like a Workspace's project it has an
+empty `repository_id` and no GitHub operation reaches it (no_repository). Its instances are all development-less plain
+Odoo: the stage of each is its own. `origin` is "created" (made on purpose) or "adopted" (made by the upgrade that
+gathered loose instances; adopt.py).
+
+A Workspace's project (kind "workspace", made for the hub's store): the customer's own Workspace, bound to the hub's
+immutable `workspace_id` (a UUID, unique here; never a name). Its code source is a Product's repository
+(`code_source`: {"product", "repository"}): `repository` is where its instances clone from and is not that
+repository's project, so `repository_id` is empty and by_repository never finds it (many Workspaces of one Product
+stay apart). It has one production branch, made from the Product version of its first order. The code source, the
+kind, the `workspace_id`, `bound_to` and `bound_token` never change (change() refuses it; a direct storage write is not covered).
+`bound_token` is the id of the API token that made it (`bound_to` its name, to read): only that token orders into
+it; a new token with a revoked one's name is another connection and is refused (nothing here re-binds a Workspace to
+a new token: that is not decided). The order's `customer` is ignored for a Workspace: no client account is made or linked from an order (the seller's staff
+add clients). Only the functions marked repo_guard.github_only and commit_status posting refuse or skip it; other
+GitHub-touching code is not all proven unreachable.
+
 An instance belongs to a project through PROJECT=<id> in its .env (written once, when it is created or adopted, so
 nothing restarts). An instance of plain Odoo has no repository and stays outside every project ("standalone").
 
@@ -32,6 +52,7 @@ from __future__ import annotations
 import copy
 import re
 import time
+import unicodedata
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
@@ -44,6 +65,13 @@ from sudoo.storage import Document, storage
 COLLECTION = "projects"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 ORIGINS = ("linked", "created", "adopted")
+WORKSPACE = "workspace"
+PLAIN = "plain"
+SANDBOX_NAME = "Sandbox"
+FIXED_WORKSPACE_FIELDS = (
+    "kind", "workspace_id", "code_source", "repository", "repository_id", "bound_to", "bound_token",
+    "odoo_version", "edition",
+)  # fmt: skip
 LOCK = SharedLock(
     "projects"
 )  # every worker process; reading and changing a project's branches and instances happen together
@@ -84,6 +112,67 @@ class ProjectError(Exception):
         self.status = status
 
 
+class NameTaken(ProjectError):
+    """Another project has this name already (as normal_name compares names)."""
+
+    def __init__(self, name: str, other: str) -> None:
+        super().__init__(f"Another project is already called “{name}”. Choose another name.")
+        self.name, self.other = name, other
+
+
+# ---------------------------------------------------------------- names
+
+_SPACES = re.compile(r"\s+")
+_WORD_BREAKS = re.compile(r"[\s_.-]+")
+
+
+def clean_name(text: str) -> str:
+    """A name as it is kept: Unicode NFKC, spaces trimmed and collapsed to one."""
+    return _SPACES.sub(" ", unicodedata.normalize("NFKC", text)).strip()
+
+
+def normal_name(text: str) -> str:
+    """What two names are compared by: clean_name in any case ("Daet  Kall", "daet kall" and the full-width
+    "Ｄａｅｔ Ｋａｌｌ" are one name). The web app's lib/naming.ts normalName does the same."""
+    return clean_name(text).casefold()
+
+
+def friendly_name(repository: str) -> str:
+    """The name a project of `repository` ("Owner/Repo" or "repo") gets when none is given: the repository's own
+    name in words, each starting with a capital ("daet-kall" -> "Daet Kall", "odoo_17.addons" -> "Odoo 17 Addons")."""
+    words = [w for w in _WORD_BREAKS.split(repository.split("/")[-1]) if w]
+    return " ".join(w[:1].upper() + w[1:] for w in words) or repository.split("/")[-1]
+
+
+def name_owner(name: str, except_id: str | None = None) -> str | None:
+    """The id of the project (other than `except_id`) whose name is `name` as normal_name compares them, or None."""
+    wanted = normal_name(name)
+    return next(
+        (p["id"] for p in storage().all(COLLECTION).values()
+         if p["id"] != except_id and normal_name(str(p.get("name") or "")) == wanted),
+        None,
+    )  # fmt: skip
+
+
+def claim_name(name: str, except_id: str | None = None) -> str:
+    """`name` cleaned (clean_name), or NameTaken when another project has it. Call it holding LOCK, and keep holding it
+    until the name is stored, so two creations or renames at the same moment cannot both take one name."""
+    shown = clean_name(name)
+    other = name_owner(shown, except_id)
+    if other is not None:
+        raise NameTaken(shown, other)
+    return shown
+
+
+def _free_name(repository: str) -> str:
+    """friendly_name(repository), or the first free one of "Name (Owner)", "Name 2", "Name 3"... (holding LOCK)."""
+    base = friendly_name(repository)
+    owner = repository.split("/")[0] if "/" in repository else ""
+    tried = [base] + ([f"{base} ({owner})"] if owner else [])
+    tried += [f"{base} {n}" for n in range(2, 1000)]
+    return next(n for n in tried if name_owner(n) is None)
+
+
 # ---------------------------------------------------------------- reading
 
 
@@ -102,11 +191,39 @@ def by_repository(repository: str) -> Document | None:
     return next((p for p in storage().all(COLLECTION).values() if p.get("repository_id") == wanted), None)
 
 
+def is_workspace(project: Mapping[str, Any]) -> bool:
+    """A Workspace's project of the store (kind "workspace"): no GitHub operation belongs to it."""
+    return project.get("kind") == WORKSPACE
+
+
+def is_plain(project: Mapping[str, Any]) -> bool:
+    """A plain project (kind "plain"): no repository of its own."""
+    return project.get("kind") == PLAIN
+
+
+def no_repository(project: Mapping[str, Any]) -> bool:
+    """A project with no GitHub repository of its own (a Workspace's or a plain one): nothing is read from or written
+    to GitHub for it."""
+    return is_workspace(project) or is_plain(project)
+
+
+def by_workspace(workspace_id: str) -> Document | None:
+    """The project of the hub's Workspace `workspace_id` (its immutable id), or None. Never matched by name."""
+    wanted = str(workspace_id).lower()
+    return next((p for p in storage().all(COLLECTION).values() if p.get("workspace_id") == wanted), None)
+
+
 def project_of(name: str) -> str | None:
     """The id of the project instance `name` belongs to, or None (standalone)."""
     from sudoo.premium import servers  # every server's instances
 
     return servers.env(name).get("PROJECT") or None
+
+
+def of_workspace_instance(name: str) -> bool:
+    """True when instance `name` belongs to a Workspace's project."""
+    found = get(project_of(name) or "")
+    return found is not None and is_workspace(found)
 
 
 def index() -> dict[str, list[str]]:
@@ -337,11 +454,12 @@ def _new_id(name: str) -> str:
 
 
 def create(*, repository: str, odoo_version: str, edition: str, origin: str, user: str, name: str = "") -> Document:
-    """A new project for `repository` ("Owner/Repo"). Raises ProjectError when the repository has one already."""
+    """A new project for `repository` ("Owner/Repo"). Raises ProjectError when the repository has one already, and
+    NameTaken when `name` is another project's; without a name it gets a free one made from the repository's."""
     with LOCK:
         if by_repository(repository) is not None:
             raise ProjectError(f"{repository} has a project already.")
-        shown = name.strip() or repository.split("/")[-1]
+        shown = claim_name(name) if clean_name(name) else _free_name(repository)
         project: Document = {
             "id": _new_id(shown),
             "name": shown,
@@ -366,6 +484,114 @@ def create(*, repository: str, odoo_version: str, edition: str, origin: str, use
         return project
 
 
+def create_plain(
+    *, name: str, odoo_version: str, edition: str = "community", origin: str = "created", user: str
+) -> Document:
+    """A new plain project called `name` (NameTaken when another project has it). It has no repository."""
+    with LOCK:
+        shown = claim_name(name)
+        if not shown:
+            raise ProjectError("A project needs a name.", 400)
+        project: Document = {
+            "id": _new_id(shown),
+            "name": shown,
+            "kind": PLAIN,
+            "repository": "",
+            "repository_id": "",
+            "odoo_version": odoo_version,
+            "edition": edition,
+            "origin": origin,
+            "created_at": round(time.time()),
+            "created_by": user,
+            "options": {},
+            "branches": {},
+            "seen": None,
+            "access": {
+                "mode": "panel_roles",
+                "model": settings.project_access_model,
+                "github_read_role": settings.github_read_role,
+            },
+        }
+        storage().put(COLLECTION, project["id"], project)
+        return project
+
+
+def create_workspace(
+    *,
+    workspace_id: str,
+    name: str,
+    product: str,
+    repository: str,
+    branch: str,
+    odoo_version: str,
+    user: str,
+    bound_token: str = "",
+    customer_name: str = "",
+) -> tuple[Document, bool]:
+    """(the project, True) made now for the hub's Workspace `workspace_id`; (the one made earlier, False) when it has
+    one: the same Workspace never gets a second project, whatever its name or how often its first order is sent."""
+    wanted = str(workspace_id).lower()
+    with LOCK:
+        found = by_workspace(wanted)
+        if found is not None:
+            return found, False
+        # the store names it; a name another project has gets a number (names are unique: claim_name)
+        base = clean_name(name) or "workspace"
+        shown = next(n for n in [base, *(f"{base} {k}" for k in range(2, 1000))] if name_owner(n) is None)
+        now = round(time.time())
+        project: Document = {
+            "id": _new_id(shown),
+            "name": shown,
+            "kind": WORKSPACE,
+            "workspace_id": wanted,
+            "customer_name": clean_name(customer_name),  # the customer company, as the project lists show it
+            "code_source": {"product": product, "repository": repository},
+            "repository": repository,
+            "repository_id": "",
+            "odoo_version": odoo_version,
+            "edition": "community",
+            "origin": "linked",
+            "created_at": now,
+            "created_by": user,
+            "bound_token": bound_token,  # the id of that token: what orders are checked against
+            "bound_to": user,  # the authenticated caller (the store's token) that made it: only it may order into it
+            "options": {},
+            "branches": {branch: {"stage": "production", "changed_at": now, "changed_by": user, "auto_created": False}},
+            "seen": None,
+            "access": {
+                "mode": "panel_roles",
+                "model": settings.project_access_model,
+                "github_read_role": settings.github_read_role,
+            },
+        }
+        storage().put(COLLECTION, project["id"], project)
+        return project, True
+
+
+def rebind_workspaces(old_token: str, new_token: str, new_name: str, only: str | None = None) -> list[str]:
+    """Staff action: move the Workspaces bound to API token `old_token` (only `only`, or all of them) to `new_token`;
+    the bound id and its name label change together. Returns the ids moved. This is the one writer of the two fields:
+    change() still refuses them. Orders keep the token they were made by (see sales/orders.py)."""
+    if not old_token or not new_token or old_token == new_token:
+        raise ProjectError("Choose a different token to move the Workspace to.", 400)
+    moved: list[str] = []
+    with LOCK:
+        for found in all_projects():
+            if not is_workspace(found) or str(found.get("bound_token") or "") != old_token:
+                continue
+            if only is not None and found["id"] != only:
+                continue
+
+            def apply(current: Document | None) -> Document | None:
+                if current is None or str(current.get("bound_token") or "") != old_token:
+                    return current
+                return {**current, "bound_token": new_token, "bound_to": new_name}
+
+            storage().change(COLLECTION, found["id"], apply)
+            moved.append(str(found["id"]))
+    return moved
+
+
 def change(project_id: str, fn: Callable[[Document], Document | None]) -> Document | None:
     """Atomically change a project: fn gets the stored document and returns the new one (None deletes it)."""
     with LOCK:
@@ -373,9 +599,28 @@ def change(project_id: str, fn: Callable[[Document], Document | None]) -> Docume
         def apply(found: Document | None) -> Document | None:
             if found is None:
                 raise ProjectError("This project does not exist.", 404)
-            return fn(dict(found))
+            before = copy.deepcopy(found)
+            changed = fn(dict(found))
+            fixed = changed is not None and is_workspace(before)
+            if fixed and any(changed.get(key) != before.get(key) for key in FIXED_WORKSPACE_FIELDS):  # type: ignore[union-attr]
+                raise ProjectError("A Workspace's code source and identity cannot be changed.", 409)
+            return changed
 
         return storage().change(COLLECTION, project_id, apply)
+
+
+def rename(project_id: str, name: str, fn: Callable[[Document], Document] | None = None) -> Document | None:
+    """Give a project another name (and apply `fn`, the rest of the same change, when given): NameTaken when another
+    project has it. A name that is the same as the current one as normal_name compares them is not checked again, so a
+    project that shared its name with another before the rule keeps working until it is renamed."""
+    with LOCK:
+        found = get(project_id)
+        if found is None:
+            raise ProjectError("This project does not exist.", 404)
+        shown = clean_name(name)
+        if normal_name(shown) != normal_name(str(found.get("name") or "")):
+            shown = claim_name(shown, project_id)
+        return change(project_id, lambda p: {**(fn(p) if fn else p), "name": shown})
 
 
 def record_branch(project_id: str, branch: str, **values: Any) -> None:
@@ -420,6 +665,9 @@ def remove(project_id: str) -> None:
     from sudoo.status import pages
 
     notifications.remove_project(project_id)  # a later project with the same id starts without them
+    from sudoo.projects import images
+
+    images.forget(project_id)
     pages.remove(project_id)
     from sudoo import repo_guard
 

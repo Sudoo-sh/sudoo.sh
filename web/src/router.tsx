@@ -3,7 +3,7 @@
 // page names the permission it needs; the backend checks it again on every request.
 
 import type { ComponentType } from "react";
-import { createBrowserRouter, type RouteObject } from "react-router";
+import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 import type { Permission } from "./api/types";
 import { RequirePermission, RequireSession } from "./components/Session";
 import { Spinner } from "./components/app/basics";
@@ -105,11 +105,53 @@ const routes: RouteObject[] = [
               (m) => m.DashboardPage,
             ),
           },
+          // the former All instances list: old links and bookmarks go to Projects (instances are inside their project)
+          { path: "/instances", element: <Navigate to="/projects" replace /> },
           {
             path: "/projects",
             lazy: page(
               () => import("./pages/Projects"),
               (m) => m.ProjectsPage,
+            ),
+          },
+          {
+            path: "/recently-deleted",
+            lazy: page(
+              () => import("./pages/RecentlyDeleted"),
+              (m) => m.RecentlyDeletedPage,
+              "instances.view",
+            ),
+          },
+          {
+            path: "/products",
+            lazy: page(
+              () => import("./pages/Products"),
+              (m) => m.ProductsPage,
+              "instances.view",
+            ),
+          },
+          {
+            path: "/products/:id",
+            lazy: page(
+              () => import("./pages/Products"),
+              (m) => m.ProductPage,
+              "instances.view",
+            ),
+          },
+          {
+            path: "/starter-data",
+            lazy: page(
+              () => import("./pages/StarterData"),
+              (m) => m.StarterDataPage,
+              "instances.view",
+            ),
+          },
+          {
+            path: "/starter-data/:id",
+            lazy: page(
+              () => import("./pages/StarterData"),
+              (m) => m.StarterTemplatePage,
+              "instances.view",
             ),
           },
           {
@@ -204,6 +246,52 @@ const routes: RouteObject[] = [
               () => import("./pages/Maintenance"),
               (m) => m.MaintenancePage,
               "instances.view",
+            ),
+          },
+          {
+            path: "/updates",
+            lazy: page(
+              () => import("./pages/Updates"),
+              (m) => m.UpdatesPage,
+              "updates.manage",
+            ),
+          },
+          // selling (pages/Orders.tsx...): a layer member or a specialist may have no permission of their own, so
+          // the server decides what each sees; subscriptions need subscriptions.manage
+          {
+            path: "/orders",
+            lazy: page(
+              () => import("./pages/Orders"),
+              (m) => m.OrdersPage,
+            ),
+          },
+          {
+            path: "/orders/:id",
+            lazy: page(
+              () => import("./pages/Orders"),
+              (m) => m.OrderPage,
+            ),
+          },
+          {
+            path: "/demos",
+            lazy: page(
+              () => import("./pages/Demos"),
+              (m) => m.DemosPage,
+            ),
+          },
+          {
+            path: "/subscriptions",
+            lazy: page(
+              () => import("./pages/Subscriptions"),
+              (m) => m.SubscriptionsPage,
+              "subscriptions.manage",
+            ),
+          },
+          {
+            path: "/suggestions",
+            lazy: page(
+              () => import("./pages/Suggestions"),
+              (m) => m.SuggestionsPage,
             ),
           },
           {

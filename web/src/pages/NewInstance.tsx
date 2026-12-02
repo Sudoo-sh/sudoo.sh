@@ -20,7 +20,7 @@ import {
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, errorText } from "@/api/client";
-import { keys, useCall, useCapacity, usePlan, useQuota, useSettings, useVersions } from "@/api/queries";
+import { keys, useCall, useCapacity, usePlan, useProjects, useQuota, useSettings, useVersions } from "@/api/queries";
 import {
   isWaiting,
   type Engine,
@@ -139,6 +139,11 @@ export function NewInstancePage() {
   const [repo, setRepo] = useState("");
   const [branch, setBranch] = useState("");
   const [name, setName] = useState("");
+  // plain Odoo lives in a plain project too: one that exists, or a new one made with the instance
+  const { data: projectList } = useProjects();
+  const plainProjects = (projectList?.projects ?? []).filter((p) => p.kind === "plain");
+  const [projectChoice, setProjectChoice] = useState(""); // "": a new project
+  const [newProject, setNewProject] = useState("");
   // the name field shows the suggested name (GET /instance-plan without a name) until someone types in it
   const [nameEdited, setNameEdited] = useState(false);
   const [version, setVersion] = useState("");
@@ -287,6 +292,7 @@ export function NewInstancePage() {
     () =>
       api.post<Job | WaitingRequest>("/instances", {
         ...(plain ? {} : { repo: repo.trim(), branch: branch || "main" }),
+        ...(plain ? (projectChoice ? { project: projectChoice } : { new_project: newProject.trim() }) : {}),
         version,
         edition,
         // plain Odoo without a name: the suggested one shown (odoo-<version>-<edition>-<random>)
@@ -312,7 +318,9 @@ export function NewInstancePage() {
     (quota?.max_instances_per_user != null && quota.own_instances >= quota.max_instances_per_user);
   const canCreate =
     !!version &&
-    (plain ? !!name.trim() || !!plan : !!repo.trim() && !!branches && !repoError) &&
+    (plain
+      ? (!!name.trim() || !!plan) && (!!projectChoice || !!newProject.trim())
+      : !!repo.trim() && !!branches && !repoError) &&
     !waiting &&
     !full &&
     !capacity?.blocked &&
@@ -388,16 +396,39 @@ export function NewInstancePage() {
                 </button>
               </div>
               {plain ? (
-                <Field className="full" label={t.name} hint={nameHint(t.suggestedPlain)}>
-                  <Input
-                    dir="ltr"
-                    clearable
-                    placeholder="sales-demo"
-                    value={shownName}
-                    onChange={(e) => typeName(e.target.value)}
-                    maxLength={40}
-                  />
-                </Field>
+                <>
+                  <Field className="full" label={t.project} hint={t.projectHint}>
+                    <SelectBox value={projectChoice} onValueChange={(value) => setProjectChoice(value)}>
+                      <option value="">{t.projectNew}</option>
+                      {plainProjects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </SelectBox>
+                  </Field>
+                  {!projectChoice && (
+                    <Field className="full" label={t.projectNewName}>
+                      <Input
+                        clearable
+                        placeholder={t.projectNewPlaceholder}
+                        value={newProject}
+                        onChange={(e) => setNewProject(e.target.value)}
+                        maxLength={80}
+                      />
+                    </Field>
+                  )}
+                  <Field className="full" label={t.name} hint={nameHint(t.suggestedPlain)}>
+                    <Input
+                      dir="ltr"
+                      clearable
+                      placeholder="sales-demo"
+                      value={shownName}
+                      onChange={(e) => typeName(e.target.value)}
+                      maxLength={40}
+                    />
+                  </Field>
+                </>
               ) : (
                 <>
                   <Field
@@ -429,7 +460,7 @@ export function NewInstancePage() {
                       )}
                     </div>
                   </Field>
-                  <Field label={t.branch}>
+                  <Field label={t.branch} hint={t.branchHint}>
                     {branches ? (
                       <SelectBox dir="ltr" value={branch} onValueChange={(value) => setBranch(value)}>
                         {branches.map((b) => (
@@ -514,7 +545,7 @@ export function NewInstancePage() {
               <h2>Odoo</h2>
             </div>
             <div className="card-body stack">
-              <Field label={t.version}>
+              <Field label={t.version} hint={t.versionHint}>
                 {versions ? (
                   <div className="segmented" style={{ alignSelf: "flex-start", flexWrap: "wrap" }}>
                     {versions.map((v) => (
@@ -706,15 +737,18 @@ export function NewInstancePage() {
                   checked={installModules}
                   onChange={setInstallModules}
                   label={useBackup ? t.installMissing : t.install}
+                  hint={useBackup ? t.installMissingHint : t.installHint}
                 />
               )}
-              {!useBackup && <Switch checked={demo} onChange={setDemo} label={t.demo} />}
-              {!plain && <Switch checked={autoUpdate} onChange={setAutoUpdate} label={t.autoUpdate} />}
+              {!useBackup && <Switch checked={demo} onChange={setDemo} label={t.demo} hint={t.demoHint} />}
+              {!plain && (
+                <Switch checked={autoUpdate} onChange={setAutoUpdate} label={t.autoUpdate} hint={t.autoUpdateHint} />
+              )}
               {production ? (
                 <p className="small muted">{t.productionNote}</p>
               ) : (
                 <>
-                  <Switch checked={autoPause} onChange={setAutoPause} label={t.autoPause} />
+                  <Switch checked={autoPause} onChange={setAutoPause} label={t.autoPause} hint={t.autoPauseHint} />
                   <Field label={t.lifetime} hint={t.lifetimeHint}>
                     <SelectBox value={lifetime ?? 30} onValueChange={(value) => setLifetime(Number(value))}>
                       {[...new Set([...LIFETIMES, lifetime ?? 30])]

@@ -44,6 +44,9 @@ domains and certificates, off-site copies of backups.
 32. [Maintenance windows](#32-maintenance-windows)
 33. [Kubernetes engine (beta)](#33-kubernetes-engine-beta)
 34. [AI explanation of failed builds (optional)](#34-ai-explanation-of-failed-builds-optional)
+35. [Products](#35-products)
+36. [Starter data](#36-starter-data)
+37. [Selling](#37-selling)
 
 ---
 
@@ -207,14 +210,15 @@ refused, and one set before a maximum was lowered is lowered to it. Administrato
 own limits are not bound by them. The permission `projects.resources` belongs to administrators and super admins by
 default, and to a project's **admin** level in its access settings.
 
-**Computed container limits.** With workers set by a project or a branch and no Odoo container limit set anywhere,
+**Computed container limits.** With workers set anywhere (a stage default, a project, a branch or one instance) and no Odoo container limit set anywhere,
 the container gets limits computed from them (`RESOURCES_COMPUTED_LIMITS`): memory `RESOURCES_BASE_MEMORY_MB` + (workers + cron workers) ×
 memory per worker before recycling, and max(1, workers) cores. With 2 workers, 1 cron worker and 640 MB per
-worker that is 2.4 GB and 2 cores. A value typed anywhere wins. Workers an administrator sets as a stage default or
-for one instance get no implicit cap, as before.
+worker that is 2.4 GB and 2 cores. A value typed anywhere wins. Before this change, workers set as a stage default
+or for one instance got no computed limit (a layer-name mismatch in the code); they now do, so applying such an
+instance again gives its Odoo container a memory cap and a core limit.
 
 **The reservation check.** Every instance counts on the server with, for each container, its memory limit, else
-its stage's memory reservation; staging and development count `CAPACITY_OVERCOMMIT` of it (half by default, they
+its stage's memory reservation; an Odoo container with workers and no memory limit counts at least `RESOURCES_BASE_MEMORY_MB` + (workers + cron threads) × the hard memory limit per worker (Odoo's 2560 MB when unset); staging and development count `CAPACITY_OVERCOMMIT` of it (half by default, they
 pause when unused), production fully. A change of resources that raises this total above the memory the server can
 spare for instances (see Capacity above) is refused with the figures; lowering is always allowed. The project's
 **Resources** section shows the line "This server: 9.1 GB of 14 GB reserved after this change" while you type.
@@ -325,6 +329,25 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 Settings you want from the start (another `PANEL_PORT`, `PANEL_DOMAIN=panel.example.com`, `EXPOSURE=proxy`...) can be
 written to `/opt/odoo/manager/.env` before installing; the installer keeps them (an `EXPOSURE` there is not asked
 again) and adds the rest.
+
+#### Workers suggestion
+
+The resources page shows a suggestion for an instance's workers and limits. It is a suggestion only: the panel never
+applies it, changes no setting and restarts nothing; an admin copies the values into the fields with **Copy into the fields**, checks them and applies them. It uses the latest
+server measurement and shows its inputs and the age of the measurement.
+
+- **Room** = the server's memory, minus a reserve of 1 GB plus 10% of that memory, minus the panel's own
+  footprint, minus the memory the other instances already reserve (at their own weights), minus this instance's fixed
+  part (its database container and the base memory of its Odoo container). The footprint and the fixed part are
+  additions to the settled reserve, so the suggestion is never larger than what the reservation check allows.
+- **Workers** = the smaller of twice the processor cores and the room divided by the hard memory limit per worker,
+  and at least 1 when the room allows one.
+- **Per worker**: soft memory 2 GB and hard memory 2.5 GB. When the room is small, the hard limit is scaled down to
+  the room and the soft limit to 0.8 of it, never below 640 MB soft and 768 MB hard; below that, no suggestion.
+- **Cron threads**: 1, or 2 with 4 or more workers. **Time limits**: 600 s of processor time, 1200 s of real time.
+- The suggestion has no stage weight: the instance's own reservation is not counted in the room. The suggested values
+  are not applied. **Copy into the fields** only fills the form: nothing is sent, applied or restarted until an admin applies the form. The button shows only when applying the values would raise no warning.
+- **No suggestion** when there is no measurement, when it is older than 15 minutes, or when the room is too small. A measurement dated in the future counts as no measurement.
 
 ### The engine
 
@@ -536,7 +559,8 @@ Settings come from two places:
 | `/opt/odoo/manager/settings.json` | The changes made on the panel's **Settings** page, applied on top of `.env`. Passwords in it are encrypted with the vault key. |
 
 A super admin changes most settings in the browser (**Settings** in the sidebar, grouped in tabs: General, Instances,
-Odoo, Backups, Sign-in and security, E-mail, Alerts, GitHub and updates, Marketplace, Advanced; [User manual](USER_MANUAL.md#12-settings)).
+Resources, Odoo, Backups, Sign-in and security, Addresses and domains, E-mail, Servers, Alerts, GitHub and updates,
+Marketplace, Plan, Support access, Client portal, Maintenance, Selling, Advanced, About; [User manual](USER_MANUAL.md#12-settings)).
 A tab can be linked directly, for example `/settings?tab=email`.
 Every setting belongs to one of three classes:
 
@@ -571,7 +595,7 @@ The two choices that shape a server are plugins ([Plugins](PLUGINS.md)):
 
 | Setting | Options |
 | :--- | :--- |
-| `EXPOSURE` | `direct` (the default of new installations: the server answers on ports 80 and 443 with automatic certificates), `proxy` (behind your own reverse proxy) or `tunnel` (no open port; addresses change when a connector restarts); the earlier `cloudflare-quick` (= `tunnel`) and `host-ports` still work ([section 14](#14-changing-how-the-server-is-reached)) |
+| `EXPOSURE` | `direct` (the default of new installations: the server answers on ports 80 and 443 with automatic certificates), `proxy` (behind your own reverse proxy), `tunnel` (no open port; addresses change when a connector restarts) or `cloudflare-tunnel` (no open port, stable addresses under your own domain on Cloudflare: `TUNNEL_TOKEN`, `TUNNEL_DOMAIN`; [section 7](#7-public-addresses)); the earlier `cloudflare-quick` (= `tunnel`) and `host-ports` still work ([section 14](#14-changing-how-the-server-is-reached)) |
 | `ENTERPRISE_SOURCE` | `folder` (default), `git` (a branch per version) or `none` |
 
 Per instance, the **Settings** tab of the instance's page changes the stage, automation and lifetime (stored as
@@ -584,7 +608,31 @@ applies at once) is the language of every account that has not chosen one; each 
 **My account** or with the switch at the bottom of the sidebar, and the choice is kept on the account, so it follows
 them to every browser. Before signing in, the sign-in and setup pages use the browser's language (or a `sudoo_lang`
 cookie, which the other Sudoo.sh sites set), and the default when the browser asks for neither. Messages written by
-the server (problem details, error details, Odoo's logs) and most e-mails the panel sends stay in English (the e-mail to the person who pushed has an Arabic version).
+the server (problem details, error details, Odoo's logs) stay in English. Many e-mails have an Arabic version, sent to
+people whose language is Arabic, for example: access changes, the failed-push e-mail, the client portal's e-mails, maintenance,
+the panel update e-mail, and the selling e-mails (orders, demos, "Your demo is ready", subscriptions); the others are
+in English.
+
+### What the web app shows
+
+A few settings in **Settings, General** change what people see (all apply at once;
+[Configuration](CONFIGURATION.md#contact)):
+
+| Setting | Default | What it does |
+| :--- | :--- | :--- |
+| `SHOW_RESOURCE_FIGURES` | on | Resource figures (processor, memory, requests, disk, response time, the server's charts) on the Overview and on project, branch and instance cards. Only administrators and super admins ever see them; off hides them from everyone. The API refuses them too. |
+| `OVERVIEW_RECENT_ACTIVITY` | off | The last audit events at the bottom of the Overview, for those who may read the audit log. The Audit log page is not affected. |
+| `PANEL_TEXT_SELECTION` | off | Off: the page's text cannot be selected, except code, addresses, tokens, form fields, logs and tables of names. It is a display choice only, not a protection. |
+| `PROJECT_PINS`, `PROJECT_TAGS_MAX`, `PROJECT_CARD_PEOPLE`, `PROJECT_HEALTH_DOT`, `PROJECT_QUICK_ACTIONS` | on, 8, 4, on, on | The star, the tags, the people, the health dot and the quick actions on project cards ([User manual, The Projects page](USER_MANUAL.md#the-projects-page)). |
+
+### Instance passwords
+
+`PROTECT_INSTANCE_CREDENTIALS` is on by default, for new and existing installations. An instance's Odoo admin
+password is then shown only after the person types their own password and a code from their second factor (the check
+lasts `CREDENTIAL_FRESH_FACTOR_SECONDS`, 5 minutes); only a super admin can read the master password, with a reason.
+API tokens never read passwords. Changes to project access, teams and tokens that could give someone the passwords
+need the same check. Every reading is in the audit log. An administrator can turn it off in Settings; the change itself
+needs the same check ([Configuration](CONFIGURATION.md#odoo)).
 
 ### Instance stages
 
@@ -672,6 +720,7 @@ The panel and every instance have their own public https address. How they get i
 | `direct` (default of new installations) | `https://<PANEL_DOMAIN>`, else the server's public name, else its managed name from Sudoo.sh (`panel.<company>.<base>`, a linked panel), else `https://<server address>` with the panel's own certificate (browsers warn once) | its primary custom domain, else its managed name (`<branch>.<stage>.<company>.<base>`), else `https://<server address>:<gateway port>` |
 | `proxy` | `https://<PANEL_DOMAIN or PUBLIC_HOST>`, served by your proxy | its custom domain, else `https://<PUBLIC_HOST>:<gateway port>` |
 | `tunnel` | `https://<words>.trycloudflare.com` | the same, one per instance |
+| `cloudflare-tunnel` | `https://panel.<TUNNEL_DOMAIN>` | `https://<branch>-<project>.<TUNNEL_DOMAIN>`; stable, one connector for the server, no open port ([setup](concepts/PUBLIC_ADDRESSES.md#5b-cloudflare-tunnel-with-your-own-domain-exposurecloudflare-tunnel)) |
 
 **Firewall with `direct`:** open TCP 80 and 443 to the internet (at the hosting provider too). The certificate
 authority checks port 80; everything else is https on 443. Open the gateway ports (from `GATEWAY_PORT_START`, 8069)
@@ -689,6 +738,20 @@ always shows the current ones and tells every Odoo its new address within about 
 such as those in e-mails, follow). The GitHub App's webhook address follows too, within two minutes
 ([section 15](#15-the-github-app)). Addresses shared earlier, and webhook addresses registered at other services
 (such as a per-repository `github-webhook`), must be updated by hand. Direct and proxy addresses do not change.
+
+**Moving from the quick tunnel to your own domain (guided switch).** On a server that uses `tunnel`, **Settings,
+Addresses and domains** shows **Move to your own domain**. **Start** works once the tunnel token (`TUNNEL_TOKEN`) and
+the base domain (`TUNNEL_DOMAIN`) are saved. It has three steps, and no instance is stopped, restarted or recreated by any of them:
+
+1. **Start.** The new connector (`sudoo-connector-server`) starts next to the old quick-tunnel connectors and every
+   instance gets its new name. The screen shows the old and the new address of the panel and of each instance side
+   by side. The old addresses keep working.
+2. **Check.** Open the new addresses. Add the two public hostnames in Cloudflare first if you have not
+   ([setup](concepts/PUBLIC_ADDRESSES.md#5b-cloudflare-tunnel-with-your-own-domain-exposurecloudflare-tunnel)).
+   **Cancel** stops the new connector and frees the names; the old connectors were never touched.
+3. **Confirm.** Saves `EXPOSURE=cloudflare-tunnel` (it applies when the panel restarts) and removes the old
+   connectors. Restart the panel afterwards (the Settings page offers the restart). Going back later means setting
+   `EXPOSURE=tunnel` again; new quick-tunnel addresses are then random again.
 
 Updating Sudoo.sh never changes `EXPOSURE` and does not touch the connector containers, so the addresses stay the
 same through an update.
@@ -1071,7 +1134,7 @@ modules are upgraded. `SAFE_UPDATES=false` updates as before, without the backup
 before-rollback, before-repair and before-update backups stay bounded: at most one of each per instance, before-restore
 and before-rollback only for `ROLLBACK_HOURS`. Plan for about three zips per instance in use on top of the
 ones kept by hand, and check `du -sh /opt/odoo/backups` from time to time; the server's disk use is also on the
-Instances page.
+Overview page.
 
 **Lifetime.** Each instance has `DELETE_AFTER_DAYS` in its `.env` (0: kept). Every 10 minutes the panel deletes the
 instances whose lifetime is over, backup first; if the backup fails, the instance is not deleted. Code running in an
@@ -1108,6 +1171,18 @@ NAME=sales-main; DB=sales_main
 docker exec odoo-$NAME-db-1 pg_dump -U odoo -Fc $DB > $NAME.dump
 docker run --rm -v odoo-${NAME}_odoo-data:/data -v "$PWD":/backup alpine tar czf /backup/$NAME-files.tgz -C /data .
 ```
+
+
+**Automatic deletion by age (`BACKUP_RETENTION`, off by default).** Without it nothing in `BACKUPS_DIR` is deleted by
+age: manual backups stay until someone deletes them. When a super admin turns it on in Settings, an hourly job deletes
+what is older than `BACKUP_KEEP_MANUAL_DAYS` (manual backups and those taken before an instance was deleted, 30 days),
+`BACKUP_KEEP_DAYS_PRODUCTION` (daily and before-update backups of production instances, 14 days) or
+`BACKUP_KEEP_DAYS_OTHER` (the same for staging and development, 7 days). It never deletes the newest good backup of
+an instance (manual, daily or deletion, a readable zip), the before-restore and before-rollback safety copies (they
+end after `ROLLBACK_HOURS`), or before-update backups kept for a restore by hand after an automatic rollback failed.
+Nothing is deleted while a job runs, a second run deletes nothing more, and each deletion is written to the audit log
+(file, kind, size). Off-site copies follow `OFFSITE_KEEP_*` and are not touched. The four settings are on the Settings page under
+**Advanced**. Not in this version: an override per project or instance.
 
 ### The panel itself
 
@@ -1681,7 +1756,9 @@ def genuine(body: bytes, header: str, secret: str) -> bool:
 
 Rules the panel keeps for every webhook:
 
-* Only `https://` addresses (`http://` only for `localhost`), without a user name or password in them.
+* Only `https://` addresses (`http://` only for `localhost`), without a user name or password in them. An `https://` host must resolve to public addresses only (no private, loopback, link-local or shared
+  address); a receiver inside your own network must be listed in `NOTIFICATION_ALLOWED_HOSTS`. The connection goes to
+  the address that was checked.
 * Redirects are never followed: a 3xx answer counts as a failed delivery.
 * Each request may take `ALERT_WEBHOOK_TIMEOUT_SECONDS` (10); the body is at most 64 KB, and at most 64 KB of the
   answer is read.
@@ -1976,9 +2053,20 @@ address) and the managed name is released. It is checked with the managed subdom
 > Off-site copies is a premium feature: it installs automatically from Sudoo.sh when your plan includes it. See
 > [Premium features](PREMIUM.md).
 
-Backups on the server's own disk are lost with the server. Off-site copies send them to S3-compatible storage
-somewhere else (Cloudflare R2, AWS S3, Backblaze B2, MinIO on another machine), each with a signed list of
-checksums, and check them before they are ever used.
+Backups on the server's own disk are lost with the server. Off-site copies send them to storage somewhere else, each
+with a signed list of checksums, and check them before they are ever used. Choose the storage with
+`OFFSITE_PROVIDER`:
+
+| Storage | `OFFSITE_PROVIDER` | Examples |
+| :--- | :--- | :--- |
+| S3-compatible storage | `s3` (the default) | Cloudflare R2, AWS S3, Backblaze B2, MinIO on another machine |
+| SFTP server | `sftp` | any server you reach over SSH, a storage box, a NAS |
+| WebDAV folder | `webdav` | Nextcloud, ownCloud, any WebDAV server |
+| Google Drive | `gdrive` | a folder in Google Drive (a shared drive for a service account) |
+
+You can change the storage at any time. Copies made before stay in the storage they were copied to, and stay listed
+on the Backups page with that storage's name; you can still restore, download, check and delete them, as long as that
+storage's settings are kept (each storage keeps its own settings, so switching only changes where new copies go).
 
 ### What is copied
 
@@ -1989,10 +2077,10 @@ While **Off-site copies** is on, after each backup that finished:
 * **Staging and development instances:** only when `OFFSITE_OTHER_STAGES` is on.
 
 One copy is one backup: its zip (one per database), a `manifest.json` and its signature `manifest.json.sig`, in the
-bucket under:
+bucket (or the SFTP folder, the WebDAV folder, the Drive folder) under:
 
 ```
-<OFFSITE_PREFIX>/<instance>/<YYYYMMDD-HHMMSS>__<kind>/
+<folder>/<instance>/<YYYYMMDD-HHMMSS>__<kind>/
 ├── <instance>__<database>__<YYYYMMDD-HHMMSS>__<kind>.zip    the backup, exactly as on the server
 ├── manifest.json        instance (name and id), stage, kind, time, and each file's name, size and SHA-256
 └── manifest.json.sig    Ed25519 signature of manifest.json (64 raw bytes)
@@ -2000,7 +2088,7 @@ bucket under:
 
 The zips go first, the signature next, and the manifest last: a folder without `manifest.json` is an unfinished copy.
 Every request to the storage carries the SHA-256 of its data, signed, so the storage refuses data changed on the
-way. Files above 64 MB go in 64 MB parts. Copies run one at a time, as jobs of the panel itself, so a long upload never
+way (S3; the other storages are checked when a copy is verified). On S3, files above 64 MB go in 64 MB parts. Copies run one at a time, as jobs of the panel itself, so a long upload never
 holds up an instance's own actions.
 
 ### Setting it up
@@ -2031,6 +2119,49 @@ Typical addresses:
 | Backblaze B2 | `https://s3.<region>.backblazeb2.com` | `us-west-004` and so on |
 | MinIO | `https://minio.example.com` | `us-east-1` |
 
+### Other storage: SFTP, WebDAV and Google Drive
+
+Choose the storage in **Settings**, **Backups**, **Off-site copies**, **Storage**: only the chosen storage's settings
+are shown. Fill them in, save, then choose **Test connection** (on the Settings page or the Backups page). Every
+secret (passwords, the private key, the service account key, the OAuth secret and refresh token) is stored encrypted
+and never shown again: the page says **Set**, and typing a new value replaces it.
+
+**SFTP server.** The panel uses the system's own `sftp` client (OpenSSH) in batch mode; nothing else is installed.
+
+1. Make a user on the backup server that may write only its own folder (a `ChrootDirectory` with
+   `ForceCommand internal-sftp` is a good choice).
+2. Sign in with a password (`OFFSITE_SFTP_PASSWORD`) or, better, a private key without a passphrase
+   (`OFFSITE_SFTP_PRIVATE_KEY`): make one with `ssh-keygen -t ed25519 -N "" -f sudoo-backups`, add
+   `sudoo-backups.pub` to the user's `~/.ssh/authorized_keys`, and paste the content of `sudoo-backups`.
+3. Pin the server's host key: run `ssh-keyscan -t ed25519 backup.example.com` from a machine you trust and paste its
+   line into **Host key of the server** (`OFFSITE_SFTP_HOST_KEY`). The panel refuses a server that shows another key,
+   so a server in the middle cannot receive your backups.
+4. Set the folder (`OFFSITE_SFTP_PATH`, `sudoo-backups` by default, in the user's home folder): it is made when
+   missing.
+
+The key and the password are written to a private temporary folder (mode 700) only while a transfer runs, and
+removed afterwards; they never appear on a command line or in a log.
+
+**WebDAV folder.** Set the folder's address (`OFFSITE_WEBDAV_URL`, for Nextcloud
+`https://cloud.example.com/remote.php/dav/files/<user>/sudoo`), the user and the password. On Nextcloud and ownCloud
+make an **app password** for the panel (Personal settings, Security) rather than using your own. Folders are made
+when missing.
+
+**Google Drive.** Make a folder for the copies and copy its ID (the last part of its address; pasting the whole
+address works too) into **Folder ID** (`OFFSITE_GDRIVE_FOLDER_ID`). Then either:
+
+* **A service account** (for a Google Workspace with shared drives): in Google Cloud, enable the Google Drive API,
+  create a service account and a JSON key for it, and paste the JSON into **Service account key**. A service account
+  has no storage of its own: put the folder in a **shared drive** and add the service account's e-mail address to
+  that shared drive as a Content manager.
+* **An OAuth refresh token** (for a personal Google account): create an OAuth client (type Desktop app) with the
+  Google Drive API enabled, get a refresh token for the scope `https://www.googleapis.com/auth/drive` once (for
+  example with Google's OAuth Playground using your own client), and fill in the client ID, the client secret and the
+  refresh token. Leave **Service account key** empty.
+
+The panel talks to the Drive API directly (no Google library). Inside the Drive folder each file is named by its
+path (`<instance>/<stamp>__<kind>/manifest.json` and so on), as a flat list.
+
 ### Statuses
 
 The **Backups** page lists, per instance, the backups on this server and the off-site copies, each with a location
@@ -2043,6 +2174,16 @@ badge (**This server** or **Off-site**):
 | Verifying | Being downloaded and checked. |
 | Verified | Downloaded again; the signature and every checksum were checked (when, and with which key). |
 | Failed | The copy or its check failed; the reason is shown. The backup on the server is not affected. |
+
+Each copy also shows its **storage** (S3, SFTP, WebDAV or Google Drive) and where it is.
+
+**Copy now** (at the top of the off-site copies) copies a backup on this server off-site at once, to the storage
+chosen now, whatever `OFFSITE_KINDS` and `OFFSITE_OTHER_STAGES` say: choose the backup in the list. A backup that has
+a copy already is not copied twice (delete that copy first). It needs `backups.manage` on the backup's instance.
+
+**Download** (in a copy's menu) downloads one of the copy's files from its storage to your browser. The file is
+fetched into the panel's private work folder, its size and SHA-256 are compared with what was recorded when it was
+copied, and only then is it sent; it needs `backups.manage` and is in the audit log ("off-site copy downloaded").
 
 **Verify now** downloads a copy and checks it. The panel also checks the newest copy of each instance by itself when
 none was verified for `OFFSITE_VERIFY_DAYS` (7). **Copy again** retries a failed copy from the backup on the server,
@@ -2062,7 +2203,8 @@ most recent months, as `restic --keep-daily --keep-monthly` count them:
 
 The rules run after each copy and once a day. They never remove the newest verified copy of an instance (before any
 check: its newest stored copy), copies being uploaded or checked, or failed copies (delete those by hand). Days are
-counted only when they have a copy, so the copies of a deleted instance stay until removed by hand. Every removal is
+counted only when they have a copy, so the copies of a deleted instance stay until removed by hand. The rules apply to
+the copies in the storage chosen now; copies in a storage used before stay listed until you delete them by hand. Every removal is
 in the audit log ("off-site copy removed by the retention rules").
 
 ### Restoring from an off-site copy
@@ -2372,11 +2514,14 @@ stage of each branch is recorded from its instances (the highest when several in
 instance keeps its own stage). Running it again changes nothing. The audit log has "project created from existing
 instances" and "instance joined a project" for each.
 
-**Plain Odoo stays standalone.** An instance created without a repository has no branch and no code, and a project
-is one repository, so it joins no project: the Projects page lists such instances under **Without a project**, and
-the All instances page shows them as before. When someone gives one a repository (**Connect a repository**), it joins
-that repository's project. A made-up "Plain Odoo" project was not chosen: it would have branches that do not exist,
-and its rules (one production branch, staging from production) would mean nothing.
+**Plain Odoo lives in a plain project.** An instance created without a repository has no branch and no code, so it
+goes into a plain project: a project with a name, an Odoo version and an edition, and no repository (nothing is read
+from or written to GitHub for it). **New instance**, **Plain Odoo** asks for one of the plain projects or the name of a
+new one. At the upgrade, each plain instance that was in no project got a plain project of its own, named after the
+instance. Administrators then see a one-time question on Projects: **Gather in Sandbox** moves all these instances into
+one project called Sandbox (the emptied projects go), **Keep them apart** leaves them as they are. Only
+`PROJECT=<id>` in each `.env` changes; nothing restarts and nothing is deleted. When someone gives a plain instance a
+repository (**Connect a repository**), it moves to that repository's project.
 
 ### What each stage does
 
@@ -2582,6 +2727,21 @@ production's branch is hidden from. Each branch's history gets a **refresh** ent
 what was skipped (the web app is told at once, and the project's notification channels with the event `staging_refreshed`); the run is in the audit log ("staging refreshed from production").
 **Refresh now** runs it at once. Changing the schedule needs `projects.manage` and `instances.restore`.
 
+### Moving a project to another server
+
+Moving is **off by default**: an administrator turns on `PROJECT_MOVE` in Settings first (`PROJECT_MOVE_POLL_SECONDS`, `PROJECT_MOVE_MAX_INSTANCES` and `PROJECT_MOVE_MAX_ACTIVE` are the other settings; see [Configuration](CONFIGURATION.md)). There is no move of a single instance here, only of a project. A project's whole set of instances can be moved to another server in one request (`POST /projects/<id>/move`, needs
+`instances.move` and the servers package). The panel plans it first: it checks that every instance is on the same
+server, that the target is another one, that the package sees no reason against it, and that you confirmed the
+production instance (production is switched off for a short time while it moves). **When** is now, the next default
+maintenance window (the one in Settings, Maintenance) or a time you choose; until it starts you can cancel it.
+
+Instances move one after the other, development first, then staging, production last, each with the servers
+package's own instance move (backup, restore, start check, switch; the old copy is deleted after the switch, only the usual deletion backup stays). Only one move per project runs at a time (a second request answers 409), and while it runs every change to the project and its instances is refused with a message (reading still works). A planned move that finds the project changed when its time comes is cancelled and has to be planned again. If a step fails, the instances
+already switched are moved back, last first, and the move ends as **rolled back** with the reason. If moving one
+back fails as well, it ends as **needs attention** and lists where each instance is now; nothing is hidden. After
+a restart of the panel a move continues from its stored steps and asks where an instance is before moving it. A
+finished move can be moved back: that is a new move to the server it came from. Every step is in the audit log.
+
 ### Pull-request previews
 
 With a project's **Pull-request previews** on (`PROJECT_PR_PREVIEWS`, off by default), each open pull request gets a
@@ -2720,6 +2880,24 @@ Seeing projects needs `instances.view`; creating and linking projects, changing 
 their branches need `projects.manage` (maintainers, administrators, super admins); creating an instance of a branch
 needs `instances.create`, a staging one and a rebuild also `instances.restore` (they replace data with production's).
 Projects are documents in the panel's storage (collection `projects`); each records its access (below).
+
+### Project cards, icons and banners
+
+Each project has an icon and a banner, uploaded on its **Settings** tab or drawn from its name. Super admins,
+administrators and the project's admins (permission `projects.branding`) may change them; with
+`PROJECT_BRANDING_BY_CLIENTS` on, the company heads of the project may too. Every change and refusal is in the audit
+log. Administrators also give projects tags (at most `PROJECT_TAGS_MAX`). Each person's star (pin) is their own.
+Instances stopped at the end of their lifetime, and those deleted lately, are listed on the **Recently deleted** page
+instead of on Projects ([User manual](USER_MANUAL.md#the-projects-page)).
+
+### Workspace projects (the store)
+
+A store Workspace is a project of its own kind: it is bound to the store's Workspace (`workspace_id`), its code comes
+from the Product's repository, and its Odoo version and edition are fixed. The store's API token with the
+`orders.write` scope creates it with the first order; the project lists show the customer's company instead of a
+repository. Staff can create its instance from the project page (the Product's code at the ordered version). An
+administrator can move one Workspace, or all the Workspaces bound to the same token, to another `orders.write` token by typing a confirmation. A
+Workspace project can be deleted only while no order or subscription refers to it. Every step is in the audit log.
 
 ### Teams, project access and locked branches
 
@@ -2997,6 +3175,13 @@ it, move or delete them first, or remove it with **Forget its instances**.
 
 On a server: `sudo sudoo-install agent status` shows whether it joined, whether it is approved and connected, its
 fingerprint and the panel's.
+
+### Additional servers in the plan
+
+A plan may limit the **additional servers** (the main server is never counted); the plan page shows, for example,
+"Additional servers: 3 of 5". A server that would go over the allowance cannot join, and the panel shows the add-on or
+upgrade offer. Servers already joined keep working, and nothing is switched off. A plan that states no limit refuses
+nothing.
 
 ### When the plan no longer includes several servers
 
@@ -3330,6 +3515,21 @@ Instances on other servers are skipped (their agents do not run maintenance yet)
 **Afterwards.** Each step's result is shown on the Maintenance page and sent to Sudoo.sh, signed. Administrators and
 clients are e-mailed the result (`maintenance_result`). Everything is in the audit log.
 
+### The Updates page
+
+**Updates** in the menu (super admins only). The page shows the installed version, the latest release and its class: a
+*major* release changes the first number, *minor* the second, *patch* the third. Reading the latest release is off by
+default (`UPDATE_RELEASE_SOURCE=off`): the panel contacts no outside source until a super admin sets it to `github` in
+Settings, Panel updates (the public release list of `UPDATE_RELEASE_REPO`, read-only, no sign-in, at most every 6
+hours). When a newer version appears, every super admin with an e-mail address gets one e-mail for that version
+(`panel_update_available`, English or Arabic); it installs nothing. The settings are in Settings, Maintenance, Panel
+updates. You plan an update now, in the default
+window or at a time you choose, and it then runs as the maintenance above (reminders, the request for the host's
+`sudoo-install update`). A major update never starts until a super admin confirms it on this page: planning it there
+is the confirmation, and neither the default window nor `UPDATE_AUTO_RULE` confirms it. With `UPDATE_AUTO_RULE=window`
+minor and patch updates are planned in the default window by themselves. Only super admins have the permission
+`updates.manage`.
+
 ---
 
 ## 33. Kubernetes engine (beta)
@@ -3430,3 +3630,223 @@ exchange has a total deadline and an answer-size cap; errors never repeat the ad
 
 The audit log records who asked, the project, the build, the host and the size, never the text, the answer or the key.
 A model can be wrong, and text in a log can try to mislead it: treat the answer as a hint.
+
+## 35. Products
+
+A **Product** is a building block your company defines: a set of Odoo modules from one of its repositories, with a
+name, description, logo and banner, and the Odoo versions it supports. The **Products** page (in the sidebar, for
+everyone who sees instances) shows every product of the company like an app store, with where each one is installed
+across your projects and servers; search, and filter by category, Odoo version, status, sales and project. A
+product's own page has its banner, description, screenshots, modules, versions and their checks, dependencies,
+changelog, the branches it is on, and the actions your role allows.
+
+**Who does what** (each a permission, [roles](#roles)): administrators define, change, update and archive products
+(`products.manage`) and sell them (`products.sell`); a project's leads (`projects.manage` in the project and branch)
+add products to its branches and remove them. Everything is in the audit log.
+
+### Defining a product
+
+Products are defined by hand: the panel never discovers them by itself. Two ways:
+
+- **From a repository** (recommended): enter `owner/repository`. The panel reads `sudoo-product.yaml` at the top of
+  its default branch (or the branch you name), then downloads and checks each version branch the manifest lists
+  ([Product manifest](PRODUCT_MANIFEST.md)). The product's id is the manifest's slug.
+- **By hand**: name, repository, folder, modules, versions, and optionally a logo (PNG, JPEG or WebP, 96 KB at most).
+
+Anything you change by hand on a product read from its repository stays on top of the manifest (shown as **Set by
+hand**) until you clear it. **Update from the repository** reads every version branch again, which also happens each
+time the product is added to a branch, and by itself when the repository gets new commits (a push GitHub sends, or
+the polling of `UPDATE_TRIGGERS`): the people who define products are told (the bell, the administrators' alert
+e-mails). Nothing is applied to any branch by itself: the branch's Products card shows **New version available**,
+and **Apply again** takes it.
+
+**Odoo versions and branches.** The repository has one branch per Odoo version. The panel maps a version to the
+branch of the same name (`PRODUCTS_BRANCH_PATTERN`, `{version}` by default: 19.0 → 19.0; `odoo-{major}` → odoo-19);
+the manifest or the product can name another branch for a version.
+
+**How modules reach the instances** (`PRODUCTS_MODULE_WAY`, per product unless `PRODUCTS_MODULE_WAY_LOCKED`):
+
+| Way | What the panel does |
+| :--- | :--- |
+| Linked by the panel (`linked`) | Downloads the product's branch next to the instance's code (`.sudoo-products/<id>`, ignored by git) and adds its module folders to Odoo's addons path. Nothing is committed to your repository. |
+| Git submodule (`submodule`) | Adds the product's repository to the project's repository as a submodule under `products/<id>`, on the version's branch, commits and pushes (the deploy key or GitHub App needs write access). One instance of the branch does it; the others find it there. |
+
+**Where it may be added** (scope): some stages, and branch names or patterns (`release/*`); empty means everywhere.
+
+### Checks
+
+Each version branch has a **Checked** status: Passed, Warning, Failed or Not checked. The checks (the manifest
+against its schema, images, modules present, the manifest's versions matching the branch, dependencies) are those of
+[Product manifest, The checks](PRODUCT_MANIFEST.md#the-checks); open a version on the product's page to see each one.
+With `PRODUCTS_CHECKS_BLOCK_PRODUCTION` (on by default) a version that failed, or was never checked, is not added to a
+production branch; elsewhere the panel adds it and warns. A product defined by hand has no manifest: that is only a
+warning, and the same checks run on what was entered (its modules are in the branch, its versions, its
+dependencies), so it reaches production when the rest passes.
+
+### Product statuses
+
+Two statuses, apart from each other:
+
+| Lifecycle | Meaning |
+| :--- | :--- |
+| **Draft** | Being prepared: only the people who define products see it; it cannot be added to a branch. New products start here. |
+| **Active** | Usable inside the company: it can be added to branches. |
+| **Archived** | Hidden from the catalog unless you filter for it, and never added again; branches that have it keep it and their instances keep working (it shows as archived). Archiving needs a reason. |
+
+| Sales (Partner plan, active products only) | Meaning |
+| :--- | :--- |
+| **Not for sale** | The default. |
+| **On sale** | Published to the store with its price (amount, currency, term); needs every version checked. Shows a **For sale** badge. |
+| **Sales paused** | No new sales or trials; customers keep everything and keep receiving updates per their terms. Needs a reason. |
+
+**Selling options** (the Sales card, `products.sell`): a price for each term you offer (monthly, yearly, 2 years,
+lifetime: any of them), in one currency; the update policy (customers stay on the version they bought, or follow new
+versions); and options, each priced as a percent of the term's price or a fixed amount. A product is put on sale
+only with them; when they change while it is on sale, the store is told first.
+
+Only administrators change the sales status (`products.sell`), and only with a valid link to the Sudoo.sh account
+(the hub's lease): the store is told first, and nothing changes when it cannot be reached. A product on sale is never
+archived, moved back to draft or taken off the store directly: pause its sales first; then, with
+`PRODUCTS_ARCHIVE_NEEDS_NO_SUBSCRIPTIONS` (on by default), the panel asks the store and waits until no customer
+subscription is still running. Every change keeps who, when and why in the product's history and in the audit log.
+Two administrators changing the status at the same moment get one change each, the second judged on what the first
+left.
+
+### Adding a product to a branch
+
+On a branch's **Settings** tab, the **Products** card lists the branch's products and adds or removes one. Adding or
+removing rebuilds the branch's instances (the **Apply products** job on each): a backup first, then the code, the
+modules installed (or uninstalled when removed), and a restart; a paused instance stays paused. When a step fails the
+instance is put back (from the backup when the database was touched) and the job says why; **Apply again** retries.
+New instances of the branch get its products while they are created.
+
+## 36. Starter data
+
+**Starter data** is what the database of a new instance starts with: Odoo's sample data, a language, the main
+company (name, country, currency), modules, and records you choose. Templates are made on the **Starter data** page,
+field by field (no file to edit); the built-in **Sample data** template is Odoo's own demo data. Products can offer
+templates too ([manifest](PRODUCT_MANIFEST.md)): they appear as `<product>-<template>`.
+
+A template's page has two panes: on one side what the template is and its live state (where it applies, mandatory and
+locked badges with who set them, its check with links to each problem, what it creates per model, the last change,
+and the actions); on the other side the editor, which scrolls on its own. On a phone the summary comes first and folds
+away.
+
+**Checks.** **Check** shows the problems and what loading the template does, without keeping anything. A template
+with problems is never saved, and every template is checked again when it is used. Templates never write Odoo's
+system models (`ir.*`, users, groups, settings, outgoing mail) or system fields: they fill a database with business
+data, never change who may do what. Records are created through Odoo's ORM, as the administrator; values are text,
+numbers, yes/no, empty, another record of the template (`{"ref": "<key>"}`) or a record Odoo knows (`base.sa`).
+
+**Rules per stage and branch.** On a project's **Settings** tab (each stage) and a branch's **Settings** tab (its own
+rule, which wins over its stage's):
+
+| Rule | New instances |
+| :--- | :--- |
+| People pick, or none (`ask`) | Whoever creates the instance picks an allowed template, or starts empty. |
+| People must pick one (`always`) | They pick one of the allowed templates. |
+| Always this template (`lock`) | Every new instance gets the template; nobody picks. |
+
+The project's leads (`projects.manage`) set the rules: the template offered first, which templates are allowed, and
+mandatory or locked ones (also from a template's page, **Make mandatory or lock**). Others only pick from what the rule
+allows, in the new instance dialog. A stage without a rule follows `STARTER_DATA_POLICY`. A staging instance that
+copies production's data, and an instance started from a backup, get no starter data. Every change is in the audit
+log; templates are made and changed by administrators (`starter_data.manage`).
+## 37. Selling
+
+A company that sells Odoo Solutions to its customers runs the sale in its panel: orders pass an approval chain before
+anything is installed, customers book demos with a free specialist, subscriptions end on time (after a backup), and
+the company's own people share ideas on a Suggestions board. The step-by-step guide is the
+[Selling workflow](manual/15-selling.md); the API is in [Panel API, Selling](PANEL_API.md#16-selling); the settings
+are in [Configuration, Selling](CONFIGURATION.md#selling) (Settings, **Selling**).
+
+**The hub lease.** Selling needs the panel to be linked to Sudoo.sh. Without a valid lease, orders, bookings and
+subscriptions keep working for `SALES_LEASE_GRACE_HOURS` (72), then become read-only; no reminder is sent and no
+subscription is ended until the panel hears from the hub again. Running instances keep running in every case. The
+Suggestions board does not depend on the lease.
+
+**Permissions** (roles.py): `orders.manage`, `demos.manage`, `subscriptions.manage` and `suggestions.manage` belong
+to super admins and administrators. Everyone else takes part through the company's own lists, set on the pages
+(never in `.env`): the members of each approval layer, the demo specialists, the suggestion leads. A member of a layer
+needs no permission and sees only that layer's orders, cut to its part (finance: payment and terms; technical: the
+modules and the branch, only for projects they can see). The cut is made by the server.
+
+**Orders.** Every finance layer comes before every technical layer. Each layer approves or returns with a reason; two
+answers at once decide once (the order has a version, and the second answer is refused with 409). With
+`ORDERS_SEPARATE_APPROVERS` one person approves one layer only. Nothing is installed before the last approval; then a
+job backs up the branch's instance and installs the sold modules (it holds the instance's running slot, under the
+running limits), and the customer's subscription starts.
+
+**Demo bookings.** A specialist is free for a time inside their working hours (or `DEMO_WORKING_HOURS`), in
+`TIMEZONE`, and outside their other demos; booking checks again under a lock, so two bookings at once never overlap.
+The customer's confirmation carries the company's name and logo (Orders page; the logo is served at
+`/api/v1/company/logo` without a session because mail programs fetch it) and an `.ics` file. When the request names a
+Product, booking can also prepare a **demo instance** from it (`sales/products_hook.py` asks `products/demo.py`): a
+development instance of the Product's newest version this panel runs (and whose checks did not fail), in the project of
+the Product's repository (created like the first instance of a repository creates it, so it is never an orphan), on
+that version's branch, with the Product's modules and its own starter data template (else the built-in sample data;
+the branch's starter data rule still decides when it locks the choice), deleted after `DEMO_INSTANCE_DAYS` (7; 0 keeps
+it). It counts like a development instance the panel creates by itself: a locked branch, `MAX_INSTANCES` or the
+running limits refuse it, and the booking is then kept without one.
+
+**The Demos page** (Selling, **Demos**; `demos.manage` and the specialists) is the one place for demos. When there are
+demo instances, or the panel can make them, it has two tabs: **Demo instances** (each instance made for a booking, and
+any other instance named `demo-<product>`, with its Product and project, its status, a sleeping one being paused and
+woken by the next visit, when it ends and its link) and **Booking requests** (the queue, the booked and the past
+demos, as before). Only the instances the person may see are listed.
+
+**Your demo is ready.** When the demo instance of a booked demo is ready (created, and running or asleep), the customer
+who asked gets one branded e-mail in the language of the request (the person who booked it, when the request has no
+address): the demo's address, when it ends (left out when it is kept), a note that outgoing e-mail is turned off inside
+the demo, and an **Open my demos** button to the Demos page. It goes as soon as the creation ends, and the minute timer
+catches any it missed (a restart); the request records it, so it is sent once whoever notices first. A cancelled or
+finished demo gets none. `DEMO_READY_EMAIL` (on by default) turns it off; the demos booked while it is off are told
+when it is turned on again, if they are still booked.
+
+**Orders of a Product.** An order that names a Product and no modules sells the Product's modules for the branch's
+Odoo version. Installing it adds the Product to the branch first (its code linked or as a submodule, as the Product
+says), so the branch's other instances and new ones get it too; then the modules are installed after the backup.
+
+**Subscriptions.** An end is always the last second of a day in `TIMEZONE`. Reminders (`SUBSCRIPTION_REMINDER_DAYS`,
+then daily) and the end run in the panel's timer (`SUBSCRIPTION_CHECK_MINUTES`). Both are claimed in the storage
+before anything is sent or started, so a timer that fires twice sends once and ends once. The end backs up first, then
+uninstalls the sold modules and/or pauses the instance (`SUBSCRIPTION_END_ACTION`); each finished step is recorded,
+so a retry never backs up or uninstalls twice, and three failed attempts leave it for an administrator. The head of
+the customer company (the order's client account) sees a "subscription ended" page in the client portal; the other
+client accounts of the project see a short notice.
+
+**Company heads.** Each project's client accounts that lead the customer company are flagged on the Subscriptions page
+(at most `SALES_COMPANY_HEADS_MAX`, 2). They get the subscription e-mails and the "subscription ended" page; the other
+client accounts see a short notice. Without a flagged head, the client account on the order leads.
+
+**Renewing and reactivating.** A renewal before the end adds a term from the old end, with no gap. After the end, a
+subscription can be reactivated for `SUBSCRIPTION_RETENTION_DAYS` (30): a backup first, then the sold modules are
+installed again (when the end uninstalled them) and the instance started; after the window it is refused with the
+date it closed, and nothing new is deleted automatically (data follows the existing deletion rules). A paid renewal
+or reactivation is an order (`kind` `renew` or `reactivate`) and goes through the approval layers; staff with
+`subscriptions.manage` can also do either directly, with a reason. Everything is in the subscription's history and
+the audit log.
+
+**The store's orders.** The hub pushes paid store orders with an API token of the `orders.write` scope (it only
+enters orders) and an `Idempotency-Key` equal to the store's order id, so a retried push never makes two orders. The
+store sends the Product (the panel takes its modules), the priced options chosen (`finance.options`, kept with the
+order and its subscription), and:
+
+- **free trials** (`finance.payment: "trial"`): nothing to pay, so a trial skips the finance layers and waits for the
+  first technical one; it ends at the end of its last day (`finance.trial_days`, else `SALES_TRIAL_DAYS`, 14), and so
+  does its subscription;
+- **paid updates** (`kind: "update"`, a newer `version` of the subscription's Product): finance, then technical, then
+  a backup, the newer version's code and the modules updated; the instance must run that Odoo version already (a
+  database upgrade comes first, [section 25](#25-database-upgrades)).
+
+Every answer to a push, and every progress report the panel sends back to the hub
+(`/api/v1/store/panel/orders/<id>/progress`: approved, installing, ready, cancelled), names the panel's subscription
+(`panel_subscription`, `null` until there is one), so the store can push renewals and updates against it. A report the
+hub could not take is sent again by the selling timer.
+
+**Dates in Arabic e-mails** use Arabic day and month names; `MAIL_ARABIC_DIGITS` switches their digits to
+Arabic-Indic (default: Western digits). This applies to the selling and the maintenance e-mails.
+
+**E-mails** (E-mail templates page): `order_waiting`, `order_returned`, `demo_requested`, `demo_booked`,
+`demo_assigned`, `demo_reminder`, `demo_cancelled`, `demo_ready`, `subscription_ending`, `subscription_ended`, each
+with an Arabic twin. Those to customers carry the company's name and logo.

@@ -155,16 +155,28 @@ class DomainRoutes:
     """EXPOSURE=direct: the web service's port; the panel's name and the server's own addresses are forwarded there."""
     server_names: frozenset[str] = frozenset()
     """EXPOSURE=direct: the server's own addresses (and PUBLIC_HOST), answered with the panel's own certificate."""
+    tunnel_port: int | None = None
+    """EXPOSURE=cloudflare-tunnel: the local port (127.0.0.1) of the listener the one connector sends the instances'
+    names to."""
+    tunnel_hosts: Mapping[str, str] = field(default_factory=dict)
+    """EXPOSURE=cloudflare-tunnel: {hostname: instance}."""
 
     def wanted(self) -> dict[str, tuple[str, int]]:
         """The two listeners, when there is any domain or the panel is answered here ("" listens on every address,
         IPv4 and IPv6)."""
+        wanted: dict[str, tuple[str, int]] = {}
+        if self.tunnel_port is not None:  # loopback only: nothing but the connector on this server reaches it
+            wanted[TUNNEL_LISTENER] = ("127.0.0.1", self.tunnel_port)
         if not self.hosts and self.panel_port is None:
-            return {}
-        return {HTTP_LISTENER: ("", self.http_port), HTTPS_LISTENER: ("", self.https_port)}
+            return wanted
+        return {**wanted, HTTP_LISTENER: ("", self.http_port), HTTPS_LISTENER: ("", self.https_port)}
 
 
-HTTP_LISTENER, HTTPS_LISTENER = "*http", "*https"  # listener names next to the instances' (never an instance name)
+HTTP_LISTENER, HTTPS_LISTENER, TUNNEL_LISTENER = (
+    "*http",
+    "*https",
+    "*tunnel",
+)  # listener names next to the instances' (never an instance name)
 SERVER_CERTIFICATE = "*server"  # the panel's own certificate, in _CONTEXT_DOMAIN (never a domain)
 PANEL_CLIENT_IP_HEADER = "X-Sudoo-Client-IP"  # the visitor's address, for the panel (exposure/direct.py)
 CHALLENGE_PATH = "/.well-known/acme-challenge/"
@@ -411,7 +423,11 @@ async def _serve(name: str, host: str, port: int, tls: bool = False) -> tuple[we
     hands it over to the other, so visitors are not turned away in between."""
     app = web.Application()  # bodies are never read whole: they are passed on as they arrive (_body)
     app[INSTANCE] = name
-    handler = {HTTP_LISTENER: _handle_domain_http, HTTPS_LISTENER: _handle_domain_https}.get(name, _handle)
+    handler = {
+        HTTP_LISTENER: _handle_domain_http,
+        HTTPS_LISTENER: _handle_domain_https,
+        TUNNEL_LISTENER: _handle_tunnel,
+    }.get(name, _handle)
     app.router.add_route("*", "/{tail:.*}", handler)
     runner = web.AppRunner(
         app,
@@ -668,6 +684,23 @@ async def _handle_domain_https(request: web.Request) -> web.StreamResponse:
     if asked == SERVER_CERTIFICATE and (_server_name(domain) or (entry is not None and entry.panel)):
         return await _to_panel(request)
     return web.Response(status=421, text="This domain is not served on this connection.")
+
+
+@dataclass(frozen=True, slots=True)
+class TunnelEdge:
+    """EXPOSURE=cloudflare-tunnel: visits come through the connector on this server; Cloudflare sends the visitor's
+    address in CF-Connecting-IP (the listener is on 127.0.0.1, so only the connector can send it)."""
+
+    https: bool = True
+    client_ip_header: str | None = "CF-Connecting-IP"
+
+
+async def _handle_tunnel(request: web.Request) -> web.StreamResponse:
+    """The tunnel listener: the instance whose name is in Host (the name must be one the panel gave)."""
+    instance = DOMAINS.tunnel_hosts.get(_domain_of(request))
+    if instance is None:
+        return web.Response(status=404, text="This address is not served here.")
+    return await _to_instance(request, instance, TunnelEdge())
 
 
 async def _to_panel(request: web.Request) -> web.StreamResponse:

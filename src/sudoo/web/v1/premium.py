@@ -87,6 +87,27 @@ def _stub(package_id: str) -> Any:
     return answer
 
 
+def _refuse_server_join_over_the_limit() -> None:
+    """POST /api/v1/servers (a server joining this panel) is refused with 402 and the add-on or upgrade offer when the
+    plan's additional servers are all joined. Only that call: servers already joined keep working."""
+    from flask import request
+
+    from sudoo import entitlements
+
+    if request.method == "POST" and request.path.rstrip("/") == f"{PREFIX}/servers":
+        refused = entitlements.server_join_refusal()
+        if refused:
+            log("refused: a server joining over the plan's limit", ok=False, detail=refused[:300])
+            raise PremiumRequired(refused)
+
+
+def limits() -> Blueprint:
+    """The plan's additional-server limit, checked before the request reaches the servers package."""
+    found = Blueprint("premium_limits", __name__)
+    found.before_app_request(_refuse_server_join_over_the_limit)
+    return found
+
+
 def stubs() -> Blueprint:
     """402 answers for the API paths of the premium packages not loaded in this process."""
     found = Blueprint("premium_stubs", __name__)
@@ -110,5 +131,6 @@ def register_packages(api: Blueprint, app: Flask) -> list[str]:
         if isinstance(extra, Blueprint):
             api.register_blueprint(extra)
             added.append(name)
+    api.register_blueprint(limits())
     api.register_blueprint(stubs())
     return added

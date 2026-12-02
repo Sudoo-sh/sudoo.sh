@@ -10,7 +10,7 @@ import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/instance";
-import { bytes, number, percent } from "@/lib/format";
+import { bytes, duration, number, percent } from "@/lib/format";
 import { StorageBar } from "@/components/ProjectResources";
 
 const GROUPS: { id: "odoo" | "containers"; knobs: ResourceKnob[] }[] = [
@@ -124,6 +124,15 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
         return w.text;
     }
   };
+  const suggestion = data.suggestion;
+  // the values are shown only when applying them would warn about nothing
+  const suggested = suggestion?.suggestion && !suggestion.warnings?.length ? suggestion.suggestion : null;
+  const copy = () => {
+    if (!suggested) return;
+    // only the form's draft changes: nothing is sent, applied or restarted until the admin applies it
+    setDraft((d) => ({ ...d, ...Object.fromEntries(Object.entries(suggested).map(([k, v]) => [k, String(v)])) }));
+    toast("success", t.suggestion.copied, t.suggestion.copiedText);
+  };
   const reservation = (value: string) => (memoryBytes(value) ? bytes(memoryBytes(value)) : t.none);
 
   return (
@@ -160,22 +169,24 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
             </dd>
           </dl>
         </div>
-        <div className="resources-usage">
-          <div>
-            <div className="small muted">
-              {t.usage}: {t.processor}
+        {instance.usage && (
+          <div className="resources-usage">
+            <div>
+              <div className="small muted">
+                {t.usage}: {t.processor}
+              </div>
+              <div className="tabular">{t.ofServer(percent(instance.usage?.cpu_percent, 1))}</div>
             </div>
-            <div className="tabular">{t.ofServer(percent(instance.usage.cpu_percent, 1))}</div>
+            <div>
+              <div className="small muted">
+                {t.usage}: {t.memory}
+              </div>
+              <div className="tabular">
+                {t.used(bytes(instance.usage?.memory_bytes), memoryLimit ? bytes(memoryLimit) : t.noLimit)}
+              </div>
+            </div>
           </div>
-          <div>
-            <div className="small muted">
-              {t.usage}: {t.memory}
-            </div>
-            <div className="tabular">
-              {t.used(bytes(instance.usage.memory_bytes), memoryLimit ? bytes(memoryLimit) : t.noLimit)}
-            </div>
-          </div>
-        </div>
+        )}
         {data.storage && <StorageBar use={data.storage} label={t.storage} />}
         {data.unlimited && <p className="small muted">{t.unlimited}</p>}
         {data.pending && <Callout tone="info">{t.pending}</Callout>}
@@ -189,6 +200,64 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
           </Callout>
         )}
       </div>
+      {suggestion && (
+        <div role="group" aria-label={t.suggestion.title} className="resources-suggestion">
+          <div className="card-head resources-limits-head">
+            <div className="spacer">
+              <h2>{t.suggestion.title}</h2>
+              <div className="sub">{t.suggestion.text}</div>
+            </div>
+          </div>
+          <div className="card-body stack">
+            {suggested ? (
+              <>
+                <table className="table small">
+                  <thead>
+                    <tr>
+                      <th />
+                      <th>{t.suggestion.now}</th>
+                      <th>{t.suggestion.suggested}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(Object.keys(suggested) as ResourceKnob[]).map((knob) => (
+                      <tr key={knob}>
+                        <td>{t.knobs[knob].label}</td>
+                        <td className="tabular" dir="ltr">
+                          {shown(knob, data.limits[knob])}
+                        </td>
+                        <td className="tabular" dir="ltr">
+                          <b>{shown(knob, suggested[knob] ?? 0)}</b>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="small muted">
+                  {t.suggestion.inputs(
+                    number(suggestion.inputs.cores),
+                    bytes(suggestion.inputs.total_bytes),
+                    bytes(suggestion.inputs.reserve_bytes + suggestion.inputs.panel_bytes),
+                    bytes(suggestion.inputs.others_reserved_bytes + suggestion.inputs.fixed_bytes),
+                    bytes(suggestion.inputs.room_bytes),
+                    duration(suggestion.inputs.measurement_age_seconds),
+                  )}
+                </p>
+              </>
+            ) : (
+              <p className="small muted">{t.suggestion.reasons[suggestion.reason ?? "no_measurement"]}</p>
+            )}
+          </div>
+          {editable && suggested && (
+            <div className="card-foot row-wrap">
+              <span className="spacer" />
+              <Button disabled={apply.isPending} onClick={copy}>
+                {t.suggestion.copy}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
       <div className="card-head resources-limits-head">
         <div className="spacer">
           <h2>{t.limits}</h2>

@@ -11,7 +11,8 @@
     GET    /api/v1/contact                         who to contact and the server's default language (public: shown
                                                    on the sign-in page)
     GET    /api/v1/portal                          whether this address is the client portal's, and its company name
-                                                   and colour (public: the sign-in page's look)
+                                                   and colour, and the company's own name and logo address from the
+                                                   Selling settings (public: the sign-in page's look)
     POST   /api/v1/session                         sign in: {"username", "password"}, where "username" may be the
                                                    e-mail address -> 201 signed in, or 200
                                                    with "second_factor" when a code is needed, or 200 with
@@ -73,7 +74,18 @@ def me() -> dict[str, Any]:
         "must_set_up_second_factor": session.get("restricted") == "second_factor",
         "recovery_codes_needed": recovery.needed(account),
         "brand_color": settings.brand_color,
+        "text_selection": settings.panel_text_selection,  # PANEL_TEXT_SELECTION: the web app marks its page text
         "language": accounts.language(account),
+        # what the project lists show (PROJECT_PINS, PROJECT_TAGS_MAX, PROJECT_CARD_PEOPLE, PROJECT_HEALTH_DOT,
+        # PROJECT_QUICK_ACTIONS); the API leaves out what is off, this tells the web app not to draw its place
+        "project_list": {
+            "pins": settings.project_pins,
+            "tags": settings.project_tags_max > 0,
+            "tags_max": settings.project_tags_max,
+            "people": settings.project_card_people,
+            "health": settings.project_health_dot,
+            "quick_actions": settings.project_quick_actions,
+        },
         # the guided tours: the ones this person has seen, their tips choice, and the panel's switch (TOURS_ENABLED)
         "tours": {**accounts.tours(account), "enabled": settings.tours_enabled},
         # a super admin must accept the licence agreement before anything else (security.py)
@@ -190,10 +202,18 @@ def contact() -> Response:
 
 @blueprint.get("/portal")
 def portal() -> Response:
-    """What the sign-in page needs to look like the client portal; never who the clients are."""
+    """What the sign-in page needs to look like the client portal (and the company's own name and logo, the ones its
+    customers see on their e-mails, sales/brand.py); never who the clients are."""
+    from sudoo.sales import brand
+
     here = audience(request.host)
+    company = brand.get()
     return ok(
         {
+            "company": {
+                "name": str(company.get("name") or "") or None,
+                "logo_url": f"{brand.LOGO_PATH}?v={company.get('digest', '')}" if company.get("logo") else None,
+            },
             "address": here,
             "portal": here == PORTAL,
             "portal_configured": bool(settings.portal_domain),

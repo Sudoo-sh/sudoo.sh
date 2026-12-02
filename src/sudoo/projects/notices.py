@@ -81,8 +81,7 @@ def _rights_block(project: Mapping[str, Any], level: str) -> Any:
 
     rows = []
     for stage in project_roles.STAGES:
-        granted = project_roles.rights(project, level, stage) - {"projects.manage", "projects.access",
-                                                                  "projects.resources"}  # fmt: skip
+        granted = project_roles.rights(project, level, stage) - frozenset(project_roles.PROJECT_RIGHTS)
         words = [project_roles.RIGHT_LABELS[r] for r in project_roles.stage_list(granted, stage)]
         rows.append((stage.capitalize(), "; ".join(words) if words else "nothing"))
     return details_block(rows, "What you can do")

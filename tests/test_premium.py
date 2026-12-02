@@ -16,6 +16,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import ADMIN_PASSWORD, authorized
 
 from fake_hub import FakeHub, HubKey, PremiumBuild, make_package, make_premium_package
 from sudoo import entitlements, plugin_manager, premium
@@ -318,7 +319,8 @@ def test_absent_packages_answer_402_with_the_plans(admin: Client) -> None:
     web, headers = admin
     for method, path in (("get", "/api/v1/offsite"), ("post", "/api/v1/support-access"), ("get", "/api/v1/servers"),
                          ("post", "/api/v1/teams")):  # fmt: skip
-        answer = getattr(web, method)(path, json={}, headers=headers)
+        body = authorized(web, "admin1", ADMIN_PASSWORD) if path == "/api/v1/teams" else {}  # a team is a gated change
+        answer = getattr(web, method)(path, json=body, headers=headers)
         assert answer.status_code == 402, path
         assert "installs automatically" in answer.get_json()["detail"]
     assert entitlements.current().plan == "free"

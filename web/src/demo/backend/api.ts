@@ -20,12 +20,13 @@ import type {
   UpgradeReport,
   User,
 } from "@/api/types";
-import { browserLocale, isLocale, storedLocale, type Locale } from "@/i18n";
+import { browserLocale, getLocale, isLocale, storedLocale, type Locale } from "@/i18n";
+import { cleanName, friendlyName, normalName } from "@/lib/naming";
 import { publish } from "./bus";
 import { docPage, DOCS } from "./docs";
 import { addDomain, checkName, checkNow, domainsOf, findDomain, makePrimary, removeDomain } from "./domains";
 import { announce, full, reference, startJob } from "./jobs";
-import { capacity, currentMetrics, history, listed, newProfile } from "./metrics";
+import { capacity, currentMetrics, history, listed, mayShowFigures, newProfile, setFiguresRule } from "./metrics";
 import { applied, cleanLimits, markPending, resourcesOf, setOwn } from "./resources";
 import * as sizing from "./project-resources";
 import * as promotion from "./promotion";
@@ -47,6 +48,7 @@ import {
   branchList,
   membersOf,
   productionInstance,
+  pins,
   projectResource,
   projects,
   stageOf,
@@ -68,6 +70,7 @@ import {
   ROLE_DEFAULTS,
   seesProject,
   setLocks,
+  seededAccess,
   STAGE_RIGHTS,
   STAGES,
   teamResource,
@@ -79,9 +82,11 @@ import { acceptLicence, LICENCE, licencePending, licenceStatus } from "./licence
 import { catalog, categories, marketplace, recommendations } from "./marketplace";
 import { currentPlan, ENTITLEMENTS, gatedBy, needPremium, premiumOverview } from "./premium";
 import * as fleet from "./servers";
+import * as projectMove from "./projectMove";
 import { checkModules, maxModules, odooApps, repositoryModules } from "./modules";
 import { odooLogText, page as logPage } from "./odoo-log";
 import * as support from "./support";
+import { installCatalog } from "./catalog";
 import { endShell, issueTicket, recordingOf, shellOptions, shellSessions } from "./shell";
 import { deleteProfile, profileOf, profilerState, startProfiler, stopProfiler } from "./profiler";
 import {
@@ -240,6 +245,15 @@ export function me(): Session {
     must_set_up_second_factor: false,
     recovery_codes_needed: users.find((u) => u.name === ME)!.second_factors.includes("totp") && recovery.left === 0,
     brand_color: String(setting("brand_color") ?? "#714B67"),
+    text_selection: setting("panel_text_selection") === true,
+    project_list: {
+      pins: setting("project_pins") !== false,
+      tags: Number(setting("project_tags_max") ?? 8) > 0,
+      tags_max: Number(setting("project_tags_max") ?? 8),
+      people: Number(setting("project_card_people") ?? 4),
+      health: setting("project_health_dot") !== false,
+      quick_actions: setting("project_quick_actions") !== false,
+    },
     language: language(),
     tours: toursState(),
     licence_required: role.name === "super_admin" && licencePending(),
@@ -318,6 +332,7 @@ function account(): Account {
     role_label: user.role_label,
     password_managed_here: true,
     second_factors: factors(),
+    has_password: user.has_password,
     second_factor_required: ["super_admin", "admin"].includes(user.role),
     require_second_factor: "admins",
     recovery_codes: user.second_factors.includes("totp") ? { ...recovery } : null,
@@ -756,10 +771,27 @@ route("GET", "/instances/:name/credentials", ({ params }) => {
   const n = hash(instance.name);
   return ok({
     login: "admin",
-    admin_password: `demo-${n.toString(36)}-not-real`,
-    master_password: `demo-master-${(n >>> 7).toString(36)}`,
+    admin_password_state: "own",
+    secrets_read_by: "post",
     ports: { gateway: 8069 + (n % 40), odoo: 28069 + (n % 40) },
   });
+});
+route("POST", "/credential-step-up", ({ body }) => {
+  const given = body as { password?: string; code?: string };
+  if (!given.password || given.code !== "123456") throw new Problem(400, "The code is not correct, or it has expired.");
+  return ok({ fresh_for_seconds: 300, expires_at: Math.floor(Date.now() / 1000) + 300 });
+});
+route("POST", "/instances/:name/admin-password/reveal", ({ params }) => {
+  needOn(params.name!, "instances.credentials", `/api/v1/instances/${params.name}/admin-password/reveal`);
+  const instance = instanceOf(params.name!);
+  record(ME, "admin password revealed", { instance: instance.name });
+  return ok({ login: "admin", admin_password: `demo-${hash(instance.name).toString(36)}-not-real` });
+});
+route("POST", "/instances/:name/master-password/reveal", ({ params }) => {
+  needOn(params.name!, "instances.credentials", `/api/v1/instances/${params.name}/master-password/reveal`);
+  const instance = instanceOf(params.name!);
+  record(ME, "master password revealed", { instance: instance.name });
+  return ok({ master_password: `demo-master-${(hash(instance.name) >>> 7).toString(36)}` });
 });
 route("GET", "/instances/:name/resources", ({ params }) => {
   need("instances.view");
@@ -1003,6 +1035,7 @@ route("POST", "/instances/:name/imports/:id/restore", ({ params, body }) => {
 
 route("GET", "/instances/:name/metrics", ({ params }) => {
   need("instances.view");
+  needFigures();
   instanceOf(params.name!);
   return ok({ latest: currentMetrics().instances[params.name!], history: history().instances[params.name!] });
 });
@@ -1171,7 +1204,38 @@ function createInstance(
   const defaults = DEFAULTS(stage);
   const now = Date.now();
   const deleteAfter = stage === "production" ? 0 : Number(body.delete_after_days ?? defaults.delete_after_days);
-  const projectId = extra.project ?? (known && PROJECT_NAMES[known.name] ? known.name : null);
+  let projectId = extra.project ?? (known && PROJECT_NAMES[known.name] ? known.name : null);
+  if (!repo && !projectId) {
+    // plain Odoo lives in a plain project: one that exists, or a new one made with the instance
+    const chosen = String(body.project ?? "");
+    if (chosen) {
+      if (!projects.get(chosen)?.plain)
+        throw new Problem(404, "Choose one of your projects without a repository, or give a name to make a new one.");
+      projectId = chosen;
+    } else {
+      const wanted = String(body.new_project ?? "").trim() || custom || "New project";
+      if ([...projects.values()].some((p) => p.name.toLowerCase() === wanted.toLowerCase()))
+        throw new Problem(409, `Another project is already called \u201c${wanted}\u201d. Choose another name.`);
+      projectId = slug(wanted) || "project";
+      PROJECT_NAMES[projectId] = wanted;
+      projects.set(projectId, {
+        id: projectId,
+        name: wanted,
+        repository: "",
+        plain: true,
+        repo: null,
+        version,
+        edition,
+        origin: "created",
+        created_at: Math.round(Date.now() / 1000),
+        created_by: ME,
+        own: {},
+        stages: {},
+        autoCreated: {},
+        access: seededAccess(projectId),
+      });
+    }
+  }
   if (stage === "production" && projectId) {
     const found = projects.get(projectId);
     const limit = Number(setting("project_production_branches") ?? 1);
@@ -2142,7 +2206,8 @@ route("GET", "/server", () => {
     version: "1.0.0",
     panel_url: "https://panel.demo.sudoo.sh",
     plugins: { exposure: "cloudflare-quick", enterprise_source: "folder", update_triggers: ["polling", "github-app"] },
-    metrics: currentMetrics().server,
+    metrics: mayShowFigures() ? currentMetrics().server : null,
+    figures: mayShowFigures(),
     live_clients: 1,
   });
 });
@@ -2168,6 +2233,49 @@ function managedSubdomains() {
   };
 }
 route("GET", "/server/managed-subdomains", () => ok(managedSubdomains()));
+
+// the guided switch from the quick tunnel to the owner's own domain (src/sudoo/web/v1/settings.py)
+let tunnelStep: "idle" | "started" | "confirmed" = "idle";
+function tunnelSwitch() {
+  const names = ["northwind-main", "northwind-staging", "demo-sales"];
+  const label = (n: string) => n.replace(/-main$/, "");
+  return {
+    step: tunnelStep,
+    exposure: tunnelStep === "confirmed" ? "cloudflare-tunnel" : "tunnel",
+    token_set: true,
+    token_problem: null,
+    domain: "sudoo.cloud",
+    domain_ok: true,
+    panel: { current_address: "https://rapid-lotus-demo.trycloudflare.com", new_address: "https://panel.sudoo.cloud" },
+    instances: names.map((n, i) => ({
+      name: n,
+      current_address: `https://quiet-river-${i + 1}.trycloudflare.com`,
+      new_address: `https://${label(n)}.sudoo.cloud`,
+    })),
+    old_connectors:
+      tunnelStep === "confirmed" ? [] : ["sudoo-connector-panel", ...names.map((n) => `sudoo-connector-${n}`)],
+    connector_running: tunnelStep === "started",
+    can_start: tunnelStep === "idle",
+    can_confirm: tunnelStep === "started",
+    can_cancel: tunnelStep === "started",
+  };
+}
+route("GET", "/settings/tunnel-switch", () => ok(tunnelSwitch()));
+route("POST", "/settings/tunnel-switch/start", () => {
+  need("settings.manage");
+  tunnelStep = "started";
+  return ok(tunnelSwitch());
+});
+route("POST", "/settings/tunnel-switch/confirm", () => {
+  need("settings.manage");
+  tunnelStep = "confirmed";
+  return ok(tunnelSwitch());
+});
+route("POST", "/settings/tunnel-switch/cancel", () => {
+  need("settings.manage");
+  tunnelStep = "idle";
+  return ok(tunnelSwitch());
+});
 
 // the Kubernetes engine (beta): a small k3s cluster of two nodes (src/sudoo/web/v1/kubernetes.py)
 const GIB = 1024 ** 3;
@@ -2223,12 +2331,24 @@ route("POST", "/server/restart", () => {
   record(ME, "panel restarted");
   return { status: 202, body: { data: { restarting: true } } };
 });
+// resource figures: administrators only, and only while SHOW_RESOURCE_FIGURES is on (as the real API)
+setFiguresRule(
+  () => (session.role === "super_admin" || session.role === "admin") && setting("show_resource_figures") !== false,
+);
+const needFigures = () => {
+  if (!mayShowFigures())
+    throw new Problem(
+      403,
+      "Resource figures are shown to administrators only, and only while the panel setting allows it.",
+    );
+};
 route("GET", "/metrics", () => {
   need("instances.view");
   return ok(currentMetrics());
 });
 route("GET", "/metrics/history", ({ query }) => {
   need("instances.view");
+  needFigures();
   return ok(history(Number(query.get("minutes") ?? 60)), { minutes: 60, interval_seconds: 3 });
 });
 route("GET", "/settings", () => {
@@ -2791,6 +2911,11 @@ route("GET", "/audit", ({ query }) => {
   found.sort((a, b) => (value(a) < value(b) ? -1 : value(a) > value(b) ? 1 : 0) * (sort.startsWith("-") ? -1 : 1));
   return ok(found.slice(offset, offset + limit), { total: found.length, limit, offset });
 });
+route("GET", "/overview/activity", () => {
+  need("audit.view", "/api/v1/overview/activity");
+  if (setting("overview_recent_activity") !== true) return ok({ enabled: false, entries: [] });
+  return ok({ enabled: true, entries: [...audit].sort((a, b) => b.ts - a.ts).slice(0, 10) });
+});
 route("GET", "/audit/facets", () => {
   need("audit.view", "/api/v1/audit/facets");
   return ok({
@@ -2881,12 +3006,10 @@ route("POST", "/offsite/test", () => {
   need("offsite.configure");
   const state = offsite.state();
   if (!state.configured)
-    throw new Problem(
-      409,
-      "Off-site storage is not set up yet: fill in its address, bucket and access key in Settings, Backups.",
-    );
-  record(ME, "off-site storage tested", { detail: state.location ?? "" });
+    throw new Problem(409, "Off-site storage is not set up yet: fill in its settings in Settings, Backups.");
+  record(ME, "off-site storage tested", { detail: `${state.provider}: ${state.location ?? ""}` });
   return ok({
+    provider: state.provider,
     location: state.location,
     steps: ["wrote a test file", "read it back", "listed the folder", "deleted it"],
   });
@@ -2898,6 +3021,29 @@ route("POST", "/offsite/scan", () => {
 route("GET", "/offsite/copies", () => {
   need("backups.manage", "/api/v1/offsite/copies");
   return ok(offsite.all());
+});
+route("POST", "/offsite/copies", ({ body }) => {
+  need("backups.manage");
+  const state = offsite.state();
+  if (!state.configured)
+    throw new Problem(409, "Off-site storage is not set up yet: fill in its settings in Settings, Backups.");
+  const file = String(body.backup ?? "");
+  const backup = backups.find((b: Backup) => b.file === file);
+  if (!backup) throw new Problem(404, "This backup does not exist.");
+  const id = `${backup.instance}__${backup.stamp}__${backup.kind}`;
+  const earlier = offsite.find(id);
+  if (earlier) {
+    busyCopy(earlier);
+    if (earlier.status !== "failed")
+      throw new Problem(
+        409,
+        `This backup is copied off-site already (${earlier.location}). Delete that copy first to copy it again.`,
+      );
+  }
+  return accepted(offsite.copyNow(backup));
+});
+route("GET", "/offsite/copies/:id/files/:name", () => {
+  throw offline("Downloading an off-site copy");
 });
 route("POST", "/offsite/copies/:id/verify", ({ params, body }) => {
   need("backups.manage");
@@ -3344,11 +3490,45 @@ route("GET", "/projects", () => {
     .filter((p) => seesProject(p.access))
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(projectResource);
-  const standalone = [...instances.values()]
-    .filter((i) => !i.project)
-    .map((i) => i.name)
+  const loose = can("projects.manage") && !sandboxChosen ? plainOffer() : [];
+  return ok(list, { standalone: [], total: list.length, sandbox_offer: loose });
+});
+
+let sandboxChosen = false;
+const loneProjects = () =>
+  [...projects.values()].filter((p) => p.plain && p.created_by === "system" && membersOf(p.id).length === 1);
+const plainOffer = () =>
+  loneProjects()
+    .flatMap((p) => membersOf(p.id).map((i) => i.name))
     .sort();
-  return ok(list, { standalone, total: list.length });
+
+route("POST", "/projects/sandbox", ({ body }) => {
+  need("projects.manage", "/api/v1/projects/sandbox");
+  const moved: string[] = [];
+  const removed: string[] = [];
+  if (body.keep !== true && !sandboxChosen) {
+    const lone = loneProjects();
+    if (lone.length) {
+      PROJECT_NAMES.sandbox = "Sandbox";
+      projects.set("sandbox", {
+        ...lone[0]!,
+        id: "sandbox",
+        name: "Sandbox",
+        created_by: "omar",
+        created_at: Math.round(Date.now() / 1000),
+      });
+      for (const p of lone) {
+        for (const instance of membersOf(p.id)) {
+          instance.project = projectReference("sandbox");
+          moved.push(instance.name);
+        }
+        projects.delete(p.id);
+        removed.push(p.id);
+      }
+    }
+  }
+  sandboxChosen = true;
+  return ok({ project: moved.length ? "sandbox" : null, moved: moved.sort(), removed });
 });
 
 route("GET", "/projects/repository-owners", () => {
@@ -3410,6 +3590,24 @@ route("POST", "/projects/:id/github/check", ({ params }) => {
   });
 });
 
+// project names are unique in the panel, compared as normalName compares them (projects.claim_name)
+const nameOwner = (name: string, except?: string) =>
+  [...projects.values()].find((p) => p.id !== except && normalName(p.name) === normalName(name))?.id ?? null;
+const nameTaken = (name: string) =>
+  getLocale() === "ar"
+    ? `يوجد مشروع آخر باسم «${name}». اختر اسمًا آخر.`
+    : `Another project is already called “${name}”. Choose another name.`;
+
+route("GET", "/projects/name-check", ({ query }) => {
+  need("projects.manage", "/api/v1/projects/name-check");
+  const name = cleanName(String(query.get("name") ?? "").slice(0, 60));
+  if (!name) throw new Problem(400, "Give the name to check.");
+  const except = query.get("project") ?? undefined;
+  const current = except ? projects.get(except) : undefined;
+  const available = (!!current && normalName(current.name) === normalName(name)) || !nameOwner(name, except);
+  return ok({ name, available, message: available ? null : nameTaken(name) });
+});
+
 route("GET", "/projects/:id", ({ params }) => {
   need("instances.view");
   const project = projectOf(params.id!);
@@ -3448,7 +3646,16 @@ route("POST", "/projects", ({ body }) => {
   }
   if ([...projects.values()].some((p) => p.repository.toLowerCase() === repository.toLowerCase()))
     throw new Problem(409, `${repository} has a project already.`);
-  const shown = String(body.name ?? "").trim() || repository.split("/")[1]!;
+  let shown = cleanName(String(body.name ?? "").slice(0, 60));
+  if (shown && nameOwner(shown)) throw new Problem(409, nameTaken(shown));
+  if (!shown) {
+    const base = friendlyName(repository);
+    shown = [
+      base,
+      `${base} (${repository.split("/")[0]})`,
+      ...Array.from({ length: 98 }, (_, n) => `${base} ${n + 2}`),
+    ].find((n) => !nameOwner(n))!;
+  }
   let id = slug(shown).slice(0, 36) || "project";
   for (let n = 2; projects.has(id); n++) id = `${slug(shown).slice(0, 33)}-${n}`;
   const project: DemoProject = {
@@ -3839,13 +4046,55 @@ const BUILD_OPTIONS = [
   "commit_statuses",
 ];
 
+// each person's own star, and the tags administrators give (src/sudoo/projects/listing.py)
+route("PUT", "/projects/:id/pin", ({ params }) => {
+  const project = projectOf(params.id!);
+  if (setting("project_pins") === false) throw new Problem(403, "Pinning projects is turned off on this panel.");
+  const limit = Number(setting("project_pins_max") ?? 50);
+  if (!pins.has(project.id) && pins.size >= limit)
+    throw new Problem(409, `You can pin at most ${limit} projects. Unpin one first.`);
+  pins.add(project.id);
+  return ok({ pinned: [...pins] });
+});
+
+route("DELETE", "/projects/:id/pin", ({ params }) => {
+  const project = projectOf(params.id!);
+  if (setting("project_pins") === false) throw new Problem(403, "Pinning projects is turned off on this panel.");
+  pins.delete(project.id);
+  return none();
+});
+
+const TAG = /^[\p{L}\p{N}_][\p{L}\p{N}_ -]{0,23}$/u;
+route("PUT", "/projects/:id/tags", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const max = Number(setting("project_tags_max") ?? 8);
+  if (max <= 0) throw new Problem(403, "Project tags are turned off on this panel.");
+  if (!["super_admin", "admin"].includes(session.role)) throw new Problem(403, "Only administrators tag projects.");
+  if (!Array.isArray(body.tags) || !body.tags.every((t: unknown) => typeof t === "string"))
+    throw new Problem(400, "Send the tags as a list of names.");
+  const tags: string[] = [];
+  for (const raw of body.tags as string[]) {
+    const tag = raw.normalize("NFKC").split(/\s+/).filter(Boolean).join(" ");
+    if (!tag) continue;
+    if (!TAG.test(tag))
+      throw new Problem(400, `A tag is 1 to 24 letters, digits, spaces, - or _; "${tag}" is not one.`);
+    if (!tags.some((t) => t.toLocaleLowerCase() === tag.toLocaleLowerCase())) tags.push(tag);
+  }
+  if (tags.length > max) throw new Problem(400, `A project can have at most ${max} tags.`);
+  project.tags = tags;
+  publishProject(project);
+  return ok(projectResource(project));
+});
+
 route("PATCH", "/projects/:id", ({ params, body }) => {
   const project = projectOf(params.id!);
   needInProject(project, "projects.manage");
   if ("name" in body) {
-    const name = String(body.name ?? "").trim();
+    const name = cleanName(String(body.name ?? "").slice(0, 60));
     if (!name) throw new Problem(400, "Give the project a name.");
-    project.name = name.slice(0, 60);
+    if (normalName(name) !== normalName(project.name) && nameOwner(name, project.id))
+      throw new Problem(409, nameTaken(name));
+    project.name = name;
     PROJECT_NAMES[project.id] = project.name;
     for (const instance of membersOf(project.id)) instance.project = projectReference(project.id);
   }
@@ -4253,6 +4502,27 @@ route("POST", "/projects/:id/staging-refresh/run", ({ params }) => {
     }
   record(ME, "staging refreshed from production", { detail: `${project.id}: started ${started.join(", ") || "none"}` });
   return ok({ started, skipped }, undefined, started.length ? 202 : 200);
+});
+route("GET", "/projects/:id/move", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.move");
+  const { data, meta } = projectMove.listMoves(project);
+  return ok(data, meta);
+});
+route("POST", "/projects/:id/move", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.move");
+  return ok(projectMove.planMove(project, body), undefined, 202);
+});
+route("POST", "/projects/:id/move/:move/cancel", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.move");
+  return ok(projectMove.cancelMove(project, params.move!));
+});
+route("POST", "/projects/:id/move/:move/back", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.move");
+  return ok(projectMove.moveBack(project, params.move!), undefined, 202);
 });
 route("GET", "/projects/:id/previews", ({ params }) => {
   const project = projectOf(params.id!);
@@ -4831,6 +5101,10 @@ route("GET", "/plan", () => {
     if (!instance.project && instance.stage === "production") names.add(instance.name);
   const byStage = { production: 0, staging: 0, development: 0 };
   for (const instance of instances.values()) byStage[instance.stage] += 1;
+  // the main server is never counted: only the joined servers
+  const joinedServers = fleet.serversActive()
+    ? [...fleet.servers.values()].filter((s) => s.status === "active" || s.status === "joined").length
+    : 0;
   const plan = currentPlan();
   const entitlements = ENTITLEMENTS[plan];
   const limit = entitlements.max_production_branches ?? Infinity;
@@ -4850,9 +5124,8 @@ route("GET", "/plan", () => {
     banned: false,
     over_limit: [],
     usage: {
-      servers: fleet.serversActive()
-        ? 1 + [...fleet.servers.values()].filter((s) => s.status === "active" || s.status === "joined").length
-        : 1,
+      servers: joinedServers + 1,
+      additional_servers: joinedServers,
       projects: projects.size,
       production_branches: used,
       production_branch_names: [...names].sort(),
@@ -4895,6 +5168,9 @@ export function remember() {
 }
 
 export { created, none, ok, route };
+
+// products and starter data (demo/backend/catalog.ts)
+installCatalog({ route, ok, created, none, need, can, projectOf, needInProject });
 
 export async function answer(method: string, path: string, query: URLSearchParams, body: unknown): Promise<Answer> {
   for (const r of routes) {

@@ -143,28 +143,59 @@ def ask(project_id: str, user: str, stage: str, level: str, hours: float, reason
     return _save(request)
 
 
+def _transition(request_id: str, fn: Callable[[dict[str, Any]], dict[str, Any]]) -> dict[str, Any]:
+    """Compare and set: read the stored request, call `fn` on it and store the result in one atomic storage change, so
+    two decisions at the same moment (approve against refuse, approve against ending it) cannot overwrite each other:
+    exactly one sees the state it needs, the other gets the error `fn` raises."""
+
+    def apply(found: dict[str, Any] | None) -> dict[str, Any] | None:
+        if found is None:
+            raise ValueError("This request is not waiting for a decision any more.")
+        return fn(dict(found))
+
+    saved = storage().change(COLLECTION, request_id, apply)
+    assert saved is not None
+    with _lock:
+        if _cache is not None:
+            _cache[request_id] = saved
+    from . import access
+
+    access.forget_restrictions()
+    return saved
+
+
 def decide(request_id: str, by: str, approve: bool, note: str = "") -> dict[str, Any]:
-    request = get(request_id)
-    if request is None or request["status"] != "pending":
+    if get(request_id) is None:
         raise ValueError("This request is not waiting for a decision any more.")
     if approve:
-        blocked = refusal(request)
+        blocked = refusal(get(request_id) or {})  # other documents (the conditions): checked before, not atomic
         if blocked:
             raise ValueError(blocked)
-    now = time.time()
-    changed = {**request, "status": "approved" if approve else "refused", "decided_by": by, "decided": now,
-               "note": note.strip()[:300]}  # fmt: skip
-    if approve:
-        changed["expires"] = now + float(request["hours"]) * 3600
-    return _save(changed)
+
+    def change(request: dict[str, Any]) -> dict[str, Any]:
+        if request.get("status") != "pending":  # read inside the atomic change: the state this decision needs
+            raise ValueError("This request is not waiting for a decision any more.")
+        now = time.time()
+        changed = {**request, "status": "approved" if approve else "refused", "decided_by": by, "decided": now,
+                   "note": note.strip()[:300]}  # fmt: skip
+        if approve:
+            changed["expires"] = now + float(request["hours"]) * 3600
+        return changed
+
+    return _transition(request_id, change)
 
 
 def end(request_id: str, by: str) -> dict[str, Any]:
-    request = get(request_id)
-    if request is None or request["status"] not in ("pending", "approved"):
+    def change(request: dict[str, Any]) -> dict[str, Any]:
+        if request.get("status") not in ("pending", "approved"):
+            raise ValueError("This request is not waiting or running.")
+        now = time.time()
+        return {**request, "status": "withdrawn", "decided_by": request.get("decided_by") or by,
+                "ended_by": by, "decided": request.get("decided") or now, "expires": now}  # fmt: skip
+
+    if get(request_id) is None:
         raise ValueError("This request is not waiting or running.")
-    return _save({**request, "status": "withdrawn", "decided_by": request.get("decided_by") or by,
-                  "ended_by": by, "decided": request.get("decided") or time.time(), "expires": time.time()})  # fmt: skip
+    return _transition(request_id, change)
 
 
 def active(user: str | None, project_id: str) -> list[dict[str, Any]]:

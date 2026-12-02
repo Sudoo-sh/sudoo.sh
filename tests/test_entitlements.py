@@ -13,6 +13,7 @@ from collections.abc import Iterator
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import ADMIN_PASSWORD, authorized
 
 from conftest import sign_in
 from fake_hub import FakeHub
@@ -142,14 +143,27 @@ def test_an_unlinked_panel_has_the_free_plan(world: str, admin: Client) -> None:
 def test_paid_features_are_refused_with_the_upsell(world: str, admin: Client, plain_admin: Client) -> None:
     client_, headers = admin
     # without the premium package (it installs automatically once the plan includes it): 402 with the plans
-    refused = client_.post("/api/v1/teams", json={"name": "Leads"}, headers=headers)
+    refused = client_.post(
+        "/api/v1/teams", json=authorized(client_, "admin1", ADMIN_PASSWORD, name="Leads"), headers=headers
+    )
     assert refused.status_code == 402 and "Pro and Business" in refused.get_json()["detail"]
     assert "installs automatically" in refused.get_json()["detail"]
     grants = {"mode": "panel_roles", "grants": [{"type": "user", "id": "admin1", "level": "view"}]}
-    assert client_.put(f"/api/v1/projects/{world}/access", json=grants, headers=headers).status_code == 402
+    assert (
+        client_.put(
+            f"/api/v1/projects/{world}/access",
+            json=authorized(client_, "admin1", ADMIN_PASSWORD, **grants),
+            headers=headers,
+        ).status_code
+        == 402
+    )
     # clearing a project's access is always possible
     assert (
-        client_.put(f"/api/v1/projects/{world}/access", json={"mode": "panel_roles"}, headers=headers).status_code
+        client_.put(
+            f"/api/v1/projects/{world}/access",
+            json=authorized(client_, "admin1", ADMIN_PASSWORD, mode="panel_roles"),
+            headers=headers,
+        ).status_code
         == 200
     )
     # locks are on every plan
@@ -190,7 +204,9 @@ def test_the_hubs_entitlements_apply_and_the_usage_is_reported(world: str, hub: 
     shown = client_.get("/api/v1/plan").get_json()["data"]
     assert shown["plan"] == "pro" and shown["entitlements"]["max_production_branches"] == 3
     assert shown["entitlements"]["features"]["custom_domains"] is True and shown["valid_until"]
-    pending = client_.post("/api/v1/teams", json={"name": "Pro team"}, headers=headers)
+    pending = client_.post(
+        "/api/v1/teams", json=authorized(client_, "admin1", ADMIN_PASSWORD, name="Pro team"), headers=headers
+    )
     assert pending.status_code == 402 and "included in your plan" in pending.get_json()["detail"]
 
 

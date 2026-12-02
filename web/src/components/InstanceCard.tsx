@@ -38,7 +38,7 @@ export function JobLine({ job }: { job: Pick<Job, "action" | "status" | "progres
   );
 }
 
-export function InstanceCard({ instance, first }: { instance: Instance; first?: boolean }) {
+export function InstanceCard({ instance }: { instance: Instance; first?: boolean }) {
   const usage = instance.usage;
   const t = useT(dashboard).card;
   const hero = useHero<HTMLSpanElement>(`instance:${instance.name}`);
@@ -52,12 +52,7 @@ export function InstanceCard({ instance, first }: { instance: Instance; first?: 
       staleTime: 10_000,
     });
   return (
-    <article
-      className="card link instance-card"
-      onPointerEnter={warm}
-      onFocus={warm}
-      data-tour={first ? "instances-card" : undefined}
-    >
+    <article className="card link instance-card" onPointerEnter={warm} onFocus={warm}>
       <div className="ic-head">
         <Monogram name={instance.name} />
         <div style={{ minWidth: 0, flex: 1 }}>
@@ -105,20 +100,22 @@ export function InstanceCard({ instance, first }: { instance: Instance; first?: 
         ) : (
           <div className="ic-commit faint">{instance.source === "plain" ? t.noRepository : t.noCode}</div>
         )}
-        <div className="ic-stats">
-          <div>
-            <span className="k">{t.cpu}</span>
-            <span className="v">{percent(usage.cpu_percent, 1)}</span>
+        {usage && (
+          <div className="ic-stats">
+            <div>
+              <span className="k">{t.cpu}</span>
+              <span className="v">{percent(usage.cpu_percent, 1)}</span>
+            </div>
+            <div>
+              <span className="k">{t.memory}</span>
+              <span className="v">{percent(usage.memory_percent)}</span>
+            </div>
+            <div>
+              <span className="k">{t.requests}</span>
+              <span className="v">{usage.requests_per_minute != null ? number(usage.requests_per_minute) : "—"}</span>
+            </div>
           </div>
-          <div>
-            <span className="k">{t.memory}</span>
-            <span className="v">{percent(usage.memory_percent)}</span>
-          </div>
-          <div>
-            <span className="k">{t.requests}</span>
-            <span className="v">{usage.requests_per_minute != null ? number(usage.requests_per_minute) : "—"}</span>
-          </div>
-        </div>
+        )}
         {instance.built_seconds != null && (
           <div className="ic-built faint">{t.builtIn(buildTime(instance.built_seconds))}</div>
         )}

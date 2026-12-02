@@ -155,6 +155,8 @@ def refresh(name: str) -> list[str]:
     changed: list[str] = []
     now = time.time()
     for project in projects.all_projects():
+        if projects.no_repository(project):  # its repository is a Product's: it would answer for that repository's key
+            continue
         repository = str(project.get("repository") or "")
         key = str(project.get("repository_id") or repository.lower())
         if "/" not in repository:

@@ -1,0 +1,98 @@
+/** Confirming it is you before instance passwords are shown or changed: the check dialog and the Access tab. */
+
+const en = {
+  check: {
+    title: "Confirm it's you",
+    text: "Type your password and a code from your second factor. The check lasts a few minutes in this browser session.",
+    password: "Your password",
+    method: "Second factor",
+    methods: { totp: "Authenticator app", email: "E-mail code", recovery: "Recovery code" } as Record<string, string>,
+    code: "Code",
+    sendCode: "Send a code",
+    codeSent: "A code was sent to your e-mail address.",
+    confirm: "Confirm",
+    wrong: "The password or the code is not correct, or the code has expired.",
+    wrongPassword: "The password is not correct.",
+    wrongCode: "The code is not correct, or it has expired.",
+    noFactor: "Set up an authenticator to view instance passwords. Open Account, Second factor, then come back.",
+    noPassword: "This account signs in without a password, so it cannot view instance passwords here.",
+  },
+  access: {
+    reason: "Reason",
+    reasons: {
+      restore: "Restore",
+      incident: "Incident",
+      "support-request": "Support request",
+      migration: "Migration",
+      audit: "Audit",
+      "security-review": "Security review",
+    } as Record<string, string>,
+    ticket: "Ticket (optional)",
+    showAdmin: "Show the Odoo admin password",
+    showMaster: "Show the master password",
+    masterOnly: "Only a super admin can read the master password. Each reading is recorded with its reason.",
+    hidesIn: (seconds: number) =>
+      `Shown for ${seconds} s more, then hidden. This page does not save it. Copying it leaves a copy in your clipboard.`,
+    hideNow: "Hide now",
+    hidden: "Hidden",
+    pending: "A change of the password is not finished. Set a new password to finish it.",
+    uncertain: "The last change may or may not have reached Odoo. No password is shown. Set a new one to finish it.",
+    unreadable: "The password cannot be read.",
+    notShown: "Not shown",
+    stateOwn: "This instance has its own admin password.",
+    stateLegacy: "This instance still uses the password from before. Reading it needs the same check.",
+  },
+  confirmOther: {
+    title: "Confirm with your password",
+    text: "This change can give or take away access to instance passwords. Type your password, then the code from your second factor.",
+  },
+};
+
+const ar: typeof en = {
+  check: {
+    title: "تأكد أنك أنت",
+    text: "اكتب كلمة المرور ورمزًا من عامل التحقق الثاني. يبقى التحقق صالحًا بضع دقائق في جلسة المتصفح هذه.",
+    password: "كلمة المرور",
+    method: "عامل التحقق الثاني",
+    methods: { totp: "تطبيق المصادقة", email: "رمز البريد", recovery: "رمز الاسترداد" },
+    code: "الرمز",
+    sendCode: "أرسل رمزًا",
+    codeSent: "أُرسل رمز إلى بريدك الإلكتروني.",
+    confirm: "تأكيد",
+    wrong: "كلمة المرور أو الرمز غير صحيح، أو انتهت صلاحية الرمز.",
+    wrongPassword: "كلمة المرور غير صحيحة.",
+    wrongCode: "الرمز غير صحيح أو انتهت صلاحيته.",
+    noFactor: "أعدّ تطبيق مصادقة لعرض كلمات مرور البيئات. افتح الحساب ثم عامل التحقق الثاني، ثم عد.",
+    noPassword: "يسجّل هذا الحساب الدخول دون كلمة مرور، فلا يمكنه عرض كلمات مرور البيئات هنا.",
+  },
+  access: {
+    reason: "السبب",
+    reasons: {
+      restore: "استرجاع",
+      incident: "حادثة",
+      "support-request": "طلب دعم",
+      migration: "ترحيل",
+      audit: "تدقيق",
+      "security-review": "مراجعة أمنية",
+    },
+    ticket: "رقم التذكرة (اختياري)",
+    showAdmin: "اعرض كلمة مرور مدير Odoo",
+    showMaster: "اعرض كلمة المرور الرئيسية",
+    masterOnly: "المسؤول الأعلى وحده يقرأ كلمة المرور الرئيسية. تُسجَّل كل قراءة مع سببها.",
+    hidesIn: (seconds: number) => `تُعرض ${seconds} ث أخرى ثم تُخفى. لا تحفظها هذه الصفحة. نسخها يترك نسخة في الحافظة.`,
+    hideNow: "أخفِ الآن",
+    hidden: "مخفية",
+    pending: "لم ينتهِ تغيير كلمة المرور. عيّن كلمة مرور جديدة لإنهائه.",
+    uncertain: "قد يكون آخر تغيير وصل إلى Odoo وقد لا يكون. لا تُعرض كلمة مرور. عيّن كلمة جديدة لإنهائه.",
+    unreadable: "تعذّرت قراءة كلمة المرور.",
+    notShown: "غير معروضة",
+    stateOwn: "لهذه البيئة كلمة مرور مدير خاصة بها.",
+    stateLegacy: "ما زالت هذه البيئة تستخدم كلمة المرور القديمة. تحتاج قراءتها إلى التحقق نفسه.",
+  },
+  confirmOther: {
+    title: "أكّد بكلمة المرور",
+    text: "قد يمنح هذا التغيير الوصول إلى كلمات مرور البيئات أو يسحبه. اكتب كلمة المرور ثم رمز عامل التحقق الثاني.",
+  },
+};
+
+export default { en, ar };

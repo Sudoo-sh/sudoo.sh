@@ -27,3 +27,23 @@ export function odooSeries(version: string): string | null {
 export function repositoryShortName(address: string): string {
   return repositoryName(address)?.split("/").at(-1) ?? "";
 }
+
+/** A name as the server keeps it: Unicode NFKC, spaces trimmed and collapsed to one (src/sudoo/projects clean_name). */
+export function cleanName(text: string): string {
+  return text.normalize("NFKC").replace(/\s+/g, " ").trim();
+}
+
+/** What two project names are compared by, as the server compares them (projects normal_name): cleanName in any
+ *  case, so "Daet  Kall", "daet kall" and the full-width "Ｄａｅｔ Ｋａｌｌ" are one name. */
+export function normalName(text: string): string {
+  // Python's casefold() also folds ß to ss and the final ς to σ
+  return cleanName(text).toLowerCase().replace(/ß/g, "ss").replace(/ς/g, "σ");
+}
+
+/** The name a project gets when none is given (projects friendly_name): the repository's own name in words, each
+ *  starting with a capital ("daet-kall" -> "Daet Kall"); "" when the address is not a repository. */
+export function friendlyName(address: string): string {
+  const repo = repositoryShortName(address);
+  const words = repo.split(/[\s_.-]+/).filter(Boolean);
+  return words.length ? words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : repo;
+}

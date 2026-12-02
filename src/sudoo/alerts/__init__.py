@@ -55,7 +55,8 @@ TYPES: dict[str, str | None] = {
     "certificate": "alert_certificate",
     "offsite_failed": "alert_offsite_failed",
     "offsite_missing": "alert_offsite_missing",
-    "plan": None,  # a production branch left production after the plan's downgrade (entitlements.py): always told
+    "plan": None,
+    "product_update": None,  # a product's repository has new commits, read and checked again (products/watch.py)  # a production branch left production after the plan's downgrade (entitlements.py): always told
     "test": None,
 }
 """Kind of alert -> the setting that turns it on (a test alert is always sent)."""

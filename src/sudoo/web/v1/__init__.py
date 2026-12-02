@@ -22,8 +22,13 @@ role (roles.py), and the same permission checks apply.
     explain.py         optional "Explain with AI" for a failed build (off by default, preview then confirm)
     notifications.py   a project's notification channels (Slack, Discord, Telegram, Teams, webhooks, e-mail)
     upgrades.py    database upgrades of instances to a newer Odoo version: pre-check, test, production, rollback
+    sales.py, orders.py, demo_requests.py, subscriptions.py, suggestions.py
+                   selling (sales/): approval layers and the company's brand, orders and their approval chain,
+                   demo bookings, subscriptions and their end, the Suggestions board
     clients.py     the client portal: a project's clients, access requests, emergency access (staff), and the
                    client's own side (its projects, the switch, answers, its activity log)
+    products.py    products (sets of Odoo modules from the company's repositories) and the products of a branch
+    starter_data.py  starter data templates, and the rules of a project's stages and branches about them
     teams.py       teams: named groups of accounts that project access is given to (reading, removing; the rest
                    comes with the premium teams package)
     domains.py     instances' custom domains as the core serves them (reading, removing)
@@ -35,6 +40,7 @@ role (roles.py), and the same permission checks apply.
     licence.py     the Sudoo.sh Licence Agreement: its text, acceptances
     mail_templates.py  the texts of the e-mails the panel sends
     maintenance.py the maintenance Sudoo.sh plans on the panel, and choosing its time (staff and clients)
+    updates.py     updating the panel from the panel (super admins): the latest release, planning, the major gate
     server.py      the server's resource use, the panel's address and plugins
     kubernetes.py  the Kubernetes engine (beta): the cluster's nodes, the command that adds one
     users.py       roles, accounts and the audit log
@@ -61,7 +67,7 @@ from sudoo.config import live
 from sudoo.core import events as bus
 from sudoo.core import jobs, resilience
 
-from . import (
+from . import (  # selling (sales/)
     access_requests,
     access_rules,
     account,
@@ -71,6 +77,7 @@ from . import (
     caught_mail,
     clients,
     connect,
+    demo_requests,
     docs,
     domains,
     explain,
@@ -86,22 +93,29 @@ from . import (
     mail_templates,
     maintenance,
     notifications,
+    orders,
     plan,
     plugins,
     premium,
+    products,
     profiler,
     project_resources,
     project_status,
     projects,
     promotion,
     repo_guard,
+    sales,
     server,
     session,
     settings,
     setup_wizard,
     shell,
+    starter_data,
+    subscriptions,
+    suggestions,
     teams,
     tokens,
+    updates,
     upgrades,
     users,
 )
@@ -166,6 +180,14 @@ def register(app: Flask) -> None:
         teams,
         clients,
         upgrades,
+        updates,
+        products,
+        starter_data,
+        sales,
+        orders,
+        demo_requests,
+        subscriptions,
+        suggestions,
         premium,
     ):
         api.register_blueprint(module.blueprint)

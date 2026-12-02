@@ -14,6 +14,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import ADMIN_PASSWORD, authorized
 
 from conftest import sign_in
 from sudoo import accounts, exposure
@@ -92,7 +93,8 @@ def test_tokens_are_kept_only_as_digests() -> None:
     assert connect_as.redeem("cdev", "") is None and connect_as.redeem("cdev", "x" * 500) is None
 
 
-def test_connect_writes_a_session_and_audits(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_connect_writes_a_session_and_audits(admin: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    # the issuer must still be an account holding the right when the link is used (admin fixture)
     made: list[tuple[str, int]] = []
     monkeypatch.setattr(connect_as, "create_session", lambda name, uid: made.append((name, uid)) or "abc123")
     token, _ = connect_as.issue("cdev", 7, "sam@example.com", "admin1")
@@ -122,7 +124,9 @@ def test_the_session_script_never_touches_passwords() -> None:
 def test_users_and_a_link(admin: Client) -> None:
     client, headers = admin
     assert client.get("/api/v1/instances/cdev/odoo-users").get_json()["data"] == USERS
-    answer = client.post("/api/v1/instances/cdev/connect", json={"uid": 7}, headers=headers)
+    answer = client.post(
+        "/api/v1/instances/cdev/connect", json=authorized(client, "admin1", ADMIN_PASSWORD, uid=7), headers=headers
+    )
     assert answer.status_code == 201, answer.get_json()
     data = answer.get_json()["data"]
     assert data["url"].startswith("https://cdev.example.com/__sudoo/connect?token=")
@@ -137,18 +141,41 @@ def test_users_and_a_link(admin: Client) -> None:
 
 def test_unknown_user_and_bad_uid_are_refused(admin: Client) -> None:
     client, headers = admin
-    assert client.post("/api/v1/instances/cdev/connect", json={"uid": 99}, headers=headers).status_code == 404
-    assert client.post("/api/v1/instances/cdev/connect", json={"uid": "7"}, headers=headers).status_code == 400
-    assert client.post("/api/v1/instances/cdev/connect", json={"uid": True}, headers=headers).status_code == 400
+    assert (
+        client.post(
+            "/api/v1/instances/cdev/connect", json=authorized(client, "admin1", ADMIN_PASSWORD, uid=99), headers=headers
+        ).status_code
+        == 404
+    )
+    assert (
+        client.post(
+            "/api/v1/instances/cdev/connect",
+            json=authorized(client, "admin1", ADMIN_PASSWORD, uid="7"),
+            headers=headers,
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/v1/instances/cdev/connect",
+            json=authorized(client, "admin1", ADMIN_PASSWORD, uid=True),
+            headers=headers,
+        ).status_code
+        == 400
+    )
 
 
 def test_production_needs_the_typed_confirmation(admin: Client) -> None:
     client, headers = admin
-    refused = client.post("/api/v1/instances/cprod/connect", json={"uid": 2}, headers=headers)
+    refused = client.post(
+        "/api/v1/instances/cprod/connect", json=authorized(client, "admin1", ADMIN_PASSWORD, uid=2), headers=headers
+    )
     assert refused.status_code == 400 and "production" in refused.get_json()["detail"]
     assert audit.latest(1, instance="cprod")[0]["ok"] is False
     answer = client.post(
-        "/api/v1/instances/cprod/connect", json={"uid": 2, "confirm_stage": "production"}, headers=headers
+        "/api/v1/instances/cprod/connect",
+        json=authorized(client, "admin1", ADMIN_PASSWORD, uid=2, confirm_stage="production"),
+        headers=headers,
     )
     assert answer.status_code == 201
     assert audit.latest(1, instance="cprod")[0]["event"] == "connect as link given (production)"
@@ -157,7 +184,14 @@ def test_production_needs_the_typed_confirmation(admin: Client) -> None:
 def test_viewers_and_developers_cannot_connect(viewer: Client, operator: Client) -> None:
     for client, headers in (viewer, operator):
         assert client.get("/api/v1/instances/cdev/odoo-users").status_code == 403
-        assert client.post("/api/v1/instances/cdev/connect", json={"uid": 2}, headers=headers).status_code == 403
+        assert (
+            client.post(
+                "/api/v1/instances/cdev/connect",
+                json=authorized(client, "admin1", ADMIN_PASSWORD, uid=2),
+                headers=headers,
+            ).status_code
+            == 403
+        )
     assert not connect_as._GRANTS.items()
 
 

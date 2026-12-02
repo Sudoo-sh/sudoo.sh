@@ -48,7 +48,11 @@ const ALL: Permission[] = [
   "instances.create",
   "projects.manage",
   "projects.access",
+  "projects.branding",
   "teams.manage",
+  "products.manage",
+  "products.sell",
+  "starter_data.manage",
   "instances.restore",
   "instances.upgrade",
   "instances.delete",
@@ -79,6 +83,11 @@ const ALL: Permission[] = [
   "support_access.manage",
   "clients.manage",
   "maintenance.manage",
+  "updates.manage",
+  "orders.manage",
+  "demos.manage",
+  "subscriptions.manage",
+  "suggestions.manage",
 ];
 const SHELL: Permission[] = ["instances.shell", "instances.database_shell"];
 
@@ -92,9 +101,16 @@ export const PERMISSIONS: Record<Permission, string> = {
   "instances.create": "Create instances",
   "projects.manage":
     "Create and link projects (one GitHub repository each), change their settings and the stages of their branches",
+  "projects.branding":
+    "Change a project's icon and banner (super admins and administrators; the company heads of the project's clients while PROJECT_BRANDING_BY_CLIENTS is on)",
   "projects.access":
     "Choose who may see and work in a project and its branches (grants, restricted projects and branches) and lock or unlock branches",
   "teams.manage": "Create, change and delete teams (named groups of accounts that project access is given to)",
+  "products.manage":
+    "Create, change and delete products (sets of Odoo modules from the company's repositories); adding one to a branch needs projects.manage there",
+  "products.sell": "Put products on sale in the store, pause and stop their sales (Partner plan); only administrators",
+  "starter_data.manage":
+    "Create, change and delete starter data templates (the data new databases start with); the rules of a project's stages and branches need projects.manage there",
   "instances.restore": "Restore an instance from a backup (replaces its database and files)",
   "instances.upgrade":
     "Upgrade an instance's database to a newer Odoo version: test it on a new staging instance, then upgrade production (with its backup and rollback)",
@@ -130,6 +146,15 @@ export const PERMISSIONS: Record<Permission, string> = {
   "clients.manage":
     "Invite clients to projects and take them out (the client portal); only clients open and close access to their projects",
   "maintenance.manage": "Choose when maintenance Sudoo.sh planned on the panel runs (an update, new images, a restart)",
+  "updates.manage":
+    "See the panel's version and the latest release, check for one and plan the update (super admins only)",
+  "orders.manage":
+    "Set the approval layers of orders and who is in each, enter orders, send a returned order again, cancel one and see every order (members of a layer see only their own layer's orders without it)",
+  "demos.manage":
+    "See the demo requests, book a free specialist for one, reschedule and cancel bookings, and set the specialists' working hours",
+  "subscriptions.manage": "See and change the subscriptions of customers (their end date, what happens at the end)",
+  "suggestions.manage":
+    "Set the status of a suggestion (new, planned, done, declined) with a reply, and choose the other people who may",
 };
 
 export const ROLES: RoleInfo[] = [
@@ -144,7 +169,12 @@ export const ROLES: RoleInfo[] = [
     label: "Administrator",
     description: "Everything except the panel's settings and e-mail texts.",
     permissions: ALL.filter(
-      (p) => p !== "settings.manage" && p !== "mail.manage" && p !== "offsite.configure" && p !== "shells.supervise",
+      (p) =>
+        p !== "settings.manage" &&
+        p !== "mail.manage" &&
+        p !== "offsite.configure" &&
+        p !== "shells.supervise" &&
+        p !== "updates.manage",
     ),
   },
   {
@@ -706,6 +736,22 @@ const SEEDS: Seed[] = [
     profile: { cpu: 0.9, memory: 0.86 * GIB, rpm: 5, ms: 74, errors: 0 },
     upFor: 5 * HOUR,
     deleteAfter: 30,
+  },
+  {
+    // the demo instance made for Lena Weber's booked demo of the Retail POS Product (products/demo.py), asleep
+    name: "demo-retail-pos",
+    repo: "acme-retail",
+    branch: "18.0-retail-pos",
+    stage: "development",
+    version: "18.0",
+    edition: "enterprise",
+    status: "paused",
+    createdAgo: 2 * DAY,
+    createdBy: "karim",
+    visitedAgo: 20 * HOUR,
+    profile: { cpu: 0.5, memory: 0.7 * GIB, rpm: 2, ms: 80, errors: 0 },
+    upFor: 0,
+    deleteAfter: 7,
   },
   {
     name: "odoo-19-0-community-7c2e",

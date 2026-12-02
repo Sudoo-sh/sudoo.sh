@@ -9,7 +9,7 @@ import common from "@/i18n/common";
 import words from "@/i18n/expiry";
 import { extendChoices, expiringSoon, extendedLifetime, stayedStopped, urgency } from "@/lib/expiry";
 import { ago, fullDateTime } from "@/lib/format";
-import { Button, Tag } from "./app/basics";
+import { Button } from "./app/basics";
 import { Menu, MenuItem, Modal, useToast } from "./app/overlay";
 import { useCan } from "./Session";
 import { StageTag } from "./StageTag";
@@ -110,7 +110,7 @@ export function useExtendChoices(): number[] {
   );
 }
 
-function Row({ instance, at, choices }: { instance: Instance; at: number; choices: number[] }) {
+export function ExpiryRow({ instance, at, choices }: { instance: Instance; at: number; choices: number[] }) {
   const t = useT(words);
   const roleCan = useCan();
   const { data: allowed } = useInstancePermissions(
@@ -148,7 +148,9 @@ export function ExpiringSoon({ instances }: { instances: Instance[] | undefined 
   const setting = (key: string) => settings?.find((s) => s.key === key)?.value;
   const days = Number(setting("expiry_card_days") ?? 7);
   const rows = Number(setting("expiry_card_rows") ?? 5);
-  const { rows: list, total } = expiringSoon(instances, days, rows);
+  // See all shows every one inside the window here (the instance list it opened before is gone)
+  const [all, setAll] = useState(false);
+  const { rows: list, total } = expiringSoon(instances, days, all ? Number.MAX_SAFE_INTEGER : rows);
   if (!list.length) return null;
   const choices = extendChoices(
     String(setting("expiry_extend_presets") ?? "1,7,30"),
@@ -165,14 +167,14 @@ export function ExpiringSoon({ instances }: { instances: Instance[] | undefined 
         </div>
         <span className="spacer" />
         {total > list.length && (
-          <Tag tone="accent">
-            <Link to="/?filter=expiring">{t.seeAll(total)}</Link>
-          </Tag>
+          <Button size="sm" variant="ghost" aria-expanded={false} onClick={() => setAll(true)}>
+            {t.seeAll(total)}
+          </Button>
         )}
       </div>
       <ul className="expiry-list">
         {list.map(({ instance, at }) => (
-          <Row key={instance.name} instance={instance} at={at} choices={choices} />
+          <ExpiryRow key={instance.name} instance={instance} at={at} choices={choices} />
         ))}
       </ul>
     </section>

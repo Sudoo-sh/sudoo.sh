@@ -23,6 +23,8 @@ export type Topic =
   | "plugins"
   | "accounts"
   | "tokens"
+  | "products"
+  | "starterData"
   | "teams"
   | "projectAccess"
   | "backups"
@@ -30,13 +32,17 @@ export type Topic =
   | "github"
   | "account"
   | "help"
+  | "orders"
+  | "demos"
+  | "subscriptions"
+  | "suggestions"
   | "other";
 
 export const TOPIC_DOCS: Record<Topic, [string, string]> = {
   projects: ["docs/USER_MANUAL.md", "the-projects-page"],
   project: ["docs/USER_MANUAL.md", "a-projects-page"],
   newProject: ["docs/USER_MANUAL.md", "creating-a-project"],
-  instances: ["docs/USER_MANUAL.md", "3-the-instances-page"],
+  instances: ["docs/USER_MANUAL.md", "3-the-overview-page"],
   newInstance: ["docs/USER_MANUAL.md", "5-creating-an-instance"],
   overview: ["docs/USER_MANUAL.md", "4-an-instances-page"],
   activity: ["docs/USER_MANUAL.md", "tabs"],
@@ -52,6 +58,8 @@ export const TOPIC_DOCS: Record<Topic, [string, string]> = {
   plugins: ["docs/MARKETPLACE.md", "3-the-plugins-page"],
   accounts: ["docs/USER_MANUAL.md", "9-accounts-and-roles"],
   tokens: ["docs/USER_MANUAL.md", "api-tokens"],
+  products: ["docs/ADMIN_GUIDE.md", "35-products"],
+  starterData: ["docs/ADMIN_GUIDE.md", "36-starter-data"],
   teams: ["docs/USER_MANUAL.md", "teams"],
   projectAccess: ["docs/USER_MANUAL.md", "project-access-and-locked-branches"],
   backups: ["docs/USER_MANUAL.md", "11-backups-and-audit-log"],
@@ -59,6 +67,10 @@ export const TOPIC_DOCS: Record<Topic, [string, string]> = {
   github: ["docs/USER_MANUAL.md", "8-github-access-private-repositories"],
   account: ["docs/USER_MANUAL.md", "10-my-account"],
   help: ["docs/USER_MANUAL.md", "the-help-button"],
+  orders: ["docs/manual/15-selling.md", "orders-and-their-approval-chain"],
+  demos: ["docs/manual/15-selling.md", "book-a-demo"],
+  subscriptions: ["docs/manual/15-selling.md", "subscriptions"],
+  suggestions: ["docs/manual/15-selling.md", "the-suggestions-board"],
   other: ["docs/USER_MANUAL.md", "user-manual"],
 };
 
@@ -70,12 +82,18 @@ const PAGES: Record<string, Topic> = {
   plugins: "plugins",
   accounts: "accounts",
   tokens: "tokens",
+  products: "products",
+  "starter-data": "starterData",
   teams: "teams",
   backups: "backups",
   activity: "audit",
   github: "github",
   account: "account",
   help: "help",
+  orders: "orders",
+  demos: "demos",
+  subscriptions: "subscriptions",
+  suggestions: "suggestions",
 };
 
 const INSTANCE_TABS: Record<string, Topic> = {

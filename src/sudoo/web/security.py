@@ -218,6 +218,7 @@ PUBLIC_API = {
     ("POST", "/api/v1/access-requests/confirm"),  # and confirms their address from the e-mailed link
     ("GET", "/api/v1/licence/text"),  # the agreement this release bundles, shown at first-run setup
     ("POST", "/api/v1/servers/join"),  # a new server's agent with its join code (402 without several servers)
+    ("GET", "/api/v1/company/logo"),  # the company's logo in its customers' e-mails, fetched by mail programs
 }
 PUBLIC_API_PREFIXES = ("/api/v1/session/second-factor/",)  # sending a code, between the two sign-in steps
 PUBLIC_API_READ_PREFIXES = ("/api/v1/servers/agent-packages", "/api/v1/public-status/")
@@ -251,7 +252,8 @@ def _check_request() -> ResponseReturnValue | None:
         return None
     if request.path.startswith(API_PREFIX):
         if _upload_piece():
-            request.max_content_length = UPLOAD_PIECE_MAX  # one piece of an imported database (web/v1/imports.py)
+            # one piece of an imported database (web/v1/imports.py), or a project's picture (projects/images.py)
+            request.max_content_length = PROJECT_IMAGE_MAX if PROJECT_IMAGE_RE.match(request.path) else UPLOAD_PIECE_MAX
         if "Authorization" in request.headers:
             _authenticate_api_call()
         else:
@@ -270,13 +272,17 @@ UPLOAD_PIECE_RE = re.compile(r"^/api/v1/instances/[a-z0-9][a-z0-9-]{0,30}/import
 UPLOAD_PIECE_MAX = 8 * 2**20 + 1024
 """Requests are small JSON documents, except one piece of a database being imported: PUT on UPLOAD_PIECE_RE as
 application/octet-stream, at most 8 MB (instances/imports.py CHUNK_MAX)."""
+PROJECT_IMAGE_RE = re.compile(r"^/api/v1/(client/)?projects/[a-z0-9][a-z0-9-]{0,39}/images/(icon|banner)$")
+PROJECT_IMAGE_MAX = 2**20 + 1024
+"""A project's icon or banner (projects/images.py): PUT on PROJECT_IMAGE_RE (the staff route, or the client portal's
+under /client) as application/octet-stream, the picture itself, at most 1 MB (the icon 256 KB, checked there)."""
 
 
 def _upload_piece() -> bool:
     return (
         request.method == "PUT"
         and request.mimetype == "application/octet-stream"
-        and UPLOAD_PIECE_RE.match(request.path) is not None
+        and (UPLOAD_PIECE_RE.match(request.path) is not None or PROJECT_IMAGE_RE.match(request.path) is not None)
     )
 
 
@@ -331,7 +337,13 @@ class Headers(Protocol):
     def __contains__(self, key: str, /) -> bool: ...
 
 
-SCOPE_ROLES = {"read": "viewer", "instances": roles.CONNECTED_APP, "developer": roles.DEVELOPER_TOKEN, "write": "admin"}
+SCOPE_ROLES = {
+    "read": "viewer",
+    "instances": roles.CONNECTED_APP,
+    "developer": roles.DEVELOPER_TOKEN,
+    "write": "admin",
+    "orders.write": roles.ORDERS_APP,
+}
 """The role an API token acts as, by its scope (roles.py)."""
 
 ACTING_FOR_HEADER = "X-Sudoo-Acting-For"
@@ -383,6 +395,10 @@ DEVELOPER_ENDPOINTS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
 """All a token with the developer scope may call (method, path): its role (roles.DEVELOPER_TOKEN) ∩ its owner's
 role still decides, and the project access of its owner applies. Settings, accounts, teams, access, locks, stages,
 restores, backups, domains, off-site copies, shells and credentials are not here."""
+
+
+ORDERS_APP_ENDPOINTS: tuple[tuple[str, re.Pattern[str]], ...] = ((("POST", re.compile(f"{API_PREFIX}orders"))),)
+"""All a token with the orders.write scope may call: entering an order (the store, through the hub)."""
 
 
 CLIENT_ENDPOINTS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
@@ -472,6 +488,9 @@ def api_caller(headers: Headers, method: str, path_with_query: str, body: bytes,
             "and delete instances, nothing else.",
             403,
         )
+    if scope == "orders.write" and not _may_call(ORDERS_APP_ENDPOINTS, method, path_with_query):
+        audit.record(name, ip, "API call refused (orders.write token)", ok=False, detail=f"{method} {path_with_query}")
+        raise PermissionError("This API token can only enter orders (POST /api/v1/orders).", 403)
     if scope == "developer" and not _may_call(DEVELOPER_ENDPOINTS, method, path_with_query):
         audit.record(name, ip, "API call refused (developer scope)", ok=False, detail=f"{method} {path_with_query}")
         raise PermissionError(

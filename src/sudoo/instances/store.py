@@ -121,6 +121,50 @@ def unsafe_env_value(value: object) -> bool:
     return bool(_CONTROL_RE.search(str(value)))
 
 
+ADMIN_SEALED = "ODOO_ADMIN_PASSWORD_SEALED"
+ADMIN_PENDING = "ODOO_ADMIN_PASSWORD_PENDING"
+# set (a time) just before the database step of a change begins and cleared only by the whole promote write: while it
+# is there the database may hold the new password or the old one, and nobody can tell which from here
+ADMIN_ATTEMPT = "ODOO_ADMIN_PASSWORD_ATTEMPT"
+# encrypted values of an unfinished rotation that could not be read back: kept byte for byte, never shown, so an
+# operator can still try them; a bounded number of slots (instances/admin_credential.py)
+ADMIN_RECOVERY = ("ODOO_ADMIN_PASSWORD_RECOVERY_1", "ODOO_ADMIN_PASSWORD_RECOVERY_2")
+
+
+def admin_password_label(name: str) -> str:
+    """Vault label of the instance's own Odoo admin password (stored encrypted in .env)."""
+    return f"odoo-admin-password:{name}"
+
+
+def admin_password_pending_label(name: str) -> str:
+    """Vault label of a new admin password that is being applied (see instances/admin_credential.py)."""
+    return f"odoo-admin-password-pending:{name}"
+
+
+def admin_password_state(env: Mapping[str, str]) -> str:
+    """ "uncertain" once the database step of a change began and no whole promote write followed it (an error or a
+    crash there does not show what the database holds), or while an unreadable earlier value is kept; "pending" while
+    a new password is written but its database step has not begun; "sealed" for an instance with its own encrypted
+    password; "legacy" for one that uses the panel-wide setting or a plain-text value of an earlier version. An empty
+    value is how a key is cleared."""
+    if env.get(ADMIN_ATTEMPT) or any(env.get(key) for key in ADMIN_RECOVERY):
+        return "uncertain"
+    if env.get(ADMIN_PENDING):
+        return "pending"
+    return "sealed" if env.get(ADMIN_SEALED) else "legacy"
+
+
+def admin_password(name: str, env: Mapping[str, str] | None = None) -> str:
+    """The password the instance's Odoo administrator is meant to have: its own sealed one, else the plain value of
+    an earlier version, else the panel-wide setting. Raises VaultError when the sealed value cannot be read."""
+    from sudoo.core import vault
+
+    env = read_env(name) if env is None else env
+    if env.get(ADMIN_SEALED):
+        return vault.decrypt(env[ADMIN_SEALED], admin_password_label(name))
+    return env.get("ODOO_ADMIN_PASSWORD") or settings.odoo_admin_password
+
+
 def write_env(name: str, env: Mapping[str, object]) -> None:
     """Write the instance's .env file, readable by its owner only (it holds the database password).
 
@@ -169,8 +213,20 @@ def change_env(name: str, fn: Callable[[dict[str, str]], Mapping[str, object]]) 
         write_env(name, fn(read_env(name)))
 
 
+def modify_env(name: str, change: Callable[[dict[str, str]], None]) -> None:
+    """Read the .env, let `change` edit the dict in place, write it back: one step under the same locks as
+    change_env, so two changes never overwrite each other (the admin-password steps in instances/admin_credential.py
+    use it)."""
+
+    def apply(env: dict[str, str]) -> Mapping[str, object]:
+        change(env)
+        return env
+
+    change_env(name, apply)
+
+
 def update_env(name: str, **values: object) -> None:
-    change_env(name, lambda env: {**env, **{key: str(value) for key, value in values.items()}})
+    modify_env(name, lambda env: env.update({key: str(value) for key, value in values.items()}))
 
 
 _STARTING = ("up", "run", "create", "start", "restart")  # Compose commands that create or start containers

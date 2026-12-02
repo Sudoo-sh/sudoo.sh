@@ -151,6 +151,40 @@ The panel starts and watches the connectors. Each one reports its address on a l
 it and tells the instance's Odoo its new address (`web.base.url`). The connector image is `CLOUDFLARED_IMAGE`
 ([Configuration](../CONFIGURATION.md)). The server needs outgoing TCP and UDP port 7844.
 
+### 5b. Cloudflare Tunnel with your own domain (`EXPOSURE=cloudflare-tunnel`)
+
+The same idea with a **named** tunnel: the addresses are on your own domain, so they are stable (they do not change
+when anything restarts), https comes from Cloudflare, and the server opens no port: it only makes outgoing
+connections (TCP and UDP 7844, and 443). You need a free Cloudflare account and a domain whose DNS is on Cloudflare.
+No card, and the panel holds **no Cloudflare API key**.
+
+One connector (`sudoo-connector-server`) serves the whole server. Addresses, with `TUNNEL_DOMAIN=sudoo.cloud`:
+
+| What | Address | Cloudflare public hostname (you add it once) | Service |
+| :--- | :--- | :--- | :--- |
+| The panel | `https://panel.sudoo.cloud` | `panel.sudoo.cloud` | `http://localhost:9000` (the panel's port) |
+| Each instance | `https://<branch>-<project>.sudoo.cloud` | `*.sudoo.cloud` | `http://localhost:20380` (`TUNNEL_GATEWAY_PORT`) |
+
+An instance's name is one label: its branch and its project joined with "-" (then the stage, then a number, when the
+name is taken: the first instance keeps it). It is one label because Cloudflare's free certificate covers
+`*.sudoo.cloud` and nothing deeper: a name like `main.acme.sudoo.cloud` needs a paid certificate. A name never
+changes when an instance restarts or is paused (the gateway wakes it); it changes only when the branch or the
+project does. Custom domains of an instance still work as they do in the other modes.
+
+**Set it up**
+
+1. In Cloudflare, add your domain (free plan) and change its name servers as Cloudflare says.
+2. Zero Trust, Networks, Tunnels, Create a tunnel (Cloudflared). Copy the tunnel's **token**.
+3. In the tunnel's Public Hostnames add the two rows above. Cloudflare creates the DNS records itself.
+4. In the panel, Settings: set `TUNNEL_DOMAIN`, paste the token into `TUNNEL_TOKEN` (stored encrypted, shown as set
+   and never again), then set `EXPOSURE` to `cloudflare-tunnel`. The panel starts the connector.
+
+The server needs outgoing TCP and UDP 7844 (the tunnel) and TCP 443. The token lets whoever has it run your tunnel:
+keep it secret; if it leaks, roll it in the Cloudflare dashboard and paste the new one.
+
+Not built yet in this version: the guided switch from the quick tunnel (keep the old connectors until the admin
+confirms, then remove them). Until then change `EXPOSURE` yourself; the quick-tunnel connectors stay until removed.
+
 ---
 
 ## 6. When an address changes

@@ -20,6 +20,7 @@ dependencies = [
     "gunicorn>=23.0",
     "markdown>=3.7",
     "pydantic-settings>=2.6",
+    "pyyaml>=6.0,<7",
     "regex>=2024.11.6",
     "sudoo-plugin-sdk",
 ]
@@ -38,6 +39,7 @@ direct = "sudoo.exposure.direct:Direct"
 proxy = "sudoo.exposure.proxy:Proxy"
 tunnel = "sudoo.exposure.cloudflare:CloudflareQuickTunnel"
 cloudflare-quick = "sudoo.exposure.cloudflare:CloudflareQuickTunnel"
+cloudflare-tunnel = "sudoo.exposure.named_tunnel:NamedTunnel"
 host-ports = "sudoo.exposure.ports:HostPorts"
 
 [project.entry-points."sudoo.addon_sources"]
@@ -117,6 +119,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-q"
 
 [tool.uv.sources]

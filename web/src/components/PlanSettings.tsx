@@ -40,6 +40,13 @@ export function PlanNotices({ plan }: { plan: PlanStatus }) {
         </Callout>
       )}
       {plan.source === "expired" && <Callout tone="warning">{t.expiredBanner}</Callout>}
+      {plan.entitlements.additional_servers_known &&
+        plan.entitlements.max_additional_servers != null &&
+        (plan.usage.additional_servers ?? 0) > plan.entitlements.max_additional_servers && (
+          <Callout tone="warning">
+            {t.additionalServersOver(plan.usage.additional_servers ?? 0, plan.entitlements.max_additional_servers)}
+          </Callout>
+        )}
       {plan.over_limit.length > 0 && (
         <Callout tone="warning">
           {t.overLimit}{" "}
@@ -180,6 +187,12 @@ export function PlanSettings() {
               <dd>{t.of(plan.usage.production_branches, limit(e.max_production_branches))}</dd>
               <dt>{t.servers}</dt>
               <dd>{t.of(plan.usage.servers, limit(e.max_servers))}</dd>
+              {e.additional_servers_known && (
+                <>
+                  <dt>{t.additionalServers}</dt>
+                  <dd>{t.of(plan.usage.additional_servers ?? 0, limit(e.max_additional_servers ?? null))}</dd>
+                </>
+              )}
               <dt>{t.projects}</dt>
               <dd>{t.of(plan.usage.projects, limit(e.max_projects))}</dd>
               <dt>{t.support}</dt>

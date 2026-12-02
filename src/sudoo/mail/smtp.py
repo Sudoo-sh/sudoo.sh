@@ -17,7 +17,7 @@ from email.utils import formatdate, getaddresses, make_msgid, parseaddr
 
 from sudoo.config import Settings
 
-from .base import MailError
+from .base import Attachment, MailError
 
 
 class Smtp:
@@ -30,7 +30,9 @@ class Smtp:
     def ready(self) -> bool:
         return bool(self.settings.smtp_host)
 
-    def send(self, to: str, subject: str, text: str, html: str | None = None) -> None:
+    def send(
+        self, to: str, subject: str, text: str, html: str | None = None, attachments: list[Attachment] | None = None
+    ) -> None:
         s = self.settings
         if not self.ready:
             raise MailError("E-mail is not set up on this panel (SMTP_HOST is empty).")
@@ -43,6 +45,10 @@ class Smtp:
         message.set_content(text)
         if html:
             message.add_alternative(html, subtype="html")
+        for attachment in attachments or []:
+            main, _, sub = attachment.media_type.partition("/")
+            message.add_attachment(attachment.content, maintype=main, subtype=sub or "octet-stream",
+                                   filename=attachment.filename)  # fmt: skip
         self.send_message(message)
 
     def send_message(self, message: EmailMessage) -> None:

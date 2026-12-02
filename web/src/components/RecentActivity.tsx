@@ -1,18 +1,20 @@
 import { CircleCheck, CircleX, History } from "lucide-react";
 import { Link } from "react-router";
-import { useAudit } from "@/api/queries";
+import { useOverviewActivity } from "@/api/queries";
 import { useT } from "@/i18n";
 import words from "@/i18n/expiry";
 import { ago, fullDateTime } from "@/lib/format";
 import { useCan } from "./Session";
 
-/** The home page's list of the last 10 audit events (the audit log's own permission decides who sees it). */
+/** The home page's list of the last 10 audit events: the audit log's own permission decides who sees it, and
+ *  OVERVIEW_RECENT_ACTIVITY (off by default) whether the panel sends any. */
 export function RecentActivity() {
   const t = useT(words).activity;
   const can = useCan();
   const allowed = can("audit.view");
-  const { data } = useAudit(allowed ? "limit=10&offset=0&sort=-ts" : "");
-  if (!allowed || !data?.entries.length) return null;
+  const { data } = useOverviewActivity(allowed);
+  const entries = data?.enabled ? data.entries : [];
+  if (!allowed || !entries.length) return null;
   return (
     <section className="card expiry-card rise" aria-labelledby="activity-title">
       <div className="expiry-head">
@@ -27,7 +29,7 @@ export function RecentActivity() {
         </Link>
       </div>
       <ul className="expiry-list">
-        {data.entries.slice(0, 10).map((e, i) => (
+        {entries.slice(0, 10).map((e, i) => (
           <li key={`${e.ts}-${i}`} className="activity-row">
             {e.ok ? (
               <CircleCheck size={15} color="var(--positive)" aria-label="" />

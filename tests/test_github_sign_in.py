@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import ADMIN_PASSWORD, authorized, stamped
 
 from sudoo import accounts, invitations, projects
 from sudoo.auth import email_sign_in, github, github_access, methods
@@ -27,6 +28,7 @@ from sudoo.core import vault
 from sudoo.projects import access
 from sudoo.repos import github_app
 from sudoo.storage import storage
+from sudoo.web import grant_gate
 
 ORIGIN = {"Origin": "http://localhost"}
 CLIENT_ID = "Iv23liSignIn"
@@ -167,7 +169,8 @@ def _person(fake: type[FakeGitHub], key: str, *, user_id: int, email: str | None
 def _start(
     client: FlaskClient, headers: dict[str, str] | None = None, path: str = "/api/v1/session/github"
 ) -> dict[str, str]:
-    started = client.post(path, json={}, headers=headers or ORIGIN)
+    body = {"password": "orchid-pebble-summit-73"} if path == "/api/v1/account/github" else {}  # linking is confirmed
+    started = client.post(path, json=body, headers=headers or ORIGIN)
     assert started.status_code == 200, started.get_json()
     url = started.get_json()["data"]["url"]
     query = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
@@ -194,6 +197,13 @@ def _account(role: str = "developer", **fields: Any) -> str:
 
 
 # ---------------------------------------------------------------- the flow
+
+
+def _patch_user(client: Any, url: str, body: dict[str, Any], headers: dict[str, str]) -> Any:
+    """PATCH an account as the shared super admin: a change of what signs an account in needs the caller's password
+    and a fresh second-factor check (tests/credential_helpers.py)."""
+    stamped(client, "admin1")
+    return client.patch(url, json={**body, "confirm_password": "plum-river-lantern-42"}, headers=headers)
 
 
 def test_sign_in_page_options(app: Flask, gh: type[FakeGitHub]) -> None:
@@ -242,7 +252,7 @@ def test_unknown_people_are_refused(app: Flask, gh: type[FakeGitHub]) -> None:
 def test_linked_by_github_login_typed_by_an_administrator(app: Flask, gh: type[FakeGitHub], admin: Any) -> None:
     name = _account(email="linus@company.example")
     client, headers = admin
-    assert client.patch(f"/api/v1/users/{name}", json={"github_login": "@Linus-T"}, headers=headers).status_code == 200
+    assert _patch_user(client, f"/api/v1/users/{name}", {"github_login": "@Linus-T"}, headers).status_code == 200
     _person(gh, "linus-t", user_id=1004)  # no e-mail the app may read
     answer = _github_sign_in(app.test_client(), gh, "linus-t")
     assert answer.status_code == 201 and answer.get_json()["data"]["user"] == name
@@ -306,8 +316,7 @@ def test_a_pending_invitation_is_accepted_with_github(app: Flask, gh: type[FakeG
 def test_github_turned_off_for_an_account(app: Flask, gh: type[FakeGitHub], admin: Any) -> None:
     name = _account(email="nogh@example.com")
     client, headers = admin
-    assert client.patch(f"/api/v1/users/{name}", json={"sign_in_methods": ["password"]},
-                        headers=headers).status_code == 200  # fmt: skip
+    assert _patch_user(client, f"/api/v1/users/{name}", {"sign_in_methods": ["password"]}, headers).status_code == 200  # fmt: skip
     _person(gh, "nogh", user_id=1009, email="nogh@example.com")
     answer = _github_sign_in(app.test_client(), gh, "nogh")
     assert answer.status_code == 403 and "turned off" in answer.get_json()["detail"]
@@ -454,8 +463,22 @@ def test_github_read_role_can_be_changed_by_a_project_admin(app: Flask, gh: type
     client, headers = admin  # the suite's super admin: another one would outlive the test
     path = f"/api/v1/projects/{project['id']}/access"
     assert client.get(path, headers=headers).get_json()["data"]["github_read_role"] == "viewer"
-    assert client.put(path + "/github-read-role", json={"role": "owner"}, headers=headers).status_code == 400
-    done = client.put(path + "/github-read-role", json={"role": "tester"}, headers=headers)
+    assert (
+        client.put(
+            path + "/github-read-role", json=authorized(client, "admin1", ADMIN_PASSWORD, role="owner"), headers=headers
+        ).status_code
+        == 400
+    )
+    # a first read starts the panel's background GitHub read for people whose level is not known yet; a change is bound
+    # to what it was checked against (409 and "try again" if that read lands in between), so let it land first
+    grant_gate.snapshot([project["id"]])
+    for _ in range(200):
+        if not github_access._refreshing:
+            break
+        time.sleep(0.05)
+    done = client.put(
+        path + "/github-read-role", json=authorized(client, "admin1", ADMIN_PASSWORD, role="tester"), headers=headers
+    )
     assert done.status_code == 200 and done.get_json()["data"]["github_read_role"] == "tester"
     assert github_access.read_role(projects.get(project["id"])) == "tester"
     assert any(e["event"] == "project access from GitHub changed" for e in storage().logs(user="admin1", limit=5))
@@ -506,8 +529,7 @@ def test_email_code_sign_in(app: Flask, mailbox: Mailbox, admin: Any) -> None:
     assert first.get_json()["data"] == {"sent_to": "c***@example.com"} and unknown.status_code == 200
     assert not [to for to, _ in mailbox.sent if to == "client.one@example.com"]
     admin_client, headers = admin
-    assert admin_client.patch(f"/api/v1/users/{name}", json={"sign_in_methods": ["email_code"]},
-                              headers=headers).status_code == 200  # fmt: skip
+    assert _patch_user(admin_client, f"/api/v1/users/{name}", {"sign_in_methods": ["email_code"]}, headers).status_code == 200  # fmt: skip
     assert client.post(path, json={"email": "Client.One@example.com"}, headers=ORIGIN).status_code == 200
     to, code = mailbox.sent[-1]
     assert to == "client.one@example.com"
@@ -648,30 +670,34 @@ def test_email_codes_need_mail(app: Flask) -> None:
 
 def test_the_last_super_admin_with_a_password_keeps_it(app: Flask, admin: Any, passwords: dict[str, str]) -> None:
     client, headers = admin
+    stamped(client, "admin1")  # the setting needs the password and a fresh second factor (a guarded setting)
+    confirm = {"confirm_password": passwords["admin"]}
     others = [n for n, u in accounts.all_users().items() if u["role"] == "super_admin" and n != "admin1"]
     for other in others:  # only admin1 signs in with a password as a super admin
         accounts.update(other, sign_in_methods=["github"])
-    refused = client.patch("/api/v1/users/admin1", json={"sign_in_methods": ["github"]}, headers=headers)
+    refused = _patch_user(client, "/api/v1/users/admin1", {"sign_in_methods": ["github"]}, headers)
     assert refused.status_code == 400 and "super admin" in refused.get_json()["detail"]
-    settings_refused = client.patch("/api/v1/settings", json={"sign_in_methods": "github"}, headers=headers)
+    settings_refused = client.patch("/api/v1/settings", json={"sign_in_methods": "github", **confirm}, headers=headers)
     assert settings_refused.status_code == 400
     # with Password chosen on admin1's own account, the default may drop it
-    assert client.patch("/api/v1/users/admin1", json={"sign_in_methods": ["password", "github"]},
-                        headers=headers).status_code == 200  # fmt: skip
-    assert client.patch("/api/v1/settings", json={"sign_in_methods": "github"}, headers=headers).status_code == 200
+    assert _patch_user(client, "/api/v1/users/admin1", {"sign_in_methods": ["password", "github"]}, headers).status_code == 200  # fmt: skip
+    stamped(client, "admin1")  # an identity change ended the earlier check
+    assert (
+        client.patch("/api/v1/settings", json={"sign_in_methods": "github", **confirm}, headers=headers).status_code
+        == 200
+    )
     # a second super admin without a password does not count
     second = _account(role="super_admin")
     accounts.update(second, sign_in_methods=["github"])
-    assert (
-        client.patch("/api/v1/users/admin1", json={"sign_in_methods": ["github"]}, headers=headers).status_code == 400
-    )
+    assert _patch_user(client, "/api/v1/users/admin1", {"sign_in_methods": ["github"]}, headers).status_code == 400
     accounts.update(second, sign_in_methods=["password"])
-    assert (
-        client.patch("/api/v1/users/admin1", json={"sign_in_methods": ["github"]}, headers=headers).status_code == 200
-    )
+    assert _patch_user(client, "/api/v1/users/admin1", {"sign_in_methods": ["github"]}, headers).status_code == 200
     accounts.update(second, sign_in_methods=["github"])
-    assert client.delete(f"/api/v1/users/{second}", headers=headers).status_code == 204  # admin1 lost it already
-    client.patch("/api/v1/users/admin1", json={"sign_in_methods": None}, headers=headers)
+    stamped(client, "admin1")
+    assert (
+        client.delete(f"/api/v1/users/{second}", json=confirm, headers=headers).status_code == 204
+    )  # admin1 lost it already
+    _patch_user(client, "/api/v1/users/admin1", {"sign_in_methods": None}, headers)
     live.change(dict.fromkeys(live.overrides()))
     for other in others:
         accounts.update(other, sign_in_methods=None)

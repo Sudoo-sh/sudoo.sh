@@ -151,6 +151,19 @@ def histories(project_id: str) -> dict[str, list[Document]]:
     }
 
 
+def latest_builds(project_id: str | None = None) -> dict[str, dict[str, Document]]:
+    """{project id: {branch: its newest build}} in one look at the histories (the project lists' last deploy);
+    `project_id`: that project's only."""
+    found: dict[str, dict[str, Document]] = {}
+    for key, doc in storage().all(COLLECTION).items():
+        if project_id is not None and not key.startswith(f"{project_id}:"):
+            continue
+        newest = next((e for e in reversed(doc.get("entries") or []) if e.get("type") == "build"), None)
+        if newest is not None:
+            found.setdefault(str(newest["project"]), {})[str(doc["branch"])] = newest
+    return found
+
+
 def history(project_id: str, branch: str) -> list[Document]:
     """A branch's entries, newest first."""
     doc = storage().get(COLLECTION, _key(project_id, branch)) or {}

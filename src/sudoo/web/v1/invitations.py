@@ -36,6 +36,7 @@ from sudoo.storage import Document
 from .. import signin
 from .. import validation as check
 from ..security import client_ip, log, require, start_session
+from . import users as users_module
 from .responses import PREFIX, created, iso, no_content, ok
 from .session import me
 
@@ -121,6 +122,8 @@ def invite() -> Response:
     data = check.body()
     role = check.one_of(check.text(data, "role"), roles.ROLES, "Choose a role from the list.")
     _guard(role)
+    if users_module._holds_credentials(role):
+        users_module._step_up("invitation to a role that can read instance passwords", None, data)
     email = check.text(data, "email", max_length=254).strip()
     names = {key: check.text(data, key, max_length=60).strip() for key in ("first_name", "last_name")}
     login = check.text(data, "github_login", max_length=39).strip().lstrip("@")
@@ -156,6 +159,10 @@ def invite() -> Response:
 @require("accounts.manage")
 def resend(invitation_id: str) -> Response:
     found = _invitation(invitation_id)
+    if users_module._holds_credentials(str(found.get("role"))):
+        users_module._step_up(
+            "sending again an invitation to a role that can read instance passwords", None, check.body()
+        )
     _may_send()
     if accounts.email_taken(str(found.get("email"))):
         abort(400, "An account already uses this e-mail address. Revoke the invitation.")

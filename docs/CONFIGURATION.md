@@ -49,23 +49,25 @@ reset with **Use .env**.
 11. [Custom domains](#custom-domains)
 12. [Ports](#ports)
 13. [Behaviour](#behaviour)
-14. [Database upgrades](#database-upgrades)
-15. [Off-site copies](#off-site-copies)
-16. [Alerts](#alerts)
-17. [Project status and notifications](#project-status-and-notifications)
-18. [Web shell](#web-shell)
-19. [Code profiler](#code-profiler)
-20. [Audit log](#audit-log)
-21. [Servers](#servers)
-22. [Mail catcher](#mail-catcher)
-23. [Help panel](#help-panel)
-24. [Marketplace](#marketplace)
-25. [Premium features](#premium-features)
-26. [Support access](#support-access)
-27. [Client portal](#client-portal)
-28. [Maintenance windows](#maintenance-windows)
-29. [Kubernetes engine (beta)](#kubernetes-engine-beta)
-30. [Locations](#locations)
+14. [Products and starter data](#products-and-starter-data)
+15. [Database upgrades](#database-upgrades)
+16. [Off-site copies](#off-site-copies)
+17. [Alerts](#alerts)
+18. [Project status and notifications](#project-status-and-notifications)
+19. [Web shell](#web-shell)
+20. [Code profiler](#code-profiler)
+21. [Audit log](#audit-log)
+22. [Servers](#servers)
+23. [Mail catcher](#mail-catcher)
+24. [Help panel](#help-panel)
+25. [Marketplace](#marketplace)
+26. [Premium features](#premium-features)
+27. [Support access](#support-access)
+28. [Client portal](#client-portal)
+29. [Maintenance windows](#maintenance-windows)
+30. [Selling](#selling)
+31. [Kubernetes engine (beta)](#kubernetes-engine-beta)
+32. [Locations](#locations)
 
 ---
 
@@ -79,6 +81,15 @@ reset with **Use .env**.
 | `BRAND_COLOR` | str | `#714B67` | **live** | Accent colour of the web app and of e-mails (title mark, buttons), as `#RRGGBB`. |
 | `DEFAULT_LANGUAGE` | str | `en` | **live** | Language of the web app for accounts that have not chosen one: `en` (English) or `ar` (Arabic, right to left). Each person can choose their own on the Account page; before signing in, the browser's language decides. E-mails stay in English. |
 | `TOURS_ENABLED` | bool | `true` | **live** | Show the guided tours of the web app. Off: no tour starts by itself or from Help, for everyone; what each person has seen stays on their account. |
+| `PANEL_TEXT_SELECTION` | bool | `false` | **live** | Let people select and copy the text of the web app. Off: page text cannot be selected, except code, addresses, tokens and other text in form fields, logs, and tables of identifiers (instance names, branches, commits, digests). It is a display setting of the web app: screen readers, keyboard use and the browser's own reader are not affected, and the data is not hidden from anyone who can read the page. |
+| `OVERVIEW_RECENT_ACTIVITY` | bool | `false` | **live** | Show the last audit events on the Overview (`GET /api/v1/overview/activity`, for those who may see the audit log). Off: the Overview shows none and that endpoint answers `enabled: false` with no entries. The Audit log page and `GET /api/v1/audit` are not affected. |
+| `SHOW_RESOURCE_FIGURES` | bool | `true` | **live** | Show administrators the resource figures (processor, memory, requests, disk, response time and the server charts) on project, branch and instance cards, the Overview and an instance page. Only administrators and super admins ever see them; developers, viewers, clients and support never do. Off: nobody does, administrators included. Enforced in the API (`/metrics/history` and `/instances/<name>/metrics` answer 403; `/metrics` answers with `figures: false` and no server or instance figures; `usage` and the server `metrics` are `null`) and in the live stream, not only on screen. |
+| `PROJECT_PINS` | bool | `true` | **live** | Let each person pin projects with a star (`PUT`/`DELETE /api/v1/projects/<id>/pin`); pinned projects come first in their project lists. Pins are kept on each account. Off: no stars, the lists ignore pins and pinning answers 403; the pins already made are kept for when it is on again. |
+| `PROJECT_PINS_MAX` | int | `50` | **live** | Projects one person may pin at most; one more answers 409. 1 to 500. |
+| `PROJECT_TAGS_MAX` | int | `8` | **live** | Tags an administrator may give one project (`PUT /api/v1/projects/<id>/tags`); everyone who sees the project can filter the list by them. Each tag is 1 to 24 letters, digits, spaces, `-` or `_`. 0: no tags (the API sends none and refuses new ones; tags already given are kept). 0 to 30. |
+| `PROJECT_CARD_PEOPLE` | int | `4` | **live** | People with access shown on a project's card, as initials with a `+N` for the others. Panel administrators (who see every project) and Sudoo.sh support are not counted. 0: none shown, and the API sends none. 0 to 12. |
+| `PROJECT_HEALTH_DOT` | bool | `true` | **live** | Show a health dot on each project in the lists: green (production running, no problem found), amber (paused, switched off, updating, changes made by hand, expiring soon, needs attention) or red (a failed update, unreachable, a gateway error). Its tooltip says what it is based on. Off: no dot (the production state badge stays). |
+| `PROJECT_QUICK_ACTIONS` | bool | `true` | **live** | Show quick actions on each project card: open Odoo, deploy (get the newest code on production), logs and settings. Each one only shows to people whose role allows it, and the server checks again. Off: the card only opens the project. |
 | `LICENCE_REQUIRED_VERSION` | str | `1.0` | **live** | Oldest version of the Sudoo.sh Licence Agreement that counts. While no super admin has accepted that version (or a later one), the next super admin to sign in sees the acceptance step before anything else; other people, API tokens and the instances are not affected. It cannot be newer than the version this release bundles (**Settings, About**). |
 | `LINK_DEADLINE_DAYS` | int | `7` | **live** | Days after the panel's first run to link it to a Sudoo.sh account (**Settings, Marketplace**). Until then super admins and administrators see a banner with the days left; after that, while the panel is not linked, no new instances, no stage changes into production and no updates or deploys. Instances keep serving and backups keep running; linking lifts the limits at once. The first run is recorded once and never changes (**Settings, About**). |
 
@@ -95,6 +106,9 @@ reset with **Use .env**.
 | `ODOO_IMAGE` | str | `odoo` | **live** | Docker image of Odoo; the tag is the Odoo version. Used for instances created after the change. |
 | `POSTGRES_IMAGE` | str | `postgres:16` | **live** | Docker image of each instance's database. Used for instances created after the change. |
 | `ODOO_ADMIN_PASSWORD` | str | `admin` | **live** | Password of the Odoo user "admin" in new instances. Secret: write-only on the Settings page. |
+| `ODOO_ADMIN_PASSWORD_PER_INSTANCE` | bool | `false` | **live** | Off: new instances use the password above. On: each new instance gets its own generated password, kept encrypted and shown only to a person who confirms their own password. Existing instances never change. |
+| `PROTECT_INSTANCE_CREDENTIALS` | bool | `true` | **live** | On: no password is in the answer of `GET /instances/<name>/credentials` (its `admin_password` and `master_password` are `null`); they are read with `POST .../admin-password/reveal` and `POST .../master-password/reveal`, which need the caller's own password and, for an account with a second factor, a fresh check of it. Only a super admin can read the master password, and must give a reason (kept in the audit log). On is the default for new and existing installs; an administrator can turn it off here. Off: the answer is as before and the grant routes are not gated. Changing or resetting it (and `CREDENTIAL_FRESH_FACTOR_SECONDS`, `ODOO_ADMIN_PASSWORD_PER_INSTANCE`, `SECOND_FACTORS`, `REQUIRE_SECOND_FACTOR`, the sign-in method, e-mail and GitHub sign-in settings and the two session lengths) needs the caller's password as `confirm_password`, a fresh second factor, and a super admin with a second factor set up (see PANEL_API, proposed contract). |
+| `CREDENTIAL_FRESH_FACTOR_SECONDS` | int | `300` | **live** | How long a second-factor check stays fresh for reading or changing an instance's passwords (60 to 900 seconds). Reading a password does not extend it. |
 
 An instance keeps the images it was created with, pinned by digest; **Update Odoo and PostgreSQL images** on its
 page refreshes them (same names and tags). See [Administrator guide](ADMIN_GUIDE.md#hardened-containers-and-changes-made-by-hand).
@@ -183,7 +197,7 @@ instance's own limits are not bound by them. `0`: no maximum.
 
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| `RESOURCES_COMPUTED_LIMITS` | bool | `true` | **live** | With workers set by a project or a branch and no Odoo container limit set anywhere, give the container limits computed from them: memory `RESOURCES_BASE_MEMORY_MB` + (workers + cron workers) x memory per worker before recycling, and max(1, workers) cores. A value set anywhere wins. |
+| `RESOURCES_COMPUTED_LIMITS` | bool | `true` | **live** | With workers set anywhere (stage default, project, branch or instance) and no Odoo container limit set anywhere, give the container limits computed from them: memory `RESOURCES_BASE_MEMORY_MB` + (workers + cron workers) x memory per worker before recycling, and max(1, workers) cores. A value set anywhere wins. |
 | `RESOURCES_BASE_MEMORY_MB` | int | `512` | **live** | The Odoo container's memory beside its workers in the computed limit, MB. |
 | `RESOURCES_RESERVATION_CHECK` | bool | `true` | **live** | Refuse a change of resources that raises the memory reserved by all instances above what the server can spare for them (the capacity's usable memory). Lowering is always allowed. |
 | `CAPACITY_OVERCOMMIT` | float | `0.5` | **live** | Share of the memory of staging and development instances counted as reserved (0 to 1); production counts fully. An instance reserves, for each container, its memory limit, else its stage's memory reservation. |
@@ -256,6 +270,9 @@ reached.
 | `PROXY_CLIENT_IP_HEADER` | str | `X-Real-IP` | `.env` only | proxy: the request header in which your proxy sends the visitor's address. The proxy must set it on every request, replacing any the visitor sent. For `X-Forwarded-For` the last address is taken. |
 | `CLOUDFLARED_IMAGE` | str | `cloudflare/cloudflared:latest` | **live** | tunnel: connector image, used for connectors started after the change. |
 | `CONNECTOR_PREFIX` | str | `sudoo-connector-` | `.env` only | tunnel: container name prefix. |
+| `TUNNEL_TOKEN` | str | _empty_ | **live** (secret) | cloudflare-tunnel: the token of your named Cloudflare Tunnel; stored encrypted, never shown again, never logged. Empty: no connector is started. |
+| `TUNNEL_DOMAIN` | str | _empty_ | **live** | cloudflare-tunnel: the domain whose DNS is on Cloudflare. The panel is `panel.<domain>`, an instance `<branch>-<project>.<domain>`. |
+| `TUNNEL_GATEWAY_PORT` | int | `20380` | `.env` only | cloudflare-tunnel: the local port (127.0.0.1) of the gateway listener the public hostname `*.<domain>` points to. |
 | `CONNECTOR_STATUS_PORT_START` | int | `20300` | `.env` only | tunnel: first status port of a connector. |
 | `PANEL_CONNECTOR_STATUS_PORT` | int | `20242` | `.env` only | tunnel: status port of the panel connector. |
 
@@ -314,6 +331,7 @@ reached.
 | `SMTP_USERNAME` | str | empty | **live** | Usually the full address of the mailbox. |
 | `SMTP_PASSWORD` | str | empty | **live** | Its password (often an "app password"). Secret: write-only on the Settings page. |
 | `MAIL_TEMPLATES_DIR` | str | empty | **live** | A folder with a `layout.html` that replaces the frame every e-mail shares (`src/sudoo/mail/templates/layout.html`). The texts of the e-mails are changed on the **E-mail templates** page instead ([Admin guide](ADMIN_GUIDE.md)). |
+| `MAIL_ARABIC_DIGITS` | bool | `false` | **live** | Arabic e-mails write the numbers of dates with Arabic-Indic digits (٢ ديسمبر ٢٠٢٦); off: Western digits (2 ديسمبر 2026). Day and month names are Arabic either way. |
 
 E-mails are HTML in the style of Odoo's own (a white card, the title on the left, the product name on the right,
 a button and a footer), with a plain-text version for mail programs that show text only. A super admin changes
@@ -507,10 +525,26 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | `DAILY_BACKUPS` | bool | `true` | **live** | Once a day, back up every instance that was used since its last daily backup. Each instance keeps only its latest daily backup; they are removed when the instance is deleted. |
 | `DAILY_BACKUP_TIME` | text | `00:00` | **live** | When the daily backups run, `HH:MM` on a 24-hour clock, in `TIMEZONE`. |
 | `TIMEZONE` | text | `UTC` | **live** | Time zone of `DAILY_BACKUP_TIME` and of the times in backup names shown in the panel, for example `Africa/Cairo`. |
+| `BACKUP_RETENTION` | bool | `false` | **live** | Delete local backups by age (the next three settings). Off: nothing is deleted by age. The newest good backup of each instance is never deleted. |
+| `BACKUP_KEEP_DAYS_PRODUCTION` | int | `14` | **live** | Days a production instance's daily and before-update backups are kept (1 to 3650). |
+| `BACKUP_KEEP_DAYS_OTHER` | int | `7` | **live** | The same for staging and development instances (1 to 3650). |
+| `BACKUP_KEEP_MANUAL_DAYS` | int | `30` | **live** | Days manual backups and the backups taken before an instance was deleted are kept (1 to 3650). |
 | `ROLLBACK_HOURS` | float | `24` | **live** | After a restore, the state the instance had before it is kept this many hours (up to 720), and the instance page offers **Rollback** meanwhile. Then that backup is removed. |
 | `SAFE_UPDATES` | bool | `true` | **live** | Before an update that changes an instance's code (a push to its branch, **Get latest code**, **Update submodules**), back up its database and files (kind `before-update`); if the update then fails, put the previous code back, restore that backup when the database may have changed, and start Odoo again. `false`: updates run as before, without the backup and the automatic rollback. See [Keeping the code up to date](USER_MANUAL.md#6-keeping-the-code-up-to-date). |
 | `IMPORT_MAX_GB` | float | `20` | **live** | The largest database dump that can be uploaded with **Import database** on an instance's Backups card (up to 1000). The upload is kept in `BACKUPS_DIR/.imports/` until the import ends, so the server needs this much free disk space besides the backups. |
 | `LOG_DOWNLOAD_MAX_LINES` | integer | `100000` | **live** | How many lines **Download** on an instance's Logs tab saves at most (the last ones; 1000 to 1000000), and how far back the tab pages through `odoo.log`. |
+
+### Fixed intervals
+
+These four are read from `.env` only and are not on the Settings page. They are rarely changed; the defaults suit
+every server.
+
+| Setting | Type | Default | Applies | Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| `PAUSE_CHECK_INTERVAL_SECONDS` | int | `120` | `.env` only | Seconds between two looks for idle instances to pause. |
+| `INTEGRITY_CHECK_INTERVAL_SECONDS` | int | `20` | `.env` only | Shortest time, in seconds, between two checks for changes made outside the panel. |
+| `EXPIRY_CHECK_INTERVAL_SECONDS` | int | `600` | `.env` only | Seconds between two looks for instances at the end of their lifetime. |
+| `HISTORY_SAMPLES` | int | `120` | `.env` only | Measurements kept for the short history of the server and of each instance. |
 
 ### Stages
 
@@ -565,6 +599,10 @@ project sets its own.
 | `PROJECT_EMAIL_PUSHER` | bool | `true` | **live** | When a deployment triggered by a push fails (an automatic update, a rebuild on push), e-mail the person who pushed: what failed, the error details and what to do; at most once per branch and commit, never to a GitHub noreply address. Each project can change it; see [E-mail to the person who pushed](ADMIN_GUIDE.md#e-mail-to-the-person-who-pushed). |
 | `PROJECT_PROMOTION_BACKUP_HOURS` | int | `24` | **live** | Before a branch goes into production, production's newest backup should be younger than this many hours; an older one (or none) shows amber in the pre-promotion checklist, with **Back up now**. 0 to 720; 0: not checked. See [Promoting to production](ADMIN_GUIDE.md#promoting-to-production). |
 | `PROJECT_PROMOTION_BLOCKS` | bool | `true` | **live** | Red items of the pre-promotion checklist (a failed build or failed tests, another Odoo version, a lock that does not let the person through, a production limit) stop the move into production, unless someone with `projects.manage` chooses **Promote anyway** (audit-logged). Off: red items are shown but never stop the move. |
+| `PROJECT_MOVE` | bool | `false` | **live** | Moving a whole project to another server is allowed (needs the servers package and `instances.move`). Off by default: no move can be planned and a planned one does not start. A move that already runs finishes or rolls back. See [Moving a project to another server](ADMIN_GUIDE.md#moving-a-project-to-another-server). |
+| `PROJECT_MOVE_POLL_SECONDS` | int | `30` | **live** | How often the panel looks for planned project moves whose time has come, and for interrupted ones. 10 to 3600. |
+| `PROJECT_MOVE_MAX_INSTANCES` | int | `20` | **live** | Most instances a project may have to be moved in one request (409 beyond it). 0 to 500; 0: no limit. |
+| `PROJECT_MOVE_MAX_ACTIVE` | int | `1` | **live** | Most project moves planned or running at the same time on this panel. 1 to 10. |
 | `PROJECT_PR_PREVIEWS` | bool | `false` | **live** | Pull requests get a development instance of their branch (a preview), linked from a comment on the pull request and deleted, without a backup, when it is closed or merged. Each project can change it. See [Pull-request previews](ADMIN_GUIDE.md#pull-request-previews). |
 | `PROJECT_PR_PREVIEW_LIMIT` | int | `3` | **live** | Previews one project may have at the same time; one more pull request then gets no preview (listed with the reason) until one is closed. 0 to 50; 0: no limit (`MAX_INSTANCES`, the running limit and the plan still apply). Each project can change it. |
 | `PROJECT_PR_PREVIEWS_FORKS` | bool | `false` | **live** | Pull requests from forks get previews too. Off by default: a fork's code is written by people outside your repository and runs on your server. Each project can change it. |
@@ -577,6 +615,29 @@ project sets its own.
 | `PROJECT_GUARD_PROTECT_GITHUB_DIR` | bool | `true` | **live** | The repository guard's production rules ask for a review by the code owners of `.github/` (a CODEOWNERS entry for the project's GitHub team, people or personal account), so the workflow that makes the required check cannot be changed without review. Turn it off for a team of one. Each project can change it. See [Repository guard](ADMIN_GUIDE.md#repository-guard). |
 | `PROJECT_GUARD_PUSHERS` | text | `roles` | **live** | Who may push or merge to production in the repository guard's branch rules: `roles` (GitHub's Admin and Maintain roles, the counterparts of the project's Admin and Maintainer levels) or `anyone` with write access. Each project can change it, and name teams or people instead. See [Repository guard](ADMIN_GUIDE.md#repository-guard). |
 | `PROJECT_GUARD_BLOCKS_PROMOTION` | bool | `false` | **live** | Failing CI checks of the repository guard stop a promotion to production (a red item of the pre-promotion checklist); off: they are shown in amber. Each project can change it. See [Repository guard](ADMIN_GUIDE.md#repository-guard). |
+
+## Products and starter data
+
+Products are sets of Odoo modules from the company's own repositories, defined by hand on the **Products** page and
+added to the branches of projects ([Admin Guide](ADMIN_GUIDE.md#35-products)). Starter data templates are what the
+database of a new instance starts with, made on the **Starter data** page; each project's leads set per stage and per
+branch whether people pick one, must pick one, or always get one ([Admin Guide](ADMIN_GUIDE.md#36-starter-data)).
+Defining products needs `products.manage`, templates `starter_data.manage` (administrators); adding products to a
+branch and setting a project's starter data rules need `projects.manage` in that project.
+
+| Setting | Type | Default | Applies | What it does |
+| :--- | :--- | :--- | :--- | :--- |
+| `PRODUCTS_ENABLED` | bool | `true` | **live** | Products: sets of Odoo modules from the company's repositories, defined by hand and added to projects' branches (the Products page). Off: the page and adding products to branches are hidden; products already on branches stay. |
+| `PRODUCTS_MODULE_WAY` | text | `linked` | **live** | How a new product's modules reach instances: `linked` (the panel downloads the product's branch next to the instance's code and adds it to Odoo's addons path) or `submodule` (the panel adds it to the project's repository as a git submodule under `products/<id>`, committed and pushed; the repository then needs write access). |
+| `PRODUCTS_MODULE_WAY_LOCKED` | bool | `false` | **live** | Every product uses `PRODUCTS_MODULE_WAY`: the way cannot be chosen per product. |
+| `PRODUCTS_BRANCH_PATTERN` | text | `{version}` | **live** | The name of a product repository's branch for an Odoo version, used when a product does not name its own: `{version}` (19.0) and `{major}` (19) are replaced. The recommended naming is one branch per version named after it (19.0, 20.0). |
+| `PRODUCTS_MAX` | number | `200` | **live** | Products this panel may have; 0: no limit. |
+| `PRODUCTS_ARCHIVE_NEEDS_NO_SUBSCRIPTIONS` | bool | `true` | **live** | A product whose sales are paused is archived, moved back to draft or taken off the store only once no customer subscription of it is still running (the store is asked). |
+| `PRODUCTS_CHECKS_BLOCK_PRODUCTION` | bool | `true` | **live** | A product version whose checks failed, or that was never checked, cannot be added to a production branch; on other branches the panel adds it and warns. The checks: [Product manifest](PRODUCT_MANIFEST.md#the-checks). |
+| `STARTER_DATA_ENABLED` | bool | `true` | **live** | Starter data: templates of the data a new instance's database starts with, and each project's rules for them per stage and branch. Off: new instances start as before (the build options' demo data). |
+| `STARTER_DATA_POLICY` | text | `ask` | **live** | What happens in a stage whose project sets no rule: `ask` (whoever creates an instance may pick a template, or none) or `always` (they must pick one). Projects can lock a stage or a branch to one template. |
+| `STARTER_DATA_MAX_RECORDS` | number | `500` | **live** | Records one starter data template may create (1 to 5000). |
+| `STARTER_DATA_MAX_TEMPLATES` | number | `100` | **live** | Starter data templates this panel keeps (1 to 1000). |
 
 ## Database upgrades
 
@@ -598,8 +659,9 @@ How databases move to a newer Odoo version ([User Manual](USER_MANUAL.md#upgradi
 
 ## Off-site copies
 
-Backups copied to S3-compatible storage off this server, each with a manifest of SHA-256 checksums signed with the
-panel's Ed25519 key, and checked before they are used. How it works, what to set up and the trust model:
+Backups copied off this server, to S3-compatible storage, an SFTP server, a WebDAV folder or Google Drive
+(`OFFSITE_PROVIDER`), each with a manifest of SHA-256 checksums signed with the panel's Ed25519 key, and checked
+before they are used. How it works, what to set up and the trust model:
 [Admin guide, Off-site copies](ADMIN_GUIDE.md#20-off-site-copies) and [Security](SECURITY.md#14-off-site-copies). All
 of them are on the Settings page, **Backups** tab (with **Test connection** and the signing key); changing them needs
 the permission `offsite.configure` (super admins).
@@ -614,6 +676,22 @@ the permission `offsite.configure` (super admins).
 | `OFFSITE_ADDRESSING` | text | `path` | **live** | `path` (`endpoint/bucket/file`, works with R2, B2, MinIO and S3) or `virtual` (`bucket.endpoint/file`). |
 | `OFFSITE_ACCESS_KEY_ID` | text | empty | **live** | Access key ID of a key that may read, write, list and delete in the bucket (that bucket only). |
 | `OFFSITE_SECRET_ACCESS_KEY` | text | empty | **live** | Its secret. Secret: write-only on the Settings page, stored encrypted with the vault key. |
+| `OFFSITE_PROVIDER` | text | `s3` | **live** | Where new copies go: `s3` (S3-compatible storage, the settings above), `sftp` (an SFTP server), `webdav` (a WebDAV folder) or `gdrive` (a Google Drive folder). Change it at any time: copies made before stay in the storage they were copied to and stay listed, labelled with it. Each storage keeps its own settings, so switching back needs no typing again. A panel upgraded from an earlier version keeps `s3` and its `OFFSITE_*` settings work as before. |
+| `OFFSITE_SFTP_HOST` | text | empty | **live** | SFTP: the server's host name or IP address. |
+| `OFFSITE_SFTP_PORT` | int | `22` | **live** | SFTP: the server's SSH port (1 to 65535). |
+| `OFFSITE_SFTP_USER` | text | empty | **live** | SFTP: the user name. |
+| `OFFSITE_SFTP_PASSWORD` | text | empty | **live** | SFTP: the password; leave it empty when a private key is used. Secret: write-only, stored encrypted. |
+| `OFFSITE_SFTP_PRIVATE_KEY` | text | empty | **live** | SFTP: a private key without a passphrase (OpenSSH or PEM format), used instead of the password when set. A key pasted on one line gets its line breaks back. Secret: write-only, stored encrypted; written to a private temporary file only while a transfer runs. |
+| `OFFSITE_SFTP_HOST_KEY` | text | empty | **live** | SFTP: the server's public host key, as `ssh-keyscan -t ed25519 <host>` prints it (`ssh-ed25519 AAAA...`; a whole `ssh-keyscan` line is accepted). Required: the connection is refused when the server shows another key. |
+| `OFFSITE_SFTP_PATH` | text | `sudoo-backups` | **live** | SFTP: the folder copies go to, relative to the user's home folder or absolute; made when missing. |
+| `OFFSITE_WEBDAV_URL` | text | empty | **live** | WebDAV: the address of the folder copies go to, for example `https://cloud.example.com/remote.php/dav/files/backup/sudoo` (Nextcloud). `https://` only (`http://` only for `localhost`). |
+| `OFFSITE_WEBDAV_USER` | text | empty | **live** | WebDAV: the user name. |
+| `OFFSITE_WEBDAV_PASSWORD` | text | empty | **live** | WebDAV: the password, or an app password where the server offers one. Secret: write-only, stored encrypted. |
+| `OFFSITE_GDRIVE_FOLDER_ID` | text | empty | **live** | Google Drive: the ID of the folder copies go to (the last part of its address; the whole address is accepted). A service account has no storage of its own: give it a folder in a shared drive it is a member of. |
+| `OFFSITE_GDRIVE_SERVICE_ACCOUNT` | text | empty | **live** | Google Drive: the JSON key of a service account (as Google Cloud downloads it). Leave it empty to use an OAuth refresh token instead. Secret: write-only, stored encrypted. |
+| `OFFSITE_GDRIVE_CLIENT_ID` | text | empty | **live** | Google Drive, OAuth: the client ID of your OAuth client (used when no service account key is set). |
+| `OFFSITE_GDRIVE_CLIENT_SECRET` | text | empty | **live** | Google Drive, OAuth: that client's secret. Secret: write-only, stored encrypted. |
+| `OFFSITE_GDRIVE_REFRESH_TOKEN` | text | empty | **live** | Google Drive, OAuth: a refresh token with the `https://www.googleapis.com/auth/drive` scope. Secret: write-only, stored encrypted. |
 | `OFFSITE_OTHER_STAGES` | bool | `false` | **live** | Copy the backups of staging and development instances too. Production instances' backups are always copied while `OFFSITE_BACKUPS` is on. |
 | `OFFSITE_KINDS` | text | `manual,daily,deletion` | **live** | Which backups are copied, comma-separated: `manual`, `daily`, `deletion`, `before-update`, `before-restore`, `before-rollback`, `before-repair`, `staging-copy`, `before-upgrade`. |
 | `OFFSITE_KEEP_DAILY_PRODUCTION` | int | `30` | **live** | Production: keep the newest copy of each of this many most recent days that have a copy (1 to 3650). |
@@ -662,7 +740,7 @@ with **Send a test alert** for the e-mail and each webhook.
 | `ALERT_DIGEST` | bool | `false` | **live** | E-mail one summary a day, at `ALERT_DIGEST_TIME`, instead of each alert as it happens. Webhooks and the bell still get each alert at once. |
 | `ALERT_DIGEST_TIME` | text | `08:00` | **live** | When the daily summary is sent, `HH:MM` on a 24-hour clock, in `TIMEZONE`. |
 | `ALERT_WEBHOOK_TIMEOUT_SECONDS` | float | `10` | **live** | Seconds a webhook may take to answer before the delivery counts as failed (1 to 60). |
-| `ALERT_WEBHOOK_1_URL` | text | empty | **live** | Webhook 1: the address alerts are posted to. `https://` only (`http://` only for `localhost`); no user name or password in it. Secret: write-only on the Settings page. |
+| `ALERT_WEBHOOK_1_URL` | text | empty | **live** | Webhook 1: the address alerts are posted to. `https://` only (`http://` only for `localhost`); no user name or password in it; the host must resolve to public addresses only, unless it is listed in `NOTIFICATION_ALLOWED_HOSTS`. Secret: write-only on the Settings page. |
 | `ALERT_WEBHOOK_1_SECRET` | text | empty | **live** | Webhook 1: key of the `X-Sudoo-Signature` header (HMAC-SHA256 of the body). Empty: requests are not signed. Secret. |
 | `ALERT_WEBHOOK_1_FORMAT` | text | `json` | **live** | Webhook 1: `json` (the panel's own signed JSON), `slack`, `discord` or `teams` (their incoming webhooks). |
 | `ALERT_WEBHOOK_2_URL` | text | empty | **live** | Webhook 2: as webhook 1. Secret. |
@@ -948,6 +1026,42 @@ the server), and when it runs. Settings page, **Maintenance**; how it works:
 | `MAINTENANCE_CLIENT_CHOICE` | bool | `false` | **live** | Clients may choose the time of maintenance that works on their projects, in the client portal (confirmed by e-mail when `CLIENT_CONFIRMATIONS` is on). |
 | `MAINTENANCE_BACKUP_FIRST` | bool | `true` | **live** | Back up production and staging instances before maintenance updates their images. |
 | `MAINTENANCE_UPDATE_WAIT_HOURS` | number | `6` | **live** | How long a planned panel update waits for the new version to be installed (`sudoo-install update`) before it counts as failed. |
+| `UPDATE_RELEASE_SOURCE` | `off` \| `github` | `off` | **live** | Where the Updates page looks for the latest panel release: `off` (nowhere; no outside request is made) or `github` (the public release list of `UPDATE_RELEASE_REPO`, read-only, over HTTPS; asked at most every 6 hours, and the super admins are e-mailed once per new version). It is `off` for every installation until a super admin turns it on in Settings, Maintenance, Panel updates, so no outside request is made before that. |
+| `UPDATE_RELEASE_REPO` | text | `Sudoo-sh/sudoo-panel` | **live** | The repository (owner/name) whose releases the Updates page reads when `UPDATE_RELEASE_SOURCE` is `github`. |
+| `UPDATE_AUTO_RULE` | `off` \| `window` | `off` | **live** | Standing rule for minor and patch panel updates: `off` (a super admin starts each one) or `window` (plan each one for the next default maintenance window). |
+| `UPDATE_AUTO_MAJOR` | bool | `false` | **live** | Let a major panel update run in the default window without a super admin's confirmation. Off: a major update always waits for a super admin, whatever `UPDATE_AUTO_RULE` says. |
+
+---
+
+## Selling
+
+Orders and their approval chain, demo bookings, subscriptions and the Suggestions board. Settings page, **Selling**;
+how they work: [Admin guide, Selling](ADMIN_GUIDE.md#37-selling) and the
+[Selling workflow](manual/15-selling.md). Who is in each approval layer, the demo specialists and their working hours,
+the leads of the Suggestions board and the company's name and logo are not settings: they are set on the Orders, Demos
+and Suggestions pages (`PUT /api/v1/sales/...`, [Panel API](PANEL_API.md#16-selling)). Times are in `TIMEZONE`.
+
+| Setting | Type | Default | Applies | Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| `SALES_LEASE_GRACE_HOURS` | int | `72` | **live** | Hours orders, demo bookings and subscriptions keep working after the hub lease expired; then they are read-only until the panel hears from the hub again. Running instances keep running in every case. 0 to 720. |
+| `PROJECT_BRANDING_BY_CLIENTS` | bool | `false` | **live** | Off (the default): only super admins, administrators and the admins of the project (permission `projects.branding`, a right of the project's Admin level) change its icon and banner. On: the company heads of the project (client accounts) may too. Maintainers and other client accounts never may. Every change and every refusal is in the audit log. |
+| `SALES_COMPANY_HEADS_MAX` | int | `2` | **live** | At most this many client accounts of a project are its company heads: they get the subscription e-mails and the "subscription ended" page; the others see a short notice. With none set, the client account on the order is the head. 1 to 10. |
+| `ORDERS_SEPARATE_APPROVERS` | bool | `true` | **live** | One person approves at most one layer of an order. |
+| `ORDERS_INSTALL_ON_APPROVAL` | bool | `true` | **live** | Install the sold modules on the order's branch (backup first) as soon as the last layer approves; off: an administrator starts it (**Install now**). |
+| `DEMO_MINUTES` | int | `60` | **live** | Default length of a booked demo, in minutes (15 to 480). |
+| `DEMO_SLOT_MINUTES` | int | `30` | **live** | Demo times are offered on this grid, in minutes. |
+| `DEMO_DAYS_AHEAD` | int | `30` | **live** | How many days ahead a demo can be booked. |
+| `DEMO_REMINDER_HOURS` | text | `24,1` | **live** | Reminders before a booked demo, to the customer and the specialist, in hours, comma-separated (at most 6). Empty: none. |
+| `DEMO_WORKING_HOURS` | text | `mon-fri 09:00-17:00` | **live** | Working hours of a specialist who has none of their own, such as `sun-thu 08:00-12:00, sun-thu 13:00-16:00`. |
+| `DEMO_READY_EMAIL` | bool | `true` | **live** | When the demo instance made for a booked demo is ready, e-mail the customer who asked (in the language of their request; the person who booked it when the request has no address) once: **Your demo is ready**, with the demo's address, when it ends (if it does), a note that outgoing e-mail is turned off inside the demo and an **Open my demos** button to the Demos page. Branded like the other customer e-mails (`demo_ready`, `demo_ready_ar` on the E-mail templates page). Sent once per demo, whoever notices it first. Off: no such e-mail. |
+| `DEMO_INSTANCE_DAYS` | int | `7` | **live** | A demo instance made from a Product for a booked demo (a development instance in the project of the Product's repository) is deleted this many days after it is created; 0: kept until someone deletes it. 0 to 365. |
+| `SALES_TRIAL_DAYS` | int | `14` | **live** | Length of a free trial order (`finance.payment` `trial`) in days when the order does not give `finance.trial_days`; its subscription ends at the end of its last day. 1 to 365. |
+| `SUBSCRIPTION_REMINDER_DAYS` | text | `7,3.5` | **live** | E-mails to the head of the customer company before a subscription ends, in days, comma-separated (at most 6; `3.5` is half a week). Empty: none. |
+| `SUBSCRIPTION_DAILY_REMINDERS` | bool | `true` | **live** | After the last of `SUBSCRIPTION_REMINDER_DAYS`, one more e-mail every day until the end. |
+| `SUBSCRIPTION_END_ACTION` | text | `uninstall` | **live** | What the end of a subscription does, always after a backup: `uninstall` the sold modules, `pause` the instance, or `both`. |
+| `SUBSCRIPTION_CHECK_MINUTES` | int | `10` | **live** | How often the panel looks for subscription reminders and ends, in minutes. |
+| `SUBSCRIPTION_RETENTION_DAYS` | int | `30` | **live** | An ended subscription can be reactivated (backup first, then its modules installed again and its instance started) this many days after its end; later, reactivation is refused with the reason. Nothing new is deleted automatically: data follows the existing deletion rules. |
+| `SUGGESTIONS_ENABLED` | bool | `true` | **live** | The Suggestions board of the company's own people. |
 
 ---
 

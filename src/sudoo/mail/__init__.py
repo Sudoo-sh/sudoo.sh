@@ -13,9 +13,9 @@ from typing import Any
 from sudoo import plugin_guard, plugins
 from sudoo.config import settings
 
-from .base import Mailer, MailError
+from .base import Attachment, Mailer, MailError
 
-__all__ = ["MailError", "Mailer", "mailer", "send"]
+__all__ = ["Attachment", "MailError", "Mailer", "mailer", "send", "send_with_attachments"]
 
 
 @cache
@@ -42,3 +42,25 @@ def send(to: str, key: str, **values: Any) -> None:
 
     message = compose(key, values)
     mailer().send(to, message.subject, message.text, message.html)
+
+
+def send_with_attachments(to: str, key: str, attachments: list[Attachment], **values: Any) -> None:
+    """send(), with files (an .ics) when the mailer takes them (base.Mailer.send); without them otherwise."""
+    from .render import compose
+
+    message = compose(key, values)
+    sender: Any = mailer()
+    if attachments and _takes_attachments(sender):
+        sender.send(to, message.subject, message.text, message.html, attachments=attachments)
+    else:
+        sender.send(to, message.subject, message.text, message.html)
+
+
+def _takes_attachments(sender: Any) -> bool:
+    import inspect
+
+    try:
+        parameters = inspect.signature(sender.send).parameters
+    except (TypeError, ValueError):
+        return False
+    return "attachments" in parameters or any(p.kind is p.VAR_KEYWORD for p in parameters.values())

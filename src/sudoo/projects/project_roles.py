@@ -61,8 +61,12 @@ STAGE_RIGHTS: tuple[str, ...] = (
 )
 """Rights that depend on the stage, in the order the matrix shows them."""
 
-PROJECT_RIGHTS: tuple[str, ...] = ("projects.manage", "projects.access", "projects.resources")
+PROJECT_RIGHTS: tuple[str, ...] = ("projects.manage", "projects.access", "projects.resources", "projects.branding")
 """Rights about the project as a whole."""
+
+ADMIN_ONLY: frozenset[str] = frozenset({"projects.branding"})
+"""Project rights of the Admin level only: the matrix cannot give them to another level (checked() refuses it, rights()
+ignores a stored change) and the Access tab does not list them."""
 
 RIGHT_LABELS = {
     "instances.view": "see branches, status, history and builds",
@@ -89,6 +93,7 @@ RIGHT_LABELS = {
     "projects.manage": "change the project's settings and stages",
     "projects.access": "manage access, roles and locks",
     "projects.resources": "change the project's resources",
+    "projects.branding": "change the project's icon and banner",
 }
 
 _SEE = frozenset({"instances.view"})
@@ -150,6 +155,8 @@ def rights(project: Mapping[str, Any] | None, level: str, stage: str | None) -> 
     """What `level` may do in `stage` of the project (with the project-wide rights); stage None: in any stage."""
     found = matrix(project).get(level) or DEFAULTS["none"]
     project_wide = found.get("project", frozenset())
+    if level != "admin":
+        project_wide = project_wide - ADMIN_ONLY
     if stage in STAGES:
         return found[stage] | project_wide
     return frozenset().union(*(found[s] for s in STAGES)) | project_wide
@@ -168,6 +175,9 @@ def checked(raw: Any) -> dict[str, dict[str, list[str]]]:
         for scope, chosen in scopes.items():
             if scope not in SCOPES or not isinstance(chosen, list):
                 raise ValueError(f"matrix.{level}: {str(scope)[:20]!r} is not one of {', '.join(SCOPES)}.")
+            admin_only = [r for r in chosen if r in ADMIN_ONLY]
+            if admin_only:
+                raise ValueError(f"matrix.{level}.{scope}: {', '.join(admin_only)} belongs to the Admin level only.")
             unknown = [r for r in chosen if r not in _rights_of(scope)]
             if unknown:
                 raise ValueError(f"matrix.{level}.{scope}: unknown rights {', '.join(map(str, unknown))[:120]}.")
@@ -184,7 +194,7 @@ def describe(project: Mapping[str, Any] | None) -> dict[str, Any]:
         "levels": [level for level in LEVELS if level != "none"],
         "editable": list(EDITABLE_LEVELS),
         "stages": list(SCOPES),
-        "rights": {"stage": list(STAGE_RIGHTS), "project": list(PROJECT_RIGHTS)},
+        "rights": {"stage": list(STAGE_RIGHTS), "project": [r for r in PROJECT_RIGHTS if r not in ADMIN_ONLY]},
         "labels": RIGHT_LABELS,
         "matrix": {
             level: {scope: sorted(current[level][scope]) for scope in SCOPES} for level in LEVELS if level != "none"

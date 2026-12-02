@@ -17,6 +17,7 @@ from flask.testing import FlaskClient
 from sudoo.core import jobs
 from sudoo.core.state import STATE
 from sudoo.instances import integrity, odoo, operations, store
+from sudoo.repos import submodule_guard
 
 Client = tuple[FlaskClient, dict[str, str]]
 PLAIN, CODED = "plain-one", "coded-one"
@@ -221,6 +222,7 @@ def test_connect_repository_moves_the_clone_into_the_same_folder(
 ) -> None:
     """The clone goes into the existing add-ons folder (the containers mount that folder), the instance stops being
     plain, and the code change is applied; nothing is installed when not asked."""
+    monkeypatch.setattr(submodule_guard, "PROTOCOLS", ("-c", "protocol.file.allow=always"))  # the remote is a folder
     source = tmp_path / "shop"
     (source / "sale_custom").mkdir(parents=True)
     (source / "sale_custom" / "__manifest__.py").write_text("{'name': 'Sale custom'}\n")
@@ -255,6 +257,7 @@ def test_connect_repository_moves_the_clone_into_the_same_folder(
 
 
 def test_connect_repository_never_overwrites_files(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(submodule_guard, "PROTOCOLS", ("-c", "protocol.file.allow=always"))  # the remote is a folder
     source = tmp_path / "shop"
     source.mkdir()
     for cmd in (

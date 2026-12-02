@@ -35,6 +35,9 @@ const en = {
   entitlements: "What the plan allows",
   usage: "What this panel uses",
   productionBranches: "Production branches",
+  additionalServers: "Additional servers",
+  additionalServersOver: (joined: number, allowed: number) =>
+    `${joined} additional servers are joined and the plan includes ${allowed}. They keep working. New servers cannot join until the count is under the allowance: lower it, buy the extra server add-on, or upgrade.`,
   servers: "Servers",
   projects: "Projects",
   unlimited: "Unlimited",
@@ -115,6 +118,9 @@ const ar: typeof en = {
   entitlements: "ما تسمح به الخطة",
   usage: "ما تستخدمه هذه اللوحة",
   productionBranches: "فروع الإنتاج",
+  additionalServers: "الخوادم الإضافية",
+  additionalServersOver: (joined: number, allowed: number) =>
+    `عدد الخوادم الإضافية المنضمة ${joined}، والخطة تشمل ${allowed}. تبقى كلها تعمل. لا يمكن ضم خوادم جديدة حتى ينخفض العدد عن الحد: قلّل العدد أو اشترِ إضافة الخادم الإضافي أو رقِّ الخطة.`,
   servers: "الخوادم",
   projects: "المشاريع",
   unlimited: "بلا حد",

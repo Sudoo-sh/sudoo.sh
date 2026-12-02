@@ -41,6 +41,12 @@ export const PROJECTS_TOUR: TourDef = {
   ],
 };
 
+/** A project's Settings tab: the card that moves the whole project to another server. */
+export const PROJECT_MOVE_TOUR: TourDef = {
+  id: "project-move",
+  steps: [{ id: "project-move", target: "project-move", doc: "manual/03-branches-stages-promotion.md" }],
+};
+
 export const BACKUPS_TOUR: TourDef = {
   id: "backups-page",
   steps: [
@@ -58,11 +64,12 @@ export const AUDIT_TOUR: TourDef = {
   ],
 };
 
-export const INSTANCES_TOUR: TourDef = {
-  id: "instances-page",
+export const OVERVIEW_TOUR: TourDef = {
+  id: "overview-page",
   steps: [
-    { id: "instances-new", target: "instances-new", doc: "USER_MANUAL.md#5-creating-an-instance" },
-    { id: "instances-card", target: "instances-card", doc: "USER_MANUAL.md#3-the-instances-page" },
+    { id: "overview-summary", target: "overview-summary", doc: "USER_MANUAL.md#3-the-overview-page" },
+    { id: "overview-projects", target: "overview-projects", doc: "USER_MANUAL.md#3-the-overview-page" },
+    { id: "overview-attention", target: "overview-attention", doc: "USER_MANUAL.md#3-the-overview-page" },
   ],
 };
 
@@ -137,11 +144,84 @@ export const INSTANCE_TOUR: TourDef = {
   ],
 };
 
+export const PRODUCTS_TOUR: TourDef = {
+  id: "products-page",
+  steps: [
+    { id: "products-new", target: "products-new", doc: "ADMIN_GUIDE.md#35-products" },
+    { id: "products-filters", target: "products-filters", doc: "ADMIN_GUIDE.md#35-products" },
+    { id: "products-grid", target: "products-grid", doc: "ADMIN_GUIDE.md#35-products" },
+  ],
+};
+
+export const PRODUCT_TOUR: TourDef = {
+  id: "product-page",
+  steps: [
+    { id: "product-head", target: "product-head", doc: "ADMIN_GUIDE.md#35-products" },
+    { id: "product-status", target: "product-status", doc: "ADMIN_GUIDE.md#35-products" },
+    { id: "product-versions", target: "product-versions", doc: "PRODUCT_MANIFEST.md#the-checks" },
+    { id: "product-installed", target: "product-installed", doc: "ADMIN_GUIDE.md#35-products" },
+  ],
+};
+
+export const STARTER_TOUR: TourDef = {
+  id: "starter-data-page",
+  steps: [
+    { id: "starter-new", target: "starter-new", doc: "ADMIN_GUIDE.md#36-starter-data" },
+    { id: "starter-list", target: "starter-list", doc: "ADMIN_GUIDE.md#36-starter-data" },
+  ],
+};
+
+export const STARTER_EDITOR_TOUR: TourDef = {
+  id: "starter-data-template",
+  steps: [
+    { id: "starter-summary", target: "starter-summary", doc: "ADMIN_GUIDE.md#36-starter-data" },
+    { id: "starter-check", target: "starter-check", doc: "ADMIN_GUIDE.md#36-starter-data" },
+    { id: "starter-editor", target: "starter-editor", doc: "ADMIN_GUIDE.md#36-starter-data" },
+  ],
+};
+
+export const ORDERS_TOUR: TourDef = {
+  id: "orders-page",
+  steps: [
+    { id: "orders-list", target: "orders-list", doc: "manual/15-selling.md#orders-and-their-approval-chain" },
+    { id: "orders-layers", target: "orders-layers", doc: "manual/15-selling.md#approval-layers" },
+  ],
+};
+
+export const DEMOS_TOUR: TourDef = {
+  id: "demos-page",
+  steps: [
+    { id: "demos-queue", target: "demos-queue", doc: "manual/15-selling.md#book-a-demo" },
+    { id: "demos-specialists", target: "demos-specialists", doc: "manual/15-selling.md#specialists-and-working-hours" },
+  ],
+};
+
+export const SUBSCRIPTIONS_TOUR: TourDef = {
+  id: "subscriptions-page",
+  steps: [
+    { id: "subscriptions-list", target: "subscriptions-list", doc: "manual/15-selling.md#subscriptions" },
+    {
+      id: "subscriptions-actions",
+      target: "subscriptions-actions",
+      doc: "manual/15-selling.md#the-end-of-a-subscription",
+    },
+  ],
+};
+
+export const SUGGESTIONS_TOUR: TourDef = {
+  id: "suggestions-page",
+  steps: [
+    { id: "suggestions-new", target: "suggestions-new", doc: "manual/15-selling.md#the-suggestions-board" },
+    { id: "suggestions-filter", target: "suggestions-filter", doc: "manual/15-selling.md#the-suggestions-board" },
+  ],
+};
+
 export const PAGE_TOURS: readonly TourDef[] = [
   PROJECTS_TOUR,
+  PROJECT_MOVE_TOUR,
   BACKUPS_TOUR,
   AUDIT_TOUR,
-  INSTANCES_TOUR,
+  OVERVIEW_TOUR,
   SETTINGS_TOUR,
   PLUGINS_TOUR,
   ACCOUNTS_TOUR,
@@ -151,6 +231,14 @@ export const PAGE_TOURS: readonly TourDef[] = [
   MAINTENANCE_TOUR,
   NEW_INSTANCE_TOUR,
   INSTANCE_TOUR,
+  PRODUCTS_TOUR,
+  PRODUCT_TOUR,
+  STARTER_TOUR,
+  STARTER_EDITOR_TOUR,
+  ORDERS_TOUR,
+  DEMOS_TOUR,
+  SUBSCRIPTIONS_TOUR,
+  SUGGESTIONS_TOUR,
 ];
 
 /** Whether a tour may start by itself on its own: a page tour waits until the welcome tour has been seen. */
@@ -230,3 +318,10 @@ export const TOUR_RESTART_EVENT = "sudoo:tour-restart";
 
 /** A page's "?" button asks one tour to start: the event's detail is the tour's id (none: the welcome tour). */
 export const askTour = (id: string) => window.dispatchEvent(new CustomEvent(TOUR_RESTART_EVENT, { detail: id }));
+
+/** How to scroll a step's target to the screen when the step opens: null when any of it is already on screen (the
+ *  visitor's own scrolling is left alone), "start" for a target taller than most of the screen, else "center". */
+export function bringIntoView(box: { top: number; bottom: number; height: number }, screenHeight: number) {
+  if (box.bottom > 0 && box.top < screenHeight) return null;
+  return box.height > screenHeight * 0.6 ? "start" : "center";
+}

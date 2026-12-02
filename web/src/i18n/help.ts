@@ -48,8 +48,8 @@ const en = {
       text: "Link a repository that exists on GitHub, or let the GitHub App create a new, empty one in an organisation. Then choose the Odoo version and edition of the project's instances.",
     },
     instances: {
-      title: "Instances",
-      text: "Every Odoo instance on this server, with its stage, state and use of the server. Open one to see its details, or start one that is paused; filter and sort to find one quickly.",
+      title: "Overview",
+      text: "Your projects at a glance: each one's production, branches and last deploy, then what needs attention (failed updates, instances reaching the end of their lifetime, orders and demos waiting) and the server's figures. Instances are inside their project and branch.",
     },
     newInstance: {
       title: "New instance",
@@ -111,6 +111,14 @@ const en = {
       title: "API tokens",
       text: "Keys for other systems to use the panel's API, each with a scope. A token's secrets are shown once, when it is made.",
     },
+    products: {
+      title: "Products",
+      text: "Your company's own sets of Odoo modules, each from one of your repositories, with the branch of each Odoo version. A project's leads add them to branches; the branch's instances are rebuilt after a backup.",
+    },
+    starterData: {
+      title: "Starter data",
+      text: "What a new database starts with: Odoo's sample data, a language, the company and records you choose. Check shows problems and what loading does; a project's leads decide per stage which templates people may pick.",
+    },
     teams: {
       title: "Teams",
       text: "Named groups of accounts. A project's Access tab gives a team a level in the project or one of its branches; a member never gets more than their role allows.",
@@ -138,6 +146,22 @@ const en = {
     help: {
       title: "Documentation",
       text: "The manuals of this very version of the panel: the user manual, the administrator's guide, security and the concepts behind them.",
+    },
+    orders: {
+      title: "Orders",
+      text: "Customers' orders and their approval chain: every finance layer first, then every technical layer. Each layer approves or returns with a reason; nothing is installed before the last one approves. You see only your own layers' orders.",
+    },
+    demos: {
+      title: "Demos",
+      text: "Requests for a demo of a Solution. Book a free specialist: only times inside their working hours and outside their other demos are offered. The customer gets a confirmation with your logo and a calendar file.",
+    },
+    subscriptions: {
+      title: "Subscriptions",
+      text: "Until when each customer may use what it bought. It ends at the end of its last day, after reminders; then the panel backs up first and removes the sold modules or pauses the instance.",
+    },
+    suggestions: {
+      title: "Suggestions",
+      text: "Ideas from everyone in the company. Vote and comment; leads set the status with a reply. Clients never see this board.",
     },
     other: {
       title: "Sudoo.sh",
@@ -190,8 +214,8 @@ const ar: typeof en = {
       text: "اربط مستودعًا موجودًا في GitHub، أو دع تطبيق GitHub ينشئ مستودعًا جديدًا فارغًا في مؤسسة. ثم اختر إصدار Odoo ونسخته لبيئات المشروع.",
     },
     instances: {
-      title: "البيئات",
-      text: "كل بيئات Odoo على هذا الخادم، مع مرحلة كل منها وحالتها واستهلاكها للخادم. افتح بيئة لترى تفاصيلها، أو شغّل بيئة متوقفة مؤقتًا؛ استخدم التصفية والترتيب للعثور على بيئة بسرعة.",
+      title: "نظرة عامة",
+      text: "مشاريعك في لمحة: إنتاج كل منها وفروعه وآخر نشر له، ثم ما يحتاج إلى انتباه (التحديثات الفاشلة، والبيئات التي تقترب نهاية مدتها، والطلبات والعروض المنتظرة) وأرقام الخادم. والبيئات داخل مشروعها وفرعها.",
     },
     newInstance: {
       title: "بيئة جديدة",
@@ -253,6 +277,14 @@ const ar: typeof en = {
       title: "مفاتيح API",
       text: "مفاتيح تتيح لأنظمة أخرى استخدام واجهة اللوحة البرمجية، لكل منها نطاق. تُعرض أسرار المفتاح مرة واحدة عند إنشائه.",
     },
+    products: {
+      title: "المنتجات",
+      text: "مجموعات وحدات Odoo الخاصة بشركتك، كل منها من أحد مستودعاتك، مع فرع كل إصدار من Odoo. يضيفها قادة المشروع إلى الفروع؛ ويُعاد بناء بيئات الفرع بعد نسخة احتياطية.",
+    },
+    starterData: {
+      title: "البيانات الأولية",
+      text: "ما تبدأ به قاعدة البيانات الجديدة: بيانات Odoo التجريبية واللغة والشركة وسجلات تختارها. الفحص يعرض المشكلات وما يفعله التحميل؛ ويقرر قادة المشروع لكل مرحلة القوالب التي يمكن اختيارها.",
+    },
     teams: {
       title: "الفرق",
       text: "مجموعات من الحسابات لها أسماء. يمنح تبويب الوصول في المشروع الفريقَ مستوى في المشروع أو في أحد فروعه؛ ولا يحصل أي عضو على أكثر مما يسمح به دوره.",
@@ -280,6 +312,22 @@ const ar: typeof en = {
     help: {
       title: "التوثيق",
       text: "أدلة هذا الإصدار من اللوحة نفسه: دليل المستخدم ودليل المسؤول والأمان والمفاهيم التي تقوم عليها.",
+    },
+    orders: {
+      title: "الطلبات",
+      text: "طلبات العملاء ومراحل الموافقة عليها: كل مراحل المالية أولًا، ثم كل المراحل التقنية. توافق كل مرحلة أو تعيد الطلب مع ذكر السبب؛ ولا يُثبَّت شيء قبل موافقة المرحلة الأخيرة. ترى طلبات مراحلك فقط.",
+    },
+    demos: {
+      title: "العروض التجريبية",
+      text: "طلبات عرض تجريبي لحلّ ما. احجز مختصًّا متاحًا: لا تُعرض إلا الأوقات ضمن ساعات عمله وخارج عروضه الأخرى. يصل العميل تأكيد بشعارك مع ملف تقويم.",
+    },
+    subscriptions: {
+      title: "الاشتراكات",
+      text: "حتى متى يستخدم كل عميل ما اشتراه. ينتهي في نهاية يومه الأخير بعد تذكيرات؛ ثم تأخذ اللوحة نسخة احتياطية أولًا وتزيل الوحدات المبيعة أو توقف البيئة مؤقتًا.",
+    },
+    suggestions: {
+      title: "الاقتراحات",
+      text: "أفكار من كل من في الشركة. صوّت وعلّق؛ ويحدد القادة الحالة مع رد. لا يرى العملاء هذه اللوحة.",
     },
     other: {
       title: "Sudoo.sh",

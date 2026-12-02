@@ -282,11 +282,13 @@ def iso(at: Any) -> str | None:
     return datetime.fromtimestamp(float(at), settings.zone).isoformat(timespec="seconds")
 
 
-def when(at: Any) -> str:
-    """A time for e-mails: 2026-11-29 02:00 (Africa/Cairo)."""
+def when(at: Any, arabic: bool = False) -> str:
+    """A time for e-mails: 2026-11-29 02:00 (Africa/Cairo); in Arabic, 29 نوفمبر 2026، 02:00 (Africa/Cairo)."""
     if not at:
         return ""
-    return f"{datetime.fromtimestamp(float(at), settings.zone):%Y-%m-%d %H:%M} ({settings.timezone})"
+    from sudoo.mail.dates import short_date
+
+    return f"{short_date(float(at), settings.zone, arabic, settings.mail_arabic_digits)} ({settings.timezone})"
 
 
 def _hhmm(text: str) -> clock:
@@ -658,6 +660,13 @@ def tick(now: float | None = None) -> None:
         except Exception:  # noqa: BLE001 - one item never stops the others
             log.exception("maintenance %s", doc.get("id"))
     try:
+        from sudoo import panel_updates
+
+        panel_updates.refresh(now)
+        panel_updates.auto_rule(now)
+    except Exception:  # noqa: BLE001 - a failed rule never stops the others
+        log.exception("maintenance: update rule")
+    try:
         flush()
     except Exception:  # noqa: BLE001 - tried again at the next round
         log.exception("maintenance: reports")
@@ -667,16 +676,24 @@ def tick(now: float | None = None) -> None:
 def _advance(doc: Document, now: float) -> None:
     status = doc.get("status")
     if status == "proposed" and now >= auto_at(doc):
-        _apply_default(doc, now)
+        if not _held(doc):
+            _apply_default(doc, now)
     elif status == "scheduled":
         _remind(doc, now)
-        if now >= float(doc.get("window_start") or 0):
+        if now >= float(doc.get("window_start") or 0) and not _held(doc):
             start_run(str(doc["id"]))
     elif status == "running":
         if doc["kind"] == "custom" and now >= float(doc.get("window_end") or 0):
             _finish(doc["id"], "done", "The maintenance window ended.", now)
         elif doc["kind"] == "panel_update":
             _check_update(doc, now)
+
+
+def _held(doc: Document) -> bool:
+    """A major panel update nobody confirmed is never started or given a default window (Task 104)."""
+    from sudoo import panel_updates
+
+    return panel_updates.needs_confirmation(doc)
 
 
 def _apply_default(doc: Document, now: float) -> None:
@@ -719,7 +736,11 @@ def _remind(doc: Document, now: float) -> None:
 
 
 def start_run(item_id: str) -> bool:
-    """Run the item in a thread of its own, unless another one runs; True when it started."""
+    """Run the item in a thread of its own, unless another one runs; True when it started. A major panel update
+    nobody confirmed does not start, whoever asks (Task 104)."""
+    found = get(item_id)
+    if found is not None and _held(found):
+        return False
     if not _RUNNING.acquire(blocking=False):
         return False
 
@@ -1065,9 +1086,9 @@ def _send(item: Mapping[str, Any], key: str, name: str, account: dict[str, Any],
         "what": title(item, language),
         "reason": item["reason"]["ar" if arabic else "en"],
         "where": where,
-        "window": when(start) if start else ("لم يُحدَّد بعد" if arabic else "Not chosen yet"),
+        "window": when(start, arabic) if start else ("لم يُحدَّد بعد" if arabic else "Not chosen yet"),
         "duration": str(item["estimated_minutes"]),
-        "deadline": when(item["deadline"]),
+        "deadline": when(item["deadline"], arabic),
         "hours": f"{hours:.0f}" if hours >= 1 else "1",
         "chosen": _chosen_words(item, arabic, default),
         "result": _result_words(str(item.get("status")), arabic),

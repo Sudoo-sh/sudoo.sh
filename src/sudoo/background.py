@@ -23,6 +23,7 @@ from sudoo.core.shell import redact, succeeds
 from sudoo.core.state import STATE
 from sudoo.hub import marketplace
 from sudoo.instances import (
+    backup_retention,
     backups,
     custom_domains,
     domain_worker,
@@ -67,6 +68,7 @@ def start() -> None:
         _daily_backups,
         _prepull_images,
         _remove_expired_snapshots,
+        backup_retention.run_forever,
         _keep_github_webhook_current,
         marketplace.heartbeat_forever,
         topology_share.share_forever,
@@ -92,9 +94,16 @@ def start() -> None:
     from sudoo.projects import clients
 
     resilience.start_thread("client-portal", clients.run_forever)
+    from sudoo.projects import move as project_move
+
+    resilience.start_thread("project-moves", project_move.run_forever)
     from sudoo import maintenance
 
     resilience.start_thread("maintenance", maintenance.run_forever)
+    from sudoo import sales
+
+    resilience.attempt("demo ready e-mails", sales.listen)  # "Your demo is ready" when a demo's creation ends
+    resilience.start_thread("sales", sales.run_forever)  # demo reminders, subscription reminders and ends
 
     from sudoo import notifications
     from sudoo.status import checks as status_checks

@@ -102,7 +102,6 @@ def clean() -> Iterator[None]:
     for key in list(branches._heads):
         branches.forget(key)
     shutil.rmtree(settings.manager_dir / "mirrors", ignore_errors=True)
-    mirror._fetched.clear()
     repository_modules._cache.clear()
     live.change(dict.fromkeys(live.overrides()))
 

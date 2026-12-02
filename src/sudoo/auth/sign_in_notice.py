@@ -23,8 +23,8 @@ log = logging.getLogger(__name__)
 
 FIELD = "sign_in_email"  # the account's own choice: True, False, or absent (the server's default)
 
-FIRST = {"password": "Password", "email_code": "E-mail code", "github": "GitHub"}
-SECOND = {"totp": "authenticator app", "email": "e-mail code", "recovery": "recovery code"}
+FIRST = {"password": "Password", "email_code": "E-mail code", "github": "GitHub", "passkey": "Passkey"}
+SECOND = {"totp": "authenticator app", "email": "e-mail code", "recovery": "recovery code", "passkey": "passkey"}
 
 
 def how(method: str = "", first: str = "password") -> str:

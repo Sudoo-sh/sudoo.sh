@@ -71,10 +71,10 @@ import time
 from collections.abc import Callable, Mapping
 from typing import Any, NoReturn, cast
 
-from flask import Blueprint, Response, abort, g, request
+from flask import Blueprint, Response, abort, g, request, session
 
 from sudoo import accounts, addons, auth, engines, entitlements, link_deadline, projects, roles
-from sudoo.auth import email_code, recovery
+from sudoo.auth import email_code, passkeys, recovery
 from sudoo.config import settings
 from sudoo.core import events, jobs, slots, vault
 from sudoo.core.state import STATE
@@ -342,7 +342,7 @@ def credential_step_up() -> Response:
     account = credential_gate.person("second-factor check", None)
     user, ip = g.user["name"], client_ip()
     enrolled = auth.enrolled(account)
-    if not enrolled:
+    if not auth.has_second_factor(account):
         abort(409, "This account has no second factor to check.")
     credential_gate.password(account, "second-factor check", None, data)
     method = check.text(data, "method", max_length=20)
@@ -368,6 +368,47 @@ def credential_step_up() -> Response:
         abort(400, "The code is not correct, or it has expired.")
     ends = step_up.grant(user, method, account["session_version"])
     log("second-factor check passed for instance passwords", detail=named)
+    return ok({"fresh_for_seconds": step_up.window(), "expires_at": int(ends)})
+
+
+@blueprint.post("/credential-step-up/passkey/options")
+def credential_step_up_passkey_options() -> Response:
+    """Options for checking one of the account's passkeys as the fresh check, bound to this account and session."""
+    check.body()
+    account = credential_gate.person("second-factor check", None)
+    rows = passkeys.of(account)
+    if not rows:
+        abort(409, "This account has no passkey.")
+    try:
+        options, challenge = passkeys.authentication_options(rows)
+    except passkeys.PasskeyError as error:
+        abort(error.status, str(error))
+    token = passkeys.start("step_up", challenge, user=g.user["name"], sid=session.get("sid"))
+    return ok({"ceremony": token, "options": options})
+
+
+@blueprint.post("/credential-step-up/passkey")
+def credential_step_up_passkey() -> Response:
+    """The fresh check with a passkey, after the account's password ({"password", "ceremony", "credential"}): it counts
+    as a fresh second-factor check, as a code does. A wrong password is refused before the passkey is looked at; a
+    failed passkey counts like a wrong code."""
+    data = check.body()
+    account = credential_gate.person("second-factor check", None)
+    user, ip = g.user["name"], client_ip()
+    if not passkeys.has_any(account):
+        abort(409, "This account has no passkey.")
+    credential_gate.password(account, "second-factor check", None, data)
+    challenge = passkeys.take(data.get("ceremony"), "step_up", user=user, sid=session.get("sid"))
+    try:
+        if challenge is None:
+            raise passkeys.failed()
+        passkeys.verify(challenge, data.get("credential"), username=user, ip=ip)
+    except passkeys.PasskeyError as error:
+        accounts.THROTTLE.failed(ip, user)
+        log("second-factor check refused", detail=passkeys.METHOD, ok=False)
+        abort(error.status, str(error))
+    ends = step_up.grant(user, passkeys.METHOD, account["session_version"])
+    log("second-factor check passed for instance passwords", detail=passkeys.METHOD)
     return ok({"fresh_for_seconds": step_up.window(), "expires_at": int(ends)})
 
 

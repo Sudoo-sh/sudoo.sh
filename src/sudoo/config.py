@@ -438,6 +438,14 @@ class Settings(BaseSettings):
     recovery_codes_count: int = Field(
         10, ge=4, le=20, description="Recovery codes made for an account that uses an authenticator app."
     )
+    passkeys: bool = Field(
+        False,
+        description="Let people add passkeys (a fingerprint, face or PIN on their device or password manager) to sign "
+        "in and as a second factor. Off: no new passkey can be added; passkeys already added keep working.",
+    )
+    passkeys_max_per_account: int = Field(
+        10, ge=1, le=10, description="Passkeys one account may have at most (1 to 10)."
+    )
     sign_in_email: bool = Field(
         True, description="E-mail people each time their account signs in (when e-mail is set up)."
     )
@@ -3132,6 +3140,8 @@ EDITABLE = (
     "mail_templates_dir",
     "mail_arabic_digits",
     "recovery_codes_count",
+    "passkeys",
+    "passkeys_max_per_account",
     "invitation_hours",
     "invitation_password_fallback",
     "access_request_domains",

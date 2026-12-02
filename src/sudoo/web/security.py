@@ -212,6 +212,8 @@ PUBLIC_API = {
     ("POST", "/api/v1/session/email-code/verify"),
     ("POST", "/api/v1/session/github"),  # Continue with GitHub (auth/github.py)
     ("POST", "/api/v1/session/github/callback"),
+    ("POST", "/api/v1/session/passkey/options"),  # sign in with a passkey (auth/passkeys.py)
+    ("POST", "/api/v1/session/passkey"),
     ("POST", "/api/v1/invitation"),  # an invitee: who is invited, then accepting (web/v1/invitations.py)
     ("POST", "/api/v1/invitation/accept"),
     ("POST", "/api/v1/access-requests"),  # a person asks for an account; the same answer for every address

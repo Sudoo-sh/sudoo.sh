@@ -16,6 +16,14 @@ PUT    /api/v1/account/second-factors/<name>    confirm with {"code"}; setting u
 DELETE /api/v1/account/second-factors/<name>    remove it; {"password"} confirms -> 204
 POST   /api/v1/account/recovery-codes           new recovery codes, replacing the old ones; {"password"} confirms
                                                 -> 201 {"codes", ...}, shown this once
+GET    /api/v1/account/passkeys                 the account's passkeys, and {"count", "max", "registration_open",
+                                                "available"} in meta
+POST   /api/v1/account/passkeys/options         start adding a passkey: {"password"} (and a fresh check when the
+                                                account has a second factor) -> {"ceremony", "options"} for
+                                                navigator.credentials.create(); 404 while PASSKEYS is off
+POST   /api/v1/account/passkeys                 {"ceremony", "credential", "name"} -> 201 the passkey added
+PATCH  /api/v1/account/passkeys/<id>            {"name"} -> the passkey renamed
+DELETE /api/v1/account/passkeys/<id>            remove it; {"password"} and a fresh check confirm -> 204
 DELETE /api/v1/account/sessions                 sign out every other session of the account -> 204
 POST   /api/v1/account/github                   link a GitHub account: -> {"url"} of GitHub's page; GitHub sends
                                                 the browser back to /login/github (auth/github.py)
@@ -32,7 +40,7 @@ from typing import Any
 from flask import Blueprint, Response, abort, g, session
 
 from sudoo import accounts, auth, roles
-from sudoo.auth import github, github_access, methods, recovery, sign_in_notice
+from sudoo.auth import github, github_access, methods, passkeys, recovery, sign_in_notice
 from sudoo.config import settings
 from sudoo.instances import expiry
 from sudoo.mail import MailError
@@ -85,6 +93,7 @@ def read() -> Response:
             "password_managed_here": auth.authenticator().manages_passwords,
             "has_password": bool(account.get("hash")),
             "second_factors": factors_of(account),
+            "passkeys": passkeys.status(account),
             "second_factor_required": auth.must_use_second_factor(account),
             "require_second_factor": settings.require_second_factor,
             "recovery_codes": recovery_resource(account),
@@ -232,7 +241,7 @@ def _first_factor_carveout(name: str, account: dict[str, Any]) -> bool:
         name == "totp"
         and session.get("restricted") == "second_factor"
         and session.get("first") in ("github", "email_code")
-        and not auth.enrolled(account)
+        and not auth.has_second_factor(account)
     )
 
 
@@ -272,7 +281,7 @@ def begin(name: str) -> Response:
     if plugin.enrolled(account):  # replacing it: as for removing it, the password confirms
         _confirm_password(f"second factor replacement ({name})")
         session["replacing_factor"] = name
-    elif auth.enrolled(account):  # adding one next to a factor already set up: the same
+    elif auth.has_second_factor(account):  # adding one next to a factor (or a passkey) already set up: the same
         _confirm_password(f"second factor added ({name})")
     elif not carve:  # the first one: the password (no factor exists yet to check), so a session alone cannot
         _confirm_password(f"second factor set up ({name})")
@@ -331,12 +340,11 @@ def remove(name: str) -> Response:
     _confirm_password(f"second factor removal ({name})")
     if not plugin.enrolled(account):
         abort(404, "This second factor is not set up.")
-    required = "A second factor is required for your account: set up another one before removing this one."
-    if auth.must_use_second_factor(account) and auth.enrolled(account) == [name]:
-        abort(400, required)
+    if auth.must_use_second_factor(account) and not passkeys.has_any(account) and auth.enrolled(account) == [name]:
+        abort(400, REQUIRED)
 
     def last_one(after: dict[str, Any]) -> str | None:  # judged on the stored account: two removals at once leave one
-        return required if auth.must_use_second_factor(after) and not auth.enrolled(after) else None
+        return REQUIRED if auth.must_use_second_factor(after) and not auth.has_second_factor(after) else None
 
     try:
         accounts.update_factors(g.user["name"], account, plugin.remove(account), refuse=last_one)
@@ -344,6 +352,109 @@ def remove(name: str) -> Response:
         abort(400, str(error))
     _end_other_sessions()
     log(f"second factor removed ({name})")
+    return no_content()
+
+
+REQUIRED = "A second factor is required for your account: set up another one before removing this one."
+
+
+# ---------------------------------------------------------------- passkeys (auth/passkeys.py)
+
+
+def _passkey_refused(error: passkeys.PasskeyError) -> Response:
+    abort(error.status, str(error))
+
+
+@blueprint.get("/account/passkeys")
+def list_passkeys() -> Response:
+    account = _account()
+    return ok([passkeys.public(row) for row in passkeys.of(account)], meta=passkeys.status(account))
+
+
+@blueprint.post("/account/passkeys/options")
+def passkey_options() -> Response:
+    """Start adding a passkey: as for setting up a second factor, the password and, when the account has a second
+    factor, a fresh check of it (an account with no password cannot). 404 while PASSKEYS is off, 409 at the cap or
+    while the panel has no public address."""
+    if not passkeys.enabled():
+        abort(404, passkeys.OFF)
+    account = _account()
+    if not account.get("hash"):
+        log("passkey refused: the account has no password", ok=False)
+        abort(403, NO_PASSWORD_FACTOR)
+    _confirm_password("passkey added")
+    if len(passkeys.of(account)) >= passkeys.limit():
+        abort(409, passkeys.LIMIT)
+    try:
+        options, challenge = passkeys.registration_options(g.user["name"], account)
+    except passkeys.PasskeyError as error:
+        return _passkey_refused(error)
+    token = passkeys.start("register", challenge, user=g.user["name"], sid=session.get("sid"))
+    return ok({"ceremony": token, "options": options})
+
+
+@blueprint.post("/account/passkeys")
+def add_passkey() -> Response:
+    """Finish adding a passkey with the browser's answer. The ceremony belongs to this account and session and works
+    once, for CEREMONY_SECONDS; the password was checked when it started."""
+    if not passkeys.enabled():
+        abort(404, passkeys.OFF)
+    data = check.body()
+    try:
+        name = passkeys.clean_name(data.get("name"))
+    except ValueError as error:
+        abort(400, str(error))
+    challenge = passkeys.take(data.get("ceremony"), "register", user=g.user["name"], sid=session.get("sid"))
+    if challenge is None:
+        abort(409, passkeys.GONE)
+    try:
+        row = passkeys.register(g.user["name"], challenge, data.get("credential"), name)
+    except passkeys.PasskeyError as error:
+        log("passkey not added", detail=error.code, ok=False)
+        return _passkey_refused(error)
+    account = _account()
+    if session.get("restricted") == "second_factor":  # the first second factor of an account that must have one
+        session["restricted"] = signin.restriction(account, session.get("first") or "password")
+    log("passkey added", detail=name)
+    passkeys.tell_later(g.user["name"], account, "added", name, signin.request_info())
+    return ok(passkeys.public(row), status=201)
+
+
+@blueprint.patch("/account/passkeys/<passkey_id>")
+def rename_passkey(passkey_id: str) -> Response:
+    data = check.body()
+    try:
+        name = passkeys.clean_name(data.get("name"))
+    except ValueError as error:
+        abort(400, str(error))
+    row = passkeys.rename(g.user["name"], passkey_id[:32], name)
+    if row is None:
+        abort(404, "No such passkey.")
+    log("passkey renamed", detail=name)
+    return ok(passkeys.public(row))
+
+
+@blueprint.delete("/account/passkeys/<passkey_id>")
+def remove_passkey(passkey_id: str) -> Response:
+    """Remove a passkey: the password and a fresh check confirm, as for a second factor. Refused when it is the last
+    second factor of an account that must have one (REQUIRE_SECOND_FACTOR). Other sessions end."""
+    account = _account()
+    if not any(row.get("id") == passkey_id for row in passkeys.of(account)):
+        abort(404, "No such passkey.")
+    _confirm_password("passkey removal")
+
+    def last_one(after: dict[str, Any]) -> str | None:
+        return REQUIRED if auth.must_use_second_factor(after) and not auth.has_second_factor(after) else None
+
+    try:
+        row = passkeys.remove(g.user["name"], passkey_id, refuse=last_one)
+    except ValueError as error:
+        abort(400, str(error))
+    if row is None:
+        abort(404, "No such passkey.")
+    _end_other_sessions()
+    log("passkey removed", detail=str(row.get("name")))
+    passkeys.tell_later(g.user["name"], _account(), "removed", str(row.get("name")), signin.request_info())
     return no_content()
 
 

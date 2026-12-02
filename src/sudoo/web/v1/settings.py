@@ -160,6 +160,8 @@ SENSITIVE = (
     "github_sign_in_skips_second_factor",
     "session_idle_minutes",
     "session_max_hours",
+    "passkeys",
+    "passkeys_max_per_account",
 )
 """The settings that decide how instance passwords are protected, who must use a second factor and how a session
 starts or lasts (including the GitHub path that can skip the second factor). Changing or resetting one needs the super

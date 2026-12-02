@@ -3,9 +3,10 @@
 Signing in takes one or two steps:
     1. the first factor, one of the account's sign-in methods (auth/methods.py): e-mail address (or user name) and
        password, checked by the authenticator plugin (auth/); a code sent by e-mail (auth/email_sign_in.py); or
-       GitHub (auth/github.py). Without a second factor this signs in.
-    2. when the account has a second factor: a code (e-mail, authenticator app), or one of the account's recovery
-       codes in place of the app's code (auth/recovery.py). Between the two steps the
+       GitHub (auth/github.py); or a passkey alone (auth/passkeys.py), which counts as both steps. Without a second
+       factor this signs in.
+    2. when the account has a second factor: a passkey, a code (e-mail, authenticator app), or one of the account's
+       recovery codes in place of the app's code (auth/recovery.py). Between the two steps the
        session only holds "pending": who passed step 1, how, and when (5 minutes at most); it opens nothing. After
        an e-mail code, the e-mail code is not offered again as the second factor (the same mailbox would prove
        nothing more). After GitHub, GITHUB_SIGN_IN_SKIPS_SECOND_FACTOR may accept GitHub's own two-factor
@@ -22,12 +23,12 @@ from __future__ import annotations
 
 import contextlib
 import time
-from typing import Any
+from typing import Any, NoReturn
 
 from flask import abort, request, session
 
 from sudoo import accounts, auth
-from sudoo.auth import methods, recovery, sign_in_notice
+from sudoo.auth import methods, passkeys, recovery, sign_in_notice
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.mail import MailError
@@ -44,8 +45,10 @@ def request_info() -> auth.RequestInfo:
 
 
 def _second_factors(account: dict[str, Any], first: str) -> list[str]:
-    """The account's second factors that prove something after `first` (not the e-mail code after an e-mail code)."""
-    return [m for m in auth.enrolled(account) if not (first == "email_code" and m == "email")]
+    """The account's second factors that prove something after `first` (not the e-mail code after an e-mail code). A
+    passkey comes first when the account has one (auth/passkeys.py): nothing to type, nothing sent."""
+    found = [m for m in auth.enrolled(account) if not (first == "email_code" and m == "email")]
+    return ([passkeys.METHOD] if first != passkeys.METHOD and passkeys.has_any(account) else []) + found
 
 
 def restriction(account: dict[str, Any], first: str = "password", skip_second: bool = False) -> str | None:
@@ -68,6 +71,7 @@ FIRST_FACTOR_EVENTS = {
     "password": "signed in",
     "email_code": "signed in with an e-mail code",
     "github": "signed in with GitHub",
+    "passkey": "signed in with a passkey",
 }
 
 
@@ -119,7 +123,8 @@ def first_factor_passed(
         return {"signed_in": True}
     session.clear()
     session["pending"] = {"user": name, "version": account["session_version"], "at": time.time(), "first": first}
-    challenge: dict[str, Any] = {"methods": [{"name": m, "label": auth.factors()[m].label} for m in found]}
+    labels = {**{name: plugin.label for name, plugin in auth.factors().items()}, passkeys.METHOD: passkeys.LABEL}
+    challenge: dict[str, Any] = {"methods": [{"name": m, "label": labels[m]} for m in found]}
     if "totp" in found and recovery.available(account):  # in place of the app's code, when the phone is lost
         challenge["methods"].append({"name": recovery.METHOD, "label": recovery.LABEL})
     if found[0] == "email":  # nothing to open: send the code right away
@@ -274,6 +279,91 @@ def _recovery_step(name: str, account: dict[str, Any], ip: str, code: str, first
         abort(401, "This recovery code is not correct, or it was used already.")
     audit.record(name, ip, "recovery code used", detail=f"{left} left")
     _signed_in(name, account, ip, recovery.METHOD, first)
+
+
+# ---------------------------------------------------------------- passkeys (auth/passkeys.py)
+
+PASSKEY_THROTTLE = "passkey"  # the name failed passkey sign-ins count under, before the account is known
+
+
+def _passkey_abort(error: passkeys.PasskeyError) -> NoReturn:
+    abort(error.status, str(error))
+
+
+def _refuse_passkey_if_waiting(ip: str, name: str) -> None:
+    """Asking for options is refused while sign-ins from this address (and account) wait (accounts.THROTTLE); asking
+    reserves nothing, the answer that follows does."""
+    wait = accounts.THROTTLE.seconds_to_wait(ip, name)
+    if wait:
+        abort(429, f"Too many failed attempts. Try again in {max(1, wait // 60)} minutes.")
+
+
+def passkey_options() -> dict[str, Any]:
+    """Signing in with a passkey on its own: options with no list, so the browser offers this panel's passkeys."""
+    _refuse_passkey_if_waiting(client_ip(), PASSKEY_THROTTLE)
+    try:
+        options, challenge = passkeys.authentication_options()
+    except passkeys.PasskeyError as error:
+        _passkey_abort(error)
+    return {"ceremony": passkeys.start("sign_in", challenge), "options": options}
+
+
+def passkey_step(data: dict[str, Any]) -> dict[str, Any]:
+    """Signing in with a passkey on its own: the passkey says which account, and counts as both steps (something the
+    person has, unlocked by a PIN or a fingerprint). Failures count like wrong passwords, all under one name for the
+    address until the account is known."""
+    ip = client_ip()
+    _refuse_if_throttled(ip, PASSKEY_THROTTLE)
+    challenge = passkeys.take(data.get("ceremony"), "sign_in")
+    try:
+        if challenge is None:
+            raise passkeys.failed()
+        name, _row = passkeys.verify(challenge, data.get("credential"), ip=ip)
+    except passkeys.PasskeyError as error:
+        accounts.THROTTLE.failed(ip, PASSKEY_THROTTLE)
+        audit.record(PASSKEY_THROTTLE, ip, "sign-in refused (passkey)", ok=False)
+        _passkey_abort(error)
+    accounts.THROTTLE.succeeded(ip, PASSKEY_THROTTLE)
+    account = accounts.get(name) or {}
+    return first_factor_passed(name, account, ip, passkeys.METHOD, skip_second=True)
+
+
+def _pending_binding() -> str:
+    pending = session.get("pending") or {}
+    return f"{pending.get('user')}:{pending.get('at')}"
+
+
+def passkey_second_options() -> dict[str, Any]:
+    """Between the steps: options for the account's own passkeys, bound to this sign-in."""
+    name, account = _pending()
+    _refuse_passkey_if_waiting(client_ip(), name)
+    rows = passkeys.of(account)
+    if not rows or _first() == passkeys.METHOD:
+        abort(400, "This account does not use a passkey.")
+    try:
+        options, challenge = passkeys.authentication_options(rows)
+    except passkeys.PasskeyError as error:
+        _passkey_abort(error)
+    token = passkeys.start("second_step", challenge, user=name, binding=_pending_binding())
+    return {"ceremony": token, "options": options}
+
+
+def passkey_second_step(data: dict[str, Any]) -> None:
+    """Step 2 with a passkey. Wrong answers count like wrong codes."""
+    name, account = _pending()
+    first = _first()
+    ip = client_ip()
+    _refuse_if_throttled(ip, name)
+    challenge = passkeys.take(data.get("ceremony"), "second_step", user=name, binding=_pending_binding())
+    try:
+        if challenge is None or passkeys.METHOD not in _second_factors(account, first):
+            raise passkeys.failed()
+        passkeys.verify(challenge, data.get("credential"), username=name, ip=ip)
+    except passkeys.PasskeyError as error:
+        accounts.THROTTLE.failed(ip, name)
+        audit.record(name, ip, "second factor refused (passkey)", ok=False)
+        _passkey_abort(error)
+    _signed_in(name, account, ip, passkeys.METHOD, first)
 
 
 # ---------------------------------------------------------------- GitHub (auth/github.py)

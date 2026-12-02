@@ -234,6 +234,8 @@ role is missing. "public" means no sign-in; "signed in" means any account or tok
 | `GET /instances/<name>` | `instances.view` | | 200, the instance with `disk`, `recent_commits`, `submodules`, `backups`, `restorable_backup`, `newer_odoo_image` (a newer copy of its Odoo image is on this server: `update-images` moves it there) and `recent_jobs` ([below](#instances-jobs-and-actions-in-detail)); also while it is being created (status `creating`). For callers with `instances.shell` or `instances.credentials` in it, `containers`: `odoo` and `db` (container names), `db_user` and `host` (PUBLIC_HOST, or `null`), for the SSH and psql commands of a project's branch; never a password |
 | `GET /instances/<name>/credentials` | `instances.credentials` | | 200, Odoo `login`, `admin_password`, `master_password`, `ports`, `admin_password_state` (`legacy`, `sealed`, `pending`, `uncertain`) and `secrets_read_by` (`get` or `post`); written to the audit log. `admin_password` and `master_password` are `null` for an instance with its own password and, with the setting `PROTECT_INSTANCE_CREDENTIALS` on, for every instance (the two POST routes below read them). A password is never sent in a URL or query string |
 | `POST /credential-step-up` | `instances.credentials` | `{"method": "totp" \| "email" \| "recovery", "code", "password"}` | 200, `{"fresh_for_seconds", "expires_at"}`: this session's second factor is checked now, for `CREDENTIAL_FRESH_FACTOR_SECONDS` (60 to 900, default 300). 409 when the account has no second factor, 400 for a wrong password (checked first, before any code is looked at, and counted like a wrong sign-in) or a wrong code. The e-mail code of this step is a separate kind from the sign-in code: neither works for the other, and it is tied to the session that asked, 403 for a token or an account without a password. A person only, never an API token |
+| `POST /credential-step-up/passkey/options` | a person with a passkey | `{}` | 200, `{"ceremony", "options"}` for one of the account's passkeys, bound to this session. 409 without a passkey |
+| `POST /credential-step-up/passkey` | a person with a passkey | `{"password", "ceremony", "credential"}` | 200, `{"fresh_for_seconds", "expires_at"}`: a fresh passkey check counts as a fresh second-factor check. 400 for a wrong password (checked first), 401 for a refused passkey (counted like a wrong code) |
 | `POST /credential-step-up/challenge` | `instances.credentials` | `{"method": "email", "password"}` | 200: sends the code of a factor that is sent, only after the password is right (400 and nothing sent otherwise); one a minute, 5 tries. The app's code needs nothing sent |
 | `POST /instances/<name>/admin-password/reveal` | `instances.credentials` | `{"password"}` | 200, `{"login", "admin_password"}` (`Cache-Control: no-store`). The caller's own current password in the body, on every request; an account with a second factor also needs a fresh `POST /credential-step-up` in the same session (403 otherwise). 409 while the password is `pending` or `uncertain`: nothing is shown and nothing is deleted. A person only |
 | `POST /instances/<name>/master-password/reveal` | `instances.credentials` | `{"password", "reason", "reference"?}` | 200, `{"master_password"}` (`no-store`). Super admins only (403 otherwise); `reason` is required and is one of `restore`, `incident`, `support-request`, `migration`, `audit`, `security-review` (no free text is accepted or kept); `reference` is an optional ticket number (`4521` or `OPS-4521`). Both go to the audit log. Same password and fresh-check rules as above |
@@ -792,6 +794,10 @@ to `/help/<path>`, the web app's Help pages.
 | `POST /session` | public | `{"username", "password"}`; `username` is the e-mail address (up to 254 characters) or the user name | **201**, the session (as `GET /session`); sets the session cookie. Or **200** with `second_factor` when a code is needed. **401** "Wrong e-mail address or password." |
 | `POST /session/second-factor` | public | `{"method", "code"}`; `"method": "recovery"` takes a recovery code (`"k7m2p-x9qrt"`, capitals, spaces and the dash optional) | **201**, signed in; each recovery code works once. **401** for a wrong or used code; wrong codes count like wrong passwords |
 | `POST /session/second-factor/<method>` | public | `{}` | 200, a new code was sent (`email`) |
+| `POST /session/passkey/options` | public | `{}` | 200, `{"ceremony", "options"}`: the options for `navigator.credentials.get()` (no allowed list: the browser offers this panel's passkeys). 409 while the panel has no public address; 429 while sign-ins from this address wait |
+| `POST /session/passkey` | public | `{"ceremony", "credential"}` (the browser's answer as JSON, binary values in base64url) | **201**, signed in with a passkey alone (it counts as both steps), or 200 with `redirect`. **401** `"That passkey did not work..."` for every refusal (unknown passkey, bad signature, wrong origin or RP id, no user verification, a used or expired ceremony, a sign count that went backwards); counted like wrong passwords |
+| `POST /session/second-factor/passkey/options` | public, between the steps | `{}` | 200, `{"ceremony", "options"}` for the account's own passkeys, bound to this sign-in. 400 when the account has none |
+| `POST /session/second-factor/passkey/verify` | public, between the steps | `{"ceremony", "credential"}` | **201**, signed in. **401** for every refusal; counted like wrong codes |
 | `GET /session` | signed in | | 200, the signed-in account (below) |
 | `DELETE /session` | signed in | | **204**, signed out; the session ends on the server too, so a copy of its cookie stops working |
 | `PUT /session/password` | signed in | `{"current", "new"}` | **204**; other sessions of the account end, and a `password` restriction is lifted |
@@ -802,6 +808,11 @@ to `/help/<path>`, the web app's Help pages.
 | `DELETE /account/second-factors/<name>` | signed in | `{"password"}` (and a fresh second-factor check) | **204**; the account's other sessions end; removing `totp` removes the recovery codes |
 | `POST /account/recovery-codes` | signed in | `{"password"}` | **201**, `{"codes", "left", "total", "created_at"}`: new codes, shown once; the earlier ones stop working. 400 without the authenticator app or with a wrong password |
 | `DELETE /account/sessions` | signed in | | **204**; every other session of the account ends, this one continues |
+| `GET /account/passkeys` | signed in | | 200, the account's passkeys: `{"id", "name", "created_at", "last_used_at", "synced", "transports"}` (never the key or the credential id); `meta`: `{"count", "max", "registration_open", "available"}`. The same `meta` is `passkeys` in `GET /account` |
+| `POST /account/passkeys/options` | signed in | `{"password"}`; with a second factor set up (a passkey counts), also a fresh `POST /credential-step-up` | 200, `{"ceremony", "options"}` for `navigator.credentials.create()`: RP id the panel's host, user verification and a discoverable credential required, no attestation, the account's passkeys excluded. **404** while `PASSKEYS` is off; **409** at `PASSKEYS_MAX_PER_ACCOUNT` or without a public address; 403 for an account with no password |
+| `POST /account/passkeys` | signed in | `{"ceremony", "credential", "name"}` (1 to 64 characters, no `<` or `>`) | **201**, the passkey. **409** for a used, expired or other session's ceremony, a passkey added already, or the cap reached meanwhile; **400** for an answer that does not verify (wrong origin or RP id, no user verification). The account is e-mailed; a `second_factor` restriction is lifted |
+| `PATCH /account/passkeys/<id>` | signed in | `{"name"}` | 200, the passkey renamed; 404 for a passkey of another account |
+| `DELETE /account/passkeys/<id>` | signed in | `{"password"}` and a fresh second-factor check | **204**; the account's other sessions end, and the account is e-mailed. **400** when it is the last second factor of an account `REQUIRE_SECOND_FACTOR` applies to |
 
 `GET /session`:
 
@@ -1550,8 +1561,9 @@ model), and temporary access: `GET`/`POST /api/v1/projects/<id>/role-requests` (
 "reason"}`), `POST .../role-requests/<rid>/approve|refuse`, `DELETE .../role-requests/<rid>`. A refused right in a
 project answers 403 with a sentence that names the role, the right and the stage.
 
-`GET /api/v1/session/options` (public) says which other ways the page offers, `{"password", "email_code", "github"}`
-(true or false). Each is a first step like the password; the second factor follows the same way:
+`GET /api/v1/session/options` (public) says which other ways the page offers, `{"password", "email_code", "github",
+"passkey"}` (true or false; `passkey` at the panel's own address once it has a public address, while `PASSKEYS` is on
+or any account still has a passkey). Each is a first step like the password; the second factor follows the same way:
 
 ```
 POST /api/v1/session/email-code         {"email": "sam@example.com"}
@@ -1590,6 +1602,24 @@ PUT  /api/v1/account/second-factors/totp   {"code": "123456"}
 With the app set up, the sign-in challenge also lists `{"name": "recovery", "label": "Recovery code"}`: a lost phone
 signs in with `POST /api/v1/session/second-factor {"method": "recovery", "code": "k7m2p-x9qrt"}`. Every successful
 sign-in is e-mailed to the account when `SIGN_IN_EMAIL` applies.
+
+Passkeys (`PASSKEYS`, off by default; off stops only new ones). Each ceremony is an options call that returns a
+`ceremony` token and the WebAuthn options as JSON (binary values in base64url), then the browser's answer with the
+same token. The token is kept on the server as a keyed digest for 5 minutes and works once, also after a failed try.
+The relying party is the panel itself: RP id the host of its public address, and the origin in the client data must
+be that address's origin exactly.
+
+```
+POST /api/v1/session/passkey/options    {}                         -> {"ceremony", "options"}
+POST /api/v1/session/passkey            {"ceremony", "credential"} -> 201 signed in (no second step)
+
+with a password first, a passkey as the second step ({"name": "passkey"} is listed first in second_factor.methods):
+POST /api/v1/session/second-factor/passkey/options  {}                         -> {"ceremony", "options"}
+POST /api/v1/session/second-factor/passkey/verify   {"ceremony", "credential"} -> 201 signed in
+```
+
+A passkey counts as a second factor (it satisfies `REQUIRE_SECOND_FACTOR` and the `second_factor` restriction); it is
+not a backup method, so it makes no recovery codes.
 
 API tokens are not affected: a token already is something only its system has.
 

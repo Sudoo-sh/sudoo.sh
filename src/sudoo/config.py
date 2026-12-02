@@ -654,13 +654,8 @@ class Settings(BaseSettings):
     capacity_reserve_mb: int = Field(
         1024,
         ge=0,
-<<<<<<< ours
-        description="Memory kept free for the operating system and the server's own services, in MB (the larger of "
-        "this and capacity_reserve_percent is used).",
-=======
-        description="Memory kept free for the operating system and Docker, in MB (added to "
+        description="Memory kept free for the operating system and the server's own services, in MB (added to "
         "capacity_reserve_percent of the server's memory).",
->>>>>>> theirs
     )
     capacity_reserve_percent: float = Field(
         10,

@@ -1080,14 +1080,9 @@ const en = {
     max_initial_modules:
       "How many modules people may choose to install in a new instance's database (New instance and Create instance). Odoo installs their dependencies as well.",
     capacity_reserve_mb:
-<<<<<<< ours
-      "Memory kept free for the operating system and the server's own services, in MB (the larger of this and capacity_reserve_percent is used).",
+      "Memory kept free for the operating system and the server's own services, in MB (added to capacity_reserve_percent of the server's memory).",
     capacity_reserve_percent:
       "Memory kept free for the operating system and the server's own services, in % of the server's.",
-=======
-      "Memory kept free for the operating system and Docker, in MB (added to capacity_reserve_percent of the server's memory).",
-    capacity_reserve_percent: "Memory kept free for the operating system and Docker, in % of the server's.",
->>>>>>> theirs
     capacity_instance_memory_mb: "Memory one running instance is counted with while none has been measured yet, in MB.",
     capacity_warning_percent: "Server memory use, in %, from which the dashboard warns that instances may slow down.",
     resources_max_odoo_workers:
@@ -2584,13 +2579,8 @@ const ar: typeof en = {
     max_initial_modules:
       "كم وحدة يمكن اختيارها لتثبيتها في قاعدة بيانات البيئة الجديدة (بيئة جديدة وإنشاء بيئة). ويثبّت Odoo اعتمادياتها أيضًا.",
     capacity_reserve_mb:
-<<<<<<< ours
-      "الذاكرة المتروكة حرة لنظام التشغيل وخدمات الخادم نفسه، بالـ MB ‏(يُستخدم الأكبر بين هذه وcapacity_reserve_percent).",
+      "الذاكرة المتروكة حرة لنظام التشغيل وخدمات الخادم نفسه، بالـ MB ‏(تُضاف إليها نسبة capacity_reserve_percent من ذاكرة الخادم).",
     capacity_reserve_percent: "الذاكرة المتروكة حرة لنظام التشغيل وخدمات الخادم نفسه، نسبةً مئوية من ذاكرة الخادم.",
-=======
-      "الذاكرة المتروكة حرة لنظام التشغيل وDocker، بالـ MB ‏(تُضاف إليها نسبة capacity_reserve_percent من ذاكرة الخادم).",
-    capacity_reserve_percent: "الذاكرة المتروكة حرة لنظام التشغيل وDocker، نسبةً مئوية من ذاكرة الخادم.",
->>>>>>> theirs
     capacity_instance_memory_mb: "الذاكرة التي تُحسب لبيئة عاملة ما دامت لم تُقس أي بيئة بعد، بالـ MB.",
     capacity_warning_percent: "نسبة استخدام ذاكرة الخادم التي تنبّه لوحة المعلومات ابتداءً منها إلى أن البيئات قد تبطؤ.",
     resources_max_odoo_workers:

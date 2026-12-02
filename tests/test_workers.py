@@ -468,6 +468,33 @@ print(json.dumps(elevation.get(request_id)["status"]), flush=True)
         elevation.forget_cache()
         storage().delete(projects.COLLECTION, project)
         live.change(dict.fromkeys(live.overrides()))
+def test_two_instances_named_by_two_processes_at_once_never_share_an_address() -> None:
+    from sudoo.exposure import named_tunnel
+
+    code = """
+import json, os, sys, time
+from sudoo.exposure import named_tunnel
+
+_label = named_tunnel.wanted_label
+
+def slow_label(*args, **kwargs):  # time between reading the names taken and keeping one, made long enough to hit
+    time.sleep(0.3)
+    return _label(*args, **kwargs)
+
+named_tunnel.wanted_label = slow_label
+name = "mw-%d" % os.getpid()
+named_tunnel.storage().all(named_tunnel.COLLECTION)  # the first use of the storage opens it (one process at a time)
+print("ready", flush=True)
+sys.stdin.readline()
+print(json.dumps(named_tunnel.assign(name, {"GIT_BRANCH": "main", "PROJECT": "acme"}, "production")), flush=True)
+"""
+    try:
+        labels = [json.loads(out[-1]) for out in together(code, count=4)]
+        assert len(set(labels)) == 4, labels
+    finally:
+        for key in list(storage().all(named_tunnel.COLLECTION)):
+            if key.startswith("mw-"):
+                storage().delete(named_tunnel.COLLECTION, key)
 
 
 def test_shared_lock_excludes_another_process(tmp_path: Path) -> None:

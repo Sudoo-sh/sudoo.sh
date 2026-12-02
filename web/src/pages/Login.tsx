@@ -1,11 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Eye, EyeOff, KeyRound, LifeBuoy, Lock, Mail, Smartphone } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Fingerprint, KeyRound, LifeBuoy, Lock, Mail, Smartphone } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError, errorText, setCsrfToken } from "@/api/client";
 import { usePortal } from "@/api/clients";
 import { keys, useSession, useSetup } from "@/api/queries";
-import type { PortalInfo, SecondFactorChallenge, Session, SignInOptions } from "@/api/types";
+import type { PasskeyCeremony, PortalInfo, SecondFactorChallenge, Session, SignInOptions } from "@/api/types";
+import { usePasskeyFailure } from "@/components/Passkeys";
+import passkeyWords from "@/i18n/passkeys";
+import { getPasskey, passkeysSupported } from "@/lib/webauthn";
 import { Brand, Mark } from "@/components/app/Brand";
 import { Button, Callout, Field, Spinner } from "@/components/app/basics";
 import { GitHubMark } from "@/components/app/GitHubMark";
@@ -61,7 +64,11 @@ function companyOf(portal: PortalInfo | undefined): Company | null {
   return null;
 }
 
-const FACTOR_ICON: Record<string, React.ReactNode> = { totp: <Smartphone size={16} />, email: <Mail size={16} /> };
+const FACTOR_ICON: Record<string, React.ReactNode> = {
+  totp: <Smartphone size={16} />,
+  email: <Mail size={16} />,
+  passkey: <Fingerprint size={16} />,
+};
 
 const useSignInOptions = () =>
   useQuery({
@@ -95,11 +102,13 @@ export function LoginPage() {
   const [method, setMethod] = useState(challenge?.methods[0]?.name ?? "");
   const [inbox, setInbox] = useState<string | null>(null); // the address a sign-in code was sent to
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState<"" | "password" | "code" | "github" | "verify">("");
+  const [busy, setBusy] = useState<"" | "password" | "code" | "github" | "verify" | "passkey">("");
   const [error, setError] = useState("");
   const [shake, setShake] = useState(false);
   const [resendIn, setResendIn] = useState(challenge?.sent_to ? 60 : 0);
   const t = useT(auth).login;
+  const pk = useT(passkeyWords).signIn;
+  const passkeyFailure = usePasskeyFailure();
   const p = useT(clientWords).portal;
   const { data: portalInfo } = usePortal();
   const look = signInLookFor(portalInfo);
@@ -132,7 +141,7 @@ export function LoginPage() {
     );
   };
   const fail = (err: unknown) => {
-    setError(errorText(err));
+    setError(passkeyFailure(err));
     setShake(true);
     setTimeout(() => setShake(false), 350);
   };
@@ -185,6 +194,28 @@ export function LoginPage() {
       const { url } = await api.post<{ url: string }>("/session/github", {});
       window.location.assign(url);
     });
+
+  // a passkey on its own (no e-mail address), or as the second step: the browser's prompt, then the panel checks it
+  const passkeySignIn = () =>
+    run("passkey", async () => {
+      const started = await api.post<PasskeyCeremony>("/session/passkey/options", {});
+      const credential = await getPasskey(started.options);
+      firstStep(await api.post<FirstStep>("/session/passkey", { ceremony: started.ceremony, credential }));
+    });
+  const passkeyStep = () =>
+    run("passkey", async () => {
+      try {
+        const started = await api.post<PasskeyCeremony>("/session/second-factor/passkey/options", {});
+        const credential = await getPasskey(started.options);
+        signedIn(
+          await api.post<Session>("/session/second-factor/passkey/verify", { ceremony: started.ceremony, credential }),
+        );
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401 && /too long/.test(err.detail)) setChallenge(null);
+        throw err;
+      }
+    });
+  const offerPasskey = Boolean(options?.passkey) && passkeysSupported();
 
   const recovering = method === "recovery";
   const codeReady = (value: string) => (recovering ? value.replace(/[\s-]/g, "").length === 10 : value.length === 6);
@@ -255,22 +286,36 @@ export function LoginPage() {
                 </header>
               )}
               {elsewhere && <Callout tone="info">{elsewhere}</Callout>}
-              {options?.github && (
-                <>
+              {offerPasskey && (
+                <div className="stack-sm">
                   <Button
                     size="lg"
                     block
-                    className="github-button"
-                    icon={<GitHubMark size={18} />}
-                    loading={busy === "github"}
-                    onClick={github}
+                    icon={<Fingerprint size={18} />}
+                    loading={busy === "passkey"}
+                    onClick={passkeySignIn}
                   >
-                    {t.github}
+                    {pk.button}
                   </Button>
-                  <div className="auth-or" role="separator">
-                    <span>{t.or}</span>
-                  </div>
-                </>
+                  <p className="xsmall faint">{pk.hint}</p>
+                </div>
+              )}
+              {options?.github && (
+                <Button
+                  size="lg"
+                  block
+                  className="github-button"
+                  icon={<GitHubMark size={18} />}
+                  loading={busy === "github"}
+                  onClick={github}
+                >
+                  {t.github}
+                </Button>
+              )}
+              {(options?.github || offerPasskey) && (
+                <div className="auth-or" role="separator">
+                  <span>{t.or}</span>
+                </div>
               )}
               <form className="stack" onSubmit={submitPassword}>
                 <Field label={t.email} htmlFor="username">
@@ -374,15 +419,17 @@ export function LoginPage() {
           {step === "factor" && challenge && (
             <>
               <header>
-                <h1>{t.codeTitle}</h1>
+                <h1>{method === "passkey" ? pk.title : t.codeTitle}</h1>
                 <p>
-                  {recovering
-                    ? t.recoveryText
-                    : method === "email"
-                      ? challenge.sent_to
-                        ? t.emailSent(challenge.sent_to)
-                        : t.emailCanSend
-                      : t.appText}
+                  {method === "passkey"
+                    ? pk.text
+                    : recovering
+                      ? t.recoveryText
+                      : method === "email"
+                        ? challenge.sent_to
+                          ? t.emailSent(challenge.sent_to)
+                          : t.emailCanSend
+                        : t.appText}
                 </p>
               </header>
               {!recovering && challenge.methods.filter((m) => m.name !== "recovery").length > 1 && (
@@ -400,12 +447,12 @@ export function LoginPage() {
                           setError("");
                         }}
                       >
-                        {FACTOR_ICON[m.name]} {t.factors[m.name] ?? m.label}
+                        {FACTOR_ICON[m.name]} {m.name === "passkey" ? pk.method : (t.factors[m.name] ?? m.label)}
                       </button>
                     ))}
                 </div>
               )}
-              {recovering ? (
+              {method === "passkey" ? null : recovering ? (
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -435,16 +482,29 @@ export function LoginPage() {
                 <OtpInput value={code} onChange={setCode} onComplete={submitCode} shake={shake} />
               )}
               {error && <Callout tone="danger">{error}</Callout>}
-              <Button
-                variant="primary"
-                size="lg"
-                block
-                loading={busy === "verify"}
-                disabled={!codeReady(code)}
-                onClick={() => submitCode()}
-              >
-                {t.verify}
-              </Button>
+              {method === "passkey" ? (
+                <Button
+                  variant="primary"
+                  size="lg"
+                  block
+                  icon={<Fingerprint size={18} />}
+                  loading={busy === "passkey"}
+                  onClick={passkeyStep}
+                >
+                  {pk.use}
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  size="lg"
+                  block
+                  loading={busy === "verify"}
+                  disabled={!codeReady(code)}
+                  onClick={() => submitCode()}
+                >
+                  {t.verify}
+                </Button>
+              )}
               <div className="row small">
                 <Button variant="ghost" size="sm" icon={<ArrowLeft className="flip-rtl" />} onClick={back}>
                   {t.back}

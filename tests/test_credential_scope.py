@@ -199,6 +199,8 @@ GUARDED = {
     "github_sign_in_skips_second_factor": True,
     "session_idle_minutes": 600,
     "session_max_hours": 100,
+    "passkeys": True,
+    "passkeys_max_per_account": 3,
 }
 
 

@@ -81,6 +81,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Workers per instance**: workers set on one instance or as a stage default now get computed Odoo container limits (the layer name tested was "own", which instances never carry). The reservation check counts an Odoo container with workers and no memory limit at its base memory plus (workers + cron threads) × the hard limit per worker; the suggestion counts the cron threads the same way (a worker count an admin set is never replaced by it: it only fills the fields when copied, and nothing is applied). The workers suggestion subtracts the Odoo container's base memory and its **Copy into the fields** button is on; nothing is applied by it.
 ### Added
 
+- **Passkeys**: people add passkeys (a fingerprint, the face or a PIN on their device or password manager) on the
+  Account page, then sign in with one alone, use one as the second step after a password, and confirm sensitive
+  actions with one (a fresh passkey check counts as a fresh second-factor check). User verification is required,
+  challenges are kept on the server for 5 minutes and work once, the origin and RP id (the panel's public address)
+  are checked exactly, sign counts that go backwards are refused and logged, and the account is e-mailed (English or
+  Arabic) when one is added or removed. New live settings `PASSKEYS` (off by default; off stops only new passkeys)
+  and `PASSKEYS_MAX_PER_ACCOUNT` (10). A passkey counts as a second factor but is not a backup method.
+
 - **Updates page** (super admins): the installed version, the latest release and whether it is a major, minor or patch
   update. Plan an update now, in the default maintenance window or at another time; it then runs like maintenance. A
   major update waits for a super admin's confirmation (`UPDATE_AUTO_MAJOR`), and `UPDATE_AUTO_RULE=window` plans the

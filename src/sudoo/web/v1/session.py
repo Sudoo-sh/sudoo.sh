@@ -21,6 +21,13 @@
                                                    panel's once PORTAL_DOMAIN is set) (public)
     POST   /api/v1/session/second-factor           the code: {"method", "code"} -> 201 signed in (public)
     POST   /api/v1/session/second-factor/<method>  send a new code (e-mail) (public, between the two steps)
+    POST   /api/v1/session/second-factor/passkey/options  options for the account's passkeys: {"ceremony",
+                                                   "options"} (public, between the two steps)
+    POST   /api/v1/session/second-factor/passkey/verify   {"ceremony", "credential"} -> 201 signed in (public)
+    POST   /api/v1/session/passkey/options         sign in with a passkey, no e-mail address: {"ceremony",
+                                                   "options"} for navigator.credentials.get() (public)
+    POST   /api/v1/session/passkey                 {"ceremony", "credential"} -> 201 signed in, or 200 with
+                                                   "redirect" (public; auth/passkeys.py)
     GET    /api/v1/session/options                 which ways to sign in the page offers: {"password", "email_code",
                                                    "github"} (public)
     POST   /api/v1/session/email-code              {"email"}: send a sign-in code when an account uses the address;
@@ -45,14 +52,14 @@ from typing import Any
 from flask import Blueprint, Response, abort, g, request, session
 
 from sudoo import accounts, auth, licence, roles, setup_wizard
-from sudoo.auth import methods, recovery
+from sudoo.auth import methods, passkeys, recovery
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.projects import access
 
 from .. import signin
 from .. import validation as check
-from ..security import PORTAL, audience, client_ip, end_current_session, log, own_session_version, start_session
+from ..security import PANEL, PORTAL, audience, client_ip, end_current_session, log, own_session_version, start_session
 from .github import panel_address
 from .responses import no_content, ok
 
@@ -239,7 +246,38 @@ def _first_step_answer(result: dict[str, Any]) -> Response:
 
 @blueprint.get("/session/options")
 def sign_in_options() -> Response:
-    return ok(methods.offered())
+    return ok({**methods.offered(), "passkey": passkey_offered()})
+
+
+def passkey_offered() -> bool:
+    """Whether the sign-in page offers a passkey: at the panel's own address (the relying party), once it has a public
+    address, while PASSKEYS is on or any account still has a passkey (switching it off keeps those working)."""
+    if audience(request.host) != PANEL or passkeys.relying_party() is None:
+        return False
+    return passkeys.enabled() or any(passkeys.has_any(user) for user in accounts.all_users().values())
+
+
+@blueprint.post("/session/passkey/options")
+def passkey_options() -> Response:
+    check.body()
+    return ok(signin.passkey_options())
+
+
+@blueprint.post("/session/passkey")
+def passkey_sign_in() -> Response:
+    return _first_step_answer(signin.passkey_step(check.body()))
+
+
+@blueprint.post("/session/second-factor/passkey/options")
+def passkey_second_options() -> Response:
+    check.body()
+    return ok(signin.passkey_second_options())
+
+
+@blueprint.post("/session/second-factor/passkey/verify")
+def passkey_second_factor() -> Response:
+    signin.passkey_second_step(check.body())
+    return _signed_in_answer()
 
 
 @blueprint.post("/session/email-code")

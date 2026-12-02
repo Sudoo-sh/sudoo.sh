@@ -12,7 +12,8 @@
                                                  sign-in with GitHub)
     POST   /api/v1/users/<name>/password         set a new password: {"password"} (optional: generated),
                                                  {"must_change_password"} (default true); returns it once
-    DELETE /api/v1/users/<name>/second-factors   remove all second factors and recovery codes (a lost phone) -> 204
+    DELETE /api/v1/users/<name>/second-factors   remove all second factors, passkeys and recovery codes (a lost
+                                                 phone) -> 204
     DELETE /api/v1/users/<name>/github           unlink the account's GitHub account -> 204
     DELETE /api/v1/users/<name>                  delete -> 204
     GET    /api/v1/audit                         audit-log entries, newest first unless sorted: limit (at most
@@ -45,7 +46,7 @@ from typing import Any
 from flask import Blueprint, Response, abort, g, request, session
 
 from sudoo import accounts, auth, invitations, roles, teams
-from sudoo.auth import github, github_access, methods
+from sudoo.auth import github, github_access, methods, passkeys
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.mail import mailer
@@ -77,7 +78,8 @@ def user_resource(name: str, user: dict[str, Any]) -> dict[str, Any]:
         "disabled_reason": user.get("disabled_reason"),
         "running_limit": user.get("running_limit"),
         "running_limit_default": settings.max_running_non_production_per_user or None,
-        "second_factors": [f["name"] for f in factors_of(user) if f["enrolled"]],
+        "second_factors": [f["name"] for f in factors_of(user) if f["enrolled"]]
+        + ([passkeys.METHOD] if passkeys.has_any(user) else []),
         "second_factor_required": auth.must_use_second_factor(user),  # REQUIRE_SECOND_FACTOR applies to this account
         "sign_in_methods": methods.of(user),
         "sign_in_methods_chosen": methods.own_choice(user) is not None,
@@ -332,7 +334,8 @@ def reset_second_factors(name: str) -> Response:
     _guard(roles.normalize(_account(name)["role"]))
     _client_guard(name)
     _step_up("second-factor reset of another account", name, check.body())
-    accounts.update(name, second_factors=None, totp_pending=None, recovery_codes=None)  # the codes go with the app
+    # the codes go with the app; passkeys go too (a lost phone often holds them)
+    accounts.update(name, second_factors=None, totp_pending=None, recovery_codes=None, **{passkeys.FIELD: None})
     accounts.end_sessions(name)
     log("second factors removed", detail=name)
     return no_content()

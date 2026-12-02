@@ -38,6 +38,8 @@ below stay as they are, so "Reset to default" only forgets the change. Texts are
                          projects), with a link to choose its time (maintenance.py); _ar in Arabic
     maintenance_reminder its time comes soon (MAINTENANCE_REMINDER_HOURS), or the default window was chosen; _ar
     maintenance_result   it is done, failed or was cancelled; _ar in Arabic
+    passkey_added        a passkey was added to the account; passkey_removed: one was removed (auth/passkeys.py);
+                         _ar in Arabic
     test                 the test e-mail of Settings, E-mail and `sudoo.sh test-email`
 
 Block placeholders (the code box, the details of a request, the list of alerts) are drawn by the functions at the
@@ -1319,3 +1321,8 @@ MESSAGES.update({message.key: message for message in _EXPIRY_MESSAGES})
 from .catalog_sales import MESSAGES as _SALES_MESSAGES  # noqa: E402
 
 MESSAGES.update({message.key: message for message in _SALES_MESSAGES})
+
+# the e-mails about an account's passkeys live in their own module (catalog_passkeys.py)
+from .catalog_passkeys import MESSAGES as _PASSKEY_MESSAGES  # noqa: E402
+
+MESSAGES.update({message.key: message for message in _PASSKEY_MESSAGES})

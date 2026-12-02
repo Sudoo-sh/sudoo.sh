@@ -112,6 +112,10 @@ name and logo (Selling settings), the page shows them instead of Sudoo.sh.
    * **E-mail and password**: enter your **e-mail address** in the **E-mail** field and your **password**, then click
      **Sign in**. Your user name also works in this field, for example for an older account that has no e-mail
      address.
+   * **Sign in with a passkey** (shown when the panel offers passkeys and your browser can use them): your browser
+     asks for your fingerprint, your face or your device's PIN, and the passkey says which account it is. No e-mail
+     address or password is typed, and no second step follows: the passkey counts as both. See
+     [Passkeys](#passkeys).
    * **Send me a code** (shown when e-mail is set up): enter your e-mail address and click **Send me a code** instead
      of typing a password. If an account here signs in that way with this address, a 6-digit code arrives within a
      minute; type it to sign in. It works once, for 10 minutes. **Send a new code** becomes available after 60
@@ -120,7 +124,8 @@ name and logo (Selling settings), the page shows them instead of Sudoo.sh.
    * **E-mail code**: a 6-digit code is sent to your e-mail address at once. **Send a new code** becomes available
      after 60 seconds.
    * **Authenticator app**: open the app and type the 6-digit code shown for Sudoo.sh.
-   * When your account has both, switch between them with the buttons above the code.
+   * **Passkey** (when your account has one; it is offered first): click **Use my passkey** and confirm on your device.
+   * When your account has more than one, switch between them with the buttons above the code.
    * **Lost your phone?** (under the authenticator code) asks for one of your **recovery codes** instead
      ([section 10](#10-my-account)). Each code works once. **Use the app instead** goes back.
    * Type the code (it is checked as soon as the sixth digit is in) or click **Verify and sign in**. **Back**
@@ -133,7 +138,7 @@ Three things can be asked of you right after signing in. Until they are done, no
 | Situation | What you do |
 | :--- | :--- |
 | Your account is new, or an administrator set a new password for you | **Choose your password**: enter the password you were given, then your own new password twice. An administrator who typed your password can leave this step out. |
-| The server requires a second factor for your role, and you have none | **Set up a second factor**: an authenticator app or an e-mail code ([section 10](#10-my-account)). |
+| The server requires a second factor for your role, and you have none | **Set up a second factor**: an authenticator app, an e-mail code or, when the panel offers them, a passkey ([section 10](#10-my-account)). |
 | You are a super admin, and nobody has accepted the licence agreement this version of the panel requires (a server set up before version 3.0, or a newer version of the agreement) | **Accept the licence agreement**: the same choices as at the first run. Until a super admin accepts, other super admins see this step too; administrators and everyone else carry on, and instances keep running and serving. |
 
 By default super admins and administrators must use a second factor. A super admin can change this
@@ -1607,10 +1612,40 @@ makes a new set and the old codes stop working; do this when few are left or if 
 Removing the authenticator app removes its codes too. If your account used the app before recovery codes existed,
 a notice at the top of every page asks you to make them.
 
+**Passkeys.** See [Passkeys](#passkeys) below.
+
 **Sign-in alerts.** **E-mail me at each sign-in** turns the sign-in e-mail on or off for your account. The switch is
 locked when the administrator keeps the e-mail on for everyone, and nothing is sent while e-mail is not set up on the
 panel. **Sign out others** ends every other session of your account, for example a browser you left signed in;
 this one stays signed in.
+
+### Passkeys
+
+A passkey signs you in with your fingerprint, your face or your device's PIN instead of a password and a code. It
+stays on your device or in your password manager (some password managers and phone accounts sync it to your other
+devices: the list then says **Synced**); the panel keeps only its public half. The **Passkeys** card of the Account
+page lists yours, with when each was added and last used.
+
+* **Add a passkey**: give it a name you will recognise (the device or the password manager), type your password (or,
+  when your account already has a second factor, confirm it's you with your password and that factor), then follow
+  your browser's prompt. The button is replaced by a short note when the administrator has turned new passkeys off,
+  when you have the most an account may have (10 unless the administrator chose fewer), or when this browser cannot
+  use passkeys here.
+* **Rename** changes its name.
+* **Remove** confirms with your password and a second factor. It can no longer sign in, and your other sessions end.
+  If your role requires a second factor and the passkey is your last one, set up another first.
+* You get an e-mail each time a passkey is added to or removed from your account, in your language. If it was not you,
+  remove the passkey and change your password.
+
+Good to know:
+
+* A passkey counts as a second factor: after a password it is offered as the second step, and it works for the
+  identity check (**Confirm it's you**) asked before instance passwords are shown or security settings change. In
+  that check, type your password and click **Confirm with my passkey**.
+* A passkey is not a backup: keep your recovery codes (or another factor) for the day you lose the device.
+* Passkeys work at the panel's own address only (not at the client portal's address), and only while that address
+  stays the same.
+* When the administrator turns passkeys off, the passkeys you have keep working; only adding new ones stops.
 
 ### Password rules
 

@@ -330,6 +330,8 @@ const en = {
     access_review: "Send access reviews to project admins",
     access_review_days: "Days between access reviews",
     recovery_codes_count: "Recovery codes per account",
+    passkeys: "Passkeys",
+    passkeys_max_per_account: "Passkeys per account",
     invitation_hours: "Invitation link works for, hours",
     invitation_password_fallback: "Setting a password instead of inviting",
     invitations_per_hour: "Invitations per administrator per hour",
@@ -843,6 +845,9 @@ const en = {
     smtp_password: "smtp: password or app password.",
     mail_templates_dir: "Folder with a layout.html that replaces the built-in frame of every e-mail.",
     recovery_codes_count: "Recovery codes made for an account that uses an authenticator app.",
+    passkeys:
+      "Let people add passkeys (a fingerprint, face or PIN on their device or password manager) to sign in and as a second factor. Off: no new passkey can be added; passkeys already added keep working.",
+    passkeys_max_per_account: "Passkeys one account may have at most (1 to 10).",
     invitation_hours: "Hours an invitation link works before it expires (it works once).",
     invitation_password_fallback:
       'When administrators may set a new account\'s password instead of inviting the person by e-mail: "no_mail" (only while e-mail is not set up), "always" or "never".',
@@ -1829,6 +1834,8 @@ const ar: typeof en = {
     access_review: "أرسل مراجعات الوصول إلى مديري المشاريع",
     access_review_days: "الأيام بين مراجعتين للوصول",
     recovery_codes_count: "رموز الاسترداد لكل حساب",
+    passkeys: "مفاتيح المرور",
+    passkeys_max_per_account: "مفاتيح المرور لكل حساب",
     invitation_hours: "مدة عمل رابط الدعوة بالساعات",
     invitation_password_fallback: "تحديد كلمة مرور بدل الدعوة",
     invitations_per_hour: "الدعوات لكل مسؤول في الساعة",
@@ -2333,6 +2340,9 @@ const ar: typeof en = {
     smtp_password: "smtp: كلمة المرور أو كلمة مرور التطبيق.",
     mail_templates_dir: "مجلد فيه layout.html يحل محل الإطار المدمج لكل رسالة.",
     recovery_codes_count: "رموز الاسترداد التي تُنشأ للحساب الذي يستخدم تطبيق المصادقة.",
+    passkeys:
+      "السماح بإضافة مفاتيح المرور (بصمة أو وجه أو رمز على الجهاز أو في مدير كلمات المرور) لتسجيل الدخول وعاملَ تحقق ثانيًا. عند الإيقاف لا يُضاف مفتاح جديد، وتبقى المفاتيح المضافة تعمل.",
+    passkeys_max_per_account: "أكبر عدد من مفاتيح المرور للحساب الواحد (من 1 إلى 10).",
     invitation_hours: "عدد الساعات التي يعمل فيها رابط الدعوة قبل انتهاء صلاحيته (يعمل مرة واحدة).",
     invitation_password_fallback:
       'متى يمكن للمسؤولين تحديد كلمة مرور حساب جديد بدل دعوة الشخص بالبريد: "no_mail" (فقط ما دام البريد غير مُعدّ) أو "always" أو "never".',

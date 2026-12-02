@@ -27,7 +27,7 @@ domains and certificates, off-site copies of backups.
 15. [The GitHub App](#15-the-github-app)
 16. [Alerts](#16-alerts)
 17. [E-mail templates](#17-e-mail-templates)
-18. [Sign-in e-mails and recovery codes](#18-sign-in-e-mails-and-recovery-codes)
+18. [Sign-in e-mails, recovery codes and passkeys](#18-sign-in-e-mails-recovery-codes-and-passkeys)
 19. [Custom domains and certificates](#19-custom-domains-and-certificates)
 20. [Off-site copies](#20-off-site-copies)
 21. [Web shell](#21-web-shell)
@@ -1829,7 +1829,8 @@ overwrites a text you changed.
 | :--- | :--- | :--- |
 | Sign-in code | Signing in with the e-mail code | The person signing in |
 | E-mail address confirmation | Setting up the e-mail code | The address being set up |
-| New sign-in | After every sign-in ([section 18](#18-sign-in-e-mails-and-recovery-codes)) | The account that signed in |
+| New sign-in | After every sign-in ([section 18](#18-sign-in-e-mails-recovery-codes-and-passkeys)) | The account that signed in |
+| Passkey added, Passkey removed (and their Arabic versions) | A passkey was added to or removed from an account ([Passkeys](#passkeys)) | The account |
 | Access request: confirm your address | Someone asks for an account at `/request-access` (needs `ACCESS_REQUEST_DOMAINS`) | The person who asked |
 | Access request waiting | The person confirmed the address | Administrators with an e-mail address |
 | Invitation | **Invite** and **Send again** on the Accounts page: the link that accepts it (works once, `INVITATION_HOURS`) | The person invited |
@@ -1872,7 +1873,7 @@ The frame around every e-mail (the header with the logo, the footer with the con
 
 ---
 
-## 18. Sign-in e-mails and recovery codes
+## 18. Sign-in e-mails, recovery codes and passkeys
 
 ### The sign-in e-mail
 
@@ -1906,6 +1907,46 @@ lost phone without asking an administrator.
 If someone has lost both the phone and the codes, a super admin or administrator removes their second factors on
 the **Accounts** page; that removes the recovery codes too, and the person sets the app up again at the next
 sign-in.
+
+### Passkeys
+
+A passkey is a key pair kept on a person's device or in their password manager, unlocked with a fingerprint, the face
+or a PIN. With passkeys on, people add them on their Account page and then sign in with one alone (no e-mail address,
+no password), or use one as the second step after a password and as the identity check of credential protection.
+
+| Setting | Default | What it does |
+| :--- | :--- | :--- |
+| `PASSKEYS` | off | Whether people may add passkeys. Off stops only new ones: passkeys already added keep working |
+| `PASSKEYS_MAX_PER_ACCOUNT` | 10 | Passkeys one account may have (1 to 10) |
+
+Both are on **Settings, Sign-in and security**; changing them needs your password and a fresh second-factor check.
+
+How it works, and what to know before you turn it on:
+
+* **The panel's own address is the relying party.** A passkey belongs to the host of the panel's public address
+  (`PANEL_DOMAIN`, a named tunnel's name, or the address the exposure gives), and the panel accepts an answer only
+  from that exact origin (scheme, host and port). Passkeys do not work at the client portal's address, and they stop
+  working when the panel's address changes (a quick tunnel gets a new address at each restart): use a fixed address
+  before you turn them on. Without a public address no passkey can be used, and the Account page says so.
+* **User verification is required** every time: a security key that cannot check a PIN or a fingerprint is refused.
+* **A passkey counts as a second factor.** It satisfies `REQUIRE_SECOND_FACTOR`, it is offered as the second step
+  after a password, an e-mail code or GitHub, and a fresh check with it counts as a fresh second-factor check for
+  reading instance passwords and changing protected settings. Removing the last second factor of an account that
+  must have one is refused, as for the other factors.
+* **A passkey is not a backup method.** Recovery codes stay with the authenticator app; people should keep them or a
+  second factor for a lost device.
+* **Adding one** needs the account's password, and a fresh second-factor check when the account already has one.
+  **Removing one** needs the password and a fresh check, and ends the account's other sessions.
+* **Challenges** are kept on the server for 5 minutes and work once; a failed try uses one up.
+* **Sign counts.** Each passkey's sign count is kept; an answer whose count did not go up is refused and written in
+  the audit log as "passkey refused: its sign count went backwards (it may have been copied)". Many synced passkeys
+  always report 0: for them the single-use challenge stops replays.
+* **Rate limits.** Failed passkey sign-ins count like wrong passwords (5 per account and address, 20 per address, in
+  15 minutes); before the account is known they count under the name `passkey` for the address.
+* **Audit log and e-mails.** Adding, renaming and removing a passkey, signing in with one, and every refusal are in
+  the audit log. The account is e-mailed (in its language) when a passkey is added or removed; the texts are on the
+  **E-mail templates** page ("Passkey added", "Passkey removed").
+* **A lost device.** **Remove second factors** on the **Accounts** page removes the account's passkeys too.
 
 ---
 

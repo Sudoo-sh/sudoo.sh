@@ -77,7 +77,7 @@ def confirmed(
     then the password. Returns the account. The fresh check is looked at first so that a refusal costs no password
     try; nothing is renewed."""
     account = person(what, name, password_sign_in=password_sign_in)
-    enrolled = bool(auth.enrolled(account))
+    enrolled = auth.has_second_factor(account)  # a passkey counts (auth/passkeys.py)
     if factor_required and not enrolled:
         refuse_without_factor(what, name, message)
     if enrolled:

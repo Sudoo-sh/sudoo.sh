@@ -4,6 +4,7 @@ import {
   Compass,
   RotateCcw,
   CircleCheck,
+  Fingerprint,
   Languages,
   KeyRound,
   LogIn,
@@ -21,7 +22,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, call, errorText } from "@/api/client";
 import { keys, useAccount } from "@/api/queries";
-import type { Factor } from "@/api/types";
+import type { Account, Factor } from "@/api/types";
+import { Passkeys } from "@/components/Passkeys";
 import { useCheck } from "@/components/StepUp";
 import { Page, PageHead, useMe } from "@/components/Shell";
 import { PasswordFields, passwordReady } from "@/components/PasswordFields";
@@ -35,6 +37,7 @@ import { OtpInput } from "@/components/app/OtpInput";
 import { Modal, useToast } from "@/components/app/overlay";
 import { LOCALES, useT, type Locale } from "@/i18n";
 import accountWords from "@/i18n/account";
+import passkeyWords from "@/i18n/passkeys";
 import common from "@/i18n/common";
 import { useSaveLanguage } from "@/components/LanguageSwitch";
 import { useSaveTours } from "@/components/useTours";
@@ -42,6 +45,10 @@ import { ago } from "@/lib/format";
 import type { Person } from "@/lib/password";
 
 const ICON: Record<string, React.ReactNode> = { totp: <Smartphone />, email: <Mail /> };
+
+/** A second factor of the account: an app or e-mail code that is set up, or a passkey (it counts as one). */
+export const hasSecondFactor = (account: Account) =>
+  account.second_factors.some((f) => f.enrolled) || (account.passkeys?.count ?? 0) > 0;
 
 function Qr({ value }: { value: string }) {
   const [svg, setSvg] = useState("");
@@ -75,7 +82,7 @@ function Setup({
   const [check, checkDialog] = useCheck();
   // with a second factor already set up, the password and a fresh check come from one dialog; the first one needs
   // the password alone (a signed-in session by itself must not be enough to add a factor)
-  const viaCheck = (me?.second_factors ?? []).some((f) => f.enrolled);
+  const viaCheck = me ? hasSecondFactor(me) : false;
   const needsPassword = !viaCheck && me?.password_managed_here !== false;
   const [started, setStarted] = useState<{ secret?: string; otpauth_uri?: string; sent_to?: string } | null>(null);
   const [email, setEmail] = useState("");
@@ -414,7 +421,7 @@ function ProfileCard() {
       let changes: Record<string, unknown> = emailLocked ? { ...values, email: undefined } : values;
       if (emailChanged && account.password_managed_here) {
         // the address receives sign-in and reset mail: the password, and with a second factor a fresh check
-        const hasFactor = account.second_factors.some((f) => f.enrolled);
+        const hasFactor = hasSecondFactor(account);
         const typed = hasFactor ? await check() : confirmPassword;
         if (!typed) {
           if (!hasFactor) toast("error", t.notSaved, tf.yourPassword);
@@ -456,7 +463,7 @@ function ProfileCard() {
         </Field>
         {!emailLocked &&
           account.password_managed_here &&
-          !account.second_factors.some((f) => f.enrolled) &&
+          !hasSecondFactor(account) &&
           (values.email ?? "").trim().toLowerCase() !== (account.email ?? "").toLowerCase() && (
             <Field label={tf.yourPassword}>
               <Input
@@ -796,6 +803,7 @@ export function AccountPage() {
   const me = useMe();
   const all = useT(common);
   const t = useT(accountWords).factors;
+  const pk = useT(passkeyWords).account;
   return (
     <Page>
       <PageHead title={<bdi>{me.display_name}</bdi>}>{all.roles[me.role] ?? me.role_label}</PageHead>
@@ -803,15 +811,26 @@ export function AccountPage() {
       <LanguageCard />
       <ToursCard />
       <div className="grid-2 stagger" style={{ alignItems: "start" }}>
-        <section className="card">
-          <div className="card-head">
-            <ShieldCheck size={18} />
-            <h2>{t.title}</h2>
-          </div>
-          <div className="card-body">
-            <Factors />
-          </div>
-        </section>
+        <div className="stack">
+          <section className="card">
+            <div className="card-head">
+              <ShieldCheck size={18} />
+              <h2>{t.title}</h2>
+            </div>
+            <div className="card-body">
+              <Factors />
+            </div>
+          </section>
+          <section className="card">
+            <div className="card-head">
+              <Fingerprint size={18} />
+              <h2>{pk.title}</h2>
+            </div>
+            <div className="card-body">
+              <Passkeys />
+            </div>
+          </section>
+        </div>
         <div className="stack">
           <SignInCard />
           <PasswordCard />
@@ -832,6 +851,13 @@ export function SetupSecondFactorPage() {
     navigate("/login");
   };
   const t = useT(accountWords).setupFactor;
+  const pk = useT(passkeyWords).account;
+  const { data: account } = useAccount();
+  const done = async () => {
+    const session = await api.get<{ must_set_up_second_factor: boolean }>("/session");
+    client.setQueryData(keys.session, session);
+    if (!session.must_set_up_second_factor) navigate("/", { replace: true, viewTransition: true });
+  };
   const signOutLabel = useT(common).nav.signOut;
   return (
     <div className="auth-panel" style={{ minHeight: "100vh" }}>
@@ -841,13 +867,13 @@ export function SetupSecondFactorPage() {
           <h1>{t.title}</h1>
           <p>{t.text}</p>
         </header>
-        <Factors
-          onChange={async () => {
-            const session = await api.get<{ must_set_up_second_factor: boolean }>("/session");
-            client.setQueryData(keys.session, session);
-            if (!session.must_set_up_second_factor) navigate("/", { replace: true, viewTransition: true });
-          }}
-        />
+        <Factors onChange={done} />
+        {account?.passkeys?.registration_open && account.passkeys.available && (
+          <>
+            <h2 className="h3">{pk.title}</h2>
+            <Passkeys onChange={done} />
+          </>
+        )}
         <Button variant="ghost" icon={<LogOut />} onClick={signOut} style={{ alignSelf: "flex-start" }}>
           {signOutLabel}
         </Button>

@@ -120,7 +120,7 @@ const en = {
   openupgradeNote: (link: ReactNode) => [
     "OpenUpgrade (AGPL-3.0) is downloaded unmodified from ",
     link,
-    " by a temporary container and runs as a separate program. Its coverage varies by module and version.",
+    " by a temporary helper and runs as a separate program. Its coverage varies by module and version.",
   ],
   start: "Start",
   started: "Started",
@@ -241,7 +241,7 @@ const ar: typeof en = {
   termsLink: "شروط Odoo",
   accept: "أوافق على ذلك",
   openupgradeNote: (link) => [
-    "تُنزّل حاوية مؤقتة OpenUpgrade (رخصة AGPL-3.0) دون تعديل من ",
+    "تُنزّل أداة مساعدة مؤقتة OpenUpgrade (رخصة AGPL-3.0) دون تعديل من ",
     link,
     " ويعمل برنامجًا مستقلًا. وتتفاوت تغطيته بحسب الوحدة والإصدار.",
   ],

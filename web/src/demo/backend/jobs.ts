@@ -9,6 +9,7 @@ import { stepLines, type LogContext } from "./logs";
 import { listed, shown } from "./metrics";
 import { addJob, backups, contextOf, instances, jobs, logs, profiles, record, session } from "./state";
 import { hex, iso, pause, SECOND } from "./util";
+import { hasNewer, instanceUpdates } from "./odoo-updates";
 
 export const reference = (job: Job): JobRef & { links: { self: string } } => ({
   id: job.id,
@@ -33,8 +34,11 @@ export function full(instance: Instance): Instance {
       comment: b.comment ?? null,
     }));
   const restorable = own.find((b) => ["manual", "daily", "deletion"].includes(b.kind));
+  const newer = hasNewer(instance, instances.values());
   return {
     ...shown(instance),
+    newer_odoo_image: newer,
+    odoo_updates: instanceUpdates(instance, newer),
     backups: own,
     restorable_backup: restorable?.file ?? null,
     recent_jobs: jobs

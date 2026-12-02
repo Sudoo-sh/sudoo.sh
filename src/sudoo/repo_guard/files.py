@@ -334,7 +334,7 @@ def document(checks: dict[str, Any], versions: dict[str, Any]) -> str:
     if checks["xml_csv"]:
         rows.append("| XML and CSV | Every XML file parses; every CSV row has as many columns as its header |")
     if checks["tests"]:
-        rows.append("| Odoo tests | The modules are installed in Odoo's official image with PostgreSQL and their "
+        rows.append("| Odoo tests | The modules are installed in Odoo's official release with PostgreSQL and their "
                     "tests run; any ERROR line in Odoo's log fails it |")  # fmt: skip
     table = "\n".join(rows) or "| (none) | Every check is off. |"
     return f"""<!-- {MARKER}. Replaced when the checks change in the panel. -->

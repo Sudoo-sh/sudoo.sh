@@ -216,7 +216,7 @@ def test_pending_follows_the_stage() -> None:
         ({"odoo_cpu_limit": 8}, "4 cores"),
         ({"db_cpu_limit": "lots"}, "processor cores"),
         ({"odoo_memory_limit": "64m"}, "at least 128m"),
-        ({"odoo_memory_limit": "2 GB"}, "Docker units"),
+        ({"odoo_memory_limit": "2 GB"}, "a quantity of memory"),
         ({"odoo_limit_memory_soft_mb": 900, "odoo_limit_memory_hard_mb": 800}, "soft memory"),
         ({"swap": 1}, "Unknown"),
     ],

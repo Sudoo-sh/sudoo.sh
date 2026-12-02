@@ -142,7 +142,9 @@ def start() -> dict[str, Any]:
     NamedTunnel(settings).ensure(_panel_target())
     if not _connector_running():
         _free_names()
-        raise SwitchError("The new connector did not start. The old addresses are unchanged. Check Docker and retry.")
+        raise SwitchError(
+            "The new connector did not start. The old addresses are unchanged. Check the server and retry."
+        )
     _set("started")
     return overview()
 

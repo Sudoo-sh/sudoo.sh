@@ -147,27 +147,56 @@ class Settings(BaseSettings):
     memory_dir: Path = Field(Path("/dev/shm"), description="Memory-backed folder for secrets needed briefly as files.")
 
     # ------------------------------------------------------------------ Odoo
-    odoo_image: str = Field("odoo", description="Docker image of Odoo; the tag is the Odoo version.")
+    odoo_image: str = Field(
+        "odoo",
+        description="Where Odoo is downloaded from: the package name in the public registry (odoo: Odoo's official "
+        "one), followed by the Odoo version as its tag.",
+    )
     odoo_versions: str = Field(
         "auto",
-        description='Versions offered: "auto" (every published version of the official image from odoo_min_version) '
-        "or a comma-separated list such as 17.0,18.0,saas-18.2.",
+        description='Versions offered: "auto" (every version Odoo publishes in its official package, from '
+        "odoo_min_version) or a comma-separated list such as 17.0,18.0,saas-18.2.",
     )
     odoo_min_version: str = Field("16.0", description='Oldest version offered when odoo_versions is "auto".')
     prepull_images: bool = Field(
         False,
-        description="Download the Odoo image of every offered version, and the PostgreSQL image, in the background, "
-        "so the first instance of a version does not wait for the download (each Odoo image takes 1-3 GB of disk).",
+        description="Download Odoo for every offered version, and PostgreSQL, in the background, so the first "
+        "instance of a version does not wait for the download (each Odoo version takes 1-3 GB of disk).",
     )
     odoo_image_check_hours: int = Field(
         24,
         ge=1,
         le=168,
-        description="How often, in hours, the panel checks Docker Hub in the background for a newer Odoo image of every "
-        "version in use (and of the default version for new instances). New instances use the newest image on this "
-        "server at once; existing instances keep theirs until Update Odoo and PostgreSQL images.",
+        description="How often, in hours, the panel checks where Odoo is downloaded from, in the background, for a "
+        "newer Odoo of every version in use (and of the default version for new instances). New instances use the "
+        "newest Odoo on this server at once; existing instances keep theirs until Update Odoo.",
     )
-    postgres_image: str = Field("postgres:16", description="Docker image of each instance's database.")
+    odoo_auto_update: Literal["off", "automatic", "per_project"] = Field(
+        "per_project",
+        description="Automatic Odoo updates, when a newer Odoo of an instance's version is on this server: off (each "
+        "instance is updated by hand with Update Odoo), automatic (every instance is updated in the next default "
+        "maintenance window), or per_project (each project chooses; a project that follows the server updates its "
+        "development and staging instances, and its production instances only with ODOO_AUTO_UPDATE_PRODUCTION). "
+        "Updates run only inside the default maintenance window, one instance at a time, never while a job or a "
+        "project move runs, with a backup first and the previous Odoo put back when Odoo does not answer afterwards.",
+    )
+    odoo_auto_update_production: bool = Field(
+        False,
+        description="With ODOO_AUTO_UPDATE=per_project: projects that follow the server also have their production "
+        "instances updated automatically in the maintenance window. Off: production waits until someone clicks "
+        "Update Odoo (or the project turns automatic updates on).",
+    )
+    project_odoo_auto_update: Literal["server", "on", "off"] = Field(
+        "server",
+        description="What new projects choose for automatic Odoo updates when ODOO_AUTO_UPDATE is per_project: server "
+        "(follow the server: development and staging yes, production as ODOO_AUTO_UPDATE_PRODUCTION says), on, or "
+        "off. Each project can change it.",
+    )
+    postgres_image: str = Field(
+        "postgres:16",
+        description="The PostgreSQL package each instance's database runs, as the public registry names it, with its "
+        "version (postgres:16).",
+    )
     odoo_admin_password: str = Field("admin", description='Password of the Odoo user "admin" in new instances.')
     odoo_admin_password_per_instance: bool = Field(
         False,
@@ -193,16 +222,22 @@ class Settings(BaseSettings):
 
     # ------------------------------------------------------------------ instance containers (applied at their next start)
     container_pids_limit: int = Field(
-        1024, ge=64, description="Processes and threads one instance container may run at the same time."
+        1024,
+        ge=64,
+        description="Processes and threads each part of an instance (Odoo, its database) may run at the same time.",
     )
     container_log_max_size: str = Field(
-        "10m", pattern=r"^\d+[kmg]$", description="Size of a container log file before it is rotated (10m)."
+        "10m",
+        pattern=r"^\d+[kmg]$",
+        description="Size of an instance's log file (Odoo or its database) before it is rotated (10m).",
     )
-    container_log_max_files: int = Field(3, ge=1, le=20, description="Rotated log files kept per container.")
+    container_log_max_files: int = Field(
+        3, ge=1, le=20, description="Rotated log files kept for Odoo and for the database of each instance."
+    )
     drift_action: Literal["warn", "restore"] = Field(
         "restore",
-        description='What happens when an instance\'s containers or files were changed outside the panel: "warn" '
-        '(report it) or "restore" (report it, then recreate Odoo and its database from the panel\'s own '
+        description="What happens when an instance's Odoo, database server or files were changed outside the panel: "
+        '"warn" (report it) or "restore" (report it, then recreate Odoo and its database from the panel\'s own '
         "configuration). Connectors are only ever reported.",
     )
 
@@ -251,7 +286,9 @@ class Settings(BaseSettings):
         "your proxy). direct serves it on port 443 with a certificate from the ACME authority. Empty: "
         "PUBLIC_HOST when it is a name, else the server's public address with the panel's own certificate.",
     )
-    cloudflared_image: str = Field("cloudflare/cloudflared:latest", description="tunnel: connector image.")
+    cloudflared_image: str = Field(
+        "cloudflare/cloudflared:latest", description="tunnel: where the connector is downloaded from."
+    )
     tunnel_token: str = Field(
         "",
         description="cloudflare-tunnel: the token of your named Cloudflare Tunnel (a secret: stored encrypted, never "
@@ -269,7 +306,9 @@ class Settings(BaseSettings):
         description="cloudflare-tunnel: the local port (127.0.0.1) of the gateway's listener that answers the "
         "instances' names; the Cloudflare public hostname *.<domain> points to it.",
     )
-    connector_prefix: str = Field("sudoo-connector-", description="tunnel: container name prefix.")
+    connector_prefix: str = Field(
+        "sudoo-connector-", description="tunnel: prefix of each connector's name on the server."
+    )
     connector_status_port_start: int = Field(20300, description="tunnel: first status port of a connector.")
     panel_connector_status_port: int = Field(20242, description="tunnel: status port of the panel connector.")
     public_host: str = Field(
@@ -608,11 +647,14 @@ class Settings(BaseSettings):
     capacity_reserve_mb: int = Field(
         1024,
         ge=0,
-        description="Memory kept free for the operating system and Docker, in MB (the larger of this and "
-        "capacity_reserve_percent is used).",
+        description="Memory kept free for the operating system and the server's own services, in MB (the larger of "
+        "this and capacity_reserve_percent is used).",
     )
     capacity_reserve_percent: float = Field(
-        10, ge=0, le=90, description="Memory kept free for the operating system and Docker, in % of the server's."
+        10,
+        ge=0,
+        le=90,
+        description="Memory kept free for the operating system and the server's own services, in % of the server's.",
     )
     capacity_instance_memory_mb: int = Field(
         700,
@@ -799,22 +841,22 @@ class Settings(BaseSettings):
         3600, ge=0, le=86400, description=_maximum("the scheduled actions timeout", ", in seconds")
     )
     resources_max_odoo_memory_limit: str = Field(
-        "16g", pattern=MEMORY_PATTERN, description=_maximum("the Odoo container's memory", " (Docker units)")
+        "16g", pattern=MEMORY_PATTERN, description=_maximum("Odoo's memory", " (as 512m or 4g)")
     )
-    resources_max_odoo_cpu_limit: float = Field(8, ge=0, le=1024, description=_maximum("the Odoo container's cores"))
+    resources_max_odoo_cpu_limit: float = Field(8, ge=0, le=1024, description=_maximum("Odoo's cores"))
     resources_max_db_memory_limit: str = Field(
-        "8g", pattern=MEMORY_PATTERN, description=_maximum("the database container's memory", " (Docker units)")
+        "8g", pattern=MEMORY_PATTERN, description=_maximum("the database's memory", " (as 512m or 4g)")
     )
-    resources_max_db_cpu_limit: float = Field(4, ge=0, le=1024, description=_maximum("the database container's cores"))
+    resources_max_db_cpu_limit: float = Field(4, ge=0, le=1024, description=_maximum("the database's cores"))
     resources_max_db_max_connections: int = Field(200, ge=0, le=10000, description=_maximum("the database connections"))
     resources_computed_limits: bool = Field(
         True,
-        description="With Odoo workers set (a stage default, a project, a branch or an instance), give the Odoo container a memory and processor "
+        description="With Odoo workers set (a stage default, a project, a branch or an instance), give Odoo a memory and processor "
         "limit computed from them when none is set: resources_base_memory_mb + (workers + cron workers) x memory per worker before "
         "recycling, and max(1, workers) cores. A limit set anywhere wins.",
     )
     resources_base_memory_mb: int = Field(
-        512, ge=0, le=65536, description="The Odoo container's memory beside its workers, in MB, in the computed limit."
+        512, ge=0, le=65536, description="Odoo's memory beside its workers, in MB, in the computed limit."
     )
     resources_reservation_check: bool = Field(
         True,
@@ -855,8 +897,8 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------ gateway (instances/gateway.py)
     gateway_mode: Literal["service", "embedded"] = Field(
         "service",
-        description='Where the gateways run: "service" (their own container, sudoo-gateway: instances keep '
-        "answering while the panel restarts; the panel serves them itself while that container is not running) or "
+        description='Where the gateways run: "service" (a service of their own, sudoo-gateway: instances keep '
+        "answering while the panel restarts; the panel serves them itself while that service is not running) or "
         '"embedded" (inside the panel process, as before 3.0).',
     )
     gateway_takeover_seconds: float = Field(
@@ -1253,7 +1295,7 @@ class Settings(BaseSettings):
         3,
         ge=0,
         le=50,
-        description="Pull-request previews one project may have at the same time (each project can change it); 0: no "
+        description="Pull request previews one project may have at the same time (each project can change it); 0: no "
         "limit (the server's and the plan's limits still apply).",
     )
     project_pr_previews_forks: bool = Field(
@@ -1402,7 +1444,7 @@ class Settings(BaseSettings):
     openupgrade_repository: str = Field(
         "https://github.com/OCA/OpenUpgrade",
         description="GitHub repository of OpenUpgrade (OCA, AGPL-3.0). Its sources are downloaded at the pinned commit "
-        "by the temporary container that runs the upgrade, never bundled with the panel.",
+        "by the temporary process that runs the upgrade, never bundled with the panel.",
     )
     openupgrade_refs: str = Field(
         "16.0=08eae463b6bc00bd38abdc141b6f6aabe7ce3d44,17.0=0eddd35be9a1ee7db76f2afb138366ed3538403d,"
@@ -2138,7 +2180,8 @@ class Settings(BaseSettings):
         "(confirmed by e-mail when CLIENT_CONFIRMATIONS is on).",
     )
     maintenance_backup_first: bool = Field(
-        True, description="Back up production and staging instances before maintenance updates their images."
+        True,
+        description="Back up production and staging instances before maintenance updates their Odoo and PostgreSQL.",
     )
     update_release_source: Literal["off", "github"] = Field(
         "off",
@@ -2323,14 +2366,14 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------ web shell (webshell/, docs/ADMIN_GUIDE.md "Web shell")
     shell_enabled: bool = Field(
         True,
-        description="People whose role allows it can open a terminal in an instance's containers from the panel "
+        description="People whose role allows it can open a terminal in an instance's Odoo or database from the panel "
         "(the Shell tab); off: nobody can, and open shells close.",
     )
     shell_roles: Literal["admins", "maintainers", "developers"] = Field(
         "admins",
-        description='Who may open a shell in an instance\'s Odoo container: "admins" (super admins and '
+        description='Who may open a shell in an instance\'s Odoo: "admins" (super admins and '
         'administrators), "maintainers" (and maintainers) or "developers" (and developers). Viewers never can; psql '
-        "in the database container stays with super admins and administrators.",
+        "in the database stays with super admins and administrators.",
     )
     shell_production: Literal["off", "super_admins", "allowed"] = Field(
         "super_admins",
@@ -2339,8 +2382,8 @@ class Settings(BaseSettings):
     )
     shell_root: bool = Field(
         False,
-        description="Super admins may open the Odoo container's shell as root (the container's capabilities stay "
-        "dropped); off: every shell runs as the container's own user.",
+        description="Super admins may open Odoo's shell as root (its extra system rights stay removed); off: every "
+        "shell runs as Odoo's own user.",
     )
     shell_idle_minutes: float = Field(15, ge=1, le=1440, description="A shell nobody types in for this long closes.")
     shell_max_minutes: float = Field(
@@ -2399,9 +2442,9 @@ class Settings(BaseSettings):
         "",
         max_length=200,
         pattern=r"^$|^[a-z0-9][a-z0-9._/:@-]*$",
-        description="Container image with py-spy that records profiles (its entry point is not used: the panel "
-        "runs `sh` and `py-spy` in it). Empty: the panel builds sudoo-profiler from python:3.12-slim and a "
-        "pinned, hash-checked py-spy release the first time it is needed.",
+        description="Package with py-spy that records profiles, as the public registry names it (its entry point is "
+        "not used: the panel runs `sh` and `py-spy` in it). Empty: the panel builds sudoo-profiler from "
+        "python:3.12-slim and a pinned, hash-checked py-spy release the first time it is needed.",
     )
 
     # ------------------------------------------------------------------ audit log export (core/audit.py)
@@ -2442,8 +2485,8 @@ class Settings(BaseSettings):
         24,
         ge=0,
         le=720,
-        description="Hours a command of a job (docker, git, a backup) may run when it has no time limit of its own; "
-        "then it is stopped and the job fails, so a stuck job never holds its instance for good. 0: no limit.",
+        description="Hours a command of a job (starting Odoo, git, a backup) may run when it has no time limit of its "
+        "own; then it is stopped and the job fails, so a stuck job never holds its instance for good. 0: no limit.",
     )
 
     # ------------------------------------------------------------------ servers (premium/servers.py, docs/ADMIN_GUIDE.md "Servers")
@@ -2863,8 +2906,8 @@ class Settings(BaseSettings):
         900,
         ge=30,
         le=3600,
-        description="Seconds a runner Job (backups, restores, odoo -i) may take to start, the first download of the "
-        "Odoo image on a node included.",
+        description="Seconds a runner Job (backups, restores, odoo -i) may take to start, the first download of "
+        "Odoo on a node included.",
     )
     kubernetes_storage_class: str = Field(
         "local-path",
@@ -2884,10 +2927,18 @@ class Settings(BaseSettings):
     )
     kubernetes_quota_pods: int = Field(5, ge=3, le=50, description="Pods one instance's namespace may have at once.")
     kubernetes_container_cpu: float = Field(
-        2, ge=0.1, le=64, description="Processor limit of a container that has none of its own (cores)."
+        2,
+        ge=0.1,
+        le=64,
+        description="Processor limit of each part of an instance (Odoo, its database, a runner Job) that has none of "
+        "its own (cores).",
     )
     kubernetes_container_memory_mb: int = Field(
-        2048, ge=128, le=262144, description="Memory limit of a container that has none of its own (MB)."
+        2048,
+        ge=128,
+        le=262144,
+        description="Memory limit of each part of an instance (Odoo, its database, a runner Job) that has none of its "
+        "own (MB).",
     )
     kubernetes_mail_egress: Literal["off", "production", "all"] = Field(
         "off",
@@ -3138,6 +3189,8 @@ EDITABLE = (
     "odoo_min_version",
     "prepull_images",
     "odoo_image_check_hours",
+    "odoo_auto_update",
+    "odoo_auto_update_production",
     "odoo_image",
     "postgres_image",
     "odoo_admin_password",

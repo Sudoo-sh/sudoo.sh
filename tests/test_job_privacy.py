@@ -216,7 +216,7 @@ def test_creation_uses_an_image_already_on_the_server(monkeypatch: pytest.Monkey
     monkeypatch.setattr(integrity, "pull_image", lambda job, image, timeout=1800: pulled.append(image))
     job = Job("img-box", "Create instance", "create", "admin1")
     operations._download_images(job, "19.0")
-    assert pulled == [] and job.steps[-1]["title"] == "Using the Odoo 19.0 image on this server"
+    assert pulled == [] and job.steps[-1]["title"] == "Using Odoo 19.0 already on this server"
 
 
 def test_creation_downloads_a_missing_image(monkeypatch: pytest.MonkeyPatch) -> None:

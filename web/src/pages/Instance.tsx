@@ -10,7 +10,6 @@ import {
   Code2,
   FolderGit2,
   FolderKanban,
-  Container,
   Copy,
   Database,
   Gauge,
@@ -78,6 +77,7 @@ import { MailTab } from "@/components/MailTab";
 import { LockBanner } from "@/components/ProjectAccess";
 import { ClosedNotice } from "@/components/ClientAccess";
 import { ResourcesCard } from "@/components/ResourcesCard";
+import { OdooUpdateFailure, OdooUpdateNotice } from "@/components/OdooUpdates";
 import { JobDrawer } from "@/components/JobDrawer";
 import { ended, opensDrawer } from "@/lib/quiet-actions";
 import { JobBanner } from "@/components/JobProgress";
@@ -478,7 +478,7 @@ export function InstanceView({
                           </MenuItem>
                         )}
                         <MenuItem disabled={busy} onSelect={item(() => act("update-images", j.updateImages))}>
-                          <Container /> {t.updateImages}
+                          <ArrowUpCircle /> {t.updateImages}
                         </MenuItem>
                         <MenuSeparator />
                         {!asleep && (
@@ -573,22 +573,22 @@ export function InstanceView({
           )}
         </Callout>
       )}
+      {instance.odoo_updates?.failure && (
+        <OdooUpdateFailure
+          failure={instance.odoo_updates.failure}
+          ago={ago}
+          showJob={b.showJob}
+          onShowJob={(id) => setJobId(id)}
+        />
+      )}
       {instance.newer_odoo_image && (
-        <Callout tone="info">
-          <b>{b.newerImage(instance.odoo.version)}</b> {b.newerImageText}
-          {can("instances.operate") && (
-            <div>
-              <Button
-                size="sm"
-                icon={<Container />}
-                disabled={busy}
-                onClick={() => act("update-images", j.updateImages)}
-              >
-                {t.updateImages}
-              </Button>
-            </div>
-          )}
-        </Callout>
+        <OdooUpdateNotice
+          version={instance.odoo.version}
+          updates={instance.odoo_updates}
+          canUpdate={can("instances.operate")}
+          busy={busy}
+          onUpdate={() => act("update-images", j.updateImages)}
+        />
       )}
       {instance.gateway_error && <Callout tone="danger">{instance.gateway_error}</Callout>}
       {instance.drift && (

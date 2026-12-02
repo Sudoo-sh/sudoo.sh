@@ -11,7 +11,9 @@ import type {
   ClientProject,
   ClientProjectMeta,
   ClientProjectSummary,
+  OdooAutoUpdateChoice,
   PortalInfo,
+  ProjectOdooUpdates,
   ProjectClients,
   ProjectClientsMeta,
 } from "./types";
@@ -90,6 +92,8 @@ export const clientCalls = {
     api.put<ClientActionAnswer>(`/client/projects/${enc(id)}/lock`, body),
   setAllow: (id: string, people: string[]) =>
     api.put<ClientActionAnswer>(`/client/projects/${enc(id)}/allow`, { people }),
+  setOdooUpdates: (id: string, choice: OdooAutoUpdateChoice) =>
+    api.put<{ odoo_updates: ProjectOdooUpdates }>(`/client/projects/${enc(id)}/odoo-updates`, { choice }),
   setEmergency: (id: string, allowed: boolean) =>
     api.put<ClientActionAnswer>(`/client/projects/${enc(id)}/emergency`, { allowed }),
   confirm: (confirmationId: string, body: { code?: string; token?: string }) =>
@@ -106,9 +110,16 @@ export const clientCalls = {
     api.post(`/projects/${enc(id)}/emergency-access`, body),
   addClient: (
     id: string,
-    body: { email: string; first_name?: string; last_name?: string; backups: boolean; shell: boolean },
+    body: {
+      email: string;
+      first_name?: string;
+      last_name?: string;
+      backups: boolean;
+      shell: boolean;
+      updates?: boolean;
+    },
   ) => api.post<{ invited: boolean }>(`/projects/${enc(id)}/clients`, body),
-  changeClient: (id: string, name: string, body: { backups: boolean; shell: boolean }) =>
+  changeClient: (id: string, name: string, body: { backups?: boolean; shell?: boolean; updates?: boolean }) =>
     api.patch(`/projects/${enc(id)}/clients/${enc(name)}`, body),
   removeClient: (id: string, name: string) => api.del(`/projects/${enc(id)}/clients/${enc(name)}`),
 };

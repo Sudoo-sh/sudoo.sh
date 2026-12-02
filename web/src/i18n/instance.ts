@@ -36,7 +36,7 @@ const en = {
     upgradeModules: "Upgrade modules…",
     connectRepository: "Connect a repository…",
     switchBranch: "Switch branch…",
-    updateImages: "Update Odoo and PostgreSQL images",
+    updateImages: "Update Odoo",
     pause: "Pause",
     switchOff: "Switch off",
     delete: "Delete…",
@@ -47,7 +47,7 @@ const en = {
     restart: "Restart",
     update: "Get latest code",
     updateSubmodules: "Update submodules",
-    updateImages: "Update Odoo and PostgreSQL images",
+    updateImages: "Update Odoo",
     pause: "Pause",
     switchOff: "Switch off",
     repair: "Restore the panel's configuration",
@@ -75,12 +75,9 @@ const en = {
     showJob: "Show the job",
     drift: (when: string) => `Changed outside the panel ${when}.`,
     driftRestore:
-      "The panel puts its own configuration back as soon as nothing else runs here, backing the database up first when its container is affected.",
+      "The panel puts its own configuration back as soon as nothing else runs here, backing the database up first when the database server is affected.",
     driftWarn: "The panel only reports this. Undo the change, or restore the panel's configuration.",
     restoreConfig: "Restore the panel's configuration",
-    newerImage: (version: string) => `A newer Odoo ${version} image is on this server.`,
-    newerImageText:
-      "This instance stays on its current image until you update it. Updating uses the image already downloaded and restarts Odoo.",
   },
   stop: {
     pauseTitle: (name: string) => `Pause ${ltr(name)}?`,
@@ -255,7 +252,7 @@ const en = {
     unlimited: "No limits: this instance may use the whole server when nothing else needs it.",
     limits: "Limits",
     limitsText: "An empty field follows the stage's default, shown under it. 0 means no limit, or Odoo's own default.",
-    groups: { odoo: "Odoo", containers: "Containers" },
+    groups: { odoo: "Odoo", containers: "Odoo and database limits" },
     knobs: {
       odoo_workers: {
         label: "HTTP workers",
@@ -273,10 +270,10 @@ const en = {
       odoo_limit_time_cpu: { label: "Processor time per request", hint: "In seconds." },
       odoo_limit_time_real: { label: "Total time per request (HTTP timeout)", hint: "In seconds." },
       odoo_limit_time_real_cron: { label: "Scheduled actions timeout", hint: "In seconds, per scheduled action." },
-      odoo_memory_limit: { label: "Odoo container memory", hint: "Docker units: 512m, 4g." },
-      odoo_cpu_limit: { label: "Odoo container processors", hint: "Cores: 0.5, 2." },
-      db_memory_limit: { label: "Database container memory", hint: "Docker units: 512m, 4g." },
-      db_cpu_limit: { label: "Database container processors", hint: "Cores: 0.5, 2." },
+      odoo_memory_limit: { label: "Odoo memory", hint: "Units: 512m, 4g." },
+      odoo_cpu_limit: { label: "Odoo processors", hint: "Cores: 0.5, 2." },
+      db_memory_limit: { label: "Database server memory", hint: "Units: 512m, 4g." },
+      db_cpu_limit: { label: "Database server processors", hint: "Cores: 0.5, 2." },
       db_max_connections: {
         label: "Database connections",
         hint: "PostgreSQL max_connections, shared out between Odoo's processes.",
@@ -293,7 +290,8 @@ const en = {
     apply: "Apply",
     discard: "Discard",
     applyTitle: (name: string) => `Apply resources to ${ltr(name)}?`,
-    applyText: "Odoo restarts with the new values; its container is recreated when its limits change. The data stays.",
+    applyText:
+      "Odoo restarts with the new values; it is started again from scratch when its limits change. The data stays.",
     applyProduction:
       "This is a production instance. It is backed up first, and if Odoo does not answer with the new values, the previous ones are put back.",
     started: "Applying resources",
@@ -305,9 +303,9 @@ const en = {
       reserved_over_usable: (reserved: string, usable: string) =>
         `The memory reserved for instances (${reserved}) is more than this server can spare for them (${usable}).`,
       workers_memory: (workers: string, cron: string, limit: string) =>
-        `${workers} workers and ${cron} cron workers may need more memory than the Odoo container's limit (${limit}).`,
+        `${workers} workers and ${cron} cron workers may need more memory than Odoo's memory limit (${limit}).`,
       limit_over_total: (limit: string, total: string) =>
-        `The Odoo container's memory limit (${limit}) is more than this server has (${total}).`,
+        `Odoo's memory limit (${limit}) is more than this server has (${total}).`,
       time_cpu_over_real:
         "The processor time per request is above the total time per request: the total time ends it first.",
       workers_over_cores: (workers: string, cores: string, suggested: string) =>
@@ -471,7 +469,7 @@ const ar: typeof en = {
     upgradeModules: "رقِّ الوحدات…",
     connectRepository: "اربط مستودعًا…",
     switchBranch: "بدّل الفرع…",
-    updateImages: "حدّث صور Odoo وPostgreSQL",
+    updateImages: "حدّث Odoo",
     pause: "أوقف مؤقتًا",
     switchOff: "أطفئ",
     delete: "احذف…",
@@ -481,7 +479,7 @@ const ar: typeof en = {
     restart: "إعادة التشغيل",
     update: "جلب أحدث شيفرة",
     updateSubmodules: "تحديث الوحدات الفرعية",
-    updateImages: "تحديث صور Odoo وPostgreSQL",
+    updateImages: "تحديث Odoo",
     pause: "الإيقاف المؤقت",
     switchOff: "الإطفاء",
     repair: "استعادة إعدادات اللوحة",
@@ -508,12 +506,9 @@ const ar: typeof en = {
     showJob: "اعرض المهمة",
     drift: (when) => `تغيّرت خارج اللوحة ${when}.`,
     driftRestore:
-      "تعيد اللوحة إعداداتها حالما لا يعمل شيء آخر هنا، وتنسخ قاعدة البيانات احتياطيًا أولًا إن تأثرت حاويتها.",
+      "تعيد اللوحة إعداداتها حالما لا يعمل شيء آخر هنا، وتنسخ قاعدة البيانات احتياطيًا أولًا إن تأثر خادم قاعدة البيانات.",
     driftWarn: "تكتفي اللوحة بالإبلاغ عن هذا. ألغِ التغيير، أو استعد إعدادات اللوحة.",
     restoreConfig: "استعد إعدادات اللوحة",
-    newerImage: (version) => `توجد على هذا الخادم صورة أحدث لـ Odoo ${version}.`,
-    newerImageText:
-      "تبقى هذه البيئة على صورتها الحالية حتى تحدّثها. يستخدم التحديث الصورة المنزّلة مسبقًا ويعيد تشغيل Odoo.",
   },
   stop: {
     pauseTitle: (name) => `إيقاف ${ltr(name)} مؤقتًا؟`,
@@ -686,7 +681,7 @@ const ar: typeof en = {
     limits: "الحدود",
     limitsText:
       "الحقل الفارغ يتبع القيمة الافتراضية للمرحلة، المعروضة تحته. 0 تعني دون حد، أو القيمة الافتراضية لـ Odoo نفسه.",
-    groups: { odoo: "Odoo", containers: "الحاويات" },
+    groups: { odoo: "Odoo", containers: "حدود Odoo وقاعدة البيانات" },
     knobs: {
       odoo_workers: {
         label: "عمّال HTTP",
@@ -701,10 +696,10 @@ const ar: typeof en = {
       odoo_limit_time_cpu: { label: "وقت المعالج لكل طلب", hint: "بالثواني." },
       odoo_limit_time_real: { label: "الوقت الكلي لكل طلب (مهلة HTTP)", hint: "بالثواني." },
       odoo_limit_time_real_cron: { label: "مهلة الإجراءات المجدولة", hint: "بالثواني، لكل إجراء مجدول." },
-      odoo_memory_limit: { label: "ذاكرة حاوية Odoo", hint: "بوحدات Docker: ‏512m، 4g." },
-      odoo_cpu_limit: { label: "معالجات حاوية Odoo", hint: "أنوية: 0.5، 2." },
-      db_memory_limit: { label: "ذاكرة حاوية قاعدة البيانات", hint: "بوحدات Docker: ‏512m، 4g." },
-      db_cpu_limit: { label: "معالجات حاوية قاعدة البيانات", hint: "أنوية: 0.5، 2." },
+      odoo_memory_limit: { label: "ذاكرة Odoo", hint: "بالوحدات: ‏512m، 4g." },
+      odoo_cpu_limit: { label: "معالجات Odoo", hint: "أنوية: 0.5، 2." },
+      db_memory_limit: { label: "ذاكرة خادم قاعدة البيانات", hint: "بالوحدات: ‏512m، 4g." },
+      db_cpu_limit: { label: "معالجات خادم قاعدة البيانات", hint: "أنوية: 0.5، 2." },
       db_max_connections: {
         label: "اتصالات قاعدة البيانات",
         hint: "max_connections في PostgreSQL، تُوزّع على عمليات Odoo.",
@@ -720,7 +715,7 @@ const ar: typeof en = {
     apply: "تطبيق",
     discard: "تجاهل",
     applyTitle: (name: string) => `تطبيق الموارد على ${ltr(name)}؟`,
-    applyText: "يُعاد تشغيل Odoo بالقيم الجديدة، وتُعاد إنشاء حاويته حين تتغير حدودها. تبقى البيانات كما هي.",
+    applyText: "يُعاد تشغيل Odoo بالقيم الجديدة، ويُشغَّل من جديد بالكامل حين تتغير حدوده. تبقى البيانات كما هي.",
     applyProduction: "هذه بيئة إنتاج. تُنسخ احتياطيًا أولًا، وإن لم يستجب Odoo بالقيم الجديدة تُعاد القيم السابقة.",
     started: "جارٍ تطبيق الموارد",
     startedText: "تابعه في النشاط.",
@@ -731,9 +726,9 @@ const ar: typeof en = {
       reserved_over_usable: (reserved: string, usable: string) =>
         `الذاكرة المحفوظة للبيئات (${reserved}) أكثر مما يستطيع هذا الخادم توفيره لها (${usable}).`,
       workers_memory: (workers: string, cron: string, limit: string) =>
-        `قد يحتاج ${workers} من عمّال HTTP و${cron} من عمّال المهام المجدولة ذاكرة أكثر من حد حاوية Odoo ‏(${limit}).`,
+        `قد يحتاج ${workers} من عمّال HTTP و${cron} من عمّال المهام المجدولة ذاكرة أكثر من حد ذاكرة Odoo ‏(${limit}).`,
       limit_over_total: (limit: string, total: string) =>
-        `حد ذاكرة حاوية Odoo ‏(${limit}) أكثر مما لدى هذا الخادم (${total}).`,
+        `حد ذاكرة Odoo ‏(${limit}) أكثر مما لدى هذا الخادم (${total}).`,
       time_cpu_over_real: "وقت المعالج لكل طلب أكبر من الوقت الكلي لكل طلب: ينتهي الطلب عند الوقت الكلي أولًا.",
       workers_over_cores: (workers: string, cores: string, suggested: string) =>
         `${workers} من العمّال على ${cores} من الأنوية: يقترح Odoo ‏${suggested} على الأكثر للخادم كله.`,

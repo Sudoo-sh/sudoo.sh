@@ -117,7 +117,7 @@ export const PERMISSIONS: Record<Permission, string> = {
   "instances.delete": "Delete instances",
   "instances.credentials": "See Odoo passwords and ports",
   "instances.connect": "Open an instance's Odoo signed in as one of its users (Connect), and its login link",
-  "instances.resources": "Set an instance's resources: Odoo workers, time and memory limits, container limits",
+  "instances.resources": "Set an instance's resources: Odoo workers, time and memory limits, Odoo and database limits",
   "projects.resources":
     "Set a project's and its branches' resources (workers, timeouts, memory) within the administrator's maxima, and apply them",
   "caught_mail.view": "Read the e-mails caught from staging and development instances (the Mail tab)",
@@ -134,8 +134,8 @@ export const PERMISSIONS: Record<Permission, string> = {
   "offsite.configure": "Set up where off-site copies go, and test it",
   "offsite.restore": "Restore an instance from an off-site copy (it is downloaded and verified first)",
   "offsite.delete": "Delete off-site copies",
-  "instances.shell": "Open a terminal in instances' Odoo containers (odoo shell too)",
-  "instances.database_shell": "Open psql in instances' database containers",
+  "instances.shell": "Open a terminal in instances' Odoo (odoo shell too)",
+  "instances.database_shell": "Open psql in instances' databases",
   "instances.profile":
     "Record what an instance's Odoo workers spend their time on (code profiler), and read, download and delete its recordings",
   "shells.supervise": "See open and past shells, end them and play their recordings",
@@ -145,7 +145,8 @@ export const PERMISSIONS: Record<Permission, string> = {
   "support_access.manage": "Grant Sudoo.sh support temporary access to the panel, see it and withdraw it",
   "clients.manage":
     "Invite clients to projects and take them out (the client portal); only clients open and close access to their projects",
-  "maintenance.manage": "Choose when maintenance Sudoo.sh planned on the panel runs (an update, new images, a restart)",
+  "maintenance.manage":
+    "Choose when maintenance Sudoo.sh planned on the panel runs (an update, a newer Odoo, a restart)",
   "updates.manage":
     "See the panel's version and the latest release, check for one and plan the update (super admins only)",
   "orders.manage":
@@ -899,7 +900,7 @@ function pastJob(
 }
 
 export const CREATE_STEPS = (i: Pick<Instance, "odoo" | "source" | "git">, withModules = true) => [
-  `Downloading Odoo ${i.odoo.version} image`,
+  `Using Odoo ${i.odoo.version} already on this server`,
   "Preparing the instance",
   ...(i.source === "repository" ? ["Downloading the code from GitHub"] : []),
   ...(i.odoo.edition === "enterprise" ? [`Preparing the Odoo ${i.odoo.version} Enterprise add-ons`] : []),

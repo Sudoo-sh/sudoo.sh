@@ -96,7 +96,7 @@ WHO = "maintenance"  # the "user" of jobs and audit entries the panel makes by i
 REQUEST_FILE = "update-request.json"
 TITLES = {
     "panel_update": ("Update the panel to version {version}", "تحديث اللوحة إلى الإصدار {version}"),
-    "odoo_images": ("Update the Odoo images", "تحديث صور Odoo"),
+    "odoo_images": ("Update Odoo", "تحديث Odoo"),
     "restart": ("Restart", "إعادة تشغيل"),
     "custom": ("Maintenance work", "أعمال صيانة"),
 }

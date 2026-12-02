@@ -55,11 +55,12 @@ A new server has no accounts. The first person to open the panel's link sees the
 creates the first account, which is a **Super admin**.
 
 1. Ask the server administrator for the **setup code**. The installer prints it (it looks like `ABCD-EFGH-JKLM`);
-   it can be shown again on the server with `docker exec sudoo-panel sudoo.sh setup-code`.
+   your administrator can show it again on the server
+   ([Administrator guide](ADMIN_GUIDE.md#11-accounts-from-the-command-line)).
 2. Open the panel's link. The setup page has eight steps, with **Back** and **Next**: **Welcome**, **Server**,
    **Address**, **E-mail** (optional), **GitHub** (optional), **Account** (optional), **Super admin** and **Done**.
    **Nothing is applied until you confirm in the Super admin step**; you can leave and come back, and your choices
-   so far are kept. The engine (Docker or Kubernetes) is chosen by the installer and is shown in the Server step.
+   so far are kept. The engine that runs the instances is chosen by the installer and is shown in the Server step.
 3. **Welcome**: enter the **Setup code** from the installer (it is filled in when you open the setup link), then read
    the summary of the [Sudoo.sh Licence Agreement](https://sudoo.sh/legal/license) (**Read the full agreement**
    shows the whole text; **Open the published version** opens it on sudoo.sh). Choose how you will use Sudoo.sh:
@@ -284,7 +285,7 @@ a button that copies it (**Example:** marks a command to adapt), and a line unde
 (point at it to read it whole when it is cut short). **Clone** downloads the branch with its submodules.
 **Fork** makes a new branch from this one: type its name and the command follows. **Merge** merges another branch
 into this one (production by default, staging for a production branch; choose another in the list). **SSH** opens a
-shell in the instance's Odoo container through SSH to the server, and **SQL** opens its database in psql (both need
+shell in the instance's Odoo through SSH to the server, and **SQL** opens its database in psql (both need
 the right to open a shell or to see the instance's credentials; **Open the web shell** goes to its **Shell** tab).
 **Submodule** shows how to add a repository of modules, with **Add submodule** for those who may update the
 instance. **Delete** shows how to delete the branch on GitHub and has **Delete instance** for those who may delete
@@ -461,11 +462,11 @@ A project's **Settings** tab has a **Resources** section, as Odoo.sh's workers a
 stage (production, staging, development) with the values its instances get.
 
 * **Workers** and **Cron workers**: steppers. 0 workers is Odoo's threaded mode (one process). About one worker for
-  six people using Odoo at the same time. With workers, the Odoo container's memory and cores are computed from them
-  when you do not set them ("Odoo container: 2.4 GB, 2 cores").
+  six people using Odoo at the same time. With workers, Odoo's memory and cores are computed from them when you
+  do not set them (for example 2.4 GB and 2 cores).
 * **HTTP timeout** and **Scheduled actions timeout**: the seconds one request, or one scheduled action, may run.
-* **More limits**: processor time per request, memory per worker, the Odoo and database containers' memory and
-  cores, the database connections.
+* **More limits**: processor time per request, memory per worker, the memory and cores of Odoo and of its
+  database server, the database connections.
 * Under each field: where an empty field's value comes from (the stage's default) and the most you may set (the
   administrator's maximum). The arrow next to a value you set brings back the default.
 * The line at the bottom says how much memory the server reserves for all its instances, and how much after your
@@ -521,8 +522,8 @@ you use it.
 
 1. Turn on **Run CI checks on this repository** and choose the checks: **Lint Python code** (ruff or flake8),
    **pylint-odoo** (the Odoo community's rules), **Manifests** (required keys, a licence Odoo knows, a version that
-   starts with the branch's Odoo series), **XML and CSV files are valid**, and optionally **Run the modules' tests in
-   Odoo's official image** (slower: each run installs the modules in a new PostgreSQL database).
+   starts with the branch's Odoo series), **XML and CSV files are valid**, and optionally **Run the modules' tests** on
+   Odoo's official release (slower: each run installs the modules in a new PostgreSQL database).
 2. Choose the **Strictness**: **Relaxed** (errors that break things only), **Standard** or **Strict** (every rule).
 3. **Preview changes** shows each file the pull request would add, change or remove, with its content. Nothing changes.
 4. **Save and open a pull request**. The panel commits the files to its own branch, `sudoo/repository-guard`, and opens
@@ -676,7 +677,7 @@ The menu:
 | **Update submodules** | Moves every submodule to the newest commit of its branch and restarts ([section 7](#7-submodules)). |
 | **Upgrade modules** | Like **Upgrade** in Odoo's Apps menu. Enter technical names separated by commas, or `all`. |
 | **Switch branch** | Moves the instance to another branch of the same repository, upgrades its modules and restarts. The database stays. |
-| **Update Odoo and PostgreSQL images** | Downloads the newest build of the instance's Odoo version and PostgreSQL (same versions) and restarts with them. Until then the instance keeps the exact images it was created with. |
+| **Update Odoo** | Moves the instance to the newest Odoo of its version on this server, and its database server with it (same versions): a backup first, then Odoo restarted on the newer copy; when Odoo does not answer, the previous Odoo is put back and started. Until then the instance keeps the exact Odoo it was created with ([Odoo updates](#odoo-updates)). |
 | **Pause** | Stops it to free memory now. It starts again on the next visit. A production instance asks first. |
 | **Switch off** | Stops it completely. Visitors see that it is switched off, and it does not start until someone clicks **Start**. A production instance asks first. |
 | **Delete** | Removes Odoo, its database and its files, after a backup. Type the instance's name to confirm (a production instance: also the word `production`). If the backup fails, nothing is removed; someone who may also manage backups can turn on **Delete even if the backup fails** to remove the instance anyway (the audit log records it). |
@@ -684,20 +685,58 @@ The menu:
 **Back up now** and **Restore the latest** are on the **Backups** card of the **Overview** tab
 ([The Backups card](#the-backups-card)).
 
-**Changed outside the panel.** A red banner with this title means someone changed the instance's containers or
-files on the server directly, not through the panel. It lists what differs. Usually the panel puts its own
+**Changed outside the panel.** A red banner with this title means someone changed the instance's Odoo, its database
+server or its files on the server directly, not through the panel. It lists what differs. Usually the panel puts its own
 configuration back by itself within a minute (you see a **Restore the panel's configuration** job in Activity) and
 the banner goes; otherwise the banner has a button for it. Tell your administrator either way.
 
 Each button and menu item is shown only to roles that may use it. While a job runs on the instance, the buttons
 wait: one job per instance at a time.
 
+### Odoo updates
+
+Odoo publishes fixes for each version (19.0, 18.0...) often. The panel downloads the newest Odoo of every version in
+use in the background (once a day by default). New instances get it at once; an instance that already runs keeps its
+own Odoo until it is updated, and its page then says: **A newer Odoo 19.0 is available on this server.** Below that
+sentence:
+
+* **Updated by hand**: "This instance keeps its current Odoo until you update it." Click **Update Odoo** (on the
+  notice or in the menu).
+* **Updated automatically**: "Odoo will be updated in the next maintenance window" with its date. **Update now**
+  updates it at once instead (for the roles that may operate the instance).
+
+Every update, by hand or automatic, takes a backup first, then moves Odoo (and the database server with it) to the
+newer copy and waits for Odoo to answer. When Odoo does not answer, the previous Odoo is put back and started, and
+the instance shows **The last Odoo update failed and was undone** (or **could not be undone**: then restore the
+backup taken before it, or ask your administrator). An update that was undone is not tried again automatically for
+the same Odoo release; **Update now** still can.
+
+**Keep Odoo up to date automatically**, on the project's **Settings** tab (the roles that may manage the project, and
+the project's clients who were given the right), decides which instances are updated automatically:
+
+| Choice | Effect |
+| :--- | :--- |
+| **Use the server's setting** (default) | Development and staging instances are updated automatically. Production too only when your administrator turned on **Production follows the server too**; otherwise production shows the notice with **Update Odoo** and waits for you. |
+| **On** | Every instance of the project, production included. |
+| **Off** | None: use **Update Odoo**. |
+
+Your administrator may also decide for the whole server (Settings, Odoo, **Automatic Odoo updates**: every instance
+by hand, or every instance automatically). The project's choice is then still shown, and the tab says it has no
+effect.
+
+Automatic updates run only in the server's default maintenance window, one instance at a time: development first,
+then staging, production last; after a failure, no production instance is touched in that window. An instance is left
+for later while a job runs on it, while planned maintenance works on it, or while its project is being moved to
+another server, and it is never updated on a branch its client locked or closed. Switched-off instances are skipped;
+a paused instance is started for the update and paused again. The audit log has each one ("Odoo updated
+automatically", "automatic Odoo update failed").
+
 ### Statuses
 
 | Status | Meaning | What to do |
 | :--- | :--- | :--- |
 | **Online** | Odoo answers. | Nothing. |
-| **Starting** | The container runs but Odoo is not answering yet. | Wait up to a minute. If it stays, open the **Logs** tab. |
+| **Starting** | Odoo is started but not answering yet. | Wait up to a minute. If it stays, open the **Logs** tab. |
 | **Working** | A job (update, restart, backup...) is running. Other actions wait their turn. | Wait; click the job line to follow it. |
 | **Paused** | Stopped to save memory because nobody used it for some hours (6 by default). | Nothing: it starts by itself when someone opens its link, or click **Start**. |
 | **Switched off** | Stopped on purpose. It does **not** start when someone opens it. | Someone allowed to do so clicks **Start**. |
@@ -717,7 +756,7 @@ wait: one job per instance at a time.
 | **Settings** | The stage ([Stages](#stages-production-staging-and-development)), the automation switches and the lifetime ([section 6](#6-keeping-the-code-up-to-date)), saved at once; and **Resources** ([Resources](#resources)). |
 | **Access** | The Odoo sign-in (**Connect as**, next to **Open Odoo** at the top of the page, opens Odoo signed in as any of its users without their password: [Connect as](#connect-as)): address, login, password, and the master password (for Odoo's database manager). The passwords are hidden: **Show the Odoo admin password** (and, for super admins, **Show the master password**, with a reason) first asks for your own password and a code from your second factor (the check lasts a few minutes); the password is then shown for 30 seconds and hidden again. Each viewing is recorded in the audit log. |
 | **Mail** | Staging and development only: the e-mails the instance sent, caught before they reached anyone ([The Mail tab](#the-mail-tab)). Developers and up. |
-| **Shell** | A terminal in the browser, inside the instance's own containers: a command line in the Odoo container, `odoo shell`, or `psql` on its database ([The Shell tab](#the-shell-tab)). Only for the roles allowed to. |
+| **Shell** | A terminal in the browser, inside the instance itself: a command line next to its Odoo, `odoo shell`, or `psql` on its database ([The Shell tab](#the-shell-tab)). Only for the roles allowed to. |
 | **Tools** | The code profiler: record what Odoo spends its time on for a few minutes, then read it as a flame graph ([The Tools tab](#the-tools-tab)). Maintainers and up, by default. |
 | **Upgrade** | Administrators: move the database to a newer Odoo version: the pre-check, a test on a new staging instance, then the upgrade itself with its backup and rollback ([Upgrading to a newer Odoo version](#upgrading-to-a-newer-odoo-version)). |
 
@@ -790,7 +829,7 @@ when the server is busy.
   the quota the bar turns amber, over it red, and the administrators are alerted; nothing is stopped.
 * **Limits.** By default there are none. An administrator can set, for this instance only, the Odoo workers and
   cron workers, the memory per worker, the time a request may take (the HTTP timeout), the scheduled actions
-  timeout, the database connections, and the processor and memory of its Odoo and database containers. An empty
+  timeout, the database connections, and the processor and memory of its Odoo and its database server. An empty
   field follows what the stage, the project or the branch sets, shown under it. Warnings appear when the values
   look risky for this server; they never stop you.
 * **Apply** restarts Odoo with the new values (a production instance asks first and is backed up before). A notice
@@ -975,7 +1014,7 @@ like the mail catcher of Odoo.sh. Production instances send their e-mail as usua
 
 * The list shows the newest e-mails first: subject, sender, recipients, when, size and a paper clip for
   attachments. **Search** looks in the subject, the addresses and the start of the text.
-* Click an e-mail to read it: **HTML** (as a mail program shows it; scripts, forms and remote images are blocked),
+* Click an e-mail to read it: **HTML** (as a mail program shows it; scripts, forms and remote pictures are blocked),
   **Text**, **Headers** (every header as received), and its attachments to download. **Download .eml** saves the
   whole message, to open in a mail program.
 * Administrators can **Delete** one e-mail or **Delete all**, and **Release** one: send a copy to an address they
@@ -988,18 +1027,18 @@ its mail servers are switched off, so nothing goes out.
 
 ### The Shell tab
 
-The **Shell** tab opens a terminal in your browser, connected to one of the instance's own containers, like the
+The **Shell** tab opens a terminal in your browser, connected to the instance itself, like the
 shell of Odoo.sh. It is for people who know the command line: what you type runs at once, on the instance itself.
 
 1. Choose what to open:
-   - **Terminal**: a command line (bash) in the instance's Odoo container, as its own user `odoo`, in the folder of
+   - **Terminal**: a command line (bash) next to the instance's Odoo, as its own user `odoo`, in the folder of
      the instance's code (read-only), shown as `~`. `odoo --version`, `ls`, `python3` and the like work, and so do
      the [useful commands](#the-terminals-welcome-and-useful-commands) below.
    - **odoo shell**: Odoo's Python shell, already connected to the instance's database (`env`, `self`).
-   - **psql**: SQL on the instance's database, in its database container. Only super admins and administrators
+   - **psql**: SQL on the instance's database, on its database server. Only super admins and administrators
      see it.
    - **As root** (super admins, only when an administrator switched root shells on): the terminal runs as root
-     inside the container. The container keeps its limits: root there is not root on the server.
+     inside the instance. The instance keeps its limits: root there is not root on the server.
 2. Click **Open shell**. On a **production** instance, the panel asks you to confirm every time.
 3. The bar above the terminal says **Connected to** *instance*, with the instance's stage in its colour:
    **production in red**, **staging in amber**, **development in green**. **Recorded** means that what you type and
@@ -1032,10 +1071,10 @@ instance's configuration there): open the Terminal as `odoo` for them. Logs, res
 panel's own tabs.
 
 The prompt is `<instance> [<stage>/<version>]:<folder>$`, in bold and in the stage's colour, for example
-`shop-prod [production/18.0]:~/sale_custom$`. The instance's code is `~`; the container's own name, the server's
+`shop-prod [production/18.0]:~/sale_custom$`. The instance's code is `~`; the server's names,
 paths, addresses and ports are never shown, and `hostname` answers with the instance's name.
 
-Your own `~/.bashrc` in the container (if you keep one in Odoo's data folder) is read first, then the panel's welcome
+Your own `~/.bashrc` in the instance (if you keep one in Odoo's data folder) is read first, then the panel's welcome
 and prompt, so your aliases and history keep working. Set `NO_COLOR=1` (in that `~/.bashrc`) for a terminal without
 colours. Nothing in the welcome reaches the network: it shows at once.
 
@@ -1058,7 +1097,7 @@ person and one instance may have open at once is limited too (2 and 3 by default
 Good to know:
 
 - The instance must be running: start it first.
-- A shell reaches only that instance's containers, never the server or the panel.
+- A shell reaches only that instance, never the server or the panel.
 - Every shell is in the audit log: who opened it, where, for how long, and why it closed.
 - The terminal always reads left to right, also when the panel is in Arabic.
 - On a phone the panel suggests using a computer; **Open anyway** opens the terminal to read it.
@@ -1164,8 +1203,8 @@ If the server has a limit on the number of instances, or a waiting time between 
 the form says so before you start, and the numbers under the button show how many exist.
 
 The new instance's page opens at once with the status **Creating** (**Waiting to start** while another job on the
-same name finishes) and shows each step as it happens, with its progress: downloading the
-Odoo image (the first time for a version takes a few minutes; the log says how far the download is), preparing,
+same name finishes) and shows each step as it happens, with its progress: downloading
+Odoo (the first time for a version takes a few minutes; the log says how far the download is), preparing,
 downloading the code, starting the database, creating the Odoo database, installing modules, creating the public
 link, starting Odoo. A new instance usually takes **2 to 4 minutes**. You can leave the page: the work continues,
 the instance is listed with the status **Creating**, and the job is under **Activity**.
@@ -1424,10 +1463,10 @@ Every account has one role. The role decides which pages, buttons and menu items
 | Create, change and delete super admins | yes | no | no | no | no |
 | Settings, restart the panel | yes | no | no | no | no |
 | E-mail templates (the texts of the e-mails the panel sends) | yes | no | no | no | no |
-| Shell tab: a terminal in the Odoo container, `odoo shell` ([The Shell tab](#the-shell-tab)) | yes | yes | if allowed | if allowed | no |
+| Shell tab: a terminal next to Odoo, `odoo shell` ([The Shell tab](#the-shell-tab)) | yes | yes | if allowed | if allowed | no |
 | Mail tab: read the e-mails caught from staging and development instances ([The Mail tab](#the-mail-tab)) | yes | yes | yes | yes | no |
 | Delete and release caught e-mails | yes | yes | no | no | no |
-| Shell tab: `psql` in the database container | yes | yes | no | no | no |
+| Shell tab: `psql` on the database server | yes | yes | no | no | no |
 | Shells in production instances; root shells (when switched on) | yes | if allowed | if allowed | if allowed | no |
 | See open and past shells, end them, play recordings | yes | no | no | no | no |
 
@@ -1530,7 +1569,7 @@ than the role: a Viewer given the level Admin is still a Viewer.
 | :--- | :--- |
 | **No access** | Nothing: the project (or the branch) is not shown at all. |
 | **View** | See the instances, their activity and logs. |
-| **Developer** | Also get new code, restart and start, read caught e-mails, open the Odoo container's shell. |
+| **Developer** | Also get new code, restart and start, read caught e-mails, open the instance's shell. |
 | **Maintainer** | Also create, operate and restore instances, see the Odoo passwords, change the project's settings and the stages of its branches. |
 | **Admin** | Everything the role allows in the project, its access and locks included. |
 
@@ -1702,7 +1741,7 @@ What a backup contains: one zip file in Odoo's own backup format, with
 | Part | Contents |
 | :--- | :--- |
 | `dump.sql` | The whole database. |
-| `filestore/` | The attachments and images that Odoo keeps outside the database. |
+| `filestore/` | The attachments and pictures that Odoo keeps outside the database. |
 | `manifest.json` | The database name, the Odoo version and (backups of this version of Sudoo.sh on) the edition. |
 
 **Download** saves the zip. **Delete** removes a backup you no longer need.
@@ -1780,9 +1819,9 @@ the browser, in tabs:
 | Tab | What it holds |
 | :--- | :--- |
 | **General** | Contact and appearance: who people are told to contact, and the accent colour of the panel and its e-mails. |
-| **Instances** | What a new instance starts with (pause when idle and after how many hours, automatic updates, upgrades, lifetime, Odoo login); how many instances in total and per person, and how often a new one can be created; the process limit and logs of each instance's containers; what visitors may send through the gateway. 0 turns a limit off. |
-| **Resources** | How instances share the server when it is busy (production first, then staging, then development) the default limits of each stage, all off by default, with the most project owners may set, how container limits follow the workers, and the storage quotas ([Administrator guide: Resources and priority](ADMIN_GUIDE.md#resources-and-priority)). |
-| **Odoo** | Which versions are offered, where Odoo and PostgreSQL come from, and where the Enterprise add-ons are (including the Enterprise source plugin). |
+| **Instances** | What a new instance starts with (pause when idle and after how many hours, automatic updates, upgrades, lifetime, Odoo login); how many instances in total and per person, and how often a new one can be created; the process limit and logs of each instance's Odoo and database server; what visitors may send through the gateway. 0 turns a limit off. |
+| **Resources** | How instances share the server when it is busy (production first, then staging, then development) the default limits of each stage, all off by default, with the most project owners may set, how Odoo's limits follow the workers, and the storage quotas ([Administrator guide: Resources and priority](ADMIN_GUIDE.md#resources-and-priority)). |
+| **Odoo** | Which versions are offered, where Odoo and PostgreSQL come from, how often the panel looks for a newer Odoo and whether instances get it by themselves (**Automatic Odoo updates**, [Odoo updates](#odoo-updates)), and where the Enterprise add-ons are (including the Enterprise source plugin). |
 | **Backups** | Whether daily backups are taken, at what time (`HH:MM`, 24-hour clock) and in which time zone (for example `Africa/Cairo`; UTC by default), and how long a restore can be rolled back. Changes apply at once. |
 | **Sign-in and security** | Who must use a second factor (none, administrators, everyone), which second factors are offered, the authenticator, how long a session lasts, the sign-in e-mail (on for everyone by default, and whether each person may turn it off), how many recovery codes an authenticator app comes with, and requests per minute with the rate limiter. |
 | **Addresses and domains** | How people reach this server (**Direct**, **Proxy** or **Tunnel**, applied at a restart, with what a change does shown before it is saved), the panel's name and the server's public name or address, custom domains, certificates and managed subdomains ([Public addresses](concepts/PUBLIC_ADDRESSES.md)). |
@@ -1791,7 +1830,7 @@ the browser, in tabs:
 | **GitHub and updates** | How often GitHub is checked, the update triggers, and the webhook secret. |
 | **Marketplace** | The connection to the Sudoo.sh marketplace, and linking this panel to an account ([Marketplace](MARKETPLACE.md)). |
 | **Plan** | The panel's Sudoo.sh plan, as the signed licence from Sudoo.sh says: what it allows (production branches, servers, projects, teams and access per project, custom domains, off-site backups, support), what the panel uses (production branches by name, instances by stage), whether new production branches are withheld, which production branches leave production after a downgrade, and **Manage the plan** and **Compare plans** ([Plans and limits](#plans-and-limits)). |
-| **Advanced** | How often figures are measured, the tunnel connector image, **Restart the panel**, and **Server**: read only, the folders, ports and how the panel is reached, which stay in the server's `.env`. |
+| **Advanced** | How often figures are measured, where the tunnel connector is downloaded from, **Restart the panel**, and **Server**: read only, the folders, ports and how the panel is reached, which stay in the server's `.env`. |
 | **About** | The licence agreement: the version this release bundles, the **Required licence version** (a newer one asks super admins to accept again), who accepted it, when and for which use, every acceptance (in the panel and by the installer, and whether your Sudoo.sh account has it), the full text, and **Review and accept again** (super admins) ([Administrator guide: The licence agreement](ADMIN_GUIDE.md#22-the-licence-agreement)). |
 
 The chosen tab is part of the address (for example `/settings?tab=backups`), so it can be linked and survives a
@@ -2024,6 +2063,9 @@ project to see:
   You get an e-mail at once and it shows in red at the top of the project and of your log. Turn it off and nobody of
   your provider can get in while you keep the project closed, even in an emergency.
 * **Backups**, when your provider gave them to you: download a copy of your database and files.
+* **Odoo updates**, when your provider gave you the right: whether your instances get a newer Odoo by themselves, in
+  the maintenance window (**Use the server's setting**, **On** or **Off**; see
+  [Odoo updates](#odoo-updates)).
 * **Activity log**: everything done in the project: opening and closing, requests and answers, emergencies, and
   every time someone opened data (passwords viewed, shells, backups downloaded, restores), allowed or refused.
   **Access only** keeps the access events; **Export CSV** downloads it (a year at most).
@@ -2036,8 +2078,8 @@ Each link and code works once; nothing changes if you do not confirm. Refusing a
 now happen at once, since they only take access away.
 
 **What the switch protects.** Closing a project stops everyone in the panel, its super admins included, and every
-attempt is recorded. It is a control inside the panel: whoever administers the server itself (its root account or
-Docker) can still reach the data without the panel. For stronger isolation, run your projects on a server of your
+attempt is recorded. It is a control inside the panel: whoever administers the server itself (its root account) can
+still reach the data without the panel. For stronger isolation, run your projects on a server of your
 own.
 
 ### For your team
@@ -2047,7 +2089,8 @@ A project with a client shows **Closed by client** on a closed branch and its in
 client gets an e-mail and answers in the portal. Super admins also see **Emergency access** while the client allows
 it. The project's **Clients** tab lists its clients, the requests and their answers, and the access in use;
 administrators add a client there (**Add a client**: an existing client account at once, a new address by e-mail
-invitation; the client may be given backups and a shell) and take one out. Nobody of your team can lift a client's
+invitation; the client may be given backups, a shell and **Choose automatic Odoo updates**, there or later) and
+take one out. Nobody of your team can lift a client's
 closure, change or reset a client's account while it keeps something closed, or add another client to a closed
 project. See [Admin guide, Client portal](ADMIN_GUIDE.md#30-client-portal).
 
@@ -2063,8 +2106,9 @@ Super admins and admins choose when it runs: **Tonight**, **This weekend**, the 
 between its earliest start and its deadline. If nobody chooses, the panel picks the default window and e-mails you.
 
 During the work an instance may restart for a minute or two; visitors see a **Scheduled maintenance** page that opens
-Odoo again by itself. Instances are handled one after another, with production last. When the work is an update of
-the Odoo images, production and staging instances are backed up first (a backup "before maintenance"); other kinds
+Odoo again by itself. Instances are handled one after another, with production last. Automatic Odoo updates run in
+the default window too ([Odoo updates](#odoo-updates)). When the work is an update of
+Odoo, production and staging instances are backed up first (a backup "before maintenance"); other kinds
 of work, such as a restart, take no backup.
 
 **Clients** see the maintenance of their projects under **Maintenance** in the client portal. When the project is

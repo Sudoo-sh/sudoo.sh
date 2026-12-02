@@ -13,9 +13,11 @@ import type {
   ClientInstance,
   ClientProject,
   ClientProjectSummary,
+  OdooAutoUpdateChoice,
   PersonRef,
   SwitchState,
 } from "@/api/types";
+import { projectSummary } from "./odoo-updates";
 import {
   CLIENT_ME,
   clientLock,
@@ -81,7 +83,7 @@ export function seedClients() {
   const zahra = projects.get("zahra-clinic");
   if (acme) {
     acme.access.client = {
-      clients: [{ id: CLIENT_ME, backups: true, shell: false }],
+      clients: [{ id: CLIENT_ME, backups: true, shell: false, updates: true }],
       sw: { state: "open", until: null, by: CLIENT_ME, at: OPENED - 40 * DAY },
       branches: { main: { state: "closed", until: null, by: CLIENT_ME, at: OPENED - 2 * DAY } },
       allow: ["lena"],
@@ -287,7 +289,8 @@ function detail(project: DemoProject & { access: DemoAccess & { client: DemoClie
       .sort((a, b) => b.at - a.at)
       .map(requestResource),
     notices: client.passes.filter((p) => p.kind === "emergency" && p.at > Date.now() - 7 * DAY).map(passResource),
-    given: { backups: me.backups, shell: me.shell },
+    given: { backups: me.backups, shell: me.shell, updates: Boolean(me.updates) },
+    odoo_updates: projectSummary(project),
     locked: describeSwitch(project.access, null, false)?.locked ?? null,
     confirmations: confirmations
       .filter((c) => c.project === project.id && c.until > Date.now())
@@ -408,6 +411,21 @@ route("PUT", "/client/projects/:id/switch", ({ params, body }) => {
       state === "timed" ? `open for ${hours} h` : state,
     );
   });
+});
+
+route("PUT", "/client/projects/:id/odoo-updates", ({ params, body }) => {
+  const project = myProject(params.id!);
+  const me = project.access.client.clients.find((c) => c.id === CLIENT_ME);
+  if (!me?.updates)
+    throw new Problem(
+      403,
+      "You were not given the choice of automatic Odoo updates for this project. Ask the company that runs the panel.",
+    );
+  const choice = String(body.choice ?? "");
+  if (!["server", "on", "off"].includes(choice)) throw new Problem(400, "choice: server, on or off.");
+  project.own.odoo_auto_update = choice as OdooAutoUpdateChoice;
+  record(CLIENT_ME, "project changed", { detail: `${project.id}: options.odoo_auto_update=${choice}, by the client` });
+  return ok({ odoo_updates: projectSummary(project) });
 });
 
 route("PUT", "/client/projects/:id/lock", ({ params, body }) => {
@@ -593,6 +611,7 @@ route("GET", "/projects/:id/clients", ({ params }) => {
         email: manages ? (users.find((u) => u.name === c.id)?.email ?? null) : null,
         backups: c.backups,
         shell: c.shell,
+        updates: Boolean(c.updates),
         added_by: "omar",
         added_at: iso(OPENED - 40 * DAY),
       })),
@@ -645,6 +664,7 @@ route("POST", "/projects/:id/clients", ({ params, body }) => {
       id: existing.name,
       backups: Boolean(body.backups),
       shell: Boolean(body.shell),
+      updates: Boolean(body.updates),
     });
   record(ME, existing ? "client added to the project" : "client invited", { detail: `${project.id}: ${email}` });
   changed(project);

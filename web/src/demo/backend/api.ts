@@ -26,6 +26,7 @@ import { publish } from "./bus";
 import { docPage, DOCS } from "./docs";
 import { addDomain, checkName, checkNow, domainsOf, findDomain, makePrimary, removeDomain } from "./domains";
 import { announce, full, reference, startJob } from "./jobs";
+import { NEWER } from "./odoo-updates";
 import { capacity, currentMetrics, history, listed, mayShowFigures, newProfile, setFiguresRule } from "./metrics";
 import { applied, cleanLimits, markPending, resourcesOf, setOwn } from "./resources";
 import * as sizing from "./project-resources";
@@ -1471,7 +1472,7 @@ const ACTIONS: Record<string, [title: string, kind: string, permission: Permissi
   "switch-branch": ["Switch branch", "update", "instances.operate"],
   "connect-repository": ["Connect a repository", "update", "instances.operate"],
   backup: ["Back up", "backup", "instances.operate"],
-  "update-images": ["Update Odoo and PostgreSQL images", "update", "instances.operate"],
+  "update-images": ["Update Odoo", "update", "instances.operate"],
   repair: ["Restore the panel's configuration", "repair", "instances.operate"],
   restore: ["Restore a backup", "restore", "instances.restore"],
   rollback: ["Roll back the restore", "restore", "instances.restore"],
@@ -1695,10 +1696,13 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
     case "update-images":
       return startJob({
         ...base,
-        steps: ["Downloading the images", "Starting Odoo with the new images"],
-        seconds: [4, 2.5],
+        steps: ["Backing up first", "Preparing the new Odoo", "Starting the new Odoo", "Checking that Odoo answers"],
+        seconds: [2, 2, 2.5, 1.5],
         status: "busy",
-        onDone: () => wake(instance),
+        onDone: () => {
+          NEWER.delete(instance.name);
+          wake(instance);
+        },
       });
     case "repair":
       return startJob({

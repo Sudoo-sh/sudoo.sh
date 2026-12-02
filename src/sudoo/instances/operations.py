@@ -432,13 +432,13 @@ def _download_images(job: Job, version: str) -> None:
     if odoo_image in missing:
         job.step(f"Downloading Odoo {version}, first time on this server")
     elif missing:
-        job.step("Downloading the images")
+        job.step("Downloading the database server")
     else:
-        job.step(f"Using the Odoo {version} image on this server")
+        job.step(f"Using Odoo {version} already on this server")
     started = time.monotonic()
     for image in (odoo_image, settings.postgres_image):
         integrity.ensure_image(job, image)
-    job.write(f"Images ready in {round(time.monotonic() - started)} s.\n")
+    job.write(f"Odoo and the database server ready in {round(time.monotonic() - started)} s.\n")
 
 
 def _backup_to_start_from(job: Job, plan: dict[str, Any]) -> dict[str, Any] | None:
@@ -875,12 +875,12 @@ def repair(job: Job, name: str) -> None:
     if any(finding.part == "env" for finding in found):
         integrity.accept_env(name)
         job.note(
-            "The .env file was changed by hand. The values that shape the containers (images, ports, passwords) "
+            "The .env file was changed by hand. The values that shape the instance (Odoo version, ports, passwords) "
             "still come from the panel's own record; the rest of the file is used as it is now.",
             "warning",
         )
     if not restorable:
-        job.note("Nothing else to restore: the containers and files match the panel's configuration.")
+        job.note("Nothing else to restore: the instance and its files match the panel's configuration.")
         return
     services = {finding.part for finding in restorable} & {"odoo", "db"}
     if any(finding.part == "files" for finding in restorable):
@@ -894,9 +894,7 @@ def repair(job: Job, name: str) -> None:
     integrity.protect(name, integrity.inputs(name).get("ODOO_USER", ""))
     stopped = integrity.stop_strangers(job, name)
     if stopped:
-        job.note(
-            f"Stopped containers that pretended to belong to this instance (kept for review): {', '.join(stopped)}"
-        )
+        job.note(f"Stopped what pretended to belong to this instance (kept for review): {', '.join(stopped)}")
     paused = _paused(name)
     if services:
         job.step("Recreating " + " and ".join(sorted(services)) + " from the panel's configuration")
@@ -958,16 +956,17 @@ def apply_resources(
 
 
 def update_images(job: Job, name: str) -> None:
-    """Download the instance's Odoo and PostgreSQL images again (same names and tags), pin the new digests and
-    recreate the containers with them. A paused instance gets them when it next starts."""
+    """Move the instance to the newest copies of its Odoo and PostgreSQL on this server (same names and tags; the
+    background check downloads newer ones), pin them and recreate what runs with them. A paused instance gets them
+    when it next starts. People call it Update Odoo (instances/odoo_updates.py adds the backup and the rollback)."""
     job.expect(3)
-    job.step("Downloading the images")
+    job.step("Preparing the new Odoo")
     paused = _paused(name)
     engines.of(name).apply(job, name, pull=True)
     if paused:
-        job.note("The instance stays paused and uses the new images when someone opens it.")
+        job.note("The instance stays paused and uses the new Odoo when someone opens it.")
         return
-    job.step("Starting Odoo with the new images")
+    job.step("Starting the new Odoo")
     _start_odoo(job, name)
 
 

@@ -15,6 +15,7 @@ from flask import Flask
 from sales_support import client_of, person, project, signed_in, wait_for, wipe
 from sudoo import products, projects, starter_data
 from sudoo.config import live
+from sudoo.core import jobs
 from sudoo.hub import client as hub_client
 from sudoo.sales import demos, install, orders, store_report, subscriptions, team
 from sudoo.storage import storage
@@ -249,6 +250,9 @@ def test_a_paid_update_moves_the_subscription_to_a_newer_version_after_both_laye
     wait_for(lambda: orders.get(data["id"])["status"] == "install_failed")
     assert "upgrade the database to Odoo 20.0" in orders.get(data["id"])["install"]["error"]
     assert steps == [] and subscriptions.get(sub["id"])["product_version"] == "19.0"
+    # the order says "install_failed" a moment before its job has ended (it still audits and holds the instance):
+    # the next start waits for the job, or it is refused as busy (see the test after this one)
+    wait_for(lambda: not jobs.unfinished("acme-main"))
 
     monkeypatch.setattr(install, "odoo_version", lambda name: "20.0")
     client, headers = admin
@@ -260,6 +264,45 @@ def test_a_paid_update_moves_the_subscription_to_a_newer_version_after_both_laye
     wait_for(lambda: any(b["status"] == "ready" for _, b in reports))
     ready = next(b for _, b in reports if b["status"] == "ready")
     assert ready["panel_subscription"] == sub["id"] and ready["installed_version"] == "20.0"
+
+
+def test_an_install_started_while_the_failed_job_still_holds_the_instance_is_refused_as_busy(
+    app: Flask, admin: Any, people: None, steps: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:  # fmt: skip
+    """The order shows install_failed before its job ends. A start in that moment is a 409 that says the instance is
+    busy; once the job is over the same start is taken (the flaky 409 of the test above)."""
+    import threading
+    from types import SimpleNamespace
+
+    _product()
+    sub = _installed_subscription()
+    store = _store(app, admin)
+    body = {"kind": "update", "subscription": sub["id"], "version": "20.0",
+            "finance": {"amount": "120", "currency": "USD", "term": "yearly", "payment": "paddle"}}  # fmt: skip
+    order_id = _push(store, body, "so_update_busy").get_json()["data"]["id"]
+    hold, held = threading.Event(), threading.Event()
+    real_audit = install.audit
+
+    def record(*args: Any, **kwargs: Any) -> None:
+        if args[2] == "order update failed":
+            held.set()
+            assert hold.wait(10)
+        real_audit.record(*args, **kwargs)
+
+    monkeypatch.setattr(install, "audit", SimpleNamespace(record=record))
+    _answer(app, "spfin", order_id, "approve")
+    _answer(app, "sptech", order_id, "approve")
+    assert held.wait(10)
+    wait_for(lambda: orders.get(order_id)["status"] == "install_failed")
+    assert jobs.unfinished("acme-main")  # the precondition: the job has not ended
+    client, headers = admin
+    busy = client.post(f"/api/v1/orders/{order_id}/install", json={}, headers=headers)
+    assert busy.status_code == 409 and "busy" in json.dumps(busy.get_json()).lower(), busy.get_json()
+    hold.set()
+    wait_for(lambda: not jobs.unfinished("acme-main"))
+    monkeypatch.setattr(install, "odoo_version", lambda name: "20.0")
+    assert client.post(f"/api/v1/orders/{order_id}/install", json={}, headers=headers).status_code == 202
+    wait_for(lambda: orders.get(order_id)["status"] == "completed")
 
 
 def test_a_report_the_hub_could_not_take_is_sent_again_by_the_timer(

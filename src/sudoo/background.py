@@ -100,6 +100,9 @@ def start() -> None:
     from sudoo import maintenance
 
     resilience.start_thread("maintenance", maintenance.run_forever)
+    from sudoo.instances import odoo_updates
+
+    resilience.start_thread("odoo-updates", odoo_updates.run_forever)  # automatic Odoo updates, in the window
     from sudoo import sales
 
     resilience.attempt("demo ready e-mails", sales.listen)  # "Your demo is ready" when a demo's creation ends
@@ -398,8 +401,8 @@ def odoo_images_in_use() -> list[str]:
 def refresh_odoo_images(now: float | None = None) -> list[str]:
     """Every ODOO_IMAGE_CHECK_HOURS, quietly: `docker pull` the Odoo image of every version in use
     (odoo_images_in_use). An image that did not change costs one manifest check; a newer one is downloaded, and new
-    instances get it while existing ones stay on the image they are pinned to until "Update Odoo and PostgreSQL
-    images". No job is shown; the output goes to the server's log. Waits while a job downloads an image. Returns the
+    instances get it while existing ones stay on the image they are pinned to until "Update Odoo"
+    (instances/odoo_updates.py: by hand, or automatically in the maintenance window). No job is shown; the output goes to the server's log. Waits while a job downloads an image. Returns the
     images that changed."""
     now = time.time() if now is None else now
     if now - _IMAGE_REFRESH["at"] < settings.odoo_image_check_hours * 3600 or integrity.pulling():

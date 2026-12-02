@@ -107,7 +107,7 @@ def plan(user: dict[str, str], name: str, target: str, *, as_root: bool = False,
             )
     if as_root:
         if target != "shell":
-            raise Refused(400, "root-target", "Only the Odoo container's terminal can run as root.")
+            raise Refused(400, "root-target", "Only the Odoo terminal can run as root.")
         if not settings.shell_root:
             raise Refused(403, "root-off", "Root shells are switched off on this panel.")
         if user["role"] != "super_admin":
@@ -170,7 +170,7 @@ def check_container(found: dict[str, Any], shell: Plan) -> None:
         and labels.get(odoo.LABEL_SERVICE) == shell.service
     )
     if not ours:
-        raise Refused(409, "not-ours", "This container is not one the panel made for this instance.")
+        raise Refused(409, "not-ours", "This is not a part of the instance the panel started.")
     if not (found.get("State") or {}).get("Running"):
         raise Refused(409, "not-running", "The instance is not running: start it, then open the shell.")
     exposed = (
@@ -184,6 +184,6 @@ def check_container(found: dict[str, Any], shell: Plan) -> None:
         raise Refused(
             409,
             "exposed",
-            "This container was changed to reach the server itself (privileged, host processes or network, or "
-            "the Docker socket): no shell is opened in it. Restore its configuration first.",
+            "This part of the instance was changed to reach the server itself (privileged, host processes or "
+            "network, or the engine's control socket): no shell is opened in it. Restore its configuration first.",
         )

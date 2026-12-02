@@ -419,6 +419,235 @@ print(json.dumps(found), flush=True)
                 invitations.revoke(key)
 
 
+def test_temporary_access_ended_in_one_process_ends_in_the_others_too() -> None:
+    from sudoo import projects
+    from sudoo.projects import elevation
+
+    live.change({"access_requests": True})
+    made = projects.create(repository=f"Acme/mw-{time.time_ns()}", odoo_version="18.0", edition="community",
+                           origin="linked", user="admin1")  # fmt: skip
+    project = made["id"]
+    code = f"""
+import json, sys, time
+from sudoo.projects import elevation
+print("ready", flush=True)
+sys.stdin.readline()
+print(json.dumps(len(elevation.active("dev1", {project!r}))), flush=True)  # the process now holds what it read
+sys.stdin.readline()
+time.sleep(2.5)  # longer than the time a read may be kept
+print(json.dumps(len(elevation.active("dev1", {project!r}))), flush=True)
+request_id = sys.stdin.readline().strip()
+elevation.decide(request_id, "admin1", True)  # asked in another process after this one read
+print(json.dumps(elevation.get(request_id)["status"]), flush=True)
+"""
+    proc = child(code)
+    request_ids: list[str] = []
+    try:
+        assert proc.stdin is not None and proc.stdout is not None
+        assert proc.stdout.readline().strip() == "ready"
+        first = elevation.ask(project, "dev1", "production", "developer", 1, "testing two processes")
+        request_ids.append(first["id"])
+        elevation.decide(first["id"], "admin1", True)
+        proc.stdin.write("go\n")
+        proc.stdin.flush()
+        assert json.loads(proc.stdout.readline()) == 1
+        elevation.end(first["id"], "admin1")
+        proc.stdin.write("go\n")
+        proc.stdin.flush()
+        assert json.loads(proc.stdout.readline()) == 0, errors_of(proc)
+        second = elevation.ask(project, "dev2", "production", "developer", 1, "testing two processes")
+        request_ids.append(second["id"])
+        proc.stdin.write(second["id"] + "\n")
+        proc.stdin.flush()
+        assert json.loads(proc.stdout.readline()) == "approved", errors_of(proc)
+    finally:
+        proc.kill()
+        proc.errors.close()  # type: ignore[attr-defined]
+        for request_id in request_ids:
+            storage().delete(elevation.COLLECTION, request_id)
+        elevation.forget_cache()
+        storage().delete(projects.COLLECTION, project)
+        live.change(dict.fromkeys(live.overrides()))
+
+
+def test_two_instances_named_by_two_processes_at_once_never_share_an_address() -> None:
+    from sudoo.exposure import named_tunnel
+
+    code = """
+import json, os, sys, time
+from sudoo.exposure import named_tunnel
+
+_label = named_tunnel.wanted_label
+
+def slow_label(*args, **kwargs):  # time between reading the names taken and keeping one, made long enough to hit
+    time.sleep(0.3)
+    return _label(*args, **kwargs)
+
+named_tunnel.wanted_label = slow_label
+name = "mw-%d" % os.getpid()
+named_tunnel.storage().all(named_tunnel.COLLECTION)  # the first use of the storage opens it (one process at a time)
+print("ready", flush=True)
+sys.stdin.readline()
+print(json.dumps(named_tunnel.assign(name, {"GIT_BRANCH": "main", "PROJECT": "acme"}, "production")), flush=True)
+"""
+    try:
+        labels = [json.loads(out[-1]) for out in together(code, count=4)]
+        assert len(set(labels)) == 4, labels
+    finally:
+        for key in list(storage().all(named_tunnel.COLLECTION)):
+            if key.startswith("mw-"):
+                storage().delete(named_tunnel.COLLECTION, key)
+
+
+def test_a_project_asked_to_move_by_two_processes_at_once_plans_one_move() -> None:
+    from sudoo.projects import move
+
+    live.change({"project_move": True, "project_move_max_active": 10})
+    code = """
+import json, os, sys, time
+from sudoo import projects
+from sudoo.instances import stages
+from sudoo.projects import move
+
+class Driver(move.Driver):
+    def server_of(self, name): return "main"
+    def blockers(self, names, server_id): return []
+
+move.driver = Driver()
+_active = move.active
+
+def slow_active(project_id):  # the time between reading "no move yet" and keeping one, made long enough to hit
+    found = _active(project_id)
+    time.sleep(0.4)
+    return found
+
+move.active = slow_active
+projects.get = lambda pid: {"id": pid}
+projects.instances = lambda pid, known=None: ["acme-dev", "acme-main"]
+projects.stage_of_instance = lambda name: stages.PRODUCTION if name.endswith("main") else stages.DEVELOPMENT
+move.of_project("acme")  # the first use of the storage opens it (one process at a time): done before the start
+print("ready", flush=True)
+sys.stdin.readline()
+try:
+    move.request("acme", "s%d" % os.getpid(), "admin1", confirm_production=True)
+    print(json.dumps("planned"), flush=True)
+except move.MoveError as error:
+    print(json.dumps(str(error.status)), flush=True)
+"""
+    try:
+        outcomes = sorted(json.loads(out[-1]) for out in together(code, count=4))
+        assert outcomes == ["409"] * 3 + ["planned"], outcomes
+        assert len(move.of_project("acme")) == 1
+    finally:
+        for key in list(storage().all(move.COLLECTION)):
+            storage().delete(move.COLLECTION, key)
+        live.change(dict.fromkeys(live.overrides()))
+
+
+def test_installations_recorded_by_two_processes_at_once_are_all_kept() -> None:
+    from sudoo.repos import github_app
+
+    before = github_app._file().read_bytes() if github_app._file().exists() else None
+    github_app._write({"id": 1, "installations": {}})
+    code = """
+import json, os, sys, time
+from sudoo.repos import github_app
+
+_read = github_app._read
+
+def slow_read():  # time between reading the record and writing it back, made long enough to hit
+    found = _read()
+    time.sleep(0.3)
+    return found
+
+github_app._read = slow_read
+number = os.getpid()
+github_app._read()  # the first use opens what it needs: done before the start
+print("ready", flush=True)
+sys.stdin.readline()
+github_app.record_installation({"id": number, "account": {"login": "acme%d" % number}})
+print(json.dumps(number), flush=True)
+"""
+    try:
+        numbers = [json.loads(out[-1]) for out in together(code, count=4)]
+        kept = {int(key) for key in github_app._read()["installations"]}
+        assert kept == set(numbers), (kept, numbers)
+    finally:
+        if before is None:
+            github_app._file().unlink(missing_ok=True)
+        else:
+            github_app._file().write_bytes(before)
+
+
+def test_a_pseudonym_key_dropped_in_one_process_is_dropped_in_the_others_too() -> None:
+    from sudoo.topology import privacy
+
+    privacy.forget()
+    code = """
+import json, sys
+from sudoo.topology import privacy
+print("ready", flush=True)
+sys.stdin.readline()
+print(json.dumps(privacy.pseudonym("node", "alpha")), flush=True)
+sys.stdin.readline()
+print(json.dumps(privacy.pseudonym("node", "alpha")), flush=True)
+"""
+    proc = child(code)
+    try:
+        assert proc.stdin is not None and proc.stdout is not None
+        assert proc.stdout.readline().strip() == "ready"
+        proc.stdin.write("go\n")
+        proc.stdin.flush()
+        first = json.loads(proc.stdout.readline())
+        assert first == privacy.pseudonym("node", "alpha")  # one key for both processes
+        privacy.forget()
+        proc.stdin.write("go\n")
+        proc.stdin.flush()
+        second = json.loads(proc.stdout.readline())
+        assert second != first, errors_of(proc)  # ids made after the key was dropped differ from every earlier one
+        assert second == privacy.pseudonym("node", "alpha")
+    finally:
+        proc.kill()
+        proc.errors.close()  # type: ignore[attr-defined]
+        privacy.forget()
+
+
+def test_a_github_level_refreshed_in_one_process_is_seen_in_the_others_too() -> None:
+    from sudoo.auth import github_access
+
+    storage().put(
+        github_access.COLLECTION,
+        "dev1",
+        {"login": "dev1", "checked": 1, "repos": {"acme/erp": {"level": "write", "permission": "write"}}},
+    )
+    code = """
+import json, sys, time
+from sudoo.auth import github_access
+github_access._stored("dev1")  # the process now keeps what it read
+print("ready", flush=True)
+sys.stdin.readline()
+time.sleep(2.5)  # longer than the time a read may be kept
+found = github_access._stored("dev1")
+print(json.dumps((found.get("repos") or {}).get("acme/erp", {}).get("level")), flush=True)
+"""
+    proc = child(code)
+    try:
+        assert proc.stdin is not None and proc.stdout is not None
+        assert proc.stdout.readline().strip() == "ready"
+        storage().put(
+            github_access.COLLECTION,
+            "dev1",
+            {"login": "dev1", "checked": 2, "repos": {"acme/erp": {"level": "read", "permission": "read"}}},
+        )
+        proc.stdin.write("go\n")
+        proc.stdin.flush()
+        assert json.loads(proc.stdout.readline()) == "read", errors_of(proc)
+    finally:
+        proc.kill()
+        proc.errors.close()  # type: ignore[attr-defined]
+        storage().delete(github_access.COLLECTION, "dev1")
+
+
 def test_shared_lock_excludes_another_process(tmp_path: Path) -> None:
     from sudoo.core import shared
 

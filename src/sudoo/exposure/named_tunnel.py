@@ -26,14 +26,14 @@ import json
 import os
 import re
 import subprocess
-import threading
 
 from sudoo.config import Settings
+from sudoo.core.shared import SharedLock
 from sudoo.core.shell import capture
 from sudoo.exposure.base import Target
 from sudoo.storage import storage
 
-_LOCK = threading.Lock()
+_LOCK = SharedLock("tunnel-names")  # every worker process: instances are created by any of them
 COLLECTION = "tunnel_names"
 CONNECTOR = "server"
 PANEL_LABEL = "panel"

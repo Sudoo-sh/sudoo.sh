@@ -34,7 +34,6 @@ import hmac
 import json
 import re
 import secrets
-import threading
 import time
 import urllib.error
 import urllib.request
@@ -47,6 +46,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from sudoo.config import settings
 from sudoo.core import vault
+from sudoo.core.shared import SharedLock
 
 API = "https://api.github.com"  # changed by the tests, which run a fake GitHub
 WEB = "https://github.com"
@@ -76,7 +76,7 @@ TOKEN_MARGIN = 300  # a cached token is used until five minutes before it expire
 REPOSITORY_CACHE_SECONDS = 60
 SYNC_SECONDS = 60  # installations are read from GitHub again at most once a minute (sync_if_stale)
 
-_lock = threading.Lock()
+_lock = SharedLock("github-app", reentrant=False)  # every worker process: webhooks reach any of them
 _repositories: dict[int, tuple[float, list[dict[str, Any]]]] = {}
 _synced = 0.0  # when the installations were last read from GitHub
 

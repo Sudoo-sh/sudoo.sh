@@ -23,7 +23,6 @@ No step is hidden in a job that only lives in memory.
 from __future__ import annotations
 
 import logging
-import threading
 import time
 import uuid
 from collections.abc import Callable
@@ -32,6 +31,7 @@ from typing import Any
 from sudoo import projects
 from sudoo.config import settings
 from sudoo.core import audit
+from sudoo.core.shared import SharedLock
 from sudoo.instances import stages
 from sudoo.premium import servers
 from sudoo.storage import storage
@@ -40,7 +40,7 @@ log = logging.getLogger(__name__)
 
 COLLECTION = "project_moves"
 ACTIVE = ("planned", "running")
-_LOCK = threading.RLock()
+_LOCK = SharedLock("project-moves")  # every worker process: requests and cancels come to any of them
 _ORDER = {stages.DEVELOPMENT: 0, stages.STAGING: 1, stages.PRODUCTION: 2}
 
 

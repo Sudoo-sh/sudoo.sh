@@ -34,16 +34,16 @@ def _measured(peak_mb: int, *, version: str = "18.0", cpu: float = 0.2, samples:
 
 
 def test_no_history_uses_the_default_per_instance() -> None:
-    # 8 GB: reserve 1 GB (more than 10 %), panel 300 MB, 700 MB per instance -> 6868 / 700 = 9
+    # 8 GB: reserve 1 GB + 10 % (1.8 GB, added together), panel 300 MB, 700 MB per instance -> 6048 / 700 = 8
     result = estimate(_server(8), [], 0, [], Rules())
-    assert result["comfortable"] == 9 and result["headroom"] == 9
+    assert result["comfortable"] == 8 and result["headroom"] == 8
     assert result["memory"]["per_instance_source"] == "default"
-    assert result["memory"]["reserve_bytes"] == GB
+    assert result["memory"]["reserve_bytes"] == int(GB + 8 * GB * 0.1)
     assert result["processor"]["instances"] is None and result["limited_by"] == "memory"
     assert not result["warning"] and result["message"] is None and not result["overloaded"]
     assert result["by_version"] == []
-    # 16 GB: the reserve is 10 % (1.6 GB) -> 14446 / 700 = 20
-    assert estimate(_server(16), [], 0, [], Rules())["comfortable"] == 20
+    # 16 GB: the reserve is 1 GB + 1.6 GB -> 13421 / 700 = 19
+    assert estimate(_server(16), [], 0, [], Rules())["comfortable"] == 19
 
 
 def test_measured_peaks_decide_and_short_runs_do_not_count() -> None:
@@ -52,7 +52,7 @@ def test_measured_peaks_decide_and_short_runs_do_not_count() -> None:
     assert result["memory"]["per_instance_source"] == "measured"
     assert result["memory"]["per_instance_bytes"] == 1100 * MB and result["memory"]["measured_instances"] == 2
     assert result["memory"]["instance_largest_bytes"] == 1200 * MB
-    assert result["comfortable"] == (8192 - 1024 - 300) // 1100 == 6
+    assert result["comfortable"] == (8192 - 1024 - 819 - 300) // 1100 == 5
     assert [v["version"] for v in result["by_version"]] == ["18.0", "19.0"]
 
 

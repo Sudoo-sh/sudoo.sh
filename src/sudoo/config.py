@@ -474,6 +474,16 @@ class Settings(BaseSettings):
     invitations_per_hour: int = Field(
         20, ge=1, description="Invitations one administrator may send (new or again) per hour."
     )
+    access_rule_wrong_codes: int = Field(
+        5,
+        ge=1,
+        le=100,
+        description="Wrong confirmation codes one person may send for one instance's access rules "
+        "within the minutes below before further tries are refused.",
+    )
+    access_rule_wrong_codes_minutes: int = Field(
+        10, ge=1, le=1440, description="The minutes the wrong access-rule codes are counted over (and the wait)."
+    )
     recovery_codes_count: int = Field(
         10, ge=4, le=20, description="Recovery codes made for an account that uses an authenticator app."
     )
@@ -647,8 +657,8 @@ class Settings(BaseSettings):
     capacity_reserve_mb: int = Field(
         1024,
         ge=0,
-        description="Memory kept free for the operating system and the server's own services, in MB (the larger of "
-        "this and capacity_reserve_percent is used).",
+        description="Memory kept free for the operating system and the server's own services, in MB (added to "
+        "capacity_reserve_percent of the server's memory).",
     )
     capacity_reserve_percent: float = Field(
         10,
@@ -3224,6 +3234,8 @@ EDITABLE = (
     "invitation_password_fallback",
     "access_request_domains",
     "invitations_per_hour",
+    "access_rule_wrong_codes",
+    "access_rule_wrong_codes_minutes",
     "sign_in_email",
     "sign_in_email_opt_out",
     "sign_in_methods",

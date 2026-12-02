@@ -162,7 +162,6 @@ def clean(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     compare._cache.clear()
     shutil.rmtree(settings.backups_dir, ignore_errors=True)
     shutil.rmtree(settings.manager_dir / "mirrors", ignore_errors=True)
-    mirror._fetched.clear()
     live.change(dict.fromkeys(live.overrides()))
 
 

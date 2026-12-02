@@ -3,7 +3,7 @@
 Memory decides: an Odoo that runs short of memory slows down every instance on the server (the system starts
 swapping, or the kernel stops processes), while a busy processor only makes them wait their turn.
 
-    reserve       = the larger of CAPACITY_RESERVE_MB and CAPACITY_RESERVE_PERCENT of the server's memory
+    reserve       = CAPACITY_RESERVE_MB plus CAPACITY_RESERVE_PERCENT of the server's memory (added together)
                     (the operating system, Docker, the page cache)
     panel         = the panel's own memory at its highest over the last hour (backend, web service, connectors)
     usable        = server memory - reserve - panel
@@ -91,7 +91,7 @@ def estimate(
     `running` instances running or starting and `disk_sizes` the known sizes (database and files) of instances."""
     total = int(server.get("memory_total_bytes") or 0)
     cores = int(server.get("cores") or 1)
-    reserve = int(max(rules.reserve_mb * MB, total * rules.reserve_percent / 100))
+    reserve = int(rules.reserve_mb * MB + total * rules.reserve_percent / 100)
     panel_now = int(server.get("panel_memory_bytes") or 0)
     panel = int(max(server.get("panel_memory_peak_bytes") or 0, panel_now))
     usable = max(0, total - reserve - panel)

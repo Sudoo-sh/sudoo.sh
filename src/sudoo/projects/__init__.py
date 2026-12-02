@@ -603,7 +603,9 @@ def change(project_id: str, fn: Callable[[Document], Document | None]) -> Docume
                 raise ProjectError("This project does not exist.", 404)
             before = copy.deepcopy(found)
             changed = fn(dict(found))
-            fixed = changed is not None and is_workspace(before)
+            fixed = changed is not None and (
+                is_workspace(before) or is_workspace(changed)
+            )  # a change into a Workspace too
             if fixed and any(changed.get(key) != before.get(key) for key in FIXED_WORKSPACE_FIELDS):  # type: ignore[union-attr]
                 raise ProjectError("A Workspace's code source and identity cannot be changed.", 409)
             return changed

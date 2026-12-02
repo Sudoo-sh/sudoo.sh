@@ -25,16 +25,14 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
-import threading
 import time
-from collections import deque
 from dataclasses import dataclass
 from typing import Any
 
 from sudoo import accounts
 from sudoo.config import settings
 from sudoo.core import vault
-from sudoo.core.shared import SharedLock
+from sudoo.core.shared import SharedLock, SharedWindow
 from sudoo.storage import Document, storage
 
 INVITATIONS = "invitations"
@@ -273,33 +271,22 @@ def take(invitation_id: str) -> Document | None:
 
 
 class SendLimit:
-    """At most INVITATIONS_PER_HOUR invitations sent (new or again) per administrator in any hour."""
+    """At most INVITATIONS_PER_HOUR invitations sent (new or again) per administrator in any hour. Counted in the
+    panel's storage, so every worker process shares the count (core/shared.py SharedWindow); fails closed."""
 
     WINDOW_SECONDS = 3600
 
     def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._sent: dict[str, deque[float]] = {}
+        self._window = SharedWindow("throttle_invitations")
 
     def seconds_to_wait(self, who: str) -> int:
-        now = time.time()
-        with self._lock:
-            sent = self._sent.get(who)
-            if not sent:
-                return 0
-            while sent and now - sent[0] > self.WINDOW_SECONDS:
-                sent.popleft()
-            if len(sent) < settings.invitations_per_hour:
-                return 0
-            return int(self.WINDOW_SECONDS - (now - sent[0])) + 1
+        return self._window.wait_seconds(who, settings.invitations_per_hour, self.WINDOW_SECONDS)
 
     def sent(self, who: str) -> None:
-        with self._lock:
-            self._sent.setdefault(who, deque()).append(time.time())
+        self._window.add(who, self.WINDOW_SECONDS)
 
     def clear(self) -> None:
-        with self._lock:
-            self._sent.clear()
+        self._window.clear()
 
 
 SEND_LIMIT = SendLimit()

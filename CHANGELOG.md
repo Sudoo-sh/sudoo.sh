@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- **Limits across workers**: the e-mail sign-in codes, invitation resends and access-rule codes are counted in the
+  panel's storage, so every worker shares one count; a wrong access-rule code takes its try before it is checked, and
+  the limits refuse when the storage cannot be read. New live settings `ACCESS_RULE_WRONG_CODES` (5) and
+  `ACCESS_RULE_WRONG_CODES_MINUTES` (10).
+- **Repository mirror**: the first download and the refresh of a repository copy are shared across workers.
+- Sales leads cannot be changed while the panel is read-only, and a project cannot be changed into a Workspace.
+
+### Changed
+
+- **Capacity reserve**: the memory kept free is 1 GB plus 10 % of the server's memory, added together, everywhere
+  (`CAPACITY_RESERVE_MB` + `CAPACITY_RESERVE_PERCENT`), so the capacity estimate, the apply check and the worker
+  suggestion agree. On an 8 GB server the comfortable instance count goes from 9 to 8.
+
 ## [3.8.4] - 2026-12-02
 
 ### Security

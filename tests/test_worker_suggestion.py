@@ -113,15 +113,15 @@ def test_the_suggestion_fits_the_same_capacity_model_the_apply_check_uses(synthe
     found = page["suggestion"]
     assert found["suggestion"] is not None, found
     k, inputs = found["suggestion"], found["inputs"]
-    usable = int(synthetic_server["memory"]["usable_bytes"])  # the check's figure: total - max(1 GB, 10%) - panel
-    assert usable == 16 * GB - max(GB, 16 * GB // 10) - 512 * MB
-    assert inputs["reserve_bytes"] == GB + 16 * GB // 10 and inputs["panel_bytes"] == 512 * MB  # the settled sum
+    usable = int(synthetic_server["memory"]["usable_bytes"])  # the check's figure: total - (1 GB + 10%) - panel
+    assert usable == 16 * GB - (GB + 16 * GB // 10) - 512 * MB
+    assert inputs["reserve_bytes"] == GB + 16 * GB // 10 and inputs["panel_bytes"] == 512 * MB
     assert (
         inputs["room_bytes"]
         == 16 * GB - inputs["reserve_bytes"] - 512 * MB - inputs["others_reserved_bytes"] - inputs["fixed_bytes"]
     )
-    # never more room than the apply check has: the settled sum is the stricter reserve
-    assert inputs["room_bytes"] <= usable - inputs["others_reserved_bytes"] - inputs["fixed_bytes"]
+    # exactly the room the apply check has: the same reserve
+    assert inputs["room_bytes"] == usable - inputs["others_reserved_bytes"] - inputs["fixed_bytes"]
     changed = {**resources.effective(NAME), **k}
     assert resources.plan({NAME: (resources.stage_of(NAME), changed)})["refusal"] is None
     assert not [w for w in found["warnings"] if w["code"] in ("reserved_over_total", "reserved_over_usable")]
@@ -221,3 +221,9 @@ def test_the_suggestion_never_overwrites_an_admin_value(synthetic_server: dict[s
     page = resources.resource(NAME)
     assert (resources.stored(NAME), resources.overrides(NAME)) == before
     assert page["limits"]["odoo_workers"] == resources.effective(NAME)["odoo_workers"]
+
+
+def test_the_reserve_is_the_sum_of_the_two_settings() -> None:
+    assert _s(total_bytes=4 * GB)["inputs"]["reserve_bytes"] == GB + 4 * GB // 10
+    assert _s(total_bytes=16 * GB, reserve_mb=2048)["inputs"]["reserve_bytes"] == 2 * GB + 16 * GB // 10
+    assert _s(total_bytes=16 * GB, reserve_percent=25)["inputs"]["reserve_bytes"] == GB + 4 * GB

@@ -18,14 +18,16 @@ or run: the manifests are read as Python literals (ast.literal_eval), never exec
 from __future__ import annotations
 
 import ast
+import contextlib
+import os
 import re
 import subprocess
-import threading
 import time
 from pathlib import Path
 from typing import Any
 
 from sudoo.config import settings
+from sudoo.core.shared import KeyedLocks
 from sudoo.repos.gitrepo import git
 
 FETCH_SECONDS = 30
@@ -34,9 +36,10 @@ SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 MANIFEST_MAX_BYTES = 200_000
 _SKIP = ("/setup/", "/node_modules/", "/__pycache__/")
 
-_locks: dict[str, threading.Lock] = {}
-_fetched: dict[str, float] = {}
-_guard = threading.Lock()
+# one lock per copy for every worker process (a flock): a first clone and a fetch never run twice at once, and the
+# fetch throttle reads the time of the last fetch from the copy itself (STAMP), not from one process's memory
+_locks = KeyedLocks("mirror-")
+STAMP = "panel-fetched"
 
 
 class GitError(Exception):
@@ -68,19 +71,25 @@ def _run(args: list[str], timeout: float = 120) -> str:
 def refresh(address: str, force: bool = False) -> Path:
     """The copy of the repository, made the first time and fetched again when it is older than FETCH_SECONDS."""
     path = folder(address)
-    key = str(path)
-    with _guard:
-        lock = _locks.setdefault(key, threading.Lock())
-    with lock:
-        if not force and path.exists() and time.time() - _fetched.get(key, 0) < FETCH_SECONDS:
+    with _locks[path.name]:
+        if not force and (path / "HEAD").exists() and time.time() - _fetched_at(path) < FETCH_SECONDS:
             return path
         if not (path / "HEAD").exists():
             path.parent.mkdir(parents=True, exist_ok=True)
             _run(["git", "clone", "-q", "--bare", "--filter=blob:none", "--", address, str(path)], timeout=600)
         else:
             _run(git(path, "fetch", "-q", "--prune", "origin", "+refs/heads/*:refs/heads/*"), timeout=600)
-        _fetched[key] = time.time()
+        stamp = path / STAMP
+        stamp.touch()
+        os.utime(stamp)
     return path
+
+
+def _fetched_at(path: Path) -> float:
+    """When the copy was last fetched (0: never, by any process)."""
+    with contextlib.suppress(OSError):
+        return (path / STAMP).stat().st_mtime
+    return 0.0
 
 
 def _sha(value: str) -> str:

@@ -673,3 +673,91 @@ $story-ms: 3600ms; // STORY_STEP_MS
     display: none;
   }
 }
+
+// ---------------------------------------------------------------- forgot your password: the contact card
+// "Contact the administrator" is a button drawn as a link; it opens the card (components/AdminContact.tsx).
+.auth-forgot .link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--brand-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  border-radius: 4px;
+  @include hover {
+    text-decoration-thickness: 2px;
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--brand-ring);
+  }
+}
+.admin-contact {
+  display: grid;
+  gap: var(--s3);
+}
+.admin-contact-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: 0;
+  font-size: var(--text-15);
+}
+.admin-contact-avatar,
+.admin-contact-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+.admin-contact-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+}
+.admin-contact-value {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  span[dir="ltr"] {
+    overflow-wrap: anywhere;
+    justify-self: start;
+  }
+}
+.admin-contact-actions {
+  display: flex;
+  flex: none;
+  gap: var(--s2);
+}
+.admin-contact-none {
+  margin: 0;
+}
+// a phone: the actions go under the value, side by side and as wide as the row
+@media (max-width: 639px) {
+  .admin-contact-row {
+    flex-wrap: wrap;
+  }
+  .admin-contact-value {
+    flex-basis: calc(100% - 36px - var(--s3));
+  }
+  .admin-contact-actions {
+    flex-basis: 100%;
+    > * {
+      flex: 1;
+    }
+  }
+}

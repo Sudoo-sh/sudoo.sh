@@ -7,6 +7,7 @@ import { usePortal } from "@/api/clients";
 import { keys, useSession, useSetup } from "@/api/queries";
 import type { PasskeyCeremony, PortalInfo, SecondFactorChallenge, Session, SignInOptions } from "@/api/types";
 import { usePasskeyFailure } from "@/components/Passkeys";
+import { ForgotPassword } from "@/components/AdminContact";
 import passkeyWords from "@/i18n/passkeys";
 import { getPasskey, passkeysSupported } from "@/lib/webauthn";
 import { Brand, Mark } from "@/components/app/Brand";
@@ -380,11 +381,7 @@ export function LoginPage() {
                   <p className="xsmall faint">{t.sendCodeHint}</p>
                 </div>
               )}
-              {setup?.contact && (
-                <p className="faint small">
-                  {t.forgot} {setup.contact}
-                </p>
-              )}
+              <ForgotPassword />
             </>
           )}
           {step === "inbox" && (

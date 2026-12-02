@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **Forgot your password**: the sign-in page (the panel's and the client portal's) now reads "Forgot your password?
+  Contact the administrator." and no longer shows the administrator's phone and e-mail in that line. "The
+  administrator" opens a small contact card with the name, e-mail and phone that are set (`ADMIN_CONTACT_*`), each
+  with **Send an e-mail** or **Call** and a **Copy** button, and a reminder to ask for a new password from the
+  Accounts page; with nothing set it says to ask the person who manages the panel.
+
 ## [3.8.2] - 2026-12-02
 
 ### Fixed

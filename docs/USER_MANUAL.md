@@ -1951,8 +1951,8 @@ Arabic text; the others are in English.
 2. Open the job in the instance's **Activity** tab to see **Why it failed**: which step failed, the reason and the error details. The full technical log is in the server's log; your administrator can read it.
 3. Try **Restart** if Odoo behaves strangely, and look at the **Logs** tab if it does not start.
 4. If a button is missing or an action is refused, your role may not include it ([section 9](#9-accounts-and-roles)).
-5. If it is still not solved, contact the administrator named on the sign-in page, and say which instance, what you
-   did and what the message said.
+5. If it is still not solved, contact the administrator (on the sign-in page, press **the administrator** to see how
+   to reach them), and say which instance, what you did and what the message said.
 
 Common messages are listed in the [Administrator guide's troubleshooting table](ADMIN_GUIDE.md#13-troubleshooting).
 
@@ -1983,7 +1983,9 @@ Ask an administrator to use **Remove second factors** on your account. Then sign
 new one.
 
 **I forgot my password.**
-Ask an administrator to use **Set a new password** on your account. You get a new password once and usually choose
+On the sign-in page, press **the administrator** in "Forgot your password? Contact the administrator." A card shows
+the administrator's name, e-mail address and phone number (the ones that are set), with **Send an e-mail**, **Call**
+and **Copy**. Ask them to use **Set a new password** on your account. You get a new password once and usually choose
 your own at the next sign-in.
 
 **What do I type in the E-mail field when I sign in?**

@@ -3725,9 +3725,9 @@
   {
     "key": "admin_contact_phone",
     "env": "ADMIN_CONTACT_PHONE",
-    "value": "",
+    "value": "+1 555 0100",
     "env_value": "",
-    "changed_in_panel": false,
+    "changed_in_panel": true,
     "editable": true,
     "applies": "now",
     "pending_restart": false,

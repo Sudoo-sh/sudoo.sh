@@ -318,7 +318,9 @@ def propose(version: str, by: str, mode: str, start: float | None = None, now: f
             first = maintenance.default_start(item, now)
             if first is None:
                 raise UpdateError("No maintenance window opens before this update's deadline.", 409)
-            return maintenance._set_window(item["id"], first, "default", None if by == RULE_WHO else by, now)  # noqa: SLF001
+            return maintenance._set_window(
+                item["id"], first, "default", None if by == RULE_WHO else by, now
+            )  # noqa: SLF001
         lo, _ = maintenance.bounds(item, now)
         chosen = lo if mode == "now" else float(start or 0)
         return maintenance.choose(item["id"], chosen, by, now=now)

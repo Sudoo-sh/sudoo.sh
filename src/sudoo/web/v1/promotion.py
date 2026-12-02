@@ -278,6 +278,7 @@ def _refuse_changes_while_moving() -> None:
     parts = request.path.strip("/").split("/")
     if len(parts) < 4 or parts[:2] != ["api", "v1"]:
         return
+    project_id: str | None
     if parts[2] == "projects" and not (len(parts) >= 5 and parts[4] == "move"):
         project_id = parts[3]
     elif parts[2] == "instances":
@@ -286,6 +287,6 @@ def _refuse_changes_while_moving() -> None:
         project_id = servers.env(parts[3]).get("PROJECT")
     else:
         return
-    if project_move.moving(project_id):
+    if project_id and project_move.moving(project_id):
         log("refused: change while the project moves", detail=request.path[:200], ok=False)
         abort(409, "This project is being moved to another server. Try again when the move is done.")

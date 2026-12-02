@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import json
 import time
+import urllib.error
+import urllib.request
 from collections.abc import Iterator
 from typing import Any
 
@@ -86,15 +88,54 @@ def test_a_release_answer_is_read_and_a_draft_or_oversized_one_is_refused(monkey
         return open_
 
     good = json.dumps({"tag_name": "v3.6.0", "body": "What changed.", "html_url": "https://github.com/a/b/releases/1"})
-    monkeypatch.setattr("urllib.request.urlopen", answering(good.encode()))
+    monkeypatch.setattr(panel_updates._OPENER, "open", answering(good.encode()))
     assert panel_updates.check_now()["version"] == "3.6.0"
     assert seen == ["https://api.github.com/repos/Sudoo-sh/sudoo-panel/releases/latest"]
-    monkeypatch.setattr("urllib.request.urlopen", answering(json.dumps({"tag_name": "v3.7.0", "draft": True}).encode()))
+    monkeypatch.setattr(
+        panel_updates._OPENER, "open", answering(json.dumps({"tag_name": "v3.7.0", "draft": True}).encode())
+    )
     with pytest.raises(panel_updates.UpdateError):
         panel_updates.check_now()
-    monkeypatch.setattr("urllib.request.urlopen", answering(b"x" * (panel_updates.ANSWER_MAX + 5)))
+    monkeypatch.setattr(panel_updates._OPENER, "open", answering(b"x" * (panel_updates.ANSWER_MAX + 5)))
     with pytest.raises(panel_updates.UpdateError):
         panel_updates.check_now()
+
+
+def test_the_release_check_does_not_follow_a_redirect() -> None:
+    """The docstring says no redirects are followed: a 3xx from the source is an error, the target is never asked."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    asked: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            asked.append(self.path)
+            if self.path == "/start":
+                self.send_response(302)
+                self.send_header("Location", "/elsewhere")
+                self.end_headers()
+            else:
+                body = json.dumps({"tag_name": "v9.9.9"}).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        def log_message(self, *args: Any) -> None:
+            return None
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        request = urllib.request.Request(f"http://127.0.0.1:{server.server_port}/start")  # noqa: S310
+        with pytest.raises(urllib.error.HTTPError) as caught:
+            panel_updates._OPENER.open(request, timeout=5)  # noqa: S310
+        assert caught.value.code == 302 and asked == ["/start"]
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def test_update_now_plans_the_soonest_start_and_a_chosen_time_is_kept() -> None:

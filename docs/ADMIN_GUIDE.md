@@ -316,7 +316,7 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 
 | Option | Meaning |
 | :--- | :--- |
-| `--version 3.7.2` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
+| `--version 3.8.0` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
 | `--yes`, `--allow-all` | Answer yes to every question (for scripts). |
 | `--accept-licence` | Accept the licence agreement without the prompt (for scripts). `--yes` does not accept it. |
 | `--dry-run` | Show what would be done; change nothing. |
@@ -2729,15 +2729,14 @@ what was skipped (the web app is told at once, and the project's notification ch
 
 ### Moving a project to another server
 
-A project's whole set of instances can be moved to another server in one request (`POST /projects/<id>/move`, needs
+Moving is **off by default**: an administrator turns on `PROJECT_MOVE` in Settings first (`PROJECT_MOVE_POLL_SECONDS`, `PROJECT_MOVE_MAX_INSTANCES` and `PROJECT_MOVE_MAX_ACTIVE` are the other settings; see [Configuration](CONFIGURATION.md)). There is no move of a single instance here, only of a project. A project's whole set of instances can be moved to another server in one request (`POST /projects/<id>/move`, needs
 `instances.move` and the servers package). The panel plans it first: it checks that every instance is on the same
 server, that the target is another one, that the package sees no reason against it, and that you confirmed the
 production instance (production is switched off for a short time while it moves). **When** is now, the next default
 maintenance window (the one in Settings, Maintenance) or a time you choose; until it starts you can cancel it.
 
 Instances move one after the other, development first, then staging, production last, each with the servers
-package's own instance move (backup, restore, start check, switch, and the old copy kept for the package's keep
-period). Only one move per project runs at a time (a second request answers 409). If a step fails, the instances
+package's own instance move (backup, restore, start check, switch; the old copy is deleted after the switch, only the usual deletion backup stays). Only one move per project runs at a time (a second request answers 409), and while it runs every change to the project and its instances is refused with a message (reading still works). A planned move that finds the project changed when its time comes is cancelled and has to be planned again. If a step fails, the instances
 already switched are moved back, last first, and the move ends as **rolled back** with the reason. If moving one
 back fails as well, it ends as **needs attention** and lists where each instance is now; nothing is hidden. After
 a restart of the panel a move continues from its stored steps and asks where an instance is before moving it. A

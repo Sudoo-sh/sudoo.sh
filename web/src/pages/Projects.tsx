@@ -52,6 +52,7 @@ import { ProjectStatus, ProjectStatusTabs } from "@/components/ProjectStatus";
 import { ProjectWorkspace, type ProjectHeadBranch } from "@/components/ProjectWorkspace";
 import { PullRequestPreviews } from "@/components/PullRequestPreviews";
 import { RepoGuard } from "@/components/RepoGuard";
+import { ProjectMove } from "@/components/ProjectMove";
 import { StagingRefresh } from "@/components/StagingRefresh";
 import { Page, PageHead, useCan, useMe, useSubCrumb } from "@/components/Shell";
 import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
@@ -556,6 +557,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
       <ProjectResources project={project} meta={meta} />
       <ProjectStarterData project={project} />
       <StagingRefresh project={project} />
+      <ProjectMove project={project} />
       <PullRequestPreviews project={project} />
       <section className="card">
         <div className="card-head">

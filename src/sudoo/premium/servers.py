@@ -223,18 +223,19 @@ def request_update(name: str, reason: str) -> None:
 # ---------------------------------------------------------------- moving instances
 
 
-def move_instance(name: str, server_id: str, confirm_production: bool = False) -> None:
+def move_instance(name: str, server_id: str, confirm_production: bool, user: str) -> None:
     """Move the instance `name` to `server_id` (the instance move of the package: backup, restore, start check,
-    switch; the old copy is kept for the package's keep period) and return when it has been switched, or raise
-    Refused or RuntimeError when it was not (the instance then still runs where it was). Used by the whole-project
-    move (projects/move.py). 402 without the package."""
+    switch, then the old copy is deleted; only the usual deletion backup stays) and return when it has been switched,
+    or raise Refused or RuntimeError when it was not (the instance then still runs where it was). `user` is the person
+    the move is for: the job and the audit log name them. Used by the whole-project move (projects/move.py). 402
+    without the package."""
     found = provider()
     if found is None:
         _refuse_premium("moving an instance to another server")
     hook = getattr(found, "move_instance", None)
     if hook is None:
         raise Refused(501, "The servers package does not offer the move of an instance to the panel yet.")
-    hook(name, server_id, confirm_production)
+    hook(name, server_id, confirm_production, user)
 
 
 def move_blockers(names: list[str], server_id: str) -> list[str]:

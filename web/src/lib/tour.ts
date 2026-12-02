@@ -41,6 +41,12 @@ export const PROJECTS_TOUR: TourDef = {
   ],
 };
 
+/** A project's Settings tab: the card that moves the whole project to another server. */
+export const PROJECT_MOVE_TOUR: TourDef = {
+  id: "project-move",
+  steps: [{ id: "project-move", target: "project-move", doc: "manual/03-branches-stages-promotion.md" }],
+};
+
 export const BACKUPS_TOUR: TourDef = {
   id: "backups-page",
   steps: [
@@ -212,6 +218,7 @@ export const SUGGESTIONS_TOUR: TourDef = {
 
 export const PAGE_TOURS: readonly TourDef[] = [
   PROJECTS_TOUR,
+  PROJECT_MOVE_TOUR,
   BACKUPS_TOUR,
   AUDIT_TOUR,
   OVERVIEW_TOUR,

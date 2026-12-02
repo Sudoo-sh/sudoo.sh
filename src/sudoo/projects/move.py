@@ -6,8 +6,8 @@ instance, development and staging first, production last. A move starts only whe
 server and no other move of the project is active (one at a time: a second request answers 409).
 
 Each instance is moved with the servers package's instance move (premium/servers.py move_instance: backup, restore,
-start check, switch; the old copy is kept for the package's own keep period, so "existing move settings" are the
-package's). Nothing here backs up, restores or routes by itself.
+start check, switch; the old copy is deleted after the switch and only the usual deletion backup stays; there is no
+extra keep period). Nothing here backs up, restores or routes by itself.
 
     planned -> running -> done
                        -> rolled_back     an instance failed: the ones moved so far were moved back, in reverse order
@@ -30,6 +30,7 @@ from collections.abc import Callable
 from typing import Any
 
 from sudoo import projects
+from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.instances import stages
 from sudoo.premium import servers
@@ -61,8 +62,8 @@ class Driver:
     def blockers(self, names: list[str], server_id: str) -> list[str]:
         return servers.move_blockers(names, server_id)
 
-    def move(self, name: str, server_id: str, confirm_production: bool) -> None:
-        servers.move_instance(name, server_id, confirm_production)
+    def move(self, name: str, server_id: str, confirm_production: bool, user: str) -> None:
+        servers.move_instance(name, server_id, confirm_production, user)
 
 
 driver: Driver = Driver()
@@ -129,12 +130,19 @@ def request(
 ) -> dict[str, Any]:
     """Plan the move of every instance of the project to `server_id`. Raises MoveError."""
     now = time.time() if now is None else now
+    if not settings.project_move:
+        raise MoveError(
+            "Moving projects is switched off. An administrator turns it on in Settings (PROJECT_MOVE).", 403
+        )
     project = projects.get(project_id)
     if project is None:
         raise MoveError("This project does not exist.", 404)
     names = sorted(projects.instances(project_id))
     if not names:
         raise MoveError("This project has no instances to move.", 409)
+    limit = int(settings.project_move_max_instances)
+    if limit and len(names) > limit:
+        raise MoveError(f"This project has {len(names)} instances; one move takes at most {limit}.", 409)
     where = {name: driver.server_of(name) for name in names}
     sources = set(where.values())
     if len(sources) != 1:
@@ -157,6 +165,9 @@ def request(
     with _LOCK:  # one active move per project
         if active(project_id) is not None:
             raise MoveError("This project is being moved already.")
+        busy = sum(1 for d in storage().all(COLLECTION).values() if d.get("state") in ACTIVE)
+        if busy >= int(settings.project_move_max_active):
+            raise MoveError("Other projects are being moved. Try again when one of them is done.")
         doc: dict[str, Any] = {
             "id": uuid.uuid4().hex[:12],
             "project": project_id,
@@ -207,7 +218,7 @@ def move_back(move_id: str, actor: str, now: float | None = None) -> dict[str, A
 
 
 def _move(doc: dict[str, Any], step: dict[str, Any], to: str) -> None:
-    driver.move(step["instance"], to, bool(doc.get("confirm_production")))
+    driver.move(step["instance"], to, bool(doc.get("confirm_production")), str(doc.get("actor") or ""))
 
 
 def run(move_id: str, now: float | None = None) -> dict[str, Any]:
@@ -219,8 +230,17 @@ def run(move_id: str, now: float | None = None) -> dict[str, Any]:
             raise MoveError("There is no such move.", 404)
         if doc["state"] not in ACTIVE:
             return doc
-        if doc["state"] == "planned" and float(doc["start_at"]) > now:
-            return doc
+        if doc["state"] == "planned" and (not settings.project_move or float(doc["start_at"]) > now):
+            return doc  # not yet, or switched off since it was planned
+        if doc["state"] == "planned":
+            names = sorted(projects.instances(doc["project"]))
+            if names != sorted(step["instance"] for step in doc["steps"]) or any(
+                driver.server_of(n) != doc["source"] for n in names
+            ):
+                doc.update(state="cancelled", error="The project changed after the move was planned. Plan it again.")
+                _save(doc)
+                _audit(doc, "project move cancelled", ok=False, detail=doc["error"])
+                return doc
         doc["state"] = "running"
         _save(doc)
     _audit(doc, "project move started", detail=f"{doc['project']}: {doc['source']} to {doc['target']}")
@@ -260,7 +280,9 @@ def _roll_back(doc: dict[str, Any], reason: str) -> dict[str, Any]:
         step["state"] = "moving_back"
         _save(doc)
         try:
-            driver.move(step["instance"], doc["source"], bool(doc.get("confirm_production")))
+            driver.move(
+                step["instance"], doc["source"], bool(doc.get("confirm_production")), str(doc.get("actor") or "")
+            )
         except Exception as error:  # noqa: BLE001 - say where it is; an administrator decides
             step.update(state="moved", error="moving back failed: " + str(error)[:260])
             stuck = True
@@ -293,4 +315,14 @@ def tick(now: float | None = None) -> list[str]:
 def run_forever() -> None:  # pragma: no cover - the loop around tick()
     while True:
         tick()
-        _sleep(30)
+        _sleep(int(settings.project_move_poll_seconds))
+
+
+def moving(project_id: str | None) -> bool:
+    """Whether the project's move is running: the instance and project routes refuse changes then. (A planned move
+    locks nothing; it checks at its start that the project is still as planned.)"""
+    return bool(project_id) and any(d.get("state") == "running" for d in of_project(str(project_id)))
+
+
+def any_running() -> bool:
+    return any(d.get("state") == "running" for d in storage().all(COLLECTION).values())

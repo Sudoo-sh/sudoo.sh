@@ -41,6 +41,21 @@ From the demo with invented sample data. Nothing shown is a real account.
 
 *Figure 1. A project's Branches tab: Production, Staging and Development. Shown in step 2.*
 
+## Moving a project to another server
+Needs the `instances.move` permission, the servers package and an administrator who turned on `PROJECT_MOVE` (it is off by default).
+
+1. Open the project, then the **Settings** tab, and find **Move to another server**.
+2. Choose the server. Choose **Now**, **Next maintenance window** or **At a time**.
+3. Tick that production goes offline for a short time while it moves, then press **Start the move** (or **Plan the move**).
+4. Follow the list: development moves first, then staging, production last. While it runs, changes to the project and its instances are refused.
+5. A planned move can be cancelled until it starts. A finished move can be moved back with **Move back**.
+
+![The Move to another server card with a finished move](../images/manual/project-move-1-card-en.png)
+
+*Figure 2. A finished move, with Move back. Shown in step 5.*
+
+If a step fails, the instances already moved are put back and the move shows **Put back** with the reason. If putting one back fails too, it shows **Needs attention** and the list says where each instance is. Nothing is deleted by the panel.
+
 ## What you see when it worked
 The branch is in **Production**. Its instances never pause, never expire, are backed up every day, and get new code only through a backup and an automatic rollback.
 

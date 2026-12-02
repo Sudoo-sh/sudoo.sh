@@ -1211,6 +1211,31 @@ class Settings(BaseSettings):
         description="Red items of the pre-promotion checklist (a failed build, another Odoo version, a lock) stop a "
         'branch from moving into production unless someone who manages the project chooses "Promote anyway".',
     )
+    project_move: bool = Field(
+        False,
+        description="Moving a whole project to another server (projects/move.py) is allowed. Off by default: nothing "
+        "starts or is planned until an administrator turns it on.",
+    )
+    project_move_poll_seconds: int = Field(
+        30,
+        ge=10,
+        le=3600,
+        description="How often, in seconds, the panel looks for planned project moves whose time has come and for "
+        "interrupted ones.",
+    )
+    project_move_max_instances: int = Field(
+        20,
+        ge=0,
+        le=500,
+        description="Most instances one project may have to be moved in one request; 0: no limit.",
+    )
+    project_move_max_active: int = Field(
+        1,
+        ge=1,
+        le=10,
+        description="Most project moves planned or running at the same time on this panel (each project has one at "
+        "most).",
+    )
     project_pr_previews: bool = Field(
         False,
         description="Pull requests get a development instance of their branch (a preview), linked from a comment on "

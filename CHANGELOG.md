@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-02
+
 ### Changed
 
 - **Clearer pages**: every page names itself in the top bar (Products, Starter data, Maintenance, Updates, Orders,
@@ -2152,7 +2154,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.7.2...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.0...HEAD
+[3.8.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.7.2...v3.8.0
 [3.7.2]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.7.1...v3.7.2
 [3.7.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.7.0...v3.7.1
 [3.7.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.6.0...v3.7.0

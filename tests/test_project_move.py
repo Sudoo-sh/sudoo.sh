@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from sudoo import projects
+from sudoo.config import live
 from sudoo.core import audit
 from sudoo.instances import stages
 from sudoo.projects import move
@@ -25,6 +26,7 @@ class Fake(move.Driver):
         self.calls: list[tuple[str, str]] = []
         self.fail: set[tuple[str, str]] = set()  # (instance, server) that cannot be moved
         self.reasons: list[str] = []
+        self.users: set[str] = set()
 
     def server_of(self, name: str) -> str:
         return self.where[name]
@@ -32,8 +34,9 @@ class Fake(move.Driver):
     def blockers(self, names: list[str], server_id: str) -> list[str]:
         return self.reasons
 
-    def move(self, name: str, server_id: str, confirm_production: bool) -> None:
+    def move(self, name: str, server_id: str, confirm_production: bool, user: str) -> None:
         self.calls.append((name, server_id))
+        self.users.add(user)
         if (name, server_id) in self.fail:
             raise RuntimeError(f"{name} did not start on {server_id}")
         self.where[name] = server_id
@@ -42,11 +45,13 @@ class Fake(move.Driver):
 @pytest.fixture
 def fake(monkeypatch: pytest.MonkeyPatch) -> Iterator[Fake]:
     driver = Fake()
+    live.change({"project_move": True})
     monkeypatch.setattr(move, "driver", driver)
     monkeypatch.setattr(projects, "get", lambda pid: {"id": pid} if pid == "acme" else None)
     monkeypatch.setattr(projects, "instances", lambda pid, known=None: list(STAGE) if pid == "acme" else [])
     monkeypatch.setattr(projects, "stage_of_instance", lambda name: STAGE[name])
     yield driver
+    live.change(dict.fromkeys(live.overrides()))
     for key in list(storage().all(move.COLLECTION)):
         storage().delete(move.COLLECTION, key)
 
@@ -57,6 +62,7 @@ def test_development_and_staging_move_first_and_production_last(fake: Fake) -> N
     done = move.run(plan["id"])
     assert done["state"] == "done" and fake.calls == [("acme-dev", "s2"), ("acme-qa", "s2"), ("acme-main", "s2")]
     assert set(fake.where.values()) == {"s2"}
+    assert fake.users == {"yousef"}  # the package is told whose move it is
 
 
 def test_production_needs_an_explicit_confirmation_and_one_move_runs_at_a_time(fake: Fake) -> None:
@@ -109,6 +115,7 @@ def test_a_failed_step_moves_the_switched_instances_back_in_reverse_order(fake: 
         ("acme-dev", "main"),
     ]
     assert set(fake.where.values()) == {"main"}
+    assert fake.users == {"yousef"}  # moving back is for the same person
     assert [s["state"] for s in done["steps"]] == ["back", "back", "failed"]
     assert move.active("acme") is None  # the project can be moved again
 
@@ -170,7 +177,10 @@ def test_the_routes_need_instances_move_and_the_package(
     assert planned.status_code == 202, planned.get_json()
     move_id = planned.get_json()["data"]["id"]
     assert client.post(url, json={"server": "s3", "confirm_production": True}, headers=headers).status_code == 409
-    assert client.get(url).get_json()["data"][0]["state"] == "planned"
+    listed = client.get(url).get_json()
+    assert listed["data"][0]["state"] == "planned"
+    assert listed["meta"]["enabled"] is True and listed["meta"]["current"] == ["main"]
+    assert listed["meta"]["servers"][0]["id"] == "main"
     assert client.post(f"{url}/nope/cancel", json={}, headers=headers).status_code == 404
     assert client.post(f"{url}/{move_id}/cancel", json={}, headers=headers).get_json()["data"]["state"] == "cancelled"
     assert client.post(f"{url}/{move_id}/cancel", json={}, headers=headers).status_code == 409
@@ -181,3 +191,98 @@ def test_the_routes_need_instances_move_and_the_package(
         viewer.post(url, json={"server": "s2", "confirm_production": True}, headers=viewer_headers).status_code == 403
     )
     assert fake.calls == []
+
+
+def test_moving_is_off_by_default_and_a_planned_move_does_not_start_while_it_is_off(fake: Fake) -> None:
+    plan = move.request("acme", "s2", "yousef", confirm_production=True)
+    live.change({"project_move": False})
+    assert move.run(plan["id"])["state"] == "planned" and fake.calls == []
+    with pytest.raises(move.MoveError, match="switched off") as off:
+        move.request("acme", "s3", "yousef", confirm_production=True)
+    assert off.value.status == 403
+    live.change(dict.fromkeys(live.overrides()))
+    from sudoo.config import Settings  # noqa: PLC0415
+
+    assert Settings.model_fields["project_move"].default is False
+    with pytest.raises(move.MoveError, match="switched off"):
+        move.request("acme", "s3", "yousef", confirm_production=True)
+
+
+def test_the_limits_are_admin_settings(fake: Fake) -> None:
+    live.change({"project_move_max_instances": 2})
+    with pytest.raises(move.MoveError, match="at most 2"):
+        move.request("acme", "s2", "yousef", confirm_production=True)
+    live.change({"project_move_max_instances": 0})
+    done = move.request("acme", "s2", "yousef", confirm_production=True)
+    assert move.run(done["id"])["state"] == "done"
+    live.change({"project_move_max_active": 1})
+    fake.where = dict.fromkeys(STAGE, "s2")
+    storage().put(move.COLLECTION, "other", {"id": "other", "project": "elsewhere", "state": "running"})
+    with pytest.raises(move.MoveError, match="Other projects"):
+        move.request("acme", "main", "yousef", confirm_production=True)
+    storage().delete(move.COLLECTION, "other")
+
+
+def test_a_planned_move_is_cancelled_when_the_project_changed_before_its_start(fake: Fake) -> None:
+    plan = move.request("acme", "s2", "yousef", when=2_000_000_000, confirm_production=True, now=1_999_999_000)
+    fake.where["acme-qa"] = "s3"
+    done = move.run(plan["id"], now=2_000_000_001)
+    assert done["state"] == "cancelled" and "changed" in done["error"] and fake.calls == []
+
+
+def test_two_requests_at_once_plan_one_move(fake: Fake) -> None:
+    import threading  # noqa: PLC0415
+
+    live.change({"project_move_max_active": 10})
+    barrier = threading.Barrier(8)
+    outcomes: list[str] = []
+
+    def ask(server: str) -> None:
+        barrier.wait()
+        try:
+            move.request("acme", server, "yousef", confirm_production=True)
+            outcomes.append("planned")
+        except move.MoveError as error:
+            outcomes.append(str(error.status))
+
+    threads = [threading.Thread(target=ask, args=(f"s{n}",)) for n in range(2, 10)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert sorted(outcomes) == ["409"] * 7 + ["planned"]
+    assert len(move.of_project("acme")) == 1
+
+
+def test_changes_to_the_instances_and_the_project_are_refused_only_while_its_move_runs(
+    fake: Fake, admin: tuple[Any, dict[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.premium import servers  # noqa: PLC0415
+
+    client, headers = admin
+    monkeypatch.setattr(servers, "env", lambda name: {"PROJECT": "acme"} if name in STAGE else {})
+    stored = move.request("acme", "s2", "yousef", confirm_production=True)
+    paths = ["/api/v1/instances/acme-dev/stop", "/api/v1/projects/acme/staging-refresh/run"]
+    for path in paths:  # planned: nothing is locked
+        assert "being moved" not in str(client.post(path, json={}, headers=headers).get_json())
+    doc = move.get(stored["id"]) or {}
+    doc["state"] = "running"
+    storage().put(move.COLLECTION, stored["id"], doc)
+    for path in paths:
+        answer = client.post(path, json={}, headers=headers)
+        assert answer.status_code == 409 and "being moved" in str(answer.get_json()), path
+    assert client.delete("/api/v1/instances/acme-dev", headers=headers).status_code == 409
+    assert client.get("/api/v1/projects/acme/move").status_code != 409  # reading and the move's routes stay open
+    other = client.post("/api/v1/instances/not-in-it/stop", json={}, headers=headers)
+    assert "being moved" not in str(other.get_json())
+
+
+def test_a_planned_move_is_cancelled_when_only_the_instance_list_changed(
+    fake: Fake, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan = move.request("acme", "s2", "yousef", when=2_000_000_000, confirm_production=True, now=1_999_999_000)
+    # every instance still runs on the source server, but one was added to the project since
+    monkeypatch.setattr(projects, "instances", lambda pid, known=None: [*STAGE, "acme-new"])
+    fake.where["acme-new"] = "main"
+    done = move.run(plan["id"], now=2_000_000_001)
+    assert done["state"] == "cancelled" and "changed" in done["error"] and fake.calls == []

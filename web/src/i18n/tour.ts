@@ -57,6 +57,10 @@ const en = {
       title: "New project",
       body: "Connect a GitHub repository here. Each project is one repository.",
     },
+    "project-move": {
+      title: "Move the whole project",
+      body: "Pick another server and a time. Development moves first, production last, and a failed step puts everything back.",
+    },
     "projects-grid": {
       title: "Your projects",
       body: "Each card is a project, with its branches and the instances they run.",
@@ -297,6 +301,10 @@ const ar: typeof en = {
     "projects-new": {
       title: "مشروع جديد",
       body: "اربط مستودعًا من GitHub من هنا. كل مشروع هو مستودع واحد.",
+    },
+    "project-move": {
+      title: "نقل المشروع كاملًا",
+      body: "اختر خادمًا آخر وموعدًا. تُنقل بيئة التطوير أولًا والإنتاج أخيرًا، وإذا فشلت خطوة أُعيد كل شيء.",
     },
     "projects-grid": {
       title: "مشاريعك",

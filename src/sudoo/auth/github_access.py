@@ -55,9 +55,13 @@ BY_ROLE = {"admin": "admin", "maintain": "maintainer", "write": "developer", "tr
 BY_PERMISSION = {"admin": "admin", "write": "developer", "read": "tester", "none": "none"}
 TEAMS = "github_teams"  # "org/slug" -> {"members": [logins, lower case], "checked"}
 REPOSITORY_TEAMS = "github_repository_teams"  # "owner/repo" -> {"teams": [{"id": "org/slug", "permission"}]}
-_teams: dict[str, dict[str, Any]] | None = None
+CACHE_SECONDS = 1.0
+"""How long this process keeps what it read: a refresh or a forget may run in another worker process since (a
+request may reach any of them), and this process cannot hear of it. (As projects/elevation.py: one second.)"""
 
-_cache: dict[str, dict[str, Any]] = {}
+_teams: tuple[float, dict[str, dict[str, Any]]] | None = None
+
+_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 _lock = threading.Lock()
 _refreshing: set[str] = set()
 _asked: dict[str, float] = {}
@@ -128,10 +132,14 @@ def check(repository: str, login: str) -> tuple[str, str] | None:
 
 
 def _stored(name: str) -> dict[str, Any]:
+    """The account's record, kept for CACHE_SECONDS at most: a refresh or a forget may run in another process."""
+    now = time.time()
     with _lock:
-        if name not in _cache:
-            _cache[name] = storage().get(COLLECTION, name) or {}
-        return _cache[name]
+        kept = _cache.get(name)
+        if kept is None or now - kept[0] >= CACHE_SECONDS:
+            kept = (now, storage().get(COLLECTION, name) or {})
+            _cache[name] = kept
+        return kept[1]
 
 
 def forget(name: str) -> None:
@@ -185,7 +193,7 @@ def refresh(name: str) -> list[str]:
     record = {"login": link["login"], "checked": now, "repos": after}
     storage().put(COLLECTION, name, record)
     with _lock:
-        _cache[name] = record
+        _cache[name] = (now, record)
     if changed:
         from sudoo.projects import access
 
@@ -330,10 +338,11 @@ def _team_members(team: str) -> list[str] | None:
 
 def _stored_teams() -> dict[str, dict[str, Any]]:
     global _teams
+    now = time.time()
     with _lock:
-        if _teams is None:
-            _teams = storage().all(TEAMS)
-        return _teams
+        if _teams is None or now - _teams[0] >= CACHE_SECONDS:
+            _teams = (now, storage().all(TEAMS))
+        return _teams[1]
 
 
 def granted_teams() -> set[str]:
@@ -361,7 +370,7 @@ def refresh_team(team: str) -> bool:
     storage().put(TEAMS, team, record)
     with _lock:
         if _teams is not None:
-            _teams[team] = record
+            _teams[1][team] = record
     if before is not None and sorted(before) != record["members"]:
         audit.record("github", "", "GitHub team members changed", detail=f"{team}: {len(before)} -> {len(members)}")
     return before is None or sorted(before) != record["members"]

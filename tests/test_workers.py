@@ -583,6 +583,23 @@ sys.stdin.readline()
 print(json.dumps(privacy.pseudonym("node", "alpha")), flush=True)
 sys.stdin.readline()
 print(json.dumps(privacy.pseudonym("node", "alpha")), flush=True)
+def test_a_github_level_refreshed_in_one_process_is_seen_in_the_others_too() -> None:
+    from sudoo.auth import github_access
+
+    storage().put(
+        github_access.COLLECTION,
+        "dev1",
+        {"login": "dev1", "checked": 1, "repos": {"acme/erp": {"level": "write", "permission": "write"}}},
+    )
+    code = """
+import json, sys, time
+from sudoo.auth import github_access
+github_access._stored("dev1")  # the process now keeps what it read
+print("ready", flush=True)
+sys.stdin.readline()
+time.sleep(2.5)  # longer than the time a read may be kept
+found = github_access._stored("dev1")
+print(json.dumps((found.get("repos") or {}).get("acme/erp", {}).get("level")), flush=True)
 """
     proc = child(code)
     try:
@@ -602,6 +619,18 @@ print(json.dumps(privacy.pseudonym("node", "alpha")), flush=True)
         proc.kill()
         proc.errors.close()  # type: ignore[attr-defined]
         privacy.forget()
+        storage().put(
+            github_access.COLLECTION,
+            "dev1",
+            {"login": "dev1", "checked": 2, "repos": {"acme/erp": {"level": "read", "permission": "read"}}},
+        )
+        proc.stdin.write("go\n")
+        proc.stdin.flush()
+        assert json.loads(proc.stdout.readline()) == "read", errors_of(proc)
+    finally:
+        proc.kill()
+        proc.errors.close()  # type: ignore[attr-defined]
+        storage().delete(github_access.COLLECTION, "dev1")
 
 
 def test_shared_lock_excludes_another_process(tmp_path: Path) -> None:

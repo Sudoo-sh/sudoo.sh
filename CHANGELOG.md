@@ -6,8 +6,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [3.8.0] - 2026-12-02
-
 ### Changed
 
 - **Clearer pages**: every page names itself in the top bar (Products, Starter data, Maintenance, Updates, Orders,
@@ -17,8 +15,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   page is laid out like the Maintenance cards: the versions as facts, the update planned with a segmented choice, the
   default window's days in words, and the history with each item's date and status in your language. Errors without
   a reason say what failed and where the details are. The Overview is titled Overview, the drawn project banners are
-  a flat tint, labels are in sentence case, the sign-in background stands still, a queued job's mark no longer
+  a flat tint, labels are in sentence case, the Overview has no greeting, the sign-in background stands still, a queued job's mark no longer
   breathes, and the sparkle icons gave way to icons that name the action.
+
+## [3.8.0] - 2026-12-02
+
+### Changed
+
 - **Projects, round 2**: bigger project cards with the facts in a grid (production address, last deploy, branches,
   running instances, Odoo version), a health dot (green, amber or red from production's state and checks, with the
   reasons in its tooltip), each person's own star to pin projects first, tags set by administrators with a **Tag**
@@ -44,7 +47,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   level, dropping a team entry of a restricted project, a role matrix that opens no more) need no proof. Other project
   changes (a branch rule, the mode, removing a person's own grant, the GitHub read role, the access model) always need it.
   On the four project access routes a malformed body now answers 400 before the request for the password (403).
-- **Overview, the first page**: the panel in four figures (projects, instances running and paused,
+- **Overview, the first page**: a greeting with the panel in four figures (projects, instances running and paused,
   what needs attention), the projects as cards (name, repository, production state, branches, last deploy, a button to
   the production Odoo), **Needs attention** (failed updates, unreachable instances, changes made outside the panel,
   orders and demo requests waiting, the capacity queue, Expiring soon), then the server's figures, its charts on
@@ -64,7 +67,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   language; the name field checks while you type (`GET /api/v1/projects/name-check`). A new project's name defaults
   to its repository's name in words ("daet-kall" becomes "Daet Kall"; a default another project has gets the owner or
   a number). Projects that already share a name keep working until one is renamed.
-- **Sign-in page**: a still, soft wash of the accent colour behind the page; the form on a frosted card (solid on a phone) with a
+- **Sign-in page**: a soft plum background that drifts slowly; the form on a frosted card (solid on a phone) with a
   button to show the password, a step that slides to the second factor and back, and a tick when signed in; the
   language and theme in its corner. Beside it, a short story of how a change goes live (push to a branch, a test copy
   is built, review on staging, live after a backup) as a deck of cards that comes forward in turn, leans a little

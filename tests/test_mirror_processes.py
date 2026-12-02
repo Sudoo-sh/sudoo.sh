@@ -12,16 +12,14 @@ from pathlib import Path
 
 from sudoo.repos import mirror
 
-CHILD = textwrap.dedent(
-    """
+CHILD = textwrap.dedent("""
     import sys, time
     from sudoo.repos import mirror
     start = float(sys.argv[2])
     while time.time() < start:
         time.sleep(0.001)
     print(mirror.refresh(sys.argv[1]))
-    """
-)
+    """)
 
 
 def _origin(tmp_path: Path) -> str:

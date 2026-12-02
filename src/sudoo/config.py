@@ -475,8 +475,11 @@ class Settings(BaseSettings):
         20, ge=1, description="Invitations one administrator may send (new or again) per hour."
     )
     access_rule_wrong_codes: int = Field(
-        5, ge=1, le=100, description="Wrong confirmation codes one person may send for one instance's access rules "
-        "within the minutes below before further tries are refused."
+        5,
+        ge=1,
+        le=100,
+        description="Wrong confirmation codes one person may send for one instance's access rules "
+        "within the minutes below before further tries are refused.",
     )
     access_rule_wrong_codes_minutes: int = Field(
         10, ge=1, le=1440, description="The minutes the wrong access-rule codes are counted over (and the wait)."

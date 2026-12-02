@@ -18,9 +18,9 @@ or run: the manifests are read as Python literals (ast.literal_eval), never exec
 from __future__ import annotations
 
 import ast
-import re
 import contextlib
 import os
+import re
 import subprocess
 import time
 from pathlib import Path

@@ -19,8 +19,7 @@ from sudoo.config import live
 from sudoo.core.shared import SharedWindow
 from sudoo.web.v1 import access_rules as endpoint
 
-CHILD = textwrap.dedent(
-    """
+CHILD = textwrap.dedent("""
     import json, sys, time
     from sudoo.core.shared import SharedWindow
     start = float(sys.argv[1])
@@ -28,8 +27,7 @@ CHILD = textwrap.dedent(
         time.sleep(0.001)
     window = SharedWindow("throttle_test_race")
     print(json.dumps([window.allow("k", 5, 60) for _ in range(8)]))
-    """
-)
+    """)
 
 
 def test_processes_racing_for_the_last_places_never_exceed_the_limit() -> None:
@@ -84,16 +82,14 @@ def test_the_email_code_limits_count_in_the_storage_and_follow_the_setting() -> 
         email_sign_in.SEND_LIMIT.clear()
 
 
-CHILD_RULES = textwrap.dedent(
-    """
+CHILD_RULES = textwrap.dedent("""
     import json, sys, time
     from sudoo.web.v1 import access_rules as endpoint
     start = float(sys.argv[1])
     while time.time() < start:
         time.sleep(0.001)
     print(json.dumps([endpoint._reserve_try(("someone", "prod1")) for _ in range(8)]))
-    """
-)
+    """)
 
 
 def test_the_try_is_taken_before_the_code_is_checked_so_racing_requests_check_at_most_the_limit() -> None:

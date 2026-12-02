@@ -128,6 +128,13 @@ def test_a_workspace_project_cannot_be_changed_into_another(app: Flask, admin: A
             projects.change(pid, lambda p, f=field, v=value: {**p, f: v})
 
 
+def test_a_plain_project_cannot_be_changed_into_a_workspace(app: Flask, admin: Any) -> None:
+    project = projects.create_plain(name="Plain one", odoo_version="17.0", user="admin1")
+    assert project is not None
+    with pytest.raises(projects.ProjectError):
+        projects.change(project["id"], lambda p: {**p, "kind": projects.WORKSPACE, "workspace_id": WS2})
+
+
 def test_the_github_functions_refuse_a_workspace_project_and_its_repository_is_not_reused(
     app: Flask, admin: Any
 ) -> None:

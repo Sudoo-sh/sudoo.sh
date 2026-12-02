@@ -261,6 +261,7 @@ def test_selling_is_read_only_without_the_hub_lease(
     assert status == 403 and "read-only" in answered["detail"]
     client, headers = admin
     assert client.post("/api/v1/orders", json={**ORDER, "project": project()}, headers=headers).status_code == 403
+    assert client.put("/api/v1/sales/leads", json={"leads": []}, headers=headers).status_code == 403
 
 
 def test_the_gate_follows_the_lease(monkeypatch: pytest.MonkeyPatch) -> None:

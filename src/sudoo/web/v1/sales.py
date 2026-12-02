@@ -115,6 +115,7 @@ def put_specialists() -> Response:
 @blueprint.put("/sales/leads")
 @require("suggestions.manage")
 def put_leads() -> Response:
+    refuse_while_read_only()
     try:
         leads = team.check_leads(check.body().get("leads"))
     except ValueError as error:

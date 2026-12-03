@@ -817,6 +817,7 @@ Do not restart or recreate the connectors by hand: their links would change.
 ├── gateway/                                 shared by sudoo-panel and sudoo-gateway (mode 700), nothing secret:
 │   ├── routes.json                          the instances and their ports, written by the panel
 │   ├── visits.json                          the last visit of every instance, written by the gateway
+│   ├── passes/                              the pass links already used (empty files), until they expire
 │   └── gateway.sock, panel.sock             how the two talk to each other
 ├── mail/                                    shared by sudoo-panel and sudoo-mail (mode 700):
 │   ├── catcher.json                         the mailboxes (SHA-256 of each instance's SMTP password) and limits

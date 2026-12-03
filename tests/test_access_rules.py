@@ -863,3 +863,74 @@ def test_who_is_told_about_a_change(beta: Any) -> None:
         assert "admin2" in told and "admin1" not in told and "sync1" not in told
     finally:
         accounts.delete("admin2")
+
+
+_NONCE_CHILD = (
+    "import sys, time\n"
+    "from sudoo.instances import access_gate\n"
+    "start = float(sys.argv[2])\n"
+    "while time.time() < start:\n"
+    "    time.sleep(0.001)\n"
+    "print(access_gate.use_nonce(sys.argv[1], time.time() + 120))\n"
+)
+
+
+def _in_processes(nonce: str, count: int) -> list[str]:
+    import os
+    import subprocess
+    import sys
+
+    start = str(time.time() + 2.5)
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
+    procs = [subprocess.Popen([sys.executable, "-c", _NONCE_CHILD, nonce, start], env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True) for _ in range(count)]  # fmt: skip
+    answers = []
+    for p in procs:
+        out, err = p.communicate(timeout=90)
+        assert p.returncode == 0, err
+        answers.append(out.strip())
+    return answers
+
+
+def test_a_pass_link_is_used_once_across_processes_and_a_race_of_parallel_uses() -> None:
+    assert sorted(_in_processes("race-nonce-1", 4)) == ["False", "False", "False", "True"]  # the race: one wins
+    assert not access_gate.use_nonce("race-nonce-1", time.time() + 120)  # this process too: used elsewhere
+    assert _in_processes("race-nonce-1", 2) == ["False", "False"]  # and in two other processes
+    assert access_gate.use_nonce("race-nonce-2", time.time() + 120)  # another pass is its own
+    assert _in_processes("race-nonce-2", 1) == ["False"]
+
+
+def test_a_used_pass_is_kept_until_it_expires_and_then_forgotten() -> None:
+    now = time.time()
+    assert access_gate.use_nonce("expiring-nonce", now + 5, now=now)
+    assert not access_gate.use_nonce("expiring-nonce", now + 5, now=now + 4)
+    access_gate._pruned = 0.0
+    access_gate.use_nonce("other-nonce", now + 600, now=now + 10)  # a prune pass: the expired file is removed
+    assert access_gate.use_nonce("expiring-nonce", now + 600, now=now + 11)  # (verify() refuses an expired pass)
+
+
+def test_an_unusable_pass_folder_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken() -> Any:
+        raise OSError("folder unavailable")
+
+    monkeypatch.setattr(access_gate, "_passes_dir", broken)
+    assert access_gate.use_nonce("closed-nonce", time.time() + 60) is False
+
+
+def test_the_used_pass_cap_is_a_setting_that_reaches_the_gateway_and_fails_closed() -> None:
+    assert settings.access_rules_max_used_passes == 100_000  # the default
+    section = {"format": 1, "pass_key": KEY.hex(), "instances": {}}
+    assert access_gate.parse_section(section).max_used_passes == 100_000  # an older panel's rules: the default
+    assert access_gate.parse_section({**section, "max_used_passes": 5000}).max_used_passes == 5000
+    for bad in (0, -1, "5000", 1.5, True, None):
+        with pytest.raises(ValueError):
+            access_gate.parse_section({**section, "max_used_passes": bad})
+    with mock.patch.object(settings, "access_rules_max_used_passes", 2500):
+        assert access_rules.routes_section()["max_used_passes"] == 2500
+    now = time.time()
+    for n in range(3):
+        assert access_gate.use_nonce(f"cap-nonce-{n}", now + 600, now=now)
+    access_gate._pruned = 0.0
+    assert not access_gate.use_nonce("cap-nonce-new", now + 600, now=now + 1, limit=3)  # 3 remembered: full, refused
+    assert access_gate.use_nonce("cap-nonce-new", now + 600, now=now + 1, limit=4)  # a higher cap: accepted
+    assert not access_gate.use_nonce("cap-nonce-0", now + 600, now=now + 1, limit=4)  # and still used once only

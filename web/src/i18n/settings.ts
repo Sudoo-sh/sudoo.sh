@@ -481,6 +481,7 @@ const en = {
     access_rules_geo_url: "Country database address",
     access_rules_geo_max_age_days: "Country database counts as old after (days)",
     access_rules_pass_hours: "Pass from the panel lasts, hours",
+    access_rules_max_used_passes: "Used passes remembered, at most",
     access_rules_show_ip: "Show visitors their address when blocked",
     access_rules_contact: "Contact line of the blocked page",
     premium_auto_install: "Install premium features automatically",
@@ -1152,6 +1153,8 @@ const en = {
       "The country database is out of date when it was built more than this many days ago. While the access rules are on and it is missing or out of date, administrators see a standing alert.",
     access_rules_pass_hours:
       "How long the pass given when someone opens a production instance from the panel lets their browser through its access rules, in hours.",
+    access_rules_max_used_passes:
+      "How many used passes the gateway remembers at once, until each expires. When this many are remembered, no new pass is accepted until some expire.",
     access_rules_show_ip: "Show visitors their full address on the blocked page (their country is always shown).",
     access_rules_contact:
       "The line on the blocked page that says whom to contact; empty: built from the contact name, phone and e-mail.",
@@ -2005,6 +2008,7 @@ const ar: typeof en = {
     access_rules_geo_url: "عنوان قاعدة بيانات الدول",
     access_rules_geo_max_age_days: "تُعدّ قاعدة بيانات الدول قديمة بعد (يومًا)",
     access_rules_pass_hours: "مدة تصريح اللوحة، بالساعات",
+    access_rules_max_used_passes: "أقصى عدد للتصاريح المستعملة المحفوظة",
     access_rules_show_ip: "اعرض للزوار عناوينهم عند الحجب",
     access_rules_contact: "سطر التواصل في صفحة الحجب",
     premium_auto_install: "ثبّت الميزات المتقدمة تلقائيًا",
@@ -2649,6 +2653,8 @@ const ar: typeof en = {
       "تكون قاعدة بيانات الدول قديمة إذا مضى على بنائها أكثر من هذا العدد من الأيام. وما دامت قواعد الوصول مفعّلة وهي مفقودة أو قديمة يرى المسؤولون تنبيهًا دائمًا.",
     access_rules_pass_hours:
       "المدة التي يسمح فيها التصريح الممنوح عند فتح بيئة إنتاج من اللوحة بمرور المتصفح عبر قواعد الوصول، بالساعات.",
+    access_rules_max_used_passes:
+      "عدد التصاريح المستعملة التي تحفظها البوابة في وقت واحد حتى ينتهي كل منها. عند بلوغه لا يُقبل تصريح جديد حتى ينتهي بعضها.",
     access_rules_show_ip: "اعرض للزوار عنوانهم الكامل في صفحة الحجب (تُعرض دولتهم دائمًا).",
     access_rules_contact: "السطر الذي يقول في صفحة الحجب بمن يُتواصل؛ فارغ: يُبنى من اسم جهة التواصل وهاتفها وبريدها.",
     gateway_header_timeout_seconds: "الثواني المتاحة لاتصال الزائر لإرسال ترويسات الطلب (ويبقى مفتوحًا خلال الخمول).",

@@ -6,9 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- A pass link from the panel now works once across every worker process and the gateway service, not once per process. The number of used passes kept is an admin setting (ACCESS_RULES_MAX_USED_PASSES, default 100,000).
+
 ### Fixed
 
 - The "Your demo is ready" e-mail is no longer counted as sent when it could not be sent: it is tried again (three times), and the activity log says "not sent". Nothing is marked while e-mail is not set up.
+- The check for changes made outside the panel failed every minute on servers using their own domain (one shared connection); it runs again.
 
 ## [3.8.5] - 2026-12-02
 

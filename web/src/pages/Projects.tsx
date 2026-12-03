@@ -84,7 +84,7 @@ import clientWords from "@/i18n/clients";
 import { cleanName, friendlyName } from "@/lib/naming";
 import { ProjectNameField, useProjectNameCheck } from "@/components/ProjectNameField";
 import { ProjectPictures } from "@/components/ProjectPictures";
-import { ProjectIcon, ProjectBanner } from "@/components/ProjectArt";
+import { ProjectIcon } from "@/components/ProjectArt";
 import { PROJECTS_TOUR } from "@/lib/tour";
 import { RepositoryPicker } from "./NewInstance";
 
@@ -725,12 +725,14 @@ export function ProjectPage() {
   // and menu under the project's details, its commands under Open on GitHub)
   const head = (branchArea?: ProjectHeadBranch) => (
     <>
-      <div className="project-cover" aria-hidden>
-        <ProjectBanner project={project} whole />
-        <ProjectIcon project={project} size="lg" />
-      </div>
       <PageHead
-        title={project.name}
+        title={
+          // the project's logo beside its name; the banner is for the project cards only
+          <span className="project-title">
+            <ProjectIcon project={project} size="lg" />
+            <bdi>{project.name}</bdi>
+          </span>
+        }
         below={branchArea?.identity}
         side={branchArea?.tools}
         actions={

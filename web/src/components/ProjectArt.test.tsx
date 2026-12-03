@@ -22,17 +22,15 @@ describe("the project page's banner", () => {
     expect(art).toContain('class="pa-banner pa-drawn"');
   });
 
-  it("uses the project page with the whole banner", () => {
+  it("shows the project's logo beside its name on the project page, and no banner there", () => {
     const page = readFileSync(new URL("../pages/Projects.tsx", import.meta.url), "utf8");
-    expect(page).toMatch(/className="project-cover"[^]*?<ProjectBanner project=\{project\} whole \/>/);
+    expect(page).toMatch(/className="project-title"[^]*?<ProjectIcon project=\{project\} size="lg" \/>/);
+    expect(page).not.toContain("<ProjectBanner");
+    expect(page).not.toContain("project-cover");
   });
 
-  it("frames the cover at the banner's 4:1 shape (1600x400), capped in height, and never crops the picture", () => {
-    const css = readFileSync(new URL("../styles/_project-list.scss", import.meta.url), "utf8");
-    const cover = css.slice(css.indexOf(".project-cover {"), css.indexOf(".pictures-row {"));
-    expect(cover).toContain("aspect-ratio: 4 / 1;");
-    expect(cover).toContain("max-height: 260px;");
-    expect(cover).not.toMatch(/\n\s+height: \d+px;/);
-    expect(cover).toMatch(/\.pa-banner\[data-fit="whole"\] \{\s*position: relative;\s*object-fit: contain;/);
+  it("keeps the banner on the project cards", () => {
+    const list = readFileSync(new URL("./ProjectList.tsx", import.meta.url), "utf8");
+    expect(list).toContain("<ProjectBanner project={project} />");
   });
 });

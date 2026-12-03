@@ -29,6 +29,18 @@ import { seedBuildOptions } from "./build-options";
 import { iso, OPENED, DAY } from "./util";
 import { projectSummary } from "./odoo-updates";
 
+/** The sample projects' logos and banners (web/src/demo/art/, drawn for the demo: fictional companies). */
+const ART = import.meta.glob<string>("../art/*.svg", { eager: true, query: "?url", import: "default" });
+const ART_TEXT = import.meta.glob<string>("../art/*.svg", { eager: true, query: "?raw", import: "default" });
+const art = (id: string, kind: "icon" | "banner") => ART[`../art/${id}-${kind}.svg`] ?? null;
+/** As the panel reports a stored picture: an SVG has no pixel size (0), and its size in bytes. */
+const artDetails = (id: string, kind: "icon" | "banner") => {
+  const text = ART_TEXT[`../art/${id}-${kind}.svg`];
+  return text
+    ? { width: 0, height: 0, bytes: new TextEncoder().encode(text).length, media_type: "image/svg+xml" }
+    : null;
+};
+
 export interface DemoProject {
   id: string;
   name: string;
@@ -284,7 +296,8 @@ export function projectResource(project: DemoProject): Project {
         .sort(),
     },
     client_access: describeSwitch(project.access, null),
-    image_details: { icon: null, banner: null },
+    images: { icon: art(project.id, "icon"), banner: art(project.id, "banner") },
+    image_details: { icon: artDetails(project.id, "icon"), banner: artDetails(project.id, "banner") },
     pinned: setting("project_pins") !== false && pins.has(project.id),
     tags: Number(setting("project_tags_max") ?? 8) > 0 ? [...(project.tags ?? [])] : [],
     people: peopleOf(project),

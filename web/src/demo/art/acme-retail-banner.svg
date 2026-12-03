@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 400" width="1600" height="400">
+  <title>Acme Retail</title>
+  <defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFF2E3"/><stop offset="1" stop-color="#FFD9C2"/></linearGradient></defs>
+  <rect width="1600" height="400" fill="url(#b)"/>
+  <g fill="#F59E42" opacity=".18"><circle cx="1380" cy="70" r="150"/><circle cx="1530" cy="330" r="110"/><circle cx="1120" cy="380" r="70"/></g>
+  <g fill="none" stroke="#E4572E" stroke-width="6" opacity=".25" stroke-linecap="round"><path d="M980 300h120M1010 270h120M1040 240h120"/></g>
+  <g transform="translate(1210 110)"><rect width="180" height="180" rx="40" fill="#E4572E"/><path d="M65 72v-11a25 25 0 0 1 50 0v11" fill="none" stroke="#FFF7EE" stroke-width="10" stroke-linecap="round"/><path d="M45 72h90l-7 70a12 12 0 0 1-12 11H64a12 12 0 0 1-12-11z" fill="#FFF7EE"/></g>
+</svg>

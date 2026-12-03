@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Zahra Clinic</title>
+  <rect width="512" height="512" rx="112" fill="#F4FBF8"/>
+  <g transform="translate(256 248)">
+    <g fill="#E8798E"><ellipse rx="52" ry="92" transform="translate(0 -78)"/><ellipse rx="52" ry="92" transform="rotate(72) translate(0 -78)"/><ellipse rx="52" ry="92" transform="rotate(144) translate(0 -78)"/><ellipse rx="52" ry="92" transform="rotate(216) translate(0 -78)"/><ellipse rx="52" ry="92" transform="rotate(288) translate(0 -78)"/></g>
+    <circle r="62" fill="#FFFFFF"/>
+    <path d="M-14-38h28v24h24v28h-24v24h-28v-24h-24v-28h24z" fill="#2E9E7A"/>
+  </g>
+</svg>

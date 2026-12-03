@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 400" width="1600" height="400">
+  <title>Cedar Hotels</title>
+  <defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F5B45"/><stop offset="1" stop-color="#0F2F24"/></linearGradient></defs>
+  <rect width="1600" height="400" fill="url(#b)"/>
+  <path d="M0 330l180-90 160 70 200-120 220 110 180-80 240 120 200-90 220 100v150H0z" fill="#123A2C" opacity=".8"/>
+  <g fill="#D9B36C" opacity=".9" transform="translate(1260 70) scale(.62)"><path d="M256 0l64 64h-32l56 56h-40l64 64H144l64-64h-40l56-56h-32z"/><rect x="240" y="184" width="32" height="70" rx="6"/></g>
+  <g fill="#D9B36C" opacity=".35"><g transform="translate(1100 160) scale(.36)"><path d="M256 0l64 64h-32l56 56h-40l64 64H144l64-64h-40l56-56h-32z"/></g><g transform="translate(1430 190) scale(.3)"><path d="M256 0l64 64h-32l56 56h-40l64 64H144l64-64h-40l56-56h-32z"/></g></g>
+  <g fill="#F3E3BC" opacity=".5"><circle cx="980" cy="70" r="3"/><circle cx="1060" cy="40" r="2"/><circle cx="1180" cy="90" r="2.5"/><circle cx="1500" cy="60" r="3"/></g>
+</svg>

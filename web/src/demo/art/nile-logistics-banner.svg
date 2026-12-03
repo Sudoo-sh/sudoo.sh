@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 400" width="1600" height="400">
+  <title>Nile Logistics</title>
+  <defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B3B8C"/><stop offset="1" stop-color="#1E6FD9"/></linearGradient></defs>
+  <rect width="1600" height="400" fill="url(#b)"/>
+  <g fill="none" stroke="#8FD3FF" stroke-width="5" stroke-linecap="round" opacity=".35">
+    <path d="M0 290c100-60 200-60 300 0s200 60 300 0 200-60 300 0 200 60 300 0 200-60 300 0 200 60 300 0"/>
+    <path d="M0 340c100-60 200-60 300 0s200 60 300 0 200-60 300 0 200 60 300 0 200-60 300 0 200 60 300 0" opacity=".6"/>
+  </g>
+  <g stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".9"><path d="M1060 170h300" stroke-width="12"/><path d="M1310 130l60 40-60 40" stroke-width="12"/></g>
+  <g fill="#FFFFFF" opacity=".12"><rect x="1100" y="60" width="90" height="60" rx="8"/><rect x="1200" y="60" width="90" height="60" rx="8"/><rect x="1150" y="0" width="90" height="50" rx="8"/></g>
+</svg>

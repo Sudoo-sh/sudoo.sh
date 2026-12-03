@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Cedar Hotels</title>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F5B45"/><stop offset="1" stop-color="#123A2C"/></linearGradient></defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <g fill="#D9B36C">
+    <path d="M256 96l64 64h-32l56 56h-40l64 64H144l64-64h-40l56-56h-32z"/>
+    <rect x="240" y="280" width="32" height="70" rx="6"/>
+    <rect x="150" y="372" width="212" height="18" rx="9" opacity=".7"/>
+  </g>
+</svg>

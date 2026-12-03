@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The demo's top bar links to the pricing page ("See pricing"), in English and Arabic.
+
 ### Security
 
 - A pass link from the panel now works once across every worker process and the gateway service, not once per process. The number of used passes kept is an admin setting (ACCESS_RULES_MAX_USED_PASSES, default 100,000).

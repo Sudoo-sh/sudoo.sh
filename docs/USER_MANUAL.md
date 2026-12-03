@@ -845,7 +845,7 @@ The **Backups** card holds the instance's backups. It is on the **Overview** tab
 | Part | What it does |
 | :--- | :--- |
 | **Back up now** | Saves the database and the files as an Odoo backup now, with an optional comment that says why ("before the price import"). A running instance keeps running; a paused one stays paused. |
-| **Import database** | Replaces the instance's database with a dump from elsewhere ([Importing a database](#importing-a-database)). |
+| **Import database** | Replaces the instance's database with a dump from elsewhere. |
 | **Restore the latest** | Puts back the newest backup taken by hand, daily or before a deletion. Greyed out when the instance has none. |
 | **Restore another backup…** | Opens a list of every backup on the server, grouped by instance, with its Odoo version and date. Pick one and confirm to put it into this instance, even a backup of another instance. Backups of another Odoo version, or Enterprise backups on a Community instance, are greyed out with the reason. Shown to roles that may both restore and manage backups (administrators and super admins). |
 | **Latest backup** | The date and time of that backup, its kind, its size and how long ago it was taken. |

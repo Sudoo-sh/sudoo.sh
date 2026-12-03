@@ -3728,7 +3728,7 @@ across your projects and servers; search, and filter by category, Odoo version, 
 product's own page has its banner, description, screenshots, modules, versions and their checks, dependencies,
 changelog, the branches it is on, and the actions your role allows.
 
-**Who does what** (each a permission, [roles](#roles)): administrators define, change, update and archive products
+**Who does what** (each a permission, [roles](USER_MANUAL.md#roles)): administrators define, change, update and archive products
 (`products.manage`) and sell them (`products.sell`); a project's leads (`projects.manage` in the project and branch)
 add products to its branches and remove them. Everything is in the audit log.
 

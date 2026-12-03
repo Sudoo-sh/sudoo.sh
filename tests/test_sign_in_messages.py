@@ -7,8 +7,8 @@ import time
 from typing import Any
 
 from flask.testing import FlaskClient
-from tests.conftest import ORIGIN
 
+from conftest import ORIGIN
 from sudoo import accounts
 
 Client = tuple[FlaskClient, dict[str, str]]

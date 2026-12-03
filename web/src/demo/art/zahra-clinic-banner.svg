@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 400" width="1600" height="400">
+  <title>Zahra Clinic</title>
+  <defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#EAF7F1"/><stop offset="1" stop-color="#FCE8EC"/></linearGradient></defs>
+  <rect width="1600" height="400" fill="url(#b)"/>
+  <g opacity=".22" fill="#E8798E">
+    <g transform="translate(1420 90) scale(.9)"><ellipse rx="26" ry="46" transform="translate(0 -39)"/><ellipse rx="26" ry="46" transform="rotate(72) translate(0 -39)"/><ellipse rx="26" ry="46" transform="rotate(144) translate(0 -39)"/><ellipse rx="26" ry="46" transform="rotate(216) translate(0 -39)"/><ellipse rx="26" ry="46" transform="rotate(288) translate(0 -39)"/></g>
+    <g transform="translate(1530 300) scale(.6)"><ellipse rx="26" ry="46" transform="translate(0 -39)"/><ellipse rx="26" ry="46" transform="rotate(72) translate(0 -39)"/><ellipse rx="26" ry="46" transform="rotate(144) translate(0 -39)"/><ellipse rx="26" ry="46" transform="rotate(216) translate(0 -39)"/><ellipse rx="26" ry="46" transform="rotate(288) translate(0 -39)"/></g>
+  </g>
+  <g transform="translate(1250 200)">
+    <g fill="#E8798E"><ellipse rx="34" ry="60" transform="translate(0 -51)"/><ellipse rx="34" ry="60" transform="rotate(72) translate(0 -51)"/><ellipse rx="34" ry="60" transform="rotate(144) translate(0 -51)"/><ellipse rx="34" ry="60" transform="rotate(216) translate(0 -51)"/><ellipse rx="34" ry="60" transform="rotate(288) translate(0 -51)"/></g>
+    <circle r="40" fill="#FFFFFF"/><path d="M-9-25h18v16h16v18h-16v16h-18v-16h-16v-18h16z" fill="#2E9E7A"/>
+  </g>
+  <path d="M900 330c120-40 240-40 360 0" fill="none" stroke="#2E9E7A" stroke-width="5" opacity=".25" stroke-linecap="round"/>
+</svg>

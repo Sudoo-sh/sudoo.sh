@@ -2,6 +2,7 @@
 // action, result, dates, text) live in the address, so a project's link (/audit?project=<id>) opens it filtered;
 // the server filters, sorts and pages (GET /audit), and exports what the filters show as CSV or XLSX.
 
+import { Avatar } from "@/components/Avatar";
 import {
   ArrowDown,
   ArrowUp,
@@ -291,7 +292,10 @@ export function AuditPage() {
                     {ago(e.ts)}
                   </TableCell>
                   <TableCell className="small">
-                    <bdi>{e.user}</bdi>
+                    <span className="row" style={{ gap: 8 }}>
+                      <Avatar name={e.user} picture={e.picture_url} size={22} className="avatar avatar-sm" />
+                      <bdi>{e.user}</bdi>
+                    </span>
                     {e.support && (
                       <>
                         {" "}

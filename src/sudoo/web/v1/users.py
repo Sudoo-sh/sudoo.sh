@@ -45,7 +45,7 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g, request, session
 
-from sudoo import accounts, auth, invitations, roles, teams
+from sudoo import account_pictures, accounts, auth, invitations, roles, teams
 from sudoo.auth import github, github_access, methods, passkeys
 from sudoo.config import settings
 from sudoo.core import audit
@@ -66,6 +66,7 @@ def user_resource(name: str, user: dict[str, Any]) -> dict[str, Any]:
     return {
         "name": name,
         "display_name": accounts.display_name(name, user),
+        "picture_url": account_pictures.address(name),
         **{key: user.get(key) for key in accounts.PROFILE_FIELDS},
         "role": role,
         "role_label": accounts.ROLES[role],
@@ -471,7 +472,11 @@ def _sort() -> tuple[str, bool]:
 def _with_support(entry: dict[str, Any]) -> dict[str, Any]:
     from sudoo.premium import stubs
 
-    return {**entry, "support": stubs.support_entry(entry.get("user"))}
+    return {
+        **entry,
+        "support": stubs.support_entry(entry.get("user")),
+        "picture_url": account_pictures.address(str(entry.get("user") or "")) if entry.get("user") else None,
+    }
 
 
 @blueprint.get("/audit")

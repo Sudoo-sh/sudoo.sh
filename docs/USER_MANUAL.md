@@ -1623,6 +1623,14 @@ Click your name at the bottom of the sidebar.
 sign-in codes it is locked here; to change it, remove the e-mail code and set it up again with the new address.
 An address that another account uses is refused. A new address signs out your other sessions.
 
+**Profile picture.** Click your name at the bottom of the sidebar and choose **Change picture**. Drag a picture in,
+paste it or choose a file (PNG, JPEG, WebP or SVG), move and zoom the square that is kept, and click **Save**. The panel
+shows it wherever your initials were: the sidebar, the Accounts page, the people on project cards, the people pickers,
+the activity log and the comments. **Remove picture** goes back to the initials. The window shows the size limits
+(at most 512 KB, square, 64 to 1024 pixels on a side, unless your administrator chose others). An administrator can
+remove your picture but cannot set one for you. When the administrator has turned pictures off, **Change picture** is
+not shown and everyone shows as initials.
+
 **Password.** Enter your current password and the new one twice, then click **Change password**. The new password
 is checked as you type against the [password rules](#password-rules), and a meter of four bars shows its strength
 (**Acceptable**, **Good**, **Strong**, **Very strong**). Changing your password signs out your other sessions.

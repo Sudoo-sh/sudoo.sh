@@ -557,6 +557,9 @@ def delete(username: str) -> None:
         if problem:
             raise ValueError(problem)
         storage().delete(USERS, username)
+    from sudoo import account_pictures
+
+    account_pictures.forget(username)  # the picture goes with the account
 
 
 class SessionEnded(Exception):

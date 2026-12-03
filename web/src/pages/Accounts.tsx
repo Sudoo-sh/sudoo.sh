@@ -52,7 +52,7 @@ import {
 import { useConfirm } from "@/components/app/confirm";
 import { Menu, MenuItem, MenuSeparator, Modal, useToast } from "@/components/app/overlay";
 import { ago, fullDateTime } from "@/lib/format";
-import { initials } from "@/lib/initials";
+import { Avatar } from "@/components/Avatar";
 import { generatePassword, type Person } from "@/lib/password";
 import { useT } from "@/i18n";
 import words from "@/i18n/admin";
@@ -962,7 +962,7 @@ export function AccountsPage() {
                 >
                   <TableCell>
                     <div className="row" style={{ gap: 12 }}>
-                      <span className="avatar">{initials(u.first_name || u.name, u.last_name)}</span>
+                      <Avatar name={u.display_name || u.name} picture={u.picture_url} />
                       <div style={{ minWidth: 0 }}>
                         <div className="truncate">
                           <bdi>{u.display_name}</bdi>

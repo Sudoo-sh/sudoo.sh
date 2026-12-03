@@ -31,7 +31,7 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g, request
 
-from sudoo import accounts, roles
+from sudoo import account_pictures, accounts, roles
 from sudoo.config import settings
 from sudoo.projects import access
 from sudoo.sales import demos, notify, products_hook, team
@@ -127,7 +127,7 @@ def slots() -> Response:
     minutes = check.whole_number(request.args.get("minutes", str(settings.demo_minutes)), "minutes", 15, 480)
     found = demos.slots(day, minutes)
     names = {name: accounts.display_name(name, accounts.get(name) or {}) for slot in found for name in slot["free"]}
-    return ok([{"start": iso(slot["start"]), "free": [{"name": n, "display_name": names[n]} for n in slot["free"]]}
+    return ok([{"start": iso(slot["start"]), "free": [{"name": n, "display_name": names[n], "picture_url": account_pictures.address(n)} for n in slot["free"]]}
                for slot in found], meta={"day": day.isoformat(), "minutes": minutes, "timezone": settings.timezone})  # fmt: skip
 
 
@@ -141,6 +141,7 @@ def availability() -> Response:
     other = request.args.get("request") or None
     found = demos.availability(start, end, other)
     shown = [{**item, "display_name": accounts.display_name(item["name"], accounts.get(item["name"]) or {}),
+              "picture_url": account_pictures.address(item["name"]),
               "busy": [iso(at) for at in item["busy"]] if item["busy"] else None} for item in found]  # fmt: skip
     return ok(shown, meta={"timezone": settings.timezone})
 

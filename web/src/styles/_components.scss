@@ -1457,3 +1457,22 @@ th button.sort:focus-visible {
     display: none;
   }
 }
+
+// A person's avatar (components/Avatar.tsx): the picture fills the round box, whatever class gives the box its look
+.avatar-box {
+  overflow: hidden;
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+  }
+  &[data-picture="yes"] {
+    background: var(--raised);
+  }
+}
+
+.avatar-sm {
+  font-size: 10px;
+}

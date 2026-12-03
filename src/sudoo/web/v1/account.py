@@ -39,7 +39,7 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g, session
 
-from sudoo import accounts, auth, roles
+from sudoo import account_pictures, accounts, auth, roles
 from sudoo.auth import github, github_access, methods, passkeys, recovery, sign_in_notice
 from sudoo.config import settings
 from sudoo.instances import expiry
@@ -87,6 +87,7 @@ def read() -> Response:
         {
             "name": g.user["name"],
             "display_name": accounts.display_name(g.user["name"], account),
+            "picture_url": account_pictures.address(g.user["name"]),
             **{key: account.get(key) for key in accounts.PROFILE_FIELDS},
             "role": role,
             "role_label": accounts.ROLES[role],

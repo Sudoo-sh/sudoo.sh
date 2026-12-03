@@ -53,6 +53,8 @@ export type Permission =
   | "suggestions.manage";
 
 export interface Profile {
+  /** the person's profile picture (src/sudoo/account_pictures.py): its address, or null for the initials */
+  picture_url?: string | null;
   first_name: string | null;
   last_name: string | null;
   email: string | null;
@@ -89,6 +91,8 @@ export interface Session extends Profile {
   brand_color: string;
   /** PANEL_TEXT_SELECTION: false (the default): the page text of the web app cannot be selected, except where copying is needed */
   text_selection: boolean;
+  /** ACCOUNT_PICTURES: this person may set a profile picture (the "Change picture" item of the account menu) */
+  account_pictures?: boolean;
   /** the web app's language: the account's own choice, or the server's DEFAULT_LANGUAGE */
   language: "en" | "ar";
   /** the guided tours: the ones this person has seen, whether they want tips, and the panel's switch (TOURS_ENABLED) */
@@ -759,7 +763,7 @@ export interface Project {
   /** the project's tags, set by administrators (PROJECT_TAGS_MAX) */
   tags?: string[];
   /** people with access, for the card (PROJECT_CARD_PEOPLE), or null: not shown */
-  people?: { shown: { name: string; display_name: string }[]; total: number } | null;
+  people?: { shown: { name: string; display_name: string; picture_url?: string | null }[]; total: number } | null;
   links: { self: string };
 }
 
@@ -815,6 +819,7 @@ export interface ClientActionAnswer {
 export interface PersonRef {
   name: string;
   display_name: string;
+  picture_url?: string | null;
   role?: string;
 }
 export interface AccessRequest {
@@ -1047,7 +1052,7 @@ export interface Team {
   id: string;
   name: string;
   description: string;
-  members: { name: string; display_name: string; role: Role }[];
+  members: { name: string; display_name: string; picture_url?: string | null; role: Role }[];
   projects: { id: string; name: string }[];
   created_at: string | null;
   created_by: string | null;
@@ -1087,6 +1092,8 @@ interface HistoryEntryBase {
   at: string | null;
   /** account name, or "system" */
   by: string | null;
+  /** picture_url of the account `by` (null: none, or it is not an account) */
+  by_picture_url?: string | null;
   links: { self: string; job: string | null; instance?: string | null };
 }
 
@@ -1097,7 +1104,14 @@ export interface Build extends HistoryEntryBase {
   trigger: BuildTrigger;
   status: BuildStatus;
   /** null until the job has the code */
-  commit: { sha: string; full_sha: string; subject: string; author: string; when: string } | null;
+  commit: {
+    sha: string;
+    full_sha: string;
+    subject: string;
+    author: string;
+    author_picture_url?: string | null;
+    when: string;
+  } | null;
   action: string | null;
   /** a sentence: "Instance created", "1 warning in Odoo's log while loading the modules", the failure */
   result: string;
@@ -1723,6 +1737,8 @@ export interface AuditEntry {
   branch?: string;
   /** done by Sudoo.sh support through support access */
   support?: boolean;
+  /** picture_url of the account `user` (null: none) */
+  picture_url?: string | null;
 }
 
 /** GET /audit/facets: what the audit log's filters can offer. */

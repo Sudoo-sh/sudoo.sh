@@ -61,7 +61,7 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g, request, session
 
-from sudoo import accounts, invitations, projects, roles
+from sudoo import account_pictures, accounts, invitations, projects, roles
 from sudoo.config import settings
 from sudoo.core import audit, events
 from sudoo.instances import backups, stages, store
@@ -88,7 +88,11 @@ def _fail(error: clients.ClientError) -> None:
 
 def _account_resource(name: str) -> dict[str, Any]:
     account = accounts.get(name) or {}
-    return {"name": name, "display_name": accounts.display_name(name, account)}
+    return {
+        "name": name,
+        "display_name": accounts.display_name(name, account),
+        "picture_url": account_pictures.address(name),
+    }
 
 
 def _request_resource(found: Mapping[str, Any]) -> dict[str, Any]:

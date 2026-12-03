@@ -18,7 +18,7 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g
 
-from sudoo import accounts, roles
+from sudoo import account_pictures, accounts, roles
 from sudoo.config import settings
 from sudoo.sales import suggestions
 
@@ -40,6 +40,10 @@ def _name(name: str) -> str:
     return accounts.display_name(name, accounts.get(name) or {})
 
 
+def _picture(name: str) -> str | None:
+    return account_pictures.address(name)
+
+
 def resource(found: dict[str, Any]) -> dict[str, Any]:
     me = str(g.user["name"])
     reply = found.get("reply")
@@ -50,13 +54,24 @@ def resource(found: dict[str, Any]) -> dict[str, Any]:
         "kind": found.get("kind"),
         "by": found.get("by"),
         "by_name": _name(str(found.get("by"))),
+        "by_picture_url": _picture(str(found.get("by"))),
         "at": iso(found.get("at")),
         "status": found.get("status"),
-        "reply": {**reply, "at": iso(reply.get("at")), "by_name": _name(str(reply.get("by")))} if reply else None,
+        "reply": (
+            {
+                **reply,
+                "at": iso(reply.get("at")),
+                "by_name": _name(str(reply.get("by"))),
+                "by_picture_url": _picture(str(reply.get("by"))),
+            }
+            if reply
+            else None
+        ),
         "votes": len(found.get("votes") or []),
         "voted": me in (found.get("votes") or []),
         "mine": found.get("by") == me,
-        "comments": [{**c, "at": iso(c.get("at")), "by_name": _name(str(c.get("by")))}
+        "comments": [{**c, "at": iso(c.get("at")), "by_name": _name(str(c.get("by"))),
+                      "by_picture_url": _picture(str(c.get("by")))}
                      for c in found.get("comments") or []],  # fmt: skip
         "links": {"self": f"{PREFIX}/suggestions/{found['id']}"},
     }

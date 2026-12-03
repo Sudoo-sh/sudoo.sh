@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<title>Illustrated avatar of a sample person</title>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0f2fe"/><stop offset="1" stop-color="#7dd3fc"/></linearGradient></defs>
+<rect width="256" height="256" fill="url(#g)"/>
+<path d="M30 256 C34 206 70 186 128 186 C186 186 222 206 226 256 Z" fill="#0c4a6e"/>
+<path d="M104 186 L128 214 L152 186 Z" fill="#9a6240"/>
+<rect x="112" y="150" width="32" height="40" rx="12" fill="#9a6240"/>
+<ellipse cx="128" cy="116" rx="46" ry="52" fill="#9a6240"/>
+<path d="M82 112 C78 70 104 56 130 56 C160 56 180 76 174 112 C168 92 150 84 128 84 C108 84 90 92 82 112 Z" fill="#151515"/>
+<circle cx="110" cy="120" r="4.5" fill="#1b1b1b"/><circle cx="146" cy="120" r="4.5" fill="#1b1b1b"/>
+<path d="M112 142 C120 152 136 152 144 142" fill="none" stroke="#1b1b1b" stroke-width="4" stroke-linecap="round"/>
+<path d="M86 132 C90 168 166 168 170 132 C160 152 146 160 128 160 C110 160 96 152 86 132 Z" fill="#151515" opacity=".28"/>
+</svg>

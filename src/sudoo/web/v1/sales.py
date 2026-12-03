@@ -75,10 +75,15 @@ def people() -> Response:
     """The company's own active accounts (never clients), for choosing layer members, specialists and leads."""
     if not any(_has(p) for p in ("orders.manage", "demos.manage", "suggestions.manage")):
         refuse_unless("orders.manage", "people of selling")
-    from sudoo import accounts, roles
+    from sudoo import account_pictures, accounts, roles
 
     found = [
-        {"name": name, "display_name": accounts.display_name(name, account), "role": account.get("role")}
+        {
+            "name": name,
+            "display_name": accounts.display_name(name, account),
+            "picture_url": account_pictures.address(name),
+            "role": account.get("role"),
+        }
         for name, account in sorted(accounts.all_users().items())
         if str(account.get("role")) != roles.CLIENT and not accounts.is_disabled(account)
     ]

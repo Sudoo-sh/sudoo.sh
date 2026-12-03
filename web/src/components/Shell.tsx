@@ -25,6 +25,7 @@ import {
   Settings2,
   Sprout,
   UserRound,
+  ImageUp,
   Users,
   UsersRound,
   Wrench,
@@ -42,7 +43,8 @@ import updatesDict from "@/i18n/updates";
 import { askTour, type TourDef } from "@/lib/tour";
 import common from "@/i18n/common";
 import { ago, percent } from "@/lib/format";
-import { initials } from "@/lib/initials";
+import { Avatar } from "@/components/Avatar";
+import { PictureModal } from "@/components/PictureModal";
 import { NARROW, useMedia } from "@/lib/media";
 import { useDirection } from "@/components/ui/direction";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -117,6 +119,7 @@ function Sidebar() {
   const can = useCan();
   const { data: projects } = useProjects();
   const signOut = useSignOut();
+  const [picture, setPicture] = useState(false);
   const all = useT(common);
   const t = all.nav;
   const maintenance = useT(maintenanceWords).nav;
@@ -242,7 +245,7 @@ function Sidebar() {
           align="left"
           trigger={(toggle) => (
             <button className="user-card" onClick={toggle}>
-              <span className="avatar">{initials(me.first_name || me.user, me.last_name)}</span>
+              <Avatar name={me.display_name || me.user} picture={me.picture_url} />
               <span className="who">
                 <span className="name truncate">{me.display_name}</span>
                 <br />
@@ -259,6 +262,16 @@ function Sidebar() {
                   <UserRound /> {t.myAccount}
                 </Link>
               </MenuItem>
+              {me.account_pictures && (
+                <MenuItem
+                  onSelect={() => {
+                    close();
+                    setPicture(true);
+                  }}
+                >
+                  <ImageUp /> {t.changePicture}
+                </MenuItem>
+              )}
               <MenuSeparator />
               <MenuItem danger onSelect={signOut}>
                 <LogOut /> {t.signOut}
@@ -273,6 +286,13 @@ function Sidebar() {
           <ThemeButton />
         </div>
       </div>
+      {picture && (
+        <PictureModal
+          person={{ name: me.user, display_name: me.display_name, picture_url: me.picture_url }}
+          canChange
+          onClose={() => setPicture(false)}
+        />
+      )}
     </aside>
   );
 }

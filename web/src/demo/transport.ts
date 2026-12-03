@@ -3,6 +3,7 @@
 // the demo are stopped with a short explanation instead.
 
 import { answer } from "./backend/api";
+import { decorate } from "./backend/people-art";
 import { filtersFrom, keeper, recent } from "./backend/odoo-log";
 import { subscribe, type Topic } from "./backend/bus";
 import { DemoShellSocket } from "./backend/shell";
@@ -32,12 +33,24 @@ function installFetch() {
       return json(400, { type: "about:blank", title: "Bad Request", status: 400, detail: "The request is not JSON." });
     }
     // a piece of an uploaded file (Import database): the backend only needs its size
-    if (init?.body instanceof Blob) body = { size: init.body.size };
+    if (init?.body instanceof Blob) {
+      body = { size: init.body.size };
+      if (/\/accounts\/me\/picture$/.test(url.pathname))
+        body = { size: init.body.size, type: init.body.type, url: await readAsDataUrl(init.body) };
+    }
     const result = await answer(method, url.pathname.replace(/^\/api\/v1/, ""), url.searchParams, body);
     if (result.status === 204) return new Response(null, { status: 204, headers: result.headers });
-    return json(result.status, result.body, result.headers);
+    return json(result.status, decorate(JSON.parse(JSON.stringify(result.body ?? null))), result.headers);
   };
 }
+
+const readAsDataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {

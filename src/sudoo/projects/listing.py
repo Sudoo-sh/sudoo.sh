@@ -23,7 +23,7 @@ import unicodedata
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from sudoo import accounts, roles
+from sudoo import account_pictures, accounts, roles
 from sudoo.config import settings
 from sudoo.storage import storage
 
@@ -146,5 +146,11 @@ def people_of(project: Mapping[str, Any], candidates: list[tuple[str, dict[str, 
     found = []
     for name, account in candidates if candidates is not None else staff_accounts():
         if access.sees_project({"name": name, "role": account["role"]}, project):
-            found.append({"name": name, "display_name": accounts.display_name(name, account)})
+            found.append(
+                {
+                    "name": name,
+                    "display_name": accounts.display_name(name, account),
+                    "picture_url": account_pictures.address(name),
+                }
+            )
     return {"shown": found[:limit], "total": len(found)}

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Profile pictures for people.** Each person can set one picture (PNG, JPEG, WebP or an SVG without scripts or outside links) with **Change picture** in the account menu: crop to a square, with the size hint. It shows wherever the initials were (sidebar, Accounts, people pickers, project cards, activity, comments, suggestions) and falls back to the initials. API: `PUT/DELETE /api/v1/accounts/me/picture`, `GET /api/v1/accounts/<name>/picture`; an administrator may remove someone else's picture (audit-logged) but never set it; every answer that lists people carries `picture_url`. Live settings `ACCOUNT_PICTURES` (on), `ACCOUNT_PICTURE_MAX_KB` (512), `ACCOUNT_PICTURE_MIN_PX` (64) and `ACCOUNT_PICTURE_MAX_PX` (1024). The demo's people have original illustrated avatars.
+
 ### Changed
 
 - The demo's four sample projects have their own logos and banners.

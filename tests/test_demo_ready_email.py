@@ -165,3 +165,60 @@ def test_a_cancelled_demo_gets_none(mailbox: FakeMailer, ready: dict[str, bool])
     demos.finish(request_id, "admin1", "cancelled", "Ill")
     ready["demo-retail-pos"] = True
     assert demos.mail_ready() == []
+
+
+def test_an_email_that_cannot_be_sent_is_not_marked_sent_and_is_tried_again(
+    mailbox: FakeMailer, ready: dict[str, bool], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.mail import MailError
+
+    request_id = _booked()
+    ready["demo-retail-pos"] = True
+    good_send = mailbox.send
+
+    def broken(*args: Any, **kwargs: Any) -> None:
+        raise MailError("server down")
+
+    def count(event: str) -> int:
+        return sum(e["event"] == event for e in audit.latest(200))
+
+    before = count("demo ready e-mail sent")
+    monkeypatch.setattr(mailbox, "send", broken)
+    assert demos.mail_ready() == []  # not sent: not reported as sent
+    assert count("demo ready e-mail sent") == before
+    assert any(e["event"] == "demo ready e-mail not sent" for e in audit.latest(20))
+    assert not demos.get(request_id).get("ready_mailed")  # type: ignore[union-attr]  # given back
+    monkeypatch.setattr(mailbox, "send", good_send)
+    assert demos.mail_ready() == [request_id]  # the next try sends it
+    assert len(_ready_mails(mailbox)) == 1
+    assert demos.mail_ready() == []
+
+
+def test_it_gives_up_after_three_failed_tries(
+    mailbox: FakeMailer, ready: dict[str, bool], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.mail import MailError
+
+    request_id = _booked()
+    ready["demo-retail-pos"] = True
+
+    def broken(*args: Any, **kwargs: Any) -> None:
+        raise MailError("server down")
+
+    monkeypatch.setattr(mailbox, "send", broken)
+    for _ in range(5):
+        demos.mail_ready()
+    found = demos.get(request_id)
+    assert found["ready_failed"] == demos.READY_TRIES and found["ready_mailed"]  # type: ignore[index]
+
+
+def test_nothing_is_marked_while_email_is_not_set_up(
+    mailbox: FakeMailer, ready: dict[str, bool], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    request_id = _booked()
+    ready["demo-retail-pos"] = True
+    monkeypatch.setattr(mailbox, "ready", False, raising=False)
+    assert demos.mail_ready() == []
+    assert not demos.get(request_id).get("ready_mailed")  # type: ignore[union-attr]
+    monkeypatch.setattr(mailbox, "ready", True, raising=False)
+    assert demos.mail_ready() == [request_id]

@@ -764,8 +764,8 @@ def _connector_name(name: str) -> str | None:
 
     provider = exposure.provider()
     container = getattr(provider, "container", None)
-    if container is None:
-        return None
+    if container is None or getattr(provider, "shared_connector", False):
+        return None  # no exposure, or one connector shared by every instance (the named tunnel)
     try:
         return str(container(exposure.target(name)))
     except (KeyError, ValueError, OSError):

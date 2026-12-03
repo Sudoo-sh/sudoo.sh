@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - A pass link from the panel now works once across every worker process and the gateway service, not once per process. The number of used passes kept is an admin setting (ACCESS_RULES_MAX_USED_PASSES, default 100,000).
 
+### Fixed
+
+- The check for changes made outside the panel failed every minute on servers using their own domain (one shared connection); it runs again.
+
 ## [3.8.5] - 2026-12-02
 
 ### Security

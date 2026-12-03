@@ -19,6 +19,7 @@ from sudoo.core.state import STATE
 from sudoo.instances import integrity, odoo, operations, store
 
 NAME = "hard"
+_REAL_CONNECTOR_NAME = integrity._connector_name  # the fixture replaces it
 IMAGE_IDS = {"odoo": "sha256:" + "a" * 64, "db": "sha256:" + "b" * 64}
 REFS = {"ODOO_IMAGE_REF": "odoo:18.0@sha256:" + "1" * 64, "DB_IMAGE_REF": "postgres:16@sha256:" + "2" * 64}
 IMAGE_ENV = {"odoo": ["PATH=/usr/bin", "ODOO_RC=/etc/odoo/odoo.conf"], "db": ["PATH=/usr/bin", "PGDATA=/x"]}
@@ -387,3 +388,12 @@ def test_drift_is_alerted(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_record_survives_json() -> None:
     kept = _apply()
     assert json.loads(json.dumps(kept)) == kept
+
+
+def test_connector_name_is_none_for_the_shared_named_tunnel(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The named tunnel has one connector for every instance: no instance owns it, and asking must not fail."""
+    from sudoo import exposure
+    from sudoo.exposure.named_tunnel import NamedTunnel
+
+    monkeypatch.setattr(exposure, "provider", lambda: NamedTunnel(integrity.settings))
+    assert _REAL_CONNECTOR_NAME("anything") is None

@@ -15,6 +15,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A project's page shows its logo beside its name; the banner is shown on the project cards only.
 - The demo's four sample projects have their own logos and banners.
 
+### Security
+
+- After signing in, the panel goes back only to a page on the panel itself; an address that leads elsewhere (`//host`, `/\host`) is ignored.
+
+### Fixed
+
+- A Save, Create or Delete pressed twice sends one request; a page restored with the Back button after signing out reloads its data; a dropped connection is retried; the Overview shows a loading state instead of 0 instances; the Overview no longer gets wider than a tablet screen.
+
 ## [3.8.6] - 2026-12-03
 
 ### Changed

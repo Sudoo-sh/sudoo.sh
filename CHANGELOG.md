@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.8.7] - 2026-12-03
+
 ### Added
 
 - **Profile pictures for people.** Each person can set one picture (PNG, JPEG, WebP or an SVG without scripts or outside links) with **Change picture** in the account menu: crop to a square, with the size hint. It shows wherever the initials were (sidebar, Accounts, people pickers, project cards, activity, comments, suggestions) and falls back to the initials. API: `PUT/DELETE /api/v1/accounts/me/picture`, `GET /api/v1/accounts/<name>/picture`; an administrator may remove someone else's picture (audit-logged) but never set it; every answer that lists people carries `picture_url`. Live settings `ACCOUNT_PICTURES` (on), `ACCOUNT_PICTURE_MAX_KB` (512), `ACCOUNT_PICTURE_MIN_PX` (64) and `ACCOUNT_PICTURE_MAX_PX` (1024). The demo's people have original illustrated avatars.
@@ -2277,7 +2279,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.6...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.7...HEAD
+[3.8.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.6...v3.8.7
 [3.8.6]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.5...v3.8.6
 [3.8.5]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.4...v3.8.5
 [3.8.4]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.3...v3.8.4

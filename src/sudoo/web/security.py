@@ -258,9 +258,7 @@ def _check_request() -> ResponseReturnValue | None:
             request.max_content_length = (
                 ACCOUNT_PICTURE_MAX
                 if ACCOUNT_PICTURE_RE.match(request.path)
-                else PROJECT_IMAGE_MAX
-                if PROJECT_IMAGE_RE.match(request.path)
-                else UPLOAD_PIECE_MAX
+                else PROJECT_IMAGE_MAX if PROJECT_IMAGE_RE.match(request.path) else UPLOAD_PIECE_MAX
             )
         if "Authorization" in request.headers:
             _authenticate_api_call()

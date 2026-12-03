@@ -203,3 +203,26 @@ describe("pins, tags, people, health and quick actions", () => {
     session.permissions = new Set(["instances.update", "instances.logs", "projects.manage"]);
   });
 });
+
+describe("a project shut to the caller", () => {
+  const shutProject = project("closed", "Closed one", null, {
+    shut: { state: "closed", by: "acme", at: 1, reason: "Payment is overdue", ask_for_access: true },
+  });
+  const render = () =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ProjectCard row={row(shutProject)} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+  it("shows the ribbon in words, the client's reason and Ask for access, and no link inside", () => {
+    const html = render();
+    expect(html).toContain("Closed by client");
+    expect(html).toContain("Payment is overdue");
+    expect(html).toContain("Ask for access");
+    expect(html).not.toContain("/projects/closed");
+    expect(html).not.toContain("acme/closed");
+  });
+});

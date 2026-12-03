@@ -35,6 +35,7 @@ import {
   ListChecks,
   History,
   Lock,
+  ShieldOff,
   LockOpen,
   Plus,
   RefreshCw,
@@ -77,6 +78,7 @@ import { SelectBox } from "@/components/app/select";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, Modal } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
+import clientWords from "@/i18n/clients";
 import common from "@/i18n/common";
 import buildWords from "@/i18n/builds";
 import optionWords from "@/i18n/build-options";
@@ -201,8 +203,14 @@ function Command({ label, command }: { label: string; command: string }) {
 
 // ---------------------------------------------------------------- the sidebar
 
+/** The client's lock as a sentence with its reason, for a badge's hover and screen reader text. */
+function clientLockLabel(reason: string, tag: string, reasonIs: (reason: string) => string): string {
+  return reason ? `${tag}. ${reasonIs(reason)}` : tag;
+}
+
 function RowBody({ branch, members, version }: { branch: ProjectBranch; members: Instance[]; version: string }) {
   const w = useT(words).workspace;
+  const c = useT(clientWords);
   const dot = dotOf(members);
   const label = members.length ? statusLabel(members[0]!.status) : w.noInstance;
   return (
@@ -211,7 +219,28 @@ function RowBody({ branch, members, version }: { branch: ProjectBranch; members:
       <bdi className="ws-name truncate" dir="ltr">
         {branch.name}
       </bdi>
-      {branch.lock && <Lock className="ws-lock" aria-label={w.locked} />}
+      {branch.lock && (
+        <span
+          className="ws-lock-badge"
+          tabIndex={0}
+          role="note"
+          title={branch.lock.reason ? `${w.locked}: ${branch.lock.reason}` : w.locked}
+          aria-label={branch.lock.reason ? `${w.locked}: ${branch.lock.reason}` : w.locked}
+        >
+          <Lock className="ws-lock" aria-hidden />
+        </span>
+      )}
+      {branch.client_access?.locked && (
+        <span
+          className="ws-lock-badge"
+          tabIndex={0}
+          role="note"
+          title={clientLockLabel(branch.client_access.locked.reason, c.staff.lockedTag, c.staff.reasonIs)}
+          aria-label={clientLockLabel(branch.client_access.locked.reason, c.staff.lockedTag, c.staff.reasonIs)}
+        >
+          <ShieldOff className="ws-lock" aria-hidden />
+        </span>
+      )}
       <span className="ws-version">{version}</span>
     </>
   );

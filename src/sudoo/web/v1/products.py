@@ -42,6 +42,7 @@ from sudoo.instances import capacity, odoo, store
 from sudoo.products import apply as products_apply
 from sudoo.products import catalog
 from sudoo.products import status as product_status
+from sudoo.projects import access
 
 from .. import validation as check
 from ..security import can, log, require
@@ -58,12 +59,22 @@ def _enabled() -> None:
         abort(404, "Products are turned off on this panel (PRODUCTS_ENABLED).")
 
 
+def _hidden_use(used: Mapping[str, str]) -> bool:
+    """Whether the branch that uses a product is shut to the caller (closed by its client)."""
+    user = g.get("user")
+    project = projects.get(used["project"])
+    return bool(user and project and access.project_shut(user, project, used["branch"]))
+
+
 def _installed(product_id: str) -> list[dict[str, Any]]:
     """Where the product is: every branch that has it, with the branch's project and instances (of every server)."""
     found = []
     index = projects.index()
+    user = g.get("user")
     for used in products.users_of(product_id):
         project = projects.get(used["project"]) or {}
+        if user and project and access.project_shut(user, project, used["branch"]):
+            continue  # a branch shut to the caller (closed by its client) is not shown as using the product
         found.append({
             **used,
             "project_name": project.get("name") or used["project"],
@@ -270,7 +281,7 @@ def change_product(product_id: str) -> Response:
 def delete_product(product_id: str) -> Response:
     _enabled()
     try:
-        products.remove(product_id)
+        products.remove(product_id, hide=_hidden_use)
     except products.ProductError as error:
         log("product not deleted", ok=False, detail=f"{product_id}: {error}"[:300])
         abort(error.status, str(error))

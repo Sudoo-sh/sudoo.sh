@@ -15,7 +15,7 @@ from flask.testing import FlaskClient
 
 from conftest import ORIGIN, sign_in
 from sudoo import accounts, projects
-from sudoo.config import live
+from sudoo.config import live, settings
 from sudoo.core import audit
 from sudoo.instances import store
 from sudoo.projects import access, client_confirm, clients
@@ -69,6 +69,13 @@ def _sign_in(app: Flask, name: str, host: str = "localhost") -> Client:
     )  # fmt: skip
     assert answer.status_code == 201, answer.get_json()
     return client, {**origin, "X-CSRF-Token": answer.get_json()["data"]["csrf_token"]}
+
+
+@pytest.fixture(autouse=True)
+def _closure_without_shutting(monkeypatch: pytest.MonkeyPatch) -> None:
+    """This file tests the closure as a lock (staff still see a closed project); shutting it is tested in
+    test_closed_projects_shut.py, where closed_projects_shut and closed_shut_super_admin default to true."""
+    monkeypatch.setattr(settings, "closed_projects_shut", False)
 
 
 @pytest.fixture

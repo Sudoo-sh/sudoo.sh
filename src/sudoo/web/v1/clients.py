@@ -322,11 +322,12 @@ def list_requests(project_id: str) -> Response:
 
 @blueprint.post("/projects/<project_id>/access-requests")
 def ask(project_id: str) -> Response:
-    found = _staff_project(project_id)
-    data = check.body()
-    branch = _branch_arg(data, found)
-    if branch is not None and not access.sees_branch(g.user, found, branch):
-        abort(404, "There is no such branch.")
+    with access.asking():  # a shut project still takes the request: Ask for access always works
+        found = _staff_project(project_id)
+        data = check.body()
+        branch = _branch_arg(data, found)
+        if branch is not None and not access.sees_branch(g.user, found, branch):
+            abort(404, "There is no such branch.")
     reason = check.text(data, "reason", max_length=clients.REASON_MAX)
     hours = _hours(data, "hours", float(settings.client_request_hours)) or 0.0
     if access.person(g.user) is None:
@@ -340,7 +341,8 @@ def ask(project_id: str) -> Response:
 
 @blueprint.post("/projects/<project_id>/emergency-access")
 def emergency(project_id: str) -> Response:
-    found = _staff_project(project_id)
+    with access.asking():
+        found = _staff_project(project_id)
     if not _may_force():
         log(f"refused: emergency access to {project_id}", ok=False)
         abort(403, "Only a super admin, signed in, may use emergency access.")
@@ -471,6 +473,9 @@ def my_project(project_id: str) -> Response:
             "emergency_minutes": settings.client_emergency_minutes,
             "confirmations": client_confirm.required(),
             "confirm_minutes": settings.client_confirm_minutes,
+            "closing": settings.client_closing,
+            "project_locks": settings.project_locks,
+            "branch_locks": settings.branch_locks,
         },
     )
 
@@ -510,7 +515,7 @@ def _run(kind: str, project_id: str, action: Mapping[str, Any], by: str) -> Any:
     """Make the change (once confirmed, or at once without confirmations). Raises clients.ClientError."""
     if kind == "switch":
         return clients.set_switch(project_id, action.get("branch"), str(action["state"]), by, action.get("hours"),
-                                  bool(action.get("inherit")))  # fmt: skip
+                                  bool(action.get("inherit")), str(action.get("reason") or ""))  # fmt: skip
     if kind == "lock":
         return clients.set_lock(
             project_id, action.get("branch"), bool(action["locked"]), by, str(action.get("reason") or "")
@@ -582,7 +587,14 @@ def set_switch(project_id: str) -> Response:
     hours = _hours(data, "hours", None)
     if state == "timed" and (hours is None or not 0 < hours <= settings.client_open_max_hours):
         abort(400, f"Choose how long to open it: at most {settings.client_open_max_hours} hours.")
-    return _act(found, "switch", {"branch": branch, "state": state, "hours": hours, "inherit": inherit})
+    reason = check.text(data, "reason", max_length=clients.REASON_MAX)  # optional: shown on the shut project's card
+    try:
+        clients.check_switch_allowed(found, branch, state)
+    except clients.ClientError as error:
+        _fail(error)
+    return _act(
+        found, "switch", {"branch": branch, "state": state, "hours": hours, "inherit": inherit, "reason": reason}
+    )
 
 
 @blueprint.put("/client/projects/<project_id>/lock")
@@ -595,6 +607,10 @@ def set_lock(project_id: str) -> Response:
     reason = check.text(data, "reason", max_length=clients.REASON_MAX)
     if not data["locked"] and clients.client_lock(found, branch) is None:
         abort(409, "This is not locked.")
+    try:
+        clients.check_lock_allowed(branch, bool(data["locked"]))
+    except clients.ClientError as error:
+        _fail(error)
     return _act(found, "lock", {"branch": branch, "locked": bool(data["locked"]), "reason": reason})
 
 

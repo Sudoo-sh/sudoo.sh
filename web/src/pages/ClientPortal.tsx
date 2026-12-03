@@ -496,6 +496,7 @@ function ProjectPage({ id }: { id: string }) {
   const after = useAfterChange(id);
   const { data, isPending, error } = useClientProject(id);
   const [busy, setBusy] = useState(false);
+  const [reason, setReason] = useState(""); // optional: why the client closes or locks, shown on the card
   const [approving, setApproving] = useState<AccessRequest | null>(null);
   const [refusing, setRefusing] = useState<AccessRequest | null>(null);
   const [adding, setAdding] = useState("");
@@ -534,13 +535,25 @@ function ProjectPage({ id }: { id: string }) {
     }
   };
   const setSwitch = (branch: string | null, state: SwitchState, hours?: number, inherit = false) =>
-    run(() => clientCalls.setSwitch(id, { branch, state, hours, inherit }), t.changed);
+    run(
+      () =>
+        clientCalls.setSwitch(id, { branch, state, hours, inherit, reason: state === "closed" ? reason.trim() : "" }),
+      t.changed,
+    );
   const pending = project.requests.filter((r) => r.status === "pending");
   const answered = project.requests.filter((r) => r.status !== "pending").slice(0, 10);
   const allowNames = project.allow.map((a) => a.name);
   const saveAllow = (names: string[]) => run(() => clientCalls.setAllow(id, names), all.allow.saved);
   const setLock = (branch: string | null, locked: boolean) =>
-    run(() => clientCalls.setLock(id, { branch, locked }), locked ? all.locks.locked : all.locks.unlocked);
+    run(
+      () => clientCalls.setLock(id, { branch, locked, reason: locked ? reason.trim() : "" }),
+      locked ? all.locks.locked : all.locks.unlocked,
+    );
+  // the admin switches: a closing or a lock that is off hides its control, unless one exists (opening and unlocking always work)
+  const canClose = meta.closing ?? true;
+  const canLockProject = meta.project_locks ?? true;
+  const canLockBranch = meta.branch_locks ?? true;
+  const showSwitch = canClose || (project.switch?.state ?? "open") !== "open";
   const now = Date.now();
   const emergencies = project.notices.filter((n) => Date.parse(n.until) > now - 24 * 3600_000);
   return (
@@ -584,6 +597,7 @@ function ProjectPage({ id }: { id: string }) {
       {project.locked && (
         <Callout tone="warning">
           <b>{all.locks.projectLocked}</b> {all.locks.text}
+          {project.locked.reason && <> {all.emergency.reason(project.locked.reason)}</>}
         </Callout>
       )}
 
@@ -621,25 +635,40 @@ function ProjectPage({ id }: { id: string }) {
           <h2>{t.switchTitle}</h2>
         </div>
         <div className="card-body">
-          <SwitchControl
-            key={`${project.switch?.state}-${project.switch?.until}`}
-            access={project.switch}
-            meta={meta}
-            busy={busy}
-            onSet={(state, hours) => setSwitch(null, state, hours)}
-          />
+          {(canClose || canLockProject || canLockBranch) && (
+            <Field label={all.reason.label} hint={all.reason.hint} htmlFor="close-reason">
+              <Input
+                id="close-reason"
+                value={reason}
+                maxLength={300}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder={all.reason.placeholder}
+              />
+            </Field>
+          )}
+          {showSwitch && (
+            <SwitchControl
+              key={`${project.switch?.state}-${project.switch?.until}`}
+              access={project.switch}
+              meta={meta}
+              busy={busy}
+              onSet={(state, hours) => setSwitch(null, state, hours)}
+            />
+          )}
         </div>
         <div className="card-foot">
           <span className="small muted spacer">{project.locked ? all.locks.projectLocked : all.locks.lockHint}</span>
-          <Button
-            size="sm"
-            variant={project.locked ? "default" : "danger"}
-            icon={project.locked ? <LockOpen /> : <Lock />}
-            loading={busy}
-            onClick={() => setLock(null, !project.locked)}
-          >
-            {project.locked ? all.locks.unlockProject : all.locks.lockProject}
-          </Button>
+          {(canLockProject || project.locked) && (
+            <Button
+              size="sm"
+              variant={project.locked ? "default" : "danger"}
+              icon={project.locked ? <LockOpen /> : <Lock />}
+              loading={busy}
+              onClick={() => setLock(null, !project.locked)}
+            >
+              {project.locked ? all.locks.unlockProject : all.locks.lockProject}
+            </Button>
+          )}
         </div>
       </section>
 
@@ -664,7 +693,7 @@ function ProjectPage({ id }: { id: string }) {
                 )}
                 {b.switch?.scope === "project" && <span className="xsmall faint">{all.states.followsProject}</span>}
                 <span className="spacer" />
-                {!project.locked && (
+                {!project.locked && (canLockBranch || b.switch?.locked) && (
                   <Button
                     size="sm"
                     variant="ghost"
@@ -675,24 +704,26 @@ function ProjectPage({ id }: { id: string }) {
                     {b.switch?.locked ? all.locks.unlock : all.locks.lock}
                   </Button>
                 )}
-                <SelectBox
-                  size="sm"
-                  style={{ width: 200 }}
-                  aria-label={t.branchMenu(b.name)}
-                  value={
-                    b.switch?.scope === "branch" ? (b.switch.state === "timed" ? "timed" : b.switch.state) : "follow"
-                  }
-                  onValueChange={(value) => {
-                    if (value === "follow") void setSwitch(b.name, "open", undefined, true);
-                    else if (value === "timed") void setSwitch(b.name, "timed", meta.open_hours[0] ?? 1);
-                    else void setSwitch(b.name, value as SwitchState);
-                  }}
-                >
-                  <option value="follow">{t.follow}</option>
-                  <option value="open">{all.states.open}</option>
-                  <option value="timed">{t.openForHours(meta.open_hours[0] ?? 1)}</option>
-                  <option value="closed">{all.states.closed}</option>
-                </SelectBox>
+                {(canClose || b.switch?.state === "closed" || b.switch?.state === "timed") && (
+                  <SelectBox
+                    size="sm"
+                    style={{ width: 200 }}
+                    aria-label={t.branchMenu(b.name)}
+                    value={
+                      b.switch?.scope === "branch" ? (b.switch.state === "timed" ? "timed" : b.switch.state) : "follow"
+                    }
+                    onValueChange={(value) => {
+                      if (value === "follow") void setSwitch(b.name, "open", undefined, true);
+                      else if (value === "timed") void setSwitch(b.name, "timed", meta.open_hours[0] ?? 1);
+                      else void setSwitch(b.name, value as SwitchState);
+                    }}
+                  >
+                    <option value="follow">{t.follow}</option>
+                    <option value="open">{all.states.open}</option>
+                    <option value="timed">{t.openForHours(meta.open_hours[0] ?? 1)}</option>
+                    <option value="closed">{all.states.closed}</option>
+                  </SelectBox>
+                )}
               </div>
               {b.instances.length === 0 ? (
                 <p className="xsmall faint">{t.noInstance}</p>

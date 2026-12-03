@@ -2,6 +2,13 @@
  *  deleted page (instances stopped at the end of their lifetime, and those deleted lately). */
 
 const en = {
+  shut: {
+    closed: "Closed by client",
+    locked: "Locked by client",
+    ask: "Ask for access",
+    note: "Only the client and the people it lets in can open this project. You can ask for access.",
+    by: (name: string) => `by ${name}`,
+  },
   facts: {
     production: "Production",
     deploy: "Last deploy",
@@ -100,6 +107,13 @@ const en = {
 };
 
 const ar: typeof en = {
+  shut: {
+    closed: "أغلقه العميل",
+    locked: "أقفله العميل",
+    ask: "اطلب الوصول",
+    note: "لا يفتح هذا المشروع إلا العميل ومن يسمح لهم. يمكنك طلب الوصول.",
+    by: (name) => `بواسطة ${name}`,
+  },
   facts: {
     production: "الإنتاج",
     deploy: "آخر نشر",

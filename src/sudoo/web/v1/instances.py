@@ -593,11 +593,16 @@ def standard_apps() -> Response:
 
 def production_capacity() -> dict[str, Any]:
     """How many production instances there may be and are, and why one more is refused (None when it is not)."""
-    return {
-        "limit": stages.production_limit(),
-        "instances": stages.production_instances(),
-        "refusal": stages.production_refusal(),
-    }
+    named = stages.production_instances()
+    shown = access.visible_instances(g.user, named)
+    refusal = stages.production_refusal()
+    if len(shown) < len(named) and refusal:  # instances of shut projects are not named: only how many there are
+        refusal = (
+            f"This server allows {stages.production_limit()} production instance"
+            f"{'' if stages.production_limit() == 1 else 's'}, and {len(named)} are in production already. "
+            "Move one to staging or development first, or raise Production instances at most (Settings, Instances)."
+        )
+    return {"limit": stages.production_limit(), "instances": shown, "refusal": refusal}
 
 
 @blueprint.get("/instance-quota")

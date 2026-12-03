@@ -404,9 +404,37 @@ def list_projects() -> Response:
     pins = _pins(g.user)
     staff = listing.staff_accounts() if settings.project_card_people > 0 else []
     return ok(
-        [project_resource(p, g.user, index, latest, pins, staff) for p in shown],
+        [
+            _shut_card(p, g.user, r) or r
+            for p, r in ((p, project_resource(p, g.user, index, latest, pins, staff)) for p in shown)
+        ],
         meta={"standalone": standalone, "total": len(shown), "sandbox_offer": _sandbox_offer()},
     )
+
+
+def _shut_card(project: Mapping[str, Any], user: Mapping[str, Any], resource: dict[str, Any]) -> dict[str, Any] | None:
+    """The list's card of a project that is shut to `user` (access.project_shut): `resource` (already without the
+    branches and instances `user` may not see) with its repository, last deploy, attention list and people taken
+    out, and "shut": the ribbon's state, who and when, the client's reason, and that "Ask for access" works."""
+    if not access.project_shut(user, project):
+        return None
+    locked = clients.client_lock(project)
+    closure = clients.closure(project) or {}
+    return {
+        **resource,
+        "repository": None,
+        "last_deploy": None,
+        "attention": [],
+        "workspace": None,
+        "people": [],
+        "shut": {
+            "state": "locked" if locked else "closed",
+            "by": (locked or {}).get("by") or closure.get("by"),
+            "at": (locked or {}).get("at") or closure.get("at"),
+            "reason": (locked or {}).get("reason") or closure.get("reason") or "",
+            "ask_for_access": True,
+        },
+    }
 
 
 def _sandbox_offer() -> list[str]:
@@ -1504,6 +1532,68 @@ def _known_branch(project: Mapping[str, Any], branch: str) -> None:
             abort(404, "There is no such branch.")
 
 
+def _lock_reason(data: Mapping[str, Any]) -> str:
+    """The reason of a lock; with closed_projects_shut on, at least lock_reason_min characters (400 otherwise)."""
+    reason = check.text(data, "reason", max_length=LOCK_REASON_MAX)
+    if settings.closed_projects_shut and len(reason.strip()) < settings.lock_reason_min:
+        abort(400, f"Say why it is locked (at least {settings.lock_reason_min} characters): people read it.")
+    return reason
+
+
+def _may_lock_project(project_id: str) -> None:
+    """projects.manage, by the caller's role alone: the project's own lock never stops the people who may remove it
+    (no lockouts)."""
+    if "projects.manage" not in access.reach_permissions(g.user):
+        refuse_unless("projects.manage", f"lock {project_id}")
+
+
+@blueprint.put("/projects/<project_id>/lock")
+def lock_project(project_id: str) -> Response:
+    """Lock the whole project as an administrator (projects.manage): nothing in it changes and no deploy runs; it
+    stays visible. A reason is required (lock_reason_min). The client's own lock (the portal) is separate."""
+    found = _project(project_id)
+    _may_lock_project(project_id)
+    reason = _lock_reason(check.body())
+    with projects.LOCK:
+        current = projects.get(project_id) or found
+        before = access.lock_of(current, None)
+        lock = {"by": g.user["name"], "at": int(time.time()), "reason": reason, "allow": []}
+        if before is not None:
+            lock |= {"by": before.get("by"), "at": before.get("at"), "changed_by": g.user["name"],
+                     "changed_at": int(time.time())}  # fmt: skip
+
+        def update(project: dict[str, Any]) -> dict[str, Any]:
+            current_access = dict(access.access_of(project))
+            current_access["locks"] = {**(current_access.get("locks") or {}), access.PROJECT_LOCK: lock}
+            return {**project, "access": current_access}
+
+        projects.change(project_id, update)
+    log("project locked" if before is None else "project lock changed", detail=f"{project_id}; {reason}")
+    events.publish("project", project_id)
+    return ok(access.describe_lock(lock) or {})
+
+
+@blueprint.delete("/projects/<project_id>/lock")
+def unlock_project(project_id: str) -> Response:
+    found = _project(project_id)
+    _may_lock_project(project_id)
+    lock = (access.access_of(found).get("locks") or {}).get(access.PROJECT_LOCK)
+    if not isinstance(lock, dict):
+        abort(404, "The project is not locked.")
+
+    def update(project: dict[str, Any]) -> dict[str, Any]:
+        current_access = dict(access.access_of(project))
+        current_access["locks"] = {
+            k: v for k, v in (current_access.get("locks") or {}).items() if k != access.PROJECT_LOCK
+        }
+        return {**project, "access": current_access}
+
+    projects.change(project_id, update)
+    log("project unlocked", detail=f"{project_id} (locked by {lock.get('by')})")
+    events.publish("project", project_id)
+    return no_content()
+
+
 @blueprint.put("/projects/<project_id>/branches/<path:branch>/lock")
 def lock_branch(project_id: str, branch: str) -> Response:
     """Lock a branch, or change its lock's reason and who it allows (the caller always stays allowed)."""
@@ -1514,7 +1604,7 @@ def lock_branch(project_id: str, branch: str) -> Response:
     )
     _known_branch(found, branch)
     data = check.body()
-    reason = check.text(data, "reason", max_length=LOCK_REASON_MAX)
+    reason = _lock_reason(data)
     allow = _subjects(data.get("allow"), "allow", with_level=False)
     with projects.LOCK:
         current = projects.get(project_id) or found

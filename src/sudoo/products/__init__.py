@@ -530,7 +530,7 @@ def check_refusal(product: Mapping[str, Any], version: str, stage: str) -> tuple
     return None, f"{product['name']} {version} {what}."
 
 
-def remove(product_id: str) -> None:
+def remove(product_id: str, hide: Callable[[Mapping[str, str]], bool] | None = None) -> None:
     """Delete a product that no branch uses (409 otherwise: remove it from those branches first)."""
     with LOCK:
         product = get(product_id)
@@ -538,7 +538,8 @@ def remove(product_id: str) -> None:
             raise ProductError("This product does not exist.", 404)
         used = users_of(product_id)
         if used:
-            where = ", ".join(f"{u['project']} {u['branch']}" for u in used[:5])
+            shown = [u for u in used if not (hide and hide(u))]  # `hide`: where the caller may not look
+            where = ", ".join(f"{u['project']} {u['branch']}" for u in shown[:5]) or "branches you cannot open"
             raise ProductError(f"{product['name']} is used by {len(used)} branch(es) ({where}). Remove it there first.",
                                409)  # fmt: skip
         storage().delete(COLLECTION, product_id)

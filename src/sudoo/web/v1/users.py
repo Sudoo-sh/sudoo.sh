@@ -486,7 +486,15 @@ def audit_log() -> Response:
     offset = check.whole_number(request.args.get("offset", "0"), "offset", minimum=0, maximum=10**7)
     column, descending = _sort()
     found, total = audit.search(_audit_filters(), column, descending, limit, offset)
-    return ok([_with_support(entry) for entry in found], meta={"total": total, "limit": limit, "offset": offset})
+    kept = _without_shut(found)
+    total -= len(found) - len(kept)  # the page's hidden entries; entries of shut projects are never listed
+    return ok([_with_support(entry) for entry in kept], meta={"total": total, "limit": limit, "offset": offset})
+
+
+def _without_shut(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The entries of the audit log left after those of projects shut to the caller (closed by their client)."""
+    seen: dict[str, bool] = {}
+    return [e for e in found if not access.entry_shut(g.user, e, seen)]
 
 
 @blueprint.get("/overview/activity")
@@ -496,7 +504,7 @@ def overview_activity() -> Response:
     if not settings.overview_recent_activity:
         return ok({"enabled": False, "entries": []})
     found, _ = audit.search({}, "ts", True, 10, 0)
-    return ok({"enabled": True, "entries": [_with_support(entry) for entry in found]})
+    return ok({"enabled": True, "entries": [_with_support(entry) for entry in _without_shut(found)]})
 
 
 @blueprint.get("/audit/facets")
@@ -521,7 +529,10 @@ def audit_export() -> Response:
     filters["since"] = max(filters.get("since", earliest), earliest)
     column, descending = _sort()
     limit = int(settings.audit_export_max_rows)
-    rows, total = audit.export_rows(filters, column, descending, limit)
+    seen: dict[str, bool] = {}
+    rows, total = audit.export_rows(
+        filters, column, descending, limit, keep=lambda e: not access.entry_shut(g.user, e, seen)
+    )
     shown = {k: v for k, v in filters.items() if k not in ("since", "until")}
     log("audit log exported", detail=f"{chosen}, {len(rows)} of {total} entries, from {iso(filters['since'])}"
         f"{' to ' + str(iso(filters['until'])) if filters.get('until') else ''}"

@@ -171,6 +171,7 @@ def switch(project: Mapping[str, Any] | None, branch: str | None = None) -> dict
         "scope": scope,
         "changed_by": chosen.get("changed_by"),
         "changed_at": chosen.get("changed_at"),
+        "reason": (chosen.get("reason") or "") if state == "closed" else "",
     }
 
 
@@ -191,7 +192,13 @@ def closure(project: Mapping[str, Any] | None, branch: str | None = None) -> dic
     if not closed(project, branch):
         return None
     found = switch(project, branch)
-    return {"by": found.get("changed_by"), "at": found.get("changed_at"), "scope": found["scope"]}
+    own = ((part(project).get("branches") or {}).get(branch) if branch else None) or part(project)
+    return {
+        "by": found.get("changed_by"),
+        "at": found.get("changed_at"),
+        "scope": found["scope"],
+        "reason": str(own.get("reason") or "") if found["scope"] == ("branch" if branch else "project") else "",
+    }
 
 
 def any_closed(project: Mapping[str, Any] | None) -> bool:
@@ -300,6 +307,7 @@ def describe(
         "scope": found["scope"],
         "changed_by": found.get("changed_by"),
         "changed_at": _iso(found.get("changed_at")),
+        "reason": found.get("reason") or "" if is_closed else "",
         "emergency_allowed": emergency_allowed(project),
         "clients": len(entries(project)),
         "locked": (
@@ -424,11 +432,32 @@ def _remove_client(project_id: str, name: str, by: str) -> Document:
     return changed
 
 
+def check_switch_allowed(project: Mapping[str, Any] | None, branch: str | None, state: str) -> None:
+    """CLIENT_CLOSING off: a client may not close (or open for a time, which closes again) what is open; opening
+    always works and a closure that exists stays until the client opens it."""
+    if settings.client_closing or state == "open" or closed(project, branch):
+        return
+    raise ClientError("Closing a project or a branch is turned off on this panel.", 409)
+
+
+def check_lock_allowed(branch: str | None, locked: bool) -> None:
+    """PROJECT_LOCKS / BRANCH_LOCKS off: no new lock; unlocking always works and existing locks stay."""
+    if not locked:
+        return
+    if branch is None and not settings.project_locks:
+        raise ClientError("Locking a project is turned off on this panel.", 409)
+    if branch is not None and not settings.branch_locks:
+        raise ClientError("Locking a branch is turned off on this panel.", 409)
+
+
 def set_switch(project_id: str, branch: str | None, state: str, by: str, hours: float | None = None,
-               inherit: bool = False) -> Document:  # fmt: skip
+               inherit: bool = False, reason: str = "") -> Document:  # fmt: skip
     """Set the switch of the project (branch None) or of a branch: open, closed, or timed for `hours`; `inherit`
     takes the branch's own switch away (the project's applies again). Closing ends the passes that would let people
     through it."""
+    from sudoo import projects
+
+    check_switch_allowed(projects.get(project_id), branch, state)
     if state not in STATES:
         raise ClientError("state: open, closed or timed.", 400)
     until: int | None = None
@@ -438,6 +467,8 @@ def set_switch(project_id: str, branch: str | None, state: str, by: str, hours: 
         until = int(_now() + hours * 3600)
     now = int(_now())
     values = {"state": state, "until": until, "changed_by": by, "changed_at": now}
+    if state == "closed" and reason.strip():  # why it was closed: shown on the shut project's card
+        values["reason"] = " ".join(reason.split())[:REASON_MAX]
 
     def apply(found: dict[str, Any]) -> dict[str, Any]:
         if branch is None:
@@ -483,8 +514,11 @@ def _access_rules_changed() -> None:
 
 def set_lock(project_id: str, branch: str | None, locked: bool, by: str, reason: str = "") -> Document:
     """Lock or unlock the whole project (branch None) or a branch, as the client."""
+    check_lock_allowed(branch, locked)
     key = branch or "*"
     reason = " ".join(reason.split())[:REASON_MAX]
+    if locked and settings.closed_projects_shut and len(reason) < settings.lock_reason_min:
+        raise ClientError(f"Say why you lock it (at least {settings.lock_reason_min} characters).", 400)
 
     def apply(found: dict[str, Any]) -> dict[str, Any]:
         locks = dict(found.get("locks") or {})

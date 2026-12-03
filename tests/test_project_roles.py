@@ -15,13 +15,20 @@ from tests.credential_helpers import ADMIN_PASSWORD, authorized
 
 from sudoo import accounts, projects
 from sudoo.auth import github, github_access
-from sudoo.config import Settings, live
+from sudoo.config import Settings, live, settings
 from sudoo.instances import store
 from sudoo.projects import access, elevation, notices, people, project_roles
 from sudoo.storage import storage
 
 PASSWORD = "orchid-pebble-summit-73"
 ORIGIN = {"Origin": "http://localhost"}
+
+
+@pytest.fixture(autouse=True)
+def _closure_without_shutting(monkeypatch: pytest.MonkeyPatch) -> None:
+    """This file tests the closure as a lock (staff still see a closed project); shutting it is tested in
+    test_closed_projects_shut.py, where closed_projects_shut and closed_shut_super_admin default to true."""
+    monkeypatch.setattr(settings, "closed_projects_shut", False)
 
 
 @pytest.fixture

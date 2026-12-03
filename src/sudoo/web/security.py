@@ -55,6 +55,7 @@ page or a script of the panel's origin, whatever its content."""
 
 def install(app: Flask) -> None:
     app.before_request(_check_request)
+    app.before_request(_shut_guard)
     app.before_request(_limit_rate)
     app.after_request(_add_headers)
 
@@ -272,6 +273,101 @@ def _check_request() -> ResponseReturnValue | None:
     if not g.user:
         return redirect("/login")
     return None
+
+
+SHUT_EXEMPT = frozenset({"projects.list_projects", "clients.ask", "clients.emergency"})
+"""The endpoints a shut project still answers: the project list (it shows the card), Ask for access and a super admin's
+emergency access."""
+_SHUT_TOLD: dict[tuple[str, str], float] = {}
+SHUT_TELL_SECONDS = 300
+SHUT_TOLD_MAX = 2000
+
+
+PROJECT_BEARING_ARGS = frozenset(
+    {"job_id", "file_name", "build_id", "channel_id", "move_id", "upload_id", "profile_id", "message_id", "domain"}
+)
+"""Route arguments that belong to a project or an instance without naming it: the guard finds their project, and when
+it cannot (and some project is shut to the caller) the request is refused."""
+
+
+def _shut_scope() -> tuple[Mapping[str, Any] | None, str | None, bool]:
+    """(project, branch, unresolved): the project (and branch) the request names: any route with a project_id (outside
+    the client portal, whose clients are let through) [and a branch], /instances/<name>, a job (its instance) or a
+    backup file (its instance, else the project it recorded); `unresolved` when an argument of PROJECT_BEARING_ARGS
+    belongs to something that could not be traced."""
+    from sudoo import projects
+    from sudoo.core import jobs
+    from sudoo.instances import backups
+
+    args = request.view_args or {}
+    if args.get("project_id") and not request.path.startswith(f"{API_PREFIX}client/"):
+        return projects.get(str(args["project_id"])), (str(args["branch"]) if args.get("branch") else None), False
+    if args.get("name") and request.path.startswith(f"{API_PREFIX}instances/"):
+        project, branch = access.scope_of_instance(str(args["name"]))
+        return project, branch, False
+    if args.get("order_id"):  # an order belongs to the project and branch it was entered for
+        from sudoo.sales import orders
+
+        order = orders.get(str(args["order_id"]))
+        if order is not None and order.get("project"):
+            return projects.get(str(order["project"])), (str(order["branch"]) if order.get("branch") else None), False
+        return None, None, False
+    if args.get("job_id"):
+        job = jobs.find(str(args["job_id"]))
+        if job is not None and not jobs.is_panel_job(job.instance):
+            project, branch = access.scope_of_instance(job.instance)
+            return project, branch, False
+        return None, None, job is None
+    if args.get("file_name"):
+        found = next((b for b in backups.all_backups() if b["file"] == str(args["file_name"])), None)
+        if found is None:
+            return None, None, True
+        recorded = backups.scope(found["file"])
+        if recorded and recorded[0]:
+            return projects.get(recorded[0]), recorded[1] or None, False
+        project, branch = access.scope_of_instance(str(found["instance"]))
+        return project, branch, False
+    return None, None, bool(PROJECT_BEARING_ARGS & set(args))
+
+
+def _shut_guard() -> ResponseReturnValue | None:
+    """The net under every route of a project: a closed project is shut to the people the client does not let
+    through (projects/access.py project_shut) before the view runs, whatever token they use. If the check itself
+    fails, the request is refused (never opened up)."""
+    from sudoo.premium import servers
+
+    if not settings.closed_projects_shut or not request.path.startswith(API_PREFIX) or servers.is_agent():
+        return None  # a server's agent runs what the main panel passed on, after this check ran there
+    user = g.get("user")
+    if not user or ".".join((request.endpoint or "").split(".")[-2:]) in SHUT_EXEMPT:
+        return None
+    try:
+        project, branch, unresolved = _shut_scope()
+        shut = access.project_shut(user, project, branch) if project is not None else None
+        if shut is None and unresolved and access.any_shut_to(user):  # cannot tell whose it is: refuse
+            shut = (403, "This cannot be opened while a project is closed by its client.")
+    except Exception:  # noqa: BLE001 - keep the rules already enforced: refuse
+        shut = (403, "This project cannot be opened right now.")
+        project, branch = None, None
+    if shut is None:
+        return None
+    now = time.monotonic()
+    key = (str(user.get("name")), str((project or {}).get("id")))
+    if len(_SHUT_TOLD) >= SHUT_TOLD_MAX:  # expired entries go; the table never grows past SHUT_TOLD_MAX
+        for old in [k for k, at in _SHUT_TOLD.items() if now - at > SHUT_TELL_SECONDS]:
+            del _SHUT_TOLD[old]
+        if len(_SHUT_TOLD) >= SHUT_TOLD_MAX:
+            _SHUT_TOLD.clear()
+    if now - _SHUT_TOLD.get(key, -1e9) > SHUT_TELL_SECONDS:  # one line per person and project, not one per call
+        _SHUT_TOLD[key] = now
+        audit.record(
+            str(user.get("name")),
+            client_ip(),
+            "refused: project closed by its client",
+            detail=f"{(project or {}).get('id', '?')}{' ' + branch if branch else ''}",
+            ok=False,
+        )
+    abort(shut[0], shut[1])
 
 
 UPLOAD_PIECE_RE = re.compile(r"^/api/v1/instances/[a-z0-9][a-z0-9-]{0,30}/imports/[A-Za-z0-9_-]{16,40}$")

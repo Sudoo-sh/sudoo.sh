@@ -752,6 +752,8 @@ export interface Project {
   access: { mode: AccessMode; grants: number; restricted_branches: string[]; locked_branches: string[] };
   /** the client's switch of the project as a whole (projects/clients.py), or null: no client */
   client_access?: ClientAccess | null;
+  /** set when the project is shut to the caller (the admin setting closed_projects_shut): only this card is shown */
+  shut?: { state: "closed" | "locked"; by: string | null; at: number | null; reason: string; ask_for_access: boolean };
   /** where the uploaded icon and banner are served (with a digest to refetch on change), or null: the web app draws them */
   images?: { icon: string | null; banner: string | null };
   /** whether the caller may change the icon and the banner here (projects.branding, or a company head: projects/branding.py) */
@@ -793,6 +795,8 @@ export interface ClientAccess {
   scope: "project" | "branch";
   changed_by: string | null;
   changed_at: string | null;
+  /** why the client closed it (optional), or "" */
+  reason?: string;
   emergency_allowed: boolean;
   clients: number;
   /** a closure lets the caller through (a client, someone it named, an approved request, an emergency) */
@@ -933,6 +937,10 @@ export interface ClientProjectMeta {
   emergency_minutes: number;
   confirmations: boolean;
   confirm_minutes: number;
+  /** the admin settings CLIENT_CLOSING, PROJECT_LOCKS and BRANCH_LOCKS (on when missing) */
+  closing?: boolean;
+  project_locks?: boolean;
+  branch_locks?: boolean;
 }
 export interface ClientBackup {
   file: string;

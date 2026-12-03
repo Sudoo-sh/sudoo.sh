@@ -478,8 +478,13 @@ def create(fields: Mapping[str, Any], by: str, source: str = "panel") -> Documen
 
 def _kinds_seen(user: Mapping[str, Any], order: Mapping[str, Any]) -> set[str]:
     """The kinds of layer through which `user` sees `order` ("finance", "technical"), or {"all"}."""
+    from sudoo import projects
     from sudoo.projects import access
 
+    if order.get("project"):  # an order of a project shut to the person is not theirs to see (closed by its client)
+        shut_project = projects.get(str(order["project"]))
+        if shut_project is not None and access.project_shut(user, shut_project, str(order.get("branch") or "") or None):
+            return set()
     if "orders.manage" in access.role_permissions(user):
         return {"all"}
     mine = team.layers_of(str(user.get("name")))

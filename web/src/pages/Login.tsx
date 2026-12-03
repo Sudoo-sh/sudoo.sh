@@ -1,3 +1,4 @@
+import { safeNext } from "@/lib/safe-path";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Eye, EyeOff, Fingerprint, KeyRound, LifeBuoy, Lock, Mail, Smartphone } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
@@ -94,7 +95,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
-  const next = params.get("next")?.startsWith("/") ? params.get("next")! : "/";
+  const next = safeNext(params.get("next"));
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [challenge, setChallenge] = useState<SecondFactorChallenge | null>(

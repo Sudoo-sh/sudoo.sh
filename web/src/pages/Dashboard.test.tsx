@@ -26,7 +26,7 @@ vi.mock("@/lib/format", () => ({
 
 const data: {
   projects: Project[];
-  instances: Instance[];
+  instances: Instance[] | undefined;
   orders: { status: string }[];
   can: boolean;
   figures: boolean;
@@ -40,7 +40,7 @@ const data: {
 vi.mock("@/api/queries", () => ({
   useProjects: () => ({ data: { projects: data.projects, standalone: [] } }),
   useInstances: () => ({ data: data.instances }),
-  useLiveInstances: () => ({ data: data.instances.filter((i) => !i.expired_at) }),
+  useLiveInstances: () => ({ data: data.instances?.filter((i) => !i.expired_at) }),
   useMetrics: () => ({ data: undefined }),
   useFigures: () => data.figures,
   useHistory: () => ({ data: undefined }),
@@ -131,6 +131,15 @@ describe("the Overview page", () => {
     data.figures = true;
   });
 
+  it("does not say 0 instances while the instances are still loading", () => {
+    data.instances = undefined;
+    const html = render();
+    expect(html).not.toContain("of 0 instances");
+    expect(html).toContain("…");
+    data.instances = [];
+    expect(render()).toContain("of 0 instances");
+  });
+
   it("names the page, then counts projects, running and paused instances and what needs attention", () => {
     const html = render();
     expect(html).toMatch(/<h1[^>]*>Overview<\/h1>/);
@@ -156,7 +165,7 @@ describe("the Overview page", () => {
   });
 
   it("lists a failed update and the orders waiting, the failure first", () => {
-    data.instances[0] = instance("dk-main", {
+    data.instances![0] = instance("dk-main", {
       update_failure: { message: "x", failed_at: null, rolled_back: true, job: null },
     });
     data.orders = [{ status: "pending" }, { status: "completed" }];

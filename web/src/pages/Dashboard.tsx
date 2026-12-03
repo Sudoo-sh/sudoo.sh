@@ -164,11 +164,15 @@ function Charts({ instances }: { instances: Instance[] | undefined }) {
           </div>
         </div>
         <div className="chart-body">
-          <Ring
-            parts={states}
-            total={instances?.length ?? 0}
-            caption={instances?.length === 1 ? t.instanceWord : t.instancesWord}
-          />
+          {instances ? (
+            <Ring
+              parts={states}
+              total={instances.length}
+              caption={instances.length === 1 ? t.instanceWord : t.instancesWord}
+            />
+          ) : (
+            <Skeleton height={160} width={160} />
+          )}
         </div>
       </section>
       <section className="card chart-card span-2">
@@ -327,7 +331,7 @@ function Overview() {
         <SummaryTile
           label={t.tiles.running}
           value={instances ? counts.running : undefined}
-          detail={t.tiles.runningDetail(number(instances?.length ?? 0))}
+          detail={instances ? t.tiles.runningDetail(number(instances.length)) : "…"}
           tone="positive"
         />
         <SummaryTile

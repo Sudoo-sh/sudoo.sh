@@ -32,12 +32,21 @@ export const csrfHeaders = (): Record<string, string> => (csrfToken ? { "X-CSRF-
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-export async function call<T>(
-  method: Method,
-  path: string,
-  body?: unknown,
-  signal?: AbortSignal,
-): Promise<Envelope<T>> {
+// A change sent twice at once (a double click, Enter twice) is sent once: the second caller gets the first one's
+// answer. The key is the method, the path and the body, and it is forgotten when the answer arrives.
+const inFlight = new Map<string, Promise<Envelope<unknown>>>();
+
+export function call<T>(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<Envelope<T>> {
+  if (method === "GET") return send<T>(method, path, body, signal);
+  const key = `${method} ${path} ${body === undefined ? "" : JSON.stringify(body)}`;
+  const running = inFlight.get(key);
+  if (running) return running as Promise<Envelope<T>>;
+  const started = send<T>(method, path, body, signal).finally(() => inFlight.delete(key));
+  inFlight.set(key, started);
+  return started;
+}
+
+async function send<T>(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<Envelope<T>> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;

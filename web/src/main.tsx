@@ -15,6 +15,8 @@ import { AppErrorBoundary } from "./components/Problems";
 import { DirectionProvider } from "./components/ui/direction";
 import { dirOf, isLocale, setLocale, signedOutChoice, useLocale } from "./i18n";
 import { followNavigationKind } from "./lib/navigation";
+import { watchRestoredPages } from "./lib/restored-page";
+import { shouldRetry } from "./lib/retry";
 import { applyTheme, storedTheme } from "./lib/theme";
 import { router } from "./router";
 
@@ -36,10 +38,12 @@ const client: QueryClient = new QueryClient({
     queries: {
       staleTime: 30_000,
       refetchOnWindowFocus: false,
-      retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
+      retry: shouldRetry,
     },
   },
 });
+
+watchRestoredPages(client);
 
 // The language: the signed-in account's (GET /session), or before signing in the server's default when neither this
 // browser nor a cookie names one (i18n/locale.ts).

@@ -158,6 +158,7 @@
 .sparkline {
   position: relative;
   height: 36px;
+  overflow: hidden; // the canvas is absolute: Chart.js resizing it must not widen the page (768px)
   margin: 0 calc(-1 * var(--s5));
   canvas {
     position: absolute;

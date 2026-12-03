@@ -193,7 +193,7 @@ function BuildCard({ build, ctx, branch }: { build: Build; ctx: Context; branch:
   const instance = ctx.instances.get(build.instance);
   const live = ctx.live.has(build.id);
   const author = build.commit?.author || (build.by && build.by !== "system" ? build.by : t.history.system);
-  const authorPicture = build.commit?.author ? null : build.by_picture_url;
+  const authorPicture = build.commit?.author ? (build.commit.author_picture_url ?? null) : build.by_picture_url;
   const ends = live && instance?.expires_at && branch.stage !== "production" ? instance.expires_at : null;
   // a card whose commit is on GitHub opens it there when pressed (its subject is the link)
   const linked = !!build.commit && !!githubCommitUrl(ctx.repository, build.commit.full_sha || build.commit.sha);

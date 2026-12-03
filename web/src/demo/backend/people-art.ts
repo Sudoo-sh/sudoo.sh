@@ -3,7 +3,7 @@
 // chose themselves in this tab (kept in memory, gone at reload). The real panel sends `picture_url` in every answer that
 // lists people; here decorate() adds it to the demo's answers in one place, the way the server does.
 
-import { setting } from "./state";
+import { session, setting } from "./state";
 
 const files = import.meta.glob("../art/people/*.svg", { eager: true, query: "?url", import: "default" }) as Record<
   string,
@@ -40,6 +40,18 @@ export function detailsOf(name: string) {
 
 const isPerson = (name: string) => art.has(key(name)) || own.has(name);
 
+/**
+ * The picture of a commit's author in the demo: the sample person with that first name ("Ines Haddad" is Ines), the
+ * housekeeping bot's own, or the visitor's picture for "you". The real panel sends none for a git author (it is not an
+ * account), so the build history shows the initials there.
+ */
+export function authorPictureOf(author: string): string | null {
+  if (setting("account_pictures") === false) return null;
+  if (author === "you") return pictureOf(session.user);
+  const first = author.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+  return art.get(first) ?? null;
+}
+
 /** Adds `picture_url` (and `by_picture_url`) to every person in a demo answer; call it on a copy. */
 export function decorate<T>(value: T): T {
   if (Array.isArray(value)) {
@@ -54,6 +66,8 @@ export function decorate<T>(value: T): T {
           : null;
     if (account && isPerson(account)) item.picture_url = pictureOf(account);
     if (typeof item.by === "string" && isPerson(item.by)) item.by_picture_url = pictureOf(item.by);
+    if (typeof item.author === "string" && typeof item.subject === "string")
+      item.author_picture_url = authorPictureOf(item.author);
     for (const child of Object.values(item)) if (child && typeof child === "object") decorate(child);
   }
   return value;

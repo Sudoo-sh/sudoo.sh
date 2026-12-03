@@ -1104,7 +1104,14 @@ export interface Build extends HistoryEntryBase {
   trigger: BuildTrigger;
   status: BuildStatus;
   /** null until the job has the code */
-  commit: { sha: string; full_sha: string; subject: string; author: string; when: string } | null;
+  commit: {
+    sha: string;
+    full_sha: string;
+    subject: string;
+    author: string;
+    author_picture_url?: string | null;
+    when: string;
+  } | null;
   action: string | null;
   /** a sentence: "Instance created", "1 warning in Odoo's log while loading the modules", the failure */
   result: string;

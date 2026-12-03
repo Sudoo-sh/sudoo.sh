@@ -14,6 +14,8 @@ which it shares with the panel:
     certs/         the custom domains' certificates and keys, acme-challenge/ the answers of running domain checks
                    (written by the panel, domains/certificates.py)
     geo/           the country database of the access rules (geoip.py), written by the panel
+    passes/        written here and by the panel's worker processes: one empty file per used pass link (access_gate.use_nonce),
+                   kept until the pass has expired, so a pass link works once whichever process gets it
     visits.json    written here: the last visit of every instance. The panel reads it (automatic pause, daily
                    backups), also when it was down while the visits happened.
     gateway.sock   served here, for the panel: POST /sync (read routes.json now and reconcile the listeners; the

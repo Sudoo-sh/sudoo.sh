@@ -10,6 +10,7 @@ const en = {
   viewingAs: "Viewing as",
   viewingAsRole: (role: string) => `Viewing as ${role}`,
   back: "Back to website",
+  pricing: "See pricing",
   install: "Install on your server",
   installShort: "Install",
   roles: {
@@ -42,6 +43,7 @@ const ar: typeof en = {
   viewingAs: "العرض بصفة",
   viewingAsRole: (role) => `العرض بصفة ${role}`,
   back: "العودة إلى الموقع",
+  pricing: "اطّلع على الأسعار",
   install: "ثبّته على خادمك",
   installShort: "ثبّت",
   roles: {

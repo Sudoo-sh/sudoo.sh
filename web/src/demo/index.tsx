@@ -14,6 +14,7 @@ import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { useToast } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
 import { useT } from "@/i18n";
+import { useLocale } from "@/i18n/locale";
 import words from "@/i18n/demo";
 import { answer, me, remember, switchRole } from "./backend/api";
 import { seedDomains } from "./backend/domains";
@@ -100,12 +101,14 @@ const PERSPECTIVES: { role: Role }[] = [
   { role: "client" },
 ];
 
-/** The demo's banner: always at the top, one line. What this is, where to install it, and whose eyes to look with. */
+/** The demo's banner: always at the top, one line. What this is, what it costs, where to install it, and whose eyes
+ * to look with. */
 export function DemoBanner({ router }: { router: Pick<DataRouter, "state" | "subscribe"> }) {
   const client = useQueryClient();
   const toast = useToast();
   const [role, setRole] = useState<Role>(session.role);
   const t = useT(words);
+  const locale = useLocale();
   const [path, setPath] = useState(router.state.location.pathname);
   useEffect(() => router.subscribe((state) => setPath(state.location.pathname)), [router]);
   useEffect(() => setRole(session.role), [path]); // first-run setup signs in as a super admin
@@ -168,6 +171,9 @@ export function DemoBanner({ router }: { router: Pick<DataRouter, "state" | "sub
       <a className="demo-back" href={websiteLink()} title={t.back} aria-label={t.back}>
         <ArrowLeft aria-hidden="true" className="flip-rtl" />
         <span className="demo-long">{t.back}</span>
+      </a>
+      <a className="demo-back demo-long" href={`https://sudoo.sh${locale === "ar" ? "/ar" : ""}/pricing`}>
+        {t.pricing}
       </a>
       <a className="demo-install" href="https://sudoo.sh">
         <span className="demo-long">{t.install}</span>

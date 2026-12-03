@@ -28,3 +28,6 @@ backups/
 
 # the premium features' compiled web files for a demo build (vite.config.ts, demoPremium); never committed
 web/demo-premium/
+
+# Wrangler's local cache (Cloudflare account details): never committed
+.wrangler/

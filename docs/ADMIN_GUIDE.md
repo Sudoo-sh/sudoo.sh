@@ -3890,6 +3890,9 @@ the demo, and an **Open my demos** button to the Demos page. It goes as soon as 
 catches any it missed (a restart); the request records it, so it is sent once whoever notices first. A cancelled or
 finished demo gets none. `DEMO_READY_EMAIL` (on by default) turns it off; the demos booked while it is off are told
 when it is turned on again, if they are still booked.
+While e-mail is not set up nothing is marked, so it goes when e-mail works. An e-mail that cannot be sent (the mail
+server refuses it, or there is no address to send to) is not counted as sent: the audit log shows "demo ready e-mail not
+sent", and the minute timer tries again, three times in all.
 
 **Orders of a Product.** An order that names a Product and no modules sells the Product's modules for the branch's
 Odoo version. Installing it adds the Product to the branch first (its code linked or as a submodule, as the Product

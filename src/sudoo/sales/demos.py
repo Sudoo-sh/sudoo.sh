@@ -12,6 +12,7 @@ Storage "sales_demo_requests", one document per request:
     reminders       the reminders sent for this booking ("24", "1": hours before)
     instance        the demo instance, when one was made from the Product (products_hook.py)
     ready_mailed    when the "Your demo is ready" e-mail was claimed (DEMO_READY_EMAIL): sent once per demo
+    ready_failed    how many times that e-mail could not be sent (it is tried again, at most READY_TRIES times)
     history         [{"action", "by", "at", "reason"}]
     version
 
@@ -28,6 +29,7 @@ booked time and an .ics file, and reminders (DEMO_REMINDER_HOURS); the specialis
 
 from __future__ import annotations
 
+import contextlib
 import re
 import secrets
 import time
@@ -390,13 +392,35 @@ def _claim_ready(request_id: str, now: float) -> Document | None:
     return changed if claimed else None
 
 
+READY_TRIES = 3
+"""How many times the ready e-mail of one demo is tried when it cannot be sent (e-mail down, no address)."""
+
+
+def _unclaim_ready(request_id: str) -> None:
+    """The ready e-mail was not sent: give the claim back so the minute timer tries again, up to READY_TRIES times
+    (after that the request stays marked and nothing more is tried)."""
+
+    def apply(found: Document) -> Document:
+        failed = int(found.get("ready_failed") or 0) + 1
+        found["ready_failed"] = failed
+        if failed < READY_TRIES:
+            found.pop("ready_mailed", None)
+        return found
+
+    with contextlib.suppress(DemoError):
+        _change(request_id, apply)
+
+
 def mail_ready(now: float | None = None, only: str | None = None) -> list[str]:
     """Send "Your demo is ready" for every booked demo whose instance is ready and was not told yet (`only`: the
     requests of that instance); each once, whoever calls this at the same time. Nothing while DEMO_READY_EMAIL is
-    off (the requests are not marked, so turning it on later still tells the demos booked now)."""
+    off, or while e-mail is not set up (the requests are not marked, so turning it on later still tells the demos
+    booked now). An e-mail that cannot be sent is not counted as sent: it is tried again (READY_TRIES)."""
+    from sudoo.mail import mailer
+
     from . import notify
 
-    if not settings.demo_ready_email:
+    if not settings.demo_ready_email or not mailer().ready:
         return []
     moment = time.time() if now is None else now
     sent = []
@@ -408,9 +432,13 @@ def mail_ready(now: float | None = None, only: str | None = None) -> list[str]:
             continue
         claimed = _claim_ready(str(found["id"]), moment)
         if claimed is not None:
-            notify.demo_ready(claimed)
-            audit.record(notify.WHO, None, "demo ready e-mail sent", instance=name, detail=str(found["id"]))
-            sent.append(str(found["id"]))
+            if notify.demo_ready(claimed):
+                audit.record(notify.WHO, None, "demo ready e-mail sent", instance=name, detail=str(found["id"]))
+                sent.append(str(found["id"]))
+            else:
+                _unclaim_ready(str(found["id"]))
+                audit.record(notify.WHO, None, "demo ready e-mail not sent", instance=name, ok=False,
+                             detail=str(found["id"]))  # fmt: skip
     return sent
 
 

@@ -589,6 +589,10 @@ const en = {
     default_language: "Default language",
     tours_enabled: "Guided tours",
     panel_text_selection: "Selecting and copying page text",
+    account_pictures: "Profile pictures",
+    account_picture_max_kb: "Profile picture size (KB)",
+    account_picture_min_px: "Profile picture smallest side (px)",
+    account_picture_max_px: "Profile picture largest side (px)",
     overview_recent_activity: "Recent activity on the Overview",
     show_resource_figures: "Resource figures for administrators",
     project_pins: "Pinning projects",
@@ -907,6 +911,11 @@ const en = {
     tours_enabled: "Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
     panel_text_selection:
       "On: people can select and copy any text of the web app. Off: page text cannot be selected, except code, addresses, tokens, form fields, logs and tables of identifiers.",
+    account_pictures:
+      "On: people can set a profile picture from the account menu, shown beside their name. Off: none is shown or accepted; those set are kept.",
+    account_picture_max_kb: "Largest profile picture file, in KB.",
+    account_picture_min_px: "Smallest side of a profile picture, in pixels (SVG is not measured).",
+    account_picture_max_px: "Largest side of a profile picture, in pixels (SVG is not measured).",
     overview_recent_activity:
       "On: the Overview lists the last audit events, for those who may read the audit log. Off: it shows none, and the panel does not send them for it. The Audit log page is not affected.",
     project_pins:
@@ -2116,6 +2125,10 @@ const ar: typeof en = {
     default_language: "اللغة الافتراضية",
     tours_enabled: "الجولات الإرشادية",
     panel_text_selection: "تحديد نص الصفحات ونسخه",
+    account_pictures: "صور الملفات الشخصية",
+    account_picture_max_kb: "حجم صورة الملف الشخصي (كيلوبايت)",
+    account_picture_min_px: "أصغر ضلع لصورة الملف الشخصي (بكسل)",
+    account_picture_max_px: "أكبر ضلع لصورة الملف الشخصي (بكسل)",
     overview_recent_activity: "النشاط الأخير في النظرة العامة",
     show_resource_figures: "أرقام استهلاك الموارد للمسؤولين",
     project_pins: "تثبيت المشاريع",
@@ -2420,6 +2433,11 @@ const ar: typeof en = {
       "إظهار الجولات الإرشادية في اللوحة. عند الإيقاف لا تبدأ أي جولة، لا من تلقاء نفسها ولا من المساعدة، لأي شخص.",
     panel_text_selection:
       "عند التشغيل: يمكن تحديد أي نص في اللوحة ونسخه. عند الإيقاف: لا يمكن تحديد نص الصفحات، إلا الشيفرة والعناوين والرموز وحقول النماذج والسجلات وجداول المعرّفات.",
+    account_pictures:
+      "عند التشغيل: يضع كل شخص صورة لملفه الشخصي من قائمة الحساب وتظهر بجانب اسمه. عند الإيقاف: لا تُعرض صورة ولا تُقبل؛ وتبقى المحفوظة.",
+    account_picture_max_kb: "أكبر حجم لملف صورة الملف الشخصي بالكيلوبايت.",
+    account_picture_min_px: "أصغر ضلع لصورة الملف الشخصي بالبكسل (لا يُقاس SVG).",
+    account_picture_max_px: "أكبر ضلع لصورة الملف الشخصي بالبكسل (لا يُقاس SVG).",
     overview_recent_activity:
       "عند التشغيل: تعرض النظرة العامة آخر أحداث سجل التدقيق لمن يحق له قراءته. عند الإيقاف: لا تعرض شيئًا ولا ترسل اللوحة لها أي بيانات. صفحة سجل التدقيق لا تتأثر.",
     project_pins:

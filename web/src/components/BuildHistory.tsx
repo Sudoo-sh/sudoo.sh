@@ -5,6 +5,7 @@
 // read, the fix), with Odoo's messages to unfold; every entry with a job opens its steps. The live event
 // stream ("build") reads the timeline again whenever an entry is added or changes.
 
+import { Avatar } from "@/components/Avatar";
 import { useQueries } from "@tanstack/react-query";
 import {
   ArchiveRestore,
@@ -64,28 +65,6 @@ export function liveBuilds(builds: Build[]): Set<string> {
     } else if (build.status !== "failed") seen.add(build.instance);
   }
   return live;
-}
-
-/** A person's initials on a colour of their own (the same name, the same colour). */
-export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
-  let hash = 0;
-  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  const letters =
-    name
-      .split(/[\s._-]+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((p) => p[0])
-      .join("") || "?";
-  return (
-    <span
-      className="bh-avatar"
-      aria-hidden
-      style={{ "--hue": hash % 360, width: size, height: size } as React.CSSProperties}
-    >
-      {letters}
-    </span>
-  );
 }
 
 const STATUS_ICON: Record<BuildStatus, React.ReactNode> = {
@@ -214,13 +193,14 @@ function BuildCard({ build, ctx, branch }: { build: Build; ctx: Context; branch:
   const instance = ctx.instances.get(build.instance);
   const live = ctx.live.has(build.id);
   const author = build.commit?.author || (build.by && build.by !== "system" ? build.by : t.history.system);
+  const authorPicture = build.commit?.author ? null : build.by_picture_url;
   const ends = live && instance?.expires_at && branch.stage !== "production" ? instance.expires_at : null;
   // a card whose commit is on GitHub opens it there when pressed (its subject is the link)
   const linked = !!build.commit && !!githubCommitUrl(ctx.repository, build.commit.full_sha || build.commit.sha);
   return (
     <article className={`bh-card ${build.status}`} data-live={live || undefined} data-linked={linked || undefined}>
       <div className="bh-card-head">
-        <Avatar name={author} />
+        <Avatar name={author} picture={authorPicture} size={32} className="bh-avatar" hued />
         <div className="bh-who">
           <bdi className="bh-author truncate">{author}</bdi>
           <span className="bh-meta">

@@ -181,13 +181,21 @@ export interface Suggestion {
   kind: SuggestionKind;
   by: string;
   by_name: string;
+  by_picture_url?: string | null;
   at: string | null;
   status: SuggestionStatus;
-  reply: { text: string; by: string; by_name: string; at: string | null } | null;
+  reply: { text: string; by: string; by_name: string; by_picture_url?: string | null; at: string | null } | null;
   votes: number;
   voted: boolean;
   mine: boolean;
-  comments: { id: string; by: string; by_name: string; at: string | null; text: string }[];
+  comments: {
+    id: string;
+    by: string;
+    by_name: string;
+    by_picture_url?: string | null;
+    at: string | null;
+    text: string;
+  }[];
 }
 
 export const salesKeys = {

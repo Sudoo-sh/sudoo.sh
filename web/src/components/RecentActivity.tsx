@@ -1,3 +1,4 @@
+import { Avatar } from "@/components/Avatar";
 import { CircleCheck, CircleX, History } from "lucide-react";
 import { Link } from "react-router";
 import { useOverviewActivity } from "@/api/queries";
@@ -36,6 +37,7 @@ export function RecentActivity() {
             ) : (
               <CircleX size={15} color="var(--negative)" aria-label={t.refused} />
             )}
+            <Avatar name={e.user} picture={e.picture_url} size={24} className="avatar avatar-sm" />
             <div className="expiry-name">
               <bdi>{e.event}</bdi>
               <span className="sub truncate" dir="auto">

@@ -130,7 +130,7 @@ def test_people_leave_out_administrators_and_follow_the_setting(app: Flask) -> N
     names = [p["name"] for p in people["shown"]]
     assert "pin-dev" in names or people["total"] > len(names)
     assert "pin-admin" not in names and len(names) <= 4
-    assert all(set(p) == {"name", "display_name"} for p in people["shown"])
+    assert all(set(p) == {"name", "display_name", "picture_url"} for p in people["shown"])
     live.change({"project_card_people": 0})
     assert _listed(client, project_id)["people"] is None
 

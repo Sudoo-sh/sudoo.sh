@@ -20,7 +20,7 @@ from typing import Any, cast
 
 from flask import Blueprint, Response, abort, g
 
-from sudoo import accounts, premium, projects, teams
+from sudoo import account_pictures, accounts, premium, projects, teams
 from sudoo.projects import access
 
 from .. import grant_gate
@@ -77,7 +77,12 @@ def team_resource(team: Mapping[str, Any]) -> dict[str, Any]:
         "name": team["name"],
         "description": team.get("description") or "",
         "members": [
-            {"name": name, "display_name": accounts.display_name(name, known[name]), "role": known[name]["role"]}
+            {
+                "name": name,
+                "display_name": accounts.display_name(name, known[name]),
+                "picture_url": account_pictures.address(name),
+                "role": known[name]["role"],
+            }
             for name in team.get("members") or []
             if name in known
         ],

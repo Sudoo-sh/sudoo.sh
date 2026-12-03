@@ -62,7 +62,7 @@ def save(project_id: str, names: list[str], by: str) -> None:
 
 def overview() -> list[dict[str, Any]]:
     """Every project with client accounts: its clients and which of them are company heads."""
-    from sudoo import accounts, projects
+    from sudoo import account_pictures, accounts, projects
     from sudoo.projects import clients
 
     shown = []
@@ -75,6 +75,6 @@ def overview() -> list[dict[str, Any]]:
             "project": project["id"],
             "name": project.get("name") or project["id"],
             "clients": [{"name": name, "display_name": accounts.display_name(name, accounts.get(name) or {}),
-                         "head": name in heads} for name in people],
+                         "picture_url": account_pictures.address(name), "head": name in heads} for name in people],
         })  # fmt: skip
     return shown

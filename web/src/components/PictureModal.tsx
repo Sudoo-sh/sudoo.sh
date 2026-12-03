@@ -4,14 +4,16 @@
 // small copy of the project's card shows the result as it will look. The browser crops, resizes and converts the
 // picture to WebP so it fits the server's limits (lib/picture-crop.ts), and the server checks it again by its bytes
 // (src/sudoo/projects/images.py). Someone who may not change the pictures sees them, the size hint and why, with no
-// controls. Esc closes the window and focus goes back to the button that opened it (components/app/overlay.tsx).
+// controls. The same window changes a person's own profile picture (`person`: a square, no drawn picture, the limits
+// of ACCOUNT_PICTURE_* from GET /accounts/me/picture/limits, src/sudoo/account_pictures.py). Esc closes the window and focus goes back to the button that opened it (components/app/overlay.tsx).
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImageUp } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { csrfHeaders } from "@/api/client";
+import { api, csrfHeaders } from "@/api/client";
 import { keys } from "@/api/queries";
 import type { Project } from "@/api/types";
+import { Avatar } from "@/components/Avatar";
 import { Button, Callout, Progress, Segmented } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { currentSize, sizeHint } from "@/components/PictureHint";
@@ -94,6 +96,13 @@ const readAsDataUrl = (file: File) =>
 
 /** PUT the picture with its upload progress (fetch cannot report it); the server's problem detail on failure. */
 function upload(url: string, body: Blob, onProgress: (percent: number) => void) {
+  if (import.meta.env.MODE === "demo") {
+    // the demo's backend answers fetch only (src/demo/transport.ts)
+    return fetch(url, { method: "PUT", body }).then((answer) => {
+      if (!answer.ok) throw new Error(answer.statusText || String(answer.status));
+      onProgress(100);
+    });
+  }
   return new Promise<void>((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("PUT", url);
@@ -134,14 +143,32 @@ function firstPicture(list: DataTransfer | null): File | undefined {
   return undefined;
 }
 
+/** The person whose picture the window changes: the signed-in one (PUT /accounts/me/picture). */
+export interface PersonTarget {
+  name: string;
+  display_name: string;
+  picture_url?: string | null;
+}
+
+interface PersonLimits {
+  enabled: boolean;
+  max_kb: number;
+  min_px: number;
+  max_px: number;
+  picture_url: string | null;
+  picture: { width: number; height: number; bytes: number; media_type: string } | null;
+}
+
 export function PictureModal({
   project,
-  kind: initialKind,
+  person,
+  kind: initialKind = "icon",
   canChange,
   onClose,
 }: {
-  project: Project;
-  kind: Kind;
+  project?: Project;
+  person?: PersonTarget;
+  kind?: Kind;
   canChange: boolean;
   onClose: () => void;
 }) {
@@ -155,6 +182,15 @@ export function PictureModal({
   const fileInput = useRef<HTMLInputElement>(null);
   const crop = useRef<HTMLDivElement>(null);
   const [kind, setKind] = useState<Kind>(initialKind);
+  const limits = useQuery({
+    queryKey: ["account-picture-limits"],
+    queryFn: () => api.get<PersonLimits>("/accounts/me/picture/limits"),
+    enabled: !!person,
+  });
+  const name = person?.display_name ?? project?.name ?? "";
+  const limitBytes = person ? (limits.data?.max_kb ?? 512) * 1024 : PICTURE_LIMIT[kind];
+  const minPixels = person ? (limits.data?.min_px ?? 64) : HINTS[kind].min.width;
+  const maxPixels = person ? (limits.data?.max_px ?? 1024) : OUTPUT[kind].width;
   const [source, setSource] = useState<Source>("upload");
   const [picked, setPicked] = useState<Picked | null>(null);
   const [area, setArea] = useState<Crop>(CENTRED);
@@ -188,11 +224,11 @@ export function PictureModal({
       [cardCanvas.current, 0.25],
     ] as const) {
       if (!target || svg) continue;
-      if (source === "drawn") paint(target, kind, scale, { name: project.name, hue });
+      if (source === "drawn") paint(target, kind, scale, { name, hue });
       else if (bitmap) paint(target, kind, scale, { bitmap, crop: area });
       else target.getContext("2d")?.clearRect(0, 0, target.width, target.height);
     }
-  }, [source, bitmap, svg, area, hue, kind, project.name]);
+  }, [source, bitmap, svg, area, hue, kind, name]);
 
   useEffect(
     () => () => {
@@ -214,13 +250,13 @@ export function PictureModal({
         if (file.type === "image/svg+xml") {
           // an SVG icon is sent as it is; the server refuses one that could run or load anything
           if (kind !== "icon") return setError(t.wrongType);
-          if (file.size > PICTURE_LIMIT.icon)
-            return setError(t.tooBig(t.icon.toLowerCase(), PICTURE_LIMIT.icon / 1024));
+          if (file.size > limitBytes)
+            return setError(t.tooBig(person ? m.pictureWord : t.icon.toLowerCase(), limitBytes / 1024));
           setPicked({ name: file.name, svg: file, url: await readAsDataUrl(file) });
         } else {
           const read = await createImageBitmap(file);
-          if (tooSmall(read, kind)) {
-            const { min } = HINTS[kind];
+          if (person ? Math.min(read.width, read.height) < minPixels : tooSmall(read, kind)) {
+            const min = person ? { width: minPixels, height: minPixels } : HINTS[kind].min;
             setError(m.tooSmall(read.width, read.height, min.width, min.height));
             read.close();
             return;
@@ -234,7 +270,7 @@ export function PictureModal({
         setPhase("idle");
       }
     },
-    [canChange, kind, m, t],
+    [canChange, kind, m, t, person, limitBytes, minPixels],
   );
 
   // Ctrl+V anywhere in the window pastes a picture
@@ -305,6 +341,23 @@ export function PictureModal({
     }
   };
 
+  // a new picture shows wherever the person is: every list of people asks again
+  const refreshPeople = () => client.invalidateQueries();
+
+  const removeOwn = async () => {
+    setError(null);
+    setPhase("saving");
+    try {
+      await api.del("/accounts/me/picture");
+      await refreshPeople();
+      toast("success", m.removed);
+      onClose();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : m.failed);
+      setPhase("idle");
+    }
+  };
+
   const save = async () => {
     setError(null);
     try {
@@ -313,23 +366,29 @@ export function PictureModal({
       else {
         setPhase("processing");
         const work = document.createElement("canvas");
-        const found = await encodeWithin(PICTURE_LIMIT[kind], kind, async (quality, scale) =>
-          paint(work, kind, scale, source === "drawn" ? { name: project.name, hue } : { bitmap: bitmap!, crop: area })
+        const cap = Math.min(1, maxPixels / OUTPUT[kind].width);
+        const found = await encodeWithin(limitBytes, kind, async (quality, scale) =>
+          paint(work, kind, Math.min(scale, cap), source === "drawn" ? { name, hue } : { bitmap: bitmap!, crop: area })
             ? toBlob(work, quality)
             : null,
         );
-        if (!found) throw new Error(m.cannotFit(PICTURE_LIMIT[kind] / 1024));
+        if (!found) throw new Error(m.cannotFit(limitBytes / 1024));
         if (found.blob.type !== "image/webp" && found.blob.type !== "image/png" && found.blob.type !== "image/jpeg")
           throw new Error(m.cannotEncode);
         body = found.blob;
       }
       setPhase("saving");
       setPercent(0);
-      await upload(`/api/v1/projects/${project.id}/images/${kind}`, body, setPercent);
-      await Promise.all([
-        client.invalidateQueries({ queryKey: keys.project(project.id) }),
-        client.invalidateQueries({ queryKey: keys.projects }),
-      ]);
+      if (person) {
+        await upload("/api/v1/accounts/me/picture", body, setPercent);
+        await refreshPeople();
+      } else {
+        await upload(`/api/v1/projects/${project!.id}/images/${kind}`, body, setPercent);
+        await Promise.all([
+          client.invalidateQueries({ queryKey: keys.project(project!.id) }),
+          client.invalidateQueries({ queryKey: keys.projects }),
+        ]);
+      }
       toast("success", m.saved);
       onClose();
     } catch (failure) {
@@ -340,6 +399,7 @@ export function PictureModal({
   };
 
   const shape = kind === "icon" ? m.shapeIcon : m.shapeBanner;
+  const hasOwn = !!(limits.data?.picture_url ?? person?.picture_url);
   const phaseText = {
     idle: "",
     reading: m.reading,
@@ -350,12 +410,12 @@ export function PictureModal({
   const editing = canChange && ready;
 
   /** the small card: the picture being made in its place, the other one as it is now */
-  const cardPreview = (
+  const cardPreview = () => (
     <figure className="picture-card" aria-label={m.cardPreview}>
       <figcaption className="small muted">{m.cardPreview}</figcaption>
       <div className="picture-card-body" aria-hidden>
         <div className="picture-card-banner">
-          {kind === "banner" && editing && !svg ? <canvas ref={cardCanvas} /> : <ProjectBanner project={project} />}
+          {kind === "banner" && editing && !svg ? <canvas ref={cardCanvas} /> : <ProjectBanner project={project!} />}
         </div>
         <div className="picture-card-head">
           <span className="picture-card-icon">
@@ -366,24 +426,44 @@ export function PictureModal({
                 <canvas ref={cardCanvas} />
               )
             ) : (
-              <ProjectIcon project={project} size="lg" />
+              <ProjectIcon project={project!} size="lg" />
             )}
           </span>
-          <bdi className="truncate">{project.name}</bdi>
+          <bdi className="truncate">{project!.name}</bdi>
         </div>
+      </div>
+    </figure>
+  );
+
+  /** a person's small preview: the avatar as it will look next to their name */
+  const personPreview = (
+    <figure className="picture-card" aria-label={m.avatarPreview}>
+      <figcaption className="small muted">{m.avatarPreview}</figcaption>
+      <div className="picture-person" aria-hidden>
+        <span className="avatar picture-person-avatar">
+          {editing && !svg ? <canvas ref={cardCanvas} /> : null}
+          {editing && svg ? <img src={svg.url} alt="" /> : null}
+          {!editing ? <Avatar name={name} picture={limits.data?.picture_url ?? person?.picture_url} size={48} /> : null}
+        </span>
+        <bdi className="truncate">{name}</bdi>
       </div>
     </figure>
   );
 
   return (
     <Modal
-      title={kind === "icon" ? m.titleIcon : m.titleBanner}
+      title={person ? m.titleAvatar : kind === "icon" ? m.titleIcon : m.titleBanner}
       description={m.shape(shape)}
       onClose={onClose}
       wide
       footer={
         canChange ? (
           <>
+            {person && hasOwn && (
+              <Button variant="ghost" onClick={() => void removeOwn()} disabled={busy}>
+                {m.removePicture}
+              </Button>
+            )}
             <Button variant="ghost" onClick={onClose} disabled={phase === "saving"}>
               {m.cancel}
             </Button>
@@ -397,25 +477,31 @@ export function PictureModal({
       }
     >
       <div className="picture-modal stack" data-kind={kind}>
-        <Segmented<Kind>
-          value={kind}
-          onChange={switchKind}
-          options={[
-            { value: "icon", label: t.icon },
-            { value: "banner", label: t.banner },
-          ]}
-        />
+        {!person && (
+          <Segmented<Kind>
+            value={kind}
+            onChange={switchKind}
+            options={[
+              { value: "icon", label: t.icon },
+              { value: "banner", label: t.banner },
+            ]}
+          />
+        )}
         <p className="small muted" id={hintId}>
-          {sizeHint(t, kind)} {currentSize(t, project.image_details?.[kind])}
-          {canChange && kind === "icon" ? ` ${m.hintSvg}` : ""}
+          {person
+            ? `${m.personHint(limits.data?.min_px ?? 64, limits.data?.max_px ?? 1024, (limits.data?.max_kb ?? 512) / 1024 >= 1 ? `${(limits.data?.max_kb ?? 512) / 1024} MB` : `${limits.data?.max_kb ?? 512} KB`)} ${currentSize(t, limits.data?.picture)}`
+            : `${sizeHint(t, kind)} ${currentSize(t, project!.image_details?.[kind])}`}
+          {canChange && !person && kind === "icon" ? ` ${m.hintSvg}` : ""}
         </p>
         <div className="picture-now">
           <span className="small muted">{m.current}</span>
-          {kind === "icon" ? (
-            <ProjectIcon project={project} size="lg" />
+          {person ? (
+            <Avatar name={name} picture={limits.data?.picture_url ?? person.picture_url} size={64} />
+          ) : kind === "icon" ? (
+            <ProjectIcon project={project!} size="lg" />
           ) : (
             <div className="picture-banner-now">
-              <ProjectBanner project={project} />
+              <ProjectBanner project={project!} />
             </div>
           )}
         </div>
@@ -423,17 +509,19 @@ export function PictureModal({
           <Callout tone="info">{t.readOnlyNote}</Callout>
         ) : (
           <>
-            <fieldset className="picture-source" disabled={busy}>
-              <legend className="small">{m.source}</legend>
-              <Segmented<Source>
-                value={source}
-                onChange={setSource}
-                options={[
-                  { value: "upload", label: m.sourceUpload },
-                  { value: "drawn", label: m.sourceDrawn },
-                ]}
-              />
-            </fieldset>
+            {!person && (
+              <fieldset className="picture-source" disabled={busy}>
+                <legend className="small">{m.source}</legend>
+                <Segmented<Source>
+                  value={source}
+                  onChange={setSource}
+                  options={[
+                    { value: "upload", label: m.sourceUpload },
+                    { value: "drawn", label: m.sourceDrawn },
+                  ]}
+                />
+              </fieldset>
+            )}
             {source === "upload" ? (
               <div
                 className="picture-drop"
@@ -496,7 +584,7 @@ export function PictureModal({
                     aria-label={m.colours[option.id as keyof typeof m.colours]}
                     title={m.colours[option.id as keyof typeof m.colours]}
                     className="picture-swatch"
-                    style={{ background: drawn(project.name, option.hue).icon }}
+                    style={{ background: drawn(name, option.hue).icon }}
                     onClick={() => setHue(option.hue)}
                     disabled={busy}
                   />
@@ -530,7 +618,7 @@ export function PictureModal({
                 )}
                 {!ready && <span className="small muted picture-empty">{m.previewNone}</span>}
               </div>
-              {cardPreview}
+              {person ? personPreview : cardPreview()}
             </div>
             {bitmap && source === "upload" && (
               <>

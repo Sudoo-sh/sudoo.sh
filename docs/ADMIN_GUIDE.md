@@ -622,6 +622,7 @@ A few settings in **Settings, General** change what people see (all apply at onc
 | :--- | :--- | :--- |
 | `SHOW_RESOURCE_FIGURES` | on | Resource figures (processor, memory, requests, disk, response time, the server's charts) on the Overview and on project, branch and instance cards. Only administrators and super admins ever see them; off hides them from everyone. The API refuses them too. |
 | `OVERVIEW_RECENT_ACTIVITY` | off | The last audit events at the bottom of the Overview, for those who may read the audit log. The Audit log page is not affected. |
+| `ACCOUNT_PICTURES`, `ACCOUNT_PICTURE_MAX_KB`, `ACCOUNT_PICTURE_MIN_PX`, `ACCOUNT_PICTURE_MAX_PX` | on, 512, 64, 1024 | Profile pictures: each person sets their own (PNG, JPEG, WebP or an SVG without scripts or outside links; square, the size in KB and the pixels on a side as set here). Off: the panel shows, sends and accepts none, and the stored pictures stay. Administrators can remove someone's picture (`DELETE /api/v1/accounts/<name>/picture`, audit-logged) but never set it. |
 | `PANEL_TEXT_SELECTION` | off | Off: the page's text cannot be selected, except code, addresses, tokens, form fields, logs and tables of names. It is a display choice only, not a protection. |
 | `PROJECT_PINS`, `PROJECT_TAGS_MAX`, `PROJECT_CARD_PEOPLE`, `PROJECT_HEALTH_DOT`, `PROJECT_QUICK_ACTIONS` | on, 8, 4, on, on | The star, the tags, the people, the health dot and the quick actions on project cards ([User manual, The Projects page](USER_MANUAL.md#the-projects-page)). |
 

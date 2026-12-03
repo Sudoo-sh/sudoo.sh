@@ -599,6 +599,30 @@ class Settings(BaseSettings):
         description="Show the last audit events on the Overview. Off (the default): the Overview shows none and the "
         "API sends none for it; the Audit log page is not affected.",
     )
+    account_pictures: bool = Field(
+        True,
+        description="Profile pictures for people: each person may set one (PNG, JPEG, WebP or SVG) and the panel shows "
+        "it wherever their initials were. Off: the panel shows and sends none, and accepts none (the pictures stay "
+        "stored).",
+    )
+    account_picture_max_kb: int = Field(
+        512,
+        ge=16,
+        le=2048,
+        description="The largest profile picture, in kilobytes (as it is uploaded).",
+    )
+    account_picture_min_px: int = Field(
+        64,
+        ge=16,
+        le=512,
+        description="The smallest profile picture, in pixels on a side (a PNG, JPEG or WebP; it must be square).",
+    )
+    account_picture_max_px: int = Field(
+        1024,
+        ge=64,
+        le=4096,
+        description="The largest profile picture, in pixels on a side (a PNG, JPEG or WebP).",
+    )
     licence_required_version: str = Field(
         "1.0",
         pattern=r"^\d{1,3}\.\d{1,3}$",
@@ -3137,6 +3161,10 @@ EDITABLE = (
     "tours_enabled",
     "panel_text_selection",
     "overview_recent_activity",
+    "account_pictures",
+    "account_picture_max_kb",
+    "account_picture_min_px",
+    "account_picture_max_px",
     "show_resource_figures",
     "project_pins",
     "project_pins_max",

@@ -29,7 +29,7 @@ import { useT } from "@/i18n";
 import cardWords from "@/i18n/project-cards";
 import words from "@/i18n/projects";
 import { ago, fullDateTime } from "@/lib/format";
-import { initials } from "@/lib/initials";
+import { Avatar } from "@/components/Avatar";
 import { healthOf } from "@/lib/project-health";
 import { matches, matchRanges } from "@/lib/search";
 
@@ -348,14 +348,9 @@ function People({ project }: { project: Project }) {
       aria-label={t.label(people.total)}
       title={people.shown.map((p) => p.display_name).join(", ")}
     >
-      {people.shown.map((p) => {
-        const [first, ...rest] = p.display_name.split(/\s+/);
-        return (
-          <span key={p.name} className="pl-avatar" aria-hidden>
-            {initials(first, rest.at(-1)).toLocaleUpperCase()}
-          </span>
-        );
-      })}
+      {people.shown.map((p) => (
+        <Avatar key={p.name} name={p.display_name} picture={p.picture_url} className="pl-avatar" />
+      ))}
       {more > 0 && (
         <span className="pl-avatar pl-more" aria-hidden title={t.more(more)}>
           +{more}

@@ -112,7 +112,7 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g, request
 
-from sudoo import accounts, addons, projects, teams
+from sudoo import account_pictures, accounts, addons, projects, teams
 from sudoo.auth import github_access
 from sudoo.config import settings
 from sudoo.core import events, jobs
@@ -1122,6 +1122,7 @@ def history_resource(entry: Mapping[str, Any]) -> dict[str, Any]:
         "branch": entry["branch"],
         "at": iso(entry.get("at")),
         "by": entry.get("by") or None,
+        "by_picture_url": account_pictures.address(str(entry["by"])) if entry.get("by") else None,
     }
     job_id = entry.get("job")
     links: dict[str, Any] = {"self": f"{base}/builds/{entry['id']}"}

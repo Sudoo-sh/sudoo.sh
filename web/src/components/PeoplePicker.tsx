@@ -5,12 +5,13 @@
 
 import { Search, X } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
-import { initials } from "@/lib/initials";
+import { Avatar } from "@/components/Avatar";
 import { Input } from "./ui/input";
 
 export interface Person {
   name: string;
   display_name: string;
+  picture_url?: string | null;
 }
 
 /** What to say next to a person: a hint ("Free", "Busy 10:00-11:00"), and whether they cannot be chosen now. */
@@ -65,12 +66,9 @@ export function PeoplePicker({
           {value.map((name) => {
             const person = byName.get(name);
             const shown = person?.display_name ?? name;
-            const [first, last] = shown.split(" ");
             return (
               <li key={name} className="sales-chip" data-busy={states?.[name]?.disabled || undefined}>
-                <span className="sales-chip-avatar" aria-hidden>
-                  {initials(first, last)}
-                </span>
+                <Avatar name={shown} picture={person?.picture_url} className="sales-chip-avatar" />
                 <bdi>{shown}</bdi>
                 {states?.[name]?.disabled && states[name]?.hint && (
                   <span className="sales-chip-hint">{states[name]!.hint}</span>
@@ -125,7 +123,6 @@ export function PeoplePicker({
           <ul className="sales-people-list" id={list} role="listbox">
             {matches.length ? (
               matches.map((person) => {
-                const [first, last] = person.display_name.split(" ");
                 const state = states?.[person.name];
                 const index = pickable.indexOf(person);
                 return (
@@ -138,9 +135,7 @@ export function PeoplePicker({
                     onMouseEnter={() => index >= 0 && setActive(index)}
                     onClick={() => !state?.disabled && add(person.name)}
                   >
-                    <span className="sales-chip-avatar" aria-hidden>
-                      {initials(first, last)}
-                    </span>
+                    <Avatar name={person.display_name} picture={person.picture_url} className="sales-chip-avatar" />
                     <bdi>{person.display_name}</bdi>
                     {state?.hint ? (
                       <span className={`xsmall ${state.disabled ? "sales-busy" : "sales-free"}`}>{state.hint}</span>

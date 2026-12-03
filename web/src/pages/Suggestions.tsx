@@ -1,6 +1,7 @@
 // The Suggestions page (/suggestions): ideas from everyone of the company (src/sudoo/sales/suggestions.py), most
 // votes first. Everyone submits, votes and comments; leads set the status with a reply. Client accounts never see it.
 
+import { Avatar } from "@/components/Avatar";
 import { Lightbulb, MessageSquare, Plus, Reply, Trash2, ChevronUp } from "lucide-react";
 import { useState } from "react";
 import { api, errorText } from "@/api/client";
@@ -126,8 +127,11 @@ function Idea({ item, lead, first }: { item: Suggestion; lead: boolean; first: b
           <Tag>{t.kinds[item.kind]}</Tag>
           <Tag tone={TONE[item.status]}>{t.status[item.status]}</Tag>
         </div>
-        <div className="xsmall faint">
-          <bdi>{item.by_name}</bdi> · {ago(item.at)} · {t.votes(item.votes)}
+        <div className="xsmall faint row" style={{ gap: 6 }}>
+          <Avatar name={item.by_name} picture={item.by_picture_url} size={20} className="avatar avatar-sm" />
+          <span>
+            <bdi>{item.by_name}</bdi> · {ago(item.at)} · {t.votes(item.votes)}
+          </span>
         </div>
         {item.body && (
           <p className="small" dir="auto" style={{ whiteSpace: "pre-wrap" }}>
@@ -168,6 +172,7 @@ function Idea({ item, lead, first }: { item: Suggestion; lead: boolean; first: b
           <div className="sales-comments">
             {item.comments.map((c) => (
               <div key={c.id}>
+                <Avatar name={c.by_name} picture={c.by_picture_url} size={20} className="avatar avatar-sm" />{" "}
                 <b>
                   <bdi>{c.by_name}</bdi>
                 </b>{" "}

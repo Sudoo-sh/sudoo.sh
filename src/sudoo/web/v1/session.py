@@ -51,7 +51,7 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g, request, session
 
-from sudoo import accounts, auth, licence, roles, setup_wizard
+from sudoo import account_pictures, accounts, auth, licence, roles, setup_wizard
 from sudoo.auth import methods, passkeys, recovery
 from sudoo.config import settings
 from sudoo.core import audit
@@ -71,6 +71,7 @@ def me() -> dict[str, Any]:
     return {
         "user": g.user["name"],
         "display_name": accounts.display_name(g.user["name"], account),
+        "picture_url": account_pictures.address(g.user["name"]),
         **{key: account.get(key) for key in accounts.PROFILE_FIELDS},
         "role": g.user["role"],
         "role_label": roles.label(g.user["role"]),
@@ -82,6 +83,8 @@ def me() -> dict[str, Any]:
         "recovery_codes_needed": recovery.needed(account),
         "brand_color": settings.brand_color,
         "text_selection": settings.panel_text_selection,  # PANEL_TEXT_SELECTION: the web app marks its page text
+        # ACCOUNT_PICTURES: whether this person may set a picture (a client account has none)
+        "account_pictures": settings.account_pictures and g.user["role"] != roles.CLIENT,
         "language": accounts.language(account),
         # what the project lists show (PROJECT_PINS, PROJECT_TAGS_MAX, PROJECT_CARD_PEOPLE, PROJECT_HEALTH_DOT,
         # PROJECT_QUICK_ACTIONS); the API leaves out what is off, this tells the web app not to draw its place

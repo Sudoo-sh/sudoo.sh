@@ -2,6 +2,7 @@
 // same envelopes ({"data", "meta"}), 202 + the job for background work, 204 for deletions, RFC 9457 problem details
 // for errors, and the same permission checks per role. It changes the in-memory state and starts simulated jobs.
 
+import { chosePicture, detailsOf, droppedPicture, pictureOf } from "./people-art";
 import type {
   AccessLevel,
   AccountRequest,
@@ -248,6 +249,7 @@ export function me(): Session {
     recovery_codes_needed: users.find((u) => u.name === ME)!.second_factors.includes("totp") && recovery.left === 0,
     brand_color: String(setting("brand_color") ?? "#714B67"),
     text_selection: setting("panel_text_selection") === true,
+    account_pictures: setting("account_pictures") !== false,
     project_list: {
       pins: setting("project_pins") !== false,
       tags: Number(setting("project_tags_max") ?? 8) > 0,
@@ -606,6 +608,42 @@ route("PUT", "/session/password", () => {
 route("GET", "/account", () => {
   signedIn();
   return ok(account());
+});
+// ---- profile pictures (src/sudoo/web/v1/account_pictures.py): the visitor's own, kept in memory
+const pictureOwner = () => (session.role === "client" ? CLIENT_ME : ME);
+const picturesOn = () => {
+  if (setting("account_pictures") === false) throw new Problem(404, "Profile pictures are turned off on this panel.");
+};
+route("GET", "/accounts/me/picture/limits", () => {
+  signedIn();
+  const name = pictureOwner();
+  return ok({
+    enabled: setting("account_pictures") !== false,
+    max_kb: Number(setting("account_picture_max_kb") ?? 512),
+    min_px: Number(setting("account_picture_min_px") ?? 64),
+    max_px: Number(setting("account_picture_max_px") ?? 1024),
+    picture_url: pictureOf(name),
+    picture: detailsOf(name),
+  });
+});
+route("PUT", "/accounts/me/picture", ({ body }) => {
+  signedIn();
+  picturesOn();
+  if (session.role === "client") throw new Problem(403, "Client accounts have no profile picture.");
+  const name = pictureOwner();
+  const sent = body as { size?: number; type?: string; url?: string };
+  if (!sent.url || !/^data:image\/(png|jpeg|webp|svg\+xml);/.test(sent.url))
+    throw new Problem(400, "The picture must be a PNG, JPEG, WebP or SVG file.");
+  chosePicture(name, sent.url, sent.size ?? 0, sent.type ?? "image/webp");
+  record(name, "profile picture changed");
+  return ok({ picture_url: pictureOf(name), picture: detailsOf(name) });
+});
+route("DELETE", "/accounts/me/picture", () => {
+  signedIn();
+  const name = pictureOwner();
+  if (!droppedPicture(name)) throw new Problem(404, "You have no picture of your own.");
+  record(name, "profile picture removed");
+  return none();
 });
 route("PATCH", "/account", ({ body }) => {
   signedIn();

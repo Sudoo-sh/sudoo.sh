@@ -1519,6 +1519,13 @@ class Settings(BaseSettings):
         description="How long the pass given when someone opens a production instance from the panel lets their "
         "browser through its access rules, in hours.",
     )
+    access_rules_max_used_passes: int = Field(
+        100_000,
+        ge=1000,
+        le=10_000_000,
+        description="How many used passes the gateway remembers at once (one small file each, until the pass expires). "
+        "When this many are remembered, no new pass is accepted until some expire (fails closed).",
+    )
     access_rules_show_ip: bool = Field(
         False, description="Show visitors their full address on the blocked page (their country is always shown)."
     )

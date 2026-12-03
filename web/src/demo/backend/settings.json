@@ -2477,6 +2477,20 @@
     "description": "How long the pass given when someone opens a production instance from the panel lets their browser through its access rules, in hours."
   },
   {
+    "key": "access_rules_max_used_passes",
+    "env": "ACCESS_RULES_MAX_USED_PASSES",
+    "value": 100000,
+    "env_value": 100000,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "number",
+    "minimum": 1000,
+    "description": "How many used passes the gateway remembers at once (one small file each, until the pass expires). When this many are remembered, no new pass is accepted until some expire (fails closed)."
+  },
+  {
     "key": "access_rules_show_ip",
     "env": "ACCESS_RULES_SHOW_IP",
     "value": false,

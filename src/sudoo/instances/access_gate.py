@@ -38,12 +38,14 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import os
 import secrets
 import threading
 import time
 from collections import deque
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
@@ -215,6 +217,7 @@ class Config:
     show_ip: bool = False
     contact: str = ""
     pass_hours: float = 8.0
+    max_used_passes: int = 100_000
 
 
 def parse_policy(raw: Mapping[str, Any]) -> Policy:
@@ -273,6 +276,9 @@ def parse_section(raw: Any) -> Config:
     hours = raw.get("pass_hours", 8)
     if not isinstance(hours, int | float) or isinstance(hours, bool) or not 0 < hours <= 24:
         raise ValueError("pass_hours")
+    used = raw.get("max_used_passes", MAX_USED_PASSES)
+    if not isinstance(used, int) or isinstance(used, bool) or not 1 <= used <= 100_000_000:
+        raise ValueError("max_used_passes")
     return Config(
         policies={str(name): parse_policy(entry) for name, entry in instances.items() if isinstance(entry, dict)},
         pass_key=key,
@@ -280,6 +286,7 @@ def parse_section(raw: Any) -> Config:
         show_ip=raw.get("show_ip") is True,
         contact=str(raw.get("contact") or "")[:300],
         pass_hours=float(hours),
+        max_used_passes=used,
     )
 
 
@@ -416,20 +423,69 @@ def verify(
     return payload, ""
 
 
-_USED_NONCES: dict[str, float] = {}
-_NONCE_LOCK = threading.Lock()
+PASSES = "passes"  # <GATEWAY_DIR>/passes/: one empty file per used pass, named by the hash of its nonce
+MAX_USED_PASSES = 100_000
+_PRUNE_EVERY = 60.0
+_pruned = 0.0
+_prune_lock = threading.Lock()
 
 
-def use_nonce(nonce: str, expires: float, now: float | None = None) -> bool:
-    """True the first time `nonce` is used (until it expires); False after."""
+def _passes_dir() -> tuple[Path, Path]:
+    from sudoo.config import settings
+    from sudoo.core import vault
+
+    within = settings.gateway_dir
+    return vault.private_dir(within / PASSES, within=within), within
+
+
+def _prune_passes(folder: int, now: float) -> int:
+    """Remove the used-pass files whose pass has expired (their mtime is the expiry) and return how many are left."""
+    left = 0
+    with os.scandir(folder) as entries:
+        for entry in entries:
+            try:
+                if entry.stat(follow_symlinks=False).st_mtime <= now:
+                    os.unlink(entry.name, dir_fd=folder)
+                else:
+                    left += 1
+            except OSError:
+                continue
+    return left
+
+
+def use_nonce(nonce: str, expires: float, now: float | None = None, limit: int | None = None) -> bool:
+    """True the first time `nonce` is used (until it expires), for every process and container that shares the
+    gateway folder (the panel's worker processes and the gateway service): the use is one file made with O_EXCL, so
+    only one of any number of parallel uses can make it, and it stays until the pass has expired. False after, and
+    False when the folder cannot be used or already holds `limit` used passes (default MAX_USED_PASSES; fail closed:
+    no pass is accepted that cannot be recorded as used)."""
+    global _pruned
     now = time.time() if now is None else now
-    with _NONCE_LOCK:
-        for old in [n for n, until in _USED_NONCES.items() if until <= now]:
-            del _USED_NONCES[old]
-        if nonce in _USED_NONCES or len(_USED_NONCES) > 100_000:
+    name = hashlib.sha256(nonce.encode()).hexdigest()
+    fd = -1
+    folder = -1
+    try:
+        path, within = _passes_dir()
+        from sudoo.core import vault
+
+        folder = vault.open_dir(path, within)
+        with _prune_lock:
+            due = now - _pruned >= _PRUNE_EVERY
+            if due:
+                _pruned = now
+        if due and _prune_passes(folder, now) >= (MAX_USED_PASSES if limit is None else limit):
             return False
-        _USED_NONCES[nonce] = expires
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+        fd = os.open(name, flags, 0o600, dir_fd=folder)
+        os.utime(fd, (expires, expires))  # the file's time is when the pass has expired: nothing to read to prune it
         return True
+    except (OSError, ValueError):  # FileExistsError: used already; the others: the folder cannot be used
+        return False
+    finally:
+        if fd >= 0:
+            os.close(fd)
+        if folder >= 0:
+            os.close(folder)
 
 
 # passes used at the gateway, for the audit log: the panel's process records them at once (SINK), the gateway
@@ -541,7 +597,9 @@ def _pass_link(
     )  # fmt: skip
     if payload is not None and policy.no_passes:
         payload, why = None, "closed by the client"
-    if payload is not None and not use_nonce(str(payload.get("n")), float(payload["e"]) + 1):
+    if payload is not None and not use_nonce(
+        str(payload.get("n")), float(payload["e"]) + 1, limit=CONFIG.max_used_passes
+    ):
         payload, why = None, "used already"
     event = {"instance": name, "ip": address[:64], "at": int(time.time()), "ok": payload is not None, "why": why}
     if payload is not None:

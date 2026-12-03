@@ -262,6 +262,7 @@ def routes_section() -> dict[str, Any]:
         "show_ip": bool(settings.access_rules_show_ip),
         "contact": settings.access_rules_contact,
         "pass_hours": float(settings.access_rules_pass_hours),
+        "max_used_passes": int(settings.access_rules_max_used_passes),
         "instances": instances,
     }
 

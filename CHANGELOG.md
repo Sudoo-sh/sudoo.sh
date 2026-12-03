@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A project's page shows its logo beside its name; the banner is shown on the project cards only.
 - The demo's four sample projects have their own logos and banners.
 
 ## [3.8.6] - 2026-12-03

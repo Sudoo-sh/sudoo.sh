@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **A demo needs only a name and an e-mail, and its Odoo can come from a Product, a branch or plain Odoo.** The Solution is optional: a request without one reads "Odoo" (or the Product's or branch's name) in the queue, the booking dialog, refusals, the audit log, the e-mails and the calendar file, in English and Arabic; earlier requests are unchanged. When booking, **Demo instance** is a choice of source: **From the Product**, **From a branch** (a project the booker may see, a branch and a version; the same rules as any new instance, so the create right, development stage, `DEMO_INSTANCE_DAYS`, the instance limits and capacity; a project shut to the booker, closed or locked by its client, is not offered and a booking from it is refused, and so is a locked or closed branch) or **Plain Odoo** (a version and an edition, in a new plain project). Setting `DEMO_SOURCES` (`product,branch,plain` by default) turns each on or off; the older `demo_instance` flag still means the Product. A refused choice books nothing.
+- **Connect a repository** on a plain project's page (`POST /api/v1/projects/<id>/connect-repository`): the project becomes the repository's project; its instances keep running plain Odoo, as they are (listed apart from the branches, untouched by the branch automation, the build history and the commit statuses); new instances and branches of the project come from the repository; nothing is deleted. A repository whose branches are named after other Odoo versions than the project's (and none after its own) is refused. A repository another project has is refused and that project is named; a Workspace's project is never converted. Audit entry, help text and a guided-tour step.
+
 ## [3.8.8] - 2026-12-04
 
 ### Added

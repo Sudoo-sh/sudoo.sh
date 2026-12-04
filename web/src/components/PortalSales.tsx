@@ -165,7 +165,7 @@ export function PortalDemoPage() {
             <Button
               variant="primary"
               icon={<CalendarPlus />}
-              disabled={!form.solution.trim() || data?.selling === false}
+              disabled={data?.selling === false}
               loading={ask.isPending}
               onClick={() =>
                 ask.mutate(undefined, {
@@ -197,7 +197,7 @@ export function PortalDemoPage() {
             {data.items.map((item) => (
               <div className="row-wrap" key={item.id}>
                 <b className="spacer">
-                  <bdi>{item.solution}</bdi>
+                  <bdi>{item.label || item.solution}</bdi>
                 </b>
                 <span className="small muted">
                   {item.start && item.assignee_name

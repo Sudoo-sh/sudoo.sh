@@ -34,6 +34,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 PACKAGE_DIR = Path(__file__).resolve().parent
 
 STAGES = ("production", "staging", "development")
+DEMO_SOURCES = ("product", "branch", "plain")
 
 MEMORY_PATTERN = r"^(0|\d+(\.\d+)?[bkmg])$"
 """A quantity of memory in Docker units (512m, 2g); 0: none."""
@@ -2375,6 +2376,12 @@ class Settings(BaseSettings):
         description="A demo instance made from a Product for a booked demo is deleted this many days after it is "
         "created (0: kept until someone deletes it).",
     )
+    demo_sources: str = Field(
+        "product,branch,plain",
+        description="Where the Odoo of a booked demo can come from, comma-separated: product (a Product's own code), "
+        "branch (a branch of a project's repository) and plain (plain Odoo in a new plain project). Empty: no demo "
+        "instances. A demo without an instance is always possible.",
+    )
     sales_trial_days: int = Field(
         14,
         ge=1,
@@ -2420,6 +2427,15 @@ class Settings(BaseSettings):
         if len(hours) > 6 or any(not 0 < h <= 720 for h in hours):
             raise ValueError("must be up to 6 durations between 0 and 720 hours, such as 24,1")
         return ",".join(f"{h:g}" for h in sorted(set(hours), reverse=True))
+
+    @field_validator("demo_sources")
+    @classmethod
+    def _demo_sources(cls, value: str) -> str:
+        chosen = [part.strip().lower() for part in value.split(",") if part.strip()]
+        unknown = [part for part in chosen if part not in DEMO_SOURCES]
+        if unknown:
+            raise ValueError('must list some of "product", "branch" and "plain", comma-separated (or be empty)')
+        return ",".join(dict.fromkeys(chosen))
 
     @field_validator("subscription_reminder_days")
     @classmethod

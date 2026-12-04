@@ -1,8 +1,8 @@
 """Book a demo (sales/demos.py): the request queue, free specialists, bookings.
 
     GET  /api/v1/demo-requests                  every request (demos.manage); a specialist: the demos booked for them
-    POST /api/v1/demo-requests                  {"name", "email", "company", "language", "solution", "product",
-                                                "note", "preferred"}: enter a request (demos.manage; another system
+    POST /api/v1/demo-requests                  {"name", "email" (required), "company", "language", "solution", "product",
+                                                "note", "preferred" (all optional)}: enter a request (demos.manage; another system
                                                 with a write token) -> 201
     GET  /api/v1/demo-requests/slots?day=YYYY-MM-DD[&minutes=60]
                                                 the times of that day (panel time zone) when a specialist is free,
@@ -11,15 +11,17 @@
                                                 every specialist, free or not for that time and why: busy (with the
                                                 clashing booking's times) or outside their working hours (demos.manage)
     POST /api/v1/demo-requests/<id>/schedule    {"assignees": [account], "start", "end" (ISO 8601; or "minutes"),
-                                                "demo_instance"}: book
+                                                "demo_source": "none" | "product" | "branch" | "plain" (the older "demo_instance": true is "product"),
+                                                for branch "project", "branch", "version", for plain "version",
+                                                "edition"}: book
                                                 (or move) it; the customer gets the confirmation with an .ics file,
                                                 the specialist is told (demos.manage). 409 when the person is not
                                                 free then (checked again under a lock)
     POST /api/v1/demo-requests/<id>/done        it took place (demos.manage, or the specialist)
     POST /api/v1/demo-requests/<id>/cancel      {"reason"}: the customer is told (demos.manage)
     GET  /api/v1/client/demo-requests           a client's own requests (client portal)
-    POST /api/v1/client/demo-requests           {"solution", "note", "preferred"}: a client asks for a demo; its
-                                                name, e-mail and language come from its account
+    POST /api/v1/client/demo-requests           {"solution", "note", "preferred"} (all optional): a client asks for
+                                                a demo; its name, e-mail and language come from its account
 
 Changes need selling to be on (the hub lease, sales/gate.py). Everything is audit-logged.
 """
@@ -34,7 +36,7 @@ from flask import Blueprint, Response, abort, g, request
 from sudoo import account_pictures, accounts, roles
 from sudoo.config import settings
 from sudoo.projects import access
-from sudoo.sales import demos, notify, products_hook, team
+from sudoo.sales import demo_instance, demos, notify, products_hook, team
 
 from .. import validation as check
 from ..security import log, refuse_unless, require
@@ -52,6 +54,7 @@ def resource(found: dict[str, Any]) -> dict[str, Any]:
     start = found.get("start")
     return {
         **{key: value for key, value in found.items() if key not in ("created_at", "start", "history")},
+        "label": demos.label(found, found.get("language") == "ar"),
         "created_at": iso(found.get("created_at")),
         "start": iso(start),
         "end": iso(float(start) + int(found.get("minutes") or 0) * 60) if start else None,
@@ -69,6 +72,7 @@ def _client_resource(found: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": found["id"],
         "solution": found.get("solution"),
+        "label": demos.label(found, found.get("language") == "ar"),
         "note": found.get("note"),
         "preferred": found.get("preferred"),
         "status": found.get("status"),
@@ -99,7 +103,8 @@ def list_requests() -> Response:
         refuse_unless("demos.manage", "demo requests")
     meta = {"manage": _manages(), "timezone": settings.timezone, "minutes": settings.demo_minutes,
             "slot_minutes": settings.demo_slot_minutes, "days_ahead": settings.demo_days_ahead,
-            "specialists": [s["name"] for s in team.specialists()], "demo_instances": products_hook.available()}  # fmt: skip
+            "specialists": [s["name"] for s in team.specialists()], "demo_instances": products_hook.available(),
+            "demo_sources": demo_instance.options_for(g.user)}  # fmt: skip
     return ok([resource(dict(item)) for item in found], meta=meta)
 
 
@@ -175,19 +180,28 @@ def schedule(request_id: str) -> Response:
         minutes = data.get("minutes", settings.demo_minutes)
         if not isinstance(minutes, int) or isinstance(minutes, bool):
             abort(400, "minutes is a whole number.")
-    want_instance = check.flag(data, "demo_instance")
-    maker = products_hook.demo_instance_maker() if want_instance else None
-    if want_instance and maker is None:
-        abort(400, "Demo instances need Products, which this panel does not have yet. Book without one.")
+    try:
+        source = demo_instance.choice(data)
+        picked = demo_instance.check(source, data, g.user)
+    except demo_instance.DemoSourceError as error:
+        abort(error.status, str(error))
+    maker = products_hook.demo_instance_maker() if source == "product" else None
+    if source == "product" and maker is None:
+        abort(400, "Demo instances from a Product need Products, which this panel does not have yet. Book without one.")
     try:
         booked = demos.schedule(request_id, given, start, minutes, g.user["name"])
     except demos.DemoError as error:
         abort(error.status, str(error))
-    if maker is not None and booked.get("product") and not booked.get("instance"):
+    if source != "none" and not booked.get("instance"):
         try:
-            name = maker(str(booked["product"]), request_id=request_id, user=g.user["name"])
-            booked = demos.set_instance(request_id, name)
-            log("demo instance requested", detail=f"{request_id}: {name}")
+            if source == "product":
+                if not booked.get("product"):
+                    raise ValueError("The request names no Product: a demo instance from a Product needs one.")
+                name, project = maker(str(booked["product"]), request_id=request_id, user=g.user["name"]), ""  # type: ignore[misc]
+            else:
+                name, project = demo_instance.make(request_id, picked, g.user["name"], demos.label(booked))
+            booked = demos.set_instance(request_id, name, source, project)
+            log("demo instance requested", detail=f"{request_id}: {source} {name}")
         except ValueError as error:
             log("demo instance not made", ok=False, detail=f"{request_id}: {error}"[:300])
     notify.demo_booked(booked)

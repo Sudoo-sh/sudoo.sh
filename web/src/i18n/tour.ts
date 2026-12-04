@@ -61,6 +61,10 @@ const en = {
       title: "Move the whole project",
       body: "Pick another server and a time. Development moves first, production last, and a failed step puts everything back.",
     },
+    "project-connect": {
+      title: "Give it a repository",
+      body: "A project made without one can take a GitHub repository later. Its instances keep running plain Odoo, as they are; new instances and branches come from the repository.",
+    },
     "projects-grid": {
       title: "Your projects",
       body: "Each card is a project, with its branches and the instances they run.",
@@ -305,6 +309,10 @@ const ar: typeof en = {
     "project-move": {
       title: "نقل المشروع كاملًا",
       body: "اختر خادمًا آخر وموعدًا. تُنقل بيئة التطوير أولًا والإنتاج أخيرًا، وإذا فشلت خطوة أُعيد كل شيء.",
+    },
+    "project-connect": {
+      title: "أعطه مستودعًا",
+      body: "المشروع الذي أُنشئ بلا مستودع يستطيع أن يأخذ مستودع GitHub لاحقًا. تبقى بيئاته تعمل بأودو عادي كما هي، وتأتي البيئات والفروع الجديدة من المستودع.",
     },
     "projects-grid": {
       title: "مشاريعك",

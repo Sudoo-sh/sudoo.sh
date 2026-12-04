@@ -15,9 +15,10 @@ import type {
   Subscription,
   Suggestion,
 } from "@/api/sales";
-import { CLIENT_ME } from "./access";
+import { CLIENT_ME, closedIn, describeSwitch } from "./access";
 import { products } from "./catalog";
 import { created, none, ok, route } from "./api";
+import { branchNames, projects, shutOut, stageOf } from "./projects";
 import { ME, record, roleInfo, session, setting, users } from "./state";
 import { DAY, HOUR, MINUTE, OPENED, Problem, hex, iso } from "./util";
 
@@ -39,6 +40,8 @@ export const brand = { name: "Plum Partners", logo: false, logo_url: null as str
 type DemoOrder = Omit<Order, "view" | "waiting_for" | "can_decide" | "panel_subscription"> & { layer: number | null };
 const orders: DemoOrder[] = [];
 const requests: DemoRequest[] = [];
+/** What the demo is of in words (sales/demos.py label): the solution, else the Product, else "Odoo". */
+const label = (r: { solution: string; product?: string }) => r.solution.trim() || r.product || "Odoo";
 const subscriptions: Subscription[] = [];
 const suggestions: (Omit<Suggestion, "votes" | "voted" | "mine" | "by_name"> & { voters: string[] })[] = [];
 
@@ -589,15 +592,27 @@ route("GET", "/demo-requests", () => {
   const manage = can("demos.manage");
   const shown = manage ? requests : requests.filter((r) => r.assignee === ME);
   if (!manage && !specialists.some((s) => s.name === ME)) throw new Problem(403, "Your role cannot see demo requests.");
-  return ok(shown, {
-    manage,
-    timezone: zone(),
-    minutes: 60,
-    slot_minutes: 30,
-    days_ahead: 30,
-    specialists: specialists.map((s) => s.name),
-    demo_instances: true,
-  });
+  return ok(
+    shown.map((r) => ({ ...r, label: label(r) })),
+    {
+      manage,
+      timezone: zone(),
+      minutes: 60,
+      slot_minutes: 30,
+      days_ahead: 30,
+      specialists: specialists.map((s) => s.name),
+      demo_instances: true,
+      demo_sources: {
+        sources: ["product", "branch", "plain"],
+        versions: ["16.0", "17.0", "18.0", "19.0", "20.0"],
+        editions: ["community", "enterprise"],
+        projects: [...projects.values()]
+          // a plain project, the Workspace's and a project shut to this person (closed by its client) are not offered
+          .filter((p) => !p.plain && p.id !== "cedar-hotels" && !shutOut(p))
+          .map((p) => ({ id: p.id, name: p.name, version: p.version })),
+      },
+    },
+  );
 });
 route("GET", "/demo-requests/slots", ({ query }) => {
   const day = query.get("day") ?? "";
@@ -703,7 +718,7 @@ route("POST", "/demo-requests/:id/schedule", ({ params, body }) => {
     if (other)
       throw new Problem(
         409,
-        `${nameOf(name)} is busy ${clockIn(Date.parse(other.start!))}-${clockIn(Date.parse(other.end!))}: the demo of ${other.solution} for ${other.name}.`,
+        `${nameOf(name)} is busy ${clockIn(Date.parse(other.start!))}-${clockIn(Date.parse(other.end!))}: the demo of ${label(other)} for ${other.name}.`,
       );
   }
   Object.assign(found, {
@@ -716,8 +731,33 @@ route("POST", "/demo-requests/:id/schedule", ({ params, body }) => {
     end: iso(end),
     minutes: Math.round((end - at) / MINUTE),
   });
-  if (body.demo_instance && found.product && !found.instance) found.instance = `demo-${found.product}`;
-  record(ME, "demo scheduled", { detail: `${found.solution} with ${names.join(", ")}` });
+  const source = String(body.demo_source ?? (body.demo_instance ? "product" : "none"));
+  if (!found.instance && source !== "none") {
+    const short = found.id.slice(0, 8);
+    if (source === "product" && found.product) found.instance = `demo-${found.product}`;
+    else if (source === "branch") {
+      const project = projects.get(String(body.project ?? ""));
+      const branch = String(body.branch ?? "");
+      if (!project || project.plain) throw new Problem(404, "Choose a project with a repository that you can see.");
+      if (shutOut(project))
+        throw new Problem(
+          403,
+          `The project ${project.id} is closed by its client: only the client and the people it lets in may open it. Ask the client for access (Request access).`,
+        );
+      if (!branchNames(project).includes(branch)) throw new Problem(400, "Choose a branch.");
+      if (
+        project.access.locks[branch] ||
+        project.access.locks["*"] ||
+        closedIn(project.access, branch) ||
+        describeSwitch(project.access, branch)?.locked
+      )
+        throw new Problem(409, `${branch} of ${project.id} is locked or closed: no demo instance is made there.`);
+      if (stageOf(project, branch) === "production")
+        throw new Problem(409, `${branch} of ${project.id} is in production: a demo runs on another branch.`);
+      found.instance = `demo-${short}`;
+    } else if (source === "plain") found.instance = `demo-${short}`;
+  }
+  record(ME, "demo scheduled", { detail: `${label(found)} with ${names.join(", ")}` });
   return ok(found);
 });
 for (const action of ["done", "cancel"] as const)
@@ -887,9 +927,10 @@ route("GET", "/client/demo-requests", () =>
   ok(
     requests
       .filter((r) => r.name === "Maya")
-      .map(({ id, solution, note, preferred, status, created_at, start, minutes, assignee_name }) => ({
+      .map(({ id, solution, product, note, preferred, status, created_at, start, minutes, assignee_name }) => ({
         id,
         solution,
+        label: label({ solution, product }),
         note,
         preferred,
         status,

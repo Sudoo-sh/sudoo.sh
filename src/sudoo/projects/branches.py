@@ -90,6 +90,17 @@ def _github_commit(project: Mapping[str, Any], sha: str) -> dict[str, str] | Non
     return found
 
 
+def plain_instances(project: Mapping[str, Any]) -> list[str]:
+    """The project's instances that run plain Odoo (SOURCE=plain, no branch): they stay in the project when a
+    repository is connected to it (projects/connect.py), shown apart from the branches, and nothing that works on
+    branches (the automation, the build history, the commit statuses) takes them."""
+    return sorted(
+        name
+        for name in projects.by_branch(project["id"]).get("", [])
+        if store.exists(name) and store.plain(store.read_env(name))
+    )
+
+
 def listing(project: Mapping[str, Any], refresh: bool = False) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """The project's branches and facts about the listing: ([{"name", "stage", "default", "on_github", "commit",
     "instances", "auto_created", "odoo_version"}], {"default", "error", "read_at"}); "odoo_version" is the branch's own

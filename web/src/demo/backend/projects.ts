@@ -330,6 +330,13 @@ export function productionInstance(project: DemoProject): Instance | null {
   return null;
 }
 
+/** Whether the project is shut to the demo's person (the panel's access.project_shut: the client closed or locked
+ *  it and does not let them through): it is not offered where a demo's source is picked. */
+export function shutOut(project: DemoProject): boolean {
+  const found = describeSwitch(project.access, null);
+  return Boolean(found && found.state === "closed" && found.lets_you_through === false);
+}
+
 /** A project the client closed is shut to this person (the panel's CLOSED_PROJECTS_SHUT, on in the demo): the list
  *  shows its ribbon, the client's reason and Ask for access (the real panel also empties the card). */
 function shutCard(project: DemoProject): { shut?: NonNullable<Project["shut"]> } {

@@ -5,12 +5,14 @@ Storage "sales_demo_requests", one document per request:
     id, created_at, source ("client": the client portal, "panel": entered by staff, "api": another system)
     requested_by    who entered it; customer: the client account when a client asked, else ""
     name, email, company, language ("en" | "ar")   who the demo is for, and the language of their e-mails
-    solution, product, note, preferred             what they want to see, and when they would like it
+    solution, product, note, preferred             what they want to see, and when they would like it; only the name
+                                                    and the e-mail are required (label() reads well without a solution)
     status          new (in the queue), scheduled, done, cancelled
     assignees, start, minutes                       the booked specialists (one or several) and time (scheduled);
                                                     assignee: the first of them, for earlier readers
     reminders       the reminders sent for this booking ("24", "1": hours before)
-    instance        the demo instance, when one was made from the Product (products_hook.py)
+    instance        the demo instance, when one was made (products_hook.py, demo_sources.py); instance_source: where
+                    its Odoo came from ("product", "branch" or "plain"), instance_project: its project
     ready_mailed    when the "Your demo is ready" e-mail was claimed (DEMO_READY_EMAIL): sent once per demo
     ready_failed    how many times that e-mail could not be sent (it is tried again, at most READY_TRIES times)
     history         [{"action", "by", "at", "reason"}]
@@ -97,11 +99,36 @@ def check_new(data: Mapping[str, Any]) -> dict[str, Any]:
         "email": email,
         "company": _text(data, "company", 120),
         "language": language,
-        "solution": _text(data, "solution", 120, required=True),
+        "solution": _text(data, "solution", 120),
         "product": _text(data, "product", 64),
         "note": _text(data, "note", 1000),
         "preferred": _text(data, "preferred", 200),
     }
+
+
+SOURCES = ("none", "product", "branch", "plain")
+
+
+def label(found: Mapping[str, Any], arabic: bool = False) -> str:
+    """What the demo is of, in words: the solution, else the Product's name, else the branch, else "Odoo" (the mails
+    and the queue say "the demo of ...", which reads well with it). Every place that names the solution (the queue,
+    e-mails, the calendar file, refusals, the audit log) reads this, so a request without a solution still reads
+    well. Requests made before the fields were optional are unchanged."""
+    solution = str(found.get("solution") or "").strip()
+    if solution:
+        return solution
+    product = str(found.get("product") or "").strip()
+    if product:
+        try:
+            from sudoo import products
+
+            return str((products.get(product) or {}).get("name") or product)
+        except ImportError:
+            return product
+    branch = str(found.get("branch") or "").strip()
+    if branch:
+        return branch
+    return "أودو" if arabic else "Odoo"
 
 
 def create(fields: Mapping[str, Any], by: str, source: str, customer: str = "") -> Document:
@@ -125,7 +152,7 @@ def create(fields: Mapping[str, Any], by: str, source: str, customer: str = "") 
         "version": 1,
     }
     storage().put(COLLECTION, request_id, found)
-    audit.record(by, None, "demo requested", detail=f"{request_id}: {fields['solution']} for {fields['email']}")
+    audit.record(by, None, "demo requested", detail=f"{request_id}: {label(fields)} for {fields['email']}")
     return found
 
 
@@ -174,7 +201,7 @@ def refusal(name: str, start: float, end: float, other_than: str | None = None) 
     if found is not None:
         their_start = float(found["start"])
         their_end = their_start + int(found["minutes"]) * 60
-        return (f"{shown} is busy {_clock(their_start)}-{_clock(their_end)}: the demo of {found.get('solution', '')} "
+        return (f"{shown} is busy {_clock(their_start)}-{_clock(their_end)}: the demo of {label(found)} "
                 f"for {found.get('name', '')}.")  # fmt: skip
     if not working.within(hours_of(name), start, int((end - start) // 60), settings.zone):
         return f"{shown} does not work then (outside their working hours)."
@@ -277,7 +304,7 @@ def schedule(request_id: str, assignees: list[str] | str, start: float, minutes:
 
         changed = _change(request_id, apply)
     audit.record(by, None, f"demo {changed['history'][-1]['action']}",
-                 detail=f"{request_id}: {changed['solution']} with {', '.join(names)} at {iso(start)}")  # fmt: skip
+                 detail=f"{request_id}: {label(changed)} with {', '.join(names)} at {iso(start)}")  # fmt: skip
     return changed
 
 
@@ -295,14 +322,20 @@ def finish(request_id: str, by: str, status: str, reason: str = "") -> Document:
         return found
 
     changed = _change(request_id, apply)
-    audit.record(by, None, f"demo {status}", detail=f"{request_id}: {changed['solution']}" +
+    audit.record(by, None, f"demo {status}", detail=f"{request_id}: {label(changed)}" +
                  (f": {reason}" if reason else ""))  # fmt: skip
     return changed
 
 
-def set_instance(request_id: str, name: str) -> Document:
+def set_instance(request_id: str, name: str, source: str = "product", project: str = "") -> Document:
+    """Remember the demo instance made for the request, where it came from (a Product, a branch, plain Odoo) and
+    the project it belongs to."""
+
     def apply(found: Document) -> Document:
         found["instance"] = name
+        found["instance_source"] = source
+        if project:
+            found["instance_project"] = project
         return found
 
     return _change(request_id, apply)
@@ -526,7 +559,7 @@ def ics(
         f"DTSTAMP:{stamp}",
         f"DTSTART:{utc(start)}",
         f"DTEND:{utc(end)}",
-        f"SUMMARY:{_ics_text('Demo: ' + str(found.get('solution', '')))}",
+        f"SUMMARY:{_ics_text('Demo: ' + label(found, found.get('language') == 'ar'))}",
         f"DESCRIPTION:{_ics_text(str(found.get('note') or ''))}",
         f"ORGANIZER;CN={_ics_text(organizer)}:mailto:{organizer_email}" if organizer_email else "",
         f"ATTENDEE;CN={_ics_text(str(found.get('name', '')))};ROLE=REQ-PARTICIPANT:mailto:{found.get('email', '')}",

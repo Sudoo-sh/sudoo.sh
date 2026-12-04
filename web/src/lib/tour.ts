@@ -47,6 +47,12 @@ export const PROJECT_MOVE_TOUR: TourDef = {
   steps: [{ id: "project-move", target: "project-move", doc: "manual/03-branches-stages-promotion.md" }],
 };
 
+/** A plain project's page: the button that gives it a repository. */
+export const PROJECT_CONNECT_TOUR: TourDef = {
+  id: "project-connect",
+  steps: [{ id: "project-connect", target: "project-connect", doc: "manual/02-connect-github-first-project.md" }],
+};
+
 export const BACKUPS_TOUR: TourDef = {
   id: "backups-page",
   steps: [
@@ -219,6 +225,7 @@ export const SUGGESTIONS_TOUR: TourDef = {
 export const PAGE_TOURS: readonly TourDef[] = [
   PROJECTS_TOUR,
   PROJECT_MOVE_TOUR,
+  PROJECT_CONNECT_TOUR,
   BACKUPS_TOUR,
   AUDIT_TOUR,
   OVERVIEW_TOUR,

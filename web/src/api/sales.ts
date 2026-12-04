@@ -93,6 +93,8 @@ export interface DemoRequest {
   language: "en" | "ar";
   solution: string;
   product: string;
+  /** what the demo is of in words: the solution, else the Product, branch or "Odoo" */
+  label?: string;
   note: string;
   preferred: string;
   status: DemoStatus;
@@ -116,6 +118,16 @@ export interface DemoMeta {
   days_ahead: number;
   specialists: string[];
   demo_instances: boolean;
+  demo_sources?: DemoSources;
+}
+export type DemoSource = "none" | "product" | "branch" | "plain";
+/** What the booking dialog offers: the sources DEMO_SOURCES allows, the versions, editions and the projects (with a
+ *  repository, visible to the caller, where they may create instances) */
+export interface DemoSources {
+  sources: Exclude<DemoSource, "none">[];
+  versions: string[];
+  editions: ("community" | "enterprise")[];
+  projects: { id: string; name: string | null; version: string | null }[];
 }
 export interface Slot {
   start: string;
@@ -163,6 +175,7 @@ export interface ClientSubscription {
 export interface ClientDemoRequest {
   id: string;
   solution: string;
+  label?: string;
   note: string;
   preferred: string;
   status: DemoStatus;

@@ -1202,6 +1202,9 @@ export type BuildEvent = HistoryEntry | { id: string; project: string; branch: s
 /** GET /projects/<id>: the project with its branches */
 export interface ProjectDetail extends Project {
   branches_list: ProjectBranch[];
+  /** instances of plain Odoo that stay in a project after a repository was connected to it: no branch (the panel's
+   *  branches.plain_instances) */
+  plain_instances?: string[];
 }
 
 export interface ProjectMeta {

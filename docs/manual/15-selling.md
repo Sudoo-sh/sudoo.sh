@@ -66,11 +66,21 @@ its orders.
    reason (the customer is told).
 
 Two bookings at the same moment never give one specialist two demos at once: the panel checks again when it saves.
-When the request names a Product, turn on **Prepare a demo instance from the Product** while booking: the panel starts
-a development instance of the Product's newest version, with its modules and its own starter data (else Odoo's sample
-data), in the project of the Product's repository. The request then shows **Demo instance** with a link to it. It is
-deleted after `DEMO_INSTANCE_DAYS` (7 by default). If it cannot be made (the Product is archived, the server is at its
-limits), the demo is booked without it and the audit log says why.
+Only the name and the e-mail are required for a request. A request without a Solution reads "Odoo" in the queue, the
+e-mails, the calendar file and the audit log (or the Product's or the branch's name when it has one).
+While booking, **Demo instance** chooses where the demo's Odoo comes from (`DEMO_SOURCES` turns each choice on or off;
+all three by default):
+- **From the Product** (when the request names one): a development instance of the Product's newest version, with its
+  modules and its own starter data (else Odoo's sample data), in the project of the Product's repository.
+- **From a branch**: pick a project you may see, a branch and a version (the branch's own by default). The same rules
+  as for any new instance apply: you need the right to create instances there, a locked or closed branch and a
+  production branch are refused, and so are the instance limits and capacity. A project shut to you (closed or
+  locked by its client) is not offered, and a booking from it is refused. Sample data.
+- **Plain Odoo**: a development instance of the version and edition you pick, in a new plain project called
+  **Demo** and the demo's name. Sample data.
+The request then shows **Demo instance** with a link to it. It is deleted after `DEMO_INSTANCE_DAYS` (7 by default). If
+it cannot be made (the Product is archived, the server is at its limits), the demo is booked without it and the audit
+log says why. A choice that is refused (turned off, no right, a locked branch) books nothing and says why.
 
 **Demos** has two tabs when there are demo instances, or the panel can make them: **Demo instances** (each instance
 made for a booked demo, with its Product, project and status) and **Booking requests**. When a demo instance is ready,

@@ -183,10 +183,31 @@ const en = {
     free: "Free",
     busy: (from: string, to: string) => `Busy ${from}-${to}`,
     outsideHours: "Outside working hours",
-    demoInstance: "Prepare a demo instance from the Product",
-    demoInstanceOff: "The request names no Product: a demo instance is made from a Product.",
-    demoInstanceHelp:
-      "When you book: a development instance of the Product's newest version, with its starter data (else the sample data), in its repository's project; deleted after the days set in Settings.",
+    demoSource: {
+      label: "Demo instance",
+      none: "None",
+      product: "From the Product",
+      branch: "From a branch",
+      plain: "Plain Odoo",
+      help: {
+        none: "No instance is made: the demo is shown on a machine you prepare yourself.",
+        product:
+          "When you book: a development instance of the Product's newest version, with its starter data (else the sample data), in its repository's project. Deleted after the days set in Settings.",
+        branch:
+          "When you book: a development instance of the chosen branch, with sample data. You need the right to create instances there. Deleted after the days set in Settings.",
+        plain:
+          "When you book: a development instance of plain Odoo, with sample data, in a new project of its own (no repository). Deleted after the days set in Settings.",
+      },
+      productOff: "The request names no Product: a Product's demo instance is made from one.",
+      off: "Turned off by an administrator (DEMO_SOURCES in Settings).",
+      project: "Project",
+      branchLabel: "Branch",
+      noProjects: "No project with a repository where you may create instances.",
+      noBranches: "This project has no branch for a demo (production branches are left out).",
+      version: "Odoo version",
+      versionOwn: "The branch's own version",
+      edition: "Edition",
+    },
     demoInstanceMade: "Demo instance:",
     bookedToast: "Booked: the customer and the specialist are told.",
     specialists: {
@@ -202,7 +223,7 @@ const en = {
       email: "E-mail",
       company: "Company",
       language: "Language of the e-mails",
-      solution: "Solution",
+      solution: "Solution (optional)",
       note: "What they want to see",
       preferred: "When they would like it",
       created: "Request added to the queue.",
@@ -489,10 +510,31 @@ const ar: typeof en = {
     free: "متاح",
     busy: (from: string, to: string) => `مشغول ${from}-${to}`,
     outsideHours: "خارج ساعات العمل",
-    demoInstance: "تجهيز بيئة عرض من المنتج",
-    demoInstanceOff: "لا يذكر الطلب منتجًا: تُنشأ بيئة العرض من منتج.",
-    demoInstanceHelp:
-      "عند الحجز: بيئة تطوير من أحدث إصدار للمنتج، مع بياناته الأولية (وإلا البيانات التجريبية)، في مشروع مستودعه؛ تُحذف بعد الأيام المحددة في الإعدادات.",
+    demoSource: {
+      label: "بيئة العرض",
+      none: "بدون",
+      product: "من المنتج",
+      branch: "من فرع",
+      plain: "أودو عادي",
+      help: {
+        none: "لا تُنشأ بيئة: يُقدَّم العرض على جهاز تجهّزه بنفسك.",
+        product:
+          "عند الحجز: بيئة تطوير من أحدث إصدار للمنتج، مع بياناته الأولية (وإلا البيانات التجريبية)، في مشروع مستودعه. تُحذف بعد الأيام المحددة في الإعدادات.",
+        branch:
+          "عند الحجز: بيئة تطوير من الفرع المختار، مع بيانات تجريبية. يلزمك حق إنشاء البيئات هناك. تُحذف بعد الأيام المحددة في الإعدادات.",
+        plain:
+          "عند الحجز: بيئة تطوير من أودو عادي، مع بيانات تجريبية، في مشروع جديد خاص بها (بلا مستودع). تُحذف بعد الأيام المحددة في الإعدادات.",
+      },
+      productOff: "لا يذكر الطلب منتجًا: بيئة عرض المنتج تُنشأ من منتج.",
+      off: "أوقفه المسؤول (DEMO_SOURCES في الإعدادات).",
+      project: "المشروع",
+      branchLabel: "الفرع",
+      noProjects: "لا يوجد مشروع بمستودع تستطيع إنشاء بيئات فيه.",
+      noBranches: "لا فرع في هذا المشروع يصلح للعرض (تُستبعد فروع الإنتاج).",
+      version: "إصدار أودو",
+      versionOwn: "إصدار الفرع نفسه",
+      edition: "النسخة",
+    },
     demoInstanceMade: "بيئة العرض:",
     bookedToast: "حُجز: أُبلغ العميل والمختص.",
     specialists: {
@@ -508,7 +550,7 @@ const ar: typeof en = {
       email: "البريد الإلكتروني",
       company: "الشركة",
       language: "لغة الرسائل",
-      solution: "الحل",
+      solution: "الحل (اختياري)",
       note: "ما يريد رؤيته",
       preferred: "الموعد المفضّل",
       created: "أُضيف الطلب إلى قائمة الانتظار.",

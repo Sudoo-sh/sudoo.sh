@@ -6,7 +6,9 @@
 import { CalendarCheck, CalendarClock, CalendarX, Check, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { api, errorText } from "@/api/client";
-import { useCall } from "@/api/queries";
+import { useCall, useProject } from "@/api/queries";
+import type { DemoMeta, DemoSource } from "@/api/sales";
+import { SelectBox } from "@/components/app/select";
 import {
   salesKeys,
   useAvailability,
@@ -25,7 +27,7 @@ import { useInstances } from "@/api/queries";
 import { DemoInstances } from "@/components/DemoInstances";
 import { demoInstanceRows } from "@/lib/demo-instances";
 import tabWords from "@/i18n/demo-instances";
-import { Button, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
+import { Button, Empty, Field, LoadFailed, Segmented, Skeleton, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -193,7 +195,7 @@ export function DemosPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <bdi>{request.solution}</bdi>
+                        <bdi>{request.label || request.solution}</bdi>
                         {request.note && <div className="xsmall faint">{request.note}</div>}
                         {request.instance && (
                           <div className="xsmall">
@@ -302,15 +304,7 @@ export function DemosPage() {
   );
 }
 
-function BookModal({
-  request,
-  meta,
-  onClose,
-}: {
-  request: DemoRequest;
-  meta: { timezone: string; minutes: number; demo_instances: boolean; days_ahead: number };
-  onClose: () => void;
-}) {
+function BookModal({ request, meta, onClose }: { request: DemoRequest; meta: DemoMeta; onClose: () => void }) {
   const t = useT(words).demos;
   const all = useT(words);
   const toast = useToast();
@@ -327,7 +321,31 @@ function BookModal({
         ),
   );
   const [chosen, setChosen] = useState<string[]>(request.assignees ?? (request.assignee ? [request.assignee] : []));
-  const [instance, setInstance] = useState(false);
+  const [source, setSource] = useState<DemoSource>("none");
+  const [project, setProject] = useState("");
+  const [branch, setBranch] = useState("");
+  const [version, setVersion] = useState("");
+  const [edition, setEdition] = useState<"community" | "enterprise">("community");
+  const offer = meta.demo_sources;
+  const projectId = project || offer?.projects[0]?.id || "";
+  const detail = useProject(source === "branch" ? projectId : "");
+  const branchNames = (detail.data?.project.branches_list ?? [])
+    .filter((b) => b.stage !== "production" && b.on_github !== false)
+    .map((b) => b.name);
+  const branchName = branchNames.includes(branch) ? branch : (branchNames[0] ?? "");
+  const versions = offer?.versions ?? [];
+  const chosenVersion = versions.includes(version) ? version : (versions.at(-1) ?? "");
+  const picked =
+    source === "branch"
+      ? { project: projectId, branch: branchName, ...(version ? { version } : {}) }
+      : source === "plain"
+        ? { version: chosenVersion, edition }
+        : {};
+  const sourceReady =
+    source === "none" ||
+    source === "product" ||
+    (source === "branch" && Boolean(projectId && branchName)) ||
+    (source === "plain" && Boolean(chosenVersion));
   const [problem, setProblem] = useState<string | null>(null);
   const startIso = fromZonedInput(starts, zone);
   const endIso = fromZonedInput(ends, zone);
@@ -354,7 +372,8 @@ function BookModal({
         assignees: chosen,
         start: startIso,
         end: endIso,
-        demo_instance: instance,
+        demo_source: source,
+        ...picked,
       }),
     [salesKeys.demos, ["demo-requests", "slots"], ["demo-requests", "availability"]],
   );
@@ -370,7 +389,7 @@ function BookModal({
   return (
     <Modal
       title={t.bookTitle(request.name)}
-      description={`${request.solution} · ${all.common.timezone(zone)}`}
+      description={`${request.label || request.solution} · ${all.common.timezone(zone)}`}
       wide
       onClose={onClose}
       footer={
@@ -379,7 +398,7 @@ function BookModal({
           <Button
             variant="primary"
             icon={<CalendarCheck />}
-            disabled={!ordered || !chosen.length || chosen.some((name) => states[name]?.disabled)}
+            disabled={!ordered || !sourceReady || !chosen.length || chosen.some((name) => states[name]?.disabled)}
             loading={book.isPending}
             onClick={() =>
               book.mutate(undefined, {
@@ -452,14 +471,90 @@ function BookModal({
             noneLabel={all.common.picker.none}
           />
         </Field>
-        <div>
-          <Switch
-            checked={instance}
-            onChange={setInstance}
-            disabled={!meta.demo_instances || !request.product}
-            label={t.demoInstance}
-          />
-          <p className="sales-switch-help">{meta.demo_instances ? t.demoInstanceHelp : t.demoInstanceOff}</p>
+        <div className="stack-sm" data-testid="demo-source">
+          <Field label={t.demoSource.label}>
+            <Segmented
+              value={source}
+              onChange={(value) => setSource(value as DemoSource)}
+              options={[
+                { value: "none", label: t.demoSource.none },
+                ...(["product", "branch", "plain"] as const)
+                  .filter((name) => offer?.sources.includes(name))
+                  .map((name) => ({
+                    value: name,
+                    label: t.demoSource[name],
+                    disabled: name === "product" && !request.product,
+                  })),
+              ]}
+            />
+          </Field>
+          <p className="sales-switch-help">
+            {source === "product" && !request.product ? t.demoSource.productOff : t.demoSource.help[source]}
+          </p>
+          {source === "branch" &&
+            (offer?.projects.length ? (
+              <div className="grid-2">
+                <Field label={t.demoSource.project}>
+                  <SelectBox
+                    value={projectId}
+                    onValueChange={(value) => {
+                      setProject(value);
+                      setBranch("");
+                    }}
+                  >
+                    {offer.projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name ?? p.id}
+                      </option>
+                    ))}
+                  </SelectBox>
+                </Field>
+                <Field label={t.demoSource.branchLabel} hint={branchNames.length ? undefined : t.demoSource.noBranches}>
+                  <SelectBox dir="ltr" value={branchName} onValueChange={setBranch}>
+                    {branchNames.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </SelectBox>
+                </Field>
+                <Field label={t.demoSource.version}>
+                  <SelectBox dir="ltr" value={version} onValueChange={setVersion}>
+                    <option value="">{t.demoSource.versionOwn}</option>
+                    {versions.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </SelectBox>
+                </Field>
+              </div>
+            ) : (
+              <p className="small muted">{t.demoSource.noProjects}</p>
+            ))}
+          {source === "plain" && (
+            <div className="grid-2">
+              <Field label={t.demoSource.version}>
+                <SelectBox dir="ltr" value={chosenVersion} onValueChange={setVersion}>
+                  {versions.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </SelectBox>
+              </Field>
+              <Field label={t.demoSource.edition}>
+                <Segmented
+                  value={edition}
+                  onChange={(value) => setEdition(value as "community" | "enterprise")}
+                  options={[
+                    { value: "community", label: "Community" },
+                    { value: "enterprise", label: "Enterprise" },
+                  ]}
+                />
+              </Field>
+            </div>
+          )}
         </div>
       </div>
     </Modal>
@@ -491,7 +586,7 @@ function NewRequest({ onClose }: { onClose: () => void }) {
           <Button onClick={onClose}>{all.common.cancel}</Button>
           <Button
             variant="primary"
-            disabled={!form.name.trim() || !form.email.trim() || !form.solution.trim()}
+            disabled={!form.name.trim() || !form.email.trim()}
             loading={create.isPending}
             onClick={() =>
               create.mutate(undefined, {

@@ -3721,6 +3721,35 @@ route("POST", "/projects", ({ body }) => {
   return created({ ...projectResource(project), default_branch: repo?.defaultBranch ?? null });
 });
 
+route("POST", "/projects/:id/connect-repository", ({ params, body }) => {
+  const project = projects.get(params.id!);
+  if (!project) throw new Problem(404, "This project does not exist.");
+  needInProject(project, "projects.manage");
+  if (!project.plain) throw new Problem(409, `${project.name} has a repository already.`);
+  const typed = String(body.repository ?? "")
+    .trim()
+    .replace(/^https:\/\/github\.com\//, "")
+    .replace(/\.git$/, "")
+    .replace(/\/$/, "");
+  if (!typed)
+    throw new Problem(400, "Give the repository's address, for example https://github.com/company/repository.");
+  const repo = findRepo(`https://github.com/${typed}`);
+  if (!repo)
+    throw new Problem(
+      400,
+      `The server cannot read ${typed}. In the demo, pick one of ${REPOS.map((r) => r.name).join(", ")}.`,
+    );
+  const repository = `${OWNER}/${repo.name}`;
+  const other = [...projects.values()].find((p) => p.repository.toLowerCase() === repository.toLowerCase());
+  if (other) throw new Problem(409, `${repository} belongs to the project ${other.name} already.`);
+  project.repository = repository;
+  project.repo = repo;
+  delete project.plain;
+  record(ME, "repository connected", { detail: `${project.id}: ${repository}` });
+  publishProject(project);
+  return ok({ ...projectResource(project), default_branch: repo.defaultBranch ?? null });
+});
+
 // ---------------------------------------------------------------- database upgrades (src/sudoo/upgrades/)
 
 // as the panel offers them with ODOO_VERSIONS=auto and ODOO_MIN_VERSION=16.0 (src/sudoo/instances/odoo.py versions())

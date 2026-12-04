@@ -422,7 +422,8 @@ def job_ended(job: Job) -> None:
     build_id = found.get("build")
     if build_id:
         _finish(job, project_id, branch, build_id, found.get("code"))
-    elif job.kind == "restore":
+    elif job.kind == "restore" and (branch or projects.no_repository(projects.get(project_id) or {})):
+        # (an instance of plain Odoo in a project that has a repository has no branch: no entry under "")
         status, result, _ = outcome(job, "")
         found_failure = build_failure(job, status, result)
         _add(

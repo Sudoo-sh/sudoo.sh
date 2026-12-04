@@ -15,6 +15,15 @@
 6. Under **Repository** either **Link a repository** (search the repositories the app can read, or paste its address) or **Create a new repository** (the panel creates a new, empty, private repository in an organisation the app is installed on). (Figure 2)
 7. Check the project's name and the Odoo version and edition new instances get. Click **Create project**.
 
+## Give a project without a repository one later
+A plain project (made with **Plain Odoo**, or for a demo) has no repository. Open it and choose **Connect a repository**,
+then type the repository's address. The project becomes that repository's project. Its instances keep running plain Odoo,
+as they are, and are listed apart from the branches. New instances and branches of the project come from the
+repository. Nothing is deleted. A repository whose branches are named after other Odoo versions than the project's is
+refused, and the message says so. A
+repository that another project has is refused, and the message names that project. A Workspace's project is never
+converted.
+
 ## Screenshots
 From the demo with invented sample data. Nothing shown is a real account.
 

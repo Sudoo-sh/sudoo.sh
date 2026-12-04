@@ -103,6 +103,13 @@ def order_returned(order: Mapping[str, Any]) -> None:
 # ---------------------------------------------------------------- demos
 
 
+def _label(request: Mapping[str, Any]) -> str:
+    """What the demo is of, for a mail: the solution, else the Product, else the branch, else "a demo" (sales/demos.py)."""
+    from . import demos
+
+    return demos.label(request, request.get("language") == "ar")
+
+
 def demo_requested(request: Mapping[str, Any]) -> None:
     if not _ready():
         return
@@ -111,7 +118,7 @@ def demo_requested(request: Mapping[str, Any]) -> None:
         role = str(account.get("role"))
         if role == roles.CLIENT or "demos.manage" not in roles.permissions(roles.normalize(role)):
             continue
-        _to_account(name, "demo_requested", solution=request["solution"], who=who,
+        _to_account(name, "demo_requested", solution=_label(request), who=who,
                     preferred=request.get("preferred") or "-", link=f"{_base()}/demos")  # fmt: skip
 
 
@@ -138,7 +145,7 @@ def demo_booked(request: Mapping[str, Any]) -> None:
     if not _ready():
         return
     company = brand.name() or settings.admin_contact_name
-    common = {"solution": request["solution"], "when": _at(request["start"]), "minutes": str(request["minutes"])}
+    common = {"solution": _label(request), "when": _at(request["start"]), "minutes": str(request["minutes"])}
     _send(str(request["email"]), "demo_booked", request.get("language") == "ar", name=request["name"],
           specialist=_specialists(request), company=company, contact=contact(),
           attachments=_calendar(request), **common)  # fmt: skip
@@ -152,7 +159,7 @@ def demo_reminder(request: Mapping[str, Any], key: str, now: float | None = None
     if not _ready():
         return
     hours = max(1, math.ceil((float(request["start"]) - (time.time() if now is None else now)) / 3600))
-    values = {"solution": request["solution"], "when": _at(request["start"]), "hours": str(hours),
+    values = {"solution": _label(request), "when": _at(request["start"]), "hours": str(hours),
               "company": brand.name() or settings.admin_contact_name}  # fmt: skip
     _send(str(request["email"]), "demo_reminder", request.get("language") == "ar", name=request["name"], **values)
     from . import demos
@@ -165,7 +172,7 @@ def demo_cancelled(request: Mapping[str, Any], reason: str) -> None:
     if not _ready() or not request.get("start"):
         return
     _send(str(request["email"]), "demo_cancelled", request.get("language") == "ar", name=request["name"],
-          solution=request["solution"], when=_at(request["start"]), reason=reason,
+          solution=_label(request), when=_at(request["start"]), reason=reason,
           company=brand.name() or settings.admin_contact_name, contact=contact(),
           attachments=_calendar(request, cancel=True))  # fmt: skip
 
@@ -184,7 +191,7 @@ def demo_ready(request: Mapping[str, Any]) -> bool:
     except (OSError, KeyError, ValueError):
         ends = None
     values = {
-        "solution": request.get("solution") or "",
+        "solution": _label(request),
         "demo_link": address(name) or "",
         "expires": _at(ends) if ends else "",
         "company": brand.name() or settings.admin_contact_name,

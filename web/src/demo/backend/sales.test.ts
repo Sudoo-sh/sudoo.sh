@@ -111,3 +111,51 @@ describe("demo suggestions", () => {
     expect(off.votes).toBe(on.votes - 1);
   });
 });
+
+describe("demo bookings", () => {
+  const book = async (extra: Record<string, unknown>) => {
+    const [first] = await data<{ id: string; label: string }[]>("GET", "/demo-requests");
+    return call("POST", `/demo-requests/${first!.id}/schedule`, {
+      assignees: ["karim"],
+      start: new Date(Date.now() + 40 * 86_400_000).toISOString(),
+      minutes: 60,
+      ...extra,
+    });
+  };
+
+  it("offers the sources and names every request, with or without a solution", async () => {
+    (await import("./projects")).seedProjects();
+    const answerBody = (await call("GET", "/demo-requests")).body as {
+      data: { label: string }[];
+      meta: { demo_sources: { sources: string[]; projects: { id: string }[] } };
+    };
+    expect(answerBody.meta.demo_sources.sources).toEqual(["product", "branch", "plain"]);
+    expect(answerBody.meta.demo_sources.projects.length).toBeGreaterThan(0);
+    expect(answerBody.data.every((request) => request.label.length > 0)).toBe(true);
+    const made = await data<{ id: string }>("POST", "/demo-requests", { name: "Lena", email: "lena@example.com" });
+    const listed = await data<{ id: string; label: string }[]>("GET", "/demo-requests");
+    expect(listed.find((request) => request.id === made.id)?.label).toBe("Odoo");
+  });
+
+  it("refuses a branch demo without a project and makes a plain demo", async () => {
+    expect((await book({ demo_source: "branch", project: "nope", branch: "main" })).status).toBe(404);
+    expect((await book({ demo_source: "plain", version: "19.0" })).status).toBe(200);
+  });
+
+  it("does not offer a shut project and refuses a demo from it or from a closed branch", async () => {
+    (await import("./projects")).seedProjects();
+    (await import("./clients")).seedClients(); // re-seeding the projects drops the client access: seed it again
+    const answerBody = (await call("GET", "/demo-requests")).body as {
+      meta: { demo_sources: { projects: { id: string }[] } };
+    };
+    const offered = answerBody.meta.demo_sources.projects.map((p) => p.id);
+    expect(offered).toContain("acme-retail");
+    expect(offered).not.toContain("zahra-clinic"); // closed by its client: shut to the demo's person
+    const shut = await book({ demo_source: "branch", project: "zahra-clinic", branch: "main" });
+    expect(shut.status).toBe(403);
+    expect(String((shut.body as { detail?: string }).detail)).toContain("closed by its client");
+    const held = await book({ demo_source: "branch", project: "acme-retail", branch: "main" });
+    expect(held.status).toBe(409); // the branch main is closed by the client
+    expect(String((held.body as { detail?: string }).detail)).toContain("locked or closed");
+  });
+});

@@ -50,6 +50,7 @@
                                                      production -> 202, Location: job
     GET    /api/v1/projects/<id>/builds?per_branch=  the last builds of every branch (10 each by default, at most
                                                      200), newest first (projects/builds.py)
+    POST   /api/v1/projects/<id>/connect-repository   {"repository"}: a plain project gets a repository
     GET    /api/v1/projects/<id>/builds/<build_id>   one build, or any other entry of a branch's history
     GET    /api/v1/projects/<id>/branches/<branch>/history?limit=&offset=&commits=
                                                      the branch's timeline, newest first: builds, stage changes
@@ -134,6 +135,9 @@ from sudoo.projects import (
     people,
     project_roles,
     staging,
+)
+from sudoo.projects import (
+    connect as repository_connect,
 )
 from sudoo.repos import github, github_app
 
@@ -376,7 +380,10 @@ def full_resource(
             branch["permissions"] = sorted(
                 access.permissions(user, project, branch["name"]) & access.PROJECT_PERMISSIONS
             )
-    resource = project_resource(project, user) | {"branches_list": listed}
+    loose = branches.plain_instances(project)
+    if user is not None:
+        loose = [name for name in loose if access.sees_instance(user, name)]
+    resource = project_resource(project, user) | {"branches_list": listed, "plain_instances": loose}
     meta = {
         "default_branch": facts["default"],
         "branches_error": facts["error"],
@@ -789,6 +796,34 @@ def change_project(project_id: str) -> Response:
     log("project changed", detail=f"{project_id}: {', '.join(changed)}"[:300])
     events.publish("project", project_id)
     return ok(project_resource(projects.get(project_id) or found, g.user))
+
+
+@blueprint.post("/projects/<project_id>/connect-repository")
+def connect_repository(project_id: str) -> Response:
+    """Give a plain project the repository of `repository` (an address or "owner/repo"). Its instances keep running
+    plain Odoo, as they are; new instances and branches of the project come from the repository. Refused (409) when the
+    repository's branches are named after other Odoo versions than the project's."""
+    found = _project(project_id, "projects.manage")
+    data = check.body()
+    reference = check.text(data, "repository", max_length=200)
+    repository = github.repo_name(reference) if reference else None
+    if not repository:
+        abort(400, "Give the repository's address, for example https://github.com/company/repository.")
+    try:
+        repository_connect.check(found, repository)
+    except projects.ProjectError as refusal:
+        abort(refusal.status, str(refusal))
+    heads, default, error = github.heads(f"https://github.com/{repository}")
+    if error:
+        abort(400, error)
+    try:
+        repository_connect.check_version(found, heads, repository)
+        changed = repository_connect.connect(project_id, repository, g.user["name"])
+    except projects.ProjectError as refusal:
+        abort(refusal.status, str(refusal))
+    log("repository connected", detail=f"{project_id}: {repository}"[:300])
+    events.publish("project", project_id)
+    return ok(project_resource(changed, g.user) | {"default_branch": default, "branches_found": sorted(heads)})
 
 
 @blueprint.post("/projects/<project_id>/workspace-token")

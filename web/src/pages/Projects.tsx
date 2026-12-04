@@ -52,6 +52,7 @@ import { ProjectStatus, ProjectStatusTabs } from "@/components/ProjectStatus";
 import { ProjectWorkspace, type ProjectHeadBranch } from "@/components/ProjectWorkspace";
 import { PullRequestPreviews } from "@/components/PullRequestPreviews";
 import { RepoGuard } from "@/components/RepoGuard";
+import { PlainInstances, ProjectConnect } from "@/components/ProjectConnect";
 import { ProjectMove } from "@/components/ProjectMove";
 import { StagingRefresh } from "@/components/StagingRefresh";
 import { Page, PageHead, useCan, useMe, useSubCrumb } from "@/components/Shell";
@@ -742,6 +743,8 @@ export function ProjectPage() {
                 <FolderGit2 /> {t.openOnGitHub} <ArrowUpRight className="flip-rtl" />
               </a>
             </Button>
+          ) : project.kind === "plain" && mayManage ? (
+            <ProjectConnect project={project} />
           ) : undefined
         }
       >
@@ -754,6 +757,7 @@ export function ProjectPage() {
           <Tag mono>{project.odoo.version}</Tag>
           <Tag>{project.odoo.edition === "enterprise" ? "Enterprise" : "Community"}</Tag>
           <ProjectAuditLink project={project.id} />
+          <PlainInstances names={project.plain_instances} />
         </span>
       </PageHead>
       <nav className="tabs" aria-label={project.name}>

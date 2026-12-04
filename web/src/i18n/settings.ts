@@ -390,6 +390,7 @@ const en = {
     demo_reminder_hours: "Reminders before a demo (hours)",
     demo_working_hours: "Default working hours",
     demo_instance_days: "Delete a demo instance after (days)",
+    demo_sources: "Where a demo's Odoo can come from",
     demo_ready_email: "“Your demo is ready” e-mail",
     sales_trial_days: "Length of a free trial (days)",
     subscription_reminder_days: "Reminders before the end (days)",
@@ -1026,6 +1027,8 @@ const en = {
       "On: once a demo instance is ready, the customer who asked (else the person who booked it) gets one e-mail with its address, when it ends and a link to the Demos page.",
     demo_instance_days:
       "A demo instance made from a Product is deleted this many days after it is created; 0 keeps it.",
+    demo_sources:
+      "Comma-separated: product (a Product's code), branch (a branch of a project's repository) and plain (plain Odoo in a new plain project). Empty: no demo instances.",
     sales_trial_days:
       "When the order does not say (the store sends its own); the trial ends at the end of its last day.",
     subscription_reminder_days:
@@ -1943,6 +1946,7 @@ const ar: typeof en = {
     demo_reminder_hours: "التذكيرات قبل العرض (ساعات)",
     demo_working_hours: "ساعات العمل الافتراضية",
     demo_instance_days: "حذف بيئة العرض بعد (أيام)",
+    demo_sources: "مصدر أودو لبيئة العرض",
     demo_ready_email: "بريد «عرضك جاهز»",
     sales_trial_days: "مدة التجربة المجانية (أيام)",
     subscription_reminder_days: "التذكيرات قبل النهاية (أيام)",
@@ -2557,6 +2561,8 @@ const ar: typeof en = {
     demo_ready_email:
       "عند التشغيل: حين تجهز بيئة العرض، يتلقى العميل الذي طلبها (أو من حجزها) رسالة واحدة فيها عنوانها وموعد انتهائها ورابط صفحة العروض.",
     demo_instance_days: "تُحذف بيئة العرض المنشأة من منتج بعد هذا العدد من الأيام من إنشائها؛ 0 يُبقيها.",
+    demo_sources:
+      "مفصولة بفواصل: product (كود منتج) وbranch (فرع من مستودع مشروع) وplain (أودو عادي في مشروع عادي جديد). فارغة: بلا بيئات عرض.",
     sales_trial_days: "حين لا يذكرها الطلب (يرسل المتجر مدته)؛ تنتهي التجربة بنهاية يومها الأخير.",
     subscription_reminder_days:
       "رسائل إلى رئيس شركة العميل قبل النهاية، بالأيام، مفصولة بفواصل (3.5 نصف أسبوع)؛ الفراغ: لا شيء.",

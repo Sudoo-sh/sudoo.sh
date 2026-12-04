@@ -656,6 +656,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "demo_reminder_hours",
           "demo_working_hours",
           "demo_instance_days",
+          "demo_sources",
           "demo_ready_email",
         ],
       },

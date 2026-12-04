@@ -620,7 +620,8 @@
   }
 }
 // desktop: the summary (inline start: the right in Arabic, the grid mirrors with the page's direction) stays where it
-// is; the editor scrolls in its own area. Their sizes never depend on the content, so nothing shifts while typing.
+// is while the page scrolls; the editor is part of the page, so the wheel always moves it (an editor in its own
+// area below the headers could not be scrolled to its end, and its scroll did not pass on to the page).
 .starter-panes {
   display: grid;
   grid-template-columns: minmax(280px, 38%) minmax(0, 1fr);
@@ -632,7 +633,6 @@
   top: var(--s4);
   max-height: calc(100dvh - 2 * var(--s4));
   overflow: auto;
-  overscroll-behavior: contain;
   h2 {
     margin: 0;
     font-weight: 600;
@@ -651,11 +651,7 @@
   display: none;
 }
 .starter-main {
-  max-height: calc(100dvh - 2 * var(--s4));
-  overflow: auto;
-  overscroll-behavior: contain;
-  position: sticky;
-  top: var(--s4);
+  min-width: 0;
   &:focus-visible {
     outline: 2px solid var(--brand);
     outline-offset: 2px;

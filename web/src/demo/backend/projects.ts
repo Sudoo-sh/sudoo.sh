@@ -296,6 +296,7 @@ export function projectResource(project: DemoProject): Project {
         .sort(),
     },
     client_access: describeSwitch(project.access, null),
+    ...shutCard(project),
     images: { icon: art(project.id, "icon"), banner: art(project.id, "banner") },
     image_details: { icon: artDetails(project.id, "icon"), banner: artDetails(project.id, "banner") },
     pinned: setting("project_pins") !== false && pins.has(project.id),
@@ -327,4 +328,20 @@ export function productionInstance(project: DemoProject): Instance | null {
       if (instance?.stage === "production" && instance.status !== "creating") return instance;
     }
   return null;
+}
+
+/** A project the client closed is shut to this person (the panel's CLOSED_PROJECTS_SHUT, on in the demo): the list
+ *  shows its ribbon, the client's reason and Ask for access (the real panel also empties the card). */
+function shutCard(project: DemoProject): { shut?: NonNullable<Project["shut"]> } {
+  const found = describeSwitch(project.access, null);
+  if (!found || found.state !== "closed" || found.lets_you_through !== false) return {};
+  return {
+    shut: {
+      state: found.locked ? "locked" : "closed",
+      by: found.changed_by ?? null,
+      at: null,
+      reason: found.locked?.reason ?? "",
+      ask_for_access: true,
+    },
+  };
 }

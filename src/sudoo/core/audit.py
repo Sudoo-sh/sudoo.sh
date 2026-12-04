@@ -210,17 +210,25 @@ def _safe_cell(value: str) -> str:
     return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
 
 
-def export_rows(filters: dict[str, Any], sort: str, descending: bool, max_rows: int) -> tuple[list[list[str]], int]:
-    """(rows, how many matched) of an export: at most `max_rows`, in pages."""
+def export_rows(
+    filters: dict[str, Any],
+    sort: str,
+    descending: bool,
+    max_rows: int,
+    keep: Callable[[dict[str, Any]], bool] | None = None,
+) -> tuple[list[list[str]], int]:
+    """(rows, how many matched) of an export: at most `max_rows`, in pages; `keep`: which entries may be listed."""
     rows: list[list[str]] = []
     total = 0
+    hidden = 0
     page = 5000
     while len(rows) < max_rows:
-        batch, total = search(filters, sort, descending, min(page, max_rows - len(rows)), len(rows))
-        rows += [row(e) for e in batch]
+        batch, total = search(filters, sort, descending, min(page, max_rows - len(rows)), len(rows) + hidden)
+        rows += [row(e) for e in batch if keep is None or keep(e)]
+        hidden += sum(1 for e in batch if keep is not None and not keep(e))
         if len(batch) < page:
             break
-    return rows, total
+    return rows, total - hidden
 
 
 def to_csv(rows: list[list[str]]) -> bytes:

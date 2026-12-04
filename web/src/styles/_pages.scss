@@ -2383,6 +2383,15 @@ tr.invited {
     font-family: var(--mono);
     font-size: var(--text-13);
   }
+  .ws-lock-badge {
+    display: inline-flex;
+    flex: none;
+    border-radius: var(--radius-sm, 4px);
+    &:focus-visible {
+      outline: 2px solid var(--focus, currentColor);
+      outline-offset: 2px;
+    }
+  }
   .ws-lock {
     width: 13px;
     height: 13px;
@@ -4449,5 +4458,31 @@ tr.invited {
 
   & + & {
     border-block-start: 1px solid var(--hairline);
+  }
+}
+
+// a project shut to the caller (the card of a closed project): a corner ribbon with text (not only colour), mirrored
+// in Arabic; the reason shows on hover and focus (title)
+.pl-shut {
+  position: relative;
+  overflow: hidden;
+  gap: var(--s3);
+  .pl-ribbon {
+    position: absolute;
+    // deep enough that the rotated band keeps its whole text inside the card in English and Arabic
+    inset-block-start: 22px;
+    inset-inline-end: -16px;
+    padding: 2px var(--s6);
+    transform: rotate(45deg);
+    background: var(--caution-bg, #fdf0d5);
+    color: var(--caution-text, #6b4b00);
+    border: 1px solid currentColor;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  [dir="rtl"] & .pl-ribbon,
+  &:dir(rtl) .pl-ribbon {
+    transform: rotate(-45deg);
   }
 }

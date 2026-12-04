@@ -30,6 +30,7 @@ import cardWords from "@/i18n/project-cards";
 import words from "@/i18n/projects";
 import { ago, fullDateTime } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
+import { RequestDialog } from "@/components/ClientAccess";
 import { healthOf } from "@/lib/project-health";
 import { matches, matchRanges } from "@/lib/search";
 
@@ -496,6 +497,41 @@ export function ProjectCard({
   const t = useT(cardWords);
   const shown = useListSettings();
   const { project } = row;
+  const [asking, setAsking] = useState(false);
+  const shut = project.shut;
+  if (shut) {
+    // shut to this person (the admin setting closed_projects_shut): the name, the ribbon with the client's reason
+    // and Ask for access; nothing of what is inside, and no link to it
+    const label = shut.state === "locked" ? t.shut.locked : t.shut.closed;
+    return (
+      <article className="card pl-card pl-shut" data-state="shut" data-tour={tour}>
+        <span className="pl-ribbon" title={shut.reason || label} tabIndex={0} role="note">
+          {label}
+        </span>
+        <div className="pl-head">
+          <ProjectIcon project={project} size="lg" />
+          <div className="pl-title">
+            <div className="pl-title-line">
+              <span className="pl-name truncate">
+                <bdi>
+                  <Highlight text={project.name} query={query} />
+                </bdi>
+              </span>
+            </div>
+            <div className="pl-title-sub">{shut.by ? t.shut.by(shut.by) : null}</div>
+          </div>
+        </div>
+        {shut.reason && <p className="muted">{shut.reason}</p>}
+        <p className="muted">{t.shut.note}</p>
+        <Button variant="default" onClick={() => setAsking(true)}>
+          {t.shut.ask}
+        </Button>
+        {asking && (
+          <RequestDialog projectId={project.id} branch={null} where={project.name} onClose={() => setAsking(false)} />
+        )}
+      </article>
+    );
+  }
   return (
     <article className="card pl-card" data-state={row.state} data-pinned={row.pinned || undefined} data-tour={tour}>
       <div className="pl-banner" aria-hidden>

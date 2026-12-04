@@ -3388,6 +3388,16 @@ cannot be changed to a staff role, nor the other way round.
 | Approve, refuse, end access now | the project's clients | an approval names people and hours |
 | Emergency access | a signed-in super admin (never an API token) | only while the client allows it (`CLIENT_EMERGENCY_ACCESS` for new projects); a reason and the branch's or project's name typed; lasts `CLIENT_EMERGENCY_MINUTES`; the clients are e-mailed at once |
 
+**Shutting closed projects.** With `CLOSED_PROJECTS_SHUT` off a closure leaves the project visible (view only) to
+staff. With it on (the default) a closed or locked project is shut to everyone the client does not let through: no
+instances, no pages, no API routes of the project, for every role and token. It stays in the project list as a card
+with a ribbon, the client's reason and **Ask for access**. Super admins are shut out too while `CLOSED_SHUT_SUPER_ADMIN` is on (the default; turn it off and they keep
+view-only access): that takes access from the people who can repair a panel, who then need the client's emergency
+access or a pass, so it needs the owner's own confirmation before release. Locks need a reason (`LOCK_REASON_MIN`, default 5
+characters). An administrator with `projects.manage` can lock a whole project from the API.
+
+What a client may do is set by three more switches in **Settings > Clients** (all on by default): `CLIENT_CLOSING` (close a project or a branch), `PROJECT_LOCKS` (lock a whole project) and `BRANCH_LOCKS` (lock a branch). Off hides the control in the client portal and makes the API refuse a new closure or lock (409). Turning one off never lifts what already exists: a closure or lock stays until the client opens or unlocks it, and opening and unlocking always work. They do not change the administrator's own project lock.
+
 A closure works like a locked branch for everyone it does not let through, super admins included, with one
 difference: **nobody but the client can lift it**. It lets through the project's clients, the people they named, the
 people of an approved request (for its branch, or the whole project) and a super admin's emergency access while it

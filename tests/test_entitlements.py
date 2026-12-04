@@ -18,7 +18,7 @@ from tests.credential_helpers import ADMIN_PASSWORD, authorized
 from conftest import sign_in
 from fake_hub import FakeHub
 from sudoo import accounts, alerts, entitlements, projects, teams
-from sudoo.config import live
+from sudoo.config import live, settings
 from sudoo.core import audit
 from sudoo.core.state import STATE
 from sudoo.hub import HubRefused, HubUnavailable, client, marketplace
@@ -72,6 +72,13 @@ def _instance(name: str, project: str, branch: str, stage: str) -> None:
             **({"SOURCE": "plain"} if not project else {}),
         },
     )
+
+
+@pytest.fixture(autouse=True)
+def _closure_without_shutting(monkeypatch: pytest.MonkeyPatch) -> None:
+    """This file tests plan gating (and locks without reasons); the shut candidate is tested in
+    test_closed_projects_shut.py, where closed_projects_shut and closed_shut_super_admin default to true."""
+    monkeypatch.setattr(settings, "closed_projects_shut", False)
 
 
 @pytest.fixture(autouse=True)

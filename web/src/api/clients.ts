@@ -86,8 +86,10 @@ export const useProjectClients = (id: string, enabled = true) =>
   });
 
 export const clientCalls = {
-  setSwitch: (id: string, body: { branch?: string | null; state: string; hours?: number; inherit?: boolean }) =>
-    api.put<ClientActionAnswer>(`/client/projects/${enc(id)}/switch`, body),
+  setSwitch: (
+    id: string,
+    body: { branch?: string | null; state: string; hours?: number; inherit?: boolean; reason?: string },
+  ) => api.put<ClientActionAnswer>(`/client/projects/${enc(id)}/switch`, body),
   setLock: (id: string, body: { branch?: string | null; locked: boolean; reason?: string }) =>
     api.put<ClientActionAnswer>(`/client/projects/${enc(id)}/lock`, body),
   setAllow: (id: string, people: string[]) =>

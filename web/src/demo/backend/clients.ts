@@ -331,6 +331,9 @@ route("GET", "/client/projects/:id", ({ params }) =>
     emergency_minutes: EMERGENCY_MINUTES,
     confirmations: true,
     confirm_minutes: CONFIRM_MINUTES,
+    closing: true,
+    project_locks: true,
+    branch_locks: true,
   }),
 );
 

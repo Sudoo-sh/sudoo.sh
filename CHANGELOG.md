@@ -6,10 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Closed projects, shut: more of it covered.** A branch locked or closed by its client shows a text badge ("Locked by client" / "Closed by client", English and Arabic, light and dark) in the branch list and the branch header, with the client's reason on hover and keyboard focus. A client can give an optional reason when closing or locking a project in the client portal; it is shown on the card and the badge (`reason` on the access object). New tests: the live stream sends no event of a shut project (instance, job, build) to who it is shut to, also after a reconnect with `Last-Event-ID`, and still sends them to the client and the people it lets in; a route walk with the real ids of a shut project's product and order.
+
+- **Three switches for what a client may do.** `CLIENT_CLOSING`, `PROJECT_LOCKS` and `BRANCH_LOCKS` (live settings, all on by default, English and Arabic labels and help in Settings > Clients). Off hides the control in the client portal and the API refuses a new closure or lock (409); an existing closure or lock stays, and opening and unlocking always work.
+
+### Security
+
+- A shut project's **orders** (read, list, answer) and the **products** that are used on its branches no longer show it to people it is shut to: the order routes are refused, order lists leave the order out, and a product's `used_by` and the "used by" line of its delete refusal leave the shut branch out.
+
 ## [3.8.7] - 2026-12-03
 
 ### Added
 
+- **Closed projects are shut (on by default).** With `CLOSED_PROJECTS_SHUT` on (the default), a project a client closed or locked is shut to everyone the client does not let through: they see none of its instances and open none of its pages (any role, any token), and the project stays in the list as a card with a "Closed by client" or "Locked by client" ribbon, the client's reason and **Ask for access**. The client, the people it names and people with a pass are never shut out, Ask for access and a super admin's emergency access keep working, and if the check itself fails the request is refused. Shutting the project to super admins too is its own setting, `CLOSED_SHUT_SUPER_ADMIN` (on by default). A lock needs a reason of at least `LOCK_REASON_MIN` characters (default 5). An administrator can lock a whole project (`PUT /api/v1/projects/<id>/lock`, `projects.manage`). Refusals are audit-logged.
 - **Profile pictures for people.** Each person can set one picture (PNG, JPEG, WebP or an SVG without scripts or outside links) with **Change picture** in the account menu: crop to a square, with the size hint. It shows wherever the initials were (sidebar, Accounts, people pickers, project cards, activity, comments, suggestions) and falls back to the initials. API: `PUT/DELETE /api/v1/accounts/me/picture`, `GET /api/v1/accounts/<name>/picture`; an administrator may remove someone else's picture (audit-logged) but never set it; every answer that lists people carries `picture_url`. Live settings `ACCOUNT_PICTURES` (on), `ACCOUNT_PICTURE_MAX_KB` (512), `ACCOUNT_PICTURE_MIN_PX` (64) and `ACCOUNT_PICTURE_MAX_PX` (1024). The demo's people have original illustrated avatars.
 
 ### Changed

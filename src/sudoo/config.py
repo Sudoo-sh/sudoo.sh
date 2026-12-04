@@ -2139,6 +2139,43 @@ class Settings(BaseSettings):
         "the client closed, for a short time, by typing a reason (the client is told at once). Each client can turn "
         "it off for its projects in the portal.",
     )
+    closed_projects_shut: bool = Field(
+        True,
+        description="A project a client has closed (or locked) is shut: people who are not let through do not see "
+        "its instances or open any of its pages, whatever their role; the project stays in the list as a card with "
+        'a "Closed by client" ribbon and the Ask for access button. Off: a closure only takes away what changes '
+        "the project (it stays view-only for staff).",
+    )
+    closed_shut_super_admin: bool = Field(
+        True,
+        description="Needs closed_projects_shut. Shut a closed project to super admins too (they then need the "
+        "client's emergency access, or a pass, to open it). Off: super admins keep their view-only access. Turn it "
+        "on only on purpose: it takes access away from the people who can fix a panel.",
+    )
+    client_closing: bool = Field(
+        True,
+        description="Clients may close a project or a branch from the portal (the switch). Off: the switch is hidden "
+        "and the API refuses to close; a closure that already exists stays until the client opens it, and opening "
+        "always works.",
+    )
+    project_locks: bool = Field(
+        True,
+        description="Clients may lock a whole project from the portal. Off: the button is hidden and the API refuses "
+        "a new lock; a lock that already exists stays until the client unlocks it, and unlocking always works.",
+    )
+    branch_locks: bool = Field(
+        True,
+        description="Clients may lock a single branch from the portal. Off: the buttons are hidden and the API "
+        "refuses a new lock; a lock that already exists stays until the client unlocks it, and unlocking always works.",
+    )
+    lock_reason_min: int = Field(
+        5,
+        ge=0,
+        le=100,
+        description="Needs closed_projects_shut. The fewest characters a reason for a lock must have (project and "
+        "branch locks, by clients and by staff); the reason is stored with who and when, and shown on the "
+        "project's card and branch.",
+    )
     client_emergency_minutes: int = Field(
         60, ge=5, le=1440, description="How long emergency access to a closed project lasts, in minutes."
     )

@@ -24,7 +24,14 @@ export function ClientTag({ access }: { access: ClientAccess | null | undefined 
   const t = useT(words);
   if (access?.locked)
     return (
-      <span title={t.staff.lockedText}>
+      <span
+        title={
+          access.locked.reason ? `${t.staff.lockedText} ${t.staff.reasonIs(access.locked.reason)}` : t.staff.lockedText
+        }
+        tabIndex={0}
+        role="note"
+        aria-label={`${t.staff.lockedTag}${access.locked.reason ? `: ${access.locked.reason}` : ""}`}
+      >
         <Tag tone="negative" icon={<ShieldOff />}>
           {t.staff.lockedTag}
         </Tag>
@@ -38,7 +45,11 @@ export function ClientTag({ access }: { access: ClientAccess | null | undefined 
       </span>
     );
   return (
-    <span title={t.staff.closedText}>
+    <span
+      title={access.reason ? `${t.staff.closedText} ${t.staff.reasonIs(access.reason)}` : t.staff.closedText}
+      tabIndex={0}
+      role="note"
+    >
       <Tag tone="caution" icon={<ShieldOff />}>
         {t.staff.tag}
       </Tag>
@@ -46,7 +57,7 @@ export function ClientTag({ access }: { access: ClientAccess | null | undefined 
   );
 }
 
-function RequestDialog({
+export function RequestDialog({
   projectId,
   branch,
   where,

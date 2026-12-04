@@ -73,11 +73,14 @@ API tokens
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
 from sudoo import accounts, roles, teams
+from sudoo.config import settings
 from sudoo.projects import clients
 
 from . import project_roles
@@ -150,6 +153,7 @@ DEFAULT_LEVEL = {
 """Project roles: the level a person's panel role gives in a project open to panel roles where nothing else names
 them (no grant, no team, no GitHub permission). Members get nothing by themselves."""
 LOCKED_PERMISSIONS = PROJECT_PERMISSIONS - {"instances.view"}
+PROJECT_LOCK = "*"  # the key of a project-wide lock (by an administrator) beside the branches' locks
 """What a lock takes from everyone it does not allow."""
 
 
@@ -393,10 +397,10 @@ def _individual(project: Mapping[str, Any], branch: str | None, name: str | None
 
 
 def lock_of(project: Mapping[str, Any] | None, branch: str | None) -> dict[str, Any] | None:
-    """The lock of a branch, or None."""
-    if not branch:
-        return None
-    found = (access_of(project).get("locks") or {}).get(branch)
+    """The lock of a branch (or of the whole project, "*", set by an administrator: branch None), or None."""
+    locks = access_of(project).get("locks") or {}
+    found = locks.get(branch) if branch else None
+    found = found if isinstance(found, dict) else locks.get(PROJECT_LOCK)
     return found if isinstance(found, dict) else None
 
 
@@ -432,6 +436,63 @@ def closed_to(user: Mapping[str, Any], project: Mapping[str, Any] | None, branch
     return clients.closed(project, branch) and not clients.lets_through(user, project, branch)
 
 
+_ASKING: contextvars.ContextVar[bool] = contextvars.ContextVar("sudoo_asking", default=False)
+
+
+@contextlib.contextmanager
+def asking() -> Iterator[None]:
+    """While someone asks for access to a shut project (or forces it as a super admin), the project is not shut to
+    them: Ask for access always works."""
+    token = _ASKING.set(True)
+    try:
+        yield
+    finally:
+        _ASKING.reset(token)
+
+
+def project_shut(
+    user: Mapping[str, Any], project: Mapping[str, Any] | None, branch: str | None = None
+) -> tuple[int, str] | None:
+    """(status, sentence) when the project (or branch) is shut to `user`, else None: the client closed it or locked
+    it, `user` is not let through (clients.lets_through; never support), and the admin settings turn the shutting on
+    (closed_projects_shut; for a super admin also closed_shut_super_admin). A shut project shows only its card."""
+    if project is None or not settings.closed_projects_shut or _ASKING.get():
+        return None
+    if not closed_to(user, project, branch):
+        return None
+    if is_super_admin(user) and not user.get("support") and not settings.closed_shut_super_admin:
+        return None
+    what = f"The branch {branch}" if branch else f"The project {project.get('name', project.get('id'))}"
+    return 403, (
+        f"{what} is closed by its client: only the client and the people it lets in may open it. Ask the client "
+        "for access (Request access)."
+    )
+
+
+def entry_shut(user: Mapping[str, Any], entry: Mapping[str, Any], seen: dict[str, bool] | None = None) -> bool:
+    """Whether a record of the audit log (or any record that names a project, a branch or an instance) belongs to a
+    project that is shut to `user`; if that cannot be told, it counts as shut (fail closed)."""
+    if not settings.closed_projects_shut:
+        return False
+    from sudoo import projects
+
+    seen = {} if seen is None else seen
+    try:
+        project_id = str(entry.get("project") or "")
+        instance = str(entry.get("instance") or "")
+        key = f"{project_id}|{entry.get('branch') or ''}|{instance}"
+        if key not in seen:
+            project: Mapping[str, Any] | None = projects.get(project_id) if project_id else None
+            branch = str(entry.get("branch") or "") or None
+            if project is None and instance:
+                project, from_instance = scope_of_instance(instance)
+                branch = branch or from_instance
+            seen[key] = bool(project is not None and project_shut(user, project, branch))
+        return seen[key]
+    except Exception:  # noqa: BLE001 - keep the rule: refuse
+        return True
+
+
 def permissions(
     user: Mapping[str, Any],
     project: Mapping[str, Any] | None,
@@ -458,6 +519,8 @@ def permissions(
         found -= LOCKED_PERMISSIONS
     if with_lock and closed_to(user, project, branch):
         found -= LOCKED_PERMISSIONS
+    if with_lock and project_shut(user, project, branch):
+        found -= PROJECT_PERMISSIONS
     return found
 
 
@@ -521,6 +584,10 @@ def refusal(
 ) -> tuple[int, str] | None:
     """Why `permission` is refused (HTTP status, a sentence for people), or None when it is allowed. 404 when the
     project or branch is not even visible, so its existence is not told."""
+    if permission in PROJECT_PERMISSIONS and project is not None:
+        shut = project_shut(user, project, branch)
+        if shut:
+            return shut
     if permission in PROJECT_PERMISSIONS and project is not None and _roles_model(user, project):
         return _roles_refusal(user, permission, project, branch, stage)
     if permission not in role_permissions(user):
@@ -536,6 +603,7 @@ def refusal(
     seen = level(user, project, branch)
     if seen == "none":
         return 404, "This project does not exist." if branch is None else "There is no such branch."
+
     if permission not in level_permissions(user, project, branch):
         return 403, f"Your access to {project.get('name', project.get('id'))} does not include this ({seen})."
     lock = lock_of(project, branch)
@@ -605,6 +673,8 @@ def visible(user: Mapping[str, Any], found: Iterable[Mapping[str, Any]]) -> list
 
 
 def sees_branch(user: Mapping[str, Any], project: Mapping[str, Any], branch: str) -> bool:
+    if project_shut(user, project, branch):
+        return False
     if _roles_model(user, project):
         return "instances.view" in permissions(user, project, branch, with_lock=False)
     return "instances.view" in role_permissions(user) and level(user, project, branch) != "none"
@@ -820,8 +890,36 @@ def any_restriction() -> bool:
         if current.get("mode", "panel_roles") != "panel_roles" or current.get("grants") or current.get("branches"):
             found = True
             break
+        if settings.closed_projects_shut and clients.any_closed(project):  # a shut project hides its instances
+            found = True
+            break
     _RESTRICTION[:] = [(now, found)]
     return found
+
+
+def any_shut_to(user: Mapping[str, Any]) -> bool:
+    """Whether any project is shut to `user` now (what a request that cannot be traced to its project is refused for)."""
+    from sudoo import projects
+
+    if not settings.closed_projects_shut:
+        return False
+    for project in projects.all_projects():
+        if not clients.any_closed(project):
+            continue
+        branches = clients.part(project).get("branches") or {}
+        if project_shut(user, project) or any(project_shut(user, project, b) for b in branches):
+            return True
+    return False
+
+
+def any_shut() -> bool:
+    """Whether any project is closed or locked by its client while the shutting is on (what could hide from a super
+    admin when closed_shut_super_admin is on); asked like any_restriction."""
+    from sudoo import projects
+
+    if not (settings.closed_projects_shut and settings.closed_shut_super_admin):
+        return False
+    return any(clients.any_closed(project) for project in projects.all_projects())
 
 
 def forget_restrictions() -> None:
@@ -834,7 +932,7 @@ def sees_everything(user: Mapping[str, Any]) -> bool:
     if user.get("support") or is_client(user):
         return False
     if is_super_admin(user):
-        return "instances.view" in role_permissions(user)
+        return "instances.view" in role_permissions(user) and not any_shut()
     from sudoo.auth import github_access
 
     if github_access.applies(person(user)):

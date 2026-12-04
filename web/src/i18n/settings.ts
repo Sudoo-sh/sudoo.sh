@@ -349,6 +349,12 @@ const en = {
     portal_name: "Your company's name in the portal",
     client_open_hours: '"Open for a time" choices (hours)',
     client_open_max_hours: "Longest opening by a client (hours)",
+    client_closing: "Clients may close a project or a branch",
+    project_locks: "Clients may lock a whole project",
+    branch_locks: "Clients may lock a branch",
+    closed_projects_shut: "A closed project is shut to people the client does not let through",
+    closed_shut_super_admin: "Shut closed projects to super admins too",
+    lock_reason_min: "Fewest characters of a lock's reason",
     client_request_hours: "Hours an access request asks for",
     client_request_max_hours: "Longest access request (hours)",
     client_request_expire_hours: "Unanswered requests lapse after (hours)",
@@ -952,6 +958,17 @@ const en = {
     client_open_hours:
       'The durations offered to clients for "Open for a time", in hours, comma-separated; they may also type their own.',
     client_open_max_hours: "The longest a client can open a project or branch for at once, in hours.",
+    client_closing:
+      "Off: the closing switch is hidden in the client portal and the API refuses to close. A closure that already exists stays until the client opens it; opening always works.",
+    project_locks:
+      "Off: clients cannot lock a whole project. A lock that already exists stays until the client unlocks it; unlocking always works.",
+    branch_locks:
+      "Off: clients cannot lock a single branch. A lock that already exists stays until the client unlocks it; unlocking always works.",
+    closed_projects_shut:
+      "On: people the client does not let through see none of a closed or locked project's instances and open none of its pages; the project stays in the list as a card with Ask for access. Off: a closure only takes away what changes the project.",
+    closed_shut_super_admin:
+      "Needs the setting above. On: super admins are shut out too and need the client's emergency access or a pass. Turn it on only on purpose: it takes access away from the people who can fix a panel.",
+    lock_reason_min: "Needs the closed-project setting. The fewest characters a reason for a lock must have.",
     client_request_hours: "The duration an access request asks for unless the person changes it, in hours.",
     client_request_max_hours: "The longest an access request may ask for, and a client may give, in hours.",
     client_request_expire_hours: "Hours after which a request the client did not answer lapses.",
@@ -1885,6 +1902,12 @@ const ar: typeof en = {
     portal_name: "اسم شركتك في البوابة",
     client_open_hours: 'خيارات "افتح لمدة" (بالساعات)',
     client_open_max_hours: "أطول مدة فتح للعميل (بالساعات)",
+    client_closing: "يجوز للعميل إغلاق مشروع أو فرع",
+    project_locks: "يجوز للعميل قفل مشروع كامل",
+    branch_locks: "يجوز للعميل قفل فرع",
+    closed_projects_shut: "المشروع المغلق مُغلق على من لم يسمح له العميل",
+    closed_shut_super_admin: "أغلق المشاريع المغلقة على المشرفين الأعلى أيضًا",
+    lock_reason_min: "أقل عدد أحرف لسبب القفل",
     client_request_hours: "الساعات التي يطلبها طلب الوصول",
     client_request_max_hours: "أطول طلب وصول (بالساعات)",
     client_request_expire_hours: "تنتهي مهلة الطلبات غير المجاب عنها بعد (ساعات)",
@@ -2474,6 +2497,16 @@ const ar: typeof en = {
     client_open_hours:
       'المدد المعروضة على العملاء لخيار "افتح لمدة"، بالساعات ومفصولة بفواصل؛ ويمكنهم كتابة مدتهم الخاصة.',
     client_open_max_hours: "أطول مدة يمكن للعميل فتح مشروع أو فرع لها دفعة واحدة، بالساعات.",
+    client_closing:
+      "إيقاف: يختفي مفتاح الإغلاق من بوابة العميل ويرفض الـAPI الإغلاق. الإغلاق الموجود يبقى حتى يفتحه العميل، والفتح يعمل دائمًا.",
+    project_locks:
+      "إيقاف: لا يستطيع العميل قفل مشروع كامل. القفل الموجود يبقى حتى يرفعه العميل، ورفع القفل يعمل دائمًا.",
+    branch_locks: "إيقاف: لا يستطيع العميل قفل فرع واحد. القفل الموجود يبقى حتى يرفعه العميل، ورفع القفل يعمل دائمًا.",
+    closed_projects_shut:
+      "تشغيل: من لم يسمح له العميل لا يرى أي مثيل في المشروع المغلق أو المقفل ولا يفتح أي صفحة منه، ويبقى المشروع في القائمة كبطاقة مع زر طلب الوصول. إيقاف: الإغلاق يمنع فقط ما يغيّر المشروع.",
+    closed_shut_super_admin:
+      "يحتاج الإعداد أعلاه. تشغيل: يُغلق المشروع على المشرفين الأعلى أيضًا ويحتاجون وصول الطوارئ من العميل أو تصريحًا. شغّله عن قصد فقط: فهو يسحب الوصول ممّن يُصلحون اللوحة.",
+    lock_reason_min: "يحتاج إعداد المشروع المغلق. أقل عدد أحرف لسبب القفل.",
     client_request_hours: "المدة التي يطلبها طلب الوصول ما لم يغيّرها صاحبه، بالساعات.",
     client_request_max_hours: "أطول مدة يمكن أن يطلبها طلب الوصول ويمنحها العميل، بالساعات.",
     client_request_expire_hours: "الساعات التي تنتهي بعدها مهلة الطلب الذي لم يجب عنه العميل.",

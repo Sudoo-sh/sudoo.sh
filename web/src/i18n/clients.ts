@@ -110,6 +110,11 @@ const en = {
     remove: (name: string) => `Remove ${name}`,
     saved: "Saved",
   },
+  reason: {
+    label: "Reason (optional)",
+    hint: "Shown on the card to the people you shut out, when you close or lock. A lock needs a short reason while shutting is on.",
+    placeholder: "For example: payment is overdue",
+  },
   emergency: {
     title: "Emergency access",
     onText: (minutes: number) =>
@@ -230,6 +235,7 @@ const en = {
     notForced: "Not started",
     tag: "Closed by client",
     lockedTag: "Locked by client",
+    reasonIs: (reason: string) => `Reason: ${reason}`,
     lockedNotice: (where: string) => `${where} is locked by its client.`,
     lockedText:
       "Nobody but the client can open or change it, and nothing is deployed automatically, until the client unlocks it. Requests do not open a lock; a super admin may use emergency access while the client allows it.",
@@ -341,6 +347,11 @@ const ar: typeof en = {
     choose: "اختر شخصًا…",
     remove: (name) => `إزالة ${iso(name)}`,
     saved: "تم الحفظ",
+  },
+  reason: {
+    label: "السبب (اختياري)",
+    hint: "يظهر على البطاقة لمن أغلقتَ الباب دونهم، عند الإغلاق أو القفل. يحتاج القفل سببًا قصيرًا ما دام الإغلاق مفعّلًا.",
+    placeholder: "مثال: الدفعة متأخرة",
   },
   emergency: {
     title: "الوصول الطارئ",
@@ -460,6 +471,7 @@ const ar: typeof en = {
     notForced: "لم يبدأ",
     tag: "أغلقه العميل",
     lockedTag: "أقفله العميل",
+    reasonIs: (reason) => `السبب: ${reason}`,
     lockedNotice: (where) => `أقفل العميل ${iso(where)}.`,
     lockedText:
       "لا يستطيع أحد غير العميل فتحه أو تغييره، ولا يُنشر فيه شيء تلقائيًا، حتى يفتح العميل القفل. لا تفتح الطلبات القفل؛ ويمكن لمسؤول أعلى استخدام الوصول الطارئ ما دام العميل يسمح به.",

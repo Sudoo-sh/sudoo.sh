@@ -715,8 +715,9 @@ function Catalogue({
         <Callout tone="warning">{errorText(error)}</Callout>
       ) : !plugins?.length ? (
         <div className="card">
-          <Empty icon={<Puzzle />} title={t.noneFound}>
-            {t.noneFoundText}
+          {/* nothing searched or filtered: the marketplace itself is empty, there is no other word to try */}
+          <Empty icon={<Puzzle />} title={browsing ? t.emptyMarketplace : t.noneFound}>
+            {browsing ? t.emptyMarketplaceText : t.noneFoundText}
           </Empty>
         </div>
       ) : (

@@ -146,6 +146,8 @@ const en = {
     suggested: "Suggested for this server",
     noneFound: "No plugins found",
     noneFoundText: "Try another word or category.",
+    emptyMarketplace: "No plugins in the marketplace yet",
+    emptyMarketplaceText: "Plugins appear here as soon as they are published on the marketplace.",
   },
   installed: {
     status: {
@@ -430,6 +432,8 @@ const ar: typeof en = {
     suggested: "مقترحة لهذا الخادم",
     noneFound: "لم يُعثر على إضافات",
     noneFoundText: "جرّب كلمة أو فئة أخرى.",
+    emptyMarketplace: "لا إضافات في السوق بعد",
+    emptyMarketplaceText: "تظهر الإضافات هنا فور نشرها في السوق.",
   },
   installed: {
     status: {

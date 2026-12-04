@@ -238,6 +238,8 @@
   font-size: var(--text-14);
   line-height: inherit;
   cursor: pointer;
+  // never wider than its place: a long option is cut with "…" (the list shows it whole)
+  max-width: 100%;
   &[data-size="sm"] {
     height: 32px;
     font-size: var(--text-13);
@@ -271,8 +273,10 @@
     display: grid;
     flex: 1;
     min-width: 0;
+    overflow: hidden;
     > * {
       grid-area: 1 / 1;
+      min-width: 0;
     }
   }
   .select-sizer {

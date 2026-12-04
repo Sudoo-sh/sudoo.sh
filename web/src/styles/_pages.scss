@@ -645,6 +645,9 @@
 .settings-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(220px, 320px);
+  > :last-child {
+    min-width: 0;
+  }
   gap: var(--s5);
   align-items: center;
   padding: var(--s4) var(--s5);

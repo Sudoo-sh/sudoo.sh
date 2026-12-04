@@ -116,6 +116,29 @@ def test_a_running_connector_is_left_alone_and_nothing_starts_without_a_token(
     assert runs == []
 
 
+def test_a_new_token_replaces_a_connector_that_exists_and_nothing_without_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runs: list[tuple[list[str], dict[str, str]]] = []
+
+    def run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        runs.append((cmd, kwargs.get("env") or {}))
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(named_tunnel.subprocess, "run", run)
+    states = iter(["running", ""])  # it runs; after the removal there is none, so it is created again
+    monkeypatch.setattr(named_tunnel, "capture", lambda cmd, timeout=30: next(states))
+    assert tunnel().renew(Target("panel", 9000)) is True
+    assert [cmd[:3] for cmd, _ in runs] == [["docker", "rm", "-f"], ["docker", "run", "-d"]]
+    assert runs[1][1].get("TUNNEL_TOKEN") == SECRET and SECRET not in " ".join(runs[1][0])
+
+    runs.clear()
+    monkeypatch.setattr(named_tunnel, "capture", lambda cmd, timeout=30: "")  # no connector: nothing to replace
+    assert tunnel().renew(Target("panel", 9000)) is False and runs == []
+    no_token = NamedTunnel(Settings(_env_file=None, tunnel_domain="sudoo.cloud"))
+    assert no_token.renew(Target("panel", 9000)) is False and runs == []
+
+
 def test_the_token_is_a_secret_setting() -> None:
     from sudoo import config
 

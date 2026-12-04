@@ -172,6 +172,18 @@ class NamedTunnel:
             env={**os.environ, "TUNNEL_TOKEN": str(self.settings.tunnel_token)},
         )
 
+    def renew(self, target: Target) -> bool:
+        """A new token was saved: a connector that exists still runs with the old one (its token is in the container's
+        environment), so it is replaced and the new one starts with the new token. Every address drops for a few
+        seconds. False when there is none to replace or the saved token is not usable yet (nothing is touched)."""
+        if not self.ready():
+            return False
+        if not capture(["docker", "inspect", "-f", "{{.State.Status}}", self.container()]):
+            return False
+        subprocess.run(["docker", "rm", "-f", self.container()], capture_output=True, timeout=120, check=False)
+        self.ensure(target)
+        return True
+
     def remove(self, target: Target) -> None:
         """An instance goes: its name is free again. The connector stays (it serves the others and the panel)."""
         if target.name != "panel":

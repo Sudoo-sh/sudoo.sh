@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Plugins: an empty marketplace says so ("No plugins in the marketplace yet") instead of "Try another word or category" before anything was searched.
 - Settings: a list whose options are long (such as how people reach this server) stays inside its column and cuts the text with "…" instead of running past the card.
 
 ## [3.8.8] - 2026-12-04

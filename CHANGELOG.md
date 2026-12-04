@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.8.8] - 2026-12-04
+
 ### Added
 
 - **Closed projects, shut: more of it covered.** A branch locked or closed by its client shows a text badge ("Locked by client" / "Closed by client", English and Arabic, light and dark) in the branch list and the branch header, with the client's reason on hover and keyboard focus. A client can give an optional reason when closing or locking a project in the client portal; it is shown on the card and the badge (`reason` on the access object). New tests: the live stream sends no event of a shut project (instance, job, build) to who it is shut to, also after a reconnect with `Last-Event-ID`, and still sends them to the client and the people it lets in; a route walk with the real ids of a shut project's product and order.
@@ -2290,7 +2292,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.7...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.8...HEAD
+[3.8.8]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.7...v3.8.8
 [3.8.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.6...v3.8.7
 [3.8.6]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.5...v3.8.6
 [3.8.5]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.4...v3.8.5

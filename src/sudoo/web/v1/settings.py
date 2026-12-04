@@ -219,6 +219,8 @@ def _change(values: dict[str, Any], confirmation: dict[str, Any] | None = None) 
         abort(400, f"{str(first['loc'][0]).upper()}: {first['msg']}.")
     except ValueError as error:
         abort(400, str(error))
+    if values.get("tunnel_token"):
+        _renew_connector()
     log(
         "settings changed",
         detail=", ".join(
@@ -230,6 +232,17 @@ def _change(values: dict[str, Any], confirmation: dict[str, Any] | None = None) 
             for k, v in values.items()
         ),
     )
+
+
+def _renew_connector() -> None:
+    """A new tunnel token: the running connector still has the old one, which stops working the next time it
+    restarts. Replace it now (named_tunnel.NamedTunnel.renew)."""
+    from sudoo import exposure
+    from sudoo.exposure.named_tunnel import NamedTunnel
+
+    tunnel = exposure.provider()
+    if isinstance(tunnel, NamedTunnel) and tunnel.renew(exposure.target(exposure.PANEL)):
+        log("tunnel connector renewed", detail="the connector was replaced to use the new token")
 
 
 @blueprint.patch("/settings")

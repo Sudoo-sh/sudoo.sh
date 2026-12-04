@@ -165,6 +165,25 @@ def test_the_routes_need_an_explicit_confirm_and_never_echo_the_token(
     assert "sekrit-value" not in started.get_data(as_text=True) + done.get_data(as_text=True) + seen.out + seen.err
 
 
+def test_saving_a_new_token_replaces_the_running_connector(
+    admin: Any, docker: Docker, monkeypatch: pytest.MonkeyPatch, passwords: dict[str, str]
+) -> None:
+    """The connector keeps the token it was started with: a new one is only used once it is replaced."""
+    monkeypatch.setattr(exposure, "provider", lambda: named_tunnel.NamedTunnel(exposure.settings))
+    docker.state["sudoo-connector-server"] = "running"
+    newer = base64.b64encode(json.dumps({"a": "acct", "t": "tunnel-id", "s": "rotated-value"}).encode()).decode()
+    client, headers = admin
+    answer = client.patch(
+        "/api/v1/settings", json={"tunnel_token": newer, "confirm_password": passwords["admin"]}, headers=headers
+    )
+    assert answer.status_code == 200, answer.get_json()
+    assert ["docker", "rm", "-f", "sudoo-connector-server"] in docker.calls
+    assert docker.calls.index(["docker", "rm", "-f", "sudoo-connector-server"]) < max(
+        i for i, cmd in enumerate(docker.calls) if cmd[:2] == ["docker", "run"]
+    )
+    assert docker.state["sudoo-connector-server"] == "running" and "rotated-value" not in answer.get_data(as_text=True)
+
+
 def test_a_user_without_the_settings_permission_cannot_use_the_routes(operator: Any, docker: Docker) -> None:
     client, headers = operator
     assert client.get("/api/v1/settings/tunnel-switch").status_code == 403

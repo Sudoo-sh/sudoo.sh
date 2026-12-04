@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.8.9] - 2026-12-04
+
 ### Added
 
 - **A demo needs only a name and an e-mail, and its Odoo can come from a Product, a branch or plain Odoo.** The Solution is optional: a request without one reads "Odoo" (or the Product's or branch's name) in the queue, the booking dialog, refusals, the audit log, the e-mails and the calendar file, in English and Arabic; earlier requests are unchanged. When booking, **Demo instance** is a choice of source: **From the Product**, **From a branch** (a project the booker may see, a branch and a version; the same rules as any new instance, so the create right, development stage, `DEMO_INSTANCE_DAYS`, the instance limits and capacity; a project shut to the booker, closed or locked by its client, is not offered and a booking from it is refused, and so is a locked or closed branch) or **Plain Odoo** (a version and an edition, in a new plain project). Setting `DEMO_SOURCES` (`product,branch,plain` by default) turns each on or off; the older `demo_instance` flag still means the Product. A refused choice books nothing.
@@ -2304,7 +2306,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.8...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.9...HEAD
+[3.8.9]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.8...v3.8.9
 [3.8.8]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.7...v3.8.8
 [3.8.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.6...v3.8.7
 [3.8.6]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.5...v3.8.6

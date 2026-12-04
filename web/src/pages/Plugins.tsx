@@ -572,7 +572,27 @@ function PluginSheet({
   );
 }
 
-function Catalogue({
+/** The catalogue request for what is typed and chosen: one place, so the page and its tests agree. */
+export function catalogueQuery(filters: { q: string; type: string; tier: "" | "free" | "paid"; sort: string }): string {
+  const params = new URLSearchParams({ sort: filters.sort, limit: "60" });
+  if (filters.q) params.set("q", filters.q);
+  if (filters.type) params.set("type", filters.type);
+  if (filters.tier) params.set("tier", filters.tier);
+  return params.toString();
+}
+
+/** What an empty list says: with nothing searched or filtered the marketplace itself is empty, there is no other
+ * word to try; otherwise the person is asked to change the search. */
+export function catalogueEmpty(
+  t: { emptyMarketplace: string; emptyMarketplaceText: string; noneFound: string; noneFoundText: string },
+  browsing: boolean,
+) {
+  return browsing
+    ? { title: t.emptyMarketplace, text: t.emptyMarketplaceText }
+    : { title: t.noneFound, text: t.noneFoundText };
+}
+
+export function Catalogue({
   installed,
   busy,
   onStarted,
@@ -595,13 +615,7 @@ function Catalogue({
     const timer = setTimeout(() => setQ(typed.trim()), 250);
     return () => clearTimeout(timer);
   }, [typed]);
-  const query = useMemo(() => {
-    const params = new URLSearchParams({ sort, limit: "60" });
-    if (q) params.set("q", q);
-    if (type) params.set("type", type);
-    if (tier) params.set("tier", tier);
-    return params.toString();
-  }, [q, type, tier, sort]);
+  const query = useMemo(() => catalogueQuery({ q, type, tier, sort }), [q, type, tier, sort]);
   const { data: plugins, error, isPending } = useCatalog(query, usable);
   const { data: categories } = useCategories(usable);
   const { data: recommended } = useRecommendations(usable);
@@ -715,9 +729,8 @@ function Catalogue({
         <Callout tone="warning">{errorText(error)}</Callout>
       ) : !plugins?.length ? (
         <div className="card">
-          {/* nothing searched or filtered: the marketplace itself is empty, there is no other word to try */}
-          <Empty icon={<Puzzle />} title={browsing ? t.emptyMarketplace : t.noneFound}>
-            {browsing ? t.emptyMarketplaceText : t.noneFoundText}
+          <Empty icon={<Puzzle />} title={catalogueEmpty(t, browsing).title}>
+            {catalogueEmpty(t, browsing).text}
           </Empty>
         </div>
       ) : (

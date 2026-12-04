@@ -1817,7 +1817,7 @@ wheels = [
 
 [[package]]
 name = "sudoo"
-version = "3.8.7"
+version = "3.8.8"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },

@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- **The waiting pages of an instance show the Sudoo.sh mark.** Starting up, waiting, busy, updating, maintenance and full: the ring of the logo fills with the real progress (and loops when it is not known), the dot breathes and the bar rises; the step and "Step n of t" sit under it as plain text, without the card and the progress bar. Light and dark, English and Arabic; with reduced motion the mark stands still.
+- **The waiting pages of an instance show a sunrise that becomes the Sudoo.sh mark.** Starting up, waiting, busy, updating, maintenance and full: the sun rises over the horizon, turns into the logo's ring, a ray becomes its dot and the bar rises; then the ring fills with the real progress (and loops when it is not known), the dot breathes and the bar rises; the step and "Step n of t" sit under it as plain text, without the card and the progress bar. Light and dark, English and Arabic; with reduced motion the mark stands still.
 
 ### Fixed
 

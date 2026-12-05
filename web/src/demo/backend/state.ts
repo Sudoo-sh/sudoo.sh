@@ -739,7 +739,7 @@ const SEEDS: Seed[] = [
     deleteAfter: 30,
   },
   {
-    // the demo instance made for Lena Weber's booked demo of the Retail POS Product (products/demo.py), asleep
+    // the demo instance made for Lena Weber's booked demo of the Retail & POS Product (products/demo.py), asleep
     name: "demo-retail-pos",
     repo: "acme-retail",
     branch: "18.0-retail-pos",

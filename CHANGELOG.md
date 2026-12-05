@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Demo: the sample Products are industry solutions (Retail & POS, Fund Management, Property Management, Clinic Management, School Management), each with its own drawn logo and banner.
 - The waiting pages of an instance (Starting up and the others) show the progress without a card: the step, a thin progress line and "Step n of t" sit centred under the picture.
 
 ### Fixed

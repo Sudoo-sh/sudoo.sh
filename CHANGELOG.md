@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **The waiting pages of an instance show the Sudoo.sh mark.** Starting up, waiting, busy, updating, maintenance and full: the ring of the logo fills with the real progress (and loops when it is not known), the dot breathes and the bar rises; the step and "Step n of t" sit under it as plain text, without the card and the progress bar. Light and dark, English and Arabic; with reduced motion the mark stands still.
+
 ### Fixed
 
 - Demo site: the first screen's stylesheet and start script carry a version in their address, so a browser never pairs a new page with an old cached copy (the new loader showed as plain black shapes until the cache expired).

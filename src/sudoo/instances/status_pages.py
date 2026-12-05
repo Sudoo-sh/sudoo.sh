@@ -167,6 +167,13 @@ _WORDS = {
 
 _ART = {
     # a globe whose meridians turn slowly, with a shield and lock in front that breathes
+    # the Sudoo.sh mark (ring, dot, bar; the panel's logo) for every page that waits: the ring fills with the job's
+    # progress (its first length is set in the page's style, then by the page's script), loops when the progress is not
+    # known, the dot breathes and the bar fills and empties slowly: the Odoo is being brought up
+    "mark": """<svg class="mark" viewBox="13.3 15.75 36 36" aria-hidden="true"><circle class="mk-track" cx="27.4" cy="35.6"
+r="10.6"/><circle id="ring" class="mk-ring" cx="27.4" cy="35.6" r="10.6" pathLength="100"/><circle class="mk-dot" cx="38.8"
+cy="21.3" r="2.65"/><rect class="mk-bar-track" x="45.1" y="18.8" width="3.3" height="29.7" rx="0.4"/><rect class="mk-bar"
+x="45.1" y="18.8" width="3.3" height="29.7" rx="0.4"/></svg>""",
     "blocked": """<svg viewBox="0 0 160 128" aria-hidden="true"><defs><clipPath id="gc"><circle cx="66" cy="62" r="42"/>
 </clipPath></defs><circle cx="66" cy="62" r="42" class="fill"/><g clip-path="url(#gc)" class="ln">
 <ellipse cx="66" cy="62" rx="42" ry="14"/><path d="M24 62h84M30 40h72M30 84h72"/>
@@ -230,16 +237,28 @@ direction:ltr;unicode-bidi:isolate}
 h1{font-size:22px;line-height:1.3;margin:0 0 10px;font-weight:600;color:var(--text);letter-spacing:-.01em}
 p{margin:0 0 12px}
 .lead{max-width:400px;margin-inline:auto}
-.panel{margin:20px auto 0;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:14px;
-padding:14px 16px;text-align:start}
-.step{display:flex;align-items:center;gap:10px;color:var(--text);font-weight:500;font-size:14px}
+.panel{margin:18px auto 0;max-width:400px;text-align:center}
+.step{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--text);font-weight:500;font-size:14px}
+.mark-art{width:120px;height:120px}
+.mark .mk-track,.mark .mk-ring{fill:none;stroke-width:5.3}
+.mk-track{stroke:var(--tint2)}.mk-bar-track{fill:var(--tint2)}
+.mk-ring,.mk-dot,.mk-bar{transform-box:view-box}
+.mk-ring{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transform:rotate(-90deg);
+transform-origin:27.4px 35.6px;transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1);
+animation:none 2.4s cubic-bezier(.65,0,.35,1) infinite}
+.mk-ring.loop{animation-name:mk-loop}
+.mk-dot{fill:var(--accent);transform-origin:38.8px 21.3px;animation:mk-beat 1.6s ease-in-out infinite}
+.mk-bar{fill:var(--accent);transform-origin:46.75px 48.5px;animation:mk-fill 2.4s cubic-bezier(.65,0,.35,1) infinite}
+@keyframes mk-loop{0%{stroke-dashoffset:100}30%{stroke-dashoffset:0}85%,100%{stroke-dashoffset:-100}}
+@keyframes mk-beat{0%,100%{transform:scale(1)}50%{transform:scale(1.3)}}
+@keyframes mk-fill{0%,15%{transform:scaleY(.12)}60%,75%{transform:scaleY(1)}100%{transform:scaleY(.12)}}
 .step .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;animation:breathe 2s ease-in-out infinite}
 .step bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bar{height:6px;border-radius:99px;background:var(--tint2);overflow:hidden;margin:10px 0 8px}
+.bar{display:none}
 .bar i{display:block;height:100%;width:var(--w,0%);background:var(--accent);border-radius:inherit;
 transition:width .6s cubic-bezier(.2,.8,.2,1)}
 .bar.unknown i{width:35%;animation:slide 1.8s ease-in-out infinite}
-.row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:13px;color:var(--faint)}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 12px;margin-top:6px;font-size:13px;color:var(--faint)}
 .row #ptext{order:3;flex-basis:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta{margin-top:16px;font-size:13px;color:var(--faint)}
 .meta .sep{margin:0 6px}
@@ -292,7 +311,7 @@ animation:turn 9s linear infinite}
 [dir=rtl] .bar.unknown i{animation-name:slide-rtl}
 @keyframes slide-rtl{0%{transform:translateX(110%)}100%{transform:translateX(-320%)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}
-.z{opacity:.7}.bar.unknown i{width:100%;opacity:.35}}
+.z{opacity:.7}.bar.unknown i{width:100%;opacity:.35}#ring{stroke-dashoffset:0!important}.mk-bar{transform:none}}
 """
 
 # in the head, before the first paint: the entrance and the sun play once per instance and browser tab; a later load of
@@ -309,7 +328,8 @@ function poll(){fetch(b.dataset.status,{cache:"no-store",credentials:"same-origi
 if(j.state=="ready"||j.state!=k){location.reload();return}
 var p=d.getElementById("progress");if(p&&j.step){p.hidden=false;set("step",j.step);set("ptext",j.progress);
 var w=j.overall!=null?j.overall:j.percent;var bar=d.getElementById("bar");if(bar){bar.classList.toggle("unknown",w==null);
-if(w!=null)bar.style.setProperty("--w",w+"%")}set("pct",w!=null?w+"%":"");
+if(w!=null)bar.style.setProperty("--w",w+"%")}var r=d.getElementById("ring");if(r){r.classList.toggle("loop",w==null);
+if(w!=null){r.style.animationName="none";r.style.strokeDashoffset=100-w}}set("pct",w!=null?w+"%":"");
 set("count",j.steps?b.dataset.stepof.replace("{n}",j.steps.current).replace("{t}",j.steps.total):"")}
 set("eta",j.eta_seconds==null?"":j.eta_seconds<60?b.dataset.soon:b.dataset.left.replace("{n}",Math.round(j.eta_seconds/60)))})
 .catch(function(){f++}).then(function(){setTimeout(poll,f>3?6000:3000)})}
@@ -529,7 +549,8 @@ def render(
         lead = words["longer"] if waiting else ""
         contact = f'<p class="contact">{html.escape(lead + _contact(lang))}</p>'
     parts = [
-        f'<div class="art">{_ART["waking" if kind == "waking" else kind]}</div>',
+        f'<div class="art{" mark-art" if kind in WAITING_KINDS else ""}">'
+        f'{_ART["mark" if kind in WAITING_KINDS else kind]}</div>',
         f'<p class="name">{html.escape(name)}</p><h1>{html.escape(title)}</h1><p class="lead">{html.escape(text)}</p>',
     ]
     nonce = secrets.token_urlsafe(12)
@@ -550,7 +571,9 @@ def render(
             f'<span id="pct" class="mono">{f"{shown}%" if shown is not None else ""}</span></div></div>'
         )
         # the bar's first width in the page's own style sheet: a style attribute is refused by the CSP
-        css = f"#bar{{--w:{int(shown or 0)}%}}"
+        css = f"#bar{{--w:{int(shown or 0)}%}}" + (
+            f"#ring{{stroke-dashoffset:{100 - int(shown)}}}" if shown is not None else "#ring{animation-name:mk-loop}"
+        )
         eta = _eta_text(lang, info.get("eta_seconds") if info else None)
         parts.append(
             f'<p class="meta"><span id="elapsed">{html.escape(_elapsed_text(lang, elapsed))}</span>'

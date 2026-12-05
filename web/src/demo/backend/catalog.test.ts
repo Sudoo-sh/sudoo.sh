@@ -57,13 +57,13 @@ describe("products", () => {
   });
 
   test("adding a product to a branch rebuilds its instances; the scope is kept", async () => {
-    const added = await call("POST", "/projects/acme-retail/branches/main/products", { product: "logistics" });
+    const added = await call("POST", "/projects/acme-retail/branches/main/products", { product: "fund-management" });
     expect(added.status).toBe(202);
     const data = added.data as BranchProducts & { jobs: { action: string }[] };
-    expect(data.products.map((p) => p.id)).toContain("logistics");
+    expect(data.products.map((p) => p.id)).toContain("fund-management");
     expect(data.jobs.every((j) => j.action === "Apply products")).toBe(true);
     const refused = await call("POST", "/projects/acme-retail/branches/loyalty-points/products", {
-      product: "logistics",
+      product: "fund-management",
     });
     expect(refused.status).toBe(409); // a development branch: the product is for staging and production only
     expect((await call("DELETE", "/products/retail-pos")).status).toBe(409); // still on a branch
@@ -71,7 +71,7 @@ describe("products", () => {
 
   test("a developer cannot change a branch's products", async () => {
     switchRole("developer");
-    const refused = await call("POST", "/projects/acme-retail/branches/main/products", { product: "logistics" });
+    const refused = await call("POST", "/projects/acme-retail/branches/main/products", { product: "fund-management" });
     expect(refused.status).toBe(403);
   });
 });

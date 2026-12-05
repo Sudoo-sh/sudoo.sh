@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 400" width="1600" height="400">
+  <title>Property Management</title>
+  <defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#312E81"/><stop offset="1" stop-color="#818CF8"/></linearGradient></defs>
+  <rect width="1600" height="400" fill="url(#b)"/>
+  <g fill="#FFFFFF" opacity=".13"><rect x="60" y="150" width="140" height="250"/><rect x="220" y="80" width="170" height="320"/><rect x="410" y="190" width="120" height="210"/><rect x="550" y="120" width="150" height="280"/></g>
+  <g fill="#E0E7FF" opacity=".3"><rect x="250" y="110" width="26" height="26"/><rect x="300" y="110" width="26" height="26"/><rect x="250" y="160" width="26" height="26"/><rect x="340" y="210" width="26" height="26"/><rect x="580" y="150" width="26" height="26"/><rect x="630" y="200" width="26" height="26"/></g>
+  <g transform="translate(1060 60)"><rect width="200" height="300" rx="14" fill="#FFFFFF" opacity=".95"/><rect x="200" y="100" width="140" height="200" rx="14" fill="#E0E7FF" opacity=".95"/>
+  <g fill="#4338CA"><rect x="34" y="40" width="44" height="44" rx="6"/><rect x="122" y="40" width="44" height="44" rx="6"/><rect x="34" y="120" width="44" height="44" rx="6"/><rect x="122" y="120" width="44" height="44" rx="6"/><rect x="74" y="210" width="52" height="90" rx="6"/></g></g>
+  <path d="M0 380H1600" stroke="#FFFFFF" stroke-width="5" opacity=".3"/>
+</svg>

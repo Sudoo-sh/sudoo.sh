@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-05
+
 ### Changed
 
 - **A new loading indicator: the Sudoo.sh mark drawing itself.** Every spinner in the panel is now the logo (ring, dot, bar): the ring traces, the dot pops in, the bar fills. The page-loading line at the top shows commits running across it, and the demo's first screen is the large mark with the name under it instead of a card. With reduced motion the mark stays whole and breathes gently.
@@ -2314,7 +2316,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.9...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.0...HEAD
+[3.9.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.9...v3.9.0
 [3.8.9]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.8...v3.8.9
 [3.8.8]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.7...v3.8.8
 [3.8.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.6...v3.8.7

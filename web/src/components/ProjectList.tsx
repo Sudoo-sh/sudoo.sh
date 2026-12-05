@@ -161,13 +161,16 @@ const ATTENTION: Record<ProductionState, number> = { failed: 0, paused: 2, off: 
 const attentionOf = (row: ProjectRow) =>
   row.expired ? 1 : ATTENTION[row.state] - (row.project.attention.length ? 0.5 : 0);
 
-/** Sorted by `sort`; with `pinsFirst`, the pinned projects come first (each group sorted the same way). */
+/** Sorted by `sort`; with `pinsFirst`, the pinned projects come first (each group sorted the same way). Projects shut
+ *  to this person (closed or locked by their client) always come last: nothing in them can be opened from here. */
 export function sortRows(rows: ProjectRow[], sort: ProjectSort, pinsFirst = false): ProjectRow[] {
   const byName = (a: ProjectRow, b: ProjectRow) => a.project.name.localeCompare(b.project.name);
   const recent = (a: ProjectRow, b: ProjectRow) => (b.deployedAt ?? "").localeCompare(a.deployedAt ?? "");
   const pins = (a: ProjectRow, b: ProjectRow) => (pinsFirst ? Number(b.pinned) - Number(a.pinned) : 0);
+  const shutLast = (a: ProjectRow, b: ProjectRow) => Number(!!a.project.shut) - Number(!!b.project.shut);
   return [...rows].sort(
     (a, b) =>
+      shutLast(a, b) ||
       pins(a, b) ||
       (sort === "name"
         ? byName(a, b)

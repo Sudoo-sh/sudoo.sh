@@ -54,6 +54,14 @@ const branchFor = (version: string) =>
 type DemoProduct = Omit<Product, "used_by">;
 
 /** A picture drawn for the demo (the real panel shows the images of the product's repository). */
+/** The sample products' logos and banners (web/src/demo/art/products/, drawn for the demo). */
+const PRODUCT_ART = import.meta.glob<string>("../art/products/*.svg", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+const art = (id: string, kind: "icon" | "banner") => PRODUCT_ART[`../art/products/${id}-${kind}.svg`] ?? "";
+
 function picture(width: number, height: number, from: string, to: string, text: string, size: number): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" font-family="Inter, Arial, sans-serif" font-weight="700" font-size="${size}" fill="#fff" fill-opacity="0.92">${text}</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -178,10 +186,10 @@ export function seedCatalog() {
   for (const found of [
     product({
       id: "retail-pos",
-      name: "Retail POS",
-      name_ar: "نقاط البيع للتجزئة",
-      description: "Point of sale screens, loyalty cards and gift vouchers for the shops.",
-      summary_ar: "شاشات نقاط البيع وبطاقات الولاء وقسائم الهدايا للمتاجر.",
+      name: "Retail & POS",
+      name_ar: "التجزئة ونقاط البيع",
+      description: "Run a chain of shops: point of sale, loyalty cards, gift vouchers and stock in every branch.",
+      summary_ar: "أدر سلسلة متاجر: نقاط بيع وبطاقات ولاء وقسائم هدايا ومخزون في كل فرع.",
       long_description:
         "## What it adds\n\n- A faster checkout screen for busy shops\n- Loyalty cards with points per riyal\n- Gift vouchers that work in every branch\n\nWorks with Odoo's own Point of Sale.",
       long_description_ar:
@@ -190,10 +198,10 @@ export function seedCatalog() {
       tags: ["retail", "loyalty", "vouchers"],
       modules: ["retail_pos", "retail_loyalty", "retail_vouchers"],
       versions: ["18.0", "19.0", "20.0"],
-      depends: { products: ["arabic-reports"], odoo: ["point_of_sale"] },
+      depends: { products: [], odoo: ["point_of_sale"] },
       starter_data: ["retail-pos-shop-demo"],
-      logo: picture(256, 256, "#714b67", "#a15d8c", "RP", 96),
-      banner: picture(1600, 400, "#714b67", "#0f766e", "Retail POS", 120),
+      logo: art("retail-pos", "icon"),
+      banner: art("retail-pos", "banner"),
       screenshots: [screen("#714b67", "Checkout"), screen("#0f766e", "Loyalty cards"), screen("#5f3d56", "Vouchers")],
       checks: passed(["18.0", "19.0", "20.0"]),
       sales_status: "on_sale",
@@ -219,68 +227,77 @@ export function seedCatalog() {
       ],
     }),
     product({
-      id: "fleet-tracking",
-      name: "Fleet Tracking",
-      name_ar: "تتبع الأسطول",
-      description: "Live vehicle positions and delivery routes on the map.",
-      summary_ar: "مواقع المركبات الحية ومسارات التوصيل على الخريطة.",
-      long_description: "Follow every vehicle on the map, plan delivery routes and see late deliveries at once.",
+      id: "logistics",
+      name: "Logistics & Delivery",
+      name_ar: "الشحن والتوصيل",
+      description: "Shipments, delivery routes, drivers and proof of delivery for a transport company.",
+      summary_ar: "الشحنات ومسارات التوصيل والسائقون وإثبات التسليم لشركة نقل.",
+      long_description:
+        "## What it adds\n\n- Shipments from pickup to delivery, with their status\n- Routes planned per driver and vehicle\n- Proof of delivery with a photo and a signature\n\nBuilt on Odoo's Inventory and Fleet.",
+      long_description_ar:
+        "## ما الذي يضيفه\n\n- الشحنات من الاستلام حتى التسليم مع حالتها\n- مسارات مخطّطة لكل سائق ومركبة\n- إثبات التسليم بصورة وتوقيع",
       category: "inventory",
-      tags: ["fleet", "delivery"],
-      modules: ["fleet_tracking", "fleet_routes"],
+      tags: ["logistics", "delivery", "fleet"],
+      modules: ["logistics_shipments", "logistics_routes"],
       way: "submodule",
       branches: { "18.0": "18.0", "19.0": "stable-19" },
       own_branches: { "19.0": "stable-19" },
       scope: { stages: ["staging", "production"], branches: [] },
-      logo: picture(256, 256, "#0f766e", "#14b8a6", "FT", 96),
-      banner: picture(1600, 400, "#134e4a", "#0f766e", "Fleet Tracking", 120),
+      logo: art("logistics", "icon"),
+      banner: art("logistics", "banner"),
       checks: passed(["18.0", "19.0"], { "19.0": "stable-19" }, ["18.0"]),
       checked: "failed",
     }),
     product({
-      id: "arabic-reports",
-      name: "Arabic Reports",
-      name_ar: "التقارير العربية",
-      description: "Invoices, quotations and delivery slips laid out right to left.",
-      summary_ar: "فواتير وعروض أسعار وإيصالات تسليم من اليمين إلى اليسار.",
-      long_description: "Every printed document in Arabic and English, with the Hijri date and the ZATCA QR code.",
-      category: "localisation",
-      tags: ["arabic", "reports", "zatca"],
-      modules: ["l10n_ar_reports"],
+      id: "car-rental",
+      name: "Car Rental",
+      name_ar: "تأجير السيارات",
+      description: "Cars, bookings, rental contracts, deposits and returns for a rental company.",
+      summary_ar: "السيارات والحجوزات وعقود الإيجار والتأمينات والإرجاع لشركة تأجير.",
+      long_description:
+        "## What it adds\n\n- A calendar of every car and its bookings\n- Rental contracts with deposit, mileage and fuel\n- Damage notes with photos at pickup and return",
+      long_description_ar:
+        "## ما الذي يضيفه\n\n- تقويم لكل سيارة وحجوزاتها\n- عقود إيجار بالتأمين والمسافة والوقود\n- ملاحظات الأضرار بالصور عند الاستلام والإرجاع",
+      category: "sales",
+      tags: ["rental", "cars", "contracts"],
+      modules: ["car_rental", "car_rental_contracts"],
       path: "addons",
       versions: ["17.0", "18.0", "19.0"],
       author: { name: "Acme Integrators", website: "https://acme.example", email: "help@acme.example" },
-      logo: picture(256, 256, "#b45309", "#f59e0b", "ع", 120),
-      banner: picture(1600, 400, "#7c2d12", "#b45309", "Arabic Reports", 120),
-      screenshots: [screen("#b45309", "Invoice")],
+      logo: art("car-rental", "icon"),
+      banner: art("car-rental", "banner"),
+      screenshots: [screen("#b45309", "Bookings")],
       checks: passed(["17.0", "18.0", "19.0"]),
     }),
     product({
-      id: "hr-attendance-kiosk",
-      name: "Attendance Kiosk",
-      name_ar: "كشك الحضور",
-      description: "Badge in and out on a tablet at the door, with photos and late arrivals.",
-      summary_ar: "تسجيل الحضور والانصراف على جهاز لوحي عند الباب، مع الصور والتأخير.",
-      category: "human_resources",
-      modules: ["hr_attendance_kiosk"],
+      id: "clinic",
+      name: "Clinic Management",
+      name_ar: "إدارة العيادات",
+      description: "Appointments, patient files, doctors' schedules and invoicing for clinics.",
+      summary_ar: "المواعيد وملفات المرضى وجداول الأطباء والفوترة للعيادات.",
+      category: "services",
+      tags: ["clinic", "appointments", "health"],
+      modules: ["clinic_appointments", "clinic_patients"],
       versions: ["19.0"],
       status: "draft",
-      logo: picture(256, 256, "#2563eb", "#60a5fa", "AK", 96),
-      banner: picture(1600, 400, "#1e3a8a", "#2563eb", "Attendance Kiosk", 120),
+      logo: art("clinic", "icon"),
+      banner: art("clinic", "banner"),
       checks: {},
       checked: "unchecked",
     }),
     product({
-      id: "legacy-invoicing",
-      name: "Legacy Invoicing",
-      name_ar: "الفوترة القديمة",
-      description: "The invoice layouts of Odoo 16, kept for older customers.",
-      summary_ar: "تخطيطات فواتير Odoo 16، محفوظة للعملاء القدامى.",
+      id: "real-estate",
+      name: "Real Estate",
+      name_ar: "العقارات",
+      description: "Properties, units, leases and monthly rent collection for a property manager.",
+      summary_ar: "العقارات والوحدات وعقود الإيجار وتحصيل الإيجار الشهري لمدير العقارات.",
       category: "accounting",
-      modules: ["legacy_invoicing"],
+      tags: ["real-estate", "leases", "rent"],
+      modules: ["real_estate", "real_estate_leases"],
       versions: ["17.0", "18.0"],
       status: "archived",
-      logo: picture(256, 256, "#525252", "#a3a3a3", "LI", 96),
+      logo: art("real-estate", "icon"),
+      banner: art("real-estate", "banner"),
       checks: passed(["17.0", "18.0"]),
       history: [
         {
@@ -289,13 +306,13 @@ export function seedCatalog() {
           to: "archived",
           by: "omar",
           at: (OPENED - 6 * DAY) / 1000,
-          reason: "Replaced by Arabic Reports",
+          reason: "Replaced by a newer leasing product",
         },
       ],
     }),
   ])
     products.set(found.id, found);
-  branchProducts.set("acme-retail", { main: ["retail-pos", "arabic-reports"] });
+  branchProducts.set("acme-retail", { main: ["retail-pos"] });
   for (const template of [
     {
       ...SAMPLE,

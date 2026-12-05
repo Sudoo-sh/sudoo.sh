@@ -268,7 +268,7 @@ export function projectResource(project: DemoProject): Project {
     },
     instances: { total: members.length, by_status: byStatus, names: members.map((i) => i.name) },
     attention: members.filter((i) => i.update_failure || i.drift || i.git.branch_deleted_on_github).map((i) => i.name),
-    // the store's Workspace in the demo: Cedar Hotels runs the Retail POS Product (src/sudoo/projects create_workspace)
+    // the store's Workspace in the demo: Cedar Hotels runs the Retail & POS Product (src/sudoo/projects create_workspace)
     workspace: project.id === "cedar-hotels" ? { customer: "Cedar Hotels Group", product: "retail-pos" } : null,
     last_deploy: lastDeploy(
       listed.flatMap(

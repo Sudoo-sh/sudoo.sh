@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The waiting pages of an instance (Starting up and the others) show the progress without a card: the step, a thin progress line and "Step n of t" sit centred under the picture.
+
 ### Fixed
 
 - Projects and Overview: a project closed or locked by its client (shut to the person) is listed last, whatever the sort and even when pinned, instead of sometimes at the top.

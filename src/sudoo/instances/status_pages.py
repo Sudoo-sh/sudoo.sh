@@ -230,16 +230,15 @@ direction:ltr;unicode-bidi:isolate}
 h1{font-size:22px;line-height:1.3;margin:0 0 10px;font-weight:600;color:var(--text);letter-spacing:-.01em}
 p{margin:0 0 12px}
 .lead{max-width:400px;margin-inline:auto}
-.panel{margin:20px auto 0;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:14px;
-padding:14px 16px;text-align:start}
-.step{display:flex;align-items:center;gap:10px;color:var(--text);font-weight:500;font-size:14px}
+.panel{margin:22px auto 0;max-width:320px;text-align:center}
+.step{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--text);font-weight:500;font-size:14px}
 .step .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;animation:breathe 2s ease-in-out infinite}
 .step bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bar{height:6px;border-radius:99px;background:var(--tint2);overflow:hidden;margin:10px 0 8px}
+.bar{height:3px;border-radius:99px;background:var(--tint2);overflow:hidden;margin:12px auto 8px}
 .bar i{display:block;height:100%;width:var(--w,0%);background:var(--accent);border-radius:inherit;
 transition:width .6s cubic-bezier(.2,.8,.2,1)}
 .bar.unknown i{width:35%;animation:slide 1.8s ease-in-out infinite}
-.row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:13px;color:var(--faint)}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 12px;font-size:13px;color:var(--faint)}
 .row #ptext{order:3;flex-basis:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta{margin-top:16px;font-size:13px;color:var(--faint)}
 .meta .sep{margin:0 6px}

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Projects and Overview: a project closed or locked by its client (shut to the person) is listed last, whatever the sort and even when pinned, instead of sometimes at the top.
+
 ## [3.9.0] - 2026-12-05
 
 ### Changed

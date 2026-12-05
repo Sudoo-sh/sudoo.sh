@@ -91,6 +91,16 @@ describe("sorting projects", () => {
     const expired = [...rows.slice(0, 3), { ...rows[3]!, expired: true, state: "off" as const }];
     expect(names(sortRows(expired, "attention")).slice(0, 2)).toEqual(["zahra", "store-one"]);
   });
+
+  it("puts a project shut to the person last, whatever the sort and even when pinned", () => {
+    const shut = { state: "closed", by: "client", reason: "" } as unknown as ProjectRow["project"]["shut"];
+    const withShut = rows.map((r) =>
+      r.project.id === "zahra" ? { ...r, pinned: true, project: { ...r.project, shut } } : r,
+    );
+    for (const sort of ["recent", "attention", "name"] as const) {
+      expect(names(sortRows(withShut, sort, true)).at(-1)).toBe("zahra");
+    }
+  });
 });
 
 describe("a project's card", () => {

@@ -177,21 +177,36 @@
 }
 
 // shown only when opening a page takes longer than 150 ms (a page's code still loading)
+// the page-loading line at the top: commits running across it, each with a short trail, in the brand colour
 .nav-progress {
   position: fixed;
   z-index: 60;
   inset: 0 0 auto 0;
-  height: 2px;
+  height: 3px;
   overflow: hidden;
   pointer-events: none;
+  background: color-mix(in oklab, var(--brand) 12%, transparent);
   animation: fade var(--quick) var(--ease) 150ms both;
-  &::before {
+  &::before,
+  &::after {
     content: "";
     position: absolute;
-    inset: 0;
-    width: 40%;
-    background: var(--brand);
-    animation: sweep 1.1s linear infinite;
+    inset-block: 0;
+    width: 22%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, transparent, var(--brand));
+    animation: nav-commit 1.4s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+  }
+  &::after {
+    animation-delay: 0.7s;
+  }
+}
+@keyframes nav-commit {
+  from {
+    left: -24%;
+  }
+  to {
+    left: 100%;
   }
 }
 

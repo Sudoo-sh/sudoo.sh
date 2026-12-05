@@ -22,7 +22,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, errorText } from "@/api/client";
 import type { ShellRecording, ShellSession, ShellTarget, ShellTicket, Stage } from "@/api/types";
-import { Button, Callout, Skeleton, Tag } from "@/components/app/basics";
+import { Button, Callout, MarkSpinner, Skeleton, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { STAGE_ICON } from "@/components/StageTag";
 import { useT } from "@/i18n";
@@ -332,7 +332,7 @@ export function ShellTerminal({
         <div className="shell-host" ref={host} />
         {phase.kind === "connecting" && (
           <div className="shell-overlay">
-            <span className="spinner" />
+            <MarkSpinner />
           </div>
         )}
       </div>

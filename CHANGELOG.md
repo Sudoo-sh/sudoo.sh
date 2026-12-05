@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **A new loading indicator: the Sudoo.sh mark drawing itself.** Every spinner in the panel is now the logo (ring, dot, bar): the ring traces, the dot pops in, the bar fills. The page-loading line at the top shows commits running across it, and the demo's first screen is the large mark with the name under it instead of a card. With reduced motion the mark stays whole and breathes gently.
+
 ### Fixed
 
 - A project card closed or locked by its client: **Ask for access** works again (the card-wide link layer of other cards lay over it and took every click); the card shows its banner like any other, a large dark red ribbon, and the button at its foot.

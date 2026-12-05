@@ -34,6 +34,7 @@ import words from "@/i18n/status";
 import { rank } from "@/lib/fuzzy";
 import { useToast } from "./app/overlay";
 import { useCan } from "./Session";
+import { MarkSpinner } from "@/components/app/basics";
 
 const OPEN_EVENT = "sudoo:command-palette";
 const RECENT_KEY = "sudoo.palette.recent";
@@ -439,7 +440,7 @@ function Palette({ onClose }: { onClose: () => void }) {
                 disabled={running}
                 onClick={() => void run(confirming)}
               >
-                {running ? <span className="spinner" /> : null}
+                {running ? <MarkSpinner /> : null}
                 {t.run}
               </button>
             </div>

@@ -83,7 +83,7 @@ export function Button({
       disabled={loading || props.disabled}
       onClick={click}
     >
-      {loading ? <span className="spinner" /> : icon}
+      {loading ? <MarkSpinner /> : icon}
       {children}
     </UIButton>
   );
@@ -95,7 +95,22 @@ function SlotWithIcon({ icon, children, ...props }: { icon?: ReactNode; children
   return cloneElement(children, props, icon, children.props.children);
 }
 
-export const Spinner = () => <span className="spinner" role="status" aria-label={useT(common).common.loading} />;
+/** The Sudoo.sh mark drawing itself, ring, dot and bar (the logo, public/favicon.svg): every loading indicator of the
+ *  panel. Decorative inside a button or a row; with `label`, it is the status of a whole page or block. */
+export function MarkSpinner({ label }: { label?: string }) {
+  const a11y = label ? { role: "status", "aria-label": label } : { "aria-hidden": true as const };
+  return (
+    <svg className="spinner" viewBox="13.3 15.75 36 36" focusable="false" {...a11y}>
+      <circle className="mk-track" cx="27.4" cy="35.6" r="10.6" />
+      <circle className="mk-ring" cx="27.4" cy="35.6" r="10.6" pathLength={100} />
+      <circle className="mk-dot" cx="38.8" cy="21.3" r="2.65" />
+      <rect className="mk-bar-track" x="45.1" y="18.8" width="3.3" height="29.7" rx="0.4" />
+      <rect className="mk-bar" x="45.1" y="18.8" width="3.3" height="29.7" rx="0.4" />
+    </svg>
+  );
+}
+
+export const Spinner = () => <MarkSpinner label={useT(common).common.loading} />;
 
 /** A quiet label: versions, roles, counts (shadcn's Badge, outlined). */
 export function Tag({

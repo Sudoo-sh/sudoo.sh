@@ -56,17 +56,98 @@ body:has(> #root > .first-screen) {
     sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-.first-screen-card {
-  box-sizing: border-box;
+/* no card: the mark draws itself in the middle of the page, the name and one line under it */
+.first-screen-stage {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  width: min(100%, 560px);
-  padding: 28px;
-  border: 1px solid var(--fs-hairline);
-  border-radius: 16px;
-  background: var(--fs-surface);
+  align-items: center;
+  gap: 14px;
+  width: min(100%, 520px);
+  text-align: center;
+}
+.first-screen-mark {
+  width: 96px;
+  height: 96px;
+  margin-bottom: 10px;
+  overflow: visible;
+}
+.fs-track,
+.fs-ring {
+  fill: none;
+  stroke-width: 5.3;
+}
+.fs-track {
+  stroke: color-mix(in oklab, var(--fs-brand) 16%, transparent);
+}
+.fs-bar-track {
+  fill: color-mix(in oklab, var(--fs-brand) 16%, transparent);
+}
+.fs-ring,
+.fs-dot,
+.fs-bar {
+  transform-box: view-box;
+}
+.fs-ring {
+  stroke: var(--fs-brand);
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transform: rotate(-90deg);
+  transform-origin: 27.4px 35.6px;
+  animation: fs-ring 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.fs-dot {
+  fill: var(--fs-brand);
+  transform-origin: 38.8px 21.3px;
+  animation: fs-dot 2.4s ease-out infinite;
+}
+.fs-bar {
+  fill: var(--fs-brand);
+  transform-origin: 46.75px 48.5px;
+  animation: fs-bar 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes fs-ring {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  30% {
+    stroke-dashoffset: 0;
+  }
+  85%,
+  100% {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes fs-dot {
+  0%,
+  28% {
+    transform: scale(0);
+  }
+  38% {
+    transform: scale(1.35);
+  }
+  44%,
+  82% {
+    transform: scale(1);
+  }
+  92%,
+  100% {
+    transform: scale(0);
+  }
+}
+@keyframes fs-bar {
+  0%,
+  40% {
+    transform: scaleY(0);
+  }
+  62%,
+  82% {
+    transform: scaleY(1);
+  }
+  95%,
+  100% {
+    transform: scaleY(0);
+  }
 }
 .first-screen h1 {
   margin: 4px 0 0;
@@ -89,48 +170,22 @@ html[lang="ar"] .first-screen [lang="en"] {
 html[lang="ar"] .first-screen h1 {
   letter-spacing: normal;
 }
-.first-screen-bar {
-  position: relative;
-  overflow: hidden;
-  width: 100%;
-  height: 3px;
-  margin-top: 8px;
-  border-radius: 3px;
-  background: var(--fs-hairline);
-}
-.first-screen-bar::after {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: 30%;
-  border-radius: inherit;
-  background: var(--fs-brand);
-  animation: first-screen-bar 1.2s ease-in-out infinite;
-}
-[dir="rtl"] .first-screen-bar::after {
-  animation-name: first-screen-bar-rtl;
-}
-@keyframes first-screen-bar {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(340%);
-  }
-}
-@keyframes first-screen-bar-rtl {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(-340%);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .first-screen-bar::after {
+  .first-screen-mark {
+    animation: fs-breathe 1.8s ease-in-out infinite;
+  }
+  .fs-ring {
     animation: none;
-    width: 100%;
-    opacity: 0.4;
+    stroke-dashoffset: 0;
+  }
+  .fs-dot,
+  .fs-bar {
+    animation: none;
+    transform: none;
+  }
+}
+@keyframes fs-breathe {
+  50% {
+    opacity: 0.45;
   }
 }

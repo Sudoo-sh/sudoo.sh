@@ -51,7 +51,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { ThemeButton } from "./ThemeButton";
 import { Brand } from "./app/Brand";
-import { Button, Callout } from "./app/basics";
+import { Button, Callout, MarkSpinner } from "./app/basics";
 import { BackToTop } from "./BackToTop";
 import { CommandButton, CommandPalette } from "./CommandPalette";
 import { HelpButton } from "./HelpPanel";
@@ -312,7 +312,7 @@ function Reconnecting({ sync }: { sync: Sync }) {
   if (!lost) return null;
   return (
     <div className="reconnecting" role="status">
-      <span className="spinner" />
+      <MarkSpinner />
       {sync.state === "closed" ? t.signedOutReload : t.reconnecting}
     </div>
   );

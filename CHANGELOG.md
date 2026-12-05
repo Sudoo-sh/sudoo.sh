@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Demo site: the first screen's stylesheet and start script carry a version in their address, so a browser never pairs a new page with an old cached copy (the new loader showed as plain black shapes until the cache expired).
+
 ## [3.9.0] - 2026-12-05
 
 ### Changed

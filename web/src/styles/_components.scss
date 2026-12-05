@@ -102,19 +102,121 @@
   }
 }
 
+// the loading indicator: the Sudoo.sh mark drawing itself (MarkSpinner, components/app/basics.tsx). The ring traces,
+// the dot pops in, the bar fills, then all of it leaves and starts again. In a button or a row it takes the text colour;
+// for a whole page or block it is the brand colour and a little larger.
 .spinner {
+  --mk: currentColor;
   display: inline-block;
+  flex: none;
   width: 18px;
   height: 18px;
-  border-radius: 50%;
-  border: 2px solid color-mix(in oklab, currentColor 22%, transparent);
-  border-top-color: currentColor;
-  animation: spin 0.7s linear infinite;
+  overflow: visible;
+  vertical-align: middle;
+  .mk-track,
+  .mk-ring {
+    fill: none;
+    stroke-width: 5.3;
+  }
+  .mk-track {
+    stroke: color-mix(in oklab, var(--mk) 18%, transparent);
+  }
+  .mk-bar-track {
+    fill: color-mix(in oklab, var(--mk) 18%, transparent);
+  }
+  .mk-ring,
+  .mk-dot,
+  .mk-bar {
+    transform-box: view-box;
+  }
+  .mk-ring {
+    stroke: var(--mk);
+    stroke-linecap: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    transform: rotate(-90deg);
+    transform-origin: 27.4px 35.6px;
+    animation: mk-ring 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+  .mk-dot {
+    fill: var(--mk);
+    transform-origin: 38.8px 21.3px;
+    animation: mk-dot 2.4s ease-out infinite;
+  }
+  .mk-bar {
+    fill: var(--mk);
+    transform-origin: 46.75px 48.5px;
+    animation: mk-bar 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
   // a spinner standing for a whole page or block appears only if the wait lasts: no flash for a quick load
   &[role="status"] {
-    animation:
-      spin 0.7s linear infinite,
-      fade var(--quick) var(--ease) 150ms both;
+    --mk: var(--brand);
+    width: 32px;
+    height: 32px;
+    animation: fade var(--quick) var(--ease) 150ms both;
+  }
+}
+@keyframes mk-ring {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  30% {
+    stroke-dashoffset: 0;
+  }
+  85%,
+  100% {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes mk-dot {
+  0%,
+  28% {
+    transform: scale(0);
+  }
+  38% {
+    transform: scale(1.35);
+  }
+  44%,
+  82% {
+    transform: scale(1);
+  }
+  92%,
+  100% {
+    transform: scale(0);
+  }
+}
+@keyframes mk-bar {
+  0%,
+  40% {
+    transform: scaleY(0);
+  }
+  62%,
+  82% {
+    transform: scaleY(1);
+  }
+  95%,
+  100% {
+    transform: scaleY(0);
+  }
+}
+// motion turned off: the whole mark, still, breathing gently so the wait is still visible
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: mk-breathe 1.8s ease-in-out infinite !important;
+    .mk-ring {
+      animation: none;
+      stroke-dashoffset: 0;
+    }
+    .mk-dot,
+    .mk-bar {
+      animation: none;
+      transform: none;
+    }
+  }
+}
+@keyframes mk-breathe {
+  50% {
+    opacity: 0.45;
   }
 }
 

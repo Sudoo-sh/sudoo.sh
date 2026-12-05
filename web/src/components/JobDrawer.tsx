@@ -7,7 +7,7 @@ import { useT } from "@/i18n";
 import instanceWords from "@/i18n/instance";
 import { jobTitle, progressText, stepTitle } from "@/i18n/jobs";
 import { ago, elapsed } from "@/lib/format";
-import { Callout, Empty, Progress, Spinner, Status } from "./app/basics";
+import { Callout, Empty, MarkSpinner, Progress, Spinner, Status } from "./app/basics";
 import { Drawer } from "./app/overlay";
 import { JobHero } from "./JobProgress";
 import { WhyItFailed } from "./WhyItFailed";
@@ -57,7 +57,7 @@ export function JobSteps({ job }: { job: Pick<Job, "steps"> & { expected_steps?:
           aria-current={step.status === "running" ? "step" : undefined}
         >
           <span className={`node ${step.status}`}>
-            {step.status === "done" ? <Check /> : step.status === "failed" ? <X /> : <span className="spinner" />}
+            {step.status === "done" ? <Check /> : step.status === "failed" ? <X /> : <MarkSpinner />}
           </span>
           <span className={step.status === "running" ? "" : "muted"}>
             {stepTitle(step.title)}

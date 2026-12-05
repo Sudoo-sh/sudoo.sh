@@ -40,7 +40,7 @@ import { JobDrawer } from "@/components/JobDrawer";
 import { LinkForm, marketplaceProblem, PublisherBadge } from "@/components/Marketplace";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { PLUGINS_TOUR } from "@/lib/tour";
-import { Button, Callout, Empty, Field, Segmented, Skeleton, Status, Tag } from "@/components/app/basics";
+import { Button, Callout, Empty, Field, MarkSpinner, Segmented, Skeleton, Status, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
@@ -195,7 +195,7 @@ function WorkCard({ work, onFinished, onClear }: { work: Work; onFinished: (job:
       {job ? (
         job.status === "success" ? (
           <div className="row small muted">
-            <span className="spinner" /> {t.loading}
+            <MarkSpinner /> {t.loading}
           </div>
         ) : (
           <JobLine job={job} />
@@ -544,7 +544,7 @@ function PluginSheet({
               <Callout tone={session.status === "open" && session.reason ? "warning" : "info"}>
                 <div className="stack-sm">
                   <div className="row">
-                    <span className="spinner" /> {waiting}
+                    <MarkSpinner /> {waiting}
                     {t.installsWhenPaid}
                   </div>
                   {session.url && (

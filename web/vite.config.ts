@@ -17,6 +17,13 @@ const events = process.env.SUDOO_EVENTS ?? "http://127.0.0.1:9001";
 // The demo's page starts the app only after its first screen is drawn (demo/start.js): the entry script, the files Vite
 // asks the browser to fetch ahead (modulepreload) and the app's stylesheet move from the page's <head> into start.js's
 // data- attributes; the first paint waits only for the page, boot.js and demo/first-screen.css.
+/** A short fingerprint of a demo/ file, put in its address (`?v=`): the file keeps its name, so without it a browser
+ *  could pair a new page with the old copy it cached (Cloudflare Pages caches these for hours). */
+function version(name: string): string {
+  const source = readFileSync(new URL(`./demo/${name}`, import.meta.url));
+  return createHash("sha256").update(source).digest("hex").slice(0, 10);
+}
+
 function demoStart(): Plugin {
   return {
     name: "sudoo-demo-start",
@@ -35,11 +42,11 @@ function demoStart(): Plugin {
         if (!css) throw new Error("demo: the app's stylesheet was not found in index.html");
         page = page.replace(
           css[0],
-          `<link rel="stylesheet" href="/first-screen.css">\n    <link rel="preload" as="style" crossorigin href="${css[1]}">`,
+          `<link rel="stylesheet" href="/first-screen.css?v=${version("first-screen.css")}">\n    <link rel="preload" as="style" crossorigin href="${css[1]}">`,
         );
         return page.replace(
           "</head>",
-          `  <script src="/start.js" data-entry="${entry[1]}" data-style="${css[1]}" data-preload="${hrefs}" defer></script>\n  </head>`,
+          `  <script src="/start.js?v=${version("start.js")}" data-entry="${entry[1]}" data-style="${css[1]}" data-preload="${hrefs}" defer></script>\n  </head>`,
         );
       },
     },

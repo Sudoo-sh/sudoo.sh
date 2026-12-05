@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Clinic Management</title>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38BDF8"/><stop offset="1" stop-color="#1D4ED8"/></linearGradient></defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <rect x="136" y="120" width="240" height="280" rx="28" fill="#FFFFFF"/>
+  <rect x="206" y="100" width="100" height="44" rx="14" fill="#DBEAFE"/>
+  <path d="M256 196v112M200 252h112" stroke="#1D4ED8" stroke-width="34" stroke-linecap="round"/>
+  <path d="M176 352h160" stroke="#BAE6FD" stroke-width="16" stroke-linecap="round"/>
+</svg>

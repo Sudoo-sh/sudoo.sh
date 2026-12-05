@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 400" width="1600" height="400">
+  <title>School Management</title>
+  <defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#881337"/><stop offset="1" stop-color="#FB7185"/></linearGradient></defs>
+  <rect width="1600" height="400" fill="url(#b)"/>
+  <g fill="#FFFFFF" opacity=".13"><rect x="80" y="250" width="120" height="150" rx="10"/><rect x="220" y="220" width="160" height="180" rx="10"/><rect x="400" y="260" width="110" height="140" rx="10"/></g>
+  <g fill="none" stroke="#FFE4E6" stroke-width="6" stroke-linecap="round" opacity=".45"><path d="M100 200h80M240 170h120M420 210h70"/></g>
+  <g transform="translate(1040 70)"><path d="M0 100L200 0l200 100-200 100z" fill="#FFFFFF" opacity=".95"/><path d="M80 150v80c0 32 54 60 120 60s120-28 120-60v-80l-120 60z" fill="#FFE4E6" opacity=".95"/>
+  <path d="M400 100v120" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/><circle cx="400" cy="236" r="18" fill="#FDE68A"/></g>
+</svg>

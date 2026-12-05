@@ -100,7 +100,7 @@ export function seedSales() {
     // a free trial the store pushed: nothing for finance to approve, straight to the technical layer
     order(
       "Gaza Sweets",
-      "Retail POS",
+      "Retail & POS",
       "pending",
       1,
       [
@@ -131,7 +131,7 @@ export function seedSales() {
       },
     ),
     // a paid update the store pushed: the customer moves to the Product's newer version
-    order("Cedar Hotels", "Retail POS", "pending", 0, [step(finance, "submitted", "api:store", OPENED - HOUR)], {
+    order("Cedar Hotels", "Retail & POS", "pending", 0, [step(finance, "submitted", "api:store", OPENED - HOUR)], {
       kind: "update",
       source: "api",
       created_by: "api:store",
@@ -264,7 +264,7 @@ export function seedSales() {
     minutes: 60,
   });
   requests.push(
-    request("Huda Ali", "Gaza Sweets", "Retail POS", "new", {
+    request("Huda Ali", "Gaza Sweets", "Retail & POS", "new", {
       product: "retail-pos",
       preferred: "Sunday or Monday morning",
       note: "Point of sale and stock",
@@ -274,7 +274,7 @@ export function seedSales() {
       source: "api",
       language: "ar",
     }),
-    request("Lena Weber", "Weber Logistics", "Retail POS", "scheduled", {
+    request("Lena Weber", "Weber Logistics", "Retail & POS", "scheduled", {
       ...booked(nextDay(1, 7), "karim"),
       product: "retail-pos",
       instance: "demo-retail-pos",

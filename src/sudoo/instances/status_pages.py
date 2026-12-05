@@ -167,17 +167,17 @@ _WORDS = {
 
 _ART = {
     # a globe whose meridians turn slowly, with a shield and lock in front that breathes
-    # every page that waits: a sunrise that becomes the Sudoo.sh mark. The sun rises over the horizon and its rays draw
-    # out; the sun turns into the logo's ring, the ray towards the top right shoots out and the dot appears at its tip
-    # (where the logo has it), the bar rises from the horizon and the horizon fades. Then the ring shows the job's
+    # every page that waits: a sunrise that becomes the Sudoo.sh mark. The sun rises in the middle over the horizon and
+    # its rays draw out; the sun turns into the logo's ring, which is pushed to the left (with a small bounce) into its
+    # place in the logo; then the dot appears and the bar rises from the horizon, and the horizon fades. Then the ring shows the job's
     # progress (its first length is in the page's style, then the page's script sets it; it loops when the progress is
     # not known) and the dot breathes. Played once per tab (_ONCE); a reload, or reduced motion, shows the mark at once.
-    "mark": """<svg class="mark" viewBox="11 9 40 44" aria-hidden="true"><defs><clipPath id="sky"><rect x="11" y="9"
-width="40" height="40.4"/></clipPath></defs><g clip-path="url(#sky)"><circle class="sr-sun" cx="27.4" cy="35.6"
+    "mark": """<svg class="mark" viewBox="11 9 40 44" aria-hidden="true"><path class="sr-horizon" d="M13 49.4H49"/><defs><clipPath id="sky"><rect x="11" y="9"
+width="40" height="40.4"/></clipPath></defs><g class="sr-move"><g clip-path="url(#sky)"><circle class="sr-sun" cx="27.4" cy="35.6"
 r="10.6"/></g><g class="sr-rays"><path pathLength="1" d="M27.4 21.4V17.6"/><path pathLength="1" d="M17.4 25.6l-2.6-2.6"/>
 <path pathLength="1" d="M35.5 25.4l1.9-2.3"/><path pathLength="1" d="M13.2 35.6H9.6"/><path pathLength="1"
-d="M41.6 35.6h3.4"/></g><path class="sr-horizon" d="M13 49.4H49"/><g class="sr-ring"><circle class="mk-track" cx="27.4"
-cy="35.6" r="10.6"/><circle id="ring" class="mk-ring" cx="27.4" cy="35.6" r="10.6" pathLength="100"/></g><circle
+d="M41.6 35.6h3.4"/></g><g class="sr-ring"><circle class="mk-track" cx="27.4"
+cy="35.6" r="10.6"/><circle id="ring" class="mk-ring" cx="27.4" cy="35.6" r="10.6" pathLength="100"/></g></g><circle
 class="mk-dot" cx="38.8" cy="21.3" r="2.65"/><rect class="mk-bar" x="45.1" y="18.8" width="3.3" height="29.7"
 rx="0.4"/></svg>""",
     "blocked": """<svg viewBox="0 0 160 128" aria-hidden="true"><defs><clipPath id="gc"><circle cx="66" cy="62" r="42"/>
@@ -248,30 +248,30 @@ p{margin:0 0 12px}
 .mark-art{width:132px;height:146px}
 .mark .mk-track,.mark .mk-ring{fill:none;stroke-width:5.3}
 .mk-track{stroke:var(--tint2)}
-.sr-sun,.mk-ring,.mk-dot,.mk-bar,.sr-ring{transform-box:view-box}
-.sr-sun{fill:var(--accent);animation:sr-rise 1.1s cubic-bezier(.2,.8,.2,1) both,sr-out .6s ease 1.3s forwards}
+.sr-sun,.mk-ring,.mk-dot,.mk-bar,.sr-ring,.sr-move{transform-box:view-box}
+.sr-move{transform:translateX(3.9px);animation:sr-push .7s cubic-bezier(.34,1.45,.5,1) 1.8s forwards}
+.sr-sun{fill:var(--accent);animation:sr-rise 1.1s cubic-bezier(.2,.8,.2,1) both,sr-out .5s ease 1.2s forwards}
 .sr-rays{fill:none;stroke:var(--accent);stroke-width:1.4;stroke-linecap:round}
-.sr-rays path{stroke-dasharray:1;stroke-dashoffset:1;animation:sr-draw .5s ease .7s forwards,sr-out .4s ease 1.8s forwards}
-.sr-rays path:nth-child(3){animation:sr-draw .5s ease .7s forwards,sr-shoot .35s ease-in 1.6s forwards}
+.sr-rays path{stroke-dasharray:1;stroke-dashoffset:1;animation:sr-draw .5s ease .7s forwards,sr-out .35s ease 1.45s forwards}
 .sr-horizon{fill:none;stroke:var(--accent);stroke-width:1.2;stroke-linecap:round;opacity:.55;
-animation:sr-out .5s ease 2.4s forwards}
-.sr-ring{opacity:0;animation:sr-in .6s ease 1.3s forwards}
+animation:sr-out .5s ease 3.1s forwards}
+.sr-ring{opacity:0;animation:sr-in .5s ease 1.2s forwards}
 .mk-ring{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transform:rotate(-90deg);
 transform-origin:27.4px 35.6px;transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1);
-animation:none 2.4s cubic-bezier(.65,0,.35,1) 2s infinite}
+animation:none 2.4s cubic-bezier(.65,0,.35,1) 3.2s infinite}
 .mk-ring.loop{animation-name:mk-loop}
 .mk-dot{fill:var(--accent);transform-origin:38.8px 21.3px;transform:scale(0);
-animation:sr-pop .35s cubic-bezier(.3,1.6,.5,1) 1.9s forwards,mk-beat 1.6s ease-in-out 2.6s infinite}
+animation:sr-pop .35s cubic-bezier(.3,1.6,.5,1) 2.5s forwards,mk-beat 1.6s ease-in-out 3.2s infinite}
 .mk-bar{fill:var(--accent);transform-origin:46.75px 48.5px;transform:scaleY(0);
-animation:sr-grow .6s cubic-bezier(.2,.8,.2,1) 2.1s forwards}
+animation:sr-grow .6s cubic-bezier(.2,.8,.2,1) 2.7s forwards}
 .still .sr-sun,.still .sr-rays,.still .sr-horizon{display:none}
-.still .sr-ring{opacity:1;animation:none}.still .mk-bar{transform:none;animation:none}
+.still .sr-ring{opacity:1;animation:none}.still .sr-move{transform:none;animation:none}.still .mk-bar{transform:none;animation:none}
 .still .mk-dot{transform:none;animation:mk-beat 1.6s ease-in-out infinite}
 @keyframes sr-rise{from{transform:translateY(14px)}}
 @keyframes sr-out{to{opacity:0}}
 @keyframes sr-in{to{opacity:1}}
 @keyframes sr-draw{to{stroke-dashoffset:0}}
-@keyframes sr-shoot{to{stroke-dashoffset:-1}}
+@keyframes sr-push{to{transform:translateX(0)}}
 @keyframes sr-pop{to{transform:scale(1)}}
 @keyframes sr-grow{to{transform:scaleY(1)}}
 @keyframes mk-loop{0%{stroke-dashoffset:100}30%{stroke-dashoffset:0}85%,100%{stroke-dashoffset:-100}}
@@ -336,7 +336,7 @@ animation:turn 9s linear infinite}
 @keyframes slide-rtl{0%{transform:translateX(110%)}100%{transform:translateX(-320%)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}
 .z{opacity:.7}.bar.unknown i{width:100%;opacity:.35}#ring{stroke-dashoffset:0!important}.sr-sun,.sr-rays,.sr-horizon{display:none}.sr-ring{opacity:1}
-.mk-bar,.mk-dot{transform:none}}
+.mk-bar,.mk-dot,.sr-move{transform:none}}
 """
 
 # in the head, before the first paint: the entrance and the sun play once per instance and browser tab; a later load of

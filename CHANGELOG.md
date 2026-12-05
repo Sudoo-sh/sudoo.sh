@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- A project card closed or locked by its client: **Ask for access** works again (the card-wide link layer of other cards lay over it and took every click); the card shows its banner like any other, a large dark red ribbon, and the button at its foot.
+
 ## [3.8.9] - 2026-12-04
 
 ### Added

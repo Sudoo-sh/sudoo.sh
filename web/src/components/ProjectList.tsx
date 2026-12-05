@@ -505,6 +505,9 @@ export function ProjectCard({
     const label = shut.state === "locked" ? t.shut.locked : t.shut.closed;
     return (
       <article className="card pl-card pl-shut" data-state="shut" data-tour={tour}>
+        <div className="pl-banner" aria-hidden>
+          <ProjectBanner project={project} />
+        </div>
         <span className="pl-ribbon" title={shut.reason || label} tabIndex={0} role="note">
           {label}
         </span>
@@ -523,7 +526,7 @@ export function ProjectCard({
         </div>
         {shut.reason && <p className="muted">{shut.reason}</p>}
         <p className="muted">{t.shut.note}</p>
-        <Button variant="default" onClick={() => setAsking(true)}>
+        <Button variant="default" className="pl-ask" onClick={() => setAsking(true)}>
           {t.shut.ask}
         </Button>
         {asking && (

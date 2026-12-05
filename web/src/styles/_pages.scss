@@ -4464,28 +4464,41 @@ tr.invited {
   }
 }
 
-// a project shut to the caller (the card of a closed project): a corner ribbon with text (not only colour), mirrored
-// in Arabic; the reason shows on hover and focus (title)
+// a project shut to the caller (the card of a closed project): its banner and icon like any card, and a large dark
+// red corner ribbon with text (not only colour), mirrored in Arabic; the reason shows on hover and focus (title).
+// Ask for access sits at the foot, so a card stretched to its row has no empty block under the text.
 .pl-shut {
   position: relative;
   overflow: hidden;
   gap: var(--s3);
   .pl-ribbon {
     position: absolute;
-    // deep enough that the rotated band keeps its whole text inside the card in English and Arabic
-    inset-block-start: 22px;
-    inset-inline-end: -16px;
-    padding: 2px var(--s6);
+    z-index: 2;
+    // a wide band: deep enough that its whole text stays inside the card in English and Arabic
+    inset-block-start: 34px;
+    inset-inline-end: -46px;
+    width: 210px;
+    padding: 6px 0;
     transform: rotate(45deg);
-    background: var(--caution-bg, #fdf0d5);
-    color: var(--caution-text, #6b4b00);
-    border: 1px solid currentColor;
-    font-size: 0.75rem;
-    font-weight: 600;
+    background: color-mix(in oklab, var(--negative) 78%, black);
+    color: #fff;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-align: center;
     white-space: nowrap;
   }
   [dir="rtl"] & .pl-ribbon,
   &:dir(rtl) .pl-ribbon {
     transform: rotate(-45deg);
+  }
+  .pl-ask {
+    margin-top: auto;
+  }
+  // its name opens nothing: without the card-wide link layer of other cards (_project-list.scss .pl-name), which
+  // otherwise lay over Ask for access and took every click
+  .pl-name::after {
+    content: none;
   }
 }

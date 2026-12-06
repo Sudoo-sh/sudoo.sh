@@ -15,7 +15,7 @@ import type {
   StagingRefreshRun,
 } from "@/api/types";
 import { useCan } from "@/components/Shell";
-import { Button, Field, Segmented, Skeleton } from "@/components/app/basics";
+import { Button, Field, Loading, Segmented } from "@/components/app/basics";
 import { useToast } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -59,8 +59,7 @@ export function StagingRefresh({ project }: { project: ProjectDetail }) {
           <h2>{t.title}</h2>
         </div>
         <div className="card-body stack">
-          <Skeleton height={36} />
-          <Skeleton height={36} />
+          <Loading height={84} />
         </div>
       </section>
     );

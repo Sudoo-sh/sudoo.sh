@@ -9,7 +9,7 @@ import { errorText } from "@/api/client";
 import { clientCalls, clientKeys, useProjectClients } from "@/api/clients";
 import { keys } from "@/api/queries";
 import type { ClientAccess, ProjectDetail } from "@/api/types";
-import { Button, Callout, Field, Skeleton, Switch, Tag } from "@/components/app/basics";
+import { Button, Callout, Field, Loading, Switch, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -351,7 +351,7 @@ export function ClientsTab({ project }: { project: ProjectDetail }) {
   if (isPending || !data)
     return (
       <div className="stack tab-panel">
-        <Skeleton height={220} />
+        <Loading height={220} />
       </div>
     );
   const { clients: found, meta } = data;

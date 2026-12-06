@@ -8,7 +8,7 @@ import { Link } from "react-router";
 import { api, errorText } from "@/api/client";
 import { useCall } from "@/api/queries";
 import { salesKeys, useClientDemos, useClientSubscriptions } from "@/api/sales";
-import { Button, Callout, Empty, Field, Skeleton, Tag } from "./app/basics";
+import { Button, Callout, Empty, Field, Loading, Tag } from "./app/basics";
 import { useToast } from "./app/overlay";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
@@ -54,7 +54,7 @@ export function PortalSubscriptionsPage() {
         </div>
       </div>
       {isPending ? (
-        <Skeleton height={160} />
+        <Loading height={160} />
       ) : (
         <>
           {endedForHead.map((item) => (
@@ -188,7 +188,7 @@ export function PortalDemoPage() {
         </div>
         {isPending ? (
           <div className="card-body">
-            <Skeleton height={80} />
+            <Loading height={80} />
           </div>
         ) : !data?.items.length ? (
           <Empty icon={<CalendarPlus />} title={t.noneRequests} />

@@ -8,7 +8,7 @@ import { api, errorText } from "@/api/client";
 import { useCall } from "@/api/queries";
 import type { GitHubCheckResult, GitHubCheckStatus, ProjectDetail } from "@/api/types";
 import { useCan } from "@/components/Shell";
-import { Button, Callout, Skeleton, Tag } from "@/components/app/basics";
+import { Button, Callout, Loading, Tag } from "@/components/app/basics";
 import { useT } from "@/i18n";
 import words from "@/i18n/github-check";
 import { ago } from "@/lib/format";
@@ -37,9 +37,7 @@ export function GitHubCheckCard({ project }: { project: ProjectDetail }) {
         <p className="small muted">{t.text}</p>
         {run.isPending && !result && (
           <div className="stack" aria-busy="true" aria-label={t.checking}>
-            <Skeleton height={18} width="60%" />
-            <Skeleton height={18} width="80%" />
-            <Skeleton height={18} width="70%" />
+            <Loading height={78} />
           </div>
         )}
         {run.error && (

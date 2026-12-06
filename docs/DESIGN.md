@@ -144,7 +144,7 @@ Nothing moves for decoration, and nothing loops except something that is loading
 | Toasts | Slide in from the inline-end edge (the right; the left in Arabic) and out the same way; the others glide to their new places (FLIP) instead of jumping; a success draws its check | `--spring`, 300 ms in; `--ease`, 180 ms out |
 | Moving between pages | The View Transitions API (`viewTransition` on links and `navigate`). One page at a time: the old view fades out, and only when it is gone does the new one fade in, rising 4 px, so two titles or two intros are never on screen together. Nothing else is shared or cross-faded between two pages (the one exception: an instance card's name moving into its page's title, below); only the frame stays still: the sidebar, the top bar (its breadcrumb fades out and in with the content) and the Help pages' list, where the highlight simply moves. Between the tabs of one page (an instance's tabs, Plugins), only the tab's content (`.tab-panel`) fades out and in; the title and the tabs stay (`lib/navigation.ts` sets `data-nav="tab"` or `"page"` on `<html>` before the old view is captured). The content is the viewport's snapshot, so a scrolled page does not jump. Browsers without the API change the page at once | 120 ms out (ease-out), then 190 ms in (`--ease`); reduced motion: 80 ms out, 120 ms in, no rise |
 | Another branch of a project | As between tabs (`data-nav="branch"`), plus the branch's part of the project's header: its name and tags (`.ph-branch`) and its command (`.bc-panel`) cross-fade in place, the old one rising 4 px as it leaves and the new one rising 4 px into place. Both keep their box (full width, fixed height), so nothing around them moves. Without the API they fade in | 180 ms (`--branch-swap`, `--ease`); reduced motion: the same fade, no slide |
-| Loading placeholders | Where the shape of what is coming is known, a skeleton in that shape (`Skeleton`, `SkeletonText`) with a soft light sweeping across it (a transform, in the reading direction) instead of a spinner. Skeletons and a page's spinner stay invisible for 150 ms, then fade in, so a quick load never flashes; a 2 px bar at the top appears after 150 ms while a page's code is still loading | `--ease`, `--quick` after 150 ms |
+| Loading indicators | Every wait shows the Sudoo.sh mark drawing itself (`MarkSpinner`). A region still loading shows one mark centred in the space its content will fill (`Loading`, given about that height), so nothing jumps when it arrives; a button or a working badge shows the small mark in its text colour instead of a turning icon. A region's mark stays invisible for 150 ms, then fades in, so a quick load never flashes; a 2 px bar at the top appears after 150 ms while a page's code is still loading | `--ease`, `--quick` after 150 ms |
 | Segmented control | The thumb slides to the chosen option | `--ease-move`, 280 ms |
 | Switch | The thumb stretches while pressed, as on iOS | `--ease`, 160 ms |
 | Tabs | The underline slides to the chosen tab (`TabInk`, a 1 px line scaled to the tab's width: transform only) | `--spring`, 300 ms |
@@ -189,7 +189,7 @@ Implementation rules:
 - **Hover styles only for real pointers** (`@media (hover: hover) and (pointer: fine)`), so taps on a phone do not
   leave things highlighted.
 - **Reduced motion** keeps changes understandable: movement is removed and replaced by short fades (the page
-  transition stays an out-then-in fade, quicker and without its rise; loading placeholders keep their 150 ms delay,
+  transition stays an out-then-in fade, quicker and without its rise; loading marks keep their 150 ms delay,
   which is not movement). No rise, lift, stagger, shake, pop, sliding underline, flying title or shimmer; numbers
   show their new value at once; icons that change cross-fade; the theme fades instead of growing in a circle.
 - **A new page starts at its top,** and going back returns to where you were (`ScrollRestoration`, in
@@ -201,7 +201,7 @@ Implementation rules:
 
 The tokens live in `_tokens.scss`, the CSS in `_motion.scss`, the script side in `lib/motion.ts` and the wrappers in
 `components/app/motion.tsx`. A page wraps what it already draws; the shared components (buttons, menus, dialogs,
-toasts, tabs, lists to choose from, cards, tags, empty states, skeletons) already move this way.
+toasts, tabs, lists to choose from, cards, tags, empty states, loading marks) already move this way.
 
 | Token | Value | For |
 | :--- | :--- | :--- |

@@ -16,7 +16,6 @@ import {
   ExternalLink,
   FlaskConical,
   History as HistoryIcon,
-  LoaderCircle,
   Milestone,
   ScrollText,
   TriangleAlert,
@@ -36,7 +35,7 @@ import type {
   StageChange,
 } from "@/api/types";
 import { STAGE_LABEL } from "@/components/StageTag";
-import { Button, Empty, Skeleton } from "@/components/app/basics";
+import { Button, Empty, Loading, MarkSpinner } from "@/components/app/basics";
 import { CommitHash } from "@/components/CommitHash";
 import { ConnectButton } from "@/components/ConnectAs";
 import { ChecksBadge } from "@/components/RepoGuard";
@@ -71,7 +70,7 @@ const STATUS_ICON: Record<BuildStatus, React.ReactNode> = {
   success: <CircleCheck />,
   warning: <TriangleAlert />,
   failed: <CircleX />,
-  building: <LoaderCircle className="bh-spin" />,
+  building: <MarkSpinner />,
   dropped: null,
 };
 
@@ -446,9 +445,7 @@ export function BranchHistory({
   if (first?.isPending)
     return (
       <div className="bh" aria-busy="true" aria-label={t.loading}>
-        <Skeleton height={20} width="30%" />
-        <Skeleton height={104} />
-        <Skeleton height={104} />
+        <Loading height={252} />
       </div>
     );
   if (!entries.length)

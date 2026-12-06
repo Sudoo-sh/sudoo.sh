@@ -17,7 +17,7 @@ import {
 } from "@/api/products";
 import type { ProjectBranch, ProjectDetail, Stage } from "@/api/types";
 import { STAGE_LABEL } from "@/components/StageTag";
-import { Callout, Field, Segmented, Skeleton } from "@/components/app/basics";
+import { Callout, Field, Loading, Segmented } from "@/components/app/basics";
 import { useToast } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -150,7 +150,7 @@ export function ProjectStarterData({ project }: { project: ProjectDetail }) {
       <div className="card-body stack">
         <p className="small muted">{t.text}</p>
         {isPending ? (
-          <Skeleton height={120} />
+          <Loading height={120} />
         ) : (
           <>
             {!data.may_change && <Callout tone="info">{t.leadsOnly}</Callout>}
@@ -205,7 +205,7 @@ export function BranchStarterData({
       <div className="card-body stack-sm">
         <p className="small muted">{t.branchText}</p>
         {isPending ? (
-          <Skeleton height={60} />
+          <Loading height={60} />
         ) : (
           <RuleEditor
             rule={data.branches[branch.name] ?? null}

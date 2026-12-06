@@ -5,7 +5,7 @@ import { ApiError, api, call, errorText } from "@/api/client";
 import { useAccount } from "@/api/queries";
 import type { Passkey, PasskeyCeremony, PasskeyStatus } from "@/api/types";
 import { useCheck } from "@/components/StepUp";
-import { Button, Callout, Field, Skeleton, Tag } from "@/components/app/basics";
+import { Button, Callout, Field, Loading, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
@@ -41,7 +41,7 @@ export function Passkeys({ onChange }: { onChange?: () => void }) {
   const [removing, setRemoving] = useState<Passkey | null>(null);
   const t = useT(passkeyWords).account;
   const c = useT(common).common;
-  if (!account || list.isLoading) return <Skeleton height={120} />;
+  if (!account || list.isLoading) return <Loading height={120} />;
   const rows = list.data?.data ?? [];
   const status = (list.data?.meta as PasskeyStatus | undefined) ?? account.passkeys;
   const supported = passkeysSupported();

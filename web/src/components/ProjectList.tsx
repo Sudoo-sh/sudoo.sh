@@ -21,7 +21,7 @@ import { Link, useNavigate } from "react-router";
 import { api, errorText } from "@/api/client";
 import { keys } from "@/api/queries";
 import type { Instance, InstanceStatus, Project, ProjectListSettings } from "@/api/types";
-import { Button, Skeleton } from "@/components/app/basics";
+import { Button } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { ProjectBanner, ProjectIcon } from "@/components/ProjectArt";
 import { useCan, useMe } from "@/components/Session";
@@ -603,22 +603,6 @@ export function ProjectCard({
         )}
       </div>
     </article>
-  );
-}
-
-export function ProjectCardSkeleton() {
-  return (
-    <div className="card pl-card" aria-hidden>
-      <div className="pl-banner" />
-      <div className="pl-head">
-        <Skeleton height={64} width={64} />
-        <Skeleton height={18} width="55%" />
-      </div>
-      <Skeleton height={14} width="70%" />
-      <Skeleton height={14} width="85%" />
-      <Skeleton height={14} width="60%" />
-      <Skeleton height={28} width="100%" />
-    </div>
   );
 }
 

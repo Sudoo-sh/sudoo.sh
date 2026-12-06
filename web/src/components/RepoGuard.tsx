@@ -33,7 +33,7 @@ import type {
   Strictness,
 } from "@/api/guard";
 import type { ProjectDetail } from "@/api/types";
-import { Button, Callout, Field, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
+import { Button, Callout, Field, Loading, Segmented, Switch, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
 import { Input } from "@/components/ui/input";
@@ -766,7 +766,7 @@ export function RepoGuard({ project }: { project: ProjectDetail }) {
   const query = useGuard(project.id);
   const guard = query.data;
   let body: ReactNode;
-  if (query.isPending) body = <Skeleton height={120} />;
+  if (query.isPending) body = <Loading height={120} />;
   else if (query.error || !guard) body = <Callout tone="danger">{errorText(query.error)}</Callout>;
   else
     body = (

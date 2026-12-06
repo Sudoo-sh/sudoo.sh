@@ -16,7 +16,6 @@ import { Button as UIButton } from "@/components/ui/button";
 import { FieldDescription, FieldError, FieldLabel, Field as UIField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Progress as UIProgress } from "@/components/ui/progress";
-import { Skeleton as UISkeleton } from "@/components/ui/skeleton";
 import { Switch as UISwitch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -265,17 +264,13 @@ export function Progress({ value, status }: { value: number | null | undefined; 
   return <UIProgress value={unknown ? null : share} data-tone={tone} />;
 }
 
-export const Skeleton = ({ height = 16, width = "100%" }: { height?: number; width?: number | string }) => (
-  <UISkeleton style={{ height, width }} />
-);
-
-/** Lines of text still loading, in the shape they will have: the last one shorter, as a paragraph ends. */
-export function SkeletonText({ lines = 3, height = 14 }: { lines?: number; height?: number }) {
+/** A region still loading: one Sudoo.sh mark centred in the space the content will fill, so nothing jumps when it
+ *  arrives. `height` is about the height of what is coming; `label` is read out (the default: "Loading"). */
+export function Loading({ height = 120, label }: { height?: number | string; label?: string }) {
+  const t = useT(common).common;
   return (
-    <div className="skeleton-text">
-      {Array.from({ length: lines }, (_, i) => (
-        <Skeleton key={i} height={height} width={i === lines - 1 && lines > 1 ? "62%" : "100%"} />
-      ))}
+    <div className="loading-block" style={{ minHeight: height }}>
+      <MarkSpinner label={label ?? t.loading} />
     </div>
   );
 }

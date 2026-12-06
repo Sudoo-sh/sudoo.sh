@@ -9,7 +9,7 @@ import type { PublicStatus } from "@/api/status";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { dayTone, uptimeText } from "@/components/ProjectStatus";
 import { Mark } from "@/components/app/Brand";
-import { Callout, Skeleton } from "@/components/app/basics";
+import { Callout, Loading } from "@/components/app/basics";
 import { PublicMaintenanceNotice } from "@/components/Maintenance";
 import { useT } from "@/i18n";
 import words from "@/i18n/status";
@@ -58,8 +58,7 @@ export function PublicStatusPage() {
       <main className="stack">
         {isPending ? (
           <>
-            <Skeleton height={88} />
-            <Skeleton height={140} />
+            <Loading height={240} />
           </>
         ) : error ? (
           <Callout tone="danger">{String(error)}</Callout>

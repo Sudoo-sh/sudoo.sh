@@ -16,7 +16,7 @@ import { ChecksBadge } from "@/components/RepoGuard";
 import { JobDrawer } from "@/components/JobDrawer";
 import { branchPath, dotOf, productionOf, useBranchCan } from "@/components/ProjectWorkspace";
 import { STAGE_ICON, STAGE_LABEL } from "@/components/StageTag";
-import { Button, Empty, Skeleton } from "@/components/app/basics";
+import { Button, Empty, Loading } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/builds";
@@ -213,9 +213,7 @@ export function ProjectBuilds({ project }: { project: ProjectDetail }) {
       </div>
       {isPending ? (
         <div className="card pad stack">
-          <Skeleton height={20} width="30%" />
-          <Skeleton height={132} />
-          <Skeleton height={132} />
+          <Loading height={308} />
         </div>
       ) : !anyBuild && !query ? (
         <div className="card">

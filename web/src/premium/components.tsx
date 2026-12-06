@@ -11,7 +11,7 @@ import type { Job, Permission } from "@/api/types";
 import { JobDrawer } from "@/components/JobDrawer";
 import { useCan } from "@/components/Session";
 import { Page } from "@/components/Shell";
-import { Button, Callout, Skeleton, Spinner, Tag } from "@/components/app/basics";
+import { Button, Callout, Loading, Spinner, Tag } from "@/components/app/basics";
 import { useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import words from "@/i18n/premium";
@@ -65,7 +65,7 @@ function Loaded<P extends object>({
     };
   }, [pkg, module, name]);
   if (failed) return <>{onError ?? <Callout tone="warning">{t.loadFailed}</Callout>}</>;
-  if (!found) return <Skeleton height={48} />;
+  if (!found) return <Loading height={48} />;
   return (
     <Guard fallback={onError ?? <Callout tone="warning">{t.loadFailed}</Callout>}>
       {frame(<found.C {...props} />, { pkg, ...place })}
@@ -153,7 +153,7 @@ export function PremiumPage({ id, path }: { id: PremiumId; path: string }) {
   if (isPending)
     return (
       <Page>
-        <Skeleton height={160} />
+        <Loading height={160} />
       </Page>
     );
   const found = routes.find(({ route }) => route.path === path);
@@ -174,7 +174,7 @@ export function PremiumOrNotFound() {
   if (isPending)
     return (
       <Page>
-        <Skeleton height={160} />
+        <Loading height={160} />
       </Page>
     );
   const found = routes
@@ -303,7 +303,7 @@ export function PremiumFeaturesCard() {
           </Callout>
         )}
         {isPending ? (
-          <Skeleton height={120} />
+          <Loading height={120} />
         ) : (
           <ul className="premium-list" role="list">
             {data?.packages.map((pkg) => (

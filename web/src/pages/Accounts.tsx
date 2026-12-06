@@ -32,8 +32,8 @@ import {
   Empty,
   Field,
   LoadFailed,
+  Loading,
   Segmented,
-  Skeleton,
   Switch,
   Tag,
 } from "@/components/app/basics";
@@ -934,7 +934,7 @@ export function AccountsPage() {
           <LoadFailed error={error} onRetry={refetch} />
         ) : isPending ? (
           <div className="card-body">
-            <Skeleton height={160} />
+            <Loading height={160} />
           </div>
         ) : current === "invited" && !invited?.invitations.length ? (
           <Empty icon={<MailPlus />} title={a.noneInvited} />

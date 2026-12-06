@@ -18,7 +18,7 @@ import type {
   PromotionCheck,
 } from "@/api/types";
 import { useCan } from "@/components/Shell";
-import { Button, Callout, Skeleton, Tag } from "@/components/app/basics";
+import { Button, Callout, Loading, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
@@ -188,10 +188,7 @@ export function PromotionChecklist({
   if (query.isPending) {
     return (
       <section className="pc" aria-busy="true" aria-label={t.loading}>
-        <Skeleton height={18} width="45%" />
-        <Skeleton height={44} />
-        <Skeleton height={44} />
-        <Skeleton height={44} />
+        <Loading height={186} />
       </section>
     );
   }

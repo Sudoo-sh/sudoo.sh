@@ -10,7 +10,7 @@ import { useT } from "@/i18n";
 import words from "@/i18n/plan";
 import { ago, dateTime } from "@/lib/format";
 import { useMe } from "./Session";
-import { Button, Callout, Skeleton, Tag } from "./app/basics";
+import { Button, Callout, Loading, Tag } from "./app/basics";
 
 const FEATURES = ["per_project_access", "custom_domains", "offsite_backups"] as const;
 
@@ -139,7 +139,7 @@ export function PlanBanner() {
 export function PlanSettings() {
   const t = useT(words);
   const { data: plan, isPending } = useSudooPlan();
-  if (isPending || !plan) return <Skeleton height={300} />;
+  if (isPending || !plan) return <Loading height={300} />;
   const e = plan.entitlements;
   const limit = (n: number | null) => (n === null ? t.unlimited : String(n));
   const tone = plan.source === "hub" ? "positive" : plan.source === "expired" ? "negative" : "caution";

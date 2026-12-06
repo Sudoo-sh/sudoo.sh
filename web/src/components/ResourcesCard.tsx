@@ -4,7 +4,7 @@ import { api, errorText } from "@/api/client";
 import { keys, useCall, useInstanceResources } from "@/api/queries";
 import { RESOURCE_KNOBS, type Instance, type InstanceResources, type Job, type ResourceKnob } from "@/api/types";
 import { useCan } from "@/components/Shell";
-import { Button, Callout, Skeleton } from "@/components/app/basics";
+import { Button, Callout, Loading } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
 import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
@@ -45,7 +45,7 @@ function memoryBytes(text: string | number): number {
  *  and its own limits (administrators change them; an empty field follows the stage's default). */
 export function ResourcesCard({ instance }: { instance: Instance }) {
   const { data } = useInstanceResources(instance.name);
-  return data ? <Resources instance={instance} data={data} /> : <Skeleton height={320} />;
+  return data ? <Resources instance={instance} data={data} /> : <Loading height={320} />;
 }
 
 function Resources({ instance, data }: { instance: Instance; data: InstanceResources }) {

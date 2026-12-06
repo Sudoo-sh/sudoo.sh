@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api, errorText } from "@/api/client";
 import { useCall, useTokens } from "@/api/queries";
 import { Page, PageHead } from "@/components/Shell";
-import { Tag, Button, Callout, CopyField, Empty, Field, Segmented, Skeleton } from "@/components/app/basics";
+import { Button, Callout, CopyField, Empty, Field, Loading, Segmented, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/app/confirm";
@@ -66,7 +66,7 @@ export function TokensPage() {
       <div className="card rise">
         {isPending ? (
           <div className="card-body">
-            <Skeleton height={120} />
+            <Loading height={120} />
           </div>
         ) : !tokens?.length ? (
           <Empty

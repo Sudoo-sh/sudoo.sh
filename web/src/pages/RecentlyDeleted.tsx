@@ -5,7 +5,7 @@
 import { ArrowLeft, CalendarX } from "lucide-react";
 import { Link } from "react-router";
 import { isTrashed, useDeletedInstances, useInstances } from "@/api/queries";
-import { Button, Empty, LoadFailed, Skeleton } from "@/components/app/basics";
+import { Button, Empty, LoadFailed, Loading } from "@/components/app/basics";
 import { DeletedList } from "@/components/DeletedInstances";
 import { ExpiryRow, useExtendChoices } from "@/components/ExpiringSoon";
 import { Page, PageHead, useSubCrumb } from "@/components/Shell";
@@ -47,7 +47,7 @@ export function RecentlyDeletedPage() {
           <LoadFailed error={error} onRetry={refetch} />
         ) : isPending ? (
           <div className="card-body">
-            <Skeleton height={48} />
+            <Loading height={48} />
           </div>
         ) : stopped.length ? (
           <ul className="expiry-list">

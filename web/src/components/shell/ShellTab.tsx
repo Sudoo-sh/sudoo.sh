@@ -9,7 +9,7 @@ import { api } from "@/api/client";
 import { useCall, useShellOptions, useShells } from "@/api/queries";
 import type { Instance, ShellSession, ShellTarget } from "@/api/types";
 import { useCan } from "@/components/Shell";
-import { Button, Callout, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
+import { Button, Callout, Loading, Segmented, Switch, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Modal } from "@/components/app/overlay";
 import { useT } from "@/i18n";
@@ -50,7 +50,7 @@ export function ShellTab({ instance }: { instance: Instance }) {
   if (!options)
     return (
       <div className="card card-body">
-        <Skeleton height={160} />
+        <Loading height={160} />
       </div>
     );
 
@@ -199,7 +199,7 @@ function ShellSessions({ instance }: { instance: string }) {
       </div>
       {!data ? (
         <div className="card-body">
-          <Skeleton height={80} />
+          <Loading height={80} />
         </div>
       ) : !data.length ? (
         <div className="card-body faint">{t.noSessions}</div>

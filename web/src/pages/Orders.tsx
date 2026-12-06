@@ -23,7 +23,7 @@ import {
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { SalesGate, useSellingOpen } from "@/components/SalesNav";
 import { PeoplePicker } from "@/components/PeoplePicker";
-import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Tag } from "@/components/app/basics";
+import { Button, Callout, Empty, Field, LoadFailed, Loading, Segmented, Tag } from "@/components/app/basics";
 import { SelectBox } from "@/components/app/select";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
@@ -86,7 +86,7 @@ export function OrdersPage() {
           <LoadFailed error={error} onRetry={refetch} />
         ) : isPending ? (
           <div className="card-body">
-            <Skeleton height={140} />
+            <Loading height={140} />
           </div>
         ) : !data.orders.length ? (
           <Empty icon={<ClipboardCheck />} title={t.none}>
@@ -207,7 +207,7 @@ export function OrderPage() {
   if (isPending)
     return (
       <Page>
-        <Skeleton height={240} />
+        <Loading height={240} />
       </Page>
     );
   if (!order)

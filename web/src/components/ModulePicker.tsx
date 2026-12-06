@@ -11,7 +11,7 @@ import { Package, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "@/api/client";
 import type { OdooApp } from "@/api/types";
-import { Button, Callout, Field, Skeleton, Tag } from "@/components/app/basics";
+import { Button, Callout, Field, Loading, Tag } from "@/components/app/basics";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
@@ -185,8 +185,7 @@ export function ModulePicker({ choice, note }: { choice: ModuleChoice; note?: st
           </h3>
           {choice.loading ? (
             <div className="stack-sm" aria-busy="true">
-              <Skeleton height={14} width="60%" />
-              <Skeleton height={14} width="45%" />
+              <Loading height={40} />
             </div>
           ) : (
             shownApps.map((a) => (

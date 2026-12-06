@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { api, errorText } from "@/api/client";
 import { keys, useCall, useUpgrade } from "@/api/queries";
 import type { Instance, Job, Upgrade, UpgradeModuleStatus } from "@/api/types";
-import { Button, Callout, Empty, Field, Skeleton, Tag } from "@/components/app/basics";
+import { Button, Callout, Empty, Field, Loading, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -28,7 +28,7 @@ type Dialog = null | "test" | "promote" | "cancel";
 /** The Upgrade tab: the instance's database moved to a newer Odoo version (pre-check, test, production). */
 export function UpgradeTab({ instance, onJob }: { instance: Instance; onJob: (id: string) => void }) {
   const { data } = useUpgrade(instance.name);
-  if (!data) return <Skeleton height={320} />;
+  if (!data) return <Loading height={320} />;
   return <UpgradeView instance={instance} data={data} onJob={onJob} />;
 }
 

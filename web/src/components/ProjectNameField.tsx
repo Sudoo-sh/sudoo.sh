@@ -3,11 +3,11 @@
 // at once when a project they can see has the name, and asks the server (debounced) about the ones they cannot;
 // creating or renaming checks again on the server, under its lock (409 when another project took it meanwhile).
 
-import { Check, LoaderCircle } from "lucide-react";
+import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { useProjects } from "@/api/queries";
-import { Field } from "@/components/app/basics";
+import { Field, MarkSpinner } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/projects";
@@ -76,7 +76,7 @@ export function ProjectNameField({
   const status =
     state === "checking" ? (
       <span className="name-check" role="status">
-        <LoaderCircle className="spin" aria-hidden /> {t.checking}
+        <MarkSpinner /> {t.checking}
       </span>
     ) : state === "free" ? (
       <span className="name-check free" role="status">

@@ -35,7 +35,7 @@ import words from "@/i18n/status";
 import { ago, day as dayText, duration, fullDateTime, ms, number } from "@/lib/format";
 import { dayTone } from "@/lib/uptime";
 import { Sparkline } from "./charts/Sparkline";
-import { Button, Callout, CopyField, Empty, Skeleton, Switch } from "./app/basics";
+import { Button, Callout, CopyField, Empty, Loading, Switch } from "./app/basics";
 import { useToast } from "./app/overlay";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
@@ -89,11 +89,7 @@ export function ProjectStatus({ project }: { project: ProjectDetail }) {
   if (isPending)
     return (
       <div className="stack tab-panel" aria-busy="true" aria-label={t.loading}>
-        <Skeleton height={88} />
-        <div className="status-grid">
-          <Skeleton height={220} />
-          <Skeleton height={220} />
-        </div>
+        <Loading height={320} />
       </div>
     );
   if (!data)
@@ -153,7 +149,8 @@ function Banner({
       <Button
         variant="ghost"
         size="sm"
-        icon={<RefreshCw className={refreshing ? "spin" : undefined} />}
+        icon={<RefreshCw />}
+        loading={refreshing}
         onClick={onRefresh}
         aria-label={t.checkedEvery(duration(interval))}
       />

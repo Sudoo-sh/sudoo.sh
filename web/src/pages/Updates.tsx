@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { errorText } from "@/api/client";
 import { useCheckUpdates, usePlanUpdate, useUpdates, type UpdateMode } from "@/api/updates";
-import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Tag } from "@/components/app/basics";
+import { Button, Callout, Empty, Field, LoadFailed, Loading, Segmented, Tag } from "@/components/app/basics";
 import { useToast } from "@/components/app/overlay";
 import { Page, PageHead } from "@/components/Shell";
 import { Input } from "@/components/ui/input";
@@ -29,7 +29,7 @@ export function UpdatesPage() {
   const [start, setStart] = useState("");
 
   let body;
-  if (isPending) body = <Skeleton height={180} />;
+  if (isPending) body = <Loading height={180} />;
   else if (error && !data)
     body = (
       <div className="card">

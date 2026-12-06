@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.9.2] - 2026-12-06
+
 ### Security
 
 - An SVG picture, icon or product logo with a long run of spaces after `href=` or `url(` no longer keeps the panel busy for minutes: the safety check is now linear in the size of the file.
@@ -2333,7 +2335,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.1...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.2...HEAD
+[3.9.2]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.1...v3.9.2
 [3.9.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.0...v3.9.1
 [3.9.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.9...v3.9.0
 [3.8.9]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.8...v3.8.9

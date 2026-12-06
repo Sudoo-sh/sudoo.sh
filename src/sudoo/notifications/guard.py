@@ -148,6 +148,7 @@ class _PinnedHTTPS(http.client.HTTPSConnection):
 
 
 _CONTEXT = ssl.create_default_context()
+_CONTEXT.minimum_version = ssl.TLSVersion.TLSv1_2
 
 
 def exchange(target: Target, method: str, body: bytes, headers: dict[str, str], timeout: float,

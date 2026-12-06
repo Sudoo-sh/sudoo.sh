@@ -98,6 +98,8 @@ def test_a_banner_must_be_wide_and_at_most_a_megabyte_and_never_an_svg() -> None
         b'<a href="java&#x09;script:alert(1)"><rect/></a>',
         b"<style>@import url(http://evil.example/x.css);</style>",
         b'<rect style="fill:url(https://evil.example/p.svg#a)"/>',
+        b'<image href=  "  https://evil.example/x.png"/>',  # spaces on both sides of the quote
+        b'<rect style="fill:url( \'  https://evil.example/p.svg#a)"/>',
     ],
 )
 def test_an_svg_with_anything_that_could_run_or_load_is_refused(body: bytes) -> None:
@@ -112,6 +114,18 @@ def test_an_svg_with_local_references_and_plain_styles_is_still_accepted() -> No
     )
     svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' + body + b"</svg>"
     assert images.check("icon", svg)[0] == "svg"
+
+
+def test_the_svg_check_stays_fast_on_long_runs_of_spaces() -> None:
+    """A long run of spaces after href= or url( once made the check take minutes for one upload."""
+    import time
+
+    from sudoo.products.manifest_check import SVG_UNSAFE
+
+    for start in (b"href=", b"url("):
+        started = time.monotonic()
+        SVG_UNSAFE.search(b"<svg>" + start + b"\t" * 200_000)
+        assert time.monotonic() - started < 1
 
 
 def test_the_type_is_decided_by_the_bytes_not_by_the_name_or_the_claimed_type(

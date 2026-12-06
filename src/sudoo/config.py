@@ -2416,6 +2416,81 @@ class Settings(BaseSettings):
         description="The Suggestions board: the panel's people submit ideas, vote and comment; leads answer.",
     )
 
+    ai_support_enabled: bool = Field(
+        False,
+        description="AI support: an investigator that reads a ticket and the project's code and reports what it "
+        "found, never changing anything. Off by default; it also needs a provider, a model and a key (below).",
+    )
+    ai_support_provider: Literal["anthropic"] = Field(
+        "anthropic", description="Which AI provider answers for AI support. Only Anthropic (Claude) so far."
+    )
+    ai_support_model: str = Field(
+        "",
+        max_length=120,
+        description="The provider's model name for AI support. Empty: AI support cannot start. There is no default, "
+        "so the panel never picks a model (and its cost) for you.",
+    )
+    ai_support_api_key: str = Field(
+        "", description="Your own key at the provider for AI support (a secret: stored encrypted, never shown)."
+    )
+    ai_support_full_report_to_asker: bool = Field(
+        False,
+        description="Off (the default): the full report goes to the project's leads and the person who asked sees "
+        "the summary line and a link. On: the person or API token that asked gets the full report too.",
+    )
+    ai_support_token_per_hour: int = Field(
+        10, ge=0, le=100000, description="Tickets one API token may start per hour (0: no limit)."
+    )
+    ai_support_token_per_day: int = Field(
+        50, ge=0, le=100000, description="Tickets one API token may start per day (0: no limit)."
+    )
+    ai_support_token_running: int = Field(
+        2, ge=0, le=1000, description="Tickets one API token may have running at once (0: no limit)."
+    )
+    ai_support_company_per_hour: int = Field(
+        30, ge=0, le=100000, description="Tickets the whole panel may start per hour (0: no limit)."
+    )
+    ai_support_company_per_day: int = Field(
+        150, ge=0, le=100000, description="Tickets the whole panel may start per day (0: no limit)."
+    )
+    ai_support_company_running: int = Field(
+        3, ge=0, le=1000, description="Tickets the whole panel may have running at once (0: no limit)."
+    )
+    ai_support_group_per_hour: int = Field(
+        5,
+        ge=0,
+        le=100000,
+        description="Tickets one external group (an Odoo team or project) may start per hour (0: no limit).",
+    )
+    ai_support_group_per_day: int = Field(
+        25, ge=0, le=100000, description="Tickets one external group may start per day (0: no limit)."
+    )
+    ai_support_group_running: int = Field(
+        1, ge=0, le=1000, description="Tickets one external group may have running at once (0: no limit)."
+    )
+    ai_support_person_per_hour: int = Field(
+        5, ge=0, le=100000, description="Tickets one person may start per hour in the web app (0: no limit)."
+    )
+    ai_support_person_per_day: int = Field(
+        20, ge=0, le=100000, description="Tickets one person may start per day in the web app (0: no limit)."
+    )
+    ai_support_ticket_minutes: int = Field(15, ge=1, le=240, description="Minutes of work one ticket may take.")
+    ai_support_ticket_input_tokens: int = Field(
+        300000, ge=1000, le=100000000, description="Input tokens one ticket may use."
+    )
+    ai_support_ticket_output_tokens: int = Field(
+        30000, ge=100, le=10000000, description="Output tokens one ticket may use."
+    )
+    ai_support_ticket_tool_calls: int = Field(60, ge=1, le=1000, description="Tool calls one ticket may make.")
+    ai_support_monthly_tokens: int = Field(
+        0,
+        ge=0,
+        le=10**12,
+        description="Tokens (input and output) the panel may spend on AI support in a calendar month. 0 (the "
+        "default): new tickets wait until an administrator sets a cap. No price or credit value is set anywhere: "
+        "the price of AI support is not set.",
+    )
+
     @field_validator("demo_reminder_hours")
     @classmethod
     def _demo_reminders(cls, value: str) -> str:
@@ -3207,6 +3282,9 @@ SALES_SETTINGS = tuple(
 """Every setting of selling (sales/: orders, demo bookings, subscriptions, the Suggestions board); all of them can be
 changed in the panel."""
 
+AI_SUPPORT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("ai_support_"))
+"""Every setting of AI support (ai_support/); all of them can be changed in the panel."""
+
 EDITABLE = (
     # take effect at once
     "brand_color",
@@ -3403,6 +3481,7 @@ EDITABLE = (
     *UPDATE_SETTINGS,
     *BACKUP_RETENTION_SETTINGS,
     *SALES_SETTINGS,
+    *AI_SUPPORT_SETTINGS,
 )
 """Settings that can be changed in the panel, taking effect at once."""
 
@@ -3421,6 +3500,7 @@ SECRET = (
     "offsite_gdrive_service_account",
     "offsite_gdrive_client_secret",
     "offsite_gdrive_refresh_token",
+    "ai_support_api_key",
     *(f"alert_webhook_{n}_{part}" for n in (1, 2, 3) for part in ("url", "secret")),
 )
 """Settings whose value is never shown, only whether they are set; kept encrypted in settings.json."""

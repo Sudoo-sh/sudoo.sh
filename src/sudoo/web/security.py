@@ -453,6 +453,8 @@ SCOPE_ROLES = {
     "developer": roles.DEVELOPER_TOKEN,
     "write": "admin",
     "orders.write": roles.ORDERS_APP,
+    "support.ask": roles.SUPPORT_ASK_APP,
+    "support.read": roles.SUPPORT_READ_APP,
 }
 """The role an API token acts as, by its scope (roles.py)."""
 
@@ -509,6 +511,25 @@ restores, backups, domains, off-site copies, shells and credentials are not here
 
 ORDERS_APP_ENDPOINTS: tuple[tuple[str, re.Pattern[str]], ...] = ((("POST", re.compile(f"{API_PREFIX}orders"))),)
 """All a token with the orders.write scope may call: entering an order (the store, through the hub)."""
+
+
+SUPPORT_READ_ENDPOINTS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (method, re.compile(f"{API_PREFIX}{path}"))
+    for method, path in (
+        ("GET", "support/tickets"),
+        ("GET", f"support/tickets/{_NAME}"),
+        ("GET", f"support/tickets/{_NAME}/timeline"),
+        ("GET", f"support/tickets/{_NAME}/report"),
+    )
+)
+"""All a token with the support.read scope may call: reading AI support tickets (api/v1/support_ai.py)."""
+
+SUPPORT_ASK_ENDPOINTS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    *SUPPORT_READ_ENDPOINTS,
+    ("POST", re.compile(f"{API_PREFIX}support/tickets")),
+    ("POST", re.compile(f"{API_PREFIX}support/tickets/{_NAME}/cancel")),
+)
+"""All a token with the support.ask scope may call: the reads above, asking, and cancelling."""
 
 
 CLIENT_ENDPOINTS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
@@ -601,6 +622,14 @@ def api_caller(headers: Headers, method: str, path_with_query: str, body: bytes,
     if scope == "orders.write" and not _may_call(ORDERS_APP_ENDPOINTS, method, path_with_query):
         audit.record(name, ip, "API call refused (orders.write token)", ok=False, detail=f"{method} {path_with_query}")
         raise PermissionError("This API token can only enter orders (POST /api/v1/orders).", 403)
+    for support_scope, allowed in (("support.ask", SUPPORT_ASK_ENDPOINTS), ("support.read", SUPPORT_READ_ENDPOINTS)):
+        if scope == support_scope and not _may_call(allowed, method, path_with_query):
+            audit.record(name, ip, f"API call refused ({scope} token)", ok=False, detail=f"{method} {path_with_query}")
+            raise PermissionError(
+                f"This API token has the {scope} scope: it can use AI support's tickets "
+                f"({'ask, cancel and read' if scope == 'support.ask' else 'read'}), nothing else.",
+                403,
+            )
     if scope == "developer" and not _may_call(DEVELOPER_ENDPOINTS, method, path_with_query):
         audit.record(name, ip, "API call refused (developer scope)", ok=False, detail=f"{method} {path_with_query}")
         raise PermissionError(

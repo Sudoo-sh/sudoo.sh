@@ -22,6 +22,7 @@ role (roles.py), and the same permission checks apply.
     explain.py         optional "Explain with AI" for a failed build (off by default, preview then confirm)
     notifications.py   a project's notification channels (Slack, Discord, Telegram, Teams, webhooks, e-mail)
     upgrades.py    database upgrades of instances to a newer Odoo version: pre-check, test, production, rollback
+    support_ai.py  AI support tickets (ai_support/): asking, the timeline, the report, cancelling
     sales.py, orders.py, demo_requests.py, subscriptions.py, suggestions.py
                    selling (sales/): approval layers and the company's brand, orders and their approval chain,
                    demo bookings, subscriptions and their end, the Suggestions board
@@ -114,6 +115,7 @@ from . import (  # selling (sales/)
     starter_data,
     subscriptions,
     suggestions,
+    support_ai,
     teams,
     tokens,
     updates,
@@ -190,6 +192,7 @@ def register(app: Flask) -> None:
         demo_requests,
         subscriptions,
         suggestions,
+        support_ai,
         premium,
     ):
         api.register_blueprint(module.blueprint)

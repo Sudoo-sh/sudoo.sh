@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Starter data: the summary card beside the editor stays below the top bar while the page scrolls, instead of sliding under it; the other cards that stay in place while a page scrolls also leave room for the demo's top line.
+
 ## [3.9.3] - 2026-12-06
 
 ### Changed

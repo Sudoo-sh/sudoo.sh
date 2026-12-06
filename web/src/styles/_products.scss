@@ -630,8 +630,9 @@
 }
 .starter-side {
   position: sticky;
-  top: var(--s4);
-  max-height: calc(100dvh - 2 * var(--s4));
+  // below the sticky top bar (translucent: at top 0 the card slid under it), like the other sticky side cards
+  top: calc(var(--demo-bar, 0px) + var(--topbar) + var(--s4));
+  max-height: calc(100dvh - var(--demo-bar, 0px) - var(--topbar) - 2 * var(--s4));
   overflow: auto;
   h2 {
     margin: 0;

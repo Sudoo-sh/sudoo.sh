@@ -810,7 +810,7 @@
 .help-nav,
 .help-toc {
   position: sticky;
-  top: calc(var(--topbar) + var(--s6));
+  top: calc(var(--demo-bar, 0px) + var(--topbar) + var(--s6));
   max-height: calc(100vh - var(--topbar) - var(--s12));
   overflow: auto;
   display: flex;
@@ -1412,7 +1412,7 @@
   flex-direction: column;
   gap: 2px;
   position: sticky;
-  top: calc(var(--topbar) + var(--s6));
+  top: calc(var(--demo-bar, 0px) + var(--topbar) + var(--s6));
   .mail-select {
     display: none;
   }
@@ -1506,7 +1506,7 @@
 }
 .mail-preview {
   position: sticky;
-  top: calc(var(--topbar) + var(--s6));
+  top: calc(var(--demo-bar, 0px) + var(--topbar) + var(--s6));
   overflow: hidden;
   @media (max-width: 1280px) {
     position: static;
@@ -2248,7 +2248,7 @@ tr.invited {
 }
 .ws-side {
   position: sticky;
-  top: calc(var(--topbar) + var(--s4));
+  top: calc(var(--demo-bar, 0px) + var(--topbar) + var(--s4));
   max-height: calc(100dvh - var(--topbar) - var(--s8));
   overflow-y: auto;
   overscroll-behavior: contain;

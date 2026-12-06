@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- An SVG picture, icon or product logo with a long run of spaces after `href=` or `url(` no longer keeps the panel busy for minutes: the safety check is now linear in the size of the file.
+- Webhook and notification deliveries refuse anything older than TLS 1.2, whatever the system's OpenSSL allows.
+
 ## [3.9.1] - 2026-12-05
 
 ### Changed

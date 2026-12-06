@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The waiting pages of an instance (Starting up and the others) show the Sudoo.sh mark drawing itself next to the step, the same loader as the panel, in place of the thin progress line; the picture above stays, and the share is still written next to "Step n of t".
+
 ## [3.9.2] - 2026-12-06
 
 ### Security

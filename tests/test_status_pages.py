@@ -69,7 +69,7 @@ def test_the_page_shows_the_jobs_progress() -> None:
         "steps": {"current": 2, "total": 6}, "eta_seconds": 150,
     }  # fmt: skip
     page = status_pages.render(_request(), "acme", "busy", since=time.time() - 30, progress=progress).text or ""
-    assert "Downloading Odoo 19.0" in page and "2 of 5 parts" in page and "--w:30%" in page
+    assert "Downloading Odoo 19.0" in page and "2 of 5 parts" in page and ">30%<" in page
     assert "Step 2 of 6" in page and "About 2 min left" in page and "Waiting for 30 s" in page
     arabic = status_pages.render(_request(language="ar"), "acme", "busy", progress=progress).text or ""
     assert "الخطوة 2 من 6" in arabic and "يتبقى نحو 2 د" in arabic
@@ -309,7 +309,7 @@ def test_the_starting_page_keeps_its_strict_policy(language: str) -> None:
     progress = {"step": "Waiting for Odoo to be ready", "overall": 66, "steps": {"current": 2, "total": 2}}
     answer = status_pages.render(_request(language=language), "acme", "waking", since=time.time(), progress=progress)
     page = answer.text or ""
-    assert "#bar{--w:66%}" in page
+    assert '<svg class="mk"' in page and ">66%<" in page  # the mark is the waiting indicator; the share is text
     nonce = re.search(r"'nonce-([^']+)'", answer.headers["Content-Security-Policy"])
     assert nonce
     assert answer.headers["Content-Security-Policy"] == (

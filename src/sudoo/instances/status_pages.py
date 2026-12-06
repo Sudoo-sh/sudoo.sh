@@ -212,6 +212,14 @@ _ART = {
 <g class="drift"><circle cx="102" cy="80" r="16" class="glass"/><path d="M114 92l14 14" class="handle"/></g></svg>""",
 }
 
+# the waiting indicator: the Sudoo.sh mark drawing itself (ring, dot, bar), the same loader as the panel and the sites
+_MARK = (
+    '<svg class="mk" viewBox="13.3 15.75 36 36" aria-hidden="true"><circle class="t" cx="27.4" cy="35.6" r="10.6"/>'
+    '<circle class="r" cx="27.4" cy="35.6" r="10.6" pathLength="100"/><circle class="d" cx="38.8" cy="21.3" r="2.65"/>'
+    '<rect class="bt" x="45.1" y="18.8" width="3.3" height="29.7" rx=".4"/>'
+    '<rect class="b" x="45.1" y="18.8" width="3.3" height="29.7" rx=".4"/></svg>'
+)
+
 _CSS = """
 :root{--bg:#f7f6f8;--card:#fff;--text:#1d1d1f;--muted:#5f5e66;--faint:#8a8991;--line:rgba(23,23,23,.09);
 --accent:#714b67;--tint:rgba(113,75,103,.10);--tint2:rgba(113,75,103,.18);color-scheme:light dark}
@@ -232,13 +240,15 @@ p{margin:0 0 12px}
 .lead{max-width:400px;margin-inline:auto}
 .panel{margin:22px auto 0;max-width:320px;text-align:center}
 .step{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--text);font-weight:500;font-size:14px}
-.step .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;animation:breathe 2s ease-in-out infinite}
+.mk{width:22px;height:22px;flex:none;overflow:visible}
+.mk .t,.mk .r{fill:none;stroke-width:5.3}.mk .t{stroke:var(--tint2)}.mk .bt{fill:var(--tint2)}
+.mk .r,.mk .d,.mk .b{transform-box:view-box}
+.mk .r{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transform:rotate(-90deg);
+transform-origin:27.4px 35.6px;animation:mkr 2.4s cubic-bezier(.65,0,.35,1) infinite}
+.mk .d{fill:var(--accent);transform-origin:38.8px 21.3px;animation:mkd 2.4s ease-out infinite}
+.mk .b{fill:var(--accent);transform-origin:46.75px 48.5px;animation:mkb 2.4s cubic-bezier(.65,0,.35,1) infinite}
 .step bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bar{height:3px;border-radius:99px;background:var(--tint2);overflow:hidden;margin:12px auto 8px}
-.bar i{display:block;height:100%;width:var(--w,0%);background:var(--accent);border-radius:inherit;
-transition:width .6s cubic-bezier(.2,.8,.2,1)}
-.bar.unknown i{width:35%;animation:slide 1.8s ease-in-out infinite}
-.row{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 12px;font-size:13px;color:var(--faint)}
+.row{margin-top:8px;display:flex;flex-wrap:wrap;justify-content:center;gap:2px 12px;font-size:13px;color:var(--faint)}
 .row #ptext{order:3;flex-basis:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta{margin-top:16px;font-size:13px;color:var(--faint)}
 .meta .sep{margin:0 6px}
@@ -286,12 +296,11 @@ animation:turn 9s linear infinite}
 @keyframes zz{0%{opacity:0;transform:translateY(6px)}40%{opacity:.9}100%{opacity:0;transform:translateY(-10px)}}
 @keyframes twinkle{0%,100%{opacity:.25}50%{opacity:1}}
 @keyframes drift{0%,100%{transform:translate(0,0)}50%{transform:translate(-14px,-8px)}}
-@keyframes breathe{0%,100%{opacity:1}50%{opacity:.35}}
-@keyframes slide{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}
-[dir=rtl] .bar.unknown i{animation-name:slide-rtl}
-@keyframes slide-rtl{0%{transform:translateX(110%)}100%{transform:translateX(-320%)}}
+@keyframes mkr{0%{stroke-dashoffset:100}30%{stroke-dashoffset:0}85%,100%{stroke-dashoffset:-100}}
+@keyframes mkd{0%,28%{transform:scale(0)}38%{transform:scale(1.35)}44%,82%{transform:scale(1)}92%,100%{transform:scale(0)}}
+@keyframes mkb{0%,40%{transform:scaleY(0)}62%,82%{transform:scaleY(1)}95%,100%{transform:scaleY(0)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}
-.z{opacity:.7}.bar.unknown i{width:100%;opacity:.35}}
+.z{opacity:.7}.mk .r{stroke-dashoffset:0}.mk .d,.mk .b{transform:none}}
 """
 
 # in the head, before the first paint: the entrance and the sun play once per instance and browser tab; a later load of
@@ -307,8 +316,7 @@ function poll(){fetch(b.dataset.status,{cache:"no-store",credentials:"same-origi
 .then(function(r){return r.status==200?r.json():null}).then(function(j){if(!j)return;f=0;
 if(j.state=="ready"||j.state!=k){location.reload();return}
 var p=d.getElementById("progress");if(p&&j.step){p.hidden=false;set("step",j.step);set("ptext",j.progress);
-var w=j.overall!=null?j.overall:j.percent;var bar=d.getElementById("bar");if(bar){bar.classList.toggle("unknown",w==null);
-if(w!=null)bar.style.setProperty("--w",w+"%")}set("pct",w!=null?w+"%":"");
+var w=j.overall!=null?j.overall:j.percent;set("pct",w!=null?w+"%":"");
 set("count",j.steps?b.dataset.stepof.replace("{n}",j.steps.current).replace("{t}",j.steps.total):"")}
 set("eta",j.eta_seconds==null?"":j.eta_seconds<60?b.dataset.soon:b.dataset.left.replace("{n}",Math.round(j.eta_seconds/60)))})
 .catch(function(){f++}).then(function(){setTimeout(poll,f>3?6000:3000)})}
@@ -541,15 +549,12 @@ def render(
         count = words["step"].format(n=steps["current"], t=steps["total"]) if steps else ""
         parts.append(
             f'<div class="panel" id="progress"{"" if info else " hidden"} aria-live="polite">'
-            f'<div class="step"><span class="dot"></span><bdi id="step" dir="auto">'
+            f'<div class="step">{_MARK}<bdi id="step" dir="auto">'
             f'{html.escape(info["step"] if info else "")}</bdi></div>'
-            f'<div class="bar{"" if shown is not None else " unknown"}" id="bar"><i></i></div>'
             f'<div class="row"><span id="ptext" dir="auto"{"" if info and info["progress"] else " hidden"}>'
             f'{html.escape((info or {}).get("progress") or "")}</span><span id="count">{html.escape(count)}</span>'
             f'<span id="pct" class="mono">{f"{shown}%" if shown is not None else ""}</span></div></div>'
         )
-        # the bar's first width in the page's own style sheet: a style attribute is refused by the CSP
-        css = f"#bar{{--w:{int(shown or 0)}%}}"
         eta = _eta_text(lang, info.get("eta_seconds") if info else None)
         parts.append(
             f'<p class="meta"><span id="elapsed">{html.escape(_elapsed_text(lang, elapsed))}</span>'

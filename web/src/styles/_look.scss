@@ -657,38 +657,17 @@
   scale: -1 1;
 }
 
-// a placeholder while something loads (shadcn's Skeleton), in the shape of what is coming: a soft light sweeps
-// across it (a transform on its own layer, so it costs no repaint), unseen for the first 150 ms; the sweep follows
-// the reading direction
-[data-slot="skeleton"] {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  border-radius: var(--radius-tag);
-  background: var(--raised);
-  animation: fade var(--quick) var(--ease) 150ms both;
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--surface) 55%, transparent), transparent);
-    transform: translateX(-100%);
-    animation: skeleton-sweep 1.4s ease-in-out infinite;
-    will-change: transform;
-  }
+// a region still loading (Loading, components/app/basics.tsx): one mark centred in the space the content will fill
+.loading-block {
+  display: grid;
+  place-items: center;
+  width: 100%;
 }
-[dir="rtl"] [data-slot="skeleton"]::after {
-  animation-direction: reverse;
-}
-@keyframes skeleton-sweep {
-  to {
-    transform: translateX(100%);
-  }
-}
-.skeleton-text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
+// a figure not read yet keeps its room, quietly: the section it sits in shows the loading mark
+.figure-wait {
+  display: inline-block;
+  width: 3ch;
+  height: 1lh;
 }
 
 // ---------------------------------------------------------------- dialogs, drawers, sheets and menus

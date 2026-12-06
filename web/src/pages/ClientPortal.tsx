@@ -51,7 +51,7 @@ import type {
   SwitchState,
 } from "@/api/types";
 import { Mark } from "@/components/app/Brand";
-import { Button, Callout, Empty, Field, Segmented, Skeleton, Status, Switch, Tag } from "@/components/app/basics";
+import { Button, Callout, Empty, Field, Loading, Segmented, Status, Switch, Tag } from "@/components/app/basics";
 import { Menu, MenuItem, MenuSeparator, Modal, useToast } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
@@ -104,7 +104,7 @@ export function ClientPortal() {
   else if (id) page = <ProjectPage id={id} />;
   else if (pathname === "/account")
     page = (
-      <Suspense fallback={<Skeleton height={240} />}>
+      <Suspense fallback={<Loading height={240} />}>
         <AccountPage />
       </Suspense>
     );
@@ -245,7 +245,7 @@ function HomePage() {
       </div>
       {error && <Callout tone="warning">{errorText(error)}</Callout>}
       {isPending ? (
-        <Skeleton height={160} />
+        <Loading height={160} />
       ) : listed.length === 0 ? (
         <div className="card">
           <Empty icon={<FolderKanban />} title={t.empty}>
@@ -504,8 +504,7 @@ function ProjectPage({ id }: { id: string }) {
   if (isPending)
     return (
       <main className="page portal-page">
-        <Skeleton height={44} width="40%" />
-        <Skeleton height={240} />
+        <Loading height={296} />
       </main>
     );
   if (error || !data)
@@ -1038,7 +1037,7 @@ function ConfirmPage() {
         </div>
       </div>
       {state.status === "working" ? (
-        <Skeleton height={60} />
+        <Loading height={60} />
       ) : state.status === "done" ? (
         <Callout tone="success">{t.done}</Callout>
       ) : (
@@ -1097,7 +1096,7 @@ function ActivityPage({ id }: { id: string }) {
       <section className="card">
         {isPending ? (
           <div className="card-body">
-            <Skeleton height={200} />
+            <Loading height={200} />
           </div>
         ) : entries.length === 0 ? (
           <div className="card-body">
@@ -1173,11 +1172,11 @@ function ShellPage({ id, name }: { id: string; name: string }) {
         </div>
       </div>
       {!data ? (
-        <Skeleton height={200} />
+        <Loading height={200} />
       ) : !found || !data.project.given.shell ? (
         <Callout tone="warning">{all.project.noShell}</Callout>
       ) : (
-        <Suspense fallback={<Skeleton height={200} />}>
+        <Suspense fallback={<Loading height={200} />}>
           {/* the Shell tab needs the instance's name and stage only; the server checks the shell again */}
           <ShellTab instance={{ name, stage: found.stage ?? "development" } as Instance} />
         </Suspense>

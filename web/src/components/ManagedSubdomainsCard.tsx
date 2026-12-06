@@ -6,7 +6,7 @@ import { useState } from "react";
 import { api, errorText } from "@/api/client";
 import type { ManagedSubdomains } from "@/api/types";
 import { useCan } from "@/components/Session";
-import { Button, Callout, Skeleton, Tag } from "@/components/app/basics";
+import { Button, Callout, Loading, Tag } from "@/components/app/basics";
 import { useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import words from "@/i18n/settings";
@@ -62,7 +62,7 @@ export function ManagedSubdomainsCard() {
       </div>
       <div className="card-body stack">
         {isPending || !data ? (
-          <Skeleton height={80} />
+          <Loading height={80} />
         ) : (
           <>
             <dl className="dl small">

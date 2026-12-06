@@ -12,7 +12,7 @@ import words from "@/i18n/licence";
 import { fullDateTime } from "@/lib/format";
 import { LicenceDocument } from "./LicenceAcceptance";
 import { useMe } from "./Session";
-import { Button, Callout, Skeleton, Tag } from "./app/basics";
+import { Button, Callout, Loading, Tag } from "./app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 function Card({
@@ -76,7 +76,7 @@ export function LicenceSettings({ children }: { children: ReactNode }) {
       >
         <div className="card-body stack">
           {!status ? (
-            <Skeleton height={96} />
+            <Loading height={96} />
           ) : (
             <>
               {status.update_needed && (
@@ -151,7 +151,7 @@ export function LicenceSettings({ children }: { children: ReactNode }) {
         </Card>
       )}
       <Card title={t.fullText} icon={<FileText />}>
-        <div className="card-body">{text ? <LicenceDocument text={text} /> : <Skeleton height={120} />}</div>
+        <div className="card-body">{text ? <LicenceDocument text={text} /> : <Loading height={120} />}</div>
       </Card>
     </>
   );

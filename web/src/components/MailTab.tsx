@@ -9,7 +9,7 @@ import { api, errorText } from "@/api/client";
 import { keys, useCall, useCaughtMail, useCaughtMailDetail } from "@/api/queries";
 import type { CaughtMail, CaughtMailDetail, Instance } from "@/api/types";
 import { useCan } from "@/components/Shell";
-import { Button, Callout, Empty, Field, Segmented, Skeleton } from "@/components/app/basics";
+import { Button, Callout, Empty, Field, Loading, Segmented } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Modal, useToast } from "@/components/app/overlay";
@@ -89,9 +89,7 @@ export function MailTab({ instance }: { instance: Instance }) {
         </div>
         {isPending ? (
           <div className="card-body stack-sm">
-            <Skeleton height={48} />
-            <Skeleton height={48} />
-            <Skeleton height={48} />
+            <Loading height={168} />
           </div>
         ) : items.length === 0 ? (
           <Empty icon={<Inbox />} title={search ? t.noMatch : t.emptyTitle}>
@@ -206,8 +204,7 @@ function Viewer({
   if (!mail)
     return (
       <div className="card-body stack-sm">
-        <Skeleton height={28} width="70%" />
-        <Skeleton height={240} />
+        <Loading height={280} />
       </div>
     );
   const shown: View = view === "html" && !mail.has_html ? "text" : view;

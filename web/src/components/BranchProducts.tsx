@@ -9,7 +9,7 @@ import { api, errorText } from "@/api/client";
 import { branchSegment, catalogKeys, useBranchProducts, type BranchProducts as Data } from "@/api/products";
 import { keys } from "@/api/queries";
 import type { Job, ProjectBranch, ProjectDetail } from "@/api/types";
-import { Button, Callout, Skeleton, Tag } from "@/components/app/basics";
+import { Button, Callout, Loading, Tag } from "@/components/app/basics";
 import { useConfirm } from "@/components/app/confirm";
 import { useToast } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
@@ -92,7 +92,7 @@ export function BranchProducts({
       <div className="card-body stack">
         <p className="small muted">{t.text}</p>
         {isPending ? (
-          <Skeleton height={60} />
+          <Loading height={60} />
         ) : (
           <>
             {!data.enabled && <Callout tone="info">{t.turnedOff}</Callout>}

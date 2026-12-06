@@ -12,7 +12,7 @@ import plugins from "@/i18n/plugins";
 import { ago, dateTime } from "@/lib/format";
 import { useCan } from "./Shell";
 import { Mark } from "./app/Brand";
-import { Button, Callout, Field, Skeleton, Tag } from "./app/basics";
+import { Button, Callout, Field, Loading, Tag } from "./app/basics";
 import { Input } from "@/components/ui/input";
 import { Modal, useToast } from "./app/overlay";
 
@@ -108,7 +108,7 @@ export function MarketplaceSettings() {
   if (isPending)
     return (
       <div className="card-body">
-        <Skeleton height={120} />
+        <Loading height={120} />
       </div>
     );
   if (!status) return null;

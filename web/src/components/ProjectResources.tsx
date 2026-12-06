@@ -25,7 +25,7 @@ import type {
 } from "@/api/types";
 import { useCan } from "@/components/Shell";
 import { STAGE_LABEL, StageTag } from "@/components/StageTag";
-import { Button, Callout, Skeleton, Tag } from "@/components/app/basics";
+import { Button, Callout, Loading, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
@@ -487,10 +487,8 @@ export function ProjectResources({ project, meta }: { project: ProjectDetail; me
         {!editable && <p className="small faint">{t.readOnly}</p>}
       </div>
       {isPending ? (
-        <div className="stage-cards" aria-busy="true" aria-label={t.loading}>
-          {STAGES.map((s) => (
-            <Skeleton key={s} height={300} />
-          ))}
+        <div aria-busy="true" aria-label={t.loading}>
+          <Loading height={300} />
         </div>
       ) : !data ? (
         <Callout tone="warning">
@@ -605,7 +603,7 @@ export function BranchResources({ project, branch }: { project: ProjectDetail; b
         {t.notRead} {errorText(error)}
       </Callout>
     );
-  if (!data) return <Skeleton height={120} />;
+  if (!data) return <Loading height={120} />;
   return (
     <section className="card branch-resources" aria-labelledby={`${id}-title`}>
       <div className="card-head">

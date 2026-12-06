@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Every loading indicator in the panel is the Sudoo.sh mark: sections that are loading show one mark in the space they will fill, instead of grey placeholder bars, and working badges show the small mark instead of a spinning icon.
+
 ## [3.9.2] - 2026-12-06
 
 ### Security

@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Sparkline } from "./charts/Sparkline";
-import { Skeleton } from "./app/basics";
 import { AnimatedNumber } from "./app/motion";
 
 /** A figure with its label, a line of how it moved over the last hour, and what it compares to. */
@@ -25,7 +24,7 @@ export function StatCard({
       <span className="label">{label}</span>
       <span className="figure">
         {value === undefined ? (
-          <Skeleton height={32} width={72} />
+          <span className="figure-wait" aria-hidden />
         ) : value === null ? (
           "—"
         ) : (

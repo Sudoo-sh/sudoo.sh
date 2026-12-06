@@ -6,7 +6,7 @@ import { useState } from "react";
 import { api, errorText } from "@/api/client";
 import type { TunnelSwitch as Switch } from "@/api/types";
 import { useCan } from "@/components/Session";
-import { Button, Callout, Skeleton, Tag } from "@/components/app/basics";
+import { Button, Callout, Loading, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import words from "@/i18n/tunnel-switch";
@@ -33,7 +33,7 @@ export function TunnelSwitch() {
   const client = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  if (isPending || !data) return <Skeleton height={80} />;
+  if (isPending || !data) return <Loading height={80} />;
   // only a server on the quick tunnel (or one in the middle of the switch) has anything to move
   if (!["tunnel", "cloudflare-quick"].includes(data.exposure) && data.step === "idle") return null;
   const act = async (action: "start" | "confirm" | "cancel", done: string) => {

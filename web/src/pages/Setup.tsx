@@ -612,13 +612,7 @@ function ServerStep({
         />
       </div>
       <div className="row">
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={<RefreshCw className={checking ? "spinning" : undefined} />}
-          disabled={checking}
-          onClick={onCheck}
-        >
+        <Button size="sm" variant="ghost" icon={<RefreshCw />} loading={checking} onClick={onCheck}>
           {t.again}
         </Button>
       </div>

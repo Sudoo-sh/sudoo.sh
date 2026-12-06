@@ -3251,9 +3251,6 @@ tr.invited {
     font-weight: 500;
   }
 }
-.bh-spin {
-  animation: spin 1s linear infinite;
-}
 .bh-result {
   margin: 0;
   font-size: var(--text-13);
@@ -3851,7 +3848,6 @@ tr.invited {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bh-spin,
   .pb-tile.building::before {
     animation: none !important;
   }
@@ -4319,9 +4315,6 @@ tr.invited {
     stroke-dashoffset: 36;
     animation: draw var(--dur-enter) var(--spring) calc(var(--dur-micro) + var(--dur-surface)) forwards;
   }
-}
-.spinning {
-  animation: spin 0.9s linear infinite;
 }
 @keyframes step-forward {
   from {

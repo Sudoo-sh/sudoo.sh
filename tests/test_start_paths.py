@@ -39,6 +39,7 @@ EXPECTED: dict[tuple[str, str, str | None], tuple[int, str]] = {
     ("projects/automation.py", "delete", None): (1, NOT_STARTING),
     ("projects/previews.py", "delete", None): (1, NOT_STARTING),
     ("projects/refresh.py", "restore", "True"): (1, HOLD),
+    ("projects/odoosh_move.py", "restore", "True"): (1, HOLD),  # the Odoo.sh move's import (admitted by its route)
     ("sales/install.py", "update", "True"): (3, HOLD),
     ("sales/subscriptions.py", "update", None): (1, NOT_STARTING),
     ("triggers/__init__.py", "<dynamic>", "True"): (1, HOLD),

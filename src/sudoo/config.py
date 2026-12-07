@@ -2382,6 +2382,23 @@ class Settings(BaseSettings):
         description="One person approves at most one layer of an order: someone in both the finance and the "
         "technical layer approves only one of them.",
     )
+    orders_create_instance: bool = Field(
+        True,
+        description="After an order's last approval layer, the panel makes the Workspace's production instance itself "
+        "(the Product's Odoo version and edition, the usual server rules), then installs the sold modules and reports "
+        "ready. Capacity full or an instance limit reached: the order waits (waiting for capacity), with the reason "
+        "and a Retry. Off: staff make the instance and the order stays approved until they do.",
+    )
+    orders_capacity_retry_minutes: int = Field(
+        10, ge=1, le=1440, description="A waiting order is tried again by itself this often, in minutes."
+    )
+    orders_create_failures_max: int = Field(
+        3,
+        ge=1,
+        le=20,
+        description="An order's instance whose creation failed this many times is marked as needing attention, with "
+        "the reason, and is not tried again by itself.",
+    )
     orders_install_on_approval: bool = Field(
         True,
         description="Install the sold modules on the order's branch as soon as its last layer approves (with a "

@@ -44,7 +44,7 @@ def run_forever() -> None:
     is safe to run twice (what it sends and starts is claimed in the storage first)."""
     from sudoo.config import settings  # late: config.py imports hours.py of this package
 
-    from . import demos, store_report, subscriptions
+    from . import demos, provision, store_report, subscriptions
 
     last = 0.0
     while True:
@@ -52,6 +52,10 @@ def run_forever() -> None:
             demos.remind()
         except Exception:  # noqa: BLE001 - the loop survives anything; the next round tries again
             log.exception("demo reminders")
+        try:
+            provision.advance()  # instances for approved orders, installs, the orders waiting for capacity
+        except Exception:  # noqa: BLE001
+            log.exception("order provisioning")
         try:
             demos.mail_ready()  # "Your demo is ready", once per demo (also sent at once when its creation ends)
         except Exception:  # noqa: BLE001

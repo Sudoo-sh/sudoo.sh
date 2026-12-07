@@ -155,6 +155,13 @@ def start_install(order_id: str, by: str) -> jobs.Job | None:
     if order.get("status") not in ("approved", "install_failed") or order.get("kind", "new") not in ("new", "update"):
         raise orders.OrderError("Only an approved order is installed, once.", 409)
     name = instance_of(str(order["project"]), str(order["branch"]))
+    if name is None and order.get("kind", "new") == "new":
+        from . import provision
+
+        if provision.enabled():
+            name = provision.start(order_id, by)  # the panel makes the instance; the timer installs when it is ready
+            if name is not None or (orders.get(order_id) or {}).get("status") == provision.WAITING:
+                return None
     if name is None:
         audit.record(by, None, "order not installed", ok=False,
                      detail=f"{order['project']} {order['branch']}: {order_id}: the branch has no instance")  # fmt: skip

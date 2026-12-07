@@ -36,7 +36,7 @@ from flask import Blueprint, Response, abort, g, request
 
 from sudoo.config import settings
 from sudoo.projects import access
-from sudoo.sales import install, notify, orders
+from sudoo.sales import install, notify, orders, provision
 
 from .. import validation as check
 from ..security import log, refuse_unless
@@ -63,6 +63,18 @@ def resource(shown: dict[str, Any]) -> dict[str, Any]:
         "installed_at": iso(shown.get("installed_at")),
         "completed_at": iso(shown.get("completed_at")),
         "steps": [{**step, "at": iso(step.get("at"))} for step in shown.get("steps") or []],
+        **(
+            {
+                "provision": {
+                    **shown["provision"],
+                    **{
+                        k: iso(shown["provision"][k]) for k in ("since", "last", "started") if shown["provision"].get(k)
+                    },
+                }
+            }
+            if shown.get("provision")
+            else {}
+        ),
         "waiting_for": {"id": waiting["id"], "name": waiting["name"], "kind": waiting["kind"]} if waiting else None,
         "can_decide": mine,
         "panel_subscription": orders.panel_subscription(found or shown),
@@ -242,5 +254,23 @@ def start_install(order_id: str) -> Response:
     except orders.OrderError as error:
         abort(error.status, str(error))
     if job is None:
+        kept = orders.get(order_id) or {}
+        if kept.get("status") == provision.WAITING:
+            abort(409, f"The order waits for capacity: {(kept.get('provision') or {}).get('reason') or 'no room yet'}")
+        if kept.get("provision", {}).get("instance"):
+            abort(409, "The instance is being made. The panel installs the order when it is ready.")
         abort(409, "The order's branch has no instance yet. Create it, then install again.")
     return ok(job_resource(job), status=202)
+
+
+@blueprint.post("/orders/<order_id>/retry")
+def retry_waiting(order_id: str) -> Response:
+    """Try again now an order that waits for capacity (sales/provision.py); the order says why when it still waits."""
+    _managed(order_id)
+    try:
+        name = provision.retry(order_id, g.user["name"])
+    except orders.OrderError as error:
+        abort(error.status, str(error))
+    return ok(
+        resource(orders.view(g.user, orders.get(order_id) or {}) or {"id": order_id}), status=202 if name else 200
+    )

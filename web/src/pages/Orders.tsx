@@ -40,6 +40,7 @@ const TONE: Record<string, "accent" | "positive" | "caution" | "negative" | unde
   pending: "accent",
   returned: "caution",
   approved: "positive",
+  waiting_capacity: "caution",
   installing: "accent",
   installed: "positive",
   install_failed: "negative",
@@ -183,7 +184,7 @@ export function OrderPage() {
     refresh,
   );
   const manageCall = useCall(
-    ({ action, body }: { action: "resubmit" | "cancel" | "install"; body?: object }) =>
+    ({ action, body }: { action: "resubmit" | "cancel" | "install" | "retry"; body?: object }) =>
       api.post(`/orders/${encodeURIComponent(id)}/${action}`, body ?? {}),
     refresh,
   );
@@ -270,6 +271,24 @@ export function OrderPage() {
                 {t.resubmit}
               </Button>
             )}
+            {manage && (order.status === "waiting_capacity" || order.provision?.attention) && (
+              <Button
+                variant="primary"
+                icon={<RotateCcw />}
+                loading={manageCall.isPending}
+                onClick={() =>
+                  manageCall.mutate(
+                    { action: "retry" },
+                    {
+                      onSuccess: () => toast("success", t.retryStarted),
+                      onError: (e) => toast("error", t.retry, errorText(e)),
+                    },
+                  )
+                }
+              >
+                {t.retry}
+              </Button>
+            )}
             {manage && (order.status === "approved" || order.status === "install_failed") && (
               <Button
                 icon={<Wrench />}
@@ -287,11 +306,12 @@ export function OrderPage() {
                 {t.install}
               </Button>
             )}
-            {manage && ["pending", "returned", "approved", "install_failed"].includes(order.status) && (
-              <Button variant="ghost" icon={<Trash2 />} disabled={!open} onClick={() => setAsking("cancel")}>
-                {t.cancelOrder}
-              </Button>
-            )}
+            {manage &&
+              ["pending", "returned", "approved", "waiting_capacity", "install_failed"].includes(order.status) && (
+                <Button variant="ghost" icon={<Trash2 />} disabled={!open} onClick={() => setAsking("cancel")}>
+                  {t.cancelOrder}
+                </Button>
+              )}
           </>
         }
       >
@@ -303,6 +323,20 @@ export function OrderPage() {
         )}
       </PageHead>
       <SalesGate />
+      {order.provision?.attention && (
+        <Callout tone="danger">
+          <b>{t.attentionTitle}</b> {order.provision.reason}
+        </Callout>
+      )}
+      {order.status === "waiting_capacity" && (
+        <Callout tone="warning">
+          <b>{t.waitingTitle}</b> {order.provision?.reason ?? t.waitingNoReason}{" "}
+          <span className="muted">
+            {order.provision?.since && <>{t.waitingSince(ago(order.provision.since))} </>}
+            {order.provision?.tries ? t.waitingTries(order.provision.tries) : null}
+          </span>
+        </Callout>
+      )}
       {order.view === "finance" && <Callout>{t.viewFinance}</Callout>}
       {order.view === "technical" && <Callout>{t.viewTechnical}</Callout>}
       <div className={order.finance && order.modules ? "grid-2" : "stack"}>

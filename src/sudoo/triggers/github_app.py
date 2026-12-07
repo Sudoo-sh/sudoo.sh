@@ -86,7 +86,10 @@ class GitHubAppWebhook(GitHubWebhook):
         if event == "installation":
             return self.installation(payload)
         if event == "installation_repositories":
+            from sudoo.projects import branch_create  # late: projects/ imports the instances package
+
             github_app.forget_repositories()
+            branch_create.forget()
             return jsonify(ok=True)
         return jsonify(ok=True, message=f"Ignored the {event or 'unknown'} event.")
 
@@ -94,6 +97,9 @@ class GitHubAppWebhook(GitHubWebhook):
     def installation(payload: dict[str, Any]) -> Response:
         found = payload.get("installation") or {}
         action = str(payload.get("action", ""))
+        from sudoo.projects import branch_create  # late: projects/ imports the instances package
+
+        branch_create.forget()  # what the App may do changed: the New branch dialog reads it again
         if not found.get("id"):
             return jsonify(ok=True)
         if action == "deleted":

@@ -4,6 +4,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 import type {
+  BranchCreateAccess,
   PanelHealth,
   WaitingRequest,
   DeletedInstance,
@@ -493,6 +494,17 @@ export const usePlan = (repo: string, branch: string, name: string, version = ""
       ),
     staleTime: Infinity, // a plain instance's suggested name has a random part: keep the one shown
     placeholderData: keepPreviousData,
+  });
+
+/** What the GitHub App may do on the project's repository, read each time the New branch dialog opens (the server
+ *  keeps the answer for a few minutes at most): never kept here. */
+export const useBranchCreateAccess = (projectId: string) =>
+  useQuery({
+    queryKey: ["branch-create-access", projectId],
+    queryFn: () => api.get<BranchCreateAccess>(`/projects/${projectId}/branches/create-access`),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
   });
 
 export const usePlugins = () =>

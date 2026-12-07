@@ -13,6 +13,7 @@ import type {
   Invitation,
   Job,
   Permission,
+  BranchCreateAccess,
   ProjectOptions,
   Session,
   Stage,
@@ -3656,6 +3657,7 @@ const PROJECT_SCOPED: Permission[] = [
   "offsite.delete",
   "domains.manage",
   "projects.manage",
+  "branches.create",
   "projects.access",
   "projects.resources",
 ];
@@ -4241,6 +4243,7 @@ route("DELETE", "/instances/:name/upgrade", ({ params }) => {
 const OPTION_CHOICES: Partial<Record<keyof ProjectOptions, string[]>> = {
   staging_on_push: ["rebuild", "keep_data"],
   branch_deleted: ["keep", "archive", "delete"],
+  branch_create_start_instance: ["true", "development_only", "false"],
 };
 /** build options of the project, checked as a branch's are (build_options.clean) */
 const BUILD_OPTIONS = [
@@ -4352,6 +4355,100 @@ route("DELETE", "/projects/:id", ({ params, body }) => {
   record(ME, "project deleted", { detail: project.id });
   publish("project", project.id, { id: project.id, deleted: true });
   return none();
+});
+
+/** What the demo's GitHub App may do on each sample repository (the real panel reads it from GitHub): write on most,
+ *  read-only on one, and one repository outside the installation. A project with no repository of its own: unknown. */
+const DEMO_APP_ACCESS: Record<string, BranchCreateAccess["state"]> = {
+  "nile-logistics": "read_only",
+  "zahra-clinic": "repo_not_in_installation",
+};
+const demoAccess = (project: DemoProject): BranchCreateAccess["state"] =>
+  project.repo ? (DEMO_APP_ACCESS[project.id] ?? "write") : "unknown";
+
+route("GET", "/projects/:id/branches/create-access", ({ params }) => {
+  const project = projectOf(params.id!);
+  need("instances.view");
+  const may = permissionsIn(project.access).includes("branches.create");
+  const state = !setting("branch_create_from_panel") ? "off" : !may ? "no_right" : demoAccess(project);
+  return ok({ available: state === "write", state, stages: ["staging", "development"] });
+});
+
+route("POST", "/projects/:id/branches", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "branches.create");
+  const stage = body.stage as Stage;
+  if (stage !== "staging" && stage !== "development")
+    throw new Problem(400, "Branches are created for staging or development only, never for production.");
+  if (!setting("branch_create_from_panel"))
+    throw new Problem(409, "Creating branches from the panel is switched off (BRANCH_CREATE_FROM_PANEL).");
+  if (demoAccess(project) !== "write")
+    throw new Problem(
+      409,
+      "The GitHub App no longer has write access to this repository, so the panel cannot create the branch. Use the git commands, or give the App Contents: write on GitHub.",
+    );
+  const name = String(body.name ?? "").trim();
+  if (!/^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]{1,200}$/.test(name) || name.endsWith("/") || name.endsWith(".lock"))
+    throw new Problem(400, "That is not a branch name git accepts.");
+  const base = String(body.base ?? "");
+  const repo = project.repo!;
+  if (repo.branches.includes(name))
+    throw new Problem(409, "A branch with that name exists already. Choose another name.");
+  if (!repo.branches.includes(base))
+    throw new Problem(
+      400,
+      "Choose a branch of the project, or a full commit hash, as the base. A tag or another name is not accepted.",
+    );
+  repo.branches.push(name);
+  project.stages[name] = stage;
+  record(ME, "branch created from the panel", { detail: `${project.id} ${name} from ${base}; ${stage}` });
+  publishProject(project);
+  const commit = hash(`${repo.name}${name}`).toString(16).padStart(8, "0").repeat(5).slice(0, 40);
+  const mode = String(projectResource(project).options.branch_create_start_instance);
+  if (mode === "false" || (mode === "development_only" && stage !== "development"))
+    return created({
+      branch: name,
+      stage,
+      base,
+      sha: commit,
+      instance: null,
+      instance_note: "The project does not start an instance for branches created from the panel.",
+      instance_retry: false,
+    });
+  const production = stage === "staging" ? productionInstance(project) : null;
+  const options = projectResource(project).options;
+  const made = (
+    createInstance(
+      {
+        repo: `https://github.com/${project.repository}`,
+        branch: name,
+        version: project.version,
+        edition: project.edition,
+        stage,
+        demo: stage === "development" ? options.development_demo_data : !production,
+        install_modules: true,
+        delete_after_days: Number(
+          stage === "staging" ? options.staging_lifetime_days : options.development_lifetime_days,
+        ),
+      },
+      { project: project.id, fromProduction: production },
+    ).body as { data?: { instance?: string } }
+  ).data;
+  const instance = made?.instance ?? membersOf(project.id).find((i) => i.git.branch === name)?.name ?? null;
+  return created({
+    branch: name,
+    stage,
+    base,
+    sha: commit,
+    instance,
+    instance_note:
+      stage === "staging"
+        ? production
+          ? `Started with a neutralised copy of production's data (${production.name}).`
+          : "Started with an empty database like a development instance (the project has no production instance to copy)."
+        : "",
+    instance_retry: false,
+  });
 });
 
 route("PUT", "/projects/:id/branches/:*branch/stage", ({ params, body }) => {

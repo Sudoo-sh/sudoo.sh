@@ -2455,6 +2455,21 @@ class Settings(BaseSettings):
         description="The Suggestions board: the panel's people submit ideas, vote and comment; leads answer.",
     )
 
+    branch_create_from_panel: bool = Field(
+        True,
+        description="The Create branch button in a project's New branch dialog: the panel creates the branch on "
+        "GitHub itself, only where its GitHub App has Contents: write on the repository (read again each time the "
+        "dialog opens). Off: the dialog only shows the git commands.",
+    )
+
+    branch_create_start_instance: Literal["true", "development_only", "false"] = Field(
+        "true",
+        description="Branches created from the panel's New branch dialog start an instance by themselves: true: for "
+        "development and staging branches (staging copies production's data, neutralised, when production has an "
+        "instance, else starts empty like a development one), development_only, or false: none. Each project can "
+        "change it.",
+    )
+
     ai_support_enabled: bool = Field(
         False,
         description="AI support: an investigator that reads a ticket and the project's code and reports what it "

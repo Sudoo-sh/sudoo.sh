@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("credential screens keep nothing and log nothing", () => {
-  const stepUp = read("./StepUp.tsx");
+  const stepUp = read("./ConfirmDialog.tsx");
   const instance = read("../pages/Instance.tsx");
   const queries = read("../api/queries.ts");
 

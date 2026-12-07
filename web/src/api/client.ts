@@ -12,9 +12,28 @@ export class ApiError extends Error {
     readonly detail: string,
     readonly requestId?: string,
     readonly retryAfter?: number,
+    /** The problem's own code, when it has one: "confirm_required", "second_factor_required", "confirm_cancelled". */
+    readonly code?: string,
   ) {
     super(detail);
   }
+}
+
+/** Opens "Confirm it's you" with the methods the server named, and answers whether the person confirmed. Set once by
+ *  the confirm dialog's host (components/ConfirmDialog.tsx); without one, the refusal reaches the caller as it is. */
+export type ConfirmHandler = (methods: string[]) => Promise<boolean>;
+let confirmHandler: ConfirmHandler | null = null;
+export const setConfirmHandler = (handler: ConfirmHandler | null) => {
+  confirmHandler = handler;
+};
+/** Several calls refused at once share one dialog. */
+let confirming: Promise<boolean> | null = null;
+function askToConfirm(methods: string[]): Promise<boolean> {
+  if (!confirmHandler) return Promise.resolve(false);
+  confirming ??= confirmHandler(methods).finally(() => {
+    confirming = null;
+  });
+  return confirming;
 }
 
 let csrfToken = "";
@@ -46,7 +65,15 @@ export function call<T>(method: Method, path: string, body?: unknown, signal?: A
   return started;
 }
 
-async function send<T>(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<Envelope<T>> {
+// A sensitive change refused for want of a confirmation (403 "confirm_required", web/credential_gate.py): the dialog
+// opens once with the methods of the answer, and after a confirmation the same request is sent again, once.
+async function send<T>(
+  method: Method,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+  retried = false,
+): Promise<Envelope<T>> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
@@ -68,10 +95,15 @@ async function send<T>(method: Method, path: string, body?: unknown, signal?: Ab
   const json = await response.json().catch(() => ({}));
   if (!response.ok) {
     const retry = Number(response.headers.get("Retry-After")) || undefined;
+    if (response.status === 403 && json.code === "confirm_required" && !retried && confirmHandler) {
+      const methods = Array.isArray(json.methods) ? (json.methods as unknown[]).map(String) : [];
+      if (await askToConfirm(methods)) return send<T>(method, path, body, signal, true);
+      throw new ApiError(403, words(common).common.notConfirmed, json.request_id, undefined, "confirm_cancelled");
+    }
     // signed out (401) is not an error to report
     if (response.status !== 401)
       noteError(json.request_id ?? response.headers.get("X-Request-ID") ?? undefined, response.status);
-    throw new ApiError(response.status, json.detail ?? response.statusText, json.request_id, retry);
+    throw new ApiError(response.status, json.detail ?? response.statusText, json.request_id, retry, json.code);
   }
   return json as Envelope<T>;
 }

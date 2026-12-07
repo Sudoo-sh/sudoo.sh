@@ -24,7 +24,6 @@ import { api, call, errorText } from "@/api/client";
 import { keys, useAccount } from "@/api/queries";
 import type { Account, Factor } from "@/api/types";
 import { Passkeys } from "@/components/Passkeys";
-import { useCheck } from "@/components/StepUp";
 import { Page, PageHead, useMe } from "@/components/Shell";
 import { PasswordFields, passwordReady } from "@/components/PasswordFields";
 import { Brand } from "@/components/app/Brand";
@@ -63,9 +62,9 @@ function Qr({ value }: { value: string }) {
   return <div className="qr" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
-/** Setting up one second factor: the app (QR code) or an e-mail address (confirmed with a code). Replacing one that
- * is already set up, or adding one next to another (`confirm`), starts with the account's password, as removing it
- * does. */
+/** Setting up one second factor: the app (QR code) or an e-mail address (confirmed with a code). Starting needs
+ * "Confirm it's you" (the shared dialog opens by itself when the server asks for it, api/client.ts); the e-mail field
+ * starts with the account's own address and can be changed. */
 function Setup({
   factor,
   onDone,
@@ -79,14 +78,9 @@ function Setup({
   const toast = useToast();
   const replacing = factor.enrolled;
   const { data: me } = useAccount();
-  const [check, checkDialog] = useCheck();
-  // with a second factor already set up, the password and a fresh check come from one dialog; the first one needs
-  // the password alone (a signed-in session by itself must not be enough to add a factor)
-  const viaCheck = me ? hasSecondFactor(me) : false;
-  const needsPassword = !viaCheck && me?.password_managed_here !== false;
   const [started, setStarted] = useState<{ secret?: string; otpauth_uri?: string; sent_to?: string } | null>(null);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState<string | null>(null);
+  const address = email ?? me?.email ?? "";
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -96,15 +90,9 @@ function Setup({
   const label = t.labels[factor.name] ?? factor.label;
   const begin = async (body: Record<string, unknown> = {}) => {
     setError("");
-    let sent = body;
-    if (viaCheck) {
-      const typed = await check();
-      if (typed === null) return;
-      sent = { ...body, password: typed };
-    }
     setBusy(true);
     try {
-      setStarted(await api.post(`/account/second-factors/${factor.name}`, sent));
+      setStarted(await api.post(`/account/second-factors/${factor.name}`, body));
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -112,7 +100,7 @@ function Setup({
     }
   };
   useEffect(() => {
-    if (factor.name === "totp" && !needsPassword && !viaCheck && me) begin();
+    if (factor.name === "totp" && me) begin();
   }, [me?.name]);
   const finish = async (value = code) => {
     setBusy(true);
@@ -132,35 +120,15 @@ function Setup({
       setBusy(false);
     }
   };
-  const passwordField = (
-    <Field label={t.yourPassword} className="spacer">
-      <Input
-        type="password"
-        autoComplete="current-password"
-        autoFocus={factor.name === "totp"}
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-      />
-    </Field>
-  );
   return (
     <div className="stack">
-      {checkDialog}
       {replacing && !started && <span className="small muted">{t.replacingText}</span>}
-      {factor.name === "totp" && (needsPassword || viaCheck) && !started ? (
-        <form
-          className="row"
-          style={{ alignItems: "flex-end" }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            begin({ password });
-          }}
-        >
-          {needsPassword && passwordField}
-          <Button type="submit" variant="primary" loading={busy} disabled={needsPassword && !password}>
+      {factor.name === "totp" && !started && error ? (
+        <div className="row">
+          <Button variant="primary" loading={busy} onClick={() => begin()}>
             {t.continue}
           </Button>
-        </form>
+        </div>
       ) : factor.name === "totp" ? (
         started?.otpauth_uri ? (
           <div className="row" style={{ alignItems: "flex-start", gap: 20, flexWrap: "wrap" }}>
@@ -181,20 +149,20 @@ function Setup({
           style={{ alignItems: "flex-end", flexWrap: "wrap" }}
           onSubmit={(e) => {
             e.preventDefault();
-            begin(needsPassword ? { email, password } : { email });
+            begin({ email: address.trim() });
           }}
         >
           <Field label={t.emailAddress} className="spacer">
             <Input
               type="email"
+              autoComplete="email"
               autoFocus
-              value={email}
+              value={address}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
             />
           </Field>
-          {needsPassword && passwordField}
-          <Button type="submit" variant="primary" loading={busy} disabled={!email || (needsPassword && !password)}>
+          <Button type="submit" variant="primary" loading={busy} disabled={!address.trim()}>
             {t.sendCode}
           </Button>
         </form>
@@ -231,7 +199,6 @@ export function Factors({ onChange }: { onChange?: () => void }) {
   const toast = useToast();
   const [setting, setSetting] = useState<Factor | null>(null);
   const [removing, setRemoving] = useState<Factor | null>(null);
-  const [check, checkDialog] = useCheck();
   const [newCodes, setNewCodes] = useState<string[] | null>(null);
   const t = useT(accountWords).factors;
   const c = useT(common).common;
@@ -316,10 +283,8 @@ export function Factors({ onChange }: { onChange?: () => void }) {
               <Button
                 variant="danger"
                 onClick={async () => {
-                  const typed = await check();
-                  if (typed === null) return;
                   try {
-                    await api.del(`/account/second-factors/${removing.name}`, { password: typed });
+                    await api.del(`/account/second-factors/${removing.name}`);
                     toast("success", t.removed(t.labels[removing.name] ?? removing.label));
                     setRemoving(null);
                     refetch();
@@ -334,7 +299,6 @@ export function Factors({ onChange }: { onChange?: () => void }) {
           }
         />
       )}
-      {checkDialog}
     </div>
   );
 }
@@ -393,9 +357,6 @@ function PasswordCard() {
 }
 
 function ProfileCard() {
-  const [check, checkDialog] = useCheck();
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const tf = useT(accountWords).factors;
   const { data: account, refetch } = useAccount();
   const client = useQueryClient();
   const toast = useToast();
@@ -416,22 +377,9 @@ function ProfileCard() {
   const save = async () => {
     setBusy(true);
     try {
-      const emailChanged =
-        !emailLocked && (values.email ?? "").trim().toLowerCase() !== (account.email ?? "").toLowerCase();
-      let changes: Record<string, unknown> = emailLocked ? { ...values, email: undefined } : values;
-      if (emailChanged && account.password_managed_here) {
-        // the address receives sign-in and reset mail: the password, and with a second factor a fresh check
-        const hasFactor = hasSecondFactor(account);
-        const typed = hasFactor ? await check() : confirmPassword;
-        if (!typed) {
-          if (!hasFactor) toast("error", t.notSaved, tf.yourPassword);
-          setBusy(false);
-          return;
-        }
-        changes = { ...changes, password: typed };
-      }
+      // a changed address (it receives sign-in and reset mail) needs "Confirm it's you": asked by the server
+      const changes: Record<string, unknown> = emailLocked ? { ...values, email: undefined } : values;
       await api.patch("/account", changes);
-      setConfirmPassword("");
       await refetch();
       await client.invalidateQueries({ queryKey: keys.session });
       setForm(null);
@@ -461,21 +409,7 @@ function ProfileCard() {
         <Field label={t.phone}>
           <Input type="tel" dir="ltr" value={values.phone} onChange={set("phone")} />
         </Field>
-        {!emailLocked &&
-          account.password_managed_here &&
-          !hasSecondFactor(account) &&
-          (values.email ?? "").trim().toLowerCase() !== (account.email ?? "").toLowerCase() && (
-            <Field label={tf.yourPassword}>
-              <Input
-                type="password"
-                autoComplete="current-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
-            </Field>
-          )}
       </div>
-      {checkDialog}
       <div className="card-foot">
         <span className="xsmall faint">
           <span className="mono">{account.name}</span> · {all.roles[account.role] ?? account.role_label}

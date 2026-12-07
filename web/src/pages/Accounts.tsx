@@ -20,7 +20,6 @@ import { useAccessRequests, useCall, useInvitations, useRoles, useUsers } from "
 import { Link } from "react-router";
 import type { AccountRequest, Invitation, InvitationPolicy, Role, SignInMethod, User } from "@/api/types";
 import { GitHubMark } from "@/components/app/GitHubMark";
-import { useCheck } from "@/components/StepUp";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Page, PageHead, useMe } from "@/components/Shell";
 import { ACCOUNTS_TOUR } from "@/lib/tour";
@@ -218,9 +217,6 @@ function SignInFields({
 
 /** Edit an account, or add one: by invitation (the person chooses their own password from the e-mailed link), or,
  *  when the Invitations settings allow it (by default only while e-mail is not set up), with a password set here. */
-/** The roles that carry instances.credentials (maintainer, admin, super admin): the server compares the real permission sets. */
-const CREDENTIAL_ROLES = new Set(["maintainer", "admin", "super_admin"]);
-
 function AccountForm({
   user,
   policy,
@@ -264,7 +260,6 @@ function AccountForm({
     setForm({ ...form, [key]: e.target.value });
   const roles = (data?.roles ?? []).filter((r) => r.name !== "super_admin" || me.role === "super_admin");
   const self = user?.name === me.user;
-  const [check, checkDialog] = useCheck();
   const inviting = !user && mode === "invite";
   const person: Person = { username: user?.name, email: form.email, names: [form.first_name, form.last_name] };
   const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim());
@@ -275,26 +270,11 @@ function AccountForm({
     (!!user || (inviting ? canInvite : choiceReady(password, person)));
   const save = async () => {
     if (self && form.role !== user!.role && !(await confirm(t.form.confirmOwnRole, { danger: true }))) return;
-    // giving an account a role that can read instance passwords is confirmed with the password and a fresh check
-    const sameMethods =
-      JSON.stringify(methods) === JSON.stringify(user?.sign_in_methods_chosen ? user.sign_in_methods : null);
-    const identity =
-      !!user &&
-      (form.email.trim() !== (user.email ?? "") ||
-        (!user.github && githubLogin.trim() !== (user.github_login ?? "")) ||
-        !sameMethods);
-    // any change of what signs an account in, and an invitation or a new account in a role that can read instance
-    // passwords, is confirmed with the password and a fresh check (the server decides; this only asks in advance)
-    const gains = identity || (CREDENTIAL_ROLES.has(form.role) && !(user && CREDENTIAL_ROLES.has(user.role)));
-    let confirmed: { confirm_password?: string } = {};
-    if (gains) {
-      const password = await check();
-      if (password === null) return;
-      confirmed = { confirm_password: password };
-    }
+    // giving an account a role that can read instance passwords, or changing what signs it in, needs "Confirm it's
+    // you": the server asks for it and the shared dialog opens by itself (api/client.ts)
     setBusy(true);
     try {
-      const body = { ...form, email: form.email.trim(), ...confirmed };
+      const body = { ...form, email: form.email.trim() };
       if (user) {
         const changed = methods !== null ? methods : user.sign_in_methods_chosen ? null : undefined;
         await api.patch(`/users/${user.name}`, {
@@ -307,7 +287,6 @@ function AccountForm({
         onDone();
       } else if (inviting) {
         await api.post<Invitation>("/invitations", {
-          ...confirmed,
           email: body.email,
           role: body.role,
           first_name: body.first_name,
@@ -493,7 +472,6 @@ function AccountForm({
         </div>
       </Modal>
       {dialog}
-      {checkDialog}
     </>
   );
 }
@@ -509,16 +487,10 @@ function ResetPassword({ user, onClose, onDone }: { user: User; onClose: () => v
     email: user.email ?? undefined,
     names: [user.first_name ?? "", user.last_name ?? ""],
   };
-  const [check, checkDialog] = useCheck();
   const submit = async () => {
-    const confirmed = await check();
-    if (confirmed === null) return;
     setBusy(true);
     try {
-      const answer = await api.post<{ password: string }>(`/users/${user.name}/password`, {
-        ...choiceBody(choice),
-        confirm_password: confirmed,
-      });
+      const answer = await api.post<{ password: string }>(`/users/${user.name}/password`, choiceBody(choice));
       onDone({
         title: t.title(user.display_name),
         password: answer.password,
@@ -532,7 +504,6 @@ function ResetPassword({ user, onClose, onDone }: { user: User; onClose: () => v
   };
   return (
     <>
-      {checkDialog}
       <Modal
         wide
         title={t.title(user.display_name)}
@@ -846,12 +817,7 @@ export function AccountsPage() {
   const [switching, setSwitching] = useState<User | null>(null);
   const [confirm, askDialog] = useConfirm();
   const refresh = [["users"]] as const;
-  const [check, checkDialog] = useCheck();
-  const resetFactors = useCall(async (user: string) => {
-    const password = await check();
-    if (password === null) return null;
-    return api.del(`/users/${user}/second-factors`, { confirm_password: password });
-  }, refresh);
+  const resetFactors = useCall((user: string) => api.del(`/users/${user}/second-factors`), refresh);
   const setDisabled = useCall(
     (p: { user: string; disabled: boolean; reason: string }) =>
       // meta.changed is false when somebody else had already done it: nothing was changed and no reason was kept
@@ -860,24 +826,13 @@ export function AccountsPage() {
       ),
     refresh,
   );
-  const confirmed = async (path: string) => {
-    const password = await check();
-    return password === null ? null : api.del(path, { confirm_password: password });
-  };
-  const remove = useCall((user: string) => confirmed(`/users/${user}`), refresh);
-  const unlink = useCall((user: string) => confirmed(`/users/${user}/github`), refresh);
+  const remove = useCall((user: string) => api.del(`/users/${user}`), refresh);
+  const unlink = useCall((user: string) => api.del(`/users/${user}/github`), refresh);
   const s = useT(words).signIn;
   const resend = useCall(
-    async (v: Invitation) => {
-      // an invitation into a role that can read instance passwords is confirmed again when it is sent again
-      let confirm: { confirm_password?: string } = {};
-      if (CREDENTIAL_ROLES.has(v.role)) {
-        const password = await check();
-        if (password === null) return null;
-        confirm = { confirm_password: password };
-      }
-      return api.post<Invitation>(`/invitations/${v.id}/resend`, confirm);
-    },
+    // an invitation into a role that can read instance passwords needs "Confirm it's you" again when it is sent
+    // again: the server asks, the shared dialog opens (api/client.ts)
+    (v: Invitation) => api.post<Invitation>(`/invitations/${v.id}/resend`, {}),
     [["invitations"]],
   );
   const revoke = useCall((id: string) => api.del(`/invitations/${id}`), [["invitations"]]);
@@ -1160,7 +1115,6 @@ export function AccountsPage() {
         />
       )}
       {askDialog}
-      {checkDialog}
       {switching && (
         <SwitchAccount
           user={switching}

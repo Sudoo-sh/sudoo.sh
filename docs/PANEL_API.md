@@ -1903,7 +1903,7 @@ read answers 404, as one that does not exist.
 
 An order: `id`, `version`, `view`, `kind` (`new`; `renew` or `reactivate` an existing subscription, `renews`;
 `update`: a paid move of the subscription `renews` to a newer version of its Product), `idempotency_key`, `status`
-(`pending`, `returned`, `approved`, `installing`, `installed`, `install_failed`, `completed`: a renewal, reactivation
+(`pending`, `returned`, `approved`, `waiting_capacity`, `installing`, `installed`, `install_failed`, `completed`: a renewal, reactivation
 or update applied, `cancelled`), `customer` (the head's client account), `customer_name`, `solution`, `product` (the
 Product's id), `product_version` (the Product's version sold, an Odoo version; for an update, the version it moves
 to), `modules`, `project`, `branch`, `instance`, `finance` (`amount`, `currency`, `term`: `monthly`, `yearly`, `2y`,
@@ -1912,7 +1912,8 @@ priced options chosen, `trial_days`), `trial_ends_at` (a trial: the end of its l
 `layer_name`, `kind`, `action`: `submitted`, `skipped` (a trial skips finance), `approved`, `returned`,
 `resubmitted`, `cancelled`; `by`, `at`, `reason`), `waiting_for` (the layer, while pending), `can_decide` (the caller
 may answer it now), `subscription`, `panel_subscription` (the panel's subscription of the order once there is one:
-the one its installation made, or the one it renews, reactivates or updates; else `null`), `created_at`,
+the one its installation made, or the one it renews, reactivates or updates; else `null`), `provision` (`instance`, `reason`, `since`, `tries`, `last`: while the panel makes the production instance, why it waits
+for capacity), `created_at`,
 `created_by`, `source`.
 
 **The Product of an order.** With `product` and no `modules` (or an empty list), the sold modules are the Product's
@@ -1936,6 +1937,7 @@ renewal, reactivation or update is never a trial (400).
 | `POST /orders/<id>/return` | `{"reason", "version"?}` | 200: back to whoever entered it, who is e-mailed; 400 without a reason |
 | `POST /orders/<id>/resubmit` | `{"note"?}` | 200: a returned order waits for the first layer again (`orders.manage`) |
 | `POST /orders/<id>/cancel` | `{"reason"}` | 200 (`orders.manage`); 409 once installing or installed |
+| `POST /orders/<id>/retry` | | **202** (`orders.manage`): an order in `waiting_capacity` tries to make its production instance now; 409 for any other status. The timer also retries every `ORDERS_CAPACITY_RETRY_MINUTES` |
 | `POST /orders/<id>/install` | | **202** with the job (`orders.manage`): an approved order, or again after a failure; a backup first. 409 otherwise, or while the instance is busy or a running limit refuses it |
 
 **The store's orders.** The hub pushes each paid store order with `POST /api/v1/orders`, signed with an API token of

@@ -1070,6 +1070,8 @@ and Suggestions pages (`PUT /api/v1/sales/...`, [Panel API](PANEL_API.md#16-sell
 | `SALES_COMPANY_HEADS_MAX` | int | `2` | **live** | At most this many client accounts of a project are its company heads: they get the subscription e-mails and the "subscription ended" page; the others see a short notice. With none set, the client account on the order is the head. 1 to 10. |
 | `ORDERS_SEPARATE_APPROVERS` | bool | `true` | **live** | One person approves at most one layer of an order. |
 | `ORDERS_INSTALL_ON_APPROVAL` | bool | `true` | **live** | Install the sold modules on the order's branch (backup first) as soon as the last layer approves; off: an administrator starts it (**Install now**). |
+| `ORDERS_CREATE_INSTANCE` | bool | `true` | **live** | After the last approval layer the panel makes the Workspace's production instance itself (the Product's Odoo version and edition, the usual server rules), then installs the sold modules and reports ready. Capacity full or an instance limit reached: the order waits (`waiting_capacity`) with the reason and a **Try again now**. Off: staff make the instance and the order stays approved. |
+| `ORDERS_CAPACITY_RETRY_MINUTES` | int | `10` | **live** | A waiting order is tried again by itself this often (1 to 1440). |
 | `DEMO_MINUTES` | int | `60` | **live** | Default length of a booked demo, in minutes (15 to 480). |
 | `DEMO_SLOT_MINUTES` | int | `30` | **live** | Demo times are offered on this grid, in minutes. |
 | `DEMO_DAYS_AHEAD` | int | `30` | **live** | How many days ahead a demo can be booked. |

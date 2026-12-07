@@ -5725,6 +5725,34 @@
     "description": "One person approves at most one layer of an order: someone in both the finance and the technical layer approves only one of them."
   },
   {
+    "key": "orders_create_instance",
+    "env": "ORDERS_CREATE_INSTANCE",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "After an order's last approval layer, the panel makes the Workspace's production instance itself (the Product's Odoo version and edition, the usual server rules), then installs the sold modules and reports ready. Capacity full or an instance limit reached: the order waits (waiting for capacity), with the reason and a Retry. Off: staff make the instance and the order stays approved until they do."
+  },
+  {
+    "key": "orders_capacity_retry_minutes",
+    "env": "ORDERS_CAPACITY_RETRY_MINUTES",
+    "value": 10,
+    "env_value": 10,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "A waiting order is tried again by itself this often, in minutes."
+  },
+  {
     "key": "orders_install_on_approval",
     "env": "ORDERS_INSTALL_ON_APPROVAL",
     "value": true,

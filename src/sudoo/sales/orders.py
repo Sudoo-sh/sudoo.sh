@@ -61,7 +61,17 @@ from sudoo.storage import Document, storage
 from . import team
 
 COLLECTION = "sales_orders"
-STATUSES = ("pending", "returned", "approved", "installing", "installed", "install_failed", "completed", "cancelled")
+STATUSES = (
+    "pending",
+    "returned",
+    "approved",
+    "waiting_capacity",
+    "installing",
+    "installed",
+    "install_failed",
+    "completed",
+    "cancelled",
+)
 KINDS = ("new", "renew", "reactivate", "update")
 FOLLOW_UPS = ("renew", "reactivate", "update")
 TRIAL = "trial"
@@ -75,7 +85,7 @@ MODULE_RE = re.compile(r"^[a-z0-9_]{1,64}$")
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,40}$")
 MAX_MODULES = 100
 FINANCE_FIELDS = ("finance",)
-TECHNICAL_FIELDS = ("modules", "project", "branch", "product", "instance", "install")
+TECHNICAL_FIELDS = ("modules", "project", "branch", "product", "instance", "install", "provision")
 
 
 class OrderError(Exception):

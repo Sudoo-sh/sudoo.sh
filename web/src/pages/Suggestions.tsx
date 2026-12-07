@@ -17,7 +17,7 @@ import {
 } from "@/api/sales";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { PeoplePicker } from "@/components/PeoplePicker";
-import { Button, Empty, Field, LoadFailed, Loading, Segmented, Tag } from "@/components/app/basics";
+import { Button, Empty, Field, LoadFailed, Segmented, Skeleton, Tag } from "@/components/app/basics";
 import { useConfirm } from "@/components/app/confirm";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
@@ -66,7 +66,7 @@ export function SuggestionsPage() {
           <LoadFailed error={error} onRetry={refetch} />
         </section>
       ) : isPending ? (
-        <Loading height={160} />
+        <Skeleton height={160} />
       ) : !shown.length ? (
         <section className="card rise">
           <Empty

@@ -423,9 +423,18 @@ def _authenticate_browser_call() -> None:
     g.user = current_user()
     if not g.user:
         abort(401, "Your session has ended. Please sign in again.")
+    from . import step_up  # the confirmation window: dropped after an idle gap, moved on by real actions only
+
+    step_up.touch(request.headers.get(step_up.ACTIVITY_HEADER) == "1")
     task = session.get("restricted")
     if task and not request.path.startswith(RESTRICTED_PREFIXES):
-        abort(403, "Choose your own password first." if task == "password" else "Set up a second factor first.")
+        if task == "password":
+            abort(403, "Choose your own password first.")
+        from sudoo import auth
+
+        if auth.needs_authenticator(accounts.get(g.user["name"]) or {}):
+            abort(403, auth.AUTHENTICATOR_NEEDED)
+        abort(403, "Set up a second factor first.")
     if g.user["role"] == roles.CLIENT and not _may_call(CLIENT_ENDPOINTS, request.method, request.path):
         audit.record(g.user["name"], client_ip(), "refused: outside the client portal", ok=False,
                      detail=f"{request.method} {request.path}"[:300])  # fmt: skip

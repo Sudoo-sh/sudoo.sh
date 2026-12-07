@@ -1414,6 +1414,20 @@
     "description": "Who must use a second factor: \"none\", \"admins\" or \"everyone\"."
   },
   {
+    "key": "super_admin_requires_authenticator",
+    "env": "SUPER_ADMIN_REQUIRES_AUTHENTICATOR",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "A super admin must have the authenticator app (TOTP), not only a passkey or the e-mail code."
+  },
+  {
     "key": "mailer",
     "env": "MAILER",
     "value": "smtp",
@@ -3777,6 +3791,48 @@
     "type": "number",
     "minimum": null,
     "description": "Longest panel session."
+  },
+  {
+    "key": "confirm_window_minutes",
+    "env": "CONFIRM_WINDOW_MINUTES",
+    "value": 15,
+    "env_value": 15,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "number",
+    "minimum": null,
+    "description": "How long a \"Confirm it's you\" check lasts in a browser session (5 to 60 minutes)."
+  },
+  {
+    "key": "confirm_idle_minutes",
+    "env": "CONFIRM_IDLE_MINUTES",
+    "value": 5,
+    "env_value": 5,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "number",
+    "minimum": null,
+    "description": "Being away this long ends a \"Confirm it's you\" check early (1 to 30 minutes)."
+  },
+  {
+    "key": "sign_in_confirms",
+    "env": "SIGN_IN_CONFIRMS",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "A finished sign-in also counts as \"Confirm it's you\" in that session."
   },
   {
     "key": "admin_contact_name",

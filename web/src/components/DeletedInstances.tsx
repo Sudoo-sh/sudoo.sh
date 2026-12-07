@@ -4,7 +4,7 @@
 import { Trash2 } from "lucide-react";
 import { useSettings } from "@/api/queries";
 import type { DeletedInstance } from "@/api/types";
-import { LoadFailed, Loading } from "@/components/app/basics";
+import { LoadFailed, Skeleton } from "@/components/app/basics";
 import { StageTag } from "@/components/StageTag";
 import { useT } from "@/i18n";
 import dashboard from "@/i18n/dashboard";
@@ -42,7 +42,7 @@ export function DeletedList({
         <LoadFailed error={error} onRetry={onRetry} />
       ) : loading ? (
         <div className="card-body">
-          <Loading height={48} />
+          <Skeleton height={48} />
         </div>
       ) : shown.length ? (
         <ul className="expiry-list">

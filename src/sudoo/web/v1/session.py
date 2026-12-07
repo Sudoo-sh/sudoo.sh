@@ -80,6 +80,8 @@ def me() -> dict[str, Any]:
         "csrf_token": session.get("csrf"),
         "restricted": session.get("restricted"),
         "must_set_up_second_factor": session.get("restricted") == "second_factor",
+        # SUPER_ADMIN_REQUIRES_AUTHENTICATOR: the setup page leads straight to the authenticator app
+        "must_set_up_authenticator": session.get("restricted") == "second_factor" and auth.needs_authenticator(account),
         "recovery_codes_needed": recovery.needed(account),
         "brand_color": settings.brand_color,
         "text_selection": settings.panel_text_selection,  # PANEL_TEXT_SELECTION: the web app marks its page text

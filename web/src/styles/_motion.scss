@@ -245,6 +245,11 @@
     opacity: 0;
   }
 }
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
 
 // ---------------------------------------------------------------- the motion system
 // Tokens in _tokens.scss (--spring, --spring-bounce, --dur-*, --stagger-*, --lift, --rise), the script side in
@@ -561,10 +566,17 @@
     --page-rise: 0px;
     --branch-shift: 0px;
   }
-  // loading indicators keep their delay: it avoids a flash, it is not movement
+  // loading placeholders keep their delay: it avoids a flash, it is not movement; the shimmer stands still
   .nav-progress,
   .spinner[role="status"] {
     animation-delay: 150ms !important;
+  }
+  [data-slot="skeleton"] {
+    animation-delay: 150ms !important;
+  }
+  [data-slot="skeleton"]::after {
+    animation: none !important;
+    opacity: 0;
   }
   // no shake, no pop, no drawing, no sliding ink, no flying title: the new state shows (or fades) in place
   .shake,

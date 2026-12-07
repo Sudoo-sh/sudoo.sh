@@ -291,17 +291,18 @@ def test_the_starting_page_polls_in_the_page_and_reloads_only_to_open_odoo() -> 
     assert '<noscript><meta http-equiv="refresh" content="4"></noscript>' in page
 
 
-def test_the_sun_rises_once_and_stays_still_on_later_loads() -> None:
+def test_the_sun_rises_when_the_page_is_opened_and_not_on_its_own_reloads() -> None:
     page = status_pages.render(_request(), "acme", "waking", since=time.time()).text or ""
     rules = dict(re.findall(r"(?<![ \w])(\.rise|\.rays)\{([^}]*)\}", page))  # the rules themselves, not .still's
     assert "infinite" not in rules[".rise"] and "infinite" not in rules[".rays"]
     assert "animation:rise" in rules[".rise"] and "animation:fade" in rules[".rays"]
     assert ".still main,.still .rise,.still .rays{animation:none}" in page
-    # the flag is read in the head, before the first paint, per instance address, and a refused storage is harmless
-    head = page.split("</head>")[0]
-    assert "sessionStorage" in _script(head) and "location.host" in _script(head) and "catch(e)" in _script(head)
-    assert 'classList.add("still")' in head
-    assert "@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important" in page
+    # only a reload made by the page's own script (it sets the flag just before) comes back still; the flag is read in
+    # the head before the first paint and removed at once, so opening the page or refreshing it plays the sunrise
+    head, body = page.split("</head>")
+    assert 'classList.add("still")' in head and "sessionStorage.removeItem(k)" in head and "catch(e)" in _script(head)
+    assert 'sessionStorage.setItem("sudoo-auto:"+location.host,"1")' in _script(body)
+    assert _script(body).index("sudoo-auto:") < _script(body).index("location.reload()")
 
 
 @pytest.mark.parametrize("language", ["en", "ar"])

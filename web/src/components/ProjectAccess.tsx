@@ -15,7 +15,7 @@ import type {
   ProjectBranch,
   ProjectDetail,
 } from "@/api/types";
-import { Button, Callout, Field, Loading, Segmented, Tag } from "@/components/app/basics";
+import { Button, Callout, Field, Segmented, Skeleton, Tag } from "@/components/app/basics";
 import { GitHubMark } from "@/components/app/GitHubMark";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ago } from "@/lib/format";
@@ -308,7 +308,7 @@ export function AccessTab({ project, permitted }: { project: ProjectDetail; perm
   if (isPending || !data)
     return (
       <div className="stack tab-panel">
-        <Loading height={220} />
+        <Skeleton height={220} />
       </div>
     );
   const locks = Object.entries(data.locks);

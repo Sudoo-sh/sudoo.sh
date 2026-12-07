@@ -9,7 +9,7 @@ import { useState } from "react";
 import { api, errorText } from "@/api/client";
 import type { BranchCompare, ModuleChange, ProjectDetail } from "@/api/types";
 import { Migrations } from "@/components/PromotionChecklist";
-import { Button, Callout, Field, Loading, Tag } from "@/components/app/basics";
+import { Button, Callout, Field, Skeleton, Tag } from "@/components/app/basics";
 import { Modal } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
 import { useT } from "@/i18n";
@@ -212,7 +212,8 @@ export function CompareDialog({
           <Callout tone="info">{t.same}</Callout>
         ) : query.isPending ? (
           <div className="stack" aria-busy="true" aria-label={t.loading}>
-            <Loading height={196} />
+            <Skeleton height={64} />
+            <Skeleton height={120} />
           </div>
         ) : query.error ? (
           <Callout tone="warning">{errorText(query.error)}</Callout>

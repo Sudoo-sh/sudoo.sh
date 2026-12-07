@@ -20,7 +20,7 @@ import type { ProjectDetail } from "@/api/types";
 import { useT } from "@/i18n";
 import words from "@/i18n/status";
 import { ago, fullDateTime } from "@/lib/format";
-import { Button, Callout, CopyField, Empty, Field, Loading, Switch, Tag } from "./app/basics";
+import { Button, Callout, CopyField, Empty, Field, Skeleton, Switch, Tag } from "./app/basics";
 import { Modal, useToast } from "./app/overlay";
 import { SelectBox } from "./app/select";
 import { Checkbox } from "./ui/checkbox";
@@ -51,7 +51,8 @@ export function ProjectNotifications({ project }: { project: ProjectDetail }) {
   if (isPending)
     return (
       <div className="stack tab-panel" aria-busy="true" aria-label={t.loading}>
-        <Loading height={216} />
+        <Skeleton height={64} />
+        <Skeleton height={140} />
       </div>
     );
   if (!data)

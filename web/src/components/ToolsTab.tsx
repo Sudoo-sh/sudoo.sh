@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "@/api/client";
 import { useCall, useProfile, useProfiler } from "@/api/queries";
 import type { Instance, ProfileRecording, ProfilerRun, ProfileTree } from "@/api/types";
-import { Button, Callout, Empty, Field, Loading, Progress, Tag } from "@/components/app/basics";
+import { Button, Callout, Empty, Field, Progress, Skeleton, Tag } from "@/components/app/basics";
 import { SelectBox } from "@/components/app/select";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -65,7 +65,7 @@ export function ToolsTab({ instance }: { instance: Instance }) {
   if (!state)
     return (
       <div className="card card-body">
-        <Loading height={180} />
+        <Skeleton height={180} />
       </div>
     );
 
@@ -319,7 +319,7 @@ function Recording({ name, id }: { name: string; id: string }) {
   if (!data)
     return (
       <div className="card card-body" aria-busy="true">
-        <Loading height={320} />
+        <Skeleton height={320} />
       </div>
     );
   const label = t.graphOf(ago(Date.parse(data.started_at) / 1000));

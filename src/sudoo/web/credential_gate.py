@@ -1,6 +1,8 @@
-"""The checks in front of reading or changing instance passwords and the settings that protect them: a person signed
-in with a password, the person's own current password on this request, and for an account with a second factor a
-fresh check of it in this session (web/step_up.py). Used by web/v1/instances.py and web/v1/settings.py.
+"""The checks in front of every sensitive action (instance passwords, own second factors, recovery codes, passkeys,
+GitHub unlink, API tokens, the security settings, changes of other accounts and of access): a person signed in with a
+password and a valid "Confirm it's you" window of this session (web/step_up.py, granted by web/v1/confirm.py). A
+refusal for a missing window is a 403 with the problem code "confirm_required" and the account's methods, so the web
+app asks once and sends the action again.
 
 Wrong passwords count like wrong sign-ins (accounts.THROTTLE). Nothing here logs a request body, a password or a code.
 CSRF and the same-origin rule are the panel's own, applied to every POST, PATCH and DELETE before a route runs; an API
@@ -11,9 +13,10 @@ from __future__ import annotations
 from typing import Any, NoReturn
 
 from flask import abort, g, session
+from werkzeug.exceptions import Forbidden
 
 from sudoo import accounts, auth, roles
-from sudoo.auth import methods
+from sudoo.auth import methods, passkeys, recovery
 
 from . import step_up
 from . import validation as check
@@ -48,11 +51,53 @@ def password(account: dict[str, Any], what: str, name: str | None, data: dict[st
         abort(400, "The password is not correct.")
 
 
-def fresh_factor(account: dict[str, Any], what: str, name: str | None) -> None:
-    """Refuse unless this session holds a valid fresh second-factor stamp of this account."""
-    if not step_up.fresh(g.user["name"], account["session_version"]):
-        log(f"{what} refused: no fresh second-factor check", instance=name, ok=False)
-        abort(403, "This needs a fresh check of your second factor. Check it, then try again.")
+CONFIRM_REQUIRED = "confirm_required"
+FACTOR_REQUIRED = "second_factor_required"
+CONFIRM_FIRST = (
+    "This needs a fresh check that it is you: confirm it's you (POST /api/v1/session/confirm), then try again."
+)
+
+
+class Refused(Forbidden):
+    """A 403 whose problem details carry extension members: what the web app can do about it."""
+
+    def __init__(self, detail: str, problem: dict[str, Any]) -> None:
+        super().__init__(detail)
+        self.problem = problem
+
+
+def methods_of(account: dict[str, Any]) -> list[str]:
+    """How this account can confirm it is the person now: a passkey first, then its second factors (a recovery code
+    with the authenticator app), and the password only for an account that has no second factor and no passkey (with
+    a second factor, a password alone is never enough)."""
+    found = ["passkey"] if passkeys.has_any(account) else []
+    enrolled = auth.enrolled(account)
+    found += sorted(enrolled, key=lambda name: (name != "totp", name != "email", name))
+    if "totp" in enrolled and recovery.available(account):
+        found.append(recovery.METHOD)
+    if not auth.has_second_factor(account) and account.get("hash"):
+        found.append(step_up.PASSWORD)
+    return found
+
+
+def require_fresh(
+    account: dict[str, Any], what: str, name: str | None, data: dict[str, Any], key: str = "password"
+) -> None:
+    """Refuse (403, code "confirm_required" and the account's methods) unless this session holds a valid confirmation
+    of this account (web/step_up.py). Nothing renews it. For clients written before the confirmation window: an account
+    with no second factor and no passkey that sends its current password in `data[key]` is confirmed by it (checked
+    now, throttled; the window starts). With a second factor, the password is ignored and the refusal stands."""
+    user = g.user["name"]
+    enrolled = auth.has_second_factor(account)  # a passkey counts (auth/passkeys.py)
+    if step_up.fresh(user, account["session_version"], enrolled=enrolled):
+        return
+    if not enrolled and account.get("hash") and data.get(key) not in (None, ""):
+        password(account, what, name, data, key)
+        step_up.grant(user, step_up.PASSWORD, account["session_version"])
+        log("confirmed it's you", detail=f"{step_up.PASSWORD}, sent with: {what}"[:200])
+        return
+    log(f"{what} refused: not confirmed", instance=name, ok=False)
+    raise Refused(CONFIRM_FIRST, {"code": CONFIRM_REQUIRED, "methods": methods_of(account)})
 
 
 FACTOR_NEEDED = "Set up an authenticator to view instance passwords."
@@ -60,7 +105,9 @@ FACTOR_NEEDED = "Set up an authenticator to view instance passwords."
 
 def refuse_without_factor(what: str, name: str | None, message: str | None = None) -> NoReturn:
     log(f"{what} refused: the account has no second factor", instance=name, ok=False)
-    abort(403, message or "This needs an account with a second factor set up. Set one up first.")
+    raise Refused(
+        message or "This needs an account with a second factor set up. Set one up first.", {"code": FACTOR_REQUIRED}
+    )
 
 
 def confirmed(
@@ -73,14 +120,10 @@ def confirmed(
     message: str | None = None,
     password_sign_in: bool = True,
 ) -> dict[str, Any]:
-    """Person, then (an account with a second factor, or `factor_required`: no account without one) the fresh check,
-    then the password. Returns the account. The fresh check is looked at first so that a refusal costs no password
-    try; nothing is renewed."""
+    """Person, then (`factor_required`: no account without a second factor) a valid confirmation of this session
+    (require_fresh). Returns the account. Nothing is renewed."""
     account = person(what, name, password_sign_in=password_sign_in)
-    enrolled = auth.has_second_factor(account)  # a passkey counts (auth/passkeys.py)
-    if factor_required and not enrolled:
+    if factor_required and not auth.has_second_factor(account):
         refuse_without_factor(what, name, message)
-    if enrolled:
-        fresh_factor(account, what, name)
-    password(account, what, name, data, key)
+    require_fresh(account, what, name, data, key)
     return account

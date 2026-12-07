@@ -15,7 +15,7 @@ import instanceWords from "@/i18n/instance";
 import operations from "@/i18n/operations";
 import words from "@/i18n/projects";
 import { ago, bytes, count, dateTime } from "@/lib/format";
-import { Button, Callout, Empty, Loading, Tag } from "./app/basics";
+import { Button, Callout, Empty, Skeleton, Tag } from "./app/basics";
 import { useConfirm } from "./app/confirm";
 import { Modal, useToast } from "./app/overlay";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -72,7 +72,7 @@ export function ProjectBackups({ project }: { project: ProjectDetail }) {
       {isPending ? (
         <div className="card">
           <div className="card-body">
-            <Loading height={140} />
+            <Skeleton height={140} />
           </div>
         </div>
       ) : !groups.length ? (

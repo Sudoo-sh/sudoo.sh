@@ -2,7 +2,7 @@ import { Archive, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useBackups } from "@/api/queries";
 import type { Backup, BackupKind } from "@/api/types";
-import { Empty, Loading, Tag } from "@/components/app/basics";
+import { Empty, Skeleton, Tag } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
 import { useT, words } from "@/i18n";
 import instanceWords from "@/i18n/instance";
@@ -58,7 +58,7 @@ export function BackupPicker({
     return [...found.entries()];
   }, [backups, version, edition, onlyCompatible, query]);
 
-  if (isPending) return <Loading height={120} />;
+  if (isPending) return <Skeleton height={120} />;
   if (!backups?.length)
     return (
       <Empty icon={<Archive />} title={t.noneTitle}>

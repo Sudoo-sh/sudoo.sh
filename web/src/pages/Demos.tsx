@@ -27,7 +27,7 @@ import { useInstances } from "@/api/queries";
 import { DemoInstances } from "@/components/DemoInstances";
 import { demoInstanceRows } from "@/lib/demo-instances";
 import tabWords from "@/i18n/demo-instances";
-import { Button, Empty, Field, LoadFailed, Loading, Segmented, Tag } from "@/components/app/basics";
+import { Button, Empty, Field, LoadFailed, Segmented, Skeleton, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -150,7 +150,7 @@ export function DemosPage() {
         ) : isPending ? (
           <section className="card rise">
             <div className="card-body">
-              <Loading height={140} />
+              <Skeleton height={140} />
             </div>
           </section>
         ) : !groups.length ? (

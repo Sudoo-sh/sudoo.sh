@@ -19,6 +19,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The check accepts only what the account has set up: its passkey, authenticator app, e-mailed code or a recovery code. The password counts only for an account with no second factor and no passkey; a check made with the password stops counting once one is added. Using the check never extends it, and signing out, changing the password, ending the other sessions or being away ends it; a check from a weaker sign-in (password, e-mail code, GitHub) stops counting once the account has a second factor. Wrong tries are limited like wrong sign-ins and every check is in the audit log.
 
+## [3.9.5] - 2026-12-07
+- The panel's pages show their grey placeholder shapes again while a section loads (the shape of what is coming, as before 3.9.3); the Sudoo.sh mark stays the indicator for everything else that waits: buttons, the Building badge, the name check, refreshing.
+### Fixed
+- Waiting pages: the sun rises when someone opens the page (also on their own refresh); only when the page reloads itself because its state changed does it come back still.
+- E-mails: the Sudoo.sh mark in the header is a picture served by the panel (/mail/mark.png) instead of shapes drawn with boxes and borders, which came apart in some mail programs, worst in dark mode.
+
 ## [3.9.4] - 2026-12-07
 
 ### Changed
@@ -2370,7 +2376,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.4...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.5...HEAD
+[3.9.5]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.4...v3.9.5
 [3.9.4]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.3...v3.9.4
 [3.9.3]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.2...v3.9.3
 [3.9.2]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.1...v3.9.2

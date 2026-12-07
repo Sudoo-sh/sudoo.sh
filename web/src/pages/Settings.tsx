@@ -30,7 +30,7 @@ import { usePremium } from "@/premium/loader";
 import { Page, PageHead, useCan, useMe, useSubCrumb } from "@/components/Shell";
 import { SETTINGS_TOUR } from "@/lib/tour";
 import { PROVIDER_GROUPS, shownForProvider } from "@/lib/offsite-providers";
-import { Button, Callout, Loading, Switch, Tag } from "@/components/app/basics";
+import { Button, Callout, Skeleton, Switch, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
@@ -1355,7 +1355,7 @@ export function SettingsPage() {
         {t.lead(<code key="env">.env</code>)}
       </PageHead>
       {isPending ? (
-        <Loading height={400} />
+        <Skeleton height={400} />
       ) : (
         <>
           {pending && (

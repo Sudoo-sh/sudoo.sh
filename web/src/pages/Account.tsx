@@ -29,7 +29,7 @@ import { PasswordFields, passwordReady } from "@/components/PasswordFields";
 import { Brand } from "@/components/app/Brand";
 import { GitHubMark } from "@/components/app/GitHubMark";
 import { RecoveryCodesRow, RecoveryCodesSheet } from "@/components/RecoveryCodes";
-import { Button, Callout, CopyField, Field, Loading, Switch, Tag } from "@/components/app/basics";
+import { Tag, Button, Callout, CopyField, Field, Skeleton, Switch } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { OtpInput } from "@/components/app/OtpInput";
@@ -142,7 +142,7 @@ function Setup({
             </div>
           </div>
         ) : (
-          <Loading height={190} />
+          <Skeleton height={190} />
         )
       ) : !started ? (
         <form
@@ -209,7 +209,7 @@ export function Factors({ onChange, only }: { onChange?: () => void; only?: stri
   const [newCodes, setNewCodes] = useState<string[] | null>(null);
   const t = useT(accountWords).factors;
   const c = useT(common).common;
-  if (!account) return <Loading height={150} />;
+  if (!account) return <Skeleton height={150} />;
   const done = async (codes?: string[]) => {
     setSetting(null);
     await refetch();
@@ -374,7 +374,7 @@ function ProfileCard() {
   const [busy, setBusy] = useState(false);
   const t = useT(accountWords).profile;
   const all = useT(common);
-  if (!account) return <Loading height={200} />;
+  if (!account) return <Skeleton height={200} />;
   const values = form ?? {
     first_name: account.first_name ?? "",
     last_name: account.last_name ?? "",
@@ -440,7 +440,7 @@ function SecurityCard() {
   const [busy, setBusy] = useState(false);
   const [ending, setEnding] = useState(false);
   const t = useT(accountWords).security;
-  if (!account) return <Loading height={160} />;
+  if (!account) return <Skeleton height={160} />;
   const mail = account.sign_in_email;
   const locked = mail.enabled && !mail.can_turn_off;
   const choose = async (on: boolean) => {
@@ -538,7 +538,7 @@ function SignInCard() {
   const [password, setPassword] = useState("");
   const t = useT(accountWords).signIn;
   const c = useT(common).common;
-  if (!account) return <Loading height={160} />;
+  if (!account) return <Skeleton height={160} />;
   const ways = account.sign_in_methods;
   const link = async () => {
     setBusy(true);
@@ -713,7 +713,7 @@ function LanguageCard() {
   const { data: account } = useAccount();
   const save = useSaveLanguage();
   const t = useT(accountWords).language;
-  if (!account) return <Loading height={120} />;
+  if (!account) return <Skeleton height={120} />;
   const language = account.language;
   return (
     <section className="card">
@@ -748,19 +748,9 @@ export function AccountPage() {
   const all = useT(common);
   const t = useT(accountWords).factors;
   const pk = useT(passkeyWords).account;
-  const { data: account } = useAccount();
-  const head = <PageHead title={<bdi>{me.display_name}</bdi>}>{all.roles[me.role] ?? me.role_label}</PageHead>;
-  // the cards below all wait for the account: one mark for the page until it is read, not one per card
-  if (!account)
-    return (
-      <Page>
-        {head}
-        <Loading height={640} />
-      </Page>
-    );
   return (
     <Page>
-      {head}
+      <PageHead title={<bdi>{me.display_name}</bdi>}>{all.roles[me.role] ?? me.role_label}</PageHead>
       <ProfileCard />
       <LanguageCard />
       <ToursCard />

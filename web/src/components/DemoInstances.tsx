@@ -7,7 +7,7 @@ import { ExternalLink, MonitorPlay } from "lucide-react";
 import { Link } from "react-router";
 import { useInstances } from "@/api/queries";
 import type { DemoRequest } from "@/api/sales";
-import { Button, Empty, Loading, Tag } from "@/components/app/basics";
+import { Button, Empty, Skeleton, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/i18n";
 import words from "@/i18n/demo-instances";
@@ -30,7 +30,7 @@ export function DemoInstances({ requests }: { requests: DemoRequest[] }) {
     return (
       <section className="card rise">
         <div className="card-body">
-          <Loading height={120} />
+          <Skeleton height={120} />
         </div>
       </section>
     );

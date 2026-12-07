@@ -57,11 +57,12 @@ import { OdooshMove } from "@/components/OdooshMove";
 import { ProjectMove } from "@/components/ProjectMove";
 import { StagingRefresh } from "@/components/StagingRefresh";
 import { Page, PageHead, useCan, useMe, useSubCrumb } from "@/components/Shell";
-import { Button, Callout, Empty, Field, LoadFailed, Loading, Segmented, Switch, Tag } from "@/components/app/basics";
+import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
 import {
   PRODUCTION_STATES,
   PROJECT_SORTS,
   ProjectCard,
+  ProjectCardSkeleton,
   ProjectTable,
   searchRows,
   sortRows,
@@ -301,7 +302,11 @@ export function ProjectsPage() {
           <LoadFailed error={error} onRetry={refetch} />
         </div>
       ) : isPending ? (
-        <Loading height={480} />
+        <div className="pl-grid">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <ProjectCardSkeleton key={i} />
+          ))}
+        </div>
       ) : shown.length ? (
         view === "list" ? (
           <ProjectTable rows={shown} query={query} sort={sort} onSort={setSort} />
@@ -673,7 +678,8 @@ export function ProjectPage() {
   if (isPending)
     return (
       <Page>
-        <Loading height={296} />
+        <Skeleton height={44} width="40%" />
+        <Skeleton height={240} />
       </Page>
     );
   // busy (503), a server error or no network is not "this project does not exist": say so, with a retry
@@ -992,7 +998,7 @@ export function NewProjectPage() {
                 </div>
               </Field>
             ) : owners.isPending ? (
-              <Loading height={64} />
+              <Skeleton height={64} />
             ) : !owners.data?.owners.length ? (
               <Callout tone="warning">
                 {t.noApp}{" "}

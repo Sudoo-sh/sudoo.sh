@@ -87,6 +87,18 @@ const en = {
   overState: { done: "finished", cancelled: "cancelled" },
   history: "Earlier moves",
   none: "No move yet.",
+  backTitle: "Moving back to Odoo.sh",
+  backText:
+    "Your code stays in your own GitHub, and every backup here is an Odoo-format zip. Nothing ties a project to Sudoo.sh, so you can go back whenever you like.",
+  backSteps: [
+    "Open the project's Backups tab here and make a fresh backup of the branch.",
+    "Download that backup with its Download button. Do not unpack it.",
+    "In your own Odoo.sh, open the Backups tab of the matching branch and import that file with Import Database.",
+    "In your Odoo.sh project, point the branch at the same GitHub branch you use here.",
+  ],
+  backSource: "Odoo.sh may change these screens. If a name differs, follow what Odoo.sh shows. Its own guide:",
+  backLink: "Odoo.sh branches and backups documentation",
+  backLogin: "Do this in your own Odoo.sh account. Sudoo never asks for your Odoo.sh login, token or key.",
 };
 
 const ar: typeof en = {
@@ -174,6 +186,18 @@ const ar: typeof en = {
   overState: { done: "منتهٍ", cancelled: "ملغى" },
   history: "عمليات الانتقال السابقة",
   none: "لا توجد عمليات انتقال بعد.",
+  backTitle: "الرجوع إلى Odoo.sh",
+  backText:
+    "شيفرتك تبقى في حسابك الخاص على GitHub، وكل نسخة احتياطية هنا ملف zip بصيغة Odoo. لا شيء يربط المشروع بـ Sudoo.sh، فيمكنك الرجوع متى شئت.",
+  backSteps: [
+    "افتح تبويب النسخ الاحتياطية في المشروع هنا وأنشئ نسخة جديدة من الفرع.",
+    "نزّل تلك النسخة بزر التنزيل الخاص بها. لا تفكّ ضغطها.",
+    "في حسابك الخاص في Odoo.sh افتح تبويب النسخ الاحتياطية للفرع المقابل واستورد الملف بخيار Import Database.",
+    "في مشروعك على Odoo.sh اجعل الفرع يشير إلى فرع GitHub نفسه الذي تستعمله هنا.",
+  ],
+  backSource: "قد يغيّر Odoo.sh هذه الشاشات. إن اختلف اسم ما فاتبع ما يعرضه Odoo.sh. دليله الخاص:",
+  backLink: "وثائق الفروع والنسخ الاحتياطية في Odoo.sh",
+  backLogin: "نفّذ هذا في حسابك الخاص في Odoo.sh. لا يطلب Sudoo أبدًا بيانات دخولك إلى Odoo.sh ولا رمزه ولا مفتاحه.",
 };
 
 export default { en, ar };

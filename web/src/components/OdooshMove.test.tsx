@@ -26,7 +26,7 @@ vi.mock("@/api/queries", () => ({
 vi.mock("@/components/Shell", () => ({ useCan: () => () => state.may }));
 vi.mock("@/components/app/overlay", () => ({ useToast: () => () => {} }));
 
-import { OdooshMove as Card } from "./OdooshMove";
+import { BackToOdoosh, OdooshMove as Card } from "./OdooshMove";
 
 const step = (branch: string, stage: OdooshStep["stage"], over: Partial<OdooshStep> = {}): OdooshStep => ({
   branch,
@@ -146,5 +146,23 @@ describe("OdooshMove", () => {
     const words = (await import("@/i18n/odoosh-move")).default;
     expect(words.ar.steps).toHaveLength(words.en.steps.length);
     expect(Object.keys(words.ar.checklist)).toEqual(Object.keys(words.en.checklist));
+  });
+
+  it("shows the steps back to Odoo.sh in the card and on their own, with no login asked and nothing about price or terms", () => {
+    state.moves = [];
+    const card = render();
+    const alone = renderToStaticMarkup(<BackToOdoosh />);
+    for (const html of [card, alone]) {
+      expect(html).toContain("odoosh-back");
+      expect(html).toContain("Moving back to Odoo.sh");
+      expect(html).toContain("Import Database");
+      expect(html).toContain("same GitHub branch");
+      expect(html).toContain("never asks for your Odoo.sh login, token or key");
+      expect(html).toContain(
+        "https://www.odoo.com/documentation/20.0/administration/odoo_sh/getting_started/branches.html",
+      );
+    }
+    expect(alone).not.toMatch(/price|pricing|terms|licen[cs]e|\$/i);
+    expect(alone.match(/<li>/g)).toHaveLength(4);
   });
 });

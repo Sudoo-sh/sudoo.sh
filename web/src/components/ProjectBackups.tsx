@@ -20,6 +20,7 @@ import { useConfirm } from "./app/confirm";
 import { Modal, useToast } from "./app/overlay";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { JobDrawer } from "./JobDrawer";
+import { BackToOdoosh } from "./OdooshMove";
 import { useCan } from "./Session";
 import { STAGE_ORDER, StageTag } from "./StageTag";
 
@@ -87,6 +88,7 @@ export function ProjectBackups({ project }: { project: ProjectDetail }) {
         ))
       )}
       {jobId && <JobDrawer id={jobId} onClose={() => setJobId(null)} />}
+      <BackToOdoosh />
     </div>
   );
 }

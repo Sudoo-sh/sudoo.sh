@@ -30,6 +30,7 @@ MAX_ATTEMPTS = 10
 STEPS = {
     "pending": ("provisioning", "database"),
     "approved": ("provisioning", "apps"),
+    "waiting_capacity": ("provisioning", "database"),  # the instance is not made yet: the panel waits for room
     "installing": ("provisioning", "apps"),
     "install_failed": ("provisioning", "apps"),  # an administrator installs it again: not over for the store
     "installed": ("ready", "ready"),

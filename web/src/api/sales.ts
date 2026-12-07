@@ -31,7 +31,15 @@ export interface SalesOverview {
 }
 
 export type OrderStatus =
-  "pending" | "returned" | "approved" | "installing" | "installed" | "install_failed" | "completed" | "cancelled";
+  | "pending"
+  | "returned"
+  | "approved"
+  | "waiting_capacity"
+  | "installing"
+  | "installed"
+  | "install_failed"
+  | "completed"
+  | "cancelled";
 export type Term = "monthly" | "yearly" | "2y" | "lifetime";
 export interface OrderStep {
   layer: string;
@@ -71,6 +79,16 @@ export interface Order {
   branch?: string;
   product?: string;
   instance?: string;
+  // making the production instance (sales/provision.py): why it waits for capacity, since when, how often it was tried
+  provision?: {
+    instance?: string;
+    reason?: string;
+    since?: string | null;
+    tries?: number;
+    last?: string | null;
+    failures?: number;
+    attention?: boolean;
+  };
   // the commercial part (finance layers and orders.manage)
   finance?: {
     amount: string;

@@ -196,6 +196,37 @@ export function seedSales() {
         },
       },
     ),
+    // approved, and the panel could not make the production instance yet: it waits for room
+    order(
+      "Bright Dental",
+      "Clinic Appointments",
+      "waiting_capacity",
+      null,
+      [
+        step(finance, "submitted", "api:store", OPENED - 5 * HOUR),
+        step(finance, "approved", "omar", OPENED - 4 * HOUR),
+        step(technical, "approved", "karim", OPENED - 3 * HOUR),
+      ],
+      {
+        project: "bright-dental",
+        modules: ["clinic_appointments"],
+        provision: {
+          instance: "",
+          reason: "The server has its maximum of 12 instances.",
+          since: iso(OPENED - 3 * HOUR),
+          tries: 4,
+          last: iso(OPENED - 20 * MINUTE),
+        },
+        finance: {
+          amount: "90",
+          currency: "USD",
+          term: "monthly",
+          updates: "follow",
+          payment: "Bank transfer",
+          reference: "INV-2026-117",
+        },
+      },
+    ),
     order(
       "Cedar Hotels",
       "Hotel Front Desk",
@@ -572,6 +603,13 @@ for (const action of ["approve", "return"] as const)
     });
     return ok(view(order));
   });
+route("POST", "/orders/:id/retry", ({ params }) => {
+  const order = findOrder(params.id!);
+  if (order.status !== "waiting_capacity" && !order.provision?.attention)
+    throw new Problem(409, "Only an order that waits for capacity or needs attention can be tried again.");
+  Object.assign(order, { status: "installing", provision: undefined });
+  return created(view(order));
+});
 route("POST", "/orders/:id/resubmit", ({ params }) => {
   const order = findOrder(params.id!);
   if (order.status !== "returned") throw new Problem(409, "Only a returned order can be sent again.");

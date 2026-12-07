@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **The invitation e-mail in Sudoo.sh's own look:** a plum banner where the mark draws itself over the branch lines (an animated picture; mail programs that show only a still, such as Outlook on Windows, show the finished mark), the facts as a card (invited by, role, panel, link valid until) and a large button. Every e-mail's button is now larger and shows as a button in Outlook too. Any e-mail can now have its own picture and facts card.
+
 ### Added
 
 - **Move from Odoo.sh, branch by branch.** A project's Settings tab has a guided move: one backup file per Odoo.sh branch (downloaded by you from your own Odoo.sh, with on-screen steps in English and Arabic), each branch mapped to development, staging or production, imported in that order with production last and confirmed by typing "production". An Enterprise check runs first, every import is followed by a health check, and a cut-over checklist must be ticked before the move is finished. Sudoo never asks for an Odoo.sh login, token or key.

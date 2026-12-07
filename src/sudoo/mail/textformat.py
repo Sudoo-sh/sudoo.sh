@@ -212,10 +212,13 @@ _NOTE = (
     'font-size:13px; background-color:#FFF8E6; border-left:3px solid #E6A700; border-radius:4px;">'
     '<tr><td style="padding:10px 14px; color:#5C4400;">{}</td></tr></table>'
 )
+# a button made of a table cell with its own colour, so every mail program (Outlook too) shows it as a button
 _BUTTON = (
-    '<p style="margin:0 0 16px 0; text-align:center;"><a href="{href}" style="display:inline-block; '
-    "background-color:{accent}; border:1px solid {accent}; border-radius:5px; padding:8px 18px; font-size:13px; "
-    'color:#FFFFFF; text-decoration:none;">{label}</a></p>'
+    '<table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" '
+    'style="margin:8px auto 22px auto;"><tr><td align="center" bgcolor="{accent}" '
+    'style="border-radius:10px; background-color:{accent};"><a href="{href}" style="display:inline-block; '
+    "padding:14px 32px; font-size:15px; font-weight:600; line-height:1.2; color:#FFFFFF; text-decoration:none; "
+    'border-radius:10px;">{label}</a></td></tr></table>'
 )
 
 

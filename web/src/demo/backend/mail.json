@@ -397,8 +397,8 @@
       "preheader": "{{ inviter }} invited you to Sudoo.sh as {{ role }}",
       "default": {
         "subject": "{{ inviter }} invited you to Sudoo.sh",
-        "title": "You are invited to Sudoo.sh",
-        "body": "Hello {{ name }},\n\n{{ inviter }} invited you to their Sudoo.sh panel as **{{ role }}**.\n\nOpen the link to choose your password and sign in.\n\n[Accept the invitation]({{ link }})\n\nThe link works once and until {{ expires }}. If it has expired, ask {{ inviter }} to send it again.\n\n> Not expecting this? You can ignore this e-mail: nothing happens unless the link is opened."
+        "title": "You're invited to Sudoo.sh",
+        "body": "Hello {{ name }},\n\n{{ inviter }} invited you to their Sudoo.sh panel, where your team's Odoo instances are built, tested and released. Choose your password and you are in.\n\n[Accept the invitation]({{ link }})\n\nThe link works once. If it has expired, ask {{ inviter }} to send it again. Not expecting this? Ignore this e-mail: nothing happens unless the link is opened."
       },
       "placeholders": [
         {

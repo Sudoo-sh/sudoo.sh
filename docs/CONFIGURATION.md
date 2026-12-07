@@ -1081,6 +1081,27 @@ and Suggestions pages (`PUT /api/v1/sales/...`, [Panel API](PANEL_API.md#16-sell
 | `SUBSCRIPTION_CHECK_MINUTES` | int | `10` | **live** | How often the panel looks for subscription reminders and ends, in minutes. |
 | `SUBSCRIPTION_RETENTION_DAYS` | int | `30` | **live** | An ended subscription can be reactivated (backup first, then its modules installed again and its instance started) this many days after its end; later, reactivation is refused with the reason. Nothing new is deleted automatically: data follows the existing deletion rules. |
 | `SUGGESTIONS_ENABLED` | bool | `true` | **live** | The Suggestions board of the company's own people. |
+| `AI_SUPPORT_ENABLED` | bool | `false` | **live** | AI support: an investigator that reads a ticket and the project's code and reports what it found, never changing anything. Off by default; it also needs a provider, a model and a key (below). |
+| `AI_SUPPORT_PROVIDER` | text | `anthropic` | **live** | Which AI provider answers for AI support. Only Anthropic (Claude) so far. |
+| `AI_SUPPORT_MODEL` | text | empty | **live** | The provider's model name for AI support. Empty: AI support cannot start. There is no default, so the panel never picks a model (and its cost) for you. |
+| `AI_SUPPORT_API_KEY` | text | empty | **live** | Your own key at the provider for AI support (a secret: stored encrypted, never shown). Stored encrypted. |
+| `AI_SUPPORT_FULL_REPORT_TO_ASKER` | bool | `false` | **live** | Off (the default): the full report goes to the project's leads and the person who asked sees the summary line and a link. On: the person or API token that asked gets the full report too. |
+| `AI_SUPPORT_TOKEN_PER_HOUR` | int | `10` | **live** | Tickets one API token may start per hour (0: no limit). |
+| `AI_SUPPORT_TOKEN_PER_DAY` | int | `50` | **live** | Tickets one API token may start per day (0: no limit). |
+| `AI_SUPPORT_TOKEN_RUNNING` | int | `2` | **live** | Tickets one API token may have running at once (0: no limit). |
+| `AI_SUPPORT_COMPANY_PER_HOUR` | int | `30` | **live** | Tickets the whole panel may start per hour (0: no limit). |
+| `AI_SUPPORT_COMPANY_PER_DAY` | int | `150` | **live** | Tickets the whole panel may start per day (0: no limit). |
+| `AI_SUPPORT_COMPANY_RUNNING` | int | `3` | **live** | Tickets the whole panel may have running at once (0: no limit). |
+| `AI_SUPPORT_GROUP_PER_HOUR` | int | `5` | **live** | Tickets one external group (an Odoo team or project) may start per hour (0: no limit). |
+| `AI_SUPPORT_GROUP_PER_DAY` | int | `25` | **live** | Tickets one external group may start per day (0: no limit). |
+| `AI_SUPPORT_GROUP_RUNNING` | int | `1` | **live** | Tickets one external group may have running at once (0: no limit). |
+| `AI_SUPPORT_PERSON_PER_HOUR` | int | `5` | **live** | Tickets one person may start per hour in the web app (0: no limit). |
+| `AI_SUPPORT_PERSON_PER_DAY` | int | `20` | **live** | Tickets one person may start per day in the web app (0: no limit). |
+| `AI_SUPPORT_TICKET_MINUTES` | int | `15` | **live** | Minutes of work one ticket may take. |
+| `AI_SUPPORT_TICKET_INPUT_TOKENS` | int | `300000` | **live** | Input tokens one ticket may use. |
+| `AI_SUPPORT_TICKET_OUTPUT_TOKENS` | int | `30000` | **live** | Output tokens one ticket may use. |
+| `AI_SUPPORT_TICKET_TOOL_CALLS` | int | `60` | **live** | Tool calls one ticket may make. |
+| `AI_SUPPORT_MONTHLY_TOKENS` | int | `0` | **live** | Tokens (input and output) the panel may spend on AI support in a calendar month. 0 (the default): new tickets wait until an administrator sets a cap. No price or credit value is set anywhere: the price of AI support is not set. |
 
 ---
 

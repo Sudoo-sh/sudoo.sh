@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- AI support, the panel's side of the data (off by default, no price set): the rights `support.ask`, `support.read` and `support.manage`, the API scopes `support.ask` and `support.read`, tickets with their timeline and a leads-first report, idempotency by external reference, limits per token, panel, group and person with a 429 and `Retry-After`, a monthly token cap (a ticket waits when it is not set), and the settings `AI_SUPPORT_*` with the provider's key stored encrypted. Nothing runs an investigation yet: tickets wait until the next parts (the AI proxy, the sandbox) arrive.
+
 ### Fixed
 
 - Starter data: the summary card beside the editor stays below the top bar while the page scrolls, instead of sliding under it; the other cards that stay in place while a page scrolls also leave room for the demo's top line.

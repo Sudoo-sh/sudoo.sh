@@ -2490,6 +2490,32 @@ class Settings(BaseSettings):
         "default): new tickets wait until an administrator sets a cap. No price or credit value is set anywhere: "
         "the price of AI support is not set.",
     )
+    ai_support_allowed_destinations: str = Field(
+        "api.anthropic.com:443",
+        description="Where the AI proxy may send a request, as exact host:port entries separated by commas. Only "
+        "public addresses are reached, over https, without redirects. Empty: nothing can be sent.",
+    )
+    ai_support_webhook_url: str = Field(
+        "",
+        description="Where AI support sends a signed ticket.finished message (a secret: https only, stored "
+        "encrypted, never shown). Empty: no webhook.",
+    )
+    ai_support_webhook_secret: str = Field(
+        "", description="The key that signs the AI support webhook (a secret: stored encrypted, never shown)."
+    )
+    ai_support_sandbox_image: str = Field(
+        "",
+        max_length=200,
+        description="The container image of the AI support sandbox. Empty: no investigation can run. The panel "
+        "never pulls or builds one by itself.",
+    )
+    ai_support_sandbox_memory_mb: int = Field(1024, ge=128, le=16384, description="Memory of one sandbox, in MB.")
+    ai_support_sandbox_cpus: float = Field(1.0, ge=0.1, le=8.0, description="CPUs of one sandbox.")
+    ai_support_sandbox_pids: int = Field(128, ge=16, le=4096, description="Processes one sandbox may have.")
+    ai_support_sandbox_tmp_mb: int = Field(64, ge=8, le=1024, description="Scratch space of one sandbox, in MB.")
+    ai_support_command_output_bytes: int = Field(
+        32768, ge=1024, le=262144, description="Bytes of output kept from one sandbox command."
+    )
 
     @field_validator("demo_reminder_hours")
     @classmethod
@@ -3501,6 +3527,8 @@ SECRET = (
     "offsite_gdrive_client_secret",
     "offsite_gdrive_refresh_token",
     "ai_support_api_key",
+    "ai_support_webhook_url",
+    "ai_support_webhook_secret",
     *(f"alert_webhook_{n}_{part}" for n in (1, 2, 3) for part in ("url", "secret")),
 )
 """Settings whose value is never shown, only whether they are set; kept encrypted in settings.json."""

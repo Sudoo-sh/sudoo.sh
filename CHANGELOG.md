@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- AI support, step 2 (off by default, no price set): the AI proxy (the one place a model call leaves the panel: the key is added there and nowhere else, the model is the panel's setting, `max_tokens` is cut to what the ticket may still spend, only listed destinations are reached, tokens are counted and a cap stops the ticket with its partial findings); the sandbox control (the exact arguments of a throwaway container with no network, a read-only root and code, all capabilities dropped, a non-root user and memory, CPU, process and scratch limits; a fixed list of read-only commands whose paths stay inside the mounts; a read-only SQL guard; output cut and scrubbed); and the signed `ticket.finished` webhook with retries for a day. New settings `AI_SUPPORT_ALLOWED_DESTINATIONS`, `AI_SUPPORT_WEBHOOK_URL`, `AI_SUPPORT_WEBHOOK_SECRET`, `AI_SUPPORT_SANDBOX_*` and `AI_SUPPORT_COMMAND_OUTPUT_BYTES`. The agent loop and the sanitized database copy are not part of this step, so tickets still do not run an investigation.
+
 ## [3.9.4] - 2026-12-07
 
 ### Changed

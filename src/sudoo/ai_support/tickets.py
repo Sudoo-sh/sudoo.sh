@@ -251,6 +251,7 @@ def cancel(ticket_id: str, user: Mapping[str, Any]) -> Document:
 
     changed = _change(ticket_id, apply)
     audit.record(str(user["name"]), None, "AI support ticket cancelled", detail=ticket_id)
+    _announce(ticket_id)
     return changed
 
 
@@ -265,6 +266,42 @@ def finish(ticket_id: str, status: str, reason: str, summary: str, details: str)
         t.update(status=status, reason=reason, finished_at=time.time(),
                  report={"summary": summary[:1000], "details": details[:100000]})  # fmt: skip
         _note(t, status, summary[:300])
+        return t
+
+    changed = _change(ticket_id, apply)
+    _announce(ticket_id)
+    return changed
+
+
+def _announce(ticket_id: str) -> None:
+    """Queue the ticket.finished webhook message, when a webhook is set (once per ticket)."""
+    from . import webhook  # late: webhook.py imports this module
+
+    webhook.queue(ticket_id)
+
+
+def start(ticket_id: str) -> Document:
+    """queued -> running, once: the moment the investigation begins. Any other state is a 409."""
+
+    def apply(t: Document) -> Document:
+        if t.get("status") != "queued":
+            raise TicketError("This ticket is not waiting to start.", 409)
+        t.update(status="running", reason="", started_at=time.time())
+        _note(t, "started", "The investigation started.")
+        return t
+
+    return _change(ticket_id, apply)
+
+
+def add_usage(ticket_id: str, input_tokens: int = 0, output_tokens: int = 0, tool_calls: int = 0) -> Document:
+    """Add what a model call or a tool call used (never negative), for the caps and the monthly count."""
+
+    def apply(t: Document) -> Document:
+        usage = dict(t.get("usage") or {})
+        usage["input_tokens"] = int(usage.get("input_tokens", 0)) + max(0, int(input_tokens))
+        usage["output_tokens"] = int(usage.get("output_tokens", 0)) + max(0, int(output_tokens))
+        usage["tool_calls"] = int(usage.get("tool_calls", 0)) + max(0, int(tool_calls))
+        t["usage"] = usage
         return t
 
     return _change(ticket_id, apply)

@@ -2043,3 +2043,14 @@ A limit is 429 with `Retry-After` and a problem body that adds `code` (`token_ho
 The limits are counted from stored tickets, so they hold across processes and a restart. A refused ticket is not
 created. A ticket over the monthly token cap is created and waits (`status: waiting`); a cap of 0 means no ticket
 starts until an administrator sets one.
+
+**The webhook.** With `AI_SUPPORT_WEBHOOK_URL` and `AI_SUPPORT_WEBHOOK_SECRET` set (both secrets: stored encrypted, never
+shown back), the panel POSTs `ticket.finished` when a ticket ends (`found`, `not_found` or `stopped`, which includes
+cancelled). The body is JSON of at most 8 KB: `event`, `ticket`, `project`, `branch`, `external_reference`, `outcome`,
+`reason`, `summary` (one line, 300 characters at most), `link`, `attempt` and `sent_at` (reject a message whose
+`sent_at` is old). It never holds the report: fetch it with `GET /support/tickets/<id>/report` and your token.
+Headers: `X-Sudoo-Event: ticket.finished` and `X-Sudoo-Signature: sha256=<hex HMAC-SHA256 of the raw body with the
+secret>`, as the alert webhooks sign. https only, a redirect is never followed, the address must resolve to public
+addresses and is checked again before each send. A failed send (a timeout, 429 or 5xx) is tried again after 1 minute,
+5 minutes, 30 minutes, 2 hours, 6 hours and 12 hours, and not after 24 hours; a 4xx answer or a refused address is
+not retried. Every attempt is a line in the ticket's timeline (`kind: webhook`).

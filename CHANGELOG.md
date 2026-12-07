@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The panel's pages show their grey placeholder shapes again while a section loads (the shape of what is coming, as before 3.9.3); the Sudoo.sh mark stays the indicator for everything else that waits: buttons, the Building badge, the name check, refreshing.
+
 ## [3.9.4] - 2026-12-07
 
 ### Changed

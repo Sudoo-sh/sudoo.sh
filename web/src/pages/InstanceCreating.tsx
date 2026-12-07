@@ -13,7 +13,7 @@ import { Monogram } from "@/components/InstanceCard";
 import { JobSteps } from "@/components/JobDrawer";
 import { Page, useCan } from "@/components/Shell";
 import { WhyItFailed } from "@/components/WhyItFailed";
-import { Button, Callout, LoadFailed, Loading, Progress, Status, Tag } from "@/components/app/basics";
+import { Button, Callout, LoadFailed, Progress, Skeleton, Status, Tag } from "@/components/app/basics";
 import { useT } from "@/i18n";
 import instanceWords from "@/i18n/instance";
 import { jobTitle } from "@/i18n/jobs";
@@ -169,7 +169,8 @@ export function MissingInstance({ name, error, onRetry }: { name: string; error:
   if (isPending || starting)
     return (
       <Page>
-        <Loading height={376} />
+        <Skeleton height={64} width="50%" />
+        <Skeleton height={300} />
       </Page>
     );
   return <NotFoundPage />;

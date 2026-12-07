@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useDocPage, useDocs } from "@/api/queries";
 import { Page, useMe } from "@/components/Shell";
-import { Empty, Loading } from "@/components/app/basics";
+import { Empty, Skeleton } from "@/components/app/basics";
 import { useT } from "@/i18n";
 import words from "@/i18n/operations";
 import tourWords from "@/i18n/tour";
@@ -84,7 +84,8 @@ export function HelpPage() {
           </div>
         ) : isPending || !page ? (
           <div className="stack">
-            <Loading height={452} />
+            <Skeleton height={40} width="50%" />
+            <Skeleton height={400} />
           </div>
         ) : (
           <article

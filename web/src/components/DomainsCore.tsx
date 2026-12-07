@@ -8,7 +8,7 @@ import { api, errorText } from "@/api/client";
 import { keys, useCall, useDomains } from "@/api/queries";
 import type { CustomDomain, Instance } from "@/api/types";
 import { useCan } from "@/components/Session";
-import { Button, Callout, Loading, Status, Tag } from "@/components/app/basics";
+import { Button, Callout, Skeleton, Status, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
@@ -79,7 +79,7 @@ export function DomainsCore({ instance }: { instance: Instance }) {
   if (isPending || !data)
     return (
       <div className="stack tab-panel">
-        <Loading height={140} />
+        <Skeleton height={140} />
       </div>
     );
   return (

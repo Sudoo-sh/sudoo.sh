@@ -14,7 +14,7 @@ import type { Instance } from "@/api/types";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import toolWords from "@/i18n/tools";
-import { Button, Callout, Field, Loading } from "./app/basics";
+import { Button, Callout, Field, Skeleton } from "./app/basics";
 import { Menu, MenuItem, Modal, useToast } from "./app/overlay";
 import { Input } from "./ui/input";
 
@@ -205,7 +205,8 @@ export function ConnectDialog({ instance, onClose }: { instance: Instance; onClo
         <div className="user-pick" role="radiogroup" aria-label={t.choose}>
           {users.isPending ? (
             <>
-              <Loading height={100} />
+              <Skeleton height={44} />
+              <Skeleton height={44} />
             </>
           ) : users.error ? (
             <Callout tone="danger">{errorText(users.error)}</Callout>

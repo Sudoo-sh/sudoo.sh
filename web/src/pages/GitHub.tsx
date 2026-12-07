@@ -16,7 +16,7 @@ import { api, errorText } from "@/api/client";
 import { useCall, useDeployKeys, useGitHubApp } from "@/api/queries";
 import type { GitHubApp, GitHubInstallation } from "@/api/types";
 import { Page, PageHead } from "@/components/Shell";
-import { Button, Callout, CopyField, Empty, Field, Loading, Spinner, Switch, Tag } from "@/components/app/basics";
+import { Button, Callout, CopyField, Empty, Field, Skeleton, Spinner, Switch, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/app/confirm";
@@ -261,7 +261,7 @@ function AppCard() {
     return (
       <div className="card">
         <div className="card-body">
-          <Loading height={120} />
+          <Skeleton height={120} />
         </div>
       </div>
     );
@@ -408,7 +408,7 @@ export function GitHubPage() {
         )}
         {isPending ? (
           <div className="card-body">
-            <Loading height={120} />
+            <Skeleton height={120} />
           </div>
         ) : !keysList?.length ? (
           <Empty icon={<FolderGit2 />} title={t.none}>

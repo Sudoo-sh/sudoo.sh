@@ -7,7 +7,7 @@ import { api } from "@/api/client";
 import { useBackups, useCall, useInstances } from "@/api/queries";
 import type { Backup } from "@/api/types";
 import { Page, PageHead } from "@/components/Shell";
-import { Button, Empty, LoadFailed, Loading, Tag } from "@/components/app/basics";
+import { Button, Empty, LoadFailed, Skeleton, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useConfirm } from "@/components/app/confirm";
 import { useToast } from "@/components/app/overlay";
@@ -60,7 +60,7 @@ export function BackupsPage() {
       ) : isPending ? (
         <div className="card rise">
           <div className="card-body">
-            <Loading height={140} />
+            <Skeleton height={140} />
           </div>
         </div>
       ) : !groups.length ? (

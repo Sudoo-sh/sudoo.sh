@@ -9,7 +9,7 @@ import { Link } from "react-router";
 import { ApiError, api, errorText } from "@/api/client";
 import type { KubernetesJoin, KubernetesOverview } from "@/api/types";
 import { useCan } from "@/components/Session";
-import { Button, Callout, CopyField, Loading, Tag } from "@/components/app/basics";
+import { Button, Callout, CopyField, Skeleton, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PlanCard } from "@/premium/components";
@@ -72,7 +72,7 @@ export function KubernetesCard() {
       </div>
       <div className="card-body stack">
         {isPending || !data ? (
-          <Loading height={80} />
+          <Skeleton height={80} />
         ) : !data.enabled ? (
           <p className="small muted">{t.off("sudo sudoo-install engine kubernetes", "KUBERNETES_ENGINE_BETA=true")}</p>
         ) : !data.reachable ? (

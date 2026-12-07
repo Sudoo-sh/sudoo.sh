@@ -10,7 +10,7 @@ import { api, call, errorText } from "@/api/client";
 import { keys, useCall } from "@/api/queries";
 import type { Preview, PreviewStatus, PreviewsMeta, Project, ProjectDetail } from "@/api/types";
 import { useCan } from "@/components/Shell";
-import { Callout, Field, Loading, Switch, Tag } from "@/components/app/basics";
+import { Callout, Field, Skeleton, Switch, Tag } from "@/components/app/basics";
 import { useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
@@ -101,7 +101,7 @@ export function PullRequestPreviews({ project }: { project: ProjectDetail }) {
           {meta && meta.enabled && <span className="small muted">{t.count(meta.created, meta.limit)}</span>}
         </div>
         {query.isPending ? (
-          <Loading height={48} />
+          <Skeleton height={48} />
         ) : list.length ? (
           <ul className="pr-list">
             {list.map((p) => (

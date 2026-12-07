@@ -1,12 +1,23 @@
-"""Local backup retention (Task 103): old backups in BACKUPS_DIR are deleted by age, never the newest good one.
+"""Local backup retention (Task 103): old backups in BACKUPS_DIR are deleted by a keep policy, never the newest good one.
 
-Off by default (BACKUP_RETENTION): until an admin turns it on, nothing is deleted, as before. When on, a job deletes
-what is older than:
+Off by default (BACKUP_RETENTION): until an admin turns it on, nothing is deleted, as before, and each instance keeps
+only its latest daily backup (backups.create). When on, a job deletes:
 
-    manual, deletion                     BACKUP_KEEP_MANUAL_DAYS          (default 30)
-    daily, before-update, before-repair, staging-copy, before-upgrade
-                                         BACKUP_KEEP_DAYS_PRODUCTION (14) for a production instance,
+    daily                                what the keep policy does not keep (keep()): for each instance, the newest
+                                         daily backup of each of the BACKUP_KEEP_DAILY (7) most recent days that have
+                                         one, of each of the BACKUP_KEEP_WEEKLY (4) most recent weeks (starting on
+                                         BACKUP_KEEP_WEEK_START, Monday) and of each of the BACKUP_KEEP_MONTHLY (3) most recent months; days,
+                                         weeks and months are counted in TIMEZONE. A day, week or month without a
+                                         backup (the instance was not used) does not count, so an instance left alone
+                                         keeps its backups.
+    manual, deletion                     older than BACKUP_KEEP_MANUAL_DAYS          (default 30)
+    before-update, before-repair, staging-copy, before-upgrade
+                                         older than BACKUP_KEEP_DAYS_PRODUCTION (14) for a production instance,
                                          BACKUP_KEEP_DAYS_OTHER (7) for the others
+
+BACKUP_KEEP_DAYS_PRODUCTION and BACKUP_KEEP_DAYS_OTHER counted the days daily backups were kept before the keep
+policy: when BACKUP_KEEP_DAILY is not set (in .env or the panel) and the stage's older setting is, that number of
+daily backups is kept for that stage (one a day). BACKUP_KEEP_DAILY, once set, wins.
 
 Never deleted: the newest good backup (manual, daily or deletion, a readable zip file) of each instance, however old;
 the before-restore and before-rollback safety copies (ROLLBACK_HOURS ends those, background.py); the before-update
@@ -19,6 +30,8 @@ from __future__ import annotations
 
 import time
 import zipfile
+from collections.abc import Iterable
+from datetime import datetime, timedelta
 from typing import Any
 
 from sudoo.config import settings
@@ -28,7 +41,9 @@ from sudoo.instances import backups, stages, store
 
 DAY = 86400
 _MANUAL_KINDS = ("manual", "deletion")
-_BY_STAGE_KINDS = ("daily", "before-update", "before-repair", "staging-copy", "before-upgrade")
+_BY_STAGE_KINDS = ("before-update", "before-repair", "staging-copy", "before-upgrade")
+_POLICY_KIND = "daily"
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 
 
 def _good(backup: dict[str, Any]) -> bool:
@@ -38,15 +53,66 @@ def _good(backup: dict[str, Any]) -> bool:
         return False
 
 
+def _production(name: str) -> bool:
+    return store.exists(name) and stages.is_production(store.read_env(name))
+
+
+def counts(production: bool) -> dict[str, int]:
+    """How many daily, weekly and monthly backups an instance of that stage keeps: BACKUP_KEEP_DAILY, else an older
+    BACKUP_KEEP_DAYS_PRODUCTION / _OTHER that was set (one daily backup a day), else BACKUP_KEEP_DAILY's default."""
+    given = settings.model_fields_set
+    older = "backup_keep_days_production" if production else "backup_keep_days_other"
+    daily = settings.backup_keep_daily
+    if "backup_keep_daily" not in given and older in given:
+        daily = int(getattr(settings, older))
+    return {"daily": daily, "weekly": settings.backup_keep_weekly, "monthly": settings.backup_keep_monthly}
+
+
+def policy() -> dict[str, Any]:
+    """The rules as the Backups page tells them: whether retention is on, what the keep policy keeps per stage, and
+    the rules of the other kinds."""
+    return {
+        "retention": settings.backup_retention,
+        "production": counts(True),
+        "other": counts(False),
+        "manual_days": settings.backup_keep_manual_days,
+        "safety_days": {"production": settings.backup_keep_days_production, "other": settings.backup_keep_days_other},
+        "week_start": settings.backup_keep_week_start,
+    }
+
+
+def keep(found: Iterable[dict[str, Any]], daily: int, weekly: int, monthly: int) -> set[str]:
+    """The files the keep policy keeps among one instance's daily backups: the newest of each of the `daily` most
+    recent days that have one, of the `weekly` most recent weeks and of the `monthly` most recent months (TIMEZONE)."""
+    zone = settings.zone
+    first = WEEKDAYS.index(settings.backup_keep_week_start)
+    newest_first = sorted(found, key=lambda b: b["created"], reverse=True)
+    kept: set[str] = set()
+    for limit, period in (
+        (daily, lambda at: at.date().isoformat()),
+        (weekly, lambda at: (at.date() - timedelta(days=(at.weekday() - first) % 7)).isoformat()),
+        (monthly, lambda at: f"{at.year}-{at.month:02d}"),
+    ):
+        seen: set[str] = set()
+        for backup in newest_first:
+            if len(seen) >= limit:
+                break
+            key = period(datetime.fromtimestamp(float(backup["created"]), zone))
+            if key not in seen:  # the first one met is the newest of its period
+                seen.add(key)
+                kept.add(backup["file"])
+    return kept
+
+
 def days_for(backup: dict[str, Any]) -> float | None:
-    """How many days this backup is kept, or None when retention never deletes its kind."""
+    """How many days this backup is kept, or None when retention never deletes it by age (daily backups follow the
+    keep policy; the safety copies end with ROLLBACK_HOURS)."""
     if backup["kind"] in _MANUAL_KINDS:
         return float(settings.backup_keep_manual_days)
     if backup["kind"] in _BY_STAGE_KINDS:
-        name = backup["instance"]
-        production = store.exists(name) and stages.is_production(store.read_env(name))
+        production = _production(backup["instance"])
         return float(settings.backup_keep_days_production if production else settings.backup_keep_days_other)
-    return None  # the safety copies: ROLLBACK_HOURS
+    return None
 
 
 def plan(now: float | None = None) -> list[dict[str, Any]]:
@@ -57,11 +123,22 @@ def plan(now: float | None = None) -> list[dict[str, Any]]:
     for backup in everything:  # newest first
         if backup["kind"] in backups.RESTORABLE and backup["instance"] not in newest_good and _good(backup):
             newest_good[backup["instance"]] = backup["file"]
+    by_policy: set[str] = set()
+    dailies: dict[str, list[dict[str, Any]]] = {}
+    for backup in everything:
+        if backup["kind"] == _POLICY_KIND:
+            dailies.setdefault(backup["instance"], []).append(backup)
+    for name, found in dailies.items():
+        by_policy |= keep(found, **counts(_production(name)))
     doomed = []
     for backup in everything:
-        days = days_for(backup)
-        if days is None or backup["created"] > now - days * DAY:
-            continue
+        if backup["kind"] == _POLICY_KIND:
+            if backup["file"] in by_policy:
+                continue
+        else:
+            days = days_for(backup)
+            if days is None or backup["created"] > now - days * DAY:
+                continue
         if newest_good.get(backup["instance"]) == backup["file"]:
             continue
         if backup["kind"] == "before-update" and backup["file"] in set(

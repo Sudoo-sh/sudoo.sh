@@ -41,7 +41,6 @@ const en = {
     notNeutralized:
       "Without neutralising, the imported database may send e-mail and run its scheduled actions from this instance.",
     productionWarning: "This is the production instance: its database is replaced by the dump.",
-    typeProduction: (word: ReactNode) => ["Type ", word, " to confirm"],
     before: "The current state is backed up first and offered as Rollback for a while.",
     passwords: "Users keep their passwords from the dump. Use Connect as to sign in as any of them.",
     upload: "Upload and import",
@@ -102,7 +101,6 @@ const ar: typeof en = {
     neutralizeText: "يوقف البريد الصادر والإجراءات المجدولة ومزودي الدفع، كما في نسخة التجهيز.",
     notNeutralized: "دون التحييد، قد ترسل قاعدة البيانات المستوردة بريدًا وتشغّل إجراءاتها المجدولة من هذه البيئة.",
     productionWarning: "هذه بيئة الإنتاج: تُستبدل قاعدة بياناتها بالنسخة.",
-    typeProduction: (word) => ["اكتب ", word, " للتأكيد"],
     before: "تُنسخ الحالة الحالية احتياطيًا أولًا ويُتاح التراجع لمدة.",
     passwords: "يحتفظ المستخدمون بكلمات مرورهم من النسخة. استخدم «الدخول باسم مستخدم» للدخول باسم أي منهم.",
     upload: "ارفع واستورد",

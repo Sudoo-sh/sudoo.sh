@@ -8,7 +8,7 @@
                                                      with its own admin password)
     POST   /api/v1/instances/<name>/admin-password/reveal  {"password"} of the caller -> the own admin password
     POST   /api/v1/instances/<name>/admin-password/rotate  {"password"} of the caller -> 202 job
-    GET    /api/v1/instances/<name>/logs?lines=      the end of Odoo's log
+    GET    /api/v1/instances/<name>/logs?lines=      the end of Odoo's log (LOG_VIEW_LINES lines unless `lines`)
     POST   /api/v1/instances                         create; {"from_backup"} optional; without "repo": plain Odoo
                                                      (no code, no branch, no update); "stage" (development by
                                                      default; production within stages.production_limit());
@@ -28,6 +28,9 @@
                                                      gives plain Odoo a repository (its data is kept)
     DELETE /api/v1/instances/<name>                  delete after a backup; body {"confirm": "<name>"} -> 202
                                                      (production: also "confirm_stage": "production");
+                                                     CONFIRM_BY_TYPING off (or "delete" not in
+                                                     CONFIRM_BY_TYPING_ACTIONS): "confirm": true is enough
+                                                     (production: also "confirm_production": true);
                                                      "without_backup": true also when the backup fails (needs
                                                      backups.manage too; audit-logged)
     GET    /api/v1/instances/<name>/resources        priority under load and limits: its own, its stage's
@@ -490,7 +493,9 @@ def rotate_admin_password(name: str) -> Response:
 @blueprint.get("/instances/<name>/logs")
 @require("instances.logs")
 def odoo_log(name: str) -> Response:
-    lines = check.whole_number(request.args.get("lines", "300"), "lines", minimum=1, maximum=5000)
+    lines = check.whole_number(
+        request.args.get("lines", str(settings.log_view_lines)), "lines", minimum=1, maximum=5000
+    )
     return ok({"text": odoo.recent_log(existing(name), lines) or ""})
 
 
@@ -1115,6 +1120,28 @@ PRODUCTION_CONFIRMED = {
 """Actions on a production instance that need "confirm_production": true (deleting has its own confirmation)."""
 
 
+def _check_delete_confirmed(name: str, data: Mapping[str, Any], production: bool) -> None:
+    """400 unless the deletion is confirmed. CONFIRM_BY_TYPING on (and "delete" in CONFIRM_BY_TYPING_ACTIONS):
+    "confirm" is the instance's name, as typed (and
+    "confirm_stage": "production" for a production instance). Off: the web app asks with a plain question, and the
+    request still has to say so: "confirm": true (or the name), and for production "confirm_production": true (or
+    "confirm_stage": "production")."""
+    confirm = data.get("confirm")
+    if confirm is not None and not isinstance(confirm, bool) and not isinstance(confirm, str):
+        abort(400, "The field 'confirm' must be the instance's name, or true.")
+    stage_typed = check.text(data, "confirm_stage", max_length=20) == stages.PRODUCTION
+    if settings.confirm_by_typing and "delete" in settings.confirm_by_typing_actions.split(","):
+        if confirm != name:
+            abort(400, "Type the instance name exactly to confirm.")
+        if production and not stage_typed:
+            abort(400, 'This is a production instance: type "production" as well to confirm.')
+        return
+    if confirm is not True and confirm != name:
+        abort(400, 'Confirm the deletion ("confirm": true, or the instance name).')
+    if production and not stage_typed and check.flag(data, "confirm_production") is not True:
+        abort(400, 'This is a production instance: confirm that it is deleted ("confirm_production": true).')
+
+
 def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[..., Any], tuple[Any, ...]]:
     """(function, arguments) of the job for `action`, after validating the request data."""
     if action in REPOSITORY_ACTIONS:
@@ -1155,10 +1182,7 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
     if action in simple:
         return simple[action]
     if action == "delete":
-        if check.text(data, "confirm", max_length=40) != name:
-            abort(400, "Type the instance name exactly to confirm.")
-        if production and check.text(data, "confirm_stage", max_length=20) != stages.PRODUCTION:
-            abort(400, 'This is a production instance: type "production" as well to confirm.')
+        _check_delete_confirmed(name, data, production)
         if check.flag(data, "without_backup"):
             # the backup may be all that is left of the instance's data: only for those who manage backups
             refuse_unless("backups.manage", f"delete {name} without a complete backup")

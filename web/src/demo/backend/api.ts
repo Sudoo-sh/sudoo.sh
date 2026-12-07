@@ -89,6 +89,7 @@ import * as projectMove from "./projectMove";
 import * as odooshMove from "./odoosh-move";
 import { checkModules, maxModules, odooApps, repositoryModules } from "./modules";
 import { odooLogText, page as logPage } from "./odoo-log";
+import { keepPolicy, targets as restoreTargets } from "./restore-to-new";
 import * as support from "./support";
 import { installCatalog } from "./catalog";
 import { installPasskeys, passkeyCount, passkeyStatus, startStepUp, takeStepUp } from "./passkeys";
@@ -267,6 +268,13 @@ export function me(): Session {
     tours: toursState(),
     licence_required: role.name === "super_admin" && licencePending(),
     address: "panel",
+    confirm_by_typing: setting("confirm_by_typing") !== false,
+    confirm_by_typing_actions: String(
+      setting("confirm_by_typing_actions") ?? "delete,upgrade,restore,rollback,rebuild,import",
+    )
+      .split(",")
+      .filter(Boolean),
+    restore_to_new_instance: setting("restore_to_new_instance") !== false,
   };
 }
 
@@ -932,11 +940,19 @@ route("GET", "/instances/:name/logs/files", ({ params }) => {
   needOn(params.name!, "instances.logs");
   instanceOf(params.name!);
   const at = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString().slice(0, 19) + "Z";
-  return ok([
-    { name: "odoo.log", job: null, status: null, started_at: null },
-    { name: "install.log", job: null, status: null, started_at: at(26) },
-    { name: "update.log", job: null, status: null, started_at: at(3) },
-  ]);
+  return ok(
+    [
+      { name: "odoo.log", job: null, status: null, started_at: null },
+      { name: "install.log", job: null, status: null, started_at: at(26) },
+      { name: "update.log", job: null, status: null, started_at: at(3) },
+    ],
+    {
+      view_lines: Number(setting("log_view_lines") ?? 500),
+      refresh_seconds: String(setting("log_view_refresh_seconds") ?? "5,30,60")
+        .split(",")
+        .map(Number),
+    },
+  );
 });
 route("GET", "/instances/:name/logs/entries", ({ params, query }) => {
   needOn(params.name!, "instances.logs");
@@ -1289,6 +1305,50 @@ route("GET", "/odoo-apps", ({ query }) => {
   return ok(odooApps(query.get("version") ?? "", query.get("edition") ?? "community"), { max_modules: maxModules() });
 });
 
+// ---------------------------------------------------------------- restore to a new instance (web/v1/restore_copy.py)
+route("GET", "/instances/:name/restore-to-new", ({ params }) => {
+  needOn(params.name!, "instances.restore");
+  return ok(restoreTargets(instanceOf(params.name!)));
+});
+route("POST", "/instances/:name/restore-to-new", ({ params, body }) => {
+  needOn(params.name!, "instances.restore");
+  const source = instanceOf(params.name!);
+  const found = restoreTargets(source);
+  if (!found.available) throw new Problem(409, found.reason ?? "Not available.");
+  const file = String(body.file ?? "");
+  if (!file) throw new Problem(400, "Choose the backup to restore.");
+  if (!backups.some((b) => b.file === file)) throw new Problem(404, "This backup does not exist.");
+  const branch = String(body.branch ?? "") || found.branch;
+  const target = found.branches.find((b) => b.name === branch);
+  if (!target)
+    throw new Problem(
+      400,
+      `${branch}: a backup goes into a new instance of the instance's own branch, or of a branch whose stage RESTORE_TO_NEW_STAGES names.`,
+    );
+  if (target.problem) throw new Problem(409, target.problem);
+  if (target.stage === "production" && body.confirm_production !== true)
+    throw new Problem(
+      400,
+      `The new instance would be a production instance of ${branch}: confirm it ("confirm_production": true).`,
+    );
+  need("instances.create");
+  const answer = createInstance(
+    {
+      repo: source.git.repository ?? "",
+      branch,
+      version: source.odoo.version,
+      edition: source.odoo.edition,
+      stage: target.stage,
+      name: String(body.name ?? "").trim() || found.name,
+      from_backup: file,
+      install_modules: false,
+    },
+    { project: source.project?.id },
+  );
+  record(ME, "Restore to a new instance", { instance: source.name, detail: `${file} -> ${branch} (${target.stage})` });
+  return answer;
+});
+
 route("POST", "/instances", ({ body }) => {
   need("instances.create", "/api/v1/instances");
   return createInstance(body);
@@ -1421,6 +1481,9 @@ function createInstance(
     expires_at: null,
     current_job: null,
     created_by: ME,
+    from_backup: fromBackup
+      ? { file: fromBackup.file, instance: fromBackup.instance, taken_at: iso(fromBackup.created * 1000) }
+      : null,
     disk: { database_bytes: null, files_bytes: null },
     recent_commits: [],
     submodules: [],
@@ -1944,9 +2007,22 @@ const contextFor = (instance: Instance) => ({
 function deleteInstance(instance: Instance, body: Record<string, unknown>): Job {
   needOn(instance.name, "instances.delete", `/api/v1/instances/${instance.name}`);
   if (body.without_backup) need("backups.manage");
-  if (body.confirm !== instance.name) throw new Problem(400, `Type the instance's name (${instance.name}) to confirm.`);
-  if (instance.stage === "production" && body.confirm_stage !== "production")
-    throw new Problem(400, 'This is a production instance: confirm with "confirm_stage": "production" as well.');
+  const typing =
+    setting("confirm_by_typing") !== false &&
+    String(setting("confirm_by_typing_actions") ?? "delete")
+      .split(",")
+      .includes("delete");
+  if (typing) {
+    if (body.confirm !== instance.name)
+      throw new Problem(400, `Type the instance's name (${instance.name}) to confirm.`);
+    if (instance.stage === "production" && body.confirm_stage !== "production")
+      throw new Problem(400, 'This is a production instance: confirm with "confirm_stage": "production" as well.');
+  } else {
+    if (body.confirm !== true && body.confirm !== instance.name)
+      throw new Problem(400, 'Confirm the deletion ("confirm": true, or the instance name).');
+    if (instance.stage === "production" && body.confirm_stage !== "production" && body.confirm_production !== true)
+      throw new Problem(400, 'This is a production instance: confirm that it is deleted ("confirm_production": true).');
+  }
   if (instance.current_job)
     throw new Problem(
       409,
@@ -3146,6 +3222,10 @@ route("GET", "/backups", ({ query }) => {
         (!instance || b.instance === instance) && (!project || instances.get(b.instance)?.project?.id === project),
     ),
   );
+});
+route("GET", "/backups/keep-policy", () => {
+  need("backups.manage", "/api/v1/backups/keep-policy");
+  return ok(keepPolicy());
 });
 route("GET", "/backups/:file", () => {
   throw offline("Downloading a backup");

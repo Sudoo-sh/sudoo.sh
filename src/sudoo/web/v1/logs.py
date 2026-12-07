@@ -1,7 +1,10 @@
 """An instance's logs: which there are, pages of one, and downloading one (following one live: log_stream.py).
 
     GET /api/v1/instances/<name>/logs/files               the logs that can be read (instances/logs.py):
-                                                          [{"name", "job", "status", "started_at"}]
+                                                          [{"name", "job", "status", "started_at"}];
+                                                          meta.view_lines: the lines the live view keeps
+                                                          (LOG_VIEW_LINES); meta.refresh_seconds: its refresh
+                                                          intervals (LOG_VIEW_REFRESH_SECONDS)
     GET /api/v1/instances/<name>/logs/entries?log=&limit=&before=|after=|around=&<filters>
                                                           a page of entries, oldest first, with their parsed parts
     GET /api/v1/instances/<name>/logs/download?log=&<filters>
@@ -80,7 +83,13 @@ def files(name: str) -> Response:
                 )
             }
             for entry in found
-        ]
+        ],
+        # the lines the live view opens with and keeps while it follows odoo.log (LOG_VIEW_LINES)
+        meta={
+            "view_lines": settings.log_view_lines,
+            # the refresh intervals it offers, the first the default (LOG_VIEW_REFRESH_SECONDS)
+            "refresh_seconds": [int(part) for part in settings.log_view_refresh_seconds.split(",")],
+        },
     )
 
 

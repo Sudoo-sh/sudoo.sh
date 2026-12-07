@@ -387,8 +387,6 @@ const en = {
     nothingIfFails: "; if it fails, nothing is removed.",
     productionWarning: "This is the production instance.",
     productionText: " Its users lose it, and it is not created again by itself.",
-    typeName: (name: ReactNode) => ["Type ", name, " to confirm"],
-    typeProduction: (word: ReactNode) => ["Type ", word, " as well"],
     withoutBackup: "Delete even if the backup fails",
   },
   creating: {
@@ -809,8 +807,6 @@ const ar: typeof en = {
     nothingIfFails: "؛ وإن فشلت لا يُزال شيء.",
     productionWarning: "هذه بيئة الإنتاج.",
     productionText: " يفقدها مستخدموها، ولا تُنشأ من جديد من تلقاء نفسها.",
-    typeName: (name) => ["اكتب ", name, " للتأكيد"],
-    typeProduction: (word) => ["واكتب ", word, " أيضًا"],
     withoutBackup: "احذف حتى إن فشل النسخ الاحتياطي",
   },
   creating: {

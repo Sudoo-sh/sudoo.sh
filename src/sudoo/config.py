@@ -2416,6 +2416,13 @@ class Settings(BaseSettings):
         description="The Suggestions board: the panel's people submit ideas, vote and comment; leads answer.",
     )
 
+    branch_create_from_panel: bool = Field(
+        True,
+        description="The Create branch button in a project's New branch dialog: the panel creates the branch on "
+        "GitHub itself, only where its GitHub App has Contents: write on the repository (read again each time the "
+        "dialog opens). Off: the dialog only shows the git commands.",
+    )
+
     ai_support_enabled: bool = Field(
         False,
         description="AI support: an investigator that reads a ticket and the project's code and reports what it "

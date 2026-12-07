@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+- New branches from the panel: "New branch" in a project creates the branch on GitHub itself when the GitHub App has Contents: write on that repository, and shows the git commands under "Or use git" when it does not. The panel checks the real access when the dialog opens and again when the button is pressed. New right `branches.create` (maintainers by default); setting `BRANCH_CREATE_FROM_PANEL` turns it off.
+
 ## [3.9.5] - 2026-12-07
 
 ### Changed

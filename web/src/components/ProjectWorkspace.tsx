@@ -47,8 +47,17 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { useBranchHistory, useInstance, useLiveInstances } from "@/api/queries";
-import type { Instance, Permission, ProjectBranch, ProjectDetail, ProjectMeta, Stage } from "@/api/types";
+import { api, ApiError, errorText } from "@/api/client";
+import { keys, useBranchCreateAccess, useBranchHistory, useCall, useInstance, useLiveInstances } from "@/api/queries";
+import type {
+  BranchCreated,
+  Instance,
+  Permission,
+  ProjectBranch,
+  ProjectDetail,
+  ProjectMeta,
+  Stage,
+} from "@/api/types";
 import { BranchCommands } from "@/components/BranchCommands";
 import { BranchHistory } from "@/components/BuildHistory";
 import { BranchSettings } from "@/components/BuildOptions";
@@ -75,7 +84,7 @@ import { useMe } from "@/components/Session";
 import { STAGE_ICON, STAGE_LABEL, StageTag } from "@/components/StageTag";
 import { Button, Callout, Empty, Field, Tag } from "@/components/app/basics";
 import { SelectBox } from "@/components/app/select";
-import { Menu, MenuItem, MenuLabel, MenuSeparator, Modal } from "@/components/app/overlay";
+import { Menu, MenuItem, MenuLabel, MenuSeparator, Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import clientWords from "@/i18n/clients";
@@ -787,20 +796,76 @@ function NewBranchDialog({
 }) {
   const w = useT(words).workspace;
   const c = useT(common).common;
+  const toast = useToast();
   const sources = project.branches_list.filter((b) => b.on_github !== false).map((b) => b.name);
   const [from, setFrom] = useState(sources.includes(initial) ? initial : (sources[0] ?? ""));
   const [name, setName] = useState("");
   const typed = name.trim();
-  const shown = BRANCH_NAME.test(typed) ? typed : "new-branch";
+  const valid = BRANCH_NAME.test(typed);
+  const shown = valid ? typed : "new-branch";
+  // what the GitHub App may do here, read when the dialog opens; unknown or a failed read keeps the git commands
+  const { data: access } = useBranchCreateAccess(project.id);
+  const [lost, setLost] = useState(false);
+  const [half, setHalf] = useState(false);
+  const can = Boolean(access?.available && access.stages.includes(stage)) && !lost;
+  const create = useCall(
+    (resume: boolean) =>
+      api.post<BranchCreated>(`/projects/${project.id}/branches`, {
+        name: typed,
+        base: from,
+        stage,
+        ...(resume ? { resume: true } : {}),
+      }),
+    [keys.project(project.id), keys.projects, keys.instances],
+  );
+  const press = (resume: boolean) =>
+    create.mutate(resume, {
+      onSuccess: (made) => {
+        toast("success", w.createdTitle(made.branch), stage === "staging" ? w.createdStaging : w.createdDevelopment);
+        onClose();
+      },
+      onError: (error) => {
+        const extra = error instanceof ApiError ? error.extra : {};
+        if (extra.created) setHalf(true);
+        else if (extra.state === "read_only" || extra.state === "repo_not_in_installation") setLost(true);
+        toast("error", w.createFailed, errorText(error));
+      },
+    });
+  const commands = (
+    <>
+      <p className="small">{w.run}</p>
+      <Command
+        label="git"
+        command={`git checkout -b ${shown} origin/${from || "<branch>"} && git push -u origin ${shown}`}
+      />
+    </>
+  );
   return (
     <Modal
       title={w.newBranchTitle(STAGE_LABEL[stage])}
       onClose={onClose}
-      footer={<Button onClick={onClose}>{c.close}</Button>}
+      footer={
+        <>
+          <Button onClick={onClose}>{c.close}</Button>
+          {can && (
+            <Button
+              variant="primary"
+              loading={create.isPending}
+              disabled={!valid || !from || half}
+              onClick={() => press(false)}
+            >
+              {w.createButton}
+            </Button>
+          )}
+        </>
+      }
     >
       <div className="stack">
-        <p className="small muted">{w.newBranchText}</p>
-        {stage === "staging" && <p className="small muted">{w.newStagingText}</p>}
+        <p className="small muted">{can ? w.createText(STAGE_LABEL[stage]) : w.newBranchText}</p>
+        {!can && stage === "staging" && <p className="small muted">{w.newStagingText}</p>}
+        {!lost && access?.state === "read_only" && <p className="small muted">{w.readOnlyNote}</p>}
+        {!lost && access?.state === "repo_not_in_installation" && <p className="small muted">{w.notInstalledNote}</p>}
+        {lost && <Callout tone="warning">{w.accessLost}</Callout>}
         <div className="form-grid">
           <Field label={w.fromBranch}>
             <SelectBox dir="ltr" value={from} onValueChange={setFrom} aria-label={w.fromBranch}>
@@ -811,11 +876,7 @@ function NewBranchDialog({
               ))}
             </SelectBox>
           </Field>
-          <Field
-            label={w.newName}
-            hint={w.newNameHint}
-            error={typed && !BRANCH_NAME.test(typed) ? w.newNameHint : undefined}
-          >
+          <Field label={w.newName} hint={w.newNameHint} error={typed && !valid ? w.newNameHint : undefined}>
             <Input
               dir="ltr"
               autoFocus
@@ -826,11 +887,24 @@ function NewBranchDialog({
             />
           </Field>
         </div>
-        <p className="small">{w.run}</p>
-        <Command
-          label="git"
-          command={`git checkout -b ${shown} origin/${from || "<branch>"} && git push -u origin ${shown}`}
-        />
+        {half && (
+          <Callout tone="warning">
+            {w.halfDone(typed)}{" "}
+            <Button size="sm" loading={create.isPending} onClick={() => press(true)}>
+              {w.tryAgain}
+            </Button>
+          </Callout>
+        )}
+        {can ? (
+          <details className="stack-xs" data-testid="new-branch-git">
+            <summary className="small">
+              <b>{w.useGit}</b>
+            </summary>
+            {commands}
+          </details>
+        ) : (
+          commands
+        )}
       </div>
     </Modal>
   );

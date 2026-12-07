@@ -38,6 +38,7 @@ const MAINTAIN: Permission[] = [
   "instances.credentials",
   "github.manage",
   "projects.manage",
+  "branches.create",
 ];
 const ALL: Permission[] = [
   "instances.view",
@@ -47,6 +48,7 @@ const ALL: Permission[] = [
   "instances.operate",
   "instances.create",
   "projects.manage",
+  "branches.create",
   "projects.access",
   "projects.branding",
   "teams.manage",
@@ -101,6 +103,8 @@ export const PERMISSIONS: Record<Permission, string> = {
   "instances.create": "Create instances",
   "projects.manage":
     "Create and link projects (one GitHub repository each), change their settings and the stages of their branches",
+  "branches.create":
+    "Create a branch on GitHub from the panel (a staging or development branch, from an existing branch of the project; needs the GitHub App to have Contents: write)",
   "projects.branding":
     "Change a project's icon and banner (super admins and administrators; the company heads of the project's clients while PROJECT_BRANDING_BY_CLIENTS is on)",
   "projects.access":

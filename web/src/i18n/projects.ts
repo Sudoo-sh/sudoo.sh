@@ -113,6 +113,24 @@ const en = {
     newBranchText:
       "Branches are created on GitHub: push a new branch from a copy of the repository. It appears here when the branches are read again, as a development branch.",
     newStagingText: "Then drag it to Staging, or use Move to in its menu, to make it a staging branch.",
+    createText: (stage: string) =>
+      `The panel creates the branch on GitHub from the branch you choose and sets it as a ${stage.toLowerCase()} branch.`,
+    createButton: "Create branch",
+    useGit: "Or use git",
+    createdTitle: (name: string) => `${name} created`,
+    createdDevelopment:
+      "The branch is on GitHub. Its instance starts as for any new branch, when the project allows it.",
+    createdStaging: "The branch is on GitHub and set as staging. Start its instance from the branch's page.",
+    createFailed: "The branch was not created",
+    readOnlyNote:
+      "The panel's GitHub App can read this repository but not write to it, so the branch cannot be created here. Give the App Contents: write on GitHub, or use git.",
+    notInstalledNote:
+      "The panel's GitHub App is installed on this account but does not include this repository. Add the repository to the installation on GitHub, or use git.",
+    accessLost:
+      "The panel's GitHub App no longer has write access to this repository, so the branch was not created. Use git below, or give the App Contents: write on GitHub.",
+    halfDone: (name: string) =>
+      `${name} exists on GitHub, but a step after creating it did not finish. Try again finishes it without creating the branch twice.`,
+    tryAgain: "Try again",
     fromBranch: "From branch",
     newName: "New branch name",
     newNameHint: "Letters, digits, '.', '-', '_' and '/'",
@@ -442,6 +460,22 @@ const ar: typeof en = {
     newBranchText:
       "تُنشأ الفروع في GitHub: ادفع فرعًا جديدًا من نسخة من المستودع. يظهر هنا حين تُقرأ الفروع من جديد، فرعَ تطوير.",
     newStagingText: "ثم اسحبه إلى التجهيز، أو استخدم «نقل إلى» في قائمته، ليصبح فرع تجهيز.",
+    createText: (stage) => `تنشئ اللوحة الفرع في GitHub من الفرع الذي تختاره وتجعله فرعًا في مرحلة ${stage}.`,
+    createButton: "إنشاء الفرع",
+    useGit: "أو استخدم git",
+    createdTitle: (name) => `أُنشئ الفرع ${name}`,
+    createdDevelopment: "الفرع الآن في GitHub. تبدأ بيئته كما في أي فرع جديد، متى سمح المشروع بذلك.",
+    createdStaging: "الفرع الآن في GitHub وقد ضُبط فرع تجهيز. ابدأ بيئته من صفحة الفرع.",
+    createFailed: "لم يُنشأ الفرع",
+    readOnlyNote:
+      "يستطيع تطبيق GitHub الخاص باللوحة قراءة هذا المستودع لكنه لا يكتب فيه، فلا يمكن إنشاء الفرع من هنا. امنح التطبيق صلاحية Contents: write في GitHub، أو استخدم git.",
+    notInstalledNote:
+      "تطبيق GitHub الخاص باللوحة مثبّت على هذا الحساب لكنه لا يشمل هذا المستودع. أضف المستودع إلى التثبيت في GitHub، أو استخدم git.",
+    accessLost:
+      "لم يعد لتطبيق GitHub الخاص باللوحة صلاحية الكتابة في هذا المستودع، فلم يُنشأ الفرع. استخدم git أدناه، أو امنح التطبيق صلاحية Contents: write في GitHub.",
+    halfDone: (name) =>
+      `الفرع ${name} موجود في GitHub، لكن خطوة بعد إنشائه لم تكتمل. تُكمله «حاول مرة أخرى» دون إنشاء الفرع مرتين.`,
+    tryAgain: "حاول مرة أخرى",
     fromBranch: "من الفرع",
     newName: "اسم الفرع الجديد",
     newNameHint: "حروف لاتينية وأرقام و'.' و'-' و'_' و'/'",

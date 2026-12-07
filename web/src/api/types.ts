@@ -22,6 +22,7 @@ export type Permission =
   | "instances.connect"
   | "instances.resources"
   | "projects.resources"
+  | "branches.create"
   | "caught_mail.view"
   | "caught_mail.manage"
   | "backups.manage"
@@ -2821,4 +2822,20 @@ export interface OdooshMove {
 }
 export interface OdooshMoveMeta {
   checklist: string[];
+}
+
+/** GET /projects/<id>/branches/create-access: whether the New branch dialog may offer Create branch. Anything but
+ *  "write" keeps the git commands. */
+export interface BranchCreateAccess {
+  available: boolean;
+  state: "write" | "read_only" | "repo_not_in_installation" | "unknown" | "off" | "no_right";
+  stages: Stage[];
+}
+/** POST /projects/<id>/branches */
+export interface BranchCreated {
+  branch: string;
+  stage: Stage;
+  base: string;
+  sha: string;
+  instance: string | null;
 }

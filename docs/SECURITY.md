@@ -445,6 +445,12 @@ The panel's GitHub App ([Administrator guide](ADMIN_GUIDE.md#15-the-github-app))
 * **Read-only.** The manifest asks for `contents: read` and `metadata: read` only, and every installation token is
   requested with exactly those permissions. The app is private (`public: false`). Installations can be limited to
   selected repositories on GitHub.
+* **Writing a branch is optional and narrow.** The manifest still asks for `contents: read`. Creating a branch from
+  the panel works only when the owner has granted the app Contents: write on that repository. The panel then asks
+  GitHub for one token limited to that repository and to `contents: write`, makes a single request to create the
+  branch reference, and drops the token. It never writes files or commits, never touches an existing branch, and
+  re-reads the real access on every press. The right `branches.create` and the setting `BRANCH_CREATE_FROM_PANEL`
+  (off: the panel shows the git commands only) limit it. Each creation or refusal is in the audit log.
 * **Only super admins** (`settings.manage`) connect, install, refresh and disconnect it; roles with `github.manage`
   only see its state. Every step is in the audit log.
 * **The manifest round trip is bound to the session.** Starting a connection stores a random 256-bit `state` in the

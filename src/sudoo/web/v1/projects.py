@@ -107,6 +107,7 @@ instances (409 beyond).
 from __future__ import annotations
 
 import contextlib
+import json
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -122,6 +123,7 @@ from sudoo.limits import quotas
 from sudoo.projects import (
     access,
     adopt,
+    branch_create,
     branches,
     branding,
     build_options,
@@ -146,7 +148,7 @@ from .. import validation as check
 from ..security import log, refuse_unless, refuse_without_feature, refuse_without_premium
 from . import instances as instances_api
 from .resources import failure_resource, job_resource
-from .responses import PREFIX, created, iso, no_content, ok
+from .responses import PREFIX, created, iso, no_content, ok, problem
 
 blueprint = Blueprint("projects", __name__)
 
@@ -1000,6 +1002,50 @@ def change_stage(project_id: str, branch: str) -> Response:
     listed, _ = branches.listing(projects.get(project_id) or found)
     shown = next((b for b in listed if b["name"] == branch), None)
     return ok(shown or {"name": branch, "stage": stage, "instances": members}, meta={"notes": notes} if notes else None)
+
+
+@blueprint.get("/projects/<project_id>/branches/create-access")
+def branch_create_access(project_id: str) -> Response:
+    """Whether the New branch dialog may offer Create branch: {"available", "state" ("write", "read_only",
+    "repo_not_in_installation", "unknown", "off" or "no_right"), "message", "stages"}. Read from GitHub each time the
+    dialog opens (cached at most 3 minutes, cleared when GitHub reports an installation change); anything but
+    "write" keeps the git commands. Nothing is changed."""
+    found = _project(project_id)
+    may = access.refusal(g.user, "branches.create", found, None) is None and not instances_api.developer_token()
+    return ok(branch_create.available(found, may))
+
+
+@blueprint.post("/projects/<project_id>/branches")
+def create_branch(project_id: str) -> Response:
+    """Create a branch on GitHub from a project's branch (or a full commit hash), give it a stage (staging or
+    development, never production) and start its instance when the project does so for new branches:
+    {"name", "base", "stage", "resume"?: true}. The access is read again before anything is written."""
+    found = _project(project_id)
+    _refuse_unless("branches.create", found, f"create a branch of {project_id}")
+    if instances_api.developer_token():
+        instances_api.refuse_developer_token(f"create a branch of {project_id}", "instances of development branches.")
+    data = check.body()
+    name = check.text(data, "name", max_length=200)
+    base = check.text(data, "base", max_length=200)
+    stage = check.one_of(
+        check.text(data, "stage", max_length=20), branch_create.STAGES, "Choose staging or development."
+    )
+    resume = check.flag(data, "resume")
+    if github.valid_branch(base):  # the base branch must be one this caller may see
+        _refuse_unless("instances.view", found, f"create a branch of {project_id} from {base}", base)
+    try:
+        result = branch_create.create(found, name, base, stage, g.user["name"], resume)
+    except branch_create.BranchCreateError as refused:
+        log(f"branch creation refused ({refused.status})", ok=False, detail=f"{project_id} {name}: {refused}"[:300])
+        if refused.extra.get("created"):
+            events.publish("project", project_id)
+        response = problem(refused.status, str(refused))
+        if refused.extra:  # state (the access now) and created/resume (a Try again can finish it)
+            response.set_data(json.dumps({**response.get_json(), **refused.extra}))
+        return response
+    log("branch created from the panel", detail=f"{project_id} {name} from {base} ({result['sha'][:7]}); {stage}")
+    events.publish("project", project_id)
+    return ok(result, 201)
 
 
 def _refuse_locked_production(project: Mapping[str, Any], production: str | None) -> None:

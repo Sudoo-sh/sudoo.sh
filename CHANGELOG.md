@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Move from Odoo.sh, branch by branch.** A project's Settings tab has a guided move: one backup file per Odoo.sh branch (downloaded by you from your own Odoo.sh, with on-screen steps in English and Arabic), each branch mapped to development, staging or production, imported in that order with production last and confirmed by typing "production". An Enterprise check runs first, every import is followed by a health check, and a cut-over checklist must be ticked before the move is finished. Sudoo never asks for an Odoo.sh login, token or key.
 
+## [3.9.3] - 2026-12-06
+
 ### Changed
 
 - The waiting pages of an instance (Starting up and the others) show the Sudoo.sh mark drawing itself next to the step, the same loader as the panel, in place of the thin progress line; the picture above stays, and the share is still written next to "Step n of t".
@@ -2344,7 +2346,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.2...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.3...HEAD
+[3.9.3]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.2...v3.9.3
 [3.9.2]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.1...v3.9.2
 [3.9.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.0...v3.9.1
 [3.9.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.8.9...v3.9.0

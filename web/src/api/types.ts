@@ -652,6 +652,8 @@ export interface ProjectOptions {
   pr_previews_forks: boolean;
   /** automatic Odoo updates: follow the server, on or off (instances/odoo_updates.py) */
   odoo_auto_update?: OdooAutoUpdateChoice;
+  /** branches made from the New branch dialog start an instance: true (development and staging), development_only, false */
+  branch_create_start_instance: "true" | "development_only" | "false";
 }
 
 /** A project's choice of automatic Odoo updates; "server" follows ODOO_AUTO_UPDATE */
@@ -2838,4 +2840,8 @@ export interface BranchCreated {
   base: string;
   sha: string;
   instance: string | null;
+  /** what was started and from what, or why nothing was */
+  instance_note: string;
+  /** the start was refused (limits, capacity): Try again starts it without creating the branch twice */
+  instance_retry: boolean;
 }

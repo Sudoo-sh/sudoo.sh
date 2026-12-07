@@ -13,10 +13,14 @@ refused in plain words. Anything but a clear "write" (read-only, the repository 
 App) leaves the dialog with the git commands it has always had.
 
 Stages: staging and development, never production. A staging branch is recorded as staging before its ref exists, so
-the panel's own handling of GitHub's "create" event starts no development instance for it; a development branch gets
-its instance through the same automation as any new branch (projects/automation.py branch_created, the project's own
-options and limits). A staging instance copies production's data and asks for choices, so it is started from the
-branch's page by the normal Create dialog.
+the panel's own handling of GitHub's "create" event starts no development instance for it. What starts the instance is
+BRANCH_CREATE_START_INSTANCE (each project can change it: the option branch_create_start_instance): "true" starts one
+for development and staging branches, "development_only" for development branches, "false" for none. A development
+branch gets its instance through the same automation as any new branch (projects/automation.py branch_created, the
+project's own options and limits). A staging branch gets its instance from `start`, which the route gives (it holds the
+caller's rights): a copy of production's data, neutralised as always, when production has an instance and the caller
+may copy it, else an empty instance like a development one. Nothing is asked in a dialog: the project's defaults are
+used and said in the branch's history.
 
 A press that stops half-way (the ref exists, the stage or the instance step failed) is resumable: the panel records
 what it is doing under the branch's "panel_created" before the first call, and a second press with resume=true
@@ -54,6 +58,7 @@ _lock = threading.Lock()
 _cache: dict[str, tuple[float, dict[str, str]]] = {}
 _running: set[tuple[str, str]] = set()
 sleep: Callable[[float], None] = time.sleep  # replaced in tests
+StartStaging = Callable[[Mapping[str, Any], str], Mapping[str, Any]]
 
 
 class BranchCreateError(Exception):
@@ -233,11 +238,17 @@ def _github_refusal(error: GitHubError) -> BranchCreateError:
 
 
 def create(
-    project: Mapping[str, Any], name: str, base: str, stage: str, user: str, resume: bool = False
+    project: Mapping[str, Any],
+    name: str,
+    base: str,
+    stage: str,
+    user: str,
+    resume: bool = False,
+    start: StartStaging | None = None,
 ) -> dict[str, Any]:
     """Create `name` at `base` for `stage`, assign the stage and start the instance. Returns the result: {"branch",
-    "stage", "base", "sha", "instance", "steps"}. Raises BranchCreateError; `extra["created"]` says when the ref exists.
-    """
+    "stage", "base", "sha", "instance", "instance_note", "instance_retry", "steps"}. Raises BranchCreateError; `extra["created"]` says
+    when the ref exists. `start(project, name)`: starts a staging branch's instance and returns {"instance", "note"}."""
     if not settings.branch_create_from_panel:
         raise BranchCreateError("Creating branches from the panel is switched off (BRANCH_CREATE_FROM_PANEL).", 409)
     if stage not in STAGES:
@@ -252,14 +263,49 @@ def create(
             raise BranchCreateError("This branch is being created right now. Wait a moment.", 409)
         _running.add(key)
     try:
-        return _create(project, repository, name, base, stage, user, resume)
+        return _create(project, repository, name, base, stage, user, resume, start)
     finally:
         with _lock:
             _running.discard(key)
 
 
+def start_mode(project: Mapping[str, Any]) -> str:
+    """ "true", "development_only" or "false": the project's own choice, else the panel's BRANCH_CREATE_START_INSTANCE."""
+    return str(projects.option(project, "branch_create_start_instance"))
+
+
+def _start_instance(
+    project_id: str, repository: str, name: str, stage: str, user: str, start: StartStaging | None
+) -> tuple[str | None, str, bool]:
+    """(instance name or None, a sentence saying why there is none or what was started, whether Try again can start it). A branch that has an instance
+    already (a Try again after the instance step) is not given a second one."""
+    project = projects.get(project_id) or {}
+    mode = start_mode(project)
+    if mode == "false" or (mode == "development_only" and stage != stages.DEVELOPMENT):
+        return None, "The project does not start an instance for branches created from the panel.", False
+    members = projects.by_branch(project_id).get(name, [])
+    if members:
+        return str(members[0]), "", False
+    if stage == stages.DEVELOPMENT:
+        found = automation.branch_created(repository, name, user=user)
+        if found:
+            return found, "", False
+        return None, "The project's settings for new branches started no instance (see the audit log for why).", False
+    if start is None:
+        return None, "No instance was started.", False
+    started = start(project, name)
+    return started.get("instance"), str(started.get("note") or ""), bool(started.get("retry"))
+
+
 def _create(
-    project: Mapping[str, Any], repository: str, name: str, base: str, stage: str, user: str, resume: bool
+    project: Mapping[str, Any],
+    repository: str,
+    name: str,
+    base: str,
+    stage: str,
+    user: str,
+    resume: bool,
+    start: StartStaging | None,
 ) -> dict[str, Any]:
     project_id = str(project["id"])
     _refuse_for_access(access(project, refresh=True))  # uncached: the dialog may be minutes old
@@ -309,9 +355,7 @@ def _create(
             panel_created={"sha": sha, "base": base, "stage": stage, "by": user, "state": "done", "at": int(time.time())},
         )  # fmt: skip
         steps.append("stage")
-        instance = None
-        if stage == stages.DEVELOPMENT:
-            instance = automation.branch_created(repository, name, user=user)
+        instance, note, retry = _start_instance(project_id, repository, name, stage, user, start)
         steps.append("instance")
     except Exception as failed:  # the ref exists: say so, and let the person press Try again
         raise BranchCreateError(
@@ -321,4 +365,13 @@ def _create(
             created=True,
             resume=True,
         ) from None
-    return {"branch": name, "stage": stage, "base": base, "sha": sha, "instance": instance, "steps": steps}
+    return {
+        "branch": name,
+        "stage": stage,
+        "base": base,
+        "sha": sha,
+        "instance": instance,
+        "instance_note": note,
+        "instance_retry": retry,
+        "steps": steps,
+    }

@@ -2423,6 +2423,14 @@ class Settings(BaseSettings):
         "dialog opens). Off: the dialog only shows the git commands.",
     )
 
+    branch_create_start_instance: Literal["true", "development_only", "false"] = Field(
+        "true",
+        description="Branches created from the panel's New branch dialog start an instance by themselves: true: for "
+        "development and staging branches (staging copies production's data, neutralised, when production has an "
+        "instance, else starts empty like a development one), development_only, or false: none. Each project can "
+        "change it.",
+    )
+
     ai_support_enabled: bool = Field(
         False,
         description="AI support: an investigator that reads a ticket and the project's code and reports what it "

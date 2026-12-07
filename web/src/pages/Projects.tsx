@@ -464,7 +464,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
       <Switch checked={Boolean(value(key))} disabled={!editable} onChange={(v) => setOption(key, v)} label="" />
     </OptionRow>
   );
-  const choice = (key: "staging_on_push" | "branch_deleted", options: string[]) => (
+  const choice = (key: "staging_on_push" | "branch_deleted" | "branch_create_start_instance", options: string[]) => (
     <OptionRow label={s[key]} hint={s[`hint_${key}`]} own={key in own} onReset={() => setOption(key, null)}>
       <SelectBox
         value={String(value(key))}
@@ -553,6 +553,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
             {days("max_auto_development")}
             {choice("staging_on_push", ["rebuild", "keep_data"])}
             {choice("branch_deleted", ["keep", "archive", "delete"])}
+            {choice("branch_create_start_instance", ["true", "development_only", "false"])}
             {flag("upgrade_test_on_push")}
             {flag("email_pusher")}
           </div>

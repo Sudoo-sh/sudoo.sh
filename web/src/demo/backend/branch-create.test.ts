@@ -64,4 +64,35 @@ describe("create branch", () => {
     expect(lost.status).toBe(409);
     expect(lost.detail).toContain("no longer has write access");
   });
+
+  test("a development and a staging branch start their instance with the project's defaults", async () => {
+    const dev = (
+      await call("POST", "/projects/acme-retail/branches", { name: "d-1", base: "main", stage: "development" })
+    ).data as BranchCreated;
+    expect(dev.instance).toBeTruthy();
+    expect(dev.instance_retry).toBe(false);
+    const stg = (await call("POST", "/projects/acme-retail/branches", { name: "s-1", base: "main", stage: "staging" }))
+      .data as BranchCreated;
+    expect(stg.instance).toBeTruthy();
+    expect(stg.instance_note).toMatch(/neutralised copy of production|empty database/);
+  });
+
+  test("development_only and false leave staging, or both, without an instance; a project can choose its own", async () => {
+    const set = async (value: string) =>
+      call("PATCH", "/projects/acme-retail", { options: { branch_create_start_instance: value } });
+    await set("development_only");
+    const stg = (await call("POST", "/projects/acme-retail/branches", { name: "s-2", base: "main", stage: "staging" }))
+      .data as BranchCreated;
+    expect(stg.instance).toBeNull();
+    expect(stg.instance_note).toContain("does not start an instance");
+    const dev = (
+      await call("POST", "/projects/acme-retail/branches", { name: "d-2", base: "main", stage: "development" })
+    ).data as BranchCreated;
+    expect(dev.instance).toBeTruthy();
+    await set("false");
+    const none = (
+      await call("POST", "/projects/acme-retail/branches", { name: "d-3", base: "main", stage: "development" })
+    ).data as BranchCreated;
+    expect(none.instance).toBeNull();
+  });
 });

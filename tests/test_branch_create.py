@@ -213,10 +213,64 @@ def test_one_narrow_call_makes_the_ref_and_the_stage_and_instance_follow(fake: F
     assert "ghs_secret_token" not in json.dumps(_project(fake))  # no token is kept
 
 
-def test_a_staging_branch_is_recorded_as_staging_and_starts_no_instance(fake: FakeGitHub) -> None:
-    result = _create(fake, "release-2", "main", "staging")
-    assert result["instance"] is None and fake.started == []  # type: ignore[attr-defined]
+def _starter(calls: list[str], instance: str | None = "stg-1", note: str = "Started."):
+    def start(project: Any, name: str) -> dict[str, Any]:
+        calls.append(name)
+        return {"instance": instance, "note": note, "retry": instance is None}
+
+    return start
+
+
+def test_a_staging_branch_is_recorded_as_staging_and_gets_its_instance(fake: FakeGitHub) -> None:
+    calls: list[str] = []
+    result = _create(fake, "release-2", "main", "staging", start=_starter(calls))
+    assert result["instance"] == "stg-1" and result["instance_note"] == "Started."
+    assert calls == ["release-2"] and fake.started == []  # type: ignore[attr-defined]  # not the development automation
     assert _project(fake)["branches"]["release-2"]["stage"] == "staging"
+
+
+@pytest.mark.parametrize(
+    ("setting", "staging", "development"),
+    [("true", True, True), ("development_only", False, True), ("false", False, False)],
+)
+def test_the_setting_decides_which_stages_start_an_instance(
+    fake: FakeGitHub, monkeypatch: pytest.MonkeyPatch, setting: str, staging: bool, development: bool
+) -> None:
+    monkeypatch.setattr(settings, "branch_create_start_instance", setting)
+    calls: list[str] = []
+    stg = _create(fake, "s-1", "main", "staging", start=_starter(calls))
+    dev = _create(fake, "d-1", "main", "development", start=_starter(calls))
+    assert (stg["instance"] is not None) is staging and (dev["instance"] is not None) is development
+    assert calls == (["s-1"] if staging else []) and fake.started == ([(REPOSITORY, "d-1")] if development else [])  # type: ignore[attr-defined]
+    if not staging:
+        assert "does not start an instance" in stg["instance_note"]
+
+
+def test_a_project_overrides_the_panel_setting_both_ways(fake: FakeGitHub, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+    projects.change(fake.project_id, lambda p: {**p, "options": {"branch_create_start_instance": "false"}})  # type: ignore[attr-defined]
+    assert _create(fake, "o-1", "main", "staging", start=_starter(calls))["instance"] is None and calls == []
+    monkeypatch.setattr(settings, "branch_create_start_instance", "false")
+    projects.change(fake.project_id, lambda p: {**p, "options": {"branch_create_start_instance": "true"}})  # type: ignore[attr-defined]
+    assert _create(fake, "o-2", "main", "staging", start=_starter(calls))["instance"] == "stg-1" and calls == ["o-2"]
+
+
+def test_a_start_that_is_refused_keeps_the_branch_and_try_again_starts_it_once(
+    fake: FakeGitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+    refused = _create(fake, "r-1", "main", "staging", start=_starter(calls, None, "No instance was started: full."))
+    assert (
+        refused["instance"] is None
+        and "full" in refused["instance_note"]
+        and refused["instance_retry"] is True
+        and len(fake.writes()) == 1
+    )
+    again = _create(fake, "r-1", "main", "staging", resume=True, start=_starter(calls))
+    assert again["instance"] == "stg-1" and len(fake.writes()) == 1 and calls == ["r-1", "r-1"]
+    monkeypatch.setattr(projects, "by_branch", lambda project_id: {"r-1": ["stg-1"]})  # it exists now
+    third = _create(fake, "r-1", "main", "staging", resume=True, start=_starter(calls))
+    assert third["instance"] == "stg-1" and calls == ["r-1", "r-1"] and len(fake.writes()) == 1  # no second start
 
 
 def test_production_and_unknown_stages_are_refused(fake: FakeGitHub) -> None:
@@ -340,3 +394,110 @@ def test_a_route_refusal_after_access_was_removed(fake: FakeGitHub, admin: Clien
     body = answer.get_json()
     assert answer.status_code == 409 and body["state"] == "read_only" and "no longer has write access" in body["detail"]
     assert fake.writes() == []
+
+
+# --------------------------------------------------------------------------------------------- the staging instance
+
+
+def _staging_world(monkeypatch: pytest.MonkeyPatch, production: str | None = "prod-1", problem: str | None = None):
+    from sudoo.projects import staging as staging_module
+    from sudoo.web.v1 import instances as instances_api
+
+    started: list[dict[str, Any]] = []
+    members: dict[str, list[str]] = {}
+
+    def start(data: Any, repo: str, branch: str, version: str, edition: str, name: str, backup: Any, stage: str,
+              project: Any = None, from_production: Any = None, request: Any = None) -> Any:  # fmt: skip
+        started.append({"data": dict(data), "branch": branch, "stage": stage, "from_production": from_production})
+        members[branch] = ["stg-new"]
+        return {}
+
+    monkeypatch.setattr(instances_api, "_start_creation", start)
+    monkeypatch.setattr(staging_module, "production_instance", lambda project: production)
+    monkeypatch.setattr(staging_module, "copy_problem", lambda prod, version, edition: problem)
+    real = projects.by_branch
+    monkeypatch.setattr(projects, "by_branch", lambda project_id: {**real(project_id), **members})
+    return started
+
+
+def _stage_post(client: FlaskClient, headers: dict[str, str], gh: FakeGitHub, name: str):
+    base = f"/api/v1/projects/{gh.project_id}/branches"  # type: ignore[attr-defined]
+    return client.post(base, json={"name": name, "base": "main", "stage": "staging"}, headers=headers)
+
+
+def test_a_staging_branch_copies_production_with_the_defaults(
+    fake: FakeGitHub, admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.projects import builds
+
+    started = _staging_world(monkeypatch)
+    client, headers = admin
+    answer = _stage_post(client, headers, fake, "release-3")
+    data = answer.get_json()["data"]
+    assert answer.status_code == 201 and data["instance"] == "stg-new" and "prod-1" in data["instance_note"]
+    assert len(started) == 1 and started[0]["from_production"] == "prod-1" and started[0]["stage"] == "staging"
+    assert started[0]["data"]["demo"] is False and started[0]["data"]["install_modules"] is True
+    entry = [e for e in builds.history(fake.project_id, "release-3") if e["type"] == "stage"][-1]  # type: ignore[attr-defined]
+    assert "project's defaults" in entry["reason"] and "neutralised copy of production" in entry["reason"]
+
+
+def test_without_production_a_staging_branch_starts_like_development(
+    fake: FakeGitHub, admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started = _staging_world(monkeypatch, production=None)
+    answer = _stage_post(*admin, fake, "release-4")
+    assert answer.status_code == 201 and answer.get_json()["data"]["instance"] == "stg-new"
+    assert (
+        started[0]["from_production"] is None and "no production instance" in answer.get_json()["data"]["instance_note"]
+    )
+    assert started[0]["data"]["demo"] is True  # the project's own default for development data
+
+
+def test_a_production_that_cannot_be_copied_is_not_blocked_on(
+    fake: FakeGitHub, admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started = _staging_world(monkeypatch, problem="Production runs Odoo 17.0, the new staging instance Odoo 18.0.")
+    assert _stage_post(*admin, fake, "release-5").status_code == 201
+    assert started[0]["from_production"] is None
+
+
+def test_a_caller_who_may_not_restore_production_gets_an_empty_instance(
+    fake: FakeGitHub, admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.projects import access as project_access
+
+    started = _staging_world(monkeypatch)
+    monkeypatch.setattr(project_access, "allowed_instance", lambda user, permission, name: False)
+    answer = _stage_post(*admin, fake, "release-6")
+    assert answer.status_code == 201 and started[0]["from_production"] is None
+    assert "may not restore" in answer.get_json()["data"]["instance_note"]
+
+
+def test_a_refused_instance_leaves_the_branch_and_says_why(
+    fake: FakeGitHub, admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from flask import abort
+
+    from sudoo.web.v1 import instances as instances_api
+
+    _staging_world(monkeypatch)
+    monkeypatch.setattr(instances_api, "_start_creation", lambda *a, **k: abort(409, "The server is full."))
+    answer = _stage_post(*admin, fake, "release-7")
+    data = answer.get_json()["data"]
+    assert answer.status_code == 201 and data["instance"] is None and "The server is full." in data["instance_note"]
+    assert data["instance_retry"] is True
+    assert _project(fake)["branches"]["release-7"]["stage"] == "staging"
+
+
+def test_the_route_does_not_start_a_second_instance_on_try_again(
+    fake: FakeGitHub, admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started = _staging_world(monkeypatch)
+    client, headers = admin
+    assert _stage_post(client, headers, fake, "release-8").status_code == 201
+    base = f"/api/v1/projects/{fake.project_id}/branches"  # type: ignore[attr-defined]
+    again = client.post(
+        base, json={"name": "release-8", "base": "main", "stage": "staging", "resume": True}, headers=headers
+    )
+    assert again.status_code == 201 and again.get_json()["data"]["instance"] == "stg-new"
+    assert len(started) == 1 and len(fake.writes()) == 1

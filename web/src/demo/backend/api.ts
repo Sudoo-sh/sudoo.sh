@@ -4105,6 +4105,7 @@ route("DELETE", "/instances/:name/upgrade", ({ params }) => {
 const OPTION_CHOICES: Partial<Record<keyof ProjectOptions, string[]>> = {
   staging_on_push: ["rebuild", "keep_data"],
   branch_deleted: ["keep", "archive", "delete"],
+  branch_create_start_instance: ["true", "development_only", "false"],
 };
 /** build options of the project, checked as a branch's are (build_options.clean) */
 const BUILD_OPTIONS = [
@@ -4265,7 +4266,51 @@ route("POST", "/projects/:id/branches", ({ params, body }) => {
   record(ME, "branch created from the panel", { detail: `${project.id} ${name} from ${base}; ${stage}` });
   publishProject(project);
   const commit = hash(`${repo.name}${name}`).toString(16).padStart(8, "0").repeat(5).slice(0, 40);
-  return created({ branch: name, stage, base, sha: commit, instance: null });
+  const mode = String(projectResource(project).options.branch_create_start_instance);
+  if (mode === "false" || (mode === "development_only" && stage !== "development"))
+    return created({
+      branch: name,
+      stage,
+      base,
+      sha: commit,
+      instance: null,
+      instance_note: "The project does not start an instance for branches created from the panel.",
+      instance_retry: false,
+    });
+  const production = stage === "staging" ? productionInstance(project) : null;
+  const options = projectResource(project).options;
+  const made = (
+    createInstance(
+      {
+        repo: `https://github.com/${project.repository}`,
+        branch: name,
+        version: project.version,
+        edition: project.edition,
+        stage,
+        demo: stage === "development" ? options.development_demo_data : !production,
+        install_modules: true,
+        delete_after_days: Number(
+          stage === "staging" ? options.staging_lifetime_days : options.development_lifetime_days,
+        ),
+      },
+      { project: project.id, fromProduction: production },
+    ).body as { data?: { instance?: string } }
+  ).data;
+  const instance = made?.instance ?? membersOf(project.id).find((i) => i.git.branch === name)?.name ?? null;
+  return created({
+    branch: name,
+    stage,
+    base,
+    sha: commit,
+    instance,
+    instance_note:
+      stage === "staging"
+        ? production
+          ? `Started with a neutralised copy of production's data (${production.name}).`
+          : "Started with an empty database like a development instance (the project has no production instance to copy)."
+        : "",
+    instance_retry: false,
+  });
 });
 
 route("PUT", "/projects/:id/branches/:*branch/stage", ({ params, body }) => {

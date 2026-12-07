@@ -113,6 +113,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from flask import Blueprint, Response, abort, g, request
+from werkzeug.exceptions import HTTPException
 
 from sudoo import account_pictures, accounts, addons, projects, teams
 from sudoo.auth import github_access
@@ -161,6 +162,7 @@ OPTION_CHOICES = {
     "module_install": build_options.MODULE_INSTALL,
     "test_suite": build_options.TEST_SUITE,
     "odoo_auto_update": ("server", "on", "off"),  # instances/odoo_updates.py
+    "branch_create_start_instance": ("true", "development_only", "false"),
 }
 OPTION_FLAGS = (
     "auto_development", "development_demo_data", "upgrade_test_on_push", "staging_tests", "commit_statuses",
@@ -1015,6 +1017,70 @@ def branch_create_access(project_id: str) -> Response:
     return ok(branch_create.available(found, may))
 
 
+def _staging_source(project: Mapping[str, Any], branch: str, version: str, edition: str) -> tuple[str | None, str]:
+    """(production instance to copy or None, why not): never aborts, never asks. The copy needs the same checks as
+    create_instance: production exists with the same Odoo series and edition, its branch is not locked against the
+    caller, and the caller may restore production's instance."""
+    production = staging.production_instance(project)
+    if production is None:
+        return None, "the project has no production instance to copy"
+    problem_text = staging.copy_problem(production, version, edition)
+    if problem_text:
+        return None, problem_text.rstrip(".")
+    lock = access.lock_of(project, projects.branch_of(production))
+    if lock is not None and not access.lock_allows(g.user, lock):
+        return None, f"the production branch is locked against {g.user['name']}"
+    if not access.allowed_instance(g.user, "instances.restore", production):
+        return None, f"{g.user['name']} may not restore production's instance"
+    return production, ""
+
+
+def _start_staging_instance(project: Mapping[str, Any], branch: str) -> dict[str, Any]:
+    """The instance of a staging branch just made from the panel, with the project's defaults and no question asked:
+    production's data, neutralised as for every staging instance, when it may be copied, else an empty instance like a
+    development one. Returns {"instance", "note"}; a refusal (limits, capacity, an unlinked panel) leaves the branch
+    as it is, with the sentence in "note", and Try again starts it. The branch's history says what was used."""
+    project_id, user = str(project["id"]), g.user["name"]
+    version, edition = projects.branch_version(project, branch), str(project["edition"])
+    production, why_not = _staging_source(project, branch, version, edition)
+    if production:
+        used = f"a neutralised copy of production's data ({production})"
+    else:
+        used = f"an empty database like a development instance ({why_not})"
+    demo = False if production else bool(build_options.effective(project, branch, stages.STAGING)["demo_data"])
+    switches = {
+        "delete_after_days": projects.lifetime_days(project, stages.STAGING),
+        "auto_pause": bool(stages.defaults(stages.STAGING)["auto_pause"]),
+        "demo": demo,
+        "install_modules": True,
+    }
+    try:
+        with quotas.LOCK, projects.LOCK:
+            if projects.get(project_id) is None:
+                return {"instance": None, "note": "This project was deleted."}
+            members = projects.by_branch(project_id).get(branch, [])
+            if members:
+                return {"instance": members[0], "note": ""}
+            instances_api._start_creation(
+                switches, f"https://github.com/{project['repository']}", branch, version, edition, "", None,
+                stages.STAGING, project=project_id, from_production=production,
+            )  # fmt: skip
+    except HTTPException as refused:
+        note = f"No instance was started: {refused.description}"
+        log(
+            "instance creation refused (new branch from the panel)",
+            ok=False,
+            detail=f"{project_id} {branch}: {note}"[:300],
+        )
+        return {"instance": None, "note": note, "retry": True}
+    builds.stage_changed(
+        project_id, branch, stages.DEVELOPMENT, stages.STAGING, user,
+        reason=f"Created from the panel. Its instance started with the project's defaults: {used}.",
+    )  # fmt: skip
+    found = projects.by_branch(project_id).get(branch, [])
+    return {"instance": found[0] if found else None, "note": f"Started with {used}."}
+
+
 @blueprint.post("/projects/<project_id>/branches")
 def create_branch(project_id: str) -> Response:
     """Create a branch on GitHub from a project's branch (or a full commit hash), give it a stage (staging or
@@ -1034,7 +1100,7 @@ def create_branch(project_id: str) -> Response:
     if github.valid_branch(base):  # the base branch must be one this caller may see
         _refuse_unless("instances.view", found, f"create a branch of {project_id} from {base}", base)
     try:
-        result = branch_create.create(found, name, base, stage, g.user["name"], resume)
+        result = branch_create.create(found, name, base, stage, g.user["name"], resume, _start_staging_instance)
     except branch_create.BranchCreateError as refused:
         log(f"branch creation refused ({refused.status})", ok=False, detail=f"{project_id} {name}: {refused}"[:300])
         if refused.extra.get("created"):

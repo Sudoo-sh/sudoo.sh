@@ -807,6 +807,7 @@ function NewBranchDialog({
   const { data: access } = useBranchCreateAccess(project.id);
   const [lost, setLost] = useState(false);
   const [half, setHalf] = useState(false);
+  const [done, setDone] = useState<BranchCreated | null>(null);
   const can = Boolean(access?.available && access.stages.includes(stage)) && !lost;
   const create = useCall(
     (resume: boolean) =>
@@ -821,8 +822,8 @@ function NewBranchDialog({
   const press = (resume: boolean) =>
     create.mutate(resume, {
       onSuccess: (made) => {
-        toast("success", w.createdTitle(made.branch), stage === "staging" ? w.createdStaging : w.createdDevelopment);
-        onClose();
+        setHalf(false);
+        setDone(made);
       },
       onError: (error) => {
         const extra = error instanceof ApiError ? error.extra : {};
@@ -847,7 +848,7 @@ function NewBranchDialog({
       footer={
         <>
           <Button onClick={onClose}>{c.close}</Button>
-          {can && (
+          {can && !done && (
             <Button
               variant="primary"
               loading={create.isPending}
@@ -860,52 +861,79 @@ function NewBranchDialog({
         </>
       }
     >
-      <div className="stack">
-        <p className="small muted">{can ? w.createText(STAGE_LABEL[stage]) : w.newBranchText}</p>
-        {!can && stage === "staging" && <p className="small muted">{w.newStagingText}</p>}
-        {!lost && access?.state === "read_only" && <p className="small muted">{w.readOnlyNote}</p>}
-        {!lost && access?.state === "repo_not_in_installation" && <p className="small muted">{w.notInstalledNote}</p>}
-        {lost && <Callout tone="warning">{w.accessLost}</Callout>}
-        <div className="form-grid">
-          <Field label={w.fromBranch}>
-            <SelectBox dir="ltr" value={from} onValueChange={setFrom} aria-label={w.fromBranch}>
-              {sources.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </SelectBox>
-          </Field>
-          <Field label={w.newName} hint={w.newNameHint} error={typed && !valid ? w.newNameHint : undefined}>
-            <Input
-              dir="ltr"
-              autoFocus
-              placeholder="new-branch"
-              value={name}
-              maxLength={200}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-        </div>
-        {half && (
-          <Callout tone="warning">
-            {w.halfDone(typed)}{" "}
-            <Button size="sm" loading={create.isPending} onClick={() => press(true)}>
-              {w.tryAgain}
-            </Button>
+      {done ? (
+        <div className="stack" data-testid="new-branch-done">
+          <Callout tone={done.instance_retry ? "warning" : "success"}>
+            <b>{w.createdTitle(done.branch)}</b>{" "}
+            {done.instance_retry
+              ? w.startRefused(done.instance_note)
+              : `${stage === "staging" ? w.createdStaging : w.createdDevelopment} ${done.instance ? w.instanceStarting : ""}`}
           </Callout>
-        )}
-        {can ? (
-          <details className="stack-xs" data-testid="new-branch-git">
-            <summary className="small">
-              <b>{w.useGit}</b>
-            </summary>
-            {commands}
-          </details>
-        ) : (
-          commands
-        )}
-      </div>
+          {done.instance_note && !done.instance_retry && <p className="small muted">{done.instance_note}</p>}
+          <div className="row">
+            {done.instance_retry && (
+              <Button size="sm" variant="primary" loading={create.isPending} onClick={() => press(true)}>
+                {w.tryAgain}
+              </Button>
+            )}
+            <Link
+              to={branchPath(project.id, done.branch, "", done.instance)}
+              viewTransition
+              onClick={onClose}
+              data-testid="new-branch-link"
+            >
+              {done.instance ? w.openInstance(done.instance) : w.openBranch}
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div className="stack">
+          <p className="small muted">{can ? w.createText(STAGE_LABEL[stage]) : w.newBranchText}</p>
+          {!can && stage === "staging" && <p className="small muted">{w.newStagingText}</p>}
+          {!lost && access?.state === "read_only" && <p className="small muted">{w.readOnlyNote}</p>}
+          {!lost && access?.state === "repo_not_in_installation" && <p className="small muted">{w.notInstalledNote}</p>}
+          {lost && <Callout tone="warning">{w.accessLost}</Callout>}
+          <div className="form-grid">
+            <Field label={w.fromBranch}>
+              <SelectBox dir="ltr" value={from} onValueChange={setFrom} aria-label={w.fromBranch}>
+                {sources.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </SelectBox>
+            </Field>
+            <Field label={w.newName} hint={w.newNameHint} error={typed && !valid ? w.newNameHint : undefined}>
+              <Input
+                dir="ltr"
+                autoFocus
+                placeholder="new-branch"
+                value={name}
+                maxLength={200}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </Field>
+          </div>
+          {half && (
+            <Callout tone="warning">
+              {w.halfDone(typed)}{" "}
+              <Button size="sm" loading={create.isPending} onClick={() => press(true)}>
+                {w.tryAgain}
+              </Button>
+            </Callout>
+          )}
+          {can ? (
+            <details className="stack-xs" data-testid="new-branch-git">
+              <summary className="small">
+                <b>{w.useGit}</b>
+              </summary>
+              {commands}
+            </details>
+          ) : (
+            commands
+          )}
+        </div>
+      )}
     </Modal>
   );
 }

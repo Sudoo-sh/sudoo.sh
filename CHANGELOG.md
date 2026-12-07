@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.9.4] - 2026-12-07
+
 ### Changed
 
 - **The invitation e-mail in Sudoo.sh's own look:** a plum banner where the mark draws itself over the branch lines (an animated picture; mail programs that show only a still, such as Outlook on Windows, show the finished mark), the facts as a card (invited by, role, panel, link valid until) and a large button. Every e-mail's button is now larger and shows as a button in Outlook too. Any e-mail can now have its own picture and facts card.
@@ -2355,7 +2357,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.3...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.4...HEAD
+[3.9.4]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.3...v3.9.4
 [3.9.3]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.2...v3.9.3
 [3.9.2]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.1...v3.9.2
 [3.9.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.0...v3.9.1

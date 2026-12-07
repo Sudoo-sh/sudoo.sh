@@ -1106,6 +1106,15 @@ and Suggestions pages (`PUT /api/v1/sales/...`, [Panel API](PANEL_API.md#16-sell
 | `AI_SUPPORT_TICKET_OUTPUT_TOKENS` | int | `30000` | **live** | Output tokens one ticket may use. |
 | `AI_SUPPORT_TICKET_TOOL_CALLS` | int | `60` | **live** | Tool calls one ticket may make. |
 | `AI_SUPPORT_MONTHLY_TOKENS` | int | `0` | **live** | Tokens (input and output) the panel may spend on AI support in a calendar month. 0 (the default): new tickets wait until an administrator sets a cap. No price or credit value is set anywhere: the price of AI support is not set. |
+| `AI_SUPPORT_ALLOWED_DESTINATIONS` | text | `api.anthropic.com:443` | **live** | Where the AI proxy may send a request, as exact host:port entries separated by commas. Only public addresses are reached, over https, without redirects. Empty: nothing can be sent. |
+| `AI_SUPPORT_WEBHOOK_URL` | text | empty | **live** | Where AI support sends a signed ticket.finished message (a secret: https only, stored encrypted, never shown). Empty: no webhook. Stored encrypted. |
+| `AI_SUPPORT_WEBHOOK_SECRET` | text | empty | **live** | The key that signs the AI support webhook (a secret: stored encrypted, never shown). Stored encrypted. |
+| `AI_SUPPORT_SANDBOX_IMAGE` | text | empty | **live** | The container image of the AI support sandbox. Empty: no investigation can run. The panel never pulls or builds one by itself. |
+| `AI_SUPPORT_SANDBOX_MEMORY_MB` | int | `1024` | **live** | Memory of one sandbox, in MB. |
+| `AI_SUPPORT_SANDBOX_CPUS` | number | `1.0` | **live** | CPUs of one sandbox. |
+| `AI_SUPPORT_SANDBOX_PIDS` | int | `128` | **live** | Processes one sandbox may have. |
+| `AI_SUPPORT_SANDBOX_TMP_MB` | int | `64` | **live** | Scratch space of one sandbox, in MB. |
+| `AI_SUPPORT_COMMAND_OUTPUT_BYTES` | int | `32768` | **live** | Bytes of output kept from one sandbox command. |
 
 ---
 

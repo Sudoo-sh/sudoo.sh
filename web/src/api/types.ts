@@ -2789,3 +2789,36 @@ export const isWaiting = (answer: unknown): answer is WaitingRequest =>
   "position" in answer &&
   "kind" in answer &&
   !("requested_by" in answer);
+
+/** The guided move from Odoo.sh (GET /projects/<id>/odoosh-move, web/v1/odoosh_move.py) */
+export type OdooshMoveState = "planned" | "running" | "done" | "cancelled";
+export type OdooshStepState =
+  "waiting" | "file_ready" | "importing" | "imported" | "healthy" | "needs_attention" | "failed" | "skipped";
+export interface OdooshStep {
+  branch: string;
+  /** where the branch's file is uploaded (web/v1/imports.py) */
+  instance: string | null;
+  stage: "development" | "staging" | "production";
+  version: string | null;
+  file: { upload: string; name: string; size: number; version: string | null } | null;
+  state: OdooshStepState;
+  error: string | null;
+  health: { check: string; ok: boolean }[];
+  neutralize: boolean | null;
+}
+export interface OdooshMove {
+  id: string;
+  project: string;
+  state: OdooshMoveState;
+  edition: string;
+  confirm_production: boolean;
+  checklist: Record<string, boolean>;
+  enterprise: { needed: boolean; ok: boolean; message: string } | null;
+  error: string | null;
+  actor: string | null;
+  created: string | null;
+  steps: OdooshStep[];
+}
+export interface OdooshMoveMeta {
+  checklist: string[];
+}

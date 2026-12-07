@@ -7,6 +7,7 @@
 
   :root[data-demo] {
     --demo-bar: 40px;
+    --top-inset: var(--demo-bar); // what the panel's sticky parts leave room for above the top bar (0 elsewhere)
   }
 
   .demo-bar {

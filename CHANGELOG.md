@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.9.5] - 2026-12-07
+
 ### Changed
 
 - The panel's pages show their grey placeholder shapes again while a section loads (the shape of what is coming, as before 3.9.3); the Sudoo.sh mark stays the indicator for everything else that waits: buttons, the Building badge, the name check, refreshing.
@@ -2366,7 +2368,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.4...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.5...HEAD
+[3.9.5]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.4...v3.9.5
 [3.9.4]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.3...v3.9.4
 [3.9.3]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.2...v3.9.3
 [3.9.2]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.1...v3.9.2

@@ -91,7 +91,8 @@ class EmailCode:
     def begin_setup(
         self, username: str, account: Account, details: dict[str, Any], origin: RequestInfo
     ) -> dict[str, Any]:
-        address = str(details.get("email", "")).strip()
+        # the account's own sign-in address unless another one is given ("send codes to another address")
+        address = str(details.get("email") or account.get("email") or "").strip()
         if not EMAIL_RE.match(address):
             raise ValueError("Enter a valid e-mail address.")
         code = codes.new((username, "email-setup"), value=address)

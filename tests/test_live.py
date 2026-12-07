@@ -16,6 +16,7 @@ from aiohttp import ClientResponse
 from aiohttp.test_utils import TestClient, TestServer
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import ADMIN_PASSWORD
 
 from sudoo.config import Settings, live, settings
 from sudoo.core import events
@@ -245,7 +246,9 @@ def test_a_stream_ends_when_its_token_is_revoked(app: Flask, admin: Client, quic
     from sudoo.web.v1.events import make_app
 
     client, headers = admin
-    created = client.post("/api/v1/tokens", json={"name": "stream reader", "scope": "read"}, headers=headers)
+    created = client.post(
+        "/api/v1/tokens", json={"name": "stream reader", "scope": "read", "password": ADMIN_PASSWORD}, headers=headers
+    )
     token = created.get_json()["data"]
 
     async def scenario() -> tuple[int, bool, bool]:

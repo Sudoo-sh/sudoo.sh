@@ -57,6 +57,8 @@ def restriction(account: dict[str, Any], first: str = "password", skip_second: b
         return "password"
     if not skip_second and auth.must_use_second_factor(account) and not _second_factors(account, first):
         return "second_factor"
+    if auth.needs_authenticator(account):  # SUPER_ADMIN_REQUIRES_AUTHENTICATOR: the app, whatever else it has
+        return "second_factor"
     return None
 
 
@@ -83,10 +85,31 @@ def _signed_in(
     task = restriction(account, first, skip_second)
     start_session(name, account["session_version"], restricted=task)
     session["first"] = first
+    if task is None:
+        _confirmed_by_sign_in(name, account, method, first)
     event = FIRST_FACTOR_EVENTS.get(first, "signed in")
     audit.record(name, ip, event + (f" (must first: {task.replace('_', ' ')})" if task else ""))
     sign_in_notice.send_later(name, account, request_info(), method, first)
     _refresh_github_access(name, account)
+
+
+def _confirmed_by_sign_in(name: str, account: dict[str, Any], method: str, first: str) -> None:
+    """A sign-in that finished fully opens the confirmation window of the new session (web/step_up.py), as a
+    confirmation with the same method would: a second factor or a passkey always; a first factor alone (password, an
+    e-mail sign-in code, GitHub) only when the account has no second factor and no passkey, so nothing stronger was
+    skipped. A restricted session gets nothing."""
+    from sudoo.config import settings
+
+    from . import step_up
+
+    if not settings.sign_in_confirms:
+        return
+    if method:  # the second step: a factor of the account, a recovery code or a passkey
+        step_up.grant(name, method, account["session_version"])
+    elif first == passkeys.METHOD:
+        step_up.grant(name, passkeys.METHOD, account["session_version"])
+    elif not auth.has_second_factor(account):
+        step_up.grant(name, step_up.PASSWORD if first == "password" else first, account["session_version"])
 
 
 def _refresh_github_access(name: str, account: dict[str, Any]) -> None:

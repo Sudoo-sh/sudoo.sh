@@ -1,0 +1,63 @@
+/** "Confirm it's you": the one check before sensitive changes (components/ConfirmDialog.tsx). */
+
+const en = {
+  title: "Confirm it's you",
+  choose: "This change is sensitive. Confirm it's you to continue.",
+  otherWays: "Other ways",
+  otherMethod: "Use another way",
+  methods: {
+    passkey: { title: "Passkey", text: "One tap with your fingerprint, face or security key." },
+    totp: { title: "Authenticator app", text: "Type the 6-digit code your app shows now." },
+    email: { title: "Code by e-mail", text: "We send a 6-digit code to your e-mail address." },
+    recovery: { title: "Recovery code", text: "One of the codes you saved when you set up the app." },
+    password: { title: "Password", text: "Your account has no second factor yet, so your password confirms." },
+  } as Record<string, { title: string; text: string }>,
+  passkeyGo: "Use my passkey",
+  passkeyWaiting: "Follow your browser's prompt.",
+  codeLabel: "6-digit code",
+  appText: "Open your authenticator app and type the code it shows for this panel.",
+  sending: "Sending a code…",
+  sentTo: (to: string) => `A code was sent to ${to}. It works for a few minutes.`,
+  sendAgain: "Send again",
+  sendAgainIn: (seconds: number) => `Send again in ${seconds} s`,
+  recoveryLabel: "Recovery code",
+  recoveryText: "Each recovery code works once.",
+  passwordLabel: "Your password",
+  confirm: "Confirm",
+  checking: "Checking…",
+  wrongCode: "The code is not correct, or it has expired. Try again.",
+  wrongPassword: "The password is not correct.",
+  none: "This account has no way to confirm here. Ask an administrator.",
+};
+
+const ar: typeof en = {
+  title: "تأكيد هويتك",
+  choose: "هذا التغيير حساس. أكّد هويتك للمتابعة.",
+  otherWays: "طرق أخرى",
+  otherMethod: "استخدم طريقة أخرى",
+  methods: {
+    passkey: { title: "مفتاح المرور", text: "لمسة واحدة ببصمتك أو وجهك أو مفتاح الأمان." },
+    totp: { title: "تطبيق المصادقة", text: "اكتب الرمز المكوّن من 6 أرقام الذي يعرضه تطبيقك الآن." },
+    email: { title: "رمز بالبريد", text: "نرسل رمزًا من 6 أرقام إلى بريدك الإلكتروني." },
+    recovery: { title: "رمز الاسترداد", text: "أحد الرموز التي حفظتها عند إعداد التطبيق." },
+    password: { title: "كلمة المرور", text: "ليس لحسابك عامل تحقق ثانٍ بعد، فكلمة المرور تؤكد هويتك." },
+  },
+  passkeyGo: "استخدم مفتاح المرور",
+  passkeyWaiting: "اتبع ما يطلبه المتصفح.",
+  codeLabel: "رمز من 6 أرقام",
+  appText: "افتح تطبيق المصادقة واكتب الرمز الذي يعرضه لهذه اللوحة.",
+  sending: "يُرسَل رمز…",
+  sentTo: (to: string) => `أُرسل رمز إلى ${to}. يعمل بضع دقائق.`,
+  sendAgain: "أرسل مجددًا",
+  sendAgainIn: (seconds: number) => `أرسل مجددًا بعد ${seconds} ث`,
+  recoveryLabel: "رمز الاسترداد",
+  recoveryText: "كل رمز استرداد يعمل مرة واحدة.",
+  passwordLabel: "كلمة المرور",
+  confirm: "تأكيد",
+  checking: "جارٍ التحقق…",
+  wrongCode: "الرمز غير صحيح أو انتهت صلاحيته. حاول مجددًا.",
+  wrongPassword: "كلمة المرور غير صحيحة.",
+  none: "لا توجد لدى هذا الحساب طريقة للتأكيد هنا. اطلب ذلك من مسؤول.",
+};
+
+export default { en, ar };

@@ -354,6 +354,7 @@ def test_link_and_unlink_from_the_account_page(app: Flask, gh: type[FakeGitHub])
     other = _account()
     other_client, other_headers = sign_in(app, other, "orchid-pebble-summit-73")
     assert _github_sign_in(other_client, gh, "linker", other_headers, link=True).status_code == 409
+    assert client.delete("/api/v1/session/confirm", headers=headers).status_code == 204  # end any confirmation
     wrong = client.delete("/api/v1/account/github", json={"password": "nope"}, headers=headers)
     assert wrong.status_code == 400
     assert client.delete("/api/v1/account/github", json={"password": "orchid-pebble-summit-73"},

@@ -1,5 +1,6 @@
-"""The account, role and settings paths that go around the credential check: each needs the caller's own password
-(`confirm_password`) and a fresh check of an enrolled second factor, and a refused request changes nothing. A secret
+"""The account, role and settings paths that go around the credential check: each needs an enrolled second factor and
+a valid "Confirm it's you" window of this session (the caller's password alone is never enough), and a refused request
+changes nothing. A secret
 read needs an enrolled second factor (no password-only read). Private proposal for review: not an enabled policy."""
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from tests.credential_helpers import enrol_totp, grant_fresh, stamped
 from sudoo import accounts, roles
 from sudoo.config import live, settings
 from sudoo.core import audit
-from sudoo.web import credential_gate
+from sudoo.web import credential_gate, step_up
 
 Client = tuple[FlaskClient, dict[str, str]]
 PASSWORD = "plum-river-lantern-42"
@@ -83,21 +84,22 @@ def test_the_check_is_open_to_any_person_with_a_factor_not_only_the_credentials_
 # ---------------------------------------------------------------- A: other accounts
 
 
-def test_resetting_another_accounts_password_needs_the_callers_password_and_fresh_factor(admin: Client) -> None:
+def test_resetting_another_accounts_password_needs_a_factor_and_the_confirmation_window(admin: Client) -> None:
     client, headers = admin
     target = _victim()
     url = f"/api/v1/users/{target}/password"
     before = accounts.get(target)["hash"]  # type: ignore[index]
-    assert client.post(url, json={}, headers=headers).status_code == 403  # no factor of its own
+    no_factor = client.post(url, json={"confirm_password": PASSWORD}, headers=headers)
+    assert no_factor.status_code == 403 and no_factor.get_json()["code"] == "second_factor_required"
     enrol_totp(ADMIN)
-    assert client.post(url, json={"confirm_password": PASSWORD}, headers=headers).status_code == 403  # no fresh check
-    grant_fresh(client, ADMIN)
-    assert client.post(url, json={}, headers=headers).status_code == 400  # no password
-    assert client.post(url, json={"confirm_password": "nope"}, headers=headers).status_code == 400
+    refused = client.post(url, json={"confirm_password": PASSWORD}, headers=headers)  # the password is not enough
+    assert refused.status_code == 403 and refused.get_json()["code"] == "confirm_required"
     assert accounts.get(target)["hash"] == before  # type: ignore[index]
+    grant_fresh(client, ADMIN)
     # "password" is still the NEW password of the other account: it is not read as the caller's
     assert client.post(url, json={"password": "x"}, headers=headers).status_code == 400
-    done = client.post(url, json={"confirm_password": PASSWORD}, headers=headers)
+    assert accounts.get(target)["hash"] == before  # type: ignore[index]
+    done = client.post(url, json={}, headers=headers)  # inside the window: nothing more is asked
     assert done.status_code == 200 and accounts.get(target)["hash"] != before  # type: ignore[index]
     text = json.dumps(audit.latest(40), default=str)
     assert PASSWORD not in text and "confirm_password" not in text
@@ -109,10 +111,12 @@ def test_resetting_another_accounts_factors_is_guarded_and_a_refusal_changes_not
     enrol_totp(target)
     url = f"/api/v1/users/{target}/second-factors"
     assert client.delete(url, json={"confirm_password": PASSWORD}, headers=headers).status_code == 403
-    stamped(client, ADMIN)
-    assert client.delete(url, headers=headers).status_code == 400
+    enrol_totp(ADMIN)
+    refused = client.delete(url, json={"confirm_password": PASSWORD}, headers=headers)
+    assert refused.status_code == 403 and refused.get_json()["code"] == "confirm_required"
     assert "totp" in accounts.get(target)["second_factors"]  # type: ignore[index]
-    assert client.delete(url, json={"confirm_password": PASSWORD}, headers=headers).status_code == 204
+    grant_fresh(client, ADMIN)
+    assert client.delete(url, headers=headers).status_code == 204
     assert not accounts.get(target).get("second_factors")  # type: ignore[union-attr]
 
 
@@ -120,7 +124,7 @@ def test_a_stamp_from_another_session_or_too_old_does_not_pass(admin: Client) ->
     client, headers = admin
     target = _victim()
     enrol_totp(ADMIN)
-    grant_fresh(client, ADMIN, age=settings.credential_fresh_factor_seconds + 30)
+    grant_fresh(client, ADMIN, age=step_up.window() + 30)
     url = f"/api/v1/users/{target}/password"
     assert client.post(url, json={"confirm_password": PASSWORD}, headers=headers).status_code == 403
 
@@ -135,10 +139,12 @@ def test_creating_an_account_whose_role_carries_the_credentials_permission_is_gu
     }
     assert client.post("/api/v1/users", json=body, headers=headers).status_code == 403
     assert accounts.get("new-maint") is None
-    stamped(client, ADMIN)
-    assert client.post("/api/v1/users", json=body, headers=headers).status_code == 400  # no confirm_password
+    enrol_totp(ADMIN)
+    refused = client.post("/api/v1/users", json={**body, "confirm_password": PASSWORD}, headers=headers)
+    assert refused.status_code == 403 and refused.get_json()["code"] == "confirm_required"
     assert accounts.get("new-maint") is None
-    ok = client.post("/api/v1/users", json={**body, "confirm_password": PASSWORD}, headers=headers)
+    grant_fresh(client, ADMIN)
+    ok = client.post("/api/v1/users", json=body, headers=headers)
     assert ok.status_code == 201, ok.get_json()
     assert PASSWORD not in json.dumps(audit.latest(40), default=str)
 
@@ -162,12 +168,12 @@ def test_a_role_change_is_guarded_only_when_it_gains_the_permission_by_comparing
     assert client.patch(url, json={"role": "viewer"}, headers=headers).status_code == 200  # loses nothing it had
     assert client.patch(url, json={"role": "maintainer"}, headers=headers).status_code == 403  # gains it
     assert accounts.get(target)["role"] == "viewer"  # type: ignore[index]
-    stamped(client, ADMIN)
-    assert client.patch(url, json={"role": "maintainer"}, headers=headers).status_code == 400  # no password
+    enrol_totp(ADMIN)
+    with_password = client.patch(url, json={"role": "maintainer", "confirm_password": PASSWORD}, headers=headers)
+    assert with_password.status_code == 403  # a password is no confirmation for an account with a factor
     assert accounts.get(target)["role"] == "viewer"  # type: ignore[index]
-    assert (
-        client.patch(url, json={"role": "maintainer", "confirm_password": PASSWORD}, headers=headers).status_code == 200
-    )
+    grant_fresh(client, ADMIN)
+    assert client.patch(url, json={"role": "maintainer"}, headers=headers).status_code == 200
     assert accounts.get(target)["role"] == "maintainer"  # type: ignore[index]
     # already holding it: moving between roles that both carry it needs nothing more (fresh stamp not asked)
     assert "instances.credentials" in roles.permissions("admin")
@@ -207,11 +213,18 @@ GUARDED = {
 def test_every_listed_setting_is_in_the_guarded_set() -> None:
     from sudoo.web.v1.settings import SENSITIVE
 
-    assert set(GUARDED) | {"protect_instance_credentials", "credential_fresh_factor_seconds"} == set(SENSITIVE)
+    confirmation = {
+        "protect_instance_credentials",
+        "confirm_window_minutes",
+        "confirm_idle_minutes",
+        "sign_in_confirms",
+        "super_admin_requires_authenticator",
+    }
+    assert set(GUARDED) | confirmation == set(SENSITIVE)
 
 
 @pytest.mark.parametrize("key", sorted(GUARDED))
-def test_a_guarded_setting_changes_nothing_without_a_factor_and_a_password(admin: Client, key: str) -> None:
+def test_a_guarded_setting_changes_nothing_without_a_factor_and_the_confirmation(admin: Client, key: str) -> None:
     client, headers = admin
     before = getattr(settings, key)
     refused = client.patch("/api/v1/settings", json={key: GUARDED[key], "confirm_password": PASSWORD}, headers=headers)
@@ -220,8 +233,10 @@ def test_a_guarded_setting_changes_nothing_without_a_factor_and_a_password(admin
     assert reset.status_code == 403
     enrol_totp(ADMIN)
     assert client.patch("/api/v1/settings", json={key: GUARDED[key]}, headers=headers).status_code == 403  # no stamp
-    grant_fresh(client, ADMIN)
-    assert client.patch("/api/v1/settings", json={key: GUARDED[key]}, headers=headers).status_code == 400  # no password
+    with_password = client.patch(
+        "/api/v1/settings", json={key: GUARDED[key], "confirm_password": PASSWORD}, headers=headers
+    )  # a password is no confirmation for an account with a factor
+    assert with_password.status_code == 403 and with_password.get_json()["code"] == "confirm_required"
     assert getattr(settings, key) == before
 
 

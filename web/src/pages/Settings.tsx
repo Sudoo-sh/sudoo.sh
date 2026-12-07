@@ -19,7 +19,6 @@ import { Link, useSearchParams } from "react-router";
 import { api, errorText } from "@/api/client";
 import { keys, useAlerts, useCall, useCapacity, useServer, useSettings } from "@/api/queries";
 import { RESOURCE_KNOBS, type Server, type Setting, type Stage } from "@/api/types";
-import { useCheck } from "@/components/StepUp";
 import { LicenceSettings } from "@/components/LicenceSettings";
 import { MarketplaceSettings } from "@/components/Marketplace";
 import { PlanSettings } from "@/components/PlanSettings";
@@ -338,7 +337,17 @@ const TABS: { id: TabId; groups: Group[] }[] = [
     groups: [
       {
         id: "signIn",
-        keys: ["require_second_factor", "second_factors", "session_idle_minutes", "session_max_hours", "auth"],
+        keys: [
+          "require_second_factor",
+          "super_admin_requires_authenticator",
+          "second_factors",
+          "session_idle_minutes",
+          "session_max_hours",
+          "confirm_window_minutes",
+          "confirm_idle_minutes",
+          "sign_in_confirms",
+          "auth",
+        ],
       },
       {
         id: "signInWays",
@@ -709,27 +718,6 @@ const RESOURCE_KEYS = [
   ...RESOURCE_KNOBS.map(maximumKey),
 ];
 const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
-/** The settings the server guards with the caller's password and a fresh second-factor check (web/v1/settings.py). */
-const GUARDED = new Set([
-  "protect_instance_credentials",
-  "credential_fresh_factor_seconds",
-  "odoo_admin_password_per_instance",
-  "second_factors",
-  "require_second_factor",
-  "passkeys",
-  "passkeys_max_per_account",
-  "sign_in_methods",
-  "client_sign_in_methods",
-  "email_code_sign_in",
-  "sign_in_email",
-  "sign_in_email_opt_out",
-  "github_sign_in",
-  "github_sign_in_orgs",
-  "github_sign_in_role",
-  "github_sign_in_skips_second_factor",
-  "session_idle_minutes",
-  "session_max_hours",
-]);
 
 const KNOWN = new Set<string>([
   ...TABS.flatMap((t) => t.groups.flatMap((g) => g.keys)),
@@ -1211,28 +1199,13 @@ export function SettingsPage() {
   const dirty = Object.keys(draft).filter(
     (k) => byKey[k] && (byKey[k]!.secret ? draft[k] !== "" : draft[k] !== byKey[k]!.value),
   );
-  const [check, checkDialog] = useCheck();
+  // a change of one of the security settings needs "Confirm it's you": the server asks for it and the shared dialog
+  // opens by itself, then the change is sent again (api/client.ts)
   const save = useCall(
-    async (values: Record<string, Value>) => {
-      // a change of one of the guarded settings is confirmed with the password and a fresh second-factor check
-      let confirm: { confirm_password?: string } = {};
-      if (Object.keys(values).some((k) => GUARDED.has(k))) {
-        const password = await check();
-        if (password === null) return null;
-        confirm = { confirm_password: password };
-      }
-      return api.patch<Setting[]>("/settings", { ...values, ...confirm });
-    },
+    (values: Record<string, Value>) => api.patch<Setting[]>("/settings", values),
     [keys.settings, keys.session],
   );
-  const reset = useCall(
-    async (key: string) => {
-      if (!GUARDED.has(key)) return api.del(`/settings/${key}`);
-      const password = await check();
-      return password === null ? null : api.del(`/settings/${key}`, { confirm_password: password });
-    },
-    [keys.settings, keys.session],
-  );
+  const reset = useCall((key: string) => api.del(`/settings/${key}`), [keys.settings, keys.session]);
   const pending = (settings ?? []).some((s) => s.pending_restart);
   // a setting the page does not place yet still shows, under Advanced
   const other = (settings ?? []).filter((s) => s.applies !== "env" && !KNOWN.has(s.key)).map((s) => s.key);
@@ -1378,7 +1351,6 @@ export function SettingsPage() {
   useSubCrumb(t.tabs[tab]);
   return (
     <Page>
-      {checkDialog}
       <PageHead title={t.title} tour={SETTINGS_TOUR}>
         {t.lead(<code key="env">.env</code>)}
       </PageHead>

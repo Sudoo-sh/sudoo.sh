@@ -316,9 +316,9 @@ def test_the_limits_are_counted_by_the_shared_rate_limiter_under_a_digest(monkey
 def test_approving_a_request_for_a_role_that_reads_instance_passwords_needs_the_check(
     app: Flask, admin: Client, mailbox: FakeMailer
 ) -> None:
-    """Same gate as POST /invitations: a role with instances.credentials needs the approver's password and a fresh
-    second-factor check, before the invitation is made or mailed. A refusal leaves the request pending and sends
-    nothing; the confirmed approval works; a role without the permission needs no check; super admin stays refused."""
+    """Same gate as POST /invitations: a role with instances.credentials needs an approver with a second factor and a
+    valid "Confirm it's you" window, before the invitation is made or mailed. A refusal leaves the request pending and sends
+    nothing; the confirmed approval works; a role without the permission needs no check; super admin needs it too."""
     from tests.credential_helpers import enrol_totp, grant_fresh
 
     live.change({"access_request_domains": "corp.example"})
@@ -335,15 +335,16 @@ def test_approving_a_request_for_a_role_that_reads_instance_passwords_needs_the_
         assert not invitations.pending_for(email) and len(mailbox.sent) == sent_before
         assert client.get("/api/v1/access-requests").get_json()["data"][0]["status"] == "pending"
     enrol_totp("admin1")
-    grant_fresh(client, "admin1")
     try:
-        wrong = client.post(url, json={"role": "maintainer", "confirm_password": "not-the-password-1"}, headers=headers)
-        assert wrong.status_code in (400, 403) and not invitations.pending_for(email)
-        superadmin = client.post(url, json={"role": "super_admin"}, headers=headers)  # the check applies to it too
-        assert superadmin.status_code in (400, 403) and not invitations.pending_for(email)
-        done = client.post(
+        unconfirmed = client.post(  # a factor but no confirmation: the password is not enough
             url, json={"role": "maintainer", "confirm_password": "plum-river-lantern-42"}, headers=headers
         )
+        assert unconfirmed.status_code == 403 and unconfirmed.get_json()["code"] == "confirm_required"
+        assert not invitations.pending_for(email) and len(mailbox.sent) == sent_before
+        superadmin = client.post(url, json={"role": "super_admin"}, headers=headers)  # the check applies to it too
+        assert superadmin.status_code == 403 and not invitations.pending_for(email)
+        grant_fresh(client, "admin1")
+        done = client.post(url, json={"role": "maintainer"}, headers=headers)  # inside the window
         assert done.status_code == 200, done.get_json()
         assert invitations.pending_for(email) and mailbox.sent[-1]["to"] == email
     finally:

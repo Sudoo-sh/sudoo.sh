@@ -148,15 +148,14 @@ def test_wrong_recovery_codes_are_rate_limited_like_passwords(app: Flask) -> Non
     assert recovery.state(accounts.get(name) or {})["left"] == len(codes)  # and it was not spent
 
 
-def test_new_codes_need_the_password_and_replace_the_old_ones(app: Flask) -> None:
+def test_new_codes_need_the_confirmation_window_and_replace_the_old_ones(app: Flask) -> None:
     name = _user()
     client, headers, _secret, first = _with_app(app, name)
     unchecked = client.post("/api/v1/account/recovery-codes", json={"password": PASSWORD}, headers=headers)
-    assert unchecked.status_code == 403  # a second factor is set up: it needs the fresh check as well
+    assert unchecked.status_code == 403  # a second factor is set up: the password alone does not confirm
+    assert unchecked.get_json()["code"] == "confirm_required" and "password" not in unchecked.get_json()["methods"]
     grant_fresh(client, name)
-    wrong = client.post("/api/v1/account/recovery-codes", json={"password": "not-it-at-all-99"}, headers=headers)
-    assert wrong.status_code == 400
-    made = client.post("/api/v1/account/recovery-codes", json={"password": PASSWORD}, headers=headers)
+    made = client.post("/api/v1/account/recovery-codes", json={}, headers=headers)  # inside the window
     assert made.status_code == 201
     second = made.get_json()["data"]["codes"]
     assert made.get_json()["data"]["left"] == len(second) and not set(first) & set(second)
@@ -542,7 +541,7 @@ def test_the_demo_shows_the_same_e_mails() -> None:
         assert {p["name"] for p in shown[key]["placeholders"]} == set(message.spec)
 
 
-def test_adding_a_second_factor_next_to_one_set_up_needs_the_password(
+def test_adding_a_second_factor_next_to_one_set_up_needs_the_confirmation_window(
     app: Flask, mailbox: FakeMailer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from sudoo.auth import email_code
@@ -554,11 +553,11 @@ def test_adding_a_second_factor_next_to_one_set_up_needs_the_password(
     assert (
         client.post("/api/v1/account/second-factors/email", json=body, headers=headers).status_code == 403
     )  # no check
-    grant_fresh(client, name)
-    refused = client.post("/api/v1/account/second-factors/email", json=body, headers=headers)
-    assert refused.status_code == 400, refused.get_json()
+    with_password = client.post(
+        "/api/v1/account/second-factors/email", json={**body, "password": PASSWORD}, headers=headers
+    )  # the app is set up: the password alone does not confirm
+    assert with_password.status_code == 403 and with_password.get_json()["code"] == "confirm_required"
     assert mailbox.sent == [] or all(m["to"] != body["email"] for m in mailbox.sent)
-    wrong = client.post("/api/v1/account/second-factors/email", json={**body, "password": "nope"}, headers=headers)
-    assert wrong.status_code == 400
-    answer = client.post("/api/v1/account/second-factors/email", json={**body, "password": PASSWORD}, headers=headers)
+    grant_fresh(client, name)
+    answer = client.post("/api/v1/account/second-factors/email", json=body, headers=headers)
     assert answer.status_code == 200, answer.get_json()

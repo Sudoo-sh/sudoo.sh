@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Moving back to Odoo.sh.** The move card and a project's Backups tab show four steps for going back: make a fresh backup of the branch, download it, import it in your own Odoo.sh Backups tab, and point the Odoo.sh branch at the same GitHub branch. In English and Arabic, with a link to Odoo's documentation and a note that Odoo.sh may change its screens. Sudoo never asks for an Odoo.sh login, token or key. New page: `docs/ODOO_SH.md`, for both directions.
+
 ### Changed
 
 - **Confirm it's you once, not on every change:** sensitive actions (instance passwords, second factors, recovery codes, passkeys, GitHub unlink, API tokens, the security settings, changes of other accounts and access) now share one check that lasts `CONFIRM_WINDOW_MINUTES` (15 minutes by default, 5 to 60) in that browser session. They no longer take a password in the body; without the check they answer 403 with the code `confirm_required`. New calls: `GET`, `POST` and `DELETE /session/confirm`, `POST /session/confirm/email` and `POST /session/confirm/passkey/options`. `CREDENTIAL_FRESH_FACTOR_SECONDS` is replaced and still read from an older `.env`.

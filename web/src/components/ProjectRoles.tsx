@@ -17,7 +17,7 @@ import type {
   RoleScope,
   Stage,
 } from "@/api/types";
-import { Button, Callout, Field, Loading, Tag } from "@/components/app/basics";
+import { Button, Callout, Field, Skeleton, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -103,7 +103,7 @@ export function ModelCard({ project }: { project: ProjectDetail }) {
           <div className="stack">
             <p className="small muted">{r.changesText}</p>
             {preview.isPending ? (
-              <Loading height={120} />
+              <Skeleton height={120} />
             ) : !preview.data?.changes.length ? (
               <p className="small faint">{r.nothingChanges}</p>
             ) : (
@@ -314,7 +314,7 @@ export function PeopleCard({ project }: { project: ProjectDetail }) {
         {error ? (
           <Callout tone="warning">{errorText(error)}</Callout>
         ) : isPending ? (
-          <Loading height={140} />
+          <Skeleton height={140} />
         ) : (
           <Table>
             <TableHeader>

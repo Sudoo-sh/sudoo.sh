@@ -31,14 +31,14 @@ import { RecentActivity } from "@/components/RecentActivity";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { StatCard } from "@/components/StatCard";
 import { AnimatedNumber } from "@/components/app/motion";
-import { Button, Callout, Empty, LoadFailed, Loading, Segmented } from "@/components/app/basics";
+import { Button, Callout, Empty, LoadFailed, Segmented, Skeleton } from "@/components/app/basics";
 import { useT } from "@/i18n";
 import dashboard from "@/i18n/dashboard";
 import { expiringSoon } from "@/lib/expiry";
 import { bytes, duration, ms, number, percent } from "@/lib/format";
 import { useRemembered } from "@/lib/remembered";
 import { OVERVIEW_TOUR } from "@/lib/tour";
-import { ProjectCard, sortRows, useListSettings, useProjectRows } from "@/components/ProjectList";
+import { ProjectCard, ProjectCardSkeleton, sortRows, useListSettings, useProjectRows } from "@/components/ProjectList";
 import { Input } from "@/components/ui/input";
 import projectWords from "@/i18n/projects";
 
@@ -171,7 +171,7 @@ function Charts({ instances }: { instances: Instance[] | undefined }) {
               caption={instances.length === 1 ? t.instanceWord : t.instancesWord}
             />
           ) : (
-            <Loading height={160} />
+            <Skeleton height={160} width={160} />
           )}
         </div>
       </section>
@@ -381,7 +381,11 @@ function Overview() {
             <LoadFailed error={projectsQuery.error} onRetry={projectsQuery.refetch} />
           </div>
         ) : !projects ? (
-          <Loading height={240} />
+          <div className="pl-grid">
+            {[0, 1, 2].map((i) => (
+              <ProjectCardSkeleton key={i} />
+            ))}
+          </div>
         ) : projects.length ? (
           <div className="pl-grid stagger">
             {sortRows(rows, "recent", listSettings.pins)
@@ -461,7 +465,7 @@ function SummaryTile({
         {label}
       </span>
       <span className="figure">
-        {value === undefined ? <span className="figure-wait" aria-hidden /> : <AnimatedNumber value={value} from={0} />}
+        {value === undefined ? <Skeleton height={30} width={48} /> : <AnimatedNumber value={value} from={0} />}
       </span>
       <span className="detail">{detail}</span>
     </>

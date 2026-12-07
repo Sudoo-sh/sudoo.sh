@@ -42,7 +42,7 @@ import { ChipsInput, SearchSelect } from "@/components/app/pickers";
 import { countries, currencies, languages } from "@/lib/world";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { STAGE_LABEL } from "@/components/StageTag";
-import { Button, Callout, Field, LoadFailed, Loading, Segmented, Switch, Tag } from "@/components/app/basics";
+import { Button, Callout, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
 import { useConfirm } from "@/components/app/confirm";
 import { Modal, useToast } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
@@ -113,7 +113,7 @@ export function StarterDataPage() {
       {data?.meta.enabled === false && <Callout tone="info">{t.turnedOff}</Callout>}
       {!manage && <Callout tone="info">{t.readOnly}</Callout>}
       {isPending ? (
-        <Loading height={240} />
+        <Skeleton height={240} />
       ) : error ? (
         <LoadFailed error={error} onRetry={refetch} />
       ) : (
@@ -163,7 +163,7 @@ export function StarterTemplatePage() {
   if (!isNew && isPending)
     return (
       <Page wide>
-        <Loading height={500} />
+        <Skeleton height={500} />
       </Page>
     );
   if (!isNew && (error || !data))

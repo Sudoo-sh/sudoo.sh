@@ -11,6 +11,7 @@ import { RouterProvider } from "react-router";
 import { ApiError } from "./api/client";
 import { keys } from "./api/queries";
 import { ToastProvider } from "./components/app/overlay";
+import { ConfirmHost } from "./components/ConfirmDialog";
 import { AppErrorBoundary } from "./components/Problems";
 import { DirectionProvider } from "./components/ui/direction";
 import { dirOf, isLocale, setLocale, signedOutChoice, useLocale } from "./i18n";
@@ -82,6 +83,7 @@ const app = (
           <AppErrorBoundary>
             {demo && <demo.DemoBanner router={router} />}
             <RouterProvider router={router} />
+            <ConfirmHost />
           </AppErrorBoundary>
         </LocaleRoot>
       </ToastProvider>

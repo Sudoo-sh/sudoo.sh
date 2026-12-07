@@ -10,7 +10,7 @@ import { api, errorText } from "@/api/client";
 import { keys, useMailTemplates } from "@/api/queries";
 import type { MailPreview, MailTemplate } from "@/api/types";
 import { Page, PageHead, useMe } from "@/components/Shell";
-import { Button, Callout, Field, Loading, Segmented, Tag } from "@/components/app/basics";
+import { Button, Callout, Field, Segmented, Skeleton, Tag } from "@/components/app/basics";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
@@ -70,7 +70,7 @@ function Preview({ template, text }: { template: MailTemplate; text: Text }) {
       </div>
       {isPending ? (
         <div className="card-body">
-          <Loading height={420} />
+          <Skeleton height={420} />
         </div>
       ) : data?.problems.length ? (
         <div className="card-body">
@@ -322,7 +322,7 @@ export function EmailTemplatesPage() {
         {t.lead}
       </PageHead>
       {isPending || !chosen || !draft ? (
-        <Loading height={480} />
+        <Skeleton height={480} />
       ) : (
         <>
           {!data?.mailReady && (

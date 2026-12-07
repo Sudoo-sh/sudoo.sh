@@ -20,7 +20,9 @@ const en = {
     isSetUp: (label: string) => `${label} is set up`,
     isSetUpText: "You will be asked for a code when you sign in.",
     yourPassword: "Your password",
-    replacingText: "Replacing it ends your other sessions. You will be asked for your password and a code.",
+    replacingText: "Replacing it ends your other sessions. You may be asked to confirm it's you first.",
+    appRequired:
+      "Super admins must use the authenticator app. A passkey or the e-mail code can be added too, but does not replace it, and the app cannot be removed.",
     continue: "Continue",
     scan: "1. Scan this code with your authenticator app.",
     byHand: "Or type the key by hand:",
@@ -120,6 +122,9 @@ const en = {
   setupFactor: {
     title: "Set up a second factor",
     text: "This panel asks for a code after the password, so a leaked password is not enough to sign in. Setting it up takes a minute.",
+    appTitle: "Set up the authenticator app",
+    appText:
+      "Super admins must set up an authenticator app. Scan the code with an app such as Google Authenticator, Microsoft Authenticator or 1Password, then type the 6-digit code it shows.",
   },
   recovery: {
     fileText: (host: string) =>
@@ -171,7 +176,9 @@ const ar: typeof en = {
     isSetUp: (label) => `أُعدّ ${label}`,
     isSetUpText: "سيُطلب منك رمز عند تسجيل الدخول.",
     yourPassword: "كلمة المرور",
-    replacingText: "يُنهي الاستبدال جلساتك الأخرى. ستُطلب منك كلمة المرور ورمز.",
+    replacingText: "يُنهي الاستبدال جلساتك الأخرى. قد يُطلب منك تأكيد هويتك أولًا.",
+    appRequired:
+      "على المسؤولين الأعلين استخدام تطبيق المصادقة. يمكن إضافة مفتاح مرور أو رمز البريد أيضًا، لكنه لا يحل محله، ولا يمكن إزالة التطبيق.",
     continue: "متابعة",
     scan: "1. امسح هذا الرمز بتطبيق المصادقة.",
     byHand: "أو اكتب المفتاح يدويًا:",
@@ -271,6 +278,9 @@ const ar: typeof en = {
   setupFactor: {
     title: "أعدّ عامل تحقق ثانيًا",
     text: "تطلب هذه اللوحة رمزًا بعد كلمة المرور، فلا تكفي كلمة مرور مسرّبة لتسجيل الدخول. يستغرق الإعداد دقيقة.",
+    appTitle: "أعدّ تطبيق المصادقة",
+    appText:
+      "على المسؤولين الأعلين إعداد تطبيق مصادقة. امسح الرمز بتطبيق مثل Google Authenticator أو Microsoft Authenticator أو 1Password، ثم اكتب الرمز المكوّن من 6 أرقام الذي يعرضه.",
   },
   recovery: {
     fileText: (host) => `رموز الاسترداد في Sudoo.sh (${ltr(host)})\nيعمل كل رمز مرة واحدة، بدلًا من رمز تطبيق المصادقة.`,

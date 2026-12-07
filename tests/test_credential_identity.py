@@ -1,5 +1,5 @@
 """Who may change what signs an account in (e-mail, GitHub login, sign-in methods), delete it or invite into a
-credential role: the caller's password and a fresh second-factor check. Every case checks that nothing changed
+credential role: a second factor and the caller's "Confirm it's you" window. Every case checks that nothing changed
 when the answer was a refusal, and that the sessions of a changed account end."""
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
-from tests.credential_helpers import enrol_totp, grant_fresh, stamped
+from tests.credential_helpers import enrol_totp, grant_fresh, unconfirmed
 
 from conftest import sign_in
 from sudoo import accounts
@@ -33,7 +33,7 @@ def _victim(role: str = "viewer") -> str:
         {"sign_in_methods": ["password", "email_code"]},
     ],
 )
-def test_any_accounts_identity_change_needs_the_password_and_a_fresh_check(admin: Client, body: dict[str, Any]) -> None:
+def test_any_accounts_identity_change_needs_the_confirmation_window(admin: Client, body: dict[str, Any]) -> None:
     client, headers = admin
     name = _victim()  # a plain viewer: the gate does not guess by role, projects and teams also give access
     before = dict(accounts.get(name) or {})
@@ -43,13 +43,11 @@ def test_any_accounts_identity_change_needs_the_password_and_a_fresh_check(admin
     assert client.patch(f"/api/v1/users/{name}", json=body, headers=headers).status_code in (400, 403)
     assert dict(accounts.get(name) or {}) == before  # nothing was applied
     target, _ = sign_in(client.application, name, "orchid-pebble-summit-73")
-    grant_fresh(client, ADMIN)
-    assert (
-        client.patch(f"/api/v1/users/{name}", json={**body, "confirm_password": "nope"}, headers=headers).status_code
-        == 400
-    )
+    with_password = client.patch(f"/api/v1/users/{name}", json={**body, "confirm_password": PASSWORD}, headers=headers)
+    assert with_password.status_code == 403 and with_password.get_json()["code"] == "confirm_required"
     assert accounts.get(name)["session_version"] == before["session_version"]
-    done = client.patch(f"/api/v1/users/{name}", json={**body, "confirm_password": PASSWORD}, headers=headers)
+    grant_fresh(client, ADMIN)
+    done = client.patch(f"/api/v1/users/{name}", json=body, headers=headers)  # inside the window
     assert done.status_code == 200, done.get_data(as_text=True)
     assert accounts.get(name)["session_version"] != before["session_version"]
     assert target.get("/api/v1/session").status_code == 401  # the account's sessions are gone
@@ -71,19 +69,24 @@ def test_deleting_an_account_needs_the_check(admin: Client) -> None:
         client.delete(f"/api/v1/users/{name}", json={"confirm_password": PASSWORD}, headers=headers).status_code == 403
     )
     assert accounts.get(name) is not None
-    stamped(client, ADMIN)
-    assert client.delete(f"/api/v1/users/{name}", json={"confirm_password": "nope"}, headers=headers).status_code == 400
-    assert accounts.get(name) is not None
+    enrol_totp(ADMIN)
     assert (
-        client.delete(f"/api/v1/users/{name}", json={"confirm_password": PASSWORD}, headers=headers).status_code == 204
-    )
+        client.delete(f"/api/v1/users/{name}", json={"confirm_password": PASSWORD}, headers=headers).status_code == 403
+    )  # a factor and only the password: not confirmed
+    assert accounts.get(name) is not None
+    grant_fresh(client, ADMIN)
+    assert client.delete(f"/api/v1/users/{name}", headers=headers).status_code == 204
     assert accounts.get(name) is None
 
 
-def test_own_email_change_needs_the_password_and_with_a_factor_the_check(admin: Client) -> None:
+def test_own_email_change_needs_the_password_and_with_a_factor_the_confirmation_window(admin: Client) -> None:
     client, headers = admin
+    unconfirmed(client)  # a session that has not confirmed (the sign-in's own stamp dropped)
     before = accounts.get(ADMIN)["email"]
-    assert client.patch("/api/v1/account", json={"email": "mine-now@example.com"}, headers=headers).status_code == 400
+    bare = client.patch("/api/v1/account", json={"email": "mine-now@example.com"}, headers=headers)
+    assert bare.status_code == 403 and bare.get_json()["methods"] == ["password"]  # no factor: the password confirms
+    wrong = client.patch("/api/v1/account", json={"email": "mine-now@example.com", "password": "nope"}, headers=headers)
+    assert wrong.status_code == 400
     assert accounts.get(ADMIN)["email"] == before
     enrol_totp(ADMIN)
     refused = client.patch(
@@ -91,7 +94,7 @@ def test_own_email_change_needs_the_password_and_with_a_factor_the_check(admin: 
     )
     assert refused.status_code == 403 and accounts.get(ADMIN)["email"] == before
     grant_fresh(client, ADMIN)
-    ok = client.patch("/api/v1/account", json={"email": "mine-now@example.com", "password": PASSWORD}, headers=headers)
+    ok = client.patch("/api/v1/account", json={"email": "mine-now@example.com"}, headers=headers)
     assert ok.status_code == 200 and accounts.get(ADMIN)["email"] == "mine-now@example.com"
     accounts.update(ADMIN, email=before)
 

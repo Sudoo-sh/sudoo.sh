@@ -117,6 +117,7 @@ const en = {
     menu: "Menu",
     error: "The panel answered with an error and gave no reason. Try again; the server's log has the details.",
     unreachable: "The panel cannot be reached. Check the connection and try again.",
+    notConfirmed: "Not done: it was not confirmed that it is you.",
     loadFailed: "This could not be loaded",
   },
   time: {
@@ -280,6 +281,7 @@ const ar: Common = {
     menu: "القائمة",
     error: "ردّت اللوحة بخطأ دون أن تذكر السبب. حاول مرة أخرى؛ التفاصيل في سجل الخادم.",
     unreachable: "يتعذّر الوصول إلى اللوحة. تحقّق من الاتصال وحاول مجددًا.",
+    notConfirmed: "لم يُنفَّذ: لم يُؤكَّد أنك أنت.",
     loadFailed: "تعذّر تحميل هذا المحتوى",
   },
   time: {

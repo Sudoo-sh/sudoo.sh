@@ -40,7 +40,7 @@ import { JobDrawer } from "@/components/JobDrawer";
 import { LinkForm, marketplaceProblem, PublisherBadge } from "@/components/Marketplace";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { PLUGINS_TOUR } from "@/lib/tour";
-import { Button, Callout, Empty, Field, Loading, MarkSpinner, Segmented, Status, Tag } from "@/components/app/basics";
+import { Button, Callout, Empty, Field, MarkSpinner, Segmented, Skeleton, Status, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
@@ -201,7 +201,7 @@ function WorkCard({ work, onFinished, onClear }: { work: Work; onFinished: (job:
           <JobLine job={job} />
         )
       ) : (
-        <Loading height={24} />
+        <Skeleton height={24} />
       )}
       {job?.status === "failed" && job.error && <Callout tone="danger">{job.error}</Callout>}
       {details && <JobDrawer id={work.jobId} onClose={() => setDetails(false)} />}
@@ -720,7 +720,11 @@ export function Catalogue({
         </section>
       )}
       {isPending ? (
-        <Loading height={168} />
+        <div className="plugin-grid">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} height={168} />
+          ))}
+        </div>
       ) : error ? (
         <Callout tone="warning">{errorText(error)}</Callout>
       ) : !plugins?.length ? (
@@ -1016,7 +1020,7 @@ function Purchases() {
         </div>
         {receiptsPending ? (
           <div className="card-body">
-            <Loading height={100} />
+            <Skeleton height={100} />
           </div>
         ) : receiptsError ? (
           <div className="card-body">
@@ -1080,7 +1084,7 @@ function Purchases() {
         </div>
         {isPending ? (
           <div className="card-body">
-            <Loading height={100} />
+            <Skeleton height={100} />
           </div>
         ) : error ? (
           <div className="card-body">
@@ -1190,7 +1194,7 @@ export function PluginsPage() {
       <div className="rise tab-panel" key={tab}>
         {tab === "installed" ? (
           isPending ? (
-            <Loading height={160} />
+            <Skeleton height={160} />
           ) : (
             <Installed plugins={installed ?? []} busy={!!installer.work} onStarted={started} />
           )

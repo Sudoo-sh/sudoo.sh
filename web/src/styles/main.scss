@@ -22,6 +22,7 @@
   @include meta.load-css("overview");
   @include meta.load-css("project-list");
   @include meta.load-css("story");
+  @include meta.load-css("confirm");
 }
 
 @include meta.load-css("look");

@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
+from tests.credential_helpers import grant_fresh, unconfirmed
 
 from sudoo import accounts
 from sudoo.auth import codes, email_code, totp
@@ -23,7 +24,7 @@ PASSWORD = "plum-river-lantern-42"
 SECRET = "JBSWY3DPEHPK3PXP"
 STEP = "/api/v1/credential-step-up"
 CHALLENGE = "/api/v1/credential-step-up/challenge"
-SENSITIVE = {"protect_instance_credentials": True, "credential_fresh_factor_seconds": 120}
+SENSITIVE = {"protect_instance_credentials": True, "confirm_window_minutes": 10}
 
 
 @pytest.fixture(autouse=True)
@@ -70,6 +71,7 @@ def _ask(client: FlaskClient, headers: dict[str, str], password: str = PASSWORD)
 
 def test_a_wrong_or_missing_password_is_refused_before_any_code_is_looked_at(admin: Client) -> None:
     client, headers = admin
+    unconfirmed(client)  # a session that has not confirmed (the sign-in's own stamp dropped)
     _enrol("totp")
     code = _totp()
     assert client.post(STEP, json={"method": "totp", "code": code}, headers=headers).status_code == 400
@@ -189,32 +191,31 @@ def _fresh(client: FlaskClient, headers: dict[str, str]) -> None:
 def test_a_sensitive_setting_is_refused_without_an_enrolled_factor_and_nothing_changes(admin: Client) -> None:
     client, headers = admin
     live.change({"protect_instance_credentials": False})  # the default is on; this test is about the off state
-    for body in ({"protect_instance_credentials": True}, {"credential_fresh_factor_seconds": 900}):
+    for body in ({"protect_instance_credentials": True}, {"confirm_window_minutes": 30}):
         answer = _patch(client, headers, body, confirm_password=PASSWORD)
         assert answer.status_code == 403 and "second factor" in answer.get_json()["detail"]
-    assert settings.protect_instance_credentials is False and settings.credential_fresh_factor_seconds == 300
+    assert settings.protect_instance_credentials is False and settings.confirm_window_minutes == 15
     reset = client.delete(
         "/api/v1/settings/protect_instance_credentials", json={"confirm_password": PASSWORD}, headers=headers
     )
     assert reset.status_code == 403
 
 
-def test_with_a_factor_it_needs_the_fresh_check_and_the_password_and_the_whole_body_waits(admin: Client) -> None:
+def test_with_a_factor_it_needs_the_confirmation_window_and_the_whole_body_waits(admin: Client) -> None:
     client, headers = admin
     live.change({"protect_instance_credentials": False})
     _enrol("totp")
     body = {**SENSITIVE, "idle_hours": 7}
-    assert _patch(client, headers, body, confirm_password=PASSWORD).status_code == 403  # no fresh check yet
-    _fresh(client, headers)
-    assert _patch(client, headers, body).status_code == 400  # no password
-    assert _patch(client, headers, body, confirm_password="nope").status_code == 400
+    refused = _patch(client, headers, body, confirm_password=PASSWORD)  # the password alone is not a confirmation
+    assert refused.status_code == 403 and refused.get_json()["code"] == "confirm_required"
     assert settings.protect_instance_credentials is False and settings.idle_hours == 6
-    mixed = _patch(client, headers, {**body, "credential_fresh_factor_seconds": 5}, confirm_password=PASSWORD)
+    _fresh(client, headers)
+    mixed = _patch(client, headers, {**body, "confirm_window_minutes": 2})
     assert mixed.status_code == 400  # one bad value: none applied
     assert settings.protect_instance_credentials is False and settings.idle_hours == 6
-    ok = _patch(client, headers, body, confirm_password=PASSWORD)
+    ok = _patch(client, headers, body)  # inside the window the stamp alone is enough
     assert ok.status_code == 200, ok.get_json()
-    assert settings.protect_instance_credentials is True and settings.credential_fresh_factor_seconds == 120
+    assert settings.protect_instance_credentials is True and settings.confirm_window_minutes == 10
     assert settings.idle_hours == 7
 
 
@@ -223,16 +224,18 @@ def test_a_reset_is_guarded_the_same_way_and_the_audit_has_only_old_and_new_plai
     _enrol("totp")
     _fresh(client, headers)
     assert _patch(client, headers, SENSITIVE, confirm_password=PASSWORD).status_code == 200
-    url = "/api/v1/settings/protect_instance_credentials"
-    assert client.delete(url, headers=headers).status_code == 400  # no password: refused, not reset
-    assert settings.protect_instance_credentials is True
-    assert client.delete(url, json={"confirm_password": "nope"}, headers=headers).status_code == 400
-    assert settings.protect_instance_credentials is True
-    assert client.delete(url, json={"confirm_password": PASSWORD}, headers=headers).status_code == 204
-    assert settings.protect_instance_credentials is True  # a reset is back to the default, which is on
+    url = "/api/v1/settings/confirm_window_minutes"
+    assert client.delete("/api/v1/session/confirm", headers=headers).status_code == 204  # "Lock now"
+    refused = client.delete(url, json={"confirm_password": PASSWORD}, headers=headers)
+    assert refused.status_code == 403 and refused.get_json()["code"] == "confirm_required"
+    assert client.delete(url, json={"confirm_password": "nope"}, headers=headers).status_code == 403
+    assert settings.confirm_window_minutes == 10  # refused, not reset
+    grant_fresh(client, "admin1")  # a new check (the code above is used up)
+    assert client.delete(url, headers=headers).status_code == 204
+    assert settings.confirm_window_minutes == 15  # a reset is back to the default
     text = json.dumps(audit.latest(60), default=str)
-    assert "PROTECT_INSTANCE_CREDENTIALS=False->True" in text
-    assert "CREDENTIAL_FRESH_FACTOR_SECONDS=300->120" in text
+    assert "PROTECT_INSTANCE_CREDENTIALS=False->True" in text or "PROTECT_INSTANCE_CREDENTIALS=True" in text
+    assert "CONFIRM_WINDOW_MINUTES=15->10" in text
     assert PASSWORD not in text and "confirm_password" not in text and "nope" not in text
 
 
@@ -242,12 +245,11 @@ def test_the_stamp_is_not_renewed_by_a_setting_change(admin: Client, monkeypatch
     _fresh(client, headers)
     started = time.time()
     monkeypatch.setattr(step_up, "time", SimpleNamespace(time=lambda: started + 200))
-    assert (
-        _patch(client, headers, {"credential_fresh_factor_seconds": 200}, confirm_password=PASSWORD).status_code == 200
-    )
+    assert _patch(client, headers, {"confirm_window_minutes": 5}).status_code == 200  # the window is now 300 s
     monkeypatch.setattr(step_up, "time", SimpleNamespace(time=lambda: started + 301))
-    late = _patch(client, headers, {"credential_fresh_factor_seconds": 250}, confirm_password=PASSWORD)
+    late = _patch(client, headers, {"confirm_window_minutes": 6})
     assert late.status_code == 403  # the first change did not extend the window
+    assert settings.confirm_window_minutes == 5
 
 
 def test_other_settings_need_no_confirmation_and_the_confirmation_field_is_never_a_setting(admin: Client) -> None:

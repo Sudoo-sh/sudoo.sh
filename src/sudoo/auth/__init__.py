@@ -143,6 +143,23 @@ def must_use_second_factor(account: Account) -> bool:
     return applies and bool(factors())
 
 
+AUTHENTICATOR_NEEDED = "Super admins must set up an authenticator app."
+
+
+def needs_authenticator(account: Account) -> bool:
+    """SUPER_ADMIN_REQUIRES_AUTHENTICATOR applies to this account and it has no authenticator app (TOTP) yet: a passkey
+    or the e-mail code alone is not enough for a super admin. Only while the app can be used on this server."""
+    if not settings.super_admin_requires_authenticator or account.get("role") != "super_admin":
+        return False
+    app = factors().get("totp")
+    if app is None:
+        return False
+    try:
+        return not app.enrolled(account)
+    except Exception:  # noqa: BLE001 - as far as the account record says (enrolled() above)
+        return "totp" not in (account.get("second_factors") or {})
+
+
 def account_for(identity: Identity) -> Account:
     """The panel's account of an identity; created on first sign-in when an external authenticator vouched for it."""
     existing = accounts.get(identity.username)

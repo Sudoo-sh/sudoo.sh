@@ -145,7 +145,10 @@ def _keep_break_glass(value: Any) -> None:
 
 SENSITIVE = (
     "protect_instance_credentials",
-    "credential_fresh_factor_seconds",
+    "confirm_window_minutes",
+    "confirm_idle_minutes",
+    "sign_in_confirms",
+    "super_admin_requires_authenticator",
     "odoo_admin_password_per_instance",
     "second_factors",
     "require_second_factor",
@@ -164,14 +167,16 @@ SENSITIVE = (
     "passkeys_max_per_account",
 )
 """The settings that decide how instance passwords are protected, who must use a second factor and how a session
-starts or lasts (including the GitHub path that can skip the second factor). Changing or resetting one needs the super
-admin's own password and a fresh check of an enrolled second factor (web/credential_gate.py); an account without a
-second factor is refused. Private proposal for review: not an enabled policy."""
+starts or lasts (including the GitHub path that can skip the second factor). Changing or resetting one needs a super
+admin with a second factor and a valid "Confirm it's you" window of this session (web/credential_gate.py: 403
+"confirm_required" without one, 403 "second_factor_required" for an account without a second factor). Private proposal
+for review: not an enabled policy."""
 
 
 def _guard_sensitive(keys: set[str], data: dict[str, Any]) -> None:
-    """Before anything is applied: a super admin signed in with a password, with a second factor checked freshly
-    (POST /credential-step-up), and the password in `data` (never a setting, never logged)."""
+    """Before anything is applied: a super admin signed in with a password, with a second factor, and confirmed in
+    this session (POST /session/confirm). `data` may hold a password from an older client: never a setting, never
+    logged, and never enough on its own for an account with a second factor."""
     what = "change of " + ", ".join(sorted(k.upper() for k in keys))
     if g.user["role"] != "super_admin":
         log(f"{what} refused: not a super admin", ok=False)

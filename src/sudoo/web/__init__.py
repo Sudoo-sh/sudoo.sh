@@ -96,7 +96,7 @@ def create_app() -> Flask:
         # Flask hands an HTTPException without a code straight back, so `code` is set here
         code = cast(int, error.code)
         if request.path.startswith(security.API_PREFIX):
-            return v1.problem(code, error.description or HTTPStatus(code).phrase)
+            return v1.problem(code, error.description or HTTPStatus(code).phrase, getattr(error, "problem", None))
         return jsonify(error=error.description), code  # the documentation's images, /healthz
 
     @app.errorhandler(accounts.SessionEnded)

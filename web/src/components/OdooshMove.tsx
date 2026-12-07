@@ -10,7 +10,7 @@ import { api, call, errorText } from "@/api/client";
 import { keys, useCall } from "@/api/queries";
 import type { OdooshMove as Move, OdooshMoveMeta, OdooshStep, ProjectDetail } from "@/api/types";
 import { useCan } from "@/components/Shell";
-import { Button, Callout, Field, Loading, Progress, Switch, Tag } from "@/components/app/basics";
+import { Button, Callout, Field, Progress, Skeleton, Switch, Tag } from "@/components/app/basics";
 import { useToast } from "@/components/app/overlay";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -59,7 +59,7 @@ export function OdooshMove({ project }: { project: ProjectDetail }) {
           <h2>{t.title}</h2>
         </div>
         <div className="card-body stack">
-          <Loading height={36} />
+          <Skeleton height={36} />
         </div>
       </section>
     );

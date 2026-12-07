@@ -28,13 +28,21 @@ def grant_fresh(client: FlaskClient, name: str, *, age: float = 0.0) -> None:
     version = accounts.get(name)["session_version"]  # type: ignore[index]
     with client.session_transaction() as held:
         held["step_up"] = {
-            "purpose": "instance-credentials",
+            "purpose": "sensitive",
             "user": name,
             "sid": held["sid"],
             "version": version,
             "method": "totp",
             "at": time.time() - age,
         }
+
+
+def unconfirmed(client: FlaskClient) -> FlaskClient:
+    """A session that has not confirmed: drop the stamp a finished sign-in leaves (web/signin.py), for tests of what a
+    session without a fresh check may do."""
+    with client.session_transaction() as held:
+        held.pop("step_up", None)
+    return client
 
 
 def stamped(client: FlaskClient, name: str) -> Any:

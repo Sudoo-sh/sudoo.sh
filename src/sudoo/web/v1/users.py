@@ -122,9 +122,9 @@ CONFIRM = "confirm_password"  # the caller's own password: "password" already na
 
 
 def _step_up(what: str, name: str | None, data: dict[str, Any]) -> None:
-    """The caller's own current password (`confirm_password`) and a fresh check of an enrolled second factor of this
-    session. An account without a second factor is refused: private proposal for review, not an enabled policy.
-    Nothing is applied before this passes."""
+    """The caller has a second factor and a valid "Confirm it's you" window of this session (web/credential_gate.py).
+    An account without a second factor is refused: private proposal for review, not an enabled policy. Nothing is
+    applied before this passes."""
     credential_gate.confirmed(what, None, data, factor_required=True, key=CONFIRM, password_sign_in=False)
 
 

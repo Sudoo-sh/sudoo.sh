@@ -11,7 +11,7 @@ import { keys, useCall } from "@/api/queries";
 import type { ProjectDetail, ProjectMove as Move, ProjectMoveMeta } from "@/api/types";
 import { Tour } from "@/components/Tour";
 import { useCan } from "@/components/Shell";
-import { Button, Callout, Field, Loading, Segmented, Tag } from "@/components/app/basics";
+import { Button, Callout, Field, Segmented, Skeleton, Tag } from "@/components/app/basics";
 import { useToast } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -66,7 +66,7 @@ export function ProjectMove({ project }: { project: ProjectDetail }) {
           <h2>{t.title}</h2>
         </div>
         <div className="card-body stack">
-          <Loading height={36} />
+          <Skeleton height={36} />
         </div>
       </section>
     );

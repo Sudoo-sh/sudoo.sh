@@ -24,7 +24,7 @@ import type {
   Stage,
   TestSuite,
 } from "@/api/types";
-import { Button, Callout, Loading, Switch } from "@/components/app/basics";
+import { Button, Callout, Skeleton, Switch } from "@/components/app/basics";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -465,7 +465,8 @@ export function BranchSettings({
   if (isPending)
     return (
       <div className="stack" aria-busy="true" aria-label={t.loading}>
-        <Loading height={512} />
+        <Skeleton height={180} />
+        <Skeleton height={320} />
       </div>
     );
   if (!data)

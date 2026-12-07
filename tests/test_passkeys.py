@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
-from tests.credential_helpers import SECRET, enrol_totp, grant_fresh
+from tests.credential_helpers import SECRET, enrol_totp, grant_fresh, unconfirmed
 from tests.passkey_tools import ORIGIN as RP_ORIGIN
 from tests.passkey_tools import RP_ID, SoftwareAuthenticator
 
@@ -131,8 +131,10 @@ def _events(name: str) -> list[str]:
 def test_adding_a_passkey_checks_the_password_and_asks_for_user_verification(app: Flask, mailbox: FakeMailer) -> None:
     name = _user()
     client, headers = _sign_in(app, name)
+    unconfirmed(client)  # a session that has not confirmed (the sign-in's own stamp dropped)
     url = "/api/v1/account/passkeys/options"
-    assert client.post(url, json={}, headers=headers).status_code == 400
+    bare = client.post(url, json={}, headers=headers)  # no factor yet: the password is how this account confirms
+    assert bare.status_code == 403 and bare.get_json()["methods"] == ["password"]
     assert client.post(url, json={"password": "wrong-password"}, headers=headers).status_code == 400
     options = _options(client, headers)["options"]
     assert options["rp"] == {"id": RP_ID, "name": "Sudoo.sh"}
@@ -506,17 +508,17 @@ def test_a_passkey_is_not_a_backup_method(app: Flask) -> None:
     assert not account.get("recovery_codes")
 
 
-def test_removing_a_passkey_needs_the_password_and_a_fresh_check(app: Flask, mailbox: FakeMailer) -> None:
+def test_removing_a_passkey_needs_the_confirmation_window(app: Flask, mailbox: FakeMailer) -> None:
     name = _user()
     client, headers, key = _with_passkey(app, name)
     elsewhere, _ = _passkey_sign_in(app, key)
     passkey_id = passkeys.of(accounts.get(name))[0]["id"]
     url = f"/api/v1/account/passkeys/{passkey_id}"
-    assert client.delete(url, json={"password": PASSWORD}, headers=headers).status_code == 403  # no fresh check
+    refused = client.delete(url, json={"password": PASSWORD}, headers=headers)  # a passkey: the password is not enough
+    assert refused.status_code == 403 and refused.get_json()["code"] == "confirm_required"
+    assert "password" not in refused.get_json()["methods"] and "passkey" in refused.get_json()["methods"]
     grant_fresh(client, name)
-    assert client.delete(url, json={"password": "wrong-password"}, headers=headers).status_code == 400
-    grant_fresh(client, name)
-    assert client.delete(url, json={"password": PASSWORD}, headers=headers).status_code == 204
+    assert client.delete(url, headers=headers).status_code == 204  # inside the window
     assert passkeys.of(accounts.get(name)) == []
     assert elsewhere.get("/api/v1/session").status_code == 401  # other sessions end
     assert "passkey removed" in _events(name)
@@ -598,10 +600,10 @@ def test_a_passkey_check_counts_as_a_fresh_second_factor_check(app: Flask) -> No
         headers=headers,
     )
     assert checked.status_code == 200, checked.get_json()
-    assert checked.get_json()["data"]["fresh_for_seconds"] == 300
+    assert checked.get_json()["data"]["fresh_for_seconds"] == 15 * 60
     with client.session_transaction() as held:
         assert held["step_up"]["method"] == "passkey"
-    assert client.delete(url, json={"password": PASSWORD}, headers=headers).status_code == 204
+    assert client.delete(url, headers=headers).status_code == 204
 
 
 def test_the_fresh_check_ceremony_works_once_and_in_its_session(app: Flask) -> None:

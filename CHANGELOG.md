@@ -10,6 +10,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Moving back to Odoo.sh.** The move card and a project's Backups tab show four steps for going back: make a fresh backup of the branch, download it, import it in your own Odoo.sh Backups tab, and point the Odoo.sh branch at the same GitHub branch. In English and Arabic, with a link to Odoo's documentation and a note that Odoo.sh may change its screens. Sudoo never asks for an Odoo.sh login, token or key. New page: `docs/ODOO_SH.md`, for both directions.
 
+### Changed
+
+- **Confirm it's you once, not on every change:** sensitive actions (instance passwords, second factors, recovery codes, passkeys, GitHub unlink, API tokens, the security settings, changes of other accounts and access) now share one check that lasts `CONFIRM_WINDOW_MINUTES` (15 minutes by default, 5 to 60) in that browser session. They no longer take a password in the body; without the check they answer 403 with the code `confirm_required`. New calls: `GET`, `POST` and `DELETE /session/confirm`, `POST /session/confirm/email` and `POST /session/confirm/passkey/options`. `CREDENTIAL_FRESH_FACTOR_SECONDS` is replaced and still read from an older `.env`.
+- **E-mail second factor:** codes go to the account's own e-mail address unless another one is given; the form starts with that address filled in.
+- **One "Confirm it's you" dialog in the web app:** the sensitive forms (instance passwords, second factors, recovery codes, passkeys, tokens, accounts, security settings) no longer have password fields. When a change needs it, one dialog opens with the ways your account has (passkey, authenticator app, code by e-mail, recovery code; the password only for an account without a second factor), takes the code in six boxes, then finishes the change. It never shows a timer: it simply asks again once the check has ended.
+- **Signing in counts as confirming:** a sign-in that finished opens the same check in the new session (`SIGN_IN_CONFIRMS`, on by default): with a second factor or a passkey always; with the password, an e-mail sign-in code or GitHub alone only for an account that has nothing stronger. A session that must still set something up gets nothing.
+- **Being away ends it:** after `CONFIRM_IDLE_MINUTES` (5 by default, 1 to 30) without an action in the web app, with the tab hidden that long, or after the computer slept, the check ends quietly and the next sensitive change asks again. Background refreshes do not count as activity (the web app marks real actions with the header `X-Sudoo-Activity: 1`).
+- **Super admins need the authenticator app:** with `SUPER_ADMIN_REQUIRES_AUTHENTICATOR` (on by default), a super admin without the app, even with a passkey or the e-mail code, is led straight to setting it up after signing in, and cannot remove it. Passkeys and the e-mail code stay optional extras. The four settings are on the Settings page (Security).
+
+### Security
+
+- The check accepts only what the account has set up: its passkey, authenticator app, e-mailed code or a recovery code. The password counts only for an account with no second factor and no passkey; a check made with the password stops counting once one is added. Using the check never extends it, and signing out, changing the password, ending the other sessions or being away ends it; a check from a weaker sign-in (password, e-mail code, GitHub) stops counting once the account has a second factor. Wrong tries are limited like wrong sign-ins and every check is in the audit log.
+
+## [3.9.5] - 2026-12-07
+- The panel's pages show their grey placeholder shapes again while a section loads (the shape of what is coming, as before 3.9.3); the Sudoo.sh mark stays the indicator for everything else that waits: buttons, the Building badge, the name check, refreshing.
+### Fixed
+- Waiting pages: the sun rises when someone opens the page (also on their own refresh); only when the page reloads itself because its state changed does it come back still.
+- E-mails: the Sudoo.sh mark in the header is a picture served by the panel (/mail/mark.png) instead of shapes drawn with boxes and borders, which came apart in some mail programs, worst in dark mode.
+
 ## [3.9.4] - 2026-12-07
 
 ### Changed
@@ -2361,7 +2380,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.4...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.5...HEAD
+[3.9.5]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.4...v3.9.5
 [3.9.4]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.3...v3.9.4
 [3.9.3]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.2...v3.9.3
 [3.9.2]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.1...v3.9.2

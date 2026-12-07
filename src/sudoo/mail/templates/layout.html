@@ -22,7 +22,19 @@
 <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%"{% if rtl %} dir="rtl"{% endif %} style="{% if rtl %}direction:rtl; text-align:right; {% endif %}background-color:#F1F1F1; font-family:'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif; color:#454748; padding-top:16px; padding-bottom:16px;">
 <tr><td align="center" style="padding:0 8px;">
 
-  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="590"{% if rtl %} dir="rtl"{% endif %} style="width:100%; max-width:590px; background-color:#FFFFFF; border-collapse:separate; border:1px solid #E7E9ED; border-radius:8px;">
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="590"{% if rtl %} dir="rtl"{% endif %} style="width:100%; max-width:590px; background-color:#FFFFFF; border-collapse:separate; border:1px solid #E7E9ED; border-radius:12px;">
+    {%- if hero_url %}
+    {#- the picture at the top: the mark drawing itself over the branch lines (an animated GIF: its first frame is the
+        finished mark, which is all Outlook on Windows shows); the band's own colour shows while it loads or when
+        pictures are blocked -#}
+    <tr><td bgcolor="#3B2535" style="background-color:#3B2535; border-radius:12px 12px 0 0; font-size:0; line-height:0;">
+      <a href="{{ panel_url or '#' }}" style="text-decoration:none;"><img src="{{ hero_url }}" width="590" alt="Sudoo.sh" style="display:block; width:100%; max-width:590px; height:auto; border:0; border-radius:12px 12px 0 0; color:#FFFFFF; font-size:16px; line-height:200px; text-align:center;"></a>
+    </td></tr>
+    <tr><td style="padding:30px 32px 0 32px; text-align:{{ start }};">
+      <span style="font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:{{ accent }};">{{ kicker }}</span><br>
+      <span style="display:block; margin-top:6px; font-size:26px; line-height:1.25; font-weight:700; color:#1D1D1F;">{{ title }}</span>
+    </td></tr>
+    {%- else %}
     <tr><td style="padding:24px 24px 0 24px;">
       <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
         <tr>
@@ -46,12 +58,27 @@
       </table>
       <div style="height:1px; line-height:1px; font-size:0; background-color:#E7E9ED; margin:16px 0;">&nbsp;</div>
     </td></tr>
+    {%- endif %}
 
-    <tr><td{% if rtl %} dir="rtl"{% endif %} style="padding:0 24px; font-size:14px; line-height:1.6; color:#454748; text-align:{{ start }};">
+    {%- if facts %}
+    {#- the facts of this e-mail as a card: who, what, where, until when -#}
+    <tr><td style="padding:20px {{ '32px' if hero_url else '24px' }} 4px {{ '32px' if hero_url else '24px' }};">
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate; background-color:#F8F5F7; border:1px solid #EDE5EA; border-radius:10px;">
+        {%- for label, value in facts %}
+        <tr>
+          <td valign="top" align="{{ start }}" style="padding:{{ '12px' if loop.first else '0' }} 16px {{ '12px' if loop.last else '8px' }} 16px; font-size:13px; color:#8A7F87; white-space:nowrap; width:38%;">{{ label }}</td>
+          <td valign="top" align="{{ start }}" dir="auto" style="padding:{{ '12px' if loop.first else '0' }} 16px {{ '12px' if loop.last else '8px' }} 0; font-size:14px; font-weight:600; color:#2B1A27;">{{ value }}</td>
+        </tr>
+        {%- endfor %}
+      </table>
+    </td></tr>
+    {%- endif %}
+
+    <tr><td{% if rtl %} dir="rtl"{% endif %} style="padding:{{ '20px 32px 0 32px' if hero_url else '0 24px' }}; font-size:{{ '15px' if hero_url else '14px' }}; line-height:1.65; color:#454748; text-align:{{ start }};">
       {% block content %}{% endblock %}
     </td></tr>
 
-    <tr><td style="padding:0 24px 24px 24px;">
+    <tr><td style="padding:{{ '8px 32px 28px 32px' if hero_url else '0 24px 24px 24px' }};">
       <div style="height:1px; line-height:1px; font-size:0; background-color:#E7E9ED; margin:16px 0;">&nbsp;</div>
       <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="font-size:12px; color:#8F8F8F; line-height:1.5;">
         <tr>

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **The invitation e-mail in Sudoo.sh's own look:** a plum banner where the mark draws itself over the branch lines (an animated picture; mail programs that show only a still, such as Outlook on Windows, show the finished mark), the facts as a card (invited by, role, panel, link valid until) and a large button. Every e-mail's button is now larger and shows as a button in Outlook too. Any e-mail can now have its own picture and facts card.
+
 ### Fixed
 
 - Starter data: the summary card beside the editor stays below the top bar while the page scrolls, instead of sliding under it; the other cards that stay in place while a page scrolls also leave room for the demo's top line.

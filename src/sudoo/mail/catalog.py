@@ -71,6 +71,10 @@ class Message:
     placeholders: tuple[Placeholder, ...]
     required: tuple[str, ...] = ()  # at least one of these must stay in the text (the code of a code e-mail)
     branded: bool = False  # sent to the company's customers: its own name and logo in the header (sales/brand.py)
+    # the picture at the top (a file of web/public/mail/, served at <panel>/mail/<hero>); empty: the plain header
+    hero: str = ""
+    # a card of facts under the title: (label, value with placeholders); a fact whose value comes out empty is left out
+    facts: tuple[tuple[str, str], ...] = ()
     spec: dict[str, Placeholder] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -679,14 +683,21 @@ MESSAGES: dict[str, Message] = {
             kicker="Invitation",
             preheader="{{ inviter }} invited you to Sudoo.sh as {{ role }}",
             subject="{{ inviter }} invited you to Sudoo.sh",
-            title="You are invited to Sudoo.sh",
+            title="You're invited to Sudoo.sh",
             body=(
                 "Hello {{ name }},\n\n"
-                "{{ inviter }} invited you to their Sudoo.sh panel as **{{ role }}**.\n\n"
-                "Open the link to choose your password and sign in.\n\n"
+                "{{ inviter }} invited you to their Sudoo.sh panel, where your team's Odoo instances are built, "
+                "tested and released. Choose your password and you are in.\n\n"
                 "[Accept the invitation]({{ link }})\n\n"
-                "The link works once and until {{ expires }}. If it has expired, ask {{ inviter }} to send it again.\n\n"
-                "> Not expecting this? You can ignore this e-mail: nothing happens unless the link is opened."
+                "The link works once. If it has expired, ask {{ inviter }} to send it again. Not expecting this? "
+                "Ignore this e-mail: nothing happens unless the link is opened."
+            ),
+            hero="invitation.gif",
+            facts=(
+                ("Invited by", "{{ inviter }}"),
+                ("Your role", "{{ role }}"),
+                ("Panel", "{{ panel_host }}"),
+                ("Link works until", "{{ expires }}"),
             ),
             placeholders=(
                 Placeholder("name", "The person's first name, or their e-mail address", "Huda"),

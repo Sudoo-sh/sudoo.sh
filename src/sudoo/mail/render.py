@@ -105,6 +105,12 @@ def compose(key: str, values: dict[str, Any], text: Text | None = None) -> Compo
     known = {"panel_link": link or "", **{k: v for k, v in values.items() if k in message.spec}}
     subject = textformat.fill(chosen.subject, known)[: textformat.MAX_SUBJECT]
     body_html, body_text = textformat.render(chosen.body, known, settings.brand_color)
+    host = urlsplit(link).netloc if link else ""
+    filled = {**known, "panel_host": host}
+    facts = [(label, textformat.fill(value, filled)) for label, value in message.facts]
+    facts = [(label, value) for label, value in facts if value.strip()]
+    if facts:
+        body_text = "\n".join(f"{label}: {value}" for label, value in facts) + "\n\n" + body_text
     context = {
         "subject": subject,
         "kicker": textformat.fill(message.kicker, known),
@@ -112,7 +118,10 @@ def compose(key: str, values: dict[str, Any], text: Text | None = None) -> Compo
         "preheader": textformat.fill(message.preheader, known)[:120],
         "body": body_html,
         "panel_url": link,
-        "panel_host": urlsplit(link).netloc if link else "",
+        "panel_host": host,
+        # the hero picture is served by the panel itself (web/public/mail/), so it needs the panel's address
+        "hero_url": f"{link.rstrip('/')}/mail/{message.hero}" if message.hero and link else "",
+        "facts": facts,
         "contact": settings.admin_contact,
         "accent": settings.brand_color,
         "rtl": is_rtl(key),

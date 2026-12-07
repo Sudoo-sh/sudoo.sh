@@ -2392,6 +2392,13 @@ class Settings(BaseSettings):
     orders_capacity_retry_minutes: int = Field(
         10, ge=1, le=1440, description="A waiting order is tried again by itself this often, in minutes."
     )
+    orders_create_failures_max: int = Field(
+        3,
+        ge=1,
+        le=20,
+        description="An order's instance whose creation failed this many times is marked as needing attention, with "
+        "the reason, and is not tried again by itself.",
+    )
     orders_install_on_approval: bool = Field(
         True,
         description="Install the sold modules on the order's branch as soon as its last layer approves (with a "

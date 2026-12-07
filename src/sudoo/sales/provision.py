@@ -151,6 +151,28 @@ def start(order_id: str, by: str = BY) -> str | None:
     return str(plan["name"])
 
 
+def _lost(order_id: str, name: str) -> bool:
+    """The creation the order started is gone: the instance does not exist and no creation job is queued or running
+    (the job failed or the panel restarted). Make it again; after ORDERS_CREATE_FAILURES_MAX such losses the order is
+    marked as needing a person, with the reason and an audit record, and the timer stops trying. True when it acted."""
+    if store.exists(name) or jobs.creating(name) or jobs.unfinished(name):
+        return False
+    from . import orders
+
+    order = orders.get(order_id) or {}
+    failures = int((order.get("provision") or {}).get("failures") or 0) + 1
+    limit = max(1, int(settings.orders_create_failures_max))
+    if failures >= limit:
+        why = f"The instance {name} was not made: its creation failed {failures} times. Look at the instance's log."
+        _record(order_id, failures=failures, attention=True, reason=why, last=time.time())
+        audit.record(BY, None, "order needs attention", detail=f"{order_id}: {why}"[:300], ok=False)
+        return True
+    _record(order_id, failures=failures, instance="", last=time.time())
+    audit.record(BY, None, "order creation failed, made again", detail=f"{order_id}: {name}, try {failures}", ok=False)
+    start(order_id)
+    return True
+
+
 def advance() -> list[str]:
     """One round of the selling timer: an order whose instance is ready is installed; an order that waits is tried
     again when ORDERS_CAPACITY_RETRY_MINUTES have passed since its last try. Returns the orders touched."""
@@ -167,6 +189,8 @@ def advance() -> list[str]:
         if project is None or not branch:
             continue
         kept = order.get("provision") or {}
+        if kept.get("attention"):  # needs a person: staff press Try again now (retry) when it is fixed
+            continue
         if status == WAITING:
             wait = int(settings.orders_capacity_retry_minutes) * 60
             if time.time() - float(kept.get("last") or 0) < wait:
@@ -177,8 +201,13 @@ def advance() -> list[str]:
         name = instance_of(order)
         if name is None:
             if kept.get("instance"):  # started, not listed yet
+                if _lost(order_id, str(kept["instance"])):
+                    touched.append(order_id)
                 continue
             start(order_id)
+            touched.append(order_id)
+            continue
+        if kept.get("instance") == name and not store.exists(name) and _lost(order_id, name):
             touched.append(order_id)
             continue
         if not settings.orders_install_on_approval or jobs.unfinished(name):
@@ -197,7 +226,9 @@ def retry(order_id: str, by: str) -> str | None:
     from . import orders
 
     order = orders.get(order_id)
-    if order is None or order.get("status") != WAITING:
-        raise orders.OrderError("Only an order that waits for capacity can be tried again.", 409)
+    attention = bool((order or {}).get("provision", {}).get("attention"))
+    if order is None or (order.get("status") != WAITING and not attention):
+        raise orders.OrderError("Only an order that waits for capacity or needs attention can be tried again.", 409)
     audit.record(by, None, "order retried", detail=order_id)
+    _record(order_id, attention=False, failures=0, reason="")
     return start(order_id, by)

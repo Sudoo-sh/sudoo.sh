@@ -80,7 +80,15 @@ export interface Order {
   product?: string;
   instance?: string;
   // making the production instance (sales/provision.py): why it waits for capacity, since when, how often it was tried
-  provision?: { instance?: string; reason?: string; since?: string | null; tries?: number; last?: string | null };
+  provision?: {
+    instance?: string;
+    reason?: string;
+    since?: string | null;
+    tries?: number;
+    last?: string | null;
+    failures?: number;
+    attention?: boolean;
+  };
   // the commercial part (finance layers and orders.manage)
   finance?: {
     amount: string;

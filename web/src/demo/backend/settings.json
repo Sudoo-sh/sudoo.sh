@@ -5753,6 +5753,20 @@
     "description": "A waiting order is tried again by itself this often, in minutes."
   },
   {
+    "key": "orders_create_failures_max",
+    "env": "ORDERS_CREATE_FAILURES_MAX",
+    "value": 3,
+    "env_value": 3,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "An order's instance whose creation failed this many times is marked as needing attention, with the reason, and is not tried again by itself."
+  },
+  {
     "key": "orders_install_on_approval",
     "env": "ORDERS_INSTALL_ON_APPROVAL",
     "value": true,

@@ -1912,8 +1912,8 @@ priced options chosen, `trial_days`), `trial_ends_at` (a trial: the end of its l
 `layer_name`, `kind`, `action`: `submitted`, `skipped` (a trial skips finance), `approved`, `returned`,
 `resubmitted`, `cancelled`; `by`, `at`, `reason`), `waiting_for` (the layer, while pending), `can_decide` (the caller
 may answer it now), `subscription`, `panel_subscription` (the panel's subscription of the order once there is one:
-the one its installation made, or the one it renews, reactivates or updates; else `null`), `provision` (`instance`, `reason`, `since`, `tries`, `last`: while the panel makes the production instance, why it waits
-for capacity), `created_at`,
+the one its installation made, or the one it renews, reactivates or updates; else `null`), `provision` (`instance`, `reason`, `since`, `tries`, `last`, `failures`, `attention`: while the panel makes the production
+instance, why it waits for capacity, and `attention: true` once its creation failed `ORDERS_CREATE_FAILURES_MAX` times), `created_at`,
 `created_by`, `source`.
 
 **The Product of an order.** With `product` and no `modules` (or an empty list), the sold modules are the Product's
@@ -1937,7 +1937,7 @@ renewal, reactivation or update is never a trial (400).
 | `POST /orders/<id>/return` | `{"reason", "version"?}` | 200: back to whoever entered it, who is e-mailed; 400 without a reason |
 | `POST /orders/<id>/resubmit` | `{"note"?}` | 200: a returned order waits for the first layer again (`orders.manage`) |
 | `POST /orders/<id>/cancel` | `{"reason"}` | 200 (`orders.manage`); 409 once installing or installed |
-| `POST /orders/<id>/retry` | | **202** (`orders.manage`): an order in `waiting_capacity` tries to make its production instance now; 409 for any other status. The timer also retries every `ORDERS_CAPACITY_RETRY_MINUTES` |
+| `POST /orders/<id>/retry` | | **202** (`orders.manage`): an order in `waiting_capacity`, or with `provision.attention`, tries to make its production instance now (and the failure count starts over); 409 for any other order. The timer also retries every `ORDERS_CAPACITY_RETRY_MINUTES` |
 | `POST /orders/<id>/install` | | **202** with the job (`orders.manage`): an approved order, or again after a failure; a backup first. 409 otherwise, or while the instance is busy or a running limit refuses it |
 
 **The store's orders.** The hub pushes each paid store order with `POST /api/v1/orders`, signed with an API token of

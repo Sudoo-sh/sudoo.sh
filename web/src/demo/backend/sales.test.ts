@@ -31,7 +31,7 @@ const data = async <T>(method: string, path: string, body?: Record<string, unkno
 describe("demo orders", () => {
   it("shows an administrator every order whole", async () => {
     const orders = await data<Order[]>("GET", "/orders");
-    expect(orders.length).toBe(6);
+    expect(orders.length).toBe(7);
     expect(orders.every((order) => order.view === "all" && order.finance && order.modules)).toBe(true);
   });
 

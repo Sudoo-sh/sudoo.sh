@@ -67,7 +67,9 @@ def resource(shown: dict[str, Any]) -> dict[str, Any]:
             {
                 "provision": {
                     **shown["provision"],
-                    **{k: iso(shown["provision"][k]) for k in ("since", "last", "started") if shown["provision"].get(k)},
+                    **{
+                        k: iso(shown["provision"][k]) for k in ("since", "last", "started") if shown["provision"].get(k)
+                    },
                 }
             }
             if shown.get("provision")

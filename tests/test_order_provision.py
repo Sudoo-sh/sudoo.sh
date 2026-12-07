@@ -179,3 +179,45 @@ def test_an_order_of_another_kind_is_left_alone(app: Flask, admin: Any, world: W
     order_id = _approved(app, admin)
     orders._change(order_id, lambda o: {**o, "kind": "renew", "status": "approved"})
     assert provision.start(order_id) is None and len(world.planned) == 1
+
+
+def test_a_creation_that_vanished_is_made_again_and_then_needs_attention(
+    app: Flask, admin: Any, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.core import audit
+
+    order_id = _approved(app, admin)
+    assert world.planned and (orders.get(order_id) or {})["provision"]["instance"] == "ws-1"
+    for round_ in (1, 2):  # the job is gone and the instance does not exist: the timer makes it again
+        world.started.clear()
+        assert provision.advance() == [order_id]
+        assert len(world.planned) == round_ + 1
+        assert (orders.get(order_id) or {})["provision"]["failures"] == round_
+    world.started.clear()  # the third loss: no more tries, a person is asked
+    assert provision.advance() == [order_id] and len(world.planned) == 3
+    kept = (orders.get(order_id) or {})["provision"]
+    assert kept["attention"] is True and kept["failures"] == 3 and "failed 3 times" in kept["reason"]
+    assert audit.search({"event": "order needs attention"})
+    assert provision.advance() == [] and len(world.planned) == 3  # the timer leaves it alone
+    # the limit is a setting
+    assert settings.orders_create_failures_max == 3
+    # staff press Try again now: the count starts over
+    assert provision.retry(order_id, "admin1") == "ws-4"
+    kept = (orders.get(order_id) or {})["provision"]
+    assert not kept["attention"] and kept["failures"] == 0 and kept["instance"] == "ws-4"
+
+
+def test_a_creation_still_running_is_left_alone(app: Flask, admin: Any, world: World) -> None:
+    order_id = _approved(app, admin)
+    assert provision.advance() == [] and len(world.planned) == 1  # ws-1 is still in started: its job runs
+    assert "failures" not in (orders.get(order_id) or {})["provision"]
+
+
+def test_an_order_that_never_went_through_the_approval_gets_its_instance_from_the_timer(
+    app: Flask, admin: Any, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "orders_create_instance", False)  # approved while the panel did not make instances
+    order_id = _approved(app, admin)
+    assert world.planned == [] and (orders.get(order_id) or {})["status"] == "approved"
+    monkeypatch.setattr(settings, "orders_create_instance", True)
+    assert provision.advance() == [order_id] and len(world.planned) == 1

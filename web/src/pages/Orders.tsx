@@ -271,7 +271,7 @@ export function OrderPage() {
                 {t.resubmit}
               </Button>
             )}
-            {manage && order.status === "waiting_capacity" && (
+            {manage && (order.status === "waiting_capacity" || order.provision?.attention) && (
               <Button
                 variant="primary"
                 icon={<RotateCcw />}
@@ -323,6 +323,11 @@ export function OrderPage() {
         )}
       </PageHead>
       <SalesGate />
+      {order.provision?.attention && (
+        <Callout tone="danger">
+          <b>{t.attentionTitle}</b> {order.provision.reason}
+        </Callout>
+      )}
       {order.status === "waiting_capacity" && (
         <Callout tone="warning">
           <b>{t.waitingTitle}</b> {order.provision?.reason ?? t.waitingNoReason}{" "}

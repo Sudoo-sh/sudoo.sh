@@ -22,6 +22,7 @@ export type Permission =
   | "instances.connect"
   | "instances.resources"
   | "projects.resources"
+  | "branches.create"
   | "caught_mail.view"
   | "caught_mail.manage"
   | "backups.manage"
@@ -653,6 +654,8 @@ export interface ProjectOptions {
   pr_previews_forks: boolean;
   /** automatic Odoo updates: follow the server, on or off (instances/odoo_updates.py) */
   odoo_auto_update?: OdooAutoUpdateChoice;
+  /** branches made from the New branch dialog start an instance: true (development and staging), development_only, false */
+  branch_create_start_instance: "true" | "development_only" | "false";
 }
 
 /** A project's choice of automatic Odoo updates; "server" follows ODOO_AUTO_UPDATE */
@@ -2826,4 +2829,24 @@ export interface OdooshMove {
 }
 export interface OdooshMoveMeta {
   checklist: string[];
+}
+
+/** GET /projects/<id>/branches/create-access: whether the New branch dialog may offer Create branch. Anything but
+ *  "write" keeps the git commands. */
+export interface BranchCreateAccess {
+  available: boolean;
+  state: "write" | "read_only" | "repo_not_in_installation" | "unknown" | "off" | "no_right";
+  stages: Stage[];
+}
+/** POST /projects/<id>/branches */
+export interface BranchCreated {
+  branch: string;
+  stage: Stage;
+  base: string;
+  sha: string;
+  instance: string | null;
+  /** what was started and from what, or why nothing was */
+  instance_note: string;
+  /** the start was refused (limits, capacity): Try again starts it without creating the branch twice */
+  instance_retry: boolean;
 }

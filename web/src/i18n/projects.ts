@@ -113,6 +113,29 @@ const en = {
     newBranchText:
       "Branches are created on GitHub: push a new branch from a copy of the repository. It appears here when the branches are read again, as a development branch.",
     newStagingText: "Then drag it to Staging, or use Move to in its menu, to make it a staging branch.",
+    createText: (stage: string) =>
+      `The panel creates the branch on GitHub from the branch you choose and sets it as a ${stage.toLowerCase()} branch.`,
+    createButton: "Create branch",
+    useGit: "Or use git",
+    createdTitle: (name: string) => `${name} created`,
+    createdDevelopment: "The branch is on GitHub.",
+    createdStaging: "The branch is on GitHub and set as staging.",
+    instanceStarting: "Its instance is starting.",
+    openInstance: (name: string) => `Open ${name}`,
+    openBranch: "Open the branch",
+    noInstanceStarted: "No instance was started.",
+    startRefused: (why: string) =>
+      `The branch exists, but its instance did not start. ${why} Try again starts it without creating the branch twice.`,
+    createFailed: "The branch was not created",
+    readOnlyNote:
+      "The panel's GitHub App can read this repository but not write to it, so the branch cannot be created here. Give the App Contents: write on GitHub, or use git.",
+    notInstalledNote:
+      "The panel's GitHub App is installed on this account but does not include this repository. Add the repository to the installation on GitHub, or use git.",
+    accessLost:
+      "The panel's GitHub App no longer has write access to this repository, so the branch was not created. Use git below, or give the App Contents: write on GitHub.",
+    halfDone: (name: string) =>
+      `${name} exists on GitHub, but a step after creating it did not finish. Try again finishes it without creating the branch twice.`,
+    tryAgain: "Try again",
     fromBranch: "From branch",
     newName: "New branch name",
     newNameHint: "Letters, digits, '.', '-', '_' and '/'",
@@ -197,6 +220,10 @@ const en = {
     staging_on_push: "A push to a staging branch",
     rebuild: "Rebuilds it from production",
     keep_data: "Only takes the new code",
+    branch_create_start_instance: "A branch made from the New branch dialog",
+    true: "Starts an instance, in development and staging",
+    development_only: "Starts an instance only in development",
+    false: "Starts no instance",
     branch_deleted: "A branch deleted on GitHub",
     upgrade_test_on_push: "A push to the upgrade branch runs the upgrade test again",
     email_pusher: "E-mail the pusher when a deployment fails",
@@ -211,6 +238,8 @@ const en = {
       "How many development instances the project creates by itself at the same time; a new branch then waits for a free place.",
     hint_staging_on_push:
       "Rebuild replaces the staging data with a new copy of production on each push. The other choice keeps the data and only takes the new code.",
+    hint_branch_create_start_instance:
+      "Staging copies production's data, neutralised, when production has an instance and you may copy it; otherwise it starts empty, like a development instance. Nothing is asked: the project's defaults are used and written in the branch's history.",
     hint_branch_deleted: "What happens to the instance of a branch when that branch is deleted on GitHub.",
     hint_upgrade_test_on_push:
       "On: each push to the upgrade branch runs the upgrade test again. Off: it runs only when asked.",
@@ -442,6 +471,28 @@ const ar: typeof en = {
     newBranchText:
       "تُنشأ الفروع في GitHub: ادفع فرعًا جديدًا من نسخة من المستودع. يظهر هنا حين تُقرأ الفروع من جديد، فرعَ تطوير.",
     newStagingText: "ثم اسحبه إلى التجهيز، أو استخدم «نقل إلى» في قائمته، ليصبح فرع تجهيز.",
+    createText: (stage) => `تنشئ اللوحة الفرع في GitHub من الفرع الذي تختاره وتجعله فرعًا في مرحلة ${stage}.`,
+    createButton: "إنشاء الفرع",
+    useGit: "أو استخدم git",
+    createdTitle: (name) => `أُنشئ الفرع ${name}`,
+    createdDevelopment: "الفرع الآن في GitHub.",
+    createdStaging: "الفرع الآن في GitHub وقد ضُبط فرع تجهيز.",
+    instanceStarting: "بيئته قيد البدء.",
+    openInstance: (name: string) => `فتح ${name}`,
+    openBranch: "فتح الفرع",
+    noInstanceStarted: "لم تبدأ أي بيئة.",
+    startRefused: (why: string) =>
+      `الفرع موجود لكن بيئته لم تبدأ. ${why} تبدأ المحاولة الجديدة البيئة دون إنشاء الفرع مرتين.`,
+    createFailed: "لم يُنشأ الفرع",
+    readOnlyNote:
+      "يستطيع تطبيق GitHub الخاص باللوحة قراءة هذا المستودع لكنه لا يكتب فيه، فلا يمكن إنشاء الفرع من هنا. امنح التطبيق صلاحية Contents: write في GitHub، أو استخدم git.",
+    notInstalledNote:
+      "تطبيق GitHub الخاص باللوحة مثبّت على هذا الحساب لكنه لا يشمل هذا المستودع. أضف المستودع إلى التثبيت في GitHub، أو استخدم git.",
+    accessLost:
+      "لم يعد لتطبيق GitHub الخاص باللوحة صلاحية الكتابة في هذا المستودع، فلم يُنشأ الفرع. استخدم git أدناه، أو امنح التطبيق صلاحية Contents: write في GitHub.",
+    halfDone: (name) =>
+      `الفرع ${name} موجود في GitHub، لكن خطوة بعد إنشائه لم تكتمل. تُكمله «حاول مرة أخرى» دون إنشاء الفرع مرتين.`,
+    tryAgain: "حاول مرة أخرى",
     fromBranch: "من الفرع",
     newName: "اسم الفرع الجديد",
     newNameHint: "حروف لاتينية وأرقام و'.' و'-' و'_' و'/'",
@@ -523,6 +574,10 @@ const ar: typeof en = {
     staging_on_push: "الدفع إلى فرع تجهيز",
     rebuild: "يعيد بناءه من الإنتاج",
     keep_data: "يأخذ الشيفرة الجديدة فقط",
+    branch_create_start_instance: "فرع أُنشئ من نافذة الفرع الجديد",
+    true: "يبدأ بيئة في التطوير والتجهيز",
+    development_only: "يبدأ بيئة في التطوير فقط",
+    false: "لا يبدأ بيئة",
     branch_deleted: "فرع حُذف في GitHub",
     upgrade_test_on_push: "الدفع إلى فرع الترقية يعيد اختبار الترقية",
     email_pusher: "مراسلة من دفع الإيداع بالبريد حين يفشل النشر",
@@ -537,6 +592,8 @@ const ar: typeof en = {
       "عدد بيئات التطوير التي ينشئها المشروع تلقائيًا في الوقت نفسه، ثم ينتظر الفرع الجديد مكانًا شاغرًا.",
     hint_staging_on_push:
       "إعادة البناء تستبدل بيانات التجهيز بنسخة جديدة من الإنتاج عند كل دفع. والخيار الآخر يُبقي البيانات ويأخذ الشيفرة الجديدة فقط.",
+    hint_branch_create_start_instance:
+      "يستنسخ التجهيز بيانات الإنتاج بعد تعطيل مراسلاتها حين يكون للإنتاج بيئة ويحق لك نسخها، وإلا يبدأ فارغًا كبيئة التطوير. لا يُسأل عن شيء: تُستعمل إعدادات المشروع وتُكتب في سجل الفرع.",
     hint_branch_deleted: "ما يحدث لبيئة الفرع حين يُحذف هذا الفرع في GitHub.",
     hint_upgrade_test_on_push:
       "عند التشغيل: يعيد كل دفع إلى فرع الترقية اختبار الترقية. عند الإيقاف: لا يعمل إلا عند الطلب.",

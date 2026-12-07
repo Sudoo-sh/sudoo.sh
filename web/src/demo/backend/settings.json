@@ -5963,6 +5963,34 @@
     "description": "The Suggestions board: the panel's people submit ideas, vote and comment; leads answer."
   },
   {
+    "key": "branch_create_from_panel",
+    "env": "BRANCH_CREATE_FROM_PANEL",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "The Create branch button in a project's New branch dialog: the panel creates the branch on GitHub itself, only where its GitHub App has Contents: write on the repository (read again each time the dialog opens). Off: the dialog only shows the git commands."
+  },
+  {
+    "key": "branch_create_start_instance",
+    "env": "BRANCH_CREATE_START_INSTANCE",
+    "value": "true",
+    "env_value": "true",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "Branches created from the panel's New branch dialog start an instance by themselves. true: for development and staging branches (staging copies production's data, neutralised, when production has an instance, else starts empty like a development one), development_only, or false: none. Each project can change it."
+  },
+  {
     "key": "sales_company_heads_max",
     "env": "SALES_COMPANY_HEADS_MAX",
     "value": 2,

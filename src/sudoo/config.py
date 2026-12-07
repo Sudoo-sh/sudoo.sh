@@ -2472,6 +2472,21 @@ class Settings(BaseSettings):
         description="The Suggestions board: the panel's people submit ideas, vote and comment; leads answer.",
     )
 
+    branch_create_from_panel: bool = Field(
+        True,
+        description="The Create branch button in a project's New branch dialog: the panel creates the branch on "
+        "GitHub itself, only where its GitHub App has Contents: write on the repository (read again each time the "
+        "dialog opens). Off: the dialog only shows the git commands.",
+    )
+
+    branch_create_start_instance: Literal["true", "development_only", "false"] = Field(
+        "true",
+        description="Branches created from the panel's New branch dialog start an instance by themselves: true: for "
+        "development and staging branches (staging copies production's data, neutralised, when production has an "
+        "instance, else starts empty like a development one), development_only, or false: none. Each project can "
+        "change it.",
+    )
+
     ai_support_enabled: bool = Field(
         False,
         description="AI support: an investigator that reads a ticket and the project's code and reports what it "
@@ -2485,6 +2500,13 @@ class Settings(BaseSettings):
         max_length=120,
         description="The provider's model name for AI support. Empty: AI support cannot start. There is no default, "
         "so the panel never picks a model (and its cost) for you.",
+    )
+    ai_support_api_version: str = Field(
+        "2026-10-21",
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="The provider's API version for AI support (a date, e.g. 2026-10-21): the one place it is set. "
+        "The panel's model proxy sends it as the anthropic-version header and the AI support adapter reads the "
+        "same value. The sampling fields temperature, top_p and top_k are refused by this version, so none is sent.",
     )
     ai_support_api_key: str = Field(
         "", description="Your own key at the provider for AI support (a secret: stored encrypted, never shown)."

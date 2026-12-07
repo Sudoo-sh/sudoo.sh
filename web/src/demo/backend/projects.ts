@@ -174,6 +174,7 @@ const OPTION_SETTINGS: Record<keyof ProjectOptions, string> = {
   pr_preview_limit: "project_pr_preview_limit",
   pr_previews_forks: "project_pr_previews_forks",
   odoo_auto_update: "project_odoo_auto_update",
+  branch_create_start_instance: "branch_create_start_instance",
 };
 
 export function options(project: DemoProject): ProjectOptions {

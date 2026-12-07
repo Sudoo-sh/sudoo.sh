@@ -85,6 +85,7 @@ import { catalog, categories, marketplace, recommendations } from "./marketplace
 import { currentPlan, ENTITLEMENTS, gatedBy, needPremium, premiumOverview } from "./premium";
 import * as fleet from "./servers";
 import * as projectMove from "./projectMove";
+import * as odooshMove from "./odoosh-move";
 import { checkModules, maxModules, odooApps, repositoryModules } from "./modules";
 import { odooLogText, page as logPage } from "./odoo-log";
 import * as support from "./support";
@@ -1095,6 +1096,85 @@ route("POST", "/instances/:name/imports/:id/restore", ({ params, body }) => {
     }),
   );
 });
+
+// The guided move from Odoo.sh (odoosh-move.ts): the file is an upload of the branch's instance (above), the import a
+// simulated job. Everything needs instances.restore in the project, and in the branch for a step on a branch.
+const moveOf = (id: string, permission: Permission = "instances.restore", branch?: string) => {
+  const project = projectOf(id);
+  needInProject(project, permission, branch);
+  return project;
+};
+route("GET", "/projects/:id/odoosh-move", ({ params }) => {
+  const project = moveOf(params.id!);
+  return ok(odooshMove.listMoves(project), { checklist: odooshMove.CHECKLIST });
+});
+route("POST", "/projects/:id/odoosh-move", ({ params }) => created(odooshMove.plan(moveOf(params.id!))));
+route("GET", "/projects/:id/odoosh-move/:move", ({ params }) => ok(odooshMove.find(moveOf(params.id!), params.move!)));
+route("POST", "/projects/:id/odoosh-move/:move/step", ({ params, body }) => {
+  const project = moveOf(params.id!);
+  const branch = String(body.branch ?? "");
+  const found = odooshMove.find(project, params.move!);
+  const step = found.steps.find((s) => s.branch === branch);
+  if (!step) throw new Problem(404, "This project has no such branch in the move.");
+  needInProject(project, "instances.restore", branch);
+  const id = params.move!;
+  switch (body.action) {
+    case "file": {
+      const upload = uploads.get(String(body.upload ?? ""));
+      if (!upload || upload.instance !== step.instance)
+        throw new Problem(404, "This upload does not exist (any more). Upload the file again.");
+      if (upload.received !== upload.size) throw new Problem(400, "The upload is not complete yet.");
+      return ok(
+        odooshMove.attachFile(project, id, branch, { upload: upload.id, name: upload.file_name, size: upload.size }),
+      );
+    }
+    case "stage":
+      return ok(odooshMove.setStage(project, id, branch, String(body.stage ?? "")));
+    case "skip":
+      return ok(odooshMove.skip(project, id, branch));
+    case "recheck":
+      return ok(odooshMove.recheck(project, id, branch));
+    case "import": {
+      const started = odooshMove.beginImport(project, id, branch, body.neutralize);
+      const file = started.file!;
+      uploads.delete(file.upload);
+      startJob({
+        instance: step.instance!,
+        action: "Import a database",
+        kind: "restore",
+        steps: [
+          "Checking the file",
+          "Saving the current state first",
+          "Stopping Odoo",
+          `Importing ${file.name}`,
+          ...(started.neutralize ? ["Neutralising the imported data"] : []),
+          "Starting Odoo",
+        ],
+        seconds: 2.2,
+        status: "busy",
+        onDone: () => odooshMove.importDone(started),
+      });
+      return ok(odooshMove.find(project, id));
+    }
+    default:
+      throw new Problem(400, "The action is one of: file, stage, skip, import, recheck.");
+  }
+});
+route("POST", "/projects/:id/odoosh-move/:move/enterprise-check", ({ params }) =>
+  ok(odooshMove.checkEnterprise(moveOf(params.id!), params.move!)),
+);
+route("POST", "/projects/:id/odoosh-move/:move/confirm-production", ({ params, body }) =>
+  ok(odooshMove.confirmProduction(moveOf(params.id!), params.move!, body.confirm_stage)),
+);
+route("POST", "/projects/:id/odoosh-move/:move/checklist", ({ params, body }) =>
+  ok(odooshMove.tick(moveOf(params.id!), params.move!, body.item, body.done)),
+);
+route("POST", "/projects/:id/odoosh-move/:move/finish", ({ params }) =>
+  ok(odooshMove.finish(moveOf(params.id!), params.move!)),
+);
+route("POST", "/projects/:id/odoosh-move/:move/cancel", ({ params }) =>
+  ok(odooshMove.cancel(moveOf(params.id!), params.move!)),
+);
 
 route("GET", "/instances/:name/metrics", ({ params }) => {
   need("instances.view");

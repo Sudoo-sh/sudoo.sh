@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Waiting pages: the sun rises when someone opens the page (also on their own refresh); only when the page reloads itself because its state changed does it come back still.
+- E-mails: the Sudoo.sh mark in the header is a picture served by the panel (/mail/mark.png) instead of shapes drawn with boxes and borders, which came apart in some mail programs, worst in dark mode.
+
 ## [3.9.4] - 2026-12-07
 
 ### Changed

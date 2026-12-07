@@ -11,8 +11,8 @@ English or Arabic (right to left) as the browser's Accept-Language prefers, and 
 reduced motion. While something is under way the page shows the job's current step and progress, and asks the
 gateway's public status address (STATUS_PATH, status_json) every few seconds with fetch, keeping the page as it is; it
 opens Odoo by itself when it is ready (when Odoo answers HTTP, not merely when its port accepts a connection). The
-entrance and the sun play once: a later load of the page in the same tab shows them still (a sessionStorage flag per
-instance address). That address tells only the state, the current step's title, its progress text and percentages, and an
+entrance plays and the sun rises when someone opens the page; when the page reloads itself (its state changed), it
+comes back still, so the sun does not rise again under the person's eyes. That address tells only the state, the current step's title, its progress text and percentages, and an
 estimate of the time left: never logs, names of people, or anything else of the job. Without JavaScript the page
 refreshes itself every 4 seconds, as before.
 """
@@ -271,7 +271,6 @@ animation:turn 9s linear infinite}
 .pulse{fill:var(--tint2);transform-box:fill-box;transform-origin:center;animation:pulse 3.2s ease-out infinite}
 .sun{fill:var(--accent);opacity:.9}.rise{animation:rise 1.6s cubic-bezier(.2,.8,.2,1) both}
 .rays{opacity:.9;animation:fade .9s ease-out .7s both}
-.still main,.still .rise,.still .rays{animation:none}
 .ground{fill:var(--bg)}
 .hand{stroke:var(--accent);stroke-width:3;stroke-linecap:round;transform-origin:80px 64px}
 .minute{animation:spin 6s linear infinite}.hour{animation:spin 48s linear infinite}.dotc{fill:var(--accent)}
@@ -299,14 +298,15 @@ animation:turn 9s linear infinite}
 @keyframes mkr{0%{stroke-dashoffset:100}30%{stroke-dashoffset:0}85%,100%{stroke-dashoffset:-100}}
 @keyframes mkd{0%,28%{transform:scale(0)}38%{transform:scale(1.35)}44%,82%{transform:scale(1)}92%,100%{transform:scale(0)}}
 @keyframes mkb{0%,40%{transform:scaleY(0)}62%,82%{transform:scaleY(1)}95%,100%{transform:scaleY(0)}}
+.still main,.still .rise,.still .rays{animation:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}
 .z{opacity:.7}.mk .r{stroke-dashoffset:0}.mk .d,.mk .b{transform:none}}
 """
 
-# in the head, before the first paint: the entrance and the sun play once per instance and browser tab; a later load of
-# the page (a refresh, or the reload when its state changes) shows them still
-_ONCE = """(function(){var k="sudoo-shown:"+location.host;try{if(sessionStorage.getItem(k))
-document.documentElement.classList.add("still");else sessionStorage.setItem(k,"1")}catch(e){}})();"""
+# in the head, before the first paint: a page the script itself reloaded (its state changed) shows the entrance and the
+# sun still; any other load (opening it, the person's own refresh) plays them. The flag lives for one load only.
+_AUTO = """(function(){var k="sudoo-auto:"+location.host;try{if(sessionStorage.getItem(k)){
+document.documentElement.classList.add("still");sessionStorage.removeItem(k)}}catch(e){}})();"""
 
 _SCRIPT = """(function(){var d=document,b=d.body,s=+b.dataset.elapsed||0,k=b.dataset.kind,f=0,el=d.getElementById("elapsed");
 function t(n){return n<90?b.dataset.sec.replace("{n}",n):b.dataset.min.replace("{n}",Math.round(n/60))}
@@ -314,7 +314,7 @@ setInterval(function(){s++;if(el)el.textContent=t(s)},1000);
 function set(id,v){var e=d.getElementById(id);if(e){e.textContent=v||"";e.hidden=!v}}
 function poll(){fetch(b.dataset.status,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}})
 .then(function(r){return r.status==200?r.json():null}).then(function(j){if(!j)return;f=0;
-if(j.state=="ready"||j.state!=k){location.reload();return}
+if(j.state=="ready"||j.state!=k){try{sessionStorage.setItem("sudoo-auto:"+location.host,"1")}catch(e){}location.reload();return}
 var p=d.getElementById("progress");if(p&&j.step){p.hidden=false;set("step",j.step);set("ptext",j.progress);
 var w=j.overall!=null?j.overall:j.percent;set("pct",w!=null?w+"%":"");
 set("count",j.steps?b.dataset.stepof.replace("{n}",j.steps.current).replace("{t}",j.steps.total):"")}
@@ -384,14 +384,14 @@ def _document(
 ) -> str:
     direction = "rtl" if lang == "ar" else "ltr"
     refresh = '<noscript><meta http-equiv="refresh" content="4"></noscript>' if script else ""
-    once = f'<script nonce="{nonce}">{_ONCE}</script>' if script else ""
+    auto = f'<script nonce="{nonce}">{_AUTO}</script>' if script else ""
     code = f'<script nonce="{nonce}">{_SCRIPT}</script>' if script else ""
     return (
         f'<!doctype html><html lang="{lang}" dir="{direction}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
         f'<meta name="color-scheme" content="light dark">{refresh}'
         f"<title>{html.escape(title)} - {html.escape(name)}</title>"
-        f'<link rel="icon" href="{_ICON}"><style nonce="{nonce}">{_CSS}{css}</style>{once}</head>'
+        f'<link rel="icon" href="{_ICON}"><style nonce="{nonce}">{_CSS}{css}</style>{auto}</head>'
         f"<body{data}><main>{body}</main>{code}</body></html>"
     )
 

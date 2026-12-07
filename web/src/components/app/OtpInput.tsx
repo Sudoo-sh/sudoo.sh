@@ -4,6 +4,15 @@ import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "@/comp
 import { useT } from "@/i18n";
 import auth from "@/i18n/auth";
 
+/** A pasted code as the boxes take it: its digits only ("123 456", "123-456" and a whole sentence work), Arabic-Indic
+ *  digits read as the same digits, at most six. */
+export const pasteDigits = (text: string) =>
+  text
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/\D/g, "")
+    .slice(0, 6);
+
 /**
  * A 6-digit code in six boxes, grouped 3 + 3 (shadcn's input-otp). Underneath it is one field with one label,
  * autocomplete="one-time-code" and a numeric keyboard, so code suggestions, password managers and pasting the whole
@@ -29,7 +38,7 @@ export function OtpInput({
       <InputOTP
         maxLength={6}
         pattern={REGEXP_ONLY_DIGITS}
-        pasteTransformer={(text) => text.replace(/\D/g, "")}
+        pasteTransformer={pasteDigits}
         inputMode="numeric"
         autoComplete="one-time-code"
         autoFocus

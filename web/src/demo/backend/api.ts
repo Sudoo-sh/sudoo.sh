@@ -90,7 +90,8 @@ import { checkModules, maxModules, odooApps, repositoryModules } from "./modules
 import { odooLogText, page as logPage } from "./odoo-log";
 import * as support from "./support";
 import { installCatalog } from "./catalog";
-import { installPasskeys, passkeyStatus } from "./passkeys";
+import { installPasskeys, passkeyCount, passkeyStatus, startStepUp, takeStepUp } from "./passkeys";
+import { ConfirmRequired, confirmBySignIn, confirmed, installConfirm, lockConfirmation } from "./confirm";
 import { endShell, issueTicket, recordingOf, shellOptions, shellSessions } from "./shell";
 import { deleteProfile, profileOf, profilerState, startProfiler, stopProfiler } from "./profiler";
 import {
@@ -245,8 +246,10 @@ export function me(): Session {
       ...new Set([...role.permissions, ...[...projects.values()].flatMap((p) => permissionsIn(p.access))]),
     ].sort(),
     csrf_token: session.csrf,
-    restricted: null,
-    must_set_up_second_factor: false,
+    // SUPER_ADMIN_REQUIRES_AUTHENTICATOR: a super admin without the app may only set it up
+    restricted: appNeeded() ? "second_factor" : null,
+    must_set_up_second_factor: appNeeded(),
+    must_set_up_authenticator: appNeeded(),
     recovery_codes_needed: users.find((u) => u.name === ME)!.second_factors.includes("totp") && recovery.left === 0,
     brand_color: String(setting("brand_color") ?? "#714B67"),
     text_selection: setting("panel_text_selection") === true,
@@ -281,6 +284,10 @@ function signedIn() {
 
 /** The visitor's recovery codes (made 41 days ago with the app; three used since) and sign-in e-mail choice. */
 const recovery = { left: 7, total: 10, created_at: iso(OPENED - 41 * DAY) };
+/** SUPER_ADMIN_REQUIRES_AUTHENTICATOR (src/sudoo/auth/__init__.py needs_authenticator): the visitor viewing as a super
+ *  admin must have the authenticator app. */
+const appRequired = () => session.role === "super_admin" && setting("super_admin_requires_authenticator") !== false;
+const appNeeded = () => appRequired() && !users.find((u) => u.name === ME)!.second_factors.includes("totp");
 let signInEmail: boolean | null = null;
 let expiryEmail: boolean | null = null;
 /** The visitor's own language, kept in this browser like the panel's own; none: the visitor's browser, then the
@@ -340,6 +347,8 @@ function account(): Account {
     passkeys: passkeyStatus(),
     has_password: user.has_password,
     second_factor_required: ["super_admin", "admin"].includes(user.role),
+    authenticator_required: appRequired(),
+    authenticator_needed: appNeeded(),
     require_second_factor: "admins",
     recovery_codes: user.second_factors.includes("totp") ? { ...recovery } : null,
     recovery_codes_needed: user.second_factors.includes("totp") && recovery.left === 0,
@@ -491,6 +500,7 @@ route("POST", "/setup", ({ body }) => {
   );
   setUp = true;
   session.signedIn = true;
+  confirmBySignIn(false);
   remember();
   record(ME, "first-run setup: super admin account created");
   record(ME, "accepted the Sudoo.sh Licence Agreement", { detail: `version ${LICENCE.version}` });
@@ -544,12 +554,14 @@ route("POST", "/session", ({ body }) => {
   if (!String(body.username ?? "").trim() || !String(body.password ?? ""))
     throw new Problem(400, "Enter your e-mail address and password.");
   session.signedIn = true;
+  confirmBySignIn(false);
   remember();
   record(ME, "signed in");
   return created(me());
 });
 route("POST", "/session/second-factor", () => {
   session.signedIn = true;
+  confirmBySignIn(true);
   remember();
   return created(me());
 });
@@ -590,6 +602,7 @@ route("POST", "/account/github", () => {
   return ok({ url: "/login/github?code=demo-code-from-github&state=demo" });
 });
 route("DELETE", "/account/github", () => {
+  confirmed();
   const user = users.find((u) => u.name === ME)!;
   if (!user.github) throw new Problem(404, "No GitHub account is linked.");
   record(ME, "GitHub account unlinked", { detail: user.github.login });
@@ -598,11 +611,13 @@ route("DELETE", "/account/github", () => {
 });
 route("DELETE", "/session", () => {
   session.signedIn = false;
+  lockConfirmation();
   remember();
   return none();
 });
 route("PUT", "/session/password", () => {
   signedIn();
+  lockConfirmation();
   record(ME, "password changed");
   return none();
 });
@@ -698,12 +713,14 @@ route("PATCH", "/account", ({ body }) => {
   return ok(account());
 });
 route("POST", "/account/second-factors/:name", ({ params, body }) => {
+  confirmed();
   if (params.name === "totp")
     return ok({
       secret: "DEMODEMODEMODEMO",
       otpauth_uri: "otpauth://totp/Sudoo.sh%20demo:sara%40example.com?secret=DEMODEMODEMODEMO&issuer=Sudoo.sh%20demo",
     });
-  return ok({ sent_to: String(body.email ?? "sara@example.com") });
+  const to = String(body.email || users.find((u) => u.name === ME)!.email || "sara@example.com");
+  return ok({ sent_to: `${to.slice(0, 1)}***@${to.split("@")[1] ?? ""}` });
 });
 route("PUT", "/account/second-factors/:name", ({ params }) => {
   const user = users.find((u) => u.name === ME)!;
@@ -712,21 +729,28 @@ route("PUT", "/account/second-factors/:name", ({ params }) => {
   if (params.name === "totp" && added) return ok(factors(), { recovery_codes: newRecoveryCodes() });
   return ok(factors());
 });
-route("POST", "/account/recovery-codes", ({ body }) => {
+route("POST", "/account/recovery-codes", () => {
   signedIn();
   if (!users.find((u) => u.name === ME)!.second_factors.includes("totp"))
     throw new Problem(400, "Recovery codes are for the authenticator app: set it up first.");
-  if (!String(body.password ?? "")) throw new Problem(400, "The password is not correct.");
+  confirmed();
   const codes = newRecoveryCodes();
   record(ME, "recovery codes made", { detail: `${codes.length} codes, the earlier ones no longer work` });
   return created({ codes, ...recovery });
 });
 route("DELETE", "/account/sessions", () => {
   signedIn();
+  lockConfirmation();
   record(ME, "signed out every other session");
   return none();
 });
 route("DELETE", "/account/second-factors/:name", ({ params }) => {
+  confirmed();
+  if (params.name === "totp" && appRequired())
+    throw new Problem(
+      400,
+      "Super admins must keep an authenticator app: it cannot be removed while SUPER_ADMIN_REQUIRES_AUTHENTICATOR is on.",
+    );
   const user = users.find((u) => u.name === ME)!;
   user.second_factors = user.second_factors.filter((f) => f !== params.name);
   if (params.name === "totp") recovery.left = 0;
@@ -821,12 +845,14 @@ route("POST", "/credential-step-up", ({ body }) => {
 });
 route("POST", "/instances/:name/admin-password/reveal", ({ params }) => {
   needOn(params.name!, "instances.credentials", `/api/v1/instances/${params.name}/admin-password/reveal`);
+  confirmed();
   const instance = instanceOf(params.name!);
   record(ME, "admin password revealed", { instance: instance.name });
   return ok({ login: "admin", admin_password: `demo-${hash(instance.name).toString(36)}-not-real` });
 });
 route("POST", "/instances/:name/master-password/reveal", ({ params }) => {
   needOn(params.name!, "instances.credentials", `/api/v1/instances/${params.name}/master-password/reveal`);
+  confirmed();
   const instance = instanceOf(params.name!);
   record(ME, "master password revealed", { instance: instance.name });
   return ok({ master_password: `demo-master-${(hash(instance.name) >>> 7).toString(36)}` });
@@ -2396,9 +2422,34 @@ route("GET", "/settings", () => {
   need("settings.manage", "/api/v1/settings");
   return ok(settings);
 });
+/** The settings that need "Confirm it's you" (web/v1/settings.py SENSITIVE). */
+const SECURITY_SETTINGS = new Set([
+  "protect_instance_credentials",
+  "confirm_window_minutes",
+  "confirm_idle_minutes",
+  "sign_in_confirms",
+  "super_admin_requires_authenticator",
+  "odoo_admin_password_per_instance",
+  "second_factors",
+  "require_second_factor",
+  "sign_in_methods",
+  "client_sign_in_methods",
+  "email_code_sign_in",
+  "sign_in_email",
+  "sign_in_email_opt_out",
+  "github_sign_in",
+  "github_sign_in_orgs",
+  "github_sign_in_role",
+  "github_sign_in_skips_second_factor",
+  "session_idle_minutes",
+  "session_max_hours",
+  "passkeys",
+  "passkeys_max_per_account",
+]);
 route("PATCH", "/settings", ({ body }) => {
   need("settings.manage", "/api/v1/settings");
   if (Object.keys(body).some((key) => key.startsWith("offsite_"))) need("offsite.configure");
+  if (Object.keys(body).some((key) => SECURITY_SETTINGS.has(key))) confirmed();
   for (const [key, value] of Object.entries(body)) {
     const s = settings.find((x) => x.key === key);
     if (!s) throw new Problem(400, `${key.toUpperCase()}: unknown setting.`);
@@ -2432,6 +2483,7 @@ route("PATCH", "/settings", ({ body }) => {
 });
 route("DELETE", "/settings/:key", ({ params }) => {
   need("settings.manage");
+  if (SECURITY_SETTINGS.has(params.key!)) confirmed();
   const s = settings.find((x) => x.key === params.key);
   if (s) {
     s.value = s.env_value;
@@ -2647,6 +2699,7 @@ route("POST", "/users/:name/password", ({ params, body }) => {
   need("accounts.manage");
   const user = userOf(params.name!);
   if (user.name === ME) throw new Problem(400, "Change your own password on My account.");
+  confirmed();
   user.must_change_password = body.password ? body.must_change_password !== false : true;
   user.password_changed_at = iso(Date.now());
   return ok({ password: String(body.password ?? "") || generated() });
@@ -2655,12 +2708,14 @@ route("DELETE", "/users/:name/github", ({ params }) => {
   need("accounts.manage");
   const user = userOf(params.name!);
   if (!user.github) throw new Problem(404, "No GitHub account is linked to this account.");
+  confirmed();
   record(ME, "GitHub account unlinked", { detail: `${user.name}: ${user.github.login}` });
   user.github = null;
   return none();
 });
 route("DELETE", "/users/:name/second-factors", ({ params }) => {
   need("accounts.manage");
+  confirmed();
   userOf(params.name!).second_factors = [];
   return none();
 });
@@ -2668,6 +2723,7 @@ route("DELETE", "/users/:name", ({ params }) => {
   need("accounts.manage");
   const user = userOf(params.name!);
   if (user.name === ME) throw new Problem(400, "You cannot delete your own account.");
+  confirmed();
   if (user.role === "super_admin" && superAdmins().length === 1)
     throw new Problem(400, "The last super admin cannot be deleted.");
   users.splice(users.indexOf(user), 1);
@@ -2979,6 +3035,7 @@ route("POST", "/tokens", ({ body }) => {
   need("tokens.manage");
   const name = String(body.name ?? "").trim();
   if (!name) throw new Problem(400, "Give the token a name that says what uses it.");
+  confirmed();
   const token = {
     id: `t${hex(7)}`,
     name,
@@ -2993,6 +3050,7 @@ route("POST", "/tokens", ({ body }) => {
 });
 route("DELETE", "/tokens/:id", ({ params }) => {
   need("tokens.manage");
+  confirmed();
   const index = tokens.findIndex((t) => t.id === params.id);
   if (index >= 0) tokens.splice(index, 1);
   return none();
@@ -5337,6 +5395,19 @@ export { created, none, ok, route };
 
 // products and starter data (demo/backend/catalog.ts)
 installCatalog({ route, ok, created, none, need, can, projectOf, needInProject });
+installConfirm({
+  route: route as never,
+  ok: (data) => ok(data),
+  none,
+  signedIn,
+  record: (event, method) => record(ME, event, method ? { detail: method } : {}),
+  setting: (key) => settings.find((s) => s.key === key)?.value,
+  factors: () => users.find((u) => u.name === ME)!.second_factors,
+  passkeys: passkeyCount,
+  recoveryLeft: () => recovery.left,
+  takePasskey: takeStepUp,
+  startPasskey: startStepUp,
+});
 installPasskeys({
   route,
   ok,
@@ -5345,6 +5416,7 @@ installPasskeys({
   signedIn,
   signIn: () => {
     session.signedIn = true;
+    confirmBySignIn(true);
     remember();
     return created(me());
   },
@@ -5363,7 +5435,8 @@ export async function answer(method: string, path: string, query: URLSearchParam
       if (path.startsWith("/mail-templates")) await mail.ready(); // loaded on first use (backend/mail.ts)
       return await r.handler({ method, params, query, body: (body ?? {}) as Record<string, unknown> });
     } catch (error) {
-      if (error instanceof Problem) return problem(error.status, error.detail, path);
+      if (error instanceof Problem)
+        return problem(error.status, error.detail, path, error instanceof ConfirmRequired ? error.extra : undefined);
       console.error(error);
       return problem(500, "The demo's in-browser server failed on this request. Reload the page to start again.", path);
     }
@@ -5380,10 +5453,11 @@ const TITLES: Record<number, string> = {
   409: "Conflict",
   500: "Internal Server Error",
 };
-function problem(status: number, detail: string, path: string): Answer {
+function problem(status: number, detail: string, path: string, extra?: Record<string, unknown>): Answer {
   return {
     status,
     body: {
+      ...extra,
       type: "about:blank",
       title: TITLES[status] ?? "Error",
       status,

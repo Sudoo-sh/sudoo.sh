@@ -116,7 +116,6 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/instance";
 import credential from "@/i18n/credential";
-import { StepUpDialog } from "@/components/StepUp";
 import queueWords from "@/i18n/capacity-queue";
 import toolWords from "@/i18n/tools";
 import engineWords from "@/i18n/kubernetes";
@@ -1660,16 +1659,17 @@ function AccessTab({ instance }: { instance: Instance }) {
   const k = useT(credential).access;
   const { data: account } = useAccount();
   const { data } = useCredentials(instance.name, true);
-  const [ask, setAsk] = useState<null | "admin" | "master">(null);
   const [value, setValue] = useState<{ kind: "admin" | "master"; secret: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [reason, setReason] = useState("incident");
   const [reference, setReference] = useState("");
   const isSuper = account?.role === "super_admin";
-  const read = async (kind: "admin" | "master", password: string) => {
+  // reading a password needs "Confirm it's you": the server asks for it, the shared dialog opens and the read is sent
+  // again (api/client.ts). Nothing typed here is a password.
+  const read = async (kind: "admin" | "master") => {
     setProblem(null);
     try {
-      const body = kind === "master" ? { password, reason, reference } : { password };
+      const body = kind === "master" ? { reason, reference } : {};
       const got = await api.post<{ admin_password?: string; master_password?: string }>(
         `/instances/${instance.name}/${kind}-password/reveal`,
         body,
@@ -1704,7 +1704,7 @@ function AccessTab({ instance }: { instance: Instance }) {
                 <Button
                   className="h-auto max-w-full whitespace-normal py-1.5"
                   icon={<KeyRound />}
-                  onClick={() => setAsk("admin")}
+                  onClick={() => void read("admin")}
                 >
                   {k.showAdmin}
                 </Button>
@@ -1734,7 +1734,7 @@ function AccessTab({ instance }: { instance: Instance }) {
                     <Button
                       className="h-auto max-w-full whitespace-normal py-1.5"
                       icon={<KeyRound />}
-                      onClick={() => setAsk("master")}
+                      onClick={() => void read("master")}
                     >
                       {k.showMaster}
                     </Button>
@@ -1768,16 +1768,6 @@ function AccessTab({ instance }: { instance: Instance }) {
           )}
         </div>
       </div>
-      {ask && (
-        <StepUpDialog
-          onClose={() => setAsk(null)}
-          onDone={(password) => {
-            const kind = ask;
-            setAsk(null);
-            void read(kind, password);
-          }}
-        />
-      )}
     </div>
   );
 }

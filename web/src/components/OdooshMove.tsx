@@ -105,7 +105,34 @@ export function OdooshMove({ project }: { project: ProjectDetail }) {
             </div>
           ))}
         </div>
+        <BackToOdoosh />
       </div>
+    </section>
+  );
+}
+
+/** The on-screen steps for taking a backup from here back to the person's own Odoo.sh. Shown in the move card and on
+ *  a project's Backups tab. Facts only: the code stays in the person's GitHub, backups are Odoo-format zips. */
+export function BackToOdoosh() {
+  const t = useT(words);
+  return (
+    <section className="stack-xs" data-testid="odoosh-back">
+      <h3 className="small">
+        <b>{t.backTitle}</b>
+      </h3>
+      <p className="small muted">{t.backText}</p>
+      <ol className="stack small">
+        {t.backSteps.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ol>
+      <p className="xsmall faint">
+        {t.backSource}{" "}
+        <a href={DOCS} target="_blank" rel="noreferrer noopener">
+          {t.backLink}
+        </a>
+      </p>
+      <p className="xsmall faint">{t.backLogin}</p>
     </section>
   );
 }

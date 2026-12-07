@@ -629,8 +629,10 @@ A few settings in **Settings, General** change what people see (all apply at onc
 ### Instance passwords
 
 `PROTECT_INSTANCE_CREDENTIALS` is on by default, for new and existing installations. An instance's Odoo admin
-password is then shown only after the person types their own password and a code from their second factor (the check
-lasts `CREDENTIAL_FRESH_FACTOR_SECONDS`, 5 minutes); only a super admin can read the master password, with a reason.
+password is then shown only after the person confirms it is them with a second factor ("Confirm it's you": one check
+covers every sensitive action for `CONFIRM_WINDOW_MINUTES`, 15 minutes by default, and a finished sign-in counts as the
+check while `SIGN_IN_CONFIRMS` is on; being away for `CONFIRM_IDLE_MINUTES`, 5 by default, ends it early; people never
+see a timer, they are simply asked again); only a super admin can read the master password, with a reason.
 API tokens never read passwords. Changes to project access, teams and tokens that could give someone the passwords
 need the same check. Every reading is in the audit log. An administrator can turn it off in Settings; the change itself
 needs the same check ([Configuration](CONFIGURATION.md#odoo)).
@@ -1975,14 +1977,16 @@ How it works, and what to know before you turn it on:
   working when the panel's address changes (a quick tunnel gets a new address at each restart): use a fixed address
   before you turn them on. Without a public address no passkey can be used, and the Account page says so.
 * **User verification is required** every time: a security key that cannot check a PIN or a fingerprint is refused.
+* **Super admins need the authenticator app** while `SUPER_ADMIN_REQUIRES_AUTHENTICATOR` is on (the default): a
+  passkey or the e-mail code does not replace it for them, and they cannot remove the app. Other accounts are not
+  affected.
 * **A passkey counts as a second factor.** It satisfies `REQUIRE_SECOND_FACTOR`, it is offered as the second step
   after a password, an e-mail code or GitHub, and a fresh check with it counts as a fresh second-factor check for
   reading instance passwords and changing protected settings. Removing the last second factor of an account that
   must have one is refused, as for the other factors.
 * **A passkey is not a backup method.** Recovery codes stay with the authenticator app; people should keep them or a
   second factor for a lost device.
-* **Adding one** needs the account's password, and a fresh second-factor check when the account already has one.
-  **Removing one** needs the password and a fresh check, and ends the account's other sessions.
+* **Adding one** or **removing one** needs "Confirm it's you"; removing one ends the account's other sessions.
 * **Challenges** are kept on the server for 5 minutes and work once; a failed try uses one up.
 * **Sign counts.** Each passkey's sign count is kept; an answer whose count did not go up is refused and written in
   the audit log as "passkey refused: its sign count went backwards (it may have been copied)". Many synced passkeys

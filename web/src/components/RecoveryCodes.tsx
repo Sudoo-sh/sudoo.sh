@@ -1,4 +1,3 @@
-import { useCheck } from "./StepUp";
 // Recovery codes for the authenticator app: shown once when they are made (copy, download, print), how many are
 // left, and new ones (the password confirms; the old ones stop working).
 
@@ -79,16 +78,14 @@ export function RecoveryCodesRow({
 }) {
   const toast = useToast();
   const client = useQueryClient();
-  const [check, checkDialog] = useCheck();
   const [busy, setBusy] = useState(false);
   const [codes, setCodes] = useState<string[] | null>(null);
   const t = useT(account).recovery;
   const make = async () => {
-    const typed = await check(); // the password and a fresh second-factor check
-    if (typed === null) return;
     setBusy(true);
     try {
-      const made = await api.post<NewRecoveryCodes>("/account/recovery-codes", { password: typed });
+      // "Confirm it's you" opens by itself when the server asks for it (api/client.ts)
+      const made = await api.post<NewRecoveryCodes>("/account/recovery-codes", {});
       setCodes(made.codes);
       onChange();
       client.invalidateQueries({ queryKey: keys.session }); // the banner asking for codes goes away
@@ -131,7 +128,6 @@ export function RecoveryCodesRow({
           </div>
         )
       )}
-      {checkDialog}
       {codes && <RecoveryCodesSheet codes={codes} onClose={() => setCodes(null)} />}
     </>
   );

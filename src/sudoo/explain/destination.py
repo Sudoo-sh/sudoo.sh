@@ -77,13 +77,14 @@ def _panel_hosts() -> set[str]:
     return {h.lower() for h in found if h}
 
 
-def check(url: str) -> Destination:
-    """The checked destination of `url`; raises Refused (the text says why, never the address)."""
+def check(url: str, entries: set[str] | None = None) -> Destination:
+    """The checked destination of `url`; raises Refused (the text says why, never the address). `entries`: the
+    exact host:port list to use instead of EXPLAIN_ALLOWED_DESTINATIONS (AI support has its own)."""
     host, port, path = guard.parse(url)
     if "?" in path or "#" in url or ";" in path:
         # a credential placed in the address would be stored and shown as plain text: the key has its own field
         raise Refused("The address must not contain a query string, parameters or a fragment.")
-    entries = _entries()
+    entries = _entries() if entries is None else entries
     if not entries:
         raise Refused("No destination is allowed yet (an administrator lists them in EXPLAIN_ALLOWED_DESTINATIONS).")
     key = f"{host}:{port}"
@@ -113,17 +114,20 @@ def check(url: str) -> Destination:
     return Destination(host, port, path, str(found[0]))
 
 
-def post_json(url: str, payload: dict[str, Any], headers: dict[str, str], timeout: float = 30.0) -> bytes:
+def post_json(
+    url: str, payload: dict[str, Any], headers: dict[str, str], timeout: float = 30.0,
+    entries: set[str] | None = None, max_payload: int = MAX_PAYLOAD, max_answer: int = MAX_ANSWER,
+) -> bytes:  # fmt: skip
     """POST `payload` (JSON) to the checked destination and return the answer's body (at most MAX_ANSWER bytes, within
     `timeout` seconds in total). Raises Refused or DeliveryError; messages never contain the address, key or answer.
     The transport is notifications/guard.exchange, the one pinned client the notifications use too."""
     body = json.dumps(payload, ensure_ascii=False).encode()
-    if len(body) > MAX_PAYLOAD:
+    if len(body) > max_payload:
         raise Refused("The request is too large.")
-    target = check(url)
+    target = check(url, entries)
     status, data = guard.exchange(
         guard.Target(target.host, target.port, target.path, target.address), "POST", body,
-        {**headers, "Content-Type": "application/json"}, timeout, MAX_ANSWER, strict_size=True,
+        {**headers, "Content-Type": "application/json"}, timeout, max_answer, strict_size=True,
     )  # fmt: skip
     guard.check_status(status)
     return data

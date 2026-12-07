@@ -213,13 +213,46 @@ class Settings(BaseSettings):
         "installs): API tokens cannot read passwords, and changes to project access, teams and tokens that can read "
         "passwords need the caller's password and a fresh check. Off: that answer and those routes are as before.",
     )
+    confirm_window_minutes: int = Field(
+        15,
+        ge=5,
+        le=60,
+        description='How long a "Confirm it\'s you" check lasts in a browser session (5 to 60 minutes): during it, '
+        "sensitive actions (instance passwords, second factors, recovery codes, passkeys, API tokens, the security "
+        "settings) do not ask again. Using it does not extend it; signing out, changing the password, ending the "
+        "other sessions or Lock now ends it. When unset, an older CREDENTIAL_FRESH_FACTOR_SECONDS is used, in whole "
+        "minutes.",
+    )
+    sign_in_confirms: bool = Field(
+        True,
+        description="A sign-in that finished (password and second factor, a passkey, or for an account with nothing "
+        'stronger its password, e-mail code or GitHub) also counts as "Confirm it\'s you" in that new session. '
+        "Off: the first sensitive action after signing in always asks.",
+    )
+    confirm_idle_minutes: int = Field(
+        5,
+        ge=1,
+        le=30,
+        description='A "Confirm it\'s you" check ends early when the person is away this long (1 to 30 minutes): no '
+        "action in the web app, the tab hidden, or the computer asleep. Background refreshes do not count as activity.",
+    )
     credential_fresh_factor_seconds: int = Field(
         300,
         ge=60,
         le=900,
-        description="How long a second-factor check stays fresh for reading or changing an instance's passwords "
-        "(60 to 900 seconds). Reading a password does not extend it.",
+        description="Replaced by CONFIRM_WINDOW_MINUTES. Still read when CONFIRM_WINDOW_MINUTES is not set: the "
+        "seconds, rounded up to whole minutes and kept between 5 and 60.",
     )
+
+    @model_validator(mode="after")
+    def _confirm_window_fallback(self) -> Settings:
+        """An older .env that sets only CREDENTIAL_FRESH_FACTOR_SECONDS keeps its window (in minutes, 5 to 60)."""
+        if "confirm_window_minutes" not in self.model_fields_set and (
+            "credential_fresh_factor_seconds" in self.model_fields_set
+        ):
+            minutes = min(60, max(5, -(-int(self.credential_fresh_factor_seconds) // 60)))
+            object.__setattr__(self, "confirm_window_minutes", minutes)  # frozen: set once, while the object is built
+        return self
 
     # ------------------------------------------------------------------ instance containers (applied at their next start)
     container_pids_limit: int = Field(
@@ -447,6 +480,12 @@ class Settings(BaseSettings):
         "admins",
         description='Who must use a second factor: "none", "admins" (super admins and administrators) or "everyone". '
         "An account in that group without one can only set one up after signing in.",
+    )
+    super_admin_requires_authenticator: bool = Field(
+        True,
+        description="A super admin must have the authenticator app (TOTP), not only a passkey or the e-mail code: one "
+        "without it can only set it up after signing in, and cannot remove it. Passkeys and the e-mail code stay "
+        "optional extras. Off: super admins follow REQUIRE_SECOND_FACTOR like everyone else.",
     )
     mailer: str = Field("smtp", description='How the panel sends e-mail: "smtp" or "none".')
     mail_from: str = Field("", description="Sender of the panel's e-mails, e.g. Sudoo.sh <no-reply@example.com>.")
@@ -2505,6 +2544,32 @@ class Settings(BaseSettings):
         "default): new tickets wait until an administrator sets a cap. No price or credit value is set anywhere: "
         "the price of AI support is not set.",
     )
+    ai_support_allowed_destinations: str = Field(
+        "api.anthropic.com:443",
+        description="Where the AI proxy may send a request, as exact host:port entries separated by commas. Only "
+        "public addresses are reached, over https, without redirects. Empty: nothing can be sent.",
+    )
+    ai_support_webhook_url: str = Field(
+        "",
+        description="Where AI support sends a signed ticket.finished message (a secret: https only, stored "
+        "encrypted, never shown). Empty: no webhook.",
+    )
+    ai_support_webhook_secret: str = Field(
+        "", description="The key that signs the AI support webhook (a secret: stored encrypted, never shown)."
+    )
+    ai_support_sandbox_image: str = Field(
+        "",
+        max_length=200,
+        description="The container image of the AI support sandbox. Empty: no investigation can run. The panel "
+        "never pulls or builds one by itself.",
+    )
+    ai_support_sandbox_memory_mb: int = Field(1024, ge=128, le=16384, description="Memory of one sandbox, in MB.")
+    ai_support_sandbox_cpus: float = Field(1.0, ge=0.1, le=8.0, description="CPUs of one sandbox.")
+    ai_support_sandbox_pids: int = Field(128, ge=16, le=4096, description="Processes one sandbox may have.")
+    ai_support_sandbox_tmp_mb: int = Field(64, ge=8, le=1024, description="Scratch space of one sandbox, in MB.")
+    ai_support_command_output_bytes: int = Field(
+        32768, ge=1024, le=262144, description="Bytes of output kept from one sandbox command."
+    )
 
     @field_validator("demo_reminder_hours")
     @classmethod
@@ -3321,6 +3386,7 @@ EDITABLE = (
     "licence_required_version",
     "link_deadline_days",
     "require_second_factor",
+    "super_admin_requires_authenticator",
     "session_idle_minutes",
     "session_max_hours",
     "rate_limit_reads_per_minute",
@@ -3387,7 +3453,9 @@ EDITABLE = (
     "odoo_admin_password",
     "odoo_admin_password_per_instance",
     "protect_instance_credentials",
-    "credential_fresh_factor_seconds",
+    "confirm_window_minutes",
+    "confirm_idle_minutes",
+    "sign_in_confirms",
     *RESOURCE_SETTINGS,
     "container_pids_limit",
     "container_log_max_size",
@@ -3516,6 +3584,8 @@ SECRET = (
     "offsite_gdrive_client_secret",
     "offsite_gdrive_refresh_token",
     "ai_support_api_key",
+    "ai_support_webhook_url",
+    "ai_support_webhook_secret",
     *(f"alert_webhook_{n}_{part}" for n in (1, 2, 3) for part in ("url", "secret")),
 )
 """Settings whose value is never shown, only whether they are set; kept encrypted in settings.json."""
@@ -3538,6 +3608,9 @@ def _migrated(saved: dict[str, Any]) -> dict[str, Any]:
     default of every stage (unless one is set already). The values of the template .env are not carried over: the
     limits are off by default since 3.0."""
     saved = dict(saved)
+    seconds = saved.pop("credential_fresh_factor_seconds", None)  # before CONFIRM_WINDOW_MINUTES: whole minutes
+    if isinstance(seconds, int) and not isinstance(seconds, bool) and "confirm_window_minutes" not in saved:
+        saved["confirm_window_minutes"] = min(60, max(5, -(-seconds // 60)))
     for old, knob in _REPLACED_LIMITS.items():
         if old not in saved:
             continue

@@ -302,6 +302,10 @@ const en = {
     require_second_factor: "Second factor required for",
     session_idle_minutes: "Sign out after inactivity, minutes",
     session_max_hours: "Longest session, hours",
+    super_admin_requires_authenticator: "Super admins must use the authenticator app",
+    confirm_window_minutes: "Confirm it's you lasts, minutes",
+    confirm_idle_minutes: "Confirm it's you ends when away, minutes",
+    sign_in_confirms: "Signing in counts as Confirm it's you",
     mail_from: "Sender",
     smtp_host: "Mail server",
     smtp_port: "Port",
@@ -1330,6 +1334,14 @@ const en = {
     poll_minutes: "polling: check GitHub for new commits this often.",
     session_idle_minutes: "Panel sign-out after this long without activity.",
     session_max_hours: "Longest panel session.",
+    super_admin_requires_authenticator:
+      "A super admin must have the authenticator app, not only a passkey or the e-mail code: without it, signing in leads straight to setting it up, and it cannot be removed. Off: super admins follow the rule above like everyone else.",
+    confirm_window_minutes:
+      "After one Confirm it's you, sensitive changes do not ask again for this long (5 to 60). People never see a timer: they are simply asked again.",
+    confirm_idle_minutes:
+      "Being away this long ends it early (1 to 30): no action in the panel, the tab hidden, or the computer asleep. Background refreshes do not count.",
+    sign_in_confirms:
+      "A finished sign-in counts as Confirm it's you: with a second factor or a passkey, or with the password alone for an account that has nothing stronger. Off: the first sensitive change after signing in always asks.",
     admin_contact_name: "Who users are told to contact.",
     admin_contact_phone: "Phone number of the contact.",
     admin_contact_email: "E-mail address of the contact.",
@@ -1858,6 +1870,10 @@ const ar: typeof en = {
     require_second_factor: "عامل التحقق الثاني مطلوب من",
     session_idle_minutes: "تسجيل الخروج بعد عدم النشاط، بالدقائق",
     session_max_hours: "أطول جلسة، بالساعات",
+    super_admin_requires_authenticator: "على المسؤولين الأعلين استخدام تطبيق المصادقة",
+    confirm_window_minutes: "مدة صلاحية تأكيد الهوية، بالدقائق",
+    confirm_idle_minutes: "ينتهي تأكيد الهوية عند الغياب، بالدقائق",
+    sign_in_confirms: "تسجيل الدخول يُحتسب تأكيدًا للهوية",
     mail_from: "المرسل",
     smtp_host: "خادم البريد",
     smtp_port: "المنفذ",
@@ -2853,6 +2869,14 @@ const ar: typeof en = {
     poll_minutes: "polling: افحص GitHub بحثًا عن إيداعات جديدة بهذا التواتر.",
     session_idle_minutes: "تسجيل الخروج من اللوحة بعد هذه المدة دون نشاط.",
     session_max_hours: "أطول جلسة في اللوحة.",
+    super_admin_requires_authenticator:
+      "يجب أن يكون لدى المسؤول الأعلى تطبيق المصادقة، لا مفتاح مرور أو رمز البريد وحده: من دونه يقود تسجيل الدخول مباشرة إلى إعداده، ولا يمكن إزالته. عند الإيقاف: يتبع المسؤولون الأعلون القاعدة أعلاه مثل الجميع.",
+    confirm_window_minutes:
+      "بعد تأكيد الهوية مرة، لا تطلب التغييرات الحساسة التأكيد مجددًا طوال هذه المدة (من 5 إلى 60). لا يرى أحد مؤقتًا: يُطلب منهم التأكيد مجددًا فحسب.",
+    confirm_idle_minutes:
+      "الغياب هذه المدة ينهيه مبكرًا (من 1 إلى 30): لا إجراء في اللوحة، أو التبويب مخفي، أو الحاسوب في وضع السكون. التحديثات في الخلفية لا تُحتسب.",
+    sign_in_confirms:
+      "تسجيل الدخول المكتمل يُحتسب تأكيدًا للهوية: بعامل تحقق ثانٍ أو مفتاح مرور، أو بكلمة المرور وحدها لحساب لا يملك ما هو أقوى. عند الإيقاف: يطلب أول تغيير حساس بعد تسجيل الدخول التأكيد دائمًا.",
     admin_contact_name: "من يُطلب من المستخدمين التواصل معه.",
     admin_contact_phone: "هاتف جهة التواصل.",
     admin_contact_email: "بريد جهة التواصل.",

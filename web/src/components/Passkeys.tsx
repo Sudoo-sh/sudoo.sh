@@ -4,7 +4,6 @@ import { useState } from "react";
 import { ApiError, api, call, errorText } from "@/api/client";
 import { useAccount } from "@/api/queries";
 import type { Passkey, PasskeyCeremony, PasskeyStatus } from "@/api/types";
-import { useCheck } from "@/components/StepUp";
 import { Button, Callout, Field, Skeleton, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
@@ -23,8 +22,8 @@ export function usePasskeyFailure() {
 }
 
 /**
- * The account's passkeys (auth/passkeys.py): add one (the password, and a fresh second-factor check when the account
- * has a second factor), rename one, remove one (the password and a fresh check). PASSKEYS off only hides adding.
+ * The account's passkeys (auth/passkeys.py): add one, rename one, remove one. Adding and removing need "Confirm it's
+ * you" (the shared dialog opens when the server asks, api/client.ts). PASSKEYS off only hides adding.
  */
 export function Passkeys({ onChange }: { onChange?: () => void }) {
   const { data: account, refetch: refetchAccount } = useAccount();
@@ -35,7 +34,6 @@ export function Passkeys({ onChange }: { onChange?: () => void }) {
   });
   const toast = useToast();
   const failure = usePasskeyFailure();
-  const [check, checkDialog] = useCheck();
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<Passkey | null>(null);
   const [removing, setRemoving] = useState<Passkey | null>(null);
@@ -45,7 +43,6 @@ export function Passkeys({ onChange }: { onChange?: () => void }) {
   const rows = list.data?.data ?? [];
   const status = (list.data?.meta as PasskeyStatus | undefined) ?? account.passkeys;
   const supported = passkeysSupported();
-  const hasFactor = account.second_factors.some((f) => f.enrolled) || rows.length > 0;
   const blocked = !status
     ? null
     : !status.available
@@ -63,10 +60,8 @@ export function Passkeys({ onChange }: { onChange?: () => void }) {
   };
 
   const remove = async (row: Passkey) => {
-    const typed = await check();
-    if (typed === null) return;
     try {
-      await api.del(`/account/passkeys/${row.id}`, { password: typed });
+      await api.del(`/account/passkeys/${row.id}`);
       toast("success", t.removed(row.name));
       setRemoving(null);
       await changed();
@@ -131,8 +126,6 @@ export function Passkeys({ onChange }: { onChange?: () => void }) {
       {rows.length > 0 && <p className="xsmall faint">{t.notBackup}</p>}
       {adding && (
         <AddPasskey
-          hasFactor={hasFactor}
-          check={check}
           failure={failure}
           onClose={() => setAdding(false)}
           onDone={async (name) => {
@@ -167,22 +160,16 @@ export function Passkeys({ onChange }: { onChange?: () => void }) {
           }
         />
       )}
-      {checkDialog}
     </div>
   );
 }
 
-/** Adding a passkey: its name, the password (through the identity check when the account has a second factor), then
- *  the browser's prompt. */
+/** Adding a passkey: its name, "Confirm it's you" when the server asks, then the browser's prompt. */
 function AddPasskey({
-  hasFactor,
-  check,
   failure,
   onClose,
   onDone,
 }: {
-  hasFactor: boolean;
-  check: () => Promise<string | null>;
   failure: (error: unknown) => string;
   onClose: () => void;
   onDone: (name: string) => void;
@@ -190,22 +177,14 @@ function AddPasskey({
   const t = useT(passkeyWords).account;
   const c = useT(common).common;
   const [name, setName] = useState(t.defaultName);
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const ready = name.trim().length > 0 && (hasFactor || password.length > 0);
+  const ready = name.trim().length > 0;
   const add = async () => {
     setError("");
-    let typed = password;
-    if (hasFactor) {
-      const given = await check();
-      if (given === null) return;
-      typed = given;
-    }
     setBusy(true);
     try {
-      const started = await api.post<PasskeyCeremony>("/account/passkeys/options", { password: typed });
-      setPassword("");
+      const started = await api.post<PasskeyCeremony>("/account/passkeys/options", {});
       const credential = await createPasskey(started.options);
       const added = await api.post<Passkey>("/account/passkeys", {
         ceremony: started.ceremony,
@@ -243,16 +222,6 @@ function AddPasskey({
         <Field label={t.nameLabel} hint={t.nameHint}>
           <Input value={name} maxLength={64} autoFocus onChange={(e) => setName(e.target.value)} />
         </Field>
-        {!hasFactor && (
-          <Field label={t.password} hint={t.passwordHint}>
-            <Input
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </Field>
-        )}
         {busy && <p className="small muted">{t.adding}</p>}
         {error && <Callout tone="danger">{error}</Callout>}
         <button type="submit" hidden />

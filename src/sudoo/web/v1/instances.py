@@ -309,9 +309,9 @@ def credentials(name: str) -> Response:
 
 
 def _confirmed_by_password(what: str, name: str) -> None:
-    """A person signed in with a password, the body's current password checked on this request, and a fresh check of an
-    enrolled second factor in this session (POST /credential-step-up). An account without a second factor is refused
-    (403, "Set up an authenticator to view instance passwords."): there is no password-only read."""
+    """A person signed in with a password, with a second factor, confirmed in this session (POST /session/confirm, or
+    the older POST /credential-step-up). An account without a second factor is refused (403, "Set up an authenticator
+    to view instance passwords."): there is no password-only read."""
     credential_gate.confirmed(what, name, check.body(), factor_required=True, message=credential_gate.FACTOR_NEEDED)
 
 
@@ -336,9 +336,9 @@ def credential_step_up_challenge() -> Response:
 
 @blueprint.post("/credential-step-up")
 def credential_step_up() -> Response:
-    """Check the account's second factor now, after its password: for the next CREDENTIAL_FRESH_FACTOR_SECONDS this
-    session may read or change instance passwords (each still with the account's password). A wrong password is
-    refused before any code is looked at. Wrong codes count like wrong sign-ins."""
+    """The older form of POST /session/confirm (kept for clients written before it): the account's password and a code
+    of its second factor open the same confirmation window (CONFIRM_WINDOW_MINUTES). A wrong password is refused
+    before any code is looked at. Wrong codes count like wrong sign-ins."""
     data = check.body()
     account = credential_gate.person("second-factor check", None)
     user, ip = g.user["name"], client_ip()
@@ -368,7 +368,7 @@ def credential_step_up() -> Response:
         log("second-factor check refused", detail=named, ok=False)
         abort(400, "The code is not correct, or it has expired.")
     ends = step_up.grant(user, method, account["session_version"])
-    log("second-factor check passed for instance passwords", detail=named)
+    log("confirmed it's you", detail=named)
     return ok({"fresh_for_seconds": step_up.window(), "expires_at": int(ends)})
 
 
@@ -409,7 +409,7 @@ def credential_step_up_passkey() -> Response:
         log("second-factor check refused", detail=passkeys.METHOD, ok=False)
         abort(error.status, str(error))
     ends = step_up.grant(user, passkeys.METHOD, account["session_version"])
-    log("second-factor check passed for instance passwords", detail=passkeys.METHOD)
+    log("confirmed it's you", detail=passkeys.METHOD)
     return ok({"fresh_for_seconds": step_up.window(), "expires_at": int(ends)})
 
 

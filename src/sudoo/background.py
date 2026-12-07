@@ -100,6 +100,9 @@ def start() -> None:
     from sudoo import maintenance
 
     resilience.start_thread("maintenance", maintenance.run_forever)
+    from sudoo.ai_support import webhook as ai_support_webhook
+
+    resilience.start_thread("ai-support-webhook", ai_support_webhook.run_forever)
     from sudoo.instances import odoo_updates
 
     resilience.start_thread("odoo-updates", odoo_updates.run_forever)  # automatic Odoo updates, in the window

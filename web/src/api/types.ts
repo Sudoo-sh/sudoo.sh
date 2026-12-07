@@ -87,6 +87,8 @@ export interface Session extends Profile {
   csrf_token: string;
   restricted: "password" | "second_factor" | null;
   must_set_up_second_factor: boolean;
+  /** SUPER_ADMIN_REQUIRES_AUTHENTICATOR: the second factor to set up is the authenticator app */
+  must_set_up_authenticator?: boolean;
   /** the account uses the authenticator app but has no recovery codes: it is asked to make them */
   recovery_codes_needed: boolean;
   brand_color: string;
@@ -1468,6 +1470,9 @@ export interface Account extends Profile {
   /** missing from older panels */
   passkeys?: PasskeyStatus;
   second_factor_required: boolean;
+  /** SUPER_ADMIN_REQUIRES_AUTHENTICATOR applies to this account (a super admin) / and it has no authenticator app yet */
+  authenticator_required?: boolean;
+  authenticator_needed?: boolean;
   require_second_factor: "none" | "admins" | "everyone";
   recovery_codes: RecoveryCodes | null;
   recovery_codes_needed: boolean;

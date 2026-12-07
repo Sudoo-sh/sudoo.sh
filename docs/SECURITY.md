@@ -251,7 +251,17 @@ A password can leak; a second factor means a leaked password alone does not open
 * Wrong codes count like wrong passwords (5 per account and address in 15 minutes, then blocked).
 * `REQUIRE_SECOND_FACTOR` (`admins` by default) makes it compulsory: such an account without a factor can only set
   one up after signing in. Removing a factor, replacing one that is set up, or adding one next to a factor already
-  set up, needs the password; removing or replacing one ends the account's other sessions. A new sign-in e-mail address (in the profile or through the e-mail code) ends them too.
+  set up, needs "Confirm it's you"; removing or replacing one ends the account's other sessions.
+* `SUPER_ADMIN_REQUIRES_AUTHENTICATOR` (on by default) asks more of super admins: the authenticator app itself. A
+  super admin without it (even with a passkey or the e-mail code) can only set it up after signing in ("Super admins
+  must set up an authenticator app."), and removing it is refused. Passkeys and the e-mail code stay optional extras.
+  It applies at the next sign-in, also to an account just made super admin. Off: super admins follow
+  `REQUIRE_SECOND_FACTOR` like everyone else.
+* **Confirm it's you.** Sensitive actions share one check per browser session (`CONFIRM_WINDOW_MINUTES`, 15 by
+  default), never shown as a timer. The check takes only what the account has: its passkey, authenticator app, e-mailed
+  code or a recovery code; the password only for an account without a second factor. A finished sign-in counts as the
+  check (`SIGN_IN_CONFIRMS`). Being away ends it early (`CONFIRM_IDLE_MINUTES`, 5 by default): no action in the web
+  app, the tab hidden, or the computer asleep. A new sign-in e-mail address (in the profile or through the e-mail code) ends them too.
 * **Recovery codes** (`RECOVERY_CODES_COUNT`, 10 by default) come with the authenticator app and are shown once.
   Each is 10 characters from an alphabet of 31 (about 49 bits), works once in place of the app's code, and is
   stored only as HMAC-SHA256 keyed with a key derived from the vault key and bound to the user name. Spending one

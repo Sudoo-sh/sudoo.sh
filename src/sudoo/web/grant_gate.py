@@ -1,6 +1,6 @@
 """Changes that decide who may open an instance's data (project access, project roles, the GitHub read role, the
-access model and teams): with PROTECT_INSTANCE_CREDENTIALS on, the caller's own current password
-(`confirm_password`) and a fresh check of an enrolled second factor of this session (web/credential_gate.py), before
+access model and teams): with PROTECT_INSTANCE_CREDENTIALS on, a caller with a second factor and a valid "Confirm
+it's you" window of this session (web/credential_gate.py), before
 anything is applied; and an audit line, in fixed fields, when a change gives someone a permission that opens data
 (projects/access.py OPENS_DATA) they did not have in that scope. Private proposal for review: not an enabled policy.
 
@@ -45,7 +45,8 @@ class Snapshot(dict[tuple[str, str, str | None], frozenset[str]]):
 
 
 def guard(what: str, project_id: str | None = None) -> None:
-    """Refuse (before any change) unless the caller passes the password + fresh second factor check. Off: nothing."""
+    """Refuse (before any change) unless the caller is confirmed in this session (a second factor needed). Off:
+    nothing."""
     if not settings.protect_instance_credentials:
         return
     credential_gate.confirmed(what, None, check.body(), factor_required=True, key=CONFIRM, password_sign_in=False)

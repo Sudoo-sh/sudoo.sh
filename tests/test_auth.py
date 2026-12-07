@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
-from tests.credential_helpers import grant_fresh
+from tests.credential_helpers import grant_fresh, unconfirmed
 
 from sudoo import accounts
 from sudoo.auth import email_code, totp
@@ -142,9 +142,8 @@ def test_email_code_setup_and_sign_in(app: Flask, mailbox: FakeMailer, monkeypat
     name, password = _user()
     client, _ = _sign_in(app, name, password)
     headers = _csrf(client)
-    assert (
-        client.post("/api/v1/account/second-factors/email", json={"email": "bad"}, headers=headers).status_code == 400
-    )
+    bad = {"email": "bad", "password": password}  # no factor yet: the password confirms it is the person
+    assert client.post("/api/v1/account/second-factors/email", json=bad, headers=headers).status_code == 400
     started = client.post(
         "/api/v1/account/second-factors/email", json={"email": "sam@example.com", "password": password}, headers=headers
     )
@@ -322,31 +321,35 @@ def test_ended_sessions_are_forgotten_once_they_would_have_expired() -> None:
     assert not accounts.session_ended("old-session") and accounts.session_ended("new-session")
 
 
-def test_replacing_a_second_factor_needs_the_password_and_ends_other_sessions(app: Flask) -> None:
+def test_replacing_a_second_factor_needs_the_confirmation_window_and_ends_other_sessions(app: Flask) -> None:
     name, password = _user()
     client, _ = _sign_in(app, name, password)
     other, _ = _sign_in(app, name, password)
+    unconfirmed(client)  # a session that has not confirmed (the sign-in's own stamp dropped)
     headers = _csrf(client)
     path = "/api/v1/account/second-factors/totp"
-    assert client.post(path, json={}, headers=headers).status_code == 400  # the first one needs the password as well
+    first = client.post(path, json={}, headers=headers)  # the first one needs a confirmation as well: the password
+    assert first.status_code == 403 and first.get_json()["methods"] == ["password"]
     started = client.post(path, json={"password": password}, headers=headers).get_json()["data"]
     code = totp.code_at(started["secret"], int(time.time() // 30))
     assert client.put(path, json={"code": code}, headers=headers).status_code == 200
     enrolled = accounts.get(name)["second_factors"]["totp"]  # type: ignore[index]
     assert other.get("/api/v1/session").status_code == 200  # setting up the first one ends nothing
 
-    assert client.post(path, json={"password": password}, headers=headers).status_code == 403  # no fresh check yet
+    # a factor now: the password alone (and the stamp it made before the factor) no longer confirms
+    refused = client.post(path, json={"password": password}, headers=headers)
+    assert refused.status_code == 403 and refused.get_json()["code"] == "confirm_required"
     grant_fresh(client, name)
-    assert client.post(path, json={}, headers=headers).status_code == 400  # no password
-    assert client.post(path, json={"password": "wrong-password-123"}, headers=headers).status_code == 400
-    started = client.post(path, json={"password": password}, headers=headers).get_json()["data"]
+    started = client.post(path, json={}, headers=headers).get_json()["data"]  # inside the window
     new_code = totp.code_at(started["secret"], int(time.time() // 30))
     # a refused attempt in between: the replacement must be confirmed again
-    assert client.post(path, json={"password": "wrong-password-123"}, headers=headers).status_code == 400
+    assert client.delete("/api/v1/session/confirm", headers=headers).status_code == 204  # "Lock now"
+    assert client.post(path, json={"password": password}, headers=headers).status_code == 403
     assert client.put(path, json={"code": new_code}, headers=headers).status_code == 400
     assert accounts.get(name)["second_factors"]["totp"] == enrolled  # type: ignore[index]
 
-    started = client.post(path, json={"password": password}, headers=headers).get_json()["data"]
+    grant_fresh(client, name)
+    started = client.post(path, json={}, headers=headers).get_json()["data"]
     new_code = totp.code_at(started["secret"], int(time.time() // 30))
     assert client.put(path, json={"code": new_code}, headers=headers).status_code == 200
     assert accounts.get(name)["second_factors"]["totp"]["secret"] != enrolled["secret"]  # type: ignore[index]
@@ -360,12 +363,13 @@ def test_an_email_address_of_another_account_is_refused(app: Flask, mailbox: Fak
     name, password = _user()
     client, _ = _sign_in(app, name, password)
     headers = _csrf(client)
-    taken = client.patch("/api/v1/account", json={"email": f"{owner.upper()}@Example.com"}, headers=headers)
+    body = {"email": f"{owner.upper()}@Example.com", "password": password}
+    taken = client.patch("/api/v1/account", json=body, headers=headers)
     assert (
         taken.status_code == 400 and taken.get_json()["detail"] == "Another account already uses this e-mail address."
     )
     path = "/api/v1/account/second-factors/email"
-    factor = client.post(path, json={"email": f"{owner}@example.com"}, headers=headers)
+    factor = client.post(path, json={"email": f"{owner}@example.com", "password": password}, headers=headers)
     assert factor.status_code == 400 and not mailbox.sent
     assert accounts.get(name).get("email") is None  # type: ignore[union-attr]
     assert accounts.find(f"{owner}@example.com") == owner
@@ -375,11 +379,13 @@ def test_changing_the_sign_in_email_ends_other_sessions(app: Flask) -> None:
     name, password = _user()
     client, _ = _sign_in(app, name, password)
     other, _ = _sign_in(app, name, password)
+    unconfirmed(client)  # a session that has not confirmed (the sign-in's own stamp dropped)
     headers = _csrf(client)
     assert client.patch("/api/v1/account", json={"first_name": "Sam"}, headers=headers).status_code == 200
     assert other.get("/api/v1/session").status_code == 200  # a name changes nothing
     changed = {"email": f"{name}@example.com"}
-    assert client.patch("/api/v1/account", json=changed, headers=headers).status_code == 400  # the password is needed
+    asked = client.patch("/api/v1/account", json=changed, headers=headers)  # a confirmation is needed
+    assert asked.status_code == 403 and asked.get_json()["code"] == "confirm_required"
     assert client.patch("/api/v1/account", json={**changed, "password": password}, headers=headers).status_code == 200
     assert other.get("/api/v1/session").status_code == 401 and client.get("/api/v1/session").status_code == 200
 

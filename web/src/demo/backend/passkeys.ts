@@ -4,6 +4,7 @@
 // this backend accepts any answer to a ceremony it started.
 
 import type { Passkey, PasskeyStatus } from "@/api/types";
+import { confirmed } from "./confirm";
 import { ME, record, setting } from "./state";
 import { DAY, hex, iso, OPENED, Problem } from "./util";
 
@@ -59,6 +60,11 @@ function start(purpose: string, options: Record<string, unknown>) {
   return { ceremony, options: { challenge: random(), timeout: 60000, userVerification: "required", ...options } };
 }
 
+/** For "Confirm it's you" (demo/backend/confirm.ts): how many passkeys, and a ceremony of the check. */
+export const passkeyCount = () => passkeys.length;
+export const startStepUp = () => start("step_up", { rpId: rpId(), allowCredentials: allowList() });
+export const takeStepUp = (token: unknown) => take(token, "step_up");
+
 function take(token: unknown, purpose: string) {
   const found = typeof token === "string" ? ceremonies.get(token) : undefined;
   if (typeof token === "string") ceremonies.delete(token);
@@ -79,10 +85,10 @@ export function installPasskeys({ route, ok, created, none, signedIn, signIn }: 
     signedIn();
     return ok(passkeys, { ...passkeyStatus() });
   });
-  route("POST", "/account/passkeys/options", ({ body }) => {
+  route("POST", "/account/passkeys/options", () => {
     signedIn();
     if (!passkeysOn()) throw new Problem(404, OFF);
-    if (!String(body.password ?? "")) throw new Problem(400, "The password is not correct.");
+    confirmed();
     if (passkeys.length >= max()) throw new Problem(409, LIMIT);
     return ok(
       start("register", {
@@ -124,11 +130,11 @@ export function installPasskeys({ route, ok, created, none, signedIn, signIn }: 
     record(ME, "passkey renamed", { detail: found.name });
     return ok(found);
   });
-  route("DELETE", "/account/passkeys/:id", ({ params, body }) => {
+  route("DELETE", "/account/passkeys/:id", ({ params }) => {
     signedIn();
     const at = passkeys.findIndex((p) => p.id === params.id);
     if (at < 0) throw new Problem(404, "No such passkey.");
-    if (!String(body.password ?? "")) throw new Problem(400, "The password is not correct.");
+    confirmed();
     const [gone] = passkeys.splice(at, 1);
     record(ME, "passkey removed", { detail: gone!.name });
     return none();

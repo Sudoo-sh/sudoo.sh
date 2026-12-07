@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
-from tests.credential_helpers import enrol_totp, grant_fresh
+from tests.credential_helpers import enrol_totp, grant_fresh, unconfirmed
 
 from conftest import sign_in
 from sudoo import accounts
@@ -81,6 +81,7 @@ def test_deleting_an_account_needs_the_check(admin: Client) -> None:
 
 def test_own_email_change_needs_the_password_and_with_a_factor_the_confirmation_window(admin: Client) -> None:
     client, headers = admin
+    unconfirmed(client)  # a session that has not confirmed (the sign-in's own stamp dropped)
     before = accounts.get(ADMIN)["email"]
     bare = client.patch("/api/v1/account", json={"email": "mine-now@example.com"}, headers=headers)
     assert bare.status_code == 403 and bare.get_json()["methods"] == ["password"]  # no factor: the password confirms

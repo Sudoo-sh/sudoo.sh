@@ -73,7 +73,8 @@ function Setup({
   factor: Factor;
   confirm: boolean;
   onDone: (recoveryCodes?: string[]) => void;
-  onCancel: () => void;
+  /** none: nothing to go back to (the authenticator app a super admin must set up first) */
+  onCancel?: () => void;
 }) {
   const toast = useToast();
   const replacing = factor.enrolled;
@@ -180,9 +181,11 @@ function Setup({
       )}
       {error && <Callout tone="danger">{error}</Callout>}
       <div className="row">
-        <Button variant="ghost" onClick={onCancel}>
-          {c.cancel}
-        </Button>
+        {onCancel && (
+          <Button variant="ghost" onClick={onCancel}>
+            {c.cancel}
+          </Button>
+        )}
         <span className="spacer" />
         {started && (
           <Button variant="primary" loading={busy} disabled={code.length !== 6} onClick={() => finish()}>
@@ -194,10 +197,14 @@ function Setup({
   );
 }
 
-export function Factors({ onChange }: { onChange?: () => void }) {
+/** The account's second factors. `only`: show just that factor, already open for setting up (the authenticator app a
+ *  super admin must set up first, SUPER_ADMIN_REQUIRES_AUTHENTICATOR). */
+export function Factors({ onChange, only }: { onChange?: () => void; only?: string }) {
   const { data: account, refetch } = useAccount();
   const toast = useToast();
-  const [setting, setSetting] = useState<Factor | null>(null);
+  const [chosen, setSetting] = useState<Factor | null>(null);
+  const setting =
+    chosen ?? (only ? (account?.second_factors.find((f) => f.name === only && !f.enrolled) ?? null) : null);
   const [removing, setRemoving] = useState<Factor | null>(null);
   const [newCodes, setNewCodes] = useState<string[] | null>(null);
   const t = useT(accountWords).factors;
@@ -213,49 +220,52 @@ export function Factors({ onChange }: { onChange?: () => void }) {
   return (
     <div className="stack">
       {!account.second_factors.length && <Callout tone="warning">{t.none}</Callout>}
-      {account.second_factors.map((f) =>
-        setting?.name === f.name ? (
-          <div key={f.name} className="card pad">
-            <Setup
-              factor={f}
-              confirm={account.second_factors.some((other) => other.enrolled)}
-              onDone={done}
-              onCancel={() => setSetting(null)}
-            />
-          </div>
-        ) : (
-          <div key={f.name} className="choice" style={{ cursor: "default" }}>
-            {ICON[f.name] ?? <KeyRound />}
-            <span style={{ flex: 1 }}>
-              <span className="t row">
-                {t.labels[f.name] ?? f.label}{" "}
-                {f.enrolled && (
-                  <Tag tone="positive" icon={<CircleCheck />}>
-                    {t.onSince(ago(f.added_at))}
-                  </Tag>
-                )}
+      {account.authenticator_required && !only && <Callout tone="info">{t.appRequired}</Callout>}
+      {account.second_factors
+        .filter((f) => !only || f.name === only)
+        .map((f) =>
+          setting?.name === f.name ? (
+            <div key={f.name} className="card pad">
+              <Setup
+                factor={f}
+                confirm={account.second_factors.some((other) => other.enrolled)}
+                onDone={done}
+                onCancel={only ? undefined : () => setSetting(null)}
+              />
+            </div>
+          ) : (
+            <div key={f.name} className="choice" style={{ cursor: "default" }}>
+              {ICON[f.name] ?? <KeyRound />}
+              <span style={{ flex: 1 }}>
+                <span className="t row">
+                  {t.labels[f.name] ?? f.label}{" "}
+                  {f.enrolled && (
+                    <Tag tone="positive" icon={<CircleCheck />}>
+                      {t.onSince(ago(f.added_at))}
+                    </Tag>
+                  )}
+                </span>
+                <span className="d">
+                  {f.name === "email" && account.email && f.enrolled ? t.codesGoTo(account.email) : t.text[f.name]}
+                </span>
               </span>
-              <span className="d">
-                {f.name === "email" && account.email && f.enrolled ? t.codesGoTo(account.email) : t.text[f.name]}
-              </span>
-            </span>
-            {f.enrolled ? (
-              <>
-                <Button size="sm" variant="ghost" icon={<RefreshCw />} onClick={() => setSetting(f)}>
-                  {t.replace}
+              {f.enrolled ? (
+                <>
+                  <Button size="sm" variant="ghost" icon={<RefreshCw />} onClick={() => setSetting(f)}>
+                    {t.replace}
+                  </Button>
+                  <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => setRemoving(f)}>
+                    {t.remove}
+                  </Button>
+                </>
+              ) : (
+                <Button size="sm" variant="soft" onClick={() => setSetting(f)}>
+                  {t.setUp}
                 </Button>
-                <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => setRemoving(f)}>
-                  {t.remove}
-                </Button>
-              </>
-            ) : (
-              <Button size="sm" variant="soft" onClick={() => setSetting(f)}>
-                {t.setUp}
-              </Button>
-            )}
-          </div>
-        ),
-      )}
+              )}
+            </div>
+          ),
+        )}
       {account.second_factors.some((f) => f.name === "totp" && f.enrolled) && (
         <RecoveryCodesRow
           state={account.recovery_codes}
@@ -797,6 +807,8 @@ export function SetupSecondFactorPage() {
   const t = useT(accountWords).setupFactor;
   const pk = useT(passkeyWords).account;
   const { data: account } = useAccount();
+  // SUPER_ADMIN_REQUIRES_AUTHENTICATOR: a super admin without the app goes straight to setting it up
+  const app = !!account?.authenticator_needed;
   const done = async () => {
     const session = await api.get<{ must_set_up_second_factor: boolean }>("/session");
     client.setQueryData(keys.session, session);
@@ -808,11 +820,11 @@ export function SetupSecondFactorPage() {
       <div className="auth-card" style={{ width: "min(560px, 100%)" }}>
         <Brand />
         <header>
-          <h1>{t.title}</h1>
-          <p>{t.text}</p>
+          <h1>{app ? t.appTitle : t.title}</h1>
+          <p>{app ? t.appText : t.text}</p>
         </header>
-        <Factors onChange={done} />
-        {account?.passkeys?.registration_open && account.passkeys.available && (
+        <Factors onChange={done} only={app ? "totp" : undefined} />
+        {!app && account?.passkeys?.registration_open && account.passkeys.available && (
           <>
             <h2 className="h3">{pk.title}</h2>
             <Passkeys onChange={done} />

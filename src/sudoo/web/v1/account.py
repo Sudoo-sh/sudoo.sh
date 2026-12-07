@@ -103,6 +103,9 @@ def read() -> Response:
             "second_factors": factors_of(account),
             "passkeys": passkeys.status(account),
             "second_factor_required": auth.must_use_second_factor(account),
+            "authenticator_required": settings.super_admin_requires_authenticator
+            and roles.normalize(account["role"]) == "super_admin",
+            "authenticator_needed": auth.needs_authenticator(account),
             "require_second_factor": settings.require_second_factor,
             "recovery_codes": recovery_resource(account),
             "recovery_codes_needed": recovery.needed(account),
@@ -339,9 +342,14 @@ def remove(name: str) -> Response:
         abort(404, "This second factor is not set up.")
     if auth.must_use_second_factor(account) and not passkeys.has_any(account) and auth.enrolled(account) == [name]:
         abort(400, REQUIRED)
+    if name == "totp" and auth.needs_authenticator({**account, **plugin.remove(account)}):
+        log("second factor removal refused: a super admin must keep the authenticator app", ok=False)
+        abort(400, APP_REQUIRED)
 
     def last_one(after: dict[str, Any]) -> str | None:  # judged on the stored account: two removals at once leave one
-        return REQUIRED if auth.must_use_second_factor(after) and not auth.has_second_factor(after) else None
+        if auth.must_use_second_factor(after) and not auth.has_second_factor(after):
+            return REQUIRED
+        return APP_REQUIRED if auth.needs_authenticator(after) else None
 
     try:
         accounts.update_factors(g.user["name"], account, plugin.remove(account), refuse=last_one)
@@ -353,6 +361,9 @@ def remove(name: str) -> Response:
 
 
 REQUIRED = "A second factor is required for your account: set up another one before removing this one."
+APP_REQUIRED = (
+    "Super admins must keep an authenticator app: it cannot be removed while SUPER_ADMIN_REQUIRES_AUTHENTICATOR is on."
+)
 
 
 # ---------------------------------------------------------------- passkeys (auth/passkeys.py)

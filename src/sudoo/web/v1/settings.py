@@ -146,6 +146,9 @@ def _keep_break_glass(value: Any) -> None:
 SENSITIVE = (
     "protect_instance_credentials",
     "confirm_window_minutes",
+    "confirm_idle_minutes",
+    "sign_in_confirms",
+    "super_admin_requires_authenticator",
     "odoo_admin_password_per_instance",
     "second_factors",
     "require_second_factor",

@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ConfirmBadge } from "./ConfirmDialog";
 import {
   Bell,
   BookOpen,
@@ -552,7 +551,6 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
           {t.cpu} <b>{percent(server.cpu_percent)}</b> &nbsp; {t.memory} <b>{percent(server.memory_percent)}</b>
         </span>
       )}
-      <ConfirmBadge />
       <CommandButton />
       <HelpButton />
       <Alerts />

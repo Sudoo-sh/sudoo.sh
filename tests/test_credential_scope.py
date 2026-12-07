@@ -213,7 +213,14 @@ GUARDED = {
 def test_every_listed_setting_is_in_the_guarded_set() -> None:
     from sudoo.web.v1.settings import SENSITIVE
 
-    assert set(GUARDED) | {"protect_instance_credentials", "confirm_window_minutes"} == set(SENSITIVE)
+    confirmation = {
+        "protect_instance_credentials",
+        "confirm_window_minutes",
+        "confirm_idle_minutes",
+        "sign_in_confirms",
+        "super_admin_requires_authenticator",
+    }
+    assert set(GUARDED) | confirmation == set(SENSITIVE)
 
 
 @pytest.mark.parametrize("key", sorted(GUARDED))

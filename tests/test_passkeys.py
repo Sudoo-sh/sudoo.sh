@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
-from tests.credential_helpers import SECRET, enrol_totp, grant_fresh
+from tests.credential_helpers import SECRET, enrol_totp, grant_fresh, unconfirmed
 from tests.passkey_tools import ORIGIN as RP_ORIGIN
 from tests.passkey_tools import RP_ID, SoftwareAuthenticator
 
@@ -131,6 +131,7 @@ def _events(name: str) -> list[str]:
 def test_adding_a_passkey_checks_the_password_and_asks_for_user_verification(app: Flask, mailbox: FakeMailer) -> None:
     name = _user()
     client, headers = _sign_in(app, name)
+    unconfirmed(client)  # a session that has not confirmed (the sign-in's own stamp dropped)
     url = "/api/v1/account/passkeys/options"
     bare = client.post(url, json={}, headers=headers)  # no factor yet: the password is how this account confirms
     assert bare.status_code == 403 and bare.get_json()["methods"] == ["password"]

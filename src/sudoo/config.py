@@ -223,6 +223,19 @@ class Settings(BaseSettings):
         "other sessions or Lock now ends it. When unset, an older CREDENTIAL_FRESH_FACTOR_SECONDS is used, in whole "
         "minutes.",
     )
+    sign_in_confirms: bool = Field(
+        True,
+        description="A sign-in that finished (password and second factor, a passkey, or for an account with nothing "
+        'stronger its password, e-mail code or GitHub) also counts as "Confirm it\'s you" in that new session. '
+        "Off: the first sensitive action after signing in always asks.",
+    )
+    confirm_idle_minutes: int = Field(
+        5,
+        ge=1,
+        le=30,
+        description='A "Confirm it\'s you" check ends early when the person is away this long (1 to 30 minutes): no '
+        "action in the web app, the tab hidden, or the computer asleep. Background refreshes do not count as activity.",
+    )
     credential_fresh_factor_seconds: int = Field(
         300,
         ge=60,
@@ -467,6 +480,12 @@ class Settings(BaseSettings):
         "admins",
         description='Who must use a second factor: "none", "admins" (super admins and administrators) or "everyone". '
         "An account in that group without one can only set one up after signing in.",
+    )
+    super_admin_requires_authenticator: bool = Field(
+        True,
+        description="A super admin must have the authenticator app (TOTP), not only a passkey or the e-mail code: one "
+        "without it can only set it up after signing in, and cannot remove it. Passkeys and the e-mail code stay "
+        "optional extras. Off: super admins follow REQUIRE_SECOND_FACTOR like everyone else.",
     )
     mailer: str = Field("smtp", description='How the panel sends e-mail: "smtp" or "none".')
     mail_from: str = Field("", description="Sender of the panel's e-mails, e.g. Sudoo.sh <no-reply@example.com>.")
@@ -3326,6 +3345,7 @@ EDITABLE = (
     "licence_required_version",
     "link_deadline_days",
     "require_second_factor",
+    "super_admin_requires_authenticator",
     "session_idle_minutes",
     "session_max_hours",
     "rate_limit_reads_per_minute",
@@ -3393,6 +3413,8 @@ EDITABLE = (
     "odoo_admin_password_per_instance",
     "protect_instance_credentials",
     "confirm_window_minutes",
+    "confirm_idle_minutes",
+    "sign_in_confirms",
     *RESOURCE_SETTINGS,
     "container_pids_limit",
     "container_log_max_size",

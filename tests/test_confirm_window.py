@@ -15,18 +15,18 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from flask import Flask
+from flask import Flask, session
 from flask.testing import FlaskClient
 from tests import test_credential_step_up as base
-from tests.credential_helpers import ADMIN_PASSWORD, SECRET, enrol_totp, grant_fresh
+from tests.credential_helpers import ADMIN_PASSWORD, SECRET, enrol_totp, grant_fresh, unconfirmed
 
-from conftest import sign_in
+from conftest import ORIGIN, sign_in
 from sudoo import accounts, config
 from sudoo.auth import codes, email_code, recovery, totp
 from sudoo.config import Settings, live
 from sudoo.core import audit
 from sudoo.instances import integrity, store
-from sudoo.web import step_up
+from sudoo.web import signin, step_up
 
 Client = tuple[FlaskClient, dict[str, str]]
 PASSWORD = "orchid-pebble-summit-73"
@@ -88,9 +88,15 @@ def _lines(user: str, count: int = 60) -> str:
 # ---------------------------------------------------------------- what the account can confirm with
 
 
+def _stamp(client: FlaskClient) -> dict[str, Any]:
+    with client.session_transaction() as held:
+        return dict(held[step_up.KEY])
+
+
 def test_without_a_factor_the_state_offers_the_password_only(app: Flask) -> None:
     _, client, _ = _person(app)
-    assert _state(client) == {"confirmed": False, "until": None, "methods": ["password"], "window_minutes": 15}
+    unconfirmed(client)
+    assert _state(client) == {"confirmed": False, "methods": ["password"], "idle_minutes": 5}
 
 
 def test_with_factors_the_methods_follow_the_account_and_never_include_the_password(
@@ -108,20 +114,20 @@ def test_with_factors_the_methods_follow_the_account_and_never_include_the_passw
     assert _state(client)["methods"] == ["passkey"]  # a passkey alone is a second factor too
 
 
-def test_a_code_opens_the_window_and_the_state_says_until_when(admin: Client) -> None:
+def test_a_code_opens_the_window_and_the_state_never_says_when_it_ends(admin: Client) -> None:
     client, headers = admin
     enrol_totp("admin1")
     started = time.time()
     answer = _confirm(client, headers, "totp", code=_code())
     assert answer.status_code == 200, answer.get_json()
     data = answer.get_json()["data"]
-    assert data["confirmed"] is True and data["until"] and data["methods"] == ["totp"]
+    assert data == {"confirmed": True, "methods": ["totp"], "idle_minutes": 5}
     state = _state(client)
-    assert state["confirmed"] is True and state["until"] == data["until"]
-    ends = time.mktime(time.strptime(state["until"], "%Y-%m-%dT%H:%M:%SZ")) - time.timezone
-    assert abs(ends - (started + 15 * 60)) < 5
-    with client.session_transaction() as held:
-        assert held[step_up.KEY]["method"] == "totp" and held[step_up.KEY]["purpose"] == "sensitive"
+    assert state == data
+    assert "until" not in state and "window_minutes" not in state  # the window is never shown to the person
+    stamp = _stamp(client)
+    assert stamp["method"] == "totp" and stamp["purpose"] == "sensitive"
+    assert abs(stamp["at"] - started) < 5 and stamp["active"] == stamp["at"]
 
 
 def test_a_recovery_code_and_an_unknown_method_are_handled(admin: Client) -> None:
@@ -142,7 +148,7 @@ def test_the_window_covers_several_sensitive_actions_in_a_row_without_asking_aga
     base._make("own-a")
     base._seal("own-a", "the-own-value")
     assert _confirm(client, headers, "totp", code=_code()).status_code == 200
-    until = _state(client)["until"]
+    at = _stamp(client)["at"]
     made = client.post(RECOVERY_CODES, json={}, headers=headers)
     assert made.status_code == 201, made.get_json()
     token = client.post("/api/v1/tokens", json={"name": "cw window", "scope": "read"}, headers=headers)
@@ -150,11 +156,13 @@ def test_the_window_covers_several_sensitive_actions_in_a_row_without_asking_aga
     assert client.delete(f"/api/v1/tokens/{token.get_json()['data']['id']}", headers=headers).status_code == 204
     shown = client.post("/api/v1/instances/own-a/admin-password/reveal", json={}, headers=headers)
     assert shown.status_code == 200 and shown.get_json()["data"]["admin_password"] == "the-own-value"
-    assert _state(client)["until"] == until  # using the window never extends it
+    assert _state(client)["confirmed"] is True
+    assert _stamp(client)["at"] == at  # using the window never extends it
 
 
 def test_the_window_ends_after_its_minutes_and_is_dropped(admin: Client, monkeypatch: pytest.MonkeyPatch) -> None:
     client, headers = admin
+    live.change({"confirm_idle_minutes": 30})  # longer than the window: this test is about the window's own end
     enrol_totp("admin1")
     assert _confirm(client, headers, "totp", code=_code()).status_code == 200
     started = time.time()
@@ -170,11 +178,13 @@ def test_the_window_ends_after_its_minutes_and_is_dropped(admin: Client, monkeyp
 
 def test_the_window_follows_the_setting(admin: Client, monkeypatch: pytest.MonkeyPatch) -> None:
     client, headers = admin
-    live.change({"confirm_window_minutes": 5})
+    live.change({"confirm_window_minutes": 5, "confirm_idle_minutes": 30})
     enrol_totp("admin1")
     assert _confirm(client, headers, "totp", code=_code()).status_code == 200
-    assert _state(client)["window_minutes"] == 5
+    assert step_up.window() == 5 * 60
     started = time.time()
+    monkeypatch.setattr(step_up, "time", SimpleNamespace(time=lambda: started + 5 * 60 - 10))
+    assert _state(client)["confirmed"] is True
     monkeypatch.setattr(step_up, "time", SimpleNamespace(time=lambda: started + 5 * 60 + 1))
     assert _state(client)["confirmed"] is False
 
@@ -186,8 +196,13 @@ def test_signing_out_ends_it(app: Flask) -> None:
     name, client, headers = _person(app)
     assert _confirm(client, headers, "password", password=PASSWORD).status_code == 200
     assert _state(client)["confirmed"] is True
+    old = _stamp(client)
     assert client.delete("/api/v1/session", headers=headers).status_code == 204
+    with client.session_transaction() as held:
+        assert step_up.KEY not in held
     again, _ = sign_in(app, name, PASSWORD)
+    assert _stamp(again)["sid"] != old["sid"]  # only the new sign-in's own confirmation, never the old one
+    unconfirmed(again)
     assert _state(again)["confirmed"] is False
 
 
@@ -299,6 +314,7 @@ def test_a_password_stamp_from_before_the_factor_stops_counting(app: Flask) -> N
 def test_without_a_factor_the_password_sent_with_an_action_still_confirms(app: Flask) -> None:
     """Clients written before the window: the body's password, checked now, confirms and opens the window."""
     _, client, headers = _person(app)
+    unconfirmed(client)
     path = "/api/v1/account/second-factors/totp"
     bare = client.post(path, json={}, headers=headers)
     assert bare.status_code == 403 and bare.get_json()["code"] == "confirm_required"
@@ -316,6 +332,7 @@ def test_without_a_factor_the_password_sent_with_an_action_still_confirms(app: F
 
 def test_a_wrong_password_on_the_confirm_route_is_refused(app: Flask) -> None:
     _, client, headers = _person(app)
+    unconfirmed(client)
     wrong = _confirm(client, headers, "password", password="not-the-password-1")
     assert wrong.status_code == 400 and _state(client)["confirmed"] is False
 
@@ -367,7 +384,7 @@ def test_a_passkey_confirms(app: Flask, monkeypatch: pytest.MonkeyPatch) -> None
     client, headers, key = pk._with_passkey(app, name)
     with client.session_transaction() as held:
         held.pop(step_up.KEY, None)  # the window the password opened to add it: a passkey now, so it is gone anyway
-    assert _state(client) == {"confirmed": False, "until": None, "methods": ["passkey"], "window_minutes": 15}
+    assert _state(client) == {"confirmed": False, "methods": ["passkey"], "idle_minutes": 5}
     started = client.post(f"{CONFIRM}/passkey/options", json={}, headers=headers).get_json()["data"]
     body = {"ceremony": started["ceremony"], "credential": key.get(started["options"])}
     answer = _confirm(client, headers, "passkey", **body)
@@ -423,3 +440,152 @@ def test_the_e_mail_factor_is_set_up_with_the_accounts_own_address_when_none_is_
     assert finished.status_code == 200, finished.get_json()
     assert "email" in (accounts.get(name) or {})["second_factors"]
     assert (accounts.get(name) or {})["email"] == f"{name}@example.com"
+
+
+# ---------------------------------------------------------------- a finished sign-in confirms
+
+
+ADD_TOTP = "/api/v1/account/second-factors/totp"  # starting to add a factor: guarded, open to every role
+
+
+def _guarded(client: FlaskClient, headers: dict[str, str]) -> Any:
+    return client.post(ADD_TOTP, json={}, headers=headers)
+
+
+def test_a_password_sign_in_without_a_factor_confirms_until_the_window_ends(
+    app: Flask, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live.change({"confirm_idle_minutes": 30})  # longer than the window: this test is about the window's own end
+    started = time.time()
+    _, client, headers = _person(app)
+    stamp = _stamp(client)
+    assert stamp["method"] == "password" and stamp["at"] >= started
+    assert _state(client)["confirmed"] is True
+    made = _guarded(client, headers)  # no password, no confirm: the sign-in was the check
+    assert made.status_code == 200, made.get_json()
+    monkeypatch.setattr(step_up, "time", SimpleNamespace(time=lambda: started + 15 * 60 + 5))
+    late = _guarded(client, headers)
+    assert late.status_code == 403 and late.get_json()["code"] == "confirm_required"
+    with client.session_transaction() as held:
+        assert step_up.KEY not in held
+
+
+def test_a_sign_in_with_password_and_a_code_confirms_with_the_code(app: Flask) -> None:
+    name = f"cw{time.time_ns() % 10**10}"
+    accounts.create(name, "developer", PASSWORD, email=f"{name}@example.com")
+    accounts.update(name, must_change_password=False)
+    enrol_totp(name)
+    client = app.test_client()
+    step1 = client.post("/api/v1/session", json={"username": name, "password": PASSWORD}, headers=ORIGIN)
+    assert step1.status_code == 200 and step1.get_json()["data"]["second_factor"]
+    with client.session_transaction() as held:
+        assert step_up.KEY not in held  # the password alone, between the steps: nothing
+    step2 = client.post("/api/v1/session/second-factor", json={"method": "totp", "code": _code()}, headers=ORIGIN)
+    assert step2.status_code == 201, step2.get_json()
+    headers = {**ORIGIN, "X-CSRF-Token": step2.get_json()["data"]["csrf_token"]}
+    assert _stamp(client)["method"] == "totp"
+    made = client.post(RECOVERY_CODES, json={}, headers=headers)  # a guarded action, nothing asked
+    assert made.status_code == 201, made.get_json()
+
+
+def test_a_restricted_sign_in_gets_no_confirmation(app: Flask) -> None:
+    live.change({"require_second_factor": "everyone"})
+    name = f"cw{time.time_ns() % 10**10}"
+    accounts.create(name, "developer", PASSWORD, email=f"{name}@example.com")
+    accounts.update(name, must_change_password=False)
+    client, _ = sign_in(app, name, PASSWORD)
+    with client.session_transaction() as held:
+        assert held.get("restricted") == "second_factor"
+        assert step_up.KEY not in held
+
+
+@pytest.mark.parametrize(
+    ("method", "first", "factor", "granted"),
+    [
+        ("", "github", True, None),  # GitHub skipped the second factor: not a confirmation of this account
+        ("", "github", False, "github"),  # nothing stronger to skip
+        ("", "email_code", True, None),
+        ("", "password", False, "password"),
+        ("totp", "password", True, "totp"),
+        ("recovery", "github", True, "recovery"),
+        ("", "passkey", True, "passkey"),
+    ],
+)
+def test_what_a_finished_sign_in_confirms_with(
+    app: Flask, method: str, first: str, factor: bool, granted: str | None
+) -> None:
+    account: dict[str, Any] = {"session_version": 7, "second_factors": {}, "passkeys": []}
+    if factor:
+        account["second_factors"] = {"totp": {"secret": "x", "last_step": 0, "added": 1}}
+    with app.test_request_context():
+        session["sid"] = "a-session"
+        signin._confirmed_by_sign_in("someone", account, method, first)
+        stamp = session.get(step_up.KEY)
+        assert (stamp or {}).get("method") == granted
+        if granted:
+            assert stamp["user"] == "someone" and stamp["sid"] == "a-session" and stamp["version"] == 7
+
+
+@pytest.mark.parametrize("weak", ["email_code", "github", "password"])
+def test_a_weaker_stamp_stops_counting_once_the_account_has_a_factor(app: Flask, weak: str) -> None:
+    name, client, headers = _person(app)
+    with client.session_transaction() as held:
+        held[step_up.KEY] = {**held[step_up.KEY], "method": weak}
+    assert _state(client)["confirmed"] is True  # nothing stronger yet: it counts
+    enrol_totp(name)
+    assert _state(client)["confirmed"] is False
+    with client.session_transaction() as held:
+        assert step_up.KEY not in held
+    refused = client.post(RECOVERY_CODES, json={}, headers=headers)
+    assert refused.status_code == 403 and refused.get_json()["code"] == "confirm_required"
+
+
+# ---------------------------------------------------------------- away for too long
+
+
+ACTIVITY = {step_up.ACTIVITY_HEADER: "1"}
+
+
+@pytest.mark.parametrize("activity", [True, False])
+def test_a_stamp_idle_longer_than_the_setting_is_dropped_on_the_next_request(app: Flask, activity: bool) -> None:
+    _, client, headers = _person(app)
+    away = time.time() - 5 * 60 - 20  # inside the 15-minute window, but idle longer than 5 minutes
+    with client.session_transaction() as held:
+        held[step_up.KEY] = {**held[step_up.KEY], "at": away, "active": away}
+    assert client.get("/api/v1/session", headers=ACTIVITY if activity else {}).status_code == 200
+    with client.session_transaction() as held:
+        assert step_up.KEY not in held  # an activity after the gap does not bring it back
+    refused = _guarded(client, headers)
+    assert refused.status_code == 403 and refused.get_json()["code"] == "confirm_required"
+
+
+def test_only_an_activity_request_moves_the_last_activity_and_never_the_start(
+    app: Flask, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, client, headers = _person(app)
+    at = _stamp(client)["at"]
+    monkeypatch.setattr(step_up, "time", SimpleNamespace(time=lambda: at + 120))
+    assert client.get("/api/v1/session", headers=ACTIVITY).status_code == 200
+    moved = _stamp(client)
+    assert moved["active"] == at + 120 and moved["at"] == at
+    monkeypatch.setattr(step_up, "time", SimpleNamespace(time=lambda: at + 200))
+    assert client.get("/api/v1/session").status_code == 200  # a background request: no activity
+    assert _stamp(client)["active"] == at + 120
+    monkeypatch.setattr(step_up, "time", SimpleNamespace(time=lambda: at + 400))  # 280 s after the last activity
+    assert _guarded(client, headers).status_code == 200  # without the move it would have been idle for 400 s
+    assert _stamp(client)["at"] == at
+
+
+def test_the_idle_setting_defaults_to_five_minutes_and_is_kept_between_one_and_thirty(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert Settings().confirm_idle_minutes == 5
+    assert step_up.idle() == 5 * 60
+    live.change({"confirm_idle_minutes": 10})
+    assert step_up.idle() == 600
+    for refused in (0, 31):
+        with pytest.raises(Exception):  # noqa: B017 - the setting itself refuses values outside 1..30
+            live.change({"confirm_idle_minutes": refused})
+    for odd, expected in ((0, 60), (500, 1800), ("x", 300)):
+        monkeypatch.setattr(config.settings, "confirm_idle_minutes", odd)
+        assert step_up.idle() == expected

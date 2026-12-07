@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
-from tests.credential_helpers import stamped
+from tests.credential_helpers import stamped, unconfirmed
 
 from conftest import sign_in
 from sudoo import accounts
@@ -100,6 +100,7 @@ def _reveal(client: FlaskClient, headers: dict[str, str], url: str = REVEAL, **e
 
 def test_the_step_up_needs_an_account_with_a_second_factor_and_a_person(admin: Client) -> None:
     client, headers = admin
+    unconfirmed(client)  # the sign-in's own confirmation: this test is about what the check itself makes
     assert _step(client, headers, "123456").status_code == 409  # nothing to check: and no stamp is made
     _make("own-a")  # the instance is made here, so the answer never depends on another file's leftovers
     _seal("own-a", "the-own-value")
@@ -145,6 +146,7 @@ def test_a_check_expires_and_a_read_does_not_renew_it(admin: Client, monkeypatch
     _make("own-a")
     _seal("own-a", "the-own-value")
     _enrol()
+    live.change({"confirm_idle_minutes": 30})  # longer than the window: this test is about the window's own end
     assert _step(client, headers, _code()).status_code == 200
     started = time.time()
     monkeypatch.setattr(step_up, "time", SimpleNamespace(time=lambda: started + step_up.window() - 50))
@@ -240,6 +242,7 @@ def test_an_api_token_or_an_account_without_a_password_cannot_make_a_check(
     from sudoo.web.v1 import instances as api
 
     client, headers = admin
+    unconfirmed(client)
     _enrol()
     real = accounts.get
     monkeypatch.setattr(api.accounts, "get", lambda name: {**(real(name) or {}), "hash": ""})

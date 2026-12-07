@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
-from tests.credential_helpers import grant_fresh
+from tests.credential_helpers import grant_fresh, unconfirmed
 
 from sudoo import accounts
 from sudoo.auth import codes, email_code, totp
@@ -71,6 +71,7 @@ def _ask(client: FlaskClient, headers: dict[str, str], password: str = PASSWORD)
 
 def test_a_wrong_or_missing_password_is_refused_before_any_code_is_looked_at(admin: Client) -> None:
     client, headers = admin
+    unconfirmed(client)  # a session that has not confirmed (the sign-in's own stamp dropped)
     _enrol("totp")
     code = _totp()
     assert client.post(STEP, json={"method": "totp", "code": code}, headers=headers).status_code == 400

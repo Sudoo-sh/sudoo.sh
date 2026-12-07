@@ -1,10 +1,8 @@
-/** "Confirm it's you": the one check before sensitive changes (components/ConfirmDialog.tsx) and its top-bar badge. */
+/** "Confirm it's you": the one check before sensitive changes (components/ConfirmDialog.tsx). */
 
 const en = {
   title: "Confirm it's you",
-  choose: (minutes: number) =>
-    `This change is sensitive. Confirm once and you will not be asked again for ${minutes} minutes in this browser.`,
-  chooseShort: "This change is sensitive. Confirm once and you will not be asked again for a while in this browser.",
+  choose: "This change is sensitive. Confirm it's you to continue.",
   otherWays: "Other ways",
   otherMethod: "Use another way",
   methods: {
@@ -30,17 +28,11 @@ const en = {
   wrongCode: "The code is not correct, or it has expired. Try again.",
   wrongPassword: "The password is not correct.",
   none: "This account has no way to confirm here. Ask an administrator.",
-  badge: (left: string) => `Confirmed · ${left} left`,
-  badgeTitle: "Sensitive changes do not ask again until this ends.",
-  lockNow: "Lock now",
-  locked: "Locked: the next sensitive change asks again.",
 };
 
 const ar: typeof en = {
   title: "تأكيد هويتك",
-  choose: (minutes: number) =>
-    `هذا التغيير حساس. أكّد مرة واحدة ولن يُطلب منك ذلك مجددًا لمدة ${minutes} دقيقة في هذا المتصفح.`,
-  chooseShort: "هذا التغيير حساس. أكّد مرة واحدة ولن يُطلب منك ذلك مجددًا لبعض الوقت في هذا المتصفح.",
+  choose: "هذا التغيير حساس. أكّد هويتك للمتابعة.",
   otherWays: "طرق أخرى",
   otherMethod: "استخدم طريقة أخرى",
   methods: {
@@ -66,10 +58,6 @@ const ar: typeof en = {
   wrongCode: "الرمز غير صحيح أو انتهت صلاحيته. حاول مجددًا.",
   wrongPassword: "كلمة المرور غير صحيحة.",
   none: "لا توجد لدى هذا الحساب طريقة للتأكيد هنا. اطلب ذلك من مسؤول.",
-  badge: (left: string) => `مؤكَّد · بقي ${left}`,
-  badgeTitle: "لن تطلب التغييرات الحساسة التأكيد مجددًا حتى ينتهي هذا.",
-  lockNow: "اقفل الآن",
-  locked: "أُقفل: سيطلب التغيير الحساس التالي التأكيد مجددًا.",
 };
 
 export default { en, ar };

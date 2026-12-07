@@ -23,7 +23,7 @@ function minutes(read: (key: string) => unknown) {
   return Math.min(60, Math.max(5, Number.isFinite(value) ? Math.round(value) : 15));
 }
 
-/** End the window: a sign-out, a password change, the other sessions ended, or Lock now. */
+/** End the window: a sign-out, a password change, the other sessions ended, or the web app's quiet lock when the person is away. */
 export function lockConfirmation() {
   until = 0;
 }
@@ -63,14 +63,21 @@ export function confirmed() {
   throw new ConfirmRequired({ code: "confirm_required", methods: methods() });
 }
 
+/** What GET /session/confirm answers: never how long the window lasts. */
 function state() {
-  const open = Date.now() < until;
+  const idle = Number(deps?.setting("confirm_idle_minutes") ?? 5);
   return {
-    confirmed: open,
-    until: open ? new Date(until).toISOString().replace(/\.\d{3}Z$/, "Z") : null,
+    confirmed: Date.now() < until,
     methods: methods(),
-    window_minutes: deps ? minutes(deps.setting) : 15,
+    idle_minutes: Math.min(30, Math.max(1, Number.isFinite(idle) ? Math.round(idle) : 5)),
   };
+}
+
+/** A sign-in that finished opens the window (SIGN_IN_CONFIRMS), as a confirmation would: a second factor or a passkey
+ *  always (`strong`), a first factor alone only for an account that has nothing stronger. */
+export function confirmBySignIn(strong: boolean) {
+  if (!deps || deps.setting("sign_in_confirms") === false) return;
+  if (strong || methods().every((m) => m === "password")) until = Date.now() + minutes(deps.setting) * 60_000;
 }
 
 export function installConfirm(given: ConfirmDeps) {

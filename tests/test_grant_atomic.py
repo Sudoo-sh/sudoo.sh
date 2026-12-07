@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from flask import Flask, g
 from flask.testing import FlaskClient
-from tests.credential_helpers import enrol_totp, grant_fresh
+from tests.credential_helpers import enrol_totp, grant_fresh, unconfirmed
 
 from sudoo import accounts, projects, teams
 from sudoo.config import live
@@ -207,11 +207,12 @@ def _make_token(client: FlaskClient, headers: dict[str, str], scope: str, **extr
 
 def test_only_a_token_that_resolves_credentials_needs_a_second_factor(admin: Client) -> None:
     client, headers = admin
+    unconfirmed(client)  # a session that has not confirmed (the sign-in's own stamp dropped)
     live.change({"protect_instance_credentials": True})
     assert grant_gate.token_has_credentials("write", ADMIN) is True
     assert grant_gate.token_has_credentials("read", ADMIN) is False
-    unconfirmed = _make_token(client, headers, "read")  # every token a person makes needs the confirmation window
-    assert unconfirmed.status_code == 403 and unconfirmed.get_json()["code"] == "confirm_required"
+    asked = _make_token(client, headers, "read")  # every token a person makes needs the confirmation window
+    assert asked.status_code == 403 and asked.get_json()["code"] == "confirm_required"
     no_factor = _make_token(client, headers, "write", password=PASSWORD)
     assert no_factor.status_code == 403 and no_factor.get_json()["code"] == "second_factor_required"
     read = _make_token(client, headers, "read", password=PASSWORD)  # no factor: the password confirms it

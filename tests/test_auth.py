@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
-from tests.credential_helpers import grant_fresh
+from tests.credential_helpers import grant_fresh, unconfirmed
 
 from sudoo import accounts
 from sudoo.auth import email_code, totp
@@ -325,6 +325,7 @@ def test_replacing_a_second_factor_needs_the_confirmation_window_and_ends_other_
     name, password = _user()
     client, _ = _sign_in(app, name, password)
     other, _ = _sign_in(app, name, password)
+    unconfirmed(client)  # a session that has not confirmed (the sign-in's own stamp dropped)
     headers = _csrf(client)
     path = "/api/v1/account/second-factors/totp"
     first = client.post(path, json={}, headers=headers)  # the first one needs a confirmation as well: the password
@@ -378,12 +379,13 @@ def test_changing_the_sign_in_email_ends_other_sessions(app: Flask) -> None:
     name, password = _user()
     client, _ = _sign_in(app, name, password)
     other, _ = _sign_in(app, name, password)
+    unconfirmed(client)  # a session that has not confirmed (the sign-in's own stamp dropped)
     headers = _csrf(client)
     assert client.patch("/api/v1/account", json={"first_name": "Sam"}, headers=headers).status_code == 200
     assert other.get("/api/v1/session").status_code == 200  # a name changes nothing
     changed = {"email": f"{name}@example.com"}
-    unconfirmed = client.patch("/api/v1/account", json=changed, headers=headers)  # a confirmation is needed
-    assert unconfirmed.status_code == 403 and unconfirmed.get_json()["code"] == "confirm_required"
+    asked = client.patch("/api/v1/account", json=changed, headers=headers)  # a confirmation is needed
+    assert asked.status_code == 403 and asked.get_json()["code"] == "confirm_required"
     assert client.patch("/api/v1/account", json={**changed, "password": password}, headers=headers).status_code == 200
     assert other.get("/api/v1/session").status_code == 401 and client.get("/api/v1/session").status_code == 200
 

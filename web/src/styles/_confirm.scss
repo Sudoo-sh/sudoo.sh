@@ -107,27 +107,6 @@
     margin: 0;
   }
 }
-.confirm-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-  padding-inline: var(--s3) var(--s1);
-  height: 30px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in oklab, var(--positive) 35%, transparent);
-  background: color-mix(in oklab, var(--positive) 9%, var(--surface));
-  color: var(--text);
-  font-size: var(--text-12);
-  white-space: nowrap;
-  > svg {
-    width: 14px;
-    height: 14px;
-    color: var(--positive);
-  }
-  .confirm-badge-text {
-    font-variant-numeric: tabular-nums;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .confirm-card {
     transition: none;

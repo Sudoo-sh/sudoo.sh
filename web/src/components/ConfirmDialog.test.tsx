@@ -33,7 +33,7 @@ const draw = (node: ReactNode, dir: "ltr" | "rtl" = "ltr") =>
     </QueryClientProvider>,
   );
 const dialog = (methods: string[], dir: "ltr" | "rtl" = "ltr") =>
-  draw(<ConfirmDialog methods={methods} minutes={15} onClose={() => {}} onDone={() => {}} />, dir);
+  draw(<ConfirmDialog methods={methods} onClose={() => {}} onDone={() => {}} />, dir);
 
 describe("the methods offered", () => {
   it("are only the account's own, passkey first, recovery codes under Other ways", () => {
@@ -55,7 +55,8 @@ describe("ConfirmDialog", () => {
     expect(html).toContain("Authenticator app");
     expect(html).toContain("Code by e-mail");
     expect(html).toContain("Other ways");
-    expect(html).toContain("15 minutes");
+    expect(html).toContain("This change is sensitive.");
+    expect(html).not.toMatch(/minute|\d+ ?min/i);
     expect(html).not.toContain('type="password"');
   });
 

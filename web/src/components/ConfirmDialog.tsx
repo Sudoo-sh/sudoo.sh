@@ -1,28 +1,29 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Fingerprint, KeyRound, LockKeyhole, Mail, ShieldCheck, Smartphone } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, api, errorText, setConfirmHandler } from "@/api/client";
+import { keys } from "@/api/queries";
 import type { PasskeyCeremony } from "@/api/types";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import confirmWords from "@/i18n/confirm";
 import passkeyWords from "@/i18n/passkeys";
+import { watchPresence } from "@/lib/presence";
 import { getPasskey, PasskeyPromptError, passkeysSupported } from "@/lib/webauthn";
 import { Input } from "@/components/ui/input";
 import { Button, Field } from "./app/basics";
 import { OtpInput } from "./app/OtpInput";
-import { Modal, useToast } from "./app/overlay";
+import { Modal } from "./app/overlay";
 
-/** GET /session/confirm (web/v1/confirm.py): whether this session is confirmed, until when, and the account's methods. */
+/** GET /session/confirm (web/v1/confirm.py): whether this session is confirmed and the account's methods. How long a
+ *  confirmation lasts is never told or shown; `idle_minutes` is for the quiet lock when the person is away. */
 export interface ConfirmState {
   confirmed: boolean;
-  until: string | null;
   methods: string[];
-  window_minutes: number;
+  idle_minutes: number;
 }
 export const confirmKey = ["session-confirm"] as const;
-export const useConfirmState = () =>
-  useQuery({ queryKey: confirmKey, queryFn: () => api.get<ConfirmState>("/session/confirm"), staleTime: 60_000 });
+const IDLE_DEFAULT_MINUTES = 5;
 
 const RESEND_SECONDS = 30;
 /** The methods shown first, in this order; the rest are under "Other ways". */
@@ -54,6 +55,24 @@ export function ConfirmHost() {
     setConfirmHandler((methods) => new Promise<boolean>((resolve) => setAsked({ methods, resolve })));
     return () => setConfirmHandler(null);
   }, []);
+  // signed in (the session the app already read; nothing is fetched here): the idle limit, and the quiet lock when the
+  // person is away (no input for the limit, the tab hidden longer, the computer asleep: lib/presence.ts)
+  const signedIn = !!useQuery({ queryKey: keys.session, enabled: false }).data;
+  const { data: state } = useQuery({
+    queryKey: confirmKey,
+    queryFn: () => api.get<ConfirmState>("/session/confirm"),
+    staleTime: Infinity,
+    enabled: signedIn,
+  });
+  const idle = useRef(IDLE_DEFAULT_MINUTES);
+  idle.current = state?.idle_minutes ?? IDLE_DEFAULT_MINUTES;
+  useEffect(() => {
+    if (!signedIn) return;
+    return watchPresence(
+      () => idle.current * 60_000,
+      () => lockQuietly(client),
+    );
+  }, [signedIn, client]);
   if (!asked) return null;
   const finish = (state: ConfirmState | null) => {
     if (state) client.setQueryData(confirmKey, state);
@@ -63,26 +82,32 @@ export function ConfirmHost() {
   return <ConfirmDialog methods={asked.methods} onClose={() => finish(null)} onDone={finish} />;
 }
 
+/** End the confirmation now, without a word to the person (DELETE /session/confirm); a failure changes nothing. */
+export async function lockQuietly(client: QueryClient) {
+  try {
+    await api.del("/session/confirm");
+  } catch {
+    // signed out meanwhile, or offline: the server ends it on its own (CONFIRM_IDLE_MINUTES)
+  }
+  client.setQueryData<ConfirmState>(confirmKey, (old) => old && { ...old, confirmed: false });
+}
+
 /** Cards for the methods the account has (one only: straight to it), then the chosen method's step. */
 export function ConfirmDialog({
   methods,
   onClose,
   onDone,
-  minutes,
 }: {
   methods: string[];
   onClose: () => void;
   onDone: (state: ConfirmState) => void;
-  minutes?: number;
 }) {
   const t = useT(confirmWords);
   const c = useT(common).common;
-  const client = useQueryClient();
-  const window = minutes ?? client.getQueryData<ConfirmState>(confirmKey)?.window_minutes;
   const { first, other } = offered(methods);
   const all = [...first, ...other];
   const [method, setMethod] = useState<string | null>(all.length === 1 ? all[0]! : null);
-  const intro = window ? t.choose(window) : t.chooseShort;
+  const intro = t.choose;
   return (
     <Modal
       title={
@@ -280,46 +305,5 @@ function EmailSender() {
         {wait > 0 ? t.sendAgainIn(wait) : t.sendAgain}
       </Button>
     </div>
-  );
-}
-
-/** "Confirmed · 12:34 left" in the top bar while this session is confirmed, with Lock now. Hidden otherwise. */
-export function ConfirmBadge() {
-  const t = useT(confirmWords);
-  const toast = useToast();
-  const client = useQueryClient();
-  const { data } = useConfirmState();
-  const [now, setNow] = useState(() => Date.now());
-  const until = data?.confirmed && data.until ? Date.parse(data.until) : 0;
-  useEffect(() => {
-    if (!until) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [until]);
-  const left = until - now;
-  useEffect(() => {
-    if (until && left <= 0) void client.invalidateQueries({ queryKey: confirmKey });
-  }, [until, left <= 0]);
-  if (!until || left <= 0) return null;
-  const seconds = Math.ceil(left / 1000);
-  const text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  const lock = async () => {
-    try {
-      await api.del("/session/confirm");
-      client.setQueryData<ConfirmState>(confirmKey, (old) => old && { ...old, confirmed: false, until: null });
-      toast("success", t.locked);
-    } catch (e) {
-      toast("error", errorText(e));
-    }
-  };
-  return (
-    <span className="confirm-badge" title={t.badgeTitle}>
-      <ShieldCheck aria-hidden="true" />
-      <span className="confirm-badge-text">{t.badge(text)}</span>
-      <Button variant="ghost" size="sm" onClick={lock}>
-        {t.lockNow}
-      </Button>
-    </span>
   );
 }

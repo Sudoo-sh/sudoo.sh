@@ -4,6 +4,7 @@
 import { words } from "@/i18n";
 import common from "@/i18n/common";
 import { noteError } from "@/lib/diagnostics";
+import { isActivity } from "@/lib/presence";
 import type { Envelope } from "./types";
 
 export class ApiError extends Error {
@@ -78,6 +79,9 @@ async function send<T>(
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
   if (setupCode && path.startsWith("/setup")) headers["X-Setup-Code"] = setupCode;
+  // a request that follows a real input of the person (never a poll or a refetch): it keeps "Confirm it's you" open
+  // on the server (web/step_up.py, lib/presence.ts)
+  if (isActivity(method)) headers["X-Sudoo-Activity"] = "1";
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {

@@ -37,6 +37,6 @@ describe("call sites of the confirmation", () => {
 
   it("the dialog is drawn once, next to the router", () => {
     expect(read("../main.tsx")).toContain("<ConfirmHost />");
-    expect(read("./Shell.tsx")).toContain("<ConfirmBadge />");
+    expect(read("./Shell.tsx")).not.toContain("ConfirmBadge");
   });
 });

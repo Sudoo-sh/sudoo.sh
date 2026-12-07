@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
-from tests.credential_helpers import enrol_totp, grant_fresh
+from tests.credential_helpers import enrol_totp, grant_fresh, unconfirmed
 
 from sudoo import accounts, auth
 from sudoo.auth import email_code
@@ -184,6 +184,7 @@ def test_wrong_passwords_sent_together_to_a_credential_gate_are_limited_like_one
     cannot all be checked before the first failure is recorded."""
     name = _user()
     client, headers = _signed_in(app, name)
+    unconfirmed(client)  # a session that has not confirmed (the sign-in's own stamp dropped)
     real = accounts.verify_password
 
     def slow(password: str, stored: str) -> bool:

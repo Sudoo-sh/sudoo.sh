@@ -337,7 +337,17 @@ const TABS: { id: TabId; groups: Group[] }[] = [
     groups: [
       {
         id: "signIn",
-        keys: ["require_second_factor", "second_factors", "session_idle_minutes", "session_max_hours", "auth"],
+        keys: [
+          "require_second_factor",
+          "super_admin_requires_authenticator",
+          "second_factors",
+          "session_idle_minutes",
+          "session_max_hours",
+          "confirm_window_minutes",
+          "confirm_idle_minutes",
+          "sign_in_confirms",
+          "auth",
+        ],
       },
       {
         id: "signInWays",

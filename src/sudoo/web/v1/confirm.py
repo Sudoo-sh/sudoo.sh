@@ -1,14 +1,17 @@
 """The "Confirm it's you" check: it opens the confirmation window of this browser session (web/step_up.py) for
 every sensitive action, instead of a password or a code on each of them (web/credential_gate.py).
 
-    GET    /api/v1/session/confirm                  {"confirmed", "until" (ISO 8601 or null), "methods", "window_minutes"}
+    GET    /api/v1/session/confirm                  {"confirmed", "methods", "idle_minutes"} (how long the window
+                                                    lasts is never told: the web app is asked again when it ends;
+                                                    idle_minutes is for the web app's own quiet lock when away)
     POST   /api/v1/session/confirm                  {"method", ...}: "totp" or "email" {"code"}, "recovery" {"code"},
                                                     "passkey" {"ceremony", "credential"}, "password" {"password"}
                                                     (only an account with no second factor and no passkey)
-                                                    -> {"confirmed": true, "until", "methods", "window_minutes"}
+                                                    -> the same as GET
     POST   /api/v1/session/confirm/email            e-mail a code for this check -> {"sent_to"} (masked)
     POST   /api/v1/session/confirm/passkey/options  {"ceremony", "options"} for navigator.credentials.get()
-    DELETE /api/v1/session/confirm                  "Lock now": end the window -> 204
+    DELETE /api/v1/session/confirm                  end the window now -> 204 (the web app calls it quietly when
+                                                    the person is away, asleep or the tab was hidden too long)
 
 The rule for methods (credential_gate.methods_of): a passkey, the authenticator app, an e-mailed code and a recovery
 code (with the app) when the account has them; the password only when the account has none of these, because with a
@@ -32,7 +35,7 @@ from sudoo.mail import MailError
 from .. import credential_gate, signin, step_up
 from .. import validation as check
 from ..security import client_ip, log
-from .responses import iso, no_content, ok
+from .responses import no_content, ok
 
 blueprint = Blueprint("confirm", __name__)
 
@@ -41,21 +44,19 @@ WHAT = "confirmation"
 
 
 def _state(account: dict[str, Any] | None) -> dict[str, Any]:
-    ends = None
-    if account is not None:
-        enrolled = auth.has_second_factor(account)
-        ends = step_up.until(g.user["name"], account["session_version"], enrolled=enrolled)
+    confirmed = account is not None and step_up.fresh(
+        g.user["name"], account["session_version"], enrolled=auth.has_second_factor(account)
+    )
     return {
-        "confirmed": ends is not None,
-        "until": iso(ends),
+        "confirmed": confirmed,
         "methods": credential_gate.methods_of(account) if account is not None and account.get("hash") else [],
-        "window_minutes": step_up.window() // 60,
+        "idle_minutes": step_up.idle() // 60,
     }
 
 
 @blueprint.get("/session/confirm")
 def state() -> Response:
-    """Whether this session is confirmed now, until when, and how this account can confirm. Never renews it."""
+    """Whether this session is confirmed now and how this account can confirm. Never renews it."""
     user = g.user["name"]
     account = accounts.get(user) if not user.startswith("api:") and session.get("csrf") else None
     return ok(_state(account))
@@ -155,7 +156,7 @@ def passkey_options() -> Response:
 
 @blueprint.delete("/session/confirm")
 def lock() -> Response:
-    """End the window now ("Lock now"). Always 204."""
+    """End the window now. Always 204."""
     if step_up.lock():
         log("confirmation locked")
     return no_content()

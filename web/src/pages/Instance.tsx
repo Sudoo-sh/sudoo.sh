@@ -99,9 +99,9 @@ import {
   CopyField,
   Empty,
   Field,
-  Loading,
   Progress,
   Segmented,
+  Skeleton,
   Status,
   Switch,
   Tag,
@@ -273,7 +273,8 @@ export function InstanceView({
   if (isPending || !instance)
     return (
       <Page>
-        <Loading height={376} />
+        <Skeleton height={64} width="50%" />
+        <Skeleton height={300} />
       </Page>
     );
 
@@ -1283,7 +1284,7 @@ export function JobList({ jobs, onOpen }: { jobs: Job[] | undefined; onOpen: (id
   if (!jobs)
     return (
       <div className="card-body">
-        <Loading height={120} />
+        <Skeleton height={120} />
       </div>
     );
   if (!jobs.length)

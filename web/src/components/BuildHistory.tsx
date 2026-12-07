@@ -35,7 +35,7 @@ import type {
   StageChange,
 } from "@/api/types";
 import { STAGE_LABEL } from "@/components/StageTag";
-import { Button, Empty, Loading, MarkSpinner } from "@/components/app/basics";
+import { Button, Empty, MarkSpinner, Skeleton } from "@/components/app/basics";
 import { CommitHash } from "@/components/CommitHash";
 import { ConnectButton } from "@/components/ConnectAs";
 import { ChecksBadge } from "@/components/RepoGuard";
@@ -445,7 +445,9 @@ export function BranchHistory({
   if (first?.isPending)
     return (
       <div className="bh" aria-busy="true" aria-label={t.loading}>
-        <Loading height={252} />
+        <Skeleton height={20} width="30%" />
+        <Skeleton height={104} />
+        <Skeleton height={104} />
       </div>
     );
   if (!entries.length)

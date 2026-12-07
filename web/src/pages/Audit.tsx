@@ -20,7 +20,7 @@ import { useSearchParams } from "react-router";
 import { useAudit, useAuditFacets } from "@/api/queries";
 import { Page, PageHead } from "@/components/Shell";
 import { AUDIT_TOUR } from "@/lib/tour";
-import { Button, Empty, Field, LoadFailed, Loading, Segmented, Tag } from "@/components/app/basics";
+import { Tag, Button, Empty, Field, LoadFailed, Segmented, Skeleton } from "@/components/app/basics";
 import { SelectBox } from "@/components/app/select";
 import { Menu, MenuItem } from "@/components/app/overlay";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -270,7 +270,7 @@ export function AuditPage() {
           <LoadFailed error={error} onRetry={refetch} />
         ) : isPending ? (
           <div className="card-body">
-            <Loading height={300} />
+            <Skeleton height={300} />
           </div>
         ) : !entries.length ? (
           <Empty icon={<ScrollText />} title={t.nothing} />

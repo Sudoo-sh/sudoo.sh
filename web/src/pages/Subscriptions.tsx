@@ -12,7 +12,7 @@ import { dateTime } from "@/lib/format";
 import { Textarea } from "@/components/ui/textarea";
 import { Page, PageHead } from "@/components/Shell";
 import { SalesGate, useSellingOpen } from "@/components/SalesNav";
-import { Button, Callout, Empty, Field, LoadFailed, Loading, Segmented, Switch, Tag } from "@/components/app/basics";
+import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
 import { SelectBox } from "@/components/app/select";
 import { useConfirm } from "@/components/app/confirm";
 import { Modal, useToast } from "@/components/app/overlay";
@@ -67,7 +67,7 @@ export function SubscriptionsPage() {
           <LoadFailed error={error} onRetry={refetch} />
         ) : isPending ? (
           <div className="card-body">
-            <Loading height={140} />
+            <Skeleton height={140} />
           </div>
         ) : !data.length ? (
           <Empty icon={<Repeat />} title={t.none}>

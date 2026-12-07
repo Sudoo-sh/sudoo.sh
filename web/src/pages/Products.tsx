@@ -41,7 +41,7 @@ import { useProject, useProjects } from "@/api/queries";
 import type { Stage } from "@/api/types";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { STAGE_LABEL, StageTag } from "@/components/StageTag";
-import { Button, Callout, Empty, Field, LoadFailed, Loading, Segmented, Tag } from "@/components/app/basics";
+import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Tag } from "@/components/app/basics";
 import { useConfirm } from "@/components/app/confirm";
 import { Modal, useToast } from "@/components/app/overlay";
 import { ChipsInput, SearchSelect } from "@/components/app/pickers";
@@ -150,7 +150,11 @@ export function ProductsPage() {
       </PageHead>
       {!manage && !off && <Callout tone="info">{t.readOnly}</Callout>}
       {isPending ? (
-        <Loading height={300} />
+        <div className="store-grid">
+          <Skeleton height={300} />
+          <Skeleton height={300} />
+          <Skeleton height={300} />
+        </div>
       ) : off ? (
         <Callout tone="info">{t.turnedOff}</Callout>
       ) : error ? (
@@ -430,7 +434,8 @@ export function ProductPage() {
   if (isPending)
     return (
       <Page wide>
-        <Loading height={632} />
+        <Skeleton height={220} />
+        <Skeleton height={400} />
       </Page>
     );
   if (error || !data)

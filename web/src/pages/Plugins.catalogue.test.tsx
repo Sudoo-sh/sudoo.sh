@@ -201,7 +201,7 @@ describe("the marketplace tab", () => {
     reset();
     feed.pending = true;
     const loading = render();
-    expect(loading).toContain("loading-block");
+    expect(loading).toContain("skeleton");
     expect(loading).not.toContain(dict.en.catalogue.emptyMarketplace);
     reset();
     feed.error = new Error("The marketplace did not answer.");

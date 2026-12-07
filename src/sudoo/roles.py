@@ -123,6 +123,11 @@ PERMISSIONS: dict[str, str] = {
     "demos.manage": "See the demo requests, book a free specialist for one, reschedule and cancel bookings, and set "
     "the specialists' working hours",
     "subscriptions.manage": "See and change the subscriptions of customers (their end date, what happens at the end)",
+    "support.ask": "Ask AI support to investigate a ticket on a branch and cancel the tickets you asked (people and "
+    "API tokens with the support.ask scope); the project's own access still decides which branches",
+    "support.read": "Read AI support tickets, their timeline and report on the branches you may see",
+    "support.manage": "See every AI support ticket on the panel and cancel any (the settings themselves need "
+    "settings.manage)",
     "suggestions.manage": "Set the status of a suggestion (new, planned, done, declined) with a reply, and choose the "
     "other people who may",
 }
@@ -136,7 +141,7 @@ class Role:
 
 
 _VIEW = frozenset({"instances.view", "instances.logs"})
-_DEVELOP = _VIEW | {"instances.update", "caught_mail.view"}
+_DEVELOP = _VIEW | {"instances.update", "caught_mail.view", "support.ask", "support.read"}
 _MAINTAIN = _DEVELOP | {
     "instances.operate",
     "instances.restore",
@@ -145,6 +150,8 @@ _MAINTAIN = _DEVELOP | {
     "instances.connect",
     "github.manage",
     "projects.manage",
+    "support.ask",
+    "support.read",
 }
 _ADMIN = frozenset(PERMISSIONS) - {
     "settings.manage",
@@ -189,7 +196,19 @@ _DEVELOPER_TOKEN = frozenset(
     }
 )
 ORDERS_APP = "orders_app"
+SUPPORT_ASK_APP = "support_ask_app"
+SUPPORT_READ_APP = "support_read_app"
 TOKEN_ROLES: dict[str, Role] = {
+    SUPPORT_ASK_APP: Role(
+        "AI support (ask)",
+        "Asks AI support to investigate a ticket, cancels its own tickets and reads what it asked; nothing else.",
+        frozenset({"support.ask", "support.read"}),
+    ),
+    SUPPORT_READ_APP: Role(
+        "AI support (read)",
+        "Reads AI support tickets, their timeline and report; asks and changes nothing.",
+        frozenset({"support.read"}),
+    ),
     ORDERS_APP: Role(
         "Store (orders)",
         "Enters new orders, which then wait for the approval layers; reads and changes nothing else.",

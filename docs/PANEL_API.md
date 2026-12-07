@@ -59,6 +59,8 @@ Someone with the permission `tokens.manage` (super admins and administrators) cr
 | `developer` | Developer (API) | For developers' tools and CI: list and read projects, branches and instances, their logs, jobs and caught e-mails; start, pause, restart, get latest code, update submodules; create and delete development instances. Never settings, accounts, teams, access, stages, production, restores, domains, off-site copies or shells ([below](#the-developer-scope)). |
 | `write` | Administrator | Everything an Administrator may do: create, change, run actions on and delete instances, read Odoo passwords, manage accounts, tokens, backups and deploy keys. Not the panel's settings. |
 | `orders.write` | Store (orders) | For the store, through the hub: `POST /orders` only, with an `Idempotency-Key` ([Selling](#16-selling)). Everything else is refused with 403. |
+| `support.ask` | AI support (ask and read) | `POST /support/tickets`, cancelling and reading tickets (AI support): the rights of the token's owner limited to `support.ask` and `support.read`; it reads only the tickets it asked. Everything else is refused with 403. |
+| `support.read` | AI support (read only) | Reads tickets, their timeline and report; asks and cancels nothing. Everything else is refused with 403. |
 
 The panel shows two values **once**: the **token** (`sudoo_...`) and the **signing secret**. Store both where the other
 system keeps secrets. A token can be revoked at any time on the same page; it stops working at once.
@@ -641,7 +643,7 @@ An account:
 | Method and path | Permission | Body | Answer |
 | :--- | :--- | :--- | :--- |
 | `GET /tokens` | `tokens.manage` | | 200, API tokens (never their secrets) |
-| `POST /tokens` | `tokens.manage` | `{"name", "scope"}` (`read`, `instances`, `developer`, `write` or `orders.write`) | **201**, with `token` and `signing_secret`, shown once. Created by a token, the new token acts for the same account (403 when that account no longer exists) |
+| `POST /tokens` | `tokens.manage` | `{"name", "scope"}` (`read`, `instances`, `developer`, `write`, `orders.write`, `support.ask` or `support.read`) | **201**, with `token` and `signing_secret`, shown once. Created by a token, the new token acts for the same account (403 when that account no longer exists) |
 | `DELETE /tokens/<id>` | `tokens.manage` | | **204**, revoked |
 | `GET /backups` | `backups.manage` | `?instance=<name>`, `?project=<id>` optional | 200, backups, newest first (below); `instance` keeps those taken from that instance, `project` those of the project's instances (the ones it has now). The project's access applies either way: those of a hidden project or branch are not listed |
 | `GET /backups/<file>` | `backups.manage` | | the zip (`dump.sql`, the filestore, `manifest.json`) |
@@ -2013,3 +2015,31 @@ A suggestion: `id`, `title`, `body`, `kind` (`feature`, `product`, `starter_data
 | `POST /suggestions/<id>/vote` | `{"on": true \| false}` | 200 (one vote per person) |
 | `POST /suggestions/<id>/comments` | `{"text"}` | 201 |
 | `POST /suggestions/<id>/status` | `{"status", "reply"}` | 200 (leads); 400 without a reply for every status but `new` |
+
+### AI support
+
+Off by default (`AI_SUPPORT_ENABLED`; 404 while off, and until a model and a key are set a new ticket is 409). For the
+company's own people and API tokens with the `support.ask` or `support.read` scope (403 for client accounts and Sudoo.sh
+support). A token reaches what its owner reaches: the owner's project access, closed and shut rules included.
+Nothing here changes a project: a ticket asks for an investigation and its report.
+
+A ticket: `id`, `project`, `branch`, `title`, `text`, `language` (`en`, `ar`), `source` (`web`, `api`), `by`,
+`external_reference`, `external_group`, `status` (`queued`, `waiting`, `running`, `found`, `not_found`, `stopped`),
+`reason` (why it waits: `cap_not_set`, `cap_reached`; why it stopped: `cancelled`), `estimate` (the most a ticket may use:
+`max_minutes`, `max_input_tokens`, `max_output_tokens`, `max_tool_calls`; `text_tokens`, the rough size of the text;
+`price`, always `null` until a price is set), `usage`, `summary`, `created_at`, `finished_at`, `links`.
+
+| Method and path | Body | Answer |
+| :--- | :--- | :--- |
+| `POST /support/tickets` | `{"project", "branch", "title", "text", "language"?, "external_reference"?, "external_group"?}` | 202 with the ticket (`support.ask`); 200 with the existing ticket for the same `external_reference` and the same content; 409 for the same reference with other content; 429 over a limit |
+| `GET /support/tickets` | `?external_reference=&status=` | 200, the tickets the caller may read |
+| `GET /support/tickets/<id>` | | 200 (404 when not visible) |
+| `GET /support/tickets/<id>/timeline` | `?after=<cursor>` | 200, the entries after the cursor; `meta.cursor` for the next call |
+| `GET /support/tickets/<id>/report` | | 200: `summary`, `details`, `full`. Leads of the project (and the asker, when `AI_SUPPORT_FULL_REPORT_TO_ASKER` is on) read `details`; everyone else gets `details: null`. 404 until there is a report |
+| `POST /support/tickets/<id>/cancel` | | 200 (the one who asked, or `support.manage`); 409 once finished |
+
+A limit is 429 with `Retry-After` and a problem body that adds `code` (`token_hour`, `token_day`, `company_hour`,
+`company_day`, `group_hour`, `group_day`, `person_hour`, `person_day`, `concurrent`), `limit`, `used` and `retry_after`.
+The limits are counted from stored tickets, so they hold across processes and a restart. A refused ticket is not
+created. A ticket over the monthly token cap is created and waits (`status: waiting`); a cap of 0 means no ticket
+starts until an administrator sets one.

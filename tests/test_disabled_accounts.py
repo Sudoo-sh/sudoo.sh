@@ -13,6 +13,7 @@ from collections.abc import Iterator
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import ADMIN_PASSWORD
 
 from conftest import ORIGIN, sign_in
 from sudoo import accounts
@@ -73,13 +74,13 @@ def test_disabling_ends_the_open_sessions(app: Flask, admin: Client, people: Non
 
 def test_the_tokens_it_owns_stop_working_and_others_do_not(app: Flask, admin: Client, people: None) -> None:
     owner, owner_headers = sign_in(app, "dis-a", PASSWORD)
-    made = owner.post("/api/v1/tokens", json={"name": "t-dis", "scope": "read"}, headers=owner_headers).get_json()[
-        "data"
-    ]
+    # a person creates a token inside the confirmation window: these accounts have no second factor, so the password
+    # sent with the request confirms it
+    mine = {"name": "t-dis", "scope": "read", "password": PASSWORD}
+    made = owner.post("/api/v1/tokens", json=mine, headers=owner_headers).get_json()["data"]
     other, other_headers = admin
-    kept = other.post("/api/v1/tokens", json={"name": "t-keep", "scope": "read"}, headers=other_headers).get_json()[
-        "data"
-    ]
+    theirs = {"name": "t-keep", "scope": "read", "password": ADMIN_PASSWORD}
+    kept = other.post("/api/v1/tokens", json=theirs, headers=other_headers).get_json()["data"]
 
     def call(token: dict[str, str]) -> int:
         stamp, nonce = str(int(time.time())), secrets.token_urlsafe(24)

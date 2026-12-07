@@ -8,26 +8,33 @@ PATCH  /api/v1/account                          change the profile (names, e-mai
                                                 server's default) and {"tours": {"mark": [names], "seen": [], "tips":
                                                 true|false}} (any key: "mark" adds tours seen, "seen": [] shows every
                                                 tour again)
-POST   /api/v1/account/second-factors/<name>    start setting one up: e-mail {"email"}; app {} -> the secret;
-                                                replacing one already set up, or adding one next to another,
-                                                also takes {"password"}
+POST   /api/v1/account/second-factors/<name>    start setting one up: e-mail {} (codes go to the account's own
+                                                e-mail address) or {"email"} (another address); app {} -> the
+                                                secret. Needs the confirmation window (below)
 PUT    /api/v1/account/second-factors/<name>    confirm with {"code"}; setting up the app also makes recovery
                                                 codes, returned once in meta.recovery_codes
-DELETE /api/v1/account/second-factors/<name>    remove it; {"password"} confirms -> 204
-POST   /api/v1/account/recovery-codes           new recovery codes, replacing the old ones; {"password"} confirms
+DELETE /api/v1/account/second-factors/<name>    remove it (confirmation window) -> 204
+POST   /api/v1/account/recovery-codes           new recovery codes, replacing the old ones (confirmation window)
                                                 -> 201 {"codes", ...}, shown this once
 GET    /api/v1/account/passkeys                 the account's passkeys, and {"count", "max", "registration_open",
                                                 "available"} in meta
-POST   /api/v1/account/passkeys/options         start adding a passkey: {"password"} (and a fresh check when the
-                                                account has a second factor) -> {"ceremony", "options"} for
-                                                navigator.credentials.create(); 404 while PASSKEYS is off
+POST   /api/v1/account/passkeys/options         start adding a passkey (confirmation window) -> {"ceremony",
+                                                "options"} for navigator.credentials.create(); 404 while
+                                                PASSKEYS is off
 POST   /api/v1/account/passkeys                 {"ceremony", "credential", "name"} -> 201 the passkey added
 PATCH  /api/v1/account/passkeys/<id>            {"name"} -> the passkey renamed
-DELETE /api/v1/account/passkeys/<id>            remove it; {"password"} and a fresh check confirm -> 204
+DELETE /api/v1/account/passkeys/<id>            remove it (confirmation window) -> 204
 DELETE /api/v1/account/sessions                 sign out every other session of the account -> 204
 POST   /api/v1/account/github                   link a GitHub account: -> {"url"} of GitHub's page; GitHub sends
                                                 the browser back to /login/github (auth/github.py)
-DELETE /api/v1/account/github                   unlink it; {"password"} confirms when the account has one -> 204
+DELETE /api/v1/account/github                   unlink it (confirmation window) -> 204
+
+The confirmation window: these changes need a valid "Confirm it's you" check of this session (POST
+/api/v1/session/confirm, web/v1/confirm.py); without one they answer 403 with {"code": "confirm_required", "methods"}.
+An account without a second factor and without a passkey may still send {"password"} with the change instead (older
+clients): the password then confirms and starts the window. With a second factor, a password alone is never enough.
+An account that signs in without a password cannot make these changes here (fail closed), except setting up its first
+authenticator app in the restricted session of a required second factor.
 
 An e-mail address another account uses is refused. Replacing a second factor, or changing the sign-in e-mail
 address, ends the account's other sessions; the one making the change continues.
@@ -47,7 +54,7 @@ from sudoo.mail import MailError
 
 from .. import credential_gate, signin
 from .. import validation as check
-from ..security import client_ip, log, own_session_version
+from ..security import log, own_session_version
 from .github import panel_address
 from .responses import iso, no_content, ok
 
@@ -246,27 +253,16 @@ def _first_factor_carveout(name: str, account: dict[str, Any]) -> bool:
     )
 
 
-def _confirm_password(what: str, *, factor: bool = True, message: str | None = None) -> None:
-    """Refuse unless the body carries the account's current password and, for an account with a second factor, this
-    session holds a fresh check of it (POST /credential-step-up): a stolen session that only knows the password cannot
-    remove or replace the factor. `factor=False` asks for the password alone; no caller passes it now (GitHub unlink
-    asks for the fresh check too). Wrong passwords count like wrong sign-ins, and a try is reserved before the slow
-    check (THROTTLE.try_now)."""
+def _confirm_password(what: str, *, message: str | None = None) -> None:
+    """Refuse unless this session holds a valid confirmation of the account (web/credential_gate.py): 403 with the
+    code "confirm_required" and the account's methods otherwise. A stolen session that only knows the password cannot
+    remove or replace a factor: with a second factor, the password alone never confirms. `message`: the refusal for an
+    account that has no password."""
     account = _account()
     if message and not account.get("hash"):
         log(f"{what} refused: the account has no password", ok=False)
         abort(403, message)
-    if factor:
-        credential_gate.confirmed(what, None, check.body(), password_sign_in=False)
-        return
-    name, ip = g.user["name"], client_ip()
-    if accounts.THROTTLE.try_now(ip, name):
-        abort(429, "Too many wrong passwords. Try again in 15 minutes.")
-    if auth.authenticator().authenticate(name, check.secret(check.body(), "password")) is None:
-        accounts.THROTTLE.failed(ip, name)
-        log(f"{what} refused: wrong password", ok=False)
-        abort(400, "The password is not correct.")
-    del account
+    credential_gate.confirmed(what, None, check.body(), password_sign_in=False)
 
 
 @blueprint.post("/account/second-factors/<name>")
@@ -279,12 +275,12 @@ def begin(name: str) -> Response:
     plugin = _plugin(name)
     body = check.body()
     session.pop("replacing_factor", None)
-    if plugin.enrolled(account):  # replacing it: as for removing it, the password confirms
+    if plugin.enrolled(account):  # replacing it: as for removing it, the confirmation window
         _confirm_password(f"second factor replacement ({name})")
         session["replacing_factor"] = name
     elif auth.has_second_factor(account):  # adding one next to a factor (or a passkey) already set up: the same
         _confirm_password(f"second factor added ({name})")
-    elif not carve:  # the first one: the password (no factor exists yet to check), so a session alone cannot
+    elif not carve:  # the first one: confirmed (with the password: no factor exists yet), so a session alone cannot
         _confirm_password(f"second factor set up ({name})")
     email = body.get("email")
     if isinstance(email, str) and accounts.email_taken(email, other_than=g.user["name"]):
@@ -308,7 +304,7 @@ def finish(name: str) -> Response:
     plugin = _plugin(name)
     replacing = plugin.enrolled(account)
     if replacing and session.get("replacing_factor") != name:
-        abort(400, "Start again: replacing a second factor that is set up needs your password.")
+        abort(400, "Start again: replacing a second factor that is set up needs a confirmation that it is you.")
     code = check.text(check.body(), "code", max_length=12).replace(" ", "")
     fields = plugin.finish_setup(g.user["name"], account, code) if code.isdigit() else None
     if fields is None:
@@ -374,9 +370,8 @@ def list_passkeys() -> Response:
 
 @blueprint.post("/account/passkeys/options")
 def passkey_options() -> Response:
-    """Start adding a passkey: as for setting up a second factor, the password and, when the account has a second
-    factor, a fresh check of it (an account with no password cannot). 404 while PASSKEYS is off, 409 at the cap or
-    while the panel has no public address."""
+    """Start adding a passkey: as for setting up a second factor, the confirmation window (an account with no password
+    cannot). 404 while PASSKEYS is off, 409 at the cap or while the panel has no public address."""
     if not passkeys.enabled():
         abort(404, passkeys.OFF)
     account = _account()
@@ -397,7 +392,7 @@ def passkey_options() -> Response:
 @blueprint.post("/account/passkeys")
 def add_passkey() -> Response:
     """Finish adding a passkey with the browser's answer. The ceremony belongs to this account and session and works
-    once, for CEREMONY_SECONDS; the password was checked when it started."""
+    once, for CEREMONY_SECONDS; the confirmation was checked when it started."""
     if not passkeys.enabled():
         abort(404, passkeys.OFF)
     data = check.body()
@@ -437,7 +432,7 @@ def rename_passkey(passkey_id: str) -> Response:
 
 @blueprint.delete("/account/passkeys/<passkey_id>")
 def remove_passkey(passkey_id: str) -> Response:
-    """Remove a passkey: the password and a fresh check confirm, as for a second factor. Refused when it is the last
+    """Remove a passkey: the confirmation window, as for a second factor. Refused when it is the last
     second factor of an account that must have one (REQUIRE_SECOND_FACTOR). Other sessions end."""
     account = _account()
     if not any(row.get("id") == passkey_id for row in passkeys.of(account)):
@@ -461,7 +456,7 @@ def remove_passkey(passkey_id: str) -> Response:
 
 @blueprint.post("/account/recovery-codes")
 def new_recovery_codes() -> Response:
-    """New recovery codes; every earlier one stops working. The password confirms, as for a second factor."""
+    """New recovery codes; every earlier one stops working. The confirmation window, as for a second factor."""
     account = _account()
     if not auth.factor("totp") or "totp" not in auth.enrolled(account):
         abort(400, "Recovery codes are for the authenticator app: set it up first.")

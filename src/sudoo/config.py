@@ -213,13 +213,33 @@ class Settings(BaseSettings):
         "installs): API tokens cannot read passwords, and changes to project access, teams and tokens that can read "
         "passwords need the caller's password and a fresh check. Off: that answer and those routes are as before.",
     )
+    confirm_window_minutes: int = Field(
+        15,
+        ge=5,
+        le=60,
+        description='How long a "Confirm it\'s you" check lasts in a browser session (5 to 60 minutes): during it, '
+        "sensitive actions (instance passwords, second factors, recovery codes, passkeys, API tokens, the security "
+        "settings) do not ask again. Using it does not extend it; signing out, changing the password, ending the "
+        "other sessions or Lock now ends it. When unset, an older CREDENTIAL_FRESH_FACTOR_SECONDS is used, in whole "
+        "minutes.",
+    )
     credential_fresh_factor_seconds: int = Field(
         300,
         ge=60,
         le=900,
-        description="How long a second-factor check stays fresh for reading or changing an instance's passwords "
-        "(60 to 900 seconds). Reading a password does not extend it.",
+        description="Replaced by CONFIRM_WINDOW_MINUTES. Still read when CONFIRM_WINDOW_MINUTES is not set: the "
+        "seconds, rounded up to whole minutes and kept between 5 and 60.",
     )
+
+    @model_validator(mode="after")
+    def _confirm_window_fallback(self) -> Settings:
+        """An older .env that sets only CREDENTIAL_FRESH_FACTOR_SECONDS keeps its window (in minutes, 5 to 60)."""
+        if "confirm_window_minutes" not in self.model_fields_set and (
+            "credential_fresh_factor_seconds" in self.model_fields_set
+        ):
+            minutes = min(60, max(5, -(-int(self.credential_fresh_factor_seconds) // 60)))
+            object.__setattr__(self, "confirm_window_minutes", minutes)  # frozen: set once, while the object is built
+        return self
 
     # ------------------------------------------------------------------ instance containers (applied at their next start)
     container_pids_limit: int = Field(
@@ -3372,7 +3392,7 @@ EDITABLE = (
     "odoo_admin_password",
     "odoo_admin_password_per_instance",
     "protect_instance_credentials",
-    "credential_fresh_factor_seconds",
+    "confirm_window_minutes",
     *RESOURCE_SETTINGS,
     "container_pids_limit",
     "container_log_max_size",
@@ -3523,6 +3543,9 @@ def _migrated(saved: dict[str, Any]) -> dict[str, Any]:
     default of every stage (unless one is set already). The values of the template .env are not carried over: the
     limits are off by default since 3.0."""
     saved = dict(saved)
+    seconds = saved.pop("credential_fresh_factor_seconds", None)  # before CONFIRM_WINDOW_MINUTES: whole minutes
+    if isinstance(seconds, int) and not isinstance(seconds, bool) and "confirm_window_minutes" not in saved:
+        saved["confirm_window_minutes"] = min(60, max(5, -(-seconds // 60)))
     for old, knob in _REPLACED_LIMITS.items():
         if old not in saved:
             continue

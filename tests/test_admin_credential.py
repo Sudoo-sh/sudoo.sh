@@ -1,5 +1,5 @@
 """An instance with its own Odoo admin password (odoo_admin_password_per_instance): created sealed, shown only
-after the caller's own password, changed with a recovery state. Docker and Odoo are never run; the commands that
+inside the caller's "Confirm it's you" window, changed with a recovery state. Docker and Odoo are never run; the commands that
 would set the password are recorded instead."""
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
-from tests.credential_helpers import stamped
+from tests.credential_helpers import grant_fresh, stamped
 
 from sudoo import accounts
 from sudoo.config import live, settings
@@ -163,18 +163,19 @@ def test_the_old_answer_keeps_no_secret_for_an_instance_with_its_own_password(ad
     assert old["admin_password"] == "admin" and old["master_password"] == "master-value"
 
 
-def test_reveal_needs_the_callers_own_password_on_every_request(admin: Client) -> None:
+def test_reveal_needs_the_confirmation_window_and_a_password_alone_is_not_one(admin: Client) -> None:
     client, headers = admin
     _make("own-a")
     _seal("own-a", "the-own-value")
     url = "/api/v1/instances/own-a/admin-password/reveal"
-    assert client.post(url, json={}, headers=headers).status_code == 400  # no password
-    wrong = client.post(url, json={"password": "not-it"}, headers=headers)
-    assert wrong.status_code == 400 and "the-own-value" not in wrong.get_data(as_text=True)
-    ok = client.post(url, json={"password": PASSWORD}, headers=headers)
+    ok = client.post(url, json={}, headers=headers)  # inside the window: nothing more is asked
     assert ok.status_code == 200 and ok.get_json()["data"]["admin_password"] == "the-own-value"
     assert "no-store" in ok.headers["Cache-Control"]
-    assert client.post(url, json={}, headers=headers).status_code == 400  # asked again, not remembered
+    assert client.delete("/api/v1/session/confirm", headers=headers).status_code == 204  # "Lock now"
+    refused = client.post(url, json={"password": PASSWORD}, headers=headers)  # the account has a second factor
+    assert refused.status_code == 403 and refused.get_json()["code"] == "confirm_required"
+    assert "the-own-value" not in refused.get_data(as_text=True)
+    grant_fresh(client, "admin1")
     assert (
         client.post(
             url, json={"password": PASSWORD}, headers={k: v for k, v in headers.items() if k != "X-CSRF-Token"}
@@ -183,18 +184,19 @@ def test_reveal_needs_the_callers_own_password_on_every_request(admin: Client) -
     )
 
 
-def test_reveal_is_audited_without_the_value_and_wrong_passwords_are_throttled(admin: Client) -> None:
+def test_reveal_is_audited_without_the_value_and_refusals_outside_the_window_are_logged(admin: Client) -> None:
     client, headers = admin
     _make("own-a")
     _seal("own-a", "the-own-value")
     url = "/api/v1/instances/own-a/admin-password/reveal"
+    assert client.delete("/api/v1/session/confirm", headers=headers).status_code == 204
     for _ in range(accounts.SignInThrottle.MAX_PER_ACCOUNT_AND_ADDRESS):
-        assert client.post(url, json={"password": "nope"}, headers=headers).status_code == 400
-    assert client.post(url, json={"password": PASSWORD}, headers=headers).status_code == 429  # even the right one waits
-    accounts.THROTTLE.clear()
-    assert client.post(url, json={"password": PASSWORD}, headers=headers).status_code == 200
+        assert client.post(url, json={"password": "nope"}, headers=headers).status_code == 403
+    grant_fresh(client, "admin1")
+    assert client.post(url, json={"password": "nope"}, headers=headers).status_code == 200  # the body is not read
     text = json.dumps(audit.latest(50), default=str)
-    assert "admin password revealed" in text and "wrong password" in text and "the-own-value" not in text
+    assert "admin password revealed" in text and "refused: not confirmed" in text
+    assert "the-own-value" not in text and "nope" not in text
 
 
 def test_reveal_is_refused_for_an_account_without_a_password_and_never_falls_back(
@@ -229,8 +231,10 @@ def test_reveal_of_a_legacy_instance_gives_its_plain_value_and_an_unfinished_one
     client, headers = admin
     url = "/api/v1/instances/{}/admin-password/reveal"
     _make("legacy-x", ODOO_ADMIN_PASSWORD="admin")
-    assert client.post(url.format("legacy-x"), json={}, headers=headers).status_code == 400  # the password first
-    legacy = client.post(url.format("legacy-x"), json={"password": PASSWORD}, headers=headers)
+    assert client.delete("/api/v1/session/confirm", headers=headers).status_code == 204
+    assert client.post(url.format("legacy-x"), json={}, headers=headers).status_code == 403  # the confirmation first
+    grant_fresh(client, "admin1")
+    legacy = client.post(url.format("legacy-x"), json={}, headers=headers)
     assert legacy.status_code == 200 and legacy.get_json()["data"]["admin_password"] == "admin"
     _make("own-a")
     _seal("own-a", "the-own-value")
@@ -315,7 +319,7 @@ def test_rotation_works_for_a_legacy_instance_and_clears_its_plain_value(monkeyp
     assert store.admin_password_state(env) == "sealed"
 
 
-def test_the_rotation_route_starts_a_job_after_the_password_and_refuses_a_busy_instance(
+def test_the_rotation_route_starts_a_job_after_the_confirmation_and_refuses_a_busy_instance(
     admin: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client, headers = admin
@@ -327,7 +331,9 @@ def test_the_rotation_route_starts_a_job_after_the_password_and_refuses_a_busy_i
         lambda *a, **k: started.append((a, k)) or jobs.Job("own-a", "x", "credentials", "admin1"),
     )
     url = "/api/v1/instances/own-a/admin-password/rotate"
-    assert client.post(url, json={"password": "wrong"}, headers=headers).status_code == 400 and not started
+    assert client.delete("/api/v1/session/confirm", headers=headers).status_code == 204
+    assert client.post(url, json={"password": PASSWORD}, headers=headers).status_code == 403 and not started
+    grant_fresh(client, "admin1")
     monkeypatch.setattr(instances_api.jobs, "unfinished", lambda name: True)
     assert client.post(url, json={"password": PASSWORD}, headers=headers).status_code == 409 and not started
     monkeypatch.setattr(instances_api.jobs, "unfinished", lambda name: False)

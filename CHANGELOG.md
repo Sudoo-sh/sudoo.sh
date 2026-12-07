@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **Confirm it's you once, not on every change:** sensitive actions (instance passwords, second factors, recovery codes, passkeys, GitHub unlink, API tokens, the security settings, changes of other accounts and access) now share one check that lasts `CONFIRM_WINDOW_MINUTES` (15 minutes by default, 5 to 60) in that browser session. They no longer take a password in the body; without the check they answer 403 with the code `confirm_required`. New calls: `GET`, `POST` and `DELETE /session/confirm`, `POST /session/confirm/email` and `POST /session/confirm/passkey/options`. `CREDENTIAL_FRESH_FACTOR_SECONDS` is replaced and still read from an older `.env`.
+- **E-mail second factor:** codes go to the account's own e-mail address unless another one is given.
+
+### Security
+
+- The check accepts only what the account has set up: its passkey, authenticator app, e-mailed code or a recovery code. The password counts only for an account with no second factor and no passkey; a check made with the password stops counting once one is added. Using the check never extends it, and signing out, changing the password, ending the other sessions or Lock now ends it. Wrong tries are limited like wrong sign-ins and every check is in the audit log.
+
 ## [3.9.4] - 2026-12-07
 
 ### Changed

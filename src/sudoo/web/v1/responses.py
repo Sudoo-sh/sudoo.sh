@@ -4,7 +4,8 @@ success      {"data": <resource or list>, "meta": {...}}      200; 201 Created w
 background   202 Accepted, the job in "data", Location pointing to it (GET /api/v1/jobs/<id>)
 no content   204 for deletions that finish at once
 errors       RFC 9457 problem details, Content-Type application/problem+json:
-             {"type", "title", "status", "detail", "instance", "request_id"}
+             {"type", "title", "status", "detail", "instance", "request_id"}; a refusal that a "Confirm it's you"
+             check would lift adds {"code": "confirm_required", "methods": [...]} (web/credential_gate.py)
 times        ISO 8601 in UTC, e.g. 2026-11-12T08:30:00Z
 every reply  X-Request-ID (the caller's own when it sent a valid one)
 """
@@ -92,9 +93,11 @@ def no_content() -> Response:
     return Response(status=204)
 
 
-def problem(status: int, detail: str) -> Response:
-    """An RFC 9457 problem details response."""
+def problem(status: int, detail: str, extra: dict[str, Any] | None = None) -> Response:
+    """An RFC 9457 problem details response; `extra` adds extension members (such as "code" and "methods" of a
+    confirmation the action needs, web/credential_gate.py)."""
     response = jsonify(
+        **(extra or {}),
         type="about:blank",
         title=HTTPStatus(status).phrase,
         status=status,

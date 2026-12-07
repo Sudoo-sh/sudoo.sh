@@ -28,7 +28,7 @@ def grant_fresh(client: FlaskClient, name: str, *, age: float = 0.0) -> None:
     version = accounts.get(name)["session_version"]  # type: ignore[index]
     with client.session_transaction() as held:
         held["step_up"] = {
-            "purpose": "instance-credentials",
+            "purpose": "sensitive",
             "user": name,
             "sid": held["sid"],
             "version": version,

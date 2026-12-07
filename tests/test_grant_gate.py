@@ -1,6 +1,6 @@
 """The routes that decide who may open an instance's data (project access, roles, the GitHub read role, the access
-model, teams): with the protection on they need the caller's own password and a fresh second-factor check (and refuse
-an API token), and a change that gives someone a data-opening permission leaves a fixed-field audit line. With the
+model, teams): with the protection on they need a second factor and the caller's "Confirm it's you" window (and
+refuse an API token), and a change that gives someone a data-opening permission leaves a fixed-field audit line. With the
 protection off nothing changes. Private proposal for review: not an enabled policy."""
 
 from __future__ import annotations
@@ -71,7 +71,7 @@ def test_off_changes_nothing_but_still_audits_a_widening(admin: Client, project:
     assert _widened() == seen + 1 and "instances.credentials" in _lines()
 
 
-def test_on_needs_a_factor_a_fresh_check_and_the_password_and_a_refusal_changes_nothing(
+def test_on_needs_a_factor_and_the_confirmation_window_and_a_refusal_changes_nothing(
     admin: Client, project: str
 ) -> None:
     client, headers = admin
@@ -80,13 +80,12 @@ def test_on_needs_a_factor_a_fresh_check_and_the_password_and_a_refusal_changes_
     seen = _widened()
     assert _matrix(client, headers, project, {"confirm_password": PASSWORD}).status_code == 403  # no factor
     enrol_totp(ADMIN)
-    assert _matrix(client, headers, project, {"confirm_password": PASSWORD}).status_code == 403  # not fresh
-    grant_fresh(client, ADMIN)
-    assert _matrix(client, headers, project).status_code == 400  # no password
-    assert _matrix(client, headers, project, {"confirm_password": "nope"}).status_code == 400
+    not_confirmed = _matrix(client, headers, project, {"confirm_password": PASSWORD})  # a password is not enough
+    assert not_confirmed.status_code == 403 and not_confirmed.get_json()["code"] == "confirm_required"
     assert projects.get(project)["access"] == before  # type: ignore[index]
     assert _widened() == seen  # a refusal leaves no widening line
-    done = _matrix(client, headers, project, {"confirm_password": PASSWORD})
+    grant_fresh(client, ADMIN)
+    done = _matrix(client, headers, project)  # inside the window: nothing more is asked
     assert done.status_code == 200, done.get_json()
     assert _widened() == seen + 1
     assert projects.get(project)["access"] != before  # type: ignore[index]
@@ -104,11 +103,17 @@ def test_the_other_routes_are_gated_the_same_way(admin: Client, project: str) ->
         assert answer.status_code in (403, 404), (url, answer.status_code)
         if answer.status_code == 403:
             assert "password" in json.dumps(answer.get_json()).lower() or "second factor" in answer.get_json()["detail"]
-    # a factor and a fresh check but no password: the gate answers 400 on each route that exists
+    # a factor and the password but no confirmation: the gate answers 403 "confirm_required" on each route
     enrol_totp(ADMIN)
+    for method, url, body in cases:
+        answer = getattr(client, method)(url, json={**body, "confirm_password": PASSWORD}, headers=headers)
+        assert answer.status_code in (403, 404), url
+        if answer.status_code == 403:
+            assert answer.get_json()["code"] == "confirm_required", url
+    # inside the window the gate lets each route through
     grant_fresh(client, ADMIN)
     for method, url, body in cases:
-        assert getattr(client, method)(url, json=body, headers=headers).status_code in (400, 402), url
+        assert getattr(client, method)(url, json=body, headers=headers).status_code in (200, 402, 404), url
 
 
 def test_an_api_token_is_refused_on_these_routes_when_on(app: Any, admin: Client, project: str) -> None:
@@ -169,23 +174,23 @@ def team(project: str) -> Iterator[str]:
     storage().delete(teams.COLLECTION, TEAM)
 
 
-def test_a_real_team_change_and_delete_are_refused_then_allowed_with_the_password_and_a_fresh_factor(
+def test_a_real_team_change_and_delete_are_refused_then_allowed_inside_the_confirmation_window(
     admin: Client, team: str
 ) -> None:
     client, headers = admin
     live.change({"protect_instance_credentials": True})
     url = f"/api/v1/teams/{team}"
-    # a change that adds a member widens: refused without a factor, then the password, then allowed
+    # a change that adds a member widens: refused without a factor, then without the window, then allowed
     adding = {"members": [DEV, ADMIN]}
     assert client.patch(url, json=adding, headers=headers).status_code == 403  # no factor yet
     assert (teams.get(team) or {})["members"] == [DEV]
     # a removal or a delete that the dry run shows as narrowing needs no proof (supervisor N3); see test_grant_atomic
     enrol_totp(ADMIN)
-    grant_fresh(client, ADMIN)
-    assert client.patch(url, json=adding, headers=headers).status_code == 400  # no password
-    assert client.patch(url, json={**adding, "confirm_password": "nope"}, headers=headers).status_code == 400
+    refused = client.patch(url, json={**adding, "confirm_password": PASSWORD}, headers=headers)
+    assert refused.status_code == 403 and refused.get_json()["code"] == "confirm_required"
     assert (teams.get(team) or {})["members"] == [DEV]
-    ok = client.patch(url, json={**adding, "confirm_password": PASSWORD}, headers=headers)
+    grant_fresh(client, ADMIN)
+    ok = client.patch(url, json=adding, headers=headers)
     assert ok.status_code == 402, ok.get_json()  # past the gate: adding members needs the teams package
     assert (teams.get(team) or {})["members"] == [DEV]
 

@@ -205,20 +205,23 @@ def _make_token(client: FlaskClient, headers: dict[str, str], scope: str, **extr
     return client.post("/api/v1/tokens", json={"name": f"ga {scope} tok", "scope": scope, **extra}, headers=headers)
 
 
-def test_only_a_token_that_resolves_credentials_needs_the_proof(admin: Client) -> None:
+def test_only_a_token_that_resolves_credentials_needs_a_second_factor(admin: Client) -> None:
     client, headers = admin
     live.change({"protect_instance_credentials": True})
     assert grant_gate.token_has_credentials("write", ADMIN) is True
     assert grant_gate.token_has_credentials("read", ADMIN) is False
-    assert _make_token(client, headers, "write").status_code == 403  # no factor yet
-    read = _make_token(client, headers, "read")
-    assert read.status_code == 201, read.get_json()  # no proof asked: it resolves no credentials
+    unconfirmed = _make_token(client, headers, "read")  # every token a person makes needs the confirmation window
+    assert unconfirmed.status_code == 403 and unconfirmed.get_json()["code"] == "confirm_required"
+    no_factor = _make_token(client, headers, "write", password=PASSWORD)
+    assert no_factor.status_code == 403 and no_factor.get_json()["code"] == "second_factor_required"
+    read = _make_token(client, headers, "read", password=PASSWORD)  # no factor: the password confirms it
+    assert read.status_code == 201, read.get_json()  # no second factor asked: it resolves no credentials
     lines = json.dumps(_lines("data access change committed"), default=str)
     assert "token creation" in lines and "ga read tok" not in lines  # audit-only, no name
     enrol_totp(ADMIN)
+    assert _make_token(client, headers, "write", password=PASSWORD).status_code == 403  # a password stamp: no more
     grant_fresh(client, ADMIN)
-    assert _make_token(client, headers, "write").status_code == 400  # needs the password
-    done = _make_token(client, headers, "write", confirm_password=PASSWORD)
+    done = _make_token(client, headers, "write")  # inside the window: nothing more is asked
     assert done.status_code == 201, done.get_json()
     assert "token creation with credentials" in json.dumps(_lines("data access change committed"), default=str)
 

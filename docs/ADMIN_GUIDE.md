@@ -630,7 +630,7 @@ A few settings in **Settings, General** change what people see (all apply at onc
 
 `PROTECT_INSTANCE_CREDENTIALS` is on by default, for new and existing installations. An instance's Odoo admin
 password is then shown only after the person types their own password and a code from their second factor (the check
-lasts `CREDENTIAL_FRESH_FACTOR_SECONDS`, 5 minutes); only a super admin can read the master password, with a reason.
+lasts `CONFIRM_WINDOW_MINUTES`, 15 minutes); only a super admin can read the master password, with a reason.
 API tokens never read passwords. Changes to project access, teams and tokens that could give someone the passwords
 need the same check. Every reading is in the audit log. An administrator can turn it off in Settings; the change itself
 needs the same check ([Configuration](CONFIGURATION.md#odoo)).

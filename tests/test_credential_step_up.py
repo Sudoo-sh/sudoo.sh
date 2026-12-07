@@ -110,22 +110,23 @@ def test_the_step_up_needs_an_account_with_a_second_factor_and_a_person(admin: C
         assert step_up.KEY not in held
 
 
-def test_an_account_with_a_second_factor_reads_only_after_a_fresh_check_and_the_password(admin: Client) -> None:
+def test_an_account_with_a_second_factor_reads_only_inside_the_confirmation_window(admin: Client) -> None:
     client, headers = admin
     _make("own-a")
     _seal("own-a", "the-own-value")
     _enrol()
-    refused = _reveal(client, headers)
+    refused = _reveal(client, headers)  # the password alone is not a confirmation for an account with a factor
     assert refused.status_code == 403 and "fresh check" in refused.get_json()["detail"]
+    assert refused.get_json()["code"] == "confirm_required" and "password" not in refused.get_json()["methods"]
     wrong = _step(client, headers, "000000")
     assert wrong.status_code == 400 and _reveal(client, headers).status_code == 403
     good = _step(client, headers, _code())
-    assert good.status_code == 200 and good.get_json()["data"]["fresh_for_seconds"] == step_up.window() == 300
-    assert client.post(REVEAL, json={}, headers=headers).status_code == 400  # still needs the password
-    assert client.post(REVEAL, json={"password": "nope"}, headers=headers).status_code == 400
-    shown = _reveal(client, headers)
+    assert good.status_code == 200 and good.get_json()["data"]["fresh_for_seconds"] == step_up.window() == 900
+    shown = client.post(REVEAL, json={}, headers=headers)  # inside the window the stamp alone is enough
     assert shown.status_code == 200 and shown.get_json()["data"]["admin_password"] == "the-own-value"
     assert "no-store" in shown.headers["Cache-Control"]
+    ignored = client.post(REVEAL, json={"password": "nope"}, headers=headers)  # a body password is not looked at
+    assert ignored.status_code == 200
 
 
 def test_a_code_works_once_and_wrong_codes_are_throttled(admin: Client) -> None:
@@ -146,22 +147,26 @@ def test_a_check_expires_and_a_read_does_not_renew_it(admin: Client, monkeypatch
     _enrol()
     assert _step(client, headers, _code()).status_code == 200
     started = time.time()
-    monkeypatch.setattr(step_up, "time", SimpleNamespace(time=lambda: started + 250))
+    monkeypatch.setattr(step_up, "time", SimpleNamespace(time=lambda: started + step_up.window() - 50))
     assert _reveal(client, headers).status_code == 200  # inside the window
-    monkeypatch.setattr(step_up, "time", SimpleNamespace(time=lambda: started + 301))
+    monkeypatch.setattr(step_up, "time", SimpleNamespace(time=lambda: started + step_up.window() + 1))
     late = _reveal(client, headers)  # 51 s after the read above: it did not extend anything
     assert late.status_code == 403 and "fresh check" in late.get_json()["detail"]
     with client.session_transaction() as held:
         assert step_up.KEY not in held  # the stale stamp is dropped
 
 
-def test_the_window_is_the_setting_kept_between_one_and_fifteen_minutes(monkeypatch: pytest.MonkeyPatch) -> None:
-    live.change({"credential_fresh_factor_seconds": 120})
-    assert step_up.window() == 120
-    with pytest.raises(Exception):  # noqa: B017 - the setting itself refuses values outside 60..900
-        live.change({"credential_fresh_factor_seconds": 30})
-    for odd, expected in ((5, 60), (5000, 900), ("x", 300)):
-        monkeypatch.setattr(settings, "credential_fresh_factor_seconds", odd)
+def test_the_window_is_the_setting_kept_between_five_and_sixty_minutes(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert step_up.window() == 15 * 60  # the default
+    live.change({"confirm_window_minutes": 10})
+    assert step_up.window() == 600
+    for refused in (4, 61):
+        with pytest.raises(Exception):  # noqa: B017 - the setting itself refuses values outside 5..60
+            live.change({"confirm_window_minutes": refused})
+    with pytest.raises(ValueError):  # the old seconds setting is no longer changed in the panel
+        live.change({"credential_fresh_factor_seconds": 120})
+    for odd, expected in ((1, 300), (5000, 3600), ("x", 900)):
+        monkeypatch.setattr(settings, "confirm_window_minutes", odd)
         assert step_up.window() == expected
 
 
@@ -253,7 +258,7 @@ def test_no_code_password_or_secret_reaches_the_audit_log(admin: Client) -> None
     _step(client, headers, "000000")
     _reveal(client, headers)
     text = json.dumps(audit.latest(80), default=str)
-    assert "second-factor check passed" in text and "second-factor check refused" in text
+    assert "confirmed it's you" in text and "second-factor check refused" in text
     for value in (code, "000000", PASSWORD, "the-own-value", SECRET):
         assert value not in text
 

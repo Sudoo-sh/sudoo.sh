@@ -175,16 +175,15 @@ def test_wrong_passwords_sent_at_the_same_moment_are_limited_like_ones_sent_one_
     assert codes.count(429) == guesses - codes.count(401)
 
 
+@pytest.mark.parametrize("route", ["confirm", "guarded action"])
 def test_wrong_passwords_sent_together_to_a_credential_gate_are_limited_like_ones_sent_one_by_one(
-    app: Flask, monkeypatch: pytest.MonkeyPatch
+    app: Flask, monkeypatch: pytest.MonkeyPatch, route: str
 ) -> None:
-    """The step-up gate (own password plus fresh factor) reserves a try before the slow check, like sign-in does:
-    guesses sent at the same moment cannot all be checked before the first failure is recorded."""
+    """The "Confirm it's you" check with the password (an account with no second factor), on its own route or sent
+    with a guarded action, reserves a try before the slow check, like sign-in does: guesses sent at the same moment
+    cannot all be checked before the first failure is recorded."""
     name = _user()
     client, headers = _signed_in(app, name)
-    secret = vault.encrypt("JBSWY3DPEHPK3PXP", f"totp:{name}")
-    accounts.update(name, second_factors={"email": {"added": 1}, "totp": {"secret": secret, "last_step": 0}})
-    _fresh(name, client)
     real = accounts.verify_password
 
     def slow(password: str, stored: str) -> bool:
@@ -201,7 +200,11 @@ def test_wrong_passwords_sent_together_to_a_credential_gate_are_limited_like_one
         with client.session_transaction() as cookie, other.session_transaction() as copy:
             copy.update(dict(cookie))
         gate.wait()
-        answer = other.delete("/api/v1/account/second-factors/email", json={"password": f"wrong-{n}"}, headers=headers)
+        if route == "confirm":
+            body = {"method": "password", "password": f"wrong-{n}"}
+            answer = other.post("/api/v1/session/confirm", json=body, headers=headers)
+        else:
+            answer = other.post("/api/v1/account/second-factors/totp", json={"password": f"wrong-{n}"}, headers=headers)
         codes.append(answer.status_code)
 
     threads = [threading.Thread(target=guess, args=(n,)) for n in range(guesses)]
@@ -212,7 +215,8 @@ def test_wrong_passwords_sent_together_to_a_credential_gate_are_limited_like_one
     limit = accounts.SignInThrottle.MAX_PER_ACCOUNT_AND_ADDRESS
     assert len(codes) == guesses and codes.count(400) <= limit, codes
     assert codes.count(429) == guesses - codes.count(400), codes
-    assert auth.enrolled(accounts.get(name) or {}) == ["email", "totp"]
+    accounts.THROTTLE.clear()
+    assert client.get("/api/v1/session/confirm").get_json()["data"]["confirmed"] is False
 
 
 def test_a_right_password_after_the_limit_still_waits_and_a_reserved_try_is_given_back(app: Flask) -> None:

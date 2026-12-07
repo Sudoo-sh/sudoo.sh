@@ -13,9 +13,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from sudoo.ai_support import proxy, sandbox, tickets, webhook
-from sudoo.config import live, settings
+from sudoo.config import Settings, live, settings
 from sudoo.notifications import guard
 from sudoo.storage import storage
 
@@ -93,6 +94,7 @@ def test_a_call_adds_the_key_forces_the_model_cuts_max_tokens_and_counts_the_tok
     url, payload, headers, _ = fake.calls[0]
     assert url == "https://api.anthropic.com/v1/messages"
     assert headers["x-api-key"] == KEY
+    assert headers["anthropic-version"] == "2026-10-21"
     assert payload["model"] == "a-model"
     assert payload["max_tokens"] == settings.ai_support_ticket_output_tokens
     assert KEY not in json.dumps(payload)
@@ -571,3 +573,16 @@ def test_the_webhook_address_and_key_are_secret_settings() -> None:
 
     assert "ai_support_webhook_url" in config.SECRET and "ai_support_webhook_secret" in config.SECRET
     assert "ai_support_api_key" in config.SECRET
+
+
+def test_the_api_version_is_one_setting_the_proxy_sends(monkeypatch: pytest.MonkeyPatch) -> None:
+    _ticket()
+    monkeypatch.setattr(settings, "ai_support_api_version", "2027-01-15")
+    fake = Provider()
+    proxy.call("T1abcdef", {"messages": MESSAGES}, fake)
+    assert fake.calls[0][2]["anthropic-version"] == "2027-01-15"
+    assert "2023-06-01" not in Path(proxy.__file__).read_text()
+    assert "temperature" not in proxy.ALLOWED_FIELDS
+    for bad in ("latest", "2026-10", "2026-10-21; x"):
+        with pytest.raises(ValidationError):
+            Settings(ai_support_api_version=bad)

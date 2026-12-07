@@ -1088,6 +1088,7 @@ and Suggestions pages (`PUT /api/v1/sales/...`, [Panel API](PANEL_API.md#16-sell
 | `AI_SUPPORT_ENABLED` | bool | `false` | **live** | AI support: an investigator that reads a ticket and the project's code and reports what it found, never changing anything. Off by default; it also needs a provider, a model and a key (below). |
 | `AI_SUPPORT_PROVIDER` | text | `anthropic` | **live** | Which AI provider answers for AI support. Only Anthropic (Claude) so far. |
 | `AI_SUPPORT_MODEL` | text | empty | **live** | The provider's model name for AI support. Empty: AI support cannot start. There is no default, so the panel never picks a model (and its cost) for you. |
+| `AI_SUPPORT_API_VERSION` | text | `2026-10-21` | **live** | The provider's API version for AI support (a date, e.g. 2026-10-21): the one place it is set. The panel's model proxy sends it as the anthropic-version header and the AI support adapter reads the same value. The sampling fields temperature, top_p and top_k are refused by this version, so none is sent. |
 | `AI_SUPPORT_API_KEY` | text | empty | **live** | Your own key at the provider for AI support (a secret: stored encrypted, never shown). Stored encrypted. |
 | `AI_SUPPORT_FULL_REPORT_TO_ASKER` | bool | `false` | **live** | Off (the default): the full report goes to the project's leads and the person who asked sees the summary line and a link. On: the person or API token that asked gets the full report too. |
 | `AI_SUPPORT_TOKEN_PER_HOUR` | int | `10` | **live** | Tickets one API token may start per hour (0: no limit). |

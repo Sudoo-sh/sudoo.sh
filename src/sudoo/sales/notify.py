@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from sudoo import accounts, roles
@@ -98,6 +98,72 @@ def order_returned(order: Mapping[str, Any]) -> None:
     _to_account(str(order.get("created_by")), "order_returned", solution=order["solution"],
                 customer=order["customer_name"], layer=step.get("layer_name", ""), reason=step.get("reason", ""),
                 by=step.get("by", ""), link=f"{_base()}/orders/{order['id']}")  # fmt: skip
+
+
+def _customer(order: Mapping[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    """The client account the order belongs to, when it has an e-mail address (else the customer gets no e-mail)."""
+    name = str(order.get("customer") or "")
+    account = accounts.get(name) if name else None
+    if not account or not account.get("email") or accounts.is_disabled(account):
+        return None
+    return name, account
+
+
+def _to_customer(order: Mapping[str, Any], key: str, reason: str = "", workspace_link: str = "", **more: Any) -> bool:
+    found = _customer(order)
+    if not found or not _ready():
+        return False
+    name, account = found
+    return _send(str(account["email"]), key, accounts.language(account) == "ar",
+                 name=account.get("first_name") or name, solution=order["solution"],
+                 company=brand.name() or settings.admin_contact_name, contact=contact(),
+                 workspace_link=workspace_link, reason=reason if settings.orders_email_share_reason else "",
+                 **more)  # fmt: skip
+
+
+def _signin_note(order: Mapping[str, Any]) -> Callable[[bool], str]:
+    """The sentence about signing in for the ready e-mail (ORDERS_FIRST_SIGNIN), in the reader's language. Only a
+    real invitation is promised: odoo_invite says "check your inbox" when Odoo sent it, else the plain sentence."""
+    mode = settings.orders_first_signin
+    sent = (order.get("first_signin") or {}).get("result") in ("invited", "exists")
+
+    def note(arabic: bool) -> str:
+        if mode == "odoo_invite" and sent:
+            return ("تحقق من بريدك: وصلتك دعوة من Odoo الخاص بك لتعيين كلمة المرور." if arabic
+                    else "Check your inbox for the invitation from your Odoo, where you set your password.")  # fmt: skip
+        if mode == "seller_sends":
+            return ("ستصلك دعوة تسجيل الدخول في رسالة منفصلة." if arabic
+                    else "Your sign-in invitation will follow in a separate e-mail.")  # fmt: skip
+        return ""
+
+    return note
+
+
+def order_ready(order: Mapping[str, Any]) -> bool:
+    """ "Your Workspace is ready" (ORDERS_EMAIL_READY): once, to the order's customer, with the Workspace's address and
+    never a password."""
+    from sudoo.exposure import address
+
+    if not settings.orders_email_ready or order.get("ready_email_at") or not order.get("instance"):
+        return False
+    return _to_customer(order, "order_ready", workspace_link=address(str(order["instance"])) or "",
+                        signin_note=_signin_note(order))  # fmt: skip
+
+
+def order_customer_returned(order: Mapping[str, Any]) -> bool:
+    """A store order a layer returned (ORDERS_EMAIL_RETURNED): the customer cannot correct it, so they are told."""
+    if not settings.orders_email_returned or order.get("source") != "api":
+        return False
+    step = (order.get("steps") or [{}])[-1]
+    return _to_customer(order, "order_customer_returned", reason=str(step.get("reason") or ""))
+
+
+def order_declined(order: Mapping[str, Any]) -> bool:
+    """A store order the seller cancelled (ORDERS_EMAIL_DECLINED)."""
+    if not settings.orders_email_declined or order.get("source") != "api":
+        return False
+    step = (order.get("steps") or [{}])[-1]
+    return _to_customer(order, "order_declined", reason=str(step.get("reason") or ""))
 
 
 # ---------------------------------------------------------------- demos

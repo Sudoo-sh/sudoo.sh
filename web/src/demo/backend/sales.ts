@@ -11,6 +11,7 @@ import type {
   Layer,
   Order,
   OrderStep,
+  TimelineStep,
   Specialist,
   Subscription,
   Suggestion,
@@ -96,6 +97,7 @@ export function seedSales() {
   orders.push(
     order("Acme Trading", "Retail Starter", "pending", 0, [step(finance, "submitted", ME, OPENED - 3 * HOUR)], {
       customer: CLIENT_ME,
+      customer_email: "huda@acme-trading.example",
     }),
     // a free trial the store pushed: nothing for finance to approve, straight to the technical layer
     order(
@@ -512,6 +514,44 @@ route("PUT", "/company/brand", ({ body }) => {
 
 // ---------------------------------------------------------------- orders
 
+// the timed steps of an order (a stand-in for sales/timeline.py): only what the demo order record holds
+function demoTimeline(order: DemoOrder): TimelineStep[] {
+  const at = (s?: { at: string | null }) => s?.at ?? null;
+  const item = (id: string, name: string, state: TimelineStep["state"], start: string | null, end: string | null, more: Partial<TimelineStep> = {}): TimelineStep => ({
+    id, name, state, started_at: start, ended_at: end, running_for: null, retries: 0, stuck: false, observed: true, detail: "", ...more,
+  }); // prettier-ignore
+  const first = order.steps[0];
+  const list: TimelineStep[] = [item("order_received", "Order received", "done", at(first), at(first))];
+  let waiting = true;
+  for (const layer of layers) {
+    const done = order.steps.find((s) => s.layer === layer.id && s.action === "approved");
+    if (done) list.push(item(`approval_${layer.id}`, `Approval: ${layer.name}`, "done", at(done), at(done)));
+    else {
+      const running = waiting && order.layer != null && layers[order.layer]?.id === layer.id;
+      list.push(item(`approval_${layer.id}`, `Approval: ${layer.name}`, running ? "running" : "pending", null, null));
+      if (running) waiting = false;
+    }
+  }
+  const approved = order.steps.filter((s) => s.action === "approved").length >= layers.length;
+  const status: string = order.status;
+  const wait = status === "waiting_capacity";
+  const made = status === "installing" || status === "installed" || status === "completed";
+  const since = order.provision?.since ?? null;
+  list.push(
+    item("capacity_server", "Capacity and server chosen", wait ? "running" : approved ? "done" : "pending", since, null, {
+      retries: order.provision?.tries ?? 0,
+      detail: order.provision?.reason ?? "",
+      running_for: wait && since ? Math.max(Math.round((Date.now() - Date.parse(since)) / 1000), 0) : null,
+      stuck: wait,
+    }),
+    item("instance_created", "Instance and database created", made ? "done" : "pending", null, null),
+    item("build_install", "First build and module install", status === "installing" ? "running" : made && status !== "installing" ? "done" : "pending", null, null),
+    item("dns_https", "DNS and HTTPS", made && status !== "installing" ? "done" : "pending", null, null, { observed: false }),
+    item("access_link", "Access link ready", made && status !== "installing" ? "done" : "pending", null, null, { observed: false }),
+  ); // prettier-ignore
+  return list;
+}
+
 function view(order: DemoOrder): Order | null {
   const current = order.layer != null ? layers[order.layer] : undefined;
   const base = {
@@ -521,7 +561,11 @@ function view(order: DemoOrder): Order | null {
     can_decide:
       Boolean(current?.members.includes(ME)) && !order.steps.some((s) => s.action === "approved" && s.by === ME),
   };
-  if (can("orders.manage")) return { ...base, view: "all" };
+  const timed = {
+    timeline: demoTimeline(order),
+    poll_seconds: ["approved", "waiting_capacity", "installing"].includes(order.status) ? 10 : null,
+  };
+  if (can("orders.manage")) return { ...base, ...timed, view: "all" };
   const mine = myLayers().filter(
     (layer) => layer.id === current?.id || order.steps.some((s) => s.layer === layer.id && s.action !== "submitted"),
   );
@@ -531,6 +575,7 @@ function view(order: DemoOrder): Order | null {
   if (!kinds.has("technical"))
     for (const key of ["modules", "project", "branch", "instance", "product"] as const) delete shown[key];
   if (!kinds.has("finance")) delete shown.finance;
+  if (kinds.has("technical")) Object.assign(shown, timed);
   shown.steps = order.steps.map((s) => (s.kind && !kinds.has(s.kind) ? { ...s, reason: "" } : s));
   return shown;
 }

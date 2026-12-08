@@ -131,7 +131,9 @@ def test_no_room_waits_with_its_reason_and_retry_counts(app: Flask, admin: Any, 
     order = orders.get(order_id) or {}
     assert order["status"] == "waiting_capacity" and world.planned == []
     assert "no memory left" in order["provision"]["reason"] and order["provision"]["tries"] == 1
-    assert store_report.body(order) == {
+    sent = store_report.body(order) or {}
+    assert sent.pop("schema") == 2 and sent.pop("steps")  # the timed steps (sales/timeline.py), tested there
+    assert sent == {
         "status": "provisioning", "step": "database", "apps_installed": 0, "panel_subscription": None,
     }  # fmt: skip
     client, headers = admin

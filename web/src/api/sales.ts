@@ -50,6 +50,19 @@ export interface OrderStep {
   at: string | null;
   reason: string;
 }
+export interface TimelineStep {
+  id: string;
+  name: string;
+  state: "pending" | "running" | "done" | "failed" | "skipped";
+  started_at: string | null;
+  ended_at: string | null;
+  running_for: number | null;
+  retries: number;
+  stuck: boolean;
+  observed: boolean;
+  detail: string;
+}
+
 export interface Order {
   id: string;
   kind?: "new" | "renew" | "reactivate" | "update";
@@ -59,6 +72,8 @@ export interface Order {
   status: OrderStatus;
   customer: string;
   customer_name: string;
+  /** the buyer's e-mail from the store; only in the whole view (staff), when the store sent one */
+  customer_email?: string;
   solution: string;
   created_by: string;
   created_at: string | null;
@@ -89,6 +104,9 @@ export interface Order {
     failures?: number;
     attention?: boolean;
   };
+  // the timed steps (sales/timeline.py); only the technical and full views
+  timeline?: TimelineStep[];
+  poll_seconds?: number | null;
   // the commercial part (finance layers and orders.manage)
   finance?: {
     amount: string;
@@ -268,18 +286,33 @@ export const useHeads = () =>
     },
   });
 
+/** Until the panel has said what ORDERS_QUEUE_REFRESH_SECONDS is, in seconds (the setting's default). */
+export const DEFAULT_QUEUE_REFRESH_SECONDS = 15;
+
 export const useOrders = (enabled = true) =>
   useQuery({
     enabled,
     queryKey: salesKeys.orders,
+    // the staff queue stays current by itself, quietly, while the page is open; how often is the setting
+    // ORDERS_QUEUE_REFRESH_SECONDS, which the list answers with (until it has answered: the default)
+    refetchInterval: (query) => (query.state.data?.refreshSeconds ?? DEFAULT_QUEUE_REFRESH_SECONDS) * 1000,
     queryFn: async () => {
       const answer = await call<Order[]>("GET", "/orders");
-      return { orders: answer.data, manage: Boolean((answer.meta as { manage?: boolean } | undefined)?.manage) };
+      const meta = (answer.meta ?? {}) as { manage?: boolean; refresh_seconds?: number };
+      return { orders: answer.data, manage: Boolean(meta.manage), refreshSeconds: meta.refresh_seconds ?? null };
     },
   });
 
 export const useOrder = (id: string) =>
-  useQuery({ queryKey: salesKeys.order(id), queryFn: () => api.get<Order>(`/orders/${enc(id)}`), retry: false });
+  useQuery({
+    queryKey: salesKeys.order(id),
+    queryFn: () => api.get<Order>(`/orders/${enc(id)}`),
+    retry: false,
+    refetchInterval: (query) => {
+      const seconds = query.state.data?.poll_seconds;
+      return seconds ? seconds * 1000 : false;
+    },
+  });
 
 export const useDemoRequests = (enabled = true) =>
   useQuery({

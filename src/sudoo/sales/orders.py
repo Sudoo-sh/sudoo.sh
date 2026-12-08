@@ -10,6 +10,7 @@ Storage "sales_orders", one document per order:
     id, created_at, created_by, source ("panel" | "api")
     customer        the client account of the customer company's head (projects/clients.py), or ""
     customer_name   the customer company, as people read it
+    customer_email  the buyer's e-mail from the store, for staff to search by (the whole view only)
     solution        what was sold, as people read it; product: the Product's id when there is one
     modules         the technical names of the sold modules
     project, branch where they are installed
@@ -26,6 +27,7 @@ Storage "sales_orders", one document per order:
     status          pending (waits for layer `layer`), returned (back to whoever entered it), approved (every layer
                     approved), installing, installed, install_failed, completed (a renewal or reactivation was
                     applied), cancelled
+    ready_email_at  when the "Workspace ready" e-mail went to the customer (sales/notify.py), once
     idempotency_key the store's order id when the hub pushed it: the same key never makes a second order
     layer           the index of the layer it waits for (pending only)
     steps           [{"layer", "layer_name", "kind", "action", "by", "at", "reason"}], oldest first
@@ -115,6 +117,16 @@ def _text(data: Mapping[str, Any], key: str, limit: int, required: bool = False)
     value = value.strip()[:limit]
     if required and not value:
         raise OrderError(f"{key} is required.", 400)
+    return value
+
+
+def _email(data: Mapping[str, Any]) -> str:
+    """The customer's e-mail as the store sent it (lower case, one address), or "" when there is none."""
+    value = _text(data, "customer_email", 254).lower()
+    if value and (
+        value.count("@") != 1 or any(c.isspace() for c in value) or value.startswith("@") or value.endswith("@")
+    ):
+        raise OrderError("customer_email must be one e-mail address.", 400)
     return value
 
 
@@ -400,6 +412,7 @@ def check_new(data: Mapping[str, Any], by: str = "api", token_id: str = "") -> d
         "kind": "new",
         "customer": customer,
         "customer_name": _text(data, "customer_name", 120, required=True),
+        **({"customer_email": email} if (email := _email(data)) else {}),
         "solution": _text(data, "solution", 120, required=True),
         "product": product,
         **({"product_version": version} if product else {}),
@@ -528,6 +541,7 @@ def view(user: Mapping[str, Any], order: Mapping[str, Any]) -> dict[str, Any] | 
     if "all" in kinds:
         shown["view"] = "all"
         return shown
+    shown.pop("customer_email", None)  # a person's address: staff with the whole view only
     if "technical" not in kinds:
         for key in TECHNICAL_FIELDS:
             shown.pop(key, None)

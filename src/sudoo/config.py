@@ -2517,6 +2517,25 @@ class Settings(BaseSettings):
         description="An order's instance whose creation failed this many times is marked as needing attention, with "
         "the reason, and is not tried again by itself.",
     )
+    orders_step_stuck_minutes: int = Field(
+        30,
+        ge=1,
+        le=1440,
+        description="A step of an order's timeline that has run longer than this many minutes is flagged as stuck.",
+    )
+    orders_poll_seconds: int = Field(
+        10,
+        ge=2,
+        le=300,
+        description="How often the order page asks again while the order is not finished, in seconds.",
+    )
+    orders_queue_refresh_seconds: int = Field(
+        15,
+        ge=5,
+        le=3600,
+        description="How often the staff order queue asks the panel for the list again while the page is open, "
+        "in seconds.",
+    )
     orders_install_on_approval: bool = Field(
         True,
         description="Install the sold modules on the order's branch as soon as its last layer approves (with a "
@@ -2536,6 +2555,40 @@ class Settings(BaseSettings):
         "mon-fri 09:00-17:00",
         description="Working hours of a specialist who has none of their own, in the panel's time zone "
         "(TIMEZONE), such as mon-fri 09:00-17:00 or sun-thu 08:00-16:00.",
+    )
+    orders_email_ready: bool = Field(
+        True,
+        description="E-mail the customer when the Workspace they ordered is ready: the address to open and a note that "
+        "no password is sent by e-mail. Sent once per order, to the client account of the order. Off: no such e-mail.",
+    )
+    orders_email_returned: bool = Field(
+        True,
+        description="E-mail the customer when an order the store sent is returned by an approval layer. The reason is "
+        "left out unless ORDERS_EMAIL_SHARE_REASON is on. Off: no such e-mail.",
+    )
+    orders_email_declined: bool = Field(
+        True,
+        description="E-mail the customer when an order the store sent is cancelled by the seller. The reason is left "
+        "out unless ORDERS_EMAIL_SHARE_REASON is on. Off: no such e-mail.",
+    )
+    orders_email_share_reason: bool = Field(
+        False,
+        description="Put the seller's reason for returning or declining an order into the customer's e-mail. Off (the "
+        "default): the e-mail says the seller will be in touch, and the reason stays inside the panel.",
+    )
+    orders_first_signin: Literal["none", "seller_sends", "odoo_invite"] = Field(
+        "none",
+        description="How a store customer first signs in to the Workspace they ordered. none: nothing is done and the "
+        "ready e-mail says nothing about an invitation. seller_sends: the seller invites them by hand and the e-mail "
+        "says an invitation will follow. odoo_invite: when the instance is ready, the customer's user is made inside "
+        "the new Odoo and that Odoo sends its own invitation e-mail to set the password (it never passes through the "
+        "panel); the ready e-mail says so only when the invitation really went out. odoo_invite needs the Odoo's own "
+        "outgoing mail to work.",
+    )
+    orders_first_signin_access: Literal["user", "admin"] = Field(
+        "user",
+        description="What the customer's user made by odoo_invite may do in their Odoo: user (an internal user) or "
+        "admin (an administrator of that Odoo).",
     )
     demo_ready_email: bool = Field(
         True,

@@ -8,6 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Restore to a new instance.** Next to Restore on an instance's Backups tab and a project's Backups tab: the backup goes into a new instance of the same branch, or of another branch of the project whose stage `RESTORE_TO_NEW_STAGES` names (development and staging by default); the instance it comes from is not touched. It uses the usual creation (permissions, limits, capacity checks, production limits, audit log, neutralising), production only with the right to restore there and a confirmation, and names the new instance `RESTORE_TO_NEW_NAME` (`<instance>-restored-<YYMMDD>`, `RESTORE_TO_NEW_DATE_FORMAT`). An instance made from a backup says which one on its page (`from_backup` in the API). New calls `GET` and `POST /instances/<name>/restore-to-new`; switch: `RESTORE_TO_NEW_INSTANCE`.
+- **Type the name to confirm, everywhere it applies.** Deleting an instance, upgrading its database (and cancelling the upgrade), and restoring, rolling back, rebuilding or importing over it share one field asking for the instance's name. `CONFIRM_BY_TYPING` (on) and `CONFIRM_BY_TYPING_ACTIONS` choose where; off, a plain confirmation is asked and `DELETE /instances/<name>` takes `"confirm": true` (and `"confirm_production": true` for production).
+- **Live logs: filter, pause and refresh.** The Logs tab shows **Show: All / Errors and warnings**, **Pause** and **Resume**, a Live or Paused status, a refresh interval of 5 s, 30 s or 1 min remembered per browser (`LOG_VIEW_REFRESH_SECONDS`), and "Up to N recent lines" (`LOG_VIEW_LINES`, 500, also the default of `GET /instances/<name>/logs`).
+- **Backup keep policy.** With `BACKUP_RETENTION` on, daily backups follow one policy: the newest of each of the `BACKUP_KEEP_DAILY` (7) most recent days, `BACKUP_KEEP_WEEKLY` (4) weeks starting on `BACKUP_KEEP_WEEK_START` (Monday) and `BACKUP_KEEP_MONTHLY` (3) months that have one. The Backups pages say it in words ("Kept: 7 daily, 4 weekly, 3 monthly"); manual, pre-update and final backups follow their existing rules. A set `BACKUP_KEEP_DAYS_PRODUCTION` or `_OTHER` still gives the daily number until `BACKUP_KEEP_DAILY` is set. New call `GET /backups/keep-policy`.
+
+### Changed
+
+- With `BACKUP_RETENTION` on, a new daily backup no longer replaces the instance's previous one: the keep policy decides which stay. With it off (the default) nothing changes.
+
+## [3.9.7] - 2026-12-07
+
 - Orders make their own production instance. After the last approval layer of a new order the panel creates the Workspace's production instance (the Product's Odoo version and edition, the usual server rules), installs the sold modules after a backup and reports ready. When the server is full or an instance limit is reached the order waits in the new status `waiting_capacity` with the reason, is tried again every `ORDERS_CAPACITY_RETRY_MINUTES` (default 10) and has **Try again now** (`POST /orders/<id>/retry`). A creation that vanished (no job, no instance) is made again; after `ORDERS_CREATE_FAILURES_MAX` (default 3) losses the order shows "needs a person" with the reason and an audit record. New settings `ORDERS_CREATE_INSTANCE` (default on), `ORDERS_CAPACITY_RETRY_MINUTES` and `ORDERS_CREATE_FAILURES_MAX`. English and Arabic. Not run: Docker, Postgres, Odoo, a real instance creation.
 
 ## [3.9.7] - 2026-12-07

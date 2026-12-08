@@ -34,6 +34,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 PACKAGE_DIR = Path(__file__).resolve().parent
 
 STAGES = ("production", "staging", "development")
+CONFIRM_ACTIONS = ("delete", "upgrade", "restore", "rollback", "rebuild", "import")
+"""The actions CONFIRM_BY_TYPING_ACTIONS can name (web/src/lib/typed-confirm.ts names the same)."""
 DEMO_SOURCES = ("product", "branch", "plain")
 
 MEMORY_PATTERN = r"^(0|\d+(\.\d+)?[bkmg])$"
@@ -1611,7 +1613,8 @@ class Settings(BaseSettings):
     daily_backups: bool = Field(
         True,
         description="Back up every instance that was used since its last daily backup, once a day; each keeps only "
-        "its latest daily backup.",
+        "its latest daily backup, or, while BACKUP_RETENTION is on, those its keep policy keeps (BACKUP_KEEP_DAILY, "
+        "_WEEKLY, _MONTHLY).",
     )
     daily_backup_time: str = Field(
         "00:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When the daily backups run (HH:MM, 24 hours)."
@@ -1640,6 +1643,97 @@ class Settings(BaseSettings):
         le=1000000,
         description="Lines a log download holds at most (the last ones).",
     )
+    log_view_lines: int = Field(
+        500,
+        ge=100,
+        le=5000,
+        description="Lines the live view of an instance's Logs tab opens with and keeps while it follows the log "
+        "(the most recent ones; 100 to 5000). Earlier lines are still read on request.",
+    )
+    log_view_refresh_seconds: str = Field(
+        "5,30,60",
+        description="The refresh intervals the live view of the Logs tab offers, in seconds, comma-separated (1 to 6 "
+        "of them, each 1 to 3600); the first is the default until a browser picks another.",
+    )
+
+    @field_validator("log_view_refresh_seconds")
+    @classmethod
+    def _log_view_refresh_seconds(cls, value: str) -> str:
+        parts = [part.strip() for part in value.split(",") if part.strip()]
+        if not 1 <= len(parts) <= 6 or not all(p.isascii() and p.isdigit() and 1 <= int(p) <= 3600 for p in parts):
+            raise ValueError("Give 1 to 6 whole numbers of seconds from 1 to 3600, comma-separated.")
+        return ",".join(str(int(p)) for p in dict.fromkeys(parts))
+
+    confirm_by_typing: bool = Field(
+        True,
+        description="Deleting an instance, upgrading its database to a newer Odoo version, and restoring, rolling "
+        "back, rebuilding or importing a database over it ask the person to type the instance's name first. Off: a "
+        'plain confirmation; the API still needs its confirmation (deleting: "confirm": true or the name).',
+    )
+    confirm_by_typing_actions: str = Field(
+        ",".join(CONFIRM_ACTIONS),
+        description="Which actions ask for the instance's name while CONFIRM_BY_TYPING is on, comma-separated: "
+        "delete, upgrade (the database to a newer Odoo version, and cancelling it), restore, rollback, rebuild "
+        "(staging from production), import (a database). The others ask a plain question.",
+    )
+
+    @field_validator("confirm_by_typing_actions")
+    @classmethod
+    def _confirm_by_typing_actions(cls, value: str) -> str:
+        parts = [part.strip().lower() for part in value.split(",") if part.strip()]
+        wrong = [part for part in parts if part not in CONFIRM_ACTIONS]
+        if wrong:
+            raise ValueError(f"Choose among {', '.join(CONFIRM_ACTIONS)}.")
+        return ",".join(dict.fromkeys(parts))
+
+    restore_to_new_instance: bool = Field(
+        True,
+        description='Offer "Restore to a new instance" next to Restore: a backup goes into a new instance of the same '
+        "branch, or of another branch of its project in RESTORE_TO_NEW_STAGES; the instance it was taken from is not "
+        "touched. Off: backups only go back into their instance, or into a new instance from New instance.",
+    )
+    restore_to_new_stages: str = Field(
+        "development,staging",
+        description="The stages of the project's other branches a backup may go to as a new instance, "
+        "comma-separated (development, staging, production); its own branch is always offered. Production also "
+        "needs the right to restore in that branch, and a confirmation.",
+    )
+
+    @field_validator("restore_to_new_stages")
+    @classmethod
+    def _restore_to_new_stages(cls, value: str) -> str:
+        parts = [part.strip().lower() for part in value.split(",") if part.strip()]
+        if any(part not in STAGES for part in parts):
+            raise ValueError("Choose among development, staging and production.")
+        return ",".join(dict.fromkeys(parts))
+
+    restore_to_new_name: str = Field(
+        "{instance}-restored-{date}",
+        description="The name a restored instance gets unless the person types one: {instance} (the instance the "
+        "backup comes from, shortened to fit) and {date} (RESTORE_TO_NEW_DATE_FORMAT, in TIMEZONE); lower-case "
+        "letters, digits and dashes otherwise. -2, -3... is added when the name is taken.",
+    )
+
+    @field_validator("restore_to_new_name")
+    @classmethod
+    def _restore_to_new_name(cls, value: str) -> str:
+        rest = value.replace("{instance}", "").replace("{date}", "")
+        if not value or len(value) > 40 or not re.fullmatch(r"[a-z0-9-]*", rest):
+            raise ValueError("Use {instance}, {date}, lower-case letters, digits and dashes (at most 40).")
+        return value
+
+    restore_to_new_date_format: str = Field(
+        "%y%m%d",
+        description="How {date} is written in RESTORE_TO_NEW_NAME: %Y (year), %y (its last two digits), %m, %d, "
+        "%H, %M, and dashes.",
+    )
+
+    @field_validator("restore_to_new_date_format")
+    @classmethod
+    def _restore_to_new_date_format(cls, value: str) -> str:
+        if not re.fullmatch(r"(%[YymdHM]|-){1,12}", value):
+            raise ValueError("Use %Y, %y, %m, %d, %H, %M and dashes.")
+        return value
 
     backup_retention: bool = Field(
         False,
@@ -1660,6 +1754,30 @@ class Settings(BaseSettings):
         ge=1,
         le=3650,
         description="Days manual backups and the backups taken before an instance was deleted are kept.",
+    )
+    backup_keep_daily: int = Field(
+        7,
+        ge=1,
+        le=3650,
+        description="Daily backups kept per instance while BACKUP_RETENTION is on: the newest of each of this many "
+        "most recent days that have one. When unset, an older BACKUP_KEEP_DAYS_PRODUCTION or BACKUP_KEEP_DAYS_OTHER "
+        "that was set gives the number for its stage.",
+    )
+    backup_keep_weekly: int = Field(
+        4,
+        ge=0,
+        le=520,
+        description="Also kept: the newest daily backup of each of this many most recent weeks (starting on "
+        "BACKUP_KEEP_WEEK_START) that have one; 0: none.",
+    )
+    backup_keep_week_start: Literal["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] = (
+        Field("monday", description="The day a week starts on for BACKUP_KEEP_WEEKLY (in TIMEZONE).")
+    )
+    backup_keep_monthly: int = Field(
+        3,
+        ge=0,
+        le=600,
+        description="Also kept: the newest daily backup of each of this many most recent months that have one; 0: none.",
     )
 
     # ------------------------------------------------------------------ off-site copies (offsite/, docs/ADMIN_GUIDE.md "Off-site copies")
@@ -3366,6 +3484,10 @@ BACKUP_RETENTION_SETTINGS = (
     "backup_keep_days_production",
     "backup_keep_days_other",
     "backup_keep_manual_days",
+    "backup_keep_daily",
+    "backup_keep_weekly",
+    "backup_keep_monthly",
+    "backup_keep_week_start",
 )
 """The settings of local backup retention (instances/backup_retention.py); all can be changed in the panel."""
 
@@ -3460,6 +3582,14 @@ EDITABLE = (
     "safe_updates",
     "import_max_gb",
     "log_download_max_lines",
+    "log_view_lines",
+    "log_view_refresh_seconds",
+    "confirm_by_typing",
+    "confirm_by_typing_actions",
+    "restore_to_new_instance",
+    "restore_to_new_stages",
+    "restore_to_new_name",
+    "restore_to_new_date_format",
     "upgrade_methods",
     "openupgrade_repository",
     "openupgrade_refs",

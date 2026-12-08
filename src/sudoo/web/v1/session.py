@@ -98,6 +98,12 @@ def me() -> dict[str, Any]:
             "health": settings.project_health_dot,
             "quick_actions": settings.project_quick_actions,
         },
+        # CONFIRM_BY_TYPING: deleting, upgrading and restoring over an instance ask for its name, typed
+        "confirm_by_typing": settings.confirm_by_typing,
+        # CONFIRM_BY_TYPING_ACTIONS: which of them (delete, upgrade, restore, rollback, rebuild, import)
+        "confirm_by_typing_actions": [a for a in settings.confirm_by_typing_actions.split(",") if a],
+        # RESTORE_TO_NEW_INSTANCE: "Restore to a new instance" is offered next to Restore
+        "restore_to_new_instance": settings.restore_to_new_instance,
         # the guided tours: the ones this person has seen, their tips choice, and the panel's switch (TOURS_ENABLED)
         "tours": {**accounts.tours(account), "enabled": settings.tours_enabled},
         # a super admin must accept the licence agreement before anything else (security.py)

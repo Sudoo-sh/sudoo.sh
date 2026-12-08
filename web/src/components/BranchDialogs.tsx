@@ -11,6 +11,7 @@ import { PromotionChecklist, promotionKey, usePromotionCheck } from "@/component
 import { STAGE_LABEL } from "@/components/StageTag";
 import { Button, Callout, Field, Switch } from "@/components/app/basics";
 import { SelectBox } from "@/components/app/select";
+import { useTypedConfirm } from "@/components/app/typed-confirm";
 import { Input } from "@/components/ui/input";
 import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
@@ -299,6 +300,7 @@ export function RebuildDialog({
   const c = useT(common).common;
   const toast = useToast();
   const branch = useMemo(() => project.branches_list.find((b) => b.instances.includes(instance)), [project, instance]);
+  const typed = useTypedConfirm(instance, "rebuild");
   const rebuild = useCall(
     () => api.post<Job>(`/projects/${project.id}/branches/${branch?.name ?? ""}/rebuild`, { instance }),
     [keys.instance(instance), keys.jobs(instance)],
@@ -314,7 +316,7 @@ export function RebuildDialog({
             variant="danger"
             icon={<RotateCcw />}
             loading={rebuild.isPending}
-            disabled={!production}
+            disabled={!production || !typed.ready}
             onClick={() =>
               rebuild.mutate(undefined, {
                 onSuccess: (job) => {
@@ -334,6 +336,7 @@ export function RebuildDialog({
       <div className="stack">
         {production ? <p>{d.text(production)}</p> : <Callout tone="warning">{t.createDialog.stagingWithout}</Callout>}
         <Callout tone="warning">{d.lost}</Callout>
+        {production && typed.field}
       </div>
     </Modal>
   );
@@ -348,23 +351,13 @@ export function DeleteInstanceDialog({
   onClose: () => void;
   onJob: (id: string) => void;
 }) {
-  const [typed, setTyped] = useState("");
-  const [typedStage, setTypedStage] = useState("");
   const production = instance.stage === "production";
-  const confirmed = typed === instance.name && (!production || typedStage === "production");
+  const typed = useTypedConfirm(instance.name, "delete", production);
   const toast = useToast();
   const all = useT(words);
   const t = all.page;
-  const s = all.settings;
   const c = useT(common).common;
-  const remove = useCall(
-    () =>
-      api.del<Job>(`/instances/${instance.name}`, {
-        confirm: instance.name,
-        ...(production ? { confirm_stage: "production" } : {}),
-      }),
-    [keys.jobs()],
-  );
+  const remove = useCall(() => api.del<Job>(`/instances/${instance.name}`, typed.deletion), [keys.jobs()]);
   return (
     <Modal
       title={t.deleteInstance}
@@ -377,7 +370,7 @@ export function DeleteInstanceDialog({
             variant="danger"
             icon={<Trash2 />}
             loading={remove.isPending}
-            disabled={!confirmed}
+            disabled={!typed.ready}
             onClick={() =>
               remove.mutate(undefined, {
                 onSuccess: (job) => {
@@ -395,14 +388,7 @@ export function DeleteInstanceDialog({
     >
       <div className="stack">
         {production && <Callout tone="danger">{all.stageDialog.production}</Callout>}
-        <Field label={<>{s.typeId(<code key="n">{instance.name}</code>)}</>}>
-          <Input dir="ltr" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} />
-        </Field>
-        {production && (
-          <Field label={<>{s.typeId(<code key="p">production</code>)}</>}>
-            <Input dir="ltr" value={typedStage} onChange={(e) => setTypedStage(e.target.value)} />
-          </Field>
-        )}
+        {typed.field}
       </div>
     </Modal>
   );

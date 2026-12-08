@@ -3,6 +3,9 @@
 GET    /api/v1/backups          backups, newest first, with the Odoo version and edition they are of;
                                 ?instance=<name> those taken from that instance, ?project=<id> those of the
                                 project's instances (the ones it has now)
+GET    /api/v1/backups/keep-policy  what local retention keeps (instances/backup_retention.py): {"retention" (on
+                                or off), "production" and "other": {"daily", "weekly", "monthly"}, "manual_days",
+                                "safety_days": {"production", "other"}}
 GET    /api/v1/backups/<file>   download the zip
 DELETE /api/v1/backups/<file>   delete -> 204
 
@@ -22,7 +25,7 @@ from typing import Any
 from flask import Blueprint, Response, abort, g, request, send_file
 
 from sudoo import projects
-from sudoo.instances import backups, store
+from sudoo.instances import backup_retention, backups, store
 from sudoo.projects import access
 
 from .. import validation as check
@@ -49,6 +52,13 @@ def list_backups() -> Response:
         hidden |= {name for name in existing - hidden if not access.allowed_instance(g.user, "backups.manage", name)}
     shown = [b for b in found if b["instance"] not in hidden]
     return ok([backup_resource(b) for b in shown if _orphan_refusal(b) is None])
+
+
+@blueprint.get("/backups/keep-policy")
+@require("backups.manage")
+def keep_policy() -> Response:
+    """The keep policy in numbers, for the Backups page to say in words."""
+    return ok(backup_retention.policy())
 
 
 def _owned(backup: Mapping[str, Any]) -> bool:

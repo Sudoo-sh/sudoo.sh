@@ -13,8 +13,10 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import toolWords from "@/i18n/tools";
 import { bytes } from "@/lib/format";
+import { typedReady } from "@/lib/typed-confirm";
 import { Button, Callout, Field, Progress, Switch } from "./app/basics";
 import { Modal, useToast } from "./app/overlay";
+import { TypedConfirmFields, useConfirmByTyping } from "./app/typed-confirm";
 import { Input } from "./ui/input";
 
 interface Upload {
@@ -109,7 +111,8 @@ function ImportDialog({ instance, onClose }: { instance: Instance; onClose: () =
   const production = instance.stage === "production";
   const [file, setFile] = useState<File | null>(null);
   const [neutralize, setNeutralize] = useState(!production);
-  const [typed, setTyped] = useState("");
+  const [typedValue, setTypedValue] = useState({ name: "", stage: "" });
+  const typing = useConfirmByTyping("import");
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -213,7 +216,7 @@ function ImportDialog({ instance, onClose }: { instance: Instance; onClose: () =
   };
 
   const uploading = progress !== null;
-  const ready = !!file && !uploading && (!production || typed === "production");
+  const ready = !!file && !uploading && typedReady(typing, instance.name, production, typedValue);
   const percent = progress && progress.total ? Math.round((100 * progress.done) / progress.total) : 0;
   return (
     <Modal
@@ -291,10 +294,14 @@ function ImportDialog({ instance, onClose }: { instance: Instance; onClose: () =
           }
         />
         {!neutralize && <Callout tone="warning">{t.notNeutralized}</Callout>}
-        {production && (
-          <Field label={<>{t.typeProduction(<code key="p">production</code>)}</>}>
-            <Input dir="ltr" value={typed} disabled={uploading} onChange={(e) => setTyped(e.target.value)} />
-          </Field>
+        {typing && file && (
+          <TypedConfirmFields
+            name={instance.name}
+            production={production}
+            disabled={uploading}
+            value={typedValue}
+            onChange={setTypedValue}
+          />
         )}
         {progress && (
           <div className="stack-xs" aria-live="polite">

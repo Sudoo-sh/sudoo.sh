@@ -243,6 +243,18 @@ const en = {
       title: "Certificates",
       text: "A custom domain's certificate could not be issued or renewed, or expires soon",
     },
+    keepPolicy: {
+      title: "Keep policy",
+      text: "How many daily, weekly and monthly backups each instance keeps, and how long the other kinds are kept",
+    },
+    restoreToNew: {
+      title: "Restore to a new instance",
+      text: "A backup goes into a new instance; the instance it was taken from is not touched",
+    },
+    confirmations: {
+      title: "Confirmations",
+      text: "Which dangerous actions on an instance ask for its name before they run",
+    },
     offsiteStorage: {
       title: "Off-site copies",
       text: "Backups copied to storage away from this server: S3-compatible storage, an SFTP server, a WebDAV folder or Google Drive. Every backup of a production instance is copied while this is on. You can change the storage at any time: copies made before stay where they are, listed with their storage. Secrets are stored encrypted and never shown",
@@ -583,6 +595,22 @@ const en = {
     rollback_hours: "Rollback offered for, hours",
     import_max_gb: "Largest database import, GB",
     log_download_max_lines: "Lines in a log download, at most",
+    log_view_lines: "Recent lines in the live log view",
+    log_view_refresh_seconds: "Live log refresh choices, seconds",
+    confirm_by_typing: "Type the name to confirm",
+    confirm_by_typing_actions: "Actions that ask for the name",
+    restore_to_new_instance: "Offer Restore to a new instance",
+    restore_to_new_stages: "Other branches it may go to, by stage",
+    restore_to_new_name: "Name of a restored instance",
+    restore_to_new_date_format: "Date in that name",
+    backup_retention: "Delete old backups by the keep policy",
+    backup_keep_daily: "Daily backups kept",
+    backup_keep_weekly: "Weekly backups kept",
+    backup_keep_monthly: "Monthly backups kept",
+    backup_keep_week_start: "A week starts on",
+    backup_keep_days_production: "Safety backups of production kept, days",
+    backup_keep_days_other: "Safety backups of the others kept, days",
+    backup_keep_manual_days: "Manual and final backups kept, days",
     safe_updates: "Back up before updates, put back failed ones",
     poll_minutes: "Check GitHub every, minutes",
     github_webhook_secret: "GitHub webhook secret",
@@ -738,6 +766,15 @@ const en = {
       "host-ports": "Server ports (earlier option, .env only)",
     },
     drift_action: { restore: "Report it and restore the panel's configuration", warn: "Only report it" },
+    backup_keep_week_start: {
+      monday: "Monday",
+      tuesday: "Tuesday",
+      wednesday: "Wednesday",
+      thursday: "Thursday",
+      friday: "Friday",
+      saturday: "Saturday",
+      sunday: "Sunday",
+    },
     access_rules_geo_missing: {
       open: "Let country rules pass (fail open)",
       closed: "Let nobody in by country (fail closed)",
@@ -1356,12 +1393,37 @@ const en = {
     job_command_max_hours:
       "Hours a command of a job (starting Odoo, git, a backup) may run when it has no time limit of its own; then it is stopped and the job fails, so a stuck job never holds its instance for good. 0: no limit.",
     daily_backups:
-      "Back up every instance that was used since its last daily backup, once a day; each keeps only its latest daily backup.",
+      "Back up every instance that was used since its last daily backup, once a day; each keeps only its latest daily backup, or, while backup retention is on, those its keep policy keeps.",
     daily_backup_time: "When the daily backups run (HH:MM, 24 hours).",
     timezone: "Time zone of the daily backup time, for example Africa/Cairo.",
     rollback_hours: "How long the state before a restore is kept, and Rollback offered, after a restore (hours).",
     import_max_gb: "Largest database dump that can be uploaded with Import database (GB).",
     log_download_max_lines: "Lines a log download holds at most (the last ones).",
+    log_view_lines:
+      "Lines the live view of an instance's Logs tab opens with and keeps while it follows the log (100 to 5000).",
+    log_view_refresh_seconds:
+      "The refresh intervals the live log view offers, in seconds, comma-separated; the first is the default.",
+    confirm_by_typing:
+      "Deleting, upgrading the database of, and restoring, rolling back, rebuilding or importing over an instance ask for its name, typed. Off: a plain confirmation.",
+    confirm_by_typing_actions:
+      "Which of them ask for the name, comma-separated: delete, upgrade, restore, rollback, rebuild, import.",
+    restore_to_new_instance:
+      "Offer Restore to a new instance next to Restore: the instance the backup comes from is not touched.",
+    restore_to_new_stages:
+      "The stages of the project's other branches a backup may go to as a new instance, comma-separated (development, staging, production); its own branch is always offered.",
+    restore_to_new_name:
+      "{instance} and {date}, with lower-case letters, digits and dashes; -2, -3... is added when the name is taken.",
+    restore_to_new_date_format: "How {date} is written: %Y, %y, %m, %d, %H, %M and dashes.",
+    backup_retention:
+      "Delete local backups by the keep policy and by age. Off: nothing is deleted, and each instance keeps only its latest daily backup.",
+    backup_keep_daily: "The newest daily backup of each of this many most recent days that have one.",
+    backup_keep_weekly: "Also the newest of each of this many most recent weeks; 0: none.",
+    backup_keep_monthly: "Also the newest of each of this many most recent months; 0: none.",
+    backup_keep_week_start: "The day a week starts on, for the weekly backups.",
+    backup_keep_days_production:
+      "Days backups taken before an update, a repair or an upgrade, and copies for staging, are kept for production.",
+    backup_keep_days_other: "The same for staging and development.",
+    backup_keep_manual_days: "Days manual backups and backups taken before a deletion are kept.",
     safe_updates:
       "Back up an instance before an update changes its code, and put it back (code, and the database when it may have changed) when the update fails.",
     alerts:
@@ -1817,6 +1879,18 @@ const ar: typeof en = {
       text: "يُنبَّه بالمشكلات المستمرة بعد عدد دقائقها، ويتبعها إشعار حين تنتهي",
     },
     certificateAlerts: { title: "الشهادات", text: "تعذّر إصدار شهادة نطاق مخصص أو تجديدها، أو ستنتهي قريبًا" },
+    keepPolicy: {
+      title: "سياسة الاحتفاظ",
+      text: "عدد النسخ اليومية والأسبوعية والشهرية التي تحتفظ بها كل بيئة، ومدة حفظ الأنواع الأخرى",
+    },
+    restoreToNew: {
+      title: "الاستعادة إلى بيئة جديدة",
+      text: "تذهب النسخة الاحتياطية إلى بيئة جديدة؛ ولا تُمس البيئة التي أُخذت منها",
+    },
+    confirmations: {
+      title: "التأكيدات",
+      text: "الإجراءات الخطرة على البيئة التي تطلب اسمها قبل أن تعمل",
+    },
     offsiteStorage: {
       title: "النسخ خارج الخادم",
       text: "تُنسخ النسخ الاحتياطية إلى تخزين بعيد عن هذا الخادم: تخزين متوافق مع S3، أو خادم SFTP، أو مجلد WebDAV، أو Google Drive. تُنسخ كل نسخة احتياطية لبيئة إنتاج ما دام هذا مفعّلًا. يمكنك تغيير التخزين في أي وقت: تبقى النسخ السابقة في مكانها، ومعروضة مع تخزينها. تُخزَّن الأسرار مشفّرة ولا تُعرض أبدًا",
@@ -2151,6 +2225,22 @@ const ar: typeof en = {
     rollback_hours: "إتاحة التراجع لمدة، بالساعات",
     import_max_gb: "أكبر استيراد لقاعدة بيانات، بالغيغابايت",
     log_download_max_lines: "أقصى عدد للأسطر في تنزيل السجل",
+    log_view_lines: "أحدث الأسطر في عرض السجل المباشر",
+    log_view_refresh_seconds: "خيارات تحديث السجل المباشر، بالثواني",
+    confirm_by_typing: "اكتب الاسم للتأكيد",
+    confirm_by_typing_actions: "الإجراءات التي تطلب الاسم",
+    restore_to_new_instance: "إتاحة الاستعادة إلى بيئة جديدة",
+    restore_to_new_stages: "الفروع الأخرى المسموح بها، حسب المرحلة",
+    restore_to_new_name: "اسم البيئة المستعادة",
+    restore_to_new_date_format: "التاريخ في ذلك الاسم",
+    backup_retention: "احذف النسخ القديمة حسب سياسة الاحتفاظ",
+    backup_keep_daily: "النسخ اليومية المحتفظ بها",
+    backup_keep_weekly: "النسخ الأسبوعية المحتفظ بها",
+    backup_keep_monthly: "النسخ الشهرية المحتفظ بها",
+    backup_keep_week_start: "يبدأ الأسبوع يوم",
+    backup_keep_days_production: "مدة حفظ نسخ الأمان للإنتاج، بالأيام",
+    backup_keep_days_other: "مدة حفظ نسخ الأمان للبقية، بالأيام",
+    backup_keep_manual_days: "مدة حفظ النسخ اليدوية والأخيرة، بالأيام",
     safe_updates: "نسخ احتياطي قبل التحديثات، وإرجاع الفاشلة منها",
     poll_minutes: "فحص GitHub كل، بالدقائق",
     github_webhook_secret: "سرّ webhook في GitHub",
@@ -2302,6 +2392,15 @@ const ar: typeof en = {
       "host-ports": "منافذ الخادم (خيار سابق، في .env فقط)",
     },
     drift_action: { restore: "أبلغ عنه واستعد إعدادات اللوحة", warn: "أبلغ عنه فقط" },
+    backup_keep_week_start: {
+      monday: "الإثنين",
+      tuesday: "الثلاثاء",
+      wednesday: "الأربعاء",
+      thursday: "الخميس",
+      friday: "الجمعة",
+      saturday: "السبت",
+      sunday: "الأحد",
+    },
     access_rules_geo_missing: {
       open: "اسمح بمرور قواعد الدول (فتح عند الإخفاق)",
       closed: "لا تُدخل أحدًا عبر الدولة (إغلاق عند الإخفاق)",
@@ -2896,6 +2995,27 @@ const ar: typeof en = {
     rollback_hours: "مدة حفظ الحالة السابقة للاستعادة، وإتاحة التراجع، بعد الاستعادة (بالساعات).",
     import_max_gb: "أكبر نسخة قاعدة بيانات يمكن رفعها عبر «استورد قاعدة بيانات» (بالغيغابايت).",
     log_download_max_lines: "أقصى عدد للأسطر في تنزيل السجل (آخرها).",
+    log_view_lines: "الأسطر التي يفتح بها عرض السجل المباشر ويحتفظ بها ما دام يتابع السجل (من 100 إلى 5000).",
+    log_view_refresh_seconds:
+      "فترات التحديث التي يتيحها عرض السجل المباشر، بالثواني، مفصولة بفواصل؛ الأولى هي الافتراضية.",
+    confirm_by_typing:
+      "حذف البيئة وترقية قاعدة بياناتها والاستعادة أو التراجع أو إعادة البناء أو الاستيراد فوقها تطلب كتابة اسمها. عند الإيقاف: تأكيد عادي.",
+    confirm_by_typing_actions: "أيها يطلب الاسم، مفصولة بفواصل: delete وupgrade وrestore وrollback وrebuild وimport.",
+    restore_to_new_instance: "أتح «استعادة إلى بيئة جديدة» بجانب «استعادة»: لا تُمس البيئة التي أُخذت منها النسخة.",
+    restore_to_new_stages:
+      "مراحل فروع المشروع الأخرى التي يمكن أن تذهب إليها النسخة كبيئة جديدة، مفصولة بفواصل (development وstaging وproduction)؛ وفرعها نفسه متاح دائمًا.",
+    restore_to_new_name:
+      "{instance} و{date}، مع حروف لاتينية صغيرة وأرقام وشرطات؛ ويُضاف -2 و-3... إن كان الاسم مأخوذًا.",
+    restore_to_new_date_format: "طريقة كتابة {date}: %Y و%y و%m و%d و%H و%M والشرطات.",
+    backup_retention:
+      "احذف النسخ المحلية حسب سياسة الاحتفاظ وحسب العمر. عند الإيقاف: لا يُحذف شيء، وتحتفظ كل بيئة بأحدث نسخة يومية فقط.",
+    backup_keep_daily: "أحدث نسخة يومية من كل يوم من هذا العدد من أحدث الأيام التي فيها نسخة.",
+    backup_keep_weekly: "وأيضًا أحدث نسخة من كل أسبوع من هذا العدد من أحدث الأسابيع؛ 0: لا شيء.",
+    backup_keep_monthly: "وأيضًا أحدث نسخة من كل شهر من هذا العدد من أحدث الأشهر؛ 0: لا شيء.",
+    backup_keep_week_start: "اليوم الذي يبدأ به الأسبوع، للنسخ الأسبوعية.",
+    backup_keep_days_production: "أيام حفظ النسخ المأخوذة قبل تحديث أو إصلاح أو ترقية، ونسخ التجهيز، للإنتاج.",
+    backup_keep_days_other: "الأمر نفسه للتجهيز والتطوير.",
+    backup_keep_manual_days: "أيام حفظ النسخ اليدوية والنسخ المأخوذة قبل الحذف.",
     safe_updates:
       "انسخ البيئة احتياطيًا قبل أن يغيّر التحديث شيفرتها، وأرجعها (الشيفرة، وقاعدة البيانات إن احتمل تغيّرها) إن فشل التحديث.",
     alerts:

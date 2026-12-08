@@ -54,7 +54,9 @@ def _id(layer_id: str, taken: set[str]) -> str:
     return found
 
 
-def _step(step_id: str, name: str, state: str, started: float | None = None, ended: float | None = None, **more: Any):
+def _step(
+    step_id: str, name: str, state: str, started: float | None = None, ended: float | None = None, **more: Any
+) -> dict[str, Any]:
     return {"id": step_id, "name": name, "state": state, "started_at": started, "ended_at": ended, "retries": 0,
             "detail": "", "observed": True, **more}  # fmt: skip
 

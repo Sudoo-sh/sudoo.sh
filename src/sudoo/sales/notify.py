@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from sudoo import accounts, roles
@@ -109,7 +109,7 @@ def _customer(order: Mapping[str, Any]) -> tuple[str, dict[str, Any]] | None:
     return name, account
 
 
-def _to_customer(order: Mapping[str, Any], key: str, reason: str = "", workspace_link: str = "") -> bool:
+def _to_customer(order: Mapping[str, Any], key: str, reason: str = "", workspace_link: str = "", **more: Any) -> bool:
     found = _customer(order)
     if not found or not _ready():
         return False
@@ -117,7 +117,26 @@ def _to_customer(order: Mapping[str, Any], key: str, reason: str = "", workspace
     return _send(str(account["email"]), key, accounts.language(account) == "ar",
                  name=account.get("first_name") or name, solution=order["solution"],
                  company=brand.name() or settings.admin_contact_name, contact=contact(),
-                 workspace_link=workspace_link, reason=reason if settings.orders_email_share_reason else "")  # fmt: skip
+                 workspace_link=workspace_link, reason=reason if settings.orders_email_share_reason else "",
+                 **more)  # fmt: skip
+
+
+def _signin_note(order: Mapping[str, Any]) -> Callable[[bool], str]:
+    """The sentence about signing in for the ready e-mail (ORDERS_FIRST_SIGNIN), in the reader's language. Only a
+    real invitation is promised: odoo_invite says "check your inbox" when Odoo sent it, else the plain sentence."""
+    mode = settings.orders_first_signin
+    sent = (order.get("first_signin") or {}).get("result") in ("invited", "exists")
+
+    def note(arabic: bool) -> str:
+        if mode == "odoo_invite" and sent:
+            return ("تحقق من بريدك: وصلتك دعوة من Odoo الخاص بك لتعيين كلمة المرور." if arabic
+                    else "Check your inbox for the invitation from your Odoo, where you set your password.")  # fmt: skip
+        if mode == "seller_sends":
+            return ("ستصلك دعوة تسجيل الدخول في رسالة منفصلة." if arabic
+                    else "Your sign-in invitation will follow in a separate e-mail.")  # fmt: skip
+        return ""
+
+    return note
 
 
 def order_ready(order: Mapping[str, Any]) -> bool:
@@ -127,7 +146,8 @@ def order_ready(order: Mapping[str, Any]) -> bool:
 
     if not settings.orders_email_ready or order.get("ready_email_at") or not order.get("instance"):
         return False
-    return _to_customer(order, "order_ready", workspace_link=address(str(order["instance"])) or "")
+    return _to_customer(order, "order_ready", workspace_link=address(str(order["instance"])) or "",
+                        signin_note=_signin_note(order))  # fmt: skip
 
 
 def order_customer_returned(order: Mapping[str, Any]) -> bool:

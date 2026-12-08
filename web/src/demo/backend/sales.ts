@@ -97,6 +97,7 @@ export function seedSales() {
   orders.push(
     order("Acme Trading", "Retail Starter", "pending", 0, [step(finance, "submitted", ME, OPENED - 3 * HOUR)], {
       customer: CLIENT_ME,
+      customer_email: "huda@acme-trading.example",
     }),
     // a free trial the store pushed: nothing for finance to approve, straight to the technical layer
     order(

@@ -1909,7 +1909,7 @@ read answers 404, as one that does not exist.
 An order: `id`, `version`, `view`, `kind` (`new`; `renew` or `reactivate` an existing subscription, `renews`;
 `update`: a paid move of the subscription `renews` to a newer version of its Product), `idempotency_key`, `status`
 (`pending`, `returned`, `approved`, `waiting_capacity`, `installing`, `installed`, `install_failed`, `completed`: a renewal, reactivation
-or update applied, `cancelled`), `customer` (the head's client account), `customer_name`, `solution`, `product` (the
+or update applied, `cancelled`), `customer` (the head's client account), `customer_name`, `customer_email` (the buyer's e-mail when the store sent one; the whole view only), `solution`, `product` (the
 Product's id), `product_version` (the Product's version sold, an Odoo version; for an update, the version it moves
 to), `modules`, `project`, `branch`, `instance`, `finance` (`amount`, `currency`, `term`: `monthly`, `yearly`, `2y`,
 `lifetime`; `updates`: `stay`, `follow`; `payment` (`trial` for a free trial), `reference`, `options`: the ids of the
@@ -1941,7 +1941,7 @@ renewal, reactivation or update is never a trial (400).
 | Method and path | Body | Answer |
 | :--- | :--- | :--- |
 | `GET /orders[?status=]` | | 200, the orders the caller may read, newest first; `meta.manage` |
-| `POST /orders` | `{"customer"?, "customer_name", "solution", "product"?, "version"?, "modules"?, "project", "branch", "finance"}` (`modules` or `product`; `project`: the project's id, or its name when only one project has it), or `{"kind": "renew" \| "reactivate", "subscription", "finance"}`, or `{"kind": "update", "subscription", "version", "finance"}` (what is sold comes from the subscription; `version` newer than the subscription's and one of its Product's) | 201 (`orders.manage`, or a token of the `orders.write` scope); the first layer's members are e-mailed. With `Idempotency-Key`: the same key answers 200 with the order made the first time. Every answer has `panel_subscription` |
+| `POST /orders` | `{"customer"?, "customer_name", "customer_email"?, "solution", "product"?, "version"?, "modules"?, "project", "branch", "finance"}` (`modules` or `product`; `project`: the project's id, or its name when only one project has it), or `{"kind": "renew" \| "reactivate", "subscription", "finance"}`, or `{"kind": "update", "subscription", "version", "finance"}` (what is sold comes from the subscription; `version` newer than the subscription's and one of its Product's) | 201 (`orders.manage`, or a token of the `orders.write` scope); the first layer's members are e-mailed. With `Idempotency-Key`: the same key answers 200 with the order made the first time. Every answer has `panel_subscription` |
 | `GET /orders/<id>` | | 200; 404 when the caller may not read it |
 | `POST /orders/<id>/approve` | `{"version"?}` | 200 (a member of the layer it waits for); 403 when it waits for another layer or the caller approved another layer of it (`ORDERS_SEPARATE_APPROVERS`); **409** when `version` is older (someone answered first) or it is not pending. The last approval starts the installation (`ORDERS_INSTALL_ON_APPROVAL`) |
 | `POST /orders/<id>/return` | `{"reason", "version"?}` | 200: back to whoever entered it, who is e-mailed; 400 without a reason |

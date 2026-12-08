@@ -114,7 +114,10 @@ def list_orders() -> Response:
     if status is not None:
         check.one_of(status, orders.STATUSES, "Unknown status.")
     found = orders.visible(g.user, status)
-    return ok([resource(shown) for shown in found], meta={"manage": _manages(), "count": len(found)})
+    return ok(
+        [resource(shown) for shown in found],
+        meta={"manage": _manages(), "count": len(found), "refresh_seconds": int(settings.orders_queue_refresh_seconds)},
+    )
 
 
 @blueprint.post("/orders")

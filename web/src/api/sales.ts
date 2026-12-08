@@ -72,6 +72,8 @@ export interface Order {
   status: OrderStatus;
   customer: string;
   customer_name: string;
+  /** the buyer's e-mail from the store; only in the whole view (staff), when the store sent one */
+  customer_email?: string;
   solution: string;
   created_by: string;
   created_at: string | null;
@@ -284,15 +286,20 @@ export const useHeads = () =>
     },
   });
 
+/** Until the panel has said what ORDERS_QUEUE_REFRESH_SECONDS is, in seconds (the setting's default). */
+export const DEFAULT_QUEUE_REFRESH_SECONDS = 15;
+
 export const useOrders = (enabled = true) =>
   useQuery({
     enabled,
     queryKey: salesKeys.orders,
-    // the staff queue stays current by itself, quietly, while the page is open
-    refetchInterval: 15_000,
+    // the staff queue stays current by itself, quietly, while the page is open; how often is the setting
+    // ORDERS_QUEUE_REFRESH_SECONDS, which the list answers with (until it has answered: the default)
+    refetchInterval: (query) => (query.state.data?.refreshSeconds ?? DEFAULT_QUEUE_REFRESH_SECONDS) * 1000,
     queryFn: async () => {
       const answer = await call<Order[]>("GET", "/orders");
-      return { orders: answer.data, manage: Boolean((answer.meta as { manage?: boolean } | undefined)?.manage) };
+      const meta = (answer.meta ?? {}) as { manage?: boolean; refresh_seconds?: number };
+      return { orders: answer.data, manage: Boolean(meta.manage), refreshSeconds: meta.refresh_seconds ?? null };
     },
   });
 

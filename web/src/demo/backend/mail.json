@@ -3842,7 +3842,7 @@
       "default": {
         "subject": "Your Workspace is ready: {{ solution }}",
         "title": "Your Workspace is ready",
-        "body": "Hello {{ name }},\n\nYour order of **{{ solution }}** is ready. Open it at [{{ workspace_link }}]({{ workspace_link }}).\n\nNo password is sent by e-mail. If you need help signing in, contact {{ contact }}."
+        "body": "Hello {{ name }},\n\nYour order of **{{ solution }}** is ready. Open it at [{{ workspace_link }}]({{ workspace_link }}).\n\n{{ signin_note }}\n\nNo password is sent by e-mail. If you need help signing in, contact {{ contact }}."
       },
       "placeholders": [
         {
@@ -3876,6 +3876,11 @@
           "kind": "text"
         },
         {
+          "name": "signin_note",
+          "description": "How the customer first signs in (ORDERS_FIRST_SIGNIN; may be empty)",
+          "kind": "text"
+        },
+        {
           "name": "panel_link",
           "description": "The address of the panel",
           "kind": "link"
@@ -3889,7 +3894,8 @@
         "contact": "Sara Nassar (sales@plum.example)",
         "workspace_link": "https://acme.example.com",
         "reason": "The payment did not arrive yet.",
-        "panel_link": "https://panel.example.com"
+        "panel_link": "https://panel.example.com",
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
       }
     },
     {
@@ -3902,7 +3908,7 @@
       "default": {
         "subject": "مساحة عملك جاهزة: {{ solution }}",
         "title": "مساحة عملك جاهزة",
-        "body": "مرحبًا {{ name }}،\n\nطلبك لـ **{{ solution }}** جاهز. افتحه من [{{ workspace_link }}]({{ workspace_link }}).\n\nلا تُرسل كلمة المرور بالبريد. إن احتجت مساعدة في تسجيل الدخول فتواصل مع {{ contact }}."
+        "body": "مرحبًا {{ name }}،\n\nطلبك لـ **{{ solution }}** جاهز. افتحه من [{{ workspace_link }}]({{ workspace_link }}).\n\n{{ signin_note }}\n\nلا تُرسل كلمة المرور بالبريد. إن احتجت مساعدة في تسجيل الدخول فتواصل مع {{ contact }}."
       },
       "placeholders": [
         {
@@ -3936,6 +3942,11 @@
           "kind": "text"
         },
         {
+          "name": "signin_note",
+          "description": "How the customer first signs in (ORDERS_FIRST_SIGNIN; may be empty)",
+          "kind": "text"
+        },
+        {
           "name": "panel_link",
           "description": "The address of the panel",
           "kind": "link"
@@ -3949,7 +3960,8 @@
         "contact": "Sara Nassar (sales@plum.example)",
         "workspace_link": "https://acme.example.com",
         "reason": "The payment did not arrive yet.",
-        "panel_link": "https://panel.example.com"
+        "panel_link": "https://panel.example.com",
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
       }
     },
     {
@@ -3996,6 +4008,11 @@
           "kind": "text"
         },
         {
+          "name": "signin_note",
+          "description": "How the customer first signs in (ORDERS_FIRST_SIGNIN; may be empty)",
+          "kind": "text"
+        },
+        {
           "name": "panel_link",
           "description": "The address of the panel",
           "kind": "link"
@@ -4009,7 +4026,8 @@
         "contact": "Sara Nassar (sales@plum.example)",
         "workspace_link": "https://acme.example.com",
         "reason": "The payment did not arrive yet.",
-        "panel_link": "https://panel.example.com"
+        "panel_link": "https://panel.example.com",
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
       }
     },
     {
@@ -4056,6 +4074,11 @@
           "kind": "text"
         },
         {
+          "name": "signin_note",
+          "description": "How the customer first signs in (ORDERS_FIRST_SIGNIN; may be empty)",
+          "kind": "text"
+        },
+        {
           "name": "panel_link",
           "description": "The address of the panel",
           "kind": "link"
@@ -4069,7 +4092,8 @@
         "contact": "Sara Nassar (sales@plum.example)",
         "workspace_link": "https://acme.example.com",
         "reason": "The payment did not arrive yet.",
-        "panel_link": "https://panel.example.com"
+        "panel_link": "https://panel.example.com",
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
       }
     },
     {
@@ -4116,6 +4140,11 @@
           "kind": "text"
         },
         {
+          "name": "signin_note",
+          "description": "How the customer first signs in (ORDERS_FIRST_SIGNIN; may be empty)",
+          "kind": "text"
+        },
+        {
           "name": "panel_link",
           "description": "The address of the panel",
           "kind": "link"
@@ -4129,7 +4158,8 @@
         "contact": "Sara Nassar (sales@plum.example)",
         "workspace_link": "https://acme.example.com",
         "reason": "The payment did not arrive yet.",
-        "panel_link": "https://panel.example.com"
+        "panel_link": "https://panel.example.com",
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
       }
     },
     {
@@ -4176,6 +4206,11 @@
           "kind": "text"
         },
         {
+          "name": "signin_note",
+          "description": "How the customer first signs in (ORDERS_FIRST_SIGNIN; may be empty)",
+          "kind": "text"
+        },
+        {
           "name": "panel_link",
           "description": "The address of the panel",
           "kind": "link"
@@ -4189,7 +4224,8 @@
         "contact": "Sara Nassar (sales@plum.example)",
         "workspace_link": "https://acme.example.com",
         "reason": "The payment did not arrive yet.",
-        "panel_link": "https://panel.example.com"
+        "panel_link": "https://panel.example.com",
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
       }
     },
     {

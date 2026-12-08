@@ -213,8 +213,11 @@ def _install_job(job: Job, order_id: str, name: str) -> None:
     orders.mark(order_id, "installed", installed_at=time.time(), subscription=subscription["id"] if subscription
                 else None)  # fmt: skip
     audit.record("system", None, "order installed", instance=name, detail=f"{order_id}: {', '.join(modules)}"[:300])
-    from . import notify
+    from . import first_signin, notify
 
+    result = first_signin.invite(job, orders.get(order_id) or order, name)
+    if result != "skipped":
+        first_signin.record(order_id, result)
     if notify.order_ready(orders.get(order_id) or order):
         orders.mark(order_id, "installed", ready_email_at=time.time())
 

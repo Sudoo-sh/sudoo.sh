@@ -38,11 +38,13 @@ export function counts(orders: readonly Order[]): Record<Tile, number> {
   return out;
 }
 
-/** Whether an order matches what was typed: the customer, the customer's account, the Solution or the order id. */
+/** Whether an order matches what was typed: the customer, the customer's account or e-mail, the Solution or the order id. */
 export function matches(order: Order, query: string): boolean {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const hay = [order.customer_name, order.customer, order.solution, order.id].join(" ").toLowerCase();
+  const hay = [order.customer_name, order.customer, order.customer_email ?? "", order.solution, order.id]
+    .join(" ")
+    .toLowerCase();
   return words.every((word) => hay.includes(word));
 }
 

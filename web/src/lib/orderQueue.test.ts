@@ -37,6 +37,8 @@ describe("the order queue", () => {
     expect(matches(order({}), "bright clinic")).toBe(true);
     expect(matches(order({}), "HUDA")).toBe(true);
     expect(matches(order({}), "o1")).toBe(true);
+    expect(matches(order({ customer_email: "huda@bright.example" }), "huda@bright")).toBe(true);
+    expect(matches(order({}), "huda@bright")).toBe(false);
     expect(matches(order({}), "bright hotel")).toBe(false);
     expect(matches(order({}), "  ")).toBe(true);
   });

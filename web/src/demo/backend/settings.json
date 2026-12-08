@@ -5795,6 +5795,20 @@
     "description": "How often the order page asks again while the order is not finished, in seconds."
   },
   {
+    "key": "orders_queue_refresh_seconds",
+    "env": "ORDERS_QUEUE_REFRESH_SECONDS",
+    "value": 15,
+    "env_value": 15,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 5,
+    "description": "How often the staff order queue asks the panel for the list again while the page is open, in seconds."
+  },
+  {
     "key": "orders_install_on_approval",
     "env": "ORDERS_INSTALL_ON_APPROVAL",
     "value": true,
@@ -5929,6 +5943,34 @@
     "secret": false,
     "type": "boolean",
     "description": "Put the seller's reason for returning or declining an order into the customer's e-mail. Off (the default): the e-mail says the seller will be in touch, and the reason stays inside the panel."
+  },
+  {
+    "key": "orders_first_signin",
+    "env": "ORDERS_FIRST_SIGNIN",
+    "value": "none",
+    "env_value": "none",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "How a store customer first signs in to the Workspace they ordered. none: nothing is done and the ready e-mail says nothing about an invitation. seller_sends: the seller invites them by hand and the e-mail says an invitation will follow. odoo_invite: when the instance is ready, the customer's user is made inside the new Odoo and that Odoo sends its own invitation e-mail to set the password (it never passes through the panel); the ready e-mail says so only when the invitation really went out. odoo_invite needs the Odoo's own outgoing mail to work."
+  },
+  {
+    "key": "orders_first_signin_access",
+    "env": "ORDERS_FIRST_SIGNIN_ACCESS",
+    "value": "user",
+    "env_value": "user",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "What the customer's user made by odoo_invite may do in their Odoo: user (an internal user) or admin (an administrator of that Odoo)."
   },
   {
     "key": "demo_ready_email",

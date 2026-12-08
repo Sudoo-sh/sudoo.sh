@@ -53,7 +53,8 @@ _ENDED = (_NAME, _SOLUTION, Placeholder("ended", "When it ended", "Sunday 30 Nov
 
 _CUSTOMER_ORDER = (_NAME, _SOLUTION, _COMPANY, _CONTACT,
                    Placeholder("workspace_link", "The address of the ready Workspace", "https://acme.example.com", LINK),
-                   Placeholder("reason", "Why (empty unless the seller chose to share it)", "The payment did not arrive yet."))  # fmt: skip
+                   Placeholder("reason", "Why (empty unless the seller chose to share it)", "The payment did not arrive yet."),
+                   Placeholder("signin_note", "How the customer first signs in (ORDERS_FIRST_SIGNIN; may be empty)", "Check your inbox for the invitation from your Odoo, where you set your password."))  # fmt: skip
 _TO_CUSTOMER = "The client account of the order's customer"
 _SELLERS = "The members of the layer the order waits for"
 _SAME = "The same e-mail in Arabic."
@@ -132,8 +133,8 @@ MESSAGES = (
         "Your Workspace is ready: {{ solution }}",
         "Your Workspace is ready",
         "Hello {{ name }},\n\nYour order of **{{ solution }}** is ready. Open it at "
-        "[{{ workspace_link }}]({{ workspace_link }}).\n\nNo password is sent by e-mail. If you need help signing "
-        "in, contact {{ contact }}.",
+        "[{{ workspace_link }}]({{ workspace_link }}).\n\n{{ signin_note }}\n\nNo password is sent by e-mail. If you "
+        "need help signing in, contact {{ contact }}.",
         _CUSTOMER_ORDER,
         branded=True,
     ),
@@ -147,8 +148,8 @@ MESSAGES = (
         "مساحة عملك جاهزة: {{ solution }}",
         "مساحة عملك جاهزة",
         "مرحبًا {{ name }}،\n\nطلبك لـ **{{ solution }}** جاهز. افتحه من "
-        "[{{ workspace_link }}]({{ workspace_link }}).\n\nلا تُرسل كلمة المرور بالبريد. إن احتجت مساعدة في تسجيل "
-        "الدخول فتواصل مع {{ contact }}.",
+        "[{{ workspace_link }}]({{ workspace_link }}).\n\n{{ signin_note }}\n\nلا تُرسل كلمة المرور بالبريد. إن احتجت "
+        "مساعدة في تسجيل الدخول فتواصل مع {{ contact }}.",
         _CUSTOMER_ORDER,
         branded=True,
     ),

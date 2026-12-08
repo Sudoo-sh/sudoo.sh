@@ -96,7 +96,7 @@ const en = {
     retry: "Try again now",
     retryStarted: "Trying again: the panel is making the instance.",
     queue: {
-      search: "Search by customer, account, Solution or order number",
+      search: "Search by customer, e-mail, Solution or order number",
       tiles: {
         waiting: "Waiting for approval",
         provisioning: "Provisioning",
@@ -466,7 +466,7 @@ const ar: typeof en = {
     retry: "حاول الآن مجددًا",
     retryStarted: "تجري المحاولة: اللوحة تُنشئ النسخة.",
     queue: {
-      search: "ابحث بالعميل أو الحساب أو الحل أو رقم الطلب",
+      search: "ابحث بالعميل أو البريد الإلكتروني أو الحل أو رقم الطلب",
       tiles: {
         waiting: "بانتظار الموافقة",
         provisioning: "قيد التجهيز",

@@ -5989,8 +5989,8 @@
   {
     "key": "orders_first_signin",
     "env": "ORDERS_FIRST_SIGNIN",
-    "value": "none",
-    "env_value": "none",
+    "value": "odoo_invite",
+    "env_value": "odoo_invite",
     "changed_in_panel": false,
     "editable": true,
     "applies": "now",
@@ -6003,8 +6003,8 @@
   {
     "key": "orders_first_signin_access",
     "env": "ORDERS_FIRST_SIGNIN_ACCESS",
-    "value": "user",
-    "env_value": "user",
+    "value": "admin",
+    "env_value": "admin",
     "changed_in_panel": false,
     "editable": true,
     "applies": "now",
@@ -6167,6 +6167,34 @@
     "type": "string",
     "minimum": null,
     "description": "Branches created from the panel's New branch dialog start an instance by themselves. true: for development and staging branches (staging copies production's data, neutralised, when production has an instance, else starts empty like a development one), development_only, or false: none. Each project can change it."
+  },
+  {
+    "key": "branch_create_access_cache_seconds",
+    "env": "BRANCH_CREATE_ACCESS_CACHE_SECONDS",
+    "value": 180,
+    "env_value": 180,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "How long what the panel read about its GitHub App's write access to a repository is kept before the next read, in seconds. The dialog that creates a branch always reads it again. 0: read every time."
+  },
+  {
+    "key": "branches_cache_seconds",
+    "env": "BRANCHES_CACHE_SECONDS",
+    "value": 30,
+    "env_value": 30,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "How long a project's branch list read from GitHub is kept before the panel reads it again, in seconds (a refresh button reads at once). 0: read every time."
   },
   {
     "key": "sales_company_heads_max",

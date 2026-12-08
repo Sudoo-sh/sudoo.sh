@@ -2591,18 +2591,18 @@ class Settings(BaseSettings):
         "default): the e-mail says the seller will be in touch, and the reason stays inside the panel.",
     )
     orders_first_signin: Literal["none", "seller_sends", "odoo_invite"] = Field(
-        "none",
+        "odoo_invite",
         description="How a store customer first signs in to the Workspace they ordered. none: nothing is done and the "
         "ready e-mail says nothing about an invitation. seller_sends: the seller invites them by hand and the e-mail "
         "says an invitation will follow. odoo_invite: when the instance is ready, the customer's user is made inside "
         "the new Odoo and that Odoo sends its own invitation e-mail to set the password (it never passes through the "
         "panel); the ready e-mail says so only when the invitation really went out. odoo_invite needs the Odoo's own "
-        "outgoing mail to work.",
+        "outgoing mail to work. This is the default.",
     )
     orders_first_signin_access: Literal["user", "admin"] = Field(
-        "user",
+        "admin",
         description="What the customer's user made by odoo_invite may do in their Odoo: user (an internal user) or "
-        "admin (an administrator of that Odoo).",
+        "admin (an administrator of that Odoo: the customer owns their Odoo, the default).",
     )
     enterprise_git_branch_cache_seconds: int = Field(
         600,
@@ -2684,6 +2684,22 @@ class Settings(BaseSettings):
         "development and staging branches (staging copies production's data, neutralised, when production has an "
         "instance, else starts empty like a development one), development_only, or false: none. Each project can "
         "change it.",
+    )
+
+    branch_create_access_cache_seconds: int = Field(
+        180,
+        ge=0,
+        le=3600,
+        description="How long what the panel read about its GitHub App's write access to a repository is kept before "
+        "the next read, in seconds. The dialog that creates a branch always reads it again. 0: read every time.",
+    )
+
+    branches_cache_seconds: int = Field(
+        30,
+        ge=0,
+        le=600,
+        description="How long a project's branch list read from GitHub is kept before the panel reads it again, in "
+        "seconds (a refresh button reads at once). 0: read every time.",
     )
 
     ai_support_enabled: bool = Field(

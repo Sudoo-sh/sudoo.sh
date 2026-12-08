@@ -1,7 +1,7 @@
 """The branches of a project: what GitHub has, with each branch's stage, instances and latest commit.
 
 Branches come from GitHub (`git ls-remote`, through the GitHub App, a deploy key or anonymously: repos/github.heads),
-read at most every BRANCHES_SECONDS per project unless asked again. Branches GitHub no longer has but an instance still
+read at most every BRANCHES_CACHE_SECONDS per project unless asked again. Branches GitHub no longer has but an instance still
 follows (or a stage was recorded for) are listed too, marked as not on GitHub. The latest commit of a branch comes from
 the clone of one of its instances when it has one at that commit, else from the GitHub App (when it can read the
 repository), remembered per commit.
@@ -15,11 +15,11 @@ from collections.abc import Mapping
 from typing import Any
 
 from sudoo import projects
+from sudoo.config import settings
 from sudoo.instances import store
 from sudoo.repos import github, github_app
 from sudoo.repos.gitrepo import commits
 
-BRANCHES_SECONDS = 30
 COMMIT_LOOKUPS = 40  # commits asked from GitHub for one listing at most (the rest are shown without details)
 
 _lock = threading.Lock()
@@ -40,7 +40,7 @@ def heads(project: Mapping[str, Any], refresh: bool = False) -> tuple[dict[str, 
         return {}, next(iter(project.get("branches") or {}), None), "A Workspace has no GitHub repository of its own."
     with _lock:
         cached = _heads.get(project["id"])
-    if cached and not refresh and time.time() - cached[0] < BRANCHES_SECONDS:
+    if cached and not refresh and time.time() - cached[0] < int(settings.branches_cache_seconds):
         return cached[1], cached[2], cached[3]
     found, default, error = github.heads(address(project))
     with _lock:

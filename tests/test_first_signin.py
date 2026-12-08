@@ -24,7 +24,7 @@ class FakeJob:
 @pytest.fixture(autouse=True)
 def reset() -> Any:
     yield
-    live.change({"orders_first_signin": "none", "orders_first_signin_access": "user"})
+    live.change({"orders_first_signin": "odoo_invite", "orders_first_signin_access": "admin"})
 
 
 @pytest.fixture
@@ -38,10 +38,17 @@ def fake_odoo(monkeypatch: pytest.MonkeyPatch) -> None:
 ORDER = {"id": "o1", "customer_name": "Acme Trading", "customer_email": "huda@acme.example", "instance": "acme"}
 
 
-def test_the_default_does_nothing(fake_odoo: None) -> None:
+def test_the_defaults_are_the_invitation_and_an_administrator() -> None:
+    from sudoo.config import Settings
+
+    assert Settings().orders_first_signin == "odoo_invite" and Settings().orders_first_signin_access == "admin"
+
+
+def test_none_does_nothing(fake_odoo: None) -> None:
+    live.change({"orders_first_signin": "none"})
     job = FakeJob()
     assert first_signin.invite(job, ORDER, "acme") == "skipped" and job.ran == []  # type: ignore[arg-type]
-    assert notify._signin_note(ORDER)(False) == ""  # noqa: SLF001 - today's e-mail says nothing more
+    assert notify._signin_note(ORDER)(False) == ""  # noqa: SLF001 - the e-mail says nothing more
 
 
 def test_seller_sends_does_nothing_but_the_e_mail_says_so(fake_odoo: None) -> None:
@@ -59,15 +66,15 @@ def test_odoo_invite_runs_the_script_in_the_customers_database(fake_odoo: None) 
     assert cmd == ["odoo", "acme", "shell", "-d", "acme"]
     assert "huda@acme.example" in script and "action_reset_password" in script
     assert "'password'" not in script  # none is set or sent by us: the customer sets it from Odoo's invitation
-    assert "base.group_system" in script and "if False" in script  # the default access is a plain user
+    assert "base.group_system" in script and "if True" in script  # the default access is an administrator
     compile(script, "<odoo shell>", "exec")
 
 
 def test_the_access_setting_changes_what_the_user_may_do(fake_odoo: None) -> None:
-    live.change({"orders_first_signin": "odoo_invite", "orders_first_signin_access": "admin"})
+    live.change({"orders_first_signin": "odoo_invite", "orders_first_signin_access": "user"})
     job = FakeJob()
     first_signin.invite(job, ORDER, "acme")  # type: ignore[arg-type]
-    assert "if True" in job.ran[0][1]
+    assert "if False" in job.ran[0][1]
 
 
 def test_an_existing_user_and_a_failure_are_told_apart_and_never_raise(fake_odoo: None) -> None:
@@ -91,4 +98,5 @@ def test_the_e_mail_promises_an_invitation_only_when_one_went_out() -> None:
     assert notify._signin_note(failed)(False) == ""  # noqa: SLF001
     sent = {**ORDER, "first_signin": {"result": "invited"}}
     assert "invitation" in notify._signin_note(sent)(False)  # noqa: SLF001
+    assert "your own Odoo address" in notify._signin_note(sent)(False)  # noqa: SLF001 - not mistaken for spam
     assert notify._signin_note(sent)(True) != notify._signin_note(sent)(False)  # noqa: SLF001 - Arabic

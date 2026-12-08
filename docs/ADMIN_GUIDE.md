@@ -3992,3 +3992,11 @@ Arabic-Indic (default: Western digits). This applies to the selling and the main
 **E-mails** (E-mail templates page): `order_waiting`, `order_returned`, `demo_requested`, `demo_booked`,
 `demo_assigned`, `demo_reminder`, `demo_cancelled`, `demo_ready`, `subscription_ending`, `subscription_ended`, each
 with an Arabic twin. Those to customers carry the company's name and logo.
+
+### How a store customer first signs in
+
+When a store order's instance is ready, the panel makes the customer's user inside the new Odoo (`ORDERS_FIRST_SIGNIN=odoo_invite`, the default) and that Odoo sends its own invitation e-mail, where the customer sets their password. The password never passes through the panel. The user is an administrator of their own Odoo (`ORDERS_FIRST_SIGNIN_ACCESS=admin`, the default), because the customer owns it; set `user` for an internal user instead. The ready e-mail promises an invitation only when it really went out, and says it comes from the customer's own Odoo address so it is not mistaken for spam. The Odoo needs its own outgoing mail to work. Set `ORDERS_FIRST_SIGNIN=none` or `seller_sends` to change this.
+
+The buyer's e-mail address is sent to the seller's panel with the order, and is shown to the whole view only, not to layer members.
+
+Terms line for the store (placeholder, **owner to approve**): "[Wording owned by the product owner: the buyer's e-mail address is shared with the seller that prepares the order, to set up and support the Workspace.]"

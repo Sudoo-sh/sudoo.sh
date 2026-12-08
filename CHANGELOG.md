@@ -21,6 +21,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - With `BACKUP_RETENTION` on, a new daily backup no longer replaces the instance's previous one: the keep policy decides which stay. With it off (the default) nothing changes.
 
+### Security
+
+- The Release workflow signs the installer with the release key as well: `sudoo-install.sh.sig` (a detached Ed25519 signature, listed in SHA256SUMS) is attached to each release, so a server without cosign can check who published the installer of another release before running it. The installer is now built from the Sudoo-sh/sudoo-installer commit that pins that key. The private key is the repository secret `SUDOO_RELEASE_SIGNING_KEY`; the workflow stops if the installer pins a key and the secret is missing, and verifies the signature before attaching it.
+
 ## [3.9.7] - 2026-12-07
 - Orders make their own production instance. After the last approval layer of a new order the panel creates the Workspace's production instance (the Product's Odoo version and edition, the usual server rules), installs the sold modules after a backup and reports ready. When the server is full or an instance limit is reached the order waits in the new status `waiting_capacity` with the reason, is tried again every `ORDERS_CAPACITY_RETRY_MINUTES` (default 10) and has **Try again now** (`POST /orders/<id>/retry`). A creation that vanished (no job, no instance) is made again; after `ORDERS_CREATE_FAILURES_MAX` (default 3) losses the order shows "needs a person" with the reason and an audit record. New settings `ORDERS_CREATE_INSTANCE` (default on), `ORDERS_CAPACITY_RETRY_MINUTES` and `ORDERS_CREATE_FAILURES_MAX`. English and Arabic. Not run: Docker, Postgres, Odoo, a real instance creation.
 

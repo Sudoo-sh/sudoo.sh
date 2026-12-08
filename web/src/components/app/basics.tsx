@@ -198,7 +198,8 @@ export function Segmented<T extends string>({
   const [thumb, setThumb] = useState<{ x: number; width: number } | null>(null);
   useLayoutEffect(() => {
     const chosen = group.current?.querySelector<HTMLElement>('[data-slot="toggle-group-item"][data-state="on"]');
-    if (chosen) setThumb({ x: chosen.offsetLeft, width: chosen.offsetWidth });
+    // no option chosen (a value that is none of them): no thumb
+    setThumb(chosen ? { x: chosen.offsetLeft, width: chosen.offsetWidth } : null);
   }, [value, options.length]);
   return (
     <ToggleGroup

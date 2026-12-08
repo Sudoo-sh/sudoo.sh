@@ -445,3 +445,41 @@ def test_follow_refuses_a_catastrophic_pattern(app: Flask, admin: Client) -> Non
     cookie = admin[0].get_cookie("sudoo_session")
     assert cookie is not None
     assert _follow(app, cookie.value, "?q=(a%2B)%2B$&regex=1")[0] == 400
+
+
+def test_the_live_view_lines_are_a_setting(admin: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """LOG_VIEW_LINES: the lines the Logs tab's live view opens with and keeps (100 to 5000), and the default of the
+    plain GET .../logs."""
+    from sudoo import config
+    from sudoo.instances import odoo
+
+    client, _ = admin
+    assert client.get("/api/v1/instances/logbox/logs/files").get_json()["meta"]["view_lines"] == 500
+    asked: list[int] = []
+    monkeypatch.setattr(odoo, "recent_log", lambda name, lines: asked.append(lines) or "")
+    live.change({"log_view_lines": 1200})
+    try:
+        assert client.get("/api/v1/instances/logbox/logs/files").get_json()["meta"]["view_lines"] == 1200
+        client.get("/api/v1/instances/logbox/logs")
+        client.get("/api/v1/instances/logbox/logs?lines=40")
+        assert asked == [1200, 40]
+    finally:
+        live.change({"log_view_lines": None})
+    for wrong in (99, 5001):
+        with pytest.raises(Exception):  # noqa: B017 - pydantic's validation error
+            config.Settings(_env_file=None, log_view_lines=wrong)
+
+
+def test_the_refresh_choices_are_a_setting(admin: Client) -> None:
+    from sudoo import config
+
+    client, _ = admin
+    assert client.get("/api/v1/instances/logbox/logs/files").get_json()["meta"]["refresh_seconds"] == [5, 30, 60]
+    live.change({"log_view_refresh_seconds": "10, 120"})
+    try:
+        assert client.get("/api/v1/instances/logbox/logs/files").get_json()["meta"]["refresh_seconds"] == [10, 120]
+    finally:
+        live.change({"log_view_refresh_seconds": None})
+    for wrong in ("", "0", "5,abc", "1,2,3,4,5,6,7", "3601"):
+        with pytest.raises(Exception):  # noqa: B017 - pydantic's validation error
+            config.Settings(_env_file=None, log_view_refresh_seconds=wrong)

@@ -13,7 +13,8 @@ Kinds (files of earlier versions have no kind and count as "manual"):
 
     manual          "Back up now"; kept until deleted by hand
     daily           once a day (DAILY_BACKUP_TIME in TIMEZONE) for each instance used since its last daily backup;
-                    each instance keeps only its latest one, and they go when the instance is deleted
+                    each instance keeps only its latest one (while BACKUP_RETENTION is on: those its keep policy
+                    keeps, backup_retention.py), and they go when the instance is deleted
     deletion        taken before an instance is deleted; kept
     before-restore  the state an instance had before a restore; each instance keeps only its latest one, for
                     ROLLBACK_HOURS: while it exists the instance offers "Rollback" (see rollback_snapshot)
@@ -125,7 +126,7 @@ def create(job: Job, name: str, kind: str = "manual", comment: str = "") -> list
         "comment": comment.strip()[:COMMENT_MAX],
     }
     saved = [_backup_database(job, name, db, facts, stamp, kind) for db in odoo.databases(name)]
-    if kind in _KEEP_ONE:
+    if keeps_one(kind):
         kept = {path.name for path in saved} | set(STATE.get(name).get("keep_backups") or ())
         for older in of_instance(name, (kind,)):
             if older["file"] not in kept:
@@ -137,6 +138,12 @@ def create(job: Job, name: str, kind: str = "manual", comment: str = "") -> list
         except Exception as error:  # noqa: BLE001 - the backup itself is done; the listener reports its own trouble
             job.write(f"Could not queue the off-site copy: {error!r}\n")
     return saved
+
+
+def keeps_one(kind: str) -> bool:
+    """Whether a new backup of this kind replaces the instance's earlier one. Daily backups do while BACKUP_RETENTION
+    is off; while it is on, its keep policy decides which of them stay (backup_retention.py)."""
+    return kind in _KEEP_ONE and not (kind == "daily" and settings.backup_retention)
 
 
 def _revision(name: str) -> str:

@@ -1018,6 +1018,28 @@
   }
 }
 
+// the keep policy of local backups, in words (components/KeepPolicy.tsx)
+.keep-policy {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5);
+  border-radius: var(--radius-card, 14px);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  > svg {
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    color: var(--brand);
+    flex: none;
+    stroke-width: 1.75;
+  }
+  b {
+    font-weight: 600;
+  }
+}
+
 // ---------------------------------------------------------------- plugins
 .plugin-grid {
   display: grid;

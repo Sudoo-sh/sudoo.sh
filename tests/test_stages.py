@@ -348,3 +348,42 @@ def test_the_resource_lists_the_stage(admin: Client) -> None:
     _instance("stage", "staging")
     found = {i["name"]: i["stage"] for i in client.get("/api/v1/instances").get_json()["data"]}
     assert found["prod"] == "production" and found["stage"] == "staging"
+
+
+def test_deleting_without_typing_still_needs_an_explicit_confirmation(admin: Client, started: list[Any]) -> None:
+    """CONFIRM_BY_TYPING off: the web app asks a plain question, and the request still says so ("confirm": true, and
+    for production "confirm_production": true); the name typed still works."""
+    client, headers = admin
+    _instance("prod", "production")
+    _instance("dev", "development")
+    assert client.delete("/api/v1/instances/dev", json={"confirm": True}, headers=headers).status_code == 400  # on
+    assert client.get("/api/v1/session").get_json()["data"]["confirm_by_typing"] is True
+    live.change({"confirm_by_typing": False})
+    try:
+        assert client.get("/api/v1/session").get_json()["data"]["confirm_by_typing"] is False
+        assert client.delete("/api/v1/instances/dev", json={}, headers=headers).status_code == 400
+        assert client.delete("/api/v1/instances/dev", json={"confirm": False}, headers=headers).status_code == 400
+        assert client.delete("/api/v1/instances/dev", json={"confirm": 1}, headers=headers).status_code == 400
+        assert client.delete("/api/v1/instances/dev", json={"confirm": True}, headers=headers).status_code == 202
+        url = "/api/v1/instances/prod"
+        assert client.delete(url, json={"confirm": True}, headers=headers).status_code == 400
+        answer = client.delete(url, json={"confirm": True, "confirm_production": True}, headers=headers)
+        assert answer.status_code == 202 and started[-1][1] is operations.delete
+    finally:
+        live.change({"confirm_by_typing": None})
+
+
+def test_only_the_actions_the_setting_names_ask_for_the_name(admin: Client, started: list[Any]) -> None:
+    client, headers = admin
+    _instance("dev", "development")
+    assert client.get("/api/v1/session").get_json()["data"]["confirm_by_typing_actions"] == [
+        "delete", "upgrade", "restore", "rollback", "rebuild", "import"]  # fmt: skip
+    live.change({"confirm_by_typing_actions": "restore,upgrade"})
+    try:
+        assert client.get("/api/v1/session").get_json()["data"]["confirm_by_typing_actions"] == ["restore", "upgrade"]
+        assert client.delete("/api/v1/instances/dev", json={}, headers=headers).status_code == 400  # still explicit
+        assert client.delete("/api/v1/instances/dev", json={"confirm": True}, headers=headers).status_code == 202
+        with pytest.raises(Exception):  # noqa: B017 - pydantic's validation error
+            live.change({"confirm_by_typing_actions": "delete,shutdown"})
+    finally:
+        live.change({"confirm_by_typing_actions": None})

@@ -14,7 +14,7 @@ from sudoo.config import settings
 from sudoo.core import jobs
 from sudoo.core.cache import VersionedMemo
 from sudoo.core.state import STATE
-from sudoo.instances import backups, gateway, integrity, metrics, monitor, operations, stages, store
+from sudoo.instances import backups, gateway, integrity, metrics, monitor, operations, restore_copy, stages, store
 from sudoo.repos.gitrepo import commits, origin_url, submodules
 
 from .responses import PREFIX, iso
@@ -245,6 +245,12 @@ def creating_resource(job: jobs.Job, full: bool = False) -> dict[str, Any]:
     return resource
 
 
+def _from_backup(env: dict[str, str]) -> dict[str, Any] | None:
+    """{"file", "instance", "taken_at"} of the backup the instance was started from (instances/restore_copy.py)."""
+    found = restore_copy.from_backup(env)
+    return found and {**found, "taken_at": iso(found["taken_at"])}
+
+
 def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
     """An instance as the API shows it: grouped, ISO times, no passwords or ports. While it is being created, its
     status is "creating"; before its files exist, what its creation's plan says (creating_resource)."""
@@ -291,6 +297,8 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
         "update_failure": update_failure(state.get("update_failed")),
         "created_at": iso(env["CREATED_AT"]),
         "created_by": env.get("CREATED_BY") or None,
+        # the backup it was started from (Restore to a new instance, or New instance from a backup), or None
+        "from_backup": _from_backup(env),
         "last_visit_at": iso(last_visit),
         "pauses_at": iso(float(last_visit or 0) + settings.idle_hours * 3600) if pausing else None,
         "expires_at": iso(operations.expires_at(env)),

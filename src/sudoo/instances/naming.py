@@ -44,10 +44,15 @@ def plan_name(repo: str, branch: str, custom_name: str, version: str = "", editi
         base = "-".join(part for part in (slug(repository), slug(branch)) if part)
     base = shorten(base) or "odoo"
     name, counter = base, 2
-    while store.folder(name).exists() or name in _being_created() or _elsewhere(name):
+    while taken(name):
         suffix = f"-{counter}"
         name, counter = f"{shorten(base, NAME_MAX - len(suffix))}{suffix}", counter + 1
     return name, name.replace("-", "_")
+
+
+def taken(name: str) -> bool:
+    """Whether an instance has that name: here, being created or queued, or on another server."""
+    return store.folder(name).exists() or name in _being_created() or _elsewhere(name)
 
 
 def _elsewhere(name: str) -> bool:

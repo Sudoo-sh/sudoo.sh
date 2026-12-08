@@ -2088,3 +2088,13 @@ not retried. Every attempt is a line in the ticket's timeline (`kind: webhook`).
 | `POST /orders/<id>/retry` | `orders.manage` | optional `server` and `override` | the order tries again on that server, with the same checks |
 
 `placement` is shown with the order to people who see the technical part. A server `placement` that cannot take the instance when it is made sends the order to `waiting_capacity`, with the reason naming the server.
+
+#### Pinning servers
+
+| Request | Permission | Body | Answer |
+| --- | --- | --- | --- |
+| `GET /placement/servers` | signed in | | 200: `[{id, name, region}]`, the main server first |
+| `PUT /projects/<id>/servers` | `projects.manage` in the project | `{"servers": [ids]}` (`[]` = any server) | 200: the project, with `pinned_servers`; 400 for an id the panel does not know |
+| `PUT /products/<id>/servers` | `products.manage` | `{"servers": [ids], "revision"?}` | 200: the Product, with `pinned_servers`; 400, 409 on a changed revision |
+
+With both a project pin and a Product pin only the servers in both are offered. If none is in both, `GET /orders/<id>/placement` answers `servers: []` with a `message`, nothing can be chosen, and an order that reaches creation waits for capacity with that reason. A pin also binds the usual pick (also in automatic mode).

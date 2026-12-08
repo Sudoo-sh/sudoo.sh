@@ -731,6 +731,8 @@ export type BuildOptionsChange = { [K in keyof BuildOptionValues]?: BuildOptionV
 /** A project: one GitHub repository (GET /projects) */
 export interface Project {
   id: string;
+  /** the servers its instances may go on (sales/placement.py); empty: any */
+  pinned_servers?: string[];
   name: string;
   /** "repository": a GitHub repository (or a Workspace's Product code); "plain": no repository of its own */
   kind?: "repository" | "plain";

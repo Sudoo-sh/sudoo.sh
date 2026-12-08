@@ -23,6 +23,8 @@
     DELETE /api/v1/projects/<id>/images/<kind>       back to the drawn one                    (projects.branding)
     PUT    /api/v1/projects/<id>/pin                 pin the project for yourself (a star; pinned projects come first)
     DELETE /api/v1/projects/<id>/pin                 unpin it -> 204       (anyone who sees it; PROJECT_PINS, _MAX)
+    PUT    /api/v1/projects/<id>/servers             {"servers": [ids]}: the servers its instances may go on; [] = any
+                                                     (projects.manage in the project; sales/placement.py)
     PUT    /api/v1/projects/<id>/tags                {"tags": [names]}: replaces the project's tags (administrators;
                                                      PROJECT_TAGS_MAX, 0: off)
     PATCH  /api/v1/projects/<id>                     {"name", "odoo_version", "edition", "options": {option: value
@@ -121,6 +123,7 @@ from sudoo.config import settings
 from sudoo.core import events, jobs
 from sudoo.instances import backups, capacity, monitor, odoo, stages, store
 from sudoo.limits import quotas
+from sudoo.premium import servers as premium_servers
 from sudoo.projects import (
     access,
     adopt,
@@ -143,6 +146,7 @@ from sudoo.projects import (
     connect as repository_connect,
 )
 from sudoo.repos import github, github_app
+from sudoo.sales import placement
 
 from .. import grant_gate
 from .. import validation as check
@@ -301,6 +305,7 @@ def project_resource(
         # (PROJECT_CARD_PEOPLE; None: not shown)
         "pinned": project["id"] in (pins if pins is not None else _pins(user)),
         "tags": listing.tags_of(project),
+        "pinned_servers": list(project.get("pinned_servers") or []),
         "people": _people(project, user, staff),
         # whether this person may change the pictures here (projects/branding.py)
         "can_change_pictures": branding.allowed(user, project) if user is not None else False,
@@ -589,6 +594,23 @@ def change_tags(project_id: str) -> Response:
         abort(error.status, str(error))
     projects.change(project_id, lambda project: {**project, listing.TAGS_FIELD: tags})
     log("project tags changed", detail=f"{project_id}: {', '.join(tags) or '(none)'}"[:300])
+    events.publish("project", project_id)
+    return ok(project_resource(projects.get(project_id) or found, g.user))
+
+
+@blueprint.put("/projects/<project_id>/servers")
+def pin_project_servers(project_id: str) -> Response:
+    """The servers this project's instances may go on: {"servers": [ids]}; [] = any server (sales/placement.py; with
+    a Product pin too, only a server in both is offered). Needs projects.manage in the project."""
+    found = _project(project_id)
+    _refuse_unless("projects.manage", found, f"servers of project {project_id}")
+    data = check.body()
+    try:
+        servers = placement.clean_pin(data.get("servers"), [item["id"] for item in premium_servers.choices()])
+    except placement.PlacementError as error:
+        abort(error.status, str(error))
+    projects.change(project_id, lambda project: {**project, "pinned_servers": servers})
+    log("project servers changed", detail=f"{project_id}: {', '.join(servers) or '(any)'}"[:300])
     events.publish("project", project_id)
     return ok(project_resource(projects.get(project_id) or found, g.user))
 

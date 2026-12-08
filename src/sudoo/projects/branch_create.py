@@ -7,7 +7,7 @@ from repo_guard.github.token(): minted for this one call, limited to the one rep
 read only, never cached, never logged.
 
 The button is offered only where the access is real. access() reads, from GitHub, what the installation was granted
-and whether it covers the repository (cached for ACCESS_SECONDS, cleared when GitHub sends an installation event), and
+and whether it covers the repository (cached for BRANCH_CREATE_ACCESS_CACHE_SECONDS, cleared when GitHub sends an installation event), and
 create() reads it again, uncached, before it writes: a dialog that was opened before the App lost write access is
 refused in plain words. Anything but a clear "write" (read-only, the repository not selected, GitHub not answering, no
 App) leaves the dialog with the git commands it has always had.
@@ -43,7 +43,6 @@ from sudoo.repo_guard import github as guard
 from sudoo.repos import github_app
 from sudoo.repos.github_app import GitHubError
 
-ACCESS_SECONDS = 180
 STAGES = (stages.STAGING, stages.DEVELOPMENT)
 NAME_RE = re.compile(r"^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]{1,200}$")
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -120,7 +119,7 @@ def access(project: Mapping[str, Any], refresh: bool = False, now: float | None 
     moment = time.time() if now is None else now
     with _lock:
         cached = _cache.get(key)
-    if cached and not refresh and moment - cached[0] < ACCESS_SECONDS:
+    if cached and not refresh and moment - cached[0] < int(settings.branch_create_access_cache_seconds):
         return dict(cached[1])
     found = _read_access(repository)
     with _lock:

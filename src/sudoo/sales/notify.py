@@ -129,8 +129,8 @@ def _signin_note(order: Mapping[str, Any]) -> Callable[[bool], str]:
 
     def note(arabic: bool) -> str:
         if mode == "odoo_invite" and sent:
-            return ("تحقق من بريدك: وصلتك دعوة من Odoo الخاص بك لتعيين كلمة المرور." if arabic
-                    else "Check your inbox for the invitation from your Odoo, where you set your password.")  # fmt: skip
+            return ("تحقق من بريدك: وصلتك دعوة من Odoo الخاص بك لتعيين كلمة المرور. تصل الدعوة من عنوان Odoo الخاص بك، فليست رسالة مزعجة." if arabic
+                    else "Check your inbox for the invitation from your Odoo, where you set your password. It comes from your own Odoo address, so it is not spam.")  # fmt: skip
         if mode == "seller_sends":
             return ("ستصلك دعوة تسجيل الدخول في رسالة منفصلة." if arabic
                     else "Your sign-in invitation will follow in a separate e-mail.")  # fmt: skip

@@ -239,6 +239,7 @@ ignored.
 | `ENTERPRISE_SOURCE` | str | `folder` | **restart** | Where Enterprise add-ons come from: "folder", "git" or "none". |
 | `ENTERPRISE_PATH` | str | `/opt/odoo/enterprise/{version}` | **live** | folder source: where the add-ons of a version are; {version} (19.0) and {major} (19) are replaced. |
 | `ENTERPRISE_GIT_URL` | str | empty | **live** | git source: repository holding one branch per Odoo version. An address with a user name or password in it (`https://user:token@...`) is refused: use an SSH address such as `git@github.com:my-company/odoo-enterprise.git` with a deploy key under **GitHub access**. |
+| `ENTERPRISE_GIT_BRANCH_CACHE_SECONDS` | int | `600` | **live** | git source: how long the list of branches is kept before the repository is asked again, in seconds (0 to 3600; 0 asks every time). |
 | `ENTERPRISE_GIT_BRANCH` | str | `{version}` | **live** | git source: branch name of a version, e.g. {version}. |
 | `ENTERPRISE_MARKER` | str | `web_enterprise` | **live** | Module whose presence proves the add-ons are there. |
 
@@ -1087,6 +1088,8 @@ and Suggestions pages (`PUT /api/v1/sales/...`, [Panel API](PANEL_API.md#16-sell
 | `ORDERS_STEP_STUCK_MINUTES` | int | `30` | **live** | A step of an order's timeline that has been running longer than this many minutes is flagged as stuck (1 to 1440). |
 | `ORDERS_QUEUE_REFRESH_SECONDS` | int | `15` | **live** | How often the staff order queue asks the panel for the list again while the page is open, in seconds (5 to 3600). |
 | `ORDERS_POLL_SECONDS` | int | `10` | **live** | How often the order page asks again while the order is not finished, in seconds (2 to 300). |
+| `ORDERS_REPORT_ATTEMPTS_MAX` | int | `10` | **live** | How many times the panel tries to tell the store about an order's progress before it stops for that report (1 to 100). |
+| `ORDERS_STEP_DETAIL_MAX_CHARS` | int | `500` | **live** | Characters of a step's detail text kept in what is told to the store, staff only (50 to 500; 500 is the most the store accepts today). |
 | `ORDERS_CREATE_FAILURES_MAX` | int | `3` | **live** | An order whose instance creation failed (the job is gone and no instance exists) this many times is marked as needing a person, with the reason and an audit record, and the timer stops trying; **Try again now** starts the count over (1 to 20). |
 | `DEMO_MINUTES` | int | `60` | **live** | Default length of a booked demo, in minutes (15 to 480). |
 | `DEMO_SLOT_MINUTES` | int | `30` | **live** | Demo times are offered on this grid, in minutes. |
@@ -1107,6 +1110,7 @@ and Suggestions pages (`PUT /api/v1/sales/...`, [Panel API](PANEL_API.md#16-sell
 | `SUBSCRIPTION_DAILY_REMINDERS` | bool | `true` | **live** | After the last of `SUBSCRIPTION_REMINDER_DAYS`, one more e-mail every day until the end. |
 | `SUBSCRIPTION_END_ACTION` | text | `uninstall` | **live** | What the end of a subscription does, always after a backup: `uninstall` the sold modules, `pause` the instance, or `both`. |
 | `SUBSCRIPTION_CHECK_MINUTES` | int | `10` | **live** | How often the panel looks for subscription reminders and ends, in minutes. |
+| `SUBSCRIPTION_END_ATTEMPTS_MAX` | int | `3` | **live** | How many times the panel tries to end a subscription before it leaves it for a person (1 to 20). |
 | `SUBSCRIPTION_RETENTION_DAYS` | int | `30` | **live** | An ended subscription can be reactivated (backup first, then its modules installed again and its instance started) this many days after its end; later, reactivation is refused with the reason. Nothing new is deleted automatically: data follows the existing deletion rules. |
 | `SUGGESTIONS_ENABLED` | bool | `true` | **live** | The Suggestions board of the company's own people. |
 | `BRANCH_CREATE_FROM_PANEL` | bool | `true` | **live** | The Create branch button in a project's New branch dialog: the panel creates the branch on GitHub itself, only where its GitHub App has Contents: write on the repository (read again each time the dialog opens). Off: the dialog only shows the git commands. |

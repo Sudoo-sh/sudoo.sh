@@ -11,7 +11,7 @@ signed with its installation identity (hub/client.py):
 `panel_subscription` is in every report: the panel's subscription id once it exists (orders.panel_subscription), else
 null, so the store can push renewals and paid updates against it. A report the hub could not take is kept on the
 order (`store_report`: what was sent, `sent`, `attempts`, `error`) and sent again by the selling timer
-(sales/__init__.py) up to MAX_ATTEMPTS times; a newer report replaces an unsent older one. A refusal from the hub
+(sales/__init__.py) up to ORDERS_REPORT_ATTEMPTS_MAX times; a newer report replaces an unsent older one. A refusal from the hub
 (the order is no longer being prepared there) is not sent again.
 """
 
@@ -23,12 +23,12 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+from sudoo.config import settings
 from sudoo.storage import storage
 
 from . import timeline
 
 log = logging.getLogger(__name__)
-MAX_ATTEMPTS = 10
 STEPS = {
     "pending": ("provisioning", "database"),
     "approved": ("provisioning", "apps"),
@@ -120,7 +120,11 @@ def resend() -> list[str]:
         if not is_store_order(order) or kept.get("sent") or kept.get("final"):
             continue
         current = body(order)
-        if current is None or (kept and kept.get("body") == current and int(kept.get("attempts") or 0) >= MAX_ATTEMPTS):
+        if current is None or (
+            kept
+            and kept.get("body") == current
+            and int(kept.get("attempts") or 0) >= int(settings.orders_report_attempts_max)
+        ):
             continue
         if not kept and current["status"] == "provisioning" and current["step"] == "database":
             continue  # nothing to say yet: the order waits for its layers

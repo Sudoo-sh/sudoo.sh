@@ -59,7 +59,6 @@ from . import hours as working
 COLLECTION = "sales_subscriptions"
 STATUSES = ("active", "ending", "ended", "reactivating", "cancelled")
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,40}$")
-MAX_ATTEMPTS = 3
 STALE_SECONDS = 6 * 3600
 """An end claimed this long ago whose job is gone (the panel restarted during it) is carried on."""
 WHO = "subscriptions"
@@ -424,7 +423,9 @@ def _claim_end(subscription_id: str, now: float) -> Document | None:
             found["status"] = "ending"
             found["end"] = {"claimed_at": now, "attempts": 1, "done": [], "run": secrets.token_hex(6)}
             return found
-        if found.get("status") == "ending" and int(end.get("attempts", 0)) < MAX_ATTEMPTS:
+        if found.get("status") == "ending" and int(end.get("attempts", 0)) < int(
+            settings.subscription_end_attempts_max
+        ):
             job = jobs.find(str(end.get("job") or ""))
             running = job is not None and job.status in ("queued", "running")
             failed = bool(end.get("error"))

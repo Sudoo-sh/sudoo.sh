@@ -1204,6 +1204,20 @@
     "description": "git source: repository holding one branch per Odoo version."
   },
   {
+    "key": "enterprise_git_branch_cache_seconds",
+    "env": "ENTERPRISE_GIT_BRANCH_CACHE_SECONDS",
+    "value": 600,
+    "env_value": 600,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "How long the list of branches of the Enterprise add-ons repository is kept before the panel asks the repository again, in seconds (ENTERPRISE_SOURCE=git). 0: ask every time."
+  },
+  {
     "key": "enterprise_git_branch",
     "env": "ENTERPRISE_GIT_BRANCH",
     "value": "{version}",
@@ -5809,6 +5823,34 @@
     "description": "How often the staff order queue asks the panel for the list again while the page is open, in seconds."
   },
   {
+    "key": "orders_report_attempts_max",
+    "env": "ORDERS_REPORT_ATTEMPTS_MAX",
+    "value": 10,
+    "env_value": 10,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "How many times the panel tries to tell the store about an order's progress before it stops trying for that report (a newer report starts again)."
+  },
+  {
+    "key": "orders_step_detail_max_chars",
+    "env": "ORDERS_STEP_DETAIL_MAX_CHARS",
+    "value": 500,
+    "env_value": 500,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 50,
+    "description": "How many characters of a step's detail text the panel keeps in what it tells the store (staff only). 500 is the most the store accepts today."
+  },
+  {
     "key": "orders_install_on_approval",
     "env": "ORDERS_INSTALL_ON_APPROVAL",
     "value": true,
@@ -6069,6 +6111,20 @@
     "type": "integer",
     "minimum": 1,
     "description": "How often the panel looks for subscription reminders and ends, in minutes."
+  },
+  {
+    "key": "subscription_end_attempts_max",
+    "env": "SUBSCRIPTION_END_ATTEMPTS_MAX",
+    "value": 3,
+    "env_value": 3,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "How many times the panel tries to end a subscription (uninstall or pause) before it stops and leaves it for a person."
   },
   {
     "key": "suggestions_enabled",

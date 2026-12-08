@@ -174,6 +174,6 @@ def for_hub(order: Mapping[str, Any]) -> list[dict[str, Any]]:
             if step[key]:
                 item[key] = _instant(step[key])
         if step["detail"]:
-            item["detail"] = str(step["detail"])[:500]
+            item["detail"] = str(step["detail"])[: int(settings.orders_step_detail_max_chars)]
         out.append(item)
     return out

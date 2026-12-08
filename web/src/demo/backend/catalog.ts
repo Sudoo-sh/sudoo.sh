@@ -755,6 +755,18 @@ export function installCatalog({ route, ok, created, none, need, can, projectOf,
       throw new Problem(400, "A product on sale needs its selling options: a price for one term at least.");
     return ok(productResource(product, true), meta());
   });
+  route("PUT", "/products/:id/servers", ({ params, body }) => {
+    need("products.manage", "pin a product to servers");
+    off();
+    const product = productOf(params.id!);
+    const known = ["main", "eu2", "dub1"];
+    if (!Array.isArray(body.servers) || !body.servers.every((s: unknown) => typeof s === "string" && known.includes(s)))
+      throw new Problem(400, "servers: a list of server ids of this panel; an empty list means any server.");
+    product.pinned_servers = [...new Set(body.servers as string[])];
+    product.revision += 1;
+    record(ME, "product servers changed", { detail: product.id });
+    return ok(productResource(product, true), meta());
+  });
   route("PUT", "/products/:id/pricing", ({ params, body }) => {
     need("products.sell", "change a product's selling options");
     off();

@@ -220,3 +220,64 @@ def test_a_pin_narrows_the_servers_and_says_why(
     assert [row["id"] for row in shown["servers"]] == ["eu2"] and shown["suggested"] == "eu2"
     assert {h["id"] for h in shown["hidden"]} == {"main", "us1"}
     assert _last(app, order_id, server="main").status_code == 400
+
+
+def test_both_pins_leave_only_the_servers_in_both_and_none_says_so(
+    app: Flask, admin: Any, world: World, fleet: Fleet, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order_id = _pushed(app, admin)
+    monkeypatch.setattr(placement, "_project_of", lambda order: {"pinned_servers": ["main", "eu2"]})
+    monkeypatch.setattr(placement, "_product_of", lambda order: {"pinned_servers": ["eu2", "us1"]})
+    client, headers = signed_in(app, "sptech")
+    shown = client.get(f"/api/v1/orders/{order_id}/placement", headers=headers).get_json()["data"]
+    assert [row["id"] for row in shown["servers"]] == ["eu2"]
+    assert {h["id"]: h["why"] for h in shown["hidden"]} == {
+        "main": "The Product is pinned to other servers.",
+        "us1": "The project is pinned to other servers.",
+    }
+    monkeypatch.setattr(placement, "_product_of", lambda order: {"pinned_servers": ["us1"]})
+    none = client.get(f"/api/v1/orders/{order_id}/placement", headers=headers).get_json()["data"]
+    assert none["servers"] == [] and none["suggested"] is None and "Change a pin" in none["message"]
+    assert _last(app, order_id, server="main").status_code == 400
+    assert placement.at_creation({"id": order_id}) == ("", placement.NO_FIT)
+
+
+def test_a_pin_binds_the_usual_pick_without_a_choice(
+    app: Flask, admin: Any, world: World, fleet: Fleet, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(placement, "_product_of", lambda order: {"pinned_servers": ["eu2"]})
+    assert placement.at_creation({"id": "x"}) == ("eu2", None)
+
+
+def test_the_pin_routes_keep_the_list_and_refuse_unknown_servers(
+    app: Flask, admin: Any, world: World, fleet: Fleet
+) -> None:
+    from sudoo import products
+
+    _product()
+    client, headers = admin
+    assert client.get("/api/v1/placement/servers", headers=headers).get_json()["data"][0]["id"] == "main"
+    done = client.put("/api/v1/products/crm-plus/servers", json={"servers": ["eu2", "eu2"]}, headers=headers)
+    assert done.status_code == 200 and done.get_json()["data"]["pinned_servers"] == ["eu2"]
+    assert (products.get("crm-plus") or {})["pinned_servers"] == ["eu2"]
+    bad = client.put("/api/v1/products/crm-plus/servers", json={"servers": ["nowhere"]}, headers=headers)
+    assert bad.status_code == 400
+    assert client.put("/api/v1/products/crm-plus/servers", json={"servers": []}, headers=headers).status_code == 200
+
+
+def test_the_project_pin_is_kept_and_shown(app: Flask, admin: Any, world: World, fleet: Fleet) -> None:
+    from sales_support import project
+    from sudoo import projects
+
+    project_id = project()
+    client, headers = admin
+    done = client.put(f"/api/v1/projects/{project_id}/servers", json={"servers": ["main"]}, headers=headers)
+    assert done.status_code == 200 and done.get_json()["data"]["pinned_servers"] == ["main"]
+    assert (projects.get(project_id) or {})["pinned_servers"] == ["main"]
+    assert (
+        client.put(f"/api/v1/projects/{project_id}/servers", json={"servers": ["x"]}, headers=headers).status_code
+        == 400
+    )
+    assert (
+        client.put(f"/api/v1/projects/{project_id}/servers", json={"servers": []}, headers=headers).status_code == 200
+    )

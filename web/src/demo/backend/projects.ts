@@ -61,6 +61,8 @@ export interface DemoProject {
   access: DemoAccess;
   /** the project's tags, set by administrators (projects/listing.py) */
   tags?: string[];
+  /** the servers its instances may go on (sales/placement.py) */
+  pinned_servers?: string[];
 }
 
 export const projects = new Map<string, DemoProject>();

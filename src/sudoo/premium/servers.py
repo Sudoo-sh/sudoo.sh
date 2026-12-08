@@ -167,6 +167,10 @@ def capacity_of(server_id: str) -> dict[str, Any] | None:
     memory usable for instances, the processor, the disk, the running-instances limit. None when the package is
     absent, the agent has not reported, or the provider has no such method: the panel then shows "figures not
     available" and never an invented number. The main server's figures are worked out by the panel itself."""
+    if server_id == MAIN:  # the panel works its own server out itself (sales/placement.py main_figures)
+        from sudoo.sales import placement
+
+        return placement.main_figures()
     found = provider()
     method = getattr(found, "capacity_of", None)
     if method is None:

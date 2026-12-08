@@ -301,6 +301,16 @@ def start_install(order_id: str) -> Response:
     return ok(job_resource(job), status=202)
 
 
+@blueprint.get("/placement/servers")
+def placement_servers() -> Response:
+    """The servers a pin may name: id, name and region of each, the main one first (premium/servers.py choices)."""
+    from sudoo.premium import servers
+
+    return ok(
+        [{"id": s["id"], "name": s.get("name") or s["id"], "region": s.get("region") or ""} for s in servers.choices()]
+    )
+
+
 @blueprint.get("/orders/<order_id>/placement")
 def order_placement(order_id: str) -> Response:
     """Where the order's instance may go: the servers with their use now and after this instance, the warning,

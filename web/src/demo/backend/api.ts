@@ -4354,6 +4354,16 @@ route("DELETE", "/projects/:id/pin", ({ params }) => {
   return none();
 });
 
+route("PUT", "/projects/:id/servers", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const known = ["main", "eu2", "dub1"];
+  if (!Array.isArray(body.servers) || !body.servers.every((s: unknown) => typeof s === "string" && known.includes(s)))
+    throw new Problem(400, "servers: a list of server ids of this panel; an empty list means any server.");
+  project.pinned_servers = [...new Set(body.servers as string[])];
+  publishProject(project);
+  return ok(project);
+});
+
 const TAG = /^[\p{L}\p{N}_][\p{L}\p{N}_ -]{0,23}$/u;
 route("PUT", "/projects/:id/tags", ({ params, body }) => {
   const project = projectOf(params.id!);

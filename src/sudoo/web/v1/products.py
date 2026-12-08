@@ -39,10 +39,12 @@ from sudoo import products, projects
 from sudoo.config import settings
 from sudoo.core import events, jobs
 from sudoo.instances import capacity, odoo, store
+from sudoo.premium import servers as premium_servers
 from sudoo.products import apply as products_apply
 from sudoo.products import catalog
 from sudoo.products import status as product_status
 from sudoo.projects import access
+from sudoo.sales import placement
 
 from .. import validation as check
 from ..security import can, log, require
@@ -241,6 +243,26 @@ def change_pricing(product_id: str) -> Response:
     terms = ", ".join(f"{t} {v}" for t, v in pricing["terms"].items())
     log("product selling options changed", detail=f"{product_id}: {pricing['currency']} {terms}, "
         f"{pricing['update_policy']}, {len(pricing['options'])} option(s)"[:300])  # fmt: skip
+    return ok(product_resource(product, detail=True), meta=_meta())
+
+
+@blueprint.put("/products/<product_id>/servers")
+@require("products.manage")
+def pin_product_servers(product_id: str) -> Response:
+    """The servers this Product's instances may go on: {"servers": [ids], "revision"?}; [] = any server. With a
+    project pin too, only a server in both is offered (sales/placement.py)."""
+    _enabled()
+    _product(product_id)
+    data = check.body()
+    try:
+        servers = placement.clean_pin(data.get("servers"), [item["id"] for item in premium_servers.choices()])
+        product = products.set_pinned_servers(product_id, g.user["name"], servers, data.get("revision"))
+    except placement.PlacementError as error:
+        abort(error.status, str(error))
+    except products.ProductError as error:
+        log("product servers not changed", ok=False, detail=f"{product_id}: {error}"[:300])
+        abort(error.status, str(error))
+    log("product servers changed", detail=f"{product_id}: {', '.join(servers) or '(any)'}"[:300])
     return ok(product_resource(product, detail=True), meta=_meta())
 
 

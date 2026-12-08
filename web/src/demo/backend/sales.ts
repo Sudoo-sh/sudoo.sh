@@ -694,6 +694,7 @@ for (const action of ["approve", "return"] as const)
     });
     return ok(view(order));
   });
+route("GET", "/placement/servers", () => ok(DEMO_SERVERS.map(({ id, name, region }) => ({ id, name, region }))));
 route("GET", "/orders/:id/placement", ({ params }) => {
   const order = findOrder(params.id!);
   const shown = view(order);

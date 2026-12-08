@@ -612,3 +612,15 @@
     cursor: pointer;
   }
 }
+
+// The server pin of a project or a Product (components/ServerPin.tsx).
+.pin-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  cursor: pointer;
+}
+.pin-regions {
+  flex-wrap: wrap;
+  gap: var(--s2);
+}

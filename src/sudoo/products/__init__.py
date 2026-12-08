@@ -411,6 +411,31 @@ def create(data: Mapping[str, Any], user: str, read: Mapping[str, Any] | None = 
         return product
 
 
+def set_pinned_servers(product_id: str, user: str, servers: list[str], revision: Any = None) -> Document:
+    """The servers the Product's instances may go on (sales/placement.py; [] = any). Kept beside the fields the
+    manifest cannot set, so a re-read never loses it. Raises ProductError."""
+    if revision is not None and (not isinstance(revision, int) or isinstance(revision, bool)):
+        raise ProductError("revision: the product's revision the change was made from (a whole number).")
+    with LOCK:
+
+        def update(found: Document | None) -> Document:
+            if found is None:
+                raise ProductError("This product does not exist.", 404)
+            if revision is not None and int(found.get("revision") or 0) != revision:
+                raise ProductError(f"{found['name']} was changed meanwhile. Reload it and try again.", 409)
+            return {
+                **found,
+                "pinned_servers": servers,
+                "revision": int(found.get("revision") or 0) + 1,
+                "changed_at": round(time.time()),
+                "changed_by": user,
+            }
+
+        product = storage().change(COLLECTION, product_id, update)
+    assert product is not None
+    return product
+
+
 def change(product_id: str, data: Mapping[str, Any], user: str) -> tuple[Document, list[str]]:
     """Change the fields `data` names (the others stay as they are now, whoever changed them); a field sent as null
     on a product read from its repository goes back to the manifest's value. With "revision": only when the product
@@ -630,6 +655,7 @@ def resource_fields(product: Mapping[str, Any]) -> dict[str, Any]:
         "own_branches": dict((product.get("manual") or product).get("branches") or {}),
         "way": product.get("way") or "linked",
         "scope": product.get("scope") or {"stages": [], "branches": []},
+        "pinned_servers": list(product.get("pinned_servers") or []),
         "from_manifest": bool(product.get("manifest")),
         "overrides": (
             sorted(k for k in (product.get("manual") or {}) if k not in ("way", "scope", "repository"))

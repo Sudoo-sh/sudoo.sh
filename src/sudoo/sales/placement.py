@@ -122,16 +122,49 @@ def _project_of(order: Mapping[str, Any]) -> dict[str, Any] | None:
     return projects.get(str(order.get("project") or ""))
 
 
+def _product_of(order: Mapping[str, Any]) -> dict[str, Any] | None:
+    from sudoo import products
+
+    return products.get(str(order.get("product") or "")) if order.get("product") else None
+
+
+def clean_pin(raw: Any, known: list[str]) -> list[str]:
+    """A pin as sent: a list of server ids, each one the panel knows (`known`) or that the list already holds. None
+    or [] means not pinned. Raises PlacementError (400)."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or any(not isinstance(item, str) for item in raw):
+        raise PlacementError('servers: a list of server ids, such as ["main"]; an empty list means any server.')
+    out: list[str] = []
+    for item in raw:
+        if item not in known:
+            raise PlacementError(f"servers: {item[:40]!r} is not a server of this panel.")
+        if item not in out:
+            out.append(item)
+    return out
+
+
 def allowed(order: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """(the servers the instance may go on, the servers hidden with why). The package's choices() says which servers
     can take a new instance now; a pin narrows them."""
     every = [dict(item) for item in servers.choices()]
-    pin = pinned(_project_of(order))
-    if not pin:
+    by_project = pinned(_project_of(order))
+    by_product = pinned(_product_of(order))
+    if not by_project and not by_product:
         return every, []
-    shown = [item for item in every if item["id"] in pin]
-    hidden = [{**item, "why": "The project is pinned to other servers."} for item in every if item["id"] not in pin]
+    shown: list[dict[str, Any]] = []
+    hidden: list[dict[str, Any]] = []
+    for item in every:
+        if by_project and item["id"] not in by_project:
+            hidden.append({**item, "why": "The project is pinned to other servers."})
+        elif by_product and item["id"] not in by_product:
+            hidden.append({**item, "why": "The Product is pinned to other servers."})
+        else:
+            shown.append(item)
     return shown, hidden
+
+
+NO_FIT = "No server is in both the project's pin and the Product's pin, so none is offered. Change a pin."
 
 
 def suggested(order: Mapping[str, Any], shown: list[dict[str, Any]]) -> str | None:
@@ -183,6 +216,7 @@ def options(order: Mapping[str, Any], user: Mapping[str, Any]) -> dict[str, Any]
                      "suggested": item["id"] == sug, **verdict})  # fmt: skip
     return {
         **base,
+        "message": NO_FIT if not shown and hidden else None,
         "full_action": str(settings.orders_placement_full_action),
         "hard_percent": int(settings.orders_placement_hard_percent),
         "servers": rows,
@@ -285,6 +319,11 @@ def at_creation(order: Mapping[str, Any]) -> tuple[str, str | None]:
     chosen = order.get("placement") or {}
     server = str(chosen.get("server") or "")
     if not server:
+        if pinned(_project_of(order)) or pinned(_product_of(order)):  # a pin binds the usual pick too
+            shown, _ = allowed(order)
+            if not shown:
+                return "", NO_FIT
+            return str(suggested(order, shown)), None
         return "", None
     name = str(chosen.get("name") or server)
     shown, _ = allowed(order)

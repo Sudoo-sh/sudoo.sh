@@ -90,6 +90,8 @@ export interface Product {
   own_branches: Record<string, string>;
   way: ProductWay;
   scope: ProductScope;
+  /** the servers its instances may go on (sales/placement.py); empty: any */
+  pinned_servers?: string[];
   revision: number;
   created_at: string | null;
   created_by: string | null;

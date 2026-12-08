@@ -489,6 +489,14 @@ class Settings(BaseSettings):
         "without it can only set it up after signing in, and cannot remove it. Passkeys and the e-mail code stay "
         "optional extras. Off: super admins follow REQUIRE_SECOND_FACTOR like everyone else.",
     )
+    totp_clock_window_steps: int = Field(
+        1,
+        ge=0,
+        le=2,
+        description="Authenticator app codes: how many 30-second steps before and after the current one are also "
+        "accepted, for a phone whose clock is a little off (0 to 2). 0: only the current code; 1 (default): also the "
+        "one before and the one after. Each code still works only once.",
+    )
     mailer: str = Field("smtp", description='How the panel sends e-mail: "smtp" or "none".')
     mail_from: str = Field("", description="Sender of the panel's e-mails, e.g. Sudoo.sh <no-reply@example.com>.")
     smtp_host: str = Field("", description="smtp: the mail server; empty: no e-mail (and no e-mail codes).")
@@ -3630,6 +3638,7 @@ EDITABLE = (
     "link_deadline_days",
     "require_second_factor",
     "super_admin_requires_authenticator",
+    "totp_clock_window_steps",
     "session_idle_minutes",
     "session_max_hours",
     "rate_limit_reads_per_minute",

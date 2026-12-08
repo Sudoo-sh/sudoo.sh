@@ -257,6 +257,9 @@ A password can leak; a second factor means a leaked password alone does not open
   must set up an authenticator app."), and removing it is refused. Passkeys and the e-mail code stay optional extras.
   It applies at the next sign-in, also to an account just made super admin. Off: super admins follow
   `REQUIRE_SECOND_FACTOR` like everyone else.
+* `TOTP_CLOCK_WINDOW_STEPS` (1 by default, 0 to 2) is how many 30-second steps before and after the current one an
+  authenticator code may come from, for phones whose clock is a little off. 0 accepts only the current code. A code
+  still works once only.
 * **Confirm it's you.** Sensitive actions share one check per browser session (`CONFIRM_WINDOW_MINUTES`, 15 by
   default), never shown as a timer. The check takes only what the account has: its passkey, authenticator app, e-mailed
   code or a recovery code; the password only for an account without a second factor. A finished sign-in counts as the

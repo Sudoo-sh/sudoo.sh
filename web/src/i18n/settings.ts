@@ -315,6 +315,7 @@ const en = {
     session_idle_minutes: "Sign out after inactivity, minutes",
     session_max_hours: "Longest session, hours",
     super_admin_requires_authenticator: "Super admins must use the authenticator app",
+    totp_clock_window_steps: "Authenticator code clock tolerance",
     confirm_window_minutes: "Confirm it's you lasts, minutes",
     confirm_idle_minutes: "Confirm it's you ends when away, minutes",
     sign_in_confirms: "Signing in counts as Confirm it's you",
@@ -1373,6 +1374,8 @@ const en = {
     session_max_hours: "Longest panel session.",
     super_admin_requires_authenticator:
       "A super admin must have the authenticator app, not only a passkey or the e-mail code: without it, signing in leads straight to setting it up, and it cannot be removed. Off: super admins follow the rule above like everyone else.",
+    totp_clock_window_steps:
+      "Codes from this many 30-second steps before and after the current one are also accepted, for a phone whose clock is a little off (0 to 2). 0 is the strictest. Each code still works only once.",
     confirm_window_minutes:
       "After one Confirm it's you, sensitive changes do not ask again for this long (5 to 60). People never see a timer: they are simply asked again.",
     confirm_idle_minutes:
@@ -1945,6 +1948,7 @@ const ar: typeof en = {
     session_idle_minutes: "تسجيل الخروج بعد عدم النشاط، بالدقائق",
     session_max_hours: "أطول جلسة، بالساعات",
     super_admin_requires_authenticator: "على المسؤولين الأعلين استخدام تطبيق المصادقة",
+    totp_clock_window_steps: "تسامح ساعة رمز تطبيق المصادقة",
     confirm_window_minutes: "مدة صلاحية تأكيد الهوية، بالدقائق",
     confirm_idle_minutes: "ينتهي تأكيد الهوية عند الغياب، بالدقائق",
     sign_in_confirms: "تسجيل الدخول يُحتسب تأكيدًا للهوية",
@@ -2970,6 +2974,8 @@ const ar: typeof en = {
     session_max_hours: "أطول جلسة في اللوحة.",
     super_admin_requires_authenticator:
       "يجب أن يكون لدى المسؤول الأعلى تطبيق المصادقة، لا مفتاح مرور أو رمز البريد وحده: من دونه يقود تسجيل الدخول مباشرة إلى إعداده، ولا يمكن إزالته. عند الإيقاف: يتبع المسؤولون الأعلون القاعدة أعلاه مثل الجميع.",
+    totp_clock_window_steps:
+      "تُقبل أيضًا رموز هذا العدد من فترات الثلاثين ثانية قبل الفترة الحالية وبعدها، لهاتف ساعته غير مضبوطة تمامًا (من 0 إلى 2). القيمة 0 هي الأشد. يبقى كل رمز صالحًا مرة واحدة فقط.",
     confirm_window_minutes:
       "بعد تأكيد الهوية مرة، لا تطلب التغييرات الحساسة التأكيد مجددًا طوال هذه المدة (من 5 إلى 60). لا يرى أحد مؤقتًا: يُطلب منهم التأكيد مجددًا فحسب.",
     confirm_idle_minutes:

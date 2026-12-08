@@ -149,6 +149,7 @@ SENSITIVE = (
     "confirm_idle_minutes",
     "sign_in_confirms",
     "super_admin_requires_authenticator",
+    "totp_clock_window_steps",
     "odoo_admin_password_per_instance",
     "second_factors",
     "require_second_factor",

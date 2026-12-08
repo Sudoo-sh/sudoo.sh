@@ -360,6 +360,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
         keys: [
           "require_second_factor",
           "super_admin_requires_authenticator",
+          "totp_clock_window_steps",
           "second_factors",
           "session_idle_minutes",
           "session_max_hours",

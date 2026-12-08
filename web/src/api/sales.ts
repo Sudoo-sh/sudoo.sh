@@ -50,6 +50,19 @@ export interface OrderStep {
   at: string | null;
   reason: string;
 }
+export interface TimelineStep {
+  id: string;
+  name: string;
+  state: "pending" | "running" | "done" | "failed" | "skipped";
+  started_at: string | null;
+  ended_at: string | null;
+  running_for: number | null;
+  retries: number;
+  stuck: boolean;
+  observed: boolean;
+  detail: string;
+}
+
 export interface Order {
   id: string;
   kind?: "new" | "renew" | "reactivate" | "update";
@@ -89,6 +102,9 @@ export interface Order {
     failures?: number;
     attention?: boolean;
   };
+  // the timed steps (sales/timeline.py); only the technical and full views
+  timeline?: TimelineStep[];
+  poll_seconds?: number | null;
   // the commercial part (finance layers and orders.manage)
   finance?: {
     amount: string;
@@ -272,6 +288,8 @@ export const useOrders = (enabled = true) =>
   useQuery({
     enabled,
     queryKey: salesKeys.orders,
+    // the staff queue stays current by itself, quietly, while the page is open
+    refetchInterval: 15_000,
     queryFn: async () => {
       const answer = await call<Order[]>("GET", "/orders");
       return { orders: answer.data, manage: Boolean((answer.meta as { manage?: boolean } | undefined)?.manage) };
@@ -279,7 +297,15 @@ export const useOrders = (enabled = true) =>
   });
 
 export const useOrder = (id: string) =>
-  useQuery({ queryKey: salesKeys.order(id), queryFn: () => api.get<Order>(`/orders/${enc(id)}`), retry: false });
+  useQuery({
+    queryKey: salesKeys.order(id),
+    queryFn: () => api.get<Order>(`/orders/${enc(id)}`),
+    retry: false,
+    refetchInterval: (query) => {
+      const seconds = query.state.data?.poll_seconds;
+      return seconds ? seconds * 1000 : false;
+    },
+  });
 
 export const useDemoRequests = (enabled = true) =>
   useQuery({

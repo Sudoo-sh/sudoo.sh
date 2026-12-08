@@ -1916,7 +1916,12 @@ priced options chosen, `trial_days`), `trial_ends_at` (a trial: the end of its l
 may answer it now), `subscription`, `panel_subscription` (the panel's subscription of the order once there is one:
 the one its installation made, or the one it renews, reactivates or updates; else `null`), `provision` (`instance`, `reason`, `since`, `tries`, `last`, `failures`, `attention`: while the panel makes the production
 instance, why it waits for capacity, and `attention: true` once its creation failed `ORDERS_CREATE_FAILURES_MAX` times), `created_at`,
-`created_by`, `source`.
+`created_by`, `source`. The technical and full views also carry `timeline` and `poll_seconds`: `timeline` is the list of timed
+steps (`id`, `name`, `state`: `pending`, `running`, `done`, `failed`, `skipped`; `started_at`, `ended_at`, `running_for`, `retries`, `stuck`,
+`observed`, `detail`). A step with `observed: false` is inferred from the order's state and has no times (the panel has no
+event for it). `stuck` is true after `ORDERS_STEP_STUCK_MINUTES`. `poll_seconds` (`ORDERS_POLL_SECONDS`) is how often to ask
+again while the order is not finished, else `null`. There is no events stream for orders yet: clients poll.
+The order report to the hub (`store_report`) carries `schema: 2` and `steps` (`id`, `state`, `retries`, times and the staff `detail`; the hub keeps `detail` from the buyer).
 
 **The Product of an order.** With `product` and no `modules` (or an empty list), the sold modules are the Product's
 for `version` (left out: the branch's Odoo version); a Product that does not exist or has no such version is 400.

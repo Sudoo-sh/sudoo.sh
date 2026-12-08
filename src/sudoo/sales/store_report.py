@@ -25,6 +25,8 @@ from typing import Any
 
 from sudoo.storage import storage
 
+from . import timeline
+
 log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 10
 STEPS = {
@@ -52,6 +54,8 @@ def body(order: Mapping[str, Any]) -> dict[str, Any] | None:
         return None
     status, step = found
     report: dict[str, Any] = {
+        "schema": 2,
+        "steps": timeline.for_hub(order),
         "status": status,
         "step": step,
         "apps_installed": len(order.get("modules") or []) if status == "ready" else 0,

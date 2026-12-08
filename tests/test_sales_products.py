@@ -324,7 +324,10 @@ def test_a_report_the_hub_could_not_take_is_sent_again_by_the_timer(
     sent: list[dict[str, Any]] = []
     monkeypatch.setattr(store_report, "send", lambda path, body: sent.append(body))
     assert store_report.resend() == [order_id]
-    assert sent == [{"status": "failed", "step": "apps", "apps_installed": 0, "panel_subscription": None}]
+    assert [{k: v for k, v in item.items() if k not in ("schema", "steps")} for item in sent] == [
+        {"status": "failed", "step": "apps", "apps_installed": 0, "panel_subscription": None}
+    ]
+    assert sent[0]["schema"] == 2 and sent[0]["steps"][0]["id"] == "order_received"
     assert orders.get(order_id)["store_report"]["sent"] is True
     assert store_report.resend() == []  # sent: never again
     # an order entered in the panel (not the store's) is never reported

@@ -36,7 +36,7 @@ from flask import Blueprint, Response, abort, g, request
 
 from sudoo.config import settings
 from sudoo.projects import access
-from sudoo.sales import install, notify, orders, provision
+from sudoo.sales import install, notify, orders, provision, timeline
 
 from .. import validation as check
 from ..security import log, refuse_unless
@@ -63,6 +63,19 @@ def resource(shown: dict[str, Any]) -> dict[str, Any]:
         "installed_at": iso(shown.get("installed_at")),
         "completed_at": iso(shown.get("completed_at")),
         "steps": [{**step, "at": iso(step.get("at"))} for step in shown.get("steps") or []],
+        **(
+            {
+                "timeline": timeline.shown(found),
+                "poll_seconds": (
+                    int(settings.orders_poll_seconds)
+                    if shown.get("status") in ("pending", "approved", "waiting_capacity", "installing")
+                    else None
+                ),
+            }
+            if "all" in orders._kinds_seen(g.user, found)
+            or "technical" in orders._kinds_seen(g.user, found)  # noqa: SLF001
+            else {}
+        ),
         **(
             {
                 "provision": {
@@ -179,6 +192,7 @@ def _decide(order_id: str, action: str) -> Response:
         notify.order_waiting(changed)
     elif changed["status"] == "returned":
         notify.order_returned(changed)
+        notify.order_customer_returned(changed)
     elif changed["status"] == "approved" and changed.get("kind", "new") in ("renew", "reactivate"):
         _apply_follow_up(changed)
         changed = orders.get(order_id) or changed
@@ -241,6 +255,7 @@ def cancel(order_id: str) -> Response:
         changed = orders.cancel(order_id, g.user["name"], check.text(check.body(), "reason", max_length=500))
     except orders.OrderError as error:
         abort(error.status, str(error))
+    notify.order_declined(changed)
     return ok(resource(orders.view(g.user, changed) or {}))
 
 

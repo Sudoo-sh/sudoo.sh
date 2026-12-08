@@ -5767,6 +5767,34 @@
     "description": "An order's instance whose creation failed this many times is marked as needing attention, with the reason, and is not tried again by itself."
   },
   {
+    "key": "orders_step_stuck_minutes",
+    "env": "ORDERS_STEP_STUCK_MINUTES",
+    "value": 30,
+    "env_value": 30,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "A step of an order's timeline that has run longer than this many minutes is flagged as stuck."
+  },
+  {
+    "key": "orders_poll_seconds",
+    "env": "ORDERS_POLL_SECONDS",
+    "value": 10,
+    "env_value": 10,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 2,
+    "description": "How often the order page asks again while the order is not finished, in seconds."
+  },
+  {
     "key": "orders_install_on_approval",
     "env": "ORDERS_INSTALL_ON_APPROVAL",
     "value": true,
@@ -5849,6 +5877,58 @@
     "type": "string",
     "minimum": null,
     "description": "Working hours of a specialist who has none of their own, in the panel's time zone (TIMEZONE), such as mon-fri 09:00-17:00 or sun-thu 08:00-16:00."
+  },
+  {
+    "key": "orders_email_ready",
+    "env": "ORDERS_EMAIL_READY",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "description": "E-mail the customer when the Workspace they ordered is ready: the address to open and a note that no password is sent by e-mail. Sent once per order, to the client account of the order. Off: no such e-mail."
+  },
+  {
+    "key": "orders_email_returned",
+    "env": "ORDERS_EMAIL_RETURNED",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "description": "E-mail the customer when an order the store sent is returned by an approval layer. The reason is left out unless ORDERS_EMAIL_SHARE_REASON is on. Off: no such e-mail."
+  },
+  {
+    "key": "orders_email_declined",
+    "env": "ORDERS_EMAIL_DECLINED",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "description": "E-mail the customer when an order the store sent is cancelled by the seller. The reason is left out unless ORDERS_EMAIL_SHARE_REASON is on. Off: no such e-mail."
+  },
+  {
+    "key": "orders_email_share_reason",
+    "env": "ORDERS_EMAIL_SHARE_REASON",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "description": "Put the seller's reason for returning or declining an order into the customer's e-mail. Off (the default): the e-mail says the seller will be in touch, and the reason stays inside the panel."
   },
   {
     "key": "demo_ready_email",

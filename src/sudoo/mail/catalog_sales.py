@@ -4,6 +4,9 @@ and logo (sales/brand.py) instead of the panel's.
 
 order_waiting         an order waits for a layer: to the members of that layer
 order_returned        a layer returned an order, with the reason: to whoever entered it
+order_ready           the Workspace a customer ordered is ready (branded; ORDERS_EMAIL_READY)
+order_customer_returned, order_declined   an order the store sent was returned or cancelled: to its customer (branded;
+                      ORDERS_EMAIL_RETURNED, ORDERS_EMAIL_DECLINED; the reason only with ORDERS_EMAIL_SHARE_REASON)
 demo_requested        a customer asked for a demo: to the people who book demos (demos.manage)
 demo_booked           the customer's confirmation: the booked time, with an .ics file (branded)
 demo_assigned         the specialist booked for a demo, with the same .ics file
@@ -48,6 +51,10 @@ _ENDING = (_NAME, _SOLUTION, Placeholder("ends", "When it ends (end of that day)
 _ENDED = (_NAME, _SOLUTION, Placeholder("ended", "When it ended", "Sunday 30 November 2026, 23:59"), _COMPANY, _CONTACT,
           Placeholder("link", "The client portal", "https://panel.example.com/subscriptions", LINK))  # fmt: skip
 
+_CUSTOMER_ORDER = (_NAME, _SOLUTION, _COMPANY, _CONTACT,
+                   Placeholder("workspace_link", "The address of the ready Workspace", "https://acme.example.com", LINK),
+                   Placeholder("reason", "Why (empty unless the seller chose to share it)", "The payment did not arrive yet."))  # fmt: skip
+_TO_CUSTOMER = "The client account of the order's customer"
 _SELLERS = "The members of the layer the order waits for"
 _SAME = "The same e-mail in Arabic."
 
@@ -114,6 +121,94 @@ MESSAGES = (
         "مرحبًا {{ name }}،\n\nأعاد {{ by }} طلب **{{ customer }}** لـ **{{ solution }}** في مرحلة **{{ layer }}**."
         "\n\n**السبب:** {{ reason }}\n\nصحّح ما يلزم وأرسله من جديد.\n\n[افتح الطلب]({{ link }})",
         _RETURNED,
+    ),
+    _m(
+        "order_ready",
+        "Order ready",
+        "The Workspace a customer ordered is ready (ORDERS_EMAIL_READY).",
+        _TO_CUSTOMER,
+        "{{ company }}",
+        "{{ solution }}",
+        "Your Workspace is ready: {{ solution }}",
+        "Your Workspace is ready",
+        "Hello {{ name }},\n\nYour order of **{{ solution }}** is ready. Open it at "
+        "[{{ workspace_link }}]({{ workspace_link }}).\n\nNo password is sent by e-mail. If you need help signing "
+        "in, contact {{ contact }}.",
+        _CUSTOMER_ORDER,
+        branded=True,
+    ),
+    _m(
+        "order_ready_ar",
+        "Order ready (Arabic)",
+        _SAME,
+        _TO_CUSTOMER,
+        "{{ company }}",
+        "{{ solution }}",
+        "مساحة عملك جاهزة: {{ solution }}",
+        "مساحة عملك جاهزة",
+        "مرحبًا {{ name }}،\n\nطلبك لـ **{{ solution }}** جاهز. افتحه من "
+        "[{{ workspace_link }}]({{ workspace_link }}).\n\nلا تُرسل كلمة المرور بالبريد. إن احتجت مساعدة في تسجيل "
+        "الدخول فتواصل مع {{ contact }}.",
+        _CUSTOMER_ORDER,
+        branded=True,
+    ),
+    _m(
+        "order_customer_returned",
+        "Order returned (customer)",
+        "An order the store sent was returned by an approval layer (ORDERS_EMAIL_RETURNED). The reason only when "
+        "ORDERS_EMAIL_SHARE_REASON is on.",
+        _TO_CUSTOMER,
+        "{{ company }}",
+        "{{ solution }}",
+        "About your order: {{ solution }}",
+        "Your order needs a change",
+        "Hello {{ name }},\n\nWe sent your order of **{{ solution }}** back for a change before we can go on. "
+        "{{ reason }}\n\n{{ contact }} will be in touch.",
+        _CUSTOMER_ORDER,
+        branded=True,
+    ),
+    _m(
+        "order_customer_returned_ar",
+        "Order returned (customer, Arabic)",
+        _SAME,
+        _TO_CUSTOMER,
+        "{{ company }}",
+        "{{ solution }}",
+        "بخصوص طلبك: {{ solution }}",
+        "طلبك يحتاج إلى تعديل",
+        "مرحبًا {{ name }}،\n\nأعدنا طلبك لـ **{{ solution }}** لإجراء تعديل قبل أن نتابع. {{ reason }}\n\n"
+        "سيتواصل معك {{ contact }}.",
+        _CUSTOMER_ORDER,
+        branded=True,
+    ),
+    _m(
+        "order_declined",
+        "Order declined",
+        "An order the store sent was cancelled by the seller (ORDERS_EMAIL_DECLINED). The reason only when "
+        "ORDERS_EMAIL_SHARE_REASON is on.",
+        _TO_CUSTOMER,
+        "{{ company }}",
+        "{{ solution }}",
+        "Your order was not accepted: {{ solution }}",
+        "We could not accept your order",
+        "Hello {{ name }},\n\nWe could not accept your order of **{{ solution }}**. {{ reason }}\n\n"
+        "{{ contact }} can tell you more.",
+        _CUSTOMER_ORDER,
+        branded=True,
+    ),
+    _m(
+        "order_declined_ar",
+        "Order declined (Arabic)",
+        _SAME,
+        _TO_CUSTOMER,
+        "{{ company }}",
+        "{{ solution }}",
+        "لم نتمكن من قبول طلبك: {{ solution }}",
+        "تعذّر قبول طلبك",
+        "مرحبًا {{ name }}،\n\nلم نتمكن من قبول طلبك لـ **{{ solution }}**. {{ reason }}\n\n"
+        "يستطيع {{ contact }} إخبارك بالمزيد.",
+        _CUSTOMER_ORDER,
+        branded=True,
     ),
     _m(
         "demo_requested",

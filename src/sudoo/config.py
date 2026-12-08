@@ -2399,6 +2399,18 @@ class Settings(BaseSettings):
         description="An order's instance whose creation failed this many times is marked as needing attention, with "
         "the reason, and is not tried again by itself.",
     )
+    orders_step_stuck_minutes: int = Field(
+        30,
+        ge=1,
+        le=1440,
+        description="A step of an order's timeline that has run longer than this many minutes is flagged as stuck.",
+    )
+    orders_poll_seconds: int = Field(
+        10,
+        ge=2,
+        le=300,
+        description="How often the order page asks again while the order is not finished, in seconds.",
+    )
     orders_install_on_approval: bool = Field(
         True,
         description="Install the sold modules on the order's branch as soon as its last layer approves (with a "
@@ -2418,6 +2430,26 @@ class Settings(BaseSettings):
         "mon-fri 09:00-17:00",
         description="Working hours of a specialist who has none of their own, in the panel's time zone "
         "(TIMEZONE), such as mon-fri 09:00-17:00 or sun-thu 08:00-16:00.",
+    )
+    orders_email_ready: bool = Field(
+        True,
+        description="E-mail the customer when the Workspace they ordered is ready: the address to open and a note that "
+        "no password is sent by e-mail. Sent once per order, to the client account of the order. Off: no such e-mail.",
+    )
+    orders_email_returned: bool = Field(
+        True,
+        description="E-mail the customer when an order the store sent is returned by an approval layer. The reason is "
+        "left out unless ORDERS_EMAIL_SHARE_REASON is on. Off: no such e-mail.",
+    )
+    orders_email_declined: bool = Field(
+        True,
+        description="E-mail the customer when an order the store sent is cancelled by the seller. The reason is left "
+        "out unless ORDERS_EMAIL_SHARE_REASON is on. Off: no such e-mail.",
+    )
+    orders_email_share_reason: bool = Field(
+        False,
+        description="Put the seller's reason for returning or declining an order into the customer's e-mail. Off (the "
+        "default): the e-mail says the seller will be in touch, and the reason stays inside the panel.",
     )
     demo_ready_email: bool = Field(
         True,

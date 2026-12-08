@@ -173,7 +173,9 @@ def start_install(order_id: str, by: str) -> jobs.Job | None:
     def begin() -> jobs.Job:
         # Odoo is started again at the end: the job holds the instance's running slot, checked under quotas.LOCK
         orders.claim_install(order_id, by)
-        orders.mark(order_id, "installing", instance=name)
+        kept = order.get("install") or {}
+        orders.mark(order_id, "installing", instance=name,
+                    install={**kept, "started": time.time(), "tries": int(kept.get("tries") or 0) + 1})  # fmt: skip
         try:
             if order.get("kind") == "update":
                 return jobs.start(name, f"Update {order['solution']}", "update", _update_job, order_id, name,
@@ -211,6 +213,10 @@ def _install_job(job: Job, order_id: str, name: str) -> None:
     orders.mark(order_id, "installed", installed_at=time.time(), subscription=subscription["id"] if subscription
                 else None)  # fmt: skip
     audit.record("system", None, "order installed", instance=name, detail=f"{order_id}: {', '.join(modules)}"[:300])
+    from . import notify
+
+    if notify.order_ready(orders.get(order_id) or order):
+        orders.mark(order_id, "installed", ready_email_at=time.time())
 
 
 def _update_job(job: Job, order_id: str, name: str) -> None:

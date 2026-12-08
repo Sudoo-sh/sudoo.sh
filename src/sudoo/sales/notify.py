@@ -100,6 +100,52 @@ def order_returned(order: Mapping[str, Any]) -> None:
                 by=step.get("by", ""), link=f"{_base()}/orders/{order['id']}")  # fmt: skip
 
 
+def _customer(order: Mapping[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    """The client account the order belongs to, when it has an e-mail address (else the customer gets no e-mail)."""
+    name = str(order.get("customer") or "")
+    account = accounts.get(name) if name else None
+    if not account or not account.get("email") or accounts.is_disabled(account):
+        return None
+    return name, account
+
+
+def _to_customer(order: Mapping[str, Any], key: str, reason: str = "", workspace_link: str = "") -> bool:
+    found = _customer(order)
+    if not found or not _ready():
+        return False
+    name, account = found
+    return _send(str(account["email"]), key, accounts.language(account) == "ar",
+                 name=account.get("first_name") or name, solution=order["solution"],
+                 company=brand.name() or settings.admin_contact_name, contact=contact(),
+                 workspace_link=workspace_link, reason=reason if settings.orders_email_share_reason else "")  # fmt: skip
+
+
+def order_ready(order: Mapping[str, Any]) -> bool:
+    """ "Your Workspace is ready" (ORDERS_EMAIL_READY): once, to the order's customer, with the Workspace's address and
+    never a password."""
+    from sudoo.exposure import address
+
+    if not settings.orders_email_ready or order.get("ready_email_at") or not order.get("instance"):
+        return False
+    return _to_customer(order, "order_ready", workspace_link=address(str(order["instance"])) or "")
+
+
+def order_customer_returned(order: Mapping[str, Any]) -> bool:
+    """A store order a layer returned (ORDERS_EMAIL_RETURNED): the customer cannot correct it, so they are told."""
+    if not settings.orders_email_returned or order.get("source") != "api":
+        return False
+    step = (order.get("steps") or [{}])[-1]
+    return _to_customer(order, "order_customer_returned", reason=str(step.get("reason") or ""))
+
+
+def order_declined(order: Mapping[str, Any]) -> bool:
+    """A store order the seller cancelled (ORDERS_EMAIL_DECLINED)."""
+    if not settings.orders_email_declined or order.get("source") != "api":
+        return False
+    step = (order.get("steps") or [{}])[-1]
+    return _to_customer(order, "order_declined", reason=str(step.get("reason") or ""))
+
+
 # ---------------------------------------------------------------- demos
 
 

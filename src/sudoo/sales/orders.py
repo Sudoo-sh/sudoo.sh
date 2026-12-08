@@ -26,6 +26,7 @@ Storage "sales_orders", one document per order:
     status          pending (waits for layer `layer`), returned (back to whoever entered it), approved (every layer
                     approved), installing, installed, install_failed, completed (a renewal or reactivation was
                     applied), cancelled
+    ready_email_at  when the "Workspace ready" e-mail went to the customer (sales/notify.py), once
     idempotency_key the store's order id when the hub pushed it: the same key never makes a second order
     layer           the index of the layer it waits for (pending only)
     steps           [{"layer", "layer_name", "kind", "action", "by", "at", "reason"}], oldest first

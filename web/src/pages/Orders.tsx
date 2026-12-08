@@ -49,9 +49,10 @@ import { useT } from "@/i18n";
 import words from "@/i18n/sales";
 import { ago, dateTime, duration } from "@/lib/format";
 import { counts, matches, tileOf, type Tile } from "@/lib/orderQueue";
-import { LifecycleBar, OrderTiles } from "@/components/OrderQueue";
+import { LifecycleBar, OrderTiles, PlacementChoice } from "@/components/OrderQueue";
 import { ORDERS_TOUR } from "@/lib/tour";
 import { useProducts } from "@/api/products";
+import { usePlacement } from "@/api/sales";
 
 const TERMS: Term[] = ["monthly", "yearly", "2y", "lifetime"];
 const TONE: Record<string, "accent" | "positive" | "caution" | "negative" | undefined> = {
@@ -283,8 +284,16 @@ export function OrderPage() {
   const open = useSellingOpen();
   const refresh = [salesKeys.orders, salesKeys.order(id)];
   const decide = useCall(
-    ({ action, reason }: { action: "approve" | "return"; reason?: string }) =>
-      api.post<Order>(`/orders/${encodeURIComponent(id)}/${action}`, { version: order?.version, reason }),
+    ({
+      action,
+      reason,
+      ...where
+    }: {
+      action: "approve" | "return";
+      reason?: string;
+      server?: string;
+      override?: boolean;
+    }) => api.post<Order>(`/orders/${encodeURIComponent(id)}/${action}`, { version: order?.version, reason, ...where }),
     refresh,
   );
   const manageCall = useCall(
@@ -294,6 +303,18 @@ export function OrderPage() {
   );
   const [asking, setAsking] = useState<null | "return" | "cancel">(null);
   const [reason, setReason] = useState("");
+  // where the instance goes: the choice at the last approval, or at Try again (sales/placement.py)
+  const seesTechnical = order?.view === "all" || order?.view === "technical";
+  const retrying = can("orders.manage") && order?.status === "waiting_capacity";
+  const placing = usePlacement(id, Boolean(seesTechnical && (order?.can_decide || retrying)));
+  const [picked, setPicked] = useState("");
+  const [anyway, setAnyway] = useState(false);
+  const where = placing.data && placing.data.mode !== "automatic" ? placing.data : null;
+  const editable = Boolean(where && (where.can_choose || (retrying && !order?.can_decide)));
+  const server = picked || where?.suggested || "";
+  const chosen = where?.servers?.find((row) => row.id === server);
+  const shut = Boolean(chosen?.over && where?.full_action === "block");
+  const stuck = editable && Boolean(chosen?.warn) && !anyway;
   const failed = (e: unknown) => {
     if (e instanceof ApiError && e.status === 409) {
       toast("info", t.conflict);
@@ -348,11 +369,11 @@ export function OrderPage() {
                 <Button
                   variant="primary"
                   icon={<Check />}
-                  disabled={!open}
                   loading={decide.isPending}
+                  disabled={!open || (where?.can_choose === true && (stuck || shut))}
                   onClick={() =>
                     decide.mutate(
-                      { action: "approve" },
+                      { action: "approve", ...(where?.can_choose ? { server, override: anyway } : {}) },
                       { onSuccess: () => toast("success", t.approved), onError: failed },
                     )
                   }
@@ -382,7 +403,7 @@ export function OrderPage() {
                 loading={manageCall.isPending}
                 onClick={() =>
                   manageCall.mutate(
-                    { action: "retry" },
+                    { action: "retry", body: editable ? { server, override: anyway } : {} },
                     {
                       onSuccess: () => toast("success", t.retryStarted),
                       onError: (e) => toast("error", t.retry, errorText(e)),
@@ -427,6 +448,25 @@ export function OrderPage() {
         )}
       </PageHead>
       <SalesGate />
+      {where && (
+        <PlacementChoice
+          placement={where}
+          server={server}
+          override={anyway}
+          onServer={(next) => {
+            setPicked(next);
+            setAnyway(false);
+          }}
+          onOverride={setAnyway}
+          editable={editable}
+        />
+      )}
+      {order.placement && !where && (
+        <p className="muted">
+          {t.placement.chosenBy(order.placement.name, order.placement.by)}
+          {order.placement.overridden ? ` (${t.placement.overridden})` : ""}
+        </p>
+      )}
       {order.provision?.attention && (
         <Callout tone="danger">
           <b>{t.attentionTitle}</b> {order.provision.reason}

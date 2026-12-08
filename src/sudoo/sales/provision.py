@@ -32,6 +32,8 @@ from sudoo.core import audit, jobs
 from sudoo.instances import capacity, planning, stages, store
 from sudoo.limits import quotas
 
+from . import placement
+
 log = logging.getLogger(__name__)
 WAITING = "waiting_capacity"
 BY = "system"
@@ -124,6 +126,9 @@ def start(order_id: str, by: str = BY) -> str | None:
         if current is None:
             return None
         why = refusal(current, branch)
+        chosen_server = ""
+        if not why:  # the server the approver chose (sales/placement.py), else the usual rules pick
+            chosen_server, why = placement.at_creation(order)
         if why:
             _wait(order_id, why, by)
             return None
@@ -141,7 +146,7 @@ def start(order_id: str, by: str = BY) -> str | None:
         )
         from sudoo.premium import servers
 
-        servers.start_planned(plan, by, str(current.get("default_server") or ""))
+        servers.start_planned(plan, by, chosen_server or str(current.get("default_server") or ""))
         _record(order_id, instance=plan["name"], started=time.time(), reason="", tries=0, since=None)
         if order.get("status") == WAITING:
             orders.mark(order_id, "approved")
@@ -220,15 +225,25 @@ def advance() -> list[str]:
     return touched
 
 
-def retry(order_id: str, by: str) -> str | None:
+def retry(order_id: str, by: str, server: str = "", override: bool = False) -> str | None:
     """Staff press Retry on a waiting order: try now, whatever the interval. Returns the instance's name or None (the
-    order still waits; its reason is on the order)."""
+    order still waits; its reason is on the order). `server`: another server for it (sales/placement.py rechoose:
+    the same checks as the first choice); raises placement.PlacementError when it cannot be kept."""
     from . import orders
 
     order = orders.get(order_id)
     attention = bool((order or {}).get("provision", {}).get("attention"))
     if order is None or (order.get("status") != WAITING and not attention):
         raise orders.OrderError("Only an order that waits for capacity or needs attention can be tried again.", 409)
-    audit.record(by, None, "order retried", detail=order_id)
+    if server:
+        chosen = placement.rechoose(order, by, server, override)
+
+        def apply(current: dict[str, Any]) -> dict[str, Any]:
+            current["placement"] = chosen
+            return current
+
+        orders._change(order_id, apply)  # noqa: SLF001 - the order's own record
+        placement.audit_override(order_id, chosen)
+    audit.record(by, None, "order retried", detail=order_id + (f" on {server}" if server else ""))
     _record(order_id, attention=False, failures=0, reason="")
     return start(order_id, by)

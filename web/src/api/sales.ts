@@ -63,6 +63,38 @@ export interface TimelineStep {
   detail: string;
 }
 
+/** One resource of a server in the choice of where an order's instance goes (sales/placement.py). */
+export interface PlacementResource {
+  resource: "memory" | "cpu" | "disk" | "instances";
+  now: number | null;
+  after: number;
+  threshold: number;
+  warn: boolean;
+  over: boolean;
+}
+export interface PlacementServer {
+  id: string;
+  name: string;
+  region: string;
+  suggested: boolean;
+  /** false: the server's agent has not given figures; nothing is judged and none is shown */
+  available: boolean;
+  resources: PlacementResource[];
+  warn: boolean;
+  over: boolean;
+}
+export interface Placement {
+  mode: "approver_chooses" | "automatic" | "suggest_only";
+  can_choose: boolean;
+  chosen: { server: string; name: string; by: string; overridden: boolean } | null;
+  full_action?: "warn" | "block";
+  hard_percent?: number;
+  servers?: PlacementServer[];
+  suggested?: string | null;
+  hidden?: { id: string; name: string; why: string }[];
+  roomier?: string | null;
+}
+
 export interface Order {
   id: string;
   kind?: "new" | "renew" | "reactivate" | "update";
@@ -107,6 +139,8 @@ export interface Order {
   // the timed steps (sales/timeline.py); only the technical and full views
   timeline?: TimelineStep[];
   poll_seconds?: number | null;
+  // where the instance goes, once chosen (the technical and full views)
+  placement?: { server: string; name: string; by: string; overridden: boolean } | null;
   // the commercial part (finance layers and orders.manage)
   finance?: {
     amount: string;
@@ -312,6 +346,14 @@ export const useOrder = (id: string) =>
       const seconds = query.state.data?.poll_seconds;
       return seconds ? seconds * 1000 : false;
     },
+  });
+
+export const usePlacement = (id: string, enabled: boolean) =>
+  useQuery({
+    enabled,
+    queryKey: [...salesKeys.order(id), "placement"] as const,
+    queryFn: () => api.get<Placement>(`/orders/${enc(id)}/placement`),
+    retry: false,
   });
 
 export const useDemoRequests = (enabled = true) =>

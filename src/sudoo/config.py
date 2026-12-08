@@ -2550,6 +2550,53 @@ class Settings(BaseSettings):
         description="How many characters of a step's detail text the panel keeps in what it tells the store (staff "
         "only). 500 is the most the store accepts today.",
     )
+    orders_placement_mode: Literal["approver_chooses", "automatic", "suggest_only"] = Field(
+        "approver_chooses",
+        description="Where a store order's instance goes. approver_chooses: whoever may choose (ORDERS_PLACEMENT_WHO) "
+        "picks the server in the approval step, with the usual choice marked suggested. automatic: no choice is "
+        "shown and the usual rules pick the server. suggest_only: the servers and their figures are shown for "
+        "information and the suggested one is used.",
+    )
+    orders_placement_who: Literal["final_layer", "any_technical"] = Field(
+        "final_layer",
+        description="Who may choose the server: the final approval layer (the default), or any technical layer.",
+    )
+    orders_placement_warn_percent: int = Field(
+        80,
+        ge=1,
+        le=100,
+        description="A server is shown with a warning when, after this instance, one of its resources would be above "
+        "this percent.",
+    )
+    orders_placement_warn_memory_percent: int = Field(
+        0, ge=0, le=100, description="The warning percent for memory. 0: use ORDERS_PLACEMENT_WARN_PERCENT."
+    )
+    orders_placement_warn_cpu_percent: int = Field(
+        0, ge=0, le=100, description="The warning percent for processor. 0: use ORDERS_PLACEMENT_WARN_PERCENT."
+    )
+    orders_placement_warn_disk_percent: int = Field(
+        0, ge=0, le=100, description="The warning percent for disk. 0: use ORDERS_PLACEMENT_WARN_PERCENT."
+    )
+    orders_placement_warn_instances_percent: int = Field(
+        0,
+        ge=0,
+        le=100,
+        description="The warning percent for the instance count against its limit. 0: use "
+        "ORDERS_PLACEMENT_WARN_PERCENT.",
+    )
+    orders_placement_hard_percent: int = Field(
+        100,
+        ge=50,
+        le=200,
+        description="With ORDERS_PLACEMENT_FULL_ACTION=block, a server whose resource would be above this percent "
+        "after the instance cannot be chosen.",
+    )
+    orders_placement_full_action: Literal["warn", "block"] = Field(
+        "warn",
+        description='A server above the warning percent. warn: it can be chosen after an explicit "place it anyway" '
+        "tick, recorded in the audit log with the figures at that moment. block: a server above the hard percent "
+        "cannot be chosen.",
+    )
     orders_install_on_approval: bool = Field(
         True,
         description="Install the sold modules on the order's branch as soon as its last layer approves (with a "

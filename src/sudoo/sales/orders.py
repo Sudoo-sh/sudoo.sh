@@ -603,10 +603,19 @@ def _change(order_id: str, fn: Any) -> Document:
     return result[0]
 
 
-def decide(order_id: str, user: Mapping[str, Any], action: str, reason: str, version: int | None) -> Document:
+def decide(
+    order_id: str,
+    user: Mapping[str, Any],
+    action: str,
+    reason: str,
+    version: int | None,
+    server: str = "",
+    override: bool = False,
+) -> Document:
     """Approve or return the order at the layer it waits for, as `user`. Raises OrderError: 404 when the user may
     not see it, 403 when it does not wait for one of their layers, 409 when it changed in the meantime (another
-    answer came first: `version` is the one the person saw)."""
+    answer came first: `version` is the one the person saw). `server` (and `override`, the "place it anyway" tick):
+    where the instance goes, kept on the order when the person may choose (sales/placement.py)."""
     if action not in ("approve", "return"):
         raise OrderError("Approve or return.", 400)
     if action == "return" and not reason.strip():
@@ -630,6 +639,13 @@ def decide(order_id: str, user: Mapping[str, Any], action: str, reason: str, ver
         step = {"layer": layer["id"], "layer_name": layer["name"], "kind": layer["kind"],
                 "action": "approved" if action == "approve" else "returned", "by": name, "at": time.time(),
                 "reason": reason.strip()[:500]}  # fmt: skip
+        if action == "approve" and server:  # where the instance goes (sales/placement.py), checked before it counts
+            from . import placement
+
+            try:
+                order["placement"] = placement.choose(order, user, layer, server, override)
+            except placement.PlacementError as error:
+                raise OrderError(str(error), error.status) from None
         order["steps"] = [*(order.get("steps") or []), step]
         if action == "return":
             order["status"] = "returned"
@@ -643,6 +659,10 @@ def decide(order_id: str, user: Mapping[str, Any], action: str, reason: str, ver
         return order
 
     changed = _change(order_id, apply)
+    if action == "approve" and server:
+        from . import placement
+
+        placement.audit_override(order_id, changed.get("placement") or {})
     if changed["status"] in ("approved", "returned"):
         tell_store(changed)
     last = changed["steps"][-1]

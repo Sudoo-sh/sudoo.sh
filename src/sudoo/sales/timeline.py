@@ -106,8 +106,13 @@ def build(order: Mapping[str, Any], now: float | None = None) -> list[dict[str, 
         steps.append(_step("capacity_server", NAMES["capacity_server"], "running", float(provision.get("since") or 0) or None,
                            None, retries=int(provision.get("tries") or 0), detail=str(provision.get("reason") or "")))  # fmt: skip
     else:
+        chosen = order.get("placement") or {}
+        who = ""
+        if chosen:
+            who = f"Server {chosen.get('name') or chosen.get('server')}, chosen by {chosen.get('by')}"
+            who += " (above the warning, placed anyway)" if chosen.get("overridden") else ""
         steps.append(_step("capacity_server", NAMES["capacity_server"], "done" if planned else "pending", started, started,
-                           retries=int(provision.get("tries") or 0) if planned else 0))  # fmt: skip
+                           retries=int(provision.get("tries") or 0) if planned else 0, detail=who))  # fmt: skip
     steps.append(_step("repository_ready", NAMES["repository_ready"], "done" if planned else "pending", started, started,
                        observed=False))  # fmt: skip
     ready = status in ("installing", "installed", "completed", "install_failed") or bool(order.get("instance"))

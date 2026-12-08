@@ -11,6 +11,8 @@ import type {
   Layer,
   Order,
   OrderStep,
+  PlacementResource,
+  PlacementServer,
   TimelineStep,
   Specialist,
   Subscription,
@@ -37,6 +39,33 @@ const specialists: Specialist[] = [
 ];
 const leads: string[] = ["karim"];
 export const brand = { name: "Plum Partners", logo: false, logo_url: null as string | null };
+
+/** The servers of the demo and the figures their agents "reported" (resource: now, after this instance). */
+const DEMO_SERVERS: { id: string; name: string; region: string; figures: Record<string, [number, number]> | null }[] = [
+  { id: "main", name: "Frankfurt 1", region: "eu-central", figures: { memory: [52, 61], cpu: [30, 36], disk: [44, 47], instances: [40, 50] } },
+  { id: "eu2", name: "Frankfurt 2", region: "eu-central", figures: { memory: [78, 86], cpu: [55, 61], disk: [62, 64], instances: [70, 80] } },
+  { id: "dub1", name: "Dubai 1", region: "me-central", figures: null },
+]; // prettier-ignore
+const warnPercent = () => Number(setting("orders_placement_warn_percent") ?? 80);
+const hardPercent = () => Number(setting("orders_placement_hard_percent") ?? 100);
+const fullAction = () => (setting("orders_placement_full_action") === "block" ? "block" : "warn");
+
+function placementServers(): PlacementServer[] {
+  return DEMO_SERVERS.map((s, index) => {
+    const resources = Object.entries(s.figures ?? {}).map(([resource, [now, after]]) => ({
+      resource: resource as PlacementResource["resource"],
+      now,
+      after,
+      threshold: warnPercent(),
+      warn: after > warnPercent(),
+      over: after > hardPercent(),
+    }));
+    return {
+      id: s.id, name: s.name, region: s.region, suggested: index === 0, available: resources.length > 0, resources,
+      warn: resources.some((r) => r.warn), over: resources.some((r) => r.over),
+    };
+  });
+} // prettier-ignore
 
 type DemoOrder = Omit<Order, "view" | "waiting_for" | "can_decide" | "panel_subscription"> & { layer: number | null };
 const orders: DemoOrder[] = [];
@@ -633,6 +662,23 @@ for (const action of ["approve", "return"] as const)
       throw new Problem(409, "Someone else answered this order a moment ago. Look at it again.");
     if (!shown.can_decide) throw new Problem(403, "This order waits for another layer.");
     const layer = layers[order.layer!]!;
+    if (action === "approve" && body.server && order.layer! + 1 >= layers.length) {
+      const where = placementServers().find((s) => s.id === body.server);
+      if (!where) throw new Problem(400, "This server is not one the order may go on.");
+      if (where.over && fullAction() === "block")
+        throw new Problem(
+          409,
+          `${where.name} cannot take it: it would be above ${hardPercent()}%. Choose a server with room.`,
+        );
+      if (where.warn && body.override !== true)
+        throw new Problem(
+          409,
+          `${where.name} is nearly full. Tick "place it anyway" to use it, or choose another server.`,
+        );
+      order.placement = { server: where.id, name: where.name, by: ME, overridden: where.warn };
+      if (where.warn)
+        record(ME, "order placed on a server above its warning", { detail: `${order.project}: ${where.name}` });
+    }
     if (action === "return" && !String(body.reason ?? "").trim())
       throw new Problem(400, "Say why the order goes back: the reason stays in its history.");
     order.steps.push(
@@ -648,6 +694,24 @@ for (const action of ["approve", "return"] as const)
     });
     return ok(view(order));
   });
+route("GET", "/orders/:id/placement", ({ params }) => {
+  const order = findOrder(params.id!);
+  const shown = view(order);
+  if (!shown || !("modules" in shown)) throw new Problem(403, "Only people who see the technical part of an order see where it goes.");
+  const last = order.layer != null && order.layer + 1 >= layers.length;
+  const mode = String(setting("orders_placement_mode") ?? "approver_chooses");
+  return ok({
+    mode,
+    can_choose: mode === "approver_chooses" && shown.can_decide && last,
+    chosen: order.placement ?? null,
+    full_action: fullAction(),
+    hard_percent: hardPercent(),
+    servers: placementServers(),
+    suggested: "main",
+    hidden: [],
+    roomier: "main",
+  });
+}); // prettier-ignore
 route("POST", "/orders/:id/retry", ({ params }) => {
   const order = findOrder(params.id!);
   if (order.status !== "waiting_capacity" && !order.provision?.attention)

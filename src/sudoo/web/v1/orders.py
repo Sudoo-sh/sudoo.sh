@@ -30,13 +30,14 @@ from __future__ import annotations
 
 import contextlib
 import time
+from collections.abc import Mapping
 from typing import Any
 
 from flask import Blueprint, Response, abort, g, request
 
 from sudoo.config import settings
 from sudoo.projects import access
-from sudoo.sales import install, notify, orders, provision, timeline
+from sudoo.sales import install, notify, orders, placement, provision, timeline
 
 from .. import validation as check
 from ..security import log, refuse_unless
@@ -90,10 +91,21 @@ def resource(shown: dict[str, Any]) -> dict[str, Any]:
         ),
         "waiting_for": {"id": waiting["id"], "name": waiting["name"], "kind": waiting["kind"]} if waiting else None,
         "can_decide": mine,
+        "placement": _placement_shown(found),
         "panel_subscription": orders.panel_subscription(found or shown),
         "trial_ends_at": iso(shown.get("trial_ends_at")) if shown.get("trial_ends_at") else None,
         "links": {"self": f"{PREFIX}/orders/{shown['id']}"},
     }
+
+
+def _placement_shown(order: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Where the instance goes, for the people who see the technical part (the figures at the choice, and whether a
+    warning was placed anyway); None for the others and before a choice."""
+    kinds = orders._kinds_seen(g.user, order)  # noqa: SLF001
+    chosen = order.get("placement")
+    if not chosen or not kinds & {"all", "technical"}:
+        return None
+    return {**chosen, "at": iso(chosen.get("at"))}
 
 
 def _visible(order_id: str) -> dict[str, Any]:
@@ -188,7 +200,15 @@ def _decide(order_id: str, action: str) -> Response:
     data = check.body()
     reason = check.text(data, "reason", max_length=500)
     try:
-        changed = orders.decide(order_id, g.user, action, reason, _version(data))
+        changed = orders.decide(
+            order_id,
+            g.user,
+            action,
+            reason,
+            _version(data),
+            server=check.text(data, "server", max_length=100) if action == "approve" else "",
+            override=check.flag(data, "override"),
+        )
     except orders.OrderError as error:
         abort(error.status, str(error))
     if changed["status"] == "pending":
@@ -281,13 +301,32 @@ def start_install(order_id: str) -> Response:
     return ok(job_resource(job), status=202)
 
 
+@blueprint.get("/orders/<order_id>/placement")
+def order_placement(order_id: str) -> Response:
+    """Where the order's instance may go: the servers with their use now and after this instance, the warning,
+    the suggested one, and whether the caller may choose (sales/placement.py). Staff who see the technical part."""
+    found = orders.get(str(_visible(order_id)["id"])) or {}
+    if not orders._kinds_seen(g.user, found) & {"all", "technical"}:  # noqa: SLF001
+        abort(403, "Only people who see the technical part of an order see where it goes.")
+    return ok(placement.options(found, g.user))
+
+
 @blueprint.post("/orders/<order_id>/retry")
 def retry_waiting(order_id: str) -> Response:
     """Try again now an order that waits for capacity (sales/provision.py); the order says why when it still waits."""
     _managed(order_id)
+    data = request.get_json(silent=True) if request.data else {}
+    data = data if isinstance(data, dict) else {}
     try:
-        name = provision.retry(order_id, g.user["name"])
+        name = provision.retry(
+            order_id,
+            g.user["name"],
+            server=check.text(data, "server", max_length=100),
+            override=check.flag(data, "override"),
+        )
     except orders.OrderError as error:
+        abort(error.status, str(error))
+    except placement.PlacementError as error:
         abort(error.status, str(error))
     return ok(
         resource(orders.view(g.user, orders.get(order_id) or {}) or {"id": order_id}), status=202 if name else 200

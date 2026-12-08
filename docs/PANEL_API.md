@@ -2078,3 +2078,13 @@ secret>`, as the alert webhooks sign. https only, a redirect is never followed, 
 addresses and is checked again before each send. A failed send (a timeout, 429 or 5xx) is tried again after 1 minute,
 5 minutes, 30 minutes, 2 hours, 6 hours and 12 hours, and not after 24 hours; a 4xx answer or a refused address is
 not retried. Every attempt is a line in the ticket's timeline (`kind: webhook`).
+
+#### Where an order's instance goes
+
+| Request | Permission | Body | Answer |
+| --- | --- | --- | --- |
+| `GET /orders/<id>/placement` | people who see the technical part of the order | | 200: `mode` (`approver_chooses`, `automatic`, `suggest_only`), `can_choose`, `chosen`, and unless `automatic`: `servers` (each with `id`, `name`, `region`, `suggested`, `available`, `resources` (`resource`, `now`, `after`, `threshold`, `warn`, `over`) and `reserve_bytes`), `suggested`, `full_action`, `hard_percent`, `hidden` (servers a project pin leaves out, with why) and `roomier` (a server with room); 403 for the others |
+| `POST /orders/<id>/approve` | the layer the order waits for | adds `server` and `override` (the "place it anyway" tick) | the server is kept on the order as `placement` (`server`, `name`, `by`, `at`, `suggested`, `overridden`, `figures`); 403 when the person may not choose, 400 for a server that is not offered, 409 when it needs the tick (`warn`) or is above the hard percent (`block`) |
+| `POST /orders/<id>/retry` | `orders.manage` | optional `server` and `override` | the order tries again on that server, with the same checks |
+
+`placement` is shown with the order to people who see the technical part. A server `placement` that cannot take the instance when it is made sends the order to `waiting_capacity`, with the reason naming the server.

@@ -1442,6 +1442,20 @@
     "description": "A super admin must have the authenticator app (TOTP), not only a passkey or the e-mail code."
   },
   {
+    "key": "totp_clock_window_steps",
+    "env": "TOTP_CLOCK_WINDOW_STEPS",
+    "value": 1,
+    "env_value": 1,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "number",
+    "minimum": 0,
+    "description": "Authenticator app codes: how many 30-second steps before and after the current one are also accepted (0 to 2)."
+  },
+  {
     "key": "mailer",
     "env": "MAILER",
     "value": "smtp",

@@ -2,8 +2,8 @@
 
 Time-based one-time passwords, RFC 6238: the app and the panel share a secret and both compute a 6-digit code from
 it and the current 30-second step. Free, works without a network on the phone, nothing to send. The secret is
-stored encrypted with the vault key; each code works once (the last used step is remembered), and a code of the
-step before or after is accepted for clocks that are a little off.
+stored encrypted with the vault key; each code works once (the last used step is remembered), and codes of the
+steps just before and after are accepted for clocks that are a little off (TOTP_CLOCK_WINDOW_STEPS, 0 to 2, default 1).
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 from sudoo import accounts
-from sudoo.config import Settings
+from sudoo.config import Settings, settings
 from sudoo.core import vault
 from sudoo.storage import Document, storage
 
@@ -38,10 +38,20 @@ def code_at(secret_base32: str, step: int) -> str:
     return f"{number % 10**DIGITS:0{DIGITS}d}"
 
 
+def _window() -> int:
+    """TOTP_CLOCK_WINDOW_STEPS, kept within 0 to 2 whatever was stored."""
+    try:
+        return max(0, min(2, int(settings.totp_clock_window_steps)))
+    except (TypeError, ValueError):
+        return 1
+
+
 def _matching_step(secret_base32: str, code: str, after: int) -> int | None:
-    """The step (now, one before or one after) whose code is `code`, if it is later than `after`."""
+    """The step (now, or up to TOTP_CLOCK_WINDOW_STEPS before or after) whose code is `code`, if later than `after`."""
     now = int(time.time() // STEP_SECONDS)
-    for step in (now, now - 1, now + 1):
+    window = _window()
+    steps = [now] + [step for offset in range(1, window + 1) for step in (now - offset, now + offset)]
+    for step in steps:
         if step > after and hmac.compare_digest(code_at(secret_base32, step), code.strip()):
             return step
     return None

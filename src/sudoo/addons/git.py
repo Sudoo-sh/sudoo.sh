@@ -19,8 +19,6 @@ from sudoo.addons.folder import expand
 from sudoo.config import Settings
 from sudoo.core.shell import redact
 
-_BRANCH_CACHE_SECONDS = 600
-
 
 class GitSource:
     """Enterprise add-ons from one branch per version of a git repository."""
@@ -64,7 +62,7 @@ class GitSource:
 
     def _remote_branches(self) -> set[str]:
         names, fetched = self._branches
-        if time.time() - fetched < _BRANCH_CACHE_SECONDS:
+        if time.time() - fetched < self.settings.enterprise_git_branch_cache_seconds:
             return names
         result = subprocess.run(["git", "ls-remote", "--heads", "--", self.settings.enterprise_git_url],
                                 capture_output=True, text=True, timeout=60)  # fmt: skip

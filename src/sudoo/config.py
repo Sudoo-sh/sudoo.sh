@@ -2536,6 +2536,20 @@ class Settings(BaseSettings):
         description="How often the staff order queue asks the panel for the list again while the page is open, "
         "in seconds.",
     )
+    orders_report_attempts_max: int = Field(
+        10,
+        ge=1,
+        le=100,
+        description="How many times the panel tries to tell the store about an order's progress before it stops trying "
+        "for that report (a newer report starts again).",
+    )
+    orders_step_detail_max_chars: int = Field(
+        500,
+        ge=50,
+        le=500,
+        description="How many characters of a step's detail text the panel keeps in what it tells the store (staff "
+        "only). 500 is the most the store accepts today.",
+    )
     orders_install_on_approval: bool = Field(
         True,
         description="Install the sold modules on the order's branch as soon as its last layer approves (with a "
@@ -2590,6 +2604,13 @@ class Settings(BaseSettings):
         description="What the customer's user made by odoo_invite may do in their Odoo: user (an internal user) or "
         "admin (an administrator of that Odoo).",
     )
+    enterprise_git_branch_cache_seconds: int = Field(
+        600,
+        ge=0,
+        le=3600,
+        description="How long the list of branches of the Enterprise add-ons repository is kept before the panel asks "
+        "the repository again, in seconds (ENTERPRISE_SOURCE=git). 0: ask every time.",
+    )
     demo_ready_email: bool = Field(
         True,
         description="E-mail the person a demo instance was made for (the customer who asked, else the person who "
@@ -2628,6 +2649,13 @@ class Settings(BaseSettings):
         "uninstall",
         description='What happens when a subscription ends, always after a backup: "uninstall" the sold modules, '
         '"pause" the instance, or "both".',
+    )
+    subscription_end_attempts_max: int = Field(
+        3,
+        ge=1,
+        le=20,
+        description="How many times the panel tries to end a subscription (uninstall or pause) before it stops and "
+        "leaves it for a person.",
     )
     subscription_check_minutes: int = Field(
         10, ge=1, le=1440, description="How often the panel looks for subscription reminders and ends, in minutes."

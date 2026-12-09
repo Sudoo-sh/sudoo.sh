@@ -76,7 +76,6 @@ JOB_INSTANCE = "panel:premium"  # one premium job at a time, never a real instan
 HUB_PATH = "/api/v1/installations/premium"
 TOPIC = "premium"
 MAX_FILES = 5000
-MAX_UNPACKED_BYTES = 400 * 1024 * 1024
 MAX_RATIO = 100
 REFUSED_SUFFIXES = (".pyd", ".dll", ".dylib", ".exe", ".pyc", ".pyo")
 MODULE_PREFIX = "sudoo_premium_"
@@ -404,7 +403,7 @@ def _members(archive: zipfile.ZipFile, compiled_ok: bool) -> list[zipfile.ZipInf
         total += info.file_size
         if info.compress_size and info.file_size / info.compress_size > MAX_RATIO and info.file_size > 1024 * 1024:
             raise PremiumRefused("The package is compressed suspiciously well.")
-    if total > MAX_UNPACKED_BYTES:
+    if total > settings.premium_max_unpacked_mb * 1024 * 1024:
         raise PremiumRefused("The package is too large once unpacked.")
     return infos
 

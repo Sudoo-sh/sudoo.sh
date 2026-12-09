@@ -369,7 +369,14 @@ replaced the next time the panel updates them.
 
 def script() -> str:
     """check_addons.py as it goes into the repository, marked as the panel's."""
+    from sudoo.config import settings
+
     source = (Path(__file__).parent / "addon_checks.py").read_text()
+    # the file runs on its own in the repository: the size of an XML file it parses (ADDON_XML_MAX_MB) is written in
+    marker = "MAX_XML_BYTES = 20_000_000"
+    if marker not in source:
+        raise RuntimeError("addon_checks.py lost its MAX_XML_BYTES line")
+    source = source.replace(marker, f"MAX_XML_BYTES = {settings.addon_xml_max_mb * 1_000_000}", 1)
     return f"# {MARKER}. Replaced when the checks change in the panel.\n{source}"
 
 

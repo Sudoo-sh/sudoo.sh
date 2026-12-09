@@ -1002,6 +1002,13 @@ install automatically from Sudoo.sh when your plan includes them. See [Premium f
 | `PREMIUM_WATCH_MINUTES` | number | `10` | **live** | Minutes between integrity passes over the installed premium features: their files, their signature and their binding to this server (1 to 1440). |
 | `PREMIUM_BINDING_RENEW_DAYS` | number | `7` | **live** | Days before a premium feature's binding to this server ends that the panel asks Sudoo.sh for a new one (1 to 60). |
 | `PREMIUM_MAX_PACKAGE_MB` | number | `60` | **live** | The largest premium package the panel downloads, in MB (5 to 500). |
+| `API_CLOCK_SKEW_SECONDS` | number | `300` | **live** | How far a signed API request's time may be from the panel's clock, in seconds (30 to 900); the nonce is remembered twice as long. Security setting: super admin, with a confirmation. |
+| `HUB_ANSWER_SKEW_SECONDS` | number | `300` | **live** | How far the signed time of an answer from the Sudoo.sh hub may be from the panel's clock, in seconds (30 to 900). Security setting: super admin, with a confirmation. |
+| `PREMIUM_MAX_UNPACKED_MB` | number | `400` | **live** | Largest a premium package may be once unpacked, in MB (50 to 2048). Security setting: super admin, with a confirmation. |
+| `PLUGIN_MAX_PACKAGE_MB` | number | `25` | **live** | Largest plugin package the panel downloads, in MB (5 to 200). Security setting: super admin, with a confirmation. |
+| `PLUGIN_MAX_UNPACKED_MB` | number | `200` | **live** | Largest a plugin package may be once unpacked, in MB (20 to 1024). Security setting: super admin, with a confirmation. |
+| `ADDON_XML_MAX_MB` | number | `20` | **live** | Largest XML data file the repository guard's check reads, in MB (1 to 100). It is written into the check file of each guarded repository, so changing it updates those files through a pull request. Security setting: super admin, with a confirmation. |
+| `WEBSHELL_INPUT_MAX_KB` | number | `64` | **live** | Largest single message the web shell takes from the browser, in KB (4 to 1024). Security setting: super admin, with a confirmation. |
 | `PREMIUM_PUBLIC_KEYS` | text | empty | `.env` only | The premium signing keys the panel trusts (Ed25519, base64url, comma-separated). Empty: the keys this release ships. Set it only on a test panel. |
 | `PREMIUM_BINDING_PUBLIC_KEYS` | text | empty | `.env` only | The premium binding keys the panel trusts (Ed25519, base64url, comma-separated): they sign a download's binding to a server, never a package. Empty: the keys this release ships, and those a premium signing key endorsed. Set it only on a test panel. |
 

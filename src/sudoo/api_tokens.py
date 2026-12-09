@@ -37,6 +37,7 @@ import threading
 import time
 from typing import Any
 
+from sudoo.config import settings
 from sudoo.core import vault
 from sudoo.core.shared import SharedLock, SharedMap
 from sudoo.storage import storage
@@ -53,9 +54,10 @@ SCOPES = {
 ACTING_FOR_RE = re.compile(r"^[A-Za-z0-9._@+-]{1,120}$")
 TOKEN_RE = re.compile(r"^sudoo_([0-9a-f]{12})_([A-Za-z0-9_-]{43})$")
 NAME_RE = re.compile(r"^[A-Za-z0-9 ._-]{3,40}$")
-MAX_CLOCK_SKEW_SECONDS = 300
 _LOCK = SharedLock("api-tokens")  # a unique name: the check and the new token together, for every process
-_NONCES = SharedMap("api_nonces")  # nonces seen within the last 2 * MAX_CLOCK_SKEW_SECONDS, for every process
+_NONCES = SharedMap(
+    "api_nonces"
+)  # nonces seen within the last 2 * the clock skew (API_CLOCK_SKEW_SECONDS), for every process
 _LAST_LOCK = threading.Lock()
 LAST_USED_EVERY_SECONDS = 60  # "last used" is written at most this often per token, not on every call
 _LAST_WRITTEN: dict[str, float] = {}
@@ -158,8 +160,11 @@ def verify(
         record = storage().get(TOKENS, token_id)
     if record is None or not hmac.compare_digest(record["hash"], _digest(secret)):
         raise PermissionError("Unknown or revoked API token.")
-    if not timestamp.isdigit() or abs(time.time() - int(timestamp)) > MAX_CLOCK_SKEW_SECONDS:
-        raise PermissionError("X-Sudoo-Timestamp is missing, or more than 5 minutes away from the server's clock.")
+    if not timestamp.isdigit() or abs(time.time() - int(timestamp)) > settings.api_clock_skew_seconds:
+        raise PermissionError(
+            f"X-Sudoo-Timestamp is missing, or more than {settings.api_clock_skew_seconds} seconds away from the "
+            "server's clock."
+        )
     if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", nonce):
         raise PermissionError(
             "X-Sudoo-Nonce must be 16 to 64 letters, digits, dashes or underscores, new for each request."
@@ -183,7 +188,7 @@ def _remember_nonce(nonce: str) -> None:
     def first_time(seen: dict[str, Any] | None) -> dict[str, Any]:
         if seen is not None:
             raise PermissionError("This request was already received (X-Sudoo-Nonce used before).")
-        return {"expires": now + 2 * MAX_CLOCK_SKEW_SECONDS}
+        return {"expires": now + 2 * settings.api_clock_skew_seconds}
 
     _NONCES.change(nonce, first_time)
     _NONCES.prune()

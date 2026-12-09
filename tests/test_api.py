@@ -103,7 +103,7 @@ def test_write_token_goes_through_the_same_input_checks(writer: Caller) -> None:
     [
         ({"token": "sudoo_000000000000_" + "a" * 43}, "Unknown or revoked"),
         ({"token": "not-a-token"}, "Bearer sudoo_"),
-        ({"timestamp": str(int(time.time()) - 3600)}, "5 minutes"),
+        ({"timestamp": str(int(time.time()) - 3600)}, "300 seconds"),
         ({"nonce": "short"}, "X-Sudoo-Nonce"),
     ],
 )

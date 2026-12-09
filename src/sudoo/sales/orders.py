@@ -525,7 +525,11 @@ def _kinds_seen(user: Mapping[str, Any], order: Mapping[str, Any]) -> set[str]:
             from sudoo import projects
 
             project = projects.get(str(order.get("project")))
-            if project is None or not access.sees_project(user, project):
+            branch = str(order.get("branch") or "")
+            seen = project is not None and (
+                access.sees_branch(user, project, branch) if branch else access.sees_project(user, project)
+            )
+            if not seen:  # a restricted branch is seen only by the people its own rule names
                 continue
         kinds.add(layer["kind"])
     return kinds

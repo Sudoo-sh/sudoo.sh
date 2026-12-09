@@ -500,3 +500,35 @@ def test_a_client_lock_refuses_admins_and_temporary_access_alike(app: Flask, pro
     refused = access.refusal(admin, "instances.shell", found, "dev")
     assert refused is not None and "locked by its client" in refused[1]
     clients.set_lock(project["id"], None, False, by=client)
+
+
+def test_temporary_access_never_opens_a_restricted_branch_to_someone_it_leaves_out(
+    app: Flask, project: dict[str, Any], admin: Any
+) -> None:
+    from conftest import sign_in
+
+    client, headers = admin
+    member, excluded = _person("member"), _person("member")
+    _grant(project, member["name"], "developer")
+    _grant(project, excluded["name"], "admin")
+    rule = {"restricted": True, "grants": [{"type": "user", "id": "admin1", "level": "admin"}]}
+    projects.change(project["id"], lambda p: {**p, "access": {**p["access"], "branches": {"main": rule}}})
+    access.forget_restrictions()
+    found = projects.get(project["id"]) or {}
+    assert access.level(excluded, found, "main") == "none" and not access.manages(excluded, found, "main")
+    asker, asker_headers = sign_in(app, member["name"], PASSWORD)
+    path = f"/api/v1/projects/{project['id']}/role-requests"
+    made = asker.post(path, json={"stage": "production", "level": "maintainer", "hours": 2,
+                                  "reason": "Read the failed import's logs"}, headers=asker_headers)  # fmt: skip
+    assert made.status_code == 201, made.get_json()
+    request_id = made.get_json()["data"]["id"]
+    left_out, left_out_headers = sign_in(app, excluded["name"], PASSWORD)
+    refused = left_out.post(f"{path}/{request_id}/approve", json={}, headers=left_out_headers)
+    assert refused.status_code == 403, refused.get_json()  # an admin the branch leaves out cannot grant a role in it
+    assert elevation.get(request_id)["status"] == "pending"  # type: ignore[index]
+    done = client.post(f"{path}/{request_id}/approve", json=authorized(client, "admin1", ADMIN_PASSWORD),
+                       headers=headers)  # fmt: skip
+    assert done.status_code == 200, done.get_json()
+    assert not access.allowed(
+        member, "instances.logs", found, "main"
+    )  # approved, still not in a branch that shuts them out

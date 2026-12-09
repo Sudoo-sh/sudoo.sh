@@ -267,6 +267,35 @@ def test_the_api_lets_administrators_choose(app: Flask, admin: Client, passwords
     assert developer.get("/api/v1/maintenance").status_code == 200
 
 
+def test_the_list_names_only_the_instances_the_caller_may_see(
+    app: Flask, project: tuple[str, str], passwords: dict[str, str]
+) -> None:
+    project_id, _ = project
+    both = _received(kind="restart", scope="instance", targets=["mw-prod", "mw-other"])
+    hidden_only = _received(kind="restart", scope="instance", targets=["mw-prod"])
+    web, _ = sign_in(app, "sync1", passwords["operator"])
+    seen = web.get("/api/v1/maintenance").get_json()["data"]
+    assert {i["id"] for i in seen} == {both["id"], hidden_only["id"]}  # open project: all of it, as before
+    projects.change(project_id, lambda p: {**p, "access": {"mode": "restricted",
+                                                           "grants": [{"type": "user", "id": "admin1", "level": "admin"}]}})  # fmt: skip
+    access.forget_restrictions()
+    seen = web.get("/api/v1/maintenance").get_json()["data"]
+    assert [i["id"] for i in seen] == [both["id"]]
+    assert [i["name"] for i in seen[0]["instances"]] == ["mw-other"]
+    assert all(step.get("instance") != "mw-prod" for step in seen[0]["steps"])
+
+
+def test_a_client_is_mailed_the_instances_of_its_own_projects_only(project: tuple[str, str], inbox: list[Any]) -> None:
+    live.change({"maintenance_remind_clients": True})
+    found = _received(kind="restart", scope="instance", targets=["mw-prod", "mw-other"])
+    inbox.clear()
+    maintenance._mail(found, "maintenance_reminder")
+    to_client = [values for to, _, values in inbox if to == "mw-client@example.com"]
+    assert to_client and "mw-prod" in to_client[0]["where"] and "mw-other" not in to_client[0]["where"]
+    to_staff = [values for to, _, values in inbox if to == "ada@example.com"]
+    assert to_staff and "mw-other" in to_staff[0]["where"]  # administrators still get the full list
+
+
 def test_the_default_window_applies_when_nobody_chooses(inbox: list[Any], passwords: dict[str, str]) -> None:
     found = _received()
     maintenance.tick(now=found["received_at"] + 3600)

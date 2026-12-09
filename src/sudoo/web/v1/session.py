@@ -345,9 +345,13 @@ def change_password() -> Response:
     name = g.user["name"]
     if not auth.authenticator().manages_passwords:
         abort(400, "Passwords of this panel are managed elsewhere (AUTH setting).")
+    ip = client_ip()
+    signin._refuse_if_throttled(ip, name)  # as every other password check: wrong guesses count, and it waits
     if not accounts.check_password(name, current):
+        accounts.THROTTLE.failed(ip, name)
         log("password change refused (wrong current password)", ok=False)
         abort(400, "The current password is not correct.")
+    accounts.THROTTLE.succeeded(ip, name)
     if new == current:
         abort(400, "Choose a password different from the current one.")
     account = accounts.get(name) or {}

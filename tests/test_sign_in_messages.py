@@ -52,3 +52,22 @@ def test_an_administrator_is_told_an_unknown_account_is_not_found(admin: Client)
     client, headers = admin
     answer = client.post("/api/v1/users/nobody-by-this-name/password", json={}, headers=headers)
     assert answer.status_code == 404
+
+
+def test_wrong_current_passwords_on_a_password_change_are_limited_like_sign_in(app: Any) -> None:
+    from conftest import sign_in
+
+    name = _person()
+    client, headers = sign_in(app, name, "orchid-pebble-summit-73")
+    body = {"current": "not-the-password-1", "new": "violet-harbor-engine-93"}
+    answers = [
+        client.put("/api/v1/session/password", json=body, headers=headers).status_code
+        for _ in range(accounts.THROTTLE.MAX_PER_ACCOUNT_AND_ADDRESS + 2)
+    ]
+    assert answers[0] == 400
+    assert answers[-1] == 429
+    # the right current password is refused while the limit holds, and so is a sign-in
+    right = {"current": "orchid-pebble-summit-73", "new": "violet-harbor-engine-93"}
+    assert client.put("/api/v1/session/password", json=right, headers=headers).status_code == 429
+    assert _try(app, name, "orchid-pebble-summit-73").status_code == 429
+    assert accounts.check_password(name, "orchid-pebble-summit-73")  # the password was not changed

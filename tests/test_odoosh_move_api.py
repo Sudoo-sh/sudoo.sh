@@ -138,3 +138,34 @@ def test_a_signed_out_caller_and_a_move_of_another_project_are_refused(admin: Cl
     doc_id = _post(client, headers, base).get_json()["data"]["id"]
     assert app.test_client().get(base).status_code in (401, 403)
     assert client.get(f"/api/v1/projects/no-such-project/odoosh-move/{doc_id}").status_code == 404
+
+
+def test_a_developer_cannot_make_a_development_branch_production_through_the_move(
+    admin: Client, project: str, app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo import accounts
+    from sudoo.config import settings
+    from sudoo.projects import access
+
+    monkeypatch.setattr(settings, "closed_projects_shut", False)
+    env = store.read_env("om-qa")
+    store.write_env("om-qa", {**env, "STAGE": stages.DEVELOPMENT})
+    projects.change(project, lambda p: {**p, "access": {**p["access"], "model": "project_roles", "grants": [
+        {"type": "user", "id": "om-dev", "level": "developer"}]}, "branches": {
+        "main": {"stage": "production"}, "qa": {"stage": "development"}}})  # fmt: skip
+    access.forget_restrictions()
+    admin_client, admin_headers = admin
+    base = f"/api/v1/projects/{project}/odoosh-move"
+    doc_id = _post(admin_client, admin_headers, base).get_json()["data"]["id"]
+    accounts.create("om-dev", "developer", "harbour-violet-compass-om", must_change=False, email="omdev@example.com")
+    from conftest import sign_in
+
+    client, headers = sign_in(app, "om-dev", "harbour-violet-compass-om")
+    own = _post(client, headers, f"{base}/{doc_id}/step", {"branch": "qa", "action": "recheck"})
+    assert own.status_code != 403  # the right in a development branch is theirs, so the refusal below is the gate
+    refused = _post(
+        client, headers, f"{base}/{doc_id}/step", {"branch": "qa", "action": "stage", "stage": "production"}
+    )
+    assert refused.status_code in (403, 404), refused.get_json()
+    steps = admin_client.get(f"{base}/{doc_id}").get_json()["data"]["steps"]
+    assert next(s for s in steps if s["branch"] == "qa")["stage"] == "development"  # the plan did not change

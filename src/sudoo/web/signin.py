@@ -28,7 +28,7 @@ from typing import Any, NoReturn
 from flask import abort, request, session
 
 from sudoo import accounts, auth
-from sudoo.auth import methods, passkeys, recovery, sign_in_notice
+from sudoo.auth import github, methods, passkeys, recovery, sign_in_notice
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.mail import MailError
@@ -78,8 +78,20 @@ FIRST_FACTOR_EVENTS = {
 
 
 def _signed_in(
-    name: str, account: dict[str, Any], ip: str, method: str = "", first: str = "password", skip_second: bool = False
+    name: str,
+    account: dict[str, Any],
+    ip: str,
+    method: str = "",
+    first: str = "password",
+    skip_second: bool = False,
+    github_link: dict | None = None,
 ) -> None:
+    held = (session.get("pending") or {}).get("github_link")
+    github_link = github_link or (held if isinstance(held, dict) else None)
+    if github_link is not None and (account.get(github.FIELD) is None):
+        github.confirm_link(name, github_link)
+        account = accounts.get(name) or account
+        audit.record(name, ip, "GitHub account linked (matched)", detail=str(github_link.get("login") or "")[:64])
     accounts.THROTTLE.succeeded(ip, name)
     accounts.record_sign_in(name)
     task = restriction(account, first, skip_second)
@@ -129,7 +141,7 @@ def _refresh_github_access(name: str, account: dict[str, Any]) -> None:
 
 
 def first_factor_passed(
-    name: str, account: dict[str, Any], ip: str, first: str, skip_second: bool = False
+    name: str, account: dict[str, Any], ip: str, first: str, skip_second: bool = False, github_link: dict | None = None
 ) -> dict[str, Any]:
     """The first factor was right: sign in, or ask for the second one. Returns {"signed_in": True} or
     {"second_factor": {"methods": [...], ...}}, or {"redirect": {...}} when the account signs in at the other
@@ -142,10 +154,12 @@ def first_factor_passed(
         return {"redirect": elsewhere}
     found = [] if skip_second else _second_factors(account, first)
     if not found:
-        _signed_in(name, account, ip, first=first, skip_second=skip_second)
+        _signed_in(name, account, ip, first=first, skip_second=skip_second, github_link=github_link)
         return {"signed_in": True}
     session.clear()
     session["pending"] = {"user": name, "version": account["session_version"], "at": time.time(), "first": first}
+    if github_link is not None:  # linked only once the second factor is right too
+        session["pending"]["github_link"] = github_link
     labels = {**{name: plugin.label for name, plugin in auth.factors().items()}, passkeys.METHOD: passkeys.LABEL}
     challenge: dict[str, Any] = {"methods": [{"name": m, "label": labels[m]} for m in found]}
     if "totp" in found and recovery.available(account):  # in place of the app's code, when the phone is lost
@@ -441,15 +455,19 @@ def github_finish(data: dict[str, Any]) -> dict[str, Any]:
             github_access.refresh(user["name"])
         return {"linked": person.login}
     try:
-        name, how = github.account_for(person)
+        name, how = github.account_for(person, defer_address_link=True)
     except github.GitHubSignInError as error:
         accounts.THROTTLE.failed(ip, "github")
         audit.record(person.login[:64], ip, "GitHub sign-in refused", ok=False, detail=f"{who}: {error}")
         abort(error.status, str(error))
     except ValueError as error:  # an account could not be created (a name or address problem)
         abort(400, str(error))
-    if how != "linked":
-        audit.record(name, ip, f"GitHub account linked ({how})", detail=who)
     account = accounts.get(name) or {}
-    skip = bool(settings.github_sign_in_skips_second_factor) and person.two_factor
-    return first_factor_passed(name, account, ip, "github", skip_second=skip)
+    held_link = None
+    if how == "matched" and github.link_of(account) is None:  # matched by address: linked after the whole sign-in
+        held_link = github._record(person)
+    elif how != "linked":
+        audit.record(name, ip, f"GitHub account linked ({how})", detail=who)
+    # only a GitHub account that was linked before this sign-in may stand in for the panel's second factor
+    skip = bool(settings.github_sign_in_skips_second_factor) and person.two_factor and how == "linked"
+    return first_factor_passed(name, account, ip, "github", skip_second=skip, github_link=held_link)

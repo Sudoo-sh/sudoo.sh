@@ -1299,3 +1299,26 @@ def test_who_may_see_figures_is_decided_by_role_never_by_a_token_scope_alone() -
         assert not access.figures_allowed({"name": "a", "role": role})
     assert not access.figures_allowed(None)
     assert not access.figures_allowed({"name": "a", "role": "admin", "support": True})  # Sudoo.sh support never
+
+
+def test_switching_branch_needs_access_to_the_branch_it_joins(app: Flask, started: list[Any]) -> None:
+    client, headers = _maintainer(app)
+    pid = _linked(["main", "qa", "secret"])
+    _instance("plain-one", "development", "Acme/ERP", PROJECT=pid)
+    rule = {"restricted": True, "grants": [{"type": "user", "id": "admin1", "level": "admin"}]}
+    projects.change(pid, lambda p: {**p, "access": {"branches": {"secret": rule}}})
+    access.forget_restrictions()
+    url = "/api/v1/instances/plain-one/actions/switch-branch"
+    answer = client.post(url, json={"branch": "secret"}, headers=headers)
+    assert answer.status_code == 404, answer.get_json()  # a branch hidden from them is not joined
+    assert started == []
+    locked = {"by": "admin1", "at": 1, "allow": []}
+    projects.change(pid, lambda p: {**p, "access": {"locks": {"qa": locked}}})
+    access.forget_restrictions()
+    answer = client.post(url, json={"branch": "qa"}, headers=headers)
+    assert answer.status_code == 403, answer.get_json()  # nor one that is locked against them
+    assert started == []
+    projects.change(pid, lambda p: {**p, "access": {}})
+    access.forget_restrictions()
+    answer = client.post(url, json={"branch": "qa"}, headers=headers)
+    assert answer.status_code == 202, answer.get_json()  # an open branch is still theirs to switch to

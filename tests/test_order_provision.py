@@ -223,3 +223,20 @@ def test_an_order_that_never_went_through_the_approval_gets_its_instance_from_th
     assert world.planned == [] and (orders.get(order_id) or {})["status"] == "approved"
     monkeypatch.setattr(settings, "orders_create_instance", True)
     assert provision.advance() == [order_id] and len(world.planned) == 1
+
+
+def test_a_locked_or_closed_branch_gets_no_instance_from_an_order(
+    app: Flask, admin: Any, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held: list[tuple[object, object]] = []
+
+    def held_reason(project_id: object, branch: object, instance: str | None = None) -> str | None:
+        held.append((project_id, branch))
+        return f"The branch {branch} is locked or closed, so its instance is not changed now."
+
+    monkeypatch.setattr(install, "held_reason", held_reason)
+    order_id = _approved(app, admin)
+    order = orders.get(order_id) or {}
+    assert world.planned == [] and world.started == []
+    assert order["status"] == "waiting_capacity" and "locked or closed" in order["provision"]["reason"]
+    assert held

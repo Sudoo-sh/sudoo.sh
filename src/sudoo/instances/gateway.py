@@ -33,12 +33,15 @@ import asyncio
 import atexit
 import concurrent.futures
 import contextlib
+import os
 import ssl
+import tempfile
 import threading
 import time
 import weakref
 from collections.abc import AsyncIterator, Callable, Coroutine, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Protocol
 
 import aiohttp
@@ -48,7 +51,7 @@ from yarl import URL
 
 from sudoo import exposure
 from sudoo.config import settings
-from sudoo.core import jobs
+from sudoo.core import jobs, vault
 from sudoo.core.state import STATE
 from sudoo.instances import access_gate, metrics, status_pages, store
 from sudoo.instances.monitor import STATUS
@@ -735,6 +738,24 @@ def _new_context() -> ssl.SSLContext:
     return context
 
 
+def _load_chain(context: ssl.SSLContext, file: Path) -> None:
+    """Load the key and certificate in `file` into `context` from its bytes, read as vault.read_private() reads: the
+    gateway container can write there, and a link or a FIFO planted in its place must not be followed or waited on."""
+    pem = vault.read_private(file, within=settings.gateway_dir, limit=256 * 1024)
+    if hasattr(os, "memfd_create"):
+        fd = os.memfd_create("chain", os.MFD_CLOEXEC)
+        try:
+            os.write(fd, pem)
+            context.load_cert_chain(f"/proc/self/fd/{fd}")
+        finally:
+            os.close(fd)
+        return
+    with tempfile.NamedTemporaryFile("wb", suffix=".pem") as copy:  # 0600, gone when closed
+        copy.write(pem)
+        copy.flush()
+        context.load_cert_chain(copy.name)
+
+
 def _domain_context(domain: str) -> ssl.SSLContext | None:
     """The TLS context with the domain's certificate, loaded again when its file changed (a renewal)."""
     from sudoo.instances import custom_domains
@@ -750,7 +771,7 @@ def _domain_context(domain: str) -> ssl.SSLContext | None:
         return cached[1]
     context = _new_context()
     try:
-        context.load_cert_chain(file)
+        _load_chain(context, file)
     except (OSError, ssl.SSLError) as error:
         print(f"Certificate of {domain} not usable: {error}", flush=True)
         return None
@@ -796,7 +817,7 @@ def _server_context() -> ssl.SSLContext | None:
         return cached[1]
     context = _new_context()
     try:
-        context.load_cert_chain(file)
+        _load_chain(context, file)
     except (OSError, ssl.SSLError) as error:
         print(f"The panel's own certificate is not usable: {error}", flush=True)
         return None

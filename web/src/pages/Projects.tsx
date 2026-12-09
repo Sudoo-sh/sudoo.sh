@@ -55,6 +55,7 @@ import { PullRequestPreviews } from "@/components/PullRequestPreviews";
 import { RepoGuard } from "@/components/RepoGuard";
 import { PlainInstances, ProjectConnect } from "@/components/ProjectConnect";
 import { OdooshMove } from "@/components/OdooshMove";
+import { OdooshSsh } from "@/components/OdooshSsh";
 import { ProjectMove } from "@/components/ProjectMove";
 import { StagingRefresh } from "@/components/StagingRefresh";
 import { Page, PageHead, useCan, useMe, useSubCrumb } from "@/components/Shell";
@@ -581,6 +582,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
       <StagingRefresh project={project} />
       <ProjectMove project={project} />
       <OdooshMove project={project} />
+      <OdooshSsh project={project} />
       <PullRequestPreviews project={project} />
       <section className="card">
         <div className="card-head">

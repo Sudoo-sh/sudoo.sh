@@ -47,6 +47,7 @@ const en = {
   state: {
     waiting: "Waiting for a file",
     file_ready: "File ready",
+    pulling: "Pulling over SSH",
     importing: "Importing",
     imported: "Imported",
     healthy: "Imported and healthy",
@@ -147,6 +148,7 @@ const ar: typeof en = {
   state: {
     waiting: "بانتظار ملف",
     file_ready: "الملف جاهز",
+    pulling: "جارٍ السحب عبر SSH",
     importing: "قيد الاستيراد",
     imported: "تم الاستيراد",
     healthy: "تم الاستيراد وهو سليم",

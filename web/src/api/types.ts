@@ -2811,7 +2811,15 @@ export const isWaiting = (answer: unknown): answer is WaitingRequest =>
 /** The guided move from Odoo.sh (GET /projects/<id>/odoosh-move, web/v1/odoosh_move.py) */
 export type OdooshMoveState = "planned" | "running" | "done" | "cancelled";
 export type OdooshStepState =
-  "waiting" | "file_ready" | "importing" | "imported" | "healthy" | "needs_attention" | "failed" | "skipped";
+  | "waiting"
+  | "file_ready"
+  | "pulling"
+  | "importing"
+  | "imported"
+  | "healthy"
+  | "needs_attention"
+  | "failed"
+  | "skipped";
 export interface OdooshStep {
   branch: string;
   /** where the branch's file is uploaded (web/v1/imports.py) */
@@ -2823,6 +2831,15 @@ export interface OdooshStep {
   error: string | null;
   health: { check: string; ok: boolean }[];
   neutralize: boolean | null;
+}
+/** GET /projects/<id>/odoosh-ssh (web/v1/odoosh_ssh.py): the SSH route to the person's Odoo.sh. Never the private key. */
+export interface OdooshSsh {
+  enabled: boolean;
+  notice_accepted: boolean;
+  public_key: string | null;
+  panel_ip: string | null;
+  commands: string[];
+  branches: Record<string, { address: string | null; fingerprint: string | null; tested: boolean | null }>;
 }
 export interface OdooshMove {
   id: string;

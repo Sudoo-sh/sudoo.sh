@@ -564,6 +564,15 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | `ODOOSH_CLIENT_LINK_DAYS` | int | `7` | **live** | Days an upload link works (1 to 90). |
 | `ODOOSH_CLIENT_LINK_FAILURES_PER_MINUTE` | int | `10` | **live** | Wrong or ended codes one address may send per minute before it is refused with 429 (1 to 1000). |
 | `IMPORT_MAX_GB` | float | `20` | **live** | The largest database dump that can be uploaded with **Import database** on an instance's Backups card (up to 1000). The upload is kept in `BACKUPS_DIR/.imports/` until the import ends, so the server needs this much free disk space besides the backups. |
+| `ODOOSH_SSH_ENABLED` | bool | `false` | **live** | Offer the move from Odoo.sh over SSH (a key and a branch's SSH address; the panel runs psql, pg_dump and tar on that build). Off: backup upload only. |
+| `ODOOSH_SSH_PANEL_IP` | text | empty | **live** | The public address the panel connects from, shown so a person can allow it in Odoo.sh. |
+| `ODOOSH_SSH_FILESTORE_PATH` | text | `~/data/filestore` | **live** | The folder on an Odoo.sh build that holds one filestore folder per database. |
+| `ODOOSH_SSH_MAX_GB` | float | `20` | **live** | The most data one pull may take from a build, in GB (above 0, up to 1000). |
+| `ODOOSH_SSH_TIMEOUT_MINUTES` | number | `60` | **live** | The longest one pull may take, in minutes (5 to 720). |
+| `ODOOSH_SSH_CONNECT_TIMEOUT_SECONDS` | number | `20` | **live** | How long to wait for a build to answer a connection, in seconds (5 to 120). |
+| `ODOOSH_SSH_RETRIES` | number | `2` | **live** | How many times a dump or a filestore is started again after a dropped connection (0 to 10). |
+| `ODOOSH_SSH_RETRY_PAUSE_SECONDS` | number | `15` | **live** | Seconds to wait before starting again after a dropped connection (1 to 600). |
+| `ODOOSH_SSH_MIN_SECONDS_BETWEEN_PULLS` | number | `60` | **live** | The shortest time between two pulls of one project, in seconds (0 to 3600). |
 | `LOG_DOWNLOAD_MAX_LINES` | integer | `100000` | **live** | How many lines **Download** on an instance's Logs tab saves at most (the last ones; 1000 to 1000000), and how far back the tab pages through `odoo.log`. |
 | `LOG_VIEW_LINES` | integer | `500` | **live** | The lines the live view of an instance's Logs tab opens with and keeps while it follows `odoo.log` (the most recent ones; 100 to 5000), shown as "Up to N recent lines". Earlier lines are still read with **Load earlier lines**. Also the default of `GET /instances/<name>/logs?lines=`. |
 | `LOG_VIEW_REFRESH_SECONDS` | text | `5,30,60` | **live** | The refresh intervals the live view of the Logs tab offers, in seconds, comma-separated (1 to 6 of them, each 1 to 3600). The first is the default; each browser remembers the one it picked. |

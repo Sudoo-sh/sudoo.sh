@@ -1699,6 +1699,42 @@ class Settings(BaseSettings):
         description="Back up an instance before an update changes its code, and put it back (code, and the database "
         "when it may have changed) when the update fails.",
     )
+    odoosh_ssh_enabled: bool = Field(
+        False,
+        description="Offer the move from Odoo.sh over SSH: a person gives the panel a key and a branch's SSH address, "
+        "and the panel runs ordinary read commands (psql, pg_dump, tar) on that build to pull its database and "
+        "filestore. Off: only the upload of a backup file.",
+    )
+    odoosh_ssh_panel_ip: str = Field(
+        "",
+        max_length=64,
+        description="The public address this panel connects from, shown on the screen so a person can allow it in "
+        "Odoo.sh. Empty: nothing is shown.",
+    )
+    odoosh_ssh_filestore_path: str = Field(
+        "~/data/filestore",
+        pattern=r"^[~A-Za-z0-9_./-]{1,100}$",
+        description="The folder on an Odoo.sh build that holds one filestore folder per database.",
+    )
+    odoosh_ssh_max_gb: float = Field(
+        20, gt=0, le=1000, description="The most data one pull may take from a build (dump and filestore), in GB."
+    )
+    odoosh_ssh_timeout_minutes: int = Field(60, ge=5, le=720, description="The longest one pull may take, in minutes.")
+    odoosh_ssh_connect_timeout_seconds: int = Field(
+        20, ge=5, le=120, description="How long the panel waits for a build to answer a connection, in seconds."
+    )
+    odoosh_ssh_retries: int = Field(
+        2, ge=0, le=10, description="How many times a dump or a filestore is started again after a dropped connection."
+    )
+    odoosh_ssh_retry_pause_seconds: int = Field(
+        15, ge=1, le=600, description="Seconds to wait before starting again after a dropped connection."
+    )
+    odoosh_ssh_min_seconds_between_pulls: int = Field(
+        60,
+        ge=0,
+        le=3600,
+        description="The shortest time between two pulls of one project, in seconds, so a build is never hit in a row.",
+    )
     import_max_gb: float = Field(
         20,
         gt=0,
@@ -3850,6 +3886,15 @@ EDITABLE = (
     "odoosh_client_link_enabled",
     "odoosh_client_link_days",
     "odoosh_client_link_failures_per_minute",
+    "odoosh_ssh_enabled",
+    "odoosh_ssh_panel_ip",
+    "odoosh_ssh_filestore_path",
+    "odoosh_ssh_max_gb",
+    "odoosh_ssh_timeout_minutes",
+    "odoosh_ssh_connect_timeout_seconds",
+    "odoosh_ssh_retries",
+    "odoosh_ssh_retry_pause_seconds",
+    "odoosh_ssh_min_seconds_between_pulls",
     "log_download_max_lines",
     "log_view_lines",
     "log_view_refresh_seconds",

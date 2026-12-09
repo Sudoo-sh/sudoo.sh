@@ -1,47 +1,44 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330" role="img" aria-labelledby="t d" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
-<title id="t">Your repositories, one Sudoo.sh panel, your servers</title>
-<desc id="d">Three repositories with their branches flow into one Sudoo.sh panel, which runs live Odoo instances on several servers: Frankfurt, Dubai and an office server.</desc>
+<title id="t">Your branches become live Odoo instances on your own server</title>
+<desc id="d">Three Git branches flow into one server you own, which runs each one as a live Odoo with its own link: development pauses when idle, staging is a safe copy, production is always on and backed up.</desc>
 <style>
-.bg{fill:#ffffff}.t{fill:#1f2328}.m{fill:#59636e}.line{stroke:#c9c2c8;fill:none}.flow{stroke:#714B67;fill:none;stroke-dasharray:6 6;animation:f 1.2s linear infinite}
-.dev{fill:#9ca3af}.stg{fill:#d6a23a}.prd{fill:#1a7f37}.pill{fill:#ffffff;stroke:#e4dfe3}.srv{fill:#714B67}.rack{fill:#3b404b}.slot{fill:#24272e}
+.bg{fill:#ffffff}.card{fill:#f7f5f7;stroke:#e4dfe3}.srv{fill:#714B67}.srvt{fill:#ffffff}
+.t{fill:#1f2328}.m{fill:#59636e}.line{stroke:#c9c2c8;fill:none}.flow{stroke:#714B67;fill:none;stroke-dasharray:6 6;animation:f 1.2s linear infinite}
+.dev{fill:#9ca3af}.stg{fill:#d6a23a}.prd{fill:#1a7f37}.pill{fill:#ffffff;stroke:#e4dfe3}.lock{fill:none;stroke:#59636e}
 @keyframes f{to{stroke-dashoffset:-24}}
-@media (prefers-color-scheme:dark){.bg{fill:#0d1117}.t{fill:#e6edf3}.m{fill:#9198a1}.line{stroke:#3d444d}.pill{fill:#0d1117;stroke:#30363d}.srv{fill:#8a5d80}.rack{fill:#4a505c}.slot{fill:#2b2f37}}
+@media (prefers-color-scheme:dark){.bg{fill:#0d1117}.card{fill:#161b22;stroke:#30363d}.t{fill:#e6edf3}.m{fill:#9198a1}.line{stroke:#3d444d}.pill{fill:#0d1117;stroke:#30363d}.srv{fill:#8a5d80}.lock{stroke:#9198a1}}
 @media (prefers-reduced-motion:reduce){.flow{animation:none}}
 </style>
 <rect class="bg" width="960" height="330" rx="16"/>
-<!-- repositories -->
-<text class="m" x="40" y="44" font-size="13" font-weight="600" letter-spacing="1">YOUR REPOSITORIES</text>
+<!-- branches -->
+<text class="m" x="40" y="44" font-size="13" font-weight="600" letter-spacing="1">YOUR REPOSITORY</text>
 <g font-size="15">
 <path class="line" stroke-width="3" d="M60 90 H230 M60 165 H230 M60 240 H230"/>
-<circle class="prd" cx="60" cy="90" r="9"/><circle class="stg" cx="110" cy="90" r="6"/><circle class="dev" cx="150" cy="90" r="6"/><circle class="dev" cx="190" cy="90" r="6"/>
-<circle class="prd" cx="60" cy="165" r="9"/><circle class="stg" cx="110" cy="165" r="6"/><circle class="dev" cx="150" cy="165" r="6"/>
-<circle class="prd" cx="60" cy="240" r="9"/><circle class="dev" cx="110" cy="240" r="6"/><circle class="dev" cx="150" cy="240" r="6"/><circle class="dev" cx="190" cy="240" r="6"/>
-<text class="t" x="80" y="76" font-weight="600">acme/erp</text><text class="t" x="80" y="151" font-weight="600">clinic/odoo</text><text class="t" x="80" y="226" font-weight="600">retail/addons</text>
+<circle class="dev" cx="60" cy="90" r="9"/><circle class="dev" cx="140" cy="90" r="6"/>
+<circle class="stg" cx="60" cy="165" r="9"/><circle class="stg" cx="140" cy="165" r="6"/>
+<circle class="prd" cx="60" cy="240" r="9"/><circle class="prd" cx="140" cy="240" r="6"/>
+<text class="t" x="80" y="76">feature/crm</text><text class="t" x="80" y="151">staging</text><text class="t" x="80" y="226">main</text>
 </g>
 <path class="flow" stroke-width="3" d="M232 90 C290 90 290 165 330 165 M232 165 H330 M232 240 C290 240 290 165 330 165"/>
-<!-- the panel -->
+<!-- server -->
 <rect class="srv" x="335" y="105" width="200" height="120" rx="14"/>
-<g fill="#fff">
-<circle cx="435" cy="146" r="15" fill="none" stroke="#fff" stroke-width="4"/><circle cx="431" cy="142" r="3.5"/>
-<text x="435" y="195" font-size="16" font-weight="700" text-anchor="middle">Sudoo.sh</text>
-<text x="435" y="213" font-size="12" text-anchor="middle" opacity=".85">one panel, many servers</text>
+<g class="srvt" fill="#fff">
+<rect x="360" y="128" width="150" height="14" rx="4" opacity=".35"/><rect x="360" y="150" width="150" height="14" rx="4" opacity=".35"/>
+<circle cx="372" cy="135" r="3"/><circle cx="372" cy="157" r="3"/>
+<text x="435" y="195" font-size="16" font-weight="700" text-anchor="middle" fill="#fff">Your server</text>
+<text x="435" y="213" font-size="12" text-anchor="middle" fill="#fff" opacity=".85">one price, many Odoos</text>
 </g>
 <path class="flow" stroke-width="3" d="M537 165 C590 165 590 90 630 90 M537 165 H630 M537 165 C590 165 590 240 630 240"/>
-<!-- servers -->
-<text class="m" x="640" y="44" font-size="13" font-weight="600" letter-spacing="1">YOUR SERVERS</text>
+<!-- instances -->
+<text class="m" x="640" y="44" font-size="13" font-weight="600" letter-spacing="1">LIVE ODOO, EACH WITH ITS LINK</text>
 <g font-size="14">
-<rect class="pill" x="632" y="58" width="300" height="64" rx="12"/>
-<rect class="rack" x="646" y="70" width="28" height="40" rx="4"/><rect class="slot" x="650" y="76" width="20" height="6" rx="2"/><rect class="slot" x="650" y="87" width="20" height="6" rx="2"/><rect class="slot" x="650" y="98" width="20" height="6" rx="2"/>
-<text class="t" x="688" y="84" font-weight="600">Frankfurt</text>
-<circle class="prd" cx="692" cy="102" r="5"/><circle class="stg" cx="706" cy="102" r="5"/><circle class="dev" cx="720" cy="102" r="5"/><text class="m" x="732" y="106" font-size="12">acme · in the cloud</text>
-<rect class="pill" x="632" y="133" width="300" height="64" rx="12"/>
-<rect class="rack" x="646" y="145" width="28" height="40" rx="4"/><rect class="slot" x="650" y="151" width="20" height="6" rx="2"/><rect class="slot" x="650" y="162" width="20" height="6" rx="2"/><rect class="slot" x="650" y="173" width="20" height="6" rx="2"/>
-<text class="t" x="688" y="159" font-weight="600">Dubai</text>
-<circle class="prd" cx="692" cy="177" r="5"/><circle class="stg" cx="706" cy="177" r="5"/><text class="m" x="718" y="181" font-size="12">clinic · close to the client</text>
-<rect class="pill" x="632" y="208" width="300" height="64" rx="12"/>
-<rect class="rack" x="646" y="220" width="28" height="40" rx="4"/><rect class="slot" x="650" y="226" width="20" height="6" rx="2"/><rect class="slot" x="650" y="237" width="20" height="6" rx="2"/><rect class="slot" x="650" y="248" width="20" height="6" rx="2"/>
-<text class="t" x="688" y="234" font-weight="600">Office</text>
-<circle class="prd" cx="692" cy="252" r="5"/><circle class="dev" cx="706" cy="252" r="5"/><circle class="dev" cx="720" cy="252" r="5"/><text class="m" x="732" y="256" font-size="12">retail · demos · training</text>
+<rect class="pill" x="632" y="62" width="300" height="56" rx="12"/><circle class="dev" cx="656" cy="90" r="7"/>
+<text class="t" x="674" y="86" font-weight="600">Development</text><text class="m" x="674" y="104" font-size="12">pauses when idle · wakes on visit</text>
+<rect class="pill" x="632" y="137" width="300" height="56" rx="12"/><circle class="stg" cx="656" cy="165" r="7"/>
+<text class="t" x="674" y="161" font-weight="600">Staging</text><text class="m" x="674" y="179" font-size="12">a safe copy of production · no e-mail</text>
+<rect class="pill" x="632" y="212" width="300" height="56" rx="12"/><circle class="prd" cx="656" cy="240" r="7"/>
+<text class="t" x="674" y="236" font-weight="600">Production</text><text class="m" x="674" y="254" font-size="12">always on · backed up every day</text>
+<rect class="lock" x="896" y="230" width="16" height="12" rx="2" stroke-width="2"/><path class="lock" stroke-width="2" d="M899 230 v-4 a5 5 0 0 1 10 0 v4"/>
 </g>
-<text class="m" x="480" y="306" font-size="13" text-anchor="middle">Push your code. Get a live Odoo on your own servers.</text>
+<text class="m" x="480" y="306" font-size="13" text-anchor="middle">Push your code. Get a live Odoo on your own server.</text>
 </svg>

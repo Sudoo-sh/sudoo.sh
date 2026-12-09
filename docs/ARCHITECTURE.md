@@ -571,4 +571,110 @@ Each decision lists what was chosen, why, what it costs, and the alternatives th
 | Every permission check names a permission. | `@require("instances.create")`, `refuse_unless("instances.delete", ...)` |
 | Where an instance runs goes through its engine, never straight to Docker. | `engines.of(name).up(job, name, "db")`, `engines.of(name).exec_cmd(name, "db", "psql", ...)` ([Kubernetes engine](KUBERNETES_ENGINE.md#2-the-engine-layer)) |
 
-The full file list is in the [project overview](../README.md#components).
+The full file list is in the [Components](#components) section below.
+
+---
+
+## Technologies and what they bring
+
+| Technology | What it does here | What it brings |
+| :--- | :--- | :--- |
+| **Docker Engine** | Runs every Odoo, every PostgreSQL, the panel and the connectors as containers. | Instances are isolated from each other and from the server: one can break or be deleted without touching the others. See [Docker](concepts/DOCKER.md). |
+| **Docker Compose** | Describes each instance (Odoo + PostgreSQL + volumes) as one project. | One command starts, stops or removes a whole instance, and deleting leaves nothing behind. |
+| **Official Odoo images** (`odoo:<version>`) | The Odoo program itself. | Nothing to build or maintain; every version behaves exactly as Odoo publishes it; new versions appear in the panel by themselves (`ODOO_VERSIONS=auto`). |
+| **PostgreSQL 16** | The database of each instance. | Odoo's own database; one per instance, so instances never share data. |
+| **Exposure plugins** (`direct` for new installations; `proxy`, `tunnel`) | Give the panel and every instance a public https address. | Direct serves fixed addresses with certificates from Let's Encrypt on the server's own ports 80 and 443; proxy fits behind an existing reverse proxy; tunnel works without any open port. See [Public addresses](concepts/PUBLIC_ADDRESSES.md). |
+| **Python 3.12+** with type hints | The panel's language. | Same language as Odoo, so every Odoo developer can read and fix it; type hints checked by mypy catch mistakes before they run. |
+| **uv** | Installs the dependencies, from a lock file. | Fast, and every installation (servers, CI, developers) gets exactly the same versions. |
+| **pydantic-settings** | Reads and checks the settings. | Every setting typed and documented in one class; a wrong value is named at start-up and takes its default. |
+| **Entry-point plugins** | How instances are reached, where Enterprise comes from, what starts updates. | Nothing is forced: each server chooses, and new options are added as plugins without changing the panel. See [Plugins](PLUGINS.md). |
+| **Flask** | The panel's pages and JSON API. | Small, well known, signed session cookies built in. |
+| **Gunicorn** | Serves the Flask app. | Production web server; threads let long actions run without blocking the page. |
+| **aiohttp** | The gateway in front of every instance. | Streams large files and keeps thousands of WebSocket connections (Odoo's live updates) open with little memory. See [Gateway](concepts/GATEWAY.md). |
+| **cryptography** (AES-256-GCM) | Encrypts the secrets the panel must read back (deploy keys, Odoo master passwords). | Audited library; encryption that also detects any change to the stored value. See [Passwords and encryption](concepts/PASSWORDS_AND_ENCRYPTION.md). |
+| **scrypt** (Python standard library) | Hashes panel passwords. | Slow and memory-hungry on purpose, so stolen hashes are very expensive to guess. |
+| **Git and SSH deploy keys** | Fetch code; read-only access to one repository per key. | No personal account or token whose owner might leave; each key can be revoked on its own. See [Git submodules](concepts/GIT_SUBMODULES.md). |
+| **React 19 + TypeScript + Vite** | The web app (`web/`), a separate service on top of the API. | Typed end to end; pages load only when opened; fast rebuilds; any front-end developer can work on it. |
+| **TanStack Query + Server-Sent Events** | Data in the web app, kept current by the live event stream. | Pages update the moment something happens, with no polling; data is cached between pages. |
+| **SCSS design tokens** | Every colour, size, material and motion defined once (`web/src/styles/_tokens.scss`), light and dark themes; the system font, translucent chrome and purposeful motion ([Design](DESIGN.md)). | Restyling Sudoo.sh is one file; the accent colour follows `BRAND_COLOR`. |
+| **Chart.js** | The live charts: an hour of figures, updated in place as each sample arrives. | Smooth, accessible canvas charts in a small, tree-shaken bundle. |
+| **Caddy** | Serves the web app and forwards `/api` to the backend (container `sudoo-web`). | One small binary, compression, strict security headers, no configuration beyond one file. |
+| **SQLite** | The panel's own data (accounts, tokens, audit log). | Transactions and queries without a database server. |
+| **Python-Markdown** | Shows this documentation inside the panel. | One set of Markdown files, read on GitHub and in the panel. |
+| **Alpine Linux** (`python:3.15-alpine`) | The panel's container. | Small image; the Docker command line is copied in from the official Docker image. |
+| **black, ruff, mypy, pre-commit** | Formatting, lint, type checks on every commit and in CI. | One style, mistakes caught before review, enforced for everyone. |
+
+Why each of these was chosen over the alternatives is explained in [Architecture: design decisions](ARCHITECTURE.md#6-design-decisions).
+
+## Components
+
+```
+sudoo.sh/
+├── README.md, LICENSE.md, CHANGELOG.md, CONTRIBUTING.md, SECURITY.md
+├── pyproject.toml, uv.lock        # dependencies (locked with uv), plugins, tool settings
+├── Dockerfile, compose.yaml       # the backend image (sudoo-panel, with docs/ inside) and the web app (sudoo-web)
+├── .github/workflows/             # CI; images.yml builds, signs and publishes the images (release.yml, edge from main)
+├── web/                           # the web app: React + TypeScript + Vite, served by Caddy
+│   ├── src/api/                   #   typed calls to /api/v1, query hooks, the live event stream
+│   ├── src/styles/                #   SCSS: _tokens.scss (colours, sizes, motion), components, layout, pages
+│   ├── src/components/            #   frame (Shell), UI pieces, charts
+│   ├── src/pages/                 #   one file per page, loaded when first opened
+│   └── Caddyfile, Dockerfile      #   serves the app; forwards /api, /hooks, /docs and the live events
+├── .env.example                   # every setting, documented (full list: docs/CONFIGURATION.md)
+├── .pre-commit-config.yaml        # black, ruff, mypy, shellcheck, ... on every commit and in CI
+├── docs/                          # documentation, also shown in the panel (Help); images/ and diagrams/build.py
+├── tests/                         # pytest
+├── examples/                      # panel_api_client.py: a dependency-free client for the panel's API
+└── src/sudoo/
+    ├── config.py                  # every setting, typed (pydantic-settings)
+    ├── plugins.py                 # finds and loads plugins (entry points)
+    ├── cli.py                     # the sudoo command: accounts, links, config, serve
+    ├── accounts.py                # accounts, profiles, password hashing, first-run setup, sign-in throttling
+    ├── roles.py                   # the five roles and their permissions
+    ├── storage/                   # PLUGIN TYPE: where the panel keeps its data (sqlite), migrations
+    ├── auth/                      # PLUGIN TYPES: authenticators (local) and second factors (totp, email)
+    ├── mail/                      # PLUGIN TYPE: mailers (smtp, none); HTML e-mail templates
+    ├── limits/                    # PLUGIN TYPE: rate limiters (memory); instance quotas
+    ├── background.py              # monitor, auto-pause, auto-delete, daily backups, GitHub polling, gateway, exposure
+    ├── core/                      # infrastructure, no Odoo knowledge
+    │   ├── shell.py, jobs.py      #   commands without a shell; background actions, one per instance at a time
+    │   ├── state.py, audit.py     #   last visit / paused / switched off; audit log
+    │   ├── vault.py, hints.py     #   AES-256-GCM encryption; plain-language error explanations
+    ├── instances/                 # the life of an instance
+    │   ├── store.py               #   folders, .env files, names, ports
+    │   ├── odoo.py                #   compose file, odoo.conf, database parameters, versions
+    │   ├── operations.py          #   create, delete, back up, restore, restart, pause, updates, submodules
+    │   ├── backups.py             #   Odoo-format backups, kinds, daily schedule, restore
+    │   ├── gateway.py, status_pages.py, monitor.py
+    ├── mailcatcher/               # the mail catcher (container sudoo-mail): SMTP server, mailboxes, panel side
+    ├── repos/                     # git and GitHub: the GitHub App, deploy keys, access checks, git helpers
+    ├── exposure/                  # PLUGIN TYPE: how instances are reached
+    │   ├── base.py                #   the interface
+    │   ├── direct.py              #   direct (ports 80 and 443, the default of new installations)
+    │   ├── proxy.py               #   proxy (behind your own reverse proxy)
+    │   ├── cloudflare.py          #   tunnel (earlier name cloudflare-quick)
+    │   └── ports.py               #   host-ports (earlier option)
+    ├── triggers/                  # PLUGIN TYPE: what starts a code update
+    │   ├── base.py                #   the interface
+    │   ├── polling.py             #   polling
+    │   ├── github_app.py          #   github-app
+    │   └── github_webhook.py      #   github-webhook
+    ├── api_tokens.py              # API tokens: hashed tokens, encrypted signing secrets, signature checks
+    ├── addons/                    # PLUGIN TYPE: where Enterprise add-ons come from
+    │   ├── base.py                #   the interface
+    │   ├── folder.py              #   folder
+    │   └── git.py                 #   git
+    └── web/                       # Flask app: security, sign-in, validation, the API (v1/), documentation
+```
+
+### Rules of the layout
+
+| Rule | Why |
+| :--- | :--- |
+| One module per responsibility, each with a docstring that says what it owns. | Anyone can find where a behaviour lives from the file name. |
+| Anything that differs between servers is a plugin or a setting, never a fixed choice. | Each server picks what fits it; the core stays the same. |
+| `web/` only receives requests, checks them and calls the other modules. | The work (operations, git, Docker) can be tested and reused without HTTP. |
+| Every external command is a list of arguments, run without a shell (`core/shell.py`, `core/jobs.py`). | User input can never be interpreted as a command. |
+| Every value from outside goes through `web/validation.py`. | One place to read and review all input rules. |
+| Type hints everywhere, checked by mypy; formatting by black (Python) and Prettier (`web/`, `npm run format`); lint by ruff. | Mistakes are caught before review, and the code reads the same everywhere. |
+| No inline scripts in the browser code, and the web app talks to the backend only through `/api/v1`. | Allows the strict Content-Security-Policy; the front end can be replaced without touching the backend. |

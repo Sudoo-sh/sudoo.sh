@@ -4000,3 +4000,20 @@ When a store order's instance is ready, the panel makes the customer's user insi
 The buyer's e-mail address is sent to the seller's panel with the order, and is shown to the whole view only, not to layer members.
 
 Terms line for the store (placeholder, **owner to approve**): "[Wording owned by the product owner: the buyer's e-mail address is shared with the seller that prepares the order, to set up and support the Workspace.]"
+
+---
+
+## Known limitations
+
+* **With `EXPOSURE=tunnel`, addresses change after a restart** of the server or of a connector, and the free tunnel
+  carries at most 100 MB per request, ends requests that take longer than about 100 seconds, and has no uptime
+  guarantee. Direct and proxy addresses are fixed.
+* **Direct mode needs ports 80 and 443** of the server; until the panel has a name, it is served with its own
+  certificate, which browsers warn about once.
+* **Memory**: about 1 to 1.5 GB per running instance. On a 3 GB server, keep one or two instances running; the
+  others pause by themselves.
+* **Python libraries** listed in a module's `requirements.txt` are not in the official Odoo image.
+* **An instance's major version cannot be changed**; create a new instance for another version.
+* **Without the GitHub App or a webhook, updates start up to 2 minutes after a push** (GitHub is polled).
+* **The vault key is on the same server** as the secrets it protects: it protects copies and backups of the data,
+  not a person who already has full control of the server. See [Security](SECURITY.md#7-what-is-not-protected).

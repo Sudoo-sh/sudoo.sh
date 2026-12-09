@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Infinite repositories and branches, one panel, infinite servers</title>
+<desc id="d">Any number of repositories and branches, managed from one Sudoo.sh panel, running on as many servers as you need.</desc>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7d5372"/><stop offset="1" stop-color="#5a3852"/></linearGradient></defs>
+<rect width="960" height="320" rx="18" fill="url(#g)"/>
+<circle cx="860" cy="40" r="190" fill="#ffffff" opacity=".06"/><circle cx="90" cy="340" r="150" fill="#ffffff" opacity=".05"/>
+<text x="60" y="78" font-size="28" font-weight="800" fill="#ffffff">Your Odoo, everywhere you need it.</text>
+<g fill="#ffffff">
+<text x="160" y="210" font-size="96" font-weight="800" text-anchor="middle">∞</text>
+<text x="160" y="250" font-size="18" font-weight="700" text-anchor="middle">repositories</text>
+<text x="160" y="274" font-size="18" font-weight="700" text-anchor="middle">and branches</text>
+<text x="480" y="210" font-size="96" font-weight="800" text-anchor="middle">1</text>
+<text x="480" y="250" font-size="18" font-weight="700" text-anchor="middle">panel</text>
+<text x="480" y="274" font-size="15" text-anchor="middle" opacity=".8">manages them all</text>
+<text x="800" y="210" font-size="96" font-weight="800" text-anchor="middle">∞</text>
+<text x="800" y="250" font-size="18" font-weight="700" text-anchor="middle">servers</text>
+<text x="800" y="274" font-size="15" text-anchor="middle" opacity=".8">cloud, near clients, office</text>
+</g>
+<g stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".7">
+<path d="M268 178 H372"/><path d="M362 168 l10 10 l-10 10"/>
+<path d="M588 178 H692"/><path d="M682 168 l10 10 l-10 10"/>
+</g>
+</svg>

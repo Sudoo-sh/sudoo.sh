@@ -71,7 +71,60 @@ Dependencies are managed with uv: `uv add <package>` (or `uv add --dev <package>
 `uv.lock` together. Commit both.
 
 Then test the behaviour you changed on a real server through the public links, the way users reach the panel. The
-[Testing](README.md#testing) section lists what is normally checked.
+[Testing](#testing) section lists what is normally checked.
+
+## Testing
+
+```bash
+uv sync                          # installs the project and the development tools
+uv run pytest                    # tests
+uv run pre-commit run --all-files   # black, ruff, mypy, shellcheck, uv.lock and file checks
+cd web && npm ci && npm run build   # the web app: type check and build
+```
+
+The same checks, plus a Docker image build, run on every pull request ([CI](.github/workflows/ci.yml)). The
+panel is also tested end to end on a real server, through the public addresses, the way users reach it:
+
+| Area | Checked |
+| :--- | :--- |
+| Instances | Odoo 20 Enterprise created in under 2 minutes; backup before deletion restorable by Odoo, `web_enterprise` installed, 800+ Enterprise apps available; restart; pause; a visit wakes a paused instance in a few seconds; delete removes everything. |
+| Odoo through its link | Sign-in `admin` / `admin`, JSON-RPC, XML-RPC, JSON-2 API with an API key, incoming webhook, 5 MB upload and download, 30 parallel calls, WebSocket, two instances signed in at the same time. |
+| Security | Sign-in throttling, roles, CSRF and same-origin checks, session expiry, refused input (wrong types, too long, control characters, option-like branch names), encrypted deploy keys, Odoo accepting its hashed master password. |
+
+How to repeat these checks is described in the [Administrator guide](docs/ADMIN_GUIDE.md#12-checking-that-everything-works).
+
+### Demo build
+
+`npm run build:demo` (in `web/`) builds the web app as a static demo with sample data: an in-browser backend
+(`web/src/demo/`) answers every `/api/v1` request and the live events, so visitors can click through the real panel
+without a server, an account or an instance being created. Nothing leaves the browser tab. The normal build
+(`npm run build`) contains none of this code. A banner at the top says it is a demo and lets visitors switch
+between the Super admin, Admin, Developer and Viewer roles.
+
+The output, `web/dist-demo/`, is ready for Cloudflare Pages: `_headers` (security headers and a strict Content
+Security Policy) and `_redirects` (every path serves the app) are written next to `index.html`, and the page names
+`https://sudoo.sh/` as its canonical address. Settings of the Pages project:
+
+| Setting | Value |
+| :--- | :--- |
+| Framework preset | None |
+| Root directory | `web` |
+| Build command | `npm run build:demo` |
+| Build output directory | `dist-demo` |
+| Environment variable | `NODE_VERSION` = `26` |
+| Custom domain | `demo.sudoo.sh` |
+
+Leave Cloudflare Web Analytics off for the project: its injected script is not allowed by the Content Security
+Policy. To try the demo locally: `npm run build:demo && npm run preview:demo`.
+
+The demo's banner also has a **Plan** menu (Free, Pro, Business) when the build includes the premium features' web
+files. Those are compiled files, not part of this repository: a demo build takes them from the folder named by
+`SUDOO_DEMO_PREMIUM` (or `web/demo-premium/`, which git ignores), one folder per premium package with its
+`ui-manifest.json` and `ui/` files, and serves them at `/premium/ui/<package>/` as a panel does. Without that folder,
+as in the builds from this repository, every premium feature shows its plan card. The demo at demo.sudoo.sh, with the
+premium features, is built and deployed outside GitHub to its own Cloudflare Pages project; a Pages project connected
+to this repository, or the direct upload of the CI workflow (variable `PAGES_PROJECT`), must deploy to another
+project, or it would replace it.
 
 ## Rules of the code
 

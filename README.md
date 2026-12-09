@@ -29,6 +29,10 @@ development, staging and production, side by side, on servers you control.
   <img src="docs/images/readme/hero.svg" alt="Many repositories, one Sudoo.sh panel, many servers" width="900">
 </p>
 
+<p align="center">
+  <img src="docs/images/readme/numbers.svg" alt="Infinite repositories and branches, one panel, infinite servers" width="900">
+</p>
+
 ## Every extra Odoo environment costs you money
 
 An Odoo team never needs just one database. Every prospect wants a demo. Every feature branch should run before it

@@ -53,18 +53,6 @@ every server, managed from one place.
 
 ## One push becomes a live update, safely
 
-```mermaid
-flowchart LR
-    A([You push to staging]) --> B[Backup first]
-    B --> C[Upgrade only<br>changed modules]
-    C --> D([Staging is live])
-    D --> E{Approved?}
-    E -- yes --> F[Merge into main]
-    F --> G[Backup first]
-    G --> H([Production is live])
-    C -. a step fails .-> R[Code and database<br>go back]
-```
-
 | | |
 | :--- | :--- |
 | **1. You push to staging** | A commit lands on the staging branch. The panel picks it up on its own. |
@@ -92,11 +80,6 @@ database, its own HTTPS link and its own stage.
 **Move from Odoo.sh in an afternoon.** Import an Odoo.sh backup: its Odoo version is checked, a backup is taken first,
 and you test it on a staging copy before going live. A guided move *(early access)* takes each branch over, development
 first and production last.
-
-```mermaid
-flowchart LR
-    O[(Odoo.sh backup)] --> V[Odoo version<br>checked] --> B[Backup<br>taken first] --> T[Tested on a<br>staging copy] --> L([Live on your server])
-```
 
 **Safe by default.** Five roles decide who can do what. A second step protects each sign-in. The activity log records
 every action. Instances in use are backed up every day, and again before every deletion, with one-click restore and
@@ -128,20 +111,6 @@ change from the browser:
 - **Your workflow.** Which branches are development, staging or production, which modules each instance gets, and
   which Odoo versions and editions you offer.
 - **Your integrations.** Plugins, the API, webhooks and alerts, switched on and off as you need.
-
-```mermaid
-flowchart TB
-    Y((You)) --> S1[Server and data]
-    Y --> S2[Rules and timings]
-    Y --> S3[People and access]
-    Y --> S4[Workflow and stages]
-    Y --> S5[Integrations]
-    S1 --- s1a[Domain · proxy · tunnel · engine]
-    S2 --- s2a[Lifetimes · pauses · backups · approvals]
-    S3 --- s3a[Roles · teams · branches · clients · audit]
-    S4 --- s4a[Stages · modules · versions · editions]
-    S5 --- s5a[Plugins · API · webhooks · alerts]
-```
 
 Every setting is described in the [configuration reference](docs/CONFIGURATION.md).
 

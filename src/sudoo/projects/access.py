@@ -115,6 +115,7 @@ PROJECT_PERMISSIONS = frozenset(
         "domains.manage",
         "projects.manage",
         "branches.create",
+        "projects.move",
         "projects.access",
         "projects.resources",
         "projects.branding",
@@ -132,6 +133,7 @@ _MAINTAIN = _DEVELOP | {
     "instances.connect",
     "projects.manage",
     "branches.create",
+    "projects.move",
 }
 LEVEL_PERMISSIONS: dict[str, frozenset[str]] = {
     "none": frozenset(),

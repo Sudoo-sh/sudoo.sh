@@ -31,9 +31,11 @@ from __future__ import annotations
 
 import time
 import uuid
+from collections.abc import Mapping
 from typing import Any
 
 from sudoo import projects
+from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.core.shared import SharedLock
 from sudoo.instances import imports, stages, store
@@ -41,6 +43,7 @@ from sudoo.storage import storage
 
 COLLECTION = "odoosh_moves"
 ACTIVE = ("planned", "running")
+ORIGIN = "odoosh"  # projects.create(origin=...) of a project made by the move from Odoo.sh
 _LOCK = SharedLock("odoosh-moves")
 _ORDER = {stages.DEVELOPMENT: 0, stages.STAGING: 1, stages.PRODUCTION: 2}
 CHECKLIST = ("users", "mail", "scheduled", "payments", "address", "backups", "old_side")
@@ -68,10 +71,29 @@ class Driver:
         return store.read_env(instance)["ODOO_VERSION"]
 
     def upload(self, instance: str, upload_id: str, user: str) -> dict[str, Any] | None:
-        return imports.get(upload_id, instance, user)
+        meta = imports.get(upload_id, instance, user)
+        return None if meta is None else meta | {"complete": meta["received"] == meta["size"]}
 
     def check_file(self, meta: dict[str, Any], version: str) -> dict[str, Any]:
         return imports.check_file(meta, version)
+
+    def report(
+        self, instance: str, upload_id: str, user: str, version: str, repository: str | None = None,
+        branch: str | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
+        """What the attached file holds, read without importing (projects/odoosh_check.py)."""
+        from sudoo.projects import odoosh_check
+
+        meta = self.upload(instance, upload_id, user)
+        if meta is None:
+            raise imports.ImportProblem("The uploaded file is gone. Upload it again.")
+        return odoosh_check.check(meta, instance, version, repository, branch)
+
+    def rebind(self, upload_id: str, old: str, new: str) -> bool:
+        return imports.rebind(upload_id, old, new)
+
+    def start_upload(self, holder_name: str, user: str, file_name: str, size: int) -> dict[str, Any]:
+        return imports.start(holder_name, user, file_name, size)
 
     def enterprise_problem(self, version: str) -> str | None:
         from sudoo import addons
@@ -81,14 +103,16 @@ class Driver:
     def apply_stage(self, project_id: str, branch: str, stage: str) -> None:
         projects.record_branch(project_id, branch, stage=stage)
 
-    def start_import(self, instance: str, upload_id: str, user: str, neutralize: bool) -> str:
+    def start_import(
+        self, instance: str, upload_id: str, user: str, neutralize: bool, uploader: str | None = None
+    ) -> str:
         from sudoo.core import jobs
         from sudoo.limits import quotas
 
         with quotas.LOCK:
             job = jobs.start(
-                instance, "Import a database", "restore", imports.import_database, instance, upload_id, user,
-                neutralize, user=user, holds_slot=True,
+                instance, "Import a database", "restore", imports.import_database, instance, upload_id,
+                uploader or user, neutralize, user=user, holds_slot=True,
             )  # fmt: skip
         return str(job.id)
 
@@ -155,10 +179,30 @@ def _open(move_id: str) -> dict[str, Any]:
     return doc
 
 
+def holder(doc: Mapping[str, Any]) -> str:
+    """The name uploads of a move's branches that have no instance yet are bound to (imports.py binds an upload to
+    an instance name; this is never the name of an instance)."""
+    return "move:" + str(doc["id"])
+
+
+def _bind(doc: dict[str, Any], step: dict[str, Any]) -> None:
+    """A branch whose instance has been made since the plan: the step takes it, and the file that arrived before it
+    moves under the instance's name (the caller saves the document)."""
+    if step["instance"]:
+        return
+    found = driver.instance_of(str(doc["project"]), str(step["branch"]))
+    if not found:
+        return
+    if step["file"] and not driver.rebind(step["file"]["upload"], holder(doc), found):
+        step.update(file=None, state="waiting", error="The uploaded file is gone. Upload it again.")
+    step["instance"] = found
+
+
 def _step(doc: dict[str, Any], branch: str) -> dict[str, Any]:
     found = next((s for s in doc["steps"] if s["branch"] == branch), None)
     if found is None:
         raise MoveError("This project has no such branch in the move.", 404)
+    _bind(doc, found)
     return found
 
 
@@ -173,11 +217,13 @@ def start(project_id: str, actor: str, *, now: float | None = None) -> dict[str,
         raise MoveError("This project does not exist.", 404)
     grouped = projects.by_branch(project_id)
     branches = sorted(b for b, members in grouped.items() if b and members)
+    if project.get("origin") == ORIGIN:  # a project made for the move: its branches have no instance yet
+        branches = sorted(set(branches) | {b for b in project.get("branches") or {} if b})
     if not branches:
         raise MoveError("This project has no branch with an instance yet. Create the branches first.", 409)
     steps: list[dict[str, Any]] = []
     for branch in branches:
-        stage = projects.branch_stage(project, branch, grouped[branch])
+        stage = projects.branch_stage(project, branch, grouped.get(branch, []))
         steps.append(
             {
                 "branch": branch, "instance": driver.instance_of(project_id, branch), "stage": stage,
@@ -199,6 +245,19 @@ def start(project_id: str, actor: str, *, now: float | None = None) -> dict[str,
     return doc
 
 
+def start_upload(move_id: str, actor: str, branch: str, file_name: str, size: int) -> dict[str, Any]:
+    """Start the upload of a branch's file before its instance exists. The upload is bound to the move."""
+    with _LOCK:
+        doc = _open(move_id)
+        step = _step(doc, branch)
+        name = step["instance"] or holder(doc)
+        _save(doc)
+    try:
+        return driver.start_upload(name, actor, file_name, size)
+    except imports.ImportProblem as problem:
+        raise MoveError(str(problem), 413 if size > imports.max_bytes() else 400) from problem
+
+
 def set_stage(move_id: str, branch: str, stage: str, actor: str) -> dict[str, Any]:
     """Change the stage a branch gets. Only before its import starts; the order of the steps follows."""
     with _LOCK:
@@ -215,31 +274,75 @@ def set_stage(move_id: str, branch: str, stage: str, actor: str) -> dict[str, An
     return doc
 
 
-def attach_file(move_id: str, branch: str, upload_id: str, actor: str) -> dict[str, Any]:
-    """Attach a finished upload to a branch and check it (zip slip, dump.sql, Odoo version)."""
+def attach_file(move_id: str, branch: str, upload_id: str, actor: str, uploader: str | None = None) -> dict[str, Any]:
+    """Attach a finished upload to a branch and check it (zip slip, dump.sql, Odoo version). `uploader`: who the
+    upload was started by when that is not `actor` (an upload link, projects/odoosh_link.py)."""
     with _LOCK:
         doc = _open(move_id)
         step = _step(doc, branch)
         if step["state"] in ("importing", "imported", "healthy"):
             raise MoveError("This branch has its database already.")
-        instance = step["instance"]
-        meta = driver.upload(instance, upload_id, actor) if instance else None
+        instance = step["instance"] or holder(doc)  # a branch without an instance yet keeps its file under the move
+        meta = driver.upload(instance, upload_id, uploader or actor)
         if meta is None:
             raise MoveError("This upload does not exist (any more). Upload the file again.", 404)
         if not meta.get("complete"):
             raise MoveError("The upload is not complete yet. Let it finish.", 409)
         try:
-            found = driver.check_file(meta, driver.version_of(instance))
+            found = driver.check_file(meta, driver.version_of(instance) if step["instance"] else step["version"])
         except imports.ImportProblem as problem:
             step.update(file=None, state="waiting", error=str(problem))
             _save(doc)
             raise MoveError(str(problem), 400) from problem
         step.update(
-            file={"upload": upload_id, "name": meta["file_name"], "size": meta["size"], "version": found.get("version")},
+            file={"upload": upload_id, "name": meta["file_name"], "size": meta["size"], "version": found.get("version"),
+                  "uploader": uploader},
             state="file_ready", error=None,
         )  # fmt: skip
         _save(doc)
     return doc
+
+
+def check_file_report(move_id: str, branch: str, actor: str) -> dict[str, Any]:
+    """Read the file attached to a branch (no import, nothing restored) and keep what it holds on the step."""
+    with _LOCK:
+        doc = _open(move_id)
+        step = _step(doc, branch)
+        if not step.get("file") or step["state"] not in ("file_ready", "failed"):
+            raise MoveError("Attach a checked file to this branch first.")
+        try:
+            step["report"] = driver.report(
+                step["instance"] or holder(doc),
+                step["file"]["upload"],
+                step["file"].get("uploader") or actor,
+                step["version"],
+                (projects.get(doc["project"]) or {}).get("repository") or None,
+                branch,
+            )
+        except imports.ImportProblem as problem:
+            raise MoveError(str(problem), 400) from problem
+        step["report"]["at"] = int(time.time())
+        _save(doc)
+    _audit(doc, "odoo.sh move: file read", actor, detail=branch)
+    return doc
+
+
+def missing_modules(doc: dict[str, Any]) -> dict[str, Any]:
+    """The custom modules the files need and the repository does not have, per branch; `checked` lists the branches
+    whose file was read, `unknown` those whose list of Odoo's modules is not known here."""
+    per: dict[str, list[str]] = {}
+    checked: list[str] = []
+    unknown: list[str] = []
+    for step in doc["steps"]:
+        report = step.get("report")
+        if not report or step["state"] == "skipped":
+            continue
+        checked.append(step["branch"])
+        if report.get("missing") is None:
+            unknown.append(step["branch"])
+        elif report["missing"]:
+            per[step["branch"]] = list(report["missing"])
+    return {"missing": per, "checked": checked, "unknown": unknown, "policy": settings.odoosh_missing_modules_policy}
 
 
 def skip(move_id: str, branch: str, actor: str) -> dict[str, Any]:
@@ -285,6 +388,8 @@ def confirm_production(move_id: str, typed: str, actor: str) -> dict[str, Any]:
 
 def _blockers(doc: dict[str, Any], step: dict[str, Any]) -> list[str]:
     reasons: list[str] = []
+    if not step["instance"]:
+        reasons.append("This branch has no instance yet: create it first.")
     if step["state"] not in ("file_ready", "failed"):
         reasons.append("This branch has no checked file, or is already imported.")
     elif step["state"] == "failed" and not step["file"]:
@@ -301,6 +406,15 @@ def _blockers(doc: dict[str, Any], step: dict[str, Any]) -> list[str]:
             reasons.append("Production comes last. Still to do: " + ", ".join(waiting) + ".")
         if not doc["confirm_production"]:
             reasons.append('Production needs your confirmation: type "production".')
+        if settings.odoosh_missing_modules_policy == "block":
+            found = missing_modules(doc)
+            unread = [
+                s["branch"] for s in doc["steps"] if s["state"] in ("file_ready", "failed") and not s.get("report")
+            ]
+            if unread:
+                reasons.append("Read the files first (Check my file): " + ", ".join(unread) + ".")
+            for branch, names in sorted(found["missing"].items()):
+                reasons.append(f"Modules missing from the repository ({branch}): " + ", ".join(names[:20]) + ".")
     return reasons
 
 
@@ -315,7 +429,9 @@ def import_branch(move_id: str, branch: str, actor: str, neutralize: bool | None
         production = step["stage"] == stages.PRODUCTION
         flag = (not production) if neutralize is None else bool(neutralize)
         driver.apply_stage(doc["project"], branch, step["stage"])
-        job = driver.start_import(step["instance"], step["file"]["upload"], actor, flag)
+        job = driver.start_import(
+            step["instance"], step["file"]["upload"], actor, flag, uploader=step["file"].get("uploader")
+        )
         step.update(state="importing", job=job, error=None, neutralize=flag)
         doc["state"] = "running"
         _save(doc)
@@ -328,6 +444,7 @@ def refresh(move_id: str) -> dict[str, Any]:
     with _LOCK:
         doc = _open(move_id)
         for step in doc["steps"]:
+            _bind(doc, step)
             if step["state"] == "importing":
                 state, reason = driver.job_state(str(step["job"]))
                 if state == "done":
@@ -397,3 +514,52 @@ def cancel(move_id: str, actor: str) -> dict[str, Any]:
         _save(doc)
     _audit(doc, "odoo.sh move cancelled", actor, detail=doc["project"])
     return doc
+
+
+# ------------------------------------------------------------------------------------------------ the list across projects
+
+OVERVIEW_COLUMNS = ("Project", "Move", "State", "Branch", "Stage", "Branch state", "Waiting on", "Updated")
+
+
+def waiting_on(doc: dict[str, Any], step: dict[str, Any], link_open: bool) -> str:
+    """Who the branch waits for: "client" (the file is not here and a link is out), "member" (the file, a decision or
+    an import is theirs to do), "panel" (an import runs) or "" (nothing: finished, skipped or the move is over)."""
+    if doc.get("state") not in ACTIVE:
+        return ""
+    state = step["state"]
+    if state == "waiting":
+        return "client" if link_open else "member"
+    if state in ("file_ready", "failed", "needs_attention", "imported"):
+        return "member" if state != "imported" else "panel"
+    if state == "importing":
+        return "panel"
+    return ""
+
+
+def overview(visible: Any, state: str | None = None, project_id: str | None = None) -> list[dict[str, Any]]:
+    """One row per branch of every move whose project `visible(project)` accepts (projects.move there), newest move
+    first; `state` filters by the move's state, `project_id` by project. The last step of a move is the branch that
+    changed most recently in its order."""
+    from sudoo.projects import odoosh_link
+
+    open_links = {
+        (d["move"], d["branch"])
+        for d in storage().all(odoosh_link.COLLECTION).values()
+        if d.get("state") == "open" and float(d.get("expires") or 0) > time.time()
+    }
+    rows: list[dict[str, Any]] = []
+    for doc in sorted(storage().all(COLLECTION).values(), key=lambda d: float(d.get("created") or 0), reverse=True):
+        project = projects.get(str(doc.get("project")))
+        if project is None or not visible(project):
+            continue
+        if state and doc.get("state") != state or project_id and doc.get("project") != project_id:
+            continue
+        for step in doc["steps"]:
+            rows.append(
+                {
+                    "project": doc["project"], "move": doc["id"], "state": doc["state"], "branch": step["branch"],
+                    "stage": step["stage"], "branch_state": step["state"], "updated": doc.get("updated"),
+                    "waiting_on": waiting_on(doc, step, (doc["id"], step["branch"]) in open_links),
+                }
+            )  # fmt: skip
+    return rows

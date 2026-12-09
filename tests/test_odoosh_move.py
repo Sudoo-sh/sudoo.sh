@@ -31,6 +31,7 @@ class Fake(om.Driver):
         self.unhealthy: set[str] = set()
         self.enterprise: str | None = None
         self.incomplete: set[str] = set()
+        self.reports: dict[str, dict[str, Any]] = {}
 
     def instance_of(self, project_id: str, branch: str) -> str | None:
         return BRANCHES[branch][0]
@@ -53,13 +54,18 @@ class Fake(om.Driver):
             raise imports.ImportProblem(self.bad_files[meta["id"]])
         return {"version": "18.0"}
 
+    def report(self, instance: str, upload_id: str, user: str, version: str, *more: Any) -> dict[str, Any]:
+        return self.reports.get(instance, {"missing": [], "listed": True, "version": "18.0"})
+
     def enterprise_problem(self, version: str) -> str | None:
         return self.enterprise
 
     def apply_stage(self, project_id: str, branch: str, stage: str) -> None:
         self.calls.append(("stage", branch, stage))
 
-    def start_import(self, instance: str, upload_id: str, user: str, neutralize: bool) -> str:
+    def start_import(
+        self, instance: str, upload_id: str, user: str, neutralize: bool, uploader: str | None = None
+    ) -> str:
         self.calls.append(("import", instance, neutralize))
         self.jobs[instance] = ("running", "")
         return f"job-{instance}"

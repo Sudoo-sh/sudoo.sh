@@ -145,9 +145,15 @@ def test_a_developer_cannot_make_a_development_branch_production_through_the_mov
 ) -> None:
     from sudoo import accounts
     from sudoo.config import settings
-    from sudoo.projects import access
+    from sudoo.projects import access, project_roles
 
     monkeypatch.setattr(settings, "closed_projects_shut", False)
+    # the move needs projects.move: a developer has it only when the project gives it to them
+    monkeypatch.setitem(
+        project_roles.DEFAULTS,
+        "developer",
+        {**project_roles.DEFAULTS["developer"], "project": frozenset({"projects.move"})},
+    )
     env = store.read_env("om-qa")
     store.write_env("om-qa", {**env, "STAGE": stages.DEVELOPMENT})
     projects.change(project, lambda p: {**p, "access": {**p["access"], "model": "project_roles", "grants": [

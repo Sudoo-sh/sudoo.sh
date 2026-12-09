@@ -36,8 +36,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Sudoo-sh/sudoo-installer, main with the F-08 join token sweep (f0b40635)
-  INSTALLER_REF: 4032d1c432779cad489b9d15e03e11096917b3fc
+  # Sudoo-sh/sudoo-installer, main with the pinned release key and the audit follow-ups (PR 20)
+  INSTALLER_REF: 131edab0e90f0ddaa0ef9628b8449fe54c7f603a
 
 jobs:
   version:
@@ -210,6 +210,33 @@ jobs:
         with:
           name: release-files
           path: dist
+      - name: Sign sudoo-install.sh with the release key (sudoo-install.sh.sig), verify it with the key the installer pins
+        working-directory: dist
+        env:
+          # The Ed25519 private key, PEM, made offline by the owner; only this step reads it, and it is never printed.
+          RELEASE_SIGNING_KEY: ${{ secrets.SUDOO_RELEASE_SIGNING_KEY }}
+        run: |
+          pinned=$(sed -n 's/^RELEASE_PUBLIC_KEY="\([A-Za-z0-9_-]\{43\}\)"$/\1/p' sudoo-install.sh)
+          if [ -z "$pinned" ]; then
+            echo "This installer pins no release key: no detached signature is made (servers without cosign check the SHA-256 only)."
+            exit 0
+          fi
+          if [ -z "$RELEASE_SIGNING_KEY" ]; then
+            echo "::error::The secret SUDOO_RELEASE_SIGNING_KEY is not set: the installer pins a release key, so servers without cosign would refuse this release. Add the private key (PEM) as this secret, then run the workflow again."
+            exit 1
+          fi
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          printf '%s\n' "$RELEASE_SIGNING_KEY" >"$work/key.pem"
+          openssl pkeyutl -sign -inkey "$work/key.pem" -rawin -in sudoo-install.sh -out "$work/sig.bin"
+          rm -f "$work/key.pem"
+          base64 -w0 <"$work/sig.bin" | tr '+/' '-_' | tr -d '=' >sudoo-install.sh.sig
+          pad() { local v=$1; while [ $(( ${#v} % 4 )) -ne 0 ]; do v="$v="; done; printf '%s' "$v" | tr '_-' '/+' | base64 -d; }
+          { printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; pad "$pinned"; } >"$work/pub.der"
+          openssl pkeyutl -verify -pubin -inkey "$work/pub.der" -keyform DER -rawin -in sudoo-install.sh \
+            -sigfile "$work/sig.bin" >/dev/null
+          echo "sudoo-install.sh.sig verifies with the pinned release key $pinned"
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign sudoo-install.sh and compose.yaml, verify both for the identity the installer pins
         working-directory: dist
@@ -220,7 +247,10 @@ jobs:
             cosign verify-blob --bundle "$f.sigstore.json" --certificate-identity "$IDENTITY" \
               --certificate-oidc-issuer "$ISSUER" "$f"
           done
-          sha256sum sudoo-install.sh sudoo-install.sh.sigstore.json compose.yaml compose.yaml.sigstore.json env.example > SHA256SUMS
+          extra=()
+          [ ! -s sudoo-install.sh.sig ] || extra+=(sudoo-install.sh.sig)
+          sha256sum sudoo-install.sh sudoo-install.sh.sigstore.json compose.yaml compose.yaml.sigstore.json env.example \
+            "${extra[@]}" > SHA256SUMS
           cat SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -253,6 +283,9 @@ jobs:
           for f in sudoo-install.sh sudoo-install.sh.sigstore.json compose.yaml compose.yaml.sigstore.json env.example; do
             grep -qE "^[0-9a-f]{64}  $f\$" SHA256SUMS
           done
+          if grep -q '^RELEASE_PUBLIC_KEY="[A-Za-z0-9_-]\{43\}"$' sudoo-install.sh; then
+            grep -qE "^[0-9a-f]{64}  sudoo-install.sh.sig\$" SHA256SUMS
+          fi
           sha256sum --check SHA256SUMS
       - name: Release notes from CHANGELOG.md
         run: |
@@ -284,4 +317,4 @@ jobs:
           [ "$STABLE" = true ] || flags+=(--prerelease)
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Sudoo.sh $VERSION" --notes-file notes.md "${flags[@]}" \
             dist/sudoo-install.sh dist/sudoo-install.sh.sigstore.json dist/compose.yaml dist/compose.yaml.sigstore.json \
-            dist/env.example dist/SHA256SUMS
+            dist/env.example dist/SHA256SUMS $([ ! -s dist/sudoo-install.sh.sig ] || echo dist/sudoo-install.sh.sig)

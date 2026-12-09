@@ -61,6 +61,8 @@ export interface DemoProject {
   access: DemoAccess;
   /** the project's tags, set by administrators (projects/listing.py) */
   tags?: string[];
+  /** the servers its instances may go on (sales/placement.py) */
+  pinned_servers?: string[];
 }
 
 export const projects = new Map<string, DemoProject>();
@@ -174,6 +176,7 @@ const OPTION_SETTINGS: Record<keyof ProjectOptions, string> = {
   pr_preview_limit: "project_pr_preview_limit",
   pr_previews_forks: "project_pr_previews_forks",
   odoo_auto_update: "project_odoo_auto_update",
+  branch_create_start_instance: "branch_create_start_instance",
 };
 
 export function options(project: DemoProject): ProjectOptions {

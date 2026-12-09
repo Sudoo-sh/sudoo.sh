@@ -114,6 +114,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
         keys: ["auto_pause", "idle_hours", "auto_update", "auto_upgrade", "delete_after_days", "odoo_admin_password"],
       },
       { id: "stages", keys: ["max_production_instances", "production_auto_update", "staging_delete_after_days"] },
+      { id: "confirmations", keys: ["confirm_by_typing", "confirm_by_typing_actions"] },
       {
         id: "expiry",
         keys: [
@@ -193,6 +194,8 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "container_log_max_size",
           "container_log_max_files",
           "log_download_max_lines",
+          "log_view_lines",
+          "log_view_refresh_seconds",
           "drift_action",
         ],
       },
@@ -281,6 +284,23 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "import_max_gb",
         ],
       },
+      {
+        id: "keepPolicy",
+        keys: [
+          "backup_retention",
+          "backup_keep_daily",
+          "backup_keep_weekly",
+          "backup_keep_monthly",
+          "backup_keep_week_start",
+          "backup_keep_days_production",
+          "backup_keep_days_other",
+          "backup_keep_manual_days",
+        ],
+      },
+      {
+        id: "restoreToNew",
+        keys: ["restore_to_new_instance", "restore_to_new_stages", "restore_to_new_name", "restore_to_new_date_format"],
+      },
       { id: "offsiteStorage", keys: ["offsite_backups", "offsite_provider"] },
       {
         id: "offsiteS3",
@@ -340,6 +360,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
         keys: [
           "require_second_factor",
           "super_admin_requires_authenticator",
+          "totp_clock_window_steps",
           "second_factors",
           "session_idle_minutes",
           "session_max_hours",

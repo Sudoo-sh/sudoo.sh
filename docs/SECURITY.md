@@ -257,6 +257,9 @@ A password can leak; a second factor means a leaked password alone does not open
   must set up an authenticator app."), and removing it is refused. Passkeys and the e-mail code stay optional extras.
   It applies at the next sign-in, also to an account just made super admin. Off: super admins follow
   `REQUIRE_SECOND_FACTOR` like everyone else.
+* `TOTP_CLOCK_WINDOW_STEPS` (1 by default, 0 to 2) is how many 30-second steps before and after the current one an
+  authenticator code may come from, for phones whose clock is a little off. 0 accepts only the current code. A code
+  still works once only.
 * **Confirm it's you.** Sensitive actions share one check per browser session (`CONFIRM_WINDOW_MINUTES`, 15 by
   default), never shown as a timer. The check takes only what the account has: its passkey, authenticator app, e-mailed
   code or a recovery code; the password only for an account without a second factor. A finished sign-in counts as the
@@ -455,6 +458,12 @@ The panel's GitHub App ([Administrator guide](ADMIN_GUIDE.md#15-the-github-app))
 * **Read-only.** The manifest asks for `contents: read` and `metadata: read` only, and every installation token is
   requested with exactly those permissions. The app is private (`public: false`). Installations can be limited to
   selected repositories on GitHub.
+* **Writing a branch is optional and narrow.** The manifest still asks for `contents: read`. Creating a branch from
+  the panel works only when the owner has granted the app Contents: write on that repository. The panel then asks
+  GitHub for one token limited to that repository and to `contents: write`, makes a single request to create the
+  branch reference, and drops the token. It never writes files or commits, never touches an existing branch, and
+  re-reads the real access on every press. The right `branches.create` and the setting `BRANCH_CREATE_FROM_PANEL`
+  (off: the panel shows the git commands only) limit it. Each creation or refusal is in the audit log.
 * **Only super admins** (`settings.manage`) connect, install, refresh and disconnect it; roles with `github.manage`
   only see its state. Every step is in the audit log.
 * **The manifest round trip is bound to the session.** Starting a connection stores a random 256-bit `state` in the
@@ -1217,4 +1226,3 @@ Gateway, access gate and certificates:
   checked: the token cannot tell them apart.
 - **Calendar files.** A demo's note has CR and other control characters removed or turned into line breaks inside the
   value, and names in `CN=` are written as quoted parameter values.
-

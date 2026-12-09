@@ -163,7 +163,9 @@ def test_a_developer_cannot_make_a_development_branch_production_through_the_mov
     client, headers = sign_in(app, "om-dev", "harbour-violet-compass-om")
     own = _post(client, headers, f"{base}/{doc_id}/step", {"branch": "qa", "action": "recheck"})
     assert own.status_code != 403  # the right in a development branch is theirs, so the refusal below is the gate
-    refused = _post(client, headers, f"{base}/{doc_id}/step", {"branch": "qa", "action": "stage", "stage": "production"})
+    refused = _post(
+        client, headers, f"{base}/{doc_id}/step", {"branch": "qa", "action": "stage", "stage": "production"}
+    )
     assert refused.status_code in (403, 404), refused.get_json()
     steps = admin_client.get(f"{base}/{doc_id}").get_json()["data"]["steps"]
     assert next(s for s in steps if s["branch"] == "qa")["stage"] == "development"  # the plan did not change

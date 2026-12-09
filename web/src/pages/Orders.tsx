@@ -3,7 +3,22 @@
 // (finance: payment and terms; technical: modules and branch); orders.manage sees everything, enters orders and
 // sets the layers and the company's name and logo on customers' e-mails.
 
-import { ArrowLeft, Check, ClipboardCheck, Plus, RotateCcw, Trash2, Undo2, Upload, Wrench, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Circle,
+  ClipboardCheck,
+  Loader2,
+  XCircle,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Undo2,
+  Upload,
+  Wrench,
+  X,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, api, errorText } from "@/api/client";
@@ -19,6 +34,7 @@ import {
   type LayerKind,
   type Order,
   type Term,
+  type TimelineStep,
 } from "@/api/sales";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { SalesGate, useSellingOpen } from "@/components/SalesNav";
@@ -31,15 +47,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/i18n";
 import words from "@/i18n/sales";
-import { ago, dateTime } from "@/lib/format";
+import { ago, dateTime, duration } from "@/lib/format";
+import { counts, matches, tileOf, type Tile } from "@/lib/orderQueue";
+import { LifecycleBar, OrderTiles, PlacementChoice } from "@/components/OrderQueue";
 import { ORDERS_TOUR } from "@/lib/tour";
 import { useProducts } from "@/api/products";
+import { usePlacement } from "@/api/sales";
 
 const TERMS: Term[] = ["monthly", "yearly", "2y", "lifetime"];
 const TONE: Record<string, "accent" | "positive" | "caution" | "negative" | undefined> = {
   pending: "accent",
   returned: "caution",
   approved: "positive",
+  waiting_capacity: "caution",
   installing: "accent",
   installed: "positive",
   install_failed: "negative",
@@ -59,6 +79,13 @@ export function OrdersPage() {
   const [creating, setCreating] = useState(false);
   const open = useSellingOpen();
   const manage = can("orders.manage");
+  const [query, setQuery] = useState("");
+  const [tile, setTile] = useState<Tile | null>(null);
+  const [status, setStatus] = useState("");
+  const all = data?.orders ?? [];
+  const shown = all.filter(
+    (order) => matches(order, query) && (!tile || tileOf(order) === tile) && (!status || order.status === status),
+  );
   return (
     <Page>
       <PageHead
@@ -81,6 +108,29 @@ export function OrdersPage() {
         {manage ? t.lead : t.leadMember}
       </PageHead>
       <SalesGate />
+      {manage && data && all.length > 0 && (
+        <>
+          <OrderTiles counts={counts(all)} active={tile} onPick={setTile} />
+          <div className="row-wrap" style={{ gap: 8 }}>
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t.queue.search}
+              aria-label={t.queue.search}
+              style={{ maxWidth: 420 }}
+            />
+            <SelectBox value={status} onValueChange={setStatus} aria-label={t.queue.allStatuses}>
+              <option value="">{t.queue.allStatuses}</option>
+              {Object.keys(t.status).map((key) => (
+                <option key={key} value={key}>
+                  {t.status[key]}
+                </option>
+              ))}
+            </SelectBox>
+            <span className="small muted">{t.queue.shown(shown.length, all.length)}</span>
+          </div>
+        </>
+      )}
       <section className="card rise" data-tour="orders-list">
         {isError && !data ? (
           <LoadFailed error={error} onRetry={refetch} />
@@ -104,7 +154,7 @@ export function OrdersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.orders.map((order) => (
+              {shown.map((order) => (
                 <TableRow
                   key={order.id}
                   className="sales-row"
@@ -135,6 +185,7 @@ export function OrdersPage() {
                       {order.can_decide && <span className="sales-turn">{t.yourTurn}</span>}
                       <StatusTag order={order} />
                     </span>
+                    {manage && <LifecycleBar order={order} />}
                   </TableCell>
                   <TableCell className="small muted hide-sm">
                     {order.waiting_for ? <bdi>{order.waiting_for.name}</bdi> : "—"}
@@ -150,6 +201,61 @@ export function OrdersPage() {
       {manage && <BrandCard />}
       {creating && <NewOrder onClose={() => setCreating(false)} />}
     </Page>
+  );
+}
+
+function Timeline({ steps, staff }: { steps: TimelineStep[]; staff: boolean }) {
+  const t = useT(words).orders;
+  return (
+    <section className="card rise" data-testid="order-timeline">
+      <div className="card-head">
+        <h2>{t.timeline}</h2>
+        <span className="muted">{t.timelineHint}</span>
+      </div>
+      <div className="card-body">
+        <ol className="stack" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+          {steps.map((step) => {
+            const Icon =
+              step.state === "done"
+                ? CheckCircle2
+                : step.state === "failed"
+                  ? XCircle
+                  : step.state === "running"
+                    ? Loader2
+                    : Circle;
+            const tone =
+              step.state === "done" ? "positive" : step.state === "failed" || step.stuck ? "negative" : "muted";
+            return (
+              <li key={step.id} data-state={step.state} style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
+                <Icon className={tone} size={16} aria-label={t.stepStates[step.state]} style={{ flex: "none" }} />
+                <span>
+                  <b>
+                    {step.id.startsWith("approval_")
+                      ? t.stepApproval(step.name.replace(/^Approval: /, ""))
+                      : (t.stepNames[step.id] ?? step.name)}
+                  </b>{" "}
+                  <span className="muted">
+                    {t.stepStates[step.state]}
+                    {step.state === "running" && step.running_for != null && (
+                      <> {t.stepRunning(duration(step.running_for))}</>
+                    )}
+                    {step.stuck && (
+                      <>
+                        , <b className="negative">{t.stepStuck}</b>
+                      </>
+                    )}
+                    {step.retries > 0 && <>, {t.stepRetries(step.retries)}</>}
+                    {!step.observed && <>, {t.inferred}</>}
+                    {step.ended_at && step.observed && <>, {ago(step.ended_at)}</>}
+                  </span>
+                  {staff && step.detail && <div className="muted">{step.detail}</div>}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </section>
   );
 }
 
@@ -178,17 +284,37 @@ export function OrderPage() {
   const open = useSellingOpen();
   const refresh = [salesKeys.orders, salesKeys.order(id)];
   const decide = useCall(
-    ({ action, reason }: { action: "approve" | "return"; reason?: string }) =>
-      api.post<Order>(`/orders/${encodeURIComponent(id)}/${action}`, { version: order?.version, reason }),
+    ({
+      action,
+      reason,
+      ...where
+    }: {
+      action: "approve" | "return";
+      reason?: string;
+      server?: string;
+      override?: boolean;
+    }) => api.post<Order>(`/orders/${encodeURIComponent(id)}/${action}`, { version: order?.version, reason, ...where }),
     refresh,
   );
   const manageCall = useCall(
-    ({ action, body }: { action: "resubmit" | "cancel" | "install"; body?: object }) =>
+    ({ action, body }: { action: "resubmit" | "cancel" | "install" | "retry"; body?: object }) =>
       api.post(`/orders/${encodeURIComponent(id)}/${action}`, body ?? {}),
     refresh,
   );
   const [asking, setAsking] = useState<null | "return" | "cancel">(null);
   const [reason, setReason] = useState("");
+  // where the instance goes: the choice at the last approval, or at Try again (sales/placement.py)
+  const seesTechnical = order?.view === "all" || order?.view === "technical";
+  const retrying = can("orders.manage") && order?.status === "waiting_capacity";
+  const placing = usePlacement(id, Boolean(seesTechnical && (order?.can_decide || retrying)));
+  const [picked, setPicked] = useState("");
+  const [anyway, setAnyway] = useState(false);
+  const where = placing.data && placing.data.mode !== "automatic" ? placing.data : null;
+  const editable = Boolean(where && (where.can_choose || (retrying && !order?.can_decide)));
+  const server = picked || where?.suggested || "";
+  const chosen = where?.servers?.find((row) => row.id === server);
+  const shut = Boolean(chosen?.over && where?.full_action === "block");
+  const stuck = editable && Boolean(chosen?.warn) && !anyway;
   const failed = (e: unknown) => {
     if (e instanceof ApiError && e.status === 409) {
       toast("info", t.conflict);
@@ -243,11 +369,11 @@ export function OrderPage() {
                 <Button
                   variant="primary"
                   icon={<Check />}
-                  disabled={!open}
                   loading={decide.isPending}
+                  disabled={!open || (where?.can_choose === true && (stuck || shut))}
                   onClick={() =>
                     decide.mutate(
-                      { action: "approve" },
+                      { action: "approve", ...(where?.can_choose ? { server, override: anyway } : {}) },
                       { onSuccess: () => toast("success", t.approved), onError: failed },
                     )
                   }
@@ -270,6 +396,24 @@ export function OrderPage() {
                 {t.resubmit}
               </Button>
             )}
+            {manage && (order.status === "waiting_capacity" || order.provision?.attention) && (
+              <Button
+                variant="primary"
+                icon={<RotateCcw />}
+                loading={manageCall.isPending}
+                onClick={() =>
+                  manageCall.mutate(
+                    { action: "retry", body: editable ? { server, override: anyway } : {} },
+                    {
+                      onSuccess: () => toast("success", t.retryStarted),
+                      onError: (e) => toast("error", t.retry, errorText(e)),
+                    },
+                  )
+                }
+              >
+                {t.retry}
+              </Button>
+            )}
             {manage && (order.status === "approved" || order.status === "install_failed") && (
               <Button
                 icon={<Wrench />}
@@ -287,11 +431,12 @@ export function OrderPage() {
                 {t.install}
               </Button>
             )}
-            {manage && ["pending", "returned", "approved", "install_failed"].includes(order.status) && (
-              <Button variant="ghost" icon={<Trash2 />} disabled={!open} onClick={() => setAsking("cancel")}>
-                {t.cancelOrder}
-              </Button>
-            )}
+            {manage &&
+              ["pending", "returned", "approved", "waiting_capacity", "install_failed"].includes(order.status) && (
+                <Button variant="ghost" icon={<Trash2 />} disabled={!open} onClick={() => setAsking("cancel")}>
+                  {t.cancelOrder}
+                </Button>
+              )}
           </>
         }
       >
@@ -303,6 +448,40 @@ export function OrderPage() {
         )}
       </PageHead>
       <SalesGate />
+      {where && (
+        <PlacementChoice
+          placement={where}
+          server={server}
+          override={anyway}
+          onServer={(next) => {
+            setPicked(next);
+            setAnyway(false);
+          }}
+          onOverride={setAnyway}
+          editable={editable}
+        />
+      )}
+      {order.placement && !where && (
+        <p className="muted">
+          {t.placement.chosenBy(order.placement.name, order.placement.by)}
+          {order.placement.overridden ? ` (${t.placement.overridden})` : ""}
+        </p>
+      )}
+      {order.provision?.attention && (
+        <Callout tone="danger">
+          <b>{t.attentionTitle}</b> {order.provision.reason}
+        </Callout>
+      )}
+      {order.status === "waiting_capacity" && (
+        <Callout tone="warning">
+          <b>{t.waitingTitle}</b> {order.provision?.reason ?? t.waitingNoReason}{" "}
+          <span className="muted">
+            {order.provision?.since && <>{t.waitingSince(ago(order.provision.since))} </>}
+            {order.provision?.tries ? t.waitingTries(order.provision.tries) : null}
+          </span>
+        </Callout>
+      )}
+      {order.timeline && order.timeline.length > 0 && <Timeline steps={order.timeline} staff={Boolean(manage)} />}
       {order.view === "finance" && <Callout>{t.viewFinance}</Callout>}
       {order.view === "technical" && <Callout>{t.viewTechnical}</Callout>}
       <div className={order.finance && order.modules ? "grid-2" : "stack"}>

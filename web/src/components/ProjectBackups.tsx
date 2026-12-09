@@ -17,9 +17,12 @@ import words from "@/i18n/projects";
 import { ago, bytes, count, dateTime } from "@/lib/format";
 import { Button, Callout, Empty, Skeleton, Tag } from "./app/basics";
 import { useConfirm } from "./app/confirm";
+import { useTypedConfirm } from "./app/typed-confirm";
 import { Modal, useToast } from "./app/overlay";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { JobDrawer } from "./JobDrawer";
+import { KeepPolicy } from "./KeepPolicy";
+import { RestoreToNewButton, RestoreToNewDialog, useRestoreToNewOffered } from "./RestoreToNew";
 import { BackToOdoosh } from "./OdooshMove";
 import { useCan } from "./Session";
 import { STAGE_ORDER, StageTag } from "./StageTag";
@@ -42,6 +45,7 @@ function useCanInBranch(branch: ProjectBranch) {
 
 export function ProjectBackups({ project }: { project: ProjectDetail }) {
   const { data: backups, isPending } = useProjectBackups(project.id);
+  const roleCan = useCan();
   const { data: instances } = useInstances();
   const [jobId, setJobId] = useState<string | null>(null);
   const t = useT(words).backups;
@@ -70,6 +74,7 @@ export function ProjectBackups({ project }: { project: ProjectDetail }) {
         {t.text}
         {shown ? o.summary(count(shown, "backup"), bytes(total)) : ""}
       </p>
+      <KeepPolicy enabled={roleCan("backups.manage")} />
       {isPending ? (
         <div className="card">
           <div className="card-body">
@@ -110,6 +115,8 @@ function BranchBackups({
   const t = useT(words).backups;
   const remove = useCall((file: string) => api.del(`/backups/${encodeURIComponent(file)}`), [["backups"]]);
   const [restoring, setRestoring] = useState<{ backup: Backup; instance: Instance } | null>(null);
+  const [copying, setCopying] = useState<Backup | null>(null);
+  const toNew = useRestoreToNewOffered();
   const [confirm, askDialog] = useConfirm();
   const several = branch.instances.length > 1;
   return (
@@ -191,6 +198,9 @@ function BranchBackups({
                       {o.restore}
                     </Button>
                   )}{" "}
+                  {can("instances.restore") && instance && toNew && (
+                    <RestoreToNewButton onClick={() => setCopying(backup)} />
+                  )}{" "}
                   {can("backups.manage") && (
                     <Button
                       size="sm"
@@ -214,6 +224,14 @@ function BranchBackups({
           })}
         </TableBody>
       </Table>
+      {copying && (
+        <RestoreToNewDialog
+          instance={copying.instance}
+          file={copying.file}
+          takenAt={copying.created}
+          onClose={() => setCopying(null)}
+        />
+      )}
       {restoring && (
         <RestoreDialog
           backup={restoring.backup}
@@ -244,6 +262,7 @@ function RestoreDialog({
   const c = useT(common).common;
   const toast = useToast();
   const production = instance.stage === "production";
+  const typed = useTypedConfirm(instance.name, "restore", production);
   const restore = useCall(
     () =>
       api.post<Job>(`/instances/${instance.name}/actions/restore`, {
@@ -264,6 +283,7 @@ function RestoreDialog({
           <Button
             variant="danger"
             loading={restore.isPending}
+            disabled={!typed.ready}
             onClick={() =>
               restore.mutate(undefined, {
                 onSuccess: (job) => {
@@ -297,6 +317,7 @@ function RestoreDialog({
         <p className="small muted">
           {t.restoreAfter(<b key="r">{t.rollbackWord}</b>, <bdi key="n">{instance.name}</bdi>)}
         </p>
+        {typed.field}
       </div>
     </Modal>
   );

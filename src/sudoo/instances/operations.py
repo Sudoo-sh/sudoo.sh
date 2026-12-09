@@ -32,6 +32,7 @@ from sudoo.instances import (
     monitor,
     odoo,
     resources,
+    restore_copy,
     stages,
     store,
 )
@@ -265,6 +266,13 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
             "STAGE": plan.get("stage") or stages.DEFAULT,
             **({engines.ENV_KEY: engine.kind} if engine.kind != engines.DOCKER else {}),
             **({"PROJECT": plan["project"]} if plan.get("project") else {}),  # projects/: its repository's project
+            # the backup it was started from, shown on its page (instances/restore_copy.py)
+            # (not a move to another server: that is the same instance)
+            **(
+                restore_copy.record(source)
+                if source is not None and plan.get("from_backup") and not plan.get("moved")
+                else {}
+            ),
         },
     )
     odoo.write_config(name, db, db_password, master_password)

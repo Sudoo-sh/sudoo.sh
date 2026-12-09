@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Server pins for store orders. A project (Settings tab) and a Product (its page) may each name the servers their orders' instances may go on, with a "Tick all in <region>" shortcut and "Any server"; with both, only a server in both is offered, and an order with none left waits for capacity saying why. A pin also binds the usual pick when nobody chooses. New calls `PUT /projects/<id>/servers`, `PUT /products/<id>/servers` and `GET /placement/servers`. English and Arabic.
+- `TOTP_CLOCK_WINDOW_STEPS` (0 to 2, default 1): how many 30-second steps before and after the current one an authenticator app code may come from, for a phone whose clock is a little off. 1 keeps today's behaviour; 0 accepts only the current code. On the Settings page under Sign-in, a security setting (super admin and a confirmation to change). Each code still works only once.
+- Order e-mails to the customer. The panel e-mails the order's customer (the client account of the order, in its language, with the selling company's name and logo) when the Workspace is ready (the address to open; no password is ever sent), when an approval layer returns an order the store sent, and when the seller cancels one. Each has its own switch (`ORDERS_EMAIL_READY`, `ORDERS_EMAIL_RETURNED`, `ORDERS_EMAIL_DECLINED`, default on) and its English and Arabic template on the E-mail templates page, editable like the others. The seller's reason is left out unless `ORDERS_EMAIL_SHARE_REASON` is on (default off). The ready e-mail is sent once and joins the order's timeline as the step `ready_email`. The receipt and the payment-failed e-mails are the hub's. Not run: a real mail server.
+- Order timeline. An order shows its steps with their state, times and retries: order received, payment confirmed, each approval layer, address, capacity and server, code, instance and database, first build and install, DNS and HTTPS, access link. A step running longer than `ORDERS_STEP_STUCK_MINUTES` (default 30) is flagged stuck. Steps the panel has no event for (address, code, DNS and HTTPS, access link) are marked as inferred and have no times. `timeline` and `poll_seconds` are on the order resource; the order page asks again every `ORDERS_POLL_SECONDS` (default 10) while the order is not finished. The report to the hub carries the same steps (`schema: 2`). Polling only, no events stream. English and Arabic. Not run: Docker, a real instance, a live hub.
+- **Restore to a new instance.** Next to Restore on an instance's Backups tab and a project's Backups tab: the backup goes into a new instance of the same branch, or of another branch of the project whose stage `RESTORE_TO_NEW_STAGES` names (development and staging by default); the instance it comes from is not touched. It uses the usual creation (permissions, limits, capacity checks, production limits, audit log, neutralising), production only with the right to restore there and a confirmation, and names the new instance `RESTORE_TO_NEW_NAME` (`<instance>-restored-<YYMMDD>`, `RESTORE_TO_NEW_DATE_FORMAT`). An instance made from a backup says which one on its page (`from_backup` in the API). New calls `GET` and `POST /instances/<name>/restore-to-new`; switch: `RESTORE_TO_NEW_INSTANCE`.
+- **Type the name to confirm, everywhere it applies.** Deleting an instance, upgrading its database (and cancelling the upgrade), and restoring, rolling back, rebuilding or importing over it share one field asking for the instance's name. `CONFIRM_BY_TYPING` (on) and `CONFIRM_BY_TYPING_ACTIONS` choose where; off, a plain confirmation is asked and `DELETE /instances/<name>` takes `"confirm": true` (and `"confirm_production": true` for production).
+- **Live logs: filter, pause and refresh.** The Logs tab shows **Show: All / Errors and warnings**, **Pause** and **Resume**, a Live or Paused status, a refresh interval of 5 s, 30 s or 1 min remembered per browser (`LOG_VIEW_REFRESH_SECONDS`), and "Up to N recent lines" (`LOG_VIEW_LINES`, 500, also the default of `GET /instances/<name>/logs`).
+- **Backup keep policy.** With `BACKUP_RETENTION` on, daily backups follow one policy: the newest of each of the `BACKUP_KEEP_DAILY` (7) most recent days, `BACKUP_KEEP_WEEKLY` (4) weeks starting on `BACKUP_KEEP_WEEK_START` (Monday) and `BACKUP_KEEP_MONTHLY` (3) months that have one. The Backups pages say it in words ("Kept: 7 daily, 4 weekly, 3 monthly"); manual, pre-update and final backups follow their existing rules. A set `BACKUP_KEEP_DAYS_PRODUCTION` or `_OTHER` still gives the daily number until `BACKUP_KEEP_DAILY` is set. New call `GET /backups/keep-policy`.
+
+### Changed
+
+- With `BACKUP_RETENTION` on, a new daily backup no longer replaces the instance's previous one: the keep policy decides which stay. With it off (the default) nothing changes.
+
 ### Security
 
 - **GitHub sign-in:** a GitHub account that only matched the account's e-mail address no longer skips the account's second factor, and is linked only after the whole sign-in (second factor included) succeeded; `GITHUB_SIGN_IN_SKIPS_SECOND_FACTOR` applies only to a GitHub account linked before that sign-in.
@@ -23,16 +38,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Maintenance:** the list and the e-mails to clients name only the instances the reader may see.
 - **Submodules:** another project's repository is refused as a submodule unless `SUBMODULES_OF_OTHER_PROJECTS` is on.
 - **Demo calendar files:** a bare CR in a note and an unquoted `CN=` name can no longer add or change calendar lines.
+- The Release workflow signs the installer with the release key as well: `sudoo-install.sh.sig` (a detached Ed25519 signature, listed in SHA256SUMS) is attached to each release, so a server without cosign can check who published the installer of another release before running it. The installer is now built from the Sudoo-sh/sudoo-installer commit that pins that key. The private key is the repository secret `SUDOO_RELEASE_SIGNING_KEY`; the workflow stops if the installer pins a key and the secret is missing, and verifies the signature before attaching it.
 
+## [3.9.7] - 2026-12-07
+- Orders make their own production instance. After the last approval layer of a new order the panel creates the Workspace's production instance (the Product's Odoo version and edition, the usual server rules), installs the sold modules after a backup and reports ready. When the server is full or an instance limit is reached the order waits in the new status `waiting_capacity` with the reason, is tried again every `ORDERS_CAPACITY_RETRY_MINUTES` (default 10) and has **Try again now** (`POST /orders/<id>/retry`). A creation that vanished (no job, no instance) is made again; after `ORDERS_CREATE_FAILURES_MAX` (default 3) losses the order shows "needs a person" with the reason and an audit record. New settings `ORDERS_CREATE_INSTANCE` (default on), `ORDERS_CAPACITY_RETRY_MINUTES` and `ORDERS_CREATE_FAILURES_MAX`. English and Arabic. Not run: Docker, Postgres, Odoo, a real instance creation.
+
+## [3.9.7] - 2026-12-07
+## [3.9.5] - 2026-12-07
 ## [3.9.6] - 2026-12-07
-
 ### Added
-
 - AI support, step 2 (off by default, no price set): the AI proxy (the one place a model call leaves the panel: the key is added there and nowhere else, the model is the panel's setting, `max_tokens` is cut to what the ticket may still spend, only listed destinations are reached, tokens are counted and a cap stops the ticket with its partial findings); the sandbox control (the exact arguments of a throwaway container with no network, a read-only root and code, all capabilities dropped, a non-root user and memory, CPU, process and scratch limits; a fixed list of read-only commands whose paths stay inside the mounts; a read-only SQL guard; output cut and scrubbed); and the signed `ticket.finished` webhook with retries for a day. New settings `AI_SUPPORT_ALLOWED_DESTINATIONS`, `AI_SUPPORT_WEBHOOK_URL`, `AI_SUPPORT_WEBHOOK_SECRET`, `AI_SUPPORT_SANDBOX_*` and `AI_SUPPORT_COMMAND_OUTPUT_BYTES`. The agent loop and the sanitized database copy are not part of this step, so tickets still do not run an investigation.
 - **Moving back to Odoo.sh.** The move card and a project's Backups tab show four steps for going back: make a fresh backup of the branch, download it, import it in your own Odoo.sh Backups tab, and point the Odoo.sh branch at the same GitHub branch. In English and Arabic, with a link to Odoo's documentation and a note that Odoo.sh may change its screens. Sudoo never asks for an Odoo.sh login, token or key. New page: `docs/ODOO_SH.md`, for both directions.
 
 ### Changed
 
+- AI support: the provider's API version is one setting, `AI_SUPPORT_API_VERSION` (default `2026-10-21`). The model proxy sends it; the hard-coded `2023-06-01` is gone.
 - **Confirm it's you once, not on every change:** sensitive actions (instance passwords, second factors, recovery codes, passkeys, GitHub unlink, API tokens, the security settings, changes of other accounts and access) now share one check that lasts `CONFIRM_WINDOW_MINUTES` (15 minutes by default, 5 to 60) in that browser session. They no longer take a password in the body; without the check they answer 403 with the code `confirm_required`. New calls: `GET`, `POST` and `DELETE /session/confirm`, `POST /session/confirm/email` and `POST /session/confirm/passkey/options`. `CREDENTIAL_FRESH_FACTOR_SECONDS` is replaced and still read from an older `.env`.
 - **E-mail second factor:** codes go to the account's own e-mail address unless another one is given; the form starts with that address filled in.
 - **One "Confirm it's you" dialog in the web app:** the sensitive forms (instance passwords, second factors, recovery codes, passkeys, tokens, accounts, security settings) no longer have password fields. When a change needs it, one dialog opens with the ways your account has (passkey, authenticator app, code by e-mail, recovery code; the password only for an account without a second factor), takes the code in six boxes, then finishes the change. It never shows a timer: it simply asks again once the check has ended.
@@ -2401,7 +2421,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.6...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.7...HEAD
+[3.9.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.6...v3.9.7
 [3.9.6]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.5...v3.9.6
 [3.9.5]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.4...v3.9.5
 [3.9.4]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.3...v3.9.4

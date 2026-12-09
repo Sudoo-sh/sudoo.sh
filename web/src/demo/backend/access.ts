@@ -154,7 +154,12 @@ export const STAGE_RIGHTS: Permission[] = [
   "offsite.restore",
   "offsite.delete",
 ];
-export const PROJECT_RIGHTS: Permission[] = ["projects.manage", "projects.access", "projects.resources"];
+export const PROJECT_RIGHTS: Permission[] = [
+  "projects.manage",
+  "branches.create",
+  "projects.access",
+  "projects.resources",
+];
 const SEE: Permission[] = ["instances.view"];
 const TEST: Permission[] = [...SEE, "instances.connect"];
 const DEVELOP_DEV = STAGE_RIGHTS.filter(
@@ -174,7 +179,12 @@ export const ROLE_DEFAULTS: Record<AccessLevel, Record<Scope, Permission[]>> = {
   view: { production: SEE, staging: SEE, development: SEE, project: [] },
   tester: { production: [], staging: TEST, development: TEST, project: [] },
   developer: { production: SEE, staging: [...TEST, "instances.logs"], development: DEVELOP_DEV, project: [] },
-  maintainer: { production: MAINTAIN_PROD, staging: DEVELOP_DEV, development: DEVELOP_DEV, project: [] },
+  maintainer: {
+    production: MAINTAIN_PROD,
+    staging: DEVELOP_DEV,
+    development: DEVELOP_DEV,
+    project: ["branches.create"],
+  },
   admin: { production: STAGE_RIGHTS, staging: STAGE_RIGHTS, development: STAGE_RIGHTS, project: PROJECT_RIGHTS },
 };
 export const EDITABLE_LEVELS: AccessLevel[] = ["view", "tester", "developer", "maintainer"];
@@ -245,6 +255,7 @@ export const PROJECT_PERMISSIONS: Permission[] = [
   "offsite.delete",
   "domains.manage",
   "projects.manage",
+  "branches.create",
   "projects.access",
   "projects.resources",
   "projects.branding",
@@ -259,6 +270,7 @@ const MAINTAIN: Permission[] = [
   "instances.credentials",
   "instances.connect",
   "projects.manage",
+  "branches.create",
 ];
 const LEVEL_PERMISSIONS: Record<AccessLevel, Permission[]> = {
   none: [],

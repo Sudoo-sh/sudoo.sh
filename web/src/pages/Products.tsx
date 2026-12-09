@@ -40,6 +40,7 @@ import {
 import { useProject, useProjects } from "@/api/queries";
 import type { Stage } from "@/api/types";
 import { Page, PageHead, useCan } from "@/components/Shell";
+import { ServerPin } from "@/components/ServerPin";
 import { STAGE_LABEL, StageTag } from "@/components/StageTag";
 import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Tag } from "@/components/app/basics";
 import { useConfirm } from "@/components/app/confirm";
@@ -656,6 +657,7 @@ function ProductBody({ product, meta }: { product: Product; meta: ProductsMeta }
   const t = useT(words).detail;
   const shown = useShown(product);
   const [open, setOpen] = useState<string | null>(null);
+  const can = useCan();
   const versions = product.versions;
   return (
     <>
@@ -682,6 +684,13 @@ function ProductBody({ product, meta }: { product: Product; meta: ProductsMeta }
           </div>
         </section>
       )}
+      <ServerPin
+        kind="product"
+        id={product.id}
+        pinned={product.pinned_servers ?? []}
+        revision={product.revision}
+        editable={can("products.manage")}
+      />
       <section className="card" aria-labelledby="product-versions" data-tour="product-versions">
         <div className="card-head">
           <h2 id="product-versions" className="spacer">

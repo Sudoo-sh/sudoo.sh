@@ -22,6 +22,7 @@ export type Permission =
   | "instances.connect"
   | "instances.resources"
   | "projects.resources"
+  | "branches.create"
   | "caught_mail.view"
   | "caught_mail.manage"
   | "backups.manage"
@@ -106,6 +107,12 @@ export interface Session extends Profile {
   /** what the project lists show (PROJECT_PINS, PROJECT_TAGS_MAX, PROJECT_CARD_PEOPLE, PROJECT_HEALTH_DOT,
    *  PROJECT_QUICK_ACTIONS); missing from older panels: everything on */
   project_list?: ProjectListSettings;
+  /** CONFIRM_BY_TYPING: deleting, upgrading and restoring over an instance ask for its name, typed (missing: on) */
+  confirm_by_typing?: boolean;
+  /** CONFIRM_BY_TYPING_ACTIONS: which actions ask for it (delete, upgrade, restore, rollback, rebuild, import) */
+  confirm_by_typing_actions?: string[];
+  /** RESTORE_TO_NEW_INSTANCE: "Restore to a new instance" is offered next to Restore (missing: off) */
+  restore_to_new_instance?: boolean;
 }
 
 export type LicenceUse = "personal" | "company" | "service_provider";
@@ -597,6 +604,8 @@ export interface Instance {
   deletes_at?: string | null;
   current_job: CurrentJob | null;
   created_by: string | null;
+  /** the backup it was started from (Restore to a new instance, New instance from a backup); `taken_at`: ISO 8601 */
+  from_backup?: { file: string; instance: string | null; taken_at: string | null } | null;
   // only on GET /instances/<name>
   disk?: { database_bytes: number | null; files_bytes: number | null } & Partial<StorageUse>;
   /** `when`: ISO 8601 in UTC; `full_sha`: the whole hash (missing from panels older than this web app) */
@@ -653,6 +662,8 @@ export interface ProjectOptions {
   pr_previews_forks: boolean;
   /** automatic Odoo updates: follow the server, on or off (instances/odoo_updates.py) */
   odoo_auto_update?: OdooAutoUpdateChoice;
+  /** branches made from the New branch dialog start an instance: true (development and staging), development_only, false */
+  branch_create_start_instance: "true" | "development_only" | "false";
 }
 
 /** A project's choice of automatic Odoo updates; "server" follows ODOO_AUTO_UPDATE */
@@ -720,6 +731,8 @@ export type BuildOptionsChange = { [K in keyof BuildOptionValues]?: BuildOptionV
 /** A project: one GitHub repository (GET /projects) */
 export interface Project {
   id: string;
+  /** the servers its instances may go on (sales/placement.py); empty: any */
+  pinned_servers?: string[];
   name: string;
   /** "repository": a GitHub repository (or a Workspace's Product code); "plain": no repository of its own */
   kind?: "repository" | "plain";
@@ -2826,4 +2839,46 @@ export interface OdooshMove {
 }
 export interface OdooshMoveMeta {
   checklist: string[];
+}
+
+/** GET /projects/<id>/branches/create-access: whether the New branch dialog may offer Create branch. Anything but
+ *  "write" keeps the git commands. */
+export interface BranchCreateAccess {
+  available: boolean;
+  state: "write" | "read_only" | "repo_not_in_installation" | "unknown" | "off" | "no_right";
+  stages: Stage[];
+}
+/** POST /projects/<id>/branches */
+export interface BranchCreated {
+  branch: string;
+  stage: Stage;
+  base: string;
+  sha: string;
+  instance: string | null;
+  /** what was started and from what, or why nothing was */
+  instance_note: string;
+  /** the start was refused (limits, capacity): Try again starts it without creating the branch twice */
+  instance_retry: boolean;
+}
+
+/** GET /instances/<name>/restore-to-new: where a backup of the instance may go as a new instance. */
+export interface RestoreTargets {
+  available: boolean;
+  reason: string | null;
+  /** the name the new instance gets unless another is typed */
+  name: string;
+  /** the instance's own branch */
+  branch: string;
+  branches: { name: string; stage: Stage; problem: string | null }[];
+}
+
+/** GET /backups/keep-policy: what local backup retention keeps (BACKUP_RETENTION, BACKUP_KEEP_*). */
+export interface KeepPolicy {
+  retention: boolean;
+  production: { daily: number; weekly: number; monthly: number };
+  other: { daily: number; weekly: number; monthly: number };
+  manual_days: number;
+  safety_days: { production: number; other: number };
+  /** BACKUP_KEEP_WEEK_START: the day a week starts on (missing from older panels: Monday) */
+  week_start?: string;
 }

@@ -4,6 +4,9 @@
 // range and "only matching lines" filter on the server, over the whole log; the search highlights and steps through
 // its matches in what is loaded. A link to one line (#line=<id>) opens the lines around it. Pausing (or scrolling up)
 // holds new lines aside; the pill brings them in. Keyboard: / F E W Alt+R Esc ? (the list: "?").
+// While it follows odoo.log, the view shows the lines that arrived every 5 s, 30 s or 1 min (remembered in this
+// browser) and keeps the most recent LOG_VIEW_LINES lines ("Up to N recent lines"); a chip says Live or Paused, and
+// "Show" keeps every line or only errors and warnings (Odoo's level, filtered on the server; lib/log-view.ts).
 
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -41,6 +44,18 @@ import {
   type LogFilters,
   type TimeRange,
 } from "@/lib/logs";
+import {
+  levelsFor,
+  levelViewOf,
+  intervalParts,
+  liveStatus,
+  readRefresh,
+  recent,
+  refreshChoices,
+  saveRefresh,
+  viewLines,
+  type LevelView,
+} from "@/lib/log-view";
 import { Button, Callout, Segmented, Switch } from "./app/basics";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, Modal, useToast } from "./app/overlay";
 import {
@@ -64,8 +79,6 @@ interface ServerEntry {
   text: string;
 }
 
-const KEEP_LINES = 100_000; // lines kept in the page; the oldest go first (the download has the rest)
-const TAIL = 500; // lines sent first when the log is opened
 const PAGE = 1000; // entries read at once further back
 const VIEW_KEY = "sudoo.logs.view";
 const ERRORS: Level[] = ["ERROR", "CRITICAL"];
@@ -82,6 +95,15 @@ function stored(): { wrap: boolean; size: TextSize } {
   }
 }
 
+/** This browser's storage, or none (a private window, or storage switched off). */
+function browserStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 function useDebounced<T>(value: T, delay = 350): T {
   const [shown, setShown] = useState(value);
   useEffect(() => {
@@ -89,16 +111,6 @@ function useDebounced<T>(value: T, delay = 350): T {
     return () => clearTimeout(timer);
   }, [value, delay]);
   return shown;
-}
-
-const lineCount = (entries: LogEntry[]) => entries.reduce((n, e) => n + 1 + e.more.length, 0);
-/** The entries, without the oldest beyond KEEP_LINES lines. */
-function kept(entries: LogEntry[]): LogEntry[] {
-  let lines = lineCount(entries);
-  if (lines <= KEEP_LINES) return entries;
-  let drop = 0;
-  while (lines > KEEP_LINES && drop < entries.length - 1) lines -= 1 + entries[drop++]!.more.length;
-  return entries.slice(drop);
 }
 
 /** The line a shared link points to: "#log=odoo.log&line=<id>". */
@@ -118,9 +130,20 @@ export function LogsPanel({ name }: { name: string }) {
   const toast = useToast();
   const files = useQuery({
     queryKey: ["log-files", name],
-    queryFn: () => api.get<LogFile[]>(`/instances/${name}/logs/files`),
+    queryFn: () => api.page<LogFile[]>(`/instances/${name}/logs/files`),
     refetchInterval: 30_000,
   });
+  // the lines the live view opens with and keeps while it follows (LOG_VIEW_LINES)
+  const recentLines = viewLines(files.data?.meta?.view_lines);
+  const filesRead = !files.isPending;
+  // the refresh intervals the panel offers (LOG_VIEW_REFRESH_SECONDS); this browser's choice while it is one of them
+  const choices = refreshChoices(files.data?.meta?.refresh_seconds);
+  const [picked, setRefresh] = useState<number | null>(null);
+  const refresh = picked !== null && choices.includes(picked) ? picked : readRefresh(browserStorage(), choices);
+  const every = (seconds: number) => {
+    const { unit, n } = intervalParts(seconds);
+    return t.every[unit](n);
+  };
   const link = useMemo(linked, []);
   const [log, setLog] = useState(link?.log ?? "odoo.log");
   const [context, setContext] = useState<string | null>(link?.line ?? null);
@@ -146,8 +169,14 @@ export function LogsPanel({ name }: { name: string }) {
   const [custom, setCustom] = useState<{ since: string; until: string } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const pending = useRef<{ lines: string[]; ids: string[] }>({ lines: [], ids: [] });
+  // lines that arrived while following, shown at the next refresh
+  const incoming = useRef<{ lines: string[]; ids: string[] }>({ lines: [], ids: [] });
+  // lines received since the log was opened: the first LOG_VIEW_LINES of them (the tail asked for) show at once
+  const received = useRef(0);
   const followingNow = useRef(true);
   followingNow.current = following;
+  const recentNow = useRef(recentLines);
+  recentNow.current = recentLines;
   const surface = useRef<LogSurfaceHandle>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   const jobLog = log !== "odoo.log";
@@ -168,12 +197,33 @@ export function LogsPanel({ name }: { name: string }) {
       setPendingCount(pending.current.lines.length);
       return;
     }
-    setEntries((before) => kept(appendLines(before, lines, ids)));
+    received.current += lines.length;
+    if (received.current <= recentNow.current) {
+      setEntries((before) => recent(appendLines(before, lines, ids), recentNow.current));
+      return;
+    }
+    incoming.current.lines.push(...lines);
+    incoming.current.ids.push(...(ids ?? lines.map(() => "")));
   }, []);
+
+  // following: the lines that arrived are shown every `refresh` seconds, the most recent LOG_VIEW_LINES kept
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!followingNow.current || !incoming.current.lines.length) return;
+      const { lines, ids } = incoming.current;
+      incoming.current = { lines: [], ids: [] };
+      setEntries((before) => recent(appendLines(before, lines, ids), recentNow.current));
+    }, refresh * 1000);
+    return () => clearInterval(timer);
+  }, [refresh]);
+  const chooseRefresh = (seconds: number) => {
+    setRefresh(seconds);
+    saveRefresh(browserStorage(), seconds);
+  };
 
   // the log: followed (odoo.log), read in a page (install.log, update.log) or around a shared line
   useEffect(() => {
-    if (serverKey === "refused") return;
+    if (serverKey === "refused" || !filesRead) return;
     const params = JSON.parse(serverKey) as Record<string, string>;
     // a time range counts from now, when the log is opened
     Object.assign(params, filterParams({ ...NO_FILTERS, range: filters.range }));
@@ -182,6 +232,8 @@ export function LogsPanel({ name }: { name: string }) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     setEntries([]);
     pending.current = { lines: [], ids: [] };
+    incoming.current = { lines: [], ids: [] };
+    received.current = 0;
     setPendingCount(0);
     setHasBefore(false);
     setState("connecting");
@@ -224,7 +276,7 @@ export function LogsPanel({ name }: { name: string }) {
     }
     let lastId = "";
     const open = (after?: string) => {
-      const query = new URLSearchParams({ log, tail: after ? "0" : String(TAIL), ...params });
+      const query = new URLSearchParams({ log, tail: after ? "0" : String(recentLines), ...params });
       if (after) query.set("after", after);
       const current = new EventSource(`/api/v1/instances/${name}/logs/stream?${query}`);
       source = current;
@@ -262,7 +314,7 @@ export function LogsPanel({ name }: { name: string }) {
       clearTimeout(timer);
     };
     // filters.range is in serverKey; it is read again here to count from now
-  }, [name, log, serverKey, context, add]);
+  }, [name, log, serverKey, context, add, filesRead, recentLines]);
 
   const loadEarlier = useCallback(() => {
     const first = entries[0];
@@ -282,12 +334,18 @@ export function LogsPanel({ name }: { name: string }) {
 
   const setFollow = useCallback((next: boolean) => {
     setFollowing(next);
-    if (next && pending.current.lines.length) {
-      const { lines, ids } = pending.current;
-      pending.current = { lines: [], ids: [] };
-      setPendingCount(0);
-      setEntries((before) => kept(appendLines(before, lines, ids)));
+    if (!next) {
+      // what arrived since the last refresh waits with the rest until the view follows again
+      pending.current.lines.unshift(...incoming.current.lines);
+      pending.current.ids.unshift(...incoming.current.ids);
+      incoming.current = { lines: [], ids: [] };
+      if (pending.current.lines.length) setPendingCount(pending.current.lines.length);
+      return;
     }
+    const { lines, ids } = pending.current;
+    pending.current = { lines: [], ids: [] };
+    setPendingCount(0);
+    setEntries((before) => recent(lines.length ? appendLines(before, lines, ids) : before, recentNow.current));
   }, []);
   const jump = () => {
     setFollow(true);
@@ -342,6 +400,9 @@ export function LogsPanel({ name }: { name: string }) {
     if (value === "tracebacks") update({ tracebacks: true, levels: [] });
     else update({ tracebacks: false, levels: value === "errors" ? ERRORS : value === "problems" ? PROBLEMS : [] });
   };
+  const levelView = levelViewOf(filters.levels, filters.tracebacks);
+  const chooseLevels = (view: LevelView) => update({ levels: levelsFor(view), tracebacks: false });
+  const status = liveStatus(following);
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
     for (const e of entries) c[e.level ?? "INFO"] = (c[e.level ?? "INFO"] ?? 0) + 1;
@@ -407,7 +468,7 @@ export function LogsPanel({ name }: { name: string }) {
   }, [full]);
 
   // ---------------------------------------------------------------- drawing
-  const available = files.data ?? [{ name: "odoo.log", started_at: null }];
+  const available = files.data?.data ?? [{ name: "odoo.log", started_at: null }];
   const base = `/api/v1/instances/${name}/logs/download?`;
   const downloadAll = base + new URLSearchParams({ log });
   const downloadShown = base + new URLSearchParams({ log, ...filterParams(serverFilters) });
@@ -495,11 +556,10 @@ export function LogsPanel({ name }: { name: string }) {
             variant={following ? "default" : "soft"}
             className="logs-follow"
             icon={following ? <Pause /> : <Play />}
-            aria-pressed={following}
             onClick={() => (following ? setFollow(false) : jump())}
-            title={following ? t.followText : t.pausedText}
+            title={following ? t.pauseText : t.resumeText}
           >
-            {following ? t.following : t.paused}
+            {following ? t.pause : t.resume}
             {!following && pendingCount > 0 && <span className="count">{t.newLines(number(pendingCount))}</span>}
           </Button>
         )}
@@ -579,6 +639,47 @@ export function LogsPanel({ name }: { name: string }) {
           title={full ? t.exitFullScreen : t.fullScreen}
         />
       </header>
+
+      <div className="logs-live">
+        {!jobLog && !context && (
+          <>
+            <span
+              className="logs-status"
+              data-status={status}
+              role="status"
+              title={status === "live" ? t.liveText(every(refresh)) : t.pausedText}
+            >
+              <i aria-hidden="true" />
+              {status === "live" ? t.live : t.pausedChip}
+            </span>
+            <span className="logs-recent" title={t.upToText}>
+              {t.upTo(number(recentLines))}
+            </span>
+          </>
+        )}
+        <span className="spacer" />
+        <div className="logs-live-choice" role="group" aria-label={t.show}>
+          <span className="label">{t.show}</span>
+          <Segmented<LevelView | "">
+            value={levelView ?? ""}
+            onChange={(value) => value && chooseLevels(value)}
+            options={[
+              { value: "all", label: t.allLines },
+              { value: "problems", label: t.problemLines },
+            ]}
+          />
+        </div>
+        {!jobLog && !context && (
+          <div className="logs-live-choice" role="group" aria-label={t.refresh}>
+            <span className="label">{t.refresh}</span>
+            <Segmented<string>
+              value={String(refresh)}
+              onChange={(value) => chooseRefresh(Number(value))}
+              options={choices.map((seconds) => ({ value: String(seconds), label: every(seconds) }))}
+            />
+          </div>
+        )}
+      </div>
 
       <div className="logs-filters">
         <div className="logs-search" data-invalid={patternProblem ? true : undefined}>

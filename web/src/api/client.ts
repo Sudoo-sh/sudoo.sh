@@ -15,6 +15,8 @@ export class ApiError extends Error {
     readonly retryAfter?: number,
     /** The problem's own code, when it has one: "confirm_required", "second_factor_required", "confirm_cancelled". */
     readonly code?: string,
+    /** what else a refusal says (the API adds "state", "created" and "resume" to a failed branch creation) */
+    readonly extra: Record<string, unknown> = {},
   ) {
     super(detail);
   }
@@ -107,7 +109,11 @@ async function send<T>(
     // signed out (401) is not an error to report
     if (response.status !== 401)
       noteError(json.request_id ?? response.headers.get("X-Request-ID") ?? undefined, response.status);
-    throw new ApiError(response.status, json.detail ?? response.statusText, json.request_id, retry, json.code);
+    throw new ApiError(response.status, json.detail ?? response.statusText, json.request_id, retry, json.code, {
+      ...(typeof json.state === "string" ? { state: json.state } : {}),
+      ...(json.created === true ? { created: true } : {}),
+      ...(json.resume === true ? { resume: true } : {}),
+    });
   }
   return json as Envelope<T>;
 }

@@ -339,7 +339,12 @@ def test_reactivation_and_an_order_install_are_refused_on_a_locked_branch(
     request.addfinalizer(lambda: _lock_main(str(found["project"]), False))  # the project outlives the test
     with pytest.raises(subscriptions.SubscriptionError) as refused:
         install.start_reactivate(found["id"], "admin1", "Paid again")
-    assert refused.value.status == 409 and "locked" in str(refused.value) and subscriptions.get(found["id"])["status"] == "ended" and steps == []
+    assert (
+        refused.value.status == 409
+        and "locked" in str(refused.value)
+        and subscriptions.get(found["id"])["status"] == "ended"
+        and steps == []
+    )
     order = {"id": "o1", "status": "approved", "project": found["project"], "branch": "main", "solution": "x"}
     monkeypatch.setattr(orders, "get", lambda order_id: order)
     monkeypatch.setattr(install, "instance_of", lambda project_id, branch: "acme-main")

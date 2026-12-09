@@ -3833,6 +3833,402 @@
       }
     },
     {
+      "key": "order_ready",
+      "name": "Order ready",
+      "description": "The Workspace a customer ordered is ready (ORDERS_EMAIL_READY).",
+      "recipients": "The client account of the order's customer",
+      "kicker": "{{ company }}",
+      "preheader": "{{ solution }}",
+      "default": {
+        "subject": "Your Workspace is ready: {{ solution }}",
+        "title": "Your Workspace is ready",
+        "body": "Hello {{ name }},\n\nYour order of **{{ solution }}** is ready. Open it at [{{ workspace_link }}]({{ workspace_link }}).\n\n{{ signin_note }}\n\nNo password is sent by e-mail. If you need help signing in, contact {{ contact }}."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "contact",
+          "description": "Who to contact at the selling company",
+          "kind": "text"
+        },
+        {
+          "name": "workspace_link",
+          "description": "The address of the ready Workspace",
+          "kind": "link"
+        },
+        {
+          "name": "reason",
+          "description": "Why (empty unless the seller chose to share it)",
+          "kind": "text"
+        },
+        {
+          "name": "signin_note",
+          "description": "How the customer first signs in (ORDERS_FIRST_SIGNIN; may be empty)",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "company": "Plum Partners",
+        "contact": "Sara Nassar (sales@plum.example)",
+        "workspace_link": "https://acme.example.com",
+        "reason": "The payment did not arrive yet.",
+        "panel_link": "https://panel.example.com",
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
+      }
+    },
+    {
+      "key": "order_ready_ar",
+      "name": "Order ready (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The client account of the order's customer",
+      "kicker": "{{ company }}",
+      "preheader": "{{ solution }}",
+      "default": {
+        "subject": "مساحة عملك جاهزة: {{ solution }}",
+        "title": "مساحة عملك جاهزة",
+        "body": "مرحبًا {{ name }}،\n\nطلبك لـ **{{ solution }}** جاهز. افتحه من [{{ workspace_link }}]({{ workspace_link }}).\n\n{{ signin_note }}\n\nلا تُرسل كلمة المرور بالبريد. إن احتجت مساعدة في تسجيل الدخول فتواصل مع {{ contact }}."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "contact",
+          "description": "Who to contact at the selling company",
+          "kind": "text"
+        },
+        {
+          "name": "workspace_link",
+          "description": "The address of the ready Workspace",
+          "kind": "link"
+        },
+        {
+          "name": "reason",
+          "description": "Why (empty unless the seller chose to share it)",
+          "kind": "text"
+        },
+        {
+          "name": "signin_note",
+          "description": "How the customer first signs in (ORDERS_FIRST_SIGNIN; may be empty)",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "company": "Plum Partners",
+        "contact": "Sara Nassar (sales@plum.example)",
+        "workspace_link": "https://acme.example.com",
+        "reason": "The payment did not arrive yet.",
+        "panel_link": "https://panel.example.com",
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
+      }
+    },
+    {
+      "key": "order_customer_returned",
+      "name": "Order returned (customer)",
+      "description": "An order the store sent was returned by an approval layer (ORDERS_EMAIL_RETURNED). The reason only when ORDERS_EMAIL_SHARE_REASON is on.",
+      "recipients": "The client account of the order's customer",
+      "kicker": "{{ company }}",
+      "preheader": "{{ solution }}",
+      "default": {
+        "subject": "About your order: {{ solution }}",
+        "title": "Your order needs a change",
+        "body": "Hello {{ name }},\n\nWe sent your order of **{{ solution }}** back for a change before we can go on. {{ reason }}\n\n{{ contact }} will be in touch."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "contact",
+          "description": "Who to contact at the selling company",
+          "kind": "text"
+        },
+        {
+          "name": "workspace_link",
+          "description": "The address of the ready Workspace",
+          "kind": "link"
+        },
+        {
+          "name": "reason",
+          "description": "Why (empty unless the seller chose to share it)",
+          "kind": "text"
+        },
+        {
+          "name": "signin_note",
+          "description": "How the customer first signs in (ORDERS_FIRST_SIGNIN; may be empty)",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "company": "Plum Partners",
+        "contact": "Sara Nassar (sales@plum.example)",
+        "workspace_link": "https://acme.example.com",
+        "reason": "The payment did not arrive yet.",
+        "panel_link": "https://panel.example.com",
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
+      }
+    },
+    {
+      "key": "order_customer_returned_ar",
+      "name": "Order returned (customer, Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The client account of the order's customer",
+      "kicker": "{{ company }}",
+      "preheader": "{{ solution }}",
+      "default": {
+        "subject": "بخصوص طلبك: {{ solution }}",
+        "title": "طلبك يحتاج إلى تعديل",
+        "body": "مرحبًا {{ name }}،\n\nأعدنا طلبك لـ **{{ solution }}** لإجراء تعديل قبل أن نتابع. {{ reason }}\n\nسيتواصل معك {{ contact }}."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "contact",
+          "description": "Who to contact at the selling company",
+          "kind": "text"
+        },
+        {
+          "name": "workspace_link",
+          "description": "The address of the ready Workspace",
+          "kind": "link"
+        },
+        {
+          "name": "reason",
+          "description": "Why (empty unless the seller chose to share it)",
+          "kind": "text"
+        },
+        {
+          "name": "signin_note",
+          "description": "How the customer first signs in (ORDERS_FIRST_SIGNIN; may be empty)",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "company": "Plum Partners",
+        "contact": "Sara Nassar (sales@plum.example)",
+        "workspace_link": "https://acme.example.com",
+        "reason": "The payment did not arrive yet.",
+        "panel_link": "https://panel.example.com",
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
+      }
+    },
+    {
+      "key": "order_declined",
+      "name": "Order declined",
+      "description": "An order the store sent was cancelled by the seller (ORDERS_EMAIL_DECLINED). The reason only when ORDERS_EMAIL_SHARE_REASON is on.",
+      "recipients": "The client account of the order's customer",
+      "kicker": "{{ company }}",
+      "preheader": "{{ solution }}",
+      "default": {
+        "subject": "Your order was not accepted: {{ solution }}",
+        "title": "We could not accept your order",
+        "body": "Hello {{ name }},\n\nWe could not accept your order of **{{ solution }}**. {{ reason }}\n\n{{ contact }} can tell you more."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "contact",
+          "description": "Who to contact at the selling company",
+          "kind": "text"
+        },
+        {
+          "name": "workspace_link",
+          "description": "The address of the ready Workspace",
+          "kind": "link"
+        },
+        {
+          "name": "reason",
+          "description": "Why (empty unless the seller chose to share it)",
+          "kind": "text"
+        },
+        {
+          "name": "signin_note",
+          "description": "How the customer first signs in (ORDERS_FIRST_SIGNIN; may be empty)",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "company": "Plum Partners",
+        "contact": "Sara Nassar (sales@plum.example)",
+        "workspace_link": "https://acme.example.com",
+        "reason": "The payment did not arrive yet.",
+        "panel_link": "https://panel.example.com",
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
+      }
+    },
+    {
+      "key": "order_declined_ar",
+      "name": "Order declined (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The client account of the order's customer",
+      "kicker": "{{ company }}",
+      "preheader": "{{ solution }}",
+      "default": {
+        "subject": "لم نتمكن من قبول طلبك: {{ solution }}",
+        "title": "تعذّر قبول طلبك",
+        "body": "مرحبًا {{ name }}،\n\nلم نتمكن من قبول طلبك لـ **{{ solution }}**. {{ reason }}\n\nيستطيع {{ contact }} إخبارك بالمزيد."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person it is sent to",
+          "kind": "text"
+        },
+        {
+          "name": "solution",
+          "description": "What was sold or will be shown",
+          "kind": "text"
+        },
+        {
+          "name": "company",
+          "description": "The selling company's name",
+          "kind": "text"
+        },
+        {
+          "name": "contact",
+          "description": "Who to contact at the selling company",
+          "kind": "text"
+        },
+        {
+          "name": "workspace_link",
+          "description": "The address of the ready Workspace",
+          "kind": "link"
+        },
+        {
+          "name": "reason",
+          "description": "Why (empty unless the seller chose to share it)",
+          "kind": "text"
+        },
+        {
+          "name": "signin_note",
+          "description": "How the customer first signs in (ORDERS_FIRST_SIGNIN; may be empty)",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "Huda",
+        "solution": "Retail Starter",
+        "company": "Plum Partners",
+        "contact": "Sara Nassar (sales@plum.example)",
+        "workspace_link": "https://acme.example.com",
+        "reason": "The payment did not arrive yet.",
+        "panel_link": "https://panel.example.com",
+        "signin_note": "Check your inbox for the invitation from your Odoo, where you set your password."
+      }
+    },
+    {
       "key": "demo_requested",
       "name": "Demo requested",
       "description": "A customer asked for a demo; it waits in the queue.",

@@ -169,6 +169,13 @@ def start_install(order_id: str, by: str) -> jobs.Job | None:
     if order.get("status") not in ("approved", "install_failed") or order.get("kind", "new") not in ("new", "update"):
         raise orders.OrderError("Only an approved order is installed, once.", 409)
     name = instance_of(str(order["project"]), str(order["branch"]))
+    if name is None and order.get("kind", "new") == "new":
+        from . import provision
+
+        if provision.enabled():
+            name = provision.start(order_id, by)  # the panel makes the instance; the timer installs when it is ready
+            if name is not None or (orders.get(order_id) or {}).get("status") == provision.WAITING:
+                return None
     if name is None:
         audit.record(by, None, "order not installed", ok=False,
                      detail=f"{order['project']} {order['branch']}: {order_id}: the branch has no instance")  # fmt: skip
@@ -183,7 +190,9 @@ def start_install(order_id: str, by: str) -> jobs.Job | None:
     def begin() -> jobs.Job:
         # Odoo is started again at the end: the job holds the instance's running slot, checked under quotas.LOCK
         orders.claim_install(order_id, by)
-        orders.mark(order_id, "installing", instance=name)
+        kept = order.get("install") or {}
+        orders.mark(order_id, "installing", instance=name,
+                    install={**kept, "started": time.time(), "tries": int(kept.get("tries") or 0) + 1})  # fmt: skip
         try:
             if order.get("kind") == "update":
                 return jobs.start(name, f"Update {order['solution']}", "update", _update_job, order_id, name,
@@ -221,6 +230,13 @@ def _install_job(job: Job, order_id: str, name: str) -> None:
     orders.mark(order_id, "installed", installed_at=time.time(), subscription=subscription["id"] if subscription
                 else None)  # fmt: skip
     audit.record("system", None, "order installed", instance=name, detail=f"{order_id}: {', '.join(modules)}"[:300])
+    from . import first_signin, notify
+
+    result = first_signin.invite(job, orders.get(order_id) or order, name)
+    if result != "skipped":
+        first_signin.record(order_id, result)
+    if notify.order_ready(orders.get(order_id) or order):
+        orders.mark(order_id, "installed", ready_email_at=time.time())
 
 
 def _update_job(job: Job, order_id: str, name: str) -> None:

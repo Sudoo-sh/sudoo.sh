@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { api } from "@/api/client";
 import { useBackups, useCall, useInstances } from "@/api/queries";
 import type { Backup } from "@/api/types";
+import { KeepPolicy } from "@/components/KeepPolicy";
 import { Page, PageHead } from "@/components/Shell";
 import { Button, Empty, LoadFailed, Skeleton, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -52,6 +53,7 @@ export function BackupsPage() {
         {t.text}
         {backups?.length ? t.summary(count(backups.length, "backup"), bytes(total)) : ""}
       </PageHead>
+      <KeepPolicy />
       <PremiumSlot name="backups.offsite" />
       {isError && !backups ? (
         <div className="card rise">

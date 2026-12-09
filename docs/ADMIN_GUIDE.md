@@ -316,7 +316,7 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 
 | Option | Meaning |
 | :--- | :--- |
-| `--version 3.9.6` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
+| `--version 3.9.7` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
 | `--yes`, `--allow-all` | Answer yes to every question (for scripts). |
 | `--accept-licence` | Accept the licence agreement without the prompt (for scripts). `--yes` does not accept it. |
 | `--dry-run` | Show what would be done; change nothing. |
@@ -657,7 +657,8 @@ setting above is on the Settings page (**Instances**, **Stages**; `STAGING_DAILY
 in [Configuration](CONFIGURATION.md#stages). Changes of stage are in the audit log ("instance stage changed").
 
 Plan the disk for production: its daily backup is taken every day, but each instance keeps only its latest daily
-backup, so it needs room for about one more copy of its database and files.
+backup, so it needs room for about one more copy of its database and files (with the keep policy on, see
+[Backups](#10-backups), room for as many copies as it keeps).
 
 ---
 
@@ -1215,16 +1216,50 @@ docker run --rm -v odoo-${NAME}_odoo-data:/data -v "$PWD":/backup alpine tar czf
 ```
 
 
-**Automatic deletion by age (`BACKUP_RETENTION`, off by default).** Without it nothing in `BACKUPS_DIR` is deleted by
-age: manual backups stay until someone deletes them. When a super admin turns it on in Settings, an hourly job deletes
-what is older than `BACKUP_KEEP_MANUAL_DAYS` (manual backups and those taken before an instance was deleted, 30 days),
-`BACKUP_KEEP_DAYS_PRODUCTION` (daily and before-update backups of production instances, 14 days) or
-`BACKUP_KEEP_DAYS_OTHER` (the same for staging and development, 7 days). It never deletes the newest good backup of
-an instance (manual, daily or deletion, a readable zip), the before-restore and before-rollback safety copies (they
-end after `ROLLBACK_HOURS`), or before-update backups kept for a restore by hand after an automatic rollback failed.
-Nothing is deleted while a job runs, a second run deletes nothing more, and each deletion is written to the audit log
-(file, kind, size). Off-site copies follow `OFFSITE_KEEP_*` and are not touched. The four settings are on the Settings page under
-**Advanced**. Not in this version: an override per project or instance.
+**The keep policy (`BACKUP_RETENTION`, off by default).** Without it nothing in `BACKUPS_DIR` is deleted by age, and
+each instance keeps only its latest daily backup (a new one replaces the one before). When a super admin turns it on
+(Settings, **Backups**, **Keep policy**), daily backups are no longer replaced: an hourly job keeps, for each
+instance, the newest daily backup of each of the `BACKUP_KEEP_DAILY` (7) most recent days that have one, of each of
+the `BACKUP_KEEP_WEEKLY` (4) most recent weeks (starting on `BACKUP_KEEP_WEEK_START`, Monday) and of each of the
+`BACKUP_KEEP_MONTHLY` (3) most recent months, counted in `TIMEZONE`, and deletes the other daily backups. A day, week
+or month without a backup does not count, so an instance nobody used keeps its last backups. The Backups page and
+each project's Backups tab say the policy in words ("Kept: 7 daily, 4 weekly, 3 monthly").
+
+The other kinds follow their existing rules: manual backups and those taken before an instance was deleted (the final
+backups) are deleted after `BACKUP_KEEP_MANUAL_DAYS` (30 days); backups taken before an update, a repair or an Odoo
+upgrade, and copies for staging, after `BACKUP_KEEP_DAYS_PRODUCTION` (14 days) for production and
+`BACKUP_KEEP_DAYS_OTHER` (7 days) for the others. Before the keep policy those two also counted the days daily
+backups were kept: a panel where one of them was set (in `.env` or the panel) and `BACKUP_KEEP_DAILY` is not keeps
+that many daily backups for that stage; once `BACKUP_KEEP_DAILY` is set, it wins.
+
+Retention never deletes the newest good backup of an instance (manual, daily or deletion, a readable zip), the
+before-restore and before-rollback safety copies (they end after `ROLLBACK_HOURS`), or before-update backups kept
+for a restore by hand after an automatic rollback failed. Nothing is deleted while a job runs, a second run deletes
+nothing more, and each deletion is written to the audit log (file, kind, size). Plan the disk for up to
+`BACKUP_KEEP_DAILY` + `BACKUP_KEEP_WEEKLY` + `BACKUP_KEEP_MONTHLY` daily backups per instance. Off-site copies follow
+`OFFSITE_KEEP_*` and are not touched. Not in this version: an override per project or instance.
+
+**Restore to a new instance (`RESTORE_TO_NEW_INSTANCE`, on by default).** Next to **Restore** on an instance's
+Backups tab and on a project's Backups tab, **To a new instance** puts the backup into a new instance and leaves the
+instance it was taken from as it is. The new instance goes to the same branch, or to another branch of the project
+whose stage `RESTORE_TO_NEW_STAGES` names (development and staging by default), runs the same Odoo version, and is
+named `RESTORE_TO_NEW_NAME` (`<instance>-restored-<YYMMDD>`, the date written with `RESTORE_TO_NEW_DATE_FORMAT`) unless
+the person types another name. It is created the usual way: it needs the restore permission on the instance and the
+create and restore permissions in the target branch (and backups management for another instance's backup); the
+instance limits, the capacity checks and the production limits apply; its data is neutralised; and the audit log
+records "Restore to a new instance". A production branch also needs the right to restore in that branch and a
+confirmation; that guard is not a setting. The new instance's page says which backup it came from.
+
+**Typing the name to confirm (`CONFIRM_BY_TYPING`, on by default).** Deleting an instance, upgrading its database to
+a newer Odoo version (and cancelling that upgrade), and restoring a backup, rolling back, rebuilding staging from
+production or importing a database over it ask the person to type the instance's name before the button works
+(and `production` as well on a production instance). `CONFIRM_BY_TYPING_ACTIONS` chooses which of these ask. Off, or
+for an action not listed, a plain confirmation is asked; the API still needs its explicit confirmation (deleting:
+`"confirm": true` or the name).
+
+**The live log view.** An instance's Logs tab follows `odoo.log` and shows what arrived every 5 s, 30 s or 1 min (the
+choices are `LOG_VIEW_REFRESH_SECONDS`; each browser remembers its own), keeps the most recent `LOG_VIEW_LINES` lines
+(500), and offers **Pause** and **Resume**, a Live or Paused status, and **Show: All** or **Errors and warnings**.
 
 ### The panel itself
 
@@ -1439,6 +1474,7 @@ What the app may do, and nothing more:
 | | |
 | :--- | :--- |
 | Repository permissions | **Contents: read**, **Metadata: read** (no write to code); **Commit statuses: write**, to show each build's result next to its commit ([Commit statuses](#commit-statuses)); **Pull requests: write** and **Issues: write**, to hear of pull requests and write one comment on each with its preview's link ([Pull-request previews](#pull-request-previews)); **Administration: write** only when you allow it, to create empty repositories for new projects ([below](#creating-repositories-for-new-projects)) |
+| Optional: Contents: write | Grant **Contents: write** on a repository in GitHub (the app's page, Permissions, accept the change) to let "New branch" in the panel create the branch there. Without it the dialog shows the git commands instead. The panel only creates a branch reference with it; setting `BRANCH_CREATE_FROM_PANEL` turns it off. |
 | Events | **Push**, **Create**, **Delete** (branches), **Pull request**, plus the installation events GitHub always sends |
 | Visibility | Private: only the account that owns it can install it |
 | Webhook | `<panel address>/hooks/github-app`, signed with a secret GitHub creates |
@@ -3956,3 +3992,11 @@ Arabic-Indic (default: Western digits). This applies to the selling and the main
 **E-mails** (E-mail templates page): `order_waiting`, `order_returned`, `demo_requested`, `demo_booked`,
 `demo_assigned`, `demo_reminder`, `demo_cancelled`, `demo_ready`, `subscription_ending`, `subscription_ended`, each
 with an Arabic twin. Those to customers carry the company's name and logo.
+
+### How a store customer first signs in
+
+When a store order's instance is ready, the panel makes the customer's user inside the new Odoo (`ORDERS_FIRST_SIGNIN=odoo_invite`, the default) and that Odoo sends its own invitation e-mail, where the customer sets their password. The password never passes through the panel. The user is an administrator of their own Odoo (`ORDERS_FIRST_SIGNIN_ACCESS=admin`, the default), because the customer owns it; set `user` for an internal user instead. The ready e-mail promises an invitation only when it really went out, and says it comes from the customer's own Odoo address so it is not mistaken for spam. The Odoo needs its own outgoing mail to work. Set `ORDERS_FIRST_SIGNIN=none` or `seller_sends` to change this.
+
+The buyer's e-mail address is sent to the seller's panel with the order, and is shown to the whole view only, not to layer members.
+
+Terms line for the store (placeholder, **owner to approve**): "[Wording owned by the product owner: the buyer's e-mail address is shared with the seller that prepares the order, to set up and support the Workspace.]"

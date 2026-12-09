@@ -61,7 +61,13 @@ STAGE_RIGHTS: tuple[str, ...] = (
 )
 """Rights that depend on the stage, in the order the matrix shows them."""
 
-PROJECT_RIGHTS: tuple[str, ...] = ("projects.manage", "projects.access", "projects.resources", "projects.branding")
+PROJECT_RIGHTS: tuple[str, ...] = (
+    "projects.manage",
+    "branches.create",
+    "projects.access",
+    "projects.resources",
+    "projects.branding",
+)
 """Rights about the project as a whole."""
 
 ADMIN_ONLY: frozenset[str] = frozenset({"projects.branding"})
@@ -91,6 +97,7 @@ RIGHT_LABELS = {
     "offsite.restore": "restore from off-site copies",
     "offsite.delete": "delete off-site copies",
     "projects.manage": "change the project's settings and stages",
+    "branches.create": "create branches on GitHub from the panel",
     "projects.access": "manage access, roles and locks",
     "projects.resources": "change the project's resources",
     "projects.branding": "change the project's icon and banner",
@@ -122,7 +129,7 @@ DEFAULTS: dict[str, dict[str, frozenset[str]]] = {
         "production": _PRODUCTION_MAINTAIN,
         "staging": _DEVELOP_DEV,
         "development": _DEVELOP_DEV,
-        "project": frozenset(),
+        "project": frozenset({"branches.create"}),
     },
     "admin": {**{stage: frozenset(STAGE_RIGHTS) for stage in STAGES}, "project": frozenset(PROJECT_RIGHTS)},
 }

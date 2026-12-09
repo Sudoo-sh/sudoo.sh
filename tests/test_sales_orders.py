@@ -329,3 +329,36 @@ def test_a_technical_member_hidden_from_a_restricted_branch_cannot_read_or_appro
         projects.change(pid, lambda p: {**p, "access": {**p["access"], "branches": {}}})
         access.forget_restrictions()
     assert _get(app, "tech1", order_id)[0] == 200  # an open branch is still theirs to read
+
+
+def test_the_list_says_how_often_the_queue_asks_again(app: Flask, admin: Any) -> None:
+    from sudoo.config import live  # noqa: PLC0415 - the setting is live-editable
+
+    client, _ = admin
+    assert client.get("/api/v1/orders").get_json()["meta"]["refresh_seconds"] == 15  # today's behaviour
+    live.change({"orders_queue_refresh_seconds": 40})
+    try:
+        assert client.get("/api/v1/orders").get_json()["meta"]["refresh_seconds"] == 40
+    finally:
+        live.change({"orders_queue_refresh_seconds": 15})
+
+
+def test_the_customer_email_is_kept_for_staff_and_hidden_from_a_layer_member(
+    app: Flask, admin: Any, people: dict[str, str], installs: list[str]
+) -> None:
+    client, headers = admin
+    answer = client.post(
+        "/api/v1/orders",
+        json={**ORDER, "project": project(), "customer_email": " Huda@Acme.Example "},
+        headers=headers,
+    )
+    assert answer.status_code == 201, answer.get_json()
+    order_id = answer.get_json()["data"]["id"]
+    assert client.get(f"/api/v1/orders/{order_id}").get_json()["data"]["customer_email"] == "huda@acme.example"
+    fin, _ = signed_in(app, "fin1")
+    listed = fin.get("/api/v1/orders").get_json()["data"]
+    assert [o["id"] for o in listed] == [order_id] and "customer_email" not in listed[0]
+    bad = client.post(
+        "/api/v1/orders", json={**ORDER, "project": project(), "customer_email": "not an address"}, headers=headers
+    )
+    assert bad.status_code == 400

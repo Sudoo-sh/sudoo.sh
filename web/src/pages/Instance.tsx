@@ -110,6 +110,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { useConfirm } from "@/components/app/confirm";
+import { useTypedConfirm } from "@/components/app/typed-confirm";
+import {
+  FromBackupNote,
+  RestoreToNewButton,
+  RestoreToNewDialog,
+  useRestoreToNewOffered,
+} from "@/components/RestoreToNew";
 import { Menu, MenuItem, MenuSeparator, Modal, useToast } from "@/components/app/overlay";
 import { TabInk, useHero } from "@/components/app/motion";
 import { useT } from "@/i18n";
@@ -361,6 +368,7 @@ export function InstanceView({
                   repository={instance.git.repository}
                 />
               )}
+              {instance.from_backup && <FromBackupNote from={instance.from_backup} />}
               {instance.url && (!instance.lock || can("instances.logs")) && (
                 <a
                   href={instance.url}
@@ -965,6 +973,8 @@ function BackupsCard({
 }) {
   const can = useCanIn(instance);
   const [restoring, setRestoring] = useState<InstanceBackup | null>(null);
+  const [copying, setCopying] = useState<InstanceBackup | null>(null);
+  const toNew = useRestoreToNewOffered();
   const [picking, setPicking] = useState(false);
   const [commenting, setCommenting] = useState(false);
   const list = instance.backups ?? [];
@@ -1067,6 +1077,7 @@ function BackupsCard({
                       {t.restore}
                     </Button>
                   )}
+                  {can("instances.restore") && toNew && <RestoreToNewButton onClick={() => setCopying(b)} />}
                 </TableCell>
               </TableRow>
             ))}
@@ -1079,6 +1090,14 @@ function BackupsCard({
           backup={restoring}
           onClose={() => setRestoring(null)}
           onRun={() => act("restore", all.jobs.restore, { file: restoring.file })}
+        />
+      )}
+      {copying && (
+        <RestoreToNewDialog
+          instance={instance.name}
+          file={copying.file}
+          takenAt={copying.created_at}
+          onClose={() => setCopying(null)}
         />
       )}
       {picking && (
@@ -1112,6 +1131,7 @@ function RestoreDialog({
   const all = useT(words);
   const t = all.backups;
   const c = useT(common).common;
+  const typed = useTypedConfirm(instance.name, "restore", instance.stage === "production");
   return (
     <Modal
       title={t.restoreTitle(dateTime(backup.created_at))}
@@ -1122,6 +1142,7 @@ function RestoreDialog({
           <Button onClick={onClose}>{c.cancel}</Button>
           <Button
             variant="danger"
+            disabled={!typed.ready}
             onClick={() => {
               onRun();
               onClose();
@@ -1149,6 +1170,7 @@ function RestoreDialog({
         <p className="small muted">
           {t.restoreAfter(<b key="r">{t.rollbackWord}</b>, <bdi key="n">{instance.name}</bdi>)}
         </p>
+        {typed.field}
       </div>
     </Modal>
   );
@@ -1167,6 +1189,7 @@ function AnotherBackupDialog({
   const foreign = !!file && !file.startsWith(`${instance.name}__`);
   const t = useT(words).backups;
   const c = useT(common).common;
+  const typed = useTypedConfirm(instance.name, "restore", instance.stage === "production");
   return (
     <Modal
       wide
@@ -1178,7 +1201,7 @@ function AnotherBackupDialog({
           <Button onClick={onClose}>{c.cancel}</Button>
           <Button
             variant="danger"
-            disabled={!file}
+            disabled={!file || !typed.ready}
             onClick={() => {
               if (file) {
                 onRun(file);
@@ -1209,6 +1232,7 @@ function AnotherBackupDialog({
             {foreign && t.neutralised}
           </Callout>
         )}
+        {file && typed.field}
       </div>
     </Modal>
   );
@@ -1218,6 +1242,7 @@ function RollbackDialog({ instance, onClose, onRun }: { instance: Instance; onCl
   const rollback = instance.rollback!;
   const t = useT(words).backups;
   const c = useT(common).common;
+  const typed = useTypedConfirm(instance.name, "rollback", instance.stage === "production");
   return (
     <Modal
       title={t.rollbackTitle}
@@ -1229,6 +1254,7 @@ function RollbackDialog({ instance, onClose, onRun }: { instance: Instance; onCl
           <Button
             variant="danger"
             icon={<Undo2 />}
+            disabled={!typed.ready}
             onClick={() => {
               onRun();
               onClose();
@@ -1249,6 +1275,7 @@ function RollbackDialog({ instance, onClose, onRun }: { instance: Instance; onCl
           {t.rollbackText(dateTime(rollback.taken_at))}
         </Callout>
         <p className="small muted">{t.rollbackAfter(dateTime(rollback.until), <bdi key="n">{instance.name}</bdi>)}</p>
+        {typed.field}
       </div>
     </Modal>
   );
@@ -2045,9 +2072,7 @@ export function DeleteDialog({
   after?: string;
   onClose: () => void;
 }) {
-  const [typed, setTyped] = useState("");
-  const [typedStage, setTypedStage] = useState("");
-  const confirmed = typed === name && (!production || typedStage === "production");
+  const typed = useTypedConfirm(name, "delete", production);
   const [withoutBackup, setWithoutBackup] = useState(false);
   const can = useCan();
   const navigate = useNavigate();
@@ -2057,8 +2082,7 @@ export function DeleteDialog({
   const remove = useCall(
     () =>
       api.del<Job>(`/instances/${name}`, {
-        confirm: name,
-        ...(production ? { confirm_stage: "production" } : {}),
+        ...typed.deletion,
         ...(withoutBackup ? { without_backup: true } : {}),
       }),
     [keys.jobs()],
@@ -2074,7 +2098,7 @@ export function DeleteDialog({
             variant="danger"
             icon={<Trash2 />}
             loading={remove.isPending}
-            disabled={!confirmed}
+            disabled={!typed.ready}
             onClick={() =>
               remove.mutate(undefined, {
                 onSuccess: () => {
@@ -2102,14 +2126,7 @@ export function DeleteDialog({
             {t.productionText}
           </Callout>
         )}
-        <Field label={<>{t.typeName(<code key="n">{name}</code>)}</>}>
-          <Input dir="ltr" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} />
-        </Field>
-        {production && (
-          <Field label={<>{t.typeProduction(<code key="p">production</code>)}</>}>
-            <Input dir="ltr" value={typedStage} onChange={(e) => setTypedStage(e.target.value)} />
-          </Field>
-        )}
+        {typed.field}
         {can("backups.manage") && (
           <Switch checked={withoutBackup} onChange={setWithoutBackup} label={t.withoutBackup} />
         )}

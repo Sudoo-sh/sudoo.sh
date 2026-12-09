@@ -529,4 +529,6 @@ def test_temporary_access_never_opens_a_restricted_branch_to_someone_it_leaves_o
     done = client.post(f"{path}/{request_id}/approve", json=authorized(client, "admin1", ADMIN_PASSWORD),
                        headers=headers)  # fmt: skip
     assert done.status_code == 200, done.get_json()
-    assert not access.allowed(member, "instances.logs", found, "main")  # approved, still not in a branch that shuts them out
+    assert not access.allowed(
+        member, "instances.logs", found, "main"
+    )  # approved, still not in a branch that shuts them out

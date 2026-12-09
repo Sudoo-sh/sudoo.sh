@@ -23,6 +23,8 @@
     DELETE /api/v1/projects/<id>/images/<kind>       back to the drawn one                    (projects.branding)
     PUT    /api/v1/projects/<id>/pin                 pin the project for yourself (a star; pinned projects come first)
     DELETE /api/v1/projects/<id>/pin                 unpin it -> 204       (anyone who sees it; PROJECT_PINS, _MAX)
+    PUT    /api/v1/projects/<id>/servers             {"servers": [ids]}: the servers its instances may go on; [] = any
+                                                     (projects.manage in the project; sales/placement.py)
     PUT    /api/v1/projects/<id>/tags                {"tags": [names]}: replaces the project's tags (administrators;
                                                      PROJECT_TAGS_MAX, 0: off)
     PATCH  /api/v1/projects/<id>                     {"name", "odoo_version", "edition", "options": {option: value
@@ -107,11 +109,13 @@ instances (409 beyond).
 from __future__ import annotations
 
 import contextlib
+import json
 import time
 from collections.abc import Mapping
 from typing import Any
 
 from flask import Blueprint, Response, abort, g, request
+from werkzeug.exceptions import HTTPException
 
 from sudoo import account_pictures, accounts, addons, projects, teams
 from sudoo.auth import github_access
@@ -119,9 +123,11 @@ from sudoo.config import settings
 from sudoo.core import events, jobs
 from sudoo.instances import backups, capacity, monitor, odoo, stages, store
 from sudoo.limits import quotas
+from sudoo.premium import servers as premium_servers
 from sudoo.projects import (
     access,
     adopt,
+    branch_create,
     branches,
     branding,
     build_options,
@@ -140,13 +146,14 @@ from sudoo.projects import (
     connect as repository_connect,
 )
 from sudoo.repos import github, github_app
+from sudoo.sales import placement
 
 from .. import grant_gate
 from .. import validation as check
 from ..security import log, refuse_unless, refuse_without_feature, refuse_without_premium
 from . import instances as instances_api
 from .resources import failure_resource, job_resource
-from .responses import PREFIX, created, iso, no_content, ok
+from .responses import PREFIX, created, iso, no_content, ok, problem
 
 blueprint = Blueprint("projects", __name__)
 
@@ -159,6 +166,7 @@ OPTION_CHOICES = {
     "module_install": build_options.MODULE_INSTALL,
     "test_suite": build_options.TEST_SUITE,
     "odoo_auto_update": ("server", "on", "off"),  # instances/odoo_updates.py
+    "branch_create_start_instance": ("true", "development_only", "false"),
 }
 OPTION_FLAGS = (
     "auto_development", "development_demo_data", "upgrade_test_on_push", "staging_tests", "commit_statuses",
@@ -297,6 +305,7 @@ def project_resource(
         # (PROJECT_CARD_PEOPLE; None: not shown)
         "pinned": project["id"] in (pins if pins is not None else _pins(user)),
         "tags": listing.tags_of(project),
+        "pinned_servers": list(project.get("pinned_servers") or []),
         "people": _people(project, user, staff),
         # whether this person may change the pictures here (projects/branding.py)
         "can_change_pictures": branding.allowed(user, project) if user is not None else False,
@@ -585,6 +594,23 @@ def change_tags(project_id: str) -> Response:
         abort(error.status, str(error))
     projects.change(project_id, lambda project: {**project, listing.TAGS_FIELD: tags})
     log("project tags changed", detail=f"{project_id}: {', '.join(tags) or '(none)'}"[:300])
+    events.publish("project", project_id)
+    return ok(project_resource(projects.get(project_id) or found, g.user))
+
+
+@blueprint.put("/projects/<project_id>/servers")
+def pin_project_servers(project_id: str) -> Response:
+    """The servers this project's instances may go on: {"servers": [ids]}; [] = any server (sales/placement.py; with
+    a Product pin too, only a server in both is offered). Needs projects.manage in the project."""
+    found = _project(project_id)
+    _refuse_unless("projects.manage", found, f"servers of project {project_id}")
+    data = check.body()
+    try:
+        servers = placement.clean_pin(data.get("servers"), [item["id"] for item in premium_servers.choices()])
+    except placement.PlacementError as error:
+        abort(error.status, str(error))
+    projects.change(project_id, lambda project: {**project, "pinned_servers": servers})
+    log("project servers changed", detail=f"{project_id}: {', '.join(servers) or '(any)'}"[:300])
     events.publish("project", project_id)
     return ok(project_resource(projects.get(project_id) or found, g.user))
 
@@ -1000,6 +1026,114 @@ def change_stage(project_id: str, branch: str) -> Response:
     listed, _ = branches.listing(projects.get(project_id) or found)
     shown = next((b for b in listed if b["name"] == branch), None)
     return ok(shown or {"name": branch, "stage": stage, "instances": members}, meta={"notes": notes} if notes else None)
+
+
+@blueprint.get("/projects/<project_id>/branches/create-access")
+def branch_create_access(project_id: str) -> Response:
+    """Whether the New branch dialog may offer Create branch: {"available", "state" ("write", "read_only",
+    "repo_not_in_installation", "unknown", "off" or "no_right"), "message", "stages"}. Read from GitHub each time the
+    dialog opens (cached at most 3 minutes, cleared when GitHub reports an installation change); anything but
+    "write" keeps the git commands. Nothing is changed."""
+    found = _project(project_id)
+    may = access.refusal(g.user, "branches.create", found, None) is None and not instances_api.developer_token()
+    return ok(branch_create.available(found, may))
+
+
+def _staging_source(project: Mapping[str, Any], branch: str, version: str, edition: str) -> tuple[str | None, str]:
+    """(production instance to copy or None, why not): never aborts, never asks. The copy needs the same checks as
+    create_instance: production exists with the same Odoo series and edition, its branch is not locked against the
+    caller, and the caller may restore production's instance."""
+    production = staging.production_instance(project)
+    if production is None:
+        return None, "the project has no production instance to copy"
+    problem_text = staging.copy_problem(production, version, edition)
+    if problem_text:
+        return None, problem_text.rstrip(".")
+    lock = access.lock_of(project, projects.branch_of(production))
+    if lock is not None and not access.lock_allows(g.user, lock):
+        return None, f"the production branch is locked against {g.user['name']}"
+    if not access.allowed_instance(g.user, "instances.restore", production):
+        return None, f"{g.user['name']} may not restore production's instance"
+    return production, ""
+
+
+def _start_staging_instance(project: Mapping[str, Any], branch: str) -> dict[str, Any]:
+    """The instance of a staging branch just made from the panel, with the project's defaults and no question asked:
+    production's data, neutralised as for every staging instance, when it may be copied, else an empty instance like a
+    development one. Returns {"instance", "note"}; a refusal (limits, capacity, an unlinked panel) leaves the branch
+    as it is, with the sentence in "note", and Try again starts it. The branch's history says what was used."""
+    project_id, user = str(project["id"]), g.user["name"]
+    version, edition = projects.branch_version(project, branch), str(project["edition"])
+    production, why_not = _staging_source(project, branch, version, edition)
+    if production:
+        used = f"a neutralised copy of production's data ({production})"
+    else:
+        used = f"an empty database like a development instance ({why_not})"
+    demo = False if production else bool(build_options.effective(project, branch, stages.STAGING)["demo_data"])
+    switches = {
+        "delete_after_days": projects.lifetime_days(project, stages.STAGING),
+        "auto_pause": bool(stages.defaults(stages.STAGING)["auto_pause"]),
+        "demo": demo,
+        "install_modules": True,
+    }
+    try:
+        with quotas.LOCK, projects.LOCK:
+            if projects.get(project_id) is None:
+                return {"instance": None, "note": "This project was deleted."}
+            members = projects.by_branch(project_id).get(branch, [])
+            if members:
+                return {"instance": members[0], "note": ""}
+            instances_api._start_creation(
+                switches, f"https://github.com/{project['repository']}", branch, version, edition, "", None,
+                stages.STAGING, project=project_id, from_production=production,
+            )  # fmt: skip
+    except HTTPException as refused:
+        note = f"No instance was started: {refused.description}"
+        log(
+            "instance creation refused (new branch from the panel)",
+            ok=False,
+            detail=f"{project_id} {branch}: {note}"[:300],
+        )
+        return {"instance": None, "note": note, "retry": True}
+    builds.stage_changed(
+        project_id, branch, stages.DEVELOPMENT, stages.STAGING, user,
+        reason=f"Created from the panel. Its instance started with the project's defaults: {used}.",
+    )  # fmt: skip
+    found = projects.by_branch(project_id).get(branch, [])
+    return {"instance": found[0] if found else None, "note": f"Started with {used}."}
+
+
+@blueprint.post("/projects/<project_id>/branches")
+def create_branch(project_id: str) -> Response:
+    """Create a branch on GitHub from a project's branch (or a full commit hash), give it a stage (staging or
+    development, never production) and start its instance when the project does so for new branches:
+    {"name", "base", "stage", "resume"?: true}. The access is read again before anything is written."""
+    found = _project(project_id)
+    _refuse_unless("branches.create", found, f"create a branch of {project_id}")
+    if instances_api.developer_token():
+        instances_api.refuse_developer_token(f"create a branch of {project_id}", "instances of development branches.")
+    data = check.body()
+    name = check.text(data, "name", max_length=200)
+    base = check.text(data, "base", max_length=200)
+    stage = check.one_of(
+        check.text(data, "stage", max_length=20), branch_create.STAGES, "Choose staging or development."
+    )
+    resume = check.flag(data, "resume")
+    if github.valid_branch(base):  # the base branch must be one this caller may see
+        _refuse_unless("instances.view", found, f"create a branch of {project_id} from {base}", base)
+    try:
+        result = branch_create.create(found, name, base, stage, g.user["name"], resume, _start_staging_instance)
+    except branch_create.BranchCreateError as refused:
+        log(f"branch creation refused ({refused.status})", ok=False, detail=f"{project_id} {name}: {refused}"[:300])
+        if refused.extra.get("created"):
+            events.publish("project", project_id)
+        response = problem(refused.status, str(refused))
+        if refused.extra:  # state (the access now) and created/resume (a Try again can finish it)
+            response.set_data(json.dumps({**response.get_json(), **refused.extra}))
+        return response
+    log("branch created from the panel", detail=f"{project_id} {name} from {base} ({result['sha'][:7]}); {stage}")
+    events.publish("project", project_id)
+    return ok(result, 201)
 
 
 def _refuse_locked_production(project: Mapping[str, Any], production: str | None) -> None:

@@ -263,10 +263,17 @@ def test_the_panel_never_follows_a_link_or_waits_on_a_fifo_the_gateway_planted(t
     domain = "planted.example.test"
     certs = base / custom_domains.CERTS
     certs.mkdir(parents=True, exist_ok=True)
-    planted = [challenges / "linkedtoken-0123456789", challenges / "fifotoken-0123456789", visits, certs / f"{domain}.pem"]
+    planted = [
+        challenges / "linkedtoken-0123456789",
+        challenges / "fifotoken-0123456789",
+        visits,
+        certs / f"{domain}.pem",
+    ]
     try:
         (challenges / "plaintoken-0123456789").write_bytes(b"key-authorization")
-        assert custom_domains.challenge_answer("plaintoken-0123456789") == b"key-authorization"  # a real answer is served
+        assert (
+            custom_domains.challenge_answer("plaintoken-0123456789") == b"key-authorization"
+        )  # a real answer is served
         (challenges / "linkedtoken-0123456789").symlink_to(secret)
         assert custom_domains.challenge_answer("linkedtoken-0123456789") is None
         os.mkfifo(challenges / "fifotoken-0123456789")

@@ -11,6 +11,9 @@ import type {
   Layer,
   Order,
   OrderStep,
+  PlacementResource,
+  PlacementServer,
+  TimelineStep,
   Specialist,
   Subscription,
   Suggestion,
@@ -36,6 +39,33 @@ const specialists: Specialist[] = [
 ];
 const leads: string[] = ["karim"];
 export const brand = { name: "Plum Partners", logo: false, logo_url: null as string | null };
+
+/** The servers of the demo and the figures their agents "reported" (resource: now, after this instance). */
+const DEMO_SERVERS: { id: string; name: string; region: string; figures: Record<string, [number, number]> | null }[] = [
+  { id: "main", name: "Frankfurt 1", region: "eu-central", figures: { memory: [52, 61], cpu: [30, 36], disk: [44, 47], instances: [40, 50] } },
+  { id: "eu2", name: "Frankfurt 2", region: "eu-central", figures: { memory: [78, 86], cpu: [55, 61], disk: [62, 64], instances: [70, 80] } },
+  { id: "dub1", name: "Dubai 1", region: "me-central", figures: null },
+]; // prettier-ignore
+const warnPercent = () => Number(setting("orders_placement_warn_percent") ?? 80);
+const hardPercent = () => Number(setting("orders_placement_hard_percent") ?? 100);
+const fullAction = () => (setting("orders_placement_full_action") === "block" ? "block" : "warn");
+
+function placementServers(): PlacementServer[] {
+  return DEMO_SERVERS.map((s, index) => {
+    const resources = Object.entries(s.figures ?? {}).map(([resource, [now, after]]) => ({
+      resource: resource as PlacementResource["resource"],
+      now,
+      after,
+      threshold: warnPercent(),
+      warn: after > warnPercent(),
+      over: after > hardPercent(),
+    }));
+    return {
+      id: s.id, name: s.name, region: s.region, suggested: index === 0, available: resources.length > 0, resources,
+      warn: resources.some((r) => r.warn), over: resources.some((r) => r.over),
+    };
+  });
+} // prettier-ignore
 
 type DemoOrder = Omit<Order, "view" | "waiting_for" | "can_decide" | "panel_subscription"> & { layer: number | null };
 const orders: DemoOrder[] = [];
@@ -96,6 +126,7 @@ export function seedSales() {
   orders.push(
     order("Acme Trading", "Retail Starter", "pending", 0, [step(finance, "submitted", ME, OPENED - 3 * HOUR)], {
       customer: CLIENT_ME,
+      customer_email: "huda@acme-trading.example",
     }),
     // a free trial the store pushed: nothing for finance to approve, straight to the technical layer
     order(
@@ -193,6 +224,37 @@ export function seedSales() {
           updates: "follow",
           payment: "Bank transfer",
           reference: "INV-2026-101",
+        },
+      },
+    ),
+    // approved, and the panel could not make the production instance yet: it waits for room
+    order(
+      "Bright Dental",
+      "Clinic Appointments",
+      "waiting_capacity",
+      null,
+      [
+        step(finance, "submitted", "api:store", OPENED - 5 * HOUR),
+        step(finance, "approved", "omar", OPENED - 4 * HOUR),
+        step(technical, "approved", "karim", OPENED - 3 * HOUR),
+      ],
+      {
+        project: "bright-dental",
+        modules: ["clinic_appointments"],
+        provision: {
+          instance: "",
+          reason: "The server has its maximum of 12 instances.",
+          since: iso(OPENED - 3 * HOUR),
+          tries: 4,
+          last: iso(OPENED - 20 * MINUTE),
+        },
+        finance: {
+          amount: "90",
+          currency: "USD",
+          term: "monthly",
+          updates: "follow",
+          payment: "Bank transfer",
+          reference: "INV-2026-117",
         },
       },
     ),
@@ -481,6 +543,44 @@ route("PUT", "/company/brand", ({ body }) => {
 
 // ---------------------------------------------------------------- orders
 
+// the timed steps of an order (a stand-in for sales/timeline.py): only what the demo order record holds
+function demoTimeline(order: DemoOrder): TimelineStep[] {
+  const at = (s?: { at: string | null }) => s?.at ?? null;
+  const item = (id: string, name: string, state: TimelineStep["state"], start: string | null, end: string | null, more: Partial<TimelineStep> = {}): TimelineStep => ({
+    id, name, state, started_at: start, ended_at: end, running_for: null, retries: 0, stuck: false, observed: true, detail: "", ...more,
+  }); // prettier-ignore
+  const first = order.steps[0];
+  const list: TimelineStep[] = [item("order_received", "Order received", "done", at(first), at(first))];
+  let waiting = true;
+  for (const layer of layers) {
+    const done = order.steps.find((s) => s.layer === layer.id && s.action === "approved");
+    if (done) list.push(item(`approval_${layer.id}`, `Approval: ${layer.name}`, "done", at(done), at(done)));
+    else {
+      const running = waiting && order.layer != null && layers[order.layer]?.id === layer.id;
+      list.push(item(`approval_${layer.id}`, `Approval: ${layer.name}`, running ? "running" : "pending", null, null));
+      if (running) waiting = false;
+    }
+  }
+  const approved = order.steps.filter((s) => s.action === "approved").length >= layers.length;
+  const status: string = order.status;
+  const wait = status === "waiting_capacity";
+  const made = status === "installing" || status === "installed" || status === "completed";
+  const since = order.provision?.since ?? null;
+  list.push(
+    item("capacity_server", "Capacity and server chosen", wait ? "running" : approved ? "done" : "pending", since, null, {
+      retries: order.provision?.tries ?? 0,
+      detail: order.provision?.reason ?? "",
+      running_for: wait && since ? Math.max(Math.round((Date.now() - Date.parse(since)) / 1000), 0) : null,
+      stuck: wait,
+    }),
+    item("instance_created", "Instance and database created", made ? "done" : "pending", null, null),
+    item("build_install", "First build and module install", status === "installing" ? "running" : made && status !== "installing" ? "done" : "pending", null, null),
+    item("dns_https", "DNS and HTTPS", made && status !== "installing" ? "done" : "pending", null, null, { observed: false }),
+    item("access_link", "Access link ready", made && status !== "installing" ? "done" : "pending", null, null, { observed: false }),
+  ); // prettier-ignore
+  return list;
+}
+
 function view(order: DemoOrder): Order | null {
   const current = order.layer != null ? layers[order.layer] : undefined;
   const base = {
@@ -490,7 +590,11 @@ function view(order: DemoOrder): Order | null {
     can_decide:
       Boolean(current?.members.includes(ME)) && !order.steps.some((s) => s.action === "approved" && s.by === ME),
   };
-  if (can("orders.manage")) return { ...base, view: "all" };
+  const timed = {
+    timeline: demoTimeline(order),
+    poll_seconds: ["approved", "waiting_capacity", "installing"].includes(order.status) ? 10 : null,
+  };
+  if (can("orders.manage")) return { ...base, ...timed, view: "all" };
   const mine = myLayers().filter(
     (layer) => layer.id === current?.id || order.steps.some((s) => s.layer === layer.id && s.action !== "submitted"),
   );
@@ -500,6 +604,7 @@ function view(order: DemoOrder): Order | null {
   if (!kinds.has("technical"))
     for (const key of ["modules", "project", "branch", "instance", "product"] as const) delete shown[key];
   if (!kinds.has("finance")) delete shown.finance;
+  if (kinds.has("technical")) Object.assign(shown, timed);
   shown.steps = order.steps.map((s) => (s.kind && !kinds.has(s.kind) ? { ...s, reason: "" } : s));
   return shown;
 }
@@ -557,6 +662,23 @@ for (const action of ["approve", "return"] as const)
       throw new Problem(409, "Someone else answered this order a moment ago. Look at it again.");
     if (!shown.can_decide) throw new Problem(403, "This order waits for another layer.");
     const layer = layers[order.layer!]!;
+    if (action === "approve" && body.server && order.layer! + 1 >= layers.length) {
+      const where = placementServers().find((s) => s.id === body.server);
+      if (!where) throw new Problem(400, "This server is not one the order may go on.");
+      if (where.over && fullAction() === "block")
+        throw new Problem(
+          409,
+          `${where.name} cannot take it: it would be above ${hardPercent()}%. Choose a server with room.`,
+        );
+      if (where.warn && body.override !== true)
+        throw new Problem(
+          409,
+          `${where.name} is nearly full. Tick "place it anyway" to use it, or choose another server.`,
+        );
+      order.placement = { server: where.id, name: where.name, by: ME, overridden: where.warn };
+      if (where.warn)
+        record(ME, "order placed on a server above its warning", { detail: `${order.project}: ${where.name}` });
+    }
     if (action === "return" && !String(body.reason ?? "").trim())
       throw new Problem(400, "Say why the order goes back: the reason stays in its history.");
     order.steps.push(
@@ -572,6 +694,32 @@ for (const action of ["approve", "return"] as const)
     });
     return ok(view(order));
   });
+route("GET", "/placement/servers", () => ok(DEMO_SERVERS.map(({ id, name, region }) => ({ id, name, region }))));
+route("GET", "/orders/:id/placement", ({ params }) => {
+  const order = findOrder(params.id!);
+  const shown = view(order);
+  if (!shown || !("modules" in shown)) throw new Problem(403, "Only people who see the technical part of an order see where it goes.");
+  const last = order.layer != null && order.layer + 1 >= layers.length;
+  const mode = String(setting("orders_placement_mode") ?? "approver_chooses");
+  return ok({
+    mode,
+    can_choose: mode === "approver_chooses" && shown.can_decide && last,
+    chosen: order.placement ?? null,
+    full_action: fullAction(),
+    hard_percent: hardPercent(),
+    servers: placementServers(),
+    suggested: "main",
+    hidden: [],
+    roomier: "main",
+  });
+}); // prettier-ignore
+route("POST", "/orders/:id/retry", ({ params }) => {
+  const order = findOrder(params.id!);
+  if (order.status !== "waiting_capacity" && !order.provision?.attention)
+    throw new Problem(409, "Only an order that waits for capacity or needs attention can be tried again.");
+  Object.assign(order, { status: "installing", provision: undefined });
+  return created(view(order));
+});
 route("POST", "/orders/:id/resubmit", ({ params }) => {
   const order = findOrder(params.id!);
   if (order.status !== "returned") throw new Problem(409, "Only a returned order can be sent again.");

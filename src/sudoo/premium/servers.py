@@ -8,7 +8,8 @@ calls it at these points:
 
     instances on every server   names(), env(name), exists(name), remote(name), server_of(name), remote_names(),
                                 remote_resource(name, full), remote_jobs(instance), job_server(job_id)
-    servers                     reference(server_id), choices(), counted(), default_server(value)
+    servers                     reference(server_id), choices(), counted(), default_server(value),
+                                capacity_of(server_id) (optional: see capacity_of below)
     creating                    choose(requested, project), start_remote(server_id, plan, user),
                                 start_planned(plan, user, server_id)
     automatic updates           request_update(name, reason) (an instance of another server)
@@ -156,6 +157,29 @@ def choices() -> list[dict[str, Any]]:
         return list(found.choices())
     main = reference()
     return [{"id": MAIN, "name": main["name"], "region": main["region"]}]
+
+
+def capacity_of(server_id: str) -> dict[str, Any] | None:
+    """The room another server's agent last reported, in the shape sales/placement.py reads: a dict with the keys
+    "memory", "cpu", "disk" and "instances", each {"now": percent used, "after": percent used once one more
+    instance runs} (None for a figure the agent cannot give), and "reserve_bytes" (what the server keeps free, or
+    None). Percent is of the same thing the capacity check on that server compares (instances/capacity.py): the
+    memory usable for instances, the processor, the disk, the running-instances limit. None when the package is
+    absent, the agent has not reported, or the provider has no such method: the panel then shows "figures not
+    available" and never an invented number. The main server's figures are worked out by the panel itself."""
+    if server_id == MAIN:  # the panel works its own server out itself (sales/placement.py main_figures)
+        from sudoo.sales import placement
+
+        return placement.main_figures()
+    found = provider()
+    method = getattr(found, "capacity_of", None)
+    if method is None:
+        return None
+    try:
+        figures = method(server_id)
+    except Exception:  # noqa: BLE001 - a broken package answers "not available"
+        return None
+    return dict(figures) if figures else None
 
 
 def counted() -> int:

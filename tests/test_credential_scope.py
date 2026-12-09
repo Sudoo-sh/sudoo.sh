@@ -219,6 +219,7 @@ def test_every_listed_setting_is_in_the_guarded_set() -> None:
         "confirm_idle_minutes",
         "sign_in_confirms",
         "super_admin_requires_authenticator",
+        "totp_clock_window_steps",
     }
     assert set(GUARDED) | confirmation == set(SENSITIVE)
 

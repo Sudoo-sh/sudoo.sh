@@ -778,9 +778,14 @@ surface in both themes (like the Shell tab) and always reads left to right.
   badge, the database, the logger in bold and the message. Requests from `werkzeug` show the method, the path, the
   status (green for 2xx, teal for 3xx, amber for 4xx, red for 5xx) and the time taken. A traceback is one tinted block
   under its line; fold it with **Hide the traceback**.
-* **Follow and pause.** New lines appear as Odoo writes them. **Following** pauses (so does scrolling up): new lines
-  wait aside, and **Jump to latest** shows how many arrived and brings them in. Scrolling back to the end follows
-  again. Scroll to the top for earlier lines: they load as you go, up to the last `LOG_DOWNLOAD_MAX_LINES` lines.
+* **Live, pause and resume.** The chip says **Live** while the log is followed: the lines that arrived are shown every
+  5 s, 30 s or 1 min (**Refresh every**; your browser remembers the choice, and your administrator chooses the
+  intervals). The live view keeps the most recent lines ("Up to 500 recent lines" unless an administrator changed
+  `LOG_VIEW_LINES`). **Pause** (or scrolling up) holds new lines aside and the chip says **Paused**; **Resume** or
+  **Jump to latest** brings them in. Scroll to the top for earlier lines: they load as you go, up to the last
+  `LOG_DOWNLOAD_MAX_LINES` lines.
+* **Show.** **All** shows every line, those without a level too; **Errors and warnings** shows only the lines Odoo
+  wrote as WARNING, ERROR or CRITICAL (filtered on the server, over the whole log).
 * **Search.** Type in the search field (or press `/`): matches are highlighted and counted; Enter and Shift+Enter (or
   the arrows) step through them. The `.*` button (Alt+R) makes the search a regular expression. A pattern that could
   take very long, such as `(a+)+`, is refused. **Only matching lines** hides every other line, over the whole log.
@@ -855,7 +860,8 @@ The kinds of backup are explained in [section 11](#11-backups-and-audit-log).
 
 **Restoring.** Click **Restore the latest**, or **Restore** on a line of the list. The dialog shows the backup's date,
 kind and size, and says that the database and its files go back to how they were then: changes made since are
-replaced. Click **Restore** to confirm. The job:
+replaced. Type the instance's name (and `production` as well on a production instance) and click **Restore** to
+confirm; your administrator decides which actions ask for the name (`CONFIRM_BY_TYPING`). The job:
 
 1. saves the current state as a **Before a restore** backup, so the restore can be undone,
 2. stops Odoo,
@@ -864,6 +870,13 @@ replaced. Click **Restore** to confirm. The job:
 4. starts Odoo.
 
 It takes about a minute or two. The instance is running afterwards, even if it was paused before.
+
+**Restore to a new instance.** **To a new instance** on a line of the list puts that backup into a new instance and
+leaves this one as it is, for example to look at last week's data next to today's. Choose the branch (this
+instance's own, or a development or staging branch of the project; your administrator chooses which stages are
+offered) and, if you like, a name; it is called `<instance>-restored-<date>` otherwise. The new instance runs the same
+Odoo version, its data is neutralised (no e-mail, no scheduled actions), and its page says which backup it came from.
+It counts toward the same limits as any new instance; a production branch also needs the right to restore there.
 
 **A backup of another instance.** With **Restore another backup…** you can put any instance's backup of the same Odoo
 version into this one, for example to give a test instance a copy of the live data. The backup's database is loaded

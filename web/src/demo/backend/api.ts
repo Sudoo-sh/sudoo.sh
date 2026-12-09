@@ -13,6 +13,7 @@ import type {
   Invitation,
   Job,
   Permission,
+  BranchCreateAccess,
   ProjectOptions,
   Session,
   Stage,
@@ -85,8 +86,10 @@ import { catalog, categories, marketplace, recommendations } from "./marketplace
 import { currentPlan, ENTITLEMENTS, gatedBy, needPremium, premiumOverview } from "./premium";
 import * as fleet from "./servers";
 import * as projectMove from "./projectMove";
+import * as odooshMove from "./odoosh-move";
 import { checkModules, maxModules, odooApps, repositoryModules } from "./modules";
 import { odooLogText, page as logPage } from "./odoo-log";
+import { keepPolicy, targets as restoreTargets } from "./restore-to-new";
 import * as support from "./support";
 import { installCatalog } from "./catalog";
 import { installPasskeys, passkeyCount, passkeyStatus, startStepUp, takeStepUp } from "./passkeys";
@@ -265,6 +268,13 @@ export function me(): Session {
     tours: toursState(),
     licence_required: role.name === "super_admin" && licencePending(),
     address: "panel",
+    confirm_by_typing: setting("confirm_by_typing") !== false,
+    confirm_by_typing_actions: String(
+      setting("confirm_by_typing_actions") ?? "delete,upgrade,restore,rollback,rebuild,import",
+    )
+      .split(",")
+      .filter(Boolean),
+    restore_to_new_instance: setting("restore_to_new_instance") !== false,
   };
 }
 
@@ -930,11 +940,19 @@ route("GET", "/instances/:name/logs/files", ({ params }) => {
   needOn(params.name!, "instances.logs");
   instanceOf(params.name!);
   const at = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString().slice(0, 19) + "Z";
-  return ok([
-    { name: "odoo.log", job: null, status: null, started_at: null },
-    { name: "install.log", job: null, status: null, started_at: at(26) },
-    { name: "update.log", job: null, status: null, started_at: at(3) },
-  ]);
+  return ok(
+    [
+      { name: "odoo.log", job: null, status: null, started_at: null },
+      { name: "install.log", job: null, status: null, started_at: at(26) },
+      { name: "update.log", job: null, status: null, started_at: at(3) },
+    ],
+    {
+      view_lines: Number(setting("log_view_lines") ?? 500),
+      refresh_seconds: String(setting("log_view_refresh_seconds") ?? "5,30,60")
+        .split(",")
+        .map(Number),
+    },
+  );
 });
 route("GET", "/instances/:name/logs/entries", ({ params, query }) => {
   needOn(params.name!, "instances.logs");
@@ -1096,6 +1114,85 @@ route("POST", "/instances/:name/imports/:id/restore", ({ params, body }) => {
   );
 });
 
+// The guided move from Odoo.sh (odoosh-move.ts): the file is an upload of the branch's instance (above), the import a
+// simulated job. Everything needs instances.restore in the project, and in the branch for a step on a branch.
+const moveOf = (id: string, permission: Permission = "instances.restore", branch?: string) => {
+  const project = projectOf(id);
+  needInProject(project, permission, branch);
+  return project;
+};
+route("GET", "/projects/:id/odoosh-move", ({ params }) => {
+  const project = moveOf(params.id!);
+  return ok(odooshMove.listMoves(project), { checklist: odooshMove.CHECKLIST });
+});
+route("POST", "/projects/:id/odoosh-move", ({ params }) => created(odooshMove.plan(moveOf(params.id!))));
+route("GET", "/projects/:id/odoosh-move/:move", ({ params }) => ok(odooshMove.find(moveOf(params.id!), params.move!)));
+route("POST", "/projects/:id/odoosh-move/:move/step", ({ params, body }) => {
+  const project = moveOf(params.id!);
+  const branch = String(body.branch ?? "");
+  const found = odooshMove.find(project, params.move!);
+  const step = found.steps.find((s) => s.branch === branch);
+  if (!step) throw new Problem(404, "This project has no such branch in the move.");
+  needInProject(project, "instances.restore", branch);
+  const id = params.move!;
+  switch (body.action) {
+    case "file": {
+      const upload = uploads.get(String(body.upload ?? ""));
+      if (!upload || upload.instance !== step.instance)
+        throw new Problem(404, "This upload does not exist (any more). Upload the file again.");
+      if (upload.received !== upload.size) throw new Problem(400, "The upload is not complete yet.");
+      return ok(
+        odooshMove.attachFile(project, id, branch, { upload: upload.id, name: upload.file_name, size: upload.size }),
+      );
+    }
+    case "stage":
+      return ok(odooshMove.setStage(project, id, branch, String(body.stage ?? "")));
+    case "skip":
+      return ok(odooshMove.skip(project, id, branch));
+    case "recheck":
+      return ok(odooshMove.recheck(project, id, branch));
+    case "import": {
+      const started = odooshMove.beginImport(project, id, branch, body.neutralize);
+      const file = started.file!;
+      uploads.delete(file.upload);
+      startJob({
+        instance: step.instance!,
+        action: "Import a database",
+        kind: "restore",
+        steps: [
+          "Checking the file",
+          "Saving the current state first",
+          "Stopping Odoo",
+          `Importing ${file.name}`,
+          ...(started.neutralize ? ["Neutralising the imported data"] : []),
+          "Starting Odoo",
+        ],
+        seconds: 2.2,
+        status: "busy",
+        onDone: () => odooshMove.importDone(started),
+      });
+      return ok(odooshMove.find(project, id));
+    }
+    default:
+      throw new Problem(400, "The action is one of: file, stage, skip, import, recheck.");
+  }
+});
+route("POST", "/projects/:id/odoosh-move/:move/enterprise-check", ({ params }) =>
+  ok(odooshMove.checkEnterprise(moveOf(params.id!), params.move!)),
+);
+route("POST", "/projects/:id/odoosh-move/:move/confirm-production", ({ params, body }) =>
+  ok(odooshMove.confirmProduction(moveOf(params.id!), params.move!, body.confirm_stage)),
+);
+route("POST", "/projects/:id/odoosh-move/:move/checklist", ({ params, body }) =>
+  ok(odooshMove.tick(moveOf(params.id!), params.move!, body.item, body.done)),
+);
+route("POST", "/projects/:id/odoosh-move/:move/finish", ({ params }) =>
+  ok(odooshMove.finish(moveOf(params.id!), params.move!)),
+);
+route("POST", "/projects/:id/odoosh-move/:move/cancel", ({ params }) =>
+  ok(odooshMove.cancel(moveOf(params.id!), params.move!)),
+);
+
 route("GET", "/instances/:name/metrics", ({ params }) => {
   need("instances.view");
   needFigures();
@@ -1206,6 +1303,50 @@ route("GET", "/repositories/modules", ({ query }) => {
 route("GET", "/odoo-apps", ({ query }) => {
   need("instances.create");
   return ok(odooApps(query.get("version") ?? "", query.get("edition") ?? "community"), { max_modules: maxModules() });
+});
+
+// ---------------------------------------------------------------- restore to a new instance (web/v1/restore_copy.py)
+route("GET", "/instances/:name/restore-to-new", ({ params }) => {
+  needOn(params.name!, "instances.restore");
+  return ok(restoreTargets(instanceOf(params.name!)));
+});
+route("POST", "/instances/:name/restore-to-new", ({ params, body }) => {
+  needOn(params.name!, "instances.restore");
+  const source = instanceOf(params.name!);
+  const found = restoreTargets(source);
+  if (!found.available) throw new Problem(409, found.reason ?? "Not available.");
+  const file = String(body.file ?? "");
+  if (!file) throw new Problem(400, "Choose the backup to restore.");
+  if (!backups.some((b) => b.file === file)) throw new Problem(404, "This backup does not exist.");
+  const branch = String(body.branch ?? "") || found.branch;
+  const target = found.branches.find((b) => b.name === branch);
+  if (!target)
+    throw new Problem(
+      400,
+      `${branch}: a backup goes into a new instance of the instance's own branch, or of a branch whose stage RESTORE_TO_NEW_STAGES names.`,
+    );
+  if (target.problem) throw new Problem(409, target.problem);
+  if (target.stage === "production" && body.confirm_production !== true)
+    throw new Problem(
+      400,
+      `The new instance would be a production instance of ${branch}: confirm it ("confirm_production": true).`,
+    );
+  need("instances.create");
+  const answer = createInstance(
+    {
+      repo: source.git.repository ?? "",
+      branch,
+      version: source.odoo.version,
+      edition: source.odoo.edition,
+      stage: target.stage,
+      name: String(body.name ?? "").trim() || found.name,
+      from_backup: file,
+      install_modules: false,
+    },
+    { project: source.project?.id },
+  );
+  record(ME, "Restore to a new instance", { instance: source.name, detail: `${file} -> ${branch} (${target.stage})` });
+  return answer;
 });
 
 route("POST", "/instances", ({ body }) => {
@@ -1340,6 +1481,9 @@ function createInstance(
     expires_at: null,
     current_job: null,
     created_by: ME,
+    from_backup: fromBackup
+      ? { file: fromBackup.file, instance: fromBackup.instance, taken_at: iso(fromBackup.created * 1000) }
+      : null,
     disk: { database_bytes: null, files_bytes: null },
     recent_commits: [],
     submodules: [],
@@ -1863,9 +2007,22 @@ const contextFor = (instance: Instance) => ({
 function deleteInstance(instance: Instance, body: Record<string, unknown>): Job {
   needOn(instance.name, "instances.delete", `/api/v1/instances/${instance.name}`);
   if (body.without_backup) need("backups.manage");
-  if (body.confirm !== instance.name) throw new Problem(400, `Type the instance's name (${instance.name}) to confirm.`);
-  if (instance.stage === "production" && body.confirm_stage !== "production")
-    throw new Problem(400, 'This is a production instance: confirm with "confirm_stage": "production" as well.');
+  const typing =
+    setting("confirm_by_typing") !== false &&
+    String(setting("confirm_by_typing_actions") ?? "delete")
+      .split(",")
+      .includes("delete");
+  if (typing) {
+    if (body.confirm !== instance.name)
+      throw new Problem(400, `Type the instance's name (${instance.name}) to confirm.`);
+    if (instance.stage === "production" && body.confirm_stage !== "production")
+      throw new Problem(400, 'This is a production instance: confirm with "confirm_stage": "production" as well.');
+  } else {
+    if (body.confirm !== true && body.confirm !== instance.name)
+      throw new Problem(400, 'Confirm the deletion ("confirm": true, or the instance name).');
+    if (instance.stage === "production" && body.confirm_stage !== "production" && body.confirm_production !== true)
+      throw new Problem(400, 'This is a production instance: confirm that it is deleted ("confirm_production": true).');
+  }
   if (instance.current_job)
     throw new Problem(
       409,
@@ -3066,6 +3223,10 @@ route("GET", "/backups", ({ query }) => {
     ),
   );
 });
+route("GET", "/backups/keep-policy", () => {
+  need("backups.manage", "/api/v1/backups/keep-policy");
+  return ok(keepPolicy());
+});
 route("GET", "/backups/:file", () => {
   throw offline("Downloading a backup");
 });
@@ -3576,6 +3737,7 @@ const PROJECT_SCOPED: Permission[] = [
   "offsite.delete",
   "domains.manage",
   "projects.manage",
+  "branches.create",
   "projects.access",
   "projects.resources",
 ];
@@ -4161,6 +4323,7 @@ route("DELETE", "/instances/:name/upgrade", ({ params }) => {
 const OPTION_CHOICES: Partial<Record<keyof ProjectOptions, string[]>> = {
   staging_on_push: ["rebuild", "keep_data"],
   branch_deleted: ["keep", "archive", "delete"],
+  branch_create_start_instance: ["true", "development_only", "false"],
 };
 /** build options of the project, checked as a branch's are (build_options.clean) */
 const BUILD_OPTIONS = [
@@ -4189,6 +4352,16 @@ route("DELETE", "/projects/:id/pin", ({ params }) => {
   if (setting("project_pins") === false) throw new Problem(403, "Pinning projects is turned off on this panel.");
   pins.delete(project.id);
   return none();
+});
+
+route("PUT", "/projects/:id/servers", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const known = ["main", "eu2", "dub1"];
+  if (!Array.isArray(body.servers) || !body.servers.every((s: unknown) => typeof s === "string" && known.includes(s)))
+    throw new Problem(400, "servers: a list of server ids of this panel; an empty list means any server.");
+  project.pinned_servers = [...new Set(body.servers as string[])];
+  publishProject(project);
+  return ok(project);
 });
 
 const TAG = /^[\p{L}\p{N}_][\p{L}\p{N}_ -]{0,23}$/u;
@@ -4272,6 +4445,100 @@ route("DELETE", "/projects/:id", ({ params, body }) => {
   record(ME, "project deleted", { detail: project.id });
   publish("project", project.id, { id: project.id, deleted: true });
   return none();
+});
+
+/** What the demo's GitHub App may do on each sample repository (the real panel reads it from GitHub): write on most,
+ *  read-only on one, and one repository outside the installation. A project with no repository of its own: unknown. */
+const DEMO_APP_ACCESS: Record<string, BranchCreateAccess["state"]> = {
+  "nile-logistics": "read_only",
+  "zahra-clinic": "repo_not_in_installation",
+};
+const demoAccess = (project: DemoProject): BranchCreateAccess["state"] =>
+  project.repo ? (DEMO_APP_ACCESS[project.id] ?? "write") : "unknown";
+
+route("GET", "/projects/:id/branches/create-access", ({ params }) => {
+  const project = projectOf(params.id!);
+  need("instances.view");
+  const may = permissionsIn(project.access).includes("branches.create");
+  const state = !setting("branch_create_from_panel") ? "off" : !may ? "no_right" : demoAccess(project);
+  return ok({ available: state === "write", state, stages: ["staging", "development"] });
+});
+
+route("POST", "/projects/:id/branches", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "branches.create");
+  const stage = body.stage as Stage;
+  if (stage !== "staging" && stage !== "development")
+    throw new Problem(400, "Branches are created for staging or development only, never for production.");
+  if (!setting("branch_create_from_panel"))
+    throw new Problem(409, "Creating branches from the panel is switched off (BRANCH_CREATE_FROM_PANEL).");
+  if (demoAccess(project) !== "write")
+    throw new Problem(
+      409,
+      "The GitHub App no longer has write access to this repository, so the panel cannot create the branch. Use the git commands, or give the App Contents: write on GitHub.",
+    );
+  const name = String(body.name ?? "").trim();
+  if (!/^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]{1,200}$/.test(name) || name.endsWith("/") || name.endsWith(".lock"))
+    throw new Problem(400, "That is not a branch name git accepts.");
+  const base = String(body.base ?? "");
+  const repo = project.repo!;
+  if (repo.branches.includes(name))
+    throw new Problem(409, "A branch with that name exists already. Choose another name.");
+  if (!repo.branches.includes(base))
+    throw new Problem(
+      400,
+      "Choose a branch of the project, or a full commit hash, as the base. A tag or another name is not accepted.",
+    );
+  repo.branches.push(name);
+  project.stages[name] = stage;
+  record(ME, "branch created from the panel", { detail: `${project.id} ${name} from ${base}; ${stage}` });
+  publishProject(project);
+  const commit = hash(`${repo.name}${name}`).toString(16).padStart(8, "0").repeat(5).slice(0, 40);
+  const mode = String(projectResource(project).options.branch_create_start_instance);
+  if (mode === "false" || (mode === "development_only" && stage !== "development"))
+    return created({
+      branch: name,
+      stage,
+      base,
+      sha: commit,
+      instance: null,
+      instance_note: "The project does not start an instance for branches created from the panel.",
+      instance_retry: false,
+    });
+  const production = stage === "staging" ? productionInstance(project) : null;
+  const options = projectResource(project).options;
+  const made = (
+    createInstance(
+      {
+        repo: `https://github.com/${project.repository}`,
+        branch: name,
+        version: project.version,
+        edition: project.edition,
+        stage,
+        demo: stage === "development" ? options.development_demo_data : !production,
+        install_modules: true,
+        delete_after_days: Number(
+          stage === "staging" ? options.staging_lifetime_days : options.development_lifetime_days,
+        ),
+      },
+      { project: project.id, fromProduction: production },
+    ).body as { data?: { instance?: string } }
+  ).data;
+  const instance = made?.instance ?? membersOf(project.id).find((i) => i.git.branch === name)?.name ?? null;
+  return created({
+    branch: name,
+    stage,
+    base,
+    sha: commit,
+    instance,
+    instance_note:
+      stage === "staging"
+        ? production
+          ? `Started with a neutralised copy of production's data (${production.name}).`
+          : "Started with an empty database like a development instance (the project has no production instance to copy)."
+        : "",
+    instance_retry: false,
+  });
 });
 
 route("PUT", "/projects/:id/branches/:*branch/stage", ({ params, body }) => {

@@ -34,6 +34,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 PACKAGE_DIR = Path(__file__).resolve().parent
 
 STAGES = ("production", "staging", "development")
+CONFIRM_ACTIONS = ("delete", "upgrade", "restore", "rollback", "rebuild", "import")
+"""The actions CONFIRM_BY_TYPING_ACTIONS can name (web/src/lib/typed-confirm.ts names the same)."""
 DEMO_SOURCES = ("product", "branch", "plain")
 
 MEMORY_PATTERN = r"^(0|\d+(\.\d+)?[bkmg])$"
@@ -486,6 +488,14 @@ class Settings(BaseSettings):
         description="A super admin must have the authenticator app (TOTP), not only a passkey or the e-mail code: one "
         "without it can only set it up after signing in, and cannot remove it. Passkeys and the e-mail code stay "
         "optional extras. Off: super admins follow REQUIRE_SECOND_FACTOR like everyone else.",
+    )
+    totp_clock_window_steps: int = Field(
+        1,
+        ge=0,
+        le=2,
+        description="Authenticator app codes: how many 30-second steps before and after the current one are also "
+        "accepted, for a phone whose clock is a little off (0 to 2). 0: only the current code; 1 (default): also the "
+        "one before and the one after. Each code still works only once.",
     )
     mailer: str = Field("smtp", description='How the panel sends e-mail: "smtp" or "none".')
     mail_from: str = Field("", description="Sender of the panel's e-mails, e.g. Sudoo.sh <no-reply@example.com>.")
@@ -1630,7 +1640,8 @@ class Settings(BaseSettings):
     daily_backups: bool = Field(
         True,
         description="Back up every instance that was used since its last daily backup, once a day; each keeps only "
-        "its latest daily backup.",
+        "its latest daily backup, or, while BACKUP_RETENTION is on, those its keep policy keeps (BACKUP_KEEP_DAILY, "
+        "_WEEKLY, _MONTHLY).",
     )
     daily_backup_time: str = Field(
         "00:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When the daily backups run (HH:MM, 24 hours)."
@@ -1659,6 +1670,97 @@ class Settings(BaseSettings):
         le=1000000,
         description="Lines a log download holds at most (the last ones).",
     )
+    log_view_lines: int = Field(
+        500,
+        ge=100,
+        le=5000,
+        description="Lines the live view of an instance's Logs tab opens with and keeps while it follows the log "
+        "(the most recent ones; 100 to 5000). Earlier lines are still read on request.",
+    )
+    log_view_refresh_seconds: str = Field(
+        "5,30,60",
+        description="The refresh intervals the live view of the Logs tab offers, in seconds, comma-separated (1 to 6 "
+        "of them, each 1 to 3600); the first is the default until a browser picks another.",
+    )
+
+    @field_validator("log_view_refresh_seconds")
+    @classmethod
+    def _log_view_refresh_seconds(cls, value: str) -> str:
+        parts = [part.strip() for part in value.split(",") if part.strip()]
+        if not 1 <= len(parts) <= 6 or not all(p.isascii() and p.isdigit() and 1 <= int(p) <= 3600 for p in parts):
+            raise ValueError("Give 1 to 6 whole numbers of seconds from 1 to 3600, comma-separated.")
+        return ",".join(str(int(p)) for p in dict.fromkeys(parts))
+
+    confirm_by_typing: bool = Field(
+        True,
+        description="Deleting an instance, upgrading its database to a newer Odoo version, and restoring, rolling "
+        "back, rebuilding or importing a database over it ask the person to type the instance's name first. Off: a "
+        'plain confirmation; the API still needs its confirmation (deleting: "confirm": true or the name).',
+    )
+    confirm_by_typing_actions: str = Field(
+        ",".join(CONFIRM_ACTIONS),
+        description="Which actions ask for the instance's name while CONFIRM_BY_TYPING is on, comma-separated: "
+        "delete, upgrade (the database to a newer Odoo version, and cancelling it), restore, rollback, rebuild "
+        "(staging from production), import (a database). The others ask a plain question.",
+    )
+
+    @field_validator("confirm_by_typing_actions")
+    @classmethod
+    def _confirm_by_typing_actions(cls, value: str) -> str:
+        parts = [part.strip().lower() for part in value.split(",") if part.strip()]
+        wrong = [part for part in parts if part not in CONFIRM_ACTIONS]
+        if wrong:
+            raise ValueError(f"Choose among {', '.join(CONFIRM_ACTIONS)}.")
+        return ",".join(dict.fromkeys(parts))
+
+    restore_to_new_instance: bool = Field(
+        True,
+        description='Offer "Restore to a new instance" next to Restore: a backup goes into a new instance of the same '
+        "branch, or of another branch of its project in RESTORE_TO_NEW_STAGES; the instance it was taken from is not "
+        "touched. Off: backups only go back into their instance, or into a new instance from New instance.",
+    )
+    restore_to_new_stages: str = Field(
+        "development,staging",
+        description="The stages of the project's other branches a backup may go to as a new instance, "
+        "comma-separated (development, staging, production); its own branch is always offered. Production also "
+        "needs the right to restore in that branch, and a confirmation.",
+    )
+
+    @field_validator("restore_to_new_stages")
+    @classmethod
+    def _restore_to_new_stages(cls, value: str) -> str:
+        parts = [part.strip().lower() for part in value.split(",") if part.strip()]
+        if any(part not in STAGES for part in parts):
+            raise ValueError("Choose among development, staging and production.")
+        return ",".join(dict.fromkeys(parts))
+
+    restore_to_new_name: str = Field(
+        "{instance}-restored-{date}",
+        description="The name a restored instance gets unless the person types one: {instance} (the instance the "
+        "backup comes from, shortened to fit) and {date} (RESTORE_TO_NEW_DATE_FORMAT, in TIMEZONE); lower-case "
+        "letters, digits and dashes otherwise. -2, -3... is added when the name is taken.",
+    )
+
+    @field_validator("restore_to_new_name")
+    @classmethod
+    def _restore_to_new_name(cls, value: str) -> str:
+        rest = value.replace("{instance}", "").replace("{date}", "")
+        if not value or len(value) > 40 or not re.fullmatch(r"[a-z0-9-]*", rest):
+            raise ValueError("Use {instance}, {date}, lower-case letters, digits and dashes (at most 40).")
+        return value
+
+    restore_to_new_date_format: str = Field(
+        "%y%m%d",
+        description="How {date} is written in RESTORE_TO_NEW_NAME: %Y (year), %y (its last two digits), %m, %d, "
+        "%H, %M, and dashes.",
+    )
+
+    @field_validator("restore_to_new_date_format")
+    @classmethod
+    def _restore_to_new_date_format(cls, value: str) -> str:
+        if not re.fullmatch(r"(%[YymdHM]|-){1,12}", value):
+            raise ValueError("Use %Y, %y, %m, %d, %H, %M and dashes.")
+        return value
 
     backup_retention: bool = Field(
         False,
@@ -1679,6 +1781,30 @@ class Settings(BaseSettings):
         ge=1,
         le=3650,
         description="Days manual backups and the backups taken before an instance was deleted are kept.",
+    )
+    backup_keep_daily: int = Field(
+        7,
+        ge=1,
+        le=3650,
+        description="Daily backups kept per instance while BACKUP_RETENTION is on: the newest of each of this many "
+        "most recent days that have one. When unset, an older BACKUP_KEEP_DAYS_PRODUCTION or BACKUP_KEEP_DAYS_OTHER "
+        "that was set gives the number for its stage.",
+    )
+    backup_keep_weekly: int = Field(
+        4,
+        ge=0,
+        le=520,
+        description="Also kept: the newest daily backup of each of this many most recent weeks (starting on "
+        "BACKUP_KEEP_WEEK_START) that have one; 0: none.",
+    )
+    backup_keep_week_start: Literal["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] = (
+        Field("monday", description="The day a week starts on for BACKUP_KEEP_WEEKLY (in TIMEZONE).")
+    )
+    backup_keep_monthly: int = Field(
+        3,
+        ge=0,
+        le=600,
+        description="Also kept: the newest daily backup of each of this many most recent months that have one; 0: none.",
     )
 
     # ------------------------------------------------------------------ off-site copies (offsite/, docs/ADMIN_GUIDE.md "Off-site copies")
@@ -2401,6 +2527,103 @@ class Settings(BaseSettings):
         description="One person approves at most one layer of an order: someone in both the finance and the "
         "technical layer approves only one of them.",
     )
+    orders_create_instance: bool = Field(
+        True,
+        description="After an order's last approval layer, the panel makes the Workspace's production instance itself "
+        "(the Product's Odoo version and edition, the usual server rules), then installs the sold modules and reports "
+        "ready. Capacity full or an instance limit reached: the order waits (waiting for capacity), with the reason "
+        "and a Retry. Off: staff make the instance and the order stays approved until they do.",
+    )
+    orders_capacity_retry_minutes: int = Field(
+        10, ge=1, le=1440, description="A waiting order is tried again by itself this often, in minutes."
+    )
+    orders_create_failures_max: int = Field(
+        3,
+        ge=1,
+        le=20,
+        description="An order's instance whose creation failed this many times is marked as needing attention, with "
+        "the reason, and is not tried again by itself.",
+    )
+    orders_step_stuck_minutes: int = Field(
+        30,
+        ge=1,
+        le=1440,
+        description="A step of an order's timeline that has run longer than this many minutes is flagged as stuck.",
+    )
+    orders_poll_seconds: int = Field(
+        10,
+        ge=2,
+        le=300,
+        description="How often the order page asks again while the order is not finished, in seconds.",
+    )
+    orders_queue_refresh_seconds: int = Field(
+        15,
+        ge=5,
+        le=3600,
+        description="How often the staff order queue asks the panel for the list again while the page is open, "
+        "in seconds.",
+    )
+    orders_report_attempts_max: int = Field(
+        10,
+        ge=1,
+        le=100,
+        description="How many times the panel tries to tell the store about an order's progress before it stops trying "
+        "for that report (a newer report starts again).",
+    )
+    orders_step_detail_max_chars: int = Field(
+        500,
+        ge=50,
+        le=500,
+        description="How many characters of a step's detail text the panel keeps in what it tells the store (staff "
+        "only). 500 is the most the store accepts today.",
+    )
+    orders_placement_mode: Literal["approver_chooses", "automatic", "suggest_only"] = Field(
+        "approver_chooses",
+        description="Where a store order's instance goes. approver_chooses: whoever may choose (ORDERS_PLACEMENT_WHO) "
+        "picks the server in the approval step, with the usual choice marked suggested. automatic: no choice is "
+        "shown and the usual rules pick the server. suggest_only: the servers and their figures are shown for "
+        "information and the suggested one is used.",
+    )
+    orders_placement_who: Literal["final_layer", "any_technical"] = Field(
+        "final_layer",
+        description="Who may choose the server: the final approval layer (the default), or any technical layer.",
+    )
+    orders_placement_warn_percent: int = Field(
+        80,
+        ge=1,
+        le=100,
+        description="A server is shown with a warning when, after this instance, one of its resources would be above "
+        "this percent.",
+    )
+    orders_placement_warn_memory_percent: int = Field(
+        0, ge=0, le=100, description="The warning percent for memory. 0: use ORDERS_PLACEMENT_WARN_PERCENT."
+    )
+    orders_placement_warn_cpu_percent: int = Field(
+        0, ge=0, le=100, description="The warning percent for processor. 0: use ORDERS_PLACEMENT_WARN_PERCENT."
+    )
+    orders_placement_warn_disk_percent: int = Field(
+        0, ge=0, le=100, description="The warning percent for disk. 0: use ORDERS_PLACEMENT_WARN_PERCENT."
+    )
+    orders_placement_warn_instances_percent: int = Field(
+        0,
+        ge=0,
+        le=100,
+        description="The warning percent for the instance count against its limit. 0: use "
+        "ORDERS_PLACEMENT_WARN_PERCENT.",
+    )
+    orders_placement_hard_percent: int = Field(
+        100,
+        ge=50,
+        le=200,
+        description="With ORDERS_PLACEMENT_FULL_ACTION=block, a server whose resource would be above this percent "
+        "after the instance cannot be chosen.",
+    )
+    orders_placement_full_action: Literal["warn", "block"] = Field(
+        "warn",
+        description='A server above the warning percent. warn: it can be chosen after an explicit "place it anyway" '
+        "tick, recorded in the audit log with the figures at that moment. block: a server above the hard percent "
+        "cannot be chosen.",
+    )
     orders_install_on_approval: bool = Field(
         True,
         description="Install the sold modules on the order's branch as soon as its last layer approves (with a "
@@ -2420,6 +2643,47 @@ class Settings(BaseSettings):
         "mon-fri 09:00-17:00",
         description="Working hours of a specialist who has none of their own, in the panel's time zone "
         "(TIMEZONE), such as mon-fri 09:00-17:00 or sun-thu 08:00-16:00.",
+    )
+    orders_email_ready: bool = Field(
+        True,
+        description="E-mail the customer when the Workspace they ordered is ready: the address to open and a note that "
+        "no password is sent by e-mail. Sent once per order, to the client account of the order. Off: no such e-mail.",
+    )
+    orders_email_returned: bool = Field(
+        True,
+        description="E-mail the customer when an order the store sent is returned by an approval layer. The reason is "
+        "left out unless ORDERS_EMAIL_SHARE_REASON is on. Off: no such e-mail.",
+    )
+    orders_email_declined: bool = Field(
+        True,
+        description="E-mail the customer when an order the store sent is cancelled by the seller. The reason is left "
+        "out unless ORDERS_EMAIL_SHARE_REASON is on. Off: no such e-mail.",
+    )
+    orders_email_share_reason: bool = Field(
+        False,
+        description="Put the seller's reason for returning or declining an order into the customer's e-mail. Off (the "
+        "default): the e-mail says the seller will be in touch, and the reason stays inside the panel.",
+    )
+    orders_first_signin: Literal["none", "seller_sends", "odoo_invite"] = Field(
+        "odoo_invite",
+        description="How a store customer first signs in to the Workspace they ordered. none: nothing is done and the "
+        "ready e-mail says nothing about an invitation. seller_sends: the seller invites them by hand and the e-mail "
+        "says an invitation will follow. odoo_invite: when the instance is ready, the customer's user is made inside "
+        "the new Odoo and that Odoo sends its own invitation e-mail to set the password (it never passes through the "
+        "panel); the ready e-mail says so only when the invitation really went out. odoo_invite needs the Odoo's own "
+        "outgoing mail to work. This is the default.",
+    )
+    orders_first_signin_access: Literal["user", "admin"] = Field(
+        "admin",
+        description="What the customer's user made by odoo_invite may do in their Odoo: user (an internal user) or "
+        "admin (an administrator of that Odoo: the customer owns their Odoo, the default).",
+    )
+    enterprise_git_branch_cache_seconds: int = Field(
+        600,
+        ge=0,
+        le=3600,
+        description="How long the list of branches of the Enterprise add-ons repository is kept before the panel asks "
+        "the repository again, in seconds (ENTERPRISE_SOURCE=git). 0: ask every time.",
     )
     demo_ready_email: bool = Field(
         True,
@@ -2460,6 +2724,13 @@ class Settings(BaseSettings):
         description='What happens when a subscription ends, always after a backup: "uninstall" the sold modules, '
         '"pause" the instance, or "both".',
     )
+    subscription_end_attempts_max: int = Field(
+        3,
+        ge=1,
+        le=20,
+        description="How many times the panel tries to end a subscription (uninstall or pause) before it stops and "
+        "leaves it for a person.",
+    )
     subscription_check_minutes: int = Field(
         10, ge=1, le=1440, description="How often the panel looks for subscription reminders and ends, in minutes."
     )
@@ -2472,6 +2743,37 @@ class Settings(BaseSettings):
     suggestions_enabled: bool = Field(
         True,
         description="The Suggestions board: the panel's people submit ideas, vote and comment; leads answer.",
+    )
+
+    branch_create_from_panel: bool = Field(
+        True,
+        description="The Create branch button in a project's New branch dialog: the panel creates the branch on "
+        "GitHub itself, only where its GitHub App has Contents: write on the repository (read again each time the "
+        "dialog opens). Off: the dialog only shows the git commands.",
+    )
+
+    branch_create_start_instance: Literal["true", "development_only", "false"] = Field(
+        "true",
+        description="Branches created from the panel's New branch dialog start an instance by themselves: true: for "
+        "development and staging branches (staging copies production's data, neutralised, when production has an "
+        "instance, else starts empty like a development one), development_only, or false: none. Each project can "
+        "change it.",
+    )
+
+    branch_create_access_cache_seconds: int = Field(
+        180,
+        ge=0,
+        le=3600,
+        description="How long what the panel read about its GitHub App's write access to a repository is kept before "
+        "the next read, in seconds. The dialog that creates a branch always reads it again. 0: read every time.",
+    )
+
+    branches_cache_seconds: int = Field(
+        30,
+        ge=0,
+        le=600,
+        description="How long a project's branch list read from GitHub is kept before the panel reads it again, in "
+        "seconds (a refresh button reads at once). 0: read every time.",
     )
 
     ai_support_enabled: bool = Field(
@@ -2487,6 +2789,13 @@ class Settings(BaseSettings):
         max_length=120,
         description="The provider's model name for AI support. Empty: AI support cannot start. There is no default, "
         "so the panel never picks a model (and its cost) for you.",
+    )
+    ai_support_api_version: str = Field(
+        "2026-10-21",
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="The provider's API version for AI support (a date, e.g. 2026-10-21): the one place it is set. "
+        "The panel's model proxy sends it as the anthropic-version header and the AI support adapter reads the "
+        "same value. The sampling fields temperature, top_p and top_k are refused by this version, so none is sent.",
     )
     ai_support_api_key: str = Field(
         "", description="Your own key at the provider for AI support (a secret: stored encrypted, never shown)."
@@ -3346,6 +3655,10 @@ BACKUP_RETENTION_SETTINGS = (
     "backup_keep_days_production",
     "backup_keep_days_other",
     "backup_keep_manual_days",
+    "backup_keep_daily",
+    "backup_keep_weekly",
+    "backup_keep_monthly",
+    "backup_keep_week_start",
 )
 """The settings of local backup retention (instances/backup_retention.py); all can be changed in the panel."""
 
@@ -3391,6 +3704,7 @@ EDITABLE = (
     "link_deadline_days",
     "require_second_factor",
     "super_admin_requires_authenticator",
+    "totp_clock_window_steps",
     "session_idle_minutes",
     "session_max_hours",
     "rate_limit_reads_per_minute",
@@ -3440,6 +3754,14 @@ EDITABLE = (
     "safe_updates",
     "import_max_gb",
     "log_download_max_lines",
+    "log_view_lines",
+    "log_view_refresh_seconds",
+    "confirm_by_typing",
+    "confirm_by_typing_actions",
+    "restore_to_new_instance",
+    "restore_to_new_stages",
+    "restore_to_new_name",
+    "restore_to_new_date_format",
     "upgrade_methods",
     "openupgrade_repository",
     "openupgrade_refs",

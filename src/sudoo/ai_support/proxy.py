@@ -33,7 +33,6 @@ from sudoo.storage import Document
 from . import limits, tickets
 
 PROVIDERS = {"anthropic": "https://api.anthropic.com/v1/messages"}
-ANTHROPIC_VERSION = "2023-06-01"
 # no sampling fields (temperature, top_p, top_k): API version 2026-10-21 refuses them, and the adapter never sends them
 ALLOWED_FIELDS = frozenset({"messages", "system", "tools", "max_tokens", "tool_choice"})
 MAX_REQUEST = 512 * 1024
@@ -139,7 +138,11 @@ def call(
     if not url or not key or not settings.ai_support_model:
         raise ProxyError("AI support has no provider, model or key yet.", 409)
     payload = _payload(request, ticket)
-    headers = {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION, "User-Agent": "Sudoo.sh-ai-support"}
+    headers = {
+        "x-api-key": key,
+        "anthropic-version": settings.ai_support_api_version,
+        "User-Agent": "Sudoo.sh-ai-support",
+    }
     send = transport or _default_transport
     try:
         data = send(url, payload, headers, TIMEOUT)

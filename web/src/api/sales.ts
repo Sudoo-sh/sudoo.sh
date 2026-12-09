@@ -31,7 +31,15 @@ export interface SalesOverview {
 }
 
 export type OrderStatus =
-  "pending" | "returned" | "approved" | "installing" | "installed" | "install_failed" | "completed" | "cancelled";
+  | "pending"
+  | "returned"
+  | "approved"
+  | "waiting_capacity"
+  | "installing"
+  | "installed"
+  | "install_failed"
+  | "completed"
+  | "cancelled";
 export type Term = "monthly" | "yearly" | "2y" | "lifetime";
 export interface OrderStep {
   layer: string;
@@ -42,6 +50,51 @@ export interface OrderStep {
   at: string | null;
   reason: string;
 }
+export interface TimelineStep {
+  id: string;
+  name: string;
+  state: "pending" | "running" | "done" | "failed" | "skipped";
+  started_at: string | null;
+  ended_at: string | null;
+  running_for: number | null;
+  retries: number;
+  stuck: boolean;
+  observed: boolean;
+  detail: string;
+}
+
+/** One resource of a server in the choice of where an order's instance goes (sales/placement.py). */
+export interface PlacementResource {
+  resource: "memory" | "cpu" | "disk" | "instances";
+  now: number | null;
+  after: number;
+  threshold: number;
+  warn: boolean;
+  over: boolean;
+}
+export interface PlacementServer {
+  id: string;
+  name: string;
+  region: string;
+  suggested: boolean;
+  /** false: the server's agent has not given figures; nothing is judged and none is shown */
+  available: boolean;
+  resources: PlacementResource[];
+  warn: boolean;
+  over: boolean;
+}
+export interface Placement {
+  mode: "approver_chooses" | "automatic" | "suggest_only";
+  can_choose: boolean;
+  chosen: { server: string; name: string; by: string; overridden: boolean } | null;
+  full_action?: "warn" | "block";
+  hard_percent?: number;
+  servers?: PlacementServer[];
+  suggested?: string | null;
+  hidden?: { id: string; name: string; why: string }[];
+  roomier?: string | null;
+}
+
 export interface Order {
   id: string;
   kind?: "new" | "renew" | "reactivate" | "update";
@@ -51,6 +104,8 @@ export interface Order {
   status: OrderStatus;
   customer: string;
   customer_name: string;
+  /** the buyer's e-mail from the store; only in the whole view (staff), when the store sent one */
+  customer_email?: string;
   solution: string;
   created_by: string;
   created_at: string | null;
@@ -71,6 +126,21 @@ export interface Order {
   branch?: string;
   product?: string;
   instance?: string;
+  // making the production instance (sales/provision.py): why it waits for capacity, since when, how often it was tried
+  provision?: {
+    instance?: string;
+    reason?: string;
+    since?: string | null;
+    tries?: number;
+    last?: string | null;
+    failures?: number;
+    attention?: boolean;
+  };
+  // the timed steps (sales/timeline.py); only the technical and full views
+  timeline?: TimelineStep[];
+  poll_seconds?: number | null;
+  // where the instance goes, once chosen (the technical and full views)
+  placement?: { server: string; name: string; by: string; overridden: boolean } | null;
   // the commercial part (finance layers and orders.manage)
   finance?: {
     amount: string;
@@ -250,18 +320,41 @@ export const useHeads = () =>
     },
   });
 
+/** Until the panel has said what ORDERS_QUEUE_REFRESH_SECONDS is, in seconds (the setting's default). */
+export const DEFAULT_QUEUE_REFRESH_SECONDS = 15;
+
 export const useOrders = (enabled = true) =>
   useQuery({
     enabled,
     queryKey: salesKeys.orders,
+    // the staff queue stays current by itself, quietly, while the page is open; how often is the setting
+    // ORDERS_QUEUE_REFRESH_SECONDS, which the list answers with (until it has answered: the default)
+    refetchInterval: (query) => (query.state.data?.refreshSeconds ?? DEFAULT_QUEUE_REFRESH_SECONDS) * 1000,
     queryFn: async () => {
       const answer = await call<Order[]>("GET", "/orders");
-      return { orders: answer.data, manage: Boolean((answer.meta as { manage?: boolean } | undefined)?.manage) };
+      const meta = (answer.meta ?? {}) as { manage?: boolean; refresh_seconds?: number };
+      return { orders: answer.data, manage: Boolean(meta.manage), refreshSeconds: meta.refresh_seconds ?? null };
     },
   });
 
 export const useOrder = (id: string) =>
-  useQuery({ queryKey: salesKeys.order(id), queryFn: () => api.get<Order>(`/orders/${enc(id)}`), retry: false });
+  useQuery({
+    queryKey: salesKeys.order(id),
+    queryFn: () => api.get<Order>(`/orders/${enc(id)}`),
+    retry: false,
+    refetchInterval: (query) => {
+      const seconds = query.state.data?.poll_seconds;
+      return seconds ? seconds * 1000 : false;
+    },
+  });
+
+export const usePlacement = (id: string, enabled: boolean) =>
+  useQuery({
+    enabled,
+    queryKey: [...salesKeys.order(id), "placement"] as const,
+    queryFn: () => api.get<Placement>(`/orders/${enc(id)}/placement`),
+    retry: false,
+  });
 
 export const useDemoRequests = (enabled = true) =>
   useQuery({

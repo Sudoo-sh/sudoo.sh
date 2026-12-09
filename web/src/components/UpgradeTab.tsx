@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { Modal, useToast } from "@/components/app/overlay";
+import { useTypedConfirm } from "@/components/app/typed-confirm";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/upgrades";
@@ -397,8 +398,10 @@ function RunDialog({
   const [code, setCode] = useState("");
   const [accepted, setAccepted] = useState(false);
   const enterprise = data.method === "enterprise";
-  const ready = !enterprise || (accepted && code.trim().length >= 4);
   const production = instance.stage === "production";
+  // the instance's own database is upgraded: its name is typed first (a test only makes a new instance)
+  const typed = useTypedConfirm(instance.name, "upgrade", production);
+  const ready = (!enterprise || (accepted && code.trim().length >= 4)) && (kind === "test" || typed.ready);
   const name = (
     <bdi key="n">
       <b>{instance.name}</b>
@@ -469,6 +472,7 @@ function RunDialog({
             )}
           </p>
         )}
+        {kind === "promote" && typed.field}
       </div>
     </Modal>
   );
@@ -477,6 +481,7 @@ function RunDialog({
 function CancelDialog({ instance, onClose, onRun }: { instance: Instance; onClose: () => void; onRun: () => void }) {
   const t = useT(words);
   const c = useT(common).common;
+  const typed = useTypedConfirm(instance.name, "upgrade", instance.stage === "production");
   return (
     <Modal
       title={t.dialogCancel}
@@ -487,6 +492,7 @@ function CancelDialog({ instance, onClose, onRun }: { instance: Instance; onClos
           <Button
             variant="danger"
             icon={<Undo2 />}
+            disabled={!typed.ready}
             onClick={() => {
               onRun();
               onClose();
@@ -509,6 +515,7 @@ function CancelDialog({ instance, onClose, onRun }: { instance: Instance; onClos
           </bdi>,
         )}
       </Callout>
+      {typed.field}
     </Modal>
   );
 }

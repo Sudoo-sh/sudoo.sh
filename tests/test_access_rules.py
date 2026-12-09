@@ -267,6 +267,28 @@ def _decide(policy: access_gate.Policy, ip: str, path: str = "/odoo", **values: 
     return access_gate.decide(policy, address, path, **values)
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/web/dataset/call_kw/..%2f..%2f..%2fweb/static/x",
+        "/web/dataset/call_kw/%2e%2e%2f%2e%2e%2fweb/static/x",
+        "/web/dataset/call_kw/..%252f..%252fweb/static/x",
+        "/web/dataset/call_kw/..%5c..%5cweb/static/x",
+        "/web/dataset/call_kw/x%00/../web/static/x",
+        "/web/./static/x",
+    ],
+)
+def test_a_path_odoo_may_read_differently_is_never_public(geo: None, path: str) -> None:
+    countries = _policy(countries=["PS"])
+    assert access_gate.ambiguous(path)
+    assert not _decide(countries, "5.1.1.1", path).allowed  # not judged by the form it resolves to
+    assert _decide(countries, "82.1.1.1", path).allowed  # who is asking still decides
+    exception = _policy(scope="site", countries=["PS"], exception_paths=["/payment/"])
+    assert not _decide(exception, "5.1.1.1", "/payment/..%2fweb/dataset/call_kw/x").allowed
+    assert _decide(exception, "5.1.1.1", "/payment/stripe/webhook").allowed  # a plain exception path still passes
+    assert _decide(countries, "5.1.1.1", "/web/static/img/logo.png").allowed  # and a plain public path
+
+
 def test_countries_ips_and_either(geo: None) -> None:
     countries = _policy(countries=["PS"])
     assert _decide(countries, "82.1.1.1").allowed

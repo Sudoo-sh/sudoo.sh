@@ -16,6 +16,7 @@ import sudoo.mail
 from sales_support import FakeMailer, client_of, person, project, signed_in, wait_for, wipe
 from sudoo import accounts
 from sudoo.config import live
+from sudoo.core import jobs
 from sudoo.sales import heads, install, orders, subscriptions, team
 from test_api import Caller, _token
 
@@ -298,3 +299,63 @@ def test_an_arabic_reminder_e_mail_carries_the_arabic_date(app: Flask, mailbox: 
     _subscription(ends, customer=head)
     subscriptions.sweep(ends - 6.5 * DAY)
     assert any("الأحد 20 ديسمبر 2026" in m["text"] for m in mailbox.sent if m["to"] == "fhar@customer.example")
+
+
+# ---------------------------------------------------------------- a locked or closed branch is not changed
+
+
+def _lock_main(project_id: str, locked: bool) -> None:
+    from sudoo import projects
+    from sudoo.projects import access
+
+    locks = {"main": {"by": "admin1", "at": 1, "allow": []}} if locked else {}
+    projects.change(project_id, lambda p: {**p, "access": {**p["access"], "locks": locks}})
+    access.forget_restrictions()
+
+
+def test_the_end_of_a_subscription_waits_while_its_branch_is_locked(
+    app: Flask, steps: list[str], request: pytest.FixtureRequest
+) -> None:
+    ends = subscriptions.round_end(datetime(2026, 12, 20, 12, tzinfo=UTC).timestamp())
+    found = _subscription(ends)
+    _lock_main(str(found["project"]), True)
+    request.addfinalizer(lambda: _lock_main(str(found["project"]), False))
+    assert subscriptions.sweep(ends + 60)["ended"] == []
+    assert subscriptions.get(found["id"])["status"] == "active" and steps == []  # nothing backed up or uninstalled
+    _lock_main(str(found["project"]), False)
+    _end(found, ends + 120)  # once it is open again the end runs, as it always did
+    assert steps[0] == "backup acme-main"
+
+
+def test_reactivation_and_an_order_install_are_refused_on_a_locked_branch(
+    app: Flask, steps: list[str], monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
+    ends = subscriptions.round_end(datetime(2026, 12, 20, 12, tzinfo=UTC).timestamp())
+    found = _subscription(ends)
+    _end(found, ends + 60)
+    wait_for(lambda: not jobs.unfinished("acme-main"))  # the end's own job has finished
+    steps.clear()
+    _lock_main(str(found["project"]), True)
+    request.addfinalizer(lambda: _lock_main(str(found["project"]), False))  # the project outlives the test
+    with pytest.raises(subscriptions.SubscriptionError) as refused:
+        install.start_reactivate(found["id"], "admin1", "Paid again")
+    assert (
+        refused.value.status == 409
+        and "locked" in str(refused.value)
+        and subscriptions.get(found["id"])["status"] == "ended"
+        and steps == []
+    )
+    order = {"id": "o1", "status": "approved", "project": found["project"], "branch": "main", "solution": "x"}
+    monkeypatch.setattr(orders, "get", lambda order_id: order)
+    monkeypatch.setattr(install, "instance_of", lambda project_id, branch: "acme-main")
+    with pytest.raises(orders.OrderError) as held:
+        install.start_install("o1", "admin1")
+    assert held.value.status == 409 and "locked" in str(held.value) and steps == []
+
+
+def test_a_hand_made_subscription_must_name_an_instance_of_its_own_branch(app: Flask, admin: Any) -> None:
+    client, headers = admin
+    body = {"customer_name": "Acme", "project": project(), "branch": "main", "solution": "Retail Starter",
+            "modules": ["sale_custom"], "instance": "someone-elses-instance"}  # fmt: skip
+    answer = client.post("/api/v1/subscriptions", json=body, headers=headers)
+    assert answer.status_code == 400, answer.get_json()

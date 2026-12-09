@@ -290,6 +290,37 @@ def account_refusal(name: str) -> str | None:
     )
 
 
+def reach_refusal(name: str, caller: Mapping[str, Any]) -> str | None:
+    """Why `caller` may not change, reset or delete the account `name` now: a closure (or a client lock) lets that
+    account through, by the client's allow list or an active pass, and shuts `caller` out. Resetting its password or
+    second factor would let `caller` sign in as it and open what the client kept them out of. None when no closure
+    separates them (and whenever the admin settings do not shut the project to `caller`)."""
+    from sudoo import projects
+    from sudoo.projects import access
+
+    account = accounts.get(name)
+    if account is None:
+        return None
+    target = {"name": name, "role": account.get("role")}
+    found: list[str] = []
+    for project in projects.all_projects():
+        if not any_closed(project):
+            continue
+        for branch in (None, *(part(project).get("branches") or {})):
+            through = (closed(project, branch) or client_lock(project, branch)) and lets_through(
+                target, project, branch
+            )
+            if through and access.project_shut(caller, project, branch) is not None:
+                found.append(str(project["id"]))
+                break
+    if not found:
+        return None
+    return (
+        f"{name} is let through a closure of {', '.join(found)} that you are not let through: its account cannot be "
+        "changed, reset or deleted while the client keeps it closed."
+    )
+
+
 def describe(
     project: Mapping[str, Any] | None, branch: str | None = None, user: Mapping[str, Any] | None = None
 ) -> dict[str, Any] | None:

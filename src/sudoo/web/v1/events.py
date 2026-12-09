@@ -255,6 +255,20 @@ def for_caller(user: dict[str, str], event: Event, data: Any) -> Any:
 
         found = model.get(key)
         return data if found is not None and access.sees_project(user, found) else None
+    if topic == "notification":  # a channel's delivery: only for who may manage the project's notifications now
+        from sudoo import projects as model
+
+        found = model.get(key)
+        if found is None or access.project_shut(user, found) or not access.allowed(user, "projects.manage", found):
+            return None
+        return data
+    if topic == "job.output":  # a forwarded job's output: as the job itself, by its instance
+        instance = data.get("instance") if isinstance(data, dict) else None
+        if not instance or not access.sees_instance(user, str(instance)):
+            return None
+        return data
+    if topic not in TOPICS:  # a topic that is not named here is for who sees everything only (returned above)
+        return None
     return data
 
 

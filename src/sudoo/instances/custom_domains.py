@@ -25,8 +25,10 @@ the API shows both ("moved_from", "dns_pending") and the reason says where to po
 from __future__ import annotations
 
 import re
+import stat
 import threading
 import time
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -86,7 +88,10 @@ def cert_file(domain: str) -> Path:
 
 
 def certificate_present(domain: str) -> bool:
-    return cert_file(domain).is_file()
+    try:  # the gateway container can write there: a link or a FIFO planted in its place is not a certificate
+        return stat.S_ISREG(cert_file(domain).lstat().st_mode)
+    except OSError:
+        return False
 
 
 def certificate_pem(domain: str) -> str | None:
@@ -97,11 +102,38 @@ def certificate_pem(domain: str) -> str | None:
         return None
 
 
+def _chain_trusted(chain_pem: bytes, domain: str, now: float) -> bool:
+    """Whether the chain leads to an authority of the system's trust store for `domain` (cryptography's verifier)."""
+    import datetime
+    import ssl
+
+    from cryptography import x509
+    from cryptography.x509 import verification
+
+    try:
+        roots = ssl.get_default_verify_paths().cafile or "/etc/ssl/certs/ca-certificates.crt"
+        with warnings.catch_warnings():  # a few old roots have a serial number newer rules dislike
+            warnings.simplefilter("ignore")
+            store = verification.Store(x509.load_pem_x509_certificates(Path(roots).read_bytes()))
+        leaf, *intermediates = x509.load_pem_x509_certificates(chain_pem)
+        verifier = (
+            verification.PolicyBuilder()
+            .store(store)
+            .time(datetime.datetime.fromtimestamp(now, datetime.UTC))
+            .build_server_verifier(x509.DNSName(domain))
+        )
+        verifier.verify(leaf, intermediates)
+    except (OSError, ValueError, verification.VerificationError):
+        return False
+    return True
+
+
 def install_certificate(domain: str, pem: str, now: float | None = None) -> bool:
     """Serve a domain of this server with a certificate it had on another server (a move): kept where the gateway
     reads it, the record active until its renewal. False (nothing changed) for anything but a key with a certificate
     for that name that is still valid; the domain worker then gets a new one."""
     from cryptography import x509
+    from cryptography.hazmat.primitives import serialization
 
     from . import certificates, domain_worker
 
@@ -122,6 +154,23 @@ def install_certificate(domain: str, pem: str, now: float | None = None) -> bool
         return False
     if domain not in [n.lower() for n in names] or found.not_after <= now:
         return False
+    # What the old server hands over is not trusted: its key must be the certificate's, its lifetime plausible and its
+    # chain a real authority's (all refused: the record stays as it was and the domain worker gets its own).
+    try:
+        key = serialization.load_pem_private_key(pem[: pem.find("-----BEGIN CERTIFICATE-----")].encode(), None)
+    except (ValueError, TypeError):
+        return False
+    public = serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
+    if key.public_key().public_bytes(*public) != first.public_key().public_bytes(*public):
+        return False
+    if settings.moved_certificate_max_days and found.not_after - now > settings.moved_certificate_max_days * 86400:
+        return False
+    if (
+        settings.moved_certificate_check_chain
+        and settings.acme_directory != "staging"
+        and not _chain_trusted(chain.encode(), domain, now)
+    ):
+        return False
     try:
         certs_dir()
         vault.write_private(cert_file(domain), pem, within=settings.gateway_dir)
@@ -141,8 +190,9 @@ def challenge_answer(token: str) -> bytes | None:
     if not TOKEN_RE.match(token):
         return None
     try:
-        return (settings.gateway_dir / CHALLENGES / token).read_bytes()[:1024]
-    except OSError:
+        # the gateway container can write there: never through a link it planted, never waiting on a FIFO
+        return vault.read_private(settings.gateway_dir / CHALLENGES / token, within=settings.gateway_dir, limit=1024)
+    except (OSError, ValueError):
         return None
 
 

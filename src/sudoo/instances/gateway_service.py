@@ -54,7 +54,7 @@ import aiohttp
 from aiohttp import web
 
 from sudoo.config import live, settings
-from sudoo.core.vault import write_private
+from sudoo.core.vault import read_private, write_private
 from sudoo.instances import access_gate, gateway, gateway_health, metrics, status_pages, store
 
 ROUTES = "routes.json"
@@ -297,8 +297,9 @@ def routes_document(
 
 def read_visits(file: Path) -> dict[str, float]:
     """The visits in visits.json ({name: Unix time}); entries that are not valid are left out."""
-    try:
-        data = json.loads(file.read_text())
+    try:  # the gateway container writes it: never through a link it planted, never waiting on a FIFO
+        within = settings.gateway_dir if file.parent == settings.gateway_dir else None
+        data = json.loads(read_private(file, within=within, limit=4 * 1024 * 1024))
     except (OSError, ValueError):
         return {}
     visits = data.get("visits") if isinstance(data, dict) and data.get("format") == FORMAT else None

@@ -159,6 +159,10 @@ def _client_guard(name: str) -> None:
     if refused:
         log("refused: change a client's account (its project is closed)", ok=False, detail=name)
         abort(409, refused)
+    refused = clients.reach_refusal(name, g.user)  # an account a closure lets through, for a caller it shuts out
+    if refused:
+        log("refused: change an account a client's closure lets through", ok=False, detail=name)
+        abort(409, refused)
 
 
 def _account(name: str) -> dict[str, Any]:

@@ -326,9 +326,24 @@ def _same_address(account: dict[str, Any], person: GitHubUser) -> bool:
     return bool(person.email) and str(account.get("email") or "").lower() == str(person.email).lower()
 
 
-def account_for(person: GitHubUser) -> tuple[str, str]:
+def confirm_link(name: str, record: dict[str, Any]) -> None:
+    """Store the link that account_for(defer_address_link=True) held back, once the sign-in is complete (second factor
+    included). Silent when another account has meanwhile taken this GitHub account or the account is linked."""
+    with _LINK_LOCK:
+        other = linked_account(int(record["id"]))
+        if (other is not None and other != name) or link_of(accounts.get(name) or {}) is not None:
+            return
+        accounts.update(name, **{FIELD: record, LOGIN_FIELD: None})
+
+
+def account_for(person: GitHubUser, defer_address_link: bool = False) -> tuple[str, str]:
     """(account name, how it was found: "linked", "matched", "invitation" or "organisation"); linking or creating it
-    when needed. Raises GitHubSignInError when this GitHub account may not sign in."""
+    when needed. Raises GitHubSignInError when this GitHub account may not sign in.
+
+    A GitHub account that only matched the account's e-mail address is not linked here when defer_address_link is
+    set: its address proves one factor, so the link (and with it the right to skip the panel's second factor next time)
+    is stored by confirm_link after the whole sign-in succeeded."""
+    deferred = False
     with _LINK_LOCK:
         users = accounts.all_users()
         found = linked_account(person.id)
@@ -336,7 +351,9 @@ def account_for(person: GitHubUser) -> tuple[str, str]:
         if found is None:
             unlinked = {n: u for n, u in users.items() if link_of(u) is None}
             found = next((n for n, u in unlinked.items() if _expects(u, person)), None)
-            found = found or next((n for n, u in unlinked.items() if _same_address(u, person)), None)
+            if found is None:
+                found = next((n for n, u in unlinked.items() if _same_address(u, person)), None)
+                deferred = defer_address_link and found is not None
             how = "matched"
         if found is None:
             found = _from_invitation(person)
@@ -351,8 +368,9 @@ def account_for(person: GitHubUser) -> tuple[str, str]:
         account = accounts.get(found) or {}
         if not methods.allows(account, "github"):
             raise GitHubSignInError("Sign-in with GitHub is turned off for this account. Use another way.", 403)
-        accounts.update(found, **{FIELD: {**_record(person), "linked": (link_of(account) or {}).get("linked")
-                                          or round(time.time())}, LOGIN_FIELD: None})  # fmt: skip
+        if not deferred:
+            accounts.update(found, **{FIELD: {**_record(person), "linked": (link_of(account) or {}).get("linked")
+                                              or round(time.time())}, LOGIN_FIELD: None})  # fmt: skip
     return found, how
 
 

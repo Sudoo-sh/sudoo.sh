@@ -503,7 +503,16 @@ def iso(at: float | None) -> str:
 
 def _ics_text(value: str) -> str:
     """Text escaped for an iCalendar value (RFC 5545 3.3.11)."""
+    value = value.replace("\r\n", "\n").replace("\r", "\n")  # a bare CR is a line end for some parsers too
+    value = "".join(c for c in value if c == "\n" or ord(c) >= 32 and ord(c) != 127)  # no other control character
     return value.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+
+def _ics_param(value: str) -> str:
+    """A parameter value (CN=...) as RFC 5545 3.2 writes it: in double quotes, which hold ':' ';' and ',', with no
+    double quote or control character inside (a parameter value has no escape)."""
+    clean = "".join(c for c in value if c != '"' and ord(c) >= 32 and ord(c) != 127)
+    return f'"{clean}"'
 
 
 def _fold(line: str) -> str:
@@ -530,7 +539,7 @@ def _specialist_attendees(found: Mapping[str, Any]) -> list[str]:
     for name in assignees_of(found):
         account = accounts.get(name) or {}
         if account.get("email"):
-            lines.append(f"ATTENDEE;CN={_ics_text(accounts.display_name(name, account))};ROLE=REQ-PARTICIPANT:"
+            lines.append(f"ATTENDEE;CN={_ics_param(accounts.display_name(name, account))};ROLE=REQ-PARTICIPANT:"
                          f"mailto:{account['email']}")  # fmt: skip
     return lines
 
@@ -561,8 +570,8 @@ def ics(
         f"DTEND:{utc(end)}",
         f"SUMMARY:{_ics_text('Demo: ' + label(found, found.get('language') == 'ar'))}",
         f"DESCRIPTION:{_ics_text(str(found.get('note') or ''))}",
-        f"ORGANIZER;CN={_ics_text(organizer)}:mailto:{organizer_email}" if organizer_email else "",
-        f"ATTENDEE;CN={_ics_text(str(found.get('name', '')))};ROLE=REQ-PARTICIPANT:mailto:{found.get('email', '')}",
+        f"ORGANIZER;CN={_ics_param(organizer)}:mailto:{organizer_email}" if organizer_email else "",
+        f"ATTENDEE;CN={_ics_param(str(found.get('name', '')))};ROLE=REQ-PARTICIPANT:mailto:{found.get('email', '')}",
         *_specialist_attendees(found),
         f"STATUS:{'CANCELLED' if cancel else 'CONFIRMED'}",
         "END:VEVENT",

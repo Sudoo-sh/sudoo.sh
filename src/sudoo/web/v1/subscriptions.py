@@ -26,7 +26,7 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g
 
-from sudoo import accounts, roles
+from sudoo import accounts, projects, roles
 from sudoo.config import settings
 from sudoo.sales import orders, subscriptions
 
@@ -98,6 +98,8 @@ def create() -> Response:
 
     if instance is None:
         instance = install.instance_of(fields["project"], fields["branch"])
+    elif instance not in (projects.by_branch(fields["project"]).get(fields["branch"]) or []):
+        abort(400, "That instance is not one of the named branch's instances.")
     starts_on = check.text(data, "starts_on", max_length=10)
     try:
         start = subscriptions.working.day_start(date.fromisoformat(starts_on), settings.zone) if starts_on else None

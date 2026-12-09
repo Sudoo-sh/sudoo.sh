@@ -1068,6 +1068,19 @@ class Settings(BaseSettings):
         description="Before asking for a certificate, check that the domain reaches this server over http (port "
         "80), as the ACME authority will.",
     )
+    moved_certificate_check_chain: bool = Field(
+        True,
+        description="A moved instance's custom-domain certificate from the old server is kept only when its chain "
+        "leads to a trusted authority (the system's trust store). Not checked while ACME_DIRECTORY is staging. Off: "
+        "any chain is kept. The key must match the certificate either way.",
+    )
+    moved_certificate_max_days: int = Field(
+        100,
+        ge=0,
+        le=3650,
+        description="The longest remaining lifetime, in days, a moved instance's custom-domain certificate may have to "
+        "be kept (a longer one is replaced by this server's own); 0: no limit.",
+    )
     domain_http_port: int = Field(80, description="Port the gateway answers custom domains on over http.")
     domain_https_port: int = Field(443, description="Port the gateway answers custom domains on over https.")
     managed_subdomains: bool = Field(
@@ -1457,6 +1470,12 @@ class Settings(BaseSettings):
         description="Products: sets of Odoo modules from the company's repositories, defined by hand and added to "
         "projects' branches (the Products page). Off: the page and adding products to branches are hidden; products "
         "already on branches stay.",
+    )
+    submodules_of_other_projects: bool = Field(
+        False,
+        description="A submodule of an instance may be the repository of another project of this panel. Off: it is "
+        "refused (the GitHub App's token reaches every repository of its installation, so a developer could otherwise "
+        "have the panel check out a project they may not see). On: allowed, as before.",
     )
     products_module_way: Literal["linked", "submodule"] = Field(
         "linked",
@@ -3856,6 +3875,8 @@ EDITABLE = (
     "domain_dns_target",
     "domain_dns_timeout_seconds",
     "domain_http_probe",
+    "moved_certificate_check_chain",
+    "moved_certificate_max_days",
     "managed_subdomains",
     "managed_subdomain_company",
     "managed_subdomains_check_minutes",

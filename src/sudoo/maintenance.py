@@ -1046,6 +1046,18 @@ def _clients(item: Mapping[str, Any]) -> list[tuple[str, dict[str, Any], str]]:
     return list(found.values())
 
 
+def _client_projects(item: Mapping[str, Any]) -> dict[str, set[str]]:
+    """The affected projects each client belongs to (a client's e-mail names the instances of those only)."""
+    from sudoo import projects
+    from sudoo.projects import clients
+
+    found: dict[str, set[str]] = {}
+    for project_id in projects_of(item):
+        for entry in clients.entries(projects.get(project_id)):
+            found.setdefault(str(entry.get("id")), set()).add(project_id)
+    return found
+
+
 def _mail(item: Mapping[str, Any], key: str, default: bool = False) -> None:
     """E-mail the administrators and the clients of affected projects; never raises (audit-logged instead)."""
     try:
@@ -1057,23 +1069,37 @@ def _mail(item: Mapping[str, Any], key: str, default: bool = False) -> None:
         from sudoo.projects import clients
 
         panel = panel_url() or ""
-        people = [(name, account, f"{panel}/maintenance" if panel else "") for name, account in _admins()]
+        people: list[tuple[str, dict[str, Any], str, set[str] | None]] = [
+            (name, account, f"{panel}/maintenance" if panel else "", None) for name, account in _admins()
+        ]
         if settings.maintenance_remind_clients:
             portal = clients.portal_url().rstrip("/")
-            people += [(name, account, f"{portal}/maintenance" if portal else "")
+            mine = _client_projects(item)
+            people += [(name, account, f"{portal}/maintenance" if portal else "", mine.get(name, set()))
                        for name, account, _ in _clients(item)]  # fmt: skip
-        for name, account, link in people:
-            _send(item, key, name, account, link, default)
+        for name, account, link, shown in people:
+            _send(item, key, name, account, link, default, shown)
     except Exception as error:  # noqa: BLE001 - a missing e-mail never stops maintenance
         audit.record(WHO, None, "maintenance e-mail not sent", ok=False, detail=f"{key}: {error}")
 
 
-def _send(item: Mapping[str, Any], key: str, name: str, account: dict[str, Any], link: str, default: bool) -> None:
+def _send(
+    item: Mapping[str, Any],
+    key: str,
+    name: str,
+    account: dict[str, Any],
+    link: str,
+    default: bool,
+    projects_shown: set[str] | None = None,
+) -> None:
+    """`projects_shown`: a client's e-mail names the instances of its own projects only (None: all, administrators)."""
     from sudoo.mail import MailError, send
 
     arabic = accounts.language(account) == "ar"
     language = "ar" if arabic else "en"
     names = affected(item)
+    if projects_shown is not None:
+        names = [n for n in names if _project_of(n)[0] in projects_shown]
     where = (
         ("اللوحة" if arabic else "The panel")
         if not names
@@ -1132,13 +1158,21 @@ def _ip() -> str | None:
 
 
 def resource(
-    item: Mapping[str, Any], now: float | None = None, projects_shown: Iterable[str] | None = None
+    item: Mapping[str, Any],
+    now: float | None = None,
+    projects_shown: Iterable[str] | None = None,
+    instances_shown: Iterable[str] | None = None,
 ) -> dict[str, Any]:
-    """An item as the panel's people see it (`projects_shown`: a client sees only its own projects' instances)."""
+    """An item as the panel's people see it (`projects_shown`: a client sees only its own projects' instances;
+    `instances_shown`: a staff account sees only the instances it may see, and the projects of those)."""
     now = time.time() if now is None else now
     names = affected(item)
     shown_projects = None if projects_shown is None else set(projects_shown)
-    if shown_projects is not None:
+    if instances_shown is not None:
+        visible = set(instances_shown)
+        names = [n for n in names if n in visible]
+        shown_projects = {p for p in (_project_of(n)[0] for n in names) if p}
+    elif shown_projects is not None:
         names = [n for n in names if _project_of(n)[0] in shown_projects]
     choosable = item.get("status") in CHOOSABLE
     lo, hi = bounds(item, now)

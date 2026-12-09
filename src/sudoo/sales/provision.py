@@ -126,6 +126,10 @@ def start(order_id: str, by: str = BY) -> str | None:
         if current is None:
             return None
         why = refusal(current, branch)
+        if not why:  # a locked or closed branch gets no new instance from an order either (install.held_reason)
+            from .install import held_reason
+
+            why = held_reason(current["id"], branch)
         chosen_server = ""
         if not why:  # the server the approver chose (sales/placement.py), else the usual rules pick
             chosen_server, why = placement.at_creation(order)

@@ -983,6 +983,7 @@ def update_images(job: Job, name: str) -> None:
 
 def _pull(job: Job, addons: Path) -> None:
     job.run(git(addons, "pull", "--ff-only"), timeout=900)
+    submodule_guard.check_folder(addons)
     job.run(git(addons, "submodule", "sync", "--recursive"))
     job.run(git(addons, "submodule", "update", "--init", "--recursive"), timeout=1800)
 
@@ -1041,6 +1042,7 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
         if submodules_only:
             run.stage = "moving the submodules"
             job.step("Moving the submodules to their latest version")
+            submodule_guard.check_folder(addons)
             job.run(git(addons, "submodule", "update", "--init", "--remote", "--recursive"), timeout=1800)
         else:
             job.step("Checking GitHub for new code" if safe else "Downloading the latest code from GitHub")
@@ -1175,6 +1177,7 @@ def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: 
 def _reset_code(job: Job, addons: Path, before: dict[str, str]) -> None:
     """Put the repository and every submodule back to the commits of `before` (snapshot())."""
     job.run(git(addons, "reset", "--hard", before["."]))
+    submodule_guard.check_folder(addons)
     job.run(git(addons, "submodule", "sync", "--recursive"))
     job.run(git(addons, "submodule", "update", "--init", "--recursive", "--force"), timeout=1800)
     current = snapshot(addons)
@@ -1200,6 +1203,7 @@ def switch_branch(job: Job, name: str, branch: str) -> None:
     job.run(git(addons, "fetch", "origin", branch), timeout=900)
     job.run(git(addons, "checkout", "-B", branch, f"origin/{branch}"))
     job.run(git(addons, "branch", f"--set-upstream-to=origin/{branch}", branch))
+    submodule_guard.check_folder(addons)
     job.run(git(addons, "submodule", "update", "--init", "--recursive"), timeout=1800)
     store.update_env(name, GIT_BRANCH=branch)
     STATE.update(name, branch_missing=False)
@@ -1301,6 +1305,7 @@ def _save_to_github(job: Job, addons: Path, undo: Callable[[], None]) -> None:
 def add_submodule(job: Job, name: str, url: str, path: str, branch: str | None) -> None:
     addons = store.addons_dir(name)
     job.step(f"Adding submodule {path}")
+    submodule_guard.check_scope(url, submodule_guard.home_of(addons))
     job.run(git(addons, "submodule", "add", *(["-b", branch] if branch else []), "--", url, path), timeout=1800)
     job.run(git(addons, "submodule", "update", "--init", "--recursive", path), timeout=1800)
     job.run(git(addons, "commit", "-m", f"Add submodule {path}"))

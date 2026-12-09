@@ -62,8 +62,20 @@ def _item(item_id: str) -> dict[str, Any]:
 @require("instances.view")
 def list_items() -> Response:
     now = time.time()
+    shown = []
+    for item in maintenance.items():
+        names = maintenance.affected(item)
+        if access.sees_everything(g.user):
+            shown.append(maintenance.resource(item, now))
+            continue
+        visible = access.visible_instances(
+            g.user, names
+        )  # the instances and projects hidden from the caller are not told
+        if names and not visible:
+            continue
+        shown.append(maintenance.resource(item, now, instances_shown=visible))
     return ok(
-        [maintenance.resource(item, now) for item in maintenance.items()],
+        shown,
         meta={**maintenance.settings_view(), "may_choose": can("maintenance.manage")},
     )
 

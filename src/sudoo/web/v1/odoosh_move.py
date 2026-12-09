@@ -29,6 +29,7 @@ from typing import Any, NoReturn
 
 from flask import Blueprint, Response, abort, g
 
+from sudoo import projects
 from sudoo.limits import quotas
 from sudoo.projects import access
 from sudoo.projects import odoosh_move as move
@@ -106,6 +107,21 @@ def read(project_id: str, move_id: str) -> Response:
     return ok(_resource(found, project))
 
 
+def _refuse_production(project: dict[str, Any], branch: str, what: str) -> None:
+    """A branch that is, or becomes, production through the move needs what PUT /branches/<b>/stage needs: the right
+    in production (instances.restore, judged at the production stage and not at the branch's current one), the right
+    to change stages (projects.manage) and the production limits of the project and the plan."""
+    for permission in (PERMISSION, "projects.manage"):
+        refused = access.refusal(g.user, permission, project, branch, stage="production")
+        if refused:
+            log(f"refused: {what}", ok=False, detail=refused[1])
+            abort(*refused)
+    limit = projects.production_refusal(project, branch)
+    if limit:
+        log(f"refused: {what} (production branches)", ok=False, detail=limit)
+        abort(409, limit)
+
+
 @blueprint.post("/projects/<project_id>/odoosh-move/<move_id>/step")
 def step(project_id: str, move_id: str) -> Response:
     project, found = _mine(project_id, move_id)
@@ -125,13 +141,15 @@ def step(project_id: str, move_id: str) -> Response:
         elif action == "stage":
             new = check.text(data, "stage", max_length=20)
             if new == "production":  # moving a branch into production needs the right in production too
-                _refuse_unless(PERMISSION, project, f"make {branch} production in the Odoo.sh move", branch)
+                _refuse_production(project, branch, f"make {branch} production in the Odoo.sh move")
             doc = move.set_stage(move_id, branch, new, actor)
         elif action == "skip":
             doc = move.skip(move_id, branch, actor)
         elif action == "recheck":
             doc = move.recheck(move_id, branch)
         else:
+            if stage == "production":  # asked again right before the stage is written into the project
+                _refuse_production(project, branch, f"import of {branch} as production in the Odoo.sh move")
             instance = next(s["instance"] for s in found["steps"] if s["branch"] == branch)
             neutralize = check.flag(data, "neutralize") if "neutralize" in data else None
             with quotas.LOCK:  # from the running-limit check until the import job holds its slot

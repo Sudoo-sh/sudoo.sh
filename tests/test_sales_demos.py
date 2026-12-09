@@ -352,3 +352,19 @@ def test_outside_working_hours_is_refused_with_the_reason(specialists: list[str]
     with pytest.raises(demos.DemoError) as refused:
         demos.schedule(found["id"], ["spec1"], _at(12.5), 60, "admin1", now=NOW)  # spec1 works 09:00-12:00
     assert "Spec1 does not work then" in str(refused.value)
+
+
+def test_the_calendar_file_holds_a_clients_note_and_name_as_data_only() -> None:
+    found = dict(_request("Ica"))
+    found["note"] = "first line\rATTENDEE:mailto:x@evil.example\r\nsecond; line"
+    found["name"] = 'Ica: "Boss"; ROLE=CHAIR'
+    found["start"], found["minutes"] = _at(10), 60
+    text = demos.ics(found, "Plum", "sales@plum.example").decode()
+    lines = text.replace("\r\n", "\n").split("\n")
+    assert "\r" not in text.replace("\r\n", "")  # no bare CR left
+    assert not any(line.startswith("ATTENDEE:mailto:x@evil") for line in lines)
+    assert any(
+        line.startswith("DESCRIPTION:first line\\nATTENDEE:mailto:x@evil.example\\nsecond\\; line") for line in lines
+    )
+    attendee = next(line for line in lines if line.startswith("ATTENDEE;CN="))
+    assert attendee.startswith('ATTENDEE;CN="Ica: Boss; ROLE=CHAIR";ROLE=REQ-PARTICIPANT:mailto:')

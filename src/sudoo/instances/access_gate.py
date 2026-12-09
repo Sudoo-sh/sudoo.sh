@@ -134,6 +134,16 @@ def normalize(raw_path: str) -> str:
     return result.lower()
 
 
+def ambiguous(raw_path: str) -> bool:
+    """Whether the gateway and Odoo may read `raw_path` differently: Odoo decodes it once and does not resolve "." or
+    ".." segments (a trailing path converter keeps them), so a path with such a segment, a backslash, a NUL or one
+    that still changes under a further decoding is not judged by its resolved form: it never counts as public or as
+    an exception path."""
+    once = unquote(raw_path.split("?", 1)[0].split("#", 1)[0])
+    segments = once.replace("\\", "/").split("/")
+    return "\x00" in once or "\\" in once or unquote(once) != once or any(s in (".", "..") for s in segments)
+
+
 def matches(path: str, entry: str) -> bool:
     """`path` (normalized) is `entry` or below it. An entry ending with "/" matches below it only."""
     entry = entry.lower()
@@ -328,9 +338,10 @@ def decide(
 ) -> Decision:
     """Whether a request to `path` from `address` (country `country`, when the database is `geo_ready`) passes."""
     normalized = normalize(path)
-    if policy.scope == "back_office" and classify(normalized) == "public":
+    shortcuts = not ambiguous(path)  # a path read two ways is judged as back office and by who is asking
+    if shortcuts and policy.scope == "back_office" and classify(normalized) == "public":
         return Decision(True, "public", country)
-    if any(matches(normalized, entry) for entry in policy.exception_paths):
+    if shortcuts and any(matches(normalized, entry) for entry in policy.exception_paths):
         return Decision(True, "exception", country)
     if in_any(address, policy.exception_networks):
         return Decision(True, "exception", country)

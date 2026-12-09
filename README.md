@@ -26,11 +26,7 @@ development, staging and production, side by side, on servers you control.
 </div>
 
 <p align="center">
-  <img src="docs/images/readme/hero.svg" alt="Many repositories, one Sudoo.sh panel, many servers" width="900">
-</p>
-
-<p align="center">
-  <img src="docs/images/readme/numbers.svg" alt="Infinite repositories and branches, one panel, infinite servers" width="900">
+  <img src="docs/images/readme/orbit.png" alt="Infinite repositories and branches, one Sudoo.sh panel at the centre, infinite servers" width="960">
 </p>
 
 ## Every extra Odoo environment costs you money
@@ -42,6 +38,10 @@ On hosted platforms, each of those environments adds to the monthly bill. So tea
 early, features share one staging, and some work never runs anywhere before it goes live.
 
 ## Pay for your servers, not for every environment
+
+<p align="center">
+  <img src="docs/images/readme/hero.svg" alt="Many repositories, one Sudoo.sh panel, many servers" width="900">
+</p>
 
 Sudoo.sh gives your team the branch workflow you know, on servers you rent or own. You pay for the servers, not for
 each environment. Instances nobody is using pause themselves and wake on the next visit, so one ordinary server holds

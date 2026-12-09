@@ -21,7 +21,7 @@
 <g transform="translate(480,58)"><rect class="chip" width="200" height="44" rx="10"/><path class="gl" d="M20 15 v14 M20 22 c0-5 12-5 12-10"/><text class="t" x="44" y="27" font-weight="600">retail/addons</text></g>
 <g transform="translate(700,58)"><rect class="chip" width="220" height="44" rx="10"/><text class="m" x="110" y="27" text-anchor="middle">+ every client and branch</text></g>
 </g>
-<path class="flow" d="M140 104 V146 M360 104 V146 M580 104 V146 M760 104 V146"/>
+<path class="flow" d="M140 104 V146 M360 104 V146 M580 104 V146"/>
 
 <!-- Layer 2: the panel -->
 <text class="lbl" x="920" y="140" text-anchor="end" font-size="12" font-weight="700" letter-spacing="1.2">2 · ONE SUDOO.SH PANEL</text>

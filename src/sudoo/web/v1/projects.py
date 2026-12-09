@@ -1868,6 +1868,12 @@ def _decide(project_id: str, request_id: str, approve: bool) -> Response:
     if current["user"] == g.user["name"]:
         abort(403, "Someone else must decide on your own request.")
     if approve:  # refusing is narrowing and stays open; an approval widens (a person gets a role for a while)
+        for branch in sorted(access.access_of(found).get("branches") or {}):
+            rule = access.branch_access(found, branch)
+            shut = access.stage_of(found, branch) == current["stage"] and (rule.get("restricted") or rule.get("grants"))
+            if shut and not access.manages(g.user, found, branch):  # as changing the branch's rule is
+                log(f"refused: approve temporary access in {project_id} {branch}", ok=False)
+                abort(403, f"Your access to the branch {branch} does not let you grant a role in it.")
         grant_gate.guard("approval of temporary access", project_id)
     before_open = grant_gate.snapshot([project_id]) if approve else None
     try:

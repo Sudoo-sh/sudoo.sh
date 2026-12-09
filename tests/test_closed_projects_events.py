@@ -122,3 +122,23 @@ def test_a_reconnect_with_last_event_id_does_not_replay_a_shut_project_to_who_it
     assert "cp-other" in replay_staff  # another project's events still arrive: the stream is not cut off
     assert "build-after-close" in replay_client and "build-while-open" in replay_client
     assert "build-after-close" in replay_allowed  # the client let the person in: the replay reaches them again
+
+
+def test_notification_and_forwarded_output_events_of_a_shut_project_do_not_reach_who_it_is_shut_to(
+    app: Flask, project: str, on: None
+) -> None:
+    from sudoo.core.events import Event
+    from sudoo.web.v1 import events as stream
+
+    staff = {"name": "cp-admin", "role": "admin"}
+    notice = {"id": "ch1", "last": {"kind": "production_down", "ok": False}}
+    output = {"instance": "cp-main", "line": "log text"}
+    shown_before = [
+        stream.for_caller(staff, Event(1, "notification", project, notice), notice),
+        stream.for_caller(staff, Event(2, "job.output", "job-x", output), output),
+    ]
+    assert shown_before == [notice, output]  # open project: an administrator still receives them
+    clients.set_switch(project, None, "closed", "cp-client")
+    assert stream.for_caller(staff, Event(3, "notification", project, notice), notice) is None
+    assert stream.for_caller(staff, Event(4, "job.output", "job-x", output), output) is None
+    assert stream.for_caller(staff, Event(5, "unlisted-topic", "k", {"a": 1}), {"a": 1}) is None

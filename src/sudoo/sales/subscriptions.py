@@ -547,6 +547,10 @@ def sweep(now: float | None = None) -> dict[str, list[str]]:
             instance = found.get("instance")
             if instance and jobs.busy(str(instance)):  # another job first: the end waits for the next round
                 continue
+            from . import install
+
+            if install.held_reason(found.get("project"), found.get("branch"), str(instance) if instance else None):
+                continue  # a locked or closed branch: the end waits, and is claimed again once it is open
             ending = _claim_end(subscription_id, moment)
             if ending is not None:
                 _start_end(ending)

@@ -75,6 +75,42 @@ def check_address(url: str) -> None:
         raise JobError(f"A submodule points at a private or local address ({host[:60]}), so it was not fetched.")
 
 
+def check_scope(url: str, home: str | None) -> None:
+    """Raise JobError when the address is the repository of another project of this panel (`home`: the project the
+    code belongs to), unless SUBMODULES_OF_OTHER_PROJECTS allows it: the installation's token reads every repository of
+    its owner, so the panel does not fetch a project's code for someone who was not given that project."""
+    from sudoo import projects
+    from sudoo.config import settings
+    from sudoo.repos import github
+
+    if settings.submodules_of_other_projects or url.strip().startswith(("./", "../")):
+        return
+    repository = github.repo_id(url)
+    other = projects.by_repository(repository) if repository else None
+    if other is not None and str(other["id"]) != (home or ""):
+        raise JobError("A submodule is the repository of another project, so it was not fetched.")
+
+
+def home_of(folder: Path) -> str | None:
+    """The project whose repository `folder` is a clone of (None: not a project's repository)."""
+    from sudoo import projects
+    from sudoo.repos import github
+
+    done = subprocess.run(["git", "-C", str(folder), "remote", "get-url", "origin"], capture_output=True, text=True)
+    repository = github.repo_id(done.stdout.strip()) if done.returncode == 0 else None
+    found = projects.by_repository(repository) if repository else None
+    return str(found["id"]) if found else None
+
+
+def check_folder(folder: Path) -> None:
+    """check_scope for every submodule `folder`'s .gitmodules declares (before they are updated)."""
+    subs = declared(folder)
+    if subs:
+        home = home_of(folder)
+        for _, url in subs:
+            check_scope(url, home)
+
+
 def _config(folder: Path, *args: str) -> list[str]:
     done = subprocess.run(
         ["git", "-C", str(folder), "config", "-f", ".gitmodules", *args], capture_output=True, text=True
@@ -94,7 +130,7 @@ def declared(folder: Path) -> list[tuple[str, str]]:
     return result
 
 
-def fetch_submodules(job: Any, folder: Path, depth: int = 0) -> None:
+def fetch_submodules(job: Any, folder: Path, depth: int = 0, home: str | None = None) -> None:
     """The submodules of the clone in `folder`, level by level, each address checked before it is fetched."""
     subs = declared(folder)
     if not subs:
@@ -103,13 +139,14 @@ def fetch_submodules(job: Any, folder: Path, depth: int = 0) -> None:
         raise JobError("The submodules are nested too deeply.")
     for _, url in subs:
         check_address(url)
+        check_scope(url, home)
     job.run(["git", "-C", str(folder), *PROTOCOLS, "submodule", "update", "--init"], timeout=1800)
     for path, _ in subs:
         if (folder / path).is_dir():
-            fetch_submodules(job, folder / path, depth + 1)
+            fetch_submodules(job, folder / path, depth + 1, home)
 
 
 def clone(job: Any, repo: str, branch: str, target: Path) -> None:
     """`git clone --recurse-submodules -b branch repo target`, with the limits above."""
     job.run(["git", *PROTOCOLS, "clone", "-b", branch, "--", repo, str(target)], timeout=1800)
-    fetch_submodules(job, target)
+    fetch_submodules(job, target, home=home_of(target))

@@ -137,7 +137,7 @@ def test_a_moved_domain_is_served_with_its_certificate_and_waits_for_its_dns(
     """What the servers package leaves on the new server: the record (primary) with "moved" and "dns_pending", and
     the certificate it was served with. It is served at once; the worker says where to point the DNS until it
     points here."""
-    live.change({"public_ipv4": "9.9.9.10"})
+    live.change({"public_ipv4": "9.9.9.10", "moved_certificate_check_chain": False})  # the stand-in's own chain
     try:
         _existing(certificate=False, status="waiting_dns", next_attempt_at=0, dns_pending=True,
                   moved={"from": "Riyadh", "addresses": ["5.6.7.8"], "at": time.time()})  # fmt: skip
@@ -189,7 +189,7 @@ def test_a_moved_domain_is_served_with_its_certificate_and_waits_for_its_dns(
         assert not domain_worker.due(record, time.time())
         assert custom_domains.certificate_pem(DOMAIN) == pem  # no new certificate was needed
     finally:
-        live.change({"public_ipv4": None})
+        live.change({"public_ipv4": None, "moved_certificate_check_chain": None})
 
 
 def test_certificates_in_the_gateways_folder_are_never_reached_through_a_link_it_planted(
@@ -234,3 +234,77 @@ def test_certificates_in_the_gateways_folder_are_never_reached_through_a_link_it
             kept.rename(certs)
         for name in (f"{domain}.pem", "fifo.example.test.pem"):
             (certs / name).unlink(missing_ok=True)
+
+
+def _within_seconds(call: object, seconds: float = 3.0) -> object:
+    """The result of `call()`, failing the test when it waits longer (a FIFO planted where a file is read)."""
+    import threading
+
+    box: list[object] = []
+    thread = threading.Thread(target=lambda: box.append(call()), daemon=True)  # type: ignore[operator]
+    thread.start()
+    thread.join(seconds)
+    assert box, "it waited on a FIFO"
+    return box[0]
+
+
+def test_the_panel_never_follows_a_link_or_waits_on_a_fifo_the_gateway_planted(tmp_path: Path) -> None:
+    """The other panel-side reads of GATEWAY_DIR (ACME answers, visits.json, certificates served by the panel's own
+    gateway) are made as the certificate reads are: no link followed, no waiting on a FIFO."""
+    from sudoo.config import settings
+    from sudoo.instances import gateway_service
+
+    secret = tmp_path / "secret_key"
+    secret.write_text("PANEL-ONLY-SECRET\n")
+    base = settings.gateway_dir
+    challenges = base / custom_domains.CHALLENGES
+    challenges.mkdir(parents=True, exist_ok=True)
+    visits = base / gateway_service.VISITS
+    domain = "planted.example.test"
+    certs = base / custom_domains.CERTS
+    certs.mkdir(parents=True, exist_ok=True)
+    planted = [challenges / "linkedtoken-0123456789", challenges / "fifotoken-0123456789", visits, certs / f"{domain}.pem"]
+    try:
+        (challenges / "plaintoken-0123456789").write_bytes(b"key-authorization")
+        assert custom_domains.challenge_answer("plaintoken-0123456789") == b"key-authorization"  # a real answer is served
+        (challenges / "linkedtoken-0123456789").symlink_to(secret)
+        assert custom_domains.challenge_answer("linkedtoken-0123456789") is None
+        os.mkfifo(challenges / "fifotoken-0123456789")
+        assert _within_seconds(lambda: custom_domains.challenge_answer("fifotoken-0123456789")) is None
+        os.mkfifo(visits)
+        assert _within_seconds(lambda: gateway_service.read_visits(visits)) == {}
+        os.mkfifo(certs / f"{domain}.pem")
+        assert not custom_domains.certificate_present(domain)
+        assert _within_seconds(lambda: gateway._domain_context(domain)) is None
+        (certs / f"{domain}.pem").unlink()
+        (certs / f"{domain}.pem").symlink_to(secret)
+        assert not custom_domains.certificate_present(domain)
+        assert gateway._domain_context(domain) is None
+        (certs / f"{domain}.pem").unlink()
+        (certs / f"{domain}.pem").write_text(_self_signed(domain))
+        assert custom_domains.certificate_present(domain)
+        assert gateway._domain_context(domain) is not None  # a real certificate still loads
+    finally:
+        for item in [*planted, challenges / "plaintoken-0123456789"]:
+            item.unlink(missing_ok=True)
+        gateway._CONTEXTS.pop(domain, None)
+
+
+def test_a_moved_certificate_is_kept_only_with_its_key_a_plausible_lifetime_and_a_trusted_chain(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """What the old server hands over is not trusted: a key that is not the certificate's, a certificate valid for
+    years, or a chain no authority stands behind is refused, and the domain worker then gets this server's own."""
+    _existing(certificate=False, status="waiting_dns", next_attempt_at=0, dns_pending=True,
+              moved={"from": "Riyadh", "addresses": ["5.6.7.8"], "at": time.time()})  # fmt: skip
+    good = _self_signed(DOMAIN)
+    other = _self_signed(DOMAIN)
+    mismatched = other[: other.index("-----BEGIN CERTIFICATE-----")] + good[good.index("-----BEGIN CERTIFICATE-----") :]
+    assert not custom_domains.install_certificate(DOMAIN, mismatched)  # the key is not the certificate's
+    assert not custom_domains.install_certificate(DOMAIN, _self_signed(DOMAIN, days=36500))  # valid for a century
+    assert not custom_domains.install_certificate(DOMAIN, good)  # self-signed: no authority behind it (the default)
+    assert _record()["status"] == "waiting_dns" and custom_domains.certificate_pem(DOMAIN) is None
+    monkeypatch.setattr(custom_domains, "_chain_trusted", lambda chain, domain, now: True)
+    assert not custom_domains.install_certificate(DOMAIN, mismatched)  # still the key, whoever vouches for the chain
+    assert custom_domains.install_certificate(DOMAIN, good)  # a trusted chain, its own key, 60 days: kept
+    assert _record()["status"] == "active"

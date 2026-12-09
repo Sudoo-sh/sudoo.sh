@@ -197,6 +197,30 @@ def test_staff_cannot_take_a_clients_place_while_it_is_closed(app: Flask, projec
     assert answer.status_code == 409  # a client stays a client
 
 
+def test_an_account_the_closure_lets_through_is_not_changed_by_someone_it_shuts_out(
+    app: Flask, project: str, admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    web, headers = admin
+    _account("cp-dev2", "developer")
+    monkeypatch.setattr(settings, "closed_projects_shut", True)
+    monkeypatch.setattr(settings, "closed_shut_super_admin", True)
+    clients.set_allow(project, ["cp-dev1"], "cp-client")
+    clients.set_switch(project, None, "closed", "cp-client")
+    access.forget_restrictions()
+    # the closure names cp-dev1 and shuts the administrator out: resetting would hand them the named account
+    assert web.post("/api/v1/users/cp-dev1/password", json={}, headers=headers).status_code == 409
+    assert web.delete("/api/v1/users/cp-dev1/second-factors", headers=headers).status_code == 409
+    assert web.patch("/api/v1/users/cp-dev1", json={"email": "x@example.com"}, headers=headers).status_code == 409
+    assert web.delete("/api/v1/users/cp-dev1", headers=headers).status_code == 409
+    # an account no closure names is changed as before
+    other = web.patch("/api/v1/users/cp-dev2", json={"email": "other@example.com"}, headers=headers)
+    assert other.status_code != 409, other.get_json()  # not this guard (the admin's own second factor may still ask)
+    # once the client opens access again, nothing separates them
+    clients.set_switch(project, None, "open", "cp-client")
+    access.forget_restrictions()
+    assert web.patch("/api/v1/users/cp-dev1", json={"email": "dev1@example.com"}, headers=headers).status_code != 409
+
+
 # ---------------------------------------------------------------- open for a time
 
 

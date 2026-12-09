@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- **GitHub sign-in:** a GitHub account that only matched the account's e-mail address no longer skips the account's second factor, and is linked only after the whole sign-in (second factor included) succeeded; `GITHUB_SIGN_IN_SKIPS_SECOND_FACTOR` applies only to a GitHub account linked before that sign-in.
+- **Accounts a closure lets through:** an administrator a client's closure shuts out can no longer reset, change or delete an account the closure lets through (409).
+- **Changing the own password** counts wrong current passwords in the sign-in limit, like every other password check.
+- **Odoo.sh move:** making a branch production through the move needs the production rights (`instances.restore` in production, `projects.manage`, the production limits), checked again before the import.
+- **Locked and closed branches:** order installs, subscription ends and reactivations leave a held branch alone; a hand-made subscription must name an instance of its own branch.
+- **Switching an instance's branch** needs `instances.create` in the target branch.
+- **Temporary access** is not approved by an administrator a restricted branch leaves out, and opens nothing in a branch that leaves the person out.
+- **Orders:** a technical approver sees and decides an order only when they see its branch.
+- **Production access rules:** a request path Odoo may read differently from the gateway (encoded dot segments, backslashes, NUL, a path that decodes again) is never judged public or an exception path.
+- **Gateway folder:** the panel reads ACME answers, `visits.json` and the certificates it serves from the gateway's writable folder without following links or waiting on a FIFO.
+- **Moved certificates:** the key must match the certificate, the remaining lifetime is capped (`MOVED_CERTIFICATE_MAX_DAYS`, 100) and the chain must be trusted (`MOVED_CERTIFICATE_CHECK_CHAIN`).
+- **Live events:** notification and job-output events, and any unnamed topic, no longer fall through to "allow" for a person a shut project is shut to.
+- **Maintenance:** the list and the e-mails to clients name only the instances the reader may see.
+- **Submodules:** another project's repository is refused as a submodule unless `SUBMODULES_OF_OTHER_PROJECTS` is on.
+- **Demo calendar files:** a bare CR in a note and an unquoted `CN=` name can no longer add or change calendar lines.
+
 ## [3.9.6] - 2026-12-07
 
 ### Added

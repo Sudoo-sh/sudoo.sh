@@ -1194,6 +1194,9 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
         return operations.upgrade_modules, (name, check.module_list(check.text(data, "modules", max_length=4000)))
     if action == "switch-branch":
         branch = check.branch(check.text(data, "branch"))
+        home = projects.get(str(store.read_env(name).get("PROJECT") or ""))
+        if home is not None:  # the instance joins that branch: as creating an instance of it
+            _refuse_in_branch("instances.create", home, branch, f"switch {name} to {home['id']} {branch}")
         undo = _move_production_branch(name, branch)
         if undo is not None:
             return _switch_production_branch, (name, branch, undo)

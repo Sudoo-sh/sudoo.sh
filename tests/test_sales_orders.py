@@ -306,3 +306,26 @@ def test_an_order_is_installed_once_with_a_backup_first_and_starts_its_subscript
     # a second start is refused: it was installed once
     again = client.post(f"/api/v1/orders/{order_id}/install", json={}, headers=headers)
     assert again.status_code == 409
+
+
+def test_a_technical_member_hidden_from_a_restricted_branch_cannot_read_or_approve_its_order(
+    app: Flask, admin: Any, people: dict[str, str], installs: list[str]
+) -> None:
+    from sudoo import projects
+    from sudoo.projects import access
+
+    order = _order(app, admin)
+    order_id = order["id"]
+    _answer(app, "fin1", order_id, "approve")
+    rule = {"restricted": True, "grants": [{"type": "user", "id": "admin1", "level": "admin"}]}
+    pid = str(order["project"])
+    projects.change(pid, lambda p: {**p, "access": {**p["access"], "branches": {"main": rule}}})
+    access.forget_restrictions()
+    try:
+        assert _get(app, "tech1", order_id)[0] == 404
+        assert _answer(app, "tech1", order_id, "approve")[0] == 404
+        assert installs == []
+    finally:
+        projects.change(pid, lambda p: {**p, "access": {**p["access"], "branches": {}}})
+        access.forget_restrictions()
+    assert _get(app, "tech1", order_id)[0] == 200  # an open branch is still theirs to read

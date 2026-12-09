@@ -1156,3 +1156,65 @@ written afterwards in a separate transaction and may fail; a failure leaves the 
 cover known accounts only and are never a claim of completeness. The clean-up of a deleted team's grants in other project
 documents is a later write and is not covered by the committed line. Accounts without a password are handled as before:
 this adds no new sign-in path for them.
+
+## 26. Fixes from the December 2026 audit
+
+Each item names the rule that holds now. Sign-in and accounts:
+
+- **GitHub sign-in and the second factor.** `GITHUB_SIGN_IN_SKIPS_SECOND_FACTOR` lets GitHub's own two-factor sign-in
+  stand in for the panel's only for a GitHub account that was linked to the account before this sign-in. A GitHub
+  account that matched the account only by its e-mail address is not linked at that point: the link is stored after
+  the whole sign-in succeeded, second factor included. A sign-in that stops at the second factor leaves no link.
+- **Changing an account a closure lets through.** Resetting the password or second factors, unlinking GitHub, changing
+  or deleting an account is refused (409, audit-logged) while a client's closure or lock lets that account through (its
+  allow list or an active pass) and shuts the person asking out. This is the same rule that already covered a client's
+  own account.
+- **Changing the own password.** The current password is checked under the same limit as sign-in and the confirmation:
+  wrong tries count and, once the limit holds, even the right password waits.
+
+Project, branch and order access:
+
+- **The Odoo.sh move and production.** Making a branch production through the move (the stage step, and the import of a
+  production step) needs what changing the stage needs: `instances.restore` judged in production, `projects.manage`
+  and the production limits of the project and the plan. The check is made again right before the import.
+- **Locked and closed branches.** Installing an order, ending a subscription and reactivating one leave a branch alone
+  while a lock or the client's lock or closure holds it. An order install or reactivation is refused (409); an end
+  waits and runs once the branch is open. A hand-made subscription must name an instance of its own branch.
+- **Switching branch.** Switching an instance to another branch needs `instances.create` in that branch, as connecting
+  a repository does.
+- **Temporary access.** Approving it needs the right to manage access in every restricted branch of the stage, and an
+  approved request gives no rights in a restricted branch that leaves the person out.
+- **Orders.** A technical approver reads and decides an order only when they see its branch.
+
+Gateway, access gate and certificates:
+
+- **Access rules and the path.** The gate no longer decides on the path as it resolves after percent-decoding and removal
+  of `.` and `..` when Odoo would read it differently (Odoo decodes once and keeps dot segments for a trailing path
+  converter). Such a path (an encoded dot segment, a backslash, a NUL, a path that decodes again) is never public and
+  never an exception path: only who is asking (address, country, pass) decides. A literal `%` in a public file name is
+  encoded twice by browsers and is treated the same way for visitors outside the rule.
+- **The gateway's folder.** The panel reads ACME answers, `visits.json` and the certificates it serves itself from the
+  folder the gateway container can write without following a link and without waiting on a FIFO planted there.
+- **Certificates that come with a moved instance.** The key must be the certificate's. A remaining lifetime over
+  `MOVED_CERTIFICATE_MAX_DAYS` (100) is refused, and so is a chain no authority of the trust store stands behind
+  (`MOVED_CERTIFICATE_CHECK_CHAIN`, not checked while `ACME_DIRECTORY` is `staging`). A refusal keeps the record waiting
+  for DNS and the domain worker asks for this server's own certificate.
+- **Host-ports exposure.** Cookies are scoped by host and not by port (RFC 6265), so under `EXPOSURE=host-ports` the
+  panel and every instance share them: an instance's add-on code can read or plant cookies of another instance and of
+  the panel. This is a property of the mode, not of one route; per-instance names (`EXPOSURE=names`) give each its own
+  origin and are the recommended mode wherever instances hold code that is not entirely yours.
+
+### The rest
+
+- **Live events.** The `notification` topic reaches a caller who may manage the project's notifications and the project
+  is not shut to them. A forwarded `job.output` follows the instance it belongs to. A topic the stream does not name
+  reaches only callers who see everything.
+- **Maintenance.** The list shows a staff account only the instances it may see (and drops items with none); the
+  e-mails to a client name the instances of its own projects only. Administrators still get the full list.
+- **Submodules.** A submodule whose address is the repository of another project of this panel is refused (add,
+  create, update, rollback, switch branch), because the GitHub App's token reads every repository of its installation.
+  `SUBMODULES_OF_OTHER_PROJECTS=true` (in `.env`) allows it again. Repositories that are not projects here are not
+  checked: the token cannot tell them apart.
+- **Calendar files.** A demo's note has CR and other control characters removed or turned into line breaks inside the
+  value, and names in `CN=` are written as quoted parameter values.
+

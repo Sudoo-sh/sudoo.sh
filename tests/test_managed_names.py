@@ -50,6 +50,17 @@ def _clean() -> None:
         storage().delete(managed_names.STATE_COLLECTION, key)
 
 
+@pytest.fixture(autouse=True)
+def _stand_in_chain() -> Iterator[None]:
+    """The stand-in authority's certificates have no real chain: a moved certificate's chain is not checked here
+    (test_domain_renewal.py tests that check)."""
+    from sudoo.config import live
+
+    live.change({"moved_certificate_check_chain": False})
+    yield
+    live.change({"moved_certificate_check_chain": None})
+
+
 @pytest.fixture
 def hub(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeHub]:
     fake = FakeHub().start()

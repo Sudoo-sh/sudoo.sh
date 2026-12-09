@@ -45,6 +45,20 @@ def instance_of(project_id: str, branch: str) -> str | None:
     return names[0] if names else None
 
 
+def held_reason(project_id: object, branch: object, instance: str | None = None) -> str | None:
+    """Why the instances of a branch may not be changed by the sales flow now, or None: a staff lock, or the client's
+    lock or closure of the branch (projects/access.py held), or the lock of the instance's own branch. Installing,
+    updating, ending and reactivating stop there, as every other automatic change does."""
+    from sudoo import projects
+    from sudoo.projects import access
+
+    project = projects.get(str(project_id or ""))
+    holding = access.held(project, str(branch or "")) or (access.instance_lock(instance) if instance else None)
+    if holding is None:
+        return None
+    return f"The branch {branch} is locked or closed, so its instance is not changed now. It is done once it is open again."
+
+
 def backup(job: Job, name: str, comment: str) -> None:
     from sudoo.instances import operations
 
@@ -159,6 +173,9 @@ def start_install(order_id: str, by: str) -> jobs.Job | None:
         audit.record(by, None, "order not installed", ok=False,
                      detail=f"{order['project']} {order['branch']}: {order_id}: the branch has no instance")  # fmt: skip
         return None
+    held = held_reason(order["project"], order["branch"], name)
+    if held:
+        raise orders.OrderError(held, 409)
     if jobs.unfinished(name):
         raise orders.OrderError("The instance is busy with another job. Try again when it is done.", 409)
     from sudoo.instances import capacity
@@ -250,6 +267,9 @@ def start_reactivate(subscription_id: str, by: str, reason: str, order: str | No
     name = str(found.get("instance") or "")
     if name and name in store.names() and jobs.unfinished(name):
         raise subscriptions.SubscriptionError("The instance is busy with another job. Try again when it is done.")
+    held = held_reason(found.get("project"), found.get("branch"), name if name in store.names() else None)
+    if held:
+        raise subscriptions.SubscriptionError(held, 409)
     subscriptions.claim_reactivate(subscription_id, by, reason)
     if not name or name not in store.names():
         subscriptions.finish_reactivate(subscription_id, order)

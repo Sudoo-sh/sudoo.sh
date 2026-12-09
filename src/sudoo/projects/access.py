@@ -539,7 +539,9 @@ def _project_rights(
         found = PROJECT_PERMISSIONS
     else:
         found = project_roles.rights(project, level(user, project, branch), stage)
-        found |= elevation.rights(person(user), project, stage)
+        own = branch_access(project, branch)
+        if not (own.get("restricted") and level(user, project, branch) == "none"):  # a person the branch leaves out
+            found |= elevation.rights(person(user), project, stage)  # gets no temporary rights in it
     if user.get("token_id"):
         found &= roles.permissions(str(user["role"]))
     if not settings.shell_enabled:

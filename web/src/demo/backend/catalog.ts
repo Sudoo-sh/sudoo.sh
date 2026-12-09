@@ -13,6 +13,7 @@ import type {
 } from "@/api/products";
 import { startJob } from "./jobs";
 import { membersOf, projects as projectsById, stageOf, type DemoProject } from "./projects";
+import { enterpriseApps } from "./modules";
 import { ME, OWNER, record, setting } from "./state";
 import { DAY, iso, OPENED, Problem, slug } from "./util";
 
@@ -133,6 +134,8 @@ const SAMPLE: StarterTemplate = {
   modules: [],
   records: [],
   versions: [],
+  content: "records_and_modules",
+  edition: "",
   ok: true,
   problems: [],
   revision: 0,
@@ -568,7 +571,8 @@ function refusal(product: DemoProduct, branch: string, stage: Stage, version: st
 // ---------------------------------------------------------------- starter data
 
 export function problemsOf(
-  template: Pick<StarterTemplate, "name" | "language" | "company" | "modules" | "records" | "versions">,
+  template: Pick<StarterTemplate, "name" | "language" | "company" | "modules" | "records" | "versions"> &
+    Partial<Pick<StarterTemplate, "content" | "edition">>,
 ) {
   const problems: { where: string; message: string }[] = [];
   const add = (where: string, message: string) => problems.push({ where, message });
@@ -582,6 +586,23 @@ export function problemsOf(
   for (const module of template.modules ?? [])
     if (!MODULE.test(module))
       add("modules", `'${module}' is not a module name (letters, digits and _, such as sale_custom).`);
+  if (template.content && !["records_and_modules", "modules_only"].includes(template.content))
+    add("content", "records_and_modules or modules_only");
+  if (template.edition && template.edition !== "enterprise")
+    add("edition", 'an empty value (Community) or "enterprise"');
+  else if (!template.edition) {
+    const found = enterpriseApps(template.modules ?? []);
+    if (found.length)
+      add(
+        "modules",
+        `${found.join(", ")} ${found.length === 1 ? "is an Enterprise module and needs" : "are Enterprise modules and need"} an Enterprise template (choose the Enterprise edition)`,
+      );
+  }
+  if (template.content === "modules_only") {
+    if (template.records?.length) add("records", "empty: a modules-only template creates no records");
+    if (!template.modules?.length)
+      add("modules", "at least one module: a modules-only template does nothing without them");
+  }
   const max = Number(setting("starter_data_max_records") ?? 500);
   if ((template.records ?? []).length > max) add("records", `at most ${max} (STARTER_DATA_MAX_RECORDS)`);
   const keys = new Set<string>();

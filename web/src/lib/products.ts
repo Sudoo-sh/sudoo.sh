@@ -146,6 +146,8 @@ export function starterDraftOf(template: StarterTemplate | null): StarterDraft {
     modules: [...(template?.modules ?? [])],
     records: (template?.records ?? []).map((r) => ({ ...r, values: { ...r.values } })),
     versions: [...(template?.versions ?? [])],
+    content: template?.content ?? "records_and_modules",
+    edition: template?.edition ?? "",
   };
 }
 
@@ -160,7 +162,8 @@ export function starterBody(draft: StarterDraft): StarterDraft {
     description: draft.description.trim(),
     language: draft.language.trim(),
     company,
-    records: draft.records.map((record) => ({
+    // a modules-only template has no records, whatever the editor still holds
+    records: (draft.content === "modules_only" ? [] : draft.records).map((record) => ({
       model: record.model.trim(),
       values: record.values,
       ...(record.key?.trim() ? { key: record.key.trim() } : {}),

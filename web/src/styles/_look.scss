@@ -521,6 +521,26 @@
   }
 }
 
+// the chosen option in the brand colour, white text (Segmented's `brand`: the starter data and New instance choices).
+// Light: the brand colour itself. Dark: its deep shade (--segment-on, styles/_tokens.scss) with a thin edge, so white
+// text keeps its contrast and the chosen option still stands out from the dark rail.
+[data-slot="toggle-group"].segmented.brand {
+  .thumb {
+    background: var(--segment-on);
+    box-shadow: 0 0 0 1px var(--segment-on-edge);
+  }
+  > [data-slot="toggle-group-item"] {
+    &[data-state="on"],
+    &[data-state="on"]:hover {
+      color: #fff;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--brand-ink);
+      outline-offset: 2px;
+    }
+  }
+}
+
 // ---------------------------------------------------------------- tags, notes, progress, placeholders
 // a tag (shadcn's Badge): a quiet outlined label
 [data-slot="badge"] {

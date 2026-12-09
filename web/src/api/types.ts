@@ -2630,6 +2630,8 @@ export interface OdooApp {
   name: string;
   title: string;
   enterprise: boolean;
+  /** several versions asked for: the ones that lack the app (empty: all have it) */
+  missing_in?: string[];
 }
 
 // ---------------------------------------------------------------- first-run setup wizard (web/v1/setup_wizard.py)

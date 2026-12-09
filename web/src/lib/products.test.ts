@@ -135,6 +135,20 @@ describe("starter data values", () => {
     expect(body.records).toEqual([{ model: "res.partner", values: { name: "A" } }]);
   });
 
+  test("a draft keeps today's content and edition, and a modules-only body has no records", () => {
+    const draft = starterDraftOf(null);
+    expect([draft.content, draft.edition]).toEqual(["records_and_modules", ""]);
+    const body = starterBody({
+      ...draft,
+      name: "Apps",
+      content: "modules_only",
+      modules: ["crm"],
+      records: [{ model: "res.partner", values: { name: "A" } }],
+    });
+    expect(body.records).toEqual([]);
+    expect(body.content).toBe("modules_only");
+  });
+
   test("problems are found by where they are", () => {
     const problems = [
       { where: "records[2].values.name", message: "a" },

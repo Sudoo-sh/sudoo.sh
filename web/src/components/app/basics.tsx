@@ -189,10 +189,13 @@ export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  brand,
 }: {
   value: T;
   options: { value: T; label: ReactNode; disabled?: boolean; icon?: ReactNode }[];
   onChange: (value: T) => void;
+  /** the chosen option in the brand colour with white text */
+  brand?: boolean;
 }) {
   const group = useRef<HTMLDivElement>(null);
   const [thumb, setThumb] = useState<{ x: number; width: number } | null>(null);
@@ -205,7 +208,7 @@ export function Segmented<T extends string>({
     <ToggleGroup
       type="single"
       spacing={0}
-      className="segmented"
+      className={brand ? "segmented brand" : "segmented"}
       ref={group}
       value={value === "" ? EMPTY : value}
       // a click on the chosen option would clear the choice: it stays

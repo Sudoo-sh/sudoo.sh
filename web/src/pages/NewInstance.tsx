@@ -35,7 +35,7 @@ import { BackupPicker } from "@/components/BackupPicker";
 import { ModulePicker, useModuleChoice } from "@/components/ModulePicker";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { STAGE_ICON, STAGES } from "@/components/StageTag";
-import { Tag, Button, Callout, Field, Switch } from "@/components/app/basics";
+import { Tag, Button, Callout, Field, Segmented, Switch } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { useToast } from "@/components/app/overlay";
@@ -564,41 +564,26 @@ export function NewInstancePage() {
                   <span className="faint">{t.loadingVersions}</span>
                 )}
               </Field>
-              <div className="grid-2">
-                <button
-                  type="button"
-                  className="choice"
-                  aria-pressed={edition === "community"}
-                  onClick={() => setEdition("community")}
-                >
-                  <Package />
-                  <span>
-                    <span className="t">Community</span>
-                    <br />
-                    <span className="d">{t.communityText}</span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="choice"
-                  aria-pressed={edition === "enterprise"}
-                  disabled={!enterpriseAvailable}
-                  onClick={() => setEdition("enterprise")}
-                >
-                  <Building2 />
-                  <span>
-                    <span className="t">Enterprise</span>
-                    <br />
-                    <span className="d">
-                      {enterpriseAvailable
-                        ? t.enterpriseText
-                        : version
-                          ? t.enterpriseMissing(version)
-                          : t.enterpriseMissing(t.thisVersion)}
-                    </span>
-                  </span>
-                </button>
-              </div>
+              <Field label={t.edition}>
+                <div data-tour="new-edition">
+                  <Segmented
+                    brand
+                    value={edition}
+                    options={[
+                      { value: "community", label: "Community", icon: <Package /> },
+                      { value: "enterprise", label: "Enterprise", icon: <Building2 />, disabled: !enterpriseAvailable },
+                    ]}
+                    onChange={setEdition}
+                  />
+                </div>
+                <p className="xsmall muted" role="status">
+                  {edition === "enterprise"
+                    ? t.enterpriseText
+                    : !enterpriseAvailable
+                      ? t.enterpriseMissing(version || t.thisVersion)
+                      : t.communityText}
+                </p>
+              </Field>
             </div>
           </section>
 

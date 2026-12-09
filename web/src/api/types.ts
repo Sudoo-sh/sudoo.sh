@@ -2811,7 +2811,15 @@ export const isWaiting = (answer: unknown): answer is WaitingRequest =>
 /** The guided move from Odoo.sh (GET /projects/<id>/odoosh-move, web/v1/odoosh_move.py) */
 export type OdooshMoveState = "planned" | "running" | "done" | "cancelled";
 export type OdooshStepState =
-  "waiting" | "file_ready" | "pulling" | "importing" | "imported" | "healthy" | "needs_attention" | "failed" | "skipped";
+  | "waiting"
+  | "file_ready"
+  | "pulling"
+  | "importing"
+  | "imported"
+  | "healthy"
+  | "needs_attention"
+  | "failed"
+  | "skipped";
 export interface OdooshStep {
   branch: string;
   /** where the branch's file is uploaded (web/v1/imports.py) */

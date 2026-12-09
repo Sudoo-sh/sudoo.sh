@@ -26,7 +26,7 @@ development, staging and production, side by side, on servers you control.
 </div>
 
 <p align="center">
-  <img src="docs/images/readme/hero.svg" alt="Your branches become live Odoo instances on your own server" width="900">
+  <img src="docs/images/readme/hero.svg" alt="Your branches become live Odoo instances, managed by one Sudoo.sh panel across your servers" width="900">
 </p>
 
 <p align="center">

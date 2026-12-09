@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+<title id="t">What Sudoo.sh gives your team</title>
+<desc id="d">Six features: every branch its own Odoo; a backup before every change; your own HTTPS links; roles and two-step sign-in; moving from Odoo.sh; plugins and an API.</desc>
+<style>
+.bg{fill:#ffffff}.card{fill:#f7f5f7;stroke:#e4dfe3}.ic{fill:#714B67}.icl{fill:none;stroke:#ffffff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.icf{fill:#ffffff}
+.h{fill:#1f2328;font-weight:700}.p{fill:#59636e}
+@media (prefers-color-scheme:dark){.bg{fill:#0d1117}.card{fill:#161b22;stroke:#30363d}.h{fill:#e6edf3}.p{fill:#9198a1}.ic{fill:#8a5d80}}
+</style>
+<rect class="bg" width="960" height="400" rx="16"/>
+<!-- row 1 -->
+<g transform="translate(24,24)">
+<rect class="card" width="290" height="164" rx="14"/>
+<rect class="ic" x="20" y="20" width="44" height="44" rx="11"/>
+<g class="icl"><path d="M34 32 v20 M34 42 c0-6 16-6 16-12"/></g><circle class="icf" cx="34" cy="32" r="3"/><circle class="icf" cx="34" cy="52" r="3"/><circle class="icf" cx="50" cy="30" r="3"/>
+<text class="h" x="20" y="94" font-size="17">Every branch, its own Odoo</text>
+<text class="p" x="20" y="118" font-size="13">Any version from 16, Community or</text>
+<text class="p" x="20" y="136" font-size="13">Enterprise, updated on every push.</text>
+</g>
+<g transform="translate(335,24)">
+<rect class="card" width="290" height="164" rx="14"/>
+<rect class="ic" x="20" y="20" width="44" height="44" rx="11"/>
+<g class="icl"><ellipse cx="42" cy="32" rx="11" ry="4"/><path d="M31 32 v14 c0 5 22 5 22 0 v-14 M31 39 c0 5 22 5 22 0"/></g>
+<text class="h" x="20" y="94" font-size="17">A backup before every change</text>
+<text class="p" x="20" y="118" font-size="13">Daily backups, one-click restore,</text>
+<text class="p" x="20" y="136" font-size="13">and a rollback when a step fails.</text>
+</g>
+<g transform="translate(646,24)">
+<rect class="card" width="290" height="164" rx="14"/>
+<rect class="ic" x="20" y="20" width="44" height="44" rx="11"/>
+<g class="icl"><circle cx="42" cy="42" r="11"/><path d="M31 42 h22 M42 31 c-5 6-5 16 0 22 M42 31 c5 6 5 16 0 22"/></g>
+<text class="h" x="20" y="94" font-size="17">Your own HTTPS links</text>
+<text class="p" x="20" y="118" font-size="13">A managed name or your own domain,</text>
+<text class="p" x="20" y="136" font-size="13">with certificates made for you.</text>
+</g>
+<!-- row 2 -->
+<g transform="translate(24,212)">
+<rect class="card" width="290" height="164" rx="14"/>
+<rect class="ic" x="20" y="20" width="44" height="44" rx="11"/>
+<g class="icl"><path d="M42 29 l11 5 v8 c0 7-5 11-11 13 c-6-2-11-6-11-13 v-8 z M37 42 l4 4 l7-7"/></g>
+<text class="h" x="20" y="94" font-size="17">Safe by default</text>
+<text class="p" x="20" y="118" font-size="13">Five roles, two-step sign-in, passkeys</text>
+<text class="p" x="20" y="136" font-size="13">and an audit log of every action.</text>
+</g>
+<g transform="translate(335,212)">
+<rect class="card" width="290" height="164" rx="14"/>
+<rect class="ic" x="20" y="20" width="44" height="44" rx="11"/>
+<g class="icl"><path d="M30 46 h18 M43 40 l6 6 l-6 6 M30 34 c0-4 3-6 7-6 h10"/></g>
+<text class="h" x="20" y="94" font-size="17">Move from Odoo.sh</text>
+<text class="p" x="20" y="118" font-size="13">Bring each branch over: development</text>
+<text class="p" x="20" y="136" font-size="13">first, production last, checked.</text>
+</g>
+<g transform="translate(646,212)">
+<rect class="card" width="290" height="164" rx="14"/>
+<rect class="ic" x="20" y="20" width="44" height="44" rx="11"/>
+<g class="icl"><path d="M36 30 v8 M48 30 v8 M32 38 h20 v4 c0 6-4 9-10 9 c-6 0-10-3-10-9 z M42 51 v5"/></g>
+<text class="h" x="20" y="94" font-size="17">Plugins and an API</text>
+<text class="p" x="20" y="118" font-size="13">Marketplace plugins, a signed REST</text>
+<text class="p" x="20" y="136" font-size="13">API, webhooks and alerts.</text>
+</g>
+</svg>

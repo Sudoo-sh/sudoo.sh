@@ -26,7 +26,7 @@ development, staging and production, side by side, on a server you control.
 </div>
 
 <p align="center">
-  <img src="docs/images/manual/branches-1-project-en.png" alt="A project in Sudoo.sh: its branches by stage, each one a running Odoo" width="900">
+  <img src="docs/images/readme/hero.svg" alt="Your branches become live Odoo instances on your own server" width="900">
 </p>
 
 ## Every extra Odoo environment costs you money
@@ -67,6 +67,10 @@ flowchart LR
 | **6. Production is live** | The client's Odoo runs the new code, and every step is in the activity log. |
 
 ## Everything your team needs, on one server
+
+<p align="center">
+  <img src="docs/images/readme/features.svg" alt="Six features: every branch its own Odoo, backups first, your own HTTPS links, safe by default, move from Odoo.sh, plugins and an API" width="900">
+</p>
 
 **Every branch, its own Odoo.** Pick a repository, a branch, the Odoo version and the edition. Each branch gets its own
 database, its own HTTPS link and its own stage.
@@ -114,17 +118,6 @@ from your own store, with orders, approvals and automatic installation.
 **And more:** alerts by e-mail, Slack, Discord and Teams; live figures and charts; upgrades to the next Odoo version;
 a signed REST API; and free [Odoo apps](https://github.com/Sudoo-sh/sudoo-odoo) that create instances from a CRM lead,
 a project task or a helpdesk ticket. In English and Arabic, light and dark.
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/manual/backups-1-list-en.png" alt="Backups: daily copies with download and restore"><br><sub><b>Backups.</b> Daily copies, download, restore and rollback.</sub></td>
-    <td width="50%"><img src="docs/images/manual/team-1-accounts-en.png" alt="Accounts: roles and second factors for every person"><br><sub><b>Your team.</b> Roles, second factors and who signed in when.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/manual/plugins-1-marketplace-en.png" alt="Plugins from the marketplace, installed from the panel"><br><sub><b>Plugins.</b> Add what your setup needs, from the panel.</sub></td>
-    <td width="50%"><img src="docs/images/manual/security-1-audit-en.png" alt="The audit log: every action, by whom and when"><br><sub><b>Audit log.</b> Every action, by whom and when.</sub></td>
-  </tr>
-</table>
 
 ## You control every angle of it
 

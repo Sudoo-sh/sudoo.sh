@@ -747,6 +747,50 @@ route("POST", "/account/recovery-codes", () => {
   record(ME, "recovery codes made", { detail: `${codes.length} codes, the earlier ones no longer work` });
   return created({ codes, ...recovery });
 });
+// the devices an account signed in from (Task 123): the demo remembers the browser of the signed-in person
+const knownDevices: { id: string; browser: string; system: string; last_seen: number; current: boolean }[] = [
+  {
+    id: "a1b2c3d4e5f60718",
+    browser: "Firefox",
+    system: "macOS",
+    last_seen: Math.floor(Date.now() / 1000) - 3600,
+    current: true,
+  },
+  {
+    id: "9f8e7d6c5b4a3921",
+    browser: "Chrome",
+    system: "Android",
+    last_seen: Math.floor(Date.now() / 1000) - 5 * 86400,
+    current: false,
+  },
+];
+const devicesView = (name?: string) => ({
+  devices: name && name !== ME ? [] : knownDevices,
+  when: String(setting("sign_in_email_when") ?? "new_device"),
+  limit: Number(setting("sign_in_known_devices") ?? 20),
+});
+route("GET", "/account/devices", () => {
+  signedIn();
+  return ok(devicesView());
+});
+route("DELETE", "/account/devices/:id", ({ params }) => {
+  signedIn();
+  const at = knownDevices.findIndex((d) => d.id === params.id);
+  if (at < 0) throw new Problem(404, "No such device.");
+  knownDevices.splice(at, 1);
+  record(ME, "known device forgotten", { detail: params.id });
+  return none();
+});
+route("DELETE", "/account/devices", () => {
+  signedIn();
+  record(ME, "known devices forgotten", { detail: `${knownDevices.length} devices` });
+  knownDevices.length = 0;
+  return none();
+});
+route("GET", "/users/:name/devices", ({ params }) => {
+  signedIn();
+  return ok(devicesView(params.name));
+});
 route("DELETE", "/account/sessions", () => {
   signedIn();
   lockConfirmation();

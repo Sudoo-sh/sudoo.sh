@@ -2,6 +2,7 @@ import {
   Dices,
   ExternalLink,
   KeyRound,
+  MonitorSmartphone,
   MailPlus,
   MoreHorizontal,
   Pencil,
@@ -56,6 +57,8 @@ import { generatePassword, type Person } from "@/lib/password";
 import { useT } from "@/i18n";
 import words from "@/i18n/admin";
 import common from "@/i18n/common";
+import devicesWords_ from "@/i18n/known-devices";
+import { KnownDevices } from "@/components/KnownDevices";
 
 function Secret({
   title,
@@ -814,6 +817,8 @@ export function AccountsPage() {
   const [editing, setEditing] = useState<User | "new" | null>(null);
   const [secret, setSecret] = useState<Made | null>(null);
   const [resetting, setResetting] = useState<User | null>(null);
+  const [devicesOf, setDevicesOf] = useState<User | null>(null);
+  const devicesWords = useT(devicesWords_);
   const [switching, setSwitching] = useState<User | null>(null);
   const [confirm, askDialog] = useConfirm();
   const refresh = [["users"]] as const;
@@ -991,6 +996,14 @@ export function AccountsPage() {
                                 >
                                   <KeyRound /> {t.setPassword}
                                 </MenuItem>
+                                <MenuItem
+                                  onSelect={() => {
+                                    close();
+                                    setDevicesOf(u);
+                                  }}
+                                >
+                                  <MonitorSmartphone /> {devicesWords.title}
+                                </MenuItem>
                                 {u.github && (
                                   <MenuItem
                                     onSelect={() => {
@@ -1102,6 +1115,11 @@ export function AccountsPage() {
             refetchInvitations();
           }}
         />
+      )}
+      {devicesOf && (
+        <Modal wide title={`${devicesWords.title}: ${devicesOf.display_name}`} onClose={() => setDevicesOf(null)}>
+          <KnownDevices path={`/users/${encodeURIComponent(devicesOf.name)}/devices`} />
+        </Modal>
       )}
       {resetting && (
         <ResetPassword

@@ -44,10 +44,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from flask import Blueprint, Response, abort, g, session
+from flask import Blueprint, Response, abort, g, request, session
 
 from sudoo import account_pictures, accounts, auth, roles
-from sudoo.auth import github, github_access, methods, passkeys, recovery, sign_in_notice
+from sudoo.auth import devices, github, github_access, methods, passkeys, recovery, sign_in_notice
 from sudoo.config import settings
 from sudoo.instances import expiry
 from sudoo.mail import MailError
@@ -475,6 +475,41 @@ def new_recovery_codes() -> Response:
     codes = recovery.create(g.user["name"])
     log("recovery codes made", detail=f"{len(codes)} codes, the earlier ones no longer work")
     return ok({"codes": codes, **(recovery_resource(_account()) or {})}, status=201)
+
+
+def _this_device() -> str | None:
+    """The digest of the browser asking, when it has a device cookie."""
+    found = devices.id_of(request.cookies.get(devices.COOKIE))
+    return devices.digest(g.user["name"], found, signin.request_info()) if found else None
+
+
+@blueprint.get("/account/devices")
+def known_devices() -> Response:
+    """The devices the account has signed in from (auth/devices.py): browser, system, last seen."""
+    return ok(
+        {
+            "devices": devices.listing(_account(), _this_device()),
+            "when": settings.sign_in_email_when,
+            "limit": settings.sign_in_known_devices,
+        }
+    )
+
+
+@blueprint.delete("/account/devices/<device_id>")
+def forget_device(device_id: str) -> Response:
+    """Forget one device: its next sign-in sends the e-mail again."""
+    if not devices.forget(g.user["name"], device_id):
+        abort(404, "No such device.")
+    log("known device forgotten", detail=device_id)
+    return no_content()
+
+
+@blueprint.delete("/account/devices")
+def forget_all_devices() -> Response:
+    """Forget every device of the account."""
+    count = devices.forget(g.user["name"], None)
+    log("known devices forgotten", detail=f"{count} devices")
+    return no_content()
 
 
 @blueprint.delete("/account/sessions")

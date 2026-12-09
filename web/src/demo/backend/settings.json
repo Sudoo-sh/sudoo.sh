@@ -1722,6 +1722,48 @@
     "description": "People may turn the sign-in e-mail off for their own account."
   },
   {
+    "key": "sign_in_email_when",
+    "env": "SIGN_IN_EMAIL_WHEN",
+    "value": "new_device",
+    "env_value": "new_device",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "When the sign-in e-mail goes: \"new_device\" (only from a browser the account has not signed in from before; the first device of an account is recorded without an e-mail) or \"every\" (at each sign-in)."
+  },
+  {
+    "key": "sign_in_known_devices",
+    "env": "SIGN_IN_KNOWN_DEVICES",
+    "value": 20,
+    "env_value": 20,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "Devices remembered per account for the sign-in e-mail (1 to 200); the oldest go first."
+  },
+  {
+    "key": "device_cookie_days",
+    "env": "DEVICE_COOKIE_DAYS",
+    "value": 400,
+    "env_value": 400,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "Days the browser keeps its device cookie (1 to 3650), renewed at each sign-in."
+  },
+  {
     "key": "sign_in_methods",
     "env": "SIGN_IN_METHODS",
     "value": "password,github",

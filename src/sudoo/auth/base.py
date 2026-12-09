@@ -30,8 +30,8 @@ class RequestInfo:
     at: float = 0.0
 
     @property
-    def browser(self) -> str:
-        """'Chrome on Windows': enough to recognise one's own device."""
+    def family(self) -> tuple[str, str]:
+        """(browser family without a version, system): ("Chrome", "Windows"); "" for what cannot be told."""
         agent = self.user_agent
         name = next(
             (label for key, label in (("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"),
@@ -43,7 +43,12 @@ class RequestInfo:
                                       ("Windows", "Windows"), ("Mac OS X", "macOS"), ("Linux", "Linux")) if key in agent),
             "",
         )  # fmt: skip
-        return " on ".join(part for part in (name, system) if part)
+        return name, system
+
+    @property
+    def browser(self) -> str:
+        """'Chrome on Windows': enough to recognise one's own device."""
+        return " on ".join(part for part in self.family if part)
 
 
 @dataclass(frozen=True, slots=True)

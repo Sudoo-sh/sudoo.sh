@@ -623,7 +623,7 @@ MESSAGES: dict[str, Message] = {
         Message(
             key="sign_in_notice",
             name="New sign-in",
-            description="Sent after every sign-in, so people notice one that was not theirs.",
+            description="Sent when an account signs in from a device it has not used before (or at every sign-in when SIGN_IN_EMAIL_WHEN says so), so people notice one that was not theirs.",
             recipients="The account that signed in (Sign-in e-mail settings, and each person's own choice)",
             kicker="Security",
             preheader="{{ device }} from {{ ip }}, {{ time }}",
@@ -631,7 +631,7 @@ MESSAGES: dict[str, Message] = {
             title="New sign-in",
             body=(
                 "Hello {{ name }},\n\n"
-                "Your account just signed in to Sudoo.sh.\n\n"
+                "Your account just signed in to Sudoo.sh. {{ reason }}\n\n"
                 "{{ sign_in }}\n\n"
                 "If this was you, there is nothing to do.\n\n"
                 "> Not you? Change your password now: it signs out every other session. You can also sign out "
@@ -641,6 +641,11 @@ MESSAGES: dict[str, Message] = {
             ),
             placeholders=(
                 Placeholder("name", "The account's user name", "sam"),
+                Placeholder(
+                    "reason",
+                    "Why this e-mail was sent, when it is only for a device not seen before (empty otherwise)",
+                    "This was a sign-in from a device we have not seen before.",
+                ),
                 Placeholder("time", "When it signed in", "Tuesday 18 November 2026, 09:41 UTC"),
                 Placeholder("ip", "The address it signed in from", "203.0.113.9"),
                 Placeholder("device", "Browser and system, from the browser's description", "Firefox on macOS"),

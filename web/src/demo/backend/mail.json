@@ -316,19 +316,24 @@
     {
       "key": "sign_in_notice",
       "name": "New sign-in",
-      "description": "Sent after every sign-in, so people notice one that was not theirs.",
+      "description": "Sent when an account signs in from a device it has not used before (or at every sign-in when SIGN_IN_EMAIL_WHEN says so), so people notice one that was not theirs.",
       "recipients": "The account that signed in (Sign-in e-mail settings, and each person's own choice)",
       "kicker": "Security",
       "preheader": "{{ device }} from {{ ip }}, {{ time }}",
       "default": {
         "subject": "New sign-in to your Sudoo.sh account",
         "title": "New sign-in",
-        "body": "Hello {{ name }},\n\nYour account just signed in to Sudoo.sh.\n\n{{ sign_in }}\n\nIf this was you, there is nothing to do.\n\n> Not you? Change your password now: it signs out every other session. You can also sign out everywhere from your account page.\n\n[Open your account]({{ account_link }})\n\n{{ opt_out }}"
+        "body": "Hello {{ name }},\n\nYour account just signed in to Sudoo.sh. {{ reason }}\n\n{{ sign_in }}\n\nIf this was you, there is nothing to do.\n\n> Not you? Change your password now: it signs out every other session. You can also sign out everywhere from your account page.\n\n[Open your account]({{ account_link }})\n\n{{ opt_out }}"
       },
       "placeholders": [
         {
           "name": "name",
           "description": "The account's user name",
+          "kind": "text"
+        },
+        {
+          "name": "reason",
+          "description": "Why this e-mail was sent, when it is only for a device not seen before (empty otherwise)",
           "kind": "text"
         },
         {
@@ -375,6 +380,7 @@
       "required": [],
       "samples": {
         "name": "sam",
+        "reason": "This was a sign-in from a device we have not seen before.",
         "time": "Tuesday 18 November 2026, 09:41 UTC",
         "ip": "203.0.113.9",
         "device": "Firefox on macOS",

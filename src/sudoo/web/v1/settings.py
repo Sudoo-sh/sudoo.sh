@@ -158,6 +158,7 @@ SENSITIVE = (
     "email_code_sign_in",
     "sign_in_email",
     "sign_in_email_opt_out",
+    "sign_in_email_when",
     "github_sign_in",
     "github_sign_in_orgs",
     "github_sign_in_role",

@@ -57,6 +57,7 @@ class NowThread:
 def clean(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     accounts.THROTTLE.clear()
     monkeypatch.setattr(sign_in_notice.threading, "Thread", NowThread)
+    live.change({"sign_in_email_when": "every"})  # these tests sign in again and again from fresh clients
     yield
     live.change(dict.fromkeys(live.overrides()))
     accounts.THROTTLE.clear()

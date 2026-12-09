@@ -199,6 +199,7 @@ GUARDED = {
     "email_code_sign_in": False,
     "sign_in_email": False,
     "sign_in_email_opt_out": True,
+    "sign_in_email_when": "every",
     "github_sign_in": False,
     "github_sign_in_orgs": "someorg",
     "github_sign_in_role": "viewer",

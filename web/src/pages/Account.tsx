@@ -23,6 +23,7 @@ import { useNavigate } from "react-router";
 import { api, call, errorText } from "@/api/client";
 import { keys, useAccount } from "@/api/queries";
 import type { Account, Factor } from "@/api/types";
+import { KnownDevices } from "@/components/KnownDevices";
 import { Passkeys } from "@/components/Passkeys";
 import { Page, PageHead, useMe } from "@/components/Shell";
 import { PasswordFields, passwordReady } from "@/components/PasswordFields";
@@ -512,6 +513,7 @@ function SecurityCard() {
           </span>
           <Switch checked={account.expiry_email !== false} disabled={busy || !account.email} onChange={chooseExpiry} />
         </div>
+        <KnownDevices path="/account/devices" />
         <div className="row" style={{ alignItems: "flex-start" }}>
           <span className="spacer">
             <span className="t" style={{ fontWeight: 500 }}>

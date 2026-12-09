@@ -272,8 +272,17 @@ A password can leak; a second factor means a leaked password alone does not open
   audited, new codes need the password and replace the old ones, and removing the app removes them.
 * A lost phone without recovery codes: an administrator removes the account's factors (**Accounts**, or
   `DELETE /api/v1/users/<name>/second-factors`), which removes the recovery codes and signs it out everywhere.
-* **Sign-in e-mail** (`SIGN_IN_EMAIL`, on by default): every successful sign-in is e-mailed to the account with the
-  time, address, browser and how it signed in, in the background so a mail failure never blocks a sign-in.
+* **Sign-in e-mail** (`SIGN_IN_EMAIL`, on by default): a successful sign-in from a device the account has not used is
+  e-mailed to the account with the time, address, browser and how it signed in, in the background so a mail failure
+  never blocks a sign-in. `SIGN_IN_EMAIL_WHEN` is `new_device` by default; `every` e-mails each sign-in, as earlier
+  versions did. A device is the browser's own cookie `sudoo_device` (256 random bits; HttpOnly, SameSite=Lax, Secure
+  on HTTPS, `DEVICE_COOKIE_DAYS`, kept when signing out) with the browser family and system from the User-Agent. The
+  panel stores only a keyed digest of those, with when it was last seen, for at most `SIGN_IN_KNOWN_DEVICES` devices per
+  account. The first device of an account is recorded without an e-mail. **Clearing cookies, a private window or
+  another browser counts as a new device**, so those sign-ins are e-mailed. People see and forget their devices on
+  **My account**; staff with `accounts.manage` can forget them for an account (**Accounts**); both are audited, and a
+  forgotten device gets the e-mail again at its next sign-in. Because `new_device` sends fewer e-mails, changing
+  `SIGN_IN_EMAIL_WHEN` needs a super admin's password and a fresh check.
   `SIGN_IN_EMAIL_OPT_OUT` decides whether people may turn it off. **Sign out others** on **My account**
   (`DELETE /api/v1/account/sessions`) ends every other session of the account.
 * More factors (SMS, hardware keys) can be added as plugins ([Plugins](PLUGINS.md#8-more-plugin-types)).

@@ -90,6 +90,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - The waiting pages of an instance (Starting up and the others) show the Sudoo.sh mark drawing itself next to the step, the same loader as the panel, in place of the thin progress line; the picture above stays, and the share is still written next to "Step n of t".
+- **Sign-in e-mail only for a new device:** `SIGN_IN_EMAIL_WHEN` (`new_device` by default, `every` for the earlier behaviour). A browser is known by its own cookie `sudoo_device` (`DEVICE_COOKIE_DAYS`) plus browser family and system; the panel keeps a keyed digest per account, at most `SIGN_IN_KNOWN_DEVICES`. The first device is recorded without an e-mail. **Known devices** on My account (and for staff on Accounts) with Forget and Forget all, audited. Fewer alert e-mails than before: an owner confirms this at merge. English and Arabic, light and dark.
 - Every loading indicator in the panel is the Sudoo.sh mark: sections that are loading show one mark in the space they will fill, instead of grey placeholder bars, and working badges show the small mark instead of a spinning icon.
 
 ## [3.9.2] - 2026-12-06

@@ -328,6 +328,9 @@ const en = {
     mail_templates_dir: "Own e-mail frame (layout.html) folder",
     sign_in_email: "E-mail people at each sign-in",
     sign_in_email_opt_out: "People may turn it off for themselves",
+    sign_in_email_when: "When the sign-in e-mail goes",
+    sign_in_known_devices: "Devices remembered per account",
+    device_cookie_days: "Days a browser keeps its device cookie",
     sign_in_methods: "How accounts sign in",
     client_sign_in_methods: "How client accounts sign in",
     email_code_sign_in: "Offer a code by e-mail",
@@ -776,6 +779,7 @@ const en = {
       saturday: "Saturday",
       sunday: "Sunday",
     },
+    sign_in_email_when: { new_device: "Only from a device the account has not used", every: "At every sign-in" },
     access_rules_geo_missing: {
       open: "Let country rules pass (fail open)",
       closed: "Let nobody in by country (fail closed)",
@@ -926,6 +930,10 @@ const en = {
       "E-mail domains, comma-separated (such as example.com), whose people may ask for an account at /request-access: they confirm their address, then an administrator approves or rejects. Empty: off.",
     sign_in_email: "E-mail people each time their account signs in (when e-mail is set up).",
     sign_in_email_opt_out: "People may turn the sign-in e-mail off for their own account.",
+    sign_in_email_when:
+      'When the sign-in e-mail goes: "new_device" (only from a browser the account has not signed in from before; the first device of an account is recorded without an e-mail) or "every" (at each sign-in).',
+    sign_in_known_devices: "Devices remembered per account for the sign-in e-mail (1 to 200); the oldest go first.",
+    device_cookie_days: "Days the browser keeps its device cookie (1 to 3650), renewed at each sign-in.",
     sign_in_methods:
       'How accounts sign in unless an administrator chose otherwise for one, comma-separated: "password", "email_code" (a code sent by e-mail, no password) and "github" (Continue with GitHub).',
     client_sign_in_methods:
@@ -1961,6 +1969,9 @@ const ar: typeof en = {
     mail_templates_dir: "مجلد إطار البريد الخاص (layout.html)",
     sign_in_email: "راسل الناس عند كل تسجيل دخول",
     sign_in_email_opt_out: "يمكن للناس إيقافه لأنفسهم",
+    sign_in_email_when: "متى يُرسل بريد تسجيل الدخول",
+    sign_in_known_devices: "الأجهزة المحفوظة لكل حساب",
+    device_cookie_days: "أيام احتفاظ المتصفح بكوكي الجهاز",
     sign_in_methods: "طرق تسجيل دخول الحسابات",
     client_sign_in_methods: "طرق تسجيل دخول حسابات العملاء",
     email_code_sign_in: "اعرض رمزًا بالبريد الإلكتروني",
@@ -2405,6 +2416,7 @@ const ar: typeof en = {
       saturday: "السبت",
       sunday: "الأحد",
     },
+    sign_in_email_when: { new_device: "فقط من جهاز لم يستخدمه الحساب", every: "عند كل تسجيل دخول" },
     access_rules_geo_missing: {
       open: "اسمح بمرور قواعد الدول (فتح عند الإخفاق)",
       closed: "لا تُدخل أحدًا عبر الدولة (إغلاق عند الإخفاق)",
@@ -2544,6 +2556,10 @@ const ar: typeof en = {
       "نطاقات البريد، مفصولة بفواصل (مثل example.com)، التي يحق لأصحابها طلب حساب في /request-access: يؤكدون عنوانهم ثم يوافق مسؤول أو يرفض. فارغ: متوقف.",
     sign_in_email: "راسل الناس كلما سجّل أحد الدخول إلى حسابهم (حين يكون البريد معدًّا).",
     sign_in_email_opt_out: "يمكن للناس إيقاف بريد تسجيل الدخول لحساباتهم.",
+    sign_in_email_when:
+      'متى يُرسل بريد تسجيل الدخول: "new_device" (فقط من متصفح لم يسجّل منه الحساب الدخول من قبل؛ ويُسجَّل أول جهاز للحساب دون بريد) أو "every" (عند كل تسجيل دخول).',
+    sign_in_known_devices: "الأجهزة التي يتذكرها النظام لكل حساب لبريد تسجيل الدخول (من 1 إلى 200)؛ يُحذف الأقدم أولًا.",
+    device_cookie_days: "أيام احتفاظ المتصفح بكوكي الجهاز (من 1 إلى 3650)، وتتجدد عند كل تسجيل دخول.",
     sign_in_methods:
       'طرق تسجيل الدخول للحسابات ما لم يختر مسؤول غير ذلك لحساب ما، مفصولة بفواصل: "password" و"email_code" (رمز يُرسل بالبريد الإلكتروني بلا كلمة مرور) و"github" (المتابعة باستخدام GitHub).',
     client_sign_in_methods:

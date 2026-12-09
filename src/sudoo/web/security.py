@@ -27,7 +27,7 @@ from functools import wraps
 from typing import Any, Protocol, cast
 from urllib.parse import urlsplit
 
-from flask import Flask, Response, abort, g, redirect, request, session
+from flask import Flask, Response, abort, current_app, g, redirect, request, session
 from flask.typing import ResponseReturnValue
 from werkzeug.exceptions import HTTPException
 
@@ -58,6 +58,7 @@ def install(app: Flask) -> None:
     app.before_request(_shut_guard)
     app.before_request(_limit_rate)
     app.after_request(_add_headers)
+    app.after_request(_device_cookie)
 
 
 def _limit_rate() -> None:
@@ -668,6 +669,25 @@ def _authenticate_api_call() -> None:
         g.user = api_caller(request.headers, request.method, _path_with_query(), request.get_data(), client_ip())
     except PermissionError as error:
         abort(error.args[1], error.args[0])
+
+
+def _device_cookie(response: Response) -> Response:
+    """The browser's long-lived device cookie (auth/devices.py), set at a sign-in. Not the session's cookie: signing out
+    keeps it, so the same browser is the same device next time."""
+    from sudoo.auth import devices
+
+    value = g.get("device_cookie")
+    if value:
+        response.set_cookie(
+            devices.COOKIE,
+            value,
+            max_age=settings.device_cookie_days * 86400,
+            path="/",
+            secure=bool(current_app.config.get("SESSION_COOKIE_SECURE")),
+            httponly=True,
+            samesite="Lax",
+        )
+    return response
 
 
 def _add_headers(response: Response) -> Response:

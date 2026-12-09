@@ -1,0 +1,31 @@
+const en = {
+  title: "Known devices",
+  text: "The browsers this account signed in from. A new device gets the sign-in e-mail. Clearing cookies, a private window or another browser counts as a new device.",
+  everyNote: "This panel sends the sign-in e-mail at every sign-in, so the list does not change when it is sent.",
+  none: "No device is remembered yet.",
+  unknown: "Unknown browser",
+  lastSeen: "Last seen",
+  thisDevice: "This device",
+  forget: "Forget",
+  forgetAll: "Forget all",
+  forgotten: "Device forgotten",
+  allForgotten: "All devices forgotten",
+  notForgotten: "Not forgotten",
+  limit: (n: number) => `The last ${n} devices are kept.`,
+};
+const ar: typeof en = {
+  title: "الأجهزة المعروفة",
+  text: "المتصفحات التي سجّل هذا الحساب الدخول منها. الجهاز الجديد يصله بريد تسجيل الدخول. مسح الكوكيز أو النافذة الخاصة أو متصفح آخر يُعدّ جهازًا جديدًا.",
+  everyNote: "ترسل هذه اللوحة بريد تسجيل الدخول عند كل تسجيل دخول، فلا تتغير القائمة عند إرساله.",
+  none: "لا يوجد جهاز محفوظ بعد.",
+  unknown: "متصفح غير معروف",
+  lastSeen: "آخر ظهور",
+  thisDevice: "هذا الجهاز",
+  forget: "انسَ",
+  forgetAll: "انسَ الكل",
+  forgotten: "نُسي الجهاز",
+  allForgotten: "نُسيت كل الأجهزة",
+  notForgotten: "لم يُنسَ",
+  limit: (n: number) => `تُحفظ آخر ${n} أجهزة.`,
+};
+export default { en, ar };

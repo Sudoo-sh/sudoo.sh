@@ -22,19 +22,22 @@ A session can be signed in but restricted to one task before anything else opens
 from __future__ import annotations
 
 import contextlib
+import logging
 import time
 from typing import Any, NoReturn
 
-from flask import abort, request, session
+from flask import abort, g, request, session
 
 from sudoo import accounts, auth
-from sudoo.auth import github, methods, passkeys, recovery, sign_in_notice
+from sudoo.auth import devices, github, methods, passkeys, recovery, sign_in_notice
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.mail import MailError
 
 from . import validation as check
 from .security import client_ip, start_session
+
+log = logging.getLogger(__name__)
 
 PENDING_SECONDS = 300
 
@@ -77,6 +80,21 @@ FIRST_FACTOR_EVENTS = {
 }
 
 
+def _remember_device(name: str, origin: auth.RequestInfo) -> bool:
+    """Record the browser as a known device (auth/devices.py) and give it its long-lived cookie. True when it is new to
+    an account that had devices. A failure here never stops a sign-in: the e-mail is sent then (the safe side)."""
+    try:
+        device = devices.id_of(request.cookies.get(devices.COOKIE)) or devices.new_id()
+        g.device_cookie = device  # security.py sets it on the response: it lasts DEVICE_COOKIE_DAYS from now
+        fresh = devices.observe(name, device, origin)
+    except Exception:  # noqa: BLE001
+        log.exception("known devices: could not record the device of %s", name)
+        return True
+    if fresh:
+        audit.record(name, origin.ip, "sign-in from a new device", detail=origin.browser or None)
+    return fresh
+
+
 def _signed_in(
     name: str,
     account: dict[str, Any],
@@ -101,7 +119,9 @@ def _signed_in(
         _confirmed_by_sign_in(name, account, method, first)
     event = FIRST_FACTOR_EVENTS.get(first, "signed in")
     audit.record(name, ip, event + (f" (must first: {task.replace('_', ' ')})" if task else ""))
-    sign_in_notice.send_later(name, account, request_info(), method, first)
+    origin = request_info()
+    fresh = _remember_device(name, origin)
+    sign_in_notice.send_later(name, account, origin, method, first, new_device=fresh)
     _refresh_github_access(name, account)
 
 

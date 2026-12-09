@@ -403,6 +403,9 @@ const TABS: { id: TabId; groups: Group[] }[] = [
         keys: [
           "sign_in_email",
           "sign_in_email_opt_out",
+          "sign_in_email_when",
+          "sign_in_known_devices",
+          "device_cookie_days",
           "recovery_codes_count",
           "passkeys",
           "passkeys_max_per_account",

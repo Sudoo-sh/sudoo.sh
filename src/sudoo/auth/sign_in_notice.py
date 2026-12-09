@@ -2,7 +2,8 @@
 which device and how, with a link to change the password or sign out everywhere.
 
 SIGN_IN_EMAIL (on by default) decides for everyone; SIGN_IN_EMAIL_OPT_OUT (on by default) lets each person turn it
-off on their own account page. Someone may always turn it on for themselves. Nothing is sent when e-mail is not set
+off on their own account page. SIGN_IN_EMAIL_WHEN says at which sign-ins it goes: "new_device" (the default: only
+from a browser the account has not signed in from before, auth/devices.py) or "every". Someone may always turn it on for themselves. Nothing is sent when e-mail is not set
 up or the account has no address, and the e-mail is sent in the background: a slow or failing mail server never
 delays or stops a sign-in.
 """
@@ -67,7 +68,9 @@ def _when(at: float) -> str:
     return f"{moment.strftime('%A %d %B %Y, %H:%M')} {settings.timezone}"
 
 
-def _send(username: str, address: str, origin: RequestInfo, method: str, first: str = "password") -> None:
+def _send(
+    username: str, address: str, origin: RequestInfo, method: str, first: str = "password", new_device: bool = False
+) -> None:
     from sudoo.mail import send
     from sudoo.mail.catalog import details_block
     from sudoo.mail.render import panel_url
@@ -76,13 +79,24 @@ def _send(username: str, address: str, origin: RequestInfo, method: str, first: 
     way = how(method, first)
     panel = panel_url()
     opt_out = (
-        "You receive this e-mail at each sign-in. You can turn it off on your account page."
+        (
+            "You receive this e-mail when your account signs in from a device we have not seen before. "
+            if settings.sign_in_email_when == "new_device"
+            else "You receive this e-mail at each sign-in. "
+        )
+        + "You can turn it off on your account page."
         if settings.sign_in_email_opt_out
+        else ""
+    )
+    reason = (
+        "This was a sign-in from a device we have not seen before."
+        if new_device and settings.sign_in_email_when == "new_device"
         else ""
     )
     send(
         address,
         "sign_in_notice",
+        reason=reason,
         name=username,
         time=when,
         ip=origin.ip,
@@ -94,13 +108,24 @@ def _send(username: str, address: str, origin: RequestInfo, method: str, first: 
     )
 
 
-def send_later(username: str, account: Account, origin: RequestInfo, method: str = "", first: str = "password") -> bool:
-    """Send the e-mail in the background when it applies; True when it was started. Never raises."""
+def send_later(
+    username: str,
+    account: Account,
+    origin: RequestInfo,
+    method: str = "",
+    first: str = "password",
+    new_device: bool = True,
+) -> bool:
+    """Send the e-mail in the background when it applies; True when it was started. Never raises. `new_device`:
+    whether the sign-in is from a device the account has not used (auth/devices.observe); with SIGN_IN_EMAIL_WHEN
+    "new_device" the e-mail goes only then."""
     try:
         from sudoo.mail import mailer
 
         address = str(account.get("email") or "")
         if not address or not enabled(account) or not mailer().ready:
+            return False
+        if settings.sign_in_email_when == "new_device" and not new_device:
             return False
     except Exception:  # noqa: BLE001 - the e-mail never stops a sign-in
         log.exception("sign-in e-mail: could not decide whether to send it")
@@ -108,7 +133,7 @@ def send_later(username: str, account: Account, origin: RequestInfo, method: str
 
     def run() -> None:
         try:
-            _send(username, address, origin, method, first)
+            _send(username, address, origin, method, first, new_device)
         except Exception as error:  # noqa: BLE001 - a mail server that fails is reported, nothing else
             log.warning("sign-in e-mail to %s's address not sent: %r", username, error)
 

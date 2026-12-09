@@ -46,7 +46,7 @@ from typing import Any
 from flask import Blueprint, Response, abort, g, request, session
 
 from sudoo import account_pictures, accounts, auth, invitations, roles, teams
-from sudoo.auth import github, github_access, methods, passkeys
+from sudoo.auth import devices, github, github_access, methods, passkeys
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.mail import mailer
@@ -314,6 +314,38 @@ def change_user(name: str) -> Response:
     changed = sorted(values) + (["running_limit"] if own_limit != "unchanged" else [])
     log("account changed", detail=f"{name}: {', '.join(changed)}")
     return ok(user_resource(name, accounts.get(name) or {}))
+
+
+@blueprint.get("/users/<name>/devices")
+@require("accounts.manage")
+def user_devices(name: str) -> Response:
+    """The devices an account has signed in from (auth/devices.py)."""
+    return ok({"devices": devices.listing(_account(name))})
+
+
+@blueprint.delete("/users/<name>/devices/<device_id>")
+@require("accounts.manage")
+def forget_user_device(name: str, device_id: str) -> Response:
+    account = _account(name)
+    _guard(roles.normalize(account["role"]))
+    if name != g.user["name"]:
+        _client_guard(name)
+    if not devices.forget(name, device_id):
+        abort(404, "No such device.")
+    log("known device forgotten for an account", detail=f"{name}: {device_id}")
+    return no_content()
+
+
+@blueprint.delete("/users/<name>/devices")
+@require("accounts.manage")
+def forget_user_devices(name: str) -> Response:
+    account = _account(name)
+    _guard(roles.normalize(account["role"]))
+    if name != g.user["name"]:
+        _client_guard(name)
+    count = devices.forget(name, None)
+    log("known devices forgotten for an account", detail=f"{name}: {count} devices")
+    return no_content()
 
 
 @blueprint.post("/users/<name>/password")

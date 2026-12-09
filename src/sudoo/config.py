@@ -551,6 +551,20 @@ class Settings(BaseSettings):
     sign_in_email_opt_out: bool = Field(
         True, description="People may turn the sign-in e-mail off for their own account."
     )
+    sign_in_email_when: Literal["new_device", "every"] = Field(
+        "new_device",
+        description='When the sign-in e-mail goes: "new_device" (only for a browser the account has not signed in '
+        'from before; the first device of an account is recorded without an e-mail) or "every" (at each sign-in).',
+    )
+    sign_in_known_devices: int = Field(
+        20,
+        ge=1,
+        le=200,
+        description="Devices remembered per account for the sign-in e-mail (1 to 200); the oldest go first.",
+    )
+    device_cookie_days: int = Field(
+        400, ge=1, le=3650, description="Days the browser keeps its device cookie (1 to 3650), renewed at each sign-in."
+    )
     sign_in_methods: str = Field(
         "password,github",
         description='How accounts sign in unless an administrator chose otherwise for one, comma-separated: "password", '
@@ -3813,6 +3827,9 @@ EDITABLE = (
     "access_rule_wrong_codes_minutes",
     "sign_in_email",
     "sign_in_email_opt_out",
+    "sign_in_email_when",
+    "sign_in_known_devices",
+    "device_cookie_days",
     "sign_in_methods",
     "client_sign_in_methods",
     "email_code_sign_in",

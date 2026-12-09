@@ -1,16 +1,17 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { OdooshMove, OdooshStep, ProjectDetail } from "@/api/types";
+import type { OdooshMove, OdooshSsh, OdooshStep, ProjectDetail } from "@/api/types";
 
 vi.mock("@/i18n", async () => {
   const words = (await import("@/i18n/odoosh-move")).default;
-  return { useT: () => words.en, words: () => words.en };
+  return { useT: (w: { en: unknown } = words) => w.en, words: () => words.en };
 });
 vi.mock("@/lib/format", () => ({ bytes: (n: number) => `${n} B` }));
-const state = { moves: [] as OdooshMove[], may: true };
+const state = { moves: [] as OdooshMove[], may: true, ssh: undefined as OdooshSsh | undefined };
 vi.mock("@tanstack/react-query", () => ({
   useQuery: (options: { queryKey: unknown[] }) => {
     const active = state.moves.find((m) => m.state === "planned" || m.state === "running");
+    if (options.queryKey[2] === "odoosh-ssh") return { data: state.ssh, isPending: false };
     if (options.queryKey.length > 3) return { data: active, isPending: false };
     return {
       data: { data: state.moves, meta: { checklist: ["users", "mail"] } },
@@ -164,5 +165,42 @@ describe("OdooshMove", () => {
     }
     expect(alone).not.toMatch(/price|pricing|terms|licen[cs]e|\$/i);
     expect(alone.match(/<li>/g)).toHaveLength(4);
+  });
+
+  const ssh = (over: Partial<OdooshSsh> = {}): OdooshSsh => ({
+    enabled: true,
+    notice_accepted: true,
+    public_key: "ssh-ed25519 AAAA acme",
+    panel_ip: null,
+    commands: [],
+    branches: { dev: { address: "1@acme.example", fingerprint: null, tested: true } },
+    ...over,
+  });
+
+  it("offers the SSH pull only for a branch with an address, once the route is on and the notice accepted", () => {
+    state.moves = [move()];
+    state.ssh = undefined;
+    expect(render()).not.toContain("Pull over SSH");
+    state.ssh = ssh({ enabled: false });
+    expect(render()).not.toContain("Pull over SSH");
+    state.ssh = ssh({ notice_accepted: false });
+    expect(render()).not.toContain("Pull over SSH");
+    state.ssh = ssh();
+    const html = render();
+    const dev = html.slice(html.indexOf("odoosh-step-dev"), html.indexOf("odoosh-step-staging"));
+    const staging = html.slice(html.indexOf("odoosh-step-staging"), html.indexOf("odoosh-step-main"));
+    expect(dev).toContain("Pull over SSH");
+    expect(staging).not.toContain("Pull over SSH");
+    state.ssh = undefined;
+  });
+
+  it("shows a step that is pulling without the file or pull buttons", () => {
+    state.moves = [move({ steps: [step("dev", "development", { state: "pulling" })] })];
+    state.ssh = ssh();
+    const html = render();
+    expect(html).toContain("Pulling the backup from Odoo.sh");
+    expect(html).toContain("Pulling over SSH");
+    expect(html).not.toContain("Choose the backup file");
+    state.ssh = undefined;
   });
 });

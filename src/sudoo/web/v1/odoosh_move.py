@@ -45,7 +45,7 @@ from .responses import iso, ok
 blueprint = Blueprint("odoosh_move", __name__)
 
 PERMISSION = "instances.restore"
-STEP_ACTIONS = ("file", "stage", "skip", "import", "recheck", "check")
+STEP_ACTIONS = ("file", "stage", "skip", "import", "recheck", "check", "pull")
 
 
 def _move_project(project_id: str) -> dict[str, Any]:
@@ -167,6 +167,8 @@ def step(project_id: str, move_id: str) -> Response:
             doc = move.skip(move_id, branch, actor)
         elif action == "recheck":
             doc = move.recheck(move_id, branch)
+        elif action == "pull":
+            doc = move.pull(move_id, branch, actor)
         elif action == "check":
             doc = move.check_file_report(move_id, branch, actor)
         else:

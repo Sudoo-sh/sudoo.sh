@@ -4,11 +4,12 @@
 // own import. Nothing here talks to Odoo.sh. A card of the project's Settings tab.
 
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, DatabaseBackup, FileUp, Play, RefreshCw, SkipForward, X } from "lucide-react";
+import { CircleCheck, DatabaseBackup, DownloadCloud, FileUp, Play, RefreshCw, SkipForward, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { api, call, errorText } from "@/api/client";
 import { keys, useCall } from "@/api/queries";
 import type { OdooshMove as Move, OdooshMoveMeta, OdooshStep, ProjectDetail } from "@/api/types";
+import { canPull, useSshView } from "@/components/OdooshSsh";
 import { useCan } from "@/components/Shell";
 import { Button, Callout, Field, Progress, Skeleton, Switch, Tag } from "@/components/app/basics";
 import { useToast } from "@/components/app/overlay";
@@ -16,6 +17,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/odoosh-move";
+import sshWords from "@/i18n/odoosh-ssh";
 import { bytes } from "@/lib/format";
 import { ACCEPTED_DUMP, uploadDump } from "@/lib/uploadDump";
 
@@ -47,7 +49,8 @@ export function OdooshMove({ project }: { project: ProjectDetail }) {
     queryFn: () => api.get<Move>(`${base(project.id)}/${current?.id}`),
     enabled: !!current,
     initialData: current,
-    refetchInterval: (q) => (q.state.data?.steps.some((s) => s.state === "importing") ? 5000 : false),
+    refetchInterval: (q) =>
+      q.state.data?.steps.some((s) => s.state === "importing" || s.state === "pulling") ? 5000 : false,
   });
   const refresh = [listKey(project.id), keys.project(project.id), keys.instances];
   const plan = useCall(() => api.post<Move>(base(project.id)), refresh);
@@ -256,6 +259,8 @@ function StepRow({
   busy: boolean;
 }) {
   const t = useT(words);
+  const ssh = useT(sshWords);
+  const view = useSshView(move.project);
   const production = step.stage === "production";
   const [neutralize, setNeutralize] = useState(!production);
   const [typed, setTyped] = useState("");
@@ -296,6 +301,7 @@ function StepRow({
   };
 
   const uploadable = ["waiting", "file_ready", "failed"].includes(step.state);
+  const pullable = uploadable && canPull(view, step.branch);
   const importable = step.state === "file_ready" || (step.state === "failed" && step.file !== null);
   const needsConfirm = production && !move.confirm_production;
   const percent = progress && progress.total ? Math.round((100 * progress.done) / progress.total) : 0;
@@ -334,6 +340,11 @@ function StepRow({
       {step.error && <Callout tone="danger">{step.error}</Callout>}
       {step.state === "failed" && <p className="xsmall muted">{t.failedTry}</p>}
       {step.state === "importing" && <p className="small muted">{t.importing}</p>}
+      {step.state === "pulling" && (
+        <p className="small muted" aria-live="polite">
+          {ssh.pulling}
+        </p>
+      )}
       {step.health.length > 0 && (
         <ul className="stack-xs xsmall">
           {step.health.map((h) => (
@@ -360,6 +371,16 @@ function StepRow({
           >
             {t.chooseFile}
           </Button>
+          {pullable && (
+            <Button
+              size="sm"
+              icon={<DownloadCloud />}
+              disabled={progress !== null || busy}
+              onClick={() => run("step", stepBody("pull"))}
+            >
+              {ssh.pull}
+            </Button>
+          )}
           <Button
             size="sm"
             variant="ghost"

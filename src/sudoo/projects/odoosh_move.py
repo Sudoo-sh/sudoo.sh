@@ -12,6 +12,9 @@ One document per move (collection "odoosh_moves"). It names the project and has 
                       branch's import starts, not before
     file              the upload attached to the branch and what the check found (Odoo version, format, size)
     state             waiting -> file_ready -> importing -> imported -> healthy
+                      waiting|failed -> pulling   the panel pulls the branch over SSH (odoosh_ssh.py); when the pull is
+                                                  done its upload is attached and the step is file_ready; a failed
+                                                  pull puts it back to waiting with the reason
                       importing -> failed        the import job failed (the file stays attached; try again)
                       imported  -> needs_attention  a health check failed
                       waiting|file_ready -> skipped  the person leaves the branch out
@@ -94,6 +97,19 @@ class Driver:
 
     def start_upload(self, holder_name: str, user: str, file_name: str, size: int) -> dict[str, Any]:
         return imports.start(holder_name, user, file_name, size)
+
+    def start_pull(self, project_id: str, branch: str, holder_name: str, user: str) -> None:
+        from sudoo.projects import odoosh_ssh
+
+        try:
+            odoosh_ssh.start_pull(project_id, branch, holder_name, user)
+        except odoosh_ssh.SshError as problem:
+            raise MoveError(problem.message, problem.status) from problem
+
+    def pull_status(self, project_id: str, branch: str) -> dict[str, Any] | None:
+        from sudoo.projects import odoosh_ssh
+
+        return odoosh_ssh.pull_status(project_id, branch)
 
     def enterprise_problem(self, version: str) -> str | None:
         from sudoo import addons
@@ -280,27 +296,60 @@ def attach_file(move_id: str, branch: str, upload_id: str, actor: str, uploader:
     with _LOCK:
         doc = _open(move_id)
         step = _step(doc, branch)
-        if step["state"] in ("importing", "imported", "healthy"):
-            raise MoveError("This branch has its database already.")
-        instance = step["instance"] or holder(doc)  # a branch without an instance yet keeps its file under the move
-        meta = driver.upload(instance, upload_id, uploader or actor)
-        if meta is None:
-            raise MoveError("This upload does not exist (any more). Upload the file again.", 404)
-        if not meta.get("complete"):
-            raise MoveError("The upload is not complete yet. Let it finish.", 409)
-        try:
-            found = driver.check_file(meta, driver.version_of(instance) if step["instance"] else step["version"])
-        except imports.ImportProblem as problem:
-            step.update(file=None, state="waiting", error=str(problem))
-            _save(doc)
-            raise MoveError(str(problem), 400) from problem
-        step.update(
-            file={"upload": upload_id, "name": meta["file_name"], "size": meta["size"], "version": found.get("version"),
-                  "uploader": uploader},
-            state="file_ready", error=None,
-        )  # fmt: skip
+        _attach(doc, step, upload_id, actor, uploader)
+    return doc
+
+
+def _attach(doc: dict[str, Any], step: dict[str, Any], upload_id: str, actor: str, uploader: str | None) -> None:
+    """The work of attach_file on an open document (the caller holds the lock); saves the document."""
+    if step["state"] in ("importing", "imported", "healthy"):
+        raise MoveError("This branch has its database already.")
+    instance = step["instance"] or holder(doc)  # a branch without an instance yet keeps its file under the move
+    meta = driver.upload(instance, upload_id, uploader or actor)
+    if meta is None:
+        raise MoveError("This upload does not exist (any more). Upload the file again.", 404)
+    if not meta.get("complete"):
+        raise MoveError("The upload is not complete yet. Let it finish.", 409)
+    try:
+        found = driver.check_file(meta, driver.version_of(instance) if step["instance"] else step["version"])
+    except imports.ImportProblem as problem:
+        step.update(file=None, state="waiting", error=str(problem))
+        _save(doc)
+        raise MoveError(str(problem), 400) from problem
+    step.update(
+        file={"upload": upload_id, "name": meta["file_name"], "size": meta["size"], "version": found.get("version"),
+              "uploader": uploader},
+        state="file_ready", error=None,
+    )  # fmt: skip
+    _save(doc)
+
+
+def pull(move_id: str, branch: str, actor: str) -> dict[str, Any]:
+    """Pull the branch's database and filestore over SSH (Task 109). The pull runs in the background; refresh()
+    attaches its upload when it is done. Needs the SSH route turned on, a key and the branch's address."""
+    with _LOCK:
+        doc = _open(move_id)
+        step = _step(doc, branch)
+        if step["state"] not in ("waiting", "failed", "file_ready"):
+            raise MoveError("This branch is being imported or is imported already.")
+        driver.start_pull(str(doc["project"]), branch, step["instance"] or holder(doc), actor)
+        step.update(state="pulling", error=None, file=None, pull_by=actor)
         _save(doc)
     return doc
+
+
+def _settle_pull(doc: dict[str, Any], step: dict[str, Any]) -> None:
+    found = driver.pull_status(str(doc["project"]), str(step["branch"]))
+    if found is None or found.get("state") == "running":
+        return
+    if found.get("state") == "done" and found.get("upload"):
+        try:
+            _attach(doc, step, str(found["upload"]["id"]), str(step.get("pull_by") or doc.get("actor")), None)
+        except MoveError as problem:
+            step.update(state="waiting", error=problem.message)
+    else:
+        step.update(state="waiting", error=str(found.get("error") or "The pull failed."))
+    step.pop("pull_by", None)
 
 
 def check_file_report(move_id: str, branch: str, actor: str) -> dict[str, Any]:
@@ -445,6 +494,8 @@ def refresh(move_id: str) -> dict[str, Any]:
         doc = _open(move_id)
         for step in doc["steps"]:
             _bind(doc, step)
+            if step["state"] == "pulling":
+                _settle_pull(doc, step)
             if step["state"] == "importing":
                 state, reason = driver.job_state(str(step["job"]))
                 if state == "done":

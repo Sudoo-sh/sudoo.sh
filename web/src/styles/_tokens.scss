@@ -13,6 +13,8 @@
   --primary: #714b67;
   --brand: var(--primary);
   --brand-ink: #5f3d56;
+  --segment-on: var(--primary);
+  --segment-on-edge: transparent;
   --on-brand: #ffffff;
   --brand-soft: color-mix(in oklab, var(--brand) 9%, var(--surface));
   --brand-ring: color-mix(in oklab, var(--brand) 30%, transparent);
@@ -218,6 +220,8 @@
   --flame-match: #8a6a1c;
   --primary: #c79bbd;
   --brand-ink: #d9b6d0;
+  --segment-on: color-mix(in oklab, var(--primary) 42%, #000);
+  --segment-on-edge: color-mix(in oklab, var(--primary) 55%, transparent);
   --on-brand: #1b1219;
   --bg: #141415;
   --surface: #19191b;

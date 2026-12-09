@@ -18,6 +18,9 @@ const en = {
   wrongName: (name: string) => `"${name}" is not a technical module name: lower-case letters, digits and _.`,
   noMatch: "No app matches.",
   enterprise: "Enterprise",
+  notIn: (versions: string) => `Not in ${versions}`,
+  needEnterprise: (names: string, n: number) =>
+    `${names} ${n === 1 ? "is an Enterprise module and needs" : "are Enterprise modules and need"} an Enterprise instance. ${n === 1 ? "It is" : "They are"} not sent while the edition is Community.`,
   tooMany: (max: number) => `Choose at most ${max} modules.`,
   empty: "No Odoo app chosen.",
   fromBackup: "Modules the backup already has are kept as they are.",
@@ -48,6 +51,9 @@ const ar: typeof en = {
   wrongName: (name) => `«${ltr(name)}» ليس اسمًا تقنيًا لوحدة: حروف إنجليزية صغيرة وأرقام والرمز _.`,
   noMatch: "لا تطبيق يطابق البحث.",
   enterprise: "Enterprise",
+  notIn: (versions) => `ليس في ${ltr(versions)}`,
+  needEnterprise: (names, n) =>
+    `${ltr(names)}: ${n === 1 ? "وحدة Enterprise وتحتاج" : "وحدات Enterprise وتحتاج"} نسخة Enterprise. لا ${n === 1 ? "تُرسل" : "تُرسل"} ما دام الإصدار Community.`,
   tooMany: (max) => `اختر ${max} وحدة على الأكثر.`,
   empty: "لم يُختر أي تطبيق من Odoo.",
   fromBackup: "تبقى الوحدات الموجودة في النسخة الاحتياطية كما هي.",

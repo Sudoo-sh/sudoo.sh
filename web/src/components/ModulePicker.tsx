@@ -32,9 +32,12 @@ export interface ModuleChoice {
   add: (names: string[]) => void;
   none: () => void;
   request: ModuleRequest;
+  /** chosen Enterprise apps while the edition is Community: shown with a reason and not sent */
+  needEnterprise: string[];
 }
 
-/** The Odoo apps (and other modules) chosen for a new instance of Odoo `version` and `edition`. */
+/** The Odoo apps (and other modules) chosen for a new instance of Odoo `version` and `edition`. `version` may name
+ *  several versions, comma-separated: an app then says which of them lack it (missing_in). */
 export function useModuleChoice({ version, edition }: { version: string; edition: string }): ModuleChoice {
   const apps = useQuery({
     queryKey: ["odoo-apps", version, edition],
@@ -42,6 +45,17 @@ export function useModuleChoice({ version, edition }: { version: string; edition
     enabled: !!version,
     staleTime: Infinity,
   });
+  // the Enterprise apps, to tell a chosen one that the edition cannot have (Community) from one that is just gone
+  const enterprise = useQuery({
+    queryKey: ["odoo-apps", version, "enterprise"],
+    queryFn: () => api.page<OdooApp[]>(`/odoo-apps?version=${encodeURIComponent(version)}&edition=enterprise`),
+    enabled: !!version && edition !== "enterprise",
+    staleTime: Infinity,
+  });
+  const enterpriseNames = useMemo(
+    () => new Set((enterprise.data?.data ?? []).filter((a) => a.enterprise).map((a) => a.name)),
+    [enterprise.data],
+  );
   const [selected, setSelected] = useState<string[]>([]);
 
   // another edition or version: apps it does not offer leave the selection
@@ -53,11 +67,13 @@ export function useModuleChoice({ version, edition }: { version: string; edition
     lastOffered.current = offered;
     if (!before) return;
     const now = new Set(offered.map((a) => a.name));
-    const gone = new Set(before.filter((a) => !now.has(a.name)).map((a) => a.name));
+    // an Enterprise app stays chosen under Community (flagged, not sent): switching back keeps it
+    const gone = new Set(before.filter((a) => !now.has(a.name) && !a.enterprise).map((a) => a.name));
     if (gone.size) setSelected((current) => current.filter((name) => !gone.has(name)));
   }, [offered]);
 
   const max = Number(apps.data?.meta?.max_modules ?? DEFAULT_MAX);
+  const needEnterprise = edition === "enterprise" ? [] : selected.filter((name) => enterpriseNames.has(name));
   const change = (next: (current: string[]) => string[]) => setSelected((current) => [...new Set(next(current))]);
   return {
     apps: offered ?? [],
@@ -68,7 +84,8 @@ export function useModuleChoice({ version, edition }: { version: string; edition
     toggle: (name, on) => change((current) => (on ? [...current, name] : current.filter((n) => n !== name))),
     add: (names) => change((current) => [...current, ...names]),
     none: () => change(() => []),
-    request: { modules: selected },
+    request: { modules: selected.filter((name) => !needEnterprise.includes(name)) },
+    needEnterprise,
   };
 }
 
@@ -150,6 +167,7 @@ export function ModulePicker({ choice, note }: { choice: ModuleChoice; note?: st
               key={name}
               type="button"
               className="chip"
+              data-flagged={choice.needEnterprise.includes(name) || undefined}
               aria-label={t.remove(name)}
               title={t.remove(name)}
               onClick={() => choice.toggle(name, false)}
@@ -165,6 +183,11 @@ export function ModulePicker({ choice, note }: { choice: ModuleChoice; note?: st
         <p className="xsmall faint">{t.empty}</p>
       )}
       {choice.tooMany && <Callout tone="warning">{t.tooMany(choice.max)}</Callout>}
+      {choice.needEnterprise.length > 0 && (
+        <Callout tone="warning">
+          {t.needEnterprise(choice.needEnterprise.join(", "), choice.needEnterprise.length)}
+        </Callout>
+      )}
       {note && <p className="xsmall muted">{note}</p>}
 
       <div className="input-group">
@@ -196,7 +219,12 @@ export function ModulePicker({ choice, note }: { choice: ModuleChoice; note?: st
                 title={a.title}
                 checked={chosen.has(a.name)}
                 onChange={(on) => choice.toggle(a.name, on)}
-                tags={a.enterprise ? <Tag>{t.enterprise}</Tag> : null}
+                tags={
+                  <>
+                    {a.enterprise ? <Tag>{t.enterprise}</Tag> : null}
+                    {a.missing_in?.length ? <Tag tone="caution">{t.notIn(a.missing_in.join(", "))}</Tag> : null}
+                  </>
+                }
               />
             ))
           )}

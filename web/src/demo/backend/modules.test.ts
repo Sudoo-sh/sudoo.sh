@@ -48,6 +48,33 @@ describe("module picker", () => {
     expect(enterprise.some((a) => a.name === "helpdesk")).toBe(true);
   });
 
+  test("several versions say where an app is missing; too many are refused (APPS_MAX_VERSIONS)", async () => {
+    const both = (await call("GET", "/odoo-apps", undefined, "version=15.0,18.0&edition=enterprise")).data as OdooApp[];
+    expect(both.find((a) => a.name === "crm")?.missing_in).toEqual([]);
+    expect(both.find((a) => a.name === "knowledge")?.missing_in).toEqual(["15.0"]);
+    expect(both.find((a) => a.name === "note")?.missing_in).toEqual(["18.0"]);
+    const many = Array.from({ length: 11 }, (_, i) => `${10 + i}.0`).join(",");
+    expect((await call("GET", "/odoo-apps", undefined, `version=${many}&edition=community`)).status).toBe(400);
+  });
+
+  test("a Community template cannot name Enterprise modules; modules only needs modules and no records", async () => {
+    const check = async (body: object) =>
+      ((await call("POST", "/starter-data/validate", body)).data as { problems: { where: string }[] }).problems.map(
+        (p) => p.where,
+      );
+    expect(await check({ name: "A", modules: ["crm", "helpdesk"] })).toEqual(["modules"]);
+    expect(await check({ name: "A", edition: "enterprise", modules: ["helpdesk"] })).toEqual([]);
+    expect(await check({ name: "A", content: "modules_only", modules: [] })).toEqual(["modules"]);
+    expect(
+      await check({
+        name: "A",
+        content: "modules_only",
+        modules: ["crm"],
+        records: [{ model: "res.partner", values: { name: "A" } }],
+      }),
+    ).toEqual(["records"]);
+  });
+
   test("creating with Odoo apps installs them with the repository's modules; wrong names are refused", async () => {
     vi.useFakeTimers();
     const body = { version: "18.0", edition: "community", name: "picked-demo", modules: ["crm", "sale_management"] };

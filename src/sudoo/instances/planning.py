@@ -77,7 +77,7 @@ def build(
     empty = not from_backup and not from_production
     if starter_data is BY_RULE and empty:
         try:  # nobody picked: the rule's template, if it names one
-            chosen = starter.resolve(found_project, branch, stage, version)
+            chosen = starter.resolve(found_project, branch, stage, version, edition=edition)
         except starter.StarterDataError:
             chosen = None  # a template that cannot be loaded now: the instance starts without it
         starter_data = starter.plan_entry(chosen) if chosen else None

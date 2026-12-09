@@ -110,3 +110,39 @@ def apps(version: str, edition: str) -> list[dict[str, Any]]:
 
 def names(version: str, edition: str) -> set[str]:
     return {app["name"] for app in apps(version, edition)}
+
+
+def _has(app: App, number: int) -> bool:
+    return not number or ((not app.since or number >= app.since) and (not app.until or number <= app.until))
+
+
+def apps_for(versions: list[str], edition: str) -> list[dict[str, Any]]:
+    """The apps offered for several Odoo versions at once: [{"name", "title", "enterprise", "missing_in"}].
+    An app is listed when at least one of the versions has it; "missing_in" names the versions without it (empty
+    when every version has it), so the picker can grey it out and say why. With no version, as apps()."""
+    numbers = {version: major(version) for version in versions}
+    enterprise = edition == "enterprise"
+    found = []
+    for app in APPS:
+        if app.enterprise and not enterprise:
+            continue
+        missing = [version for version, number in numbers.items() if not _has(app, number)]
+        if numbers and len(missing) == len(numbers):
+            continue
+        found.append({"name": app.name, "title": app.title, "enterprise": app.enterprise, "missing_in": missing})
+    return found
+
+
+def enterprise_only(modules: list[str]) -> list[str]:
+    """The modules among `modules` that are Enterprise apps of the list (they need an Enterprise instance)."""
+    listed = {app.name for app in APPS if app.enterprise}
+    return [name for name in modules if name in listed]
+
+
+def enterprise_message(modules: list[str], what: str = "instance") -> str:
+    """The sentence for Enterprise modules chosen for a Community `what`; "" when there are none."""
+    found = enterprise_only(modules)
+    if not found:
+        return ""
+    one = len(found) == 1
+    return f"{', '.join(found)} {'is an Enterprise module and needs' if one else 'are Enterprise modules and need'} an Enterprise {what}."

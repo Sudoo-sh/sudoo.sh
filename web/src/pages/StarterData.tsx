@@ -27,6 +27,7 @@ import {
   useProducts,
   useStarterTemplate,
   useStarterTemplates,
+  type StarterContent,
   type StarterDraft,
   type StarterMeta,
   type StarterPolicy,
@@ -46,7 +47,6 @@ import { Button, Callout, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } 
 import { useConfirm } from "@/components/app/confirm";
 import { Modal, useToast } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n";
@@ -230,13 +230,25 @@ function TemplateEditor({ template, meta }: { template: StarterTemplate | null; 
   const languageChoices = useMemo(() => languages(locale), [locale]);
   const countryChoices = useMemo(() => countries(locale), [locale]);
   const currencyChoices = useMemo(() => currencies(locale), [locale]);
-  const appsVersion = draft.versions.at(-1) ?? offered.at(-1) ?? "";
+  const edition = draft.edition === "enterprise" ? "enterprise" : "community";
+  // the apps of the chosen versions (none chosen: the newest one offered)
+  const appsVersions = draft.versions.length ? draft.versions : offered.slice(-1);
+  const appsQuery = appsVersions.map((v) => encodeURIComponent(v)).join(",");
   const { data: apps } = useQuery({
-    queryKey: ["odoo-apps", appsVersion, "community"],
-    queryFn: () => api.get<OdooApp[]>(`/odoo-apps?version=${encodeURIComponent(appsVersion)}&edition=community`),
-    enabled: !!appsVersion,
+    queryKey: ["odoo-apps", appsQuery, edition],
+    queryFn: () => api.get<OdooApp[]>(`/odoo-apps?version=${appsQuery}&edition=${edition}`),
+    enabled: !!appsQuery,
     staleTime: Infinity,
   });
+  const missingEnterprise = draft.versions.find((v) => versions?.find((x) => x.version === v)?.enterprise === false);
+  const modulesOnly = draft.content === "modules_only";
+  const chooseContent = async (content: StarterContent) => {
+    if (content === "modules_only" && draft.records.length) {
+      if (!(await confirm(f.removeRecordsAsk(draft.records.length), { action: f.contentModules, danger: true })))
+        return;
+      set({ content, records: [] });
+    } else set({ content });
+  };
   const { data: catalog } = useProducts();
   const moduleChoices = useMemo(() => {
     const own = (catalog?.items ?? []).flatMap((p) => p.modules.map((m) => ({ value: m, label: `${m} · ${p.name}` })));
@@ -532,6 +544,36 @@ function TemplateEditor({ template, meta }: { template: StarterTemplate | null; 
               </div>
             </EditorSection>
             <EditorSection title={e.sections.modules}>
+              <Field label={f.contentLabel} hint={f.contentHint}>
+                <div id={fieldId("content")} tabIndex={-1}>
+                  <Segmented
+                    brand
+                    value={draft.content}
+                    options={[
+                      { value: "records_and_modules", label: f.contentBoth, disabled: readOnly },
+                      { value: "modules_only", label: f.contentModules, disabled: readOnly },
+                    ]}
+                    onChange={chooseContent}
+                  />
+                </div>
+              </Field>
+              <Field
+                label={f.editionLabel}
+                hint={missingEnterprise ? f.enterpriseMissing(missingEnterprise) : f.editionHint}
+                error={at("edition")}
+              >
+                <div id={fieldId("edition")} tabIndex={-1}>
+                  <Segmented
+                    brand
+                    value={draft.edition}
+                    options={[
+                      { value: "", label: f.editionCommunity, disabled: readOnly },
+                      { value: "enterprise", label: f.editionEnterprise, disabled: readOnly || !!missingEnterprise },
+                    ]}
+                    onChange={(value) => set({ edition: value })}
+                  />
+                </div>
+              </Field>
               <Field label={f.modules} hint={f.modulesHint} error={at("modules")} htmlFor={fieldId("modules")}>
                 <ChipsInput
                   id={fieldId("modules")}
@@ -547,60 +589,55 @@ function TemplateEditor({ template, meta }: { template: StarterTemplate | null; 
                 />
               </Field>
               <Field label={f.versions} hint={f.versionsHint} error={at("versions")}>
-                <div className="row-wrap" id={fieldId("versions")} tabIndex={-1}>
-                  {offered.map((version) => (
-                    <label key={version} className="row">
-                      <Checkbox
-                        checked={draft.versions.includes(version)}
-                        onCheckedChange={(value) =>
-                          set({
-                            versions:
-                              value === true
-                                ? [...draft.versions, version].sort()
-                                : draft.versions.filter((v) => v !== version),
-                          })
-                        }
-                      />
-                      <span className="mono small">{version}</span>
-                    </label>
-                  ))}
-                </div>
+                <ChipsInput
+                  id={fieldId("versions")}
+                  label={f.versions}
+                  mono
+                  values={draft.versions}
+                  options={offered.map((version) => ({ value: version, label: version }))}
+                  invalid={!!at("versions")}
+                  disabled={readOnly}
+                  placeholder={f.allVersions}
+                  onChange={(next) => set({ versions: [...next].sort() })}
+                />
               </Field>
             </EditorSection>
-            <EditorSection
-              title={e.sections.records}
-              side={<span className="xsmall faint">{f.max(meta.max_records)}</span>}
-            >
-              <p className="xsmall muted">{f.recordsText}</p>
-              {at("records") && (
-                <Callout tone="warning">
-                  <span id={fieldId("records")} tabIndex={-1}>
-                    {at("records")}
-                  </span>
-                </Callout>
-              )}
-              {draft.records.map((record, index) => (
-                <RecordEditor
-                  key={index}
-                  index={index}
-                  record={record}
-                  problems={problemsAt(problems, `records[${index + 1}]`)}
-                  readOnly={readOnly}
-                  onChange={(next) => setRecord(index, next)}
-                  onRemove={() => set({ records: draft.records.filter((_, i) => i !== index) })}
-                />
-              ))}
-              {!readOnly && (
-                <Button
-                  size="sm"
-                  icon={<Plus />}
-                  disabled={draft.records.length >= meta.max_records}
-                  onClick={() => set({ records: [...draft.records, { model: "res.partner", values: { name: "" } }] })}
-                >
-                  {f.addRecord}
-                </Button>
-              )}
-            </EditorSection>
+            {!modulesOnly && (
+              <EditorSection
+                title={e.sections.records}
+                side={<span className="xsmall faint">{f.max(meta.max_records)}</span>}
+              >
+                <p className="xsmall muted">{f.recordsText}</p>
+                {at("records") && (
+                  <Callout tone="warning">
+                    <span id={fieldId("records")} tabIndex={-1}>
+                      {at("records")}
+                    </span>
+                  </Callout>
+                )}
+                {draft.records.map((record, index) => (
+                  <RecordEditor
+                    key={index}
+                    index={index}
+                    record={record}
+                    problems={problemsAt(problems, `records[${index + 1}]`)}
+                    readOnly={readOnly}
+                    onChange={(next) => setRecord(index, next)}
+                    onRemove={() => set({ records: draft.records.filter((_, i) => i !== index) })}
+                  />
+                ))}
+                {!readOnly && (
+                  <Button
+                    size="sm"
+                    icon={<Plus />}
+                    disabled={draft.records.length >= meta.max_records}
+                    onClick={() => set({ records: [...draft.records, { model: "res.partner", values: { name: "" } }] })}
+                  >
+                    {f.addRecord}
+                  </Button>
+                )}
+              </EditorSection>
+            )}
           </fieldset>
           {preview && <PreviewPanel preview={preview} />}
         </div>

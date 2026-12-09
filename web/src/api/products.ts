@@ -155,6 +155,9 @@ export interface StarterRecord {
   key?: string;
 }
 
+export type StarterContent = "records_and_modules" | "modules_only";
+export type StarterEdition = "" | "enterprise";
+
 export interface StarterTemplate {
   id: string;
   name: string;
@@ -166,6 +169,10 @@ export interface StarterTemplate {
   modules: string[];
   records: StarterRecord[];
   versions: string[];
+  /** records_and_modules (default), or modules_only: installs the modules and creates no records */
+  content: StarterContent;
+  /** "" Community (fits every instance), or enterprise (Enterprise instances only) */
+  edition: StarterEdition;
   ok: boolean;
   problems: StarterProblem[];
   /** a template a product offers (its slug), changed by reading the product again */
@@ -200,7 +207,7 @@ export const useStarterTemplate = (id: string, enabled = true) =>
 
 export type StarterDraft = Pick<
   StarterTemplate,
-  "name" | "description" | "demo" | "language" | "company" | "modules" | "records" | "versions"
+  "name" | "description" | "demo" | "language" | "company" | "modules" | "records" | "versions" | "content" | "edition"
 >;
 
 export interface StarterProblem {

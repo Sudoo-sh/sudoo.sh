@@ -87,6 +87,22 @@ export function odooApps(version: string, edition: string): OdooApp[] {
   ).map(({ name, title, enterprise }) => ({ name, title, enterprise }));
 }
 
+const hasApp = (a: { since?: number; until?: number }, major: number) =>
+  !major || ((!a.since || major >= a.since) && (!a.until || major <= a.until));
+
+/** Several versions at once (GET /odoo-apps?version=17.0,18.0): each app says in missing_in which lack it. */
+export function odooAppsFor(versions: string[], edition: string): OdooApp[] {
+  const majors = versions.map((v) => [v, Number(/(\d+)\.\d+/.exec(v)?.[1] ?? 0)] as const);
+  return APPS.filter((a) => edition === "enterprise" || !a.enterprise).flatMap((a) => {
+    const missing = majors.filter(([, m]) => !hasApp(a, m)).map(([v]) => v);
+    if (majors.length && missing.length === majors.length) return [];
+    return [{ name: a.name, title: a.title, enterprise: a.enterprise, missing_in: missing }];
+  });
+}
+
+export const enterpriseApps = (modules: string[]) =>
+  modules.filter((m) => APPS.some((a) => a.enterprise && a.name === m));
+
 const titled = (name: string) =>
   name
     .split("_")

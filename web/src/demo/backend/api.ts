@@ -87,7 +87,7 @@ import { currentPlan, ENTITLEMENTS, gatedBy, needPremium, premiumOverview } from
 import * as fleet from "./servers";
 import * as projectMove from "./projectMove";
 import * as odooshMove from "./odoosh-move";
-import { checkModules, maxModules, odooApps, repositoryModules } from "./modules";
+import { checkModules, maxModules, odooApps, odooAppsFor, repositoryModules } from "./modules";
 import { odooLogText, page as logPage } from "./odoo-log";
 import { keepPolicy, targets as restoreTargets } from "./restore-to-new";
 import * as support from "./support";
@@ -1346,7 +1346,20 @@ route("GET", "/repositories/modules", ({ query }) => {
 });
 route("GET", "/odoo-apps", ({ query }) => {
   need("instances.create");
-  return ok(odooApps(query.get("version") ?? "", query.get("edition") ?? "community"), { max_modules: maxModules() });
+  const versions = [
+    ...new Set(
+      query
+        .getAll("version")
+        .flatMap((v) => v.split(","))
+        .map((v) => v.trim())
+        .filter(Boolean),
+    ),
+  ];
+  const max = Number(setting("apps_max_versions") ?? 10);
+  if (versions.length > max) throw new Problem(400, `Name at most ${max} Odoo versions (APPS_MAX_VERSIONS).`);
+  const edition = query.get("edition") ?? "community";
+  const shown = versions.length > 1 ? odooAppsFor(versions, edition) : odooApps(versions[0] ?? "", edition);
+  return ok(shown, { max_modules: maxModules(), max_versions: max });
 });
 
 // ---------------------------------------------------------------- restore to a new instance (web/v1/restore_copy.py)

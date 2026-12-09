@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.9.8] - 2026-12-09
+
 ### Security
 
 - **GitHub sign-in:** a GitHub account that only matched the account's e-mail address no longer skips the account's second factor, and is linked only after the whole sign-in (second factor included) succeeded; `GITHUB_SIGN_IN_SKIPS_SECOND_FACTOR` applies only to a GitHub account linked before that sign-in.
@@ -2455,7 +2457,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.7...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.8...HEAD
+[3.9.8]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.7...v3.9.8
 [3.9.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.6...v3.9.7
 [3.9.6]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.5...v3.9.6
 [3.9.5]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.4...v3.9.5

@@ -42,10 +42,15 @@ from . import tickets
 from .policy import Plan, Refused
 from .recordings import MB, Recorder
 
+
+def max_input_bytes() -> int:
+    """The largest message the socket takes from the browser (a paste); it refuses larger ones (WEBSHELL_INPUT_MAX_KB)."""
+    return int(settings.webshell_input_max_kb) * 1024
+
+
 MAX_OPEN = 100  # shells open on the panel at the same time, whatever the other limits say
 RECHECK_SECONDS = 15
 WARN_SECONDS = 60  # a notice this long before an idle or too long shell closes
-MAX_INPUT_BYTES = 64 * 1024  # one message from the browser (a paste); the socket refuses larger ones
 COLS, ROWS = (2, 1000), (1, 500)  # sizes accepted for a terminal
 
 

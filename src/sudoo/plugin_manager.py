@@ -71,8 +71,6 @@ COLLECTION = "plugins"
 JOB_INSTANCE = "panel:plugins"  # the job "instance" of plugin work: one plugin job at a time, never a real name
 SDK_VERSION = "0.1.0"  # the plugin SDK contract this panel implements (manifest "sdk_version")
 SDK_DIST = "sudoo-plugin-sdk"  # the SDK's package: a plugin may depend on it when the panel has it
-MAX_PACKAGE_BYTES = 25 * 1024 * 1024
-MAX_UNPACKED_BYTES = 200 * 1024 * 1024
 MAX_FILES = 5000
 MAX_RATIO = 100
 EXPIRY_NOTICE_DAYS = 7
@@ -418,7 +416,7 @@ def _members(archive: zipfile.ZipFile) -> list[zipfile.ZipInfo]:
         total += info.file_size
         if info.compress_size and info.file_size / info.compress_size > MAX_RATIO and info.file_size > 1024 * 1024:
             raise PluginRefused("The package is compressed suspiciously well (an archive bomb?).")
-    if total > MAX_UNPACKED_BYTES:
+    if total > settings.plugin_max_unpacked_mb * 1024 * 1024:
         raise PluginRefused("The package is too large once unpacked.")
     return infos
 
@@ -699,7 +697,7 @@ def install(job: Job, plugin_id: str, version: str | None, user: str) -> None:
         package = downloads / f"{plugin_id}-{version}.sudoo"
         try:
             job.step(f"Downloading {plugin_id} {version}")
-            headers = client.download(path, package, MAX_PACKAGE_BYTES)
+            headers = client.download(path, package, settings.plugin_max_package_mb * 1024 * 1024)
             job.write(f"Downloaded {package.stat().st_size} bytes\n")
             job.step("Checking the signature")
             _verify_download(job, package, plugin_id, version, info, headers)

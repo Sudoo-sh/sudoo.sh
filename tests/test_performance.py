@@ -158,7 +158,7 @@ def test_replayed_nonces_are_refused_and_old_ones_forgotten(monkeypatch: pytest.
     api_tokens._remember_nonce("perf-nonce-0123456789")
     with pytest.raises(PermissionError):
         api_tokens._remember_nonce("perf-nonce-0123456789")
-    later = time.time() + 2 * api_tokens.MAX_CLOCK_SKEW_SECONDS + 1
+    later = time.time() + 2 * settings.api_clock_skew_seconds + 1
     monkeypatch.setattr(api_tokens.time, "time", lambda: later)
     api_tokens._remember_nonce("perf-nonce-abcdefghij")
     assert api_tokens._NONCES.get("perf-nonce-0123456789") is None

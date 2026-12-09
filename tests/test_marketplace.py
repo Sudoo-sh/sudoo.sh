@@ -167,7 +167,7 @@ def test_answer_signature_made_by_the_hub_verifies() -> None:
                    {"status": 403}, {"body_sha256": "0" * 64}):  # fmt: skip
         with pytest.raises(crypto.AnswerError, match="not valid"):
             crypto.verify_answer(keys, ANSWER_SIGNATURE, **_answer(**change))
-    with pytest.raises(crypto.AnswerError, match="5 minutes"):
+    with pytest.raises(crypto.AnswerError, match="300 seconds"):
         crypto.verify_answer(keys, ANSWER_SIGNATURE, **_answer(now=1793534400.0 + 301))
     with pytest.raises(crypto.AnswerError, match="does not accept") as unknown:
         crypto.verify_answer({}, ANSWER_SIGNATURE, **_answer())
@@ -349,7 +349,7 @@ def test_unsigned_or_stale_answers_are_refused(hub: FakeHub) -> None:
         client.request("GET", "/api/v1/installations/nothing-here")
     hub.unsigned_answers = False
     hub.answer_skew = 400
-    with pytest.raises(HubUnavailable, match="5 minutes"):
+    with pytest.raises(HubUnavailable, match="300 seconds"):
         marketplace.heartbeat()
     hub.answer_skew = 0
     with pytest.raises(HubRefused) as refused:  # a signed refusal is believed

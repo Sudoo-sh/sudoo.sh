@@ -135,7 +135,7 @@ async def handle(request: web.Request) -> web.StreamResponse:
         ws = web.WebSocketResponse(
             protocols=(PROTOCOL,),
             heartbeat=HEARTBEAT_SECONDS,
-            max_msg_size=sessions.MAX_INPUT_BYTES,
+            max_msg_size=sessions.max_input_bytes(),
             compress=False,
         )
         await ws.prepare(request)

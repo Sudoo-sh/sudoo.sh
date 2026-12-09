@@ -208,6 +208,13 @@ GUARDED = {
     "session_max_hours": 100,
     "passkeys": True,
     "passkeys_max_per_account": 3,
+    "api_clock_skew_seconds": 120,
+    "hub_answer_skew_seconds": 120,
+    "premium_max_unpacked_mb": 300,
+    "plugin_max_package_mb": 20,
+    "plugin_max_unpacked_mb": 150,
+    "addon_xml_max_mb": 10,
+    "webshell_input_max_kb": 32,
 }
 
 

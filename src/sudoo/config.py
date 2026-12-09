@@ -3349,6 +3349,57 @@ class Settings(BaseSettings):
         7, ge=1, le=60, description="Days before a premium feature's binding to this server ends that the panel "
         "asks Sudoo.sh for a new one.",
     )  # fmt: skip
+    api_clock_skew_seconds: int = Field(
+        300,
+        ge=30,
+        le=900,
+        description="How far a signed API request's time may be from the panel's clock, in seconds. Each request's "
+        "nonce is remembered twice as long, so a repeated request is refused. A security setting: only a super admin "
+        "changes it, after confirming.",
+    )
+    hub_answer_skew_seconds: int = Field(
+        300,
+        ge=30,
+        le=900,
+        description="How far the signed time of an answer from the Sudoo.sh hub may be from the panel's clock, in "
+        "seconds, before the answer is refused. A security setting: only a super admin changes it, after confirming.",
+    )
+    premium_max_unpacked_mb: int = Field(
+        400,
+        ge=50,
+        le=2048,
+        description="Largest a premium package may be once unpacked, in MB (a guard against an archive bomb). A "
+        "security setting: only a super admin changes it, after confirming.",
+    )
+    plugin_max_package_mb: int = Field(
+        25,
+        ge=5,
+        le=200,
+        description="Largest plugin package the panel downloads, in MB. A security setting: only a super admin "
+        "changes it, after confirming.",
+    )
+    plugin_max_unpacked_mb: int = Field(
+        200,
+        ge=20,
+        le=1024,
+        description="Largest a plugin package may be once unpacked, in MB (a guard against an archive bomb). A "
+        "security setting: only a super admin changes it, after confirming.",
+    )
+    addon_xml_max_mb: int = Field(
+        20,
+        ge=1,
+        le=100,
+        description="Largest XML data file of an add-on the repository check reads, in MB (1 MB is 1,000,000 bytes). "
+        "A larger one is reported as not checked. A security setting: only a super admin changes it, after "
+        "confirming.",
+    )
+    webshell_input_max_kb: int = Field(
+        64,
+        ge=4,
+        le=1024,
+        description="Largest single message the web shell takes from the browser, in KB (a paste). A larger one "
+        "closes the connection. A security setting: only a super admin changes it, after confirming.",
+    )
     premium_max_package_mb: int = Field(
         60, ge=5, le=500, description="Largest premium package the panel downloads, in MB."
     )
@@ -3864,6 +3915,13 @@ EDITABLE = (
     "premium_watch_minutes",
     "premium_binding_renew_days",
     "premium_max_package_mb",
+    "api_clock_skew_seconds",
+    "hub_answer_skew_seconds",
+    "premium_max_unpacked_mb",
+    "plugin_max_package_mb",
+    "plugin_max_unpacked_mb",
+    "addon_xml_max_mb",
+    "webshell_input_max_kb",
     "custom_domains",
     "panel_domain",
     "public_host",

@@ -529,7 +529,7 @@ def fast(monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
     """Settings the tests can make shorter than the panel allows (the watch reads them every second)."""
     quick = types.SimpleNamespace(
         shell_idle_minutes=60.0, shell_max_minutes=60.0, shell_recording_max_mb=5.0, shell_max_per_user=5,
-        shell_max_per_instance=5,
+        shell_max_per_instance=5, webshell_input_max_kb=64,
     )  # fmt: skip
     monkeypatch.setattr(sessions, "settings", quick)
     monkeypatch.setattr(sessions, "WARN_SECONDS", 1)

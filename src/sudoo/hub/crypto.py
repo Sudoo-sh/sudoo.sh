@@ -74,13 +74,14 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
+from sudoo.config import settings
+
 REQUEST_DOMAIN = "sudoo-hub-request-v1"
 RESPONSE_DOMAIN = "sudoo-hub-response-v1"
 COMMAND_DOMAIN = "sudoo-hub-command-v1"
 KEY_DOMAIN = "sudoo-hub-key-v1"
 FINGERPRINT_DOMAIN = "sudoo-fingerprint-v1"
 SERVER_DOMAIN = "sudoo-server-v1"
-ANSWER_SKEW_SECONDS = 300  # an answer whose signed time is further from the panel's clock is refused
 RESPONSE_HEADER = "Sudoo-Signature"
 PACKAGE_DOMAIN = b"sudoo-plugin-v1"
 PREMIUM_DOMAIN = b"sudoo-premium-v1"
@@ -236,8 +237,11 @@ def verify_answer(
     if parsed is None:
         raise AnswerError("the answer is not signed")
     kid, timestamp, signature = parsed
-    if abs(timestamp - now) > ANSWER_SKEW_SECONDS:
-        raise AnswerError("the answer's time is more than 5 minutes from this server's clock (check the clock)")
+    if abs(timestamp - now) > settings.hub_answer_skew_seconds:
+        raise AnswerError(
+            f"the answer's time is more than {settings.hub_answer_skew_seconds} seconds from this server's clock "
+            "(check the clock)"
+        )
     key = keys.get(kid)
     if key is None:
         raise AnswerError("the answer is signed with a key this panel does not accept", unknown_key=kid)

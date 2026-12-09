@@ -733,6 +733,13 @@ class Settings(BaseSettings):
     create_cooldown_minutes: float = Field(
         0, ge=0, description="Minutes a user must wait between two creations; 0: no wait."
     )
+    apps_max_versions: int = Field(
+        10,
+        ge=1,
+        le=50,
+        description="Odoo versions one call of the module picker's list of apps (GET /odoo-apps) may name at most; "
+        "the picker names the versions a starter data template or an instance is meant for.",
+    )
     max_initial_modules: int = Field(
         200,
         ge=1,
@@ -3843,6 +3850,7 @@ EDITABLE = (
     "max_instances_per_user",
     "create_cooldown_minutes",
     "max_initial_modules",
+    "apps_max_versions",
     "capacity_reserve_mb",
     "capacity_reserve_percent",
     "capacity_instance_memory_mb",

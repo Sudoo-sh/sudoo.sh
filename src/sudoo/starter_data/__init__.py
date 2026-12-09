@@ -14,6 +14,10 @@ Starter data page; no files are edited by hand):
                     res.groups, ...) and system fields (id, create_uid, ...) are refused: a template fills a database
                     with business data, it never changes who may do what
     versions        the Odoo versions it is meant for ([]: every version)
+    content         "records_and_modules" (the default) or "modules_only": a modules-only template installs its modules
+                    and creates no records (it has modules and no records)
+    edition         "" (Community: fits Community and Enterprise instances, as Community modules are part of every
+                    Enterprise database) or "enterprise" (Enterprise instances only)
     revision, created_at, created_by, changed_at, changed_by
 
 The built-in template "sample" (Odoo's sample data and nothing else) always exists and cannot be changed.
@@ -45,7 +49,7 @@ from typing import Any
 from sudoo.config import settings
 from sudoo.core.odoo_args import parse_modules
 from sudoo.core.shared import SharedLock
-from sudoo.instances import stages
+from sudoo.instances import odoo_apps, stages
 from sudoo.instances.naming import slug
 from sudoo.storage import Document, storage
 
@@ -60,6 +64,8 @@ COUNTRY_RE = re.compile(r"^[A-Z]{2}$")
 CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 VERSION_RE = re.compile(r"^(saas-)?\d{1,3}\.\d{1,2}$")
 POLICIES = ("ask", "always", "lock")
+CONTENTS = ("records_and_modules", "modules_only")
+EDITIONS = ("", "enterprise")
 FORBIDDEN_MODELS = ("ir.", "res.users", "res.groups", "base.", "bus.", "auth_", "res.config", "mail.mail", "fetchmail.")
 """Models a template never writes: Odoo's system, accounts and access rights, outgoing mail."""
 FORBIDDEN_FIELDS = frozenset(
@@ -70,7 +76,7 @@ NAME_MAX = 60
 DESCRIPTION_MAX = 2000
 TEXT_MAX = 2000
 FIELDS_MAX = 40
-FIELDS = ("name", "description", "demo", "language", "company", "modules", "records", "versions")
+FIELDS = ("name", "description", "demo", "language", "company", "modules", "records", "versions", "content", "edition")
 SAMPLE = "sample"
 SAMPLE_TEMPLATE: Document = {
     "id": SAMPLE,
@@ -82,6 +88,8 @@ SAMPLE_TEMPLATE: Document = {
     "modules": [],
     "records": [],
     "versions": [],
+    "content": "records_and_modules",
+    "edition": "",
     "revision": 0,
     "builtin": True,
 }
@@ -177,10 +185,25 @@ def validate(data: Mapping[str, Any]) -> list[dict[str, str]]:
     versions = data.get("versions") or []
     if not isinstance(versions, list) or any(not isinstance(v, str) or not VERSION_RE.match(v) for v in versions):
         _problem(problems, "versions", "Odoo versions such as 19.0")
+    content = data.get("content") or CONTENTS[0]
+    edition = data.get("edition") or ""
+    if content not in CONTENTS:
+        _problem(problems, "content", "records_and_modules or modules_only")
+    if edition not in EDITIONS:
+        _problem(problems, "edition", 'an empty value (Community) or "enterprise"')
+    elif edition != "enterprise" and isinstance(modules, list):
+        enterprise_note = odoo_apps.enterprise_message([m for m in modules if isinstance(m, str)], "template")
+        if enterprise_note:
+            _problem(problems, "modules", enterprise_note.rstrip(".") + " (choose the Enterprise edition)")
     records = data.get("records") or []
     if not isinstance(records, list):
         _problem(problems, "records", "a list of records")
         return problems
+    if content == "modules_only":
+        if records:
+            _problem(problems, "records", "empty: a modules-only template creates no records")
+        if not modules:
+            _problem(problems, "modules", "at least one module: a modules-only template does nothing without them")
     if len(records) > settings.starter_data_max_records:
         _problem(problems, "records", f"at most {settings.starter_data_max_records} (STARTER_DATA_MAX_RECORDS)")
     keys: set[str] = set()
@@ -246,6 +269,8 @@ def cleaned(data: Mapping[str, Any], current: Mapping[str, Any] | None = None) -
             for record in merged.get("records") or []
         ],
         "versions": list(dict.fromkeys(merged.get("versions") or [])),
+        "content": merged.get("content") or CONTENTS[0],
+        "edition": merged.get("edition") or "",
     }
 
 
@@ -461,19 +486,20 @@ def effective(project: Mapping[str, Any] | None, branch: str, stage: str) -> dic
     return {**panel_rule(), "source": "panel"}
 
 
-def choices(rule: Mapping[str, Any], version: str = "") -> list[Document]:
-    """The templates people may pick under `rule` (valid ones, for `version` when given)."""
+def choices(rule: Mapping[str, Any], version: str = "", edition: str = "") -> list[Document]:
+    """The templates people may pick under `rule` (valid ones, for `version` and `edition` when given)."""
     if rule.get("policy") == "lock":
         found = get(str(rule.get("template") or ""))
         pool = [found] if found else []
     else:
         allowed = list(rule.get("allowed") or [])
         pool = [t for t in all_templates() if not allowed or t["id"] in allowed]
-    return [t for t in pool if usable(t, version) is None]
+    return [t for t in pool if usable(t, version, edition) is None]
 
 
-def usable(template: Mapping[str, Any], version: str = "") -> str | None:
-    """Why the template cannot be loaded now (problems, another Odoo version), or None."""
+def usable(template: Mapping[str, Any], version: str = "", edition: str = "") -> str | None:
+    """Why the template cannot be loaded now (problems, another Odoo version, an Enterprise template for a Community
+    instance), or None. `edition` "" means it is not known: only "community" refuses an Enterprise template."""
     if not settings.starter_data_enabled:
         return "Starter data is turned off on this panel (STARTER_DATA_ENABLED)."
     problems = validate({k: v for k, v in template.items() if k in FIELDS})
@@ -482,6 +508,8 @@ def usable(template: Mapping[str, Any], version: str = "") -> str | None:
     versions = template.get("versions") or []
     if version and versions and version not in versions:
         return f"{template['name']} is meant for Odoo {', '.join(versions)}, not {version}."
+    if edition == "community" and template.get("edition") == "enterprise":
+        return f"{template['name']} needs an Enterprise instance."
     return None
 
 
@@ -490,7 +518,12 @@ UNSET: Any = object()
 
 
 def resolve(
-    project: Mapping[str, Any] | None, branch: str, stage: str, version: str, requested: Any = UNSET
+    project: Mapping[str, Any] | None,
+    branch: str,
+    stage: str,
+    version: str,
+    requested: Any = UNSET,
+    edition: str = "",
 ) -> Document | None:
     """The template a new instance gets, by its rule: `requested` is the template id picked (None or "": none; UNSET:
     nobody picked). Raises StarterDataError (400, 403 or 409) when the pick is not allowed."""
@@ -529,7 +562,7 @@ def resolve(
     template = get(chosen)
     if template is None:
         raise StarterDataError("The starter data template no longer exists; pick another.", 409)
-    problem = usable(template, version)
+    problem = usable(template, version, edition)
     if problem:
         raise StarterDataError(problem, 409)
     return template

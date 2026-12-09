@@ -4,7 +4,9 @@ branches about them (starter_data/).
     GET    /api/v1/starter-data                  every template (the built-in "sample" first), each with "ok" and its
                                                  problems; meta: the panel's policy and limits
     POST   /api/v1/starter-data                  {"name", "description"?, "demo"?, "language"?, "company"?,
-                                                 "modules"?, "records"?, "versions"?} -> 201; 400 with
+                                                 "modules"?, "records"?, "versions"?,
+                                                 "content"?: records_and_modules | modules_only,
+                                                 "edition"?: "" | "enterprise"} -> 201; 400 with
                                                  meta.problems when it has problems
     POST   /api/v1/starter-data/validate         the same body: {"ok", "problems", "steps", "models"} (nothing kept)
     GET    /api/v1/starter-data/<id>             one template, with the rules that name it
@@ -71,6 +73,8 @@ def template_resource(template: Mapping[str, Any], used: bool = False) -> dict[s
         "modules": list(template.get("modules") or []),
         "records": list(template.get("records") or []),
         "versions": list(template.get("versions") or []),
+        "content": template.get("content") or "records_and_modules",
+        "edition": template.get("edition") or "",
         "ok": shown["ok"],
         "problems": shown["problems"],
         "revision": int(template.get("revision") or 0),
@@ -261,8 +265,9 @@ def branch_choices(project_id: str, branch: str) -> Response:
     projects_api._refuse_unless("instances.view", project, f"starter data of {project_id} {branch}", branch)
     stage = projects.branch_stage(project, branch)
     version = projects.branch_version(project, branch)
+    edition = str(project.get("edition") or "")
     rule = starter_data.effective(project, branch, stage)
-    offered = starter_data.choices(rule, version) if settings.starter_data_enabled else []
+    offered = starter_data.choices(rule, version, edition) if settings.starter_data_enabled else []
     return ok(
         {
             "project": project_id,

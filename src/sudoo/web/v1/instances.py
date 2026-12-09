@@ -43,7 +43,7 @@
     GET    /api/v1/instance-quota                    how many instances the caller may still create, and when
     GET    /api/v1/repositories/modules?url=&branch= the Odoo modules of a repository's branch (submodules too);
                                                      nothing is created
-    GET    /api/v1/odoo-apps?version=&edition=       the standard Odoo apps the module picker offers
+    GET    /api/v1/odoo-apps?version=&edition=       the standard Odoo apps the module picker offers (several versions: each app says missing_in)
     GET    /api/v1/jobs?instance=&limit=&offset=     recent jobs, newest first
     GET    /api/v1/jobs/<id>                         a job (its steps, notes and result; never its technical log)
     GET    /api/v1/versions                          Odoo versions and Enterprise availability
@@ -587,13 +587,22 @@ def repository_modules() -> Response:
 @require("instances.create")
 def standard_apps() -> Response:
     """The standard Odoo apps the module picker offers for a version and edition (instances/odoo_apps.py)."""
-    version = check.text(request.args, "version", max_length=20)
+    raw = [part.strip() for value in request.args.getlist("version") for part in value.split(",") if part.strip()]
+    versions = list(dict.fromkeys(raw))
+    if len(versions) > settings.apps_max_versions:
+        abort(400, f"Name at most {settings.apps_max_versions} Odoo versions (APPS_MAX_VERSIONS).")
+    if any(len(version) > 20 for version in versions):
+        abort(400, "The field 'version' is too long.")
     edition = check.one_of(
         check.text(request.args, "edition", default="community", max_length=20),
         ("community", "enterprise"),
         "Choose Community or Enterprise.",
     )
-    return ok(odoo_apps.apps(version, edition), meta={"max_modules": settings.max_initial_modules})
+    if len(versions) > 1:
+        shown = odoo_apps.apps_for(versions, edition)
+    else:
+        shown = odoo_apps.apps(versions[0] if versions else "", edition)
+    return ok(shown, meta={"max_modules": settings.max_initial_modules, "max_versions": settings.apps_max_versions})
 
 
 def production_capacity() -> dict[str, Any]:
@@ -710,7 +719,14 @@ def _refuse_in_branch(permission: str, project: Mapping[str, Any], branch: str, 
 
 
 def _starter_data(
-    data: Mapping[str, Any], project_id: str | None, repo: str, branch: str, stage: str, version: str, copied: bool
+    data: Mapping[str, Any],
+    project_id: str | None,
+    repo: str,
+    branch: str,
+    stage: str,
+    version: str,
+    copied: bool,
+    edition: str = "",
 ) -> dict[str, Any] | None:
     """The starter data template a new instance gets (starter_data/): the one picked ("starter_data": an id, or null
     for none), checked against the rule of its project's stage and branch; left out: the rule's own. None for an
@@ -726,7 +742,7 @@ def _starter_data(
         project = projects.by_repository(str(github.repo_name(repo) or ""))
     requested = data.get("starter_data", starter_data.UNSET)
     try:
-        chosen = starter_data.resolve(project, branch if project else "", stage, version, requested)
+        chosen = starter_data.resolve(project, branch if project else "", stage, version, requested, edition)
     except starter_data.StarterDataError as error:
         log("instance creation refused (starter data)", ok=False, detail=str(error)[:300])
         abort(error.status, str(error))
@@ -751,7 +767,11 @@ def _start_creation(
     the request_key of the API request (the same request sent again answers with this creation)."""
     refuse_unlinked("creating instances", "instance creation refused (panel not linked)")
     modules = check.initial_modules(data)  # before anything counts toward the limits
-    starter = _starter_data(data, project, repo, branch, stage, version, bool(from_backup or from_production))
+    if edition != "enterprise" and modules:
+        enterprise_note = odoo_apps.enterprise_message(modules)
+        if enterprise_note:
+            abort(400, enterprise_note)
+    starter = _starter_data(data, project, repo, branch, stage, version, bool(from_backup or from_production), edition)
     server_id = _placement(data, project, repo, from_backup, from_production)
     engine = check.one_of(
         check.text(data, "engine", default=engines.DOCKER, max_length=20),

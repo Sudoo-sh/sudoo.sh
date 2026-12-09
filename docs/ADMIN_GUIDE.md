@@ -3877,6 +3877,15 @@ system models (`ir.*`, users, groups, settings, outgoing mail) or system fields:
 data, never change who may do what. Records are created through Odoo's ORM, as the administrator; values are text,
 numbers, yes/no, empty, another record of the template (`{"ref": "<key>"}`) or a record Odoo knows (`base.sa`).
 
+**Modules only, and the edition.** A template's **content** is *Records and modules* (as before) or *Modules only*: it
+installs its modules and creates no records, so it needs at least one module and no records. Its **edition** is
+*Community* (fits Community and Enterprise instances, because Community modules are part of every Enterprise database)
+or *Enterprise* (Enterprise instances only). A Community template cannot name Enterprise modules. An Enterprise
+template is not offered for a Community instance, and picking it there is refused ("needs an Enterprise instance").
+Today's templates are *Records and modules* and *Community*. The API fields are `content` and `edition`
+([Panel API](PANEL_API.md)). Several Odoo versions can be named for the module list (`APPS_MAX_VERSIONS`,
+[Configuration](CONFIGURATION.md)).
+
 **Rules per stage and branch.** On a project's **Settings** tab (each stage) and a branch's **Settings** tab (its own
 rule, which wins over its stage's):
 

@@ -83,18 +83,6 @@ flowchart LR
 **Every branch, its own Odoo.** Pick a repository, a branch, the Odoo version and the edition. Each branch gets its own
 database, its own HTTPS link and its own stage.
 
-```mermaid
-flowchart LR
-    subgraph S[" Your servers "]
-        direction LR
-        D1[feature/invoice] --> ST[staging]
-        D2[feature/crm] --> ST
-        D3[demo/acme] -.-> ST
-        ST -->|promote| P[main · production]
-    end
-    style P stroke-width:3px
-```
-
 | Development | Staging | Production |
 | :--- | :--- | :--- |
 | Pauses when nobody uses it | Loads a copy of production data | Never paused, never expires |
@@ -201,11 +189,6 @@ On a Linux server with 2 GB of memory (Ubuntu 22.04 or later, or Debian 12 or la
 
 ```bash
 curl -fsSL https://github.com/Sudoo-sh/sudoo.sh/releases/latest/download/sudoo-install.sh | sudo bash
-```
-
-```mermaid
-flowchart LR
-    I[Run the command] --> L[Open the link<br>enter the setup code] --> R[Connect your<br>repository] --> P([Push a branch:<br>it is live])
 ```
 
 It ends by printing your panel's link and a one-time setup code. Then:

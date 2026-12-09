@@ -1222,6 +1222,15 @@ Gateway, access gate and certificates:
   the panel. This is a property of the mode, not of one route; per-instance names (`EXPOSURE=names`) give each its own
   origin and are the recommended mode wherever instances hold code that is not entirely yours.
 
+### Upload links for a client's Odoo.sh backup
+
+- The link is an unauthenticated write path, so it is narrow: one move, one branch, one file; the code (256 bits) is
+  kept only as a SHA-256 hash and travels in a header, and in the address only after `#`; every wrong, expired,
+  revoked, used or switched-off code gets the same 404; wrong codes are counted per address; the answers are marked
+  `noindex` and the referrer is never sent. The page cannot read the project or start an import: the member who made
+  the link sees the check and attaches the file. Every make, open, upload, finish, revoke and refusal is audited.
+  `ODOOSH_CLIENT_LINK_ENABLED=false` ends all links at once.
+
 ### The rest
 
 - **Live events.** The `notification` topic reaches a caller who may manage the project's notifications and the project

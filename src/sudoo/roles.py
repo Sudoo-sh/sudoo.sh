@@ -70,6 +70,8 @@ PERMISSIONS: dict[str, str] = {
     "of their branches",
     "branches.create": "Create a branch on GitHub from the panel (a staging or development branch, from an existing "
     "branch of the project; needs the GitHub App to have Contents: write)",
+    "projects.move": "Run a project's guided move from Odoo.sh and make upload links for a client's backup (maintainers "
+    "hold it while PROJECTS_MOVE_FOR_MAINTAINERS is on)",
     "projects.branding": "Change a project's icon and banner (super admins and administrators; the company heads of "
     "the project's clients when PROJECT_BRANDING_BY_CLIENTS is on, off by default)",
     "projects.access": "Choose who may see and work in a project and its branches (grants, restricted projects and "
@@ -153,6 +155,7 @@ _MAINTAIN = _DEVELOP | {
     "instances.connect",
     "github.manage",
     "projects.manage",
+    "projects.move",  # taken away again by permissions() when PROJECTS_MOVE_FOR_MAINTAINERS is off
     "support.ask",
     "support.read",
 }
@@ -252,6 +255,8 @@ def permissions(role: str) -> frozenset[str]:
         return TOKEN_ROLES[role].permissions
     role = normalize(role)
     found = ROLES[role].permissions
+    if role == "maintainer" and not settings.projects_move_for_maintainers:
+        found = found - {"projects.move"}
     if role == CLIENT:  # a shell only while shells are on; never the profiler
         return found if settings.shell_enabled else found - SHELL_PERMISSIONS
     if not settings.profiler_enabled:  # the profiler switched off: nobody has it (the Tools tab disappears)

@@ -64,6 +64,7 @@ STAGE_RIGHTS: tuple[str, ...] = (
 PROJECT_RIGHTS: tuple[str, ...] = (
     "projects.manage",
     "branches.create",
+    "projects.move",
     "projects.access",
     "projects.resources",
     "projects.branding",
@@ -98,6 +99,7 @@ RIGHT_LABELS = {
     "offsite.delete": "delete off-site copies",
     "projects.manage": "change the project's settings and stages",
     "branches.create": "create branches on GitHub from the panel",
+    "projects.move": "run the move from Odoo.sh and ask a client for their backup",
     "projects.access": "manage access, roles and locks",
     "projects.resources": "change the project's resources",
     "projects.branding": "change the project's icon and banner",
@@ -129,7 +131,8 @@ DEFAULTS: dict[str, dict[str, frozenset[str]]] = {
         "production": _PRODUCTION_MAINTAIN,
         "staging": _DEVELOP_DEV,
         "development": _DEVELOP_DEV,
-        "project": frozenset({"branches.create"}),
+        # maintainers could run a move before the right existed
+        "project": frozenset({"branches.create", "projects.move"}),
     },
     "admin": {**{stage: frozenset(STAGE_RIGHTS) for stage in STAGES}, "project": frozenset(PROJECT_RIGHTS)},
 }

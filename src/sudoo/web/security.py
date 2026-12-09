@@ -372,6 +372,14 @@ def _shut_guard() -> ResponseReturnValue | None:
 
 
 UPLOAD_PIECE_RE = re.compile(r"^/api/v1/instances/[a-z0-9][a-z0-9-]{0,30}/imports/[A-Za-z0-9_-]{16,40}$")
+MOVE_PIECE_RE = re.compile(
+    r"^/api/v1/projects/[a-z0-9][a-z0-9-]{0,39}/odoosh-move/[A-Za-z0-9_-]{6,64}/uploads/[A-Za-z0-9_-]{16,40}$"
+)
+"""One piece of a file sent under an Odoo.sh move for a branch that has no instance yet (web/v1/odoosh_move.py)."""
+LINK_PIECE_RE = re.compile(r"^/api/v1/odoosh-upload/files/[A-Za-z0-9_-]{16,40}$")
+"""One piece of a file a client sends through an upload link (web/v1/odoosh_link.py), no account."""
+UPLOAD_LINK_PREFIX = "/api/v1/odoosh-upload/"
+"""The client's upload link answers without a session: each call checks its own code (X-Upload-Code)."""
 UPLOAD_PIECE_MAX = 8 * 2**20 + 1024
 """Requests are small JSON documents, except one piece of a database being imported: PUT on UPLOAD_PIECE_RE as
 application/octet-stream, at most 8 MB (instances/imports.py CHUNK_MAX)."""
@@ -391,6 +399,8 @@ def _upload_piece() -> bool:
         and request.mimetype == "application/octet-stream"
         and (
             UPLOAD_PIECE_RE.match(request.path) is not None
+            or MOVE_PIECE_RE.match(request.path) is not None
+            or LINK_PIECE_RE.match(request.path) is not None
             or PROJECT_IMAGE_RE.match(request.path) is not None
             or ACCOUNT_PICTURE_RE.match(request.path) is not None
         )
@@ -419,6 +429,7 @@ def _authenticate_browser_call() -> None:
         (request.method, request.path) in PUBLIC_API
         or (request.method == "POST" and request.path.startswith(PUBLIC_API_PREFIXES))
         or (request.method == "GET" and request.path.startswith(PUBLIC_API_READ_PREFIXES))
+        or (request.method in ("POST", "PUT") and request.path.startswith(UPLOAD_LINK_PREFIX))
     ):
         return
     g.user = current_user()

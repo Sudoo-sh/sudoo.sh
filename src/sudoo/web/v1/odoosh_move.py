@@ -25,11 +25,13 @@ of what they read and is a 404 when named. Production is imported last, only aft
 
 from __future__ import annotations
 
+import re
 from typing import Any, NoReturn
 
-from flask import Blueprint, Response, abort, g
+from flask import Blueprint, Response, abort, g, request
 
 from sudoo import projects
+from sudoo.instances import imports
 from sudoo.limits import quotas
 from sudoo.projects import access
 from sudoo.projects import odoosh_move as move
@@ -43,7 +45,14 @@ from .responses import iso, ok
 blueprint = Blueprint("odoosh_move", __name__)
 
 PERMISSION = "instances.restore"
-STEP_ACTIONS = ("file", "stage", "skip", "import", "recheck")
+STEP_ACTIONS = ("file", "stage", "skip", "import", "recheck", "check")
+
+
+def _move_project(project_id: str) -> dict[str, Any]:
+    """The project, for a caller who may restore in it and run its move (projects.move)."""
+    project = _project(project_id, PERMISSION)
+    _refuse_unless("projects.move", project, "run the move from Odoo.sh of " + project_id)
+    return project
 
 
 def _resource(doc: dict[str, Any], project: dict[str, Any]) -> dict[str, Any]:
@@ -56,7 +65,18 @@ def _resource(doc: dict[str, Any], project: dict[str, Any]) -> dict[str, Any]:
     shown["steps"] = [
         {
             key: step.get(key)
-            for key in ("branch", "instance", "stage", "version", "file", "state", "error", "health", "neutralize")
+            for key in (
+                "branch",
+                "instance",
+                "stage",
+                "version",
+                "file",
+                "state",
+                "error",
+                "health",
+                "neutralize",
+                "report",
+            )
         }
         for step in doc.get("steps", [])
         if access.sees_branch(g.user, project, str(step["branch"]))
@@ -70,7 +90,7 @@ def _refuse(error: move.MoveError) -> NoReturn:
 
 
 def _mine(project_id: str, move_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
-    project = _project(project_id, PERMISSION)
+    project = _move_project(project_id)
     found = move.get(move_id)
     if found is None or found.get("project") != project_id:
         abort(404, "There is no such move.")
@@ -79,7 +99,7 @@ def _mine(project_id: str, move_id: str) -> tuple[dict[str, Any], dict[str, Any]
 
 @blueprint.get("/projects/<project_id>/odoosh-move")
 def list_moves(project_id: str) -> Response:
-    project = _project(project_id, PERMISSION)
+    project = _move_project(project_id)
     return ok(
         [_resource(doc, project) for doc in move.of_project(project_id)[:20]], meta={"checklist": list(move.CHECKLIST)}
     )
@@ -87,7 +107,7 @@ def list_moves(project_id: str) -> Response:
 
 @blueprint.post("/projects/<project_id>/odoosh-move")
 def plan(project_id: str) -> Response:
-    project = _project(project_id, PERMISSION)
+    project = _move_project(project_id)
     try:
         doc = move.start(project_id, g.user["name"])
     except move.MoveError as error:
@@ -147,6 +167,8 @@ def step(project_id: str, move_id: str) -> Response:
             doc = move.skip(move_id, branch, actor)
         elif action == "recheck":
             doc = move.recheck(move_id, branch)
+        elif action == "check":
+            doc = move.check_file_report(move_id, branch, actor)
         else:
             if stage == "production":  # asked again right before the stage is written into the project
                 _refuse_production(project, branch, f"import of {branch} as production in the Odoo.sh move")
@@ -162,6 +184,69 @@ def step(project_id: str, move_id: str) -> Response:
         f"odoo.sh move: {action}" + (" (production)" if stage == "production" else ""), detail=f"{project_id}, {branch}"
     )
     return ok(_resource(doc, project))
+
+
+def _holder_upload(found: dict[str, Any], upload_id: str) -> dict[str, Any]:
+    """An upload started under the move for a branch with no instance yet (or moved to its instance since)."""
+    for candidate in [move.holder(found), *[str(s["instance"]) for s in found["steps"] if s["instance"]]]:
+        meta = imports.get(upload_id, candidate, g.user["name"])
+        if meta is not None:
+            return meta
+    abort(404, "This upload does not exist (any more). Upload the file again.")
+
+
+@blueprint.post("/projects/<project_id>/odoosh-move/<move_id>/uploads")
+def start_upload(project_id: str, move_id: str) -> Response:
+    """{"branch", "file_name", "size"} -> 201: the upload (as for an instance), for a branch that has no instance yet.
+    Send the pieces to .../uploads/<id>?offset= and then attach it with the step action "file"."""
+    project, found = _mine(project_id, move_id)
+    data = check.body()
+    branch = _branch(check.text(data, "branch", max_length=255))
+    if not any(s["branch"] == branch for s in found["steps"]) or not access.sees_branch(g.user, project, branch):
+        abort(404, "This project has no such branch in the move.")
+    _refuse_unless(PERMISSION, project, f"upload for {branch} in the Odoo.sh move of {project_id}", branch)
+    size = data.get("size")
+    if not isinstance(size, int) or isinstance(size, bool):
+        abort(400, "The field 'size' must be a whole number of bytes.")
+    try:
+        meta = move.start_upload(move_id, g.user["name"], branch, check.text(data, "file_name", max_length=255), size)
+    except move.MoveError as error:
+        _refuse(error)
+    log("odoo.sh move: upload started", detail=f"{project_id}, {branch}")
+    return ok(imports.public(meta), status=201)
+
+
+@blueprint.get("/projects/<project_id>/odoosh-move/<move_id>/uploads/<upload_id>")
+def upload_status(project_id: str, move_id: str, upload_id: str) -> Response:
+    project, found = _mine(project_id, move_id)
+    _refuse_unless(PERMISSION, project, f"read an upload of the Odoo.sh move of {project_id}")
+    return ok(imports.public(_holder_upload(found, upload_id)))
+
+
+@blueprint.put("/projects/<project_id>/odoosh-move/<move_id>/uploads/<upload_id>")
+def upload_piece(project_id: str, move_id: str, upload_id: str) -> Response:
+    project, found = _mine(project_id, move_id)
+    _refuse_unless(PERMISSION, project, f"upload to the Odoo.sh move of {project_id}")
+    meta = _holder_upload(found, upload_id)
+    if request.mimetype != "application/octet-stream":
+        abort(415, "Send the piece as application/octet-stream.")
+    raw = request.args.get("offset", "")
+    if not re.fullmatch(r"[0-9]{1,15}", raw):
+        abort(400, "'offset' must be a whole number.")
+    try:
+        meta = imports.append(meta, int(raw), request.get_data(cache=False))
+    except imports.ImportProblem as problem:
+        current = _holder_upload(found, upload_id)
+        return ok({"detail": str(problem)}, status=409, meta={"received": current["received"]})
+    return ok(imports.public(meta))
+
+
+@blueprint.get("/projects/<project_id>/odoosh-move/<move_id>/missing-modules")
+def missing_modules(project_id: str, move_id: str) -> Response:
+    project, found = _mine(project_id, move_id)
+    shown = dict(found)
+    shown["steps"] = [s for s in found["steps"] if access.sees_branch(g.user, project, str(s["branch"]))]
+    return ok(move.missing_modules(shown))
 
 
 @blueprint.post("/projects/<project_id>/odoosh-move/<move_id>/enterprise-check")

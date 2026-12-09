@@ -161,6 +161,21 @@ def get(upload_id: str, instance: str, user: str) -> dict[str, Any] | None:
     return meta
 
 
+def rebind(upload_id: str, old: str, new: str) -> bool:
+    """Move an upload from the name it was started under to an instance's (the Odoo.sh move, when the instance of a
+    branch is made after its file arrived). False when it is not bound to `old` any more."""
+    with _LOCK:
+        try:
+            meta = json.loads(_meta_path(upload_id).read_text())
+        except (OSError, ValueError):
+            return False
+        if not isinstance(meta, dict) or meta.get("instance") != old:
+            return False
+        meta["instance"] = new
+        _write_meta(meta)
+    return True
+
+
 def append(meta: dict[str, Any], offset: int, chunk: bytes) -> dict[str, Any]:
     """Add a piece at `offset`; raises ImportProblem when it is not where the upload stands, or too much."""
     with _LOCK:

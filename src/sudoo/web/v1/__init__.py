@@ -15,6 +15,7 @@ role (roles.py), and the same permission checks apply.
     connect.py     Connect as: open an instance's Odoo signed in as one of its users
     imports.py     Import database: upload an Odoo dump in pieces and put it into an instance
     restore_copy.py  Restore to a new instance: a backup into a new instance, the one it was taken from untouched
+    odoosh_link.py  Upload links for a client's Odoo.sh backup (no account)
     odoosh_move.py  Guided move from Odoo.sh: the stored move of a project, branch by branch
     profiler.py    the code profiler of an instance (the Tools tab): record, stop, read, download, delete
     projects.py    projects (one GitHub repository each), their branches and stages, access and locked branches
@@ -99,6 +100,7 @@ from . import (  # selling (sales/)
     mail_templates,
     maintenance,
     notifications,
+    odoosh_link,
     odoosh_move,
     orders,
     plan,
@@ -160,6 +162,7 @@ def register(app: Flask) -> None:
         access_requests,
         imports,
         restore_copy,
+        odoosh_link,
         odoosh_move,
         profiler,
         projects,

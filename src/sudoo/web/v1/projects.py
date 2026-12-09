@@ -721,6 +721,102 @@ def create_project() -> Response:
     return _new_project(data, repository, version, edition, "linked", sorted(found), default)
 
 
+MOVE_BRANCHES_MAX = 20
+
+
+@blueprint.post("/projects/from-odoosh")
+def create_from_odoosh() -> Response:
+    """The "From Odoo.sh" way to start a project: link the project's repository, say which branches it has and what
+    stage each is in (at most one production), and the panel plans the move for them, before any instance exists.
+    {"repository", "odoo_version", "edition", "name"?, "branches": [{"name", "stage"}]} -> 201: {project, move}.
+    The branch list is checked against the repository's own branches. Making the instances and importing the files
+    are the usual steps of the move afterwards (projects/odoosh_move.py)."""
+    from sudoo.projects import odoosh_move as move
+
+    _refuse_unless("projects.manage", None, "create a project from Odoo.sh")
+    data = check.body()
+    version, edition = _version_and_edition(data)
+    adopt.adopt_once()
+    reference = check.text(data, "repository", max_length=200)
+    repository = github.repo_name(reference) if reference else None
+    if not repository:
+        abort(400, "Give the repository's address, for example https://github.com/company/repository.")
+    raw = data.get("branches")
+    if not isinstance(raw, list) or not raw or len(raw) > MOVE_BRANCHES_MAX:
+        abort(400, f"Send the branches to move: a list of 1 to {MOVE_BRANCHES_MAX}, each with a name and a stage.")
+    wanted: dict[str, str] = {}
+    for item in raw:
+        if not isinstance(item, dict):
+            abort(400, 'Each branch is an object: {"name": "main", "stage": "production"}.')
+        name = check.text(item, "name", max_length=255)
+        if not github.valid_branch(name):
+            abort(400, f"{name} is not a valid branch name.")
+        stage = check.one_of(
+            check.text(item, "stage", max_length=20, default="development"),
+            stages.STAGES,
+            "The stage is development, staging or production.",
+        )
+        if name in wanted:
+            abort(400, f"{name} is listed twice.")
+        wanted[name] = stage
+    limit = projects.production_limit()
+    production = [name for name, stage in wanted.items() if stage == stages.PRODUCTION]
+    if len(production) > (limit or 1):
+        abort(400, f"At most {limit or 1} branch can be production in one project.")
+    if projects.by_repository(repository) is not None:
+        abort(409, f"{repository} has a project already.")
+    found, default, error = github.heads(f"https://github.com/{repository}")
+    if error:
+        abort(400, error)
+    absent = sorted(set(wanted) - set(found))
+    if absent:
+        abort(400, f"The repository has no branch called {absent[0]}.")
+    if production:  # the same rights as making a branch production anywhere else (the limits are asked below)
+        for permission in ("instances.restore", "projects.manage"):
+            refused = access.refusal(g.user, permission, None, None, stage="production")
+            if refused:
+                log("refused: production branch in a project made from Odoo.sh", ok=False, detail=refused[1])
+                abort(*refused)
+    try:
+        project = projects.create(
+            repository=repository,
+            odoo_version=version,
+            edition=edition,
+            origin=move.ORIGIN,
+            user=g.user["name"],
+            name=_name(data),
+        )
+    except projects.NameTaken as refusal:
+        abort(409, _name_taken(refusal.name))
+    except projects.ProjectError as refusal:
+        abort(refusal.status, str(refusal))
+    for name in production:  # the project's limit and the plan's, as for any branch made production
+        limited = projects.production_refusal(project, name)
+        if limited:
+            projects.remove(project["id"])
+            log("refused: production branch in a project made from Odoo.sh (limits)", ok=False, detail=limited)
+            abort(409, limited)
+    projects.change(project["id"], lambda p: {**p, "seen": sorted(found)})
+    for name, stage in wanted.items():
+        projects.record_branch(
+            project["id"], name, stage=stage, changed_at=round(time.time()), changed_by=g.user["name"]
+        )
+    try:
+        doc = move.start(project["id"], g.user["name"])
+    except move.MoveError as refusal:
+        abort(refusal.status, refusal.message)
+    log("project created", detail=f"{project['id']}: odoosh {repository}")
+    events.publish("project", project["id"])
+    project = projects.get(project["id"]) or project
+    return created(
+        {
+            "project": project_resource(project) | {"default_branch": default},
+            "move": {"id": doc["id"], "state": doc["state"]},
+        },
+        f"{PREFIX}/projects/{project['id']}/odoosh-move/{doc['id']}",
+    )
+
+
 def _new_project(
     data: Mapping[str, Any],
     repository: str,

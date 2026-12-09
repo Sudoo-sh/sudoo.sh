@@ -1471,6 +1471,33 @@ class Settings(BaseSettings):
         "projects' branches (the Products page). Off: the page and adding products to branches are hidden; products "
         "already on branches stay.",
     )
+    odoosh_missing_modules_policy: Literal["warn", "block"] = Field(
+        "warn",
+        description='Modules a backup from Odoo.sh needs and the repository does not have: "warn" shows them before '
+        'production, "block" also keeps production from being imported until none is missing and every file was read.',
+    )
+    projects_move_for_maintainers: bool = Field(
+        True,
+        description="Maintainers hold the right to run a project's move from Odoo.sh (projects.move), as they could "
+        "before the right existed. Off: only administrators, and the project levels that were given it, can.",
+    )
+    odoosh_client_link_enabled: bool = Field(
+        True,
+        description="Members with projects.move may make an upload link for a client's Odoo.sh backup (one move, one "
+        "branch, one file, no account). Off: no link can be made and the links already made stop working.",
+    )
+    odoosh_client_link_days: int = Field(
+        7,
+        ge=1,
+        le=90,
+        description="Days an upload link for a client's Odoo.sh backup works.",
+    )
+    odoosh_client_link_failures_per_minute: int = Field(
+        10,
+        ge=1,
+        le=1000,
+        description="Wrong or expired upload-link codes one address may send per minute before it is refused.",
+    )
     submodules_of_other_projects: bool = Field(
         False,
         description="A submodule of an instance may be the repository of another project of this panel. Off: it is "
@@ -3767,6 +3794,11 @@ EDITABLE = (
     "rollback_hours",
     "safe_updates",
     "import_max_gb",
+    "projects_move_for_maintainers",
+    "odoosh_missing_modules_policy",
+    "odoosh_client_link_enabled",
+    "odoosh_client_link_days",
+    "odoosh_client_link_failures_per_minute",
     "log_download_max_lines",
     "log_view_lines",
     "log_view_refresh_seconds",

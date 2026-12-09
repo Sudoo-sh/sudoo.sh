@@ -29,7 +29,7 @@ development, staging and production, side by side, on a server you control.
   <img src="docs/images/manual/branches-1-project-en.png" alt="A project in Sudoo.sh: its branches by stage, each one a running Odoo" width="900">
 </p>
 
-## The problem
+## Every extra Odoo environment costs you money
 
 An Odoo team never needs just one database. Every prospect wants a demo. Every feature branch should run before it
 reaches the client. Every training class needs its own copy. Every customer wants a link to check a fix.
@@ -37,13 +37,13 @@ reaches the client. Every training class needs its own copy. Every customer want
 On hosted platforms, each of those environments adds to the monthly bill. So teams ration them: demos are deleted too
 early, features share one staging, and some work never runs anywhere before it goes live.
 
-## The turning point
+## Pay for one server, not for every environment
 
 Sudoo.sh gives your team the branch workflow you know, on a server you rent or own. You pay for the server, not for
 each environment. Instances nobody is using pause themselves and wake on the next visit, so one ordinary server holds
 dozens of them. Your client code and databases never leave your server.
 
-## How one push becomes a live update
+## One push becomes a live update, safely
 
 | | |
 | :--- | :--- |
@@ -54,7 +54,7 @@ dozens of them. Your client code and databases never leave your server.
 | **5. Merge into main** | Once the change is approved, merge it. Production updates the same safe way, backup first. |
 | **6. Production is live** | The client's Odoo runs the new code, and every step is in the activity log. |
 
-## What your team gets on one server
+## Everything your team needs, on one server
 
 **Every branch, its own Odoo.** Pick a repository, a branch, the Odoo version and the edition. Each branch gets its own
 database, its own HTTPS link and its own stage.
@@ -66,8 +66,8 @@ database, its own HTTPS link and its own stage.
 | Removed after a set time, or kept | Kept longer than development | Asks before risky actions |
 
 **Move from Odoo.sh in an afternoon.** Import an Odoo.sh backup: its Odoo version is checked, a backup is taken first,
-and you test it on a staging copy before going live. A guided move takes each branch over, development first and
-production last.
+and you test it on a staging copy before going live. A guided move *(early access)* takes each branch over, development
+first and production last.
 
 **Safe by default.** Five roles decide who can do what. A second step protects each sign-in. The activity log records
 every action. Instances in use are backed up every day, and again before every deletion, with one-click restore and
@@ -102,14 +102,14 @@ change from the browser:
 
 Every setting is described in the [configuration reference](docs/CONFIGURATION.md).
 
-## Who it is for
+## Built for teams that deliver Odoo
 
 - **Odoo partners and integrators** who demo, test and deliver for many customers.
 - **In-house Odoo teams** who want every change tested before production.
 - **Trainers and schools** who need an instance per class or student.
 - **Freelancers** who want professional environments without a large bill.
 
-## Sudoo.sh and Odoo.sh, side by side
+## The Odoo.sh way of working, on your own server
 
 | | Odoo.sh | Sudoo.sh |
 | :--- | :--- | :--- |
@@ -122,7 +122,21 @@ Every setting is described in the [configuration reference](docs/CONFIGURATION.m
 
 More in [Odoo.sh and Sudoo.sh](docs/ODOO_SH.md).
 
-## See it before you install
+## What to know before you choose
+
+Sudoo.sh is honest about its trade-offs:
+
+- **You run the server.** Installing and updating take one command each, but the server is yours to keep running.
+  If you do not want to run any server at all, or want Odoo S.A. to host and support everything under one contract,
+  Odoo.sh is the better choice.
+- **Enterprise needs your own copy of its add-ons**, under your own Odoo subscription or partner code.
+- **Memory sets the pace.** A running instance needs about 1 to 1.5 GB of memory. Idle instances pause, so a small
+  server holds many, but only a few run at the same moment.
+- **Some features are in early access:** failed-build explanations, the partner store and the guided Odoo.sh move.
+
+The full list is in [Known limitations](docs/ADMIN_GUIDE.md#known-limitations).
+
+## See it before you install anything
 
 Open the **[live demo](https://demo.sudoo.sh)**. It runs in your browser with sample data and needs no sign-up.
 

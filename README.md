@@ -7,7 +7,7 @@
 ### Push your code. Get a live Odoo on your own server.
 
 Every branch of your Odoo repository becomes a running Odoo with its own link:<br>
-development, staging and production, side by side, on a server you control.
+development, staging and production, side by side, on servers you control.
 
 <p>
 <a href="https://demo.sudoo.sh"><img alt="Try the live demo" src="https://img.shields.io/badge/Try_the_live_demo-714B67?style=for-the-badge"></a>
@@ -26,7 +26,7 @@ development, staging and production, side by side, on a server you control.
 </div>
 
 <p align="center">
-  <img src="docs/images/readme/hero.svg" alt="Your branches become live Odoo instances on your own server" width="900">
+  <img src="docs/images/readme/hero.svg" alt="Many repositories, one Sudoo.sh panel, many servers" width="900">
 </p>
 
 ## Every extra Odoo environment costs you money
@@ -37,11 +37,15 @@ reaches the client. Every training class needs its own copy. Every customer want
 On hosted platforms, each of those environments adds to the monthly bill. So teams ration them: demos are deleted too
 early, features share one staging, and some work never runs anywhere before it goes live.
 
-## Pay for one server, not for every environment
+## Pay for your servers, not for every environment
 
-Sudoo.sh gives your team the branch workflow you know, on a server you rent or own. You pay for the server, not for
+Sudoo.sh gives your team the branch workflow you know, on servers you rent or own. You pay for the servers, not for
 each environment. Instances nobody is using pause themselves and wake on the next visit, so one ordinary server holds
-dozens of them. Your client code and databases never leave your server.
+dozens of them. Your client code and databases never leave your servers.
+
+Start with one server. As you grow, the Business and Partner plans add more servers to the same panel: one close to
+each client, one in your office for training, one in the cloud for production. Every repository, every client and
+every server, managed from one place.
 
 ## One push becomes a live update, safely
 
@@ -66,7 +70,7 @@ flowchart LR
 | **5. Merge into main** | Once the change is approved, merge it. Production updates the same safe way, backup first. |
 | **6. Production is live** | The client's Odoo runs the new code, and every step is in the activity log. |
 
-## Everything your team needs, on one server
+## Everything your team needs, in one panel
 
 <p align="center">
   <img src="docs/images/readme/features.svg" alt="Six features: every branch its own Odoo, backups first, your own HTTPS links, safe by default, move from Odoo.sh, plugins and an API" width="900">
@@ -77,7 +81,7 @@ database, its own HTTPS link and its own stage.
 
 ```mermaid
 flowchart LR
-    subgraph S[" One server you own "]
+    subgraph S[" Your servers "]
         direction LR
         D1[feature/invoice] --> ST[staging]
         D2[feature/crm] --> ST

@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.9.9] - 2026-12-10
+
 ### Added
 
 - **Panel role e-mails** (`ROLE_CHANGE_EMAILS`, on by default): when an account's panel role is raised or lowered
@@ -2464,7 +2466,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.8...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.9...HEAD
+[3.9.9]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.8...v3.9.9
 [3.9.8]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.7...v3.9.8
 [3.9.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.6...v3.9.7
 [3.9.6]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.5...v3.9.6

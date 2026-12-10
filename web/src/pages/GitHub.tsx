@@ -206,8 +206,15 @@ function Installations({ app, canManage }: { app: GitHubApp; canManage: boolean 
             {app.installations.map((i) => (
               <TableRow key={i.id}>
                 <TableCell>
-                  {i.account_type === "Organization" ? <Building2 size={14} /> : <User size={14} />}{" "}
-                  <bdi>{i.account}</bdi> {i.suspended && <Tag tone="caution">{t.suspended}</Tag>}
+                  <span className="row">
+                    {i.account_type === "Organization" ? (
+                      <Building2 size={14} aria-hidden="true" />
+                    ) : (
+                      <User size={14} aria-hidden="true" />
+                    )}
+                    <bdi>{i.account}</bdi>
+                    {i.suspended && <Tag tone="caution">{t.suspended}</Tag>}
+                  </span>
                 </TableCell>
                 <TableCell>{i.repository_selection === "all" ? t.all : t.selected}</TableCell>
                 <TableCell className="small muted">{ago(i.added)}</TableCell>

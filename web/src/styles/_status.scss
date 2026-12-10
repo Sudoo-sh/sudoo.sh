@@ -45,6 +45,10 @@
     height: 22px;
     stroke-width: 1.75;
   }
+  // a triangle's weight sits low: lift it so it looks centred in the circle (optical, not geometric, centring)
+  svg.lucide-triangle-alert {
+    translate: 0 -1.5px;
+  }
 }
 
 .status-grid {

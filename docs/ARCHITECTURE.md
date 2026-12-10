@@ -356,6 +356,9 @@ Each decision lists what was chosen, why, what it costs, and the alternatives th
   nothing.
 - **Considered:** polling (slow to show changes, constant load); WebSockets (two-way, which the panel does not
   need, and more to proxy and secure); webhooks to the browser (a browser cannot receive them).
+- **Who receives what:** each event is checked for the person it is sent to, at connection time and for every event
+  after it (`web/v1/events.py`). A person a project is shut to gets no event about it, and a topic that has no rule is
+  refused for them instead of allowed; a client account receives only the topics of its own projects.
 
 ### Metrics in memory, measured where the traffic passes
 - **Chosen:** the monitor reads a continuous `docker stats` stream and samples every `METRICS_INTERVAL_SECONDS`
@@ -393,6 +396,17 @@ Each decision lists what was chosen, why, what it costs, and the alternatives th
   works offline; e-mail needs nothing on the phone. SMS costs money per message and is the weakest of the three,
   so it is left to a plugin. Recovery codes (`auth/recovery.py`) come with the app, so a lost phone does not need
   an administrator; they are kept as keyed hashes only, like the other secrets that never need to be read back.
+
+### Sign-in e-mails only for a new device
+- **Chosen:** a sign-in from a device the account has not used before is e-mailed to its owner (`SIGN_IN_EMAIL_WHEN`,
+  `new_device` by default; `every` keeps the earlier behaviour). A device is the browser's own random cookie plus the
+  browser family and system; the panel keeps only a keyed digest of those per account, at most `SIGN_IN_KNOWN_DEVICES`
+  (`auth/devices.py`). The first device of an account is recorded without an e-mail. People (My account) and account
+  administrators (Accounts) can list and forget devices; each is audit-logged.
+- **Why:** fewer alert e-mails: a sign-in from a device the owner already uses needs no message. The e-mail never
+  blocks a sign-in; it only tells the owner.
+- **Cost:** clearing cookies, a private window or another browser counts as a new device, so those sign-ins are
+  e-mailed. Details: [Security](SECURITY.md#second-factors).
 
 ### E-mail texts as data, not templates
 - **Chosen:** every e-mail is listed in `mail/catalog.py` with its built-in subject, title and text in a small plain

@@ -876,6 +876,77 @@ to `/help/<path>`, the web app's Help pages.
 `restricted` is `"password"` (choose your own password first), `"second_factor"` (set one up first) or `null`.
 While it is set, only `/session`, `/account` and `/contact` answer; every other call is refused with 403.
 
+### Pictures, project roles, AI explanations and other routes
+
+Routes that the tables above do not list. Each row says who may call it, what it takes and what it answers.
+
+Pictures. A picture is sent as the request body with `Content-Type: application/octet-stream` (PNG, JPEG, WebP or SVG;
+415 for another type, 400 when the picture is refused). Pictures are served with `X-Content-Type-Options: nosniff`, and
+an SVG with a policy that runs no script and loads nothing.
+
+| Method and path | Permission | Body | Answer |
+| :--- | :--- | :--- | :--- |
+| `GET /accounts/me/picture/limits` | signed in | | 200, `enabled` (`ACCOUNT_PICTURES`), `max_kb`, `min_px`, `max_px` (`ACCOUNT_PICTURE_MAX_KB`, `ACCOUNT_PICTURE_MIN_PX`, `ACCOUNT_PICTURE_MAX_PX`), `picture_url` and `picture` (your own, or null) |
+| `PUT /accounts/me/picture` | signed in | the picture | 200, `picture_url` and `picture`. 403 for a client account, 404 while `ACCOUNT_PICTURES` is off. Audit-logged |
+| `GET /projects/<id>/images/<icon\|banner>` | signed in, sees the project | | 200, the picture; 404 when the project has none |
+| `PUT /projects/<id>/images/<icon\|banner>` | the right to change the project's pictures in this project | the picture | 200, the project's picture addresses. 403 for a client account (it uses the client portal) |
+| `DELETE /projects/<id>/images/<icon\|banner>` | as the `PUT` above | | **204** |
+| `GET /client/projects/<id>/images/<icon\|banner>` | a client of the project | | 200, the picture; 404 when there is none |
+| `PUT /client/projects/<id>/images/<icon\|banner>` | a client of the project who was given the right to change its pictures | the picture | 200, the picture addresses (portal addresses) |
+| `DELETE /client/projects/<id>/images/<icon\|banner>` | as the client `PUT` above | | **204** |
+| `GET /products/<id>/assets/<logo\|banner>` and `GET /products/<id>/assets/<kind>/<n>` | `instances.view` | | 200, an image the product's manifest names (screenshot number `n`), only when it is what it claims to be; 404 otherwise |
+
+Client portal:
+
+| Method and path | Permission | Body | Answer |
+| :--- | :--- | :--- | :--- |
+| `PUT /client/projects/<id>/odoo-updates` | a client who was given the choice | `{"choice": "server" \| "on" \| "off"}` | 200, `odoo_updates` (the project's automatic Odoo updates as the project shows them); 403 when the client was not given the choice; 400 for another `choice` |
+
+Project roles and projects:
+
+| Method and path | Permission | Body | Answer |
+| :--- | :--- | :--- | :--- |
+| `PUT /projects/<id>/access/matrix` | `projects.access` in the project | `{"matrix": {...}}` or `{"matrix": null}` for the defaults | 200, the project's access (as `GET /projects/<id>/access`); 400 for a matrix that is not valid. Audit-logged |
+| `GET /projects/<id>/access/model` | `projects.access` | | 200, `model` (`legacy` or `project_roles`) and `changes` (what switching would do to each person, empty once on project roles) |
+| `POST /projects/<id>/access/model` | `projects.access` | `{"model": "project_roles"}` | 200, `model` and `changes`; 409 when the project already uses project roles. There is no way back |
+| `GET /projects/<id>/role-requests` | signed in, sees the project | | 200, the requests (`id`, `user`, `name`, `stage`, `level`, `hours`, `reason`, `status`, `asked_at`, `decided_by`, `decided_at`, `expires_at`, `note`): all of them for `projects.access`, otherwise your own; `meta`: `can_decide`, `enabled`, `max_hours` |
+| `POST /projects/<id>/role-requests` | a person (not an API token) | `{"stage", "level", "hours", "reason"}` | **201**, the request |
+| `POST /projects/<id>/role-requests/<request_id>/approve` | `projects.access` | `{"note"?}` (up to 300 characters) | 200, the request. 403 for your own request, and when the request's stage has a branch whose rule you may not change; 409 when it is already decided. An approval gives the person a role for the hours asked |
+| `POST /projects/<id>/role-requests/<request_id>/refuse` | `projects.access` | `{"note"?}` | 200, the request; 403 for your own request; 409 when already decided |
+| `DELETE /projects/<id>/role-requests/<request_id>` | the person who asked, or `projects.access` | | **204**: the access ends; 409 when it cannot end |
+| `POST /projects/<id>/connect-repository` | `projects.manage` | `{"repository": "https://github.com/company/repository" or "company/repository"}` | 200, the project with `default_branch` and `branches_found`. A plain project gets that repository: its instances keep running plain Odoo, new instances and branches come from the repository. 400 for an address that is not a repository or one GitHub does not answer for; 409 when the repository's branches are named for other Odoo versions than the project's |
+| `POST /projects/<id>/workspace-token` | `projects.manage`, administrators only | `{"token_id", "scope"?: "one" \| "all"}` | 200, `moved` (project ids) and `token`. Moves this Workspace, or with `all` every Workspace of the same connection, to another API token that has the `orders.write` scope; 409 when the project is not a Workspace |
+| `POST /projects/sandbox` | `projects.manage` | `{"keep"?: true}` | 200, `project`, `moved`, `removed`: gathers the loose instances the upgrade gave a project each into one "Sandbox" project (only `PROJECT` in each `.env` changes; nothing restarts or is deleted). With `"keep": true`, each stays in its own project, the offer is not made again, and the answer has `project: null` |
+
+Accounts and orders:
+
+| Method and path | Permission | Body | Answer |
+| :--- | :--- | :--- | :--- |
+| `DELETE /users/<name>/devices/<device_id>` | `accounts.manage` | | **204**: the known device is forgotten, so signing in from it is checked again; 404 for an unknown device. The same role guards as the other account changes apply |
+| `GET /orders/by-key?key=...` | staff only (`orders.manage`); an API token is refused | | 200, the order made with that `Idempotency-Key` (1 to 100 letters, digits, dots, colons, hyphens or underscores), for an order no token owns; 400 for a key of another shape, 404 when none has it |
+
+"Explain with AI" (a failed build's log excerpt sent, after a preview, to a model the administrator chose; off until
+turned on; the audit log names the person, project, build, host and size of a send, never the text, the answer or the
+key; limits `EXPLAIN_USER_LIMIT_PER_HOUR` and `EXPLAIN_PROJECT_LIMIT_PER_HOUR`):
+
+| Method and path | Permission | Body | Answer |
+| :--- | :--- | :--- | :--- |
+| `GET /explain` | `settings.manage` | | 200, `enabled`, `endpoint`, `model`, `key_set` (never the key), `projects`, `version`, `destination_problem`, `allowed_destinations`, `limits` (`per_user_hour`, `per_project_hour`) |
+| `PUT /explain` | `settings.manage` | any of `enabled` (true or false), `endpoint`, `model`, `key` | 200, the settings as `GET` shows them |
+| `PUT /projects/<id>/explain` | `projects.manage` | `{"enabled": true \| false}` | 200, `project` and `enabled`: the project opts in or out |
+| `GET /projects/<id>/builds/<build>/explain` | `instances.logs` in the build's branch | | 200, `available`, `reason` (`off`, `not_configured`, `project_off`, `not_failed`, `no_details` or null), `enabled_for_project` |
+| `POST /projects/<id>/builds/<build>/explain/preview` | `instances.logs` in the build's branch | `{"lang"?}` | 200, exactly what would be sent and nothing is sent: `id`, `expires_in`, `host`, `model`, `payload`, `bytes`, `hidden` (places the scrubber changed); 409 when the build cannot be explained now; 429 beyond the open previews |
+| `POST /projects/<id>/builds/<build>/explain/confirm` | `instances.logs` in the build's branch | `{"preview"}` (the preview's `id`) | 200, `text` (the answer, model-generated), `model`, `host`, `bytes`; the preview is used up (409 on a second use) |
+
+Premium packages and servers:
+
+| Method and path | Permission | Body | Answer |
+| :--- | :--- | :--- | :--- |
+| `GET /premium` | signed in | | 200, every premium package: whether the plan includes it, its status (`active`, `pending`, `restart_pending`, `failed`, `switched_off`, `not_included`) and version; problems and dates only with `settings.manage`; for those that run, their web routes, sections, styles, strings and files, each with its SHA-256 |
+| `POST /premium/sync` | `settings.manage` | | **202**, the job ("check now": installs or updates what the plan includes); 409 while premium features are being installed |
+| `POST /kubernetes/join-command` | `settings.manage` | | 200, `command` (to run on the new node), `expires` (Unix time) and `version` (k3s); `Cache-Control: no-store`, and the command holds a secret token that expires after `KUBERNETES_JOIN_TOKEN_MINUTES`. 409 when `KUBERNETES_JOIN_URL` is not set or the cluster's certificate authority is unknown; 503 when the cluster made no token; 402 without the servers package. Audit-logged without the token |
+| `/offsite/<path>` and `/support-access/<path>` (any method) | | | **402** with a sentence naming the plans that include it, while the off-site or support package is not installed. The `/servers` paths answer the same |
+
 ### Instances, jobs and actions in detail
 
 An instance:

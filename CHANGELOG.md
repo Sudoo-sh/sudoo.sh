@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - `SIGN_IN_PENDING_SECONDS` (60 to 1800, default 300): how long a sign-in may wait at the second step. The answers of `POST /session` (when a code is needed) and `POST /session/second-factor/email` carry `expires_in`, the seconds left. When they are over, the sign-in page goes back to the start by itself, keeps the e-mail or user name, and says "Signing in took too long. Enter your password again." (English and Arabic); a "took too long" refusal from the panel does the same. On the Settings page under Sign-in, a security setting (super admin and a confirmation to change). 300 keeps today's behaviour.
+- **Worker resources:** explicitly turn scheduled actions off or set how many requests a worker handles before recycling. Existing defaults are unchanged.
+- **Development build options:** choose a base installation without automatically installing additional modules.
 
 ## [3.9.9] - 2026-12-10
 

@@ -31,6 +31,7 @@ const ODOO_DEFAULTS = {
 const INTEGER: Partial<Record<ResourceKnob, number>> = {
   odoo_workers: 256,
   odoo_cron_threads: 64,
+  odoo_limit_request: 2147483647,
   odoo_limit_memory_soft_mb: 1048576,
   odoo_limit_memory_hard_mb: 1048576,
   odoo_limit_time_cpu: 86400,
@@ -143,7 +144,7 @@ export function resourcesOf(instance: Instance): InstanceResources {
       values: { workers, cores: CORES, suggested: 2 * CORES + 1 },
     });
   const container = memoryBytes(limits.odoo_memory_limit);
-  const cron = Number(limits.odoo_cron_threads) || 2;
+  const cron = Number(limits.odoo_cron_threads) === -1 ? 0 : Number(limits.odoo_cron_threads) || 2;
   const soft = (Number(limits.odoo_limit_memory_soft_mb) || 2048) * 1024 ** 2;
   if (container && workers && container < ((workers + cron) * soft) / 2)
     warnings.push({
@@ -181,7 +182,9 @@ export function cleanLimits(data: unknown): Partial<ResourceLimits> {
     if (value == null || value === "") continue;
     const k = knob as ResourceKnob;
     const text = String(value).trim().toLowerCase();
-    if (k in INTEGER) {
+    if (k === "odoo_cron_threads" && (text === "off" || text === "-1")) {
+      found[k] = -1;
+    } else if (k in INTEGER) {
       if (!/^\d+$/.test(text)) throw new Problem(400, `${k}: a whole number from 0 is expected.`);
       if (Number(text) > INTEGER[k]!) throw new Problem(400, `${k}: at most ${INTEGER[k]}.`);
       found[k] = Number(text);

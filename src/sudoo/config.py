@@ -68,7 +68,8 @@ def memory_bytes(text: str) -> int:
 
 _LIMIT_TEXT = {
     "workers": "Odoo HTTP workers (odoo.conf workers); 0: threaded mode, Odoo's default.",
-    "cron_threads": "Odoo cron workers (odoo.conf max_cron_threads); 0: Odoo's default (2).",
+    "cron_threads": "Odoo cron workers (odoo.conf max_cron_threads); 0: Odoo's default (2); -1: off.",
+    "limit_request": "Requests an Odoo worker handles before recycling (limit_request); 0: Odoo's default.",
     "memory_soft": "Memory per Odoo worker before it is recycled, in MB (limit_memory_soft); 0: Odoo's default.",
     "memory_hard": "Memory per Odoo worker before a request is stopped, in MB (limit_memory_hard); 0: Odoo's default.",
     "time_cpu": "Processor seconds one request may use (limit_time_cpu); 0: Odoo's default.",
@@ -885,7 +886,10 @@ class Settings(BaseSettings):
     # Default limits of each stage (an admin can override them per instance). 0 everywhere: not set, so no limit
     # (containers) or Odoo's own default (odoo.conf). Unlimited by default.
     production_odoo_workers: int = Field(0, ge=0, le=256, description=_limit("production", "workers"))
-    production_odoo_cron_threads: int = Field(0, ge=0, le=64, description=_limit("production", "cron_threads"))
+    production_odoo_cron_threads: int = Field(0, ge=-1, le=64, description=_limit("production", "cron_threads"))
+    production_odoo_limit_request: int = Field(
+        0, ge=0, le=2147483647, description=_limit("production", "limit_request")
+    )
     production_odoo_limit_memory_soft_mb: int = Field(
         0, ge=0, le=1048576, description=_limit("production", "memory_soft")
     )
@@ -905,7 +909,8 @@ class Settings(BaseSettings):
     )
     production_db_max_connections: int = Field(0, ge=0, le=10000, description=_limit("production", "db_connections"))
     staging_odoo_workers: int = Field(0, ge=0, le=256, description=_limit("staging", "workers"))
-    staging_odoo_cron_threads: int = Field(0, ge=0, le=64, description=_limit("staging", "cron_threads"))
+    staging_odoo_cron_threads: int = Field(0, ge=-1, le=64, description=_limit("staging", "cron_threads"))
+    staging_odoo_limit_request: int = Field(0, ge=0, le=2147483647, description=_limit("staging", "limit_request"))
     staging_odoo_limit_memory_soft_mb: int = Field(0, ge=0, le=1048576, description=_limit("staging", "memory_soft"))
     staging_odoo_limit_memory_hard_mb: int = Field(0, ge=0, le=1048576, description=_limit("staging", "memory_hard"))
     staging_odoo_limit_time_cpu: int = Field(0, ge=0, le=86400, description=_limit("staging", "time_cpu"))
@@ -917,7 +922,10 @@ class Settings(BaseSettings):
     staging_odoo_limit_time_real_cron: int = Field(0, ge=0, le=86400, description=_limit("staging", "time_real_cron"))
     staging_db_max_connections: int = Field(0, ge=0, le=10000, description=_limit("staging", "db_connections"))
     development_odoo_workers: int = Field(0, ge=0, le=256, description=_limit("development", "workers"))
-    development_odoo_cron_threads: int = Field(0, ge=0, le=64, description=_limit("development", "cron_threads"))
+    development_odoo_cron_threads: int = Field(0, ge=-1, le=64, description=_limit("development", "cron_threads"))
+    development_odoo_limit_request: int = Field(
+        0, ge=0, le=2147483647, description=_limit("development", "limit_request")
+    )
     development_odoo_limit_memory_soft_mb: int = Field(
         0, ge=0, le=1048576, description=_limit("development", "memory_soft")
     )
@@ -941,6 +949,7 @@ class Settings(BaseSettings):
 
     # The most project owners may set (projects.resources), per project or per branch; 0: no maximum.
     resources_max_odoo_workers: int = Field(8, ge=0, le=256, description=_maximum("Odoo HTTP workers"))
+    resources_max_odoo_limit_request: int = Field(0, ge=0, le=2147483647, description=_maximum("requests per worker"))
     resources_max_odoo_cron_threads: int = Field(4, ge=0, le=64, description=_maximum("cron workers"))
     resources_max_odoo_limit_memory_soft_mb: int = Field(
         2048, ge=0, le=1048576, description=_maximum("the memory per worker before recycling", ", in MB")
@@ -1337,11 +1346,11 @@ class Settings(BaseSettings):
         'what changed), "new_build" (a new database built from scratch) or "nothing" (the commit is only recorded). '
         "Each project and branch can change it.",
     )
-    project_module_install: Literal["repository", "all", "list"] = Field(
+    project_module_install: Literal["repository", "all", "list", "none"] = Field(
         "repository",
         description='Modules a new development database gets: "repository" (every module of the repository), "all" '
-        '(every module Odoo has, with the repository\'s; no tests) or "list" (only PROJECT_MODULES). Each project and '
-        "branch can change it.",
+        '(every module Odoo has, with the repository\'s; no tests), "list" (only PROJECT_MODULES), or "none" '
+        "(base only, with the Enterprise interface). Each project and branch can change it.",
     )
     project_modules: str = Field(
         "",
@@ -3748,6 +3757,7 @@ ALERT_SETTINGS = tuple(name for name in Settings.model_fields if name == "alerts
 RESOURCE_KNOBS = (
     "odoo_workers",
     "odoo_cron_threads",
+    "odoo_limit_request",
     "odoo_limit_memory_soft_mb",
     "odoo_limit_memory_hard_mb",
     "odoo_limit_time_cpu",

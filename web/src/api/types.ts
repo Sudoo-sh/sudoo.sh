@@ -313,6 +313,7 @@ export interface Usage {
 export const RESOURCE_KNOBS = [
   "odoo_workers",
   "odoo_cron_threads",
+  "odoo_limit_request",
   "odoo_limit_memory_soft_mb",
   "odoo_limit_memory_hard_mb",
   "odoo_limit_time_cpu",
@@ -693,7 +694,7 @@ export interface InstanceOdooUpdates {
 /** What a new commit does: the same database updated, a new build from scratch, or only a line in the history */
 export type OnNewCommit = "new_build" | "update" | "nothing";
 /** Modules of a new development database: the repository's, every module (no tests), or a list */
-export type ModuleInstall = "repository" | "all" | "list";
+export type ModuleInstall = "repository" | "all" | "list" | "none";
 /** Tests of a build: none, the repository's installed modules, or custom --test-tags */
 export type TestSuite = "off" | "selection" | "custom";
 

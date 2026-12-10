@@ -66,6 +66,7 @@ KNOBS = RESOURCE_KNOBS
 _INTEGER = {
     "odoo_workers": 256,
     "odoo_cron_threads": 64,
+    "odoo_limit_request": 2147483647,
     "odoo_limit_memory_soft_mb": 1048576,
     "odoo_limit_memory_hard_mb": 1048576,
     "odoo_limit_time_cpu": 86400,
@@ -79,6 +80,7 @@ _MEMORY = ("odoo_memory_limit", "db_memory_limit")
 CONF_OPTIONS = {
     "odoo_workers": "workers",
     "odoo_cron_threads": "max_cron_threads",
+    "odoo_limit_request": "limit_request",
     "odoo_limit_memory_soft_mb": "limit_memory_soft",
     "odoo_limit_memory_hard_mb": "limit_memory_hard",
     "odoo_limit_time_cpu": "limit_time_cpu",
@@ -225,6 +227,12 @@ def sources(found: Mapping[str, Mapping[str, Any]]) -> dict[str, str]:
             for knob in KNOBS}  # fmt: skip
 
 
+def cron_workers(limits: Mapping[str, Any]) -> int:
+    """0 inherits Odoo's default; -1 explicitly disables scheduled actions."""
+    value = int(limits.get("odoo_cron_threads") or 0)
+    return 0 if value == -1 else value or ODOO_DEFAULTS["odoo_cron_threads"]
+
+
 def computed(limits: Mapping[str, Any], available: int | None = None) -> dict[str, Any]:
     """The container limits computed from the workers, for those not set (RESOURCES_COMPUTED_LIMITS): {knob: value},
     empty in threaded mode or when both are set."""
@@ -233,7 +241,7 @@ def computed(limits: Mapping[str, Any], available: int | None = None) -> dict[st
         return {}
     found: dict[str, Any] = {}
     if not memory_bytes(str(limits.get("odoo_memory_limit") or "0")):
-        cron = int(limits.get("odoo_cron_threads") or ODOO_DEFAULTS["odoo_cron_threads"])
+        cron = cron_workers(limits)
         soft = int(limits.get("odoo_limit_memory_soft_mb") or ODOO_DEFAULTS["odoo_limit_memory_soft_mb"])
         found["odoo_memory_limit"] = f"{settings.resources_base_memory_mb + (count + cron) * soft}m"
     if not float(limits.get("odoo_cpu_limit") or 0):
@@ -304,7 +312,9 @@ def conf_options(limits: Mapping[str, Any]) -> dict[str, str | None]:
     options: dict[str, str | None] = {}
     for knob, option in CONF_OPTIONS.items():
         value = int(limits.get(knob) or 0)
-        if knob.startswith("odoo_limit_memory"):
+        if knob == "odoo_cron_threads" and value == -1:
+            options[option] = "0"
+        elif knob.startswith("odoo_limit_memory"):
             options[option] = str(value * 1024 * 1024) if value else None
         else:
             options[option] = str(value) if value else None
@@ -318,7 +328,7 @@ def processes(limits: Mapping[str, Any]) -> int:
     count = workers(limits)
     if not count:
         return 1
-    return count + int(limits.get("odoo_cron_threads") or ODOO_DEFAULTS["odoo_cron_threads"]) + 1
+    return count + cron_workers(limits) + 1
 
 
 def db_maxconn(limits: Mapping[str, Any]) -> int:
@@ -392,7 +402,9 @@ def clean(data: Mapping[str, Any], available: int | None = None, bounded: bool =
     for knob, value in data.items():
         if value is None or value == "":
             continue
-        if knob in _INTEGER:
+        if knob == "odoo_cron_threads" and str(value).lower() in ("off", "-1"):
+            found[knob] = -1
+        elif knob in _INTEGER:
             if isinstance(value, bool) or not isinstance(value, int | str) or not str(value).isdigit():
                 raise Invalid(f"{knob}: a whole number from 0 is expected.")
             number = int(value)
@@ -454,7 +466,7 @@ def reserved_bytes(stage: str, limits: Mapping[str, Any]) -> int:
             # memory of the Odoo container plus (workers + cron workers) x hard limit if that is more than the
             # reservation (the supervisor's answer of 2026-11-30: cron workers are in the accounting)
             hard = int(limits.get("odoo_limit_memory_hard_mb") or ODOO_DEFAULTS["odoo_limit_memory_hard_mb"])
-            cron = int(limits.get("odoo_cron_threads") or ODOO_DEFAULTS["odoo_cron_threads"])
+            cron = cron_workers(limits)
             counted = max(counted, (settings.resources_base_memory_mb + (workers(limits) + cron) * hard) * 1024**2)
         total += counted
     return total if stage == stages.PRODUCTION else int(total * settings.capacity_overcommit)
@@ -533,7 +545,7 @@ def warnings(name: str, limits: Mapping[str, Any], stage: str | None = None) -> 
     count = workers(limits)
     container = memory_bytes(str(limits.get("odoo_memory_limit") or "0"))
     soft = int(limits.get("odoo_limit_memory_soft_mb") or ODOO_DEFAULTS["odoo_limit_memory_soft_mb"]) * 1024**2
-    cron = int(limits.get("odoo_cron_threads") or ODOO_DEFAULTS["odoo_cron_threads"])
+    cron = cron_workers(limits)
     if container and count and container < (count + cron) * soft // 2:
         found.append(_warning(
             "workers_memory",

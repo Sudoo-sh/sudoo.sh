@@ -19,6 +19,7 @@ const GROUPS: { id: "odoo" | "containers"; knobs: ResourceKnob[] }[] = [
     knobs: [
       "odoo_workers",
       "odoo_cron_threads",
+      "odoo_limit_request",
       "odoo_limit_memory_soft_mb",
       "odoo_limit_memory_hard_mb",
       "odoo_limit_time_cpu",

@@ -281,7 +281,7 @@ function ModulesField({ c }: { c: Controls }) {
         value={shown}
         disabled={!c.editable}
         onChange={choose}
-        options={(["repository", "all", "list"] as ModuleInstall[]).map((value) => ({
+        options={(["repository", "all", "list", "none"] as ModuleInstall[]).map((value) => ({
           value,
           label: t.moduleInstall[value],
           hint: t.moduleInstallHint[value],

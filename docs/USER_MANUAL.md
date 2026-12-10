@@ -1499,6 +1499,11 @@ and opens or closes access to them; nothing in the table above applies to it ([C
 
 When you try something your role does not allow, the panel says which permission is missing. Ask an administrator.
 
+When an administrator changes your role, you are signed out so that the new role applies, and you get an e-mail in
+your language: the old and new role, who changed it, what you can now do or can no longer do, and, when you became a
+super admin, that the next sign-in asks you to set up an authenticator app. The panel sends it while
+`ROLE_CHANGE_EMAILS` is on (the default) and your account has an e-mail address.
+
 Accounts from an earlier version of the panel were renamed automatically: "administrator" became **Super admin**
 and "sync operator" became **Developer**.
 

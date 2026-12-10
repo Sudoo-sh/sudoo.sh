@@ -392,6 +392,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
         keys: [
           "project_access_model",
           "access_emails",
+          "role_change_emails",
           "access_requests",
           "access_request_max_hours",
           "access_review",

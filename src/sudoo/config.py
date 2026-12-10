@@ -633,6 +633,11 @@ class Settings(BaseSettings):
     access_emails: bool = Field(
         True, description="E-mail people when they get access to a project, when their role changes, and when it ends."
     )
+    role_change_emails: bool = Field(
+        True,
+        description="E-mail people when their panel role is raised or lowered: the old and new role, who changed it, "
+        "what they can now do or can no longer do, and that they must sign in again.",
+    )
     access_requests: bool = Field(
         True, description="People may ask a project's admins for temporary access (a higher role in one stage)."
     )
@@ -3980,6 +3985,7 @@ EDITABLE = (
     "github_read_role",
     "project_access_model",
     "access_emails",
+    "role_change_emails",
     "access_requests",
     "access_request_max_hours",
     "access_review",

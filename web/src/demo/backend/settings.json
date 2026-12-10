@@ -1960,6 +1960,20 @@
     "description": "E-mail people when they get access to a project, when their role changes, and when it ends."
   },
   {
+    "key": "role_change_emails",
+    "env": "ROLE_CHANGE_EMAILS",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "E-mail people when their panel role is raised or lowered: the old and new role, who changed it, what they can now do or can no longer do, and that they must sign in again."
+  },
+  {
     "key": "access_requests",
     "env": "ACCESS_REQUESTS",
     "value": true,

@@ -79,6 +79,7 @@ import { SelectBox } from "@/components/app/select";
 import { OdooUpdatesSetting } from "@/components/OdooUpdates";
 import odooUpdateWords from "@/i18n/odoo-updates";
 import { Modal, useToast } from "@/components/app/overlay";
+import { bucketCounts, inBucket, PROJECT_BUCKETS, type ProjectBucket } from "@/lib/project-buckets";
 import { TabInk } from "@/components/app/motion";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
@@ -123,6 +124,7 @@ export function ProjectsPage() {
   const [status, setStatus] = useState<ProductionState | "all">("all");
   const [version, setVersion] = useState("all");
   const [tag, setTag] = useState("all");
+  const [bucket, setBucket] = useState<ProjectBucket>("all");
   const listSettings = useListSettings();
   const me = useMe();
   const mayTag = listSettings.tags && (me.role === "super_admin" || me.role === "admin");
@@ -135,13 +137,16 @@ export function ProjectsPage() {
   const tags = listSettings.tags
     ? [...new Set(rows.flatMap((r) => r.project.tags ?? []))].sort((x, y) => x.localeCompare(y))
     : [];
+  // the count tabs show how many projects each holds under the other filters (search, status, version, tag)
+  const filtered = searchRows(rows, query).filter(
+    (r) =>
+      (status === "all" || r.state === status) &&
+      (version === "all" || r.project.odoo.version === version) &&
+      (tag === "all" || (r.project.tags ?? []).includes(tag)),
+  );
+  const counts = bucketCounts(filtered);
   const shown = sortRows(
-    searchRows(rows, query).filter(
-      (r) =>
-        (status === "all" || r.state === status) &&
-        (version === "all" || r.project.odoo.version === version) &&
-        (tag === "all" || (r.project.tags ?? []).includes(tag)),
-    ),
+    filtered.filter((r) => inBucket(r, bucket)),
     sort,
     listSettings.pins,
   );
@@ -209,6 +214,18 @@ export function ProjectsPage() {
               </kbd>
             )}
           </div>
+          <Segmented<ProjectBucket>
+            value={bucket}
+            onChange={setBucket}
+            options={PROJECT_BUCKETS.map((value) => ({
+              value,
+              label: (
+                <>
+                  {b.buckets[value]} <span className="pl-bucket-count">{counts[value]}</span>
+                </>
+              ),
+            }))}
+          />
           <SelectBox
             className="pl-filter"
             aria-label={b.status}

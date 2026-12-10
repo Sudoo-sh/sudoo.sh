@@ -1032,3 +1032,9 @@
 .demo-instances .mono {
   white-space: nowrap;
 }
+
+.pl-bucket-count {
+  margin-inline-start: 4px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}

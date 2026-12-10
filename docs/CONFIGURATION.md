@@ -822,6 +822,7 @@ notifications](USER_MANUAL.md#status-and-notifications).
 | `STATUS_SLOW_MS` | float | `3000` | **live** | An answer slower than this, in milliseconds, shows the instance as degraded (it still counts as up). |
 | `STATUS_BACKUP_GRACE_HOURS` | float | `2` | **live** | Hours a daily backup may be late (after `DAILY_BACKUP_TIME`) before the backups count as failing (0 to 48). |
 | `STATUS_MINUTE_HOURS` | int | `48` | **live** | Hours the result of every check is kept; older results are kept per hour only (1 to 168). |
+| `STATUS_MIN_COVERAGE_PERCENT` | float | `0` | **live** | An uptime figure (day, week, month) is shown only when the recorded checks cover at least this share of the window; less: the Status tab says it is collecting history and shows the coverage (0 to 100). `0`: always shown, as before. |
 | `STATUS_KEEP_DAYS` | int | `90` | **live** | Days hourly results and incidents are kept (7 to 400). |
 | `STATUS_PUBLIC_PAGES` | bool | `true` | **live** | Projects may turn on a public status page (a read-only link with a secret token; off in each project until someone turns it on). `false`: every public status page answers 404. |
 | `NOTIFICATIONS` | bool | `true` | **live** | Projects may send notifications to Slack, Discord, Telegram, Microsoft Teams, webhooks and e-mail. `false`: nothing is sent. |

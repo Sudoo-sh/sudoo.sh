@@ -1882,7 +1882,10 @@ notifications](CONFIGURATION.md#project-status-and-notifications).
 A switched-off production instance counts as down. Results are kept per minute for `STATUS_MINUTE_HOURS` (48) and per
 hour for `STATUS_KEEP_DAYS` (90), with the incidents (from the first failed check until the next good one). Uptime is
 the share of checked minutes that were up; for the server, a minute without any check (the panel was not running)
-counts as down. Days are UTC days. Nothing is sent to another server: the checks run inside the panel.
+counts as down. Days are UTC days. Each figure also has a coverage: the share of its window (day, week, month) that
+the recorded checks cover at the current `STATUS_CHECK_INTERVAL_SECONDS`. With `STATUS_MIN_COVERAGE_PERCENT` above 0 (default 0:
+always show), a window covered less than that shows "collecting history" and its coverage instead of an uptime figure.
+The Status tab also says how often the checks run and when it last refreshed. Nothing is sent to another server: the checks run inside the panel.
 
 **Public status page.** Someone who manages a project can turn on a read-only page for it (off by default; a link
 with a 43-character random token, which can be replaced at any time). It shows the project's name, each target's

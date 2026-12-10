@@ -107,7 +107,14 @@ function target(id: string, kind: StatusTarget["kind"], name: string, branch: st
             : "Latest backup 27 h ago: the daily backup is late"
           : "Measured",
     response_ms: kind === "instance" && !asleep ? 160 + (hash(id) % 120) : null,
-    uptime: { day: days.at(-1)?.uptime ?? null, week: window(days, 7), month: window(days, 30) },
+    // demo: the server has been recorded for 12 days only, with a 50 % minimum, so its month is still collecting
+    uptime: {
+      day: days.at(-1)?.uptime ?? null,
+      week: window(days, 7),
+      month: kind === "server" ? null : window(days, 30),
+    },
+    coverage: { day: 100, week: 100, month: kind === "server" ? 41 : 100 },
+    min_coverage: 50,
     days,
     hourly_ms: kind === "instance" ? Array.from({ length: 24 }, (_, i) => 170 + ((hash(id) + i * 37) % 90)) : null,
   };

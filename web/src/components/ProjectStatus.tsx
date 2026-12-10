@@ -201,7 +201,11 @@ function TargetCard({ target }: { target: StatusTarget }) {
             <div key={window}>
               <dt className="xsmall muted">{t.windows[window]}</dt>
               <dd data-tone={dayTone(target.uptime[window])}>
-                {target.uptime[window] == null ? t.noData : uptimeText(target.uptime[window])}
+                {target.uptime[window] != null
+                  ? uptimeText(target.uptime[window])
+                  : target.coverage && (target.min_coverage ?? 0) > 0 && target.coverage[window] < target.min_coverage!
+                    ? t.collecting(`${Math.floor(target.coverage[window])}%`)
+                    : t.noData}
               </dd>
             </div>
           ))}

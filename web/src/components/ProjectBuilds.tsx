@@ -17,6 +17,9 @@ import { JobDrawer } from "@/components/JobDrawer";
 import { branchPath, dotOf, productionOf, useBranchCan } from "@/components/ProjectWorkspace";
 import { STAGE_ICON, STAGE_LABEL } from "@/components/StageTag";
 import { Button, Empty, Skeleton } from "@/components/app/basics";
+import { Modal } from "@/components/app/overlay";
+import { SelectBox } from "@/components/app/select";
+import { matchingBuilds, type BuildResultFilter, type BuildStageFilter } from "@/lib/project-build-filter";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/builds";
@@ -27,6 +30,7 @@ import { githubCommitUrl } from "@/lib/git";
 
 const STAGES: Stage[] = ["production", "staging", "development"];
 const PER_BRANCH = 4;
+const RETAINED_LIMIT = 200;
 
 function BuildTile({
   build,
@@ -49,6 +53,13 @@ function BuildTile({
 }) {
   const t = useT(words);
   const fw = useT(failureWords);
+  const [summary, setSummary] = useState(false);
+  const tests = build.tests;
+  const hasSummary =
+    build.status === "failed" ||
+    build.status === "warning" ||
+    build.messages.length > 0 ||
+    !!(tests?.failed || tests?.errors || tests?.warnings);
   const author = build.commit?.author || build.by || "";
   // pressing the card opens its commit on GitHub (a new tab); without a commit on GitHub, the branch's history
   const linked = !!build.commit && !!githubCommitUrl(repository, build.commit.full_sha || build.commit.sha);
@@ -93,6 +104,36 @@ function BuildTile({
           {build.failure?.step && <b>{stepTitle(build.failure.step)}: </b>}
           {build.failure?.reason || build.result}
         </Link>
+      )}
+      {hasSummary && (
+        <Button size="sm" variant="ghost" onClick={() => setSummary(true)}>
+          {t.builds.issues}
+        </Button>
+      )}
+      {summary && (
+        <Modal title={t.builds.issues} onClose={() => setSummary(false)}>
+          <div className="stack">
+            {build.result && <p>{build.result}</p>}
+            {tests && <p>{t.builds.testIssues(tests.failed, tests.errors, tests.warnings)}</p>}
+            {!!tests?.modules.length && (
+              <p>
+                <bdi>{tests.modules.join(", ")}</bdi>
+              </p>
+            )}
+            {build.messages.length > 0 && (
+              <ul>
+                {build.messages.map((line, i) => (
+                  <li key={i}>
+                    <bdi>{line}</bdi>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link to={to} viewTransition>
+              {t.builds.tab}: {t.history.title}
+            </Link>
+          </div>
+        </Modal>
       )}
       <div className="pb-foot">
         <BuildStatusTag status={build.status} />
@@ -186,16 +227,31 @@ function BranchRow({
 
 export function ProjectBuilds({ project }: { project: ProjectDetail }) {
   const t = useT(words).builds;
-  const { data, isPending } = useBuilds(project.id, PER_BRANCH);
+  const [filter, setFilter] = useState("");
+  const [stageFilter, setStageFilter] = useState<BuildStageFilter>("all");
+  const [resultFilter, setResultFilter] = useState<BuildResultFilter>("all");
+  const query = filter.trim();
+  const filtering = !!query || resultFilter !== "all";
+  const { data, isPending } = useBuilds(project.id, filtering ? RETAINED_LIMIT : PER_BRANCH);
   const { data: list } = useInstances();
   const instances = useMemo(() => new Map((list ?? []).map((i) => [i.name, i])), [list]);
   const production = useMemo(() => productionOf(project.branches_list, instances), [project.branches_list, instances]);
-  const [filter, setFilter] = useState("");
   const [rebuild, setRebuild] = useState<{ branch: ProjectBranch; instance: string } | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
-  const query = filter.trim().toLowerCase();
-  const byName = new Map((data?.branches ?? []).map((b) => [b.branch, b.builds]));
-  const branches = project.branches_list.filter((b) => !query || b.name.toLowerCase().includes(query));
+  const originalBuilds = new Map((data?.branches ?? []).map((b) => [b.branch, b.builds]));
+  const byName = new Map(
+    project.branches_list.map((b) => [
+      b.name,
+      matchingBuilds(b.name, originalBuilds.get(b.name) ?? [], query, resultFilter),
+    ]),
+  );
+  const branches = project.branches_list.filter(
+    (b) =>
+      (stageFilter === "all" || b.stage === stageFilter) &&
+      (!filtering ||
+        (byName.get(b.name)?.length ?? 0) > 0 ||
+        (resultFilter === "all" && b.name.toLowerCase().includes(query.toLowerCase()))),
+  );
   const anyBuild = (data?.branches ?? []).some((b) => b.builds.length);
 
   return (
@@ -210,6 +266,30 @@ export function ProjectBuilds({ project }: { project: ProjectDetail }) {
             onChange={(e) => setFilter(e.target.value)}
           />
         </div>
+        <SelectBox
+          className="stage-filter"
+          aria-label={t.stageFilter}
+          value={stageFilter}
+          onValueChange={(value) => setStageFilter(value as BuildStageFilter)}
+        >
+          <option value="all">{t.allStages}</option>
+          {STAGES.map((stage) => (
+            <option key={stage} value={stage}>
+              {STAGE_LABEL[stage]}
+            </option>
+          ))}
+        </SelectBox>
+        <SelectBox
+          className="stage-filter"
+          aria-label={t.resultFilter}
+          value={resultFilter}
+          onValueChange={(value) => setResultFilter(value as BuildResultFilter)}
+        >
+          <option value="all">{t.allResults}</option>
+          <option value="succeeded">{t.succeeded}</option>
+          <option value="failed">{t.failed}</option>
+          <option value="running">{t.running}</option>
+        </SelectBox>
       </div>
       {isPending ? (
         <div className="card pad stack">
@@ -217,7 +297,7 @@ export function ProjectBuilds({ project }: { project: ProjectDetail }) {
           <Skeleton height={132} />
           <Skeleton height={132} />
         </div>
-      ) : !anyBuild && !query ? (
+      ) : !anyBuild && !filtering && stageFilter === "all" ? (
         <div className="card">
           <Empty icon={<Hammer />} title={t.none}>
             {t.noneText}

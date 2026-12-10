@@ -2352,6 +2352,14 @@ class Settings(BaseSettings):
     status_minute_hours: int = Field(
         48, ge=1, le=168, description="Hours the results of every check are kept; older ones are kept per hour only."
     )
+    status_min_coverage_percent: float = Field(
+        0,
+        ge=0,
+        le=100,
+        description="An uptime figure is shown only when the recorded checks cover at least this share of its window "
+        "(day, week, month); less: the Status tab says it is collecting history and shows the coverage. 0: always "
+        "show it, as before.",
+    )
     status_keep_days: int = Field(90, ge=7, le=400, description="Days hourly results and incidents are kept.")
     status_public_pages: bool = Field(
         True,

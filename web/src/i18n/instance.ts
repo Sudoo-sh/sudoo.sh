@@ -267,7 +267,8 @@ const en = {
         label: "HTTP workers",
         hint: "0: threaded mode. About one worker for six people using Odoo at once.",
       },
-      odoo_cron_threads: { label: "Cron workers", hint: "Scheduled actions running at the same time." },
+      odoo_cron_threads: { label: "Cron workers", hint: "Enter -1 to turn off scheduled actions." },
+      odoo_limit_request: { label: "Requests per worker", hint: "Requests before Odoo restarts a worker." },
       odoo_limit_memory_soft_mb: {
         label: "Memory per worker before recycling",
         hint: "In MB. The worker is restarted after its request.",
@@ -702,7 +703,8 @@ const ar: typeof en = {
         label: "عمّال HTTP",
         hint: "0: الوضع متعدد الخيوط. عامل واحد تقريبًا لكل ستة أشخاص يستخدمون Odoo في الوقت نفسه.",
       },
-      odoo_cron_threads: { label: "عمّال المهام المجدولة", hint: "الإجراءات المجدولة التي تعمل في الوقت نفسه." },
+      odoo_cron_threads: { label: "عمّال المهام المجدولة", hint: "أدخل ‎-1 لإيقاف الإجراءات المجدولة." },
+      odoo_limit_request: { label: "الطلبات لكل عامل", hint: "عدد الطلبات قبل إعادة تشغيل العامل." },
       odoo_limit_memory_soft_mb: {
         label: "ذاكرة العامل قبل إعادة تشغيله",
         hint: "بالـ MB. يُعاد تشغيل العامل بعد طلبه.",

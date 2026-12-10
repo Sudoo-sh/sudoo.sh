@@ -1882,7 +1882,10 @@ notifications](CONFIGURATION.md#project-status-and-notifications).
 A switched-off production instance counts as down. Results are kept per minute for `STATUS_MINUTE_HOURS` (48) and per
 hour for `STATUS_KEEP_DAYS` (90), with the incidents (from the first failed check until the next good one). Uptime is
 the share of checked minutes that were up; for the server, a minute without any check (the panel was not running)
-counts as down. Days are UTC days. Nothing is sent to another server: the checks run inside the panel.
+counts as down. Days are UTC days. Each figure also has a coverage: the share of its window (day, week, month) that
+the recorded checks cover at the current `STATUS_CHECK_INTERVAL_SECONDS`. With `STATUS_MIN_COVERAGE_PERCENT` above 0 (default 0:
+always show), a window covered less than that shows "collecting history" and its coverage instead of an uptime figure.
+The Status tab also says how often the checks run and when it last refreshed. Nothing is sent to another server: the checks run inside the panel.
 
 **Public status page.** Someone who manages a project can turn on a read-only page for it (off by default; a link
 with a 43-character random token, which can be replaced at any time). It shows the project's name, each target's
@@ -2772,7 +2775,7 @@ the panel's settings ([Configuration](CONFIGURATION.md#projects)):
 | Option | Choices | Default |
 | :--- | :--- | :--- |
 | Behaviour upon new commits (`on_new_commit`) | `update`: the new code in the same database, the changed modules upgraded; `new_build`: development builds a new database from scratch (the old one and its files are replaced), staging is rebuilt from a new neutralised copy of production; `nothing`: the commit is only recorded in the branch's history | development: `PROJECT_DEVELOPMENT_ON_NEW_COMMIT` (`update`); staging: `PROJECT_STAGING_ON_PUSH` (`rebuild` is `new_build`) |
-| Module installation (`module_install`) | `repository`: every module of the repository; `all`: every module Odoo has, with the repository's (localisations, `test_*`, `hw_*` and `theme_*` modules are left out, and modules Odoo marks as not installable; tests are off); `list`: only `modules` | `PROJECT_MODULE_INSTALL` (`repository`) |
+| Module installation (`module_install`) | `repository`: every module of the repository; `all`: every module Odoo has, with the repository's (localisations, `test_*`, `hw_*` and `theme_*` modules are left out, and modules Odoo marks as not installable; tests are off); `list`: only `modules`; `none`: base installation only (Enterprise keeps its interface) | `PROJECT_MODULE_INSTALL` (`repository`) |
 | Test suite (`test_suite`) | `off`; `selection`: the tests of the repository's installed modules; `custom`: `test_tags` in Odoo's `--test-tags` syntax | `PROJECT_TEST_SUITE` (`off`) |
 | Demo data (`demo_data`) | new development databases get Odoo's demo data | `PROJECT_DEVELOPMENT_DEMO_DATA` |
 

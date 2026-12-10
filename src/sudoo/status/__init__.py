@@ -222,6 +222,19 @@ def percent(up: float, total: float) -> float | None:
 def uptime(target: str, window: float, now: float | None = None) -> float | None:
     """Uptime of `target` in % over the last `window` seconds: per minute over the last day (STATUS_MINUTE_HOURS
     keeps them), per hour beyond. For the server, minutes without a check since its first one count as down."""
+    return window_stats(target, window, now)[0]
+
+
+def coverage(checked: float, window: float) -> float:
+    """How much of `window` the recorded checks cover, in % (0 to 100), at today's check interval."""
+    if window <= 0:
+        return 0.0
+    share = checked * max(1.0, settings.status_check_interval_seconds) / window
+    return int(max(0.0, min(1.0, share)) * 1000) / 10
+
+
+def window_stats(target: str, window: float, now: float | None = None) -> tuple[float | None, float]:
+    """(uptime in %, number of checks behind it) of `target` over the last `window` seconds."""
     now = time.time() if now is None else now
     start = now - window
     if window <= settings.status_minute_hours * HOUR:
@@ -237,7 +250,7 @@ def uptime(target: str, window: float, now: float | None = None) -> float | None
         if first is not None:
             expected = int((now - max(start, float(first))) // 60)
             checked = max(checked, expected)
-    return percent(up, checked)
+    return percent(up, checked), checked
 
 
 def days(target: str, count: int = 30, now: float | None = None) -> list[dict[str, Any]]:

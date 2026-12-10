@@ -226,6 +226,22 @@ def test_limits_that_cannot_work_are_refused(data: dict[str, Any], message: str)
         resources.clean(data, available=4)
 
 
+def test_cron_off_is_not_odoo_default_and_does_not_count_as_a_process() -> None:
+    limits = {"odoo_workers": 2, "odoo_cron_threads": -1}
+    assert resources.conf_options(limits)["max_cron_threads"] == "0"
+    assert resources.conf_options({"odoo_cron_threads": 0})["max_cron_threads"] is None
+    assert resources.processes(limits) == 3
+    assert resources.processes({**limits, "odoo_cron_threads": 0}) == 5
+    assert resources.clean({"odoo_cron_threads": "off"}, bounded=True) == {"odoo_cron_threads": -1}
+    with pytest.raises(resources.Invalid):
+        resources.clean({"odoo_workers": -1})
+
+
+def test_limit_request_is_only_written_when_configured() -> None:
+    assert resources.conf_options({})["limit_request"] is None
+    assert resources.conf_options(resources.clean({"odoo_limit_request": 2048}))["limit_request"] == "2048"
+
+
 def test_cleaning_keeps_set_values_and_drops_empty_ones() -> None:
     assert resources.clean({"odoo_workers": "2", "odoo_memory_limit": "4G", "db_cpu_limit": "0.5",
                             "odoo_cron_threads": None, "odoo_limit_time_cpu": ""}, available=4) == {

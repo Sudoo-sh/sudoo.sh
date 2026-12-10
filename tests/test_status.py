@@ -318,3 +318,22 @@ def test_public_token_is_stored_hashed_and_encrypted(production: dict[str, Any])
     assert pages.project_of(token) == production["id"]
     pages.change(production["id"], False, False, "t")
     assert pages.project_of(token) is None
+
+
+def test_uptime_is_hidden_until_enough_history_when_a_minimum_coverage_is_set() -> None:
+    target = "instance:cov"
+    for minute in range(0, 720):  # 12 hours of per-minute checks
+        status.record(target, Result(UP, "", 100.0), T0 + minute * 60)
+    now = T0 + 720 * 60
+    live.change({"status_check_interval_seconds": 60})
+    default = checks._uptime_view(target, now)
+    assert default["uptime"]["day"] == 100.0  # 0 = today's behaviour, nothing hidden
+    assert default["uptime"]["month"] == 100.0
+    assert default["coverage"]["day"] == 50.0
+    live.change({"status_min_coverage_percent": 40})
+    shown = checks._uptime_view(target, now)
+    assert shown["uptime"]["day"] == 100.0  # 50 % covered, 40 % needed
+    assert shown["uptime"]["week"] is None and shown["uptime"]["month"] is None
+    assert shown["coverage"]["week"] == pytest.approx(7.1, abs=0.1)
+    assert shown["min_coverage"] == 40
+    assert "coverage" not in checks._uptime_view(target, now, public=True)

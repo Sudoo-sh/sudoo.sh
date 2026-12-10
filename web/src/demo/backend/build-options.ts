@@ -16,7 +16,7 @@ export const KEYS: (keyof BuildOptionValues)[] = [
 ];
 const CHOICES: Partial<Record<keyof BuildOptionValues, string[]>> = {
   on_new_commit: ["new_build", "update", "nothing"],
-  module_install: ["repository", "all", "list"],
+  module_install: ["repository", "all", "list", "none"],
   test_suite: ["off", "selection", "custom"],
 };
 const MODULE = /^[a-z0-9_]{1,100}$/;

@@ -179,6 +179,12 @@ each branch has a **stage**: production, staging or development
 page) and **Projects** lead to them, and an instance is reached inside its project and branch. An old link or bookmark
 to the former **All instances** list opens **Projects**.
 
+Above the list, the tabs **All**, **Ready**, **Building** and **Needs attention** show how many projects each holds
+under the current search and filters, and narrow the list when pressed. **Ready**: production runs and nothing needs
+a person. **Building**: production is updating or the newest build is running. **Needs attention**: a failed update or
+build, a stopped production, or changes made by hand. The counts use what the list already holds for you; backup,
+certificate and disk problems are not counted there.
+
 Every instance is in a project. Instances that existed before projects joined their repository's project by
 themselves, with their names, stages, links and backups unchanged. Plain Odoo (an instance without a repository) lives
 in a **plain project**: a project with a name and an Odoo version and no repository, marked **Plain Odoo** in the
@@ -371,7 +377,9 @@ short hash, its age and duration, a coloured band for its status (green passed, 
 replaced, moving stripes while building), and **Open Odoo** on the live build. Press a build to open its commit on
 GitHub in a new tab (for a repository that is not on GitHub, the branch's history); its short hash copies the whole
 hash, and the reason on a failed build opens the branch's history. **Search
-branches** narrows the rows by name.
+branches** narrows the rows by branch name, commit hash or commit message (over the builds the panel keeps). Two lists
+narrow the rows by **stage** and by **result** (succeeded, failed or running). On a build with warnings or a failed
+test, **Errors and warnings** opens a short summary of them; the full log stays on the branch's history.
 
 **Backups** (administrators and super admins: those who manage backups) lists the backups of all the project's
 branches, one card per branch with its stage, the newest backups first. Each backup has **Download**, **Restore**
@@ -417,7 +425,8 @@ commits through the safe update.
   production) or **Do nothing** (the commit is only listed in the branch's history, as **Commit received**, until
   you click **Get latest code**).
 * **Modules to install in new instances** (development databases): **the repository's modules**, **all modules**
-  (every module Odoo has, with the repository's; no tests) or **a list** of module names. The instances the panel
+  (every module Odoo has, with the repository's; no tests), **a list** of module names, or **base installation only**
+  (no extra modules are installed automatically). The instances the panel
   creates by itself (for a new branch, for a pull request's preview) get these modules, and so does an instance you
   create by hand with **Install the repository's modules** on.
 * **Test suite:** **off**, **the repository's modules** (the tests of its installed modules) or **custom tags**
@@ -463,10 +472,11 @@ stage (production, staging, development) with the values its instances get.
 
 * **Workers** and **Cron workers**: steppers. 0 workers is Odoo's threaded mode (one process). About one worker for
   six people using Odoo at the same time. With workers, Odoo's memory and cores are computed from them when you
-  do not set them (for example 2.4 GB and 2 cores).
+  do not set them (for example 2.4 GB and 2 cores). Set **Cron workers** to **Off** to stop scheduled actions,
+  including mail and recurring invoices.
 * **HTTP timeout** and **Scheduled actions timeout**: the seconds one request, or one scheduled action, may run.
 * **More limits**: processor time per request, memory per worker, the memory and cores of Odoo and of its
-  database server, the database connections.
+  database server, the database connections, and requests before an Odoo worker restarts.
 * Under each field: where an empty field's value comes from (the stage's default) and the most you may set (the
   administrator's maximum). The arrow next to a value you set brings back the default.
 * The line at the bottom says how much memory the server reserves for all its instances, and how much after your
@@ -491,6 +501,9 @@ Changing resources needs the **Project resources** permission (administrators by
 * One card per production instance, its backups (and off-site copies), and the server: its state now, its uptime over
   the past day, week and month, a bar per day for 30 days (hover or focus a bar for that day's uptime), and, for the
   instance, its response time per day.
+* An uptime figure needs enough history behind it. When an administrator sets `STATUS_MIN_COVERAGE_PERCENT`, a
+  window the recorded checks cover less than that shows "collecting history" and its coverage instead of a figure.
+  The top of the tab says how often production is checked and that the page refreshes every 30 seconds.
 * **Incidents**: each time something was not up, when it started, how long it lasted and what was seen.
 * **Public status page** (maintainers and up): a read-only link you can give to your customers. It shows only names,
   states and uptime. **New link** makes the old one stop working.

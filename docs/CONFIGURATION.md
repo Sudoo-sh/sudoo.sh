@@ -174,7 +174,8 @@ and the gateway sends them there.
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
 | `PRODUCTION_ODOO_WORKERS`, `STAGING_ODOO_WORKERS`, `DEVELOPMENT_ODOO_WORKERS` | int | `0` | **live** | Odoo HTTP workers (`workers`); `0`: threaded mode, Odoo's default. |
-| `PRODUCTION_ODOO_CRON_THREADS`, `STAGING_ODOO_CRON_THREADS`, `DEVELOPMENT_ODOO_CRON_THREADS` | int | `0` | **live** | Odoo cron workers (`max_cron_threads`); `0`: Odoo's default (2). |
+| `PRODUCTION_ODOO_CRON_THREADS`, `STAGING_ODOO_CRON_THREADS`, `DEVELOPMENT_ODOO_CRON_THREADS` | int | `0` | **live** | Odoo cron workers (`max_cron_threads`); `0`: Odoo's default (2); `-1`: turn off scheduled actions. |
+| `PRODUCTION_ODOO_LIMIT_REQUEST`, `STAGING_ODOO_LIMIT_REQUEST`, `DEVELOPMENT_ODOO_LIMIT_REQUEST` | int | `0` | **live** | Requests an Odoo worker handles before recycling (`limit_request`); `0`: leave the Odoo default in effect. |
 | `PRODUCTION_ODOO_LIMIT_MEMORY_SOFT_MB`, `STAGING_ODOO_LIMIT_MEMORY_SOFT_MB`, `DEVELOPMENT_ODOO_LIMIT_MEMORY_SOFT_MB` | int | `0` | **live** | Memory per worker before Odoo recycles it, MB (`limit_memory_soft`); `0`: Odoo's default (2048). |
 | `PRODUCTION_ODOO_LIMIT_MEMORY_HARD_MB`, `STAGING_ODOO_LIMIT_MEMORY_HARD_MB`, `DEVELOPMENT_ODOO_LIMIT_MEMORY_HARD_MB` | int | `0` | **live** | Memory per worker before Odoo stops the request, MB (`limit_memory_hard`); `0`: Odoo's default (2560). |
 | `PRODUCTION_ODOO_LIMIT_TIME_CPU`, `STAGING_ODOO_LIMIT_TIME_CPU`, `DEVELOPMENT_ODOO_LIMIT_TIME_CPU` | int | `0` | **live** | Processor seconds per request (`limit_time_cpu`); `0`: Odoo's default (60). |
@@ -194,6 +195,7 @@ instance's own limits are not bound by them. `0`: no maximum.
 | :--- | :--- | :--- | :--- | :--- |
 | `RESOURCES_MAX_ODOO_WORKERS` | int | `8` | **live** | Odoo HTTP workers. |
 | `RESOURCES_MAX_ODOO_CRON_THREADS` | int | `4` | **live** | Cron workers. |
+| `RESOURCES_MAX_ODOO_LIMIT_REQUEST` | int | `0` | **live** | Maximum request limit per worker that projects or branches may set; `0`: no panel ceiling. |
 | `RESOURCES_MAX_ODOO_LIMIT_MEMORY_SOFT_MB` | int | `2048` | **live** | Memory per worker before recycling, MB. |
 | `RESOURCES_MAX_ODOO_LIMIT_MEMORY_HARD_MB` | int | `2560` | **live** | Memory per worker, MB. |
 | `RESOURCES_MAX_ODOO_LIMIT_TIME_CPU` | int | `600` | **live** | Processor seconds per request. |
@@ -644,7 +646,7 @@ project sets its own.
 | `PROJECT_BUILDS_KEPT` | int | `200` | **live** | Builds kept in the history of each branch of a project; the oldest are removed first, with the stage changes and restores older than the oldest build kept. 1 to 10000. See [Build history](ADMIN_GUIDE.md#build-history). |
 | `PROJECT_UPGRADE_TEST_ON_PUSH` | bool | `true` | **live** | A push to a project's upgrade branch (named after the next Odoo version, such as `19.0`) runs its database upgrade test again on the test instance: a fresh backup of the instance being upgraded, OpenUpgrade, neutralised. With Odoo's upgrade service (Enterprise) the push only gives the test instance the new code, because the subscription code is never kept. See [Database upgrades](ADMIN_GUIDE.md#25-database-upgrades). |
 | `PROJECT_DEVELOPMENT_ON_NEW_COMMIT` | text | `update` | **live** | A new commit on a development branch: `update` takes the new code into the same database and upgrades what changed; `new_build` builds a new database from scratch (the old one is replaced); `nothing` only records the commit in the branch's history. A staging branch follows `PROJECT_STAGING_ON_PUSH` (`rebuild` is `new_build`, `keep_data` is `update`) unless the branch sets its own. See [Build options and tests](ADMIN_GUIDE.md#build-options-and-tests). |
-| `PROJECT_MODULE_INSTALL` | text | `repository` | **live** | Modules a new development database gets: `repository` (every module of the repository), `all` (every module Odoo has, with the repository's; localisations, test and hardware modules are left out, and tests are off) or `list` (only `PROJECT_MODULES`). |
+| `PROJECT_MODULE_INSTALL` | text | `repository` | **live** | Modules a new development database gets: `repository` (every module of the repository), `all` (every module Odoo has, with the repository's; localisations, test and hardware modules are left out, and tests are off) `list` (only `PROJECT_MODULES`), or `none` (no additional modules installed automatically). |
 | `PROJECT_MODULES` | text | *(empty)* | **live** | The modules installed when `PROJECT_MODULE_INSTALL` is `list`, comma-separated module names (at most 200). |
 | `PROJECT_TEST_SUITE` | text | `off` | **live** | Tests of a build, run before the instance is served: `off`, `selection` (the tests of the repository's installed modules) or `custom` (`PROJECT_TEST_TAGS`). A failed test marks the build failed; the instance still starts. |
 | `PROJECT_TEST_TAGS` | text | *(empty)* | **live** | The `--test-tags` of a `custom` test suite, in Odoo's syntax: comma-separated `[-][tag][/module][:class][.method]`, such as `/sale_custom,-slow`. Odoo 15 and earlier run the tests of the upgraded modules instead. |
@@ -822,6 +824,7 @@ notifications](USER_MANUAL.md#status-and-notifications).
 | `STATUS_SLOW_MS` | float | `3000` | **live** | An answer slower than this, in milliseconds, shows the instance as degraded (it still counts as up). |
 | `STATUS_BACKUP_GRACE_HOURS` | float | `2` | **live** | Hours a daily backup may be late (after `DAILY_BACKUP_TIME`) before the backups count as failing (0 to 48). |
 | `STATUS_MINUTE_HOURS` | int | `48` | **live** | Hours the result of every check is kept; older results are kept per hour only (1 to 168). |
+| `STATUS_MIN_COVERAGE_PERCENT` | float | `0` | **live** | An uptime figure (day, week, month) is shown only when the recorded checks cover at least this share of the window; less: the Status tab says it is collecting history and shows the coverage (0 to 100). `0`: always shown, as before. |
 | `STATUS_KEEP_DAYS` | int | `90` | **live** | Days hourly results and incidents are kept (7 to 400). |
 | `STATUS_PUBLIC_PAGES` | bool | `true` | **live** | Projects may turn on a public status page (a read-only link with a secret token; off in each project until someone turns it on). `false`: every public status page answers 404. |
 | `NOTIFICATIONS` | bool | `true` | **live** | Projects may send notifications to Slack, Discord, Telegram, Microsoft Teams, webhooks and e-mail. `false`: nothing is sent. |

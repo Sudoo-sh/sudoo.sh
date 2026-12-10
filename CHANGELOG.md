@@ -16,6 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Project builds:** search by branch, commit hash or message, narrow by stage and result, and open a short summary of a build's errors and warnings.
 - **Project list:** count tabs (All, Ready, Building, Needs attention) from the data the list already has.
 - **Project status:** `STATUS_MIN_COVERAGE_PERCENT` (default 0, unchanged behaviour) hides an uptime figure until enough checks cover its window and shows the coverage instead.
+- **Worker resources:** explicitly turn scheduled actions off or set how many requests a worker handles before recycling. Existing defaults are unchanged.
+- **Development build options:** choose a base installation without automatically installing additional modules.
 
 ## [3.9.9] - 2026-12-10
 

@@ -17,6 +17,9 @@ const en = {
   instances: (n: number) => (n === 0 ? "No instance yet" : n === 1 ? "1 instance" : `${n} instances`),
   threaded: "Threaded mode",
   odooDefault: "Odoo's default",
+  cronOff: "Off",
+  cronEnable: "Use default",
+  cronOffWarning: "Scheduled actions, including mail and recurring invoices, stop.",
   noLimit: "No limit",
   computed: "Computed from the workers",
   computedValue: (memory: string, cores: string) => `Odoo: ${memory}, ${cores} cores`,
@@ -75,6 +78,7 @@ const en = {
   },
   knobs: {
     odoo_workers: { label: "Workers", hint: "HTTP workers. 0: threaded mode (one process)" },
+    odoo_limit_request: { label: "Requests per worker", hint: "Requests before Odoo restarts a worker" },
     odoo_cron_threads: { label: "Cron workers", hint: "Run the scheduled actions" },
     odoo_limit_time_real: { label: "HTTP timeout", hint: "Seconds one request may take", unit: "s" },
     odoo_limit_time_real_cron: {
@@ -125,6 +129,9 @@ const ar: typeof en = {
     n === 0 ? "لا بيئات بعد" : n === 1 ? "بيئة واحدة" : n === 2 ? "بيئتان" : n <= 10 ? `${n} بيئات` : `${n} بيئة`,
   threaded: "الوضع متعدد الخيوط",
   odooDefault: "الافتراضي في Odoo",
+  cronOff: "متوقفة",
+  cronEnable: "استخدم الافتراضي",
+  cronOffWarning: "تتوقف الإجراءات المجدولة، بما فيها البريد والفواتير الدورية.",
   noLimit: "بلا حد",
   computed: "محسوبة من العمّال",
   computedValue: (memory, cores) => `Odoo: ${memory}، ${cores} أنوية`,
@@ -186,6 +193,7 @@ const ar: typeof en = {
   },
   knobs: {
     odoo_workers: { label: "العمّال", hint: "عمّال HTTP. ‏0: الوضع متعدد الخيوط (عملية واحدة)" },
+    odoo_limit_request: { label: "الطلبات لكل عامل", hint: "عدد الطلبات قبل إعادة تشغيل العامل" },
     odoo_cron_threads: { label: "عمّال المهام المجدولة", hint: "تنفّذ الإجراءات المجدولة" },
     odoo_limit_time_real: { label: "مهلة HTTP", hint: "الثواني التي قد يستغرقها طلب واحد", unit: "ث" },
     odoo_limit_time_real_cron: {

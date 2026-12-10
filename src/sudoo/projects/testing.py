@@ -81,11 +81,14 @@ def options_of(name: str) -> dict[str, Any] | None:
 
 def modules_to_install(job: Job, name: str, db: str) -> list[str]:
     """The modules a new database of instance `name` gets by its branch's module_install: the repository's (the
-    default, and for every instance outside a development branch of a project), every module Odoo has, or a list."""
+    default, and for every instance outside a development branch of a project), every module Odoo has, a list, or no additional modules.
+    """
     addons = store.addons_dir(name)
     found = options_of(name)
     if found is None or found["stage"] != stages.DEVELOPMENT or found["module_install"] == "repository":
         return own_modules(addons)
+    if found["module_install"] == "none":
+        return []
     if found["module_install"] == "list":
         return [m for m in str(found["modules"]).split(",") if m]
     # "all": what base's module list knows (the database has base already), with the repository's

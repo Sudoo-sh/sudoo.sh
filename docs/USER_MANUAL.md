@@ -425,7 +425,8 @@ commits through the safe update.
   production) or **Do nothing** (the commit is only listed in the branch's history, as **Commit received**, until
   you click **Get latest code**).
 * **Modules to install in new instances** (development databases): **the repository's modules**, **all modules**
-  (every module Odoo has, with the repository's; no tests) or **a list** of module names. The instances the panel
+  (every module Odoo has, with the repository's; no tests), **a list** of module names, or **base installation only**
+  (no extra modules are installed automatically). The instances the panel
   creates by itself (for a new branch, for a pull request's preview) get these modules, and so does an instance you
   create by hand with **Install the repository's modules** on.
 * **Test suite:** **off**, **the repository's modules** (the tests of its installed modules) or **custom tags**
@@ -471,10 +472,11 @@ stage (production, staging, development) with the values its instances get.
 
 * **Workers** and **Cron workers**: steppers. 0 workers is Odoo's threaded mode (one process). About one worker for
   six people using Odoo at the same time. With workers, Odoo's memory and cores are computed from them when you
-  do not set them (for example 2.4 GB and 2 cores).
+  do not set them (for example 2.4 GB and 2 cores). Set **Cron workers** to **Off** to stop scheduled actions,
+  including mail and recurring invoices.
 * **HTTP timeout** and **Scheduled actions timeout**: the seconds one request, or one scheduled action, may run.
 * **More limits**: processor time per request, memory per worker, the memory and cores of Odoo and of its
-  database server, the database connections.
+  database server, the database connections, and requests before an Odoo worker restarts.
 * Under each field: where an empty field's value comes from (the stage's default) and the most you may set (the
   administrator's maximum). The arrow next to a value you set brings back the default.
 * The line at the bottom says how much memory the server reserves for all its instances, and how much after your

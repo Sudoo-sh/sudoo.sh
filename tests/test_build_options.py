@@ -446,6 +446,12 @@ def test_module_installation_of_a_new_database(monkeypatch: pytest.MonkeyPatch) 
     listed = "account\nl10n_be\nsale\ntest_mail\nhw_drivers\n"
     monkeypatch.setattr(testing, "capture", lambda cmd: listed)
     assert testing.modules_to_install(job, "bo-dev", "bo_dev") == ["account", "sale", "sale_custom"]
+    choice = build_options.clean("module_install", "none")
+    build_options.change(project["id"], "dev", {"module_install": choice}, "t")
+    monkeypatch.setattr(testing, "capture", lambda cmd: pytest.fail("base-only does not query the module catalogue"))
+    assert testing.modules_to_install(job, "bo-dev", "bo_dev") == []
+    options = testing.options_of("bo-dev")
+    assert options is not None and options["module_install"] == "none"
 
 
 # ---------------------------------------------------------------- commit statuses

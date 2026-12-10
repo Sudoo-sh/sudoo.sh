@@ -197,7 +197,7 @@ const en = {
     rebuild: "Rebuild",
   },
   backups: {
-    text: "The backups of every branch of this project, newest first. Restore puts a backup back into the instance it was taken from; the Backups page has those of every project.",
+    text: "The backups of every branch of this project: yours first, then the others, newest first. Restore puts a backup back into the instance it was taken from; the Backups page has those of every project.",
     none: "No backups yet",
     showAutomatic: "Show automatic backups",
     showAutomaticHint:
@@ -557,7 +557,7 @@ const ar: typeof en = {
     rebuild: "إعادة البناء",
   },
   backups: {
-    text: "النسخ الاحتياطية لكل فروع هذا المشروع، الأحدث أولًا. «استعد» يعيد النسخة إلى البيئة التي أُخذت منها؛ وفي صفحة النسخ الاحتياطية نسخ كل المشاريع.",
+    text: "النسخ الاحتياطية لكل فروع هذا المشروع: نسخك أولًا ثم الباقي، الأحدث أولًا. «استعد» يعيد النسخة إلى البيئة التي أُخذت منها؛ وفي صفحة النسخ الاحتياطية نسخ كل المشاريع.",
     none: "لا توجد نسخ احتياطية بعد",
     showAutomatic: "إظهار النسخ التلقائية",
     showAutomaticHint:

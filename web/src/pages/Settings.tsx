@@ -366,6 +366,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "session_max_hours",
           "confirm_window_minutes",
           "confirm_idle_minutes",
+          "sign_in_pending_seconds",
           "sign_in_confirms",
           "auth",
         ],

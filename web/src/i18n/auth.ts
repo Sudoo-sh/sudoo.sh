@@ -63,6 +63,7 @@ const en = {
     sendCode: "Send me a code",
     sendCodeHint: "No password needed: we e-mail you a 6-digit code",
     emailFirst: "Type your e-mail address first",
+    tookTooLong: "Signing in took too long. Enter your password again.",
     inboxTitle: "Check your inbox",
     inboxText: (to: string) =>
       `If ${ltr(to)} belongs to an account here, a 6-digit code is on its way. It works for 10 minutes`,
@@ -213,6 +214,7 @@ const ar: typeof en = {
     sendCode: "أرسل لي رمزًا",
     sendCodeHint: "لا حاجة إلى كلمة مرور: نرسل إليك رمزًا من 6 أرقام بالبريد الإلكتروني",
     emailFirst: "اكتب بريدك الإلكتروني أولًا",
+    tookTooLong: "استغرق تسجيل الدخول وقتًا أطول من اللازم. أدخل كلمة المرور مجددًا.",
     inboxTitle: "تفقّد بريدك الوارد",
     inboxText: (to) => `إن كان ${ltr(to)} لحساب هنا، فرمز من 6 أرقام في طريقه إليك. يعمل لمدة 10 دقائق`,
     useAnother: "استخدم عنوانًا آخر",

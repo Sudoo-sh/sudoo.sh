@@ -225,6 +225,7 @@ def test_every_listed_setting_is_in_the_guarded_set() -> None:
         "protect_instance_credentials",
         "confirm_window_minutes",
         "confirm_idle_minutes",
+        "sign_in_pending_seconds",
         "sign_in_confirms",
         "super_admin_requires_authenticator",
         "totp_clock_window_steps",

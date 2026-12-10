@@ -4,6 +4,7 @@ import { ArrowLeft, Eye, EyeOff, Fingerprint, KeyRound, LifeBuoy, Lock, Mail, Sm
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError, errorText, setCsrfToken } from "@/api/client";
+import { isTooLong, startDeadline } from "@/lib/signin-deadline";
 import { usePortal } from "@/api/clients";
 import { keys, useSession, useSetup } from "@/api/queries";
 import type { PasskeyCeremony, PortalInfo, SecondFactorChallenge, Session, SignInOptions } from "@/api/types";
@@ -108,6 +109,7 @@ export function LoginPage() {
   const [error, setError] = useState("");
   const [shake, setShake] = useState(false);
   const [resendIn, setResendIn] = useState(challenge?.sent_to ? 60 : 0);
+  const [notice, setNotice] = useState(""); // why the start step is shown again: the sign-in waited too long
   const t = useT(auth).login;
   const pk = useT(passkeyWords).signIn;
   const passkeyFailure = usePasskeyFailure();
@@ -126,6 +128,25 @@ export function LoginPage() {
     const timer = setTimeout(() => setResendIn(resendIn - 1), 1000);
     return () => clearTimeout(timer);
   }, [resendIn]);
+
+  // the sign-in waited too long (the panel dropped it): back to the start, the e-mail kept, the password asked again
+  const expire = () => {
+    setDirection("back");
+    setChallenge(null);
+    setInbox(null);
+    setCode("");
+    setPassword("");
+    setError("");
+    setNotice(t.tookTooLong);
+  };
+  // the second step has as long as the panel said; then the page returns to the start by itself
+  const deadline = challenge?.expires_in;
+  const waiting = Boolean(challenge) && !done;
+  useEffect(() => {
+    if (!waiting) return;
+    return startDeadline(deadline, expire);
+    // `expire` only sets state; the timer restarts when a new answer brings new seconds (a new e-mail code)
+  }, [waiting, challenge]);
 
   if (setup?.needed) return <Navigate to="/setup" replace />;
   if (session && !done) return <Navigate to={next} replace />; // (while the tick draws, it waits for it)
@@ -165,6 +186,7 @@ export function LoginPage() {
   const run = async (what: typeof busy, call: () => Promise<void>) => {
     setBusy(what);
     setError("");
+    setNotice("");
     try {
       await call();
     } catch (err) {
@@ -213,7 +235,7 @@ export function LoginPage() {
           await api.post<Session>("/session/second-factor/passkey/verify", { ceremony: started.ceremony, credential }),
         );
       } catch (err) {
-        if (err instanceof ApiError && err.status === 401 && /too long/.test(err.detail)) setChallenge(null);
+        if (err instanceof ApiError && isTooLong(err.status, err.detail)) return expire();
         throw err;
       }
     });
@@ -229,7 +251,7 @@ export function LoginPage() {
         else signedIn(await api.post<Session>("/session/second-factor", { method, code: value }));
       } catch (err) {
         setCode("");
-        if (err instanceof ApiError && err.status === 401 && /too long/.test(err.detail)) setChallenge(null);
+        if (err instanceof ApiError && isTooLong(err.status, err.detail)) return expire();
         throw err;
       }
     });
@@ -238,10 +260,11 @@ export function LoginPage() {
   const sendEmail = async () => {
     setError("");
     try {
-      const sent = await api.post<{ sent_to: string }>("/session/second-factor/email");
-      setChallenge((c) => c && { ...c, sent_to: sent.sent_to });
+      const sent = await api.post<{ sent_to: string; expires_in?: number }>("/session/second-factor/email");
+      setChallenge((c) => c && { ...c, sent_to: sent.sent_to, expires_in: sent.expires_in ?? c.expires_in });
       setResendIn(60);
     } catch (err) {
+      if (err instanceof ApiError && isTooLong(err.status, err.detail)) return expire();
       fail(err);
     }
   };
@@ -251,6 +274,7 @@ export function LoginPage() {
     setInbox(null);
     setCode("");
     setError("");
+    setNotice("");
   };
 
   const step = done ? "done" : challenge ? "factor" : inbox ? "inbox" : "start";
@@ -288,6 +312,7 @@ export function LoginPage() {
                 </header>
               )}
               {elsewhere && <Callout tone="info">{elsewhere}</Callout>}
+              {notice && <Callout tone="info">{notice}</Callout>}
               {offerPasskey && (
                 <div className="stack-sm">
                   <Button

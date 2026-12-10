@@ -238,6 +238,13 @@ class Settings(BaseSettings):
         description='A "Confirm it\'s you" check ends early when the person is away this long (1 to 30 minutes): no '
         "action in the web app, the tab hidden, or the computer asleep. Background refreshes do not count as activity.",
     )
+    sign_in_pending_seconds: int = Field(
+        300,
+        ge=60,
+        le=1800,
+        description="How long someone has to finish a sign-in after the password (or the first step) was right: "
+        "the second-factor screen waits this many seconds (60 to 1800), then returns to the start of the sign-in.",
+    )
     credential_fresh_factor_seconds: int = Field(
         300,
         ge=60,
@@ -3936,6 +3943,7 @@ EDITABLE = (
     "protect_instance_credentials",
     "confirm_window_minutes",
     "confirm_idle_minutes",
+    "sign_in_pending_seconds",
     "sign_in_confirms",
     *RESOURCE_SETTINGS,
     "container_pids_limit",

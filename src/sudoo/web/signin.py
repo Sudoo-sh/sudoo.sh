@@ -39,7 +39,18 @@ from .security import client_ip, start_session
 
 log = logging.getLogger(__name__)
 
-PENDING_SECONDS = 300
+
+def pending_seconds() -> int:
+    """How long a sign-in waits for its second step: SIGN_IN_PENDING_SECONDS, kept between 60 and 1800."""
+    try:
+        return max(60, min(1800, int(settings.sign_in_pending_seconds)))
+    except (TypeError, ValueError):
+        return 300
+
+
+def _expires_in(pending: dict[str, Any]) -> int:
+    """Whole seconds this sign-in still has, for the screen that waits for the code."""
+    return max(0, int(pending.get("at", 0) + pending_seconds() - time.time()))
 
 
 def request_info() -> auth.RequestInfo:
@@ -181,7 +192,10 @@ def first_factor_passed(
     if github_link is not None:  # linked only once the second factor is right too
         session["pending"]["github_link"] = github_link
     labels = {**{name: plugin.label for name, plugin in auth.factors().items()}, passkeys.METHOD: passkeys.LABEL}
-    challenge: dict[str, Any] = {"methods": [{"name": m, "label": labels[m]} for m in found]}
+    challenge: dict[str, Any] = {
+        "methods": [{"name": m, "label": labels[m]} for m in found],
+        "expires_in": _expires_in(session["pending"]),
+    }
     if "totp" in found and recovery.available(account):  # in place of the app's code, when the phone is lost
         challenge["methods"].append({"name": recovery.METHOD, "label": recovery.LABEL})
     if found[0] == "email":  # nothing to open: send the code right away
@@ -273,7 +287,7 @@ def _pending() -> tuple[str, dict[str, Any]]:
     if (
         account is None
         or accounts.is_disabled(account)
-        or time.time() - pending.get("at", 0) > PENDING_SECONDS
+        or time.time() - pending.get("at", 0) > pending_seconds()
         or pending.get("version") != account["session_version"]
     ):
         session.clear()
@@ -300,7 +314,7 @@ def _challenge(name: str, account: dict[str, Any], method: str) -> dict[str, Any
 def send_code(method: str) -> dict[str, Any]:
     """Between the steps: (re)send the code of `method` (e-mail)."""
     name, account = _pending()
-    return _challenge(name, account, method)
+    return {**_challenge(name, account, method), "expires_in": _expires_in(session["pending"])}
 
 
 def second_factor_step(data: dict[str, Any]) -> None:

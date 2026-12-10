@@ -26,7 +26,10 @@ LABELS: dict[str, tuple[str, str]] = {
     "instances.view": ("See instances and their activity", "رؤية البيئات ونشاطها"),
     "instances.logs": ("Read Odoo's log", "قراءة سجل أودو"),
     "instances.update": ("Get new code and restart instances", "جلب الكود الجديد وإعادة تشغيل البيئات"),
-    "instances.operate": ("Pause, back up and change instances' automation", "إيقاف البيئات مؤقتًا ونسخها احتياطيًا وتغيير أتمتتها"),
+    "instances.operate": (
+        "Pause, back up and change instances' automation",
+        "إيقاف البيئات مؤقتًا ونسخها احتياطيًا وتغيير أتمتتها",
+    ),
     "instances.create": ("Create instances", "إنشاء البيئات"),
     "capacity.manage": ("Manage the capacity queue", "إدارة طابور السعة"),
     "projects.manage": ("Create projects and change their settings", "إنشاء المشاريع وتغيير إعداداتها"),
@@ -116,7 +119,9 @@ def raised(before: str, after: str) -> bool:
 
 def _ordered(permissions: frozenset[str] | set[str], arabic: bool) -> list[str]:
     order = list(roles.PERMISSIONS)
-    return [permission_label(p, arabic) for p in sorted(permissions, key=lambda p: (order.index(p) if p in order else 999))]
+    return [
+        permission_label(p, arabic) for p in sorted(permissions, key=lambda p: (order.index(p) if p in order else 999))
+    ]
 
 
 def _next_step(name: str, after: str, arabic: bool) -> str:
@@ -172,7 +177,9 @@ def notify(name: str, before: str, after: str, by: str) -> bool:
         )
         boxes = []
         if gained:
-            boxes.append(list_block("ما يمكنك فعله الآن" if arabic else "What you can now do", _ordered(gained, arabic)))
+            boxes.append(
+                list_block("ما يمكنك فعله الآن" if arabic else "What you can now do", _ordered(gained, arabic))
+            )
         if lost:
             boxes.append(
                 list_block("ما لم يعد بإمكانك فعله" if arabic else "What you can no longer do", _ordered(lost, arabic))

@@ -38,6 +38,7 @@ const STEPPED: ResourceKnob[] = ["odoo_workers", "odoo_cron_threads"];
 const TIMES: ResourceKnob[] = ["odoo_limit_time_real", "odoo_limit_time_real_cron"];
 const MORE: ResourceKnob[] = [
   "odoo_limit_time_cpu",
+  "odoo_limit_request",
   "odoo_limit_memory_soft_mb",
   "odoo_limit_memory_hard_mb",
   "odoo_memory_limit",
@@ -75,8 +76,10 @@ function shown(
   odoo: Partial<Record<ResourceKnob, number>>,
 ): string {
   const zero = value == null || value === "" || value === 0 || value === "0";
+  if (knob === "odoo_cron_threads" && Number(value) === -1) return t.cronOff;
   if (zero) {
     if (knob === "odoo_workers") return t.threaded;
+    if (knob === "odoo_limit_request") return t.odooDefault;
     const fallback = odoo[knob];
     if (fallback != null) return `${t.odooDefault} (${shown(t, knob, fallback, {})})`;
     return t.noLimit;
@@ -335,6 +338,8 @@ function ResourceEditor({
     const words = t.knobs[knob];
     const own = draft[knob] != null && draft[knob] !== "";
     const computed = shownView.computed.includes(knob);
+    const cron = knob === "odoo_cron_threads";
+    const cronOff = cron && Number(value(knob)) === -1;
     const hint = computed
       ? `${t.computed}: ${shown(t, knob, shownView.applies[knob], odoo)}`
       : own
@@ -346,16 +351,27 @@ function ResourceEditor({
           {words.label}
         </label>
         {STEPPED.includes(knob) ? (
-          <div className="row">
+          <div className={cron ? "row-wrap" : "row"}>
             <Stepper
               id={id}
               label={words.label}
-              value={Number(value(knob) ?? 0) || (knob === "odoo_cron_threads" ? Number(odoo[knob] ?? 0) : 0)}
+              value={cronOff ? 0 : Number(value(knob) ?? 0) || (cron ? Number(odoo[knob] ?? 0) : 0)}
               min={knob === "odoo_cron_threads" ? 1 : 0}
               max={Number(maxima[knob] ?? 0)}
-              disabled={!editable || apply.isPending}
+              disabled={!editable || apply.isPending || cronOff}
               onChange={(n) => set(knob, String(n))}
             />
+            {cron && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={!editable || apply.isPending}
+                onClick={() => set(knob, cronOff ? "0" : "-1")}
+              >
+                {cronOff ? t.cronEnable : t.cronOff}
+              </Button>
+            )}
             {reset(knob)}
           </div>
         ) : (
@@ -377,7 +393,7 @@ function ResourceEditor({
           </div>
         )}
         <div id={`${id}-hint`} className="xsmall faint">
-          {hint}
+          {cronOff ? `${hint} · ${t.cronOffWarning}` : hint}
           {Number(maxima[knob] ?? 0) || memoryBytes(maxima[knob])
             ? ` · ${t.maximum(shown(t, knob, maxima[knob], odoo))}`
             : ""}

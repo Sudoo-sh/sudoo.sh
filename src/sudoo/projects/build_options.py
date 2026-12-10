@@ -11,6 +11,7 @@ whose defaults are panel settings) and lets each branch change them (project["br
                     "all"        every module Odoo has (localisations, test and hardware modules left out), with the
                                  repository's; tests are off
                     "list"       only `modules` (comma-separated module names)
+                    "none"       no additional modules beyond the edition's base installation
     test_suite      "off" | "selection" (the tests of the repository's installed modules) | "custom" (`test_tags`, Odoo's
                     --test-tags syntax)
     demo_data       new development databases get Odoo's demo data
@@ -32,7 +33,7 @@ from sudoo.core.odoo_args import parse_modules, parse_test_tags
 from sudoo.instances import stages
 
 ON_NEW_COMMIT = ("new_build", "update", "nothing")
-MODULE_INSTALL = ("repository", "all", "list")
+MODULE_INSTALL = ("repository", "all", "list", "none")
 TEST_SUITE = ("off", "selection", "custom")
 CHOICES: dict[str, tuple[str, ...]] = {
     "on_new_commit": ON_NEW_COMMIT,

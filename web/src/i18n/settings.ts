@@ -477,6 +477,7 @@ const en = {
     capacity_warning_percent: "Warn from server memory use, %",
     resources_max_odoo_workers: "Workers, at most",
     resources_max_odoo_cron_threads: "Cron workers, at most",
+    resources_max_odoo_limit_request: "Requests per worker, at most",
     resources_max_odoo_limit_memory_soft_mb: "Memory per worker before recycling, at most, MB",
     resources_max_odoo_limit_memory_hard_mb: "Memory per worker, at most, MB",
     resources_max_odoo_limit_time_cpu: "Processor time per request, at most, seconds",
@@ -807,6 +808,7 @@ const en = {
       repository: "Every module of the repository",
       all: "Every Odoo module and the repository's (no tests)",
       list: "Only the modules listed",
+      none: "Base installation only",
     },
     project_guard_strictness: { relaxed: "Relaxed", standard: "Standard", strict: "Strict" },
     project_guard_pushers: { roles: "Admins and Maintainers (GitHub roles)", anyone: "Anyone with write access" },
@@ -1326,7 +1328,7 @@ const en = {
     project_development_on_new_commit:
       "Update: the new code in the same database, upgrading what changed. New build: a new database built from scratch. Do nothing: the commit is only noted in the branch's history. Each project and branch can change it.",
     project_module_install:
-      "Every module of the repository, every module Odoo has with the repository's (localisations, test modules and hardware drivers left out; tests are off), or only the modules listed below. Each project and branch can change it.",
+      "Every module of the repository, every module Odoo has with the repository's (localisations, test modules and hardware drivers left out; tests are off), only the modules listed below, or the base installation only. Each project and branch can change it.",
     project_modules:
       "The modules a new development database gets when the choice above is a list, comma-separated (each project and branch can change it).",
     project_test_suite:
@@ -1640,7 +1642,8 @@ const en = {
         hint: "When memory runs out, the highest score is stopped first (-999 to 1000)",
       },
       odoo_workers: { label: "HTTP workers", hint: "0: threaded mode" },
-      odoo_cron_threads: { label: "Cron workers", hint: "0: Odoo's default (2)" },
+      odoo_cron_threads: { label: "Cron workers", hint: "0: Odoo's default (2); -1: off" },
+      odoo_limit_request: { label: "Requests per worker", hint: "0: Odoo's default" },
       odoo_limit_memory_soft_mb: { label: "Memory per worker before recycling, MB", hint: "0: Odoo's default (2048)" },
       odoo_limit_memory_hard_mb: { label: "Memory per worker at most, MB", hint: "0: Odoo's default (2560)" },
       odoo_limit_time_cpu: { label: "Processor time per request, seconds", hint: "0: Odoo's default (60)" },
@@ -2124,6 +2127,7 @@ const ar: typeof en = {
     capacity_warning_percent: "التنبيه ابتداءً من استخدام ذاكرة الخادم، %",
     resources_max_odoo_workers: "العمّال، حد أقصى",
     resources_max_odoo_cron_threads: "عمّال المهام المجدولة، حد أقصى",
+    resources_max_odoo_limit_request: "الحد الأقصى للطلبات لكل عامل",
     resources_max_odoo_limit_memory_soft_mb: "ذاكرة العامل قبل استبداله، حد أقصى، MB",
     resources_max_odoo_limit_memory_hard_mb: "ذاكرة العامل، حد أقصى، MB",
     resources_max_odoo_limit_time_cpu: "وقت المعالج لكل طلب، حد أقصى، ثوانٍ",
@@ -2446,6 +2450,7 @@ const ar: typeof en = {
       repository: "كل وحدات المستودع",
       all: "كل وحدات Odoo ووحدات المستودع (دون اختبارات)",
       list: "الوحدات المذكورة فقط",
+      none: "التثبيت الأساسي فقط",
     },
     project_guard_strictness: { relaxed: "متساهلة", standard: "عادية", strict: "صارمة" },
     project_guard_pushers: { roles: "المسؤولون والمشرفون (أدوار GitHub)", anyone: "كل من له صلاحية الكتابة" },
@@ -2940,7 +2945,7 @@ const ar: typeof en = {
     project_development_on_new_commit:
       "تحديث: الشيفرة الجديدة في قاعدة البيانات نفسها مع ترقية ما تغيّر. بناء جديد: قاعدة بيانات جديدة من الصفر. لا شيء: يُسجَّل الإيداع في سجل الفرع فقط. ويمكن لكل مشروع وفرع تغييره.",
     project_module_install:
-      "كل وحدات المستودع، أو كل وحدات Odoo مع وحدات المستودع (دون الحزم المحلية ووحدات الاختبار وبرامج تشغيل الأجهزة، ودون اختبارات)، أو الوحدات المذكورة أدناه فقط. ويمكن لكل مشروع وفرع تغييره.",
+      "كل وحدات المستودع، أو كل وحدات Odoo مع وحدات المستودع (دون الحزم المحلية ووحدات الاختبار وبرامج تشغيل الأجهزة، ودون اختبارات)، أو الوحدات المذكورة أدناه فقط، أو التثبيت الأساسي فقط. ويمكن لكل مشروع وفرع تغييره.",
     project_modules:
       "الوحدات التي تحصل عليها قاعدة بيانات التطوير الجديدة حين يكون الخيار أعلاه قائمة، مفصولة بفواصل (ويمكن لكل مشروع وفرع تغييرها).",
     project_test_suite:
@@ -3247,7 +3252,8 @@ const ar: typeof en = {
         hint: "حين تنفد الذاكرة، يُوقَف صاحب الدرجة الأعلى أولًا (-999 إلى 1000)",
       },
       odoo_workers: { label: "عمّال HTTP", hint: "0: الوضع متعدد الخيوط" },
-      odoo_cron_threads: { label: "عمّال المهام المجدولة", hint: "0: القيمة الافتراضية لـ Odoo ‏(2)" },
+      odoo_cron_threads: { label: "عمّال المهام المجدولة", hint: "0: القيمة الافتراضية لـ Odoo ‏(2)؛ ‎-1: إيقاف" },
+      odoo_limit_request: { label: "الطلبات لكل عامل", hint: "0: القيمة الافتراضية لـ Odoo" },
       odoo_limit_memory_soft_mb: {
         label: "ذاكرة العامل قبل إعادة تشغيله، MB",
         hint: "0: القيمة الافتراضية لـ Odoo ‏(2048)",

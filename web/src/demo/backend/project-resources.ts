@@ -80,7 +80,7 @@ function computed(values: Partial<ResourceLimits>): Partial<ResourceLimits> {
   if (!workers || setting("resources_computed_limits") === false) return {};
   const found: Partial<ResourceLimits> = {};
   if (!memoryBytes(String(values.odoo_memory_limit ?? "0"))) {
-    const cron = Number(values.odoo_cron_threads) || 2;
+    const cron = Number(values.odoo_cron_threads) === -1 ? 0 : Number(values.odoo_cron_threads) || 2;
     const soft = Number(values.odoo_limit_memory_soft_mb) || 2048;
     found.odoo_memory_limit = `${Number(setting("resources_base_memory_mb") ?? 512) + (workers + cron) * soft}m`;
   }

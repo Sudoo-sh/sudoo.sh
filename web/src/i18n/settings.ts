@@ -318,6 +318,7 @@ const en = {
     totp_clock_window_steps: "Authenticator code clock tolerance",
     confirm_window_minutes: "Confirm it's you lasts, minutes",
     confirm_idle_minutes: "Confirm it's you ends when away, minutes",
+    sign_in_pending_seconds: "Second step of sign-in waits, seconds",
     sign_in_confirms: "Signing in counts as Confirm it's you",
     mail_from: "Sender",
     smtp_host: "Mail server",
@@ -1391,6 +1392,8 @@ const en = {
       "After one Confirm it's you, sensitive changes do not ask again for this long (5 to 60). People never see a timer: they are simply asked again.",
     confirm_idle_minutes:
       "Being away this long ends it early (1 to 30): no action in the panel, the tab hidden, or the computer asleep. Background refreshes do not count.",
+    sign_in_pending_seconds:
+      "How long a sign-in may wait at the second step (60 to 1800). After that the page goes back to the start and the password is asked again.",
     sign_in_confirms:
       "A finished sign-in counts as Confirm it's you: with a second factor or a passkey, or with the password alone for an account that has nothing stronger. Off: the first sensitive change after signing in always asks.",
     admin_contact_name: "Who users are told to contact.",
@@ -1962,6 +1965,7 @@ const ar: typeof en = {
     totp_clock_window_steps: "تسامح ساعة رمز تطبيق المصادقة",
     confirm_window_minutes: "مدة صلاحية تأكيد الهوية، بالدقائق",
     confirm_idle_minutes: "ينتهي تأكيد الهوية عند الغياب، بالدقائق",
+    sign_in_pending_seconds: "مدة انتظار الخطوة الثانية من تسجيل الدخول، بالثواني",
     sign_in_confirms: "تسجيل الدخول يُحتسب تأكيدًا للهوية",
     mail_from: "المرسل",
     smtp_host: "خادم البريد",
@@ -3002,6 +3006,8 @@ const ar: typeof en = {
       "بعد تأكيد الهوية مرة، لا تطلب التغييرات الحساسة التأكيد مجددًا طوال هذه المدة (من 5 إلى 60). لا يرى أحد مؤقتًا: يُطلب منهم التأكيد مجددًا فحسب.",
     confirm_idle_minutes:
       "الغياب هذه المدة ينهيه مبكرًا (من 1 إلى 30): لا إجراء في اللوحة، أو التبويب مخفي، أو الحاسوب في وضع السكون. التحديثات في الخلفية لا تُحتسب.",
+    sign_in_pending_seconds:
+      "المدة التي يمكن أن ينتظرها تسجيل الدخول عند الخطوة الثانية (من 60 إلى 1800). بعدها تعود الصفحة إلى البداية ويُطلب إدخال كلمة المرور مجددًا.",
     sign_in_confirms:
       "تسجيل الدخول المكتمل يُحتسب تأكيدًا للهوية: بعامل تحقق ثانٍ أو مفتاح مرور، أو بكلمة المرور وحدها لحساب لا يملك ما هو أقوى. عند الإيقاف: يطلب أول تغيير حساس بعد تسجيل الدخول التأكيد دائمًا.",
     admin_contact_name: "من يُطلب من المستخدمين التواصل معه.",

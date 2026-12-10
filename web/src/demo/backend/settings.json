@@ -3905,6 +3905,20 @@
     "description": "Being away this long ends a \"Confirm it's you\" check early (1 to 30 minutes)."
   },
   {
+    "key": "sign_in_pending_seconds",
+    "env": "SIGN_IN_PENDING_SECONDS",
+    "value": 300,
+    "env_value": 300,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "number",
+    "minimum": null,
+    "description": "How long a sign-in may wait at the second step (60 to 1800 seconds)."
+  },
+  {
     "key": "sign_in_confirms",
     "env": "SIGN_IN_CONFIRMS",
     "value": true,

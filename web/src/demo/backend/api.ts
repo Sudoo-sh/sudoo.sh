@@ -2640,6 +2640,7 @@ const SECURITY_SETTINGS = new Set([
   "protect_instance_credentials",
   "confirm_window_minutes",
   "confirm_idle_minutes",
+  "sign_in_pending_seconds",
   "sign_in_confirms",
   "super_admin_requires_authenticator",
   "odoo_admin_password_per_instance",

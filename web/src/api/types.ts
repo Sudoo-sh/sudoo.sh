@@ -179,6 +179,8 @@ export interface RoleInfo {
 export interface SecondFactorChallenge {
   methods: { name: string; label: string }[];
   sent_to?: string;
+  /** seconds this sign-in still has (SIGN_IN_PENDING_SECONDS); absent from an older panel */
+  expires_in?: number;
 }
 
 /** The ways to sign in: password, a code by e-mail (no password), GitHub (auth/methods.py) */

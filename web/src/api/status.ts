@@ -29,6 +29,9 @@ export interface StatusTarget {
   detail?: string | null;
   response_ms?: number | null;
   uptime: { day: number | null; week: number | null; month: number | null };
+  /** share of each window the recorded checks cover, in %; with min_coverage above 0 a lower one has no uptime */
+  coverage?: { day: number; week: number; month: number };
+  min_coverage?: number;
   days: StatusDay[];
   hourly_ms?: (number | null)[] | null;
 }

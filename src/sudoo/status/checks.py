@@ -300,7 +300,7 @@ def _target_view(target: Mapping[str, str], now: float, public: bool = False) ->
         "kind": target["kind"],
         "name": target["name"],
         "state": found.get("state"),
-        "uptime": {window: _uptime(target["id"], seconds, now) for window, seconds in WINDOWS.items()},
+        **_uptime_view(target["id"], now, public),
         "days": [{"day": d["day"], "uptime": d["uptime"]} for d in days(target["id"], 30, now)],
     }
     if public:
@@ -321,6 +321,24 @@ def _uptime(target: str, seconds: float, now: float) -> float | None:
     from . import uptime
 
     return uptime(target, seconds, now)
+
+
+def _uptime_view(target: str, now: float, public: bool = False) -> dict[str, Any]:
+    """The uptime of each window and how much of it the recorded checks cover. With STATUS_MIN_COVERAGE_PERCENT
+    above 0, a window covered less than that shows no uptime figure (None), only its coverage."""
+    from . import coverage, window_stats
+
+    floor = settings.status_min_coverage_percent
+    uptimes: dict[str, float | None] = {}
+    covered: dict[str, float] = {}
+    for window, seconds in WINDOWS.items():
+        value, checked = window_stats(target, seconds, now)
+        covered[window] = coverage(checked, seconds)
+        uptimes[window] = value if floor <= 0 or covered[window] >= floor else None
+    view: dict[str, Any] = {"uptime": uptimes}
+    if not public:
+        view.update(coverage=covered, min_coverage=floor)
+    return view
 
 
 def project_status(project: Mapping[str, Any], now: float | None = None) -> dict[str, Any]:

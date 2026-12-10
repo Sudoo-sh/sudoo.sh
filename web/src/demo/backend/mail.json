@@ -5457,6 +5457,342 @@
         "account_link": "https://panel.example.com/account",
         "panel_link": "https://demo.sudoo.sh"
       }
+    },
+    {
+      "key": "role_raised",
+      "name": "Panel role raised",
+      "description": "Someone's role on the panel now allows more (for example Administrator to Super admin).",
+      "recipients": "The person whose panel role changed (ROLE_CHANGE_EMAILS)",
+      "kicker": "Your account",
+      "preheader": "{{ before }} -> {{ role }}",
+      "default": {
+        "subject": "You are now {{ role }} on Sudoo.sh",
+        "title": "Your role was raised",
+        "body": "Hello {{ name }},\n\nYour role on the panel changed from {{ before }} to **{{ role }}** ({{ by }}).\n\n{{ details }}\n\n{{ changes }}\n\nYou were signed out so that the new role applies. Sign in again to use it. {{ next_step }}\n\n> Did not expect this change? Contact your administrator.\n\n[Sign in]({{ sign_in_link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The person's first name, or their user name",
+          "kind": "text"
+        },
+        {
+          "name": "before",
+          "description": "The role before the change",
+          "kind": "text"
+        },
+        {
+          "name": "role",
+          "description": "The new role",
+          "kind": "text"
+        },
+        {
+          "name": "by",
+          "description": "Who made the change",
+          "kind": "text"
+        },
+        {
+          "name": "time",
+          "description": "When it changed",
+          "kind": "text"
+        },
+        {
+          "name": "details",
+          "description": "The old and new role, who changed it and when, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "changes",
+          "description": "What the person can now do, or can no longer do, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "next_step",
+          "description": "What happens at the next sign-in (empty when nothing more)",
+          "kind": "text"
+        },
+        {
+          "name": "sign_in_link",
+          "description": "The panel's sign-in page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["role"],
+      "samples": {
+        "name": "Huda",
+        "before": "Administrator",
+        "role": "Super admin",
+        "by": "Sara Nassar",
+        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "details": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Administrator</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">To</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Super admin</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">By</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Sara Nassar</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "From: Administrator\nTo: Super admin\nBy: Sara Nassar\nWhen: Tuesday 18 November 2026, 09:41 UTC"
+        },
+        "changes": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:13px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td style=\"padding:8px 0 0 0;\"></td></tr><tr><td dir=\"auto\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">What you can now do</td></tr><tr><td dir=\"auto\" style=\"padding:2px 14px; color:#212529;\">&bull;&nbsp;Change the panel&#x27;s settings</td></tr><tr><td dir=\"auto\" style=\"padding:2px 14px; color:#212529;\">&bull;&nbsp;Update the panel</td></tr><tr><td style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "What you can now do\n  - Change the panel's settings\n  - Update the panel"
+        },
+        "next_step": "You will be asked to set up an authenticator app when you next sign in.",
+        "sign_in_link": "https://panel.example.com/login",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "role_raised_ar",
+      "name": "Panel role raised (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The person whose panel role changed (ROLE_CHANGE_EMAILS)",
+      "kicker": "حسابك",
+      "preheader": "{{ before }} ← {{ role }}",
+      "default": {
+        "subject": "أصبحت الآن {{ role }} في Sudoo.sh",
+        "title": "رُفع دورك",
+        "body": "مرحبًا {{ name }}،\n\nتغيّر دورك في اللوحة من {{ before }} إلى **{{ role }}** ({{ by }}).\n\n{{ details }}\n\n{{ changes }}\n\nسُجّل خروجك ليُطبَّق الدور الجديد، فسجّل الدخول من جديد لاستخدامه. {{ next_step }}\n\n> لم تتوقع هذا التغيير؟ تواصل مع المسؤول.\n\n[تسجيل الدخول]({{ sign_in_link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The person's first name, or their user name",
+          "kind": "text"
+        },
+        {
+          "name": "before",
+          "description": "The role before the change",
+          "kind": "text"
+        },
+        {
+          "name": "role",
+          "description": "The new role",
+          "kind": "text"
+        },
+        {
+          "name": "by",
+          "description": "Who made the change",
+          "kind": "text"
+        },
+        {
+          "name": "time",
+          "description": "When it changed",
+          "kind": "text"
+        },
+        {
+          "name": "details",
+          "description": "The old and new role, who changed it and when, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "changes",
+          "description": "What the person can now do, or can no longer do, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "next_step",
+          "description": "What happens at the next sign-in (empty when nothing more)",
+          "kind": "text"
+        },
+        {
+          "name": "sign_in_link",
+          "description": "The panel's sign-in page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["role"],
+      "samples": {
+        "name": "Huda",
+        "before": "مسؤول",
+        "role": "مسؤول أعلى",
+        "by": "سارة نصار",
+        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "details": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">من</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">مسؤول</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">إلى</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">مسؤول أعلى</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">بواسطة</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">سارة نصار</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">الثلاثاء 18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "من: مسؤول\nإلى: مسؤول أعلى\nبواسطة: سارة نصار\nالوقت: الثلاثاء 18 نوفمبر 2026، 09:41 UTC"
+        },
+        "changes": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:13px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td style=\"padding:8px 0 0 0;\"></td></tr><tr><td dir=\"auto\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">ما يمكنك فعله الآن</td></tr><tr><td dir=\"auto\" style=\"padding:2px 14px; color:#212529;\">&bull;&nbsp;تغيير إعدادات اللوحة</td></tr><tr><td dir=\"auto\" style=\"padding:2px 14px; color:#212529;\">&bull;&nbsp;تحديث اللوحة</td></tr><tr><td style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "ما يمكنك فعله الآن\n  - تغيير إعدادات اللوحة\n  - تحديث اللوحة"
+        },
+        "next_step": "سيُطلب منك إعداد تطبيق المصادقة عند تسجيل الدخول التالي.",
+        "sign_in_link": "https://panel.example.com/login",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "role_lowered",
+      "name": "Panel role lowered",
+      "description": "Someone's role on the panel now allows less (for example Super admin to Administrator).",
+      "recipients": "The person whose panel role changed (ROLE_CHANGE_EMAILS)",
+      "kicker": "Your account",
+      "preheader": "{{ before }} -> {{ role }}",
+      "default": {
+        "subject": "Your role on Sudoo.sh is now {{ role }}",
+        "title": "Your role was changed",
+        "body": "Hello {{ name }},\n\nYour role on the panel changed from {{ before }} to **{{ role }}** ({{ by }}).\n\n{{ details }}\n\n{{ changes }}\n\nYou were signed out so that the new role applies. Sign in again to continue. {{ next_step }}\n\n> Did not expect this change? Contact your administrator.\n\n[Sign in]({{ sign_in_link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The person's first name, or their user name",
+          "kind": "text"
+        },
+        {
+          "name": "before",
+          "description": "The role before the change",
+          "kind": "text"
+        },
+        {
+          "name": "role",
+          "description": "The new role",
+          "kind": "text"
+        },
+        {
+          "name": "by",
+          "description": "Who made the change",
+          "kind": "text"
+        },
+        {
+          "name": "time",
+          "description": "When it changed",
+          "kind": "text"
+        },
+        {
+          "name": "details",
+          "description": "The old and new role, who changed it and when, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "changes",
+          "description": "What the person can now do, or can no longer do, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "next_step",
+          "description": "What happens at the next sign-in (empty when nothing more)",
+          "kind": "text"
+        },
+        {
+          "name": "sign_in_link",
+          "description": "The panel's sign-in page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["role"],
+      "samples": {
+        "name": "Huda",
+        "before": "Administrator",
+        "role": "Super admin",
+        "by": "Sara Nassar",
+        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "details": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">From</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Administrator</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">To</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Super admin</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">By</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Sara Nassar</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">When</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">Tuesday 18 November 2026, 09:41 UTC</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "From: Administrator\nTo: Super admin\nBy: Sara Nassar\nWhen: Tuesday 18 November 2026, 09:41 UTC"
+        },
+        "changes": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:13px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td style=\"padding:8px 0 0 0;\"></td></tr><tr><td dir=\"auto\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">What you can now do</td></tr><tr><td dir=\"auto\" style=\"padding:2px 14px; color:#212529;\">&bull;&nbsp;Change the panel&#x27;s settings</td></tr><tr><td dir=\"auto\" style=\"padding:2px 14px; color:#212529;\">&bull;&nbsp;Update the panel</td></tr><tr><td style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "What you can now do\n  - Change the panel's settings\n  - Update the panel"
+        },
+        "next_step": "You will be asked to set up an authenticator app when you next sign in.",
+        "sign_in_link": "https://panel.example.com/login",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "role_lowered_ar",
+      "name": "Panel role lowered (Arabic)",
+      "description": "The same e-mail in Arabic.",
+      "recipients": "The person whose panel role changed (ROLE_CHANGE_EMAILS)",
+      "kicker": "حسابك",
+      "preheader": "{{ before }} ← {{ role }}",
+      "default": {
+        "subject": "أصبح دورك في Sudoo.sh الآن {{ role }}",
+        "title": "تغيّر دورك",
+        "body": "مرحبًا {{ name }}،\n\nتغيّر دورك في اللوحة من {{ before }} إلى **{{ role }}** ({{ by }}).\n\n{{ details }}\n\n{{ changes }}\n\nسُجّل خروجك ليُطبَّق الدور الجديد، فسجّل الدخول من جديد للمتابعة. {{ next_step }}\n\n> لم تتوقع هذا التغيير؟ تواصل مع المسؤول.\n\n[تسجيل الدخول]({{ sign_in_link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The person's first name, or their user name",
+          "kind": "text"
+        },
+        {
+          "name": "before",
+          "description": "The role before the change",
+          "kind": "text"
+        },
+        {
+          "name": "role",
+          "description": "The new role",
+          "kind": "text"
+        },
+        {
+          "name": "by",
+          "description": "Who made the change",
+          "kind": "text"
+        },
+        {
+          "name": "time",
+          "description": "When it changed",
+          "kind": "text"
+        },
+        {
+          "name": "details",
+          "description": "The old and new role, who changed it and when, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "changes",
+          "description": "What the person can now do, or can no longer do, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "next_step",
+          "description": "What happens at the next sign-in (empty when nothing more)",
+          "kind": "text"
+        },
+        {
+          "name": "sign_in_link",
+          "description": "The panel's sign-in page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["role"],
+      "samples": {
+        "name": "Huda",
+        "before": "مسؤول",
+        "role": "مسؤول أعلى",
+        "by": "سارة نصار",
+        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "details": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">من</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">مسؤول</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">إلى</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">مسؤول أعلى</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">بواسطة</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">سارة نصار</td></tr><tr><td style=\"padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 14px 2px 0; color:#212529;\">الثلاثاء 18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "من: مسؤول\nإلى: مسؤول أعلى\nبواسطة: سارة نصار\nالوقت: الثلاثاء 18 نوفمبر 2026، 09:41 UTC"
+        },
+        "changes": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0; font-size:13px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td style=\"padding:8px 0 0 0;\"></td></tr><tr><td dir=\"auto\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">ما يمكنك فعله الآن</td></tr><tr><td dir=\"auto\" style=\"padding:2px 14px; color:#212529;\">&bull;&nbsp;تغيير إعدادات اللوحة</td></tr><tr><td dir=\"auto\" style=\"padding:2px 14px; color:#212529;\">&bull;&nbsp;تحديث اللوحة</td></tr><tr><td style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "ما يمكنك فعله الآن\n  - تغيير إعدادات اللوحة\n  - تحديث اللوحة"
+        },
+        "next_step": "سيُطلب منك إعداد تطبيق المصادقة عند تسجيل الدخول التالي.",
+        "sign_in_link": "https://panel.example.com/login",
+        "panel_link": "https://panel.example.com"
+      }
     }
   ]
 }

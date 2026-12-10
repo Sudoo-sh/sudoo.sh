@@ -345,6 +345,7 @@ const en = {
     github_read_role: "Role GitHub's read permission gives in new projects",
     project_access_model: "Access model of new projects",
     access_emails: "E-mail people about their project access",
+    role_change_emails: "E-mail people when their panel role changes",
     access_requests: "Allow temporary access requests",
     access_request_max_hours: "Longest temporary access (hours)",
     access_review: "Send access reviews to project admins",
@@ -959,6 +960,8 @@ const en = {
     project_access_model:
       'The access model of new projects: "project_roles" (Viewer, Tester, Developer, Maintainer, Admin, per stage) or "legacy" (the panel role limited by the project\'s grant, the same in every stage).',
     access_emails: "E-mail people when they get access to a project, when their role changes, and when it ends.",
+    role_change_emails:
+      "E-mail people when their panel role is raised or lowered: the old and new role, who changed it, what they can now do or can no longer do, and that they must sign in again.",
     access_requests: "People may ask a project's admins for temporary access (a higher role in one stage).",
     access_request_max_hours: "The longest temporary access that can be asked for, in hours.",
     access_review: "E-mail each project's admins, every ACCESS_REVIEW_DAYS, who has access to it.",
@@ -1986,6 +1989,7 @@ const ar: typeof en = {
     github_read_role: "الدور الذي تمنحه صلاحية القراءة من GitHub في المشاريع الجديدة",
     project_access_model: "نموذج الوصول للمشاريع الجديدة",
     access_emails: "راسل الناس بشأن وصولهم إلى المشاريع",
+    role_change_emails: "راسل الناس حين يتغيّر دورهم في اللوحة",
     access_requests: "اسمح بطلبات الوصول المؤقت",
     access_request_max_hours: "أطول وصول مؤقت (ساعات)",
     access_review: "أرسل مراجعات الوصول إلى مديري المشاريع",
@@ -2585,6 +2589,8 @@ const ar: typeof en = {
     project_access_model:
       'نموذج الوصول للمشاريع الجديدة: "project_roles" (مشاهد، مختبِر، مطوّر، مشرف صيانة، مسؤول، لكل مرحلة) أو "legacy" (دور اللوحة محدودًا بصلاحية المشروع، والأمر نفسه في كل مرحلة).',
     access_emails: "راسل الناس حين يحصلون على وصول إلى مشروع، وحين يتغيّر دورهم فيه، وحين ينتهي.",
+    role_change_emails:
+      "راسل الناس حين يُرفع دورهم في اللوحة أو يُخفَّض: الدور القديم والجديد، ومن غيّره، وما صار بإمكانهم فعله أو لم يعد، وأن عليهم تسجيل الدخول من جديد.",
     access_requests: "يستطيع الناس أن يطلبوا من مديري المشروع وصولًا مؤقتًا (دورًا أعلى في مرحلة واحدة).",
     access_request_max_hours: "أطول وصول مؤقت يمكن طلبه، بالساعات.",
     access_review: "راسل مديري كل مشروع، كل ACCESS_REVIEW_DAYS، بقائمة من له وصول إليه.",

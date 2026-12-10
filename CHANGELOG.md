@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Panel role e-mails** (`ROLE_CHANGE_EMAILS`, on by default): when an account's panel role is raised or lowered
+  (for example Administrator to Super admin, or back), the person gets an e-mail in their language with the old and
+  new role, who changed it, what they can now do or can no longer do, and that they must sign in again; a new super
+  admin is told the authenticator app will be asked for. Editable texts `role_raised` and `role_lowered` (and `_ar`).
+
 ## [3.9.8] - 2026-12-09
 
 ### Security

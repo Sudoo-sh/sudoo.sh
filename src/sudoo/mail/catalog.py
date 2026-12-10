@@ -1342,3 +1342,8 @@ MESSAGES.update({message.key: message for message in _SALES_MESSAGES})
 from .catalog_passkeys import MESSAGES as _PASSKEY_MESSAGES  # noqa: E402
 
 MESSAGES.update({message.key: message for message in _PASSKEY_MESSAGES})
+
+# the e-mails about a change of an account's panel role live in their own module (catalog_roles.py)
+from .catalog_roles import MESSAGES as _ROLE_MESSAGES  # noqa: E402
+
+MESSAGES.update({message.key: message for message in _ROLE_MESSAGES})

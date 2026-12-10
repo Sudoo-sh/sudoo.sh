@@ -1727,6 +1727,15 @@ about is kept, so a change is told once. The texts are on the **E-mail templates
 (`access_granted`, `access_changed`, `access_removed` and their `_ar` versions); each person gets their own
 language.
 
+**Panel role e-mails** (`ROLE_CHANGE_EMAILS`, on by default): when you raise or lower an account's panel role on the
+**Accounts** page (Administrator to Super admin, Super admin back to Administrator, Maintainer to Viewer, and so on),
+the person gets an e-mail: the old and new role, who changed it and when, what they can now do or can no longer do,
+and that they were signed out. A new super admin is also told that the next sign-in asks for the authenticator app
+(`SUPER_ADMIN_REQUIRES_AUTHENTICATOR`). Raised or lowered is decided by the roles' permissions, not their names. The
+texts are `role_raised` and `role_lowered` (and their `_ar` versions) on the **E-mail templates** page. Nothing is
+sent when the setting is off, e-mail is not set up or the account has no address; a failing mail server never stops
+the change, and every e-mail sent or failed is in the audit log.
+
 **Temporary access** (`ACCESS_REQUESTS`, `ACCESS_REQUEST_MAX_HOURS`): anyone with access to a project can ask, on its
 Access tab, for a higher role in one stage for a few hours, with a reason ("Maintainer in production for 2 hours to
 read the import's logs"). The project's admins get an e-mail and approve or refuse it on the same tab; nobody

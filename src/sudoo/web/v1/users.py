@@ -313,6 +313,15 @@ def change_user(name: str) -> Response:
             session["version"] = version  # one's own identity change keeps this session and ends the others
     changed = sorted(values) + (["running_limit"] if own_limit != "unchanged" else [])
     log("account changed", detail=f"{name}: {', '.join(changed)}")
+    if "role" in values and roles.normalize(values["role"]) != roles.normalize(account["role"]):
+        from sudoo import role_notices  # ROLE_CHANGE_EMAILS: tell the person, in the background
+
+        role_notices.notify(
+            name,
+            account["role"],
+            values["role"],
+            accounts.display_name(g.user["name"], accounts.get(g.user["name"]) or {}),
+        )
     return ok(user_resource(name, accounts.get(name) or {}))
 
 

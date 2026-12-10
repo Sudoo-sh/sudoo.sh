@@ -842,6 +842,10 @@ when the server is busy.
 * **Priority.** The instance's stage decides it: **Production, first priority under load**, then staging, then
   development. When the server's processor or memory is fully used, production gets them first and development
   gives them up first. On a quiet server this changes nothing: every instance gets what it asks for.
+* **Size.** One click per named size (Small, Medium and Large by default; an administrator sets them in
+  `RESOURCE_SIZES`) fills the Odoo cores and memory fields. **Custom** shows when the fields match no size. Nothing
+  changes until you apply, and applying restarts Odoo. The card also says how much memory the server has left to
+  reserve. A size is only a shortcut to those two fields; nothing else changes.
 * **Usage.** The processor and memory this instance uses now, against its limits ("no limit" by default).
 * **Storage.** The database and files of the instance, measured every hour, against its stage's soft quota. Near
   the quota the bar turns amber, over it red, and the administrators are alerted; nothing is stopped.
@@ -1750,6 +1754,12 @@ remember and the hardest to guess, for example `green tea at 7 on the balcony`.
 ## 11. Backups and audit log
 
 ### Backups
+
+A project's **Backups** tab has **Show automatic backups** (on by default). Off, it lists only the manual backups
+and the ones taken before a deletion; on, those come first and the automatic ones (daily, and before an update, a
+repair, an upgrade or a staging copy) follow. The sentence above the list tells what is kept, and for how long. With
+`BACKUP_KEEP_BEFORE_UPGRADE_DAYS` set (default 0: as before), it names how long the backups before an Odoo upgrade
+are kept.
 
 **Backups** (sidebar, Operations) lists every backup: instance, database, **Kind**, when it was taken and its
 size. An instance's own backups are also on the **Backups** card of its **Overview** tab

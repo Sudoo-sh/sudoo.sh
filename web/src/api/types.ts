@@ -358,6 +358,8 @@ export interface InstanceResources {
   storage?: StorageUse;
   /** a suggestion for the workers and limits: never applied by the panel, only copied into the fields by an admin */
   suggestion?: ResourceSuggestion;
+  /** RESOURCE_SIZES: named sizes, a shortcut to the Odoo cores and memory fields (missing from older panels) */
+  sizes?: { name: string; cpu: number; memory: string }[];
 }
 
 export interface ResourceSuggestion {
@@ -2901,6 +2903,8 @@ export interface KeepPolicy {
   other: { daily: number; weekly: number; monthly: number };
   manual_days: number;
   safety_days: { production: number; other: number };
+  /** BACKUP_KEEP_BEFORE_UPGRADE_DAYS: days the backups before an Odoo upgrade are kept; 0 or missing: the safety days */
+  before_upgrade_days?: number;
   /** BACKUP_KEEP_WEEK_START: the day a week starts on (missing from older panels: Monday) */
   week_start?: string;
 }

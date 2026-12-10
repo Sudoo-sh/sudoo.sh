@@ -984,6 +984,12 @@ class Settings(BaseSettings):
     resources_base_memory_mb: int = Field(
         512, ge=0, le=65536, description="Odoo's memory beside its workers, in MB, in the computed limit."
     )
+    resource_sizes: str = Field(
+        "Small=1:1g, Medium=2:2g, Large=4:4g",
+        description="Named sizes for an instance's Odoo container, as a shortcut in the Resources card: "
+        "name=cores:memory, separated by commas (for example Small=1:1g, Medium=2:2g). A size only fills "
+        "ODOO_CPU_LIMIT and ODOO_MEMORY_LIMIT; nothing is applied until the form is applied.",
+    )
     resources_reservation_check: bool = Field(
         True,
         description="Refuse a resources change that raises the memory reserved by all instances above what the "
@@ -1886,6 +1892,13 @@ class Settings(BaseSettings):
         ge=1,
         le=3650,
         description="Days manual backups and the backups taken before an instance was deleted are kept.",
+    )
+    backup_keep_before_upgrade_days: int = Field(
+        0,
+        ge=0,
+        le=3650,
+        description="Days the backups taken before an Odoo upgrade are kept. 0: as before, the days of "
+        "BACKUP_KEEP_DAYS_PRODUCTION (production) or BACKUP_KEEP_DAYS_OTHER (the others).",
     )
     backup_keep_daily: int = Field(
         7,
@@ -3782,7 +3795,7 @@ RESOURCE_KNOBS = (
 RESOURCE_SETTINGS = tuple(
     name
     for name in Settings.model_fields
-    if name.startswith(("priority_", "resources_", "storage_", "capacity_overcommit"))
+    if name.startswith(("priority_", "resources_", "resource_sizes", "storage_", "capacity_overcommit"))
     or any(name == f"{stage}_{knob}" for stage in STAGES for knob in RESOURCE_KNOBS)
 )
 """Priority weights and default limits of each stage (instances/resources.py)."""
@@ -3820,6 +3833,7 @@ BACKUP_RETENTION_SETTINGS = (
     "backup_keep_days_production",
     "backup_keep_days_other",
     "backup_keep_manual_days",
+    "backup_keep_before_upgrade_days",
     "backup_keep_daily",
     "backup_keep_weekly",
     "backup_keep_monthly",

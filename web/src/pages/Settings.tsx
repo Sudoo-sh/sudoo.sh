@@ -213,6 +213,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
         keys: [
           "resources_computed_limits",
           "resources_base_memory_mb",
+          "resource_sizes",
           "resources_reservation_check",
           "capacity_overcommit",
         ],
@@ -295,6 +296,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "backup_keep_days_production",
           "backup_keep_days_other",
           "backup_keep_manual_days",
+          "backup_keep_before_upgrade_days",
         ],
       },
       {

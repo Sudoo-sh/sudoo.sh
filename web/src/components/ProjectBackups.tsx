@@ -15,7 +15,7 @@ import instanceWords from "@/i18n/instance";
 import operations from "@/i18n/operations";
 import words from "@/i18n/projects";
 import { ago, bytes, count, dateTime } from "@/lib/format";
-import { Button, Callout, Empty, Skeleton, Tag } from "./app/basics";
+import { Button, Callout, Empty, Skeleton, Switch, Tag } from "./app/basics";
 import { useConfirm } from "./app/confirm";
 import { useTypedConfirm } from "./app/typed-confirm";
 import { Modal, useToast } from "./app/overlay";
@@ -36,6 +36,9 @@ export function useProjectBackups(projectId: string, enabled = true) {
   });
 }
 
+/** The kinds a person takes (or that keep a deleted instance): the rest are automatic. */
+const OWN_KINDS: string[] = ["manual", "deletion"];
+
 /** What the caller may do in a branch: its own permissions when the server sent them, else the role's. */
 function useCanInBranch(branch: ProjectBranch) {
   const roleCan = useCan();
@@ -48,6 +51,7 @@ export function ProjectBackups({ project }: { project: ProjectDetail }) {
   const roleCan = useCan();
   const { data: instances } = useInstances();
   const [jobId, setJobId] = useState<string | null>(null);
+  const [automatic, setAutomatic] = useState(true);
   const t = useT(words).backups;
   const o = useT(operations).backups;
 
@@ -57,13 +61,20 @@ export function ProjectBackups({ project }: { project: ProjectDetail }) {
     return project.branches_list
       .map((branch) => ({
         branch,
-        rows: list.filter((b) => branch.instances.includes(b.instance)).sort((a, b) => b.created - a.created),
+        // the person's own backups (manual, before a deletion) come first, then the automatic ones, each newest first
+        rows: list
+          .filter((b) => branch.instances.includes(b.instance) && (automatic || OWN_KINDS.includes(b.kind)))
+          .sort((a, b) =>
+            Number(OWN_KINDS.includes(b.kind)) === Number(OWN_KINDS.includes(a.kind))
+              ? b.created - a.created
+              : Number(OWN_KINDS.includes(b.kind)) - Number(OWN_KINDS.includes(a.kind)),
+          ),
       }))
       .filter((group) => group.rows.length)
       .sort(
         (a, b) => STAGE_ORDER[a.branch.stage] - STAGE_ORDER[b.branch.stage] || b.rows[0]!.created - a.rows[0]!.created,
       );
-  }, [backups, project]);
+  }, [backups, project, automatic]);
   const byName = useMemo(() => new Map((instances ?? []).map((i) => [i.name, i])), [instances]);
   const total = groups.reduce((sum, g) => sum + g.rows.reduce((s, b) => s + b.size, 0), 0);
   const shown = groups.reduce((sum, g) => sum + g.rows.length, 0);
@@ -75,6 +86,7 @@ export function ProjectBackups({ project }: { project: ProjectDetail }) {
         {shown ? o.summary(count(shown, "backup"), bytes(total)) : ""}
       </p>
       <KeepPolicy enabled={roleCan("backups.manage")} />
+      <Switch checked={automatic} onChange={setAutomatic} label={t.showAutomatic} hint={t.showAutomaticHint} />
       {isPending ? (
         <div className="card">
           <div className="card-body">
@@ -84,7 +96,7 @@ export function ProjectBackups({ project }: { project: ProjectDetail }) {
       ) : !groups.length ? (
         <div className="card">
           <Empty icon={<Archive />} title={t.none}>
-            {t.noneText}
+            {automatic || !(backups ?? []).length ? t.noneText : t.noOwn}
           </Empty>
         </div>
       ) : (

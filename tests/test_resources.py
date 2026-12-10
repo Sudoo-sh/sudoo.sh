@@ -345,3 +345,19 @@ def test_the_job_only_writes_the_files_of_a_paused_instance(monkeypatch: pytest.
     operations.apply_resources(job, NAME, {})
     assert odoo.read_config(NAME)["options"]["workers"] == "2"
     assert not resources.pending(NAME)
+
+
+def test_named_sizes_read_from_the_setting_and_skip_what_does_not_read() -> None:
+    assert resources.sizes() == [
+        {"name": "Small", "cpu": 1.0, "memory": "1g"},
+        {"name": "Medium", "cpu": 2.0, "memory": "2g"},
+        {"name": "Large", "cpu": 4.0, "memory": "4g"},
+    ]
+    live.change({"resource_sizes": "Tiny=0.5:512m, =2:2g, Bad=x:1g, NoMem=1:, Zero=0:1g, Tiny=9:9g, Big=8:16G"})
+    try:
+        assert resources.sizes() == [
+            {"name": "Tiny", "cpu": 0.5, "memory": "512m"},
+            {"name": "Big", "cpu": 8.0, "memory": "16g"},
+        ]
+    finally:
+        live.change({"resource_sizes": None})

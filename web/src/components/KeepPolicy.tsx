@@ -48,6 +48,7 @@ export function KeepPolicyNote({ policy }: { policy: Policy }) {
         <span className="small muted">{t.dailyNote(t.days[policy.week_start ?? "monday"] ?? t.days.monday!)}</span>
         <span className="small muted">
           {t.rules(policy.manual_days, policy.safety_days.production, policy.safety_days.other)}
+          {policy.before_upgrade_days ? ` ${t.upgradeRule(policy.before_upgrade_days)}` : ""}
         </span>
       </div>
     </div>

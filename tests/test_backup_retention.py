@@ -74,6 +74,16 @@ def test_age_decides_by_kind_and_stage() -> None:
     assert left() >= set(keep) | {newer_good} and not (left() & set(gone))
 
 
+def test_before_upgrade_backups_follow_their_own_days_once_set() -> None:
+    old = make("prod-a", "before-upgrade", 20)  # kept 14 days as before: gone
+    assert retention.days_for({"kind": "before-upgrade", "instance": "prod-a"}) == 14.0  # 0: today's rule
+    live.change({"backup_keep_before_upgrade_days": 30})
+    assert retention.days_for({"kind": "before-upgrade", "instance": "prod-a"}) == 30.0
+    assert retention.policy()["before_upgrade_days"] == 30
+    assert old not in retention.run(NOW) and old in left()
+    live.change({"backup_keep_before_upgrade_days": 0})
+
+
 def test_the_newest_good_backup_is_kept_however_old() -> None:
     only = make("dev-a", "manual", 900)
     assert retention.run(NOW) == [] and only in left()

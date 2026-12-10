@@ -133,6 +133,17 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
     setDraft((d) => ({ ...d, ...Object.fromEntries(Object.entries(suggested).map(([k, v]) => [k, String(v)])) }));
     toast("success", t.suggestion.copied, t.suggestion.copiedText);
   };
+  const sizes = data.sizes ?? [];
+  // the size whose cores and memory the form holds, or null: Custom
+  const current =
+    sizes.find(
+      (s) =>
+        Number(draft.odoo_cpu_limit) === s.cpu &&
+        draft.odoo_memory_limit !== "" &&
+        memoryBytes(draft.odoo_memory_limit) === memoryBytes(s.memory),
+    )?.name ?? null;
+  const left =
+    data.server.usable_bytes != null ? Math.max(0, data.server.usable_bytes - data.server.reserved_bytes) : null;
   const reservation = (value: string) => (memoryBytes(value) ? bytes(memoryBytes(value)) : t.none);
 
   return (
@@ -256,6 +267,40 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
               </Button>
             </div>
           )}
+        </div>
+      )}
+      {sizes.length > 0 && (
+        <div role="group" aria-label={t.sizes.title} className="resources-sizes card-body stack-sm">
+          <div className="small muted">{t.sizes.title}</div>
+          <div className="row-wrap">
+            {sizes.map((size) => (
+              <Button
+                key={size.name}
+                size="sm"
+                variant={current === size.name ? "primary" : "default"}
+                disabled={!editable || apply.isPending}
+                aria-pressed={current === size.name}
+                title={t.sizes.label(size.name, number(size.cpu, 2), bytes(memoryBytes(size.memory)))}
+                onClick={() =>
+                  setDraft((d) => ({ ...d, odoo_cpu_limit: String(size.cpu), odoo_memory_limit: size.memory }))
+                }
+              >
+                {size.name}
+              </Button>
+            ))}
+            <Button
+              size="sm"
+              variant={current === null ? "primary" : "default"}
+              aria-pressed={current === null}
+              disabled
+            >
+              {t.sizes.custom}
+            </Button>
+          </div>
+          <p className="small muted">{t.sizes.text}</p>
+          <p className="small muted">
+            {left == null ? t.sizes.leftUnknown : t.sizes.left(bytes(left), number(data.server.cores))}
+          </p>
         </div>
       )}
       <div className="card-head resources-limits-head">

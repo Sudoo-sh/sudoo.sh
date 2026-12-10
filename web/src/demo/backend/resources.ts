@@ -167,6 +167,11 @@ export function resourcesOf(instance: Instance): InstanceResources {
     storage: storageOf(instance),
     warnings,
     suggestion: suggestionOf(instance),
+    sizes: [
+      { name: "Small", cpu: 1, memory: "1g" },
+      { name: "Medium", cpu: 2, memory: "2g" },
+      { name: "Large", cpu: 4, memory: "4g" },
+    ],
     server: { cores: CORES, memory_bytes: MEMORY_TOTAL, usable_bytes: USABLE, reserved_bytes: reserved },
   };
 }

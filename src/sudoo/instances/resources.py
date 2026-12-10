@@ -111,6 +111,25 @@ class Invalid(ValueError):
 # ---------------------------------------------------------------- values
 
 
+def sizes() -> list[dict[str, Any]]:
+    """The named sizes of RESOURCE_SIZES ("Small=1:1g, Medium=2:2g"): {"name", "cpu", "memory"}; an entry that does not
+    read (no name, cores not above 0, memory not in Docker units) is left out. A shortcut to ODOO_CPU_LIMIT and
+    ODOO_MEMORY_LIMIT, nothing else."""
+    found: list[dict[str, Any]] = []
+    for part in settings.resource_sizes.split(","):
+        name, _, rest = part.partition("=")
+        cpu, _, memory = rest.partition(":")
+        name, memory = name.strip(), memory.strip().lower()
+        try:
+            amount = float(cpu)
+            ok = 0 < amount <= 1024 and name and len(name) <= 24 and memory_bytes(memory) > 0
+        except (ValueError, KeyError, IndexError):
+            continue
+        if ok and all(s["name"].lower() != name.lower() for s in found):
+            found.append({"name": name, "cpu": amount, "memory": memory})
+    return found
+
+
 def cores() -> int:
     from sudoo.instances import metrics
 
@@ -654,6 +673,7 @@ def resource(name: str) -> dict[str, Any]:
         "pending": pending(name),
         "warnings": warnings(name, limits, stage),
         "suggestion": suggestion(name, stage),
+        "sizes": sizes(),
         "server": {
             "cores": cores(),
             "memory_bytes": total or None,

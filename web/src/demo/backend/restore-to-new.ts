@@ -107,6 +107,7 @@ export function keepPolicy(): KeepPolicy {
     other: counts,
     manual_days: n("backup_keep_manual_days", 30),
     safety_days: { production: n("backup_keep_days_production", 14), other: n("backup_keep_days_other", 7) },
+    before_upgrade_days: n("backup_keep_before_upgrade_days", 0),
     week_start: String(setting("backup_keep_week_start") ?? "monday"),
   };
 }

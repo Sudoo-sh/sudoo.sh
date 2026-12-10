@@ -199,6 +199,10 @@ const en = {
   backups: {
     text: "The backups of every branch of this project, newest first. Restore puts a backup back into the instance it was taken from; the Backups page has those of every project.",
     none: "No backups yet",
+    showAutomatic: "Show automatic backups",
+    showAutomaticHint:
+      "Daily backups and the ones taken before an update, a repair, an upgrade or a staging copy. Off: only manual backups and the ones taken before a deletion. Yours come first.",
+    noOwn: "No manual backups. Turn on Show automatic backups to see the others.",
     noneText:
       "A branch's instance is backed up before it is deleted, every day it is used, and with Back up now on its page.",
     instance: "Instance",
@@ -555,6 +559,10 @@ const ar: typeof en = {
   backups: {
     text: "النسخ الاحتياطية لكل فروع هذا المشروع، الأحدث أولًا. «استعد» يعيد النسخة إلى البيئة التي أُخذت منها؛ وفي صفحة النسخ الاحتياطية نسخ كل المشاريع.",
     none: "لا توجد نسخ احتياطية بعد",
+    showAutomatic: "إظهار النسخ التلقائية",
+    showAutomaticHint:
+      "النسخ اليومية والمأخوذة قبل تحديث أو إصلاح أو ترقية أو نسخ تجهيز. عند الإيقاف: النسخ اليدوية والمأخوذة قبل الحذف فقط. نسخك أولًا.",
+    noOwn: "لا نسخ يدوية. فعّل «إظهار النسخ التلقائية» لرؤية الباقي.",
     noneText: "تُنسخ بيئة الفرع احتياطيًا قبل حذفها، وكل يوم تُستخدم فيه، وبزر «انسخ احتياطيًا الآن» في صفحتها.",
     instance: "البيئة",
     noInstance: "لا بيئة له الآن",

@@ -249,6 +249,15 @@ const en = {
     ofServer: (value: string) => `${value} of the server`,
     used: (used: string, limit: string) => `${used} of ${limit}`,
     noLimit: "no limit",
+    sizes: {
+      title: "Size",
+      custom: "Custom",
+      text: "A size fills the Odoo cores and memory fields. Nothing changes until you apply, and applying restarts Odoo.",
+      left: (memory: string, cores: string) =>
+        `The server has about ${memory} of memory left to reserve and ${cores} cores.`,
+      leftUnknown: "The server's free memory has not been measured yet.",
+      label: (name: string, cpu: string, memory: string) => `${name}: ${cpu} cores, ${memory}`,
+    },
     unlimited: "No limits: this instance may use the whole server when nothing else needs it.",
     limits: "Limits",
     limitsText: "An empty field follows the stage's default, shown under it. 0 means no limit, or Odoo's own default.",
@@ -675,6 +684,14 @@ const ar: typeof en = {
     ofServer: (value: string) => `${value} من الخادم`,
     used: (used: string, limit: string) => `${used} من ${limit}`,
     noLimit: "دون حد",
+    sizes: {
+      title: "الحجم",
+      custom: "مخصص",
+      text: "الحجم يملأ حقلي أنوية Odoo وذاكرته. لا يتغير شيء حتى تطبّق، والتطبيق يعيد تشغيل Odoo.",
+      left: (memory, cores) => `بقي في الخادم نحو ${memory} من الذاكرة يمكن حجزها و${cores} أنوية.`,
+      leftUnknown: "لم تُقَس ذاكرة الخادم الحرة بعد.",
+      label: (name, cpu, memory) => `${name}: ${cpu} أنوية، ${memory}`,
+    },
     unlimited: "دون حدود: يمكن لهذه البيئة استخدام الخادم كله حين لا يحتاجه شيء آخر.",
     limits: "الحدود",
     limitsText:

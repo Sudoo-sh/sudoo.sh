@@ -10,6 +10,8 @@ only its latest daily backup (backups.create). When on, a job deletes:
                                          weeks and months are counted in TIMEZONE. A day, week or month without a
                                          backup (the instance was not used) does not count, so an instance left alone
                                          keeps its backups.
+    before-upgrade                       older than BACKUP_KEEP_BEFORE_UPGRADE_DAYS when it is above 0 (default 0: the
+                                         days of the next line, as before)
     manual, deletion                     older than BACKUP_KEEP_MANUAL_DAYS          (default 30)
     before-update, before-repair, staging-copy, before-upgrade
                                          older than BACKUP_KEEP_DAYS_PRODUCTION (14) for a production instance,
@@ -77,6 +79,7 @@ def policy() -> dict[str, Any]:
         "other": counts(False),
         "manual_days": settings.backup_keep_manual_days,
         "safety_days": {"production": settings.backup_keep_days_production, "other": settings.backup_keep_days_other},
+        "before_upgrade_days": settings.backup_keep_before_upgrade_days,
         "week_start": settings.backup_keep_week_start,
     }
 
@@ -109,6 +112,8 @@ def days_for(backup: dict[str, Any]) -> float | None:
     keep policy; the safety copies end with ROLLBACK_HOURS)."""
     if backup["kind"] in _MANUAL_KINDS:
         return float(settings.backup_keep_manual_days)
+    if backup["kind"] == "before-upgrade" and settings.backup_keep_before_upgrade_days > 0:
+        return float(settings.backup_keep_before_upgrade_days)
     if backup["kind"] in _BY_STAGE_KINDS:
         production = _production(backup["instance"])
         return float(settings.backup_keep_days_production if production else settings.backup_keep_days_other)

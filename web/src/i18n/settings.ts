@@ -489,6 +489,7 @@ const en = {
     resources_max_db_max_connections: "Database connections, at most",
     resources_computed_limits: "Compute Odoo's limits from the workers",
     resources_base_memory_mb: "Odoo memory beside its workers, MB",
+    resource_sizes: "Resource sizes",
     resources_reservation_check: "Refuse changes the server cannot hold",
     capacity_overcommit: "Share of staging and development memory counted",
     storage_measure_minutes: "Measure storage every, minutes",
@@ -617,6 +618,7 @@ const en = {
     backup_keep_days_production: "Safety backups of production kept, days",
     backup_keep_days_other: "Safety backups of the others kept, days",
     backup_keep_manual_days: "Manual and final backups kept, days",
+    backup_keep_before_upgrade_days: "Backups before an Odoo upgrade kept, days",
     safe_updates: "Back up before updates, put back failed ones",
     poll_minutes: "Check GitHub every, minutes",
     github_webhook_secret: "GitHub webhook secret",
@@ -1196,6 +1198,8 @@ const en = {
     resources_computed_limits:
       "With workers set by a project or a branch and no Odoo limit set anywhere, give Odoo memory base + (workers + cron workers) × memory per worker before recycling, and max(1, workers) cores.",
     resources_base_memory_mb: "Odoo's memory beside its workers, in the computed limit.",
+    resource_sizes:
+      "Named sizes shown as a shortcut in an instance's Resources card: name=cores:memory, separated by commas (for example Small=1:1g, Medium=2:2g). A size only fills the Odoo cores and memory fields.",
     resources_reservation_check:
       "Refuse a change of resources that raises the memory reserved by all instances above what the server can spare for them. Lowering is always allowed.",
     capacity_overcommit:
@@ -1441,6 +1445,8 @@ const en = {
       "Days backups taken before an update, a repair or an upgrade, and copies for staging, are kept for production.",
     backup_keep_days_other: "The same for staging and development.",
     backup_keep_manual_days: "Days manual backups and backups taken before a deletion are kept.",
+    backup_keep_before_upgrade_days:
+      "Days the backups taken before an Odoo upgrade are kept. 0: the days of production or the other stages, as before.",
     safe_updates:
       "Back up an instance before an update changes its code, and put it back (code, and the database when it may have changed) when the update fails.",
     alerts:
@@ -2136,6 +2142,7 @@ const ar: typeof en = {
     resources_max_db_max_connections: "اتصالات قاعدة البيانات، حد أقصى",
     resources_computed_limits: "حساب حدود Odoo من العمّال",
     resources_base_memory_mb: "ذاكرة Odoo إلى جانب عمّاله، MB",
+    resource_sizes: "أحجام الموارد",
     resources_reservation_check: "رفض التغييرات التي لا يتحملها الخادم",
     capacity_overcommit: "نسبة ذاكرة الاختبار والتطوير المحتسبة",
     storage_measure_minutes: "قياس التخزين كل، دقائق",
@@ -2264,6 +2271,7 @@ const ar: typeof en = {
     backup_keep_days_production: "مدة حفظ نسخ الأمان للإنتاج، بالأيام",
     backup_keep_days_other: "مدة حفظ نسخ الأمان للبقية، بالأيام",
     backup_keep_manual_days: "مدة حفظ النسخ اليدوية والأخيرة، بالأيام",
+    backup_keep_before_upgrade_days: "مدة حفظ النسخ قبل ترقية Odoo، بالأيام",
     safe_updates: "نسخ احتياطي قبل التحديثات، وإرجاع الفاشلة منها",
     poll_minutes: "فحص GitHub كل، بالدقائق",
     github_webhook_secret: "سرّ webhook في GitHub",
@@ -2816,6 +2824,8 @@ const ar: typeof en = {
     resources_computed_limits:
       "مع عمّال يضبطهم مشروع أو فرع ودون حد مضبوط لـ Odoo، يُعطى Odoo ذاكرة = الأساس + (العمّال + عمّال المهام المجدولة) × ذاكرة العامل قبل استبداله، وأنوية = الأكبر من 1 وعدد العمّال.",
     resources_base_memory_mb: "ذاكرة Odoo إلى جانب عمّاله، في الحد المحسوب.",
+    resource_sizes:
+      "أحجام مسمّاة تظهر كاختصار في بطاقة الموارد: الاسم=أنوية:ذاكرة، مفصولة بفواصل (مثل Small=1:1g, Medium=2:2g). الحجم يملأ حقلي أنوية Odoo وذاكرته فقط.",
     resources_reservation_check:
       "رفض تغيير الموارد الذي يرفع الذاكرة المحجوزة لكل البيئات فوق ما يستطيع الخادم توفيره لها. الإنقاص مسموح دائمًا.",
     capacity_overcommit:
@@ -3050,6 +3060,8 @@ const ar: typeof en = {
     backup_keep_days_production: "أيام حفظ النسخ المأخوذة قبل تحديث أو إصلاح أو ترقية، ونسخ التجهيز، للإنتاج.",
     backup_keep_days_other: "الأمر نفسه للتجهيز والتطوير.",
     backup_keep_manual_days: "أيام حفظ النسخ اليدوية والنسخ المأخوذة قبل الحذف.",
+    backup_keep_before_upgrade_days:
+      "أيام حفظ النسخ المأخوذة قبل ترقية Odoo. 0: أيام الإنتاج أو المراحل الأخرى كما كان.",
     safe_updates:
       "انسخ البيئة احتياطيًا قبل أن يغيّر التحديث شيفرتها، وأرجعها (الشيفرة، وقاعدة البيانات إن احتمل تغيّرها) إن فشل التحديث.",
     alerts:

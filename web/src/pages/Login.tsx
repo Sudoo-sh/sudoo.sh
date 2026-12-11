@@ -103,6 +103,7 @@ export function LoginPage() {
     (location.state as { challenge?: SecondFactorChallenge } | null)?.challenge ?? null,
   );
   const [choosingFactor, setChoosingFactor] = useState(true);
+  const [otherWays, setOtherWays] = useState(false); // the fallbacks (recovery code) behind "Other ways to sign in"
   const [method, setMethod] = useState(challenge?.methods[0]?.name ?? "");
   const [inbox, setInbox] = useState<string | null>(null); // the address a sign-in code was sent to
   const [code, setCode] = useState("");
@@ -298,6 +299,7 @@ export function LoginPage() {
 
   const primaryFactors = challenge?.methods.filter((factor) => factor.name !== "recovery") ?? [];
   const showFactorChoices = choosingFactor && primaryFactors.length > 1;
+  const hasRecovery = challenge?.methods.some((factor) => factor.name === "recovery") ?? false;
   const step = done ? "done" : challenge ? "factor" : inbox ? "inbox" : "start";
   return (
     <div className={look === "portal" ? "auth portal-auth" : "auth"}>
@@ -500,7 +502,48 @@ export function LoginPage() {
                   </li>
                 ))}
               </ul>
-              <Button variant="ghost" size="sm" icon={<ArrowLeft className="flip-rtl" />} onClick={back}>
+              {hasRecovery && !otherWays && (
+                <Button variant="ghost" size="sm" onClick={() => setOtherWays(true)}>
+                  {t.otherWays}
+                </Button>
+              )}
+              {hasRecovery && otherWays && (
+                <section className="stack-sm" aria-label={t.otherWays}>
+                  <h2 className="small muted">{t.otherWays}</h2>
+                  <p className="small muted">{t.otherWaysText}</p>
+                  <ul className="confirm-cards" role="list">
+                    <li>
+                      <button
+                        type="button"
+                        className="confirm-card"
+                        autoFocus
+                        onClick={() => {
+                          setMethod("recovery");
+                          setCode("");
+                          setError("");
+                          setCodeResult(null);
+                          setChoosingFactor(false);
+                        }}
+                      >
+                        <span className="confirm-card-icon" aria-hidden="true">
+                          <LifeBuoy />
+                        </span>
+                        <span className="confirm-card-words">
+                          <b>{t.recoveryCode}</b>
+                          <span>{t.recoveryCardText}</span>
+                        </span>
+                      </button>
+                    </li>
+                  </ul>
+                  <p className="small muted">{t.lostAllFactors}</p>
+                </section>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<ArrowLeft className="flip-rtl" />}
+                onClick={otherWays ? () => setOtherWays(false) : back}
+              >
                 {t.back}
               </Button>
             </>
@@ -586,7 +629,7 @@ export function LoginPage() {
                   {t.back}
                 </Button>
                 <span className="spacer" />
-                {!recovering && primaryFactors.length > 1 && (
+                {primaryFactors.length > 1 && (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -596,6 +639,7 @@ export function LoginPage() {
                       setError("");
                       setCodeResult(null);
                       setChoosingFactor(true);
+                      setOtherWays(false);
                     }}
                   >
                     {t.chooseAnotherFactor}

@@ -55,6 +55,13 @@ describe("the sign-in page", () => {
     expect(html).not.toContain('autoComplete="one-time-code"');
   });
 
+  it('offers the recovery code only behind "Other ways to sign in", not among the main ways', () => {
+    const html = render(["totp", "email", "recovery"]);
+    expect(html).toContain("Other ways to sign in");
+    expect(html).not.toContain("Recovery code");
+    expect(render(["totp", "email"])).not.toContain("Other ways to sign in");
+  });
+
   it("keeps the six-digit input and recovery link for a single authenticator option", () => {
     const html = render(["totp", "recovery"]);
     expect(html).not.toContain("Choose how to continue");

@@ -1806,8 +1806,12 @@ restart, an update), the countdown waits.
 * **Webhooks**: up to three (`ALERT_WEBHOOK_1_URL` to `ALERT_WEBHOOK_3_URL`), each in a format: `json` (the panel's
   own JSON, signed), `slack`, `discord` or `teams` (paste the incoming webhook address from Slack, Discord or a
   Teams workflow).
-* **The bell** at the top of the panel lists the latest alerts for everyone who may read the audit log (super admins
-  and administrators); new ones appear as they happen, with a dot until you open the list.
+* **The bell** at the top of the panel (the notification centre) lists the latest alerts for everyone who may read
+  the audit log (super admins and administrators), next to the pushes and builds each person may see; new ones appear
+  as they happen, and the bell counts those not seen yet. Each person marks their own seen or unseen and deletes
+  their own; nobody else's list changes. `NOTIFICATIONS_KEEP_DAYS` (0: no age limit) and `NOTIFICATIONS_KEEP_ITEMS`
+  (500) decide how much it keeps ([Configuration, Alerts](CONFIGURATION.md#alerts),
+  [User manual, Notifications](USER_MANUAL.md#notifications)).
 
 **Send a test alert** next to the recipients and next to each webhook sends a test with the saved settings, and says
 what went wrong when it fails. Save your changes first.

@@ -10,6 +10,14 @@ import type { Alert, BuildEvent, Columns, Domains, Instance, Job, Metrics, Metri
 
 export type LiveState = "connecting" | "open" | "closed";
 
+/** Something that wants the live events as they come (the notifications' sounds and toasts, components/Notifier). */
+export type LiveListener = (topic: string, key: string, data: unknown) => void;
+const listeners = new Set<LiveListener>();
+export function onLiveEvent(listener: LiveListener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 const HISTORY_SECONDS = 3600;
 
 function upsert<T>(list: T[] | undefined, item: T, same: (a: T) => boolean, prepend = false): T[] | undefined {
@@ -152,7 +160,12 @@ function handle(client: QueryClient, topic: string, key: string, data: unknown) 
     case "support": // support access changed: a grant, or a session starting or ending
       client.invalidateQueries({ queryKey: ["support-access"] }); // the premium support package's queries
       break;
+    case "inbox": // a new notification of the bell (a push, a build), or one removed
+    case "inbox.state": // the person's own bell changed in another tab
+      client.invalidateQueries({ queryKey: ["notifications"] });
+      break;
     case "alert": {
+      client.invalidateQueries({ queryKey: ["notifications"] });
       const alert = data as Alert;
       client.setQueryData<Alert[]>(keys.alerts, (list) =>
         upsert(list, alert, (a) => a.id === alert.id, true)
@@ -193,6 +206,8 @@ const TOPICS = [
   "support",
   "alert",
   "offsite",
+  "inbox",
+  "inbox.state",
   "reset",
 ];
 
@@ -263,6 +278,7 @@ export function useLiveEvents(enabled: boolean): Sync {
           try {
             const { key, data } = JSON.parse(event.data);
             handle(client, topic, key, data);
+            for (const listener of listeners) listener(topic, key, data);
           } catch {
             /* a malformed event is skipped; the next one carries the full state again */
           }

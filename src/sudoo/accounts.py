@@ -560,6 +560,11 @@ def delete(username: str) -> None:
     from sudoo import account_pictures
 
     account_pictures.forget(username)  # the picture goes with the account
+    from sudoo import preferences
+    from sudoo.notifications import centre
+
+    preferences.forget(username)  # and so do its preferences and its notification centre's state
+    centre.forget(username)
 
 
 class SessionEnded(Exception):

@@ -807,6 +807,18 @@ with **Send a test alert** for the e-mail and each webhook.
 | `ALERT_WEBHOOK_3_SECRET` | text | empty | **live** | Webhook 3: as webhook 1. Secret. |
 | `ALERT_WEBHOOK_3_FORMAT` | text | `json` | **live** | Webhook 3: as webhook 1. |
 
+**The notification centre and personal preferences.** The bell lists the alerts (for those who may read the audit
+log) and the pushes and builds of the branches each person may see; everyone marks their own as seen or unseen and
+deletes their own ([User manual, Notifications](USER_MANUAL.md#notifications)). Each person's preferences (views,
+filters, favourites, sounds and notifications) are kept on the server. These settings are on the Settings page,
+**Alerts** tab, **Notification centre**.
+
+| Setting | Type | Default | Applies | Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| `NOTIFICATIONS_KEEP_DAYS` | int | `0` | **live** | Days the bell lists a notification; older ones are no longer listed, and older pushes and builds are removed. `0`: no age limit, as before (only the counts: the alerts' 200 and `NOTIFICATIONS_KEEP_ITEMS`). 0 to 3650. |
+| `NOTIFICATIONS_KEEP_ITEMS` | int | `500` | **live** | Push and build notifications kept for the bell (shared by everyone; each person's seen and deleted are their own); the oldest are removed first. 50 to 10000. |
+| `PREFERENCES_MAX_KB` | int | `16` | **live** | Largest size of one person's saved preferences, in KB (4 to 256). A change that would make them larger is refused. |
+
 ---
 
 ## Project status and notifications

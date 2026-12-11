@@ -24,6 +24,7 @@ import { api, call, errorText } from "@/api/client";
 import { keys, useAccount } from "@/api/queries";
 import type { Account, Factor } from "@/api/types";
 import { KnownDevices } from "@/components/KnownDevices";
+import { NotificationsCard, PreferencesCard } from "@/components/NotificationSettings";
 import { Passkeys } from "@/components/Passkeys";
 import { Page, PageHead, useMe } from "@/components/Shell";
 import { PasswordFields, passwordReady } from "@/components/PasswordFields";
@@ -756,6 +757,8 @@ export function AccountPage() {
       <ProfileCard />
       <LanguageCard />
       <ToursCard />
+      <NotificationsCard />
+      <PreferencesCard />
       <div className="grid-2 stagger" style={{ alignItems: "start" }}>
         <div className="stack">
           <section className="card">

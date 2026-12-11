@@ -5235,6 +5235,48 @@
     "description": "Webhook 3: \"json\", \"slack\", \"discord\" or \"teams\"."
   },
   {
+    "key": "notifications_keep_days",
+    "env": "NOTIFICATIONS_KEEP_DAYS",
+    "value": 0,
+    "env_value": 0,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Days the notification centre (the bell) lists a notification; older ones are no longer listed and the activity notifications are removed. 0: no age limit (only the counts below)."
+  },
+  {
+    "key": "notifications_keep_items",
+    "env": "NOTIFICATIONS_KEEP_ITEMS",
+    "value": 500,
+    "env_value": 500,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 50,
+    "description": "Activity notifications (pushes and builds) kept for the notification centre; the oldest are removed first. Alerts keep their own 200."
+  },
+  {
+    "key": "preferences_max_kb",
+    "env": "PREFERENCES_MAX_KB",
+    "value": 16,
+    "env_value": 16,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 4,
+    "description": "Largest size of one person's saved preferences (views, filters, favourites, notification choices), in KB."
+  },
+  {
     "key": "shell_enabled",
     "env": "SHELL_ENABLED",
     "value": true,

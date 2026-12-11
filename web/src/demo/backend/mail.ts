@@ -230,7 +230,11 @@ export function preview(message: Seeded, text: Text, accent: string): MailPrevie
   const values = message.samples;
   const [bodyHtml, bodyText] = render(text.body, values, accent);
   const subject = fill(text.subject, values);
-  const html = seed.layout
+  const rtl = message.key.endsWith("_ar");
+  const layout = rtl
+    ? seed.layout.replace('<html lang="en">', '<html lang="ar" dir="rtl">').replace("<body ", '<body dir="rtl" ')
+    : seed.layout;
+  const html = layout
     .replaceAll("#714B67", accent)
     .replace(/@@SUBJECT@@/g, escape(subject))
     .replace("@@KICKER@@", escape(fill(message.kicker, values)))
@@ -240,7 +244,7 @@ export function preview(message: Seeded, text: Text, accent: string): MailPrevie
   return {
     subject,
     html,
-    text: `${bodyText}\n\n--\nSudoo.sh - Your Odoo instances, on your own server.\n`,
+    text: `${bodyText}\n\n--\nSudoo.sh - ${rtl ? "بيئات Odoo على خادمك الخاص." : "Your Odoo instances, on your own server."}\n`,
     problems: [],
   };
 }

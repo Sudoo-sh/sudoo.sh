@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 from jinja2 import ChoiceLoader, Environment, FileSystemLoader, PackageLoader, select_autoescape
 
-from sudoo.config import settings
+from sudoo.config import Settings, settings
 
 from . import overrides, textformat
 from .catalog import MESSAGES, Message
@@ -26,6 +26,7 @@ from .catalog import MESSAGES, Message
 log = logging.getLogger(__name__)
 
 FOOTER = "--\nSudoo.sh - Your Odoo instances, on your own server."
+FOOTER_AR = "--\nSudoo.sh - بيئات Odoo على خادمك الخاص."
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,6 +112,10 @@ def compose(key: str, values: dict[str, Any], text: Text | None = None) -> Compo
     facts = [(label, value) for label, value in facts if value.strip()]
     if facts:
         body_text = "\n".join(f"{label}: {value}" for label, value in facts) + "\n\n" + body_text
+    rtl = is_rtl(key)
+    contact = settings.admin_contact
+    if rtl and contact.get("name") == Settings.model_fields["admin_contact_name"].default:
+        contact = {**contact, "name": "المسؤول"}
     context = {
         "subject": subject,
         "kicker": textformat.fill(message.kicker, known),
@@ -122,10 +127,11 @@ def compose(key: str, values: dict[str, Any], text: Text | None = None) -> Compo
         # the hero picture is served by the panel itself (web/public/mail/), so it needs the panel's address
         "hero_url": f"{link.rstrip('/')}/mail/{message.hero}" if message.hero and link else "",
         "facts": facts,
-        "contact": settings.admin_contact,
+        "contact": contact,
         "accent": settings.brand_color,
-        "rtl": is_rtl(key),
+        "rtl": rtl,
         "brand": _brand(link) if message.branded else {},
     }
     page = _environment(settings.mail_templates_dir).get_template("message.html").render(context)
-    return Composed(subject, f"{body_text}\n\n{FOOTER}\n", page)
+    footer = FOOTER_AR if rtl else FOOTER
+    return Composed(subject, f"{body_text}\n\n{footer}\n", page)

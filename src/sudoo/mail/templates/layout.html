@@ -1,119 +1,102 @@
-{#- The frame of every e-mail, in the style of Odoo's own e-mails: a white card on a light grey page, a title on the
-    left and the product name on the right, thin rules, and a footer. Built with tables and inline styles, the only
-    layout every mail program (Gmail, Outlook, Apple Mail, phones) shows the same way. -#}
-{%- set accent = accent | default("#714B67") -%}
-{#- an Arabic e-mail (its key ends in _ar) reads right to left; code and technical lines stay left to right -#}
+{%- set accent = accent | default('#714B67') -%}
 {%- set rtl = rtl | default(false) -%}
-{%- set start = "right" if rtl else "left" -%}
-{%- set end = "left" if rtl else "right" -%}
-{#- an e-mail to the company's customers carries the company's own name and logo (sales/brand.py) -#}
+{%- set direction = 'rtl' if rtl else 'ltr' -%}
+{%- set start = 'right' if rtl else 'left' -%}
 {%- set brand = brand | default({}) -%}
 <!DOCTYPE html>
 <html lang="{{ 'ar' if rtl else 'en' }}"{% if rtl %} dir="rtl"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<meta name="supported-color-schemes" content="light">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
 <title>{{ subject }}</title>
+<style>
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  @media (prefers-color-scheme: dark) {
+    .mail-page { background-color:#171719 !important; }
+    .mail-card { background-color:#232326 !important; border-color:#444449 !important; }
+    .mail-title, .mail-content, .mail-fact-value { color:#f4f4f5 !important; }
+    .mail-muted, .mail-muted a { color:#bbbbc2 !important; }
+    .mail-facts { background-color:#303034 !important; border-color:#49494e !important; }
+    .mail-rule { border-color:#444449 !important; }
+    .mail-pill { background-color:#eeeeef !important; color:#28282b !important; }
+    .mail-box { background-color:#303034 !important; border-color:#49494e !important; }
+    .mail-box td, .mail-box a { color:#f4f4f5 !important; }
+    .mail-code { background-color:#eeeeef !important; color:#222225 !important; }
+    .mail-link { color:#e3b8d7 !important; }
+    .mail-digest td, .mail-digest a, .mail-digest span { color:#f4f4f5 !important; border-color:#49494e !important; }
+    .mail-note { background-color:#493820 !important; }
+    .mail-note td { color:#ffe3ad !important; }
+  }
+  [data-ogsc] .mail-page, [data-ogsb] .mail-page { background-color:#171719 !important; }
+  [data-ogsc] .mail-card, [data-ogsb] .mail-card { background-color:#232326 !important; border-color:#444449 !important; }
+  [data-ogsc] .mail-title, [data-ogsc] .mail-content, [data-ogsc] .mail-fact-value { color:#f4f4f5 !important; }
+  [data-ogsc] .mail-muted, [data-ogsc] .mail-muted a { color:#bbbbc2 !important; }
+  [data-ogsc] .mail-box, [data-ogsc] .mail-facts, [data-ogsb] .mail-box, [data-ogsb] .mail-facts { background-color:#303034 !important; border-color:#49494e !important; }
+  [data-ogsc] .mail-box td, [data-ogsc] .mail-box a { color:#f4f4f5 !important; }
+  [data-ogsc] .mail-code, [data-ogsb] .mail-code { background-color:#eeeeef !important; color:#222225 !important; }
+  [data-ogsc] .mail-link { color:#e3b8d7 !important; }
+  [data-ogsc] .mail-digest td, [data-ogsc] .mail-digest a, [data-ogsc] .mail-digest span { color:#f4f4f5 !important; border-color:#49494e !important; }
+  [data-ogsc] .mail-note, [data-ogsb] .mail-note { background-color:#493820 !important; }
+  [data-ogsc] .mail-note td { color:#ffe3ad !important; }
+</style>
 </head>
-<body{% if rtl %} dir="rtl"{% endif %} style="margin:0; padding:0; background-color:#F1F1F1;{% if rtl %} text-align:right;{% endif %}">
-<div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:#F1F1F1;">{{ preheader }}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
-<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%"{% if rtl %} dir="rtl"{% endif %} style="{% if rtl %}direction:rtl; text-align:right; {% endif %}background-color:#F1F1F1; font-family:'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif; color:#454748; padding-top:16px; padding-bottom:16px;">
-<tr><td align="center" style="padding:0 8px;">
-
-  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="590"{% if rtl %} dir="rtl"{% endif %} style="width:100%; max-width:590px; background-color:#FFFFFF; border-collapse:separate; border:1px solid #E7E9ED; border-radius:12px;">
-    {%- if hero_url %}
-    {#- the picture at the top: the mark drawing itself over the branch lines (an animated GIF: its first frame is the
-        finished mark, which is all Outlook on Windows shows); the band's own colour shows while it loads or when
-        pictures are blocked -#}
-    <tr><td bgcolor="#3B2535" style="background-color:#3B2535; border-radius:12px 12px 0 0; font-size:0; line-height:0;">
-      <a href="{{ panel_url or '#' }}" style="text-decoration:none;"><img src="{{ hero_url }}" width="590" alt="Sudoo.sh" style="display:block; width:100%; max-width:590px; height:auto; border:0; border-radius:12px 12px 0 0; color:#FFFFFF; font-size:16px; line-height:200px; text-align:center;"></a>
-    </td></tr>
-    <tr><td style="padding:30px 32px 0 32px; text-align:{{ start }};">
-      <span style="font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:{{ accent }};">{{ kicker }}</span><br>
-      <span style="display:block; margin-top:6px; font-size:26px; line-height:1.25; font-weight:700; color:#1D1D1F;">{{ title }}</span>
-    </td></tr>
-    {%- else %}
-    <tr><td style="padding:24px 24px 0 24px;">
-      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
-        <tr>
-          <td valign="middle" align="{{ start }}">
-            <span style="font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:#8F8F8F;">{{ kicker }}</span><br>
-            <span style="font-size:20px; font-weight:bold; color:#212529;">{{ title }}</span>
-          </td>
-          <td valign="middle" align="{{ end }}">
-            {% if brand.logo_url %}
-            <img src="{{ brand.logo_url }}" alt="{{ brand.name or '' }}" height="32" style="display:block; height:32px; width:auto; max-width:160px; border:0;">
-            {% elif brand.name %}
-            <span dir="auto" style="font-size:18px; font-weight:bold; color:{{ accent }};">{{ brand.name }}</span>
-            {% else %}
-            {#- the mark as a picture served by the panel (web/public/mail/mark.png): drawn with boxes and borders it came
-                apart in some mail programs, worst in dark mode; a table keeps it beside the name in Outlook too -#}
-            <a href="{{ panel_url or '#' }}" dir="ltr" style="text-decoration:none;">
-              <table role="presentation" border="0" cellpadding="0" cellspacing="0" dir="ltr" style="display:inline-table;">
-                <tr>
-                  {%- if panel_url %}
-                  <td valign="middle" style="padding:0 8px 0 0;"><img src="{{ panel_url.rstrip('/') }}/mail/mark.png" width="28" height="28" alt="" style="display:block; width:28px; height:28px; border:0; border-radius:7px;"></td>
-                  {%- endif %}
-                  <td valign="middle" style="font-size:18px; line-height:28px; font-weight:bold; color:{{ accent }}; white-space:nowrap;">Sudoo<span style="color:#8F8F8F;">.sh</span></td>
-                </tr>
-              </table>
-            </a>
-            {% endif %}
-          </td>
-        </tr>
-      </table>
-      <div style="height:1px; line-height:1px; font-size:0; background-color:#E7E9ED; margin:16px 0;">&nbsp;</div>
-    </td></tr>
-    {%- endif %}
-
-    {%- if facts %}
-    {#- the facts of this e-mail as a card: who, what, where, until when -#}
-    <tr><td style="padding:20px {{ '32px' if hero_url else '24px' }} 4px {{ '32px' if hero_url else '24px' }};">
-      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate; background-color:#F8F5F7; border:1px solid #EDE5EA; border-radius:10px;">
-        {%- for label, value in facts %}
-        <tr>
-          <td valign="top" align="{{ start }}" style="padding:{{ '12px' if loop.first else '0' }} 16px {{ '12px' if loop.last else '8px' }} 16px; font-size:13px; color:#8A7F87; white-space:nowrap; width:38%;">{{ label }}</td>
-          <td valign="top" align="{{ start }}" dir="auto" style="padding:{{ '12px' if loop.first else '0' }} 16px {{ '12px' if loop.last else '8px' }} 0; font-size:14px; font-weight:600; color:#2B1A27;">{{ value }}</td>
-        </tr>
-        {%- endfor %}
-      </table>
-    </td></tr>
-    {%- endif %}
-
-    <tr><td{% if rtl %} dir="rtl"{% endif %} style="padding:{{ '20px 32px 0 32px' if hero_url else '0 24px' }}; font-size:{{ '15px' if hero_url else '14px' }}; line-height:1.65; color:#454748; text-align:{{ start }};">
-      {% block content %}{% endblock %}
-    </td></tr>
-
-    <tr><td style="padding:{{ '8px 32px 28px 32px' if hero_url else '0 24px 24px 24px' }};">
-      <div style="height:1px; line-height:1px; font-size:0; background-color:#E7E9ED; margin:16px 0;">&nbsp;</div>
-      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="font-size:12px; color:#8F8F8F; line-height:1.5;">
-        <tr>
-          <td valign="top" align="{{ start }}">
-            {% if brand.name %}
-            <strong dir="auto" style="color:#454748;">{{ brand.name }}</strong>
-            {% else %}
-            <strong style="color:#454748;">Sudoo.sh</strong><br>
-            Your Odoo instances, on your own server.
-            {% endif %}
-          </td>
-          <td valign="top" align="{{ end }}">
-            {%- if contact.name %}{{ contact.name }}<br>{% endif -%}
-            {%- if contact.email %}<a href="mailto:{{ contact.email }}" style="color:{{ accent }}; text-decoration:none;">{{ contact.email }}</a><br>{% endif -%}
-            {%- if contact.phone %}{{ contact.phone }}{% endif -%}
-          </td>
-        </tr>
-      </table>
-    </td></tr>
-  </table>
-
-  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="590" style="width:100%; max-width:590px;">
-    <tr><td align="center" style="padding:12px 8px; font-size:11px; color:#8F8F8F;">
-      Sent by Sudoo.sh{% if panel_url %} &middot; <a href="{{ panel_url }}" style="color:#8F8F8F;">{{ panel_host }}</a>{% endif %}
-    </td></tr>
-  </table>
-
+<body{% if rtl %} dir="rtl"{% endif %} class="mail-page" style="margin:0; padding:0; background-color:#f4f4f6;{% if rtl %} text-align:right;{% endif %}">
+<div style="display:none; max-height:0; overflow:hidden; opacity:0; mso-hide:all; font-size:1px; line-height:1;">{{ preheader }}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+<table role="presentation" class="mail-page" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#f4f4f6; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<tr><td align="center" style="padding:20px 8px;">
+<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+<table role="presentation" class="mail-card" border="0" cellpadding="0" cellspacing="0" width="100%" dir="{{ direction }}" style="max-width:600px; background-color:#ffffff; border:1px solid #e3e3e8; border-radius:16px; border-collapse:separate;">
+  <tr><td align="{{ start }}" style="padding:26px 22px 14px; font-size:15px; line-height:1.4; color:#27272a;">
+    <table role="presentation" border="0" cellpadding="0" cellspacing="0" dir="{{ direction }}">
+      <tr>
+        {% if brand.logo_url %}
+        <td valign="middle" class="mail-pill" style="padding:5px; background-color:#eeeeef; color:#28282b; border-radius:7px;">
+          <img src="{{ brand.logo_url }}" alt="{{ brand.name or ('شعار الشركة' if rtl else 'Company logo') }}" height="28" style="display:block; height:28px; width:auto; max-width:140px; border:0; object-fit:contain;">
+        </td>
+        {% elif not brand.name and panel_url %}
+        <td valign="middle"><img src="{{ panel_url.rstrip('/') }}/mail/mark.png" width="28" height="28" alt="" style="display:block; width:28px; height:28px; border:0; border-radius:7px;"></td>
+        {% endif %}
+        <td class="mail-title" valign="middle" dir="auto" style="padding:0 7px; font-size:15px; line-height:1.4; color:#27272a; font-weight:700; word-break:break-word;">{{ brand.name or 'Sudoo.sh' }}</td>
+      </tr>
+    </table>
+    {% if kicker %}<p class="mail-muted" style="margin:14px 0 0; font-size:14px; line-height:1.4; color:{{ accent }};">{{ kicker }}</p>{% endif %}
+    <h1 class="mail-title" style="margin:8px 0 0; font-size:27px; line-height:1.2; font-weight:700; color:#232325; overflow-wrap:anywhere;">{{ title }}</h1>
+  </td></tr>
+  {% if hero_url %}
+  <tr><td align="center" style="padding:0 22px 16px;">
+    <a href="{{ panel_url or '#' }}" style="text-decoration:none;"><img src="{{ hero_url }}" width="556" height="188" alt="Sudoo.sh" style="display:block; width:100%; max-width:556px; height:auto; border:0; border-radius:8px;"></a>
+  </td></tr>
+  {% endif %}
+  {% if facts %}
+  <tr><td style="padding:0 22px 16px;">
+    <table role="presentation" class="mail-facts" border="0" cellpadding="0" cellspacing="0" width="100%" dir="{{ direction }}" style="background-color:#f6f6f8; border:1px solid #e7e7ec; border-radius:9px; table-layout:fixed;">
+      {% for label, value in facts %}
+      <tr>
+        <td class="mail-muted" width="38%" valign="top" align="{{ start }}" style="padding:7px 10px; font-size:14px; line-height:1.45; color:#5e5e67; overflow-wrap:anywhere;">{{ label }}</td>
+        <td class="mail-fact-value" valign="top" align="{{ start }}" dir="auto" style="padding:7px 10px; font-size:14px; line-height:1.45; font-weight:600; color:#27272a; overflow-wrap:anywhere;">{{ value }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </td></tr>
+  {% endif %}
+  <tr><td class="mail-content" align="{{ start }}" style="padding:0 22px; font-size:16px; line-height:1.55; color:#34343a; overflow-wrap:anywhere;">
+    {% block content %}{% endblock %}
+  </td></tr>
+  <tr><td align="{{ start }}" style="padding:0 22px 22px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr><td class="mail-muted mail-rule" style="padding-top:13px; border-top:1px solid #e7e7ec; font-size:14px; line-height:1.5; color:#5e5e67; overflow-wrap:anywhere;">
+        {{ 'أرسلت هذه الرسالة حول حسابك أو نشاطك في اللوحة.' if rtl else 'This message concerns your account or activity on the panel.' }}
+        {% if panel_url %}<br><a href="{{ panel_url }}" dir="ltr" style="color:#5e5e67;">{{ panel_host }}</a>{% endif %}
+        {% if contact.name %}<br>{{ contact.name }}{% endif %}
+        {% if contact.email %}<br><a href="mailto:{{ contact.email }}" dir="ltr" style="color:#5e5e67;">{{ contact.email }}</a>{% endif %}
+        {% if contact.phone %}<br><bdi dir="ltr">{{ contact.phone }}</bdi>{% endif %}
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
 </td></tr>
 </table>
 </body>

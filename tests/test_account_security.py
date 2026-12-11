@@ -22,7 +22,7 @@ from sudoo.config import live
 from sudoo.core import audit
 from sudoo.mail import overrides, textformat
 from sudoo.mail.catalog import MESSAGES
-from sudoo.mail.render import compose
+from sudoo.mail.render import FOOTER, FOOTER_AR, compose, is_rtl
 from sudoo.storage import storage
 
 ORIGIN = {"Origin": "http://localhost"}
@@ -445,7 +445,8 @@ def test_every_built_in_text_is_valid_and_renders() -> None:
     for key, message in MESSAGES.items():
         assert textformat.problems(message.subject, message.title, message.body, message.spec, message.required) == []
         composed = compose(key, message.samples())
-        assert composed.subject and "Sudoo.sh" in composed.html and composed.text.endswith("server.\n")
+        footer = FOOTER_AR if is_rtl(key) else FOOTER
+        assert composed.subject and "Sudoo.sh" in composed.html and composed.text.endswith(f"{footer}\n")
         assert "{{" not in composed.html + composed.text + composed.subject
 
 

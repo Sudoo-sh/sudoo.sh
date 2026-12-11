@@ -1,11 +1,14 @@
-// Connect as (the instance's header, next to Open Odoo): open Odoo signed in as one of its users, without their password. The
-// split button opens Odoo, or, from its menu, a dialog to choose the user: the panel gives a single-use link valid
-// for a minute (POST /api/v1/instances/<name>/connect, web/v1/connect.py) that the person then opens. Production asks
-// for "production" to be typed first. Every link is recorded in the audit log.
+// Open Odoo and Connect as (the instance's header, a branch's history, a project's builds). "Open Odoo" signs in as the
+// default Odoo user (OPEN_ODOO_DEFAULT_USER, or the project's or branch's own; src/sudoo/instances/open_odoo.py) with
+// the same single-use link as Connect as, valid for a minute (POST /api/v1/instances/<name>/connect {"default": true},
+// web/v1/connect.py). What it asks first is the server's: nothing more in development and staging, "Confirm it's you"
+// in production (the shared dialog of api/client.ts opens on 403 "confirm_required"). When the default user is not
+// there, the user picker opens instead. Its menu keeps "Connect as another user…" (a dialog to choose the user;
+// production asks for "production" to be typed) and "Open without signing in". Every link is in the audit log.
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronDown, KeyRound, LogIn, Search, UserRound } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ArrowUpRight, Check, ChevronDown, ExternalLink, KeyRound, LogIn, Search, UserRound } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, errorText } from "@/api/client";
 import { openThroughPass } from "@/api/access-rules";
@@ -14,6 +17,7 @@ import type { Instance } from "@/api/types";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import toolWords from "@/i18n/tools";
+import { afterRefusal } from "@/lib/open-odoo";
 import { Button, Callout, Field, Skeleton } from "./app/basics";
 import { Menu, MenuItem, Modal, useToast } from "./app/overlay";
 import { Input } from "./ui/input";
@@ -31,10 +35,11 @@ interface ConnectLink {
 
 const ASLEEP = ["paused", "switched_off", "stopped"];
 
-/** The one way to open an instance, everywhere (its header, a branch's history, a project's builds): "Open Odoo",
- *  joined to a narrow menu with "Connect as…" (`connectAs`: those who may see the instance's credentials) and, where
- *  a page gives one, a link to the instance's access details (`access`). Only "Open Odoo" when the menu would be
- *  empty. `size` "sm" in lists. */
+/** The one way to open an instance, everywhere: "Open Odoo", joined to a narrow menu. With `connectAs` (those who may
+ *  connect: instances.connect) "Open Odoo" signs in as the default user, and the menu offers "Connect as another
+ *  user…" and "Open without signing in"; a page may add a link to the instance's access details (`access`). Without
+ *  it, "Open Odoo" opens the instance's address. An instance that is asleep opens by its address (the gateway starts
+ *  it; signing in needs Odoo running). `size` "sm" in lists. */
 export function ConnectButton({
   instance,
   connectAs = true,
@@ -47,7 +52,11 @@ export function ConnectButton({
   size?: "sm";
 }) {
   const t = useT(toolWords).connect;
+  const toast = useToast();
   const [open, setOpen] = useState(false);
+  const [missing, setMissing] = useState<string | null>(null);
+  const [ready, setReady] = useState<ConnectLink | null>(null);
+  const signIn = useCall(() => api.post<ConnectLink>(`/instances/${instance.name}/connect`, { default: true }), []);
   if (!instance.url) return null;
   const asleep = ASLEEP.includes(instance.status);
   const url = instance.url;
@@ -58,12 +67,41 @@ export function ConnectButton({
     event.preventDefault();
     void openThroughPass(instance.name, url);
   };
-  const main = (
+  const plain = (
     <Button asChild variant="primary" size={size}>
       <a href={url} target="_blank" rel="noreferrer" onClick={viaPass}>
         {t.open} <ArrowUpRight className="flip-rtl" />
       </a>
     </Button>
+  );
+  const openDefault = () =>
+    signIn.mutate(undefined, {
+      onSuccess: (link) => {
+        const tab = window.open(link.url, "_blank");
+        if (tab) tab.opener = null;
+        else setReady(link); // the browser held the new tab back: the person opens the link from a dialog
+      },
+      onError: (error) => {
+        const next = afterRefusal(error);
+        if (next.choose) {
+          setMissing(next.login);
+          setOpen(true);
+        } else toast("error", t.notConnected, errorText(error));
+      },
+    });
+  const signing = connectAs && !asleep;
+  const main = signing ? (
+    <Button
+      variant="primary"
+      size={size}
+      loading={signIn.isPending}
+      aria-label={signIn.isPending ? t.opening : undefined}
+      onClick={openDefault}
+    >
+      {t.open} <ArrowUpRight className="flip-rtl" />
+    </Button>
+  ) : (
+    plain
   );
   if (!connectAs && !access) return main;
   return (
@@ -89,10 +127,26 @@ export function ConnectButton({
                   disabled={asleep}
                   onSelect={() => {
                     close();
+                    setMissing(null);
                     setOpen(true);
                   }}
                 >
-                  <LogIn /> {t.connectAs}
+                  <LogIn /> {t.connectAsOther}
+                </MenuItem>
+              )}
+              {signing && (
+                <MenuItem asChild>
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(event) => {
+                      viaPass(event);
+                      close();
+                    }}
+                  >
+                    <ExternalLink /> {t.openWithout}
+                  </a>
                 </MenuItem>
               )}
               {access && (
@@ -106,8 +160,47 @@ export function ConnectButton({
           )}
         </Menu>
       </span>
-      {open && <ConnectDialog instance={instance} onClose={() => setOpen(false)} />}
+      {open && (
+        <ConnectDialog
+          instance={instance}
+          notice={missing != null ? t.defaultMissing(missing) : undefined}
+          onClose={() => {
+            setOpen(false);
+            setMissing(null);
+          }}
+        />
+      )}
+      {ready && <LinkReady link={ready} onClose={() => setReady(null)} />}
     </>
+  );
+}
+
+/** The link Open Odoo got, when the browser did not open the new tab itself: one press opens it (it works once, for
+ *  a minute). */
+function LinkReady({ link, onClose }: { link: ConnectLink; onClose: () => void }) {
+  const t = useT(toolWords).connect;
+  const c = useT(common).common;
+  const left = useSecondsLeft(link.expires_at);
+  return (
+    <Modal
+      title={t.linkReady}
+      description={t.linkReadyText(link.login)}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>{c.close}</Button>
+          {left > 0 && (
+            <Button asChild variant="primary" icon={<LogIn />}>
+              <a href={link.url} target="_blank" rel="noreferrer" onClick={() => setTimeout(onClose, 300)}>
+                {t.openAs(link.login)}
+              </a>
+            </Button>
+          )}
+        </>
+      }
+    >
+      <Callout tone={left > 0 ? "success" : "warning"}>{left > 0 ? t.expires(left) : t.expired}</Callout>
+    </Modal>
   );
 }
 
@@ -121,7 +214,16 @@ function useSecondsLeft(until: string | null): number {
   return until ? Math.max(0, Math.round((Date.parse(until) - now) / 1000)) : 0;
 }
 
-export function ConnectDialog({ instance, onClose }: { instance: Instance; onClose: () => void }) {
+export function ConnectDialog({
+  instance,
+  notice,
+  onClose,
+}: {
+  instance: Instance;
+  /** why the dialog opened instead of Open Odoo signing in (its default user is missing) */
+  notice?: string;
+  onClose: () => void;
+}) {
   const t = useT(toolWords).connect;
   const c = useT(common).common;
   const toast = useToast();
@@ -131,6 +233,7 @@ export function ConnectDialog({ instance, onClose }: { instance: Instance; onClo
     queryFn: () => api.get<OdooUser[]>(`/instances/${instance.name}/odoo-users`),
     staleTime: 30_000,
   });
+  const radios = useRef<HTMLDivElement>(null);
   const [find, setFind] = useState("");
   const [chosen, setChosen] = useState<OdooUser | null>(null);
   const [typed, setTyped] = useState("");
@@ -142,6 +245,11 @@ export function ConnectDialog({ instance, onClose }: { instance: Instance; onClo
       (u) => !wanted || u.name.toLowerCase().includes(wanted) || u.login.toLowerCase().includes(wanted),
     );
   }, [users.data, find]);
+  const focusable = shown.find((user) => user.id === chosen?.id) ?? shown[0];
+  const selectUser = (user: OdooUser) => {
+    setChosen(user);
+    setLink(null);
+  };
   const give = useCall(
     (user: OdooUser) =>
       api.post<ConnectLink>(`/instances/${instance.name}/connect`, {
@@ -188,6 +296,7 @@ export function ConnectDialog({ instance, onClose }: { instance: Instance; onClo
   return (
     <Modal title={t.title} description={t.text} onClose={onClose} footer={footer}>
       <div className="stack">
+        {notice && <Callout tone="info">{notice}</Callout>}
         {production && <Callout tone="warning">{t.productionWarning}</Callout>}
         {link ? (
           <Callout tone={left > 0 ? "success" : "warning"}>{left > 0 ? t.expires(left) : t.expired}</Callout>
@@ -202,7 +311,7 @@ export function ConnectDialog({ instance, onClose }: { instance: Instance; onClo
             onChange={(e) => setFind(e.target.value)}
           />
         </div>
-        <div className="user-pick" role="radiogroup" aria-label={t.choose}>
+        <div ref={radios} className="user-pick" role="radiogroup" aria-label={t.choose}>
           {users.isPending ? (
             <>
               <Skeleton height={44} />
@@ -211,17 +320,25 @@ export function ConnectDialog({ instance, onClose }: { instance: Instance; onClo
           ) : users.error ? (
             <Callout tone="danger">{errorText(users.error)}</Callout>
           ) : !shown.length ? (
-            <p className="small muted">{t.none}</p>
+            <p className="small muted">{users.data?.length ? t.noMatches : t.none}</p>
           ) : (
-            shown.map((user) => (
+            shown.map((user, index) => (
               <button
                 key={user.id}
                 type="button"
                 role="radio"
                 aria-checked={chosen?.id === user.id}
-                onClick={() => {
-                  setChosen(user);
-                  setLink(null);
+                tabIndex={focusable?.id === user.id ? 0 : -1}
+                onClick={() => selectUser(user)}
+                onKeyDown={(event) => {
+                  const rtl = event.currentTarget.closest('[dir="rtl"]') !== null;
+                  const steps = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1 };
+                  const step = steps[event.key as keyof typeof steps];
+                  if (step === undefined) return;
+                  event.preventDefault();
+                  const next = (index + step + shown.length) % shown.length;
+                  selectUser(shown[next]!);
+                  radios.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
                 }}
               >
                 <UserRound aria-hidden="true" />
@@ -233,15 +350,36 @@ export function ConnectDialog({ instance, onClose }: { instance: Instance; onClo
                     {user.login}
                   </span>
                 </span>
+                {chosen?.id === user.id && <Check aria-hidden className="connect-selected-mark" />}
               </button>
             ))
           )}
         </div>
+        {chosen && (
+          <p className="small connect-selected" role="status">
+            <b>{t.selected}</b> <bdi>{chosen.name}</bdi>{" "}
+            <bdi dir="ltr" className="mono">
+              {chosen.login}
+            </bdi>
+          </p>
+        )}
         {production && (
-          <Field label={<>{t.typeProduction(<code key="p">production</code>)}</>}>
-            <Input dir="ltr" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          <Field
+            label={
+              <>
+                {t.typeProduction(
+                  <code key="p" dir="ltr">
+                    production
+                  </code>,
+                )}
+              </>
+            }
+            htmlFor="connect-production"
+          >
+            <Input id="connect-production" dir="ltr" value={typed} onChange={(e) => setTyped(e.target.value)} />
           </Field>
         )}
+        {!chosen && <p className="small muted">{t.chooseFirst}</p>}
         <p className="xsmall faint">{t.noPasswords}</p>
       </div>
     </Modal>

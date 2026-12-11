@@ -730,6 +730,58 @@ export interface BranchBuildOptions {
   links: { self: string };
 }
 
+/** What Open Odoo asks before it signs in to production (instances/open_odoo.py), weakest first */
+export type OpenConfirmation = "off" | "any_second_factor" | "passkey_only";
+/** The level a layered value comes from (layered.py) */
+export type SettingLevel = "server" | "project" | "branch";
+
+/** GET /projects/<id>/open-odoo and /projects/<id>/branches/<branch>/open-odoo (web/v1/open_odoo.py) */
+export interface OpenOdooSettings {
+  project: string;
+  branch?: string;
+  stage?: Stage;
+  server: {
+    default_user: string;
+    production_confirmation: OpenConfirmation;
+    production_confirmation_locked: boolean;
+    confirm_non_production: boolean;
+  };
+  /** the level's own values (null: inherit) */
+  own: {
+    default_user: string | null;
+    production_confirmation: OpenConfirmation | null;
+    production_confirmation_locked?: boolean;
+  };
+  default_user: { value: string; source: SettingLevel };
+  production_confirmation: {
+    value: OpenConfirmation;
+    source: SettingLevel;
+    /** levels whose own value a lock above them does not allow */
+    ignored: SettingLevel[];
+    /** the weakest value this level may choose, and the level that locks it */
+    floor: OpenConfirmation | null;
+    locked_by: SettingLevel | null;
+  };
+  /** what the level gets without its own values */
+  inherited: {
+    default_user: { value: string; source: SettingLevel };
+    production_confirmation: { value: OpenConfirmation; source: SettingLevel };
+  };
+  order: OpenConfirmation[];
+  can_change: boolean;
+  can_change_production: boolean;
+  changed_by: string | null;
+  changed_at: string | null;
+  links: { self: string };
+}
+
+/** PUT .../open-odoo: a value sets it, null inherits */
+export interface OpenOdooChange {
+  default_user?: string | null;
+  production_confirmation?: OpenConfirmation | null;
+  production_confirmation_locked?: boolean;
+}
+
 /** PUT /projects/<id>/branches/<branch>/options: a value sets it, null follows the project again */
 export type BuildOptionsChange = { [K in keyof BuildOptionValues]?: BuildOptionValues[K] | null };
 

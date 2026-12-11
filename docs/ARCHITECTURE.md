@@ -519,6 +519,24 @@ Each decision lists what was chosen, why, what it costs, and the alternatives th
 - **Considered:** if/else on a setting inside the core (every new option touches the core); a framework for
   dependency injection (more machinery than two interfaces need).
 
+### Layered settings with locks
+- **Chosen:** a value that the server, a project and a branch can each set (Open Odoo's default user and its
+  production confirmation, `instances/open_odoo.py`) is resolved by one helper, `layered.py`: `resolve(levels, locks,
+  order)` walks the levels from the server down and answers what applies, the level it comes from (shown as
+  "Set on this project", "From the server setting", "Required by the server setting"), the bound a lock sets for the
+  level below (`floor`, `locked_by`) and the levels whose own value a lock overrides (`ignored`). An empty value
+  inherits. Without a lock the higher value is only the lower level's default; a lock with a strictness `order` lets a
+  lower level choose only the same or a stricter value (`permitted()` refuses the weaker one when it is written), and a
+  lock without an order fixes the value. Each level's own value is stored where that level lives (the server's settings,
+  the project's document, the branch's entry in it).
+- **Why:** "admin-configurable with a default" settings keep appearing on several levels, and each one written by hand
+  answered the same questions (what wins, who locked it, may this level choose that) slightly differently. One helper
+  gives the same rules, the same source words in the web app and one exhaustive test (`tests/test_layered.py`).
+- **Using it for a new setting:** give the server's setting a value, keep the project's and branch's own values as
+  `None` when unset, call `resolve` with the levels in order and, for a security choice, the order from the weakest
+  to the strictest; check writes with `permitted(value, resolve(levels_above).floor, order)`; show `source` and
+  `locked_by` in the card.
+
 ### Typed settings, locked dependencies, enforced checks
 - **Chosen:** settings in one typed class (pydantic-settings); dependencies locked with uv (`uv.lock`); black, ruff,
   mypy and the tests run on every commit (pre-commit) and on every pull request (CI).

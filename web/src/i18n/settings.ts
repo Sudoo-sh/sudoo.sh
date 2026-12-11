@@ -111,6 +111,10 @@ const en = {
       title: "Backups",
       text: "Each instance used during the day is backed up once, at this time (production instances every day, whatever these say); it keeps only its latest daily backup",
     },
+    openOdoo: {
+      title: "Open Odoo",
+      text: "Who Open Odoo signs in as, and what it asks first. Projects and branches can choose their own values on their Settings tab",
+    },
     signIn: {
       title: "Sign-in",
       text: "Second factors, how people sign in, and how long a session lasts before signing in again",
@@ -321,6 +325,10 @@ const en = {
     super_admin_requires_authenticator: "Super admins must use the authenticator app",
     totp_clock_window_steps: "Authenticator code clock tolerance",
     confirm_window_minutes: "Confirm it's you lasts, minutes",
+    open_odoo_default_user: "Default Odoo user",
+    open_odoo_confirm_non_production: "Confirm it's you in development and staging",
+    open_production_confirmation: "Confirmation in production",
+    open_production_confirmation_locked: "Lock the production confirmation",
     confirm_idle_minutes: "Confirm it's you ends when away, minutes",
     sign_in_pending_seconds: "Second step of sign-in waits, seconds",
     sign_in_confirms: "Signing in counts as Confirm it's you",
@@ -792,6 +800,11 @@ const en = {
       sunday: "Sunday",
     },
     sign_in_email_when: { new_device: "Only from a device the account has not used", every: "At every sign-in" },
+    open_production_confirmation: {
+      any_second_factor: "Confirm it's you, any method",
+      passkey_only: "Confirm it's you with a passkey",
+      off: "Not asked",
+    },
     access_rules_geo_missing: {
       open: "Let country rules pass (fail open)",
       closed: "Let nobody in by country (fail closed)",
@@ -1403,6 +1416,14 @@ const en = {
       "Codes from this many 30-second steps before and after the current one are also accepted, for a phone whose clock is a little off (0 to 2). 0 is the strictest. Each code still works only once.",
     confirm_window_minutes:
       "After one Confirm it's you, sensitive changes do not ask again for this long (5 to 60). People never see a timer: they are simply asked again.",
+    open_odoo_default_user:
+      "The login of the Odoo user Open Odoo signs in as, with a link that works once, for one minute. Projects and branches can name another one. When the user is missing, the person chooses one.",
+    open_odoo_confirm_non_production:
+      "Off: in development and staging, the right to connect is enough. On: Open Odoo asks for Confirm it's you there too.",
+    open_production_confirmation:
+      "What Open Odoo asks before it signs in to production. Projects and branches can choose their own value; this one is their default.",
+    open_production_confirmation_locked:
+      "On: projects and branches can only choose the same or a stricter confirmation, never a weaker one.",
     confirm_idle_minutes:
       "Being away this long ends it early (1 to 30): no action in the panel, the tab hidden, or the computer asleep. Background refreshes do not count.",
     sign_in_pending_seconds:
@@ -1798,6 +1819,10 @@ const ar: typeof en = {
       title: "النسخ الاحتياطية",
       text: "تُنسخ كل بيئة استُخدمت خلال اليوم احتياطيًا مرة واحدة في هذا الوقت (وبيئات الإنتاج كل يوم أيًّا كانت هذه الإعدادات)؛ وتحتفظ كل بيئة بآخر نسخة يومية فقط",
     },
+    openOdoo: {
+      title: "افتح أودو",
+      text: "المستخدم الذي يدخل «افتح أودو» باسمه، وما يطلبه أولًا. يمكن للمشاريع والفروع اختيار قيمها من لسان الإعدادات فيها",
+    },
     signIn: {
       title: "تسجيل الدخول",
       text: "عوامل التحقق الثانية، وطريقة تسجيل الدخول، ومدة الجلسة قبل طلب تسجيل الدخول مجددًا",
@@ -1987,6 +2012,10 @@ const ar: typeof en = {
     super_admin_requires_authenticator: "على المسؤولين الأعلين استخدام تطبيق المصادقة",
     totp_clock_window_steps: "تسامح ساعة رمز تطبيق المصادقة",
     confirm_window_minutes: "مدة صلاحية تأكيد الهوية، بالدقائق",
+    open_odoo_default_user: "مستخدم أودو الافتراضي",
+    open_odoo_confirm_non_production: "تأكيد الهوية في التطوير والتجهيز",
+    open_production_confirmation: "التأكيد في الإنتاج",
+    open_production_confirmation_locked: "اقفل تأكيد الإنتاج",
     confirm_idle_minutes: "ينتهي تأكيد الهوية عند الغياب، بالدقائق",
     sign_in_pending_seconds: "مدة انتظار الخطوة الثانية من تسجيل الدخول، بالثواني",
     sign_in_confirms: "تسجيل الدخول يُحتسب تأكيدًا للهوية",
@@ -2454,6 +2483,11 @@ const ar: typeof en = {
       sunday: "الأحد",
     },
     sign_in_email_when: { new_device: "فقط من جهاز لم يستخدمه الحساب", every: "عند كل تسجيل دخول" },
+    open_production_confirmation: {
+      any_second_factor: "تأكيد الهوية بأي طريقة",
+      passkey_only: "تأكيد الهوية بمفتاح المرور",
+      off: "لا يُطلب شيء",
+    },
     access_rules_geo_missing: {
       open: "اسمح بمرور قواعد الدول (فتح عند الإخفاق)",
       closed: "لا تُدخل أحدًا عبر الدولة (إغلاق عند الإخفاق)",
@@ -3034,6 +3068,14 @@ const ar: typeof en = {
       "يجب أن يكون لدى المسؤول الأعلى تطبيق المصادقة، لا مفتاح مرور أو رمز البريد وحده: من دونه يقود تسجيل الدخول مباشرة إلى إعداده، ولا يمكن إزالته. عند الإيقاف: يتبع المسؤولون الأعلون القاعدة أعلاه مثل الجميع.",
     totp_clock_window_steps:
       "تُقبل أيضًا رموز هذا العدد من فترات الثلاثين ثانية قبل الفترة الحالية وبعدها، لهاتف ساعته غير مضبوطة تمامًا (من 0 إلى 2). القيمة 0 هي الأشد. يبقى كل رمز صالحًا مرة واحدة فقط.",
+    open_odoo_default_user:
+      "اسم الدخول لمستخدم أودو الذي يدخل «افتح أودو» باسمه، برابط يعمل مرة واحدة لمدة دقيقة. يمكن للمشاريع والفروع تسمية مستخدم آخر. إذا لم يوجد المستخدم، يختار الشخص مستخدمًا.",
+    open_odoo_confirm_non_production:
+      "معطل: تكفي صلاحية الدخول في التطوير والتجهيز. مفعّل: يطلب «افتح أودو» تأكيد الهوية هناك أيضًا.",
+    open_production_confirmation:
+      "ما يطلبه «افتح أودو» قبل الدخول إلى الإنتاج. يمكن للمشاريع والفروع اختيار قيمتها؛ وهذه القيمة هي الافتراضية لها.",
+    open_production_confirmation_locked:
+      "مفعّل: لا يمكن للمشاريع والفروع إلا اختيار التأكيد نفسه أو تأكيد أقوى، ولا تختار تأكيدًا أضعف أبدًا.",
     confirm_window_minutes:
       "بعد تأكيد الهوية مرة، لا تطلب التغييرات الحساسة التأكيد مجددًا طوال هذه المدة (من 5 إلى 60). لا يرى أحد مؤقتًا: يُطلب منهم التأكيد مجددًا فحسب.",
     confirm_idle_minutes:

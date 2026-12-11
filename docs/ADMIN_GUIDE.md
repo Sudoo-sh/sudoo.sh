@@ -637,6 +637,28 @@ API tokens never read passwords. Changes to project access, teams and tokens tha
 need the same check. Every reading is in the audit log. An administrator can turn it off in Settings; the change itself
 needs the same check ([Configuration](CONFIGURATION.md#odoo)).
 
+### Open Odoo
+
+**Open Odoo** signs people in to an instance's Odoo as a default user through the one-time Connect as link (it works
+once, for one minute, and the activity log names who, the instance and the Odoo user). Who may use it does not change:
+it needs `instances.connect` in the instance and passes the project's access rules. The settings are on the Settings
+page under **Sign-in and security**, **Open Odoo**; changing them needs a super admin and "Confirm it's you":
+
+| Setting | Default | What it decides |
+| :--- | :--- | :--- |
+| `OPEN_ODOO_DEFAULT_USER` | `admin` | The Odoo login Open Odoo signs in as. Projects and branches can name another one; when the user is missing, people choose one in Connect as |
+| `OPEN_ODOO_CONFIRM_NON_PRODUCTION` | `false` | Whether development and staging ask for "Confirm it's you" too |
+| `OPEN_PRODUCTION_CONFIRMATION` | `any_second_factor` | What production asks first: `any_second_factor`, `passkey_only` or `off` |
+| `OPEN_PRODUCTION_CONFIRMATION_LOCKED` | `false` | Projects and branches may only choose the same or a stricter value |
+
+The values are layered: the server's setting, then the project's **Open Odoo** card, then the branch's. Without a lock
+the level above is only the default of the level below; with a lock, a lower level may choose only the same or a
+stricter confirmation (`off` < `any_second_factor` < `passkey_only`), a weaker value is refused, and a weaker one
+saved before the lock does not apply. A project can lock its own value for its branches. With `passkey_only`,
+**Connect as** in production needs a passkey as well, so it is never the weaker way in. With
+`PROTECT_INSTANCE_CREDENTIALS` on, Open Odoo is for people signed in with a password, never for API tokens, as Connect
+as. Every change of these values and every link is in the activity log ([Configuration](CONFIGURATION.md#odoo)).
+
 ### Instance stages
 
 Each instance is in a stage: `production`, `staging` or `development` (`STAGE` in its `.env`; an instance without

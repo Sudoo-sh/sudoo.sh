@@ -666,7 +666,7 @@ backup, so it needs room for about one more copy of its database and files (with
 
 The panel sends e-mail for sign-in codes, sign-in notices, alerts, plugin notices and test messages. Without e-mail
 the panel works, but the **E-mail code** second factor is not offered and nothing else is sent. Their texts can be
-changed on the [E-mail templates](#17-e-mail-templates) page. E-mails are HTML in the style of Odoo's own, with a plain-text part; the code in them
+changed on the [E-mail templates](#17-e-mail-templates) page. E-mails use a shared HTML layout with a plain-text part; the code in them
 can be selected with one tap, and Gmail's apps add their own **Copy code** button.
 
 ### Gmail, step by step
@@ -1964,7 +1964,7 @@ your own address with `[Test]` before the subject. Every change and reset is in 
 
 The frame around every e-mail (the header with the logo, the footer with the contact) is
 `src/sudoo/mail/templates/layout.html`. To change it, put your own `layout.html` in a folder and set
-`MAIL_TEMPLATES_DIR` to that folder ([Configuration](CONFIGURATION.md)). The accent colour is `BRAND_COLOR`.
+`MAIL_TEMPLATES_DIR` to that folder ([Configuration](CONFIGURATION.md)). The accent colour is `BRAND_COLOR`. The default layout includes inline light styles and optional dark styles; individual mail clients may ignore or recolor them. A panel preview is not a test in a mail client.
 
 ---
 

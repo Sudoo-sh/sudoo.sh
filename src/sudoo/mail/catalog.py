@@ -49,7 +49,7 @@ end of this file, from values the panel made; they are HTML-escaped like everyth
 from __future__ import annotations
 
 import html
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from markupsafe import Markup
@@ -90,8 +90,8 @@ class Message:
 
 def _rows_table(rows: list[tuple[str, str]], heading: str = "") -> Markup:
     cells = "".join(
-        f'<tr><td style="padding:2px 14px; color:#8F8F8F; width:96px; vertical-align:top;">{html.escape(label)}</td>'
-        f'<td dir="auto" style="padding:2px 14px 2px 0; color:#212529;">{html.escape(value)}</td></tr>'
+        f'<tr><td style="padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;">{html.escape(label)}</td>'
+        f'<td dir="auto" style="padding:2px 10px; color:#212529; overflow-wrap:anywhere;">{html.escape(value)}</td></tr>'
         for label, value in rows
         if value
     )
@@ -102,8 +102,8 @@ def _rows_table(rows: list[tuple[str, str]], heading: str = "") -> Markup:
         else ""
     )
     return Markup(
-        '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 16px 0; '
-        'font-size:12px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;">'
+        '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="mail-box" style="table-layout:fixed; margin:0 0 16px 0; '
+        'font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;">'
         f'<tr><td colspan="2" style="padding:8px 0 0 0;"></td></tr>{head}{cells}'
         '<tr><td colspan="2" style="padding:0 0 8px 0;"></td></tr></table>'
     )
@@ -118,18 +118,28 @@ def details_block(rows: list[tuple[str, str]], heading: str = "") -> Block:
     return Block(_rows_table(shown, heading), text)
 
 
-def code_block(code: str, minutes: int) -> Block:
+def code_block(code: str, minutes: int, *, arabic: bool = False) -> Block:
     """The one-time code, large and selectable with one tap (mail programs run no scripts, so no copy button)."""
+    html_hint = (
+        f"اضغط على الرمز لتحديده ثم انسخه &middot; صالح لمدة {int(minutes)} دقيقة &middot; يُستخدم مرة واحدة"
+        if arabic
+        else f"Tap the code to select it, then copy &middot; valid for {int(minutes)} minutes &middot; works once"
+    )
+    text_hint = (
+        f"صالح لمدة {int(minutes)} دقيقة ويُستخدم مرة واحدة."
+        if arabic
+        else f"Valid for {int(minutes)} minutes, works once."
+    )
     box = (
         '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 16px 0;">'
-        '<tr><td align="center" style="padding:8px 0 4px 0;"><div style="display:inline-block; '
-        "background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:14px 28px; "
-        "direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:32px; font-weight:bold; letter-spacing:10px; "
+        '<tr><td align="center" style="padding:8px 0 4px 0;"><div class="mail-code" dir="ltr" style="display:inline-block; '
+        "background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:12px 14px; "
+        "direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:28px; font-weight:bold; letter-spacing:5px; "
         f'color:#212529; -webkit-user-select:all; user-select:all; cursor:text;">{html.escape(code)}</div></td></tr>'
-        '<tr><td align="center" style="padding:4px 0 0 0; font-size:12px; color:#8F8F8F;">Tap the code to select it, '
-        f"then copy &middot; valid for {int(minutes)} minutes &middot; works once</td></tr></table>"
+        '<tr><td class="mail-muted" align="center" style="padding:4px 0 0 0; font-size:14px; color:#61616b;">'
+        f"{html_hint}</td></tr></table>"
     )
-    return Block(Markup(box), f"    {code}\n\nValid for {int(minutes)} minutes, works once.")
+    return Block(Markup(box), f"    {code}\n\n{text_hint}")
 
 
 def lines_block(lines: list[str]) -> Block:
@@ -138,23 +148,24 @@ def lines_block(lines: list[str]) -> Block:
         return Block(Markup(""), "")
     rows = "".join(
         f'<tr><td style="padding:{"10px" if i == 0 else "2px"} 14px {"10px" if i == len(lines) - 1 else "2px"} 14px; '
-        "color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:12px;\">"
+        "color:#212529; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:14px;\">"
         f"{html.escape(str(line))}</td></tr>"
         for i, line in enumerate(lines)
     )
     box = (
-        '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" dir="ltr" '
-        'style="margin:0 0 16px 0; direction:ltr; text-align:left; font-size:13px; background-color:#F8F9FA; '
+        '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="mail-box" dir="ltr" '
+        'style="margin:0 0 16px 0; direction:ltr; text-align:left; table-layout:fixed; overflow-wrap:anywhere; font-size:14px; background-color:#F8F9FA; '
         f'border-radius:6px;">{rows}</table>'
     )
     return Block(Markup(box), "\n".join(f"  - {line}" for line in lines))
 
 
-def alerts_block(items: list[dict[str, Any]]) -> Block:
+def alerts_block(items: list[dict[str, Any]], *, arabic: bool = False) -> Block:
     """The alerts of a daily summary: title (a link to it), how often, and the text."""
     rows, text = [], []
     for item in items:
-        title = ("Resolved: " if item.get("severity") == "recovered" else "") + str(item.get("title", ""))
+        resolved = "تم الحل: " if arabic else "Resolved: "
+        title = (resolved if item.get("severity") == "recovered" else "") + str(item.get("title", ""))
         count = int(item.get("count") or 1)
         link = str(item.get("link") or "")
         safe_link = link if link.startswith(("https://", "http://")) else ""
@@ -163,19 +174,17 @@ def alerts_block(items: list[dict[str, Any]]) -> Block:
             if safe_link
             else html.escape(title)
         )
-        times = f' <span style="color:#8F8F8F;">({count} times)</span>' if count > 1 else ""
+        repeats = (f" (التكرار: {count})" if arabic else f" ({count} times)") if count > 1 else ""
+        times = f' <span style="color:#61616b;">{html.escape(repeats.strip())}</span>' if repeats else ""
         rows.append(
             '<tr><td style="padding:8px 0; border-top:1px solid #E7E9ED; color:#212529;">'
             f'<b>{shown}</b>{times}<br><span style="color:#495057;">{html.escape(str(item.get("text", "")))}</span>'
             "</td></tr>"
         )
-        text.append(
-            f"- {title}{f' ({count} times)' if count > 1 else ''}\n  {item.get('text', '')}"
-            + (f"\n  {safe_link}" if safe_link else "")
-        )
+        text.append(f"- {title}{repeats}\n  {item.get('text', '')}" + (f"\n  {safe_link}" if safe_link else ""))
     box = (
-        '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 16px 0; '
-        f'font-size:13px;">{"".join(rows)}</table>'
+        '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="mail-digest" style="margin:0 0 16px 0; '
+        f'font-size:14px;">{"".join(rows)}</table>'
     )
     return Block(Markup(box), "\n\n".join(text))
 
@@ -509,7 +518,7 @@ ACCESS_MESSAGES = (
     _access(
         "access_review",
         "Access review",
-        "Who has access to a project, sent to its admins every " "ACCESS_REVIEW_DAYS.",
+        "Who has access to a project, sent to its admins every ACCESS_REVIEW_DAYS.",
         "The admins of the project (ACCESS_REVIEW)",
         "{{ project }}",
         "{{ count }} people have access",
@@ -790,7 +799,7 @@ MESSAGES: dict[str, Message] = {
                 Placeholder("kind", "Alert, Resolved or Notice", "Alert"),
                 Placeholder("alert_title", "What happened, in a few words", "Instance shop-main is down"),
                 Placeholder(
-                    "alert_text", "What happened, in a sentence", "Instance shop-main did not answer for 5 " "minutes."
+                    "alert_text", "What happened, in a sentence", "Instance shop-main did not answer for 5 minutes."
                 ),
                 Placeholder("hint", "What to do about it, when the panel knows", "Restart it from its page."),
                 Placeholder(
@@ -813,10 +822,7 @@ MESSAGES: dict[str, Message] = {
             subject="Sudoo.sh: {{ count }} in the last day",
             title="{{ count }}",
             body=(
-                "Hello,\n\n"
-                "What needed attention since the last summary:\n\n"
-                "{{ alerts }}\n\n"
-                "[Open Sudoo.sh]({{ link }})"
+                "Hello,\n\nWhat needed attention since the last summary:\n\n{{ alerts }}\n\n[Open Sudoo.sh]({{ link }})"
             ),
             placeholders=(
                 Placeholder("count", 'How many alerts, as words: "3 alerts"', "2 alerts"),
@@ -1315,12 +1321,93 @@ MESSAGES: dict[str, Message] = {
                 "[Open Sudoo.sh]({{ panel_link }})"
             ),
             placeholders=(
-                Placeholder("server", "The mail server and its encryption", "smtp.example.com:587 " "(starttls)"),
+                Placeholder("server", "The mail server and its encryption", "smtp.example.com:587 (starttls)"),
             ),
         ),
     )
 }
 MESSAGES.update({message.key: message for message in ACCESS_MESSAGES})
+
+# Localized catalog entries are previewable without changing which mail any caller selects or sends.
+_REQUEST_AR = details_block(
+    [("الوقت", "18 نوفمبر 2026، 09:41 UTC"), ("العنوان", "203.0.113.9"), ("الجهاز", "Firefox على macOS")],
+    "تفاصيل الطلب",
+)
+_SAMPLE_ALERTS_AR = [
+    {**_SAMPLE_ALERTS[0], "title": "البيئة shop-main لا تستجيب", "text": "لم تستجب لمدة 5 دقائق."},
+    {**_SAMPLE_ALERTS[1], "title": "فشل نسخ crm-demo احتياطيًا", "text": "القرص ممتلئ."},
+]
+
+
+def _arabic(
+    key: str, *, samples: dict[str, Any], kicker: str, preheader: str, subject: str, title: str, body: str
+) -> Message:
+    original = MESSAGES[key]
+    return replace(
+        original,
+        key=f"{key}_ar",
+        name=f"{original.name} (Arabic)",
+        placeholders=tuple(replace(p, sample=samples.get(p.name, p.sample)) for p in original.placeholders),
+        kicker=kicker,
+        preheader=preheader,
+        subject=subject,
+        title=title,
+        body=body,
+    )
+
+
+for _message in (
+    _arabic(
+        "sign_in_code",
+        kicker="تسجيل الدخول",
+        preheader="{{ code }}، صالح لمدة {{ minutes }} دقيقة",
+        subject="{{ code }} هو رمز تسجيل دخولك إلى Sudoo.sh",
+        title="رمز تسجيل الدخول",
+        body=(
+            "مرحبًا {{ name }}،\n\nأدخل هذا الرمز في Sudoo.sh لإكمال تسجيل الدخول.\n\n"
+            "{{ code_box }}\n\n[افتح Sudoo.sh]({{ panel_link }})\n\n{{ request }}\n\n"
+            "> لم تحاول تسجيل الدخول؟ هناك من يعرف كلمة مرورك. لا تشارك الرمز وغيّر كلمة مرورك في Sudoo.sh."
+        ),
+        samples={"request": _REQUEST_AR, "code_box": code_block("482913", 10, arabic=True)},
+    ),
+    _arabic(
+        "sign_in_notice",
+        kicker="أمان الحساب",
+        preheader="{{ device }} من {{ ip }}، {{ time }}",
+        subject="تسجيل دخول جديد إلى حسابك في Sudoo.sh",
+        title="تسجيل دخول جديد",
+        body=(
+            "مرحبًا {{ name }}،\n\nسُجّل الدخول إلى حسابك في Sudoo.sh للتو. {{ reason }}\n\n"
+            "{{ sign_in }}\n\nإذا كان هذا أنت، فلا يلزمك فعل شيء.\n\n"
+            "> لم تكن أنت؟ غيّر كلمة مرورك الآن لإنهاء الجلسات الأخرى. يمكنك أيضًا إنهاؤها من صفحة حسابك.\n\n"
+            "[افتح حسابك]({{ account_link }})\n\n{{ opt_out }}"
+        ),
+        samples={
+            "reason": "سُجّل الدخول من جهاز لم نره من قبل.",
+            "time": "18 نوفمبر 2026، 09:41 UTC",
+            "device": "Firefox على macOS",
+            "sign_in": details_block(
+                [
+                    ("الوقت", "18 نوفمبر 2026، 09:41 UTC"),
+                    ("العنوان", "203.0.113.9"),
+                    ("الجهاز", "Firefox على macOS"),
+                    ("الطريقة", "كلمة المرور وتطبيق المصادقة"),
+                ]
+            ),
+            "opt_out": "يصلك هذا البريد عند كل تسجيل دخول. يمكنك إيقافه من صفحة حسابك.",
+        },
+    ),
+    _arabic(
+        "alert_digest",
+        kicker="الملخص اليومي",
+        preheader="{{ count }} خلال اليوم الماضي",
+        subject="Sudoo.sh: {{ count }} خلال اليوم الماضي",
+        title="{{ count }}",
+        body="مرحبًا،\n\nما احتاج إلى انتباه منذ الملخص السابق:\n\n{{ alerts }}\n\n[افتح Sudoo.sh]({{ link }})",
+        samples={"count": "تنبيهان", "alerts": alerts_block(_SAMPLE_ALERTS_AR, arabic=True)},
+    ),
+):
+    MESSAGES[_message.key] = _message
 
 
 # the e-mails of production access rules live in their own module (catalog_access.py)

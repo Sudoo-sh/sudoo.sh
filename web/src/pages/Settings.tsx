@@ -42,6 +42,7 @@ import { ExplainSettingsFields } from "@/components/ExplainWithAi";
 import { bytes } from "@/lib/format";
 import common from "@/i18n/common";
 import words from "@/i18n/settings";
+import salesWords from "@/i18n/sales";
 
 /** `test`: the group has a "Send a test alert" button, by e-mail or to that webhook. */
 type GroupId = Exclude<keyof (typeof words)["en"]["groups"], never>;
@@ -1203,6 +1204,7 @@ function ResourceSettings({
 export function SettingsPage() {
   const me = useMe();
   const can = useCan();
+  const selling = useT(salesWords).orders;
   const explainWords = useT(explainI18n).settings;
   const { data: settings, isPending } = useSettings();
   const { data: alerts } = useAlerts(can("audit.view"));
@@ -1407,6 +1409,18 @@ export function SettingsPage() {
             </Callout>
           )}
           <TabList tab={tab} onSelect={select} marks={marks} />
+          {can("orders.manage") && (
+            <nav className="row-wrap" aria-label={selling.configuration}>
+              <Button asChild variant="ghost" size="sm">
+                <Link to="/settings/company">{selling.companySettings}</Link>
+              </Button>
+              {tab === "sales" && (
+                <Button asChild variant="ghost" size="sm">
+                  <Link to="/settings/selling/approval-layers">{selling.layers.title}</Link>
+                </Button>
+              )}
+            </nav>
+          )}
           <div
             className={moved ? "tab-enter stack" : "stack"}
             key={tab}

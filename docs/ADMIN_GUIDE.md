@@ -3966,6 +3966,9 @@ While e-mail is not set up nothing is marked, so it goes when e-mail works. An e
 server refuses it, or there is no address to send to) is not counted as sent: the audit log shows "demo ready e-mail not
 sent", and the minute timer tries again, three times in all.
 
+**Order configuration.** Administrators with `orders.manage` can follow **Approval layers** from Orders or
+Settings > Selling, and open **Company settings** from Orders or Settings. The order queue stays on Orders.
+
 **Orders of a Product.** An order that names a Product and no modules sells the Product's modules for the branch's
 Odoo version. Installing it adds the Product to the branch first (its code linked or as a submodule, as the Product
 says), so the branch's other instances and new ones get it too; then the modules are installed after the backup.

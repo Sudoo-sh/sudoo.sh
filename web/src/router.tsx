@@ -201,6 +201,22 @@ const routes: RouteObject[] = [
             ),
           },
           {
+            path: "/settings/selling/approval-layers",
+            lazy: page(
+              () => import("./pages/SellingSettings"),
+              (m) => m.ApprovalLayersPage,
+              "orders.manage",
+            ),
+          },
+          {
+            path: "/settings/company",
+            lazy: page(
+              () => import("./pages/SellingSettings"),
+              (m) => m.CompanySettingsPage,
+              "orders.manage",
+            ),
+          },
+          {
             path: "/email-templates",
             lazy: page(
               () => import("./pages/EmailTemplates"),

@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Approval layers and company branding have dedicated settings pages linked from Orders. Existing order and company API permissions are unchanged.
 - Sign-in shows a choice of second-step methods when more than one is offered. After choosing a method, use **Use another way** to return to the choices. Verification and timeout behavior are unchanged.
 
 - Six-digit and recovery-code fields mark the result of a check: green with a gentle bounce when accepted, red with one shake when refused. Reduced-motion settings keep the colour change without the movement.

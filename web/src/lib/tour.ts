@@ -188,10 +188,7 @@ export const STARTER_EDITOR_TOUR: TourDef = {
 
 export const ORDERS_TOUR: TourDef = {
   id: "orders-page",
-  steps: [
-    { id: "orders-list", target: "orders-list", doc: "manual/15-selling.md#orders-and-their-approval-chain" },
-    { id: "orders-layers", target: "orders-layers", doc: "manual/15-selling.md#approval-layers" },
-  ],
+  steps: [{ id: "orders-list", target: "orders-list", doc: "manual/15-selling.md#orders-and-their-approval-chain" }],
 };
 
 export const DEMOS_TOUR: TourDef = {

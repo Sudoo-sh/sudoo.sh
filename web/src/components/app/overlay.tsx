@@ -1,4 +1,4 @@
-import { CircleAlert, Info, X } from "lucide-react";
+import { CircleAlert, Info, TriangleAlert, X } from "lucide-react";
 import {
   createContext,
   lazy,
@@ -270,18 +270,29 @@ export { DropdownMenuLabel as MenuLabel, DropdownMenuSeparator as MenuSeparator 
 
 // ---------------------------------------------------------------- toasts
 
-type Tone = "success" | "error" | "info";
+type Tone = "success" | "error" | "info" | "warning";
+/** More for a toast: a button that does something (opens a build's log), staying until it is closed. */
+export interface ToastOptions {
+  action?: { label: string; run: () => void };
+  /** stays until the person closes it (a failure they must see) */
+  sticky?: boolean;
+  /** what the toast is about, for screen readers and tests (a notification's id) */
+  id?: string;
+}
 interface Toast {
   id: number;
   tone: Tone;
   title: string;
   text?: string;
+  options?: ToastOptions;
   closing?: boolean;
 }
-const ToastContext = createContext<(tone: Tone, title: string, text?: string) => void>(() => {});
+type Push = (tone: Tone, title: string, text?: string, options?: ToastOptions) => void;
+const ToastContext = createContext<Push>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const closeLabel = useT(common).common.close;
   const stack = useRef<HTMLDivElement>(null);
   // FLIP: where the toasts are just before a change, so the ones that stay glide to their new place (a new toast
   // pushes the others up smoothly instead of making them jump)
@@ -294,18 +305,33 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     if (stack.current && before.current.size) glide(toastNodes(stack.current), before.current, toastKey);
     before.current = new Map();
   }, [toasts]);
-  const push = useCallback(
-    (tone: Tone, title: string, text?: string) => {
-      const id = Date.now() + Math.random();
-      change((list) => [...list.slice(-3), { id, tone, title, text }]);
-      const shown = tone === "error" ? 7000 : 4000;
+  const close = useCallback(
+    (id: number) => {
       // it leaves the way it came (quicker than it arrived), then the space it took closes
-      setTimeout(() => setToasts((list) => list.map((t) => (t.id === id ? { ...t, closing: true } : t))), shown);
-      setTimeout(() => change((list) => list.filter((t) => t.id !== id)), shown + DURATION.ui);
+      setToasts((list) => list.map((t) => (t.id === id ? { ...t, closing: true } : t)));
+      setTimeout(() => change((list) => list.filter((t) => t.id !== id)), DURATION.ui);
     },
     [change],
   );
-  const icon = { success: <SuccessCheck />, error: <CircleAlert />, info: <Info /> };
+  const push = useCallback<Push>(
+    (tone, title, text, options) => {
+      const id = Date.now() + Math.random();
+      // the oldest toast that closes by itself makes room first; those that stay until closed are kept
+      change((list) => {
+        const next = [...list, { id, tone, title, text, options }];
+        while (next.length > 4) {
+          const index = next.findIndex((t) => !t.options?.sticky);
+          next.splice(index === -1 ? 0 : index, 1);
+        }
+        return next;
+      });
+      if (options?.sticky) return;
+      const shown = tone === "error" ? 7000 : options?.action ? 6000 : 4000;
+      setTimeout(() => close(id), shown);
+    },
+    [change, close],
+  );
+  const icon = { success: <SuccessCheck />, error: <CircleAlert />, info: <Info />, warning: <TriangleAlert /> };
   return (
     <ToastContext.Provider value={push}>
       {children}
@@ -315,14 +341,38 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={toast.id}
               data-id={toast.id}
+              data-notification={toast.options?.id}
               className={`toast ${toast.tone}`}
+              role={toast.tone === "error" ? "alert" : undefined}
               data-closing={toast.closing || undefined}
             >
               {icon[toast.tone]}
-              <div>
+              <div className="toast-body">
                 <div className="title">{toast.title}</div>
                 {toast.text && <div className="text">{toast.text}</div>}
+                {toast.options?.action && (
+                  <button
+                    type="button"
+                    className="toast-action"
+                    onClick={() => {
+                      toast.options?.action?.run();
+                      close(toast.id);
+                    }}
+                  >
+                    {toast.options.action.label}
+                  </button>
+                )}
               </div>
+              {(toast.options?.sticky || toast.options?.action) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="toast-close"
+                  icon={<X />}
+                  aria-label={closeLabel}
+                  onClick={() => close(toast.id)}
+                />
+              )}
             </div>
           ))}
         </div>,

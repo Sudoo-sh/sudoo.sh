@@ -7,7 +7,7 @@ import { useSales } from "@/api/sales";
 import { useT } from "@/i18n";
 import words from "@/i18n/sales";
 import { Callout } from "./app/basics";
-import { NavItem } from "./Shell";
+import { NavGroup, NavItem } from "./Shell";
 import { useCan } from "./Session";
 import { dateTime } from "@/lib/format";
 
@@ -20,26 +20,23 @@ export function SalesNav() {
   const subscriptions = can("subscriptions.manage");
   if (!orders && !demos && !subscriptions) return null;
   return (
-    <>
-      <div className="nav-group">{t.group}</div>
-      <nav>
-        {orders && (
-          <NavItem to="/orders" tour="nav-orders" icon={<ClipboardCheck />}>
-            {t.orders}
-          </NavItem>
-        )}
-        {demos && (
-          <NavItem to="/demos" icon={<CalendarClock />}>
-            {t.demos}
-          </NavItem>
-        )}
-        {subscriptions && (
-          <NavItem to="/subscriptions" icon={<Repeat />}>
-            {t.subscriptions}
-          </NavItem>
-        )}
-      </nav>
-    </>
+    <NavGroup id="selling" title={t.group}>
+      {orders && (
+        <NavItem to="/orders" tour="nav-orders" icon={<ClipboardCheck />}>
+          {t.orders}
+        </NavItem>
+      )}
+      {demos && (
+        <NavItem to="/demos" icon={<CalendarClock />}>
+          {t.demos}
+        </NavItem>
+      )}
+      {subscriptions && (
+        <NavItem to="/subscriptions" icon={<Repeat />}>
+          {t.subscriptions}
+        </NavItem>
+      )}
+    </NavGroup>
   );
 }
 

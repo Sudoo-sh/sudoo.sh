@@ -558,6 +558,12 @@ anything is counted.
 | `GET /licence` | signed in | | 200, `bundled_version`, `required_version`, `pending`, `update_needed`, `accepted` (the latest acceptance: version, time, who, declared use); with `settings.manage` also `history`: every acceptance with its address, browser and `synced_at`, and the installer's |
 | `POST /licence/acceptances` | a super admin's session | `{"accepted": true, "version", "sha256", "use": "personal"\|"company"\|"service_provider", "on_behalf", "language"}` | **201**, the licence state; 400 when the version or SHA-256 is not the bundled text's, or a company use without `"on_behalf": true`. While acceptance is pending, every other endpoint answers a super admin's session with 403 |
 | `GET /alerts?limit=50` | `audit.view` | | 200, the newest alerts first (1 to 200; the bell of the web app), see below |
+| `GET /notifications` | a person signed in (not an API token) | | 200, the notification centre (the bell): alerts (with `audit.view`), pushes and builds of the branches the caller may see, newest first, each with the caller's own `seen`. Filters: `q`, `kind` (`alert`, `push_received`, `build_started`, `build_succeeded`, `build_failed`, `build_warning`; comma-separated), `project`, `since`, `until` (ISO 8601 or Unix time), `seen` (`true`/`false`); `limit` 1 to 200 (default 50), `offset`. `meta`: `total`, `count`, `limit`, `offset`, `unseen` (whatever the filters), `kinds`, `my_projects` |
+| `PUT /notifications/<id>/seen` | the same | | **204**, seen (for the caller only); 404 when the caller may not see it |
+| `DELETE /notifications/<id>/seen` | the same | | **204**, unseen again; 409 for a standing notice |
+| `POST /notifications/seen` | the same | `{}` or `{"before": <Unix time>}` | 200 `{"unseen"}`: everything (until `before`) seen |
+| `DELETE /notifications/<id>` | the same | | **204**, deleted for the caller only; 409 for a standing notice |
+| `DELETE /notifications?state=seen` | the same | | 200 `{"deleted"}`: every seen one deleted for the caller |
 | `POST /alerts/test` | `settings.manage` | `{"channel": "email"}` or `{"channel": "webhook", "webhook": 1}` | 200 `{"alert", "sent_to"}` or `{"alert", "webhook", "status"}`, sent with the saved settings; **400** when there is nothing to send to (e-mail not set up, no recipient, the webhook has no address), **502** when the delivery failed, with the reason |
 | `GET /events` | signed in | | the live event stream ([Live events](#8-live-events)) |
 | `GET /mail-templates` | `mail.manage` | | 200, every e-mail the panel sends (below); `meta.mail_ready` says whether e-mail is set up |
@@ -846,6 +852,9 @@ to `/help/<path>`, the web app's Help pages.
 | `PUT /account/second-factors/<name>` | signed in | `{"code"}` | 200, the factors; it is set up. Setting up `totp` on an account without recovery codes also returns them, once, in `meta.recovery_codes`. Replacing a factor, or a new e-mail address, ends the account's other sessions |
 | `DELETE /account/second-factors/<name>` | signed in | `{"password"}` (and a fresh second-factor check) | **204**; the account's other sessions end; removing `totp` removes the recovery codes |
 | `POST /account/recovery-codes` | signed in | `{"password"}` | **201**, `{"codes", "left", "total", "created_at"}`: new codes, shown once; the earlier ones stop working. 400 without the authenticator app or with a wrong password |
+| `GET /account/preferences` | a person signed in (not an API token) | | 200, the caller's saved preferences `{key: value}` (only those changed); `meta`: `keys`, `max_bytes` |
+| `PUT /account/preferences` | the same | `{key: value}`; `null` puts a key back to its default. Keys: `projects.view`, `projects.sort`, `projects.filters`, `overview.charts`, `audit.sort`, `audit.size`, `project.tab`, `instance.chart`, `instance.range`, `sidebar.folded`, `sidebar.favourites`, `notifications` | 200, every saved preference; the keys not named are kept. 400 for an unknown key or a value of the wrong kind; 413 beyond `PREFERENCES_MAX_KB` |
+| `DELETE /account/preferences` | the same | | **204**, every preference back to its default |
 | `GET /account/devices` | signed in | | 200, `{devices: [{id, browser, system, last_seen, current}], when, limit}`: the devices the account has signed in from (auth/devices.py), newest first; `current` marks the browser asking |
 | `DELETE /account/devices/<id>` | signed in | | **204**; the device is forgotten and its next sign-in sends the e-mail again; 404 for an unknown id |
 | `DELETE /account/devices` | signed in | | **204**; every device of the account is forgotten |
@@ -1501,6 +1510,8 @@ data: {"key": "", "data": {"server": {"cpu": 12.5, ...}, "instances": {"sales-ma
 | `metrics` | Every `METRICS_INTERVAL_SECONDS` (5 by default) | The new figures, as `GET /metrics` ([Metrics](#9-metrics)) |
 | `settings` | A setting was changed | `{"changed": ["idle_hours", ...]}` |
 | `alert` | An alert was raised, repeated, resolved or delivered; only for callers with `audit.view` | The alert, as `GET /alerts` |
+| `inbox` | A push or a build was added to the notification centre (key: its id); only for callers who may see its branch, never client accounts | The notification, as `GET /notifications` lists it (without `seen`), or `{"id", "project", "branch", "removed": true}` |
+| `inbox.state` | The caller's own notification centre changed (seen, unseen, deleted), in another tab; only for that person | `{"changed": true}` |
 | `reset` | After a reconnection, when more was missed than the panel keeps | `{}`: reload everything |
 
 * `?topics=job,instance` sends only those events.

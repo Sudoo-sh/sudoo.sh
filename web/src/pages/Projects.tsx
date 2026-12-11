@@ -3,7 +3,9 @@
 // a repository, or create a new, empty one through the GitHub App).
 
 import {
+  Activity,
   Archive,
+  Bell,
   ArrowUpRight,
   Boxes,
   FolderGit2,
@@ -37,7 +39,7 @@ import {
 } from "@/api/queries";
 import { TagsEditor } from "@/components/ProjectTags";
 import cardWords from "@/i18n/project-cards";
-import type { Project, ProjectDetail, ProjectMeta, ProjectOptions } from "@/api/types";
+import type { Permission, Project, ProjectDetail, ProjectMeta, ProjectOptions } from "@/api/types";
 import { AccessTab } from "@/components/ProjectAccess";
 import { ClientsTab, ClosedNotice } from "@/components/ClientAccess";
 import { GitHubCheckCard } from "@/components/GitHubCheckCard";
@@ -50,7 +52,7 @@ import { ServerPin } from "@/components/ServerPin";
 import { ProjectStarterData } from "@/components/StarterDataRules";
 import { ProjectBuilds } from "@/components/ProjectBuilds";
 import { ProjectNotifications } from "@/components/ProjectNotifications";
-import { ProjectStatus, ProjectStatusTabs } from "@/components/ProjectStatus";
+import { ProjectStatus } from "@/components/ProjectStatus";
 import { ProjectWorkspace, type ProjectHeadBranch } from "@/components/ProjectWorkspace";
 import { PullRequestPreviews } from "@/components/PullRequestPreviews";
 import { RepoGuard } from "@/components/RepoGuard";
@@ -74,14 +76,16 @@ import {
   type ProductionState,
   type ProjectSort,
 } from "@/components/ProjectList";
-import { useRemembered } from "@/lib/remembered";
+import { readRemembered } from "@/lib/remembered";
+import { oneOf, usePreference, usePreferencesReady } from "@/lib/preferences";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { OdooUpdatesSetting } from "@/components/OdooUpdates";
 import odooUpdateWords from "@/i18n/odoo-updates";
 import { Modal, useToast } from "@/components/app/overlay";
 import { bucketCounts, inBucket, PROJECT_BUCKETS, type ProjectBucket } from "@/lib/project-buckets";
-import { TabInk } from "@/components/app/motion";
+import { OverflowLinks } from "@/components/app/OverflowLinks";
+import statusWords from "@/i18n/status";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import buildWords from "@/i18n/builds";
@@ -100,6 +104,19 @@ function useInstanceMap() {
 }
 
 // ---------------------------------------------------------------- the list
+
+interface ProjectFilters {
+  status?: string;
+  version?: string;
+  tag?: string;
+  bucket?: string;
+}
+const NO_FILTERS: ProjectFilters = {};
+const isProjectFilters = (value: unknown): value is ProjectFilters =>
+  Boolean(value) &&
+  typeof value === "object" &&
+  !Array.isArray(value) &&
+  Object.values(value as object).every((v) => typeof v === "string");
 
 export function ProjectsPage() {
   const can = useCan();
@@ -120,12 +137,35 @@ export function ProjectsPage() {
       },
       { replace: true },
     );
-  const [view, setView] = useRemembered<"grid" | "list">("projects.view", ["grid", "list"], "grid");
-  const [sort, setSort] = useRemembered<ProjectSort>("projects.sort", PROJECT_SORTS, "recent");
-  const [status, setStatus] = useState<ProductionState | "all">("all");
-  const [version, setVersion] = useState("all");
-  const [tag, setTag] = useState("all");
-  const [bucket, setBucket] = useState<ProjectBucket>("all");
+  // kept for the account (lib/preferences.ts); a choice made in this browser before is the starting value
+  const [view, setView] = usePreference<"grid" | "list">(
+    "projects.view",
+    readRemembered("projects.view", ["grid", "list"], "grid"),
+    oneOf(["grid", "list"] as const),
+  );
+  const [sort, setSort] = usePreference<ProjectSort>(
+    "projects.sort",
+    readRemembered("projects.sort", PROJECT_SORTS, "recent"),
+    oneOf(PROJECT_SORTS),
+  );
+  const [filters, setFilters] = usePreference<ProjectFilters>("projects.filters", NO_FILTERS, isProjectFilters);
+  const status = (PRODUCTION_STATES as readonly string[]).includes(filters.status ?? "")
+    ? (filters.status as ProductionState)
+    : "all";
+  const version = filters.version || "all";
+  const tag = filters.tag || "all";
+  const bucket = (PROJECT_BUCKETS as readonly string[]).includes(filters.bucket ?? "")
+    ? (filters.bucket as ProjectBucket)
+    : "all";
+  const setFilter = (key: keyof ProjectFilters, value: string) => {
+    const next = { ...filters, [key]: value };
+    for (const name of Object.keys(next) as (keyof ProjectFilters)[]) if (next[name] === "all") delete next[name];
+    setFilters(next);
+  };
+  const setStatus = (value: ProductionState | "all") => setFilter("status", value);
+  const setVersion = (value: string) => setFilter("version", value);
+  const setTag = (value: string) => setFilter("tag", value);
+  const setBucket = (value: ProjectBucket) => setFilter("bucket", value);
   const listSettings = useListSettings();
   const me = useMe();
   const mayTag = listSettings.tags && (me.role === "super_admin" || me.role === "admin");
@@ -171,9 +211,7 @@ export function ProjectsPage() {
   const trashed = (deleted?.length ?? 0) + (everyInstance?.filter(isTrashed).length ?? 0);
   const clearAll = () => {
     setQuery("");
-    setStatus("all");
-    setVersion("all");
-    setTag("all");
+    setFilters(bucket === "all" ? NO_FILTERS : { bucket });
   };
   const newProject = can("projects.manage") && (
     <Button asChild variant="primary" data-tour="projects-new">
@@ -689,6 +727,48 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
   );
 }
 
+const PROJECT_TABS = ["", "builds", "status", "notifications", "settings", "backups", "access", "clients"] as const;
+
+/** The project page opens on the tab the person used last (kept for the account): coming to /projects/<id> from
+ *  elsewhere goes to that tab, once; a link to a tab or a branch opens what it names. Every tab chosen is kept. */
+function useLastTab(
+  id: string,
+  pageTab: string,
+  branch: string | undefined,
+  tab: string,
+  data: ReturnType<typeof useProject>["data"],
+) {
+  const [saved, setSaved] = usePreference<string>("project.tab", "", oneOf(PROJECT_TABS));
+  const ready = usePreferencesReady();
+  const navigate = useNavigate();
+  const can = useCan();
+  const restored = useRef<string | null>(null);
+  const current = branch !== undefined ? "" : tab;
+  useEffect(() => {
+    if (!ready || !data) return;
+    if (restored.current !== id) {
+      restored.current = id;
+      const meta = data.meta.permissions;
+      const may = (permission: Permission) => (meta ? meta.includes(permission) : can(permission));
+      const open: Record<string, boolean> = {
+        builds: true,
+        status: true,
+        settings: true,
+        notifications: may("projects.manage"),
+        backups: may("backups.manage"),
+        access: may("projects.access"),
+        clients: Boolean(data.project.client_access) || can("clients.manage"),
+      };
+      if (branch === undefined && pageTab === "" && saved && open[saved]) {
+        void navigate(`/projects/${id}/${saved}`, { replace: true });
+        return;
+      }
+    }
+    if (current !== saved) setSaved(current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, data, id, current]);
+}
+
 export function ProjectPage() {
   const { id = "", tab: pageTab = "", branch, view = "" } = useParams();
   // a branch (/projects/<id>/branches/<branch>/<view>) is shown in the Branches tab, the workspace
@@ -701,9 +781,12 @@ export function ProjectPage() {
   const { data, isPending, error, refetch } = useProject(id);
   const t = useT(words).page;
   const b = useT(buildWords).builds;
+  const status = useT(statusWords).tabs;
+  const more = useT(common).common.more;
   const c = useT(clientWords).staff;
   const [refreshing, setRefreshing] = useState(false);
   useSubCrumb(data?.project.name ?? null);
+  useLastTab(id, pageTab, branch, tab, data);
   if (isPending)
     return (
       <Page>
@@ -791,64 +874,33 @@ export function ProjectPage() {
           <PlainInstances names={project.plain_instances} />
         </span>
       </PageHead>
-      <nav className="tabs" aria-label={project.name}>
-        <Link
-          to={`/projects/${project.id}`}
-          viewTransition
-          className={`tab ${tab === "" ? "active" : ""}`}
-          aria-current={tab === "" ? "page" : undefined}
-        >
-          <GitBranch /> {t.branchesTab}
-        </Link>
-        <Link
-          to={`/projects/${project.id}/builds`}
-          viewTransition
-          className={`tab ${tab === "builds" ? "active" : ""}`}
-          aria-current={tab === "builds" ? "page" : undefined}
-        >
-          <Layers /> {b.tab}
-        </Link>
-        <ProjectStatusTabs project={project} tab={tab} manage={mayManage} />
-        <Link
-          to={`/projects/${project.id}/settings`}
-          viewTransition
-          className={`tab ${tab === "settings" ? "active" : ""}`}
-          aria-current={tab === "settings" ? "page" : undefined}
-        >
-          <Hammer /> {t.settingsTab}
-        </Link>
-        {mayManageBackups && (
-          <Link
-            to={`/projects/${project.id}/backups`}
-            viewTransition
-            className={`tab ${tab === "backups" ? "active" : ""}`}
-            aria-current={tab === "backups" ? "page" : undefined}
-          >
-            <Archive /> {t.backupsTab}
-          </Link>
+      <OverflowLinks
+        label={project.name}
+        more={more}
+        links={(
+          [
+            ["", t.branchesTab, <GitBranch />, true],
+            ["builds", b.tab, <Layers />, true],
+            ["status", status.status, <Activity />, true],
+            ["notifications", status.notifications, <Bell />, mayManage],
+            ["settings", t.settingsTab, <Hammer />, true],
+            ["backups", t.backupsTab, <Archive />, mayManageBackups],
+            ["access", t.accessTab, <ShieldCheck />, mayManageAccess],
+            ["clients", c.clientsTitle, <UserRoundCheck />, project.client_access || can("clients.manage")],
+          ] as const
+        ).flatMap(([key, label, icon, show]) =>
+          show
+            ? [
+                {
+                  to: `/projects/${project.id}${key ? `/${key}` : ""}`,
+                  label,
+                  icon,
+                  current: tab === key,
+                },
+              ]
+            : [],
         )}
-        {mayManageAccess && (
-          <Link
-            to={`/projects/${project.id}/access`}
-            viewTransition
-            className={`tab ${tab === "access" ? "active" : ""}`}
-            aria-current={tab === "access" ? "page" : undefined}
-          >
-            <ShieldCheck /> {t.accessTab}
-          </Link>
-        )}
-        {(project.client_access || can("clients.manage")) && (
-          <Link
-            to={`/projects/${project.id}/clients`}
-            viewTransition
-            className={`tab ${tab === "clients" ? "active" : ""}`}
-            aria-current={tab === "clients" ? "page" : undefined}
-          >
-            <UserRoundCheck /> {c.clientsTitle}
-          </Link>
-        )}
-        <TabInk />
-      </nav>
+      />
       {tab !== "clients" && (
         <ClosedNotice projectId={project.id} projectName={project.name} branch={null} access={project.client_access} />
       )}

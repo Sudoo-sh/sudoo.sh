@@ -4,6 +4,7 @@
 
 import { chosePicture, detailsOf, droppedPicture, pictureOf } from "./people-art";
 import type {
+  Alert,
   AccessLevel,
   AccountRequest,
   Account,
@@ -35,6 +36,7 @@ import * as sizing from "./project-resources";
 import * as promotion from "./promotion";
 import * as mail from "./mail";
 import * as caught from "./caught-mail";
+import * as centre from "./notifications";
 import * as offsite from "./offsite";
 import * as statusPages from "./status";
 import * as accessRules from "./access-rules";
@@ -2800,6 +2802,11 @@ route("POST", "/mail-templates/:key/test", ({ params, body }) => {
 });
 route("GET", "/alerts", ({ query }) => {
   need("audit.view", "/api/v1/alerts");
+  return ok(alertList().slice(0, Number(query.get("limit") ?? 50)));
+});
+
+/** The alerts as GET /alerts lists them, the standing one first. */
+function alertList(): Alert[] {
   const list = [...alerts].sort((a, b) => b.last_at - a.last_at);
   // the standing alert while ODOO_ADMIN_PASSWORD is the well-known "admin" (admins only, never the password itself)
   if (adminPasswordDefault && ["super_admin", "admin"].includes(session.role)) {
@@ -2823,7 +2830,40 @@ route("GET", "/alerts", ({ query }) => {
       delivery: [],
     });
   }
-  return ok(list.slice(0, Number(query.get("limit") ?? 50)));
+  return list;
+}
+
+// ---- the notification centre (web/v1/notification_centre.py) and personal preferences (web/v1/preferences.py)
+const bellAlerts = () => (roleInfo(session.role).permissions.includes("audit.view") ? alertList() : []);
+route("GET", "/notifications", ({ query }) => {
+  const { data, meta } = centre.listNotifications(bellAlerts(), query);
+  return ok(data, meta);
+});
+route("PUT", "/notifications/:id/seen", ({ params }) => {
+  centre.markSeen(bellAlerts(), params.id!);
+  return none();
+});
+route("DELETE", "/notifications/:id/seen", ({ params }) => {
+  centre.markUnseen(bellAlerts(), params.id!);
+  return none();
+});
+route("POST", "/notifications/seen", ({ body }) =>
+  ok(centre.markAllSeen(bellAlerts(), typeof body.before === "number" ? body.before : undefined)),
+);
+route("DELETE", "/notifications/:id", ({ params }) => {
+  centre.removeOne(bellAlerts(), params.id!);
+  return none();
+});
+route("DELETE", "/notifications", ({ query }) => {
+  if (query.get("state") !== "seen")
+    throw new Problem(400, "Only seen notifications can be deleted together: add ?state=seen.");
+  return ok(centre.removeSeen(bellAlerts()));
+});
+route("GET", "/account/preferences", () => ok(centre.preferences()));
+route("PUT", "/account/preferences", ({ body }) => ok(centre.changePreferences(body)));
+route("DELETE", "/account/preferences", () => {
+  centre.resetPreferences();
+  return none();
 });
 route("POST", "/alerts/test", ({ body }) => {
   need("settings.manage");

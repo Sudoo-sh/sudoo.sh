@@ -48,7 +48,7 @@ second person is told the order changed. By default one person approves one laye
 (`ORDERS_SEPARATE_APPROVERS`).
 
 ## Approval layers
-On **Orders**, people with `orders.manage` set the layers: a name, finance or technical, and the accounts in it. Every
+Follow **Approval layers** from **Orders** to Selling settings. People with `orders.manage` set the layers: a name, finance or technical, and the accounts in it. Every
 finance layer comes before every technical layer, with at least one of each and at most six. Only the panel's own
 people can be members; client accounts cannot. A member needs no other permission: being in a layer is enough to see
 its orders.

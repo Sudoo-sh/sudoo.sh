@@ -7,7 +7,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   Archive,
-  Bell,
   CircleAlert,
   CircleCheck,
   CloudUpload,
@@ -17,7 +16,6 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
 import { api, errorText } from "@/api/client";
 import { useCall } from "@/api/queries";
 import {
@@ -55,33 +53,6 @@ export function uptimeText(value: number | null | undefined): string {
 }
 
 export { dayTone };
-
-/** The Status and Notifications tabs of a project's page (pages/Projects.tsx). */
-export function ProjectStatusTabs({ project, tab, manage }: { project: { id: string }; tab: string; manage: boolean }) {
-  const t = useT(words).tabs;
-  return (
-    <>
-      <Link
-        to={`/projects/${project.id}/status`}
-        viewTransition
-        className={`tab ${tab === "status" ? "active" : ""}`}
-        aria-current={tab === "status" ? "page" : undefined}
-      >
-        <Activity /> {t.status}
-      </Link>
-      {manage && (
-        <Link
-          to={`/projects/${project.id}/notifications`}
-          viewTransition
-          className={`tab ${tab === "notifications" ? "active" : ""}`}
-          aria-current={tab === "notifications" ? "page" : undefined}
-        >
-          <Bell /> {t.notifications}
-        </Link>
-      )}
-    </>
-  );
-}
 
 export function ProjectStatus({ project }: { project: ProjectDetail }) {
   const { data, isPending, error, refetch, isFetching } = useProjectStatus(project.id);

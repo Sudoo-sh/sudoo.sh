@@ -1,11 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Bell,
   BookOpen,
-  CircleAlert,
-  CircleCheck,
+  ChevronDown,
   CircleHelp,
-  Info,
   ChevronRight,
   ChevronsUpDown,
   DatabaseBackup,
@@ -24,6 +21,7 @@ import {
   ScrollText,
   Settings2,
   Sprout,
+  Star,
   UserRound,
   ImageUp,
   Users,
@@ -31,18 +29,28 @@ import {
   Wrench,
   ArrowUpCircle,
 } from "lucide-react";
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { api } from "@/api/client";
 import { useLiveEvents, type Sync } from "@/api/live";
-import { keys, useAlerts, useInstances, useMetrics, usePluginNotices, useProjects } from "@/api/queries";
-import type { Alert } from "@/api/types";
+import { keys, useInstances, useMetrics, usePluginNotices, useProjects } from "@/api/queries";
 import { useT } from "@/i18n";
 import tourWords from "@/i18n/tour";
 import updatesDict from "@/i18n/updates";
 import { askTour, type TourDef } from "@/lib/tour";
 import common from "@/i18n/common";
-import { ago, percent } from "@/lib/format";
+import { percent } from "@/lib/format";
+import notificationWords from "@/i18n/notifications";
+import { textList, usePreference } from "@/lib/preferences";
 import { Avatar } from "@/components/Avatar";
 import { PictureModal } from "@/components/PictureModal";
 import { NARROW, useMedia } from "@/lib/media";
@@ -64,6 +72,8 @@ import maintenanceWords from "@/i18n/maintenance";
 import salesWords from "@/i18n/sales";
 import { PremiumSlot, usePremiumRoutes } from "@/premium/components";
 import { Menu, MenuItem, MenuSeparator, useToast } from "./app/overlay";
+import { NotificationBell } from "./NotificationCentre";
+import { Notifier } from "./Notifier";
 
 import { Tour } from "./Tour";
 import { useCan, useMe } from "./Session";
@@ -84,6 +94,26 @@ export function useSignOut() {
   };
 }
 
+/** What the sidebar knows of its items (for Favourites) and of its groups (folded or open), kept per person. */
+interface NavState {
+  favourites: string[];
+  toggleFavourite: (path: string) => void;
+  folded: string[];
+  toggleFold: (group: string) => void;
+  register: (path: string, entry: NavEntry) => () => void;
+  /** the items drawn now, by path: only pages the person may open can be favourites */
+  entries: Map<string, NavEntry>;
+  /** drawing the Favourites group: its items are copies, not registered again */
+  copy?: boolean;
+}
+interface NavEntry {
+  icon: ReactNode;
+  label: ReactNode;
+  end?: boolean;
+  count?: number;
+}
+const NavContext = createContext<NavState | null>(null);
+
 export function NavItem({
   to,
   icon,
@@ -99,11 +129,21 @@ export function NavItem({
   end?: boolean;
   count?: number;
 }) {
-  return (
+  const nav = useContext(NavContext);
+  const t = useT(notificationWords).sidebar;
+  const register = nav && !nav.copy ? nav.register : null;
+  const name = typeof children === "string" ? children : to;
+  useEffect(() => {
+    if (!register) return;
+    return register(to, { icon, label: children, end, count });
+    // the item's words and count: its icon does not change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [register, to, name, end, count]);
+  const link = (
     <NavLink
       to={to}
       end={end}
-      data-tour={tour}
+      data-tour={nav?.copy ? undefined : tour}
       viewTransition
       className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
     >
@@ -111,6 +151,106 @@ export function NavItem({
       <span>{children}</span>
       {count != null && <span className="count">{count}</span>}
     </NavLink>
+  );
+  if (!nav) return link;
+  const starred = nav.favourites.includes(to);
+  return (
+    <div className="nav-item">
+      {link}
+      <button
+        type="button"
+        className="nav-star"
+        aria-pressed={starred}
+        aria-label={starred ? t.remove(name) : t.add(name)}
+        title={starred ? t.remove(name) : t.add(name)}
+        onClick={() => nav.toggleFavourite(to)}
+      >
+        <Star />
+      </button>
+    </div>
+  );
+}
+
+/** A group of the sidebar (Workspace, Selling, Operations, Administration, Favourites): its name folds and unfolds
+ *  it, kept for the person. */
+export function NavGroup({ id, title, children }: { id: string; title: ReactNode; children: ReactNode }) {
+  const nav = useContext(NavContext);
+  const t = useT(notificationWords).sidebar;
+  if (!nav)
+    return (
+      <>
+        <div className="nav-group">{title}</div>
+        <nav>{children}</nav>
+      </>
+    );
+  const folded = nav.folded.includes(id);
+  const name = typeof title === "string" ? title : id;
+  return (
+    <>
+      <button
+        type="button"
+        className="nav-group"
+        aria-expanded={!folded}
+        aria-controls={`nav-group-${id}`}
+        title={folded ? t.unfold(name) : t.fold(name)}
+        onClick={() => nav.toggleFold(id)}
+      >
+        <ChevronDown aria-hidden="true" />
+        {title}
+      </button>
+      <nav id={`nav-group-${id}`} hidden={folded} aria-label={name}>
+        {children}
+      </nav>
+    </>
+  );
+}
+
+function useNavState(): NavState {
+  const [favourites, setFavourites] = usePreference<string[]>("sidebar.favourites", [], textList);
+  const [folded, setFolded] = usePreference<string[]>("sidebar.folded", [], textList);
+  const [, setVersion] = useState(0);
+  const entries = useMemo(() => new Map<string, NavEntry>(), []);
+  const register = useCallback(
+    (path: string, entry: NavEntry) => {
+      entries.set(path, entry);
+      setVersion((v) => v + 1);
+      return () => {
+        if (entries.get(path) === entry) entries.delete(path);
+        setVersion((v) => v + 1);
+      };
+    },
+    [entries],
+  );
+  const toggle = (list: string[], value: string) =>
+    list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+  return {
+    favourites,
+    folded,
+    register,
+    toggleFavourite: (path) => setFavourites(toggle(favourites, path).slice(-30)),
+    toggleFold: (group) => setFolded(toggle(folded, group).slice(-20)),
+    entries,
+  };
+}
+
+/** The pages the person starred, at the top of the sidebar (only those they may still open). */
+function Favourites({ nav }: { nav: NavState }) {
+  const t = useT(notificationWords).sidebar;
+  const shown = nav.favourites.filter((path) => nav.entries.has(path));
+  if (!shown.length) return null;
+  return (
+    <NavContext.Provider value={{ ...nav, copy: true }}>
+      <NavGroup id="favourites" title={t.favourites}>
+        {shown.map((path) => {
+          const entry = nav.entries.get(path)!;
+          return (
+            <NavItem key={path} to={path} icon={entry.icon} end={entry.end} count={entry.count}>
+              {entry.label}
+            </NavItem>
+          );
+        })}
+      </NavGroup>
+    </NavContext.Provider>
   );
 }
 
@@ -135,46 +275,46 @@ function Sidebar() {
     can("tokens.manage") ||
     can("plugins.view") ||
     can("support_access.manage");
+  const nav = useNavState();
   return (
     <aside className="sidebar">
       <Brand />
-      <div className="nav-group">{t.workspace}</div>
-      <nav>
-        <NavItem to="/" end icon={<LayoutDashboard />}>
-          {t.overview}
-        </NavItem>
-        <NavItem to="/projects" tour="nav-projects" icon={<FolderKanban />} count={projects?.projects.length}>
-          {t.projects}
-        </NavItem>
-        <NavItem to="/products" icon={<Package />}>
-          {t.products}
-        </NavItem>
-        <NavItem to="/starter-data" icon={<Sprout />}>
-          {t.starterData}
-        </NavItem>
-        {can("instances.create") && (
-          <NavItem to="/new" tour="nav-new-instance" icon={<Plus />}>
-            {t.newInstance}
+      <NavContext.Provider value={nav}>
+        <Favourites nav={nav} />
+        <NavGroup id="workspace" title={t.workspace}>
+          <NavItem to="/" end icon={<LayoutDashboard />}>
+            {t.overview}
           </NavItem>
-        )}
-        <NavItem to="/maintenance" icon={<Wrench />}>
-          {maintenance}
-        </NavItem>
-        {can("updates.manage") && (
-          <NavItem to="/updates" icon={<ArrowUpCircle />}>
-            {updatesWords.nav}
+          <NavItem to="/projects" tour="nav-projects" icon={<FolderKanban />} count={projects?.projects.length}>
+            {t.projects}
           </NavItem>
-        )}
-        <SuggestionsNav />
-        <NavItem to="/help" tour="nav-help" icon={<BookOpen />}>
-          {t.help}
-        </NavItem>
-      </nav>
-      <SalesNav />
-      {operations && (
-        <>
-          <div className="nav-group">{t.operations}</div>
-          <nav>
+          <NavItem to="/products" icon={<Package />}>
+            {t.products}
+          </NavItem>
+          <NavItem to="/starter-data" icon={<Sprout />}>
+            {t.starterData}
+          </NavItem>
+          {can("instances.create") && (
+            <NavItem to="/new" tour="nav-new-instance" icon={<Plus />}>
+              {t.newInstance}
+            </NavItem>
+          )}
+          <NavItem to="/maintenance" icon={<Wrench />}>
+            {maintenance}
+          </NavItem>
+          {can("updates.manage") && (
+            <NavItem to="/updates" icon={<ArrowUpCircle />}>
+              {updatesWords.nav}
+            </NavItem>
+          )}
+          <SuggestionsNav />
+          <NavItem to="/help" tour="nav-help" icon={<BookOpen />}>
+            {t.help}
+          </NavItem>
+        </NavGroup>
+        <SalesNav />
+        {operations && (
+          <NavGroup id="operations" title={t.operations}>
             {can("backups.manage") && (
               <NavItem to="/backups" tour="nav-backups" icon={<DatabaseBackup />}>
                 {t.backups}
@@ -190,13 +330,10 @@ function Sidebar() {
                 {t.audit}
               </NavItem>
             )}
-          </nav>
-        </>
-      )}
-      {administration && (
-        <>
-          <div className="nav-group">{t.administration}</div>
-          <nav>
+          </NavGroup>
+        )}
+        {administration && (
+          <NavGroup id="administration" title={t.administration}>
             {can("settings.manage") && (
               <NavItem to="/settings" icon={<Settings2 />}>
                 {t.settings}
@@ -237,9 +374,9 @@ function Sidebar() {
                 {t.servers}
               </NavItem>
             )}
-          </nav>
-        </>
-      )}
+          </NavGroup>
+        )}
+      </NavContext.Provider>
       <div className="sidebar-foot">
         <Menu
           align="left"
@@ -361,131 +498,6 @@ export function useSubCrumb(label: string | null) {
   }, [label]);
 }
 
-const SEEN_KEY = "sudoo.alerts.seen";
-
-function readSeen(): number {
-  try {
-    return Number(localStorage.getItem(SEEN_KEY)) || 0;
-  } catch {
-    return 0;
-  }
-}
-
-function AlertIcon({ alert }: { alert: Alert }) {
-  if (alert.severity === "recovered") return <CircleCheck className="positive" />;
-  if (alert.severity === "info") return <Info />;
-  return <CircleAlert className={alert.resolved_at ? "" : "negative"} />;
-}
-
-/** The bell: the latest alerts, for those who may read the audit log. A dot marks alerts newer than the last time the
- *  list was opened (remembered in this browser only). */
-function Alerts() {
-  const can = useCan();
-  const allowed = can("audit.view");
-  const { data: alerts } = useAlerts(allowed);
-  const [seen, setSeen] = useState(readSeen);
-  const t = useT(common).shell;
-  const nav = useT(common).nav;
-  if (!allowed) return null;
-  const list = alerts ?? [];
-  // a standing warning (the default admin password, a missing country database) is not news: it never counts for the dot
-  const standing = (a: Alert) => a.type === "default_admin_password" || a.type === "country_database";
-  const unseen = list.filter((a) => a.last_at > seen && a.severity !== "info" && !standing(a)).length;
-  const markSeen = () => {
-    const latest = Math.max(seen, ...list.map((a) => a.last_at));
-    setSeen(latest);
-    try {
-      localStorage.setItem(SEEN_KEY, String(latest));
-    } catch {
-      /* private window: the dot comes back after a reload */
-    }
-  };
-  const label = unseen ? t.alertsNew(unseen) : t.alerts;
-  return (
-    <Menu
-      trigger={(toggle) => (
-        <span className="bell">
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<Bell />}
-            title={label}
-            aria-label={label}
-            onClick={() => {
-              toggle();
-              markSeen();
-            }}
-          />
-          {unseen > 0 && <span className="bell-dot" aria-hidden="true" />}
-        </span>
-      )}
-    >
-      {(close) => (
-        <div className="bell-menu">
-          <div className="bell-head">
-            <b>{t.alerts}</b>
-            <span className="spacer" />
-            {can("settings.manage") && (
-              <Link to="/settings?tab=alerts" viewTransition onClick={close}>
-                {nav.settings}
-              </Link>
-            )}
-          </div>
-          {list.length === 0 ? (
-            <p className="bell-empty">{t.alertsEmpty}</p>
-          ) : (
-            <div className="bell-list">
-              {list.map((alert) => {
-                const body = (
-                  <>
-                    <AlertIcon alert={alert} />
-                    <span className="bell-item">
-                      <span className="bell-title">{standing(alert) ? t.defaultPasswordTitle : alert.title}</span>
-                      <span className="bell-text">
-                        {standing(alert)
-                          ? can("settings.manage")
-                            ? t.defaultPasswordText
-                            : t.defaultPasswordTextAdmin
-                          : alert.text}
-                      </span>
-                      {!standing(alert) && (
-                        <span className="bell-when">
-                          {ago(alert.last_at)}
-                          {alert.count > 1 && t.times(alert.count)}
-                          {alert.severity === "problem" && alert.resolved_at && t.resolved}
-                        </span>
-                      )}
-                    </span>
-                  </>
-                );
-                // the standing warning links to the setting only for those who may change it; else it is plain text
-                if (!alert.link)
-                  return (
-                    <MenuItem key={alert.id} className="bell-static">
-                      {body}
-                    </MenuItem>
-                  );
-                return (
-                  <MenuItem key={alert.id} asChild>
-                    <Link
-                      to={alert.link}
-                      viewTransition
-                      onClick={close}
-                      className={alert.resolved_at ? "resolved" : ""}
-                    >
-                      {body}
-                    </Link>
-                  </MenuItem>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-    </Menu>
-  );
-}
-
 function Topbar({ onMenu }: { onMenu: () => void }) {
   const location = useLocation();
   const { data: metrics } = useMetrics();
@@ -553,7 +565,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
       )}
       <CommandButton />
       <HelpButton />
-      <Alerts />
+      <NotificationBell />
     </header>
   );
 }
@@ -646,6 +658,7 @@ export function Shell() {
       <BackToTop />
       <CommandPalette />
       <Tour />
+      <Notifier />
     </div>
   );
 }

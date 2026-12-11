@@ -208,6 +208,9 @@ const en = {
       currency: "Currency",
       created: "Order entered. It waits for the first finance layer.",
     },
+    configuration: "Order configuration",
+    sellingSettings: "Selling settings",
+    companySettings: "Company settings",
     layers: {
       title: "Approval layers",
       text: "Who approves orders, in this order. Every finance layer comes before every technical layer. Each person sees only the orders of their own layers.",
@@ -611,6 +614,9 @@ const ar: typeof en = {
       currency: "العملة",
       created: "أُدخل الطلب. ينتظر أول مرحلة مالية.",
     },
+    configuration: "إعدادات الطلبات",
+    sellingSettings: "إعدادات البيع",
+    companySettings: "إعدادات الشركة",
     layers: {
       title: "مراحل الموافقة",
       text: "من يوافق على الطلبات، بهذا الترتيب. كل مراحل المالية قبل كل المراحل التقنية. يرى كل شخص طلبات مراحله فقط.",

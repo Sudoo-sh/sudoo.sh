@@ -29,9 +29,13 @@ import { useT } from "@/i18n";
 import words from "@/i18n/operations";
 import supportWords from "@/i18n/premium";
 import { ago, dateTime, number } from "@/lib/format";
+import { oneOf, usePreference } from "@/lib/preferences";
 
 const FILTERS = ["q", "project", "branch", "instance", "user", "event", "ok", "since", "until"] as const;
 const SIZES = ["50", "100", "200"];
+const SIZE_NUMBERS = [50, 100, 200] as const;
+const SORT_RE = /^-?(ts|user|event|instance|ip)$/;
+const isSort = (value: unknown): value is string => typeof value === "string" && SORT_RE.test(value);
 type Sort = "ts" | "user" | "event" | "instance" | "ip";
 
 /** A date input's value ("2026-11-22") as the start of that day, or the start of the next one, in local time. */
@@ -76,9 +80,12 @@ export function AuditPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
-  const size = SIZES.includes(get("size")) ? get("size") : "50";
+  // the sort and the page size are kept for the account (lib/preferences.ts); a link's own (?sort=, ?size=) wins
+  const [savedSize, setSavedSize] = usePreference<number>("audit.size", 50, oneOf(SIZE_NUMBERS));
+  const [savedSort, setSavedSort] = usePreference<string>("audit.sort", "-ts", isSort);
+  const size = SIZES.includes(get("size")) ? get("size") : String(savedSize);
   const page = Math.max(1, Number(get("page")) || 1);
-  const sort = (get("sort") || "-ts") as `${"-" | ""}${Sort}`;
+  const sort = (isSort(get("sort")) ? get("sort") : savedSort) as `${"-" | ""}${Sort}`;
   const column = sort.replace("-", "") as Sort;
   const descending = sort.startsWith("-");
 
@@ -116,7 +123,11 @@ export function AuditPage() {
         type="button"
         className="sort"
         title={t.sortBy(label)}
-        onClick={() => set({ sort: column === key && descending ? key : `-${key}` })}
+        onClick={() => {
+          const next = column === key && descending ? key : `-${key}`;
+          setSavedSort(next);
+          set({ sort: next });
+        }}
       >
         {label}
         {column === key && (descending ? <ArrowDown size={13} /> : <ArrowUp size={13} />)}
@@ -355,7 +366,15 @@ export function AuditPage() {
             <span className="small muted">{t.range(number(first), number(last), number(total))}</span>
             <div className="row">
               <span className="small faint">{t.perPage}</span>
-              <SelectBox size="sm" value={size} onValueChange={(v) => set({ size: v })} aria-label={t.perPage}>
+              <SelectBox
+                size="sm"
+                value={size}
+                onValueChange={(v) => {
+                  setSavedSize(Number(v));
+                  set({ size: v });
+                }}
+                aria-label={t.perPage}
+              >
                 {SIZES.map((s) => (
                   <option key={s} value={s}>
                     {s}

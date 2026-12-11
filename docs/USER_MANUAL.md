@@ -126,7 +126,8 @@ name and logo (Selling settings), the page shows them instead of Sudoo.sh.
      after 60 seconds.
    * **Authenticator app**: open the app and type the 6-digit code shown for Sudoo.sh.
    * **Passkey** (when your account has one; it is offered first): click **Use my passkey** and confirm on your device.
-   * When your account has more than one, switch between them with the buttons above the code.
+   * When your account has more than one main method, **Choose how to continue** shows your options. Select
+     **Use another way** to return to the choices.
    * **Lost your phone?** (under the authenticator code) asks for one of your **recovery codes** instead
      ([section 10](#10-my-account)). Each code works once. **Use the app instead** goes back.
    * Type the code (it is checked as soon as the sixth digit is in) or click **Verify and sign in**. **Back**
@@ -219,7 +220,7 @@ in this browser. Click a card or a row to open the project.
 addresses, company, Odoo version or tags, in any case and ignoring accents, Arabic diacritics and the tatweel; what
 matched is highlighted. The search is kept in the page's address, so you can share it. Next to it: **Status**, **Odoo
 version**, **Tag**, and the order (**Last deploy**, the default; **Name**; **Needs attention first**, failed
-productions first). The command palette (`Ctrl K`) finds projects by the same things. When nothing matches, the page
+productions first). The command palette (header **Search**, `Ctrl K`, or `⌘ K`) finds projects by the same things. When nothing matches, the page
 says so with a button that clears the search and the filters; with no project at all, it offers **Create the first
 project** (roles that may create projects) and **How projects work**.
 
@@ -1728,6 +1729,61 @@ locked when the administrator keeps the e-mail on for everyone, and nothing is s
 panel. **Sign out others** ends every other session of your account, for example a browser you left signed in;
 this one stays signed in.
 
+**Notifications.** Sounds, toasts and desktop notifications for pushes and builds; see
+[Notifications](#notifications) below.
+
+**Preferences.** The panel remembers, for your account and on every browser you use, how you left it: the Projects
+page as a grid or a list with its sort and filters, the Activity page's sort and page size, the Overview's charts open
+or closed, the last tab of a project's page, the figure and the time range of an instance's chart, the sidebar's
+folded groups and your favourites. **Reset my preferences** puts all of them back to how the panel starts, sounds and
+notifications included.
+
+### Notifications
+
+The bell at the top right is the notification centre. It lists, newest first:
+
+- the **alerts** (for those who may read the audit log; see [Alerts (the bell)](#alerts-the-bell));
+- **Push received**: new code arrived for a branch;
+- **Build started**, **Build succeeded**, **Build failed** and **Build has warnings**.
+
+You see pushes and builds of the branches you may see, nothing else. The number on the bell counts the notifications
+you have not seen yet, and changes as they arrive.
+
+- **Mark as seen** or **Mark as unseen** on a notification (the dot beside it) changes it for you only; opening one
+  marks it seen.
+- **Delete** (the cross) removes it from your list only; others still see it.
+- **Mark all as seen** and **Delete seen** at the top work on everything.
+- **Search** finds words in the title, the text, the branch, the commit or the project; **Filters** narrow the list
+  to a kind (alerts, pushes, builds started, succeeded, failed, with warnings), a project, dates, or only the unseen.
+- **Mute sounds** in the bell's menu silences every sound until you turn it back on.
+
+The list works with the keyboard: Tab moves between the notifications and their buttons, Enter opens one.
+
+**My account, Notifications** chooses, for each event (push received, build started, build succeeded, build failed or
+error, warning), whether it plays a **sound**, shows a **toast** at the corner of the page, and shows a **desktop**
+notification while the panel's tab is in the background:
+
+| Event | Sound | Toast | Desktop |
+| :--- | :--- | :--- | :--- |
+| Push received | off | on | off |
+| Build started | off | on | off |
+| Build succeeded | on | on | off |
+| Build failed or error | on | on | off |
+| Warning (a build with warnings, an instance that needs attention) | on | on | off |
+
+- **Volume** sets how loud the sounds are; **Play** beside an event lets you hear it.
+- **Which projects**: **Projects I work in** (projects you pinned, created, or that name you or your team in their
+  access) or **Everything I can see**. The bell itself always lists everything you may see.
+- **Quiet hours** play no sound between two times (for example 22:00 to 07:00, in your browser's time).
+- **Mute all sounds** silences them all; the same switch is in the bell's menu.
+- **Desktop notifications** must be allowed once with **Allow desktop notifications**: the browser asks you then,
+  never when a page opens. When a desktop notification is shown, no sound plays for it.
+
+A toast names the branch, the commit and the result, with a link to the build's log. A success closes by itself; a
+failure stays until you close it. Several events within a second play one sound, the most serious one. Browsers play
+sounds only after you have clicked or typed on the page once; until then the panel stays silent instead of showing an
+error.
+
 ### Passkeys
 
 A passkey signs you in with your fingerprint, your face or your device's PIN instead of a password and a code. It
@@ -1879,8 +1935,9 @@ to its own entries (**Audit log**, under its name). **Export** downloads what th
 
 The bell at the top right lists the latest alerts: a job that failed, an update that was rolled back, a failed
 backup, an instance that is down, the disk almost full, memory high, a change made outside the panel, a missing
-public link, and a **Resolved** line when such a problem is over. A dot on the bell means there are alerts you have
-not seen yet; opening the list clears it. Click an alert to open the instance or the job it is about. Super admins
+public link, and a **Resolved** line when such a problem is over. The number on the bell counts the notifications
+you have not seen yet; mark them seen one by one or with **Mark all as seen** ([Notifications](#notifications)).
+Click an alert to open the instance or the job it is about. Super admins
 and administrators see the bell (everyone who may read the audit log). Who also gets alerts by e-mail or in Slack,
 Discord or Teams is set by a super admin under **Settings**, **Alerts**.
 

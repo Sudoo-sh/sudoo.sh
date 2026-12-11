@@ -12,7 +12,7 @@ import { watchPresence } from "@/lib/presence";
 import { getPasskey, PasskeyPromptError, passkeysSupported } from "@/lib/webauthn";
 import { Input } from "@/components/ui/input";
 import { Button, Field } from "./app/basics";
-import { OtpInput } from "./app/OtpInput";
+import { OtpInput, type CodeResult } from "./app/OtpInput";
 import { Modal } from "./app/overlay";
 
 /** GET /session/confirm (web/v1/confirm.py): whether this session is confirmed and the account's methods. How long a
@@ -179,17 +179,21 @@ function MethodStep({ method, onDone }: { method: string; onDone: (state: Confir
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [shake, setShake] = useState(false);
+  const [codeResult, setCodeResult] = useState<CodeResult | null>(null);
   const submit = async (body: Record<string, unknown>) => {
     setBusy(true);
     setError("");
     try {
-      onDone(await api.post<ConfirmState>("/session/confirm", { method, ...body }));
+      const state = await api.post<ConfirmState>("/session/confirm", { method, ...body });
+      setCodeResult("success");
+      onDone(state);
     } catch (e) {
       setValue("");
       if (e instanceof PasskeyPromptError) setError(pk.prompt[e.problem]);
       else if (e instanceof ApiError && e.status === 400)
         setError(method === "password" ? t.wrongPassword : method === "passkey" ? e.detail : t.wrongCode);
       else setError(errorText(e));
+      setCodeResult("error");
       setShake(true);
       setTimeout(() => setShake(false), 350);
       setBusy(false);
@@ -228,9 +232,13 @@ function MethodStep({ method, onDone }: { method: string; onDone: (state: Confir
         {method === "email" ? <EmailSender /> : <p className="sub">{t.appText}</p>}
         <OtpInput
           value={value}
-          onChange={setValue}
+          onChange={(code) => {
+            setValue(code);
+            if (codeResult) setCodeResult(null);
+          }}
           onComplete={(code) => !busy && submit({ code })}
           shake={shake}
+          state={codeResult ?? undefined}
           label={t.codeLabel}
         />
         {busy && <p className="sub confirm-checking">{t.checking}</p>}
@@ -256,8 +264,12 @@ function MethodStep({ method, onDone }: { method: string; onDone: (state: Confir
           autoFocus
           spellCheck={false}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => {
+            setValue(e.target.value);
+            if (codeResult) setCodeResult(null);
+          }}
           aria-invalid={error ? true : undefined}
+          data-code-state={secret ? undefined : (codeResult ?? undefined)}
         />
       </Field>
       {alert}

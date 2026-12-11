@@ -120,6 +120,8 @@ import {
 import { Menu, MenuItem, MenuSeparator, Modal, useToast } from "@/components/app/overlay";
 import { TabInk, useHero } from "@/components/app/motion";
 import { useT } from "@/i18n";
+import notificationWords from "@/i18n/notifications";
+import { oneOf, usePreference } from "@/lib/preferences";
 import common from "@/i18n/common";
 import words from "@/i18n/instance";
 import credential from "@/i18n/credential";
@@ -802,6 +804,8 @@ const METRICS = {
   response_ms_p95: { label: "responseP95", format: (v: number) => ms(v) },
 } as const;
 type Metric = keyof typeof METRICS;
+const METRIC_NAMES = Object.keys(METRICS) as Metric[];
+const RANGES = [15, 30, 60] as const;
 
 function Overview({
   instance,
@@ -813,8 +817,19 @@ function Overview({
   act: (action: string, title: string, body?: Record<string, unknown>) => void;
 }) {
   const { data: history } = useHistory(); // only for who may see figures (enabled inside)
-  const [metric, setMetric] = useState<Metric>("cpu_percent");
+  // the figure and the time range of the chart are kept for the account (lib/preferences.ts)
+  const [metric, setMetric] = usePreference<Metric>("instance.chart", "cpu_percent", oneOf(METRIC_NAMES));
+  const [range, setRange] = usePreference<number>("instance.range", 60, oneOf(RANGES));
+  const n = useT(notificationWords).instance;
   const series = history?.instances[instance.name];
+  // the chart shows the last `range` minutes of the hour the panel keeps
+  const from = series ? series.t.findIndex((at) => at >= (series.t[series.t.length - 1] ?? 0) - range * 60) : 0;
+  const shown =
+    series && from > 0
+      ? (Object.fromEntries(
+          Object.entries(series).map(([key, values]) => [key, (values as unknown[]).slice(from)]),
+        ) as typeof series)
+      : series;
   const u = instance.usage;
   const chosen = METRICS[metric];
   const t = useT(words).overview;
@@ -872,13 +887,26 @@ function Overview({
                   { value: "response_ms_p95", label: t.response },
                 ]}
               />
+              <SelectBox
+                size="sm"
+                className="chart-range"
+                aria-label={n.range}
+                value={String(range)}
+                onValueChange={(value) => setRange(Number(value))}
+              >
+                {RANGES.map((minutes) => (
+                  <option key={minutes} value={String(minutes)}>
+                    {minutes === 60 ? n.hour : n.minutes(minutes)}
+                  </option>
+                ))}
+              </SelectBox>
             </div>
             <div className="chart-body">
               <LiveChart
-                t={series?.t ?? []}
+                t={shown?.t ?? []}
                 max={"max" in chosen ? chosen.max : undefined}
                 format={chosen.format}
-                series={[{ label, values: series?.[metric] ?? [], color: "--brand", fill: true }]}
+                series={[{ label, values: shown?.[metric] ?? [], color: "--brand", fill: true }]}
               />
             </div>
           </section>

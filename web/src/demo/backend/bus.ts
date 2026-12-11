@@ -16,6 +16,8 @@ export type Topic =
   | "offsite"
   | "premium"
   | "support"
+  | "inbox"
+  | "inbox.state"
   | "reset";
 type Listener = (topic: Topic, key: string, data: unknown, id: number) => void;
 

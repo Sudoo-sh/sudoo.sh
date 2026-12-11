@@ -126,7 +126,8 @@ name and logo (Selling settings), the page shows them instead of Sudoo.sh.
      after 60 seconds.
    * **Authenticator app**: open the app and type the 6-digit code shown for Sudoo.sh.
    * **Passkey** (when your account has one; it is offered first): click **Use my passkey** and confirm on your device.
-   * When your account has more than one, switch between them with the buttons above the code.
+   * When your account has more than one main method, **Choose how to continue** shows your options. Select
+     **Use another way** to return to the choices.
    * **Lost your phone?** (under the authenticator code) asks for one of your **recovery codes** instead
      ([section 10](#10-my-account)). Each code works once. **Use the app instead** goes back.
    * Type the code (it is checked as soon as the sixth digit is in) or click **Verify and sign in**. **Back**
@@ -219,7 +220,7 @@ in this browser. Click a card or a row to open the project.
 addresses, company, Odoo version or tags, in any case and ignoring accents, Arabic diacritics and the tatweel; what
 matched is highlighted. The search is kept in the page's address, so you can share it. Next to it: **Status**, **Odoo
 version**, **Tag**, and the order (**Last deploy**, the default; **Name**; **Needs attention first**, failed
-productions first). The command palette (`Ctrl K`) finds projects by the same things. When nothing matches, the page
+productions first). The command palette (header **Search**, `Ctrl K`, or `⌘ K`) finds projects by the same things. When nothing matches, the page
 says so with a button that clears the search and the filters; with no project at all, it offers **Create the first
 project** (roles that may create projects) and **How projects work**.
 

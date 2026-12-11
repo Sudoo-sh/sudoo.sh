@@ -34,7 +34,7 @@ import { RecoveryCodesRow, RecoveryCodesSheet } from "@/components/RecoveryCodes
 import { Tag, Button, Callout, CopyField, Field, Skeleton, Switch } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
-import { OtpInput } from "@/components/app/OtpInput";
+import { OtpInput, type CodeResult } from "@/components/app/OtpInput";
 import { Modal, useToast } from "@/components/app/overlay";
 import { LOCALES, useT, type Locale } from "@/i18n";
 import accountWords from "@/i18n/account";
@@ -88,6 +88,7 @@ function Setup({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(false);
+  const [codeResult, setCodeResult] = useState<CodeResult | null>(null);
   const t = useT(accountWords).factors;
   const c = useT(common).common;
   const label = t.labels[factor.name] ?? factor.label;
@@ -110,6 +111,7 @@ function Setup({
     setError("");
     try {
       const answer = await call<Factor[]>("PUT", `/account/second-factors/${factor.name}`, { code: value });
+      setCodeResult("success");
       if (replacing) toast("success", t.replaced(label), t.replacedText);
       else toast("success", t.isSetUp(label), t.isSetUpText);
       const codes = answer.meta?.recovery_codes;
@@ -117,6 +119,7 @@ function Setup({
     } catch (e) {
       setCode("");
       setError(errorText(e));
+      setCodeResult("error");
       setShake(true);
       setTimeout(() => setShake(false), 350);
     } finally {
@@ -175,9 +178,13 @@ function Setup({
       {started && (
         <OtpInput
           value={code}
-          onChange={setCode}
+          onChange={(value) => {
+            setCode(value);
+            if (codeResult) setCodeResult(null);
+          }}
           onComplete={finish}
           shake={shake}
+          state={codeResult ?? undefined}
           label={factor.name === "totp" ? t.typeCode : undefined}
         />
       )}

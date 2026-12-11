@@ -96,6 +96,15 @@ describe("the 6-box code input", () => {
     expect(html.indexOf(">2<")).toBeGreaterThan(first);
   });
 
+  it("marks the code that was just checked, without changing the field", () => {
+    const success = draw(<OtpInput value="123456" onChange={() => {}} state="success" />);
+    const failure = draw(<OtpInput value="" onChange={() => {}} state="error" shake />);
+    expect(success).toContain('data-state="success"');
+    expect(failure).toContain('data-state="error"');
+    expect(failure).toContain('data-shake="true"');
+    expect(success.match(/data-slot="input-otp-slot"/g)).toHaveLength(6);
+  });
+
   it("takes a pasted code whole: digits only, at most six, Arabic-Indic digits as the same digits", () => {
     expect(pasteDigits("123 456")).toBe("123456");
     expect(pasteDigits("Your code is 123-456.")).toBe("123456");

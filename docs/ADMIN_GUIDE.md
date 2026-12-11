@@ -3887,8 +3887,8 @@ locked badges with who set them, its check with links to each problem, what it c
 and the actions); on the other side the editor, which scrolls on its own. On a phone the summary comes first and folds
 away.
 
-**Checks.** **Check** shows the problems and what loading the template does, without keeping anything. A template
-with problems is never saved, and every template is checked again when it is used. Templates never write Odoo's
+**Checks.** **Check** previews what loading the template does, without keeping anything. A passing check shows a
+short notification. Problems remain visible with links to their fields. A template with problems is never saved, and every template is checked again when it is used. Templates never write Odoo's
 system models (`ir.*`, users, groups, settings, outgoing mail) or system fields: they fill a database with business
 data, never change who may do what. Records are created through Odoo's ORM, as the administrator; values are text,
 numbers, yes/no, empty, another record of the template (`{"ref": "<key>"}`) or a record Odoo knows (`base.sa`).
@@ -3969,6 +3969,9 @@ when it is turned on again, if they are still booked.
 While e-mail is not set up nothing is marked, so it goes when e-mail works. An e-mail that cannot be sent (the mail
 server refuses it, or there is no address to send to) is not counted as sent: the audit log shows "demo ready e-mail not
 sent", and the minute timer tries again, three times in all.
+
+**Order configuration.** Administrators with `orders.manage` can follow **Approval layers** from Orders or
+Settings > Selling, and open **Company settings** from Orders or Settings. The order queue stays on Orders.
 
 **Orders of a Product.** An order that names a Product and no modules sells the Product's modules for the branch's
 Odoo version. Installing it adds the Product to the branch first (its code linked or as a submodule, as the Product

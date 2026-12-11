@@ -8,7 +8,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
-  CheckCircle2,
   ChevronDown,
   Eye,
   Lock,
@@ -257,11 +256,12 @@ function TemplateEditor({ template, meta }: { template: StarterTemplate | null; 
     return [...own, ...standard].filter((c) => !seen.has(c.value) && seen.add(c.value));
   }, [apps, catalog]);
 
-  const check = async (): Promise<StarterPreview | null> => {
+  const check = async (announceSuccess = false): Promise<StarterPreview | null> => {
     setChecking(true);
     try {
       const found = await api.post<StarterPreview>("/starter-data/validate", starterBody(draft));
       setPreview(found);
+      if (announceSuccess && found.ok) toast("success", e.passes);
       return found;
     } catch (failure) {
       toast("error", t.notSaved, errorText(failure));
@@ -270,7 +270,7 @@ function TemplateEditor({ template, meta }: { template: StarterTemplate | null; 
       setChecking(false);
     }
   };
-  // a saved template shows its check and what it creates at once (another template draws this anew: its key)
+  // Load the saved template's preview without announcing a success for an action the person did not take.
   useEffect(() => {
     if (template) void check();
   }, []);
@@ -354,7 +354,13 @@ function TemplateEditor({ template, meta }: { template: StarterTemplate | null; 
                     : e.neverSaved}
               </p>
               <div className="stack-sm" data-tour="starter-actions">
-                <Button block icon={<Eye />} loading={checking} onClick={() => void check()} data-tour="starter-check">
+                <Button
+                  block
+                  icon={<Eye />}
+                  loading={checking}
+                  onClick={() => void check(true)}
+                  data-tour="starter-check"
+                >
                   {e.validation}
                 </Button>
                 {!readOnly && (
@@ -385,19 +391,12 @@ function TemplateEditor({ template, meta }: { template: StarterTemplate | null; 
           <section className="card" aria-labelledby="starter-check-title" aria-live="polite">
             <div className="card-body stack-sm">
               <h2 id="starter-check-title" className="small row">
-                {preview &&
-                  (preview.ok ? (
-                    <CheckCircle2 className="positive" size={16} />
-                  ) : (
-                    <TriangleAlert className="caution" size={16} />
-                  ))}
+                {preview && !preview.ok && <TriangleAlert className="caution" size={16} aria-hidden />}
                 {e.validation}
               </h2>
               {!preview ? (
                 <p className="xsmall faint">{e.notChecked}</p>
-              ) : preview.ok ? (
-                <p className="xsmall muted">{e.passes}</p>
-              ) : (
+              ) : !preview.ok ? (
                 <ul className="starter-problems xsmall">
                   {preview.problems.map((problem, i) => (
                     <li key={i}>
@@ -413,7 +412,7 @@ function TemplateEditor({ template, meta }: { template: StarterTemplate | null; 
                     </li>
                   ))}
                 </ul>
-              )}
+              ) : null}
               {preview && <PreviewSummary preview={preview} />}
             </div>
           </section>

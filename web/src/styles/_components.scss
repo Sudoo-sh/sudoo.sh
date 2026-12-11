@@ -553,6 +553,27 @@
   }
 }
 
+.overflow-links {
+  position: relative;
+  min-inline-size: 0;
+}
+.overflow-links-meter {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  visibility: hidden;
+  pointer-events: none;
+}
+.overflow-links-meter > *,
+.overflow-links-row > :not(.tab-ink) {
+  flex: 0 0 auto;
+}
+.overflow-links-row {
+  overflow: visible;
+}
+
 // ---------------------------------------------------------------- tables
 .table-wrap {
   overflow-x: auto;
@@ -841,10 +862,6 @@
 
 // ---------------------------------------------------------------- Connect as and Import database
 // (the split button "Open Odoo" is in _look.scss: it reshapes the buttons, whose look is there)
-.connect-find {
-  flex: none;
-  max-width: none;
-}
 .user-pick {
   display: flex;
   flex-direction: column;

@@ -115,6 +115,9 @@ def start() -> None:
     from sudoo.status import checks as status_checks
 
     resilience.attempt("notifications", notifications.start)
+    from sudoo.notifications import centre
+
+    resilience.attempt("notification centre", centre.start)  # the bell's pushes and builds
     resilience.start_thread("status-checks", status_checks.run_forever)
     resilience.attempt("premium background work", _start_premium_jobs)
     resilience.attempt("gateway", gateway.start, start_wake_job)

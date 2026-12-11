@@ -14,7 +14,10 @@ another step, reported progress or ended; never its technical log, which stays i
 "settings", "plugins" (an installed plugin changed), "marketplace" (the connection to the hub changed); the last
 two carry no details, only that something changed; and "alert" (a new or changed alert, as GET /api/v1/alerts shows
 it; only for callers that may read the audit log), "offsite" (an off-site copy changed; its id, no details; only
-for callers that may manage backups). Instances, jobs and projects hidden from the caller by project access
+for callers that may manage backups), "inbox" (a new notification of the bell: a push or a build, as GET
+/api/v1/notifications lists it, or {"id", "project", "branch", "removed": true}; as the "build" event, for who may
+see its branch, never for client accounts) and "inbox.state" (the caller's own bell changed in another tab: seen,
+unseen, deleted; sent to that person only). Instances, jobs and projects hidden from the caller by project access
 (projects/access.py) are left out, and so are their figures in "metrics"; a project the caller can no longer see is
 sent as deleted. `?topics=job,instance` limits the stream to some topics. A
 comment line is sent every 20 seconds so proxies keep the connection open.
@@ -75,10 +78,14 @@ TOPICS = frozenset(
         "support",
         "premium",
         "client",
+        "inbox",
+        "inbox.state",
     }
 )
 CLIENT_TOPICS = frozenset({"instance", "instance.deleted", "project", "build", "job", "client"})
 """The topics a client account receives (projects/clients.py): about its own projects only."""
+PERSONAL_TOPICS = frozenset({"inbox.state"})
+"""Topics about one person (the event's key is the account's name): sent to that person only."""
 RESTRICTED = {
     "alert": "audit.view",
     "offsite": "backups.manage",
@@ -202,6 +209,8 @@ def _same_for_everyone(user: dict[str, str], event: Event) -> bool:
     carries no resource figures they may not have."""
     if event.topic in access.FIGURE_TOPICS and not access.figures_allowed(user):
         return False
+    if event.topic in PERSONAL_TOPICS:
+        return False
     return access.sees_everything(user)
 
 
@@ -210,6 +219,8 @@ def for_caller(user: dict[str, str], event: Event, data: Any) -> Any:
     from them (a project they lost access to is sent as deleted), metrics without the hidden instances."""
     if data is None:
         return data
+    if event.topic in PERSONAL_TOPICS:  # one person's own state (the bell's seen and deleted): theirs only
+        return data if not user.get("token_id") and event.key == user.get("name") else None
     if event.topic in access.FIGURE_TOPICS and not access.figures_allowed(user):
         data = access.without_figures(event.topic, data)  # figures only for administrators, and only while enabled
     if access.sees_everything(user):
@@ -227,6 +238,13 @@ def for_caller(user: dict[str, str], event: Event, data: Any) -> Any:
         if not jobs.is_panel_job(str(instance)) and not access.sees_instance(user, str(instance)):
             return None
         return data
+    if topic == "inbox" and isinstance(data, dict):  # a notification of the bell: as the build of its branch
+        from sudoo import projects as model
+
+        if access.is_client(user):
+            return None
+        found = model.get(str(data.get("project") or ""))
+        return data if found is not None and access.sees_branch(user, found, str(data.get("branch") or "")) else None
     if topic == "build" and isinstance(data, dict):  # an entry of a branch's history: as its branch
         from sudoo import projects as model
 

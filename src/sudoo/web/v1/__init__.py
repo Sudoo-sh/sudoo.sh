@@ -6,6 +6,8 @@ role (roles.py), and the same permission checks apply.
 
     access_rules.py  production access rules (beta) and the links that open an instance through a pass
     alerts.py      the alerts of the bell, test alerts
+    notification_centre.py  the bell: alerts, pushes and builds, with each person's seen, unseen and deleted
+    preferences.py the signed-in person's own preferences (views, filters, favourites, notification choices)
     confirm.py     "Confirm it's you": the confirmation window of a session for sensitive actions
     session.py     sign in (password, then a second factor when needed) and out, own password, contact
     setup_wizard.py  the first-run setup wizard's server check, draft and test e-mail
@@ -99,6 +101,7 @@ from . import (  # selling (sales/)
     logs,
     mail_templates,
     maintenance,
+    notification_centre,
     notifications,
     odoosh_link,
     odoosh_move,
@@ -106,6 +109,7 @@ from . import (  # selling (sales/)
     orders,
     plan,
     plugins,
+    preferences,
     premium,
     products,
     profiler,
@@ -181,6 +185,8 @@ def register(app: Flask) -> None:
         mail_templates,
         maintenance,
         alerts,
+        notification_centre,
+        preferences,
         server,
         kubernetes,
         users,

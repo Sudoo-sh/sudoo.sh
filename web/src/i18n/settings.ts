@@ -291,6 +291,10 @@ const en = {
       title: "How often",
       text: "The same alert is sent once per quiet period; repeats only count up in the bell",
     },
+    notificationCentre: {
+      title: "Notification centre",
+      text: "How long the bell keeps pushes, builds and alerts, and how much each person's preferences may take",
+    },
     codeUpdates: {
       title: "Code updates",
       text: "How new code reaches the instances: how often GitHub is checked, and what else starts an update",
@@ -733,6 +737,9 @@ const en = {
     alert_digest: "One e-mail a day instead",
     alert_digest_time: "Daily e-mail at (HH:MM)",
     alert_webhook_timeout_seconds: "Webhook timeout, seconds",
+    notifications_keep_days: "Keep notifications, days",
+    notifications_keep_items: "Push and build notifications kept",
+    preferences_max_kb: "Preferences per person, KB",
     ...webhookTitles("Address", "Format", "Signing secret (json)"),
   } as Record<string, string>,
   choices: {
@@ -1524,6 +1531,9 @@ const en = {
       "E-mail one summary a day instead of each alert as it happens (webhooks and the bell still get each alert at once).",
     alert_digest_time: "When the daily summary is sent (HH:MM, TIMEZONE).",
     alert_webhook_timeout_seconds: "Seconds a webhook may take to answer before the delivery counts as failed.",
+    notifications_keep_days: "Days the bell lists a notification; older ones are no longer listed. 0: no age limit.",
+    notifications_keep_items: "Push and build notifications kept for the bell; the oldest are removed first.",
+    preferences_max_kb: "Largest size of one person's saved views, filters, favourites and notification choices.",
     alert_webhook_1_url: "Webhook 1: address alerts are posted to (https).",
     alert_webhook_1_secret: "Webhook 1: key of the X-Sudoo-Signature HMAC-SHA256.",
     alert_webhook_1_format: 'Webhook 1: "json" (signed JSON), "slack", "discord" or "teams" (incoming webhooks).',
@@ -1950,6 +1960,10 @@ const ar: typeof en = {
       text: "تعذّر نسخ نسخة احتياطية خارج الخادم أو فشل فحص نسخة، أو بقيت بيئة إنتاج دون نسخة ناجحة مدة طويلة",
     },
     howOften: { title: "عدد المرات", text: "يُرسل التنبيه نفسه مرة واحدة في كل فترة هدوء؛ والتكرارات تُعدّ فقط في الجرس" },
+    notificationCentre: {
+      title: "مركز الإشعارات",
+      text: "المدة التي يحتفظ فيها الجرس بعمليات الدفع والبناء والتنبيهات، والحجم الذي قد تأخذه تفضيلات كل شخص",
+    },
     codeUpdates: {
       title: "تحديثات الشيفرة",
       text: "كيف تصل الشيفرة الجديدة إلى البيئات: كم مرة يُفحص GitHub، وما الذي يبدأ التحديث أيضًا",
@@ -2389,6 +2403,9 @@ const ar: typeof en = {
     alert_digest: "رسالة واحدة في اليوم بدلًا من ذلك",
     alert_digest_time: "وقت الرسالة اليومية (HH:MM)",
     alert_webhook_timeout_seconds: "مهلة webhook، بالثواني",
+    notifications_keep_days: "الاحتفاظ بالإشعارات، بالأيام",
+    notifications_keep_items: "إشعارات الدفع والبناء المحفوظة",
+    preferences_max_kb: "تفضيلات كل شخص، بالكيلوبايت",
     ...webhookTitles("العنوان", "الصيغة", "سرّ التوقيع (json)"),
   },
   choices: {
@@ -3140,6 +3157,9 @@ const ar: typeof en = {
       "أرسل ملخصًا واحدًا في اليوم بالبريد بدلًا من كل تنبيه عند حدوثه (وتبقى webhooks والجرس تستقبل كل تنبيه فورًا).",
     alert_digest_time: "وقت إرسال الملخص اليومي (HH:MM، بتوقيت TIMEZONE).",
     alert_webhook_timeout_seconds: "الثواني التي قد يستغرقها webhook في الرد قبل أن يُعدّ الإرسال فاشلًا.",
+    notifications_keep_days: "عدد الأيام التي يعرض فيها الجرس الإشعار؛ ولا يُعرض الأقدم. 0: بلا حد للعمر.",
+    notifications_keep_items: "إشعارات الدفع والبناء المحفوظة للجرس؛ ويُحذف الأقدم أولًا.",
+    preferences_max_kb: "أكبر حجم لطرق العرض وعوامل التصفية والمفضلة وخيارات الإشعارات المحفوظة لشخص واحد.",
     alert_webhook_1_url: "Webhook 1: العنوان الذي تُرسل إليه التنبيهات (https).",
     alert_webhook_1_secret: "Webhook 1: مفتاح توقيع X-Sudoo-Signature ‏(HMAC-SHA256).",
     alert_webhook_1_format: 'Webhook 1: "json" ‏(JSON موقّع) أو "slack" أو "discord" أو "teams" ‏(incoming webhooks).',

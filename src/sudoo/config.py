@@ -2340,6 +2340,29 @@ class Settings(BaseSettings):
         "json", description='Webhook 3: "json", "slack", "discord" or "teams".'
     )
 
+    # ------------------------------------------------------------------ notification centre (notifications/centre.py)
+    notifications_keep_days: int = Field(
+        0,
+        ge=0,
+        le=3650,
+        description="Days the notification centre (the bell) lists a notification; older ones are no longer listed "
+        "and the activity notifications are removed. 0: no age limit (only the counts below).",
+    )
+    notifications_keep_items: int = Field(
+        500,
+        ge=50,
+        le=10000,
+        description="Activity notifications (pushes and builds) kept for the notification centre; the oldest are "
+        "removed first. Alerts keep their own 200.",
+    )
+    preferences_max_kb: int = Field(
+        16,
+        ge=4,
+        le=256,
+        description="Largest size of one person's saved preferences (views, filters, favourites, notification "
+        "choices), in KB.",
+    )
+
     # ------------------------------------------------------------------ project status (status/, docs/ADMIN_GUIDE.md "Project status")
     status_checks: bool = Field(
         True,
@@ -4074,6 +4097,9 @@ EDITABLE = (
     "kubernetes_mail_egress",
     *OFFSITE_SETTINGS,
     *ALERT_SETTINGS,
+    "notifications_keep_days",
+    "notifications_keep_items",
+    "preferences_max_kb",
     *MAIL_CATCHER_SETTINGS,
     *STATUS_SETTINGS,
     "docs_url",

@@ -4517,3 +4517,65 @@ tr.invited {
     content: none;
   }
 }
+
+// My account > Notifications (components/NotificationSettings.tsx): one row per event, a switch per way of telling
+.notify-table {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+.notify-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 72px);
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: var(--s1) var(--s3);
+  border-top: 1px solid var(--hairline);
+  > span[role="cell"],
+  > span[role="columnheader"]:not(:first-child) {
+    display: flex;
+    justify-content: center;
+  }
+  &.notify-head {
+    border-top: 0;
+    min-height: 32px;
+    background: var(--raised);
+    color: var(--text-3);
+    font-size: var(--text-12);
+  }
+  .notify-event {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    min-width: 0;
+  }
+  @media (max-width: 520px) {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 52px);
+    padding-inline: var(--s2);
+  }
+}
+.notify-volume {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  input[type="range"] {
+    flex: 1;
+    max-width: 320px;
+    accent-color: var(--brand);
+  }
+  output {
+    min-width: 4ch;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.notify-quiet {
+  gap: var(--s3);
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+  }
+}

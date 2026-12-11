@@ -744,12 +744,41 @@
   &.info > svg {
     color: var(--text-3);
   }
+  &.warning > svg {
+    color: var(--caution);
+  }
+  .toast-body {
+    flex: 1;
+    min-width: 0;
+  }
   .title {
     font-weight: 500;
   }
   .text {
     color: var(--text-2);
     font-size: var(--text-13);
+    overflow-wrap: anywhere;
+  }
+  // a notification's toast: what it opens (a build's log), and closing one that stays
+  .toast-action {
+    margin-top: var(--s1);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--brand);
+    font: inherit;
+    font-size: var(--text-13);
+    cursor: pointer;
+    @include hover {
+      text-decoration: underline;
+    }
+  }
+  .toast-close[data-slot="button"] {
+    flex: none;
+    margin: calc(var(--s1) * -1) calc(var(--s2) * -1) 0 0;
+    [dir="rtl"] & {
+      margin: calc(var(--s1) * -1) 0 0 calc(var(--s2) * -1);
+    }
   }
 }
 

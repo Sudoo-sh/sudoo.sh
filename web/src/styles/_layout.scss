@@ -26,10 +26,93 @@
     font-size: var(--text-12);
     color: var(--text-3);
   }
+  // a group that folds: its name is a button (components/Shell.tsx NavGroup), the chevron turns
+  button.nav-group {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    width: calc(100% - var(--s6));
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-tag);
+    background: none;
+    font: inherit;
+    font-size: var(--text-12);
+    color: var(--text-3);
+    cursor: pointer;
+    text-align: start;
+    svg {
+      width: 12px;
+      height: 12px;
+      stroke-width: 1.75;
+      transition: transform var(--dur-ui) var(--ease);
+    }
+    &[aria-expanded="false"] svg {
+      transform: rotate(-90deg);
+    }
+    [dir="rtl"] &[aria-expanded="false"] svg {
+      transform: rotate(90deg);
+    }
+    @include hover {
+      color: var(--text-2);
+    }
+  }
+  // an item of the menu and its star (Favourites)
+  .nav-item {
+    position: relative;
+    .nav-link {
+      padding-inline-end: 34px;
+    }
+  }
+  .nav-star {
+    position: absolute;
+    top: 50%;
+    inset-inline-end: var(--s1);
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-tag);
+    background: none;
+    color: var(--text-3);
+    cursor: pointer;
+    opacity: 0;
+    transform: translateY(-50%);
+    transition: opacity var(--dur-micro) var(--ease);
+    svg {
+      width: 14px;
+      height: 14px;
+      stroke-width: 1.5;
+    }
+    &[aria-pressed="true"] svg {
+      fill: currentColor;
+      color: var(--caution);
+    }
+    &:focus-visible {
+      opacity: 1;
+    }
+    @include hover {
+      color: var(--text);
+    }
+  }
+  .nav-item:hover .nav-star,
+  .nav-item:focus-within .nav-star {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .nav-star[aria-pressed="true"] {
+      opacity: 1;
+    }
+  }
   nav {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    &[hidden] {
+      display: none;
+    }
   }
   .nav-link {
     display: flex;
@@ -217,98 +300,176 @@
     height: 13px;
   }
 }
-// the bell in the top bar: the latest alerts, a dot while some are new
+// the bell in the top bar: the notification centre, with the number of unseen notifications
 .bell {
   position: relative;
   display: inline-flex;
 }
-.bell-dot {
+.bell-count {
   position: absolute;
-  top: 6px;
-  inset-inline-end: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  top: 2px;
+  inset-inline-end: 0;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
   background: var(--negative);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
   box-shadow: 0 0 0 2px var(--surface);
   pointer-events: none;
-  transition: transform var(--quick) var(--ease);
+  transition: transform var(--dur-ui) var(--spring-bounce);
   @starting-style {
-    transform: scale(0);
+    transform: scale(0.5);
   }
 }
-.bell-menu {
-  .bell-head {
+
+// the notification centre: a panel from the inline-end edge (components/NotificationCentre.tsx)
+.drawer.centre {
+  .drawer-body {
     display: flex;
-    align-items: center;
-    gap: var(--s2);
-    padding: var(--s3) var(--s4);
-    border-bottom: 1px solid var(--hairline);
-    font-size: var(--text-14);
-    a {
-      display: inline;
-      width: auto;
-      height: auto;
-      padding: 0;
-      color: var(--brand);
-      font-size: var(--text-13);
-      @include hover {
-        background: none;
-        text-decoration: underline !important;
+    flex-direction: column;
+    gap: var(--s3);
+    padding: var(--s4);
+  }
+}
+.centre-title {
+  margin: 0;
+  font-size: var(--text-15);
+  font-weight: 600;
+}
+.centre-tools {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  .centre-search {
+    flex: 1;
+  }
+}
+.centre-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s2) var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  .centre-date {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    font-size: var(--text-12);
+    color: var(--text-2);
+  }
+  .switch-field {
+    grid-column: 1 / -1;
+  }
+}
+.centre-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  justify-content: flex-end;
+}
+.centre-loading {
+  gap: var(--s2);
+}
+.centre-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.centre-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3);
+  border-radius: var(--radius-control);
+  @include hover {
+    background: var(--raised);
+  }
+  &:focus-within {
+    background: var(--raised);
+  }
+  > svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    stroke-width: 1.5;
+    color: var(--text-3);
+    &.negative {
+      color: var(--negative);
+    }
+    &.positive {
+      color: var(--positive);
+    }
+    &.caution {
+      color: var(--caution);
+    }
+  }
+  .centre-open {
+    flex: 1;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none !important;
+    border-radius: var(--radius-tag);
+  }
+  a.centre-open {
+    @include hover {
+      .centre-item-title {
+        text-decoration: underline;
       }
     }
   }
-  .bell-empty {
-    margin: 0;
-    padding: var(--s4);
-    color: var(--text-3);
-    font-size: var(--text-13);
-  }
-  .bell-list {
-    max-height: min(420px, 60vh);
-    overflow: auto;
-    padding: var(--s1);
-    overscroll-behavior: contain;
-  }
-  .bell-list a {
-    height: auto;
-    align-items: flex-start;
-    padding: var(--s2);
-    svg {
-      flex: none;
-      margin-top: 2px;
-    }
-    svg.negative {
-      color: var(--negative);
-    }
-    svg.positive {
-      color: var(--positive);
-    }
-    &.resolved .bell-title {
-      color: var(--text-2);
-    }
-  }
-  .bell-item {
+  .centre-text {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    min-width: 0;
   }
-  .bell-title {
+  .centre-item-title {
+    color: var(--text-2);
+    font-size: var(--text-14);
+  }
+  &.unseen .centre-item-title {
+    color: var(--text);
     font-weight: 500;
   }
-  .bell-text {
+  .centre-item-text {
     color: var(--text-2);
     font-size: var(--text-13);
+    overflow-wrap: anywhere;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  .bell-when {
+  .centre-when {
     color: var(--text-3);
     font-size: var(--text-12);
   }
+  .centre-item-actions {
+    display: flex;
+    flex: none;
+    gap: 0;
+    margin-block: calc(var(--s1) * -1);
+    svg.centre-dot {
+      color: var(--brand);
+    }
+  }
+}
+.centre-more {
+  display: flex;
+  justify-content: center;
 }
 
 .meter {

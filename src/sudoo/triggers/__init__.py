@@ -64,12 +64,25 @@ def enabled() -> list[UpdateTrigger]:
 plugin_guard.on_reset(plugins.UPDATE_TRIGGER_GROUP, enabled.cache_clear)
 
 
+def _tell_centre(name: str, reason: str) -> None:
+    """A push received, for the bell of the people who see the branch; never in the way of the update."""
+    with _PUSHERS_LOCK:
+        found = _PUSHERS.get(name)
+    try:
+        from sudoo.notifications import centre
+
+        centre.push_received(name, reason, found[1] if found else None)
+    except Exception as exc:  # noqa: BLE001 - a notification is never worth failing the update
+        print(f"notification centre push {name}: {exc!r}", flush=True)
+
+
 def request_update(name: str, reason: str) -> None:
     """Update instance `name` now, if it takes automatic updates and is not busy with something else. A staging
     instance of a project that rebuilds staging on push is rebuilt from production instead (projects/automation.py).
     An instance of a locked branch is never updated automatically (projects/access.py), nor any instance once the days
     to link the panel to a Sudoo.sh account have passed while it is unlinked (link_deadline.py): the skip is
-    audit-logged."""
+    audit-logged. Every call tells the notification centre that new code arrived (notifications/centre.py)."""
+    _tell_centre(name, reason)
     if not store.exists(name):
         from sudoo.premium import servers
 

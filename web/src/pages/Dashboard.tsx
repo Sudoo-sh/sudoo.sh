@@ -36,7 +36,8 @@ import { useT } from "@/i18n";
 import dashboard from "@/i18n/dashboard";
 import { expiringSoon } from "@/lib/expiry";
 import { bytes, duration, ms, number, percent } from "@/lib/format";
-import { useRemembered } from "@/lib/remembered";
+import { readRemembered } from "@/lib/remembered";
+import { oneOf, usePreference } from "@/lib/preferences";
 import { OVERVIEW_TOUR } from "@/lib/tour";
 import { ProjectCard, ProjectCardSkeleton, sortRows, useListSettings, useProjectRows } from "@/components/ProjectList";
 import { Input } from "@/components/ui/input";
@@ -714,7 +715,11 @@ function ServerFigures({ instances }: { instances: Instance[] | undefined }) {
 /** The four charts of the last hour, opened on request (remembered in this browser). */
 function MoreCharts({ instances }: { instances: Instance[] | undefined }) {
   const t = useT(dashboard).overview;
-  const [open, setOpen] = useRemembered<"open" | "closed">("overview.charts", ["open", "closed"], "closed");
+  const [open, setOpen] = usePreference<"open" | "closed">(
+    "overview.charts",
+    readRemembered("overview.charts", ["open", "closed"], "closed"),
+    oneOf(["open", "closed"] as const),
+  );
   return (
     <div className="ov-charts">
       <button

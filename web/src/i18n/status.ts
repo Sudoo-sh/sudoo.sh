@@ -152,6 +152,7 @@ const en = {
   },
   palette: {
     open: "Search and run commands",
+    search: "Search",
     shortcut: "Ctrl K",
     shortcutMac: "⌘K",
     placeholder: "Search projects, branches, instances, pages…",
@@ -344,6 +345,7 @@ const ar: typeof en = {
   },
   palette: {
     open: "البحث وتشغيل الأوامر",
+    search: "بحث",
     shortcut: "Ctrl K",
     shortcutMac: "⌘K",
     placeholder: "ابحث في المشاريع والفروع والبيئات والصفحات…",

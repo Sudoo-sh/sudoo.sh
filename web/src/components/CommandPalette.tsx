@@ -107,10 +107,14 @@ export function CommandButton() {
       onClick={openCommandPalette}
       aria-label={t.open}
       aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
+      aria-haspopup="dialog"
       title={t.open}
     >
       <Search aria-hidden="true" />
-      <kbd className="hide-sm">{mac ? t.shortcutMac : t.shortcut}</kbd>
+      <span className="command-button-label">{t.search}</span>
+      <kbd className="hide-sm" aria-hidden="true">
+        {mac ? t.shortcutMac : t.shortcut}
+      </kbd>
     </button>
   );
 }

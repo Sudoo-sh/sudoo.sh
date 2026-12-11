@@ -316,6 +316,8 @@
 
 .command-button {
   display: inline-flex;
+  min-inline-size: min(140px, 27vw);
+  flex: none;
   align-items: center;
   gap: var(--s2);
   height: 32px;
@@ -347,6 +349,10 @@
   kbd {
     font: 500 var(--text-12) var(--font);
     color: var(--text-3);
+    margin-inline-start: auto;
+  }
+  @media (max-width: 640px) {
+    min-inline-size: 0;
   }
 }
 

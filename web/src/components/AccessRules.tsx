@@ -29,7 +29,7 @@ import words from "@/i18n/access-rules";
 import { ago } from "@/lib/format";
 import { Button, Callout, Field, Segmented, Switch, Tag } from "./app/basics";
 import { Modal, useToast } from "./app/overlay";
-import { OtpInput } from "./app/OtpInput";
+import { OtpInput, type CodeResult } from "./app/OtpInput";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 
@@ -196,6 +196,7 @@ function AccessRulesDialog({
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [shake, setShake] = useState(false);
+  const [codeResult, setCodeResult] = useState<CodeResult | null>(null);
   const path = `/instances/${instance.name}/access-rules`;
   const check = useCall((body: { rules: AccessRules; test_address?: string }) =>
     api.post<AccessPreview>(`${path}/preview`, body),
@@ -229,10 +230,12 @@ function AccessRulesDialog({
       { rules: clean(rules), confirm_name: typed, method, code: value },
       {
         onSuccess: () => {
+          setCodeResult("success");
           toast("success", t.saved);
           onClose();
         },
         onError: (error) => {
+          setCodeResult("error");
           setShake(true);
           setTimeout(() => setShake(false), 400);
           setCode("");
@@ -328,8 +331,12 @@ function AccessRulesDialog({
               {(method === "app" || sentTo !== null) && (
                 <OtpInput
                   value={code}
-                  onChange={setCode}
+                  onChange={(value) => {
+                    setCode(value);
+                    if (codeResult) setCodeResult(null);
+                  }}
                   shake={shake}
+                  state={codeResult ?? undefined}
                   label={t.code}
                   onComplete={(value) => typed === instance.name && apply(value)}
                 />

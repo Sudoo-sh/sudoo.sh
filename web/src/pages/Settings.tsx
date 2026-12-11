@@ -374,6 +374,15 @@ const TABS: { id: TabId; groups: Group[] }[] = [
         ],
       },
       {
+        id: "openOdoo",
+        keys: [
+          "open_odoo_default_user",
+          "open_odoo_confirm_non_production",
+          "open_production_confirmation",
+          "open_production_confirmation_locked",
+        ],
+      },
+      {
         id: "signInWays",
         keys: [
           "sign_in_methods",

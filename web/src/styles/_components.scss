@@ -812,10 +812,6 @@
 
 // ---------------------------------------------------------------- Connect as and Import database
 // (the split button "Open Odoo" is in _look.scss: it reshapes the buttons, whose look is there)
-.connect-find {
-  flex: none;
-  max-width: none;
-}
 .user-pick {
   display: flex;
   flex-direction: column;
@@ -849,6 +845,10 @@
       height: 18px;
       flex: none;
       color: var(--text-3);
+    }
+    .connect-selected-mark {
+      margin-inline-start: auto;
+      color: var(--text);
     }
     .who {
       display: flex;
@@ -1577,4 +1577,8 @@ th button.sort:focus-visible {
 
 .avatar-sm {
   font-size: 10px;
+}
+
+.connect-selected {
+  overflow-wrap: anywhere;
 }

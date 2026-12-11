@@ -215,6 +215,10 @@ GUARDED = {
     "plugin_max_unpacked_mb": 150,
     "addon_xml_max_mb": 10,
     "webshell_input_max_kb": 32,
+    "open_odoo_default_user": "odoo",
+    "open_odoo_confirm_non_production": True,
+    "open_production_confirmation": "passkey_only",
+    "open_production_confirmation_locked": True,
 }
 
 

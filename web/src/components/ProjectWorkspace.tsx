@@ -62,6 +62,7 @@ import { BranchCommands } from "@/components/BranchCommands";
 import { BranchHistory } from "@/components/BuildHistory";
 import { BranchSettings } from "@/components/BuildOptions";
 import { BranchResources } from "@/components/ProjectResources";
+import { BranchOpenOdoo } from "@/components/OpenOdooSettings";
 import { BranchProducts } from "@/components/BranchProducts";
 import { BranchStarterData } from "@/components/StarterDataRules";
 import {
@@ -716,6 +717,7 @@ function BranchPane({
       )}
       <BranchSettings project={project} branch={branch} editable={can(branch, "projects.manage")} />
       <BranchResources project={project} branch={branch} />
+      <BranchOpenOdoo project={project} branch={branch} />
       <BranchProducts project={project} branch={branch} editable={can(branch, "projects.manage")} />
       <BranchStarterData project={project} branch={branch} editable={can(branch, "projects.manage")} />
     </div>

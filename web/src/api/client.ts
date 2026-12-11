@@ -15,7 +15,8 @@ export class ApiError extends Error {
     readonly retryAfter?: number,
     /** The problem's own code, when it has one: "confirm_required", "second_factor_required", "confirm_cancelled". */
     readonly code?: string,
-    /** what else a refusal says (the API adds "state", "created" and "resume" to a failed branch creation) */
+    /** what else a refusal says (the API adds "state", "created" and "resume" to a failed branch creation, and
+     *  "login" to an Open Odoo whose default user is missing) */
     readonly extra: Record<string, unknown> = {},
   ) {
     super(detail);
@@ -113,6 +114,7 @@ async function send<T>(
       ...(typeof json.state === "string" ? { state: json.state } : {}),
       ...(json.created === true ? { created: true } : {}),
       ...(json.resume === true ? { resume: true } : {}),
+      ...(typeof json.login === "string" ? { login: json.login } : {}),
     });
   }
   return json as Envelope<T>;

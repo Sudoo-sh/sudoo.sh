@@ -45,6 +45,7 @@ import { ProjectAuditLink } from "@/components/ProjectAuditLink";
 import { ProjectBackups } from "@/components/ProjectBackups";
 import { ProjectBuildDefaults } from "@/components/BuildOptions";
 import { ProjectResources } from "@/components/ProjectResources";
+import { ProjectOpenOdoo } from "@/components/OpenOdooSettings";
 import { ServerPin } from "@/components/ServerPin";
 import { ProjectStarterData } from "@/components/StarterDataRules";
 import { ProjectBuilds } from "@/components/ProjectBuilds";
@@ -589,6 +590,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
       )}
       <ProjectBuildDefaults project={project} meta={meta} editable={editable} />
       <ProjectResources project={project} meta={meta} />
+      <ProjectOpenOdoo project={project} />
       <ServerPin
         kind="project"
         id={project.id}

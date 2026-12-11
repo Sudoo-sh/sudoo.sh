@@ -3,7 +3,9 @@
 // a repository, or create a new, empty one through the GitHub App).
 
 import {
+  Activity,
   Archive,
+  Bell,
   ArrowUpRight,
   Boxes,
   FolderGit2,
@@ -49,7 +51,7 @@ import { ServerPin } from "@/components/ServerPin";
 import { ProjectStarterData } from "@/components/StarterDataRules";
 import { ProjectBuilds } from "@/components/ProjectBuilds";
 import { ProjectNotifications } from "@/components/ProjectNotifications";
-import { ProjectStatus, ProjectStatusTabs } from "@/components/ProjectStatus";
+import { ProjectStatus } from "@/components/ProjectStatus";
 import { ProjectWorkspace, type ProjectHeadBranch } from "@/components/ProjectWorkspace";
 import { PullRequestPreviews } from "@/components/PullRequestPreviews";
 import { RepoGuard } from "@/components/RepoGuard";
@@ -80,7 +82,8 @@ import { OdooUpdatesSetting } from "@/components/OdooUpdates";
 import odooUpdateWords from "@/i18n/odoo-updates";
 import { Modal, useToast } from "@/components/app/overlay";
 import { bucketCounts, inBucket, PROJECT_BUCKETS, type ProjectBucket } from "@/lib/project-buckets";
-import { TabInk } from "@/components/app/motion";
+import { OverflowLinks } from "@/components/app/OverflowLinks";
+import statusWords from "@/i18n/status";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import buildWords from "@/i18n/builds";
@@ -699,6 +702,8 @@ export function ProjectPage() {
   const { data, isPending, error, refetch } = useProject(id);
   const t = useT(words).page;
   const b = useT(buildWords).builds;
+  const status = useT(statusWords).tabs;
+  const more = useT(common).common.more;
   const c = useT(clientWords).staff;
   const [refreshing, setRefreshing] = useState(false);
   useSubCrumb(data?.project.name ?? null);
@@ -789,64 +794,33 @@ export function ProjectPage() {
           <PlainInstances names={project.plain_instances} />
         </span>
       </PageHead>
-      <nav className="tabs" aria-label={project.name}>
-        <Link
-          to={`/projects/${project.id}`}
-          viewTransition
-          className={`tab ${tab === "" ? "active" : ""}`}
-          aria-current={tab === "" ? "page" : undefined}
-        >
-          <GitBranch /> {t.branchesTab}
-        </Link>
-        <Link
-          to={`/projects/${project.id}/builds`}
-          viewTransition
-          className={`tab ${tab === "builds" ? "active" : ""}`}
-          aria-current={tab === "builds" ? "page" : undefined}
-        >
-          <Layers /> {b.tab}
-        </Link>
-        <ProjectStatusTabs project={project} tab={tab} manage={mayManage} />
-        <Link
-          to={`/projects/${project.id}/settings`}
-          viewTransition
-          className={`tab ${tab === "settings" ? "active" : ""}`}
-          aria-current={tab === "settings" ? "page" : undefined}
-        >
-          <Hammer /> {t.settingsTab}
-        </Link>
-        {mayManageBackups && (
-          <Link
-            to={`/projects/${project.id}/backups`}
-            viewTransition
-            className={`tab ${tab === "backups" ? "active" : ""}`}
-            aria-current={tab === "backups" ? "page" : undefined}
-          >
-            <Archive /> {t.backupsTab}
-          </Link>
+      <OverflowLinks
+        label={project.name}
+        more={more}
+        links={(
+          [
+            ["", t.branchesTab, <GitBranch />, true],
+            ["builds", b.tab, <Layers />, true],
+            ["status", status.status, <Activity />, true],
+            ["notifications", status.notifications, <Bell />, mayManage],
+            ["settings", t.settingsTab, <Hammer />, true],
+            ["backups", t.backupsTab, <Archive />, mayManageBackups],
+            ["access", t.accessTab, <ShieldCheck />, mayManageAccess],
+            ["clients", c.clientsTitle, <UserRoundCheck />, project.client_access || can("clients.manage")],
+          ] as const
+        ).flatMap(([key, label, icon, show]) =>
+          show
+            ? [
+                {
+                  to: `/projects/${project.id}${key ? `/${key}` : ""}`,
+                  label,
+                  icon,
+                  current: tab === key,
+                },
+              ]
+            : [],
         )}
-        {mayManageAccess && (
-          <Link
-            to={`/projects/${project.id}/access`}
-            viewTransition
-            className={`tab ${tab === "access" ? "active" : ""}`}
-            aria-current={tab === "access" ? "page" : undefined}
-          >
-            <ShieldCheck /> {t.accessTab}
-          </Link>
-        )}
-        {(project.client_access || can("clients.manage")) && (
-          <Link
-            to={`/projects/${project.id}/clients`}
-            viewTransition
-            className={`tab ${tab === "clients" ? "active" : ""}`}
-            aria-current={tab === "clients" ? "page" : undefined}
-          >
-            <UserRoundCheck /> {c.clientsTitle}
-          </Link>
-        )}
-        <TabInk />
-      </nav>
+      />
       {tab !== "clients" && (
         <ClosedNotice projectId={project.id} projectName={project.name} branch={null} access={project.client_access} />
       )}

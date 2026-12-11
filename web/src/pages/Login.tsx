@@ -17,7 +17,7 @@ import { Button, Callout, Field, Spinner } from "@/components/app/basics";
 import { GitHubMark } from "@/components/app/GitHubMark";
 import { useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
-import { OtpInput } from "@/components/app/OtpInput";
+import { OtpInput, type CodeResult } from "@/components/app/OtpInput";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { ThemeButton } from "@/components/ThemeButton";
 import { SuccessCheck } from "@/components/app/motion";
@@ -102,12 +102,14 @@ export function LoginPage() {
   const [challenge, setChallenge] = useState<SecondFactorChallenge | null>(
     (location.state as { challenge?: SecondFactorChallenge } | null)?.challenge ?? null,
   );
+  const [choosingFactor, setChoosingFactor] = useState(true);
   const [method, setMethod] = useState(challenge?.methods[0]?.name ?? "");
   const [inbox, setInbox] = useState<string | null>(null); // the address a sign-in code was sent to
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"" | "password" | "code" | "github" | "verify" | "passkey">("");
   const [error, setError] = useState("");
   const [shake, setShake] = useState(false);
+  const [codeResult, setCodeResult] = useState<CodeResult | null>(null);
   const [resendIn, setResendIn] = useState(challenge?.sent_to ? 60 : 0);
   const [notice, setNotice] = useState(""); // why the start step is shown again: the sign-in waited too long
   const t = useT(auth).login;
@@ -137,6 +139,7 @@ export function LoginPage() {
     setCode("");
     setPassword("");
     setError("");
+    setCodeResult(null);
     setNotice(t.tookTooLong);
   };
   // the second step has as long as the panel said; then the page returns to the start by itself
@@ -165,6 +168,7 @@ export function LoginPage() {
   };
   const fail = (err: unknown) => {
     setError(passkeyFailure(err));
+    setCodeResult("error");
     setShake(true);
     setTimeout(() => setShake(false), 350);
   };
@@ -179,7 +183,9 @@ export function LoginPage() {
       setDirection("forward");
       setInbox(null);
       setChallenge(answer.second_factor);
+      setChoosingFactor(true);
       setMethod(answer.second_factor.methods[0]!.name);
+      setCodeResult(null);
       if (answer.second_factor.sent_to) setResendIn(60);
     } else signedIn(answer);
   };
@@ -210,6 +216,7 @@ export function LoginPage() {
       setDirection("forward");
       setInbox(username.trim());
       setCode("");
+      setCodeResult(null);
       setResendIn(60);
     });
   };
@@ -242,13 +249,24 @@ export function LoginPage() {
   const offerPasskey = Boolean(options?.passkey) && passkeysSupported();
 
   const recovering = method === "recovery";
+  const changeCode = (value: string) => {
+    setCode(value);
+    if (codeResult) setCodeResult(null);
+  };
   const codeReady = (value: string) => (recovering ? value.replace(/[\s-]/g, "").length === 10 : value.length === 6);
   const submitCode = (value = code) => {
     if (!codeReady(value)) return;
     void run("verify", async () => {
       try {
-        if (inbox) firstStep(await api.post<FirstStep>("/session/email-code/verify", { email: inbox, code: value }));
-        else signedIn(await api.post<Session>("/session/second-factor", { method, code: value }));
+        if (inbox) {
+          const answer = await api.post<FirstStep>("/session/email-code/verify", { email: inbox, code: value });
+          setCodeResult("success");
+          firstStep(answer);
+        } else {
+          const answer = await api.post<Session>("/session/second-factor", { method, code: value });
+          setCodeResult("success");
+          signedIn(answer);
+        }
       } catch (err) {
         setCode("");
         if (err instanceof ApiError && isTooLong(err.status, err.detail)) return expire();
@@ -274,9 +292,12 @@ export function LoginPage() {
     setInbox(null);
     setCode("");
     setError("");
+    setCodeResult(null);
     setNotice("");
   };
 
+  const primaryFactors = challenge?.methods.filter((factor) => factor.name !== "recovery") ?? [];
+  const showFactorChoices = choosingFactor && primaryFactors.length > 1;
   const step = done ? "done" : challenge ? "factor" : inbox ? "inbox" : "start";
   return (
     <div className={look === "portal" ? "auth portal-auth" : "auth"}>
@@ -416,7 +437,13 @@ export function LoginPage() {
                 <h1>{t.inboxTitle}</h1>
                 <p>{t.inboxText(inbox!)}</p>
               </header>
-              <OtpInput value={code} onChange={setCode} onComplete={submitCode} shake={shake} />
+              <OtpInput
+                value={code}
+                onChange={changeCode}
+                onComplete={submitCode}
+                shake={shake}
+                state={codeResult ?? undefined}
+              />
               {error && <Callout tone="danger">{error}</Callout>}
               <Button
                 variant="primary"
@@ -439,7 +466,46 @@ export function LoginPage() {
               </div>
             </>
           )}
-          {step === "factor" && challenge && (
+          {step === "factor" && challenge && showFactorChoices && (
+            <>
+              <header>
+                <h1>{t.chooseFactor}</h1>
+                <p>{t.chooseFactorText}</p>
+              </header>
+              <ul className="confirm-cards" role="list">
+                {primaryFactors.map((factor, index) => (
+                  <li key={factor.name}>
+                    <button
+                      type="button"
+                      className="confirm-card"
+                      autoFocus={index === 0}
+                      onClick={() => {
+                        setMethod(factor.name);
+                        setCode("");
+                        setError("");
+                        setCodeResult(null);
+                        setChoosingFactor(false);
+                      }}
+                    >
+                      <span className="confirm-card-icon" aria-hidden="true">
+                        {FACTOR_ICON[factor.name]}
+                      </span>
+                      <span className="confirm-card-words">
+                        <b>{factor.name === "passkey" ? pk.method : (t.factors[factor.name] ?? factor.label)}</b>
+                        <span>
+                          {factor.name === "passkey" ? pk.text : factor.name === "email" ? t.emailCanSend : t.appText}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <Button variant="ghost" size="sm" icon={<ArrowLeft className="flip-rtl" />} onClick={back}>
+                {t.back}
+              </Button>
+            </>
+          )}
+          {step === "factor" && challenge && !showFactorChoices && (
             <>
               <header>
                 <h1>{method === "passkey" ? pk.title : t.codeTitle}</h1>
@@ -455,26 +521,6 @@ export function LoginPage() {
                         : t.appText}
                 </p>
               </header>
-              {!recovering && challenge.methods.filter((m) => m.name !== "recovery").length > 1 && (
-                <div className="segmented" style={{ alignSelf: "flex-start" }}>
-                  {challenge.methods
-                    .filter((m) => m.name !== "recovery")
-                    .map((m) => (
-                      <button
-                        key={m.name}
-                        type="button"
-                        aria-pressed={m.name === method}
-                        onClick={() => {
-                          setMethod(m.name);
-                          setCode("");
-                          setError("");
-                        }}
-                      >
-                        {FACTOR_ICON[m.name]} {m.name === "passkey" ? pk.method : (t.factors[m.name] ?? m.label)}
-                      </button>
-                    ))}
-                </div>
-              )}
               {method === "passkey" ? null : recovering ? (
                 <form
                   onSubmit={(e) => {
@@ -496,13 +542,20 @@ export function LoginPage() {
                         maxLength={24}
                         autoFocus
                         value={code}
-                        onChange={(e) => setCode(e.target.value)}
+                        onChange={(e) => changeCode(e.target.value)}
+                        data-code-state={codeResult ?? undefined}
                       />
                     </div>
                   </Field>
                 </form>
               ) : (
-                <OtpInput value={code} onChange={setCode} onComplete={submitCode} shake={shake} />
+                <OtpInput
+                  value={code}
+                  onChange={changeCode}
+                  onComplete={submitCode}
+                  shake={shake}
+                  state={codeResult ?? undefined}
+                />
               )}
               {error && <Callout tone="danger">{error}</Callout>}
               {method === "passkey" ? (
@@ -533,6 +586,21 @@ export function LoginPage() {
                   {t.back}
                 </Button>
                 <span className="spacer" />
+                {!recovering && primaryFactors.length > 1 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy !== ""}
+                    onClick={() => {
+                      setCode("");
+                      setError("");
+                      setCodeResult(null);
+                      setChoosingFactor(true);
+                    }}
+                  >
+                    {t.chooseAnotherFactor}
+                  </Button>
+                )}
                 {challenge.methods.some((m) => m.name === "recovery") && (method === "totp" || recovering) && (
                   <Button
                     variant="ghost"
@@ -541,6 +609,7 @@ export function LoginPage() {
                       setMethod(recovering ? "totp" : "recovery");
                       setCode("");
                       setError("");
+                      setCodeResult(null);
                     }}
                   >
                     {recovering ? t.useApp : t.lostPhone}
@@ -552,6 +621,7 @@ export function LoginPage() {
                   </Button>
                 )}
               </div>
+              {recovering && <p className="small muted">{t.lostAllFactors}</p>}
             </>
           )}
         </div>

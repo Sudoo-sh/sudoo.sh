@@ -12,6 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Sign-in shows a choice of second-step methods when more than one is offered. After choosing a method, use **Use another way** to return to the choices. Verification and timeout behavior are unchanged.
+
+- Six-digit and recovery-code fields mark the result of a check: green with a gentle bounce when accepted, red with one shake when refused. Reduced-motion settings keep the colour change without the movement.
+
 - `SIGN_IN_PENDING_SECONDS` (60 to 1800, default 300): how long a sign-in may wait at the second step. The answers of `POST /session` (when a code is needed) and `POST /session/second-factor/email` carry `expires_in`, the seconds left. When they are over, the sign-in page goes back to the start by itself, keeps the e-mail or user name, and says "Signing in took too long. Enter your password again." (English and Arabic); a "took too long" refusal from the panel does the same. On the Settings page under Sign-in, a security setting (super admin and a confirmation to change). 300 keeps today's behaviour.
 - **Resource sizes:** `RESOURCE_SIZES` (default Small 1 core / 1 GiB, Medium 2 / 2 GiB, Large 4 / 4 GiB) adds one-click sizes to an instance's Resources card. A size only fills the Odoo cores and memory fields; applying restarts Odoo as before.
 - **Backups:** `BACKUP_KEEP_BEFORE_UPGRADE_DAYS` (default 0, unchanged behaviour) sets how long the backups before an Odoo upgrade are kept; a project's Backups tab has a Show automatic backups switch.

@@ -16,25 +16,30 @@ export const pasteDigits = (text: string) =>
 /**
  * A 6-digit code in six boxes, grouped 3 + 3 (shadcn's input-otp). Underneath it is one field with one label,
  * autocomplete="one-time-code" and a numeric keyboard, so code suggestions, password managers and pasting the whole
- * code work; digits run left to right in Arabic too. A typed digit pops in; `shake` shakes the boxes once (no motion
- * when less is asked for; styles/_look.scss).
+ * code work; digits run left to right in Arabic too. A typed digit pops in; `state` marks the checked code and
+ * `shake` shakes the boxes once (no motion when less is asked for; styles/_look.scss).
  */
+export type CodeResult = "success" | "error";
+
 export function OtpInput({
   value,
   onChange,
   onComplete,
   shake,
+  state,
   label,
 }: {
   value: string;
   onChange: (value: string) => void;
   onComplete?: (value: string) => void;
   shake?: boolean;
+  /** The result of the check just made: green and a small bounce, or red with the shake. */
+  state?: CodeResult;
   label?: string;
 }) {
   const fallback = useT(auth).login.code;
   return (
-    <div className="otp" dir="ltr" data-shake={shake || undefined}>
+    <div className="otp" dir="ltr" data-shake={shake || undefined} data-state={state}>
       <InputOTP
         maxLength={6}
         pattern={REGEXP_ONLY_DIGITS}

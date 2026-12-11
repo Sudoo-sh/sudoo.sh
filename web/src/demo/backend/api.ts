@@ -138,6 +138,7 @@ import {
   users,
 } from "./state";
 import { DAY, hash, hex, HOUR, iso, MINUTE, OPENED, Problem, slug } from "./util";
+import * as openOdoo from "./open-odoo";
 
 export interface Answer {
   status: number;
@@ -1023,17 +1024,58 @@ route("GET", "/instances/:name/odoo-users", ({ params }) => {
   return ok(DEMO_USERS);
 });
 
+/** A refusal with the problem's extension members, as the real API adds them (web/v1/connect.py). */
+class ProblemWith extends Problem {
+  constructor(
+    status: number,
+    detail: string,
+    readonly extra: Record<string, unknown>,
+  ) {
+    super(status, detail);
+  }
+}
+
+const openPlan = (instance: Instance) =>
+  openOdoo.forInstance(instance.project?.id, instance.git.branch ?? undefined, instance.stage);
+
+route("GET", "/instances/:name/open-odoo", ({ params }) => {
+  needOn(params.name!, "instances.connect");
+  return ok(openPlan(instanceOf(params.name!)));
+});
+
 route("POST", "/instances/:name/connect", ({ params, body }) => {
   needOn(params.name!, "instances.connect");
   const instance = instanceOf(params.name!);
-  const user = DEMO_USERS.find((u) => u.id === body.uid);
-  if (typeof body.uid !== "number") throw new Problem(400, "Choose the Odoo user to connect as.");
-  if (instance.stage === "production" && body.confirm_stage !== "production")
-    throw new Problem(400, 'This is a production instance: type "production" to confirm.');
-  if (!user) throw new Problem(404, "This Odoo user does not exist or is not an active internal user.");
+  let user: (typeof DEMO_USERS)[number] | undefined;
+  let how = "Connect as";
+  if (body.default === true) {
+    // Open Odoo: the default user, and only what the setting asks first (instances/open_odoo.py)
+    const plan = openPlan(instance);
+    if (plan.confirmation !== "off") confirmed();
+    if (ASLEEP.includes(instance.status))
+      throw new Problem(409, "The database is not running. Start the instance first.");
+    user =
+      DEMO_USERS.find((u) => u.login === plan.default_user) ??
+      DEMO_USERS.find((u) => u.login.toLowerCase() === plan.default_user.toLowerCase());
+    if (!user) {
+      record(ME, "open odoo: default user not found", { instance: instance.name, ok: false });
+      throw new ProblemWith(
+        409,
+        `The Odoo user "${plan.default_user}" does not exist here or is not an active internal user. Choose the user to sign in as.`,
+        { code: "default_user_missing", login: plan.default_user },
+      );
+    }
+    how = `Open Odoo, default user from the ${plan.default_user_source} setting`;
+  } else {
+    user = DEMO_USERS.find((u) => u.id === body.uid);
+    if (typeof body.uid !== "number") throw new Problem(400, "Choose the Odoo user to connect as.");
+    if (instance.stage === "production" && body.confirm_stage !== "production")
+      throw new Problem(400, 'This is a production instance: type "production" to confirm.');
+    if (!user) throw new Problem(404, "This Odoo user does not exist or is not an active internal user.");
+  }
   record(ME, "connect as link given" + (instance.stage === "production" ? " (production)" : ""), {
     instance: instance.name,
-    detail: `${user.login} (id ${user.id})`,
+    detail: `${user.login} (id ${user.id}); ${how}`,
   });
   const connect = `/__sudoo/connect?token=${hex(43)}`;
   const url =
@@ -2661,6 +2703,10 @@ const SECURITY_SETTINGS = new Set([
   "session_max_hours",
   "passkeys",
   "passkeys_max_per_account",
+  "open_odoo_default_user",
+  "open_odoo_confirm_non_production",
+  "open_production_confirmation",
+  "open_production_confirmation_locked",
 ]);
 route("PATCH", "/settings", ({ body }) => {
   need("settings.manage", "/api/v1/settings");
@@ -4857,6 +4903,60 @@ route("PUT", "/projects/:id/branches/:*branch/options", ({ params, body }) => {
   return ok(answer);
 });
 
+// ---------------------------------------------------------------- Open Odoo settings (web/v1/open_odoo.py)
+
+function openOdooCan(project: DemoProject, branch?: string) {
+  const has = (permission: Permission) => {
+    try {
+      needIn(project.access, permission, project.name, branch);
+      return can(permission);
+    } catch {
+      return false;
+    }
+  };
+  const production = has("instances.credentials");
+  const change = has("projects.manage") && (!branch || stageOf(project, branch) !== "production" || production);
+  return { change, production };
+}
+function openOdooBranch(project: DemoProject, name: string) {
+  if (!branchList(project).some((b) => b.name === name))
+    throw new Problem(404, `${project.repository} has no branch ${name}.`);
+}
+route("GET", "/projects/:id/open-odoo", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.view");
+  return ok(openOdoo.view(project.id, undefined, undefined, openOdooCan(project)));
+});
+route("PUT", "/projects/:id/open-odoo", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage");
+  if ("production_confirmation" in body || "production_confirmation_locked" in body)
+    needInProject(project, "instances.credentials", undefined, "change the production Open Odoo settings");
+  const changed = openOdoo.change(project.id, undefined, body, ME);
+  record(ME, "open odoo settings changed", { detail: `${project.id}: ${changed}` });
+  publishProject(project);
+  return ok(openOdoo.view(project.id, undefined, undefined, openOdooCan(project)));
+});
+route("GET", "/projects/:id/branches/:*branch/open-odoo", ({ params }) => {
+  const project = projectOf(params.id!);
+  const name = params.branch!;
+  needInProject(project, "instances.view", name);
+  openOdooBranch(project, name);
+  return ok(openOdoo.view(project.id, name, stageOf(project, name), openOdooCan(project, name)));
+});
+route("PUT", "/projects/:id/branches/:*branch/open-odoo", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const name = params.branch!;
+  needInProject(project, "projects.manage", name);
+  openOdooBranch(project, name);
+  if ("production_confirmation" in body || stageOf(project, name) === "production")
+    needInProject(project, "instances.credentials", name, "change the production Open Odoo settings");
+  const changed = openOdoo.change(project.id, name, body, ME);
+  record(ME, "open odoo settings changed", { detail: `${project.id} ${name}: ${changed}` });
+  publishProject(project);
+  return ok(openOdoo.view(project.id, name, stageOf(project, name), openOdooCan(project, name)));
+});
+
 // ---------------------------------------------------------------- resources of projects and branches (web/v1/project_resources.py)
 
 sizing.knowProjects(() => [...projects.values()]);
@@ -5704,7 +5804,12 @@ export async function answer(method: string, path: string, query: URLSearchParam
       return await r.handler({ method, params, query, body: (body ?? {}) as Record<string, unknown> });
     } catch (error) {
       if (error instanceof Problem)
-        return problem(error.status, error.detail, path, error instanceof ConfirmRequired ? error.extra : undefined);
+        return problem(
+          error.status,
+          error.detail,
+          path,
+          error instanceof ConfirmRequired || error instanceof ProblemWith ? error.extra : undefined,
+        );
       console.error(error);
       return problem(500, "The demo's in-browser server failed on this request. Reload the page to start again.", path);
     }

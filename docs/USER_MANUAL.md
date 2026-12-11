@@ -678,7 +678,7 @@ A warning appears when the instance's branch no longer exists on GitHub, or when
 
 | Button | What it does |
 | :--- | :--- |
-| **Open Odoo** | Opens the instance in a new tab. Sign in with the login on the **Access** tab (or ask someone who may see it). Not shown while the instance is paused, switched off or stopped. |
+| **Open Odoo** | Opens the instance in a new tab, already signed in as the default Odoo user (`admin` unless the project, the branch or the server names another; [Open Odoo signed in](#open-odoo-signed-in)), for those who may connect. Its arrow offers **Connect as another user…** and **Open without signing in**. Others, and an instance that is paused, switched off or stopped, open it without signing in (sign in with the login on the **Access** tab). |
 | **Start** | Shown when the instance is paused, switched off or stopped. Starts it now. |
 | **Restart** | Shown while it runs. Stops and starts Odoo (about 30 seconds). Useful when Odoo behaves strangely. |
 | **Get latest code** | Downloads the newest code of the branch from GitHub, upgrades the modules that changed and restarts. |
@@ -823,14 +823,40 @@ The search, the filters and the download work on the server, over the whole log;
 view, so a log of 100,000 lines scrolls as smoothly as a short one. When Odoo is stopped, the tab shows the last lines
 it wrote and follows again once it starts.
 
+### Open Odoo signed in
+
+**Open Odoo** signs you in to the instance's Odoo as its default user, `admin` by default, with the same link as
+**Connect as** (below): it works once, for one minute, and the activity log names you, the instance and the Odoo user.
+
+* **Development and staging** ask nothing more than the right to connect and the project's access rules (an
+  administrator can make them ask for **Confirm it's you** too).
+* **Production** asks for **Confirm it's you** first, by default with any of your methods. A project or a branch can
+  ask for a passkey instead, or not ask; an administrator can lock the server's choice so that projects and branches
+  can only ask for more.
+* When the default user does not exist in this Odoo, or is not an active internal user, the panel opens **Connect as**
+  with a short note so you can choose the user.
+* When the browser holds the new tab back, a dialog shows the link: press **Open Odoo as ...** within the minute.
+* **Open without signing in** (the arrow) opens Odoo's own sign-in page, as before.
+
+The project's and each branch's **Settings** tab have an **Open Odoo** card: the default user (empty: inherited, the
+placeholder shows from where) and the confirmation in production. A quiet line says where each value comes from:
+**Set on this project**, **Set on this branch**, **From the project**, **From the server setting**, or **Required by
+the server setting** / **Required by the project** when a lock above sets it; choices weaker than a lock are greyed
+out. On a project, **Branches cannot choose a weaker confirmation** locks its value for its branches (they may still
+choose a stricter one). Changing the card needs the right to change the project's settings; the production
+confirmation, its lock and a production branch's card also need the rights to production (as much as reading
+production's Odoo passwords). Every change is in the activity log.
+
 ### Connect as
 
 **Connect as**, next to **Open Odoo** at the top of the instance's page, opens Odoo signed in as one of its users, without knowing or changing their
-password, for example to see what a salesperson sees. Click the arrow next to **Open Odoo**, then **Connect as…**,
-choose the user, and click **Get the sign-in link**, then **Open Odoo as ...**. The link works once, for one minute.
+password, for example to see what a salesperson sees. Click the arrow next to **Open Odoo**, then **Connect as another
+user…**, choose the user, and click **Get the sign-in link**, then **Open Odoo as ...**. The link works once, for one
+minute.
 
 * Only the roles that may see the Odoo passwords can use it (administrators and up).
-* On a production instance you type `production` first: you act as that user on live data.
+* On a production instance you type `production` first: you act as that user on live data. When production asks for
+  a passkey before **Open Odoo**, **Connect as** asks for it too.
 * Giving the link and opening it are both written to the audit log: who, which instance, which Odoo user.
 * Odoo opens an ordinary session for the user: it ends when you sign out of Odoo, when the user's password changes,
   or after Odoo's usual session lifetime. The instance must be running.

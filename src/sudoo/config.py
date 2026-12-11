@@ -232,6 +232,30 @@ class Settings(BaseSettings):
         'stronger its password, e-mail code or GitHub) also counts as "Confirm it\'s you" in that new session. '
         "Off: the first sensitive action after signing in always asks.",
     )
+    open_odoo_default_user: str = Field(
+        "admin",
+        max_length=200,
+        description='The Odoo user (its login) that "Open Odoo" signs in as, through a one-time Connect as link. A '
+        "project or a branch can name another one (empty: they follow this setting). When the user does not exist "
+        "or is not an active internal user, the person chooses one in Connect as instead.",
+    )
+    open_odoo_confirm_non_production: bool = Field(
+        False,
+        description='Ask for "Confirm it\'s you" before "Open Odoo" signs in to a development or staging instance. '
+        "Off: the right to connect (instances.connect) and the project's access rules are enough there.",
+    )
+    open_production_confirmation: Literal["any_second_factor", "passkey_only", "off"] = Field(
+        "any_second_factor",
+        description='What "Open Odoo" asks before it signs in to a production instance: "any_second_factor" (a '
+        '"Confirm it\'s you" check with any of the account\'s methods), "passkey_only" (the check must be made with a '
+        'passkey) or "off" (nothing more than the right to connect). Projects and branches can choose their own value '
+        "unless it is locked below.",
+    )
+    open_production_confirmation_locked: bool = Field(
+        False,
+        description="Lock OPEN_PRODUCTION_CONFIRMATION: projects and branches can only choose a stricter value, never "
+        "a weaker one.",
+    )
     confirm_idle_minutes: int = Field(
         5,
         ge=1,
@@ -381,6 +405,14 @@ class Settings(BaseSettings):
     @classmethod
     def _exposure(cls, value: str) -> str:
         return value.strip().lower()
+
+    @field_validator("open_odoo_default_user")
+    @classmethod
+    def _open_odoo_default_user(cls, value: str) -> str:
+        value = value.strip()
+        if not value or any(ord(c) < 32 or ord(c) == 127 for c in value):
+            raise ValueError("must be the login of an Odoo user, such as admin")
+        return value
 
     @field_validator("sign_in_methods", "client_sign_in_methods")
     @classmethod
@@ -3996,6 +4028,10 @@ EDITABLE = (
     "odoo_admin_password",
     "odoo_admin_password_per_instance",
     "protect_instance_credentials",
+    "open_odoo_default_user",
+    "open_odoo_confirm_non_production",
+    "open_production_confirmation",
+    "open_production_confirmation_locked",
     "confirm_window_minutes",
     "confirm_idle_minutes",
     "sign_in_pending_seconds",

@@ -2,6 +2,7 @@
 // panel adopts existing ones, plus one linked repository without instances. Branches come from the demo's
 // repositories; their stages from what was recorded, else from their instances.
 
+import { seedOpenOdoo } from "./open-odoo";
 import type { Build, Instance, Project, ProjectBranch, ProjectOptions, Stage } from "@/api/types";
 import {
   described,
@@ -152,6 +153,7 @@ export function seedProjects() {
     instance.project = projectReference(id);
   }
   seedBuildOptions();
+  seedOpenOdoo();
   resetBuilds();
 }
 

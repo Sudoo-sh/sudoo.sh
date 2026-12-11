@@ -896,6 +896,10 @@
       flex: none;
       color: var(--text-3);
     }
+    .connect-selected-mark {
+      margin-inline-start: auto;
+      color: var(--text);
+    }
     .who {
       display: flex;
       flex-direction: column;
@@ -1623,4 +1627,8 @@ th button.sort:focus-visible {
 
 .avatar-sm {
   font-size: 10px;
+}
+
+.connect-selected {
+  overflow-wrap: anywhere;
 }

@@ -1166,6 +1166,23 @@
       box-shadow: 0 0 0 3px var(--brand-ring);
     }
   }
+  &[data-state="success"] [data-slot="input-otp-slot"] {
+    border-color: var(--positive);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--positive) 22%, transparent);
+  }
+  &[data-state="error"] [data-slot="input-otp-slot"] {
+    border-color: var(--negative);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--negative) 18%, transparent);
+  }
+}
+// the same result on a one-line recovery-code field
+[data-slot="input"][data-code-state="success"] {
+  border-color: var(--positive);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--positive) 22%, transparent);
+}
+[data-slot="input"][data-code-state="error"] {
+  border-color: var(--negative);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--negative) 18%, transparent);
 }
 [data-input-otp]::selection {
   background: transparent;
@@ -1177,18 +1194,32 @@
   -webkit-text-fill-color: transparent !important;
   box-shadow: none !important;
 }
-// a typed digit pops in (scale 0.9 to 1, 150 ms); a wrong code shakes the boxes once
+// a typed digit pops in (scale 0.9 to 1, 150 ms); a good code bounces gently and a wrong one shakes once
 @media (prefers-reduced-motion: no-preference) {
   .otp [data-slot="input-otp-slot"][data-filled] {
     animation: otp-pop 150ms ease-out;
   }
-  .otp[data-shake] {
+  .otp[data-state="success"],
+  [data-slot="input"][data-code-state="success"] {
+    animation: code-bounce 340ms var(--spring);
+  }
+  .otp[data-shake],
+  .otp[data-state="error"],
+  [data-slot="input"][data-code-state="error"] {
     animation: otp-shake 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
   }
 }
 @keyframes otp-pop {
   from {
     transform: scale(0.9);
+  }
+}
+@keyframes code-bounce {
+  35% {
+    transform: translateY(-3px);
+  }
+  70% {
+    transform: translateY(1px);
   }
 }
 @keyframes otp-shake {

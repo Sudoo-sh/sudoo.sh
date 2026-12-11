@@ -30,14 +30,38 @@ vi.mock("@/components/ThemeButton", () => ({ ThemeButton: () => <button aria-lab
 
 import { LoginPage } from "./Login";
 
-const render = () =>
+const render = (names?: string[]) =>
   renderToStaticMarkup(
-    <MemoryRouter initialEntries={["/login"]}>
+    <MemoryRouter
+      initialEntries={[
+        {
+          pathname: "/login",
+          state: names && { challenge: { methods: names.map((name) => ({ name, label: name })), expires_in: 300 } },
+        },
+      ]}
+    >
       <LoginPage />
     </MemoryRouter>,
   );
 
 describe("the sign-in page", () => {
+  it("shows only the server's offered primary factors, leaving recovery out of the primary choices", () => {
+    const html = render(["totp", "email", "recovery"]);
+    expect(html).toContain("Choose how to continue");
+    expect(html.match(/class="confirm-card"/g)).toHaveLength(2);
+    expect(html).toContain("Authenticator app");
+    expect(html).toContain("E-mail code");
+    expect(html).not.toContain("Passkey");
+    expect(html).not.toContain('autoComplete="one-time-code"');
+  });
+
+  it("keeps the six-digit input and recovery link for a single authenticator option", () => {
+    const html = render(["totp", "recovery"]);
+    expect(html).not.toContain("Choose how to continue");
+    expect(html.match(/data-slot="input-otp-slot"/g)).toHaveLength(6);
+    expect(html).toContain("Lost your phone?");
+  });
+
   it("keeps the form as it was: e-mail, password, GitHub, the code by e-mail", () => {
     const html = render();
     expect(html).toContain('id="username"');

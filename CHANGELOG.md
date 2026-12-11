@@ -14,6 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Sign-in shows a choice of second-step methods when more than one is offered. After choosing a method, use **Use another way** to return to the choices. Verification and timeout behavior are unchanged.
+
+- Six-digit and recovery-code fields mark the result of a check: green with a gentle bounce when accepted, red with one shake when refused. Reduced-motion settings keep the colour change without the movement.
 - The header labels the command palette Search in English and Arabic. The Connect as dialog uses the shared search input styling. Permissions, action confirmation and searchable results are unchanged.
 
 - `SIGN_IN_PENDING_SECONDS` (60 to 1800, default 300): how long a sign-in may wait at the second step. The answers of `POST /session` (when a code is needed) and `POST /session/second-factor/email` carry `expires_in`, the seconds left. When they are over, the sign-in page goes back to the start by itself, keeps the e-mail or user name, and says "Signing in took too long. Enter your password again." (English and Arabic); a "took too long" refusal from the panel does the same. On the Settings page under Sign-in, a security setting (super admin and a confirmation to change). 300 keeps today's behaviour.

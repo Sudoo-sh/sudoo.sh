@@ -192,9 +192,9 @@ export function ConnectDialog({ instance, onClose }: { instance: Instance; onClo
         {link ? (
           <Callout tone={left > 0 ? "success" : "warning"}>{left > 0 ? t.expires(left) : t.expired}</Callout>
         ) : null}
-        <div className="log-search connect-find">
+        <div className="input-group">
           <Search aria-hidden="true" />
-          <input
+          <Input
             type="search"
             value={find}
             placeholder={t.search}

@@ -219,7 +219,7 @@ in this browser. Click a card or a row to open the project.
 addresses, company, Odoo version or tags, in any case and ignoring accents, Arabic diacritics and the tatweel; what
 matched is highlighted. The search is kept in the page's address, so you can share it. Next to it: **Status**, **Odoo
 version**, **Tag**, and the order (**Last deploy**, the default; **Name**; **Needs attention first**, failed
-productions first). The command palette (`Ctrl K`) finds projects by the same things. When nothing matches, the page
+productions first). The command palette (header **Search**, `Ctrl K`, or `⌘ K`) finds projects by the same things. When nothing matches, the page
 says so with a button that clears the search and the filters; with no project at all, it offers **Create the first
 project** (roles that may create projects) and **How projects work**.
 

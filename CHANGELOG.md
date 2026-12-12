@@ -36,6 +36,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Project tabs that do not fit move into a More menu. Wider project pages still show the full tab row.
 - Choosing a branch keeps the project layout mounted instead of reopening the project page. Branch links and browser history still work.
 - Refresh the panel mail layout and add three Arabic template previews. Runtime template selection is unchanged.
+- On the Demos page, Home and End go to the first and last tabs instead of toggling between them.
 - **Project builds:** search by branch, commit hash or message, narrow by stage and result, and open a short summary of a build's errors and warnings.
 - **Project list:** count tabs (All, Ready, Building, Needs attention) from the data the list already has.
 - **Project status:** `STATUS_MIN_COVERAGE_PERCENT` (default 0, unchanged behaviour) hides an uptime figure until enough checks cover its window and shows the coverage instead.

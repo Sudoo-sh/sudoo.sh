@@ -37,6 +37,8 @@ import { SelectBox } from "@/components/app/select";
 import { OtpInput, type CodeResult } from "@/components/app/OtpInput";
 import { Modal, useToast } from "@/components/app/overlay";
 import { LOCALES, useT, type Locale } from "@/i18n";
+import historyWords from "@/i18n/search-history";
+import { useSearchHistory } from "@/lib/use-search-history";
 import accountWords from "@/i18n/account";
 import passkeyWords from "@/i18n/passkeys";
 import common from "@/i18n/common";
@@ -753,6 +755,32 @@ function LanguageCard() {
   );
 }
 
+function SearchHistoryCard() {
+  const t = useT(historyWords);
+  const history = useSearchHistory();
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>{t.title}</h2>
+      </div>
+      <div className="card-body stack">
+        <Switch
+          checked={history.enabled}
+          onChange={history.setEnabled}
+          disabled={!history.ready}
+          label={t.enable}
+          hint={t.hint}
+        />
+        {history.enabled && history.entries.length > 0 && (
+          <Button size="sm" onClick={() => history.setEntries([])}>
+            {t.clear}
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function AccountPage() {
   const me = useMe();
   const all = useT(common);
@@ -766,6 +794,7 @@ export function AccountPage() {
       <ToursCard />
       <NotificationsCard />
       <PreferencesCard />
+      <SearchHistoryCard />
       <div className="grid-2 stagger" style={{ alignItems: "start" }}>
         <div className="stack">
           <section className="card">

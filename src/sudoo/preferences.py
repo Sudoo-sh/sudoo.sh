@@ -15,6 +15,7 @@ What is kept (KEYS, each with its own check; anything else is refused):
     sidebar.favourites     the menu items starred into Favourites (their paths)
     notifications          sounds, toasts and desktop notifications per event, volume, scope, quiet hours, mute
                            (NOTIFICATION_KINDS below)
+    search_history         navigation IDs (on by default, off switch in My account) and timestamps (no query text or labels)
 
 Storage: collection "account_preferences", one document per account (key: the account's name), {"values": {...}}.
 A change sets the keys it names and keeps the others; a key set to null goes back to its default (the web app's).
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -135,6 +137,57 @@ def _notifications(key: str, value: Any) -> dict[str, Any]:
     )
 
 
+SEARCH_HISTORY_LIMIT = 50
+SEARCH_HISTORY_SECONDS = 90 * 86400
+_HISTORY_PAGES = frozenset(
+    (
+        "/",
+        "/projects",
+        "/new",
+        "/backups",
+        "/activity",
+        "/settings",
+        "/github",
+        "/accounts",
+        "/tokens",
+        "/plugins",
+        "/help",
+        "/account",
+    )
+)
+_HISTORY_PROJECT = re.compile(r"project:[a-z0-9][a-z0-9-]{0,35}")
+
+
+def _search_history(key: str, value: Any) -> dict[str, Any]:
+    """One value keeps opt-out and deletion atomic; no arbitrary search strings are accepted."""
+    if not isinstance(value, dict) or set(value) != {"enabled", "entries"}:
+        raise PreferenceError(f"{key} must contain exactly enabled and entries.")
+    enabled = _bool(f"{key}.enabled", value["enabled"])
+    entries = value["entries"]
+    if not isinstance(entries, list) or len(entries) > SEARCH_HISTORY_LIMIT:
+        raise PreferenceError(f"{key}.entries must be a list of at most {SEARCH_HISTORY_LIMIT} destinations.")
+    now = int(time.time())
+    accepted: dict[str, int] = {}
+    for entry in entries:
+        if not isinstance(entry, dict) or set(entry) != {"id", "at"}:
+            raise PreferenceError(f"{key} destinations must contain exactly id and at.")
+        route, at = entry["id"], entry["at"]
+        if not isinstance(route, str) or not (
+            (route.startswith("page:") and route[5:] in _HISTORY_PAGES) or _HISTORY_PROJECT.fullmatch(route)
+        ):
+            raise PreferenceError(f"{key} must contain valid page or project IDs.")
+        if type(at) is not int or at < 0 or at > now + 300:
+            raise PreferenceError(f"{key} timestamps must be Unix seconds, no more than five minutes ahead.")
+        if enabled and at >= now - SEARCH_HISTORY_SECONDS:
+            accepted[route] = max(accepted.get(route, 0), min(at, now))
+    return {
+        "enabled": enabled,
+        "entries": [
+            {"id": route, "at": at} for route, at in sorted(accepted.items(), key=lambda item: item[1], reverse=True)
+        ],
+    }
+
+
 KEYS: dict[str, Callable[[str, Any], Any]] = {
     "projects.view": _one_of("grid", "list"),
     "projects.sort": _one_of("recent", "name", "attention"),
@@ -150,6 +203,7 @@ KEYS: dict[str, Callable[[str, Any], Any]] = {
     "sidebar.folded": _list_of(_GROUP, 20, "group names"),
     "sidebar.favourites": _list_of(_PATH, 30, "paths of the panel (starting with /)"),
     "notifications": _notifications,
+    "search_history": _search_history,
 }
 
 
@@ -165,7 +219,10 @@ def get(name: str) -> dict[str, Any]:
     """The person's saved preferences (only the keys they changed)."""
     found = storage().get(COLLECTION, name) or {}
     values = found.get("values")
-    return {k: v for k, v in values.items() if k in KEYS} if isinstance(values, dict) else {}
+    shown = {k: v for k, v in values.items() if k in KEYS} if isinstance(values, dict) else {}
+    if "search_history" in shown:
+        shown["search_history"] = _search_history("search_history", shown["search_history"])
+    return shown
 
 
 def check(changes: Any) -> dict[str, Any]:
@@ -178,7 +235,9 @@ def check(changes: Any) -> dict[str, Any]:
     return {key: None if value is None else KEYS[key](key, value) for key, value in changes.items()}
 
 
-def change(name: str, changes: Any) -> dict[str, Any]:
+def change(
+    name: str, changes: Any, *, filter_values: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+) -> dict[str, Any]:
     """Set the keys `changes` names (None removes one) in one stored change; returns every saved preference."""
     checked = check(changes)
 
@@ -189,6 +248,10 @@ def change(name: str, changes: Any) -> dict[str, Any]:
                 values.pop(key, None)
             else:
                 values[key] = value
+        if "search_history" in values:
+            values["search_history"] = _search_history("search_history", values["search_history"])
+        if filter_values is not None:
+            values = filter_values(values)
         if size_of(values) > max_bytes():
             raise TooLarge(f"Preferences may take at most {settings.preferences_max_kb} KB.")
         return {"values": values} if values else None

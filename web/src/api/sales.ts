@@ -20,6 +20,7 @@ export interface Specialist {
 }
 export interface SalesOverview {
   gate: { state: GateState; until: string | null };
+  show_selling?: boolean;
   me: { layers: { id: string; name: string; kind: LayerKind }[]; specialist: boolean; lead: boolean };
   timezone: string;
   demo_instances: boolean;

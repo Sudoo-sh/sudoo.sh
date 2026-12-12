@@ -284,3 +284,25 @@ def test_the_hubs_api_quota_is_respected(hub: FakeHub, admin: Client) -> None:
     answer = client_.get("/api/v1/marketplace/catalog")
     assert answer.status_code == 429 and int(answer.headers["Retry-After"]) > 3000
     assert marketplace.status()["api_quota_wait"] > 3000
+
+
+@pytest.mark.parametrize("claim,visible", [(None, True), (False, False), (True, True)])
+def test_selling_navigation_preserves_missing_claim_and_existing_gate(
+    hub: FakeHub, admin: Client, claim: bool | None, visible: bool
+) -> None:
+    features = dict(PRO["features"])
+    if claim is not None:
+        features["selling"] = claim
+    hub.entitlements = {**PRO, "features": features}
+    marketplace.heartbeat()
+    client_, _ = admin
+    plan = client_.get("/api/v1/plan").get_json()["data"]["entitlements"]["features"]
+    assert ("selling" in plan) is (claim is not None)
+    if claim is not None:
+        assert plan["selling"] is claim
+    before = client_.get("/api/v1/sales").get_json()["data"]
+    assert before["show_selling"] is visible
+    live.change({"sales_enabled": False})
+    after = client_.get("/api/v1/sales").get_json()["data"]
+    assert after["show_selling"] is False
+    assert after["gate"] == before["gate"] and after["suggestions"] == before["suggestions"]

@@ -2677,6 +2677,9 @@ class Settings(BaseSettings):
         return ",".join(f"{h:g}" for h in sorted(set(hours), reverse=True))
 
     # ------------------------------------------------------------------ selling (sales/, docs/ADMIN_GUIDE.md "Selling")
+    sales_enabled: bool = Field(
+        True, description="Show the Selling group when the plan and the account allow it. Does not change API access."
+    )
     sales_lease_grace_hours: int = Field(
         72,
         ge=0,

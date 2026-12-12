@@ -18,7 +18,7 @@ export function SalesNav() {
   const orders = can("orders.manage") || Boolean(data?.me.layers.length);
   const demos = can("demos.manage") || Boolean(data?.me.specialist);
   const subscriptions = can("subscriptions.manage");
-  if (!orders && !demos && !subscriptions) return null;
+  if (data?.show_selling === false || (!orders && !demos && !subscriptions)) return null;
   return (
     <NavGroup id="selling" title={t.group}>
       {orders && (

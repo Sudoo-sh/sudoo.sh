@@ -43,6 +43,8 @@ const en = {
   unlimited: "Unlimited",
   of: (used: number, limit: string) => `${used} of ${limit}`,
   features: "Features",
+  sellingDescription:
+    "Sell Odoo Solutions to your customers from your own store, with orders, approvals and automatic installation. Included in the Partner plan.",
   feature: {
     teams: "Teams",
     per_project_access: "Access per project and per branch",
@@ -126,6 +128,8 @@ const ar: typeof en = {
   unlimited: "بلا حد",
   of: (used: number, limit: string) => `${used} من ${limit}`,
   features: "الميزات",
+  sellingDescription:
+    "بِع حلول Odoo لعملائك من متجرك الخاص، مع الطلبات والموافقات والتثبيت التلقائي. هذه الميزة مشمولة في خطة الشريك (Partner).",
   feature: {
     teams: "الفرق",
     per_project_access: "الوصول لكل مشروع ولكل فرع",

@@ -5893,6 +5893,20 @@
     "description": "How long a planned panel update waits for the new version to be installed (sudoo-install update) before it counts as failed, in hours."
   },
   {
+    "key": "sales_enabled",
+    "env": "SALES_ENABLED",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Show the Selling group when the plan and the account allow it. Does not change API access."
+  },
+  {
     "key": "sales_lease_grace_hours",
     "env": "SALES_LEASE_GRACE_HOURS",
     "value": 72,

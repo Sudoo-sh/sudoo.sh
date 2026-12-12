@@ -118,6 +118,12 @@ class Current:
         return bool((self.values.get("features") or {}).get(feature))
 
     @property
+    def selling(self) -> bool | None:
+        """An older lease does not state whether selling is included."""
+        value = (self.values.get("features") or {}).get("selling")
+        return value if isinstance(value, bool) else None
+
+    @property
     def withheld(self) -> str | None:
         found = self.values.get("production_withheld")
         return str(found) if found else None
@@ -499,7 +505,10 @@ def status() -> dict[str, Any]:
             "additional_servers_known": found.additional_servers_known,
             "max_projects": found.limit("projects"),
             "teams": found.has("teams"),
-            "features": {feature: found.has(feature) for feature in FEATURES if feature != "teams"},
+            "features": {
+                **{feature: found.has(feature) for feature in FEATURES if feature != "teams"},
+                **({"selling": found.selling} if found.selling is not None else {}),
+            },
             "support_level": found.values.get("support_level") or "community",
             "addons": found.values.get("addons") or {},
             **{k: found.values[k] for k in ("period", "renews_at", "trial_plan") if k in found.values},

@@ -2270,7 +2270,7 @@ export interface PlanStatus {
     additional_servers_known?: boolean;
     max_projects: number | null;
     teams: boolean;
-    features: { per_project_access: boolean; custom_domains: boolean; offsite_backups: boolean };
+    features: { per_project_access: boolean; custom_domains: boolean; offsite_backups: boolean; selling?: boolean };
     support_level: string;
     addons: Record<string, number>;
     period?: string;

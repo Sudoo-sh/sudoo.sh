@@ -20,6 +20,7 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g
 
+from sudoo import entitlements
 from sudoo.config import settings
 from sudoo.projects import access
 from sudoo.sales import brand, gate, products_hook, team
@@ -49,6 +50,7 @@ def overview() -> Response:
     state = gate.state()
     data: dict[str, Any] = {
         "gate": {"state": state["state"], "until": iso(state["until"])},
+        "show_selling": settings.sales_enabled and entitlements.current().selling is not False,
         "me": {
             "layers": [
                 {"id": layer["id"], "name": layer["name"], "kind": layer["kind"]} for layer in team.layers_of(name)

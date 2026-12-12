@@ -264,6 +264,7 @@ export function PlanSettings() {
                 </span>
               ))}
             </dl>
+            <p className="muted small">{t.sellingDescription}</p>
           </div>
         </section>
       </div>

@@ -493,6 +493,7 @@ route("GET", "/sales", () => {
   if (session.role === "client") throw new Problem(403, "Client accounts use the client portal only.");
   return ok({
     gate: { state: "on", until: null },
+    show_selling: setting("sales_enabled") !== false,
     me: {
       layers: myLayers().map(({ id, name, kind }) => ({ id, name, kind })),
       specialist: specialists.some((s) => s.name === ME),

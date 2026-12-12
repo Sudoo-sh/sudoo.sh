@@ -162,20 +162,18 @@ const routes: RouteObject[] = [
               "projects.manage",
             ),
           },
-          // a branch's name may hold "/": it is one segment, written with encodeURIComponent (branchPath in components/ProjectWorkspace.tsx)
           {
-            path: "/projects/:id/branches/:branch/:view?",
+            path: "/projects/:id",
             lazy: page(
               () => import("./pages/Projects"),
               (m) => m.ProjectPage,
             ),
-          },
-          {
-            path: "/projects/:id/:tab?",
-            lazy: page(
-              () => import("./pages/Projects"),
-              (m) => m.ProjectPage,
-            ),
+            // Branch and tab URLs share the same mounted project layout and query.
+            children: [
+              // A branch name may hold "/". branchPath encodes it as a single segment.
+              { path: "branches/:branch/:view?" },
+              { path: ":tab" },
+            ],
           },
           {
             path: "/i/:name/:tab?",

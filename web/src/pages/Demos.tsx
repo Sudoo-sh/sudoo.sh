@@ -26,6 +26,7 @@ import { Link, useSearchParams } from "react-router";
 import { useInstances } from "@/api/queries";
 import { DemoInstances } from "@/components/DemoInstances";
 import { demoInstanceRows } from "@/lib/demo-instances";
+import { demoTabForKey } from "@/lib/demo-tab-keys";
 import tabWords from "@/i18n/demo-instances";
 import { Button, Empty, Field, LoadFailed, Segmented, Skeleton, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
@@ -120,9 +121,10 @@ export function DemosPage() {
               className={`tab ${tab === id ? "active" : ""}`}
               onClick={() => showTab(id)}
               onKeyDown={(event) => {
-                if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
-                  event.preventDefault();
-                  const next = id === "instances" ? "requests" : "instances";
+                const next = demoTabForKey(id, event.key);
+                if (!next) return;
+                event.preventDefault();
+                if (next !== id) {
                   showTab(next);
                   document.getElementById(`demos-tab-${next}`)?.focus();
                 }

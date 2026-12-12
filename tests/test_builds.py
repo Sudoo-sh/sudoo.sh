@@ -385,3 +385,60 @@ def test_deleting_a_project_removes_its_history(admin: Client) -> None:
     answer = client.delete(f"/api/v1/projects/{pid}", json={"confirm": pid}, headers=headers)
     assert answer.status_code == 204, answer.get_json()
     assert builds.histories(pid) == {}
+
+
+def test_nested_branch_history_keeps_commit_entries_opt_in_and_links_stable(admin: Client) -> None:
+    client, _ = admin
+    pid = _project()
+    branch = "feature/invoices"
+    instance = "bh-qa"
+    project_path = f"/api/v1/projects/{pid}"
+    history = f"{project_path}/branches/{branch}/history"
+    builds.stage_changed(pid, branch, "development", "staging", "admin1")
+    assert builds.commit_recorded(pid, branch, instance, "a" * 40)
+    builds.stage_changed(pid, "other", "development", "staging", "admin1")
+
+    response = client.get(history)
+    assert response.status_code == 200
+    [stage] = response.get_json()["data"]
+    assert response.get_json()["meta"] == {"total": 1, "limit": 50, "offset": 0}
+    assert (stage["type"], stage["branch"], stage["from"], stage["to"]) == ("stage", branch, "development", "staging")
+    with_commits = client.get(f"{history}?commits=1&limit=1")
+    assert with_commits.status_code == 200
+    [commit] = with_commits.get_json()["data"]
+    assert with_commits.get_json()["meta"] == {"total": 2, "limit": 1, "offset": 0}
+    assert {key: commit[key] for key in ("type", "project", "branch", "instance", "status", "commit")} == {
+        "type": "commit",
+        "project": pid,
+        "branch": branch,
+        "instance": instance,
+        "status": "skipped",
+        "commit": {"sha": "a" * 7, "full_sha": "a" * 40, "subject": "", "author": "", "when": ""},
+    }
+    assert commit["links"] == {
+        "self": f"{project_path}/builds/{commit['id']}",
+        "instance": f"/api/v1/instances/{instance}",
+        "job": None,
+    }
+    detail = client.get(commit["links"]["self"])
+    assert detail.status_code == 200 and detail.get_json() == {"data": commit}
+
+
+@pytest.mark.parametrize("given", [None, "task153-history-check"])
+def test_build_list_echoes_request_id_and_validation_problem_matches_header(admin: Client, given: str | None) -> None:
+    client, _ = admin
+    path = f"/api/v1/projects/{_project()}/builds"
+    headers = {"X-Request-ID": given} if given is not None else {}
+    ok = client.get(path, headers=headers)
+    assert ok.status_code == 200
+    assert ok.get_json() == {"data": [], "meta": {"per_branch": 10, "kept_per_branch": 200}}
+    assert ok.headers["X-Request-ID"]
+    problem = client.get(f"{path}?per_branch=0", headers=headers)
+    assert problem.status_code == 400 and problem.mimetype == "application/problem+json"
+    body = problem.get_json()
+    assert body["instance"] == path and body["status"] == 400
+    assert body["request_id"] == problem.headers["X-Request-ID"]
+    if given is not None:
+        assert ok.headers["X-Request-ID"] == problem.headers["X-Request-ID"] == given
+    else:
+        assert ok.headers["X-Request-ID"] != problem.headers["X-Request-ID"]

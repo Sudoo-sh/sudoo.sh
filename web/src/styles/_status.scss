@@ -420,6 +420,26 @@
   font-weight: 500;
   color: var(--text-3);
 }
+.palette-history-tools {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--s1) var(--s3);
+}
+.palette-result {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  .palette-item {
+    flex: 1;
+    min-width: 0;
+  }
+  .palette-remove {
+    flex: none;
+    justify-content: center;
+    width: 34px;
+    padding: 0;
+  }
+}
 .palette-item {
   display: flex;
   align-items: center;

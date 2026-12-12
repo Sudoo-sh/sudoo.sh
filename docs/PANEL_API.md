@@ -853,7 +853,7 @@ to `/help/<path>`, the web app's Help pages.
 | `DELETE /account/second-factors/<name>` | signed in | `{"password"}` (and a fresh second-factor check) | **204**; the account's other sessions end; removing `totp` removes the recovery codes |
 | `POST /account/recovery-codes` | signed in | `{"password"}` | **201**, `{"codes", "left", "total", "created_at"}`: new codes, shown once; the earlier ones stop working. 400 without the authenticator app or with a wrong password |
 | `GET /account/preferences` | a person signed in (not an API token) | | 200, the caller's saved preferences `{key: value}` (only those changed); `meta`: `keys`, `max_bytes` |
-| `PUT /account/preferences` | the same | `{key: value}`; `null` puts a key back to its default. Keys: `projects.view`, `projects.sort`, `projects.filters`, `overview.charts`, `audit.sort`, `audit.size`, `project.tab`, `instance.chart`, `instance.range`, `sidebar.folded`, `sidebar.favourites`, `notifications` | 200, every saved preference; the keys not named are kept. 400 for an unknown key or a value of the wrong kind; 413 beyond `PREFERENCES_MAX_KB` |
+| `PUT /account/preferences` | the same | `{key: value}`; `null` puts a key back to its default. Keys: `projects.view`, `projects.sort`, `projects.filters`, `overview.charts`, `audit.sort`, `audit.size`, `project.tab`, `instance.chart`, `instance.range`, `sidebar.folded`, `sidebar.favourites`, `notifications`, `search_history` | 200, every saved preference; the keys not named are kept. 400 for an unknown key or a value of the wrong kind; 413 beyond `PREFERENCES_MAX_KB` |
 | `DELETE /account/preferences` | the same | | **204**, every preference back to its default |
 | `GET /account/devices` | signed in | | 200, `{devices: [{id, browser, system, last_seen, current}], when, limit}`: the devices the account has signed in from (auth/devices.py), newest first; `current` marks the browser asking |
 | `DELETE /account/devices/<id>` | signed in | | **204**; the device is forgotten and its next sign-in sends the e-mail again; 404 for an unknown id |
@@ -1327,6 +1327,8 @@ POST /api/v1/instances/sales-main/actions/restore  {"file": "sales-main__sales_m
 ```
 
 ---
+
+`search_history` is on by default (nothing saved means on, with no entries) and is switched off in My account. It stores only `{enabled, entries}` for the caller; `entries` has up to 50 page/project IDs with Unix-second `at` values, never query text or labels. Entries older than 90 days are omitted from reads and removed on writes. Switching off clears the entries in the same update.
 
 ## 4. Examples
 

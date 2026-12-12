@@ -25,6 +25,7 @@ const KEYS = new Set([
   "sidebar.folded",
   "sidebar.favourites",
   "notifications",
+  "search_history",
 ]);
 const MAX_BYTES = 16 * 1024;
 let saved: Record<string, unknown> = {};

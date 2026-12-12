@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from types import SimpleNamespace
 
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
 
 from conftest import sign_in
-from sudoo import accounts, preferences
+from sudoo import accounts, preferences, projects
 from sudoo.config import live
 from sudoo.storage import storage
 
@@ -134,3 +135,53 @@ def test_deleting_the_account_deletes_them(app: Flask) -> None:
     preferences.change("prefgone", {"projects.view": "list"})
     accounts.delete("prefgone")
     assert preferences.get("prefgone") == {}
+
+
+def test_search_history_keeps_only_recent_ids_is_private_and_clears_on_opt_out(
+    app: Flask, admin: tuple[FlaskClient, dict[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = 1_800_000_000
+    monkeypatch.setattr(preferences, "time", SimpleNamespace(time=lambda: now))
+    client, headers = admin
+    project = projects.create(
+        repository="Acme/Search", odoo_version="18.0", edition="community", origin="linked", user="t", name="Olive"
+    )
+    entries = [
+        {"id": "project:olive", "at": now - 5},
+        {"id": "page:/projects", "at": now - 1},
+        {"id": "page:/projects", "at": now - 10},
+        {"id": "page:/help", "at": now - preferences.SEARCH_HISTORY_SECONDS - 1},
+    ]
+    enabled: dict[str, object] = {"enabled": True, "entries": entries}
+    reply = client.put(URL, json={"search_history": enabled}, headers=headers)
+    assert reply.status_code == 200
+    assert reply.get_json()["data"]["search_history"] == {"enabled": True, "entries": [entries[1], entries[0]]}
+    viewer, _ = _viewer(app)
+    assert "search_history" not in viewer.get(URL).get_json()["data"]
+    projects.remove(project["id"])
+    assert client.get(URL).get_json()["data"]["search_history"]["entries"] == [entries[1]]
+    assert client.put(URL, json={"projects.view": "grid"}, headers=headers).status_code == 200
+    stored = storage().get(preferences.COLLECTION, "admin1")
+    assert stored is not None and stored["values"]["search_history"]["entries"] == [entries[1]]
+    off = client.put(URL, json={"search_history": {"enabled": False, "entries": entries}}, headers=headers)
+    assert off.status_code == 200
+    assert client.get(URL).get_json()["data"]["search_history"] == {"enabled": False, "entries": []}
+
+
+@pytest.mark.parametrize(
+    "entries",
+    [
+        [{"id": "page:/help", "at": 0}] * 51,
+        [{"id": "page:/help", "at": True}],
+        [{"id": "page:/help", "at": 0, "query": "private test text"}],
+        [{"id": "action:restart:demo", "at": 0}],
+        [{"id": "page:/settings?email=fake@example.test", "at": 0}],
+    ],
+)
+def test_search_history_refuses_over_limit_and_extra_data(
+    admin: tuple[FlaskClient, dict[str, str]], entries: list[dict[str, object]]
+) -> None:
+    client, headers = admin
+    reply = client.put(URL, json={"search_history": {"enabled": True, "entries": entries}}, headers=headers)
+    assert reply.status_code == 400
+    assert "search_history" not in client.get(URL).get_json()["data"]

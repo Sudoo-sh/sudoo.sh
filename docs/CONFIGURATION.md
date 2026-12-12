@@ -814,7 +814,10 @@ with **Send a test alert** for the e-mail and each webhook.
 **The notification centre and personal preferences.** The bell lists the alerts (for those who may read the audit
 log) and the pushes and builds of the branches each person may see; everyone marks their own as seen or unseen and
 deletes their own ([User manual, Notifications](USER_MANUAL.md#notifications)). Each person's preferences (views,
-filters, favourites, sounds and notifications) are kept on the server. These settings are on the Settings page,
+filters, favourites, sounds and notifications, and the search history) are kept on the server. The search history
+(the pages and projects opened from Search, up to 50 for 90 days, never the search text) is on by default for each
+person, replaces the recent items kept in the browser by earlier versions, and is switched off in My account (which
+clears it). These settings are on the Settings page,
 **Alerts** tab, **Notification centre**.
 
 | Setting | Type | Default | Applies | Meaning |

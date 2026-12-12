@@ -14,6 +14,7 @@ import {
   LayoutGrid,
   RotateCw,
   Search,
+  X,
   SquareArrowOutUpRight,
   type LucideIcon,
 } from "lucide-react";
@@ -34,11 +35,12 @@ import words from "@/i18n/status";
 import { rank } from "@/lib/fuzzy";
 import { useToast } from "./app/overlay";
 import { useCan } from "./Session";
+import historyWords from "@/i18n/search-history";
+import { addDestination } from "@/lib/search-history";
+import { useSearchHistory } from "@/lib/use-search-history";
 import { MarkSpinner } from "@/components/app/basics";
 
 const OPEN_EVENT = "sudoo:command-palette";
-const RECENT_KEY = "sudoo.palette.recent";
-const RECENT_KEPT = 6;
 const ASLEEP = ["paused", "switched_off", "stopped"];
 
 type Group = "projects" | "branches" | "instances" | "tabs" | "pages" | "actions";
@@ -75,26 +77,6 @@ function typing(target: EventTarget | null): boolean {
   );
 }
 
-function readRecent(): string[] {
-  try {
-    const found = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
-    return Array.isArray(found) ? found.filter((id): id is string => typeof id === "string").slice(0, RECENT_KEPT) : [];
-  } catch {
-    return [];
-  }
-}
-
-function remember(id: string) {
-  try {
-    localStorage.setItem(
-      RECENT_KEY,
-      JSON.stringify([id, ...readRecent().filter((other) => other !== id)].slice(0, RECENT_KEPT)),
-    );
-  } catch {
-    // private window or storage blocked: recent items are only a convenience
-  }
-}
-
 /** The palette's search button, for the top bar. */
 export function CommandButton() {
   const t = useT(words).palette;
@@ -120,9 +102,9 @@ export function CommandButton() {
 }
 
 /** Builds the list of everything the palette can open or run, for the signed-in role. */
-function useItems(): Item[] {
+function useItems() {
   const can = useCan();
-  const { data: projects } = useProjects();
+  const { data: projects, isSuccess: projectsReady, isFetching: projectsFetching } = useProjects();
   const { data: instances } = useInstances();
   const t = useT(words);
   const tabs = useT(instanceWords).tabs;
@@ -132,7 +114,7 @@ function useItems(): Item[] {
   const byName = useMemo(() => new Map((instances ?? []).map((i) => [i.name, i])), [instances]);
   const rows = useProjectRows(projects?.projects, byName);
   const fields = useMemo(() => new Map(rows.map((row) => [row.project.id, searchFields(row)])), [rows]);
-  return useMemo(() => {
+  const items = useMemo(() => {
     const items: Item[] = [];
     const pages: [string, string, Permission | null][] = [
       ["/", t.palette.pages.overview, null],
@@ -255,6 +237,7 @@ function useItems(): Item[] {
       });
     return items;
   }, [can, projects, instances, fields, t, tabs, projectTabs, buildTab]);
+  return { items, projectsReady: projectsReady && !projectsFetching };
 }
 
 const GROUP_ORDER: Group[] = ["projects", "branches", "instances", "actions", "tabs", "pages"];
@@ -291,7 +274,13 @@ export function CommandPalette() {
 function Palette({ onClose }: { onClose: () => void }) {
   const t = useT(words).palette;
   const q = useT(queueWords);
-  const items = useItems();
+  const { items, projectsReady } = useItems();
+  const history = useSearchHistory();
+  const historyText = useT(historyWords);
+  const recentById = useMemo(
+    () => new Map(items.filter((item) => !item.action && item.to).map((item) => [item.id, item])),
+    [items],
+  );
   const navigate = useNavigate();
   const toast = useToast();
   const rtl = useDirection() === "rtl";
@@ -312,9 +301,9 @@ function Palette({ onClose }: { onClose: () => void }) {
   // nothing typed: the recent choices, then a few of each kind; typed: the best matches of every kind
   const shown = useMemo(() => {
     if (!query.trim()) {
-      const byId = new Map(items.map((item) => [item.id, item]));
-      const recent = readRecent()
-        .map((id) => byId.get(id))
+      const recent = history.entries
+        .filter(({ id }) => !id.startsWith("project:") || projectsReady)
+        .map(({ id }) => recentById.get(id))
         .filter((item): item is Item => !!item);
       const seen = new Set(recent.map((item) => item.id));
       const rest = GROUP_ORDER.flatMap((group) =>
@@ -328,20 +317,22 @@ function Palette({ onClose }: { onClose: () => void }) {
       item,
       recent: false,
     }));
-  }, [items, query]);
+  }, [items, query, history.entries, recentById, projectsReady]);
 
   useEffect(() => setActive(0), [query]);
+  useEffect(() => setActive((current) => Math.max(0, Math.min(current, shown.length - 1))), [shown.length]);
   useEffect(() => {
     list.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active]);
 
   const choose = (item: Item) => {
-    remember(item.id);
     if (item.action) {
       setConfirming(item);
       return;
     }
     if (item.to) {
+      const recorded = addDestination(history.entries, item.id);
+      if (recorded !== history.entries) history.setEntries(recorded);
       close();
       navigate(item.to, { viewTransition: true });
     }
@@ -371,6 +362,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if ((event.target as HTMLElement).closest("button") && (event.key === "Enter" || event.key === " ")) return;
     if (confirming) {
       if (event.key === "Enter") {
         event.preventDefault();
@@ -469,6 +461,13 @@ function Palette({ onClose }: { onClose: () => void }) {
               />
               <kbd>Esc</kbd>
             </div>
+            {!query.trim() && history.enabled && history.entries.length > 0 && (
+              <div className="palette-history-tools">
+                <button type="button" className="palette-button" onClick={() => history.setEntries([])}>
+                  {historyText.clear}
+                </button>
+              </div>
+            )}
             <div className="palette-list" id={listId} role="listbox" aria-label={t.label} ref={list}>
               {!shown.length && <p className="palette-empty">{t.empty}</p>}
               {shown.map(({ item, recent }, index) => {
@@ -483,27 +482,42 @@ function Palette({ onClose }: { onClose: () => void }) {
                         {head}
                       </div>
                     )}
-                    <div
-                      id={`${listId}-${index}`}
-                      role="option"
-                      aria-selected={index === active}
-                      data-index={index}
-                      className="palette-item"
-                      onPointerMove={() => index !== active && setActive(index)}
-                      onClick={() => choose(item)}
-                    >
-                      {item.project && !recent ? (
-                        <ProjectIcon project={item.project} size="sm" />
-                      ) : (
-                        <Icon aria-hidden="true" />
-                      )}
-                      <span className="palette-label truncate">
-                        <bdi>{item.label}</bdi>
-                      </span>
-                      {item.detail && (
-                        <span className="palette-detail truncate">
-                          <bdi>{item.detail}</bdi>
+                    <div className="palette-result">
+                      <div
+                        id={`${listId}-${index}`}
+                        role="option"
+                        aria-selected={index === active}
+                        data-index={index}
+                        className="palette-item"
+                        onPointerMove={() => index !== active && setActive(index)}
+                        onClick={() => choose(item)}
+                      >
+                        {item.project && !recent ? (
+                          <ProjectIcon project={item.project} size="sm" />
+                        ) : (
+                          <Icon aria-hidden="true" />
+                        )}
+                        <span className="palette-label truncate">
+                          <bdi>{item.label}</bdi>
                         </span>
+                        {item.detail && (
+                          <span className="palette-detail truncate">
+                            <bdi>{item.detail}</bdi>
+                          </span>
+                        )}
+                      </div>
+                      {recent && (
+                        <button
+                          type="button"
+                          className="palette-button palette-remove"
+                          aria-label={historyText.remove(item.label)}
+                          onClick={() => {
+                            input.current?.focus();
+                            history.setEntries(history.entries.filter(({ id }) => id !== item.id));
+                          }}
+                        >
+                          <X size={14} aria-hidden="true" />
+                        </button>
                       )}
                     </div>
                   </div>

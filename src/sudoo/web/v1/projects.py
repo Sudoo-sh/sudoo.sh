@@ -117,7 +117,7 @@ from typing import Any
 from flask import Blueprint, Response, abort, g, request
 from werkzeug.exceptions import HTTPException
 
-from sudoo import account_pictures, accounts, addons, projects, teams
+from sudoo import accounts, addons, projects, teams
 from sudoo.auth import github_access
 from sudoo.config import settings
 from sudoo.core import events, jobs
@@ -152,7 +152,9 @@ from .. import grant_gate
 from .. import validation as check
 from ..security import log, refuse_unless, refuse_without_feature, refuse_without_premium
 from . import instances as instances_api
-from .resources import failure_resource, job_resource
+from . import project_build_history
+from .project_build_history import build_event as build_event
+from .resources import job_resource
 from .responses import PREFIX, created, iso, no_content, ok, problem
 
 blueprint = Blueprint("projects", __name__)
@@ -1391,167 +1393,8 @@ def rebuild(project_id: str, branch: str) -> Response:
     return response
 
 
-# ---------------------------------------------------------------- builds and history
-
-PER_BRANCH_DEFAULT = 10
-HISTORY_PAGE_DEFAULT = 50
-HISTORY_PAGE_MAX = 200
-
-
-def _duration(start: Any, end: Any) -> int | None:
-    if not start or not end:
-        return None
-    return max(0, round(float(end) - float(start)))
-
-
-def history_resource(entry: Mapping[str, Any]) -> dict[str, Any]:
-    """An entry of a branch's history (projects/builds.py) as the API shows it: a build, a stage change or a
-    restore."""
-    base = f"{PREFIX}/projects/{entry['project']}"
-    resource: dict[str, Any] = {
-        "id": entry["id"],
-        "type": entry["type"],
-        "project": entry["project"],
-        "branch": entry["branch"],
-        "at": iso(entry.get("at")),
-        "by": entry.get("by") or None,
-        "by_picture_url": account_pictures.address(str(entry["by"])) if entry.get("by") else None,
-    }
-    job_id = entry.get("job")
-    links: dict[str, Any] = {"self": f"{base}/builds/{entry['id']}"}
-    if entry["type"] == "commit":  # a commit of a branch that builds nothing on new commits
-        commit = entry.get("commit") or None
-        resource |= {
-            "instance": entry.get("instance"),
-            "status": entry.get("status") or "skipped",
-            "result": entry.get("result") or "",
-            "commit": (
-                {key: commit.get(key) or "" for key in ("sha", "full_sha", "subject", "author", "when")}
-                if commit
-                else None
-            ),
-        }
-        links["instance"] = f"{PREFIX}/instances/{entry.get('instance')}" if entry.get("instance") else None
-    elif entry["type"] == "stage":
-        resource |= {
-            "from": entry.get("from"),
-            "to": entry.get("to"),
-            "explanation": entry.get("explanation") or "",
-            "reason": entry.get("reason") or None,
-        }
-    else:
-        resource |= {
-            "instance": entry.get("instance"),
-            "status": entry.get("status"),
-            "action": entry.get("action") or None,
-            "result": entry.get("result") or "",
-            "job": job_id or None,
-            # why it failed: the step, the reason and only the lines that explain it (core/failure.py)
-            "failure": failure_resource(entry.get("failure")) if entry.get("status") == "failed" else None,
-            "notified": entry.get("notified") or None,
-        }
-        links["instance"] = f"{PREFIX}/instances/{entry.get('instance')}" if entry.get("instance") else None
-    if entry["type"] == "build":
-        commit = entry.get("commit") or None
-        resource |= {
-            "trigger": entry.get("trigger"),
-            "commit": (
-                {key: commit.get(key) or "" for key in ("sha", "full_sha", "subject", "author", "when")}
-                if commit
-                else None
-            ),
-            "queued_at": iso(entry.get("queued_at")),
-            "started_at": iso(entry.get("started_at")),
-            "finished_at": iso(entry.get("finished_at")),
-            "duration_seconds": _duration(entry.get("started_at"), entry.get("finished_at")),
-            "dropped_at": iso(entry.get("dropped_at")),
-            "messages": list(entry.get("messages") or []),
-            "tests": _tests(entry.get("tests")),
-        }
-    links["job"] = f"{PREFIX}/jobs/{job_id}" if job_id else None
-    resource["links"] = links
-    return resource
-
-
-def _tests(found: Any) -> dict[str, Any] | None:
-    """A build's tests (projects/builds.tests_summary): status, counts and the modules with a failing test; None
-    when the build ran none."""
-    if not isinstance(found, Mapping):
-        return None
-    counts = {key: int(found.get(key) or 0) for key in ("tests", "failed", "errors", "warnings")}
-    return {"status": found.get("status") or "success", **counts, "modules": list(found.get("modules") or [])}
-
-
-def _sees(project: Mapping[str, Any], branch: str) -> bool:
-    return access.sees_branch(g.user, project, branch)
-
-
-def _shown(project: Mapping[str, Any], branch: str, resource: dict[str, Any]) -> dict[str, Any]:
-    """A history entry for someone who may not read the branch's logs (production for developers): the step and
-    the reason of a failure, without its lines, its messages or its job."""
-    if access.allowed(g.user, "instances.logs", project, branch):
-        return resource
-    failure = resource.get("failure")
-    if isinstance(failure, dict):
-        resource["failure"] = {**failure, "details": [], "repository": None}
-    if "messages" in resource:
-        resource["messages"] = []
-    resource["job"] = None
-    resource.setdefault("links", {})["job"] = None
-    return resource
-
-
-@blueprint.get("/projects/<project_id>/builds")
-def list_builds(project_id: str) -> Response:
-    """The last builds of every branch of the project the caller may see, newest first."""
-    found = _project(project_id)
-    per_branch = check.whole_number(
-        request.args.get("per_branch", str(PER_BRANCH_DEFAULT)), "per_branch", minimum=1, maximum=200
-    )
-    grouped = projects.by_branch(project_id)
-    shown = [
-        (projects.branch_stage(found, branch, grouped.get(branch, [])), branch, entries)
-        for branch, entries in builds.builds(project_id, per_branch).items()
-        if _sees(found, branch)
-    ]
-    shown.sort(key=lambda found: (-projects.STAGE_RANK[found[0]], found[1].lower()))  # production first
-    listed = [
-        {"branch": branch, "stage": stage, "builds": [_shown(found, branch, history_resource(e)) for e in entries]}
-        for stage, branch, entries in shown
-    ]
-    return ok(listed, meta={"per_branch": per_branch, "kept_per_branch": int(settings.project_builds_kept)})
-
-
-@blueprint.get("/projects/<project_id>/builds/<build_id>")
-def read_build(project_id: str, build_id: str) -> Response:
-    found = _project(project_id)
-    entry = builds.find(build_id, project_id) if build_id.isalnum() and len(build_id) <= 40 else None
-    if entry is None or not _sees(found, str(entry["branch"])):
-        abort(404, "There is no such build in this project.")
-    return ok(_shown(found, str(entry["branch"]), history_resource(entry)))
-
-
-@blueprint.get("/projects/<project_id>/branches/<path:branch>/history")
-def branch_history(project_id: str, branch: str) -> Response:
-    """The branch's timeline, newest first, a page at a time."""
-    found = _project(project_id)
-    branch = _branch(branch)
-    _refuse_unless("instances.view", found, f"history of {project_id} {branch}", branch)
-    limit = check.whole_number(
-        request.args.get("limit", str(HISTORY_PAGE_DEFAULT)), "limit", minimum=1, maximum=HISTORY_PAGE_MAX
-    )
-    offset = check.whole_number(request.args.get("offset", "0"), "offset", minimum=0, maximum=1_000_000)
-    entries = builds.history(project_id, branch)
-    if request.args.get("commits") not in ("1", "true"):  # recorded commits only for those who ask for them
-        entries = [entry for entry in entries if entry["type"] != "commit"]
-    page = [_shown(found, branch, history_resource(entry)) for entry in entries[offset : offset + limit]]
-    return ok(page, meta={"total": len(entries), "limit": limit, "offset": offset})
-
-
-def build_event(entry_id: str) -> dict[str, Any] | None:
-    """A "build" live event: the entry as the API shows it, or None when it is gone."""
-    entry = builds.find(entry_id)
-    return history_resource(entry) if entry else None
+# Keep the build and history routes on the project blueprint.
+project_build_history.register(blueprint, _project, _branch, _refuse_unless)
 
 
 # ---------------------------------------------------------------- build options of a branch

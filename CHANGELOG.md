@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Tests
+
+- Pin project build and branch history response contracts, links and request IDs. No behavior changes.
+
 ### Changed
 
 - Sign-in: the second-step choice shows only the main ways (authenticator app, e-mail code, passkey). The recovery code is under "Other ways to sign in", with the note to ask an administrator when every way is lost; "Back" returns to the main ways.

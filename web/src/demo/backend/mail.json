@@ -3107,6 +3107,210 @@
       }
     },
     {
+      "key": "sign_in_code_ar",
+      "name": "Sign-in code (Arabic)",
+      "description": "The code that finishes signing in, for accounts that use e-mail codes.",
+      "recipients": "The person signing in",
+      "kicker": "تسجيل الدخول",
+      "preheader": "{{ code }}، صالح لمدة {{ minutes }} دقيقة",
+      "default": {
+        "subject": "{{ code }} هو رمز تسجيل دخولك إلى Sudoo.sh",
+        "title": "رمز تسجيل الدخول",
+        "body": "مرحبًا {{ name }}،\n\nأدخل هذا الرمز في Sudoo.sh لإكمال تسجيل الدخول.\n\n{{ code_box }}\n\n[افتح Sudoo.sh]({{ panel_link }})\n\n{{ request }}\n\n> لم تحاول تسجيل الدخول؟ هناك من يعرف كلمة مرورك. لا تشارك الرمز وغيّر كلمة مرورك في Sudoo.sh."
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The account's user name",
+          "kind": "text"
+        },
+        {
+          "name": "code",
+          "description": "The 6-digit code that finishes signing in",
+          "kind": "text"
+        },
+        {
+          "name": "minutes",
+          "description": "How many minutes the code is valid",
+          "kind": "text"
+        },
+        {
+          "name": "code_box",
+          "description": "The code, large and easy to copy",
+          "kind": "block"
+        },
+        {
+          "name": "time",
+          "description": "When it was asked for",
+          "kind": "text"
+        },
+        {
+          "name": "ip",
+          "description": "The address it was asked from",
+          "kind": "text"
+        },
+        {
+          "name": "device",
+          "description": "Browser and system, from the browser's description",
+          "kind": "text"
+        },
+        {
+          "name": "request",
+          "description": "When, from where and from which device, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["code", "code_box"],
+      "samples": {
+        "name": "sam",
+        "code": "482913",
+        "minutes": 10,
+        "code_box": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"margin:0 0 16px 0;\"><tr><td align=\"center\" style=\"padding:8px 0 4px 0;\"><div class=\"mail-code\" dir=\"ltr\" style=\"display:inline-block; background-color:#F8F9FA; border:1px solid #E7E9ED; border-radius:8px; padding:12px 14px; direction:ltr; font-family:Menlo, Consolas, 'Courier New', monospace; font-size:28px; font-weight:bold; letter-spacing:5px; color:#212529; -webkit-user-select:all; user-select:all; cursor:text;\">482913</div></td></tr><tr><td class=\"mail-muted\" align=\"center\" style=\"padding:4px 0 0 0; font-size:14px; color:#61616b;\">اضغط على الرمز لتحديده ثم انسخه &middot; صالح لمدة 10 دقيقة &middot; يُستخدم مرة واحدة</td></tr></table>",
+          "text": "    482913\n\nصالح لمدة 10 دقيقة ويُستخدم مرة واحدة."
+        },
+        "time": "Tuesday 18 November 2026, 09:41 UTC",
+        "ip": "203.0.113.9",
+        "device": "Firefox on macOS",
+        "request": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td colspan=\"2\" style=\"padding:0 14px 4px 14px; font-weight:bold; color:#454748;\">تفاصيل الطلب</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">العنوان</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الجهاز</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox على macOS</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "تفاصيل الطلب\nالوقت: 18 نوفمبر 2026، 09:41 UTC\nالعنوان: 203.0.113.9\nالجهاز: Firefox على macOS"
+        },
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "sign_in_notice_ar",
+      "name": "New sign-in (Arabic)",
+      "description": "Sent when an account signs in from a device it has not used before (or at every sign-in when SIGN_IN_EMAIL_WHEN says so), so people notice one that was not theirs.",
+      "recipients": "The account that signed in (Sign-in e-mail settings, and each person's own choice)",
+      "kicker": "أمان الحساب",
+      "preheader": "{{ device }} من {{ ip }}، {{ time }}",
+      "default": {
+        "subject": "تسجيل دخول جديد إلى حسابك في Sudoo.sh",
+        "title": "تسجيل دخول جديد",
+        "body": "مرحبًا {{ name }}،\n\nسُجّل الدخول إلى حسابك في Sudoo.sh للتو. {{ reason }}\n\n{{ sign_in }}\n\nإذا كان هذا أنت، فلا يلزمك فعل شيء.\n\n> لم تكن أنت؟ غيّر كلمة مرورك الآن لإنهاء الجلسات الأخرى. يمكنك أيضًا إنهاؤها من صفحة حسابك.\n\n[افتح حسابك]({{ account_link }})\n\n{{ opt_out }}"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The account's user name",
+          "kind": "text"
+        },
+        {
+          "name": "reason",
+          "description": "Why this e-mail was sent, when it is only for a device not seen before (empty otherwise)",
+          "kind": "text"
+        },
+        {
+          "name": "time",
+          "description": "When it signed in",
+          "kind": "text"
+        },
+        {
+          "name": "ip",
+          "description": "The address it signed in from",
+          "kind": "text"
+        },
+        {
+          "name": "device",
+          "description": "Browser and system, from the browser's description",
+          "kind": "text"
+        },
+        {
+          "name": "method",
+          "description": "How: password, authenticator app, e-mail code or recovery code",
+          "kind": "text"
+        },
+        {
+          "name": "sign_in",
+          "description": "When, from where, which device and how, in a box",
+          "kind": "block"
+        },
+        {
+          "name": "account_link",
+          "description": "The account page, to change the password or sign out everywhere",
+          "kind": "link"
+        },
+        {
+          "name": "opt_out",
+          "description": "How to turn these e-mails off; empty when people may not",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "name": "sam",
+        "reason": "سُجّل الدخول من جهاز لم نره من قبل.",
+        "time": "18 نوفمبر 2026، 09:41 UTC",
+        "ip": "203.0.113.9",
+        "device": "Firefox على macOS",
+        "method": "Password and authenticator app",
+        "sign_in": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-box\" style=\"table-layout:fixed; margin:0 0 16px 0; font-size:14px; color:#6C757D; background-color:#F8F9FA; border-radius:6px;\"><tr><td colspan=\"2\" style=\"padding:8px 0 0 0;\"></td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الوقت</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">18 نوفمبر 2026، 09:41 UTC</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">العنوان</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">203.0.113.9</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الجهاز</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">Firefox على macOS</td></tr><tr><td style=\"padding:2px 10px; color:#61616b; width:34%; vertical-align:top; overflow-wrap:anywhere;\">الطريقة</td><td dir=\"auto\" style=\"padding:2px 10px; color:#212529; overflow-wrap:anywhere;\">كلمة المرور وتطبيق المصادقة</td></tr><tr><td colspan=\"2\" style=\"padding:0 0 8px 0;\"></td></tr></table>",
+          "text": "الوقت: 18 نوفمبر 2026، 09:41 UTC\nالعنوان: 203.0.113.9\nالجهاز: Firefox على macOS\nالطريقة: كلمة المرور وتطبيق المصادقة"
+        },
+        "account_link": "https://panel.example.com/account",
+        "opt_out": "يصلك هذا البريد عند كل تسجيل دخول. يمكنك إيقافه من صفحة حسابك.",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "alert_digest_ar",
+      "name": "Daily summary of alerts (Arabic)",
+      "description": "With one e-mail a day (Settings, Alerts), every alert not e-mailed one by one.",
+      "recipients": "Alert recipients (Settings, Alerts)",
+      "kicker": "الملخص اليومي",
+      "preheader": "{{ count }} خلال اليوم الماضي",
+      "default": {
+        "subject": "Sudoo.sh: {{ count }} خلال اليوم الماضي",
+        "title": "{{ count }}",
+        "body": "مرحبًا،\n\nما احتاج إلى انتباه منذ الملخص السابق:\n\n{{ alerts }}\n\n[افتح Sudoo.sh]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "count",
+          "description": "How many alerts, as words: \"3 alerts\"",
+          "kind": "text"
+        },
+        {
+          "name": "alerts",
+          "description": "The alerts, each with its title, link and text",
+          "kind": "block"
+        },
+        {
+          "name": "link",
+          "description": "The panel",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["alerts"],
+      "samples": {
+        "count": "تنبيهان",
+        "alerts": {
+          "html": "<table role=\"presentation\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" class=\"mail-digest\" style=\"margin:0 0 16px 0; font-size:14px;\"><tr><td style=\"padding:8px 0; border-top:1px solid #E7E9ED; color:#212529;\"><b><a href=\"https://panel.example.com/i/shop-main\" style=\"color:#212529;\">البيئة shop-main لا تستجيب</a></b> <span style=\"color:#61616b;\">(التكرار: 3)</span><br><span style=\"color:#495057;\">لم تستجب لمدة 5 دقائق.</span></td></tr><tr><td style=\"padding:8px 0; border-top:1px solid #E7E9ED; color:#212529;\"><b><a href=\"https://panel.example.com/i/crm-demo/activity\" style=\"color:#212529;\">فشل نسخ crm-demo احتياطيًا</a></b><br><span style=\"color:#495057;\">القرص ممتلئ.</span></td></tr></table>",
+          "text": "- البيئة shop-main لا تستجيب (التكرار: 3)\n  لم تستجب لمدة 5 دقائق.\n  https://panel.example.com/i/shop-main\n\n- فشل نسخ crm-demo احتياطيًا\n  القرص ممتلئ.\n  https://panel.example.com/i/crm-demo/activity"
+        },
+        "link": "https://panel.example.com",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
       "key": "access_rules_code",
       "name": "Access rules: confirmation code",
       "description": "The code that confirms a change of a production instance's access rules (beta).",

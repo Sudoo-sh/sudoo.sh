@@ -34,6 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Backups:** `BACKUP_KEEP_BEFORE_UPGRADE_DAYS` (default 0, unchanged behaviour) sets how long the backups before an Odoo upgrade are kept; a project's Backups tab has a Show automatic backups switch.
 - Project tabs that do not fit move into a More menu. Wider project pages still show the full tab row.
 - Choosing a branch keeps the project layout mounted instead of reopening the project page. Branch links and browser history still work.
+- Refresh the panel mail layout and add three Arabic template previews. Runtime template selection is unchanged.
 - **Project builds:** search by branch, commit hash or message, narrow by stage and result, and open a short summary of a build's errors and warnings.
 - **Project list:** count tabs (All, Ready, Building, Needs attention) from the data the list already has.
 - **Project status:** `STATUS_MIN_COVERAGE_PERCENT` (default 0, unchanged behaviour) hides an uptime figure until enough checks cover its window and shows the coverage instead.

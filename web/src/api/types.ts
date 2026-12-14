@@ -78,6 +78,11 @@ export interface ToursState {
   enabled: boolean;
 }
 
+export interface SearchHistorySettings {
+  enabled: boolean;
+  default: boolean;
+}
+
 export interface Session extends Profile {
   user: string;
   display_name: string;
@@ -100,6 +105,9 @@ export interface Session extends Profile {
   language: "en" | "ar";
   /** the guided tours: the ones this person has seen, whether they want tips, and the panel's switch (TOURS_ENABLED) */
   tours: ToursState;
+  /** Search's history: the panel's switch (SEARCH_HISTORY_ENABLED) and the default for people who never chose
+   *  (SEARCH_HISTORY_DEFAULT); missing from older panels: both on */
+  search_history?: SearchHistorySettings;
   /** a super admin must accept the Sudoo.sh Licence Agreement before anything else (/licence) */
   licence_required: boolean;
   /** the address this session belongs to: the panel's, or the client portal's (PORTAL_DOMAIN) */

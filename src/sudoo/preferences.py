@@ -15,7 +15,9 @@ What is kept (KEYS, each with its own check; anything else is refused):
     sidebar.favourites     the menu items starred into Favourites (their paths)
     notifications          sounds, toasts and desktop notifications per event, volume, scope, quiet hours, mute
                            (NOTIFICATION_KINDS below)
-    search_history         navigation IDs (on by default, off switch in My account) and timestamps (no query text or labels)
+    search_history         navigation IDs and timestamps (no query text or labels); "enabled" is the person's own choice
+                           from My account, or null to follow SEARCH_HISTORY_DEFAULT; nothing is kept while it is off or
+                           while SEARCH_HISTORY_ENABLED is off
 
 Storage: collection "account_preferences", one document per account (key: the account's name), {"values": {...}}.
 A change sets the keys it names and keeps the others; a key set to null goes back to its default (the web app's).
@@ -159,10 +161,15 @@ _HISTORY_PROJECT = re.compile(r"project:[a-z0-9][a-z0-9-]{0,35}")
 
 
 def _search_history(key: str, value: Any) -> dict[str, Any]:
-    """One value keeps opt-out and deletion atomic; no arbitrary search strings are accepted."""
+    """One value keeps opt-out and deletion atomic; no arbitrary search strings are accepted.
+
+    `enabled` is the person's own choice, or None while they have not chosen (SEARCH_HISTORY_DEFAULT applies). The
+    entries are dropped while the history is off for them or SEARCH_HISTORY_ENABLED is off.
+    """
     if not isinstance(value, dict) or set(value) != {"enabled", "entries"}:
         raise PreferenceError(f"{key} must contain exactly enabled and entries.")
-    enabled = _bool(f"{key}.enabled", value["enabled"])
+    enabled = None if value["enabled"] is None else _bool(f"{key}.enabled", value["enabled"])
+    keeping = history_on(enabled)
     entries = value["entries"]
     if not isinstance(entries, list) or len(entries) > SEARCH_HISTORY_LIMIT:
         raise PreferenceError(f"{key}.entries must be a list of at most {SEARCH_HISTORY_LIMIT} destinations.")
@@ -178,7 +185,7 @@ def _search_history(key: str, value: Any) -> dict[str, Any]:
             raise PreferenceError(f"{key} must contain valid page or project IDs.")
         if type(at) is not int or at < 0 or at > now + 300:
             raise PreferenceError(f"{key} timestamps must be Unix seconds, no more than five minutes ahead.")
-        if enabled and at >= now - SEARCH_HISTORY_SECONDS:
+        if keeping and at >= now - SEARCH_HISTORY_SECONDS:
             accepted[route] = max(accepted.get(route, 0), min(at, now))
     return {
         "enabled": enabled,
@@ -186,6 +193,26 @@ def _search_history(key: str, value: Any) -> dict[str, Any]:
             {"id": route, "at": at} for route, at in sorted(accepted.items(), key=lambda item: item[1], reverse=True)
         ],
     }
+
+
+def history_on(choice: bool | None) -> bool:
+    """Whether the search history is kept for a person with this choice (None: has not chosen)."""
+    if not settings.search_history_enabled:
+        return False
+    return bool(settings.search_history_default) if choice is None else choice
+
+
+def history_settings() -> dict[str, bool]:
+    """What the web app needs to know (GET /session): the panel's switch and the default for those who never chose."""
+    return {"enabled": bool(settings.search_history_enabled), "default": bool(settings.search_history_default)}
+
+
+def _without_unchosen_history(values: dict[str, Any]) -> dict[str, Any]:
+    """An empty history that follows the default is the same as none: it is not kept."""
+    history = values.get("search_history")
+    if isinstance(history, dict) and history["enabled"] is None and not history["entries"]:
+        values.pop("search_history")
+    return values
 
 
 KEYS: dict[str, Callable[[str, Any], Any]] = {
@@ -222,7 +249,7 @@ def get(name: str) -> dict[str, Any]:
     shown = {k: v for k, v in values.items() if k in KEYS} if isinstance(values, dict) else {}
     if "search_history" in shown:
         shown["search_history"] = _search_history("search_history", shown["search_history"])
-    return shown
+    return _without_unchosen_history(shown)
 
 
 def check(changes: Any) -> dict[str, Any]:
@@ -250,6 +277,7 @@ def change(
                 values[key] = value
         if "search_history" in values:
             values["search_history"] = _search_history("search_history", values["search_history"])
+            _without_unchosen_history(values)
         if filter_values is not None:
             values = filter_values(values)
         if size_of(values) > max_bytes():

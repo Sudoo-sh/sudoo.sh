@@ -815,9 +815,10 @@ with **Send a test alert** for the e-mail and each webhook.
 log) and the pushes and builds of the branches each person may see; everyone marks their own as seen or unseen and
 deletes their own ([User manual, Notifications](USER_MANUAL.md#notifications)). Each person's preferences (views,
 filters, favourites, sounds and notifications, and the search history) are kept on the server. The search history
-(the pages and projects opened from Search, up to 50 for 90 days, never the search text) is on by default for each
-person, replaces the recent items kept in the browser by earlier versions, and is switched off in My account (which
-clears it). These settings are on the Settings page,
+(the pages and projects opened from Search, up to 50 for 90 days, never the search text) follows
+`SEARCH_HISTORY_DEFAULT` for each person until they choose, replaces the recent items kept in the browser by earlier
+versions, and is switched on or off in My account (switching off clears it); `SEARCH_HISTORY_ENABLED` turns it off for
+everyone. These settings are on the Settings page,
 **Alerts** tab, **Notification centre**.
 
 | Setting | Type | Default | Applies | Meaning |
@@ -825,6 +826,8 @@ clears it). These settings are on the Settings page,
 | `NOTIFICATIONS_KEEP_DAYS` | int | `0` | **live** | Days the bell lists a notification; older ones are no longer listed, and older pushes and builds are removed. `0`: no age limit, as before (only the counts: the alerts' 200 and `NOTIFICATIONS_KEEP_ITEMS`). 0 to 3650. |
 | `NOTIFICATIONS_KEEP_ITEMS` | int | `500` | **live** | Push and build notifications kept for the bell (shared by everyone; each person's seen and deleted are their own); the oldest are removed first. 50 to 10000. |
 | `PREFERENCES_MAX_KB` | int | `16` | **live** | Largest size of one person's saved preferences, in KB (4 to 256). A change that would make them larger is refused. |
+| `SEARCH_HISTORY_ENABLED` | bool | `true` | **live** | Search keeps a history of the pages and projects each person opens from it and suggests them again. Off: the history and its switch in My account are hidden for everyone and nothing is stored; entries saved earlier are no longer shown and are cleared on the person's next change. Each person's own choice is kept for when it is turned back on. |
+| `SEARCH_HISTORY_DEFAULT` | bool | `true` | **live** | Whether the search history is on for people who have not chosen in My account. A person's own choice still wins. Turning it off stops keeping the history of those who never chose (what they had is no longer shown). |
 
 ---
 

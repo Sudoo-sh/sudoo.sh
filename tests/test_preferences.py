@@ -185,3 +185,48 @@ def test_search_history_refuses_over_limit_and_extra_data(
     reply = client.put(URL, json={"search_history": {"enabled": True, "entries": entries}}, headers=headers)
     assert reply.status_code == 400
     assert "search_history" not in client.get(URL).get_json()["data"]
+
+
+def test_search_history_follows_the_admin_default_until_the_person_chooses(
+    admin: tuple[FlaskClient, dict[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = 1_800_000_000
+    monkeypatch.setattr(preferences, "time", SimpleNamespace(time=lambda: now))
+    client, headers = admin
+    entries = [{"id": "page:/projects", "at": now - 1}]
+    assert client.get("/api/v1/session").get_json()["data"]["search_history"] == {"enabled": True, "default": True}
+    unchosen = client.put(URL, json={"search_history": {"enabled": None, "entries": entries}}, headers=headers)
+    assert unchosen.status_code == 200
+    assert unchosen.get_json()["data"]["search_history"] == {"enabled": None, "entries": entries}
+
+    live.change({"search_history_default": False})
+    assert client.get("/api/v1/session").get_json()["data"]["search_history"] == {"enabled": True, "default": False}
+    assert "search_history" not in client.get(URL).get_json()["data"]  # off by default now: nothing shown
+    again = client.put(URL, json={"search_history": {"enabled": None, "entries": entries}}, headers=headers)
+    assert "search_history" not in again.get_json()["data"]
+    assert "search_history" not in (storage().get(preferences.COLLECTION, "admin1") or {}).get("values", {})
+
+    chosen = client.put(URL, json={"search_history": {"enabled": True, "entries": entries}}, headers=headers)
+    assert chosen.get_json()["data"]["search_history"] == {"enabled": True, "entries": entries}  # own choice wins
+    live.change({"search_history_default": True})
+    client.put(URL, json={"search_history": {"enabled": False, "entries": entries}}, headers=headers)
+    assert client.get(URL).get_json()["data"]["search_history"] == {"enabled": False, "entries": []}
+
+
+def test_search_history_switched_off_for_everyone_keeps_nothing(
+    admin: tuple[FlaskClient, dict[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = 1_800_000_000
+    monkeypatch.setattr(preferences, "time", SimpleNamespace(time=lambda: now))
+    client, headers = admin
+    entries = [{"id": "page:/projects", "at": now - 1}]
+    kept = client.put(URL, json={"search_history": {"enabled": True, "entries": entries}}, headers=headers)
+    assert kept.get_json()["data"]["search_history"]["entries"] == entries
+    live.change({"search_history_enabled": False})
+    assert client.get("/api/v1/session").get_json()["data"]["search_history"]["enabled"] is False
+    assert client.get(URL).get_json()["data"]["search_history"] == {"enabled": True, "entries": []}
+    client.put(URL, json={"search_history": {"enabled": True, "entries": entries}}, headers=headers)
+    stored = storage().get(preferences.COLLECTION, "admin1")
+    assert stored is not None and stored["values"]["search_history"]["entries"] == []
+    live.change({"search_history_enabled": True})
+    assert client.get(URL).get_json()["data"]["search_history"]["entries"] == []

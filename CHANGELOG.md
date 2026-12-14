@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Tests
+
+- The Instance page is recorded before it is split (Task 153): every tab of a production instance, three more roles, a development and a staging instance, the page inside a project branch with its extra tabs, and Arabic, 26 recordings rendered with the demo's own data (`web/src/pages/Instance.baseline.test.tsx`). A move that changes nothing on screen leaves them all unchanged. `jsdom` is added for tests only.
+
 ### Fixed
 
 - Arabic: the hint for choosing submodules no longer ends on the file name `.gitmodules` right before the full stop, which read oddly from right to left.

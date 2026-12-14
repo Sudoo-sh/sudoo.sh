@@ -1579,6 +1579,32 @@ Without a connected app, the message advises a deploy key instead.
 * Every two minutes the panel compares its public address with the app's webhook address and, when the default
   public-link extension gave the panel a new address, updates the webhook on GitHub (an audit-log entry says so).
 
+### Projects allowed as submodules
+
+One installation token reads every repository the GitHub App is installed on. So the panel does not download a
+submodule that is the repository of **another project** of this panel: otherwise anyone who may work in project A
+could get the code of a project B they were never given, by naming B's repository in A's `.gitmodules`. The job stops
+at **Downloading the code from GitHub** and says which submodule (its path and repository), which project it belongs
+to and what to do, with a button to the setting.
+
+When project A really uses project B's repository as a submodule (a shared module repository that is also deployed on
+its own), allow it on A:
+
+1. Open project A, **Settings**, **Projects allowed as submodules**, and choose **Add a project**.
+2. Pick B. You need to be able to manage project A (**Manage projects**) and to have access to the whole of project
+   B: the panel checks both, refuses otherwise, and writes the change to the activity log.
+3. Run the job again (create the instance, or **Get latest code**).
+
+From then on, everyone who works in A gets B's code through A's instances: allow only projects whose code they may
+see. Removing B from the list needs only the right to manage A. A super admin can still allow every project's
+repository everywhere with `SUBMODULES_OF_OTHER_PROJECTS` (**Settings**, **Security**, with "Confirm it's you";
+[Configuration](CONFIGURATION.md)), as before the list existed. API: `PUT /projects/<id>/submodule-projects`
+([Panel API](PANEL_API.md#projects)).
+
+The other submodule checks name the submodule too: one whose address is on a private or local network, whose host
+cannot be found, that uses a way of fetching other than https or ssh, or that is nested more than eight levels deep
+is not downloaded, and the message says what to change in `.gitmodules` ([Security](SECURITY.md)).
+
 * When a build of a project's branch starts and ends, the panel sets the commit's status on GitHub with a separate
   token that may only write statuses ([Commit statuses](#commit-statuses)).
 * For pull-request previews the panel reads open pull requests and writes its one comment per pull request with a
@@ -2807,6 +2833,7 @@ the panel's settings ([Configuration](CONFIGURATION.md#projects)):
 | Module installation (`module_install`) | `repository`: every module of the repository; `all`: every module Odoo has, with the repository's (localisations, `test_*`, `hw_*` and `theme_*` modules are left out, and modules Odoo marks as not installable; tests are off); `list`: only `modules`; `none`: base installation only (Enterprise keeps its interface) | `PROJECT_MODULE_INSTALL` (`repository`) |
 | Test suite (`test_suite`) | `off`; `selection`: the tests of the repository's installed modules; `custom`: `test_tags` in Odoo's `--test-tags` syntax | `PROJECT_TEST_SUITE` (`off`) |
 | Demo data (`demo_data`) | new development databases get Odoo's demo data | `PROJECT_DEVELOPMENT_DEMO_DATA` |
+| Modules of submodules (`submodule_modules`, `submodule_paths`) | `off`: only the repository's own modules; `all`: the modules of every submodule too; `chosen`: those of the submodules whose paths `submodule_paths` lists ([below](#modules-of-submodules)) | `PROJECT_SUBMODULE_MODULES` (`off`) |
 
 Module installation and demo data apply to new development databases (a new instance, or a `new_build`). Demo data
 uses the flag each version knows: Odoo 19 and later load it with `--with-demo`; Odoo 18 and earlier load it unless
@@ -2833,6 +2860,25 @@ distinct line once). Odoo exits with code 1 when a test fails. The build is then
 first ten error lines, **warning** when the tests passed with warnings in the log, or **success** with the number of
 tests that passed. A failed test does not stop the instance: it starts with the new code, and the build shows that it
 failed, as on Odoo.sh.
+
+### Modules of submodules
+
+A submodule's code is downloaded with the repository and is on Odoo's addons path, but by default its modules are not
+installed in a new database: only the repository's own modules are (a submodule often brings many modules, such as a
+whole OCA repository, of which you need a few). **Modules of submodules** changes that, per project (**Settings**,
+**Development branches defaults**) and per branch (**Branch settings**):
+
+* **Off** (`off`, the default): the repository's own modules only, as before.
+* **All submodules** (`all`): the modules of every submodule too, nested submodules included.
+* **Only these submodules** (`chosen`): the modules of the submodules whose paths you list, comma-separated, as
+  `.gitmodules` names them (`car_rent`, `vendor/oca-web`). A path inside a submodule (a nested submodule, or one of
+  its folders) works too; a path outside every submodule installs nothing. Choosing it without a path is refused.
+
+It adds to **Install all the modules of the repository** and to **Install every Odoo module**; **Install only these
+modules** and **Base installation only** install exactly what they say. It applies to every new database of the
+project made without a copy: a new development instance or build, and a new staging or production instance that
+starts empty. The job's log lists the submodules' modules it installed, and a note says so when none was found. The
+panel's default is `PROJECT_SUBMODULE_MODULES` (with `PROJECT_SUBMODULE_PATHS`), [Configuration](CONFIGURATION.md#projects).
 
 ### Commit statuses
 
@@ -3040,6 +3086,31 @@ Every running instance takes memory and processor time, so many branches running
 The project page shows the server's capacity estimate ([How many instances can my server run?](#how-many-instances-can-my-server-run))
 and warns when one more running instance would go beyond it; development instances pause when idle, which keeps
 the number down. `MAX_RUNNING_INSTANCES` turns the warning into a limit.
+
+### Deleting a project with its instances
+
+A project is normally deleted only once it has no instances left (the project's **Settings** tab, **Delete the
+project**; the repository on GitHub is never touched). Set `PROJECT_DELETE_WITH_INSTANCES=true` to let a project be
+deleted together with all its instances. It is off by default, and only a super admin with a second factor can change
+it (it is one of the security settings).
+
+- **Who:** the roles in `PROJECT_DELETE_WITH_INSTANCES_ROLE`: `admins` (administrators and super admins, the default)
+  or `super_admins`. Maintainers, who may delete an empty project, never may delete one with its instances. The person
+  must also be allowed to delete each of its instances.
+- **What the dialog asks:** it lists every instance that will be deleted, with production instances marked, and says
+  that each instance gets its usual deletion backup first (kept like any deletion backup). The person types the
+  project's name; when the project has production instances, they also type `production` (or tick the confirmation
+  when `CONFIRM_BY_TYPING` is off or does not list `delete`), as for deleting one production instance.
+- **Confirm it's you:** the deletion needs a fresh **Confirm it's you** window. An account without a second factor,
+  which confirms with its password alone, also types a code the panel e-mails to the account's address (the panel's
+  e-mail must be set up; otherwise set up a second factor first).
+- **The job:** one job deletes the instances one by one, each through the usual instance deletion (its own job, its
+  deletion backup, its line in **Recently deleted**), then the project. When an instance cannot be deleted (for
+  example its backup fails), the job stops there: the project and the instances not deleted yet are kept, and the job
+  says which instance failed and why. Fix the cause and delete the project again. The deletion does not start while
+  one of the instances is busy, still being created, or runs on another server.
+- **Audit log:** "project deletion with its instances requested" (with the list of instances), "instance deleted with
+  its project" for each instance, "project deletion stopped" when one fails, and "project deleted".
 
 ### Permissions and data
 

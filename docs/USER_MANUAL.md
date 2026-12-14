@@ -445,7 +445,7 @@ here. The project's **Commit statuses** switches it off.
 **Settings** (the project's tab, maintainers and up): the name, the Odoo version and edition of new instances, what
 happens with new, pushed and deleted branches, the build options above, the lifetimes of new development and staging
 instances, and
-**Delete the project** (only without instances; the repository on GitHub stays). A value you do not set follows the
+**Delete the project** (only without instances, unless an administrator switched on deleting a project with its instances; the repository on GitHub stays). With that switched on, administrators can delete a project and all its instances at once: the dialog lists each instance (production marked), says that each one is backed up first, asks for the project's name (and `production` when it has production instances) and for **Confirm it's you**; without a second factor you also type a code sent to your e-mail. The instances are deleted one by one; if one cannot be deleted, the deletion stops and the project stays, and the job says which instance failed and why ([Admin guide](ADMIN_GUIDE.md#deleting-a-project-with-its-instances)). A value you do not set follows the
 panel's setting (**Settings**, **Instances**, **Projects**); the reset button next to it goes back to it.
 
 **Scheduled refresh from production** (in **Settings**): staging can be rebuilt from a new copy of production by
@@ -1411,6 +1411,17 @@ Adding a submodule:
 Adding and removing change the repository on GitHub, so the server needs a deploy key with write access for the
 main repository ("Allow write access" ticked on GitHub); the GitHub App only reads. If it is not, GitHub refuses, the panel undoes the change on the
 server and tells you so: the server and GitHub never disagree.
+
+**Modules of submodules.** A submodule's modules are on Odoo's addons path, but a new database installs only the
+repository's own modules. In a project you can change that: **Settings**, **Development branches defaults**,
+**Modules of submodules** (or a branch's **Branch settings**): **All submodules**, or **Only these submodules** with
+their folders, such as `car_rent, oca/web`. See [Modules of submodules](ADMIN_GUIDE.md#modules-of-submodules).
+
+**A submodule that is another project's repository.** The panel does not download it unless your project allows that
+project: the job stops with "The submodule `car_rent` (`OdooTec/car_rent`) is the repository of the project Car Rent,
+so it was not downloaded", and **Open Projects allowed as submodules** takes you to the setting. Someone who may manage
+your project and has access to the other project adds it there; then run the job again. See
+[Projects allowed as submodules](ADMIN_GUIDE.md#projects-allowed-as-submodules).
 
 ---
 

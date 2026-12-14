@@ -3401,6 +3401,34 @@
     "description": "The modules installed when PROJECT_MODULE_INSTALL is \"list\", comma-separated (each project and branch can change it)."
   },
   {
+    "key": "project_submodule_modules",
+    "env": "PROJECT_SUBMODULE_MODULES",
+    "value": "off",
+    "env_value": "off",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "The modules of the repository's submodules in a new database: \"off\" (not installed: only the repository's own modules, as before), \"all\" (the modules of every submodule too) or \"chosen\" (those of the submodules PROJECT_SUBMODULE_PATHS names). Not with module_install \"list\" or \"none\". Each project and branch can change it."
+  },
+  {
+    "key": "project_submodule_paths",
+    "env": "PROJECT_SUBMODULE_PATHS",
+    "value": "",
+    "env_value": "",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "The submodules whose modules are installed when PROJECT_SUBMODULE_MODULES is \"chosen\": their paths in the repository, comma-separated (each project and branch can change it)."
+  },
+  {
     "key": "project_test_suite",
     "env": "PROJECT_TEST_SUITE",
     "value": "off",
@@ -3945,6 +3973,20 @@
     "type": "boolean",
     "minimum": null,
     "description": "Lock OPEN_PRODUCTION_CONFIRMATION: projects and branches can only choose a stricter value, never a weaker one."
+  },
+  {
+    "key": "submodules_of_other_projects",
+    "env": "SUBMODULES_OF_OTHER_PROJECTS",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "A submodule of an instance may be the repository of any other project of this panel. Off: it is refused (the GitHub App's token reaches every repository of its installation, so a developer could otherwise have the panel check out a project they may not see), unless the project lists the other one under Projects allowed as submodules. On: allowed everywhere, as before. Changing it needs a super admin who confirmed it is them."
   },
   {
     "key": "confirm_window_minutes",
@@ -6951,6 +6993,34 @@
     "type": "string",
     "minimum": null,
     "description": "Which actions ask for the instance's name while CONFIRM_BY_TYPING is on, comma-separated: delete, upgrade (the database to a newer Odoo version, and cancelling it), restore, rollback, rebuild (staging from production), import (a database). The others ask a plain question."
+  },
+  {
+    "key": "project_delete_with_instances",
+    "env": "PROJECT_DELETE_WITH_INSTANCES",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "A project that still has instances can be deleted together with all of them, in one job that deletes the instances one by one (each with its usual deletion backup) and then the project; it stops at the first instance that cannot be deleted and keeps the project. Only the roles in PROJECT_DELETE_WITH_INSTANCES_ROLE, after typing the project's name and confirming it is them (an account without a second factor also types a code sent by e-mail). Off: a project must have no instances left before it can be deleted."
+  },
+  {
+    "key": "project_delete_with_instances_role",
+    "env": "PROJECT_DELETE_WITH_INSTANCES_ROLE",
+    "value": "admins",
+    "env_value": "admins",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "Who may delete a project together with its instances while PROJECT_DELETE_WITH_INSTANCES is on: admins (administrators and super admins) or super_admins (super admins only)."
   },
   {
     "key": "restore_to_new_instance",

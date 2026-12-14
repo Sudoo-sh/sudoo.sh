@@ -272,6 +272,25 @@ export interface Failure {
   repository: string | null;
   /** the cause the panel recognised (core/failure_rules.py); missing for older entries and when nothing matched */
   rule?: FailureRule;
+  /** a submodule the panel did not download (repos/submodule_guard.py), so the reason can be said in the reader's
+   *  language with a way to the fix */
+  submodule?: SubmoduleFailure;
+}
+
+/** Why a submodule was not downloaded */
+export interface SubmoduleFailure {
+  code: "other_project" | "private_address" | "host_not_found" | "bad_address" | "too_deep";
+  /** its folder in the repository */
+  path: string | null;
+  /** its address, without a user or password */
+  address: string | null;
+  /** owner/name, for other_project */
+  repository: string | null;
+  host: string | null;
+  /** the project whose repository it is (other_project) */
+  project: { id: string; name: string } | null;
+  /** the project whose code it is (where it can be allowed), or null */
+  home: string | null;
 }
 
 /** A recognised cause of a failure: its id (the Arabic text is keyed by it), the English text and what the log named */
@@ -663,6 +682,10 @@ export interface ProjectOptions {
   test_suite: TestSuite;
   /** Odoo's --test-tags, for test_suite "custom" */
   test_tags: string;
+  /** the modules of the repository's submodules in a new database: off, all, or the chosen paths */
+  submodule_modules: SubmoduleModules;
+  /** comma-separated submodule paths, for submodule_modules "chosen" */
+  submodule_paths: string;
   /** staging builds run the tests too, on a throw-away copy of the database */
   staging_tests: boolean;
   /** builds are reported on GitHub as commit statuses (when the GitHub App may write them) */
@@ -707,6 +730,8 @@ export interface InstanceOdooUpdates {
 export type OnNewCommit = "new_build" | "update" | "nothing";
 /** Modules of a new development database: the repository's, every module (no tests), or a list */
 export type ModuleInstall = "repository" | "all" | "list" | "none";
+/** The modules of submodules in a new database: none (as before), every submodule's, or the chosen paths' */
+export type SubmoduleModules = "off" | "all" | "chosen";
 /** Tests of a build: none, the repository's installed modules, or custom --test-tags */
 export type TestSuite = "off" | "selection" | "custom";
 
@@ -718,10 +743,13 @@ export interface BuildOptionValues {
   test_suite: TestSuite;
   test_tags: string;
   demo_data: boolean;
+  submodule_modules: SubmoduleModules;
+  submodule_paths: string;
 }
 
 /** Where a branch's option comes from: its own value, the project's, or why it is forced */
-export type BuildOptionSource = "branch" | "project" | "production" | "module_install" | "empty_list" | "empty_tags";
+export type BuildOptionSource =
+  "branch" | "project" | "production" | "module_install" | "empty_list" | "empty_tags" | "empty_paths";
 
 export interface BranchBuildOptions {
   project: string;
@@ -795,11 +823,22 @@ export interface OpenOdooChange {
 /** PUT /projects/<id>/branches/<branch>/options: a value sets it, null follows the project again */
 export type BuildOptionsChange = { [K in keyof BuildOptionValues]?: BuildOptionValues[K] | null };
 
+/** A project allowed as a submodule of another */
+export interface SubmoduleProject {
+  id: string;
+  name: string | null;
+  repository: string | null;
+  hidden: boolean;
+}
+
 /** A project: one GitHub repository (GET /projects) */
 export interface Project {
   id: string;
   /** the servers its instances may go on (sales/placement.py); empty: any */
   pinned_servers?: string[];
+  /** other projects whose repository this project's code may use as a submodule (PUT /projects/<id>/submodule-projects);
+   *  one the reader does not see has only its id, with hidden: true */
+  submodule_projects?: SubmoduleProject[];
   name: string;
   /** "repository": a GitHub repository (or a Workspace's Product code); "plain": no repository of its own */
   kind?: "repository" | "plain";

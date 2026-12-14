@@ -46,6 +46,7 @@ import { GitHubCheckCard } from "@/components/GitHubCheckCard";
 import { ProjectAuditLink } from "@/components/ProjectAuditLink";
 import { ProjectBackups } from "@/components/ProjectBackups";
 import { ProjectBuildDefaults } from "@/components/BuildOptions";
+import { SubmoduleProjects } from "@/components/SubmoduleProjects";
 import { ProjectResources } from "@/components/ProjectResources";
 import { ProjectOpenOdoo } from "@/components/OpenOdooSettings";
 import { ServerPin } from "@/components/ServerPin";
@@ -60,6 +61,7 @@ import { PlainInstances, ProjectConnect } from "@/components/ProjectConnect";
 import { OdooshMove } from "@/components/OdooshMove";
 import { OdooshSsh } from "@/components/OdooshSsh";
 import { ProjectMove } from "@/components/ProjectMove";
+import { ProjectDangerZone } from "@/components/ProjectDelete";
 import { StagingRefresh } from "@/components/StagingRefresh";
 import { Page, PageHead, useCan, useMe, useSubCrumb } from "@/components/Shell";
 import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
@@ -82,7 +84,7 @@ import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { OdooUpdatesSetting } from "@/components/OdooUpdates";
 import odooUpdateWords from "@/i18n/odoo-updates";
-import { Modal, useToast } from "@/components/app/overlay";
+import { useToast } from "@/components/app/overlay";
 import { bucketCounts, inBucket, PROJECT_BUCKETS, type ProjectBucket } from "@/lib/project-buckets";
 import { OverflowLinks } from "@/components/app/OverflowLinks";
 import statusWords from "@/i18n/status";
@@ -494,20 +496,15 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
   const s = useT(words).settings;
   const can = useCan();
   const toast = useToast();
-  const navigate = useNavigate();
   const { data: versions } = useVersions();
   const [name, setName] = useState(project.name);
   const nameState = useProjectNameCheck(name, project.id, project.name);
-  const [deleting, setDeleting] = useState(false);
-  const [typed, setTyped] = useState("");
-  const c = useT(common).common;
   const updatesWords = useT(odooUpdateWords);
   const editable = can("projects.manage");
   const save = useCall(
     (body: Record<string, unknown>) => api.patch<Project>(`/projects/${project.id}`, body),
     [keys.project(project.id), keys.projects],
   );
-  const remove = useCall(() => api.del(`/projects/${project.id}`, { confirm: project.id }), [keys.projects]);
   const send = (body: Record<string, unknown>) =>
     save.mutate(body, {
       onSuccess: () => toast("success", s.saved),
@@ -642,6 +639,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
         />
       )}
       <ProjectBuildDefaults project={project} meta={meta} editable={editable} />
+      {!project.workspace && project.kind !== "plain" && <SubmoduleProjects project={project} editable={editable} />}
       <ProjectResources project={project} meta={meta} />
       <ProjectOpenOdoo project={project} />
       <ServerPin
@@ -685,59 +683,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           <p className="small muted">{project.access.mode === "restricted" ? s.accessRestricted : s.accessText}</p>
         </div>
       </section>
-      {editable && (
-        <section className="card danger-zone">
-          <div className="card-head">
-            <h2>{s.danger}</h2>
-          </div>
-          <div className="card-body row-wrap">
-            <p className="small muted spacer">{s.dangerText}</p>
-            <Button
-              variant="danger"
-              icon={<Trash2 />}
-              disabled={project.instances.total > 0}
-              onClick={() => setDeleting(true)}
-            >
-              {s.deleteProject}
-            </Button>
-          </div>
-        </section>
-      )}
-      {deleting && (
-        <Modal
-          title={s.deleteTitle(project.name)}
-          onClose={() => setDeleting(false)}
-          footer={
-            <>
-              <Button onClick={() => setDeleting(false)}>{c.cancel}</Button>
-              <Button
-                variant="danger"
-                icon={<Trash2 />}
-                disabled={typed !== project.id}
-                loading={remove.isPending}
-                onClick={() =>
-                  remove.mutate(undefined, {
-                    onSuccess: () => {
-                      toast("success", s.deleted);
-                      navigate("/projects", { viewTransition: true });
-                    },
-                    onError: (e) => toast("error", s.notDeleted, errorText(e)),
-                  })
-                }
-              >
-                {s.deleteProject}
-              </Button>
-            </>
-          }
-        >
-          <div className="stack">
-            <p className="small muted">{s.dangerText}</p>
-            <Field label={<>{s.typeId(<code key="id">{project.id}</code>)}</>}>
-              <Input dir="ltr" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} />
-            </Field>
-          </div>
-        </Modal>
-      )}
+      {editable && <ProjectDangerZone project={project} />}
     </div>
   );
 }

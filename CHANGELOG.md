@@ -8,7 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Projects allowed as submodules:** a project can list other projects of the panel whose repository its code may use as a submodule (project Settings > Projects allowed as submodules, `PUT /projects/<id>/submodule-projects`). Adding a project needs the right to manage this project and access to the whole other project, both checked on the server, and every change is in the activity log. Without it a submodule that is another project's repository is still not downloaded, as before.
+- **Modules of submodules:** a new database can also get the modules of the repository's submodules: off (the default, as before), all submodules, or only the submodules listed by path. It is a build option of each project and branch (Development branches defaults, Branch settings), with the panel's default in `PROJECT_SUBMODULE_MODULES` and `PROJECT_SUBMODULE_PATHS`.
+- **Delete a project with its instances:** a new security setting `PROJECT_DELETE_WITH_INSTANCES` (default off, as before: a project must be empty) lets the roles in `PROJECT_DELETE_WITH_INSTANCES_ROLE` (default `admins`: administrators and super admins) delete a project together with all its instances. The dialog lists each instance with production marked, says each gets its usual deletion backup, asks for the project's name (and `production` for production instances) and **Confirm it's you**; an account without a second factor also types a code sent by e-mail. One job deletes the instances one by one, then the project, and stops at the first instance that fails, keeping the project and naming the instance and the reason. Each step is in the audit log. API: `DELETE /projects/<id>` with `"with_instances": true` (202, a job), `GET /projects/<id>/deletion`, `POST /projects/<id>/deletion/code`.
 - Projects: the instance a new branch gets by itself now uses the Odoo version its modules are written for (read from their `__manifest__.py`, for example `20.0.1.0.0` is Odoo 20.0), not always the project's version. When the modules name different versions, none, or a version the panel does not offer, the project's version is used and the creation's log says why. New setting **Odoo version for new branches** (`PROJECT_NEW_BRANCH_VERSION`, default `modules`); each project can change it, and `project` keeps the earlier behaviour.
+
+### Changed
+
+- `SUBMODULES_OF_OTHER_PROJECTS` can now be changed in the panel (Settings > Security > Submodules of other projects), by a super admin after "Confirm it's you", like the other security settings. The default stays off.
+- A submodule that is not downloaded is reported in plain words, in English and Arabic: which submodule (its path and repository), which project it belongs to and what to do, with a button to Projects allowed as submodules. A submodule on a private address, a host that cannot be found, an address that is not https or ssh and submodules nested too deeply also name the submodule and the next step. Jobs and builds carry the details as `failure.submodule`.
 
 ## [3.10.2] - 2026-12-14
 

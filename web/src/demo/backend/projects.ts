@@ -64,6 +64,8 @@ export interface DemoProject {
   tags?: string[];
   /** the servers its instances may go on (sales/placement.py) */
   pinned_servers?: string[];
+  /** the projects whose repository its code may use as a submodule (projects/submodule_projects.py) */
+  submodule_projects?: string[];
 }
 
 export const projects = new Map<string, DemoProject>();
@@ -172,6 +174,8 @@ const OPTION_SETTINGS: Record<keyof ProjectOptions, string> = {
   modules: "project_modules",
   test_suite: "project_test_suite",
   test_tags: "project_test_tags",
+  submodule_modules: "project_submodule_modules",
+  submodule_paths: "project_submodule_paths",
   staging_tests: "project_staging_tests",
   commit_statuses: "project_commit_statuses",
   email_pusher: "project_email_pusher",
@@ -289,6 +293,10 @@ export function projectResource(project: DemoProject): Project {
     production_branches: listed.filter((b) => b.stage === "production").map((b) => b.name),
     options: options(project),
     own_options: { ...project.own },
+    submodule_projects: (project.submodule_projects ?? []).flatMap((id) => {
+      const other = projects.get(id);
+      return other ? [{ id, name: other.name, repository: other.plain ? null : other.repository, hidden: false }] : [];
+    }),
     odoo_updates: projectSummary(project),
     access: {
       mode: project.access.mode,

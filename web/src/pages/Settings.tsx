@@ -145,6 +145,8 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "project_development_on_new_commit",
           "project_module_install",
           "project_modules",
+          "project_submodule_modules",
+          "project_submodule_paths",
           "project_test_suite",
           "project_test_tags",
           "project_staging_tests",
@@ -375,6 +377,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "auth",
         ],
       },
+      { id: "projectDeletion", keys: ["project_delete_with_instances", "project_delete_with_instances_role"] },
       {
         id: "openOdoo",
         keys: [
@@ -384,6 +387,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "open_production_confirmation_locked",
         ],
       },
+      { id: "submodules", keys: ["submodules_of_other_projects"] },
       {
         id: "signInWays",
         keys: [

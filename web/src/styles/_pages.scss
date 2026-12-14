@@ -2249,6 +2249,57 @@ tr.invited {
 .danger-zone {
   border-color: color-mix(in srgb, var(--negative) 30%, var(--hairline));
 }
+// deleting a project with its instances (ProjectDelete.tsx): every instance that goes, production marked
+.project-delete-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--s3);
+    align-items: center;
+    padding: var(--s2) var(--s3);
+    border-top: 1px solid var(--hairline);
+    &:first-child {
+      border-top: 0;
+    }
+    &[data-production] {
+      background: color-mix(in srgb, var(--negative) 6%, transparent);
+    }
+  }
+  .name {
+    font-family: var(--mono);
+    font-size: var(--text-13);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tags {
+    display: flex;
+    gap: var(--s1);
+  }
+}
+.project-delete-tick {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  grid-template-columns: none;
+  border-top: 0;
+  padding: 0;
+}
+@media (max-width: 767px) {
+  .project-delete-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    > .muted {
+      display: none;
+    }
+  }
+}
 
 .branch-commit {
   display: flex;

@@ -414,8 +414,8 @@ def _prepare_products(job: Job, name: str, plan: dict[str, Any]) -> list[str]:
 
 
 def _modules_to_install(job: Job, name: str, db: str) -> list[str]:
-    """The modules a new database gets: the repository's, or what its project's branch asks for (module_install,
-    projects/build_options.py)."""
+    """The modules a new database gets: the repository's, or what its project's branch asks for (module_install and
+    submodule_modules, projects/build_options.py); outside a project, the repository's own modules only."""
     if not store.read_env(name).get("PROJECT"):
         return own_modules(store.addons_dir(name))
     from sudoo.projects import testing  # late: projects/ imports this package
@@ -1307,7 +1307,7 @@ def _save_to_github(job: Job, addons: Path, undo: Callable[[], None]) -> None:
 def add_submodule(job: Job, name: str, url: str, path: str, branch: str | None) -> None:
     addons = store.addons_dir(name)
     job.step(f"Adding submodule {path}")
-    submodule_guard.check_scope(url, submodule_guard.home_of(addons))
+    submodule_guard.check_scope(url, submodule_guard.home_of(addons), path)
     job.run(git(addons, "submodule", "add", *(["-b", branch] if branch else []), "--", url, path), timeout=1800)
     job.run(git(addons, "submodule", "update", "--init", "--recursive", path), timeout=1800)
     job.run(git(addons, "commit", "-m", f"Add submodule {path}"))

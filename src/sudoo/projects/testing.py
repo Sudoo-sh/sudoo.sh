@@ -25,6 +25,7 @@ as on Odoo.sh: the build shows that it failed.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any
 
 from sudoo import exposure, projects
@@ -35,7 +36,7 @@ from sudoo.core.shell import capture
 from sudoo.instances import backups, odoo, stages, store
 from sudoo.instances.store import compose
 from sudoo.projects import build_options
-from sudoo.repos.gitrepo import own_modules
+from sudoo.repos.gitrepo import own_modules, submodule_modules
 
 MESSAGES_KEPT = 10
 TAGS_FROM = 16  # Odoo versions with --test-tags as the panel uses it
@@ -79,14 +80,30 @@ def options_of(name: str) -> dict[str, Any] | None:
 # ---------------------------------------------------------------- modules of a new database
 
 
+def repository_modules(job: Job, addons: Path, found: dict[str, Any] | None) -> list[str]:
+    """The repository's own modules and, when the branch's submodule_modules asks for them (build_options), those of
+    its submodules (all of them, or the chosen paths)."""
+    own = own_modules(addons)
+    chosen = build_options.submodule_choice(found or {})
+    if chosen is False:
+        return own
+    extra = submodule_modules(addons, chosen if isinstance(chosen, list) else None)
+    if not extra:
+        job.note("No module was found in the submodules chosen for installation.", "warning")
+    else:
+        job.write(f"Modules of the submodules installed too: {', '.join(extra)}\n")
+    return list(dict.fromkeys([*own, *extra]))
+
+
 def modules_to_install(job: Job, name: str, db: str) -> list[str]:
     """The modules a new database of instance `name` gets by its branch's module_install: the repository's (the
     default, and for every instance outside a development branch of a project), every module Odoo has, a list, or no additional modules.
+    The repository's modules include its submodules' when submodule_modules asks for them.
     """
     addons = store.addons_dir(name)
     found = options_of(name)
     if found is None or found["stage"] != stages.DEVELOPMENT or found["module_install"] == "repository":
-        return own_modules(addons)
+        return repository_modules(job, addons, found)
     if found["module_install"] == "none":
         return []
     if found["module_install"] == "list":
@@ -99,7 +116,7 @@ def modules_to_install(job: Job, name: str, db: str) -> list[str]:
         job.note(
             "The list of Odoo's modules could not be read; only the repository's modules are installed.", "warning"
         )
-    return list(dict.fromkeys([*every, *own_modules(addons)]))
+    return list(dict.fromkeys([*every, *repository_modules(job, addons, found)]))
 
 
 # ---------------------------------------------------------------- the command

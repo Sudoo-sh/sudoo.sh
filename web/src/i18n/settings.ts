@@ -115,6 +115,10 @@ const en = {
       title: "Open Odoo",
       text: "Who Open Odoo signs in as, and what it asks first. Projects and branches can choose their own values on their Settings tab",
     },
+    submodules: {
+      title: "Submodules of other projects",
+      text: "Whether a submodule may be the repository of another project of this panel. Each project can allow chosen projects on its Settings tab",
+    },
     signIn: {
       title: "Sign-in",
       text: "Second factors, how people sign in, and how long a session lasts before signing in again",
@@ -255,6 +259,10 @@ const en = {
       title: "Restore to a new instance",
       text: "A backup goes into a new instance; the instance it was taken from is not touched",
     },
+    projectDeletion: {
+      title: "Deleting projects",
+      text: "Whether a project can be deleted together with its instances, and who may do it",
+    },
     confirmations: {
       title: "Confirmations",
       text: "Which dangerous actions on an instance ask for its name before they run",
@@ -329,6 +337,7 @@ const en = {
     open_odoo_confirm_non_production: "Confirm it's you in development and staging",
     open_production_confirmation: "Confirmation in production",
     open_production_confirmation_locked: "Lock the production confirmation",
+    submodules_of_other_projects: "Allow every project's repository as a submodule",
     confirm_idle_minutes: "Confirm it's you ends when away, minutes",
     sign_in_pending_seconds: "Second step of sign-in waits, seconds",
     sign_in_confirms: "Signing in counts as Confirm it's you",
@@ -564,6 +573,8 @@ const en = {
     project_development_on_new_commit: "A new commit on a development branch",
     project_module_install: "Modules of a new development database",
     project_modules: "Modules to install (for a list)",
+    project_submodule_modules: "Modules of submodules in a new database",
+    project_submodule_paths: "Submodule folders (for chosen submodules)",
     project_test_suite: "Tests of development builds",
     project_test_tags: "Test tags (for custom tests)",
     project_staging_tests: "Staging builds run the tests too",
@@ -618,6 +629,8 @@ const en = {
     log_download_max_lines: "Lines in a log download, at most",
     log_view_lines: "Recent lines in the live log view",
     log_view_refresh_seconds: "Live log refresh choices, seconds",
+    project_delete_with_instances: "Delete a project with its instances",
+    project_delete_with_instances_role: "Who may delete a project with its instances",
     confirm_by_typing: "Type the name to confirm",
     confirm_by_typing_actions: "Actions that ask for the name",
     restore_to_new_instance: "Offer Restore to a new instance",
@@ -839,6 +852,11 @@ const en = {
       list: "Only the modules listed",
       none: "Base installation only",
     },
+    project_submodule_modules: {
+      off: "Not installed (the repository's own modules only)",
+      all: "The modules of every submodule",
+      chosen: "The modules of the submodules listed",
+    },
     project_guard_strictness: { relaxed: "Relaxed", standard: "Standard", strict: "Strict" },
     project_guard_pushers: { roles: "Admins and Maintainers (GitHub roles)", anyone: "Anyone with write access" },
     project_test_suite: {
@@ -861,6 +879,10 @@ const en = {
       admins: "Super admins and administrators",
       maintainers: "And maintainers",
       developers: "And maintainers and developers",
+    },
+    project_delete_with_instances_role: {
+      admins: "Administrators and super admins",
+      super_admins: "Super admins only",
     },
     github_sign_in_role: {
       member: "Member",
@@ -980,6 +1002,10 @@ const en = {
       "Offer Continue with GitHub on the sign-in page. Needs the panel's GitHub App (GitHub page) with the panel's /login/github address as a callback URL.",
     github_sign_in_orgs:
       "GitHub organisations, comma-separated, whose members may sign in with GitHub without an invitation; their account is created at the first sign-in. Empty: only people with an account or invitation.",
+    project_delete_with_instances:
+      "A project that still has instances can be deleted together with all of them: one job deletes the instances one by one, each with its usual deletion backup, then the project, and stops at the first that fails, keeping the project. The person types the project's name, confirms production, and confirms it's them (without a second factor, also a code sent by e-mail). Off: a project must be empty before it is deleted.",
+    project_delete_with_instances_role:
+      "Who may delete a project with its instances while it is switched on. Maintainers never may.",
     github_sign_in_role:
       "The panel role of an account created for a member of GITHUB_SIGN_IN_ORGS. Member: no rights by itself; each project's role comes from GitHub or from its Access tab.",
     github_sign_in_skips_second_factor:
@@ -1364,6 +1390,10 @@ const en = {
       "Every module of the repository, every module Odoo has with the repository's (localisations, test modules and hardware drivers left out; tests are off), only the modules listed below, or the base installation only. Each project and branch can change it.",
     project_modules:
       "The modules a new development database gets when the choice above is a list, comma-separated (each project and branch can change it).",
+    project_submodule_modules:
+      "Whether a new database also gets the modules of the repository's submodules: not at all (as before), every submodule's, or those of the submodules listed below. A list of modules or the base installation installs exactly what it says. Each project and branch can change it.",
+    project_submodule_paths:
+      "The folders of the submodules whose modules are installed when the choice above is the submodules listed, comma-separated, such as car_rent, oca/web (each project and branch can change it).",
     project_test_suite:
       "No tests, the tests of the repository's installed modules, or the custom test tags below. Each project and branch can change it.",
     project_test_tags:
@@ -1433,6 +1463,8 @@ const en = {
       "What Open Odoo asks before it signs in to production. Projects and branches can choose their own value; this one is their default.",
     open_production_confirmation_locked:
       "On: projects and branches can only choose the same or a stricter confirmation, never a weaker one.",
+    submodules_of_other_projects:
+      "Off (recommended): a submodule that is the repository of another project is not downloaded unless the project lists that one under Projects allowed as submodules, because the GitHub App reads every repository it is installed on. On: allowed everywhere. Only a super admin can change it, after Confirm it's you.",
     confirm_idle_minutes:
       "Being away this long ends it early (1 to 30): no action in the panel, the tab hidden, or the computer asleep. Background refreshes do not count.",
     sign_in_pending_seconds:
@@ -1836,6 +1868,10 @@ const ar: typeof en = {
       title: "افتح أودو",
       text: "المستخدم الذي يدخل «افتح أودو» باسمه، وما يطلبه أولًا. يمكن للمشاريع والفروع اختيار قيمها من لسان الإعدادات فيها",
     },
+    submodules: {
+      title: "الوحدات الفرعية من مشاريع أخرى",
+      text: "هل يجوز أن تكون الوحدة الفرعية مستودع مشروع آخر في هذه اللوحة. ويستطيع كل مشروع السماح بمشاريع يختارها من لسان الإعدادات فيه",
+    },
     signIn: {
       title: "تسجيل الدخول",
       text: "عوامل التحقق الثانية، وطريقة تسجيل الدخول، ومدة الجلسة قبل طلب تسجيل الدخول مجددًا",
@@ -1961,6 +1997,10 @@ const ar: typeof en = {
       title: "الاستعادة إلى بيئة جديدة",
       text: "تذهب النسخة الاحتياطية إلى بيئة جديدة؛ ولا تُمس البيئة التي أُخذت منها",
     },
+    projectDeletion: {
+      title: "حذف المشاريع",
+      text: "هل يمكن حذف مشروع مع بيئاته، ومن يستطيع ذلك",
+    },
     confirmations: {
       title: "التأكيدات",
       text: "الإجراءات الخطرة على البيئة التي تطلب اسمها قبل أن تعمل",
@@ -2029,6 +2069,7 @@ const ar: typeof en = {
     open_odoo_confirm_non_production: "تأكيد الهوية في التطوير والتجهيز",
     open_production_confirmation: "التأكيد في الإنتاج",
     open_production_confirmation_locked: "اقفل تأكيد الإنتاج",
+    submodules_of_other_projects: "السماح بمستودع أي مشروع كوحدة فرعية",
     confirm_idle_minutes: "ينتهي تأكيد الهوية عند الغياب، بالدقائق",
     sign_in_pending_seconds: "مدة انتظار الخطوة الثانية من تسجيل الدخول، بالثواني",
     sign_in_confirms: "تسجيل الدخول يُحتسب تأكيدًا للهوية",
@@ -2264,6 +2305,8 @@ const ar: typeof en = {
     project_development_on_new_commit: "إيداع جديد في فرع تطوير",
     project_module_install: "وحدات قاعدة بيانات التطوير الجديدة",
     project_modules: "الوحدات المراد تثبيتها (للقائمة)",
+    project_submodule_modules: "وحدات الوحدات الفرعية في قاعدة بيانات جديدة",
+    project_submodule_paths: "مجلدات الوحدات الفرعية (للوحدات الفرعية المختارة)",
     project_test_suite: "اختبارات أبنية التطوير",
     project_test_tags: "وسوم الاختبار (للاختبارات المخصّصة)",
     project_staging_tests: "تشغّل أبنية التجهيز الاختبارات أيضًا",
@@ -2318,6 +2361,8 @@ const ar: typeof en = {
     log_download_max_lines: "أقصى عدد للأسطر في تنزيل السجل",
     log_view_lines: "أحدث الأسطر في عرض السجل المباشر",
     log_view_refresh_seconds: "خيارات تحديث السجل المباشر، بالثواني",
+    project_delete_with_instances: "حذف مشروع مع بيئاته",
+    project_delete_with_instances_role: "من يستطيع حذف مشروع مع بيئاته",
     confirm_by_typing: "اكتب الاسم للتأكيد",
     confirm_by_typing_actions: "الإجراءات التي تطلب الاسم",
     restore_to_new_instance: "إتاحة الاستعادة إلى بيئة جديدة",
@@ -2528,6 +2573,11 @@ const ar: typeof en = {
       list: "الوحدات المذكورة فقط",
       none: "التثبيت الأساسي فقط",
     },
+    project_submodule_modules: {
+      off: "لا تُثبَّت (وحدات المستودع نفسه فقط)",
+      all: "وحدات كل الوحدات الفرعية",
+      chosen: "وحدات الوحدات الفرعية المذكورة",
+    },
     project_guard_strictness: { relaxed: "متساهلة", standard: "عادية", strict: "صارمة" },
     project_guard_pushers: { roles: "المسؤولون والمشرفون (أدوار GitHub)", anyone: "كل من له صلاحية الكتابة" },
     project_test_suite: { off: "دون اختبارات", selection: "اختبارات الوحدات المثبّتة", custom: "وسوم اختبار مخصّصة" },
@@ -2546,6 +2596,10 @@ const ar: typeof en = {
       admins: "المسؤولون الأعلون والمسؤولون",
       maintainers: "ومعهم مشرفو الصيانة",
       developers: "ومعهم مشرفو الصيانة والمطوّرون",
+    },
+    project_delete_with_instances_role: {
+      admins: "المسؤولون والمسؤولون الأعلى",
+      super_admins: "المسؤولون الأعلى فقط",
     },
     github_sign_in_role: {
       member: "عضو",
@@ -2662,6 +2716,10 @@ const ar: typeof en = {
       'اعرض "المتابعة باستخدام GitHub" في صفحة تسجيل الدخول. يحتاج إلى تطبيق GitHub الخاص باللوحة (صفحة GitHub) مع عنوان اللوحة /login/github عنوانًا للرجوع.',
     github_sign_in_orgs:
       "مؤسسات GitHub، مفصولة بفواصل، يستطيع أعضاؤها تسجيل الدخول باستخدام GitHub دون دعوة؛ ويُنشأ حسابهم عند أول تسجيل دخول. فارغ: من لديه حساب أو دعوة فقط.",
+    project_delete_with_instances:
+      "يمكن حذف مشروع ما زالت فيه بيئات مع كل بيئاته: تحذف مهمة واحدة البيئات واحدة تلو الأخرى، لكل منها نسخة الحذف الاحتياطية المعتادة، ثم المشروع، وتتوقف عند أول بيئة يتعذر حذفها فيبقى المشروع. يكتب الشخص اسم المشروع ويؤكد الإنتاج ويؤكد هويته (ومن لا عامل تحقق ثانيًا له يكتب أيضًا رمزًا يُرسل بالبريد). عند الإيقاف: يجب أن يكون المشروع فارغًا قبل حذفه.",
+    project_delete_with_instances_role:
+      "من يستطيع حذف مشروع مع بيئاته ما دام ذلك مفعّلًا. ولا يستطيعه مشرفو الصيانة أبدًا.",
     github_sign_in_role:
       "دور اللوحة للحساب الذي يُنشأ لعضو في GITHUB_SIGN_IN_ORGS. العضو: بلا صلاحيات بذاته؛ يأتي دوره في كل مشروع من GitHub أو من تبويب الوصول.",
     github_sign_in_skips_second_factor:
@@ -3028,6 +3086,10 @@ const ar: typeof en = {
       "كل وحدات المستودع، أو كل وحدات Odoo مع وحدات المستودع (دون الحزم المحلية ووحدات الاختبار وبرامج تشغيل الأجهزة، ودون اختبارات)، أو الوحدات المذكورة أدناه فقط، أو التثبيت الأساسي فقط. ويمكن لكل مشروع وفرع تغييره.",
     project_modules:
       "الوحدات التي تحصل عليها قاعدة بيانات التطوير الجديدة حين يكون الخيار أعلاه قائمة، مفصولة بفواصل (ويمكن لكل مشروع وفرع تغييرها).",
+    project_submodule_modules:
+      "هل تحصل قاعدة البيانات الجديدة أيضًا على وحدات الوحدات الفرعية في المستودع: لا (كما كان)، أو وحدات كل وحدة فرعية، أو وحدات الوحدات الفرعية المذكورة أدناه. وقائمة الوحدات أو التثبيت الأساسي يثبّتان ما يذكرانه بالضبط. ويمكن لكل مشروع وفرع تغييره.",
+    project_submodule_paths:
+      "مجلدات الوحدات الفرعية التي تُثبَّت وحداتها حين يكون الخيار أعلاه الوحدات الفرعية المذكورة، مفصولة بفواصل، مثل ⁦car_rent, oca/web⁩ (ويمكن لكل مشروع وفرع تغييرها).",
     project_test_suite:
       "دون اختبارات، أو اختبارات وحدات المستودع المثبّتة، أو وسوم الاختبار المخصّصة أدناه. ويمكن لكل مشروع وفرع تغييره.",
     project_test_tags:
@@ -3095,6 +3157,8 @@ const ar: typeof en = {
       "ما يطلبه «افتح أودو» قبل الدخول إلى الإنتاج. يمكن للمشاريع والفروع اختيار قيمتها؛ وهذه القيمة هي الافتراضية لها.",
     open_production_confirmation_locked:
       "مفعّل: لا يمكن للمشاريع والفروع إلا اختيار التأكيد نفسه أو تأكيد أقوى، ولا تختار تأكيدًا أضعف أبدًا.",
+    submodules_of_other_projects:
+      "متوقف (موصى به): لا تُنزَّل الوحدة الفرعية التي تكون مستودع مشروع آخر إلا إذا ذكره المشروع في المشاريع المسموح بها كوحدات فرعية، لأن تطبيق GitHub يقرأ كل مستودع ثُبِّت عليه. مفعّل: مسموح في كل مكان. ولا يغيّره إلا مدير أعلى بعد تأكيد هويته.",
     confirm_window_minutes:
       "بعد تأكيد الهوية مرة، لا تطلب التغييرات الحساسة التأكيد مجددًا طوال هذه المدة (من 5 إلى 60). لا يرى أحد مؤقتًا: يُطلب منهم التأكيد مجددًا فحسب.",
     confirm_idle_minutes:

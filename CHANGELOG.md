@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Arabic: the hint for choosing submodules no longer ends on the file name `.gitmodules` right before the full stop, which read oddly from right to left.
+
 ### Tests
 
 - Mutation testing with mutmut (`uv run mutmut run`, described in CONTRIBUTING.md), starting with the new-branch version module: 128 of its 130 mutants are caught; the two left make no difference to behaviour. New tests for the shortened module list, the quiet answers and how the repository copy is read.

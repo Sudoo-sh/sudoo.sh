@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.10.1] - 2026-12-14
+
 ### Fixed
 
 - Instance > Code: Recent commits keeps the card's padding, so the dots no longer touch the edge and the first commit has space under the header.
@@ -2520,7 +2522,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.1...HEAD
+[3.10.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.9...v3.10.0
 [3.9.9]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.8...v3.9.9
 [3.9.8]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.7...v3.9.8

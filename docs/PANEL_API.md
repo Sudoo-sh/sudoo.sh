@@ -1092,8 +1092,12 @@ A job (the answer to every 202, and to `GET /jobs/<id>`):
 `status` goes from `queued` to `running` to `success` or `failed`; when it failed, `error` explains why in plain words
 and `failure` is "Why it failed": `step` (the step that failed), `reason` (the same sentence as `error`), `kind`
 (`repository`, `git`, `requirements`, `tests`, `odoo` or `other`), `details` (only the lines that explain the failure,
-at most 60, without server paths, addresses or secrets; empty when nothing explains it) and `repository` (for
-`repository`: the repository the panel could not read, `owner/name`). Each step has `started_at` and, while it runs,
+at most 60, without server paths, addresses or secrets; empty when nothing explains it), `repository` (for
+`repository`: the repository the panel could not read, `owner/name`) and, when the panel recognised the cause,
+`rule`: `id` (for example `python_module_missing`), `title`, `explanation`, `fix`, `captured` (what the log named,
+cleaned: any of `module`, `file`, `line`, `package`, `port`) and `excerpt_line` (the 1-based line of `details` where the
+cause was found, when it is among them). `rule` is missing when nothing was recognised. People who may not read a
+branch's logs get a build's `rule` without `captured` and `excerpt_line`. Each step has `started_at` and, while it runs,
 `progress` (a plain sentence such as "Downloading Odoo 19.0: 2 of 5 parts", or `null`) and `progress_percent`. A job's
 technical log is never part of the answer: it is in the backend's log.
 `progress_percent` is the share of steps done (below 100 until the job has finished), or `null` for jobs whose

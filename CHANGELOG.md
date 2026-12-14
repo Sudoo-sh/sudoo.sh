@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Failed jobs and builds: the recognised cause of a failure (for example a missing Python package) now reaches the web app, so the cause card shows in the job's details and in the Builds list. `failure.rule` is part of `GET /jobs/<id>`, the job list, the build resources and their live events; people who may not read a branch's logs see the cause without the values it took from the log.
+
 ## [3.10.2] - 2026-12-14
 
 ### Fixed

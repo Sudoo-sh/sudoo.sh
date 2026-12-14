@@ -12,7 +12,7 @@ from sudoo.config import settings
 from sudoo.projects import access, builds
 
 from .. import validation as check
-from .resources import failure_resource
+from .resources import failure_resource, failure_without_log
 from .responses import PREFIX, iso, ok
 
 PER_BRANCH_DEFAULT = 10
@@ -113,9 +113,7 @@ def _shown(project: Mapping[str, Any], branch: str, resource: dict[str, Any]) ->
     the reason of a failure, without its lines, its messages or its job."""
     if access.allowed(g.user, "instances.logs", project, branch):
         return resource
-    failure = resource.get("failure")
-    if isinstance(failure, dict):
-        resource["failure"] = {**failure, "details": [], "repository": None}
+    resource["failure"] = failure_without_log(resource.get("failure"))
     if "messages" in resource:
         resource["messages"] = []
     resource["job"] = None

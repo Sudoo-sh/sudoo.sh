@@ -241,6 +241,8 @@ function instanceEntries(projectId: string, name: string): HistoryEntry[] {
                 : DONE[why],
       tests,
       messages,
+      // "Why it failed", as a job's (with the recognised cause when the panel knew it)
+      failure: !running && job.status === "failed" ? (job.failure ?? null) : null,
       job: jobId,
       queued_at: job.started_at,
       started_at: job.started_at,

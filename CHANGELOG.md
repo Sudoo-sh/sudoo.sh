@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Sign-in: when the second step offers a choice (for example authenticator app or e-mail code), the e-mail code is sent only once the e-mail code is chosen, not as soon as the password is accepted. With the e-mail code as the only way it is still sent at once.
+
 ## [3.10.1] - 2026-12-14
 
 ### Fixed

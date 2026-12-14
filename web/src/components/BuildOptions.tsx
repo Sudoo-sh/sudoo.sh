@@ -22,6 +22,7 @@ import type {
   ProjectMeta,
   ProjectOptions,
   Stage,
+  SubmoduleModules,
   TestSuite,
 } from "@/api/types";
 import { Button, Callout, Skeleton, Switch } from "@/components/app/basics";
@@ -37,7 +38,15 @@ type Errors = Partial<Record<Key | "general", string>>;
 /** where a value comes from, with the panel's setting told apart from the project's own value */
 type Origin = BuildOptionSource | "panel";
 
-const NEW_BUILD_KEYS: Key[] = ["module_install", "modules", "test_suite", "test_tags", "demo_data"];
+const NEW_BUILD_KEYS: Key[] = [
+  "module_install",
+  "modules",
+  "submodule_modules",
+  "submodule_paths",
+  "test_suite",
+  "test_tags",
+  "demo_data",
+];
 /** a branch's option and the project's option that gives its default (projects/build_options.PROJECT_OPTION) */
 const PROJECT_OPTION: Record<Key, keyof ProjectOptions> = {
   on_new_commit: "development_on_new_commit",
@@ -46,6 +55,8 @@ const PROJECT_OPTION: Record<Key, keyof ProjectOptions> = {
   test_suite: "test_suite",
   test_tags: "test_tags",
   demo_data: "development_demo_data",
+  submodule_modules: "submodule_modules",
+  submodule_paths: "submodule_paths",
 };
 const ADMIN_GUIDE = "/help/docs/ADMIN_GUIDE.md";
 
@@ -66,6 +77,8 @@ const tidy = (text: string) =>
 
 /** The field a refusal is about: the first key it names, else the last one sent. */
 function fieldOf(detail: string, sent: Key[]): Key {
+  // the submodule keys first: "submodule_modules" contains "modules"
+  if (detail.includes("submodule_paths") || detail.includes("submodule_modules")) return "submodule_paths";
   for (const key of ["modules", "test_tags", "module_install", "test_suite", "on_new_commit", "demo_data"] as Key[])
     if (detail.includes(key)) return key === "module_install" ? "modules" : key === "test_suite" ? "test_tags" : key;
   return sent.at(-1) ?? "on_new_commit";
@@ -218,6 +231,8 @@ function TextOption({
 
 // ---------------------------------------------------------------- the controls, shared by the branch and the project
 
+type Pending = { module_install?: ModuleInstall; test_suite?: TestSuite; submodule_modules?: SubmoduleModules };
+
 type Controls = {
   values: BuildOptionValues;
   stage: Stage;
@@ -228,8 +243,8 @@ type Controls = {
   head: (key: Key, title: string) => ReactNode;
   save: (change: BuildOptionsChange) => void;
   /** a choice that needs text (a list of modules, custom tags) waits for it before it is sent */
-  pending: { module_install?: ModuleInstall; test_suite?: TestSuite };
-  setPending: (pending: { module_install?: ModuleInstall; test_suite?: TestSuite }) => void;
+  pending: Pending;
+  setPending: (pending: Pending) => void;
   setError: (key: Key, message: string | undefined) => void;
 };
 
@@ -294,6 +309,59 @@ function ModulesField({ c }: { c: Controls }) {
                 error={c.errors.modules}
                 disabled={!c.editable}
                 autoFocus={c.pending.module_install === "list"}
+                onCommit={commit}
+              />
+            ) : undefined,
+        }))}
+      />
+    </div>
+  );
+}
+
+/** The modules of the repository's submodules: none (the usual), all, or the submodules at the paths listed. A list
+ *  installs exactly what it names, so the field says so and waits. */
+function SubmodulesField({ c }: { c: Controls }) {
+  const t = useT(words);
+  const shown = c.pending.submodule_modules ?? c.values.submodule_modules;
+  const exact = c.values.module_install === "list" || c.values.module_install === "none";
+  const choose = (value: SubmoduleModules) => {
+    c.setError("submodule_paths", undefined);
+    if (value === "chosen" && !c.values.submodule_paths)
+      return c.setPending({ ...c.pending, submodule_modules: "chosen" });
+    c.setPending({ ...c.pending, submodule_modules: undefined });
+    c.save({ submodule_modules: value });
+  };
+  const commit = (paths: string) => {
+    if (!paths) return c.setError("submodule_paths", t.submodulePathsRequired);
+    c.setPending({ ...c.pending, submodule_modules: undefined });
+    c.save(
+      shown === "chosen" && c.values.submodule_modules !== "chosen"
+        ? { submodule_modules: "chosen", submodule_paths: paths }
+        : { submodule_paths: paths },
+    );
+  };
+  return (
+    <div className="bo-field" data-field="submodule-modules">
+      {c.head("submodule_modules", t.submodules)}
+      {exact && <p className="bo-note">{t.submodulesExact}</p>}
+      <Choices<SubmoduleModules>
+        label={t.submodules}
+        value={shown}
+        disabled={!c.editable}
+        onChange={choose}
+        options={(["off", "all", "chosen"] as SubmoduleModules[]).map((value) => ({
+          value,
+          label: t.submoduleModules[value],
+          hint: t.submoduleModulesHint[value],
+          extra:
+            value === "chosen" ? (
+              <TextOption
+                label={t.submodulePathsLabel}
+                value={c.values.submodule_paths}
+                placeholder={t.submodulePathsPlaceholder}
+                error={c.errors.submodule_paths}
+                disabled={!c.editable}
+                autoFocus={c.pending.submodule_modules === "chosen"}
                 onCommit={commit}
               />
             ) : undefined,
@@ -576,6 +644,7 @@ export function BranchSettings({
               </label>
               <div className="bo-group" data-muted={useDefaults || undefined}>
                 <ModulesField c={newBuildControls} />
+                <SubmodulesField c={newBuildControls} />
                 <TestsField c={newBuildControls} />
                 <DemoField c={newBuildControls} />
               </div>
@@ -648,6 +717,8 @@ export function ProjectBuildDefaults({
     test_suite: o.test_suite,
     test_tags: o.test_tags,
     demo_data: o.development_demo_data,
+    submodule_modules: o.submodule_modules ?? "off",
+    submodule_paths: o.submodule_paths ?? "",
   };
   const send = (options: Partial<Record<keyof ProjectOptions, unknown>>) => {
     setErrors({});
@@ -725,6 +796,7 @@ export function ProjectBuildDefaults({
         )}
         <BehaviourField c={controls} stage="development" />
         <ModulesField c={controls} />
+        <SubmodulesField c={controls} />
         <TestsField c={controls} />
         <DemoField c={controls} />
         {flag("staging_tests", t.stagingTests, t.stagingTestsHint)}

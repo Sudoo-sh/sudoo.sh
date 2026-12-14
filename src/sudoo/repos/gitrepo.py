@@ -138,17 +138,45 @@ def module_folders(addons: Path, max_depth: int = 4) -> list[Path]:
     return found
 
 
-def own_modules(addons: Path) -> list[str]:
-    """Modules that belong to the repository itself, not to its submodules."""
-    submodule_paths = [
-        line.split(" ", 1)[1]
+def submodule_paths(addons: Path) -> list[str]:
+    """The paths of the submodules the repository's .gitmodules declares (its own level only)."""
+    return [
+        line.split(" ", 1)[1].strip().strip("/")
         for line in capture(git(addons, "config", "-f", ".gitmodules", "--get-regexp", r"\.path$")).splitlines()
         if " " in line
     ]
+
+
+def _inside(relative: str, paths: list[str]) -> bool:
+    return any(relative == s or relative.startswith(s + "/") for s in paths)
+
+
+def _modules_in(folder: Path) -> list[str]:
+    return sorted(p.name for p in folder.iterdir() if (p / "__manifest__.py").exists())
+
+
+def own_modules(addons: Path) -> list[str]:
+    """Modules that belong to the repository itself, not to its submodules."""
+    paths = submodule_paths(addons)
     modules: list[str] = []
     for folder in module_folders(addons):
-        relative = str(folder.relative_to(addons))
-        if any(relative == s or relative.startswith(s + "/") for s in submodule_paths):
-            continue
-        modules += sorted(p.name for p in folder.iterdir() if (p / "__manifest__.py").exists())
+        if not _inside(str(folder.relative_to(addons)), paths):
+            modules += _modules_in(folder)
+    return modules
+
+
+def submodule_modules(addons: Path, chosen: list[str] | None = None) -> list[str]:
+    """Modules found in the repository's submodules (and the submodules inside them): of every submodule when
+    `chosen` is None, else only under those paths (a submodule's path, or a folder inside one, such as a nested
+    submodule). A chosen path outside every submodule gives nothing, so a list never reaches the repository's own
+    folders, which own_modules covers."""
+    paths = submodule_paths(addons)
+    if chosen is not None:
+        paths = [c for c in (c.strip().strip("/") for c in chosen) if c and _inside(c, paths)]
+    if not paths:
+        return []
+    modules: list[str] = []
+    for folder in module_folders(addons):
+        if _inside(str(folder.relative_to(addons)), paths):
+            modules += [m for m in _modules_in(folder) if m not in modules]
     return modules

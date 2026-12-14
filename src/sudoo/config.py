@@ -1396,6 +1396,19 @@ class Settings(BaseSettings):
         description='The modules installed when PROJECT_MODULE_INSTALL is "list", comma-separated (each project and '
         "branch can change it).",
     )
+    project_submodule_modules: Literal["off", "all", "chosen"] = Field(
+        "off",
+        description='The modules of the repository\'s submodules in a new database: "off" (not installed: only the '
+        'repository\'s own modules, as before), "all" (the modules of every submodule too) or "chosen" (those of the '
+        'submodules PROJECT_SUBMODULE_PATHS names). Not with module_install "list" or "none". Each project and branch '
+        "can change it.",
+    )
+    project_submodule_paths: str = Field(
+        "",
+        max_length=4000,
+        description='The submodules whose modules are installed when PROJECT_SUBMODULE_MODULES is "chosen": their '
+        "paths in the repository, comma-separated (each project and branch can change it).",
+    )
     project_test_suite: Literal["off", "selection", "custom"] = Field(
         "off",
         description='Tests of development builds: "off", "selection" (the tests of the repository\'s installed '
@@ -1566,9 +1579,11 @@ class Settings(BaseSettings):
     )
     submodules_of_other_projects: bool = Field(
         False,
-        description="A submodule of an instance may be the repository of another project of this panel. Off: it is "
+        description="A submodule of an instance may be the repository of any other project of this panel. Off: it is "
         "refused (the GitHub App's token reaches every repository of its installation, so a developer could otherwise "
-        "have the panel check out a project they may not see). On: allowed, as before.",
+        "have the panel check out a project they may not see), unless the project lists the other one under Projects "
+        "allowed as submodules. On: allowed everywhere, as before. Changing it needs a super admin who confirmed "
+        "it is them.",
     )
     products_module_way: Literal["linked", "submodule"] = Field(
         "linked",
@@ -1631,6 +1646,13 @@ class Settings(BaseSettings):
         from sudoo.core.odoo_args import parse_modules
 
         return ",".join(parse_modules(value))
+
+    @field_validator("project_submodule_paths")
+    @classmethod
+    def _submodule_paths_valid(cls, value: str) -> str:
+        from sudoo.core.odoo_args import parse_submodule_paths
+
+        return ",".join(parse_submodule_paths(value))
 
     @field_validator("project_test_tags")
     @classmethod
@@ -4007,6 +4029,7 @@ EDITABLE = (
     "odoosh_client_link_enabled",
     "odoosh_client_link_days",
     "odoosh_client_link_failures_per_minute",
+    "submodules_of_other_projects",
     "odoosh_ssh_enabled",
     "odoosh_ssh_panel_ip",
     "odoosh_ssh_filestore_path",

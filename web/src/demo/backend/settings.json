@@ -3387,6 +3387,34 @@
     "description": "The modules installed when PROJECT_MODULE_INSTALL is \"list\", comma-separated (each project and branch can change it)."
   },
   {
+    "key": "project_submodule_modules",
+    "env": "PROJECT_SUBMODULE_MODULES",
+    "value": "off",
+    "env_value": "off",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "The modules of the repository's submodules in a new database: \"off\" (not installed: only the repository's own modules, as before), \"all\" (the modules of every submodule too) or \"chosen\" (those of the submodules PROJECT_SUBMODULE_PATHS names). Not with module_install \"list\" or \"none\". Each project and branch can change it."
+  },
+  {
+    "key": "project_submodule_paths",
+    "env": "PROJECT_SUBMODULE_PATHS",
+    "value": "",
+    "env_value": "",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "The submodules whose modules are installed when PROJECT_SUBMODULE_MODULES is \"chosen\": their paths in the repository, comma-separated (each project and branch can change it)."
+  },
+  {
     "key": "project_test_suite",
     "env": "PROJECT_TEST_SUITE",
     "value": "off",
@@ -3931,6 +3959,20 @@
     "type": "boolean",
     "minimum": null,
     "description": "Lock OPEN_PRODUCTION_CONFIRMATION: projects and branches can only choose a stricter value, never a weaker one."
+  },
+  {
+    "key": "submodules_of_other_projects",
+    "env": "SUBMODULES_OF_OTHER_PROJECTS",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "A submodule of an instance may be the repository of any other project of this panel. Off: it is refused (the GitHub App's token reaches every repository of its installation, so a developer could otherwise have the panel check out a project they may not see), unless the project lists the other one under Projects allowed as submodules. On: allowed everywhere, as before. Changing it needs a super admin who confirmed it is them."
   },
   {
     "key": "confirm_window_minutes",

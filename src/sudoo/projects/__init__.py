@@ -91,6 +91,8 @@ OPTIONS: dict[str, str] = {
     "modules": "project_modules",
     "test_suite": "project_test_suite",
     "test_tags": "project_test_tags",
+    "submodule_modules": "project_submodule_modules",
+    "submodule_paths": "project_submodule_paths",
     "staging_tests": "project_staging_tests",
     "commit_statuses": "project_commit_statuses",
     "email_pusher": "project_email_pusher",

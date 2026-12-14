@@ -51,16 +51,23 @@ def job_steps(job: jobs.Job) -> list[dict[str, Any]]:
 
 def failure_resource(found: dict[str, Any] | None) -> dict[str, Any] | None:
     """ "Why it failed" (core/failure.py): {"step", "reason", "kind", "details": [lines], "repository"}; None when
-    nothing failed. The details are the few lines that explain the failure, cleaned; never the technical log."""
+    nothing failed. The details are the few lines that explain the failure, cleaned; never the technical log. A
+    submodule the panel did not download adds "submodule" (repos/submodule_guard.SubmoduleRefused)."""
     if not found:
         return None
-    return {
+    result = {
         "step": found.get("step"),
         "reason": found.get("reason") or "",
         "kind": found.get("kind") or "other",
         "details": list(found.get("details") or []),
         "repository": found.get("repository"),
     }
+    submodule = found.get("submodule")
+    if isinstance(submodule, dict):
+        result["submodule"] = {
+            key: submodule.get(key) for key in ("code", "path", "address", "repository", "host", "project", "home")
+        }
+    return result
 
 
 def current_job(job: jobs.Job) -> dict[str, Any]:

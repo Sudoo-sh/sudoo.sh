@@ -2711,6 +2711,7 @@ const SECURITY_SETTINGS = new Set([
   "open_odoo_confirm_non_production",
   "open_production_confirmation",
   "open_production_confirmation_locked",
+  "submodules_of_other_projects",
 ]);
 route("PATCH", "/settings", ({ body }) => {
   need("settings.manage", "/api/v1/settings");
@@ -4480,6 +4481,8 @@ const BUILD_OPTIONS = [
   "modules",
   "test_suite",
   "test_tags",
+  "submodule_modules",
+  "submodule_paths",
   "staging_tests",
   "commit_statuses",
 ];
@@ -4510,6 +4513,32 @@ route("PUT", "/projects/:id/servers", ({ params, body }) => {
   project.pinned_servers = [...new Set(body.servers as string[])];
   publishProject(project);
   return ok(project);
+});
+
+// projects allowed as submodules (projects/submodule_projects.py): managing this project, and access to each one added
+route("PUT", "/projects/:id/submodule-projects", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage", undefined, `/api/v1/projects/${project.id}/submodule-projects`);
+  if (!Array.isArray(body.projects) || !body.projects.every((p: unknown) => typeof p === "string"))
+    throw new Problem(400, 'Send the projects as a list of project ids: {"projects": ["car-rent"]}.');
+  const wanted = [...new Set(body.projects as string[])];
+  if (wanted.includes(project.id))
+    throw new Problem(400, "A project's own repository is always allowed: it does not need to be listed.");
+  const before = project.submodule_projects ?? [];
+  for (const id of wanted.filter((i) => !before.includes(i))) {
+    const other = projects.get(id);
+    if (!other) throw new Problem(404, `There is no project '${id}' you have access to.`);
+    needInProject(other, "instances.view", undefined, `/api/v1/projects/${project.id}/submodule-projects`);
+  }
+  const added = wanted.filter((i) => !before.includes(i));
+  const removed = before.filter((i) => !wanted.includes(i));
+  project.submodule_projects = wanted;
+  if (added.length || removed.length)
+    record(ME, "project submodule projects changed", {
+      detail: `${project.id}: ${[...added.map((i) => `+${i}`), ...removed.map((i) => `-${i}`)].join(", ")}`,
+    });
+  publishProject(project);
+  return ok(projectResource(project));
 });
 
 const TAG = /^[\p{L}\p{N}_][\p{L}\p{N}_ -]{0,23}$/u;
@@ -4559,6 +4588,8 @@ route("PATCH", "/projects/:id", ({ params, body }) => {
       modules: String(merged.modules ?? ""),
       test_suite: merged.test_suite as "custom",
       test_tags: String(merged.test_tags ?? ""),
+      submodule_modules: merged.submodule_modules as "chosen",
+      submodule_paths: String(merged.submodule_paths ?? ""),
     });
     if (refused) throw new Problem(400, refused);
   }

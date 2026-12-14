@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Projects allowed as submodules:** a project can list other projects of the panel whose repository its code may use as a submodule (project Settings > Projects allowed as submodules, `PUT /projects/<id>/submodule-projects`). Adding a project needs the right to manage this project and access to the whole other project, both checked on the server, and every change is in the activity log. Without it a submodule that is another project's repository is still not downloaded, as before.
+- **Modules of submodules:** a new database can also get the modules of the repository's submodules: off (the default, as before), all submodules, or only the submodules listed by path. It is a build option of each project and branch (Development branches defaults, Branch settings), with the panel's default in `PROJECT_SUBMODULE_MODULES` and `PROJECT_SUBMODULE_PATHS`.
+
+### Changed
+
+- `SUBMODULES_OF_OTHER_PROJECTS` can now be changed in the panel (Settings > Security > Submodules of other projects), by a super admin after "Confirm it's you", like the other security settings. The default stays off.
+- A submodule that is not downloaded is reported in plain words, in English and Arabic: which submodule (its path and repository), which project it belongs to and what to do, with a button to Projects allowed as submodules. A submodule on a private address, a host that cannot be found, an address that is not https or ssh and submodules nested too deeply also name the submodule and the next step. Jobs and builds carry the details as `failure.submodule`.
+
 ## [3.10.1] - 2026-12-14
 
 ### Fixed

@@ -16,6 +16,7 @@ import { ChecksBadge } from "@/components/RepoGuard";
 import { JobDrawer } from "@/components/JobDrawer";
 import { branchPath, dotOf, productionOf, useBranchCan } from "@/components/ProjectWorkspace";
 import { STAGE_ICON, STAGE_LABEL } from "@/components/StageTag";
+import { submoduleText } from "@/components/WhyItFailed";
 import { Button, Empty, Skeleton } from "@/components/app/basics";
 import { Modal } from "@/components/app/overlay";
 import { SelectBox } from "@/components/app/select";
@@ -102,7 +103,9 @@ function BuildTile({
         // why it failed, in short; the branch's history has the step, the error details and the fix
         <Link to={to} viewTransition className="pb-why xsmall" title={fw.title}>
           {build.failure?.step && <b>{stepTitle(build.failure.step)}: </b>}
-          {build.failure?.reason || build.result}
+          {build.failure?.submodule
+            ? submoduleText(fw, build.failure.submodule).reason
+            : build.failure?.reason || build.result}
         </Link>
       )}
       {hasSummary && (

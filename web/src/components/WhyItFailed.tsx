@@ -5,11 +5,22 @@
 // project (or GitHub access) see those actions.
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Check, CircleCheck, CircleX, Copy, KeyRound, RefreshCw, RotateCw } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  CircleCheck,
+  CircleX,
+  Copy,
+  FolderGit2,
+  KeyRound,
+  RefreshCw,
+  RotateCw,
+} from "lucide-react";
 import { useState } from "react";
 import { api, errorText } from "@/api/client";
 import { useCall, useInstance } from "@/api/queries";
-import type { Failure, FailureRule, GitHubAppState, RepoAccess } from "@/api/types";
+import { Link } from "react-router";
+import type { Failure, FailureRule, GitHubAppState, RepoAccess, SubmoduleFailure } from "@/api/types";
 import { useT } from "@/i18n";
 import words from "@/i18n/failure";
 import { stepTitle } from "@/i18n/jobs";
@@ -98,6 +109,92 @@ function Cause({ rule }: { rule: FailureRule }) {
       <p className="small">
         <b>{t.ruleLabels.whatToDo}:</b> {text.fix}
       </p>
+    </section>
+  );
+}
+
+type FailureWords = (typeof words)["en"];
+
+/** A submodule the panel did not download, in the reader's language: why, and what to do. */
+export function submoduleText(t: FailureWords, found: SubmoduleFailure): { reason: string; todo: string } {
+  const s = t.submodule;
+  const path = found.path ?? s.unnamed;
+  switch (found.code) {
+    case "other_project": {
+      const name = found.project?.name ?? found.repository ?? "";
+      return {
+        reason: s.reason.other_project(path, found.repository ?? found.address ?? "", name),
+        todo: found.home ? s.todo.other_project(name) : s.todo.other_project_no_home,
+      };
+    }
+    case "private_address":
+      return { reason: s.reason.private_address(path, found.host ?? ""), todo: s.todo.private_address };
+    case "host_not_found":
+      return { reason: s.reason.host_not_found(path, found.host ?? ""), todo: s.todo.host_not_found };
+    case "bad_address":
+      return { reason: s.reason.bad_address(path, found.address ?? ""), todo: s.todo.bad_address };
+    default:
+      return { reason: s.reason.too_deep(path), todo: s.todo.too_deep };
+  }
+}
+
+/** The project settings card where another project can be allowed (components/SubmoduleProjects.tsx). */
+export const submoduleSettingsLink = (home: string) =>
+  `/projects/${encodeURIComponent(home)}/settings#submodule-projects`;
+
+/** What a refused submodule needs: which one, the other project, what to do and, when the project can allow it, a
+ *  button to that setting (shown to everyone who sees the failure; the setting itself checks who may change it). */
+function SubmoduleCause({ found }: { found: SubmoduleFailure }) {
+  const t = useT(words);
+  const s = t.submodule;
+  const text = submoduleText(t, found);
+  return (
+    <section className="why-cause stack-sm" aria-label={s.title} data-submodule={found.code}>
+      <h3 className="small">{s.title}</h3>
+      <div className="row-wrap xsmall">
+        <b>{t.ruleLabels.found}:</b>
+        {found.path && (
+          <span>
+            {s.path}{" "}
+            <bdi dir="ltr">
+              <code>{found.path}</code>
+            </bdi>
+          </span>
+        )}
+        {(found.repository || found.address) && (
+          <span>
+            {s.repository}{" "}
+            <bdi dir="ltr">
+              <code>{found.repository ?? found.address}</code>
+            </bdi>
+          </span>
+        )}
+        {found.project && (
+          <span>
+            {s.project} <bdi>{found.project.name}</bdi>
+          </span>
+        )}
+        {found.host && found.code !== "other_project" && (
+          <span>
+            {s.host}{" "}
+            <bdi dir="ltr">
+              <code>{found.host}</code>
+            </bdi>
+          </span>
+        )}
+      </div>
+      <p className="small">
+        <b>{t.ruleLabels.whatToDo}:</b> {text.todo}
+      </p>
+      {found.code === "other_project" && found.home && (
+        <div className="row-wrap">
+          <Button asChild size="sm" variant="primary">
+            <Link to={submoduleSettingsLink(found.home)} viewTransition>
+              <FolderGit2 /> {s.open}
+            </Link>
+          </Button>
+        </div>
+      )}
     </section>
   );
 }
@@ -272,6 +369,7 @@ export function WhyItFailed({
   // the server's reason is the rule's own title and explanation: the card below says it (in the reader's language)
   const rule = failure?.rule;
   const reasonIsTheRule = !!rule && reason === `${rule.title}. ${rule.explanation}`;
+  const submodule = failure?.submodule ?? null;
   return (
     <section className="why-failed stack-sm" aria-label={t.title}>
       <Callout tone="danger">
@@ -281,9 +379,10 @@ export function WhyItFailed({
             {t.step}: <b>{stepTitle(failure.step)}</b>
           </div>
         )}
-        {!reasonIsTheRule && <div>{reason}</div>}
+        {submodule ? <div>{submoduleText(t, submodule).reason}</div> : !reasonIsTheRule && <div>{reason}</div>}
       </Callout>
-      {failure?.rule && <Cause rule={failure.rule} />}
+      {submodule && <SubmoduleCause found={submodule} />}
+      {failure?.rule && !submodule && <Cause rule={failure.rule} />}
       {failure && <Details lines={failure.details} mark={failure.rule?.excerpt_line} />}
       {failure?.kind === "repository" && instance && (
         <RepositoryFix instance={instance} repository={failure.repository} />

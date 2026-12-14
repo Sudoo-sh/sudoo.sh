@@ -12,6 +12,13 @@ whose defaults are panel settings) and lets each branch change them (project["br
                                  repository's; tests are off
                     "list"       only `modules` (comma-separated module names)
                     "none"       no additional modules beyond the edition's base installation
+    submodule_modules
+                    "off"        the modules of the repository's submodules are not installed (the repository's own
+                                 modules only, as before)
+                    "all"        the modules of every submodule too
+                    "chosen"     the modules of the submodules `submodule_paths` names (their paths, comma-separated)
+                    It adds to module_install "repository" and "all" (and to every new database of a staging or
+                    production branch that is not a copy); "list" and "none" install what they say only.
     test_suite      "off" | "selection" (the tests of the repository's installed modules) | "custom" (`test_tags`, Odoo's
                     --test-tags syntax)
     demo_data       new development databases get Odoo's demo data
@@ -29,18 +36,23 @@ from collections.abc import Mapping
 from typing import Any
 
 from sudoo import projects
-from sudoo.core.odoo_args import parse_modules, parse_test_tags
+from sudoo.core.odoo_args import parse_modules, parse_submodule_paths, parse_test_tags
 from sudoo.instances import stages
 
 ON_NEW_COMMIT = ("new_build", "update", "nothing")
 MODULE_INSTALL = ("repository", "all", "list", "none")
 TEST_SUITE = ("off", "selection", "custom")
+SUBMODULE_MODULES = ("off", "all", "chosen")
 CHOICES: dict[str, tuple[str, ...]] = {
     "on_new_commit": ON_NEW_COMMIT,
     "module_install": MODULE_INSTALL,
     "test_suite": TEST_SUITE,
+    "submodule_modules": SUBMODULE_MODULES,
 }
-KEYS = ("on_new_commit", "module_install", "modules", "test_suite", "test_tags", "demo_data")
+KEYS = (
+    "on_new_commit", "module_install", "modules", "test_suite", "test_tags", "demo_data", "submodule_modules",
+    "submodule_paths",
+)  # fmt: skip
 STAGING_ON_PUSH = {"rebuild": "new_build", "keep_data": "update"}
 
 # a branch key and the project option that gives its default
@@ -51,6 +63,8 @@ PROJECT_OPTION = {
     "test_suite": "test_suite",
     "test_tags": "test_tags",
     "demo_data": "development_demo_data",
+    "submodule_modules": "submodule_modules",
+    "submodule_paths": "submodule_paths",
 }
 
 
@@ -70,6 +84,10 @@ def clean(key: str, value: Any) -> Any:
         return ",".join(parse_modules(value))
     if key == "test_tags":
         return parse_test_tags(value)
+    if key == "submodule_paths":
+        if not isinstance(value, (str, list)):
+            raise ValueError("submodule_paths: submodule paths, comma-separated or as a list.")
+        return ",".join(parse_submodule_paths(value))
     if key in ("demo_data", "staging_tests", "commit_statuses"):
         if not isinstance(value, bool):
             raise ValueError(f"{key}: true or false.")
@@ -113,6 +131,8 @@ def effective(project: Mapping[str, Any], branch: str, stage: str | None = None)
         values["module_install"], sources["module_install"] = "repository", "empty_list"
     if values["test_suite"] == "custom" and not values["test_tags"]:
         values["test_suite"], sources["test_suite"] = "off", "empty_tags"
+    if values["submodule_modules"] == "chosen" and not values["submodule_paths"]:
+        values["submodule_modules"], sources["submodule_modules"] = "off", "empty_paths"
     return {**values, "sources": sources}
 
 
@@ -122,7 +142,20 @@ def problem(values: Mapping[str, Any]) -> str | None:
         return 'module_install "list" needs modules: the module names to install, comma-separated.'
     if values.get("test_suite") == "custom" and not values.get("test_tags"):
         return 'test_suite "custom" needs test_tags (Odoo\'s --test-tags syntax, such as /sale_custom,-slow).'
+    if values.get("submodule_modules") == "chosen" and not values.get("submodule_paths"):
+        return 'submodule_modules "chosen" needs submodule_paths: the submodules\' paths, comma-separated.'
     return None
+
+
+def submodule_choice(values: Mapping[str, Any]) -> list[str] | None | bool:
+    """Which submodules' modules a new database gets by these (effective) options: False: none, None: every
+    submodule, else the chosen paths."""
+    if values.get("submodule_modules") == "all":
+        return None
+    if values.get("submodule_modules") == "chosen":
+        chosen = [path for path in str(values.get("submodule_paths") or "").split(",") if path]
+        return chosen or False
+    return False
 
 
 def change(project_id: str, branch: str, values: Mapping[str, Any], user: str) -> dict[str, Any]:

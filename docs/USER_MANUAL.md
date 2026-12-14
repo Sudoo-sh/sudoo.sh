@@ -1412,6 +1412,17 @@ Adding and removing change the repository on GitHub, so the server needs a deplo
 main repository ("Allow write access" ticked on GitHub); the GitHub App only reads. If it is not, GitHub refuses, the panel undoes the change on the
 server and tells you so: the server and GitHub never disagree.
 
+**Modules of submodules.** A submodule's modules are on Odoo's addons path, but a new database installs only the
+repository's own modules. In a project you can change that: **Settings**, **Development branches defaults**,
+**Modules of submodules** (or a branch's **Branch settings**): **All submodules**, or **Only these submodules** with
+their folders, such as `car_rent, oca/web`. See [Modules of submodules](ADMIN_GUIDE.md#modules-of-submodules).
+
+**A submodule that is another project's repository.** The panel does not download it unless your project allows that
+project: the job stops with "The submodule `car_rent` (`OdooTec/car_rent`) is the repository of the project Car Rent,
+so it was not downloaded", and **Open Projects allowed as submodules** takes you to the setting. Someone who may manage
+your project and has access to the other project adds it there; then run the job again. See
+[Projects allowed as submodules](ADMIN_GUIDE.md#projects-allowed-as-submodules).
+
 ---
 
 ## 8. GitHub access (private repositories)

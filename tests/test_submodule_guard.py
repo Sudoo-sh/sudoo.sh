@@ -162,7 +162,7 @@ def test_a_public_submodule_is_checked_then_fetched_with_the_limit(
     _public(monkeypatch, {"github.com": "140.82.121.4"})
     checked: list[str] = []
     real = guard.check_address
-    monkeypatch.setattr(guard, "check_address", lambda url: (checked.append(url), real(url))[1])
+    monkeypatch.setattr(guard, "check_address", lambda url, path=None: (checked.append(url), real(url, path))[1])
     # no network: record what would run instead of running the submodule updates
     job = FakeJob()
     monkeypatch.setattr(job, "run", lambda cmd, timeout=None: job.commands.append(cmd))

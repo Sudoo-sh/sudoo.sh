@@ -129,6 +129,8 @@ import queueWords from "@/i18n/capacity-queue";
 import toolWords from "@/i18n/tools";
 import engineWords from "@/i18n/kubernetes";
 import { jobTitle } from "@/i18n/jobs";
+import failureWords from "@/i18n/failure";
+import { submoduleText } from "@/components/WhyItFailed";
 import { ago, bytes, count, dateTime, duration, elapsed, fullDateTime, ms, number, percent } from "@/lib/format";
 import { commitPage } from "@/lib/git";
 import { repositoryShortName } from "@/lib/naming";
@@ -1313,6 +1315,7 @@ function RollbackDialog({ instance, onClose, onRun }: { instance: Instance; onCl
 
 function JobRow({ job, onOpen }: { job: Job; onOpen: (id: string) => void }) {
   const t = useT(words).activity;
+  const fw = useT(failureWords);
   return (
     <button className="job-row" onClick={() => onOpen(job.id)}>
       <Status status={job.status} />
@@ -1324,7 +1327,7 @@ function JobRow({ job, onOpen }: { job: Job; onOpen: (id: string) => void }) {
         </div>
         {job.error && (
           <div className="xsmall" style={{ color: "var(--negative)" }}>
-            {job.error}
+            {job.failure?.submodule ? submoduleText(fw, job.failure.submodule).reason : job.error}
           </div>
         )}
       </div>

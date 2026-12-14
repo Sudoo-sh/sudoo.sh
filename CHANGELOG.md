@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Delete a project with its instances:** a new security setting `PROJECT_DELETE_WITH_INSTANCES` (default off, as before: a project must be empty) lets the roles in `PROJECT_DELETE_WITH_INSTANCES_ROLE` (default `admins`: administrators and super admins) delete a project together with all its instances. The dialog lists each instance with production marked, says each gets its usual deletion backup, asks for the project's name (and `production` for production instances) and **Confirm it's you**; an account without a second factor also types a code sent by e-mail. One job deletes the instances one by one, then the project, and stops at the first instance that fails, keeping the project and naming the instance and the reason. Each step is in the audit log. API: `DELETE /projects/<id>` with `"with_instances": true` (202, a job), `GET /projects/<id>/deletion`, `POST /projects/<id>/deletion/code`.
 
+## [3.10.2] - 2026-12-14
+
+### Fixed
+
+- Sign-in: when the second step offers a choice (for example authenticator app or e-mail code), the e-mail code is sent only once the e-mail code is chosen, not as soon as the password is accepted. With the e-mail code as the only way it is still sent at once.
+
 ## [3.10.1] - 2026-12-14
 
 ### Fixed
@@ -2526,7 +2532,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.1...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.2...HEAD
+[3.10.2]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.1...v3.10.2
 [3.10.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.9...v3.10.0
 [3.9.9]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.8...v3.9.9

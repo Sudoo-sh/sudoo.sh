@@ -154,3 +154,14 @@ def unlimited_plan(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(
         entitlements, "current", lambda: entitlements.Current(dict(unlimited), "hub", linked=True, account_name="t")
     )
+
+
+@pytest.fixture(autouse=True)
+def no_repository_copies(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A new branch's modules are read from the panel's copy of the repository (projects/module_versions.py), which
+    git would clone from GitHub: every test but that module's own sees a branch without modules."""
+    if request.module.__name__ == "test_module_versions":
+        return
+    from sudoo.projects import module_versions
+
+    monkeypatch.setattr(module_versions, "_read", lambda repository, sha: {})

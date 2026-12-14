@@ -606,6 +606,21 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           <div className="settings-list card-flush">
             {flag("auto_development")}
             {days("max_auto_development")}
+            <OptionRow
+              label={s.new_branch_version}
+              hint={s.hint_new_branch_version}
+              own={"new_branch_version" in own}
+              onReset={() => setOption("new_branch_version", null)}
+            >
+              <SelectBox
+                value={String(value("new_branch_version"))}
+                disabled={!editable}
+                onValueChange={(v) => setOption("new_branch_version", v as ProjectOptions["new_branch_version"])}
+              >
+                <option value="modules">{s.version_from_modules}</option>
+                <option value="project">{s.version_from_project}</option>
+              </SelectBox>
+            </OptionRow>
             {choice("staging_on_push", ["rebuild", "keep_data"])}
             {choice("branch_deleted", ["keep", "archive", "delete"])}
             {choice("branch_create_start_instance", ["true", "development_only", "false"])}

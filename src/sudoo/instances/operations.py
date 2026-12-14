@@ -194,6 +194,8 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     # read once: the step count and the work below must agree even if a setting changes while the job runs
     own_admin_wanted = _own_admin_password(plan)
     configured_admin = settings.odoo_admin_password
+    if plan.get("version_note"):  # a new branch's version: why this one (projects/module_versions.py)
+        job.note(str(plan["version_note"]))
     job.expect(
         7  # Odoo image, preparing, database container, Odoo database, public link, starting Odoo, waiting
         + bool(plan["repo"])

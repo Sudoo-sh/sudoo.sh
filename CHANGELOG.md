@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Projects: the instance a new branch gets by itself now uses the Odoo version its modules are written for (read from their `__manifest__.py`, for example `20.0.1.0.0` is Odoo 20.0), not always the project's version. When the modules name different versions, none, or a version the panel does not offer, the project's version is used and the creation's log says why. New setting **Odoo version for new branches** (`PROJECT_NEW_BRANCH_VERSION`, default `modules`); each project can change it, and `project` keeps the earlier behaviour.
+
 ## [3.10.2] - 2026-12-14
 
 ### Fixed

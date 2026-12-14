@@ -39,7 +39,7 @@ from sudoo.core.jobs import Job
 from sudoo.core.state import STATE
 from sudoo.instances import capacity, operations, planning, stages, store
 from sudoo.limits import quotas
-from sudoo.projects import access, branches, build_options, previews, staging
+from sudoo.projects import access, branches, build_options, module_versions, previews, staging
 from sudoo.projects import charged as charge
 
 SYNC_MINIMUM_SECONDS = 60
@@ -110,6 +110,18 @@ def creation_refusal(project: Mapping[str, Any], branch: str, charged: str = cha
         return str(exc)
 
 
+def _version_for(project: Mapping[str, Any], branch: str) -> dict[str, str]:
+    """The version a new instance of `branch` gets (projects/module_versions.py); the project's when nothing would
+    be created anyway (the option is off, or the branch is known already), so git is not asked for nothing."""
+    fallback = {"version": projects.branch_version(project, branch), "from": "project", "reason": ""}
+    if not projects.option(project, "auto_development") or branch in set(project.get("seen") or ()):
+        return fallback
+    found, _, error = branches.heads(project, refresh=True)
+    if error or branch not in found:
+        return fallback
+    return module_versions.choose(project, branch, str(found[branch]))
+
+
 def branch_created(repository: str, branch: str, user: str = "system", github_id: int | None = None) -> str | None:
     """A branch appeared in `repository` ("owner/repo"): create its development instance when the project's
     options allow it. Returns the new instance's name, or None. `github_id`: the GitHub account the signed webhook
@@ -117,6 +129,8 @@ def branch_created(repository: str, branch: str, user: str = "system", github_id
     project = projects.by_repository(repository)
     if project is None or not branch:
         return None
+    # the version is read from the branch's modules before the locks are taken: git may need a moment
+    version = _version_for(project, branch)
     with quotas.LOCK, projects.LOCK:
         current = projects.get(project["id"])
         if current is None:  # deleted meanwhile (web/v1/projects.py delete_project holds the same locks)
@@ -137,7 +151,7 @@ def branch_created(repository: str, branch: str, user: str = "system", github_id
         plan = planning.build(
             repo=f"https://github.com/{project['repository']}",
             branch=branch,
-            version=projects.branch_version(project, branch),
+            version=version["version"] or projects.branch_version(project, branch),
             edition=project["edition"],
             stage=stage,
             user=user if charged == charge.SYSTEM else charged,
@@ -146,13 +160,19 @@ def branch_created(repository: str, branch: str, user: str = "system", github_id
             install_modules=True,
             project=project["id"],
         )
+        if version["reason"]:
+            plan["version_note"] = version["reason"]
         from sudoo.premium import servers
 
         servers.start_planned(plan, user, str(project.get("default_server") or ""))
-        projects.record_branch(project["id"], branch, stage=stage, auto_created=plan["name"], changed_by=user)
+        recorded: dict[str, Any] = {"stage": stage, "auto_created": plan["name"], "changed_by": user}
+        if version["from"] == "modules" and version["version"] != projects.branch_version(project, branch):
+            recorded["odoo_version"] = version["version"]  # the branch keeps it: its next instances get it too
+        projects.record_branch(project["id"], branch, **recorded)
     audit.record(
         user, None, "instance created for a new branch", plan["name"],
-        detail=f"{project['id']} {branch}; counts against {charge.label(charged, how)}",
+        detail=f"{project['id']} {branch}; Odoo {plan['version']} ({version['from']}); counts against "
+        f"{charge.label(charged, how)}",
     )  # fmt: skip
     # the branch pane shows the creation at once (instead of "No instance" and a Create button that would make a second)
     events.publish("project", project["id"])

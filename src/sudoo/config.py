@@ -1346,6 +1346,12 @@ class Settings(BaseSettings):
         description="New projects create a development instance for every new branch pushed to their repository "
         "(each project can change it).",
     )
+    project_new_branch_version: Literal["modules", "project"] = Field(
+        "modules",
+        description='The Odoo version of the instance a new branch gets by itself: "modules" (the version all the '
+        "branch's modules are written for, read from their __manifest__.py, when the panel offers it; otherwise the "
+        "project's) or \"project\" (always the project's version). Each project can change it.",
+    )
     project_max_auto_development: int = Field(
         3,
         ge=0,

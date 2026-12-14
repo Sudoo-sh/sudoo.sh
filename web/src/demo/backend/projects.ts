@@ -160,6 +160,7 @@ export function seedProjects() {
 const OPTION_SETTINGS: Record<keyof ProjectOptions, string> = {
   auto_development: "project_auto_development",
   max_auto_development: "project_max_auto_development",
+  new_branch_version: "project_new_branch_version",
   development_demo_data: "project_development_demo_data",
   staging_on_push: "project_staging_on_push",
   branch_deleted: "project_branch_deleted",

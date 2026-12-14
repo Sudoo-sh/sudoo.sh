@@ -555,6 +555,7 @@ const en = {
     project_builds_kept: "Builds kept per branch",
     project_auto_development: "New branches get a development instance",
     project_max_auto_development: "Development instances created this way, per project",
+    project_new_branch_version: "Odoo version for new branches",
     project_development_demo_data: "Development instances start with demo data",
     project_staging_on_push: "A push to a staging branch",
     project_odoo_auto_update: "New projects: keep Odoo up to date automatically",
@@ -812,6 +813,10 @@ const en = {
       closed: "Let nobody in by country (fail closed)",
     },
     project_staging_on_push: { rebuild: "Rebuild it from production", keep_data: "Keep its data, take the new code" },
+    project_new_branch_version: {
+      modules: "The version the branch's modules are written for",
+      project: "The project's version",
+    },
     project_odoo_auto_update: { server: "Use the server's setting", on: "On", off: "Off" },
     odoo_auto_update: {
       off: "Off: update by hand",
@@ -1341,6 +1346,8 @@ const en = {
       "A new branch pushed to a project's repository gets a development instance by itself (each project can change it).",
     project_max_auto_development:
       "Development instances a project creates by itself for new branches, at most at the same time; 0: no limit.",
+    project_new_branch_version:
+      "The Odoo version of the instance a new branch gets by itself: the version all the branch's modules are written for (read from their __manifest__.py, 20.0.1.0.0 is Odoo 20.0) when the panel offers it, otherwise the project's; or always the project's. Each project can change it.",
     project_development_demo_data:
       "Development instances of projects start with Odoo's demo data; staging and production never do.",
     project_staging_on_push:
@@ -2248,6 +2255,7 @@ const ar: typeof en = {
     project_builds_kept: "الأبنية المحفوظة لكل فرع",
     project_auto_development: "تحصل الفروع الجديدة على بيئة تطوير",
     project_max_auto_development: "بيئات التطوير المنشأة بهذه الطريقة، لكل مشروع",
+    project_new_branch_version: "إصدار Odoo للفروع الجديدة",
     project_development_demo_data: "تبدأ بيئات التطوير ببيانات تجريبية",
     project_staging_on_push: "الدفع إلى فرع تجهيز",
     project_odoo_auto_update: "المشاريع الجديدة: إبقاء Odoo محدّثًا تلقائيًا",
@@ -2501,6 +2509,7 @@ const ar: typeof en = {
       closed: "لا تُدخل أحدًا عبر الدولة (إغلاق عند الإخفاق)",
     },
     project_staging_on_push: { rebuild: "إعادة بنائه من الإنتاج", keep_data: "إبقاء بياناته وأخذ الشيفرة الجديدة" },
+    project_new_branch_version: { modules: "الإصدار الذي كُتبت له وحدات الفرع", project: "إصدار المشروع" },
     project_odoo_auto_update: { server: "استخدم إعداد الخادم", on: "تشغيل", off: "إيقاف" },
     odoo_auto_update: { off: "إيقاف: التحديث يدويًا", automatic: "تلقائي: كل البيئات", per_project: "يختار كل مشروع" },
     project_branch_deleted: {
@@ -3001,6 +3010,8 @@ const ar: typeof en = {
       "يحصل الفرع الجديد المدفوع إلى مستودع مشروع على بيئة تطوير من تلقاء نفسه (ويمكن لكل مشروع تغيير ذلك).",
     project_max_auto_development:
       "أقصى عدد لبيئات التطوير التي ينشئها المشروع بنفسه للفروع الجديدة في الوقت نفسه؛ 0: دون حد.",
+    project_new_branch_version:
+      "إصدار Odoo للبيئة التي يحصل عليها الفرع الجديد تلقائيًا: الإصدار الذي كُتبت له كل وحدات الفرع (يُقرأ من ‎__manifest__.py‎، و20.0.1.0.0 يعني Odoo 20.0) إن كانت اللوحة تقدّمه، وإلا فإصدار المشروع؛ أو إصدار المشروع دائمًا. ويمكن لكل مشروع تغييره.",
     project_development_demo_data:
       "تبدأ بيئات التطوير في المشاريع ببيانات Odoo التجريبية؛ ولا يحدث ذلك للتجهيز والإنتاج أبدًا.",
     project_staging_on_push:

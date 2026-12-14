@@ -78,6 +78,8 @@ LOCK = SharedLock(
 
 OPTIONS: dict[str, str] = {
     "auto_development": "project_auto_development",
+    # the Odoo version of a new branch's instance (projects/module_versions.py): modules, project
+    "new_branch_version": "project_new_branch_version",
     "max_auto_development": "project_max_auto_development",
     "development_demo_data": "project_development_demo_data",
     "staging_on_push": "project_staging_on_push",

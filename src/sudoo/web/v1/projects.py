@@ -164,6 +164,7 @@ STATUS_ORDER = ("creating", "busy", "starting", "online", "paused", "switched_of
 OPTION_CHOICES = {
     "staging_on_push": ("rebuild", "keep_data"),
     "branch_deleted": ("keep", "archive", "delete"),
+    "new_branch_version": ("modules", "project"),  # projects/module_versions.py
     "development_on_new_commit": build_options.ON_NEW_COMMIT,
     "module_install": build_options.MODULE_INSTALL,
     "test_suite": build_options.TEST_SUITE,

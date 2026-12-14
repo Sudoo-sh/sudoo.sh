@@ -2769,7 +2769,10 @@ existing branch.
   as the user `system`, unless the branch has an instance or another stage recorded, the project has
   `PROJECT_MAX_AUTO_DEVELOPMENT` instances it created this way already, or the server is at `MAX_INSTANCES` or
   `MAX_RUNNING_INSTANCES`. A refusal is in the audit log ("no instance for a new branch") with the reason; the
-  project page still offers **Create instance**.
+  project page still offers **Create instance**. Its Odoo version follows `PROJECT_NEW_BRANCH_VERSION` (or the
+  project's **Odoo version for new branches**): by default the version all the branch's modules are written for
+  (their `__manifest__.py`, read from the panel's own copy of the repository, never run), else the project's; the
+  first line of the creation's log says why when it differs from the project's or could not be used.
 * **Deleted branch:** its instances show that the branch is gone. With `archive` a development instance is backed
   up and switched off (it can be started again, and its lifetime still ends it); with `delete` it is deleted after a
   backup. Staging is archived at most and production is never touched. A busy instance is left as it is.

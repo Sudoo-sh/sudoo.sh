@@ -865,6 +865,26 @@ def test_a_new_branch_gets_the_branchs_own_odoo_version(started: list[Any]) -> N
     assert _plan(started)["version"] == "19.0"
 
 
+def test_a_new_branch_gets_the_version_of_its_modules(started: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo.instances import odoo
+    from sudoo.projects import module_versions
+
+    pid = _linked(["main"])
+    HEADS["https://github.com/Acme/ERP"] = {"main": "a" * 40, "v20-work": "b" * 40, "mixed": "c" * 40}
+    found = {"b" * 40: {"car_rent": {"path": "car_rent", "version": "20.0.1.0.0", "name": "Car rent"}},
+             "c" * 40: {"x": {"path": "x", "version": "20.0.1.0.0"}, "y": {"path": "y", "version": "17.0.1.0.0"}}}  # fmt: skip
+    monkeypatch.setattr(module_versions, "_read", lambda repository, sha: found[sha])
+    monkeypatch.setattr(odoo, "versions", lambda: ["17.0", "18.0", "20.0"])
+    assert automation.branch_created("acme/erp", "v20-work") is not None
+    plan = _plan(started)
+    assert plan["version"] == "20.0" and "car_rent" in plan["version_note"]
+    assert (projects.get(pid) or {})["branches"]["v20-work"]["odoo_version"] == "20.0"  # its next instances too
+    assert automation.branch_created("acme/erp", "mixed") is not None
+    plan = _plan(started)
+    assert plan["version"] == "18.0" and "different Odoo versions" in plan["version_note"]
+    assert "odoo_version" not in (projects.get(pid) or {})["branches"]["mixed"]
+
+
 def test_the_first_look_creates_nothing(started: list[Any]) -> None:
     pid = _linked(None)
     HEADS["https://github.com/Acme/ERP"] = {"main": "a" * 40, "old-1": "b" * 40, "old-2": "c" * 40}

@@ -666,6 +666,8 @@ export interface ProjectReference {
 export interface ProjectOptions {
   auto_development: boolean;
   max_auto_development: number;
+  /** the Odoo version of a new branch's instance: its modules' or the project's */
+  new_branch_version: "modules" | "project";
   development_demo_data: boolean;
   staging_on_push: "rebuild" | "keep_data";
   branch_deleted: "keep" | "archive" | "delete";

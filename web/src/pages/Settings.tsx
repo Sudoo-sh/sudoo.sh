@@ -135,6 +135,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "project_production_branches",
           "project_auto_development",
           "project_max_auto_development",
+          "project_new_branch_version",
           "project_development_demo_data",
           "project_staging_on_push",
           "project_odoo_auto_update",

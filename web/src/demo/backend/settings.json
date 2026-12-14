@@ -3275,6 +3275,20 @@
     "description": "Development instances a project creates by itself for new branches, at most at the same time (each project can change it); 0: no limit."
   },
   {
+    "key": "project_new_branch_version",
+    "env": "PROJECT_NEW_BRANCH_VERSION",
+    "value": "modules",
+    "env_value": "modules",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "The Odoo version of the instance a new branch gets by itself: \"modules\" (the version all the branch's modules are written for, read from their __manifest__.py, when the panel offers it; otherwise the project's) or \"project\" (always the project's version). Each project can change it."
+  },
+  {
     "key": "project_development_demo_data",
     "env": "PROJECT_DEVELOPMENT_DEMO_DATA",
     "value": true,

@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.10.2] - 2026-12-14
+
 ### Fixed
 
 - Sign-in: when the second step offers a choice (for example authenticator app or e-mail code), the e-mail code is sent only once the e-mail code is chosen, not as soon as the password is accepted. With the e-mail code as the only way it is still sent at once.
@@ -2526,7 +2528,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.1...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.2...HEAD
+[3.10.2]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.1...v3.10.2
 [3.10.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.9...v3.10.0
 [3.9.9]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.8...v3.9.9

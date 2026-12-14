@@ -77,6 +77,7 @@ github-app = "sudoo.triggers.github_app:GitHubAppWebhook"
 [dependency-groups]
 dev = [
     "black>=24.10",
+    "mutmut>=3.3",
     "mypy>=1.13",
     "pre-commit>=4.0",
     "pytest>=8.3",
@@ -125,3 +126,10 @@ addopts = "-q"
 
 [tool.uv.sources]
 sudoo-plugin-sdk = { git = "https://github.com/Sudoo-sh/sudoo-plugin-sdk", rev = "1dd89da15b8f4c5551a8c60fda63b8bef52b59ee" }
+
+[tool.mutmut]
+# Mutation check (docs/TESTING.md "Mutation testing"): the modules below, each against its own focused tests, so a
+# run takes minutes; `uv run mutmut run` then `uv run mutmut results`. Add a module with its tests when it gets them.
+paths_to_mutate = ["src/sudoo/projects/module_versions.py"]
+pytest_add_cli_args_test_selection = ["tests/test_module_versions.py"]
+also_copy = ["src", "tests", "README.md", "docs"]

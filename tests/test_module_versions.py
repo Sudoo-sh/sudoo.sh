@@ -84,3 +84,30 @@ def test_the_option_and_a_branchs_own_version_win(modules: dict[str, dict[str, A
     assert module_versions.choose(own, "f", SHA) == {"version": "18.0", "from": "project", "reason": ""}
     assert module_versions.choose(_project(), "f", None)["from"] == "project"
     assert projects.OPTIONS["new_branch_version"] == "project_new_branch_version"
+
+
+def test_many_modules_are_shortened(modules: dict[str, dict[str, Any]]) -> None:
+    _modules(modules, **{f"m{i}": "20.0.1.0.0" for i in range(7)})
+    reason = module_versions.choose(_project(), "feature", SHA)["reason"]
+    assert "(m0, m1, m2, m3, m4 and 2 more)" in reason
+    _modules(modules, **{f"m{i}": "20.0.1.0.0" for i in range(5)})  # exactly as many as are shown: all named
+    reason = module_versions.choose(_project(), "feature", SHA)["reason"]
+    assert "(m0, m1, m2, m3, m4);" in reason and "more" not in reason
+
+
+def test_quiet_answers_say_nothing(modules: dict[str, dict[str, Any]]) -> None:
+    _modules(modules, a="20.0.1.0.0")
+    quiet = {"version": "19.0", "from": "project", "reason": ""}
+    assert module_versions.choose(_project(new_branch_version="project"), "f", SHA) == quiet
+    assert module_versions.choose(_project(), "f", None) == quiet
+    assert module_versions.choose({**_project(), "kind": "workspace"}, "f", SHA)["from"] == "project"
+    _modules(modules, a="1.0")
+    assert module_versions.choose(_project(), "f", SHA)["reason"].endswith("the project's version 19.0 was used.")
+
+
+def test_the_modules_are_read_from_the_repository_copy(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    calls: list[tuple[Any, ...]] = []
+    monkeypatch.setattr(mirror, "refresh", lambda address: calls.append(("refresh", address)) or tmp_path)
+    monkeypatch.setattr(mirror, "manifests", lambda path, sha: calls.append(("manifests", path, sha)) or {})
+    assert module_versions.choose(_project(), "feature", SHA)["from"] == "project"
+    assert calls == [("refresh", "https://github.com/Acme/ERP"), ("manifests", tmp_path, SHA)]

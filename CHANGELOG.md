@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Instance > Code: Recent commits keeps the card's padding, so the dots no longer touch the edge and the first commit has space under the header.
+
 ### Tests
 
 - Pin project build and branch history response contracts, links and request IDs. No behavior changes.

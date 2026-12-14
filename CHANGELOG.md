@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Project > Branches: with the pointer over the list of branches (Production, Staging, Development), the mouse wheel scrolls the page again; before, the page only scrolled with the pointer over the branch beside it.
+
 ### Added
 
 - **Projects allowed as submodules:** a project can list other projects of the panel whose repository its code may use as a submodule (project Settings > Projects allowed as submodules, `PUT /projects/<id>/submodule-projects`). Adding a project needs the right to manage this project and access to the whole other project, both checked on the server, and every change is in the activity log. Without it a submodule that is another project's repository is still not downloaded, as before.

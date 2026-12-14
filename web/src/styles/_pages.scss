@@ -2331,7 +2331,8 @@ tr.invited {
   top: calc(var(--top-inset, 0px) + var(--topbar) + var(--s4));
   max-height: calc(100dvh - var(--topbar) - var(--s8));
   overflow-y: auto;
-  overscroll-behavior: contain;
+  // no overscroll-behavior: contain here: a list too short to scroll would then swallow the wheel, and the page
+  // would only scroll with the pointer over the branch beside it; a long list scrolls first, then the page
   display: flex;
   flex-direction: column;
   gap: var(--s3);

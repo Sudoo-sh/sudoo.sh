@@ -1102,6 +1102,53 @@ function seedFailure() {
   };
 }
 
+// ---------------------------------------------------------------- a submodule that is another project's repository
+
+/** What repos/submodule_guard.py reports when a submodule is the repository of another project that the project does
+ *  not list under Projects allowed as submodules (the button opens that setting of Acme Retail). */
+function seedSubmoduleRefusal() {
+  const instance = instances.get("acme-retail-loyalty-points");
+  if (!instance) return;
+  const repository = `${OWNER}/nile-logistics`;
+  const reason =
+    `The submodule vendor/nile_shared (${repository}) is the repository of the project Nile Logistics, so it was not ` +
+    "downloaded. To allow it, add Nile Logistics under Settings > Projects allowed as submodules of this project " +
+    "(needs access to both projects).";
+  pastJob(
+    instance,
+    "Get latest code",
+    "update",
+    [
+      "Backing up the database and files before the update",
+      "Checking GitHub for new code",
+      "Downloading the latest code from GitHub",
+    ],
+    5 * HOUR + 12 * MINUTE,
+    21,
+    "karim",
+    {
+      status: "failed",
+      error: reason,
+      failure: {
+        step: "Downloading the latest code from GitHub",
+        reason,
+        kind: "other",
+        details: [],
+        repository: null,
+        submodule: {
+          code: "other_project",
+          path: "vendor/nile_shared",
+          address: `git@github.com:${repository}.git`,
+          repository,
+          host: null,
+          project: { id: "nile-logistics", name: "Nile Logistics" },
+          home: "acme-retail",
+        },
+      },
+    },
+  );
+}
+
 // ---------------------------------------------------------------- audit log and alerts
 
 export const audit: AuditEntry[] = []; // newest first
@@ -1407,6 +1454,7 @@ export function seedAll() {
   seedJobs();
   seedBackups();
   seedFailure();
+  seedSubmoduleRefusal();
   seedAudit();
   seedProfiles([...instances.values()]);
   seedAlerts();

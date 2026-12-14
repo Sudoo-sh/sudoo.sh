@@ -1,6 +1,7 @@
 // The words of "Why it failed" (components/WhyItFailed.tsx): the failed step, the reason, the error details and, for
 // a repository the panel cannot read, the fix next to it.
 import type { ReactNode } from "react";
+import { ltr } from "./plural.ts";
 
 const en = {
   title: "Why it failed",
@@ -97,6 +98,40 @@ const en = {
       explanation: "Odoo could not load the access rights of a module (ir.model.access.csv).",
       fix: "Check the model names and the group ids in that file.",
     },
+  },
+  submodule: {
+    title: "A submodule was not downloaded",
+    path: "Submodule",
+    repository: "Repository",
+    project: "Project",
+    host: "Host",
+    reason: {
+      other_project: (path: string, repository: string, project: string) =>
+        `The submodule ${path} (${repository}) is the repository of the project ${project}, so it was not downloaded.`,
+      private_address: (path: string, host: string) =>
+        `The submodule ${path} points at a private or local address (${host}), so it was not downloaded.`,
+      host_not_found: (path: string, host: string) =>
+        `The host of the submodule ${path} (${host}) could not be found, so it was not downloaded.`,
+      bad_address: (path: string, address: string) =>
+        `The submodule ${path} has an address the panel does not fetch (${address}).`,
+      too_deep: (path: string) =>
+        `The submodules under ${path} are nested more than 8 levels deep, so the deeper ones were not downloaded.`,
+    },
+    todo: {
+      other_project: (project: string) =>
+        `To allow it, add ${project} under Settings > Projects allowed as submodules of this project (needs access to both projects).`,
+      other_project_no_home:
+        "This code is not the repository of a project, so no project can allow it: ask a super admin to turn on Submodules of other projects in the panel's settings, or use the code through a project.",
+      private_address:
+        "Submodules must come from a public server such as GitHub: change its url in the repository's .gitmodules, push the change and try again.",
+      host_not_found:
+        "Check its url in the repository's .gitmodules for a typing mistake and that the server can reach that host, then try again.",
+      bad_address:
+        "Change its url in the repository's .gitmodules to an https:// or git@ address (such as https://github.com/owner/repo.git), push the change and try again.",
+      too_deep: "Flatten the submodules (add the deep ones to the repository directly), push the change and try again.",
+    },
+    open: "Open Projects allowed as submodules",
+    unnamed: "(no path)",
   },
   ruleLabels: {
     found: "What we found",
@@ -199,6 +234,37 @@ const ar: typeof en = {
       explanation: "تعذّر على Odoo تحميل صلاحيات الوصول في إحدى الوحدات (ir.model.access.csv).",
       fix: "تحقق من أسماء النماذج ومعرّفات المجموعات في ذلك الملف.",
     },
+  },
+  submodule: {
+    title: "لم تُنزَّل وحدة فرعية",
+    path: "الوحدة الفرعية",
+    repository: "المستودع",
+    project: "المشروع",
+    host: "الخادم",
+    reason: {
+      other_project: (path, repository, project) =>
+        `الوحدة الفرعية ${ltr(path)} (${ltr(repository)}) هي مستودع المشروع ${project}، لذا لم تُنزَّل.`,
+      private_address: (path, host) =>
+        `تشير الوحدة الفرعية ${ltr(path)} إلى عنوان خاص أو محلي (${ltr(host)})، لذا لم تُنزَّل.`,
+      host_not_found: (path, host) => `تعذّر العثور على خادم الوحدة الفرعية ${ltr(path)} (${ltr(host)})، لذا لم تُنزَّل.`,
+      bad_address: (path, address) => `للوحدة الفرعية ${ltr(path)} عنوان لا تجلبه اللوحة (${ltr(address)}).`,
+      too_deep: (path) => `الوحدات الفرعية تحت ${ltr(path)} متداخلة لأكثر من 8 مستويات، لذا لم تُنزَّل الأعمق منها.`,
+    },
+    todo: {
+      other_project: (project) =>
+        `للسماح بها، أضف ${project} في الإعدادات > المشاريع المسموح بها كوحدات فرعية لهذا المشروع (يلزم وصول إلى المشروعين كليهما).`,
+      other_project_no_home:
+        "هذه الشيفرة ليست مستودع مشروع، فلا يستطيع أي مشروع السماح بها: اطلب من مدير أعلى تفعيل الوحدات الفرعية من مشاريع أخرى في إعدادات اللوحة، أو استخدم الشيفرة عبر مشروع.",
+      private_address:
+        "يجب أن تأتي الوحدات الفرعية من خادم عام مثل GitHub: غيّر عنوانها في ملف ⁦.gitmodules⁩ في المستودع، وادفع التغيير، ثم أعد المحاولة.",
+      host_not_found:
+        "تحقق من عنوانها في ملف ⁦.gitmodules⁩ في المستودع بحثًا عن خطأ في الكتابة، ومن أن الخادم يستطيع الوصول إلى ذلك العنوان، ثم أعد المحاولة.",
+      bad_address:
+        "غيّر عنوانها في ملف ⁦.gitmodules⁩ في المستودع إلى عنوان ⁦https://⁩ أو ⁦git@⁩ (مثل ⁦https://github.com/owner/repo.git⁩)، وادفع التغيير، ثم أعد المحاولة.",
+      too_deep: "قلّل تداخل الوحدات الفرعية (أضف العميقة منها إلى المستودع مباشرة)، وادفع التغيير، ثم أعد المحاولة.",
+    },
+    open: "فتح المشاريع المسموح بها كوحدات فرعية",
+    unnamed: "(دون مسار)",
   },
   ruleLabels: {
     found: "ما وجدناه",

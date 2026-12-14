@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Failure } from "@/api/types";
 
@@ -13,7 +14,7 @@ vi.mock("@/api/queries", () => ({ useCall: () => ({ mutate: () => {}, isPending:
 vi.mock("@/api/client", () => ({ api: {}, errorText: (e: unknown) => String(e) }));
 
 import words from "@/i18n/failure";
-import { WhyItFailed } from "./WhyItFailed";
+import { submoduleSettingsLink, submoduleText, WhyItFailed } from "./WhyItFailed";
 
 const base: Failure = {
   step: "Upgrading modules",
@@ -86,5 +87,85 @@ describe("WhyItFailed cause", () => {
   });
   it("has Arabic for every rule id, as many as English", () => {
     expect(Object.keys(words.ar.rules).sort()).toEqual(Object.keys(words.en.rules).sort());
+  });
+});
+
+const refused: Failure = {
+  step: "Downloading the code from GitHub",
+  reason:
+    "The submodule car_rent (OdooTec/car_rent) is the repository of the project Car Rent, so it was not downloaded.",
+  kind: "other",
+  details: [],
+  repository: null,
+  submodule: {
+    code: "other_project",
+    path: "car_rent",
+    address: "git@github.com:OdooTec/car_rent.git",
+    repository: "OdooTec/car_rent",
+    host: null,
+    project: { id: "car-rent", name: "Car Rent" },
+    home: "demos",
+  },
+};
+
+const render = (failure: Failure) =>
+  renderToStaticMarkup(
+    <MemoryRouter>
+      <WhyItFailed failure={failure} />
+    </MemoryRouter>,
+  );
+
+describe("WhyItFailed for a submodule that was not downloaded", () => {
+  it("names the submodule, its repository and project, what to do, and links to the setting", () => {
+    const html = render(refused);
+    expect(html).toContain(
+      "The submodule car_rent (OdooTec/car_rent) is the repository of the project Car Rent, so it was not downloaded.",
+    );
+    expect(html).toContain("add Car Rent under Settings &gt; Projects allowed as submodules");
+    expect(html).toContain('href="/projects/demos/settings#submodule-projects"');
+    expect(html).toContain(words.en.submodule.open);
+  });
+  it("says it in Arabic too", () => {
+    lang.current = "ar";
+    const html = render(refused);
+    expect(html).toContain(words.ar.submodule.open);
+    expect(html).toContain("Car Rent");
+    expect(html).not.toContain("so it was not downloaded");
+  });
+  it("offers no setting when the code is not a project's, and says what to do instead", () => {
+    const html = render({ ...refused, submodule: { ...refused.submodule!, home: null } });
+    expect(html).not.toContain("#submodule-projects");
+    expect(html).toContain("ask a super admin to turn on Submodules of other projects");
+  });
+  it("gives the path and the next step for the other refusals", () => {
+    const text = submoduleText(words.en, {
+      code: "private_address",
+      path: "vendor/lib",
+      address: "https://10.0.0.5/lib.git",
+      repository: null,
+      host: "10.0.0.5",
+      project: null,
+      home: "demos",
+    });
+    expect(text.reason).toContain("vendor/lib");
+    expect(text.reason).toContain("10.0.0.5");
+    expect(text.todo).toContain(".gitmodules");
+    const html = render({
+      ...refused,
+      submodule: {
+        ...refused.submodule!,
+        code: "host_not_found",
+        repository: null,
+        project: null,
+        host: "git.nowhere",
+      },
+    });
+    expect(html).toContain("The host of the submodule car_rent (git.nowhere) could not be found");
+    expect(html).not.toContain("#submodule-projects");
+  });
+  it("a project's build list says it short, in the reader's language", () => {
+    lang.current = "ar";
+    expect(submoduleText(words.ar, refused.submodule!).reason).toContain("Car Rent");
+    expect(submoduleSettingsLink("a b")).toBe("/projects/a%20b/settings#submodule-projects");
   });
 });

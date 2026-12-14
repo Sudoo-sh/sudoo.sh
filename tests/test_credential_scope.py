@@ -219,6 +219,7 @@ GUARDED = {
     "open_odoo_confirm_non_production": True,
     "open_production_confirmation": "passkey_only",
     "open_production_confirmation_locked": True,
+    "submodules_of_other_projects": True,
     "project_delete_with_instances": True,
     "project_delete_with_instances_role": "super_admins",
 }

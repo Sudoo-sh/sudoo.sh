@@ -1,4 +1,4 @@
-"""Checking what people give the panel to pass to Odoo's command line: module names and --test-tags.
+"""Checking what people give the panel to pass to Odoo's command line: module names, submodule paths and --test-tags.
 
 Both end up as arguments of `odoo` (never through a shell), but a value Odoo would misread (an option instead of a
 module, a tag it cannot parse) must be refused when it is typed, not discovered in a failed build. Nothing here
@@ -18,6 +18,8 @@ TAG_SPEC_RE = re.compile(
     r"(?:\.(?P<method>[A-Za-z0-9_]+))?$"
 )
 MAX_TAG_SPECS = 50
+SUBMODULE_PATH_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}(?:/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}){0,7}$")
+MAX_SUBMODULE_PATHS = 50
 
 
 def parse_modules(value: str | list[str] | tuple[str, ...]) -> list[str]:
@@ -37,6 +39,26 @@ def parse_modules(value: str | list[str] | tuple[str, ...]) -> list[str]:
             found.append(name)
     if len(found) > MAX_MODULES:
         raise ValueError(f"At most {MAX_MODULES} modules.")
+    return found
+
+
+def parse_submodule_paths(value: str | list[str] | tuple[str, ...]) -> list[str]:
+    """Submodule paths (as .gitmodules names them, such as car_rent or vendor/oca-web) from "a, b/c" (or a list):
+    each checked, a trailing "/" dropped, duplicates removed, order kept. Raises ValueError with a sentence."""
+    items = value.split(",") if isinstance(value, str) else list(value)
+    found: list[str] = []
+    for raw in items:
+        if not isinstance(raw, str):
+            raise ValueError("Submodule paths are text, such as car_rent or vendor/oca-web.")
+        path = raw.strip().strip("/")
+        if not path:
+            continue
+        if not SUBMODULE_PATH_RE.match(path) or ".." in path.split("/"):
+            raise ValueError(f"{path[:60]!r} is not a submodule path (its folder in the repository, such as car_rent).")
+        if path not in found:
+            found.append(path)
+    if len(found) > MAX_SUBMODULE_PATHS:
+        raise ValueError(f"At most {MAX_SUBMODULE_PATHS} submodule paths.")
     return found
 
 

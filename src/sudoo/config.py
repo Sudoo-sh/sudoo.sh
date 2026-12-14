@@ -1341,6 +1341,20 @@ class Settings(BaseSettings):
         description="Production branches one project may have; 0: no limit (MAX_PRODUCTION_INSTANCES still limits "
         "the whole server).",
     )
+    project_delete_with_instances: bool = Field(
+        False,
+        description="A project that still has instances can be deleted together with all of them, in one job that "
+        "deletes the instances one by one (each with its usual deletion backup) and then the project; it stops at the "
+        "first instance that cannot be deleted and keeps the project. Only the roles in "
+        "PROJECT_DELETE_WITH_INSTANCES_ROLE, after typing the project's name and confirming it is them (an account "
+        "without a second factor also types a code sent by e-mail). Off: a project must have no instances left "
+        "before it can be deleted.",
+    )
+    project_delete_with_instances_role: Literal["admins", "super_admins"] = Field(
+        "admins",
+        description="Who may delete a project together with its instances while PROJECT_DELETE_WITH_INSTANCES is on: "
+        "admins (administrators and super admins) or super_admins (super admins only).",
+    )
     project_auto_development: bool = Field(
         True,
         description="New projects create a development instance for every new branch pushed to their repository "
@@ -4020,6 +4034,8 @@ EDITABLE = (
     "log_view_lines",
     "log_view_refresh_seconds",
     "confirm_by_typing",
+    "project_delete_with_instances",
+    "project_delete_with_instances_role",
     "confirm_by_typing_actions",
     "restore_to_new_instance",
     "restore_to_new_stages",

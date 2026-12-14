@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Delete a project with its instances:** a new security setting `PROJECT_DELETE_WITH_INSTANCES` (default off, as before: a project must be empty) lets the roles in `PROJECT_DELETE_WITH_INSTANCES_ROLE` (default `admins`: administrators and super admins) delete a project together with all its instances. The dialog lists each instance with production marked, says each gets its usual deletion backup, asks for the project's name (and `production` for production instances) and **Confirm it's you**; an account without a second factor also types a code sent by e-mail. One job deletes the instances one by one, then the project, and stops at the first instance that fails, keeping the project and naming the instance and the reason. Each step is in the audit log. API: `DELETE /projects/<id>` with `"with_instances": true` (202, a job), `GET /projects/<id>/deletion`, `POST /projects/<id>/deletion/code`.
+
 ## [3.10.1] - 2026-12-14
 
 ### Fixed

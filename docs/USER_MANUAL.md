@@ -445,7 +445,7 @@ here. The project's **Commit statuses** switches it off.
 **Settings** (the project's tab, maintainers and up): the name, the Odoo version and edition of new instances, what
 happens with new, pushed and deleted branches, the build options above, the lifetimes of new development and staging
 instances, and
-**Delete the project** (only without instances; the repository on GitHub stays). A value you do not set follows the
+**Delete the project** (only without instances, unless an administrator switched on deleting a project with its instances; the repository on GitHub stays). With that switched on, administrators can delete a project and all its instances at once: the dialog lists each instance (production marked), says that each one is backed up first, asks for the project's name (and `production` when it has production instances) and for **Confirm it's you**; without a second factor you also type a code sent to your e-mail. The instances are deleted one by one; if one cannot be deleted, the deletion stops and the project stays, and the job says which instance failed and why ([Admin guide](ADMIN_GUIDE.md#deleting-a-project-with-its-instances)). A value you do not set follows the
 panel's setting (**Settings**, **Instances**, **Projects**); the reset button next to it goes back to it.
 
 **Scheduled refresh from production** (in **Settings**): staging can be rebuilt from a new copy of production by

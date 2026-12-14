@@ -374,6 +374,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "auth",
         ],
       },
+      { id: "projectDeletion", keys: ["project_delete_with_instances", "project_delete_with_instances_role"] },
       {
         id: "openOdoo",
         keys: [

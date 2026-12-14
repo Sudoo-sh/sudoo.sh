@@ -2394,6 +2394,17 @@ class Settings(BaseSettings):
         description="Largest size of one person's saved preferences (views, filters, favourites, notification "
         "choices), in KB.",
     )
+    search_history_enabled: bool = Field(
+        True,
+        description="Search keeps a history of the pages and projects each person opens from it, with suggestions. "
+        "Off: the history and its switch are hidden for everyone and nothing is stored (saved entries are no longer "
+        "shown and are cleared on the next change).",
+    )
+    search_history_default: bool = Field(
+        True,
+        description="Whether the search history is on for people who have not chosen in My account; a person's own "
+        "choice still wins.",
+    )
 
     # ------------------------------------------------------------------ project status (status/, docs/ADMIN_GUIDE.md "Project status")
     status_checks: bool = Field(
@@ -4139,6 +4150,8 @@ EDITABLE = (
     "notifications_keep_days",
     "notifications_keep_items",
     "preferences_max_kb",
+    "search_history_enabled",
+    "search_history_default",
     *MAIL_CATCHER_SETTINGS,
     *STATUS_SETTINGS,
     "docs_url",

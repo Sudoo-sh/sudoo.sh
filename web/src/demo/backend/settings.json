@@ -5333,6 +5333,34 @@
     "description": "Largest size of one person's saved preferences (views, filters, favourites, notification choices), in KB."
   },
   {
+    "key": "search_history_enabled",
+    "env": "SEARCH_HISTORY_ENABLED",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Search keeps a history of the pages and projects each person opens from it, with suggestions. Off: the history and its switch are hidden for everyone and nothing is stored (saved entries are no longer shown and are cleared on the next change)."
+  },
+  {
+    "key": "search_history_default",
+    "env": "SEARCH_HISTORY_DEFAULT",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Whether the search history is on for people who have not chosen in My account; a person's own choice still wins."
+  },
+  {
     "key": "shell_enabled",
     "env": "SHELL_ENABLED",
     "value": true,

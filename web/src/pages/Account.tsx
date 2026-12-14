@@ -758,6 +758,7 @@ function LanguageCard() {
 function SearchHistoryCard() {
   const t = useT(historyWords);
   const history = useSearchHistory();
+  if (!history.available) return null; // SEARCH_HISTORY_ENABLED is off: nothing is kept for anyone
   return (
     <section className="card">
       <div className="card-head">

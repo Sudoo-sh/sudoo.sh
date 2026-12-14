@@ -881,12 +881,15 @@ to `/help/<path>`, the web app's Help pages.
     "recovery_codes_needed": false,
     "brand_color": "#714B67",
     "language": "en",
-    "tours": {"seen": ["panel-welcome"], "tips": true, "enabled": true}
+    "tours": {"seen": ["panel-welcome"], "tips": true, "enabled": true},
+    "search_history": {"enabled": true, "default": true}
   }
 }
 ```
 
 `permissions` is what the web app uses to show or hide buttons; the server checks again on every call.
+`search_history` is Search's history: `enabled` is `SEARCH_HISTORY_ENABLED` (false: hidden and nothing stored for
+anyone) and `default` is `SEARCH_HISTORY_DEFAULT` (whether it is on for people who never chose in My account).
 `restricted` is `"password"` (choose your own password first), `"second_factor"` (set one up first) or `null`.
 While it is set, only `/session`, `/account` and `/contact` answer; every other call is refused with 403.
 
@@ -1328,7 +1331,7 @@ POST /api/v1/instances/sales-main/actions/restore  {"file": "sales-main__sales_m
 
 ---
 
-`search_history` is on by default (nothing saved means on, with no entries) and is switched off in My account. It stores only `{enabled, entries}` for the caller; `entries` has up to 50 page/project IDs with Unix-second `at` values, never query text or labels. Entries older than 90 days are omitted from reads and removed on writes. Switching off clears the entries in the same update.
+`search_history` stores only `{enabled, entries}` for the caller. `enabled` is the person's own choice from My account (`true` or `false`), or `null` while they have not chosen: then `SEARCH_HISTORY_DEFAULT` applies (nothing saved means the same, with no entries). The panel's settings are in `GET /session` as `search_history: {enabled, default}` (`SEARCH_HISTORY_ENABLED`, `SEARCH_HISTORY_DEFAULT`). `entries` has up to 50 page/project IDs with Unix-second `at` values, never query text or labels. Entries older than 90 days are omitted from reads and removed on writes. Switching off clears the entries in the same update; while the history is off for the person, or `SEARCH_HISTORY_ENABLED` is off, entries are neither returned nor stored. A `null` choice with no entries is not kept.
 
 ## 4. Examples
 

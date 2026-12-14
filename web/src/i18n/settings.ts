@@ -748,6 +748,8 @@ const en = {
     notifications_keep_days: "Keep notifications, days",
     notifications_keep_items: "Push and build notifications kept",
     preferences_max_kb: "Preferences per person, KB",
+    search_history_enabled: "Search history",
+    search_history_default: "Search history on by default",
     ...webhookTitles("Address", "Format", "Signing secret (json)"),
   } as Record<string, string>,
   choices: {
@@ -1555,6 +1557,10 @@ const en = {
     notifications_keep_days: "Days the bell lists a notification; older ones are no longer listed. 0: no age limit.",
     notifications_keep_items: "Push and build notifications kept for the bell; the oldest are removed first.",
     preferences_max_kb: "Largest size of one person's saved views, filters, favourites and notification choices.",
+    search_history_enabled:
+      "Search keeps the pages and projects each person opens from it and suggests them again. Off: hidden for everyone and nothing is kept.",
+    search_history_default:
+      "Whether the search history is on for people who have not chosen in My account. A person's own choice still wins.",
     alert_webhook_1_url: "Webhook 1: address alerts are posted to (https).",
     alert_webhook_1_secret: "Webhook 1: key of the X-Sudoo-Signature HMAC-SHA256.",
     alert_webhook_1_format: 'Webhook 1: "json" (signed JSON), "slack", "discord" or "teams" (incoming webhooks).',
@@ -2435,6 +2441,8 @@ const ar: typeof en = {
     notifications_keep_days: "الاحتفاظ بالإشعارات، بالأيام",
     notifications_keep_items: "إشعارات الدفع والبناء المحفوظة",
     preferences_max_kb: "تفضيلات كل شخص، بالكيلوبايت",
+    search_history_enabled: "سجل البحث",
+    search_history_default: "تشغيل سجل البحث افتراضيًا",
     ...webhookTitles("العنوان", "الصيغة", "سرّ التوقيع (json)"),
   },
   choices: {
@@ -3202,6 +3210,9 @@ const ar: typeof en = {
     notifications_keep_days: "عدد الأيام التي يعرض فيها الجرس الإشعار؛ ولا يُعرض الأقدم. 0: بلا حد للعمر.",
     notifications_keep_items: "إشعارات الدفع والبناء المحفوظة للجرس؛ ويُحذف الأقدم أولًا.",
     preferences_max_kb: "أكبر حجم لطرق العرض وعوامل التصفية والمفضلة وخيارات الإشعارات المحفوظة لشخص واحد.",
+    search_history_enabled:
+      "يحفظ البحث الصفحات والمشاريع التي يفتحها كل شخص منه ويقترحها عليه مجددًا. عند الإيقاف: يُخفى عن الجميع ولا يُحفظ شيء.",
+    search_history_default: "هل يكون سجل البحث مفعّلًا لمن لم يختر بنفسه في «حسابي». يبقى اختيار الشخص نفسه هو المعتمد.",
     alert_webhook_1_url: "Webhook 1: العنوان الذي تُرسل إليه التنبيهات (https).",
     alert_webhook_1_secret: "Webhook 1: مفتاح توقيع X-Sudoo-Signature ‏(HMAC-SHA256).",
     alert_webhook_1_format: 'Webhook 1: "json" ‏(JSON موقّع) أو "slack" أو "discord" أو "teams" ‏(incoming webhooks).',

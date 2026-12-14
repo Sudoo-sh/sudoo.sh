@@ -51,7 +51,7 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g, request, session
 
-from sudoo import account_pictures, accounts, auth, licence, roles, setup_wizard
+from sudoo import account_pictures, accounts, auth, licence, preferences, roles, setup_wizard
 from sudoo.auth import methods, passkeys, recovery
 from sudoo.config import settings
 from sudoo.core import audit
@@ -106,6 +106,9 @@ def me() -> dict[str, Any]:
         "restore_to_new_instance": settings.restore_to_new_instance,
         # the guided tours: the ones this person has seen, their tips choice, and the panel's switch (TOURS_ENABLED)
         "tours": {**accounts.tours(account), "enabled": settings.tours_enabled},
+        # Search's history: the panel's switch (SEARCH_HISTORY_ENABLED) and the default for those who never chose
+        # in My account (SEARCH_HISTORY_DEFAULT)
+        "search_history": preferences.history_settings(),
         # a super admin must accept the licence agreement before anything else (security.py)
         "licence_required": g.user["role"] == "super_admin" and licence.pending(),
         # the address this session belongs to: "panel", or "portal" (the client portal's, PORTAL_DOMAIN)

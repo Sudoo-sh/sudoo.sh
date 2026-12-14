@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 // one fixed moment, set before the demo backend loads: its sample data is dated from the time it loads
 vi.hoisted(() => {
+  process.env.TZ = "UTC"; // dates are shown in local time: the same recordings on every machine
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-14T12:00:00Z"));
 });
@@ -68,9 +69,7 @@ async function render(path: string, element: React.ReactNode): Promise<string> {
   // settled: nothing loading and the same HTML for six rounds (lazy parts of the page load in between) (React's generated ids are made neutral: they
   // count every component rendered before, in this test file too)
   const html = () =>
-    host.innerHTML
-      .replace(/_r_[0-9a-z]+_/g, "_r_")
-      .replace(/(\/profiles\/\d{8}-\d{6})-[0-9a-f]{6}/g, "$1-random"); // the demo's profile ids end in random letters
+    host.innerHTML.replace(/_r_[0-9a-z]+_/g, "_r_").replace(/(\/profiles\/\d{8}-\d{6})-[0-9a-f]{6}/g, "$1-random"); // the demo's profile ids end in random letters
   let last = "";
   let same = 0;
   for (let round = 0; round < 200 && same < 6; round++) {
@@ -90,10 +89,15 @@ beforeAll(() => {
   vi.stubGlobal("fetch", demoFetch);
   // what jsdom does not have: no media query matches, live streams never send anything
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: false, media: query, onchange: null,
-    addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {},
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
     dispatchEvent: () => false,
-  }));  // fmt: skip
+  })); // fmt: skip
   vi.stubGlobal(
     "EventSource",
     class {
@@ -114,7 +118,20 @@ beforeAll(() => {
   session.signedIn = true;
 });
 
-const TABS = ["", "activity", "code", "logs", "backups", "domains", "settings", "access", "mail", "shell", "tools", "upgrade"];
+const TABS = [
+  "",
+  "activity",
+  "code",
+  "logs",
+  "backups",
+  "domains",
+  "settings",
+  "access",
+  "mail",
+  "shell",
+  "tools",
+  "upgrade",
+];
 
 describe("the Instance page, as it is", () => {
   it.each(TABS)("renders the tab %s of a production instance", async (tab) => {
@@ -146,23 +163,31 @@ describe("the Instance page for other people, stages and layouts", () => {
     expect(html).toMatchSnapshot();
   });
 
-  it.each(["", "settings", "history", "branch-settings"])("renders embedded in a project branch, tab %s", async (tab) => {
-    const lead = { id: "history", label: "History", icon: <span />, content: <p>the branch history</p> };
-    const trail = { id: "branch-settings", label: "Branch settings", icon: <span />, content: <p>branch settings</p> };
-    const html = await render(
-      `/projects/acme-retail/branches/main/${tab}`,
-      <InstanceView
-        name="acme-retail-main"
-        tab={tab}
-        embedded
-        afterDelete="/projects/acme-retail"
-        tabLink={(id) => `/projects/acme-retail/branches/main${id ? `/${id}` : ""}`}
-        lead={lead}
-        trail={trail}
-      />,
-    );
-    expect(html).toMatchSnapshot();
-  });
+  it.each(["", "settings", "history", "branch-settings"])(
+    "renders embedded in a project branch, tab %s",
+    async (tab) => {
+      const lead = { id: "history", label: "History", icon: <span />, content: <p>the branch history</p> };
+      const trail = {
+        id: "branch-settings",
+        label: "Branch settings",
+        icon: <span />,
+        content: <p>branch settings</p>,
+      };
+      const html = await render(
+        `/projects/acme-retail/branches/main/${tab}`,
+        <InstanceView
+          name="acme-retail-main"
+          tab={tab}
+          embedded
+          afterDelete="/projects/acme-retail"
+          tabLink={(id) => `/projects/acme-retail/branches/main${id ? `/${id}` : ""}`}
+          lead={lead}
+          trail={trail}
+        />,
+      );
+      expect(html).toMatchSnapshot();
+    },
+  );
 
   it.each(["", "settings", "backups"])("renders in Arabic, tab %s", async (tab) => {
     setLocale("ar", false);

@@ -278,6 +278,10 @@ export function me(): Session {
       .split(",")
       .filter(Boolean),
     restore_to_new_instance: setting("restore_to_new_instance") !== false,
+    search_history: {
+      enabled: setting("search_history_enabled") !== false,
+      default: setting("search_history_default") !== false,
+    },
   };
 }
 

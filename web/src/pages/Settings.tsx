@@ -589,7 +589,16 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "alert_webhook_timeout_seconds",
         ],
       },
-      { id: "notificationCentre", keys: ["notifications_keep_days", "notifications_keep_items", "preferences_max_kb"] },
+      {
+        id: "notificationCentre",
+        keys: [
+          "notifications_keep_days",
+          "notifications_keep_items",
+          "preferences_max_kb",
+          "search_history_enabled",
+          "search_history_default",
+        ],
+      },
       webhookGroup(1),
       webhookGroup(2),
       webhookGroup(3),

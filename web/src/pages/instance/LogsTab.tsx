@@ -5,5 +5,3 @@ import { LogsPanel } from "@/components/LogsPanel";
 export function LogsTab({ name }: { name: string }) {
   return <LogsPanel name={name} />;
 }
-
-// ---------------------------------------------------------------- settings

@@ -160,5 +160,3 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
     </div>
   );
 }
-
-// ---------------------------------------------------------------- access

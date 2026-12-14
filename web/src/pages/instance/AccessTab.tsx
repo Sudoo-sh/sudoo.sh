@@ -161,5 +161,3 @@ export function AccessTab({ instance }: { instance: Instance }) {
     </div>
   );
 }
-
-// ---------------------------------------------------------------- dialogs

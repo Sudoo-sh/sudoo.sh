@@ -31,12 +31,10 @@ import {
   Zap,
   CircleHelp,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
-import { api, errorText } from "@/api/client";
-import { keys, useCall, useCapacity, useInstance } from "@/api/queries";
-import { isWaiting, type Instance, type Job, type Permission, type WaitingRequest } from "@/api/types";
+import { useCapacity, useInstance } from "@/api/queries";
+import { type Permission } from "@/api/types";
 import { Monogram } from "@/components/InstanceCard";
 import { StageTag } from "@/components/StageTag";
 import { DomainsCore } from "@/components/DomainsCore";
@@ -50,7 +48,6 @@ import { LockBanner } from "@/components/ProjectAccess";
 import { ClosedNotice } from "@/components/ClientAccess";
 import { OdooUpdateFailure, OdooUpdateNotice } from "@/components/OdooUpdates";
 import { JobDrawer } from "@/components/JobDrawer";
-import { ended, opensDrawer } from "@/lib/quiet-actions";
 import { JobBanner } from "@/components/JobProgress";
 import { CommitHash } from "@/components/CommitHash";
 import { ConnectButton } from "@/components/ConnectAs";
@@ -61,14 +58,11 @@ import { useMe } from "@/components/Session";
 import { askTour, INSTANCE_TOUR } from "@/lib/tour";
 import tourWords from "@/i18n/tour";
 import { Button, Callout, Skeleton, Status, Tag } from "@/components/app/basics";
-import { useTypedConfirm } from "@/components/app/typed-confirm";
 import { FromBackupNote } from "@/components/RestoreToNew";
-import { Menu, MenuItem, MenuSeparator, Modal, useToast } from "@/components/app/overlay";
+import { Menu, MenuItem, MenuSeparator } from "@/components/app/overlay";
 import { TabInk, useHero } from "@/components/app/motion";
 import { useT } from "@/i18n";
-import common from "@/i18n/common";
 import words from "@/i18n/instance";
-import queueWords from "@/i18n/capacity-queue";
 import engineWords from "@/i18n/kubernetes";
 import { ago, dateTime } from "@/lib/format";
 import { CreatingInstance, MissingInstance } from "./InstanceCreating";
@@ -85,47 +79,9 @@ import { SettingsTab } from "./instance/SettingsTab";
 import { AccessTab } from "./instance/AccessTab";
 import { BranchDialog, ConnectDialog, DeleteDialog, SubmoduleDialog, UpgradeDialog } from "./instance/dialogs";
 export { DeleteDialog, SubmoduleDialog };
-type Action = { action: string; body?: Record<string, unknown>; title: string };
-
-export function useRun(name: string, openJob: (id: string) => void) {
-  const toast = useToast();
-  const t = useT(words).run;
-  const q = useT(queueWords);
-  // the job of a quiet action (lib/quiet-actions.ts), followed until it ends: the drawer opens only if it fails
-  const [watched, setWatched] = useState<string | null>(null);
-  const { data: outcome } = useQuery({
-    queryKey: keys.job(watched ?? ""),
-    queryFn: () => api.get<Job>(`/jobs/${watched}`),
-    enabled: !!watched,
-    // the live stream updates it; asking again now and then covers a stream that is not connected
-    refetchInterval: (query) => (ended(query.state.data?.status) ? false : 3000),
-  });
-  useEffect(() => {
-    if (!watched || !outcome || outcome.id !== watched || !ended(outcome.status)) return;
-    setWatched(null);
-    if (outcome.status === "failed") openJob(outcome.id); // why it failed; a paused instance shows in its status
-  }, [watched, outcome, openJob]);
-  return useCall(
-    async ({ action, body, title }: Action) => {
-      try {
-        const job = await api.post<Job | WaitingRequest>(`/instances/${name}/actions/${action}`, body ?? {});
-        if (isWaiting(job)) {
-          // over a running limit with CAPACITY_QUEUE on: the request waits in line instead of being refused
-          toast("success", q.queued(name, job.position), q.queuedText);
-          return job;
-        }
-        toast("success", t.started(title), t.startedText);
-        if (opensDrawer(action)) openJob(job.id);
-        else setWatched(job.id);
-        return job;
-      } catch (error) {
-        toast("error", t.notStarted(title), errorText(error));
-        throw error;
-      }
-    },
-    [keys.instance(name), keys.jobs(name), ["capacity-queue"]],
-  );
-}
+import { useRun } from "./instance/run";
+import { RollbackDialog, StopProductionDialog } from "./instance/productionDialogs";
+export { useRun };
 
 const BACKUP_RIGHTS: Permission[] = ["backups.manage", "instances.operate", "instances.restore"];
 // `anyOf`: shown when the caller has one of these in the instance's stage (project roles: a developer has no backups in production)
@@ -681,90 +637,3 @@ export function InstanceView({
 }
 
 const PRODUCTION_CONFIRMED = ["pause", "switch-off", "restore", "rollback"];
-
-/** Pausing or switching off a production instance takes its users offline: asked once more. */
-function StopProductionDialog({
-  name,
-  action,
-  onClose,
-  onRun,
-}: {
-  name: string;
-  action: "pause" | "switch-off";
-  onClose: () => void;
-  onRun: () => void;
-}) {
-  const all = useT(words);
-  const t = all.stop;
-  const c = useT(common).common;
-  const verb = action === "pause" ? all.head.pause : all.head.switchOff;
-  return (
-    <Modal
-      title={action === "pause" ? t.pauseTitle(name) : t.switchOffTitle(name)}
-      description={t.production}
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>{c.cancel}</Button>
-          <Button
-            variant="danger"
-            icon={action === "pause" ? <Pause /> : <Power />}
-            onClick={() => {
-              onRun();
-              onClose();
-            }}
-          >
-            {verb}
-          </Button>
-        </>
-      }
-    >
-      <Callout tone="warning">{action === "pause" ? t.pauseText : t.switchOffText}</Callout>
-    </Modal>
-  );
-}
-
-function RollbackDialog({ instance, onClose, onRun }: { instance: Instance; onClose: () => void; onRun: () => void }) {
-  const rollback = instance.rollback!;
-  const t = useT(words).backups;
-  const c = useT(common).common;
-  const typed = useTypedConfirm(instance.name, "rollback", instance.stage === "production");
-  return (
-    <Modal
-      title={t.rollbackTitle}
-      description={t.rollbackTo(dateTime(rollback.taken_at))}
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>{c.cancel}</Button>
-          <Button
-            variant="danger"
-            icon={<Undo2 />}
-            disabled={!typed.ready}
-            onClick={() => {
-              onRun();
-              onClose();
-            }}
-          >
-            {t.rollbackWord}
-          </Button>
-        </>
-      }
-    >
-      <div className="stack">
-        <Callout tone="warning">
-          {instance.stage === "production" && (
-            <>
-              <b>{t.productionWarning}</b>{" "}
-            </>
-          )}
-          {t.rollbackText(dateTime(rollback.taken_at))}
-        </Callout>
-        <p className="small muted">{t.rollbackAfter(dateTime(rollback.until), <bdi key="n">{instance.name}</bdi>)}</p>
-        {typed.field}
-      </div>
-    </Modal>
-  );
-}
-
-// ---------------------------------------------------------------- activity

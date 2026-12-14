@@ -65,5 +65,3 @@ export function ActivityTab({ name, onOpen }: { name: string; onOpen: (id: strin
     </div>
   );
 }
-
-// ---------------------------------------------------------------- code

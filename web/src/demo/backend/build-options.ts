@@ -13,12 +13,16 @@ export const KEYS: (keyof BuildOptionValues)[] = [
   "test_suite",
   "test_tags",
   "demo_data",
+  "submodule_modules",
+  "submodule_paths",
 ];
 const CHOICES: Partial<Record<keyof BuildOptionValues, string[]>> = {
   on_new_commit: ["new_build", "update", "nothing"],
   module_install: ["repository", "all", "list", "none"],
   test_suite: ["off", "selection", "custom"],
+  submodule_modules: ["off", "all", "chosen"],
 };
+const SUBMODULE_PATH = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}(\/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}){0,7}$/;
 const MODULE = /^[a-z0-9_]{1,100}$/;
 const TAG = /^-?[A-Za-z0-9_/.:*\[\]]{1,200}$/;
 
@@ -58,6 +62,8 @@ export function projectDefault(
     test_suite: o.test_suite,
     test_tags: o.test_tags,
     demo_data: o.development_demo_data,
+    submodule_modules: o.submodule_modules,
+    submodule_paths: o.submodule_paths,
   };
   return map[key];
 }
@@ -83,6 +89,8 @@ export function effective(project: DemoProject, branch: string) {
     [values.module_install, sources.module_install] = ["repository", "empty_list"];
   if (values.test_suite === "custom" && !values.test_tags)
     [values.test_suite, sources.test_suite] = ["off", "empty_tags"];
+  if (values.submodule_modules === "chosen" && !values.submodule_paths)
+    [values.submodule_modules, sources.submodule_modules] = ["off", "empty_paths"];
   return { stage, values: values as unknown as BuildOptionValues, sources };
 }
 
@@ -149,6 +157,18 @@ export function clean(key: string, value: unknown): unknown {
       );
     return tags.join(",");
   }
+  if (key === "submodule_paths") {
+    const paths = (Array.isArray(value) ? value.map(String) : String(value).split(","))
+      .map((p) => p.trim().replace(/^\/+|\/+$/g, ""))
+      .filter(Boolean);
+    const wrong = paths.find((p) => !SUBMODULE_PATH.test(p) || p.split("/").includes(".."));
+    if (wrong)
+      throw new Problem(
+        400,
+        `${wrong.slice(0, 60)} is not a submodule path (its folder in the repository, such as car_rent).`,
+      );
+    return [...new Set(paths)].join(",");
+  }
   if (["demo_data", "staging_tests", "commit_statuses"].includes(key)) {
     if (typeof value !== "boolean") throw new Problem(400, `${key}: true or false.`);
     return value;
@@ -162,6 +182,8 @@ export function problem(values: Partial<BuildOptionValues>): string | null {
     return 'module_install "list" needs modules: the module names to install, comma-separated.';
   if (values.test_suite === "custom" && !values.test_tags)
     return 'test_suite "custom" needs test_tags (Odoo\'s --test-tags syntax, such as /sale_custom,-slow).';
+  if (values.submodule_modules === "chosen" && !values.submodule_paths)
+    return 'submodule_modules "chosen" needs submodule_paths: the submodules\' paths, comma-separated.';
   return null;
 }
 

@@ -1240,7 +1240,15 @@ Gateway, access gate and certificates:
   e-mails to a client name the instances of its own projects only. Administrators still get the full list.
 - **Submodules.** A submodule whose address is the repository of another project of this panel is refused (add,
   create, update, rollback, switch branch), because the GitHub App's token reads every repository of its installation.
-  `SUBMODULES_OF_OTHER_PROJECTS=true` (in `.env`) allows it again. Repositories that are not projects here are not
-  checked: the token cannot tell them apart.
+  A project may list other projects under **Projects allowed as submodules** (`PUT /projects/<id>/submodule-projects`):
+  adding project B to project A's list needs `projects.manage` in A **and** `instances.view` in the whole of B, both
+  checked on the server (a project the caller does not see answers 404), and every change is audit-logged with the ids
+  added and removed; removing one needs only `projects.manage` in A. The list is read when the code is fetched, so
+  removing B stops the next download. Whoever works in A then gets B's code through A's instances: that is the point
+  of the check on B. `SUBMODULES_OF_OTHER_PROJECTS=true` allows every project's repository everywhere; it can be
+  changed in the panel by a super admin with a second factor and "Confirm it's you" only (like the other security
+  settings), and the audit line keeps the value before and after. Repositories that are not projects here are not
+  checked: the token cannot tell them apart. A refusal names the submodule's path and repository and the other
+  project's name to the person who ran the job (the repository is in the `.gitmodules` they can read already).
 - **Calendar files.** A demo's note has CR and other control characters removed or turned into line breaks inside the
   value, and names in `CN=` are written as quoted parameter values.

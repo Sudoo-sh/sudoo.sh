@@ -34,7 +34,7 @@ from typing import Any
 
 from sudoo.config import settings
 from sudoo.core import events, failure, shared, slots
-from sudoo.core.hints import friendly_hint
+from sudoo.core.hints import friendly_hint, panel_hint
 from sudoo.core.shell import redact
 from sudoo.storage import storage
 
@@ -72,7 +72,16 @@ SERVER_LOG = _server_log()
 
 
 class JobError(Exception):
-    """A step failed; the message is shown to the user."""
+    """A step failed; the message is shown to the user.
+
+    `hint`: the plain-language explanation (what happened and what to do) that becomes the job's hint, as a step's
+    own panel_hint does; `info`: structured details of the cause added to the job's failure under `info["key"]` (for
+    example "submodule", repos/submodule_guard.py), so the web app can show them in the reader's language."""
+
+    def __init__(self, message: str = "", *, hint: str | None = None, info: dict[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.hint = hint
+        self.info = info
 
 
 class CommandFailed(JobError):
@@ -446,6 +455,8 @@ def _run(job: Job, fn: Callable[..., object], args: tuple[Any, ...]) -> None:
                     step["status"] = "failed"
             job.status = "failed"
             job.write(f"\nERROR: {exc}\n")
+            if isinstance(exc, JobError) and exc.hint:  # its own explanation wins over every pattern (core/hints.py)
+                job.write(panel_hint(exc.hint))
             # a panel job (plugins) refuses in plain words already: show them rather than a general hint (never the
             # technical message of a command that failed)
             plain = (
@@ -458,6 +469,9 @@ def _run(job: Job, fn: Callable[..., object], args: tuple[Any, ...]) -> None:
                 job.write(f"Could not pick the error details: {error!r}\n")
                 job.failure = {"step": job.failed_step(), "reason": job.hint, "kind": "other", "details": [],
                                "repository": None}  # fmt: skip
+            if isinstance(exc, JobError) and exc.info and isinstance(exc.info.get("key"), str):
+                extra = {k: v for k, v in exc.info.items() if k != "key"}
+                job.failure = {**(job.failure or {}), exc.info["key"]: extra}
         finally:
             job.finished = time.time()
             job.finished_mono = time.monotonic()

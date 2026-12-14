@@ -25,6 +25,10 @@
     DELETE /api/v1/projects/<id>/pin                 unpin it -> 204       (anyone who sees it; PROJECT_PINS, _MAX)
     PUT    /api/v1/projects/<id>/servers             {"servers": [ids]}: the servers its instances may go on; [] = any
                                                      (projects.manage in the project; sales/placement.py)
+    PUT    /api/v1/projects/<id>/submodule-projects  {"projects": [ids]}: replaces the projects whose repository this
+                                                     project's code may use as a submodule; adding one needs
+                                                     projects.manage here and instances.view in that project
+                                                     (projects/submodule_projects.py; audit-logged)
     PUT    /api/v1/projects/<id>/tags                {"tags": [names]}: replaces the project's tags (administrators;
                                                      PROJECT_TAGS_MAX, 0: off)
     PATCH  /api/v1/projects/<id>                     {"name", "odoo_version", "edition", "options": {option: value
@@ -70,8 +74,9 @@
                                                      each comes from ("sources"), its own values ("own")
     PUT    /api/v1/projects/<id>/branches/<branch>/options
                                                      {"on_new_commit", "module_install", "modules", "test_suite",
-                                                     "test_tags", "demo_data"}: a value sets it, null follows the
-                                                     project again (projects/build_options.py)
+                                                     "test_tags", "demo_data", "submodule_modules",
+                                                     "submodule_paths"}: a value sets it, null follows the project
+                                                     again (projects/build_options.py)
     POST   /api/v1/projects/<id>/github/check        check the link to GitHub (repos/github_check.py): the repository
                                                      can be read, the GitHub App covers it with the permissions and
                                                      events it needs, its webhook reaches the panel, submodules can
@@ -149,6 +154,7 @@ from sudoo.projects import (
     people,
     project_roles,
     staging,
+    submodule_projects,
 )
 from sudoo.projects import (
     connect as repository_connect,
@@ -175,6 +181,7 @@ OPTION_CHOICES = {
     "development_on_new_commit": build_options.ON_NEW_COMMIT,
     "module_install": build_options.MODULE_INSTALL,
     "test_suite": build_options.TEST_SUITE,
+    "submodule_modules": build_options.SUBMODULE_MODULES,
     "odoo_auto_update": ("server", "on", "off"),  # instances/odoo_updates.py
     "branch_create_start_instance": ("true", "development_only", "false"),
 }
@@ -182,7 +189,7 @@ OPTION_FLAGS = (
     "auto_development", "development_demo_data", "upgrade_test_on_push", "staging_tests", "commit_statuses",
     "pr_previews", "pr_previews_forks", "email_pusher",
 )  # fmt: skip
-OPTION_TEXTS = ("modules", "test_tags")  # checked by projects/build_options.clean
+OPTION_TEXTS = ("modules", "test_tags", "submodule_paths")  # checked by projects/build_options.clean
 OPTION_NUMBERS = {
     "max_auto_development": 100, "development_lifetime_days": 3650, "staging_lifetime_days": 3650,
     "pr_preview_limit": 50,
@@ -316,6 +323,10 @@ def project_resource(
         "pinned": project["id"] in (pins if pins is not None else _pins(user)),
         "tags": listing.tags_of(project),
         "pinned_servers": list(project.get("pinned_servers") or []),
+        # other projects whose repository this project's code may use as a submodule (projects/submodule_projects.py)
+        "submodule_projects": submodule_projects.listing(
+            project, (lambda other: access.sees_project(user, other)) if user is not None else None
+        ),
         "people": _people(project, user, staff),
         # whether this person may change the pictures here (projects/branding.py)
         "can_change_pictures": branding.allowed(user, project) if user is not None else False,
@@ -625,6 +636,39 @@ def pin_project_servers(project_id: str) -> Response:
     return ok(project_resource(projects.get(project_id) or found, g.user))
 
 
+@blueprint.put("/projects/<project_id>/submodule-projects")
+def change_submodule_projects(project_id: str) -> Response:
+    """Projects allowed as submodules: {"projects": [ids]} replaces the list. Needs projects.manage in this project;
+    each project added also needs instances.view in that project (whoever adds it must already have access to its
+    code, since the panel will download that code for everyone who works here). Removing one needs only the first."""
+    found = _project(project_id)
+    _refuse_unless("projects.manage", found, f"projects allowed as submodules of {project_id}")
+    data = check.body()
+    try:
+        wanted = submodule_projects.clean(data.get("projects"), project_id)
+    except ValueError as error:
+        abort(400, str(error))
+    before = submodule_projects.allowed_ids(found)
+    for other_id in (i for i in wanted if i not in before):
+        other = projects.get(other_id)
+        if other is None or not access.sees_project(g.user, other):
+            log(f"refused: allow {other_id} as a submodule of {project_id}", ok=False, detail="not visible")
+            abort(404, f"There is no project {other_id!r} you have access to.")
+        if not access.allowed(g.user, "instances.view", other):
+            log(f"refused: allow {other_id} as a submodule of {project_id}", ok=False, detail="no access to it")
+            abort(
+                403,
+                f"You need access to the whole project {other.get('name') or other_id} to allow it as a submodule "
+                "here: the panel would download its code for everyone who works in this project.",
+            )
+    added, removed = submodule_projects.change(project_id, wanted)
+    if added or removed:
+        changes = [f"+{i}" for i in added] + [f"-{i}" for i in removed]
+        log("project submodule projects changed", detail=f"{project_id}: {', '.join(changes)}"[:300])
+        events.publish("project", project_id)
+    return ok(project_resource(projects.get(project_id) or found, g.user))
+
+
 @blueprint.post("/projects/sandbox")
 def gather_in_sandbox() -> Response:
     """The one-time choice after the upgrade: gather the loose instances the upgrade gave a project each into one
@@ -913,7 +957,7 @@ def change_project(project_id: str) -> Response:
     if options:  # a list without modules, custom tests without tags: refused before they are kept
         own = {k: v for k, v in {**(found.get("options") or {}), **options}.items() if v is not None}
         merged = {**found, "options": own}
-        keys = ("module_install", "modules", "test_suite", "test_tags")
+        keys = ("module_install", "modules", "test_suite", "test_tags", "submodule_modules", "submodule_paths")
         refused = build_options.problem({key: projects.option(merged, key) for key in keys})
         if refused:
             abort(400, refused)

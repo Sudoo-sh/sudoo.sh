@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Tests
 
 - Mutation testing with mutmut (`uv run mutmut run`, described in CONTRIBUTING.md), starting with the new-branch version module: 128 of its 130 mutants are caught; the two left make no difference to behaviour. New tests for the shortened module list, the quiet answers and how the repository copy is read.
+- Mutation testing of the web app with Stryker (`npm run mutation`, `mutation:incremental`, `mutation:diff`), starting with the search ranking (`lib/fuzzy.ts`) and the naming helpers (`lib/naming.ts`): from 98 of 149 mutants caught to 142; the seven left make no difference to behaviour. New tests pin the ranking rules (place, word starts, letters next to each other, skipped letters, labels over keywords, limit, ties) and the strict address and series parsing.
 
 ## [3.10.3] - 2026-12-14
 

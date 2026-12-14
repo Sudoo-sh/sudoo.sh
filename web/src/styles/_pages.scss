@@ -524,6 +524,13 @@
   padding: 0;
   display: flex;
   flex-direction: column;
+  // inside a card (Recent commits) keep the card's own padding, and no extra space under the last entry
+  &.card-body {
+    padding: var(--s5);
+    li:last-child {
+      padding-bottom: 0;
+    }
+  }
   li {
     position: relative;
     display: flex;

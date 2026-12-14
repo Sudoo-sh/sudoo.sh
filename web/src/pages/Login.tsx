@@ -487,6 +487,8 @@ export function LoginPage() {
                         setError("");
                         setCodeResult(null);
                         setChoosingFactor(false);
+                        // the code is sent once the e-mail is chosen, not before (the server waits when there is a choice)
+                        if (factor.name === "email" && !challenge.sent_to && resendIn === 0) void sendEmail();
                       }}
                     >
                       <span className="confirm-card-icon" aria-hidden="true">

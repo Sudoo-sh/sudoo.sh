@@ -259,6 +259,10 @@ const en = {
       title: "Restore to a new instance",
       text: "A backup goes into a new instance; the instance it was taken from is not touched",
     },
+    projectDeletion: {
+      title: "Deleting projects",
+      text: "Whether a project can be deleted together with its instances, and who may do it",
+    },
     confirmations: {
       title: "Confirmations",
       text: "Which dangerous actions on an instance ask for its name before they run",
@@ -624,6 +628,8 @@ const en = {
     log_download_max_lines: "Lines in a log download, at most",
     log_view_lines: "Recent lines in the live log view",
     log_view_refresh_seconds: "Live log refresh choices, seconds",
+    project_delete_with_instances: "Delete a project with its instances",
+    project_delete_with_instances_role: "Who may delete a project with its instances",
     confirm_by_typing: "Type the name to confirm",
     confirm_by_typing_actions: "Actions that ask for the name",
     restore_to_new_instance: "Offer Restore to a new instance",
@@ -869,6 +875,10 @@ const en = {
       maintainers: "And maintainers",
       developers: "And maintainers and developers",
     },
+    project_delete_with_instances_role: {
+      admins: "Administrators and super admins",
+      super_admins: "Super admins only",
+    },
     github_sign_in_role: {
       member: "Member",
       viewer: "Viewer",
@@ -987,6 +997,10 @@ const en = {
       "Offer Continue with GitHub on the sign-in page. Needs the panel's GitHub App (GitHub page) with the panel's /login/github address as a callback URL.",
     github_sign_in_orgs:
       "GitHub organisations, comma-separated, whose members may sign in with GitHub without an invitation; their account is created at the first sign-in. Empty: only people with an account or invitation.",
+    project_delete_with_instances:
+      "A project that still has instances can be deleted together with all of them: one job deletes the instances one by one, each with its usual deletion backup, then the project, and stops at the first that fails, keeping the project. The person types the project's name, confirms production, and confirms it's them (without a second factor, also a code sent by e-mail). Off: a project must be empty before it is deleted.",
+    project_delete_with_instances_role:
+      "Who may delete a project with its instances while it is switched on. Maintainers never may.",
     github_sign_in_role:
       "The panel role of an account created for a member of GITHUB_SIGN_IN_ORGS. Member: no rights by itself; each project's role comes from GitHub or from its Access tab.",
     github_sign_in_skips_second_factor:
@@ -1976,6 +1990,10 @@ const ar: typeof en = {
       title: "الاستعادة إلى بيئة جديدة",
       text: "تذهب النسخة الاحتياطية إلى بيئة جديدة؛ ولا تُمس البيئة التي أُخذت منها",
     },
+    projectDeletion: {
+      title: "حذف المشاريع",
+      text: "هل يمكن حذف مشروع مع بيئاته، ومن يستطيع ذلك",
+    },
     confirmations: {
       title: "التأكيدات",
       text: "الإجراءات الخطرة على البيئة التي تطلب اسمها قبل أن تعمل",
@@ -2335,6 +2353,8 @@ const ar: typeof en = {
     log_download_max_lines: "أقصى عدد للأسطر في تنزيل السجل",
     log_view_lines: "أحدث الأسطر في عرض السجل المباشر",
     log_view_refresh_seconds: "خيارات تحديث السجل المباشر، بالثواني",
+    project_delete_with_instances: "حذف مشروع مع بيئاته",
+    project_delete_with_instances_role: "من يستطيع حذف مشروع مع بيئاته",
     confirm_by_typing: "اكتب الاسم للتأكيد",
     confirm_by_typing_actions: "الإجراءات التي تطلب الاسم",
     restore_to_new_instance: "إتاحة الاستعادة إلى بيئة جديدة",
@@ -2568,6 +2588,10 @@ const ar: typeof en = {
       maintainers: "ومعهم مشرفو الصيانة",
       developers: "ومعهم مشرفو الصيانة والمطوّرون",
     },
+    project_delete_with_instances_role: {
+      admins: "المسؤولون والمسؤولون الأعلى",
+      super_admins: "المسؤولون الأعلى فقط",
+    },
     github_sign_in_role: {
       member: "عضو",
       viewer: "مشاهد",
@@ -2683,6 +2707,10 @@ const ar: typeof en = {
       'اعرض "المتابعة باستخدام GitHub" في صفحة تسجيل الدخول. يحتاج إلى تطبيق GitHub الخاص باللوحة (صفحة GitHub) مع عنوان اللوحة /login/github عنوانًا للرجوع.',
     github_sign_in_orgs:
       "مؤسسات GitHub، مفصولة بفواصل، يستطيع أعضاؤها تسجيل الدخول باستخدام GitHub دون دعوة؛ ويُنشأ حسابهم عند أول تسجيل دخول. فارغ: من لديه حساب أو دعوة فقط.",
+    project_delete_with_instances:
+      "يمكن حذف مشروع ما زالت فيه بيئات مع كل بيئاته: تحذف مهمة واحدة البيئات واحدة تلو الأخرى، لكل منها نسخة الحذف الاحتياطية المعتادة، ثم المشروع، وتتوقف عند أول بيئة يتعذر حذفها فيبقى المشروع. يكتب الشخص اسم المشروع ويؤكد الإنتاج ويؤكد هويته (ومن لا عامل تحقق ثانيًا له يكتب أيضًا رمزًا يُرسل بالبريد). عند الإيقاف: يجب أن يكون المشروع فارغًا قبل حذفه.",
+    project_delete_with_instances_role:
+      "من يستطيع حذف مشروع مع بيئاته ما دام ذلك مفعّلًا. ولا يستطيعه مشرفو الصيانة أبدًا.",
     github_sign_in_role:
       "دور اللوحة للحساب الذي يُنشأ لعضو في GITHUB_SIGN_IN_ORGS. العضو: بلا صلاحيات بذاته؛ يأتي دوره في كل مشروع من GitHub أو من تبويب الوصول.",
     github_sign_in_skips_second_factor:

@@ -37,6 +37,9 @@ const AR_EXACT: Record<string, string> = {
   Rollback: "التراجع",
   Restore: "الاستعادة",
   "Delete instance": "حذف البيئة",
+  "Delete instance (project deleted)": "حذف البيئة (حُذف المشروع)",
+  "Delete project with its instances": "حذف المشروع مع بيئاته",
+  "Deleting the project": "حذف المشروع",
   "Apply resources": "تطبيق الموارد",
   "Writing the new resources": "كتابة الموارد الجديدة",
   "Backing up the database and files before the change": "نسخ قاعدة البيانات والملفات احتياطيًا قبل التغيير",
@@ -143,6 +146,7 @@ const AR_EXACT: Record<string, string> = {
 
 /** Arabic for titles with values: the English pattern and the Arabic sentence made from its groups. */
 const AR_PATTERNS: Pattern[] = [
+  [/^Deleting (\S+)$/, (name) => `حذف ${ltr(name!)}`],
   // products and starter data (products/apply.py, starter_data/load.py)
   [/^Adding (.+) as the submodule (\S+)$/, (name, path) => `إضافة ${ltr(name!)} كوحدة فرعية ${ltr(path!)}`],
   [

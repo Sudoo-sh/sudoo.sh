@@ -6981,6 +6981,34 @@
     "description": "Which actions ask for the instance's name while CONFIRM_BY_TYPING is on, comma-separated: delete, upgrade (the database to a newer Odoo version, and cancelling it), restore, rollback, rebuild (staging from production), import (a database). The others ask a plain question."
   },
   {
+    "key": "project_delete_with_instances",
+    "env": "PROJECT_DELETE_WITH_INSTANCES",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "A project that still has instances can be deleted together with all of them, in one job that deletes the instances one by one (each with its usual deletion backup) and then the project; it stops at the first instance that cannot be deleted and keeps the project. Only the roles in PROJECT_DELETE_WITH_INSTANCES_ROLE, after typing the project's name and confirming it is them (an account without a second factor also types a code sent by e-mail). Off: a project must have no instances left before it can be deleted."
+  },
+  {
+    "key": "project_delete_with_instances_role",
+    "env": "PROJECT_DELETE_WITH_INSTANCES_ROLE",
+    "value": "admins",
+    "env_value": "admins",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "Who may delete a project together with its instances while PROJECT_DELETE_WITH_INSTANCES is on: admins (administrators and super admins) or super_admins (super admins only)."
+  },
+  {
     "key": "restore_to_new_instance",
     "env": "RESTORE_TO_NEW_INSTANCE",
     "value": true,

@@ -162,6 +162,34 @@ def test_email_code_setup_and_sign_in(app: Flask, mailbox: FakeMailer, monkeypat
     assert blocked.status_code == 429
 
 
+def test_with_a_choice_the_email_code_waits_until_it_is_chosen(
+    app: Flask, mailbox: FakeMailer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("sudoo.auth.codes.RESEND_SECONDS", 0)
+    name, password = _user()
+    client, _ = _sign_in(app, name, password)
+    headers = _csrf(client)
+    client.post(
+        "/api/v1/account/second-factors/email", json={"email": "una@example.com", "password": password}, headers=headers
+    )
+    code = mailbox.sent[-1][1]
+    assert client.put("/api/v1/account/second-factors/email", json={"code": code}, headers=headers).status_code == 200
+    grant_fresh(client, name)  # a factor already: adding the second one needs the confirmation window
+    path = "/api/v1/account/second-factors/totp"
+    started = client.post(path, json={}, headers=headers).get_json()["data"]
+    answer = client.put(path, json={"code": totp.code_at(started["secret"], int(time.time() // 30))}, headers=headers)
+    assert answer.status_code == 200
+    before = len(mailbox.sent)
+
+    fresh, step1 = _sign_in(app, name, password)
+    challenge = step1.get_json()["data"]["second_factor"]
+    assert {m["name"] for m in challenge["methods"]} >= {"email", "totp"}
+    assert "sent_to" not in challenge and len(mailbox.sent) == before  # nothing sent before the person chooses
+    sent = fresh.post("/api/v1/session/second-factor/email", headers=ORIGIN)
+    assert sent.status_code == 200 and sent.get_json()["data"]["sent_to"] == "u***@example.com"
+    assert len(mailbox.sent) == before + 1
+
+
 def test_required_second_factor_limits_the_session_to_setting_one_up(app: Flask, admin: tuple[Any, Any]) -> None:
     live.change({"require_second_factor": "admins"})
     name, password = _user("admin")

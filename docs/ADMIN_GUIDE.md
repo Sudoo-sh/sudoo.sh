@@ -316,7 +316,7 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 
 | Option | Meaning |
 | :--- | :--- |
-| `--version 3.10.1` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
+| `--version 3.10.2` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
 | `--yes`, `--allow-all` | Answer yes to every question (for scripts). |
 | `--accept-licence` | Accept the licence agreement without the prompt (for scripts). `--yes` does not accept it. |
 | `--dry-run` | Show what would be done; change nothing. |
@@ -3083,6 +3083,31 @@ Every running instance takes memory and processor time, so many branches running
 The project page shows the server's capacity estimate ([How many instances can my server run?](#how-many-instances-can-my-server-run))
 and warns when one more running instance would go beyond it; development instances pause when idle, which keeps
 the number down. `MAX_RUNNING_INSTANCES` turns the warning into a limit.
+
+### Deleting a project with its instances
+
+A project is normally deleted only once it has no instances left (the project's **Settings** tab, **Delete the
+project**; the repository on GitHub is never touched). Set `PROJECT_DELETE_WITH_INSTANCES=true` to let a project be
+deleted together with all its instances. It is off by default, and only a super admin with a second factor can change
+it (it is one of the security settings).
+
+- **Who:** the roles in `PROJECT_DELETE_WITH_INSTANCES_ROLE`: `admins` (administrators and super admins, the default)
+  or `super_admins`. Maintainers, who may delete an empty project, never may delete one with its instances. The person
+  must also be allowed to delete each of its instances.
+- **What the dialog asks:** it lists every instance that will be deleted, with production instances marked, and says
+  that each instance gets its usual deletion backup first (kept like any deletion backup). The person types the
+  project's name; when the project has production instances, they also type `production` (or tick the confirmation
+  when `CONFIRM_BY_TYPING` is off or does not list `delete`), as for deleting one production instance.
+- **Confirm it's you:** the deletion needs a fresh **Confirm it's you** window. An account without a second factor,
+  which confirms with its password alone, also types a code the panel e-mails to the account's address (the panel's
+  e-mail must be set up; otherwise set up a second factor first).
+- **The job:** one job deletes the instances one by one, each through the usual instance deletion (its own job, its
+  deletion backup, its line in **Recently deleted**), then the project. When an instance cannot be deleted (for
+  example its backup fails), the job stops there: the project and the instances not deleted yet are kept, and the job
+  says which instance failed and why. Fix the cause and delete the project again. The deletion does not start while
+  one of the instances is busy, still being created, or runs on another server.
+- **Audit log:** "project deletion with its instances requested" (with the list of instances), "instance deleted with
+  its project" for each instance, "project deletion stopped" when one fails, and "project deleted".
 
 ### Permissions and data
 

@@ -198,7 +198,8 @@ def first_factor_passed(
     }
     if "totp" in found and recovery.available(account):  # in place of the app's code, when the phone is lost
         challenge["methods"].append({"name": recovery.METHOD, "label": recovery.LABEL})
-    if found[0] == "email":  # nothing to open: send the code right away
+    if found == ["email"]:  # the only way and nothing to open: send the code right away; with a choice it is sent
+        # only once the person picks the e-mail code (POST /session/second-factor/email)
         challenge["sent_to"] = _challenge(name, account, "email")["sent_to"]
     audit.record(name, ip, f"{methods.LABELS.get(first, first).lower()} accepted, waiting for the second factor")
     return {"second_factor": challenge}

@@ -2711,6 +2711,8 @@ const SECURITY_SETTINGS = new Set([
   "open_odoo_confirm_non_production",
   "open_production_confirmation",
   "open_production_confirmation_locked",
+  "project_delete_with_instances",
+  "project_delete_with_instances_role",
 ]);
 route("PATCH", "/settings", ({ body }) => {
   need("settings.manage", "/api/v1/settings");
@@ -4579,9 +4581,139 @@ route("PATCH", "/projects/:id", ({ params, body }) => {
   return ok(projectResource(project));
 });
 
+/** Deleting a project with its instances (PROJECT_DELETE_WITH_INSTANCES, src/sudoo/projects/deletion.py): who may,
+ *  and the e-mailed code an account without a second factor types (any 6 digits once one was "sent"). */
+const DELETE_ROLES: Record<string, string[]> = { admins: ["admin", "super_admin"], super_admins: ["super_admin"] };
+const deletionCodeSent = new Set<string>();
+function deletionRefusal(project: DemoProject): [number, string] | null {
+  if (setting("project_delete_with_instances") !== true)
+    return [
+      409,
+      `${project.name} still has instances, and deleting a project together with its instances is switched off on this panel (PROJECT_DELETE_WITH_INSTANCES). Delete the instances first.`,
+    ];
+  const role = String(setting("project_delete_with_instances_role") ?? "admins");
+  if (!(DELETE_ROLES[role] ?? DELETE_ROLES.super_admins!).includes(session.role))
+    return [
+      403,
+      `Only ${role === "super_admins" ? "super admins" : "administrators"} can delete a project together with its instances.`,
+    ];
+  return null;
+}
+const hasSecondFactor = () =>
+  passkeyCount() > 0 || users.find((u) => u.name === ME)!.second_factors.some((f) => f === "totp" || f === "email");
+const productionTyped = () =>
+  setting("confirm_by_typing") !== false &&
+  String(setting("confirm_by_typing_actions") ?? "delete")
+    .split(",")
+    .includes("delete");
+const deletionRows = (project: DemoProject) =>
+  membersOf(project.id).map((i) => ({
+    name: i.name,
+    stage: i.stage,
+    branch: i.git?.branch ?? "",
+    production: i.stage === "production",
+    blocked: i.current_job ? ("busy" as const) : null,
+  }));
+
+route("GET", "/projects/:id/deletion", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage");
+  const rows = deletionRows(project);
+  const refusal = deletionRefusal(project);
+  return ok({
+    instances: rows,
+    with_instances: {
+      enabled: setting("project_delete_with_instances") === true,
+      allowed: refusal === null,
+      role: String(setting("project_delete_with_instances_role") ?? "admins"),
+      refusal: refusal?.[1] ?? null,
+    },
+    blockers: rows.filter((r) => r.blocked).map((r) => `${r.name} is busy with another job`),
+    backups: "deletion",
+    production_typed: productionTyped(),
+    email_code: !hasSecondFactor(),
+  });
+});
+
+route("POST", "/projects/:id/deletion/code", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage");
+  const refusal = deletionRefusal(project);
+  if (refusal) throw new Problem(...refusal);
+  if (hasSecondFactor())
+    throw new Problem(400, "Your account has a second factor: confirm it's you with it, no e-mailed code is needed.");
+  deletionCodeSent.add(project.id);
+  record(ME, "project deletion code sent", { detail: project.id });
+  return ok({ sent_to: "s***@example.com" });
+});
+
+function deleteWithInstances(project: DemoProject, body: Record<string, unknown>): Answer {
+  const refusal = deletionRefusal(project);
+  if (refusal) {
+    record(ME, `refused: delete project ${project.id} with its instances`, { ok: false });
+    throw new Problem(...refusal);
+  }
+  const rows = deletionRows(project);
+  for (const row of rows) needOn(row.name, "instances.delete", `/api/v1/projects/${project.id}`);
+  if (body.confirm !== project.name) throw new Problem(400, "Type the project's name exactly to confirm.");
+  const production = rows.filter((r) => r.production).map((r) => r.name);
+  if (production.length) {
+    const typed = body.confirm_stage === "production";
+    if (productionTyped() && !typed)
+      throw new Problem(
+        400,
+        `The project has production instances (${production.join(", ")}): type "production" as well.`,
+      );
+    if (!typed && body.confirm_production !== true)
+      throw new Problem(
+        400,
+        `The project has production instances (${production.join(", ")}): confirm that they are deleted ("confirm_production": true).`,
+      );
+  }
+  confirmed();
+  if (!hasSecondFactor()) {
+    const code = String(body.email_code ?? "").replace(/\s/g, "");
+    if (!code) throw new ConfirmRequired({ code: "email_code_required", sent_to: "s***@example.com" });
+    if (!deletionCodeSent.has(project.id) || !/^\d{6}$/.test(code))
+      throw new Problem(400, "The code is not correct, or it has expired.");
+    deletionCodeSent.delete(project.id);
+  }
+  const blocked = rows.filter((r) => r.blocked).map((r) => `${r.name} is busy with another job`);
+  if (blocked.length) throw new Problem(409, `${project.name} cannot be deleted now: ${blocked.join("; ")}.`);
+  const names = rows.map((r) => r.name);
+  record(ME, "project deletion with its instances requested", {
+    detail: `${project.name}: ${names.join(", ") || "no instances"}`,
+  });
+  const job = startJob({
+    instance: `project:${project.id}`,
+    action: "Delete project with its instances",
+    kind: "project-delete",
+    panel: true,
+    steps: [...names.map((name) => `Deleting ${name}`), "Deleting the project"],
+    seconds: [...names.map(() => 2), 1],
+    onDone: () => {
+      for (const name of names) {
+        const instance = instances.get(name);
+        if (!instance) continue;
+        addBackup(instance, "deletion", Date.now());
+        instances.delete(name);
+        fleet.forget(name);
+        profiles.delete(name);
+        record(ME, "instance deleted with its project", { instance: name, detail: project.id });
+        publish("instance.deleted", name, { name });
+      }
+      projects.delete(project.id);
+      record(ME, "project deleted", { detail: `${project.name}, with ${names.length} instances` });
+      publish("project", project.id, { id: project.id, deleted: true });
+    },
+  });
+  return accepted(job);
+}
+
 route("DELETE", "/projects/:id", ({ params, body }) => {
   const project = projectOf(params.id!);
   needInProject(project, "projects.manage");
+  if (body.with_instances === true) return deleteWithInstances(project, body);
   if (body.confirm !== project.id) throw new Problem(400, "Type the project's id exactly to confirm.");
   const members = membersOf(project.id);
   if (members.length)

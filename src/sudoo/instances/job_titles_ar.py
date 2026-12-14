@@ -63,6 +63,9 @@ AR_EXACT: dict[str, str] = {
     "Rollback": "التراجع",
     "Restore": "الاستعادة",
     "Delete instance": "حذف البيئة",
+    "Delete instance (project deleted)": "حذف البيئة (حُذف المشروع)",
+    "Delete project with its instances": "حذف المشروع مع بيئاته",
+    "Deleting the project": "حذف المشروع",
     "Apply resources": "تطبيق الموارد",
     "Writing the new resources": "كتابة الموارد الجديدة",
     "Backing up the database and files before the change": "نسخ قاعدة البيانات والملفات احتياطيًا قبل التغيير",
@@ -165,6 +168,7 @@ AR_EXACT: dict[str, str] = {
 }
 
 AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
+    (re.compile(r"^Deleting (\S+)$"), lambda name: f"حذف {ltr(name)}"),
     # products and starter data (products/apply.py, starter_data/load.py)
     (
         re.compile(r"^Adding (.+) as the submodule (\S+)$"),

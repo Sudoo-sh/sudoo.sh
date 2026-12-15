@@ -1447,6 +1447,24 @@ export interface MetricsHistory {
   instances: Record<string, Columns>;
 }
 
+/** The instance chart's longer ranges (GET /metrics/ranges), kept on disk for METRICS_HISTORY_DAYS. */
+export type RangeCode = "1h" | "6h" | "24h" | "2d" | "7d" | "30d";
+export interface MetricRange {
+  range: RangeCode;
+  seconds: number;
+  available: boolean;
+  /** why it is not available (longer than the days kept); null when it is */
+  reason: string | null;
+  kept_days: number;
+}
+/** One instance's figures over a range (GET /instances/<name>/metrics/history?range=); a time not measured has one
+ *  point with empty figures, so the line breaks there. */
+export interface RangeHistory extends MetricRange {
+  /** seconds between two points: every measurement, 300 (5 minutes) or 3600 (an hour) */
+  step_seconds: number;
+  history: Columns;
+}
+
 export interface Server {
   version: string;
   panel_url: string | null;

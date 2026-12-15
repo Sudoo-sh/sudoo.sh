@@ -30,7 +30,18 @@ import { docPage, DOCS } from "./docs";
 import { addDomain, checkName, checkNow, domainsOf, findDomain, makePrimary, removeDomain } from "./domains";
 import { announce, full, reference, startJob } from "./jobs";
 import { NEWER } from "./odoo-updates";
-import { capacity, currentMetrics, history, listed, mayShowFigures, newProfile, setFiguresRule } from "./metrics";
+import {
+  capacity,
+  currentMetrics,
+  history,
+  isRange,
+  listed,
+  mayShowFigures,
+  metricRanges,
+  newProfile,
+  rangeHistory,
+  setFiguresRule,
+} from "./metrics";
 import { applied, cleanLimits, markPending, resourcesOf, setOwn } from "./resources";
 import * as sizing from "./project-resources";
 import * as promotion from "./promotion";
@@ -1290,6 +1301,15 @@ route("GET", "/instances/:name/metrics", ({ params }) => {
   needFigures();
   instanceOf(params.name!);
   return ok({ latest: currentMetrics().instances[params.name!], history: history().instances[params.name!] });
+});
+
+route("GET", "/instances/:name/metrics/history", ({ params, query }) => {
+  need("instances.view");
+  needFigures();
+  const code = query.get("range") ?? "1h";
+  if (!isRange(code)) throw new Problem(400, "range must be one of 1h, 6h, 24h, 2d, 7d, 30d.");
+  instanceOf(params.name!);
+  return ok(rangeHistory(params.name!, code));
 });
 
 const DEFAULTS = (stage: Stage) => ({
@@ -2678,6 +2698,11 @@ route("GET", "/metrics/history", ({ query }) => {
   need("instances.view");
   needFigures();
   return ok(history(Number(query.get("minutes") ?? 60)), { minutes: 60, interval_seconds: 3 });
+});
+route("GET", "/metrics/ranges", () => {
+  need("instances.view");
+  needFigures();
+  return ok(metricRanges());
 });
 route("GET", "/settings", () => {
   need("settings.manage", "/api/v1/settings");

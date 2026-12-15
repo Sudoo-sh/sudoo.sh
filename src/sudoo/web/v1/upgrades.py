@@ -28,7 +28,7 @@ from flask import Blueprint, Response, abort, g
 from sudoo import projects, upgrades
 from sudoo.config import settings
 from sudoo.core import jobs
-from sudoo.instances import planning, stages, store
+from sudoo.instances import cutover, planning, stages, store
 from sudoo.limits import quotas
 from sudoo.repos.gitrepo import origin_url
 from sudoo.upgrades import Secret, precheck
@@ -203,6 +203,9 @@ def _create_test(name: str, target: str, doc: dict[str, Any], code: Secret | Non
 @require("instances.upgrade")
 def promote(name: str) -> Response:
     instances_api.existing(name)
+    if stages.is_production(store.read_env(name)) and (held := cutover.refusal(name, "upgrade")):
+        log("database upgrade of production held (cutover checklist)", instance=name, ok=False, detail=held)
+        abort(409, held)
     data = check.body()
     doc = upgrades.get(name) or {}
     if doc.get("state") not in ("tested", "promotion_failed", "rolled_back") or not doc.get("tested_at"):

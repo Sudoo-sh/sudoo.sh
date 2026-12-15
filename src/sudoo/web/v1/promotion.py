@@ -227,6 +227,11 @@ def plan_move(project_id: str) -> Response:
     server = values.get("server")
     if not isinstance(server, str) or not server:
         abort(400, '"server" is the server to move to.')
+    from sudoo.instances import cutover, stages, store
+
+    for name in projects.instances(project_id):
+        if store.exists(name) and stages.is_production(store.read_env(name)) and (held := cutover.refusal(name, "move")):
+            abort(409, held)
     try:
         doc = project_move.request(
             project_id, server, g.user["name"], values.get("when"), values.get("confirm_production") is True

@@ -183,6 +183,9 @@ def _backup_database(job: Job, name: str, db: str, facts: dict[str, str], stamp:
             files,
             "file storage copy",
         )
+        # the installed modules, for the restore preview and restore tests (instances/restore_preview.py); a
+        # database that cannot be asked records none
+        modules = sorted(installed_modules(name, db))
         partial = target.with_name(target.name + ".part")
         with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.write(dump, "dump.sql")
@@ -207,6 +210,7 @@ def _backup_database(job: Job, name: str, db: str, facts: dict[str, str], stamp:
                         "branch": facts.get("branch", ""),
                         **({"revision": facts["revision"]} if facts.get("revision") else {}),
                         **({"comment": facts["comment"]} if facts.get("comment") else {}),
+                        **({"modules": modules} if modules else {}),
                     },
                     indent=2,
                 ),

@@ -3,6 +3,7 @@ server, and the panel's background work (Docker, monitor, connectors) is never s
 
 from __future__ import annotations
 
+import atexit
 import os
 import shutil
 import tempfile
@@ -13,6 +14,10 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 ROOT = Path(tempfile.mkdtemp(prefix="sudoo-test-"))
+# removed when the process ends (not at session end: mutmut runs several sessions in one process on this folder);
+# SUDOO_KEEP_TEST_ROOT=1 keeps it to look at after a run
+if not os.environ.get("SUDOO_KEEP_TEST_ROOT"):
+    atexit.register(shutil.rmtree, ROOT, ignore_errors=True)
 (ROOT / "manager").mkdir()
 DOCS = ROOT / "documentation"
 DOCS.mkdir()

@@ -34,6 +34,7 @@ cd sudoo.sh
 uv sync                        # creates .venv with the project, its dependencies and the development tools
 uv run pre-commit install      # runs the checks below on every commit
 uv run pytest                  # the tests
+SUDOO_KEEP_TEST_ROOT=1 uv run pytest   # keep the temporary panel folder (/tmp/sudoo-test-*) after the run
 cd web && npm ci               # the web app's packages
 npm run dev                    # the web app with live reload on :5173, using a backend on 127.0.0.1:9002
 ```

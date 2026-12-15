@@ -2759,6 +2759,35 @@ with the original sender as Reply-To, `[<instance>]` before the subject and an `
 Every release, and every refused one, is in the audit log with the address. Set `MAIL_CATCHER_RELEASE=false` to
 make sure nothing caught can ever leave the server.
 
+### Production outgoing mail
+
+Production instances send real e-mail through their own outgoing mail servers (Odoo, Settings, Technical, Outgoing
+Mail Servers). For a data migration or a risky import you can stop that for a while from the panel: a production
+instance's **Settings** tab has a card **Outgoing mail** with a status line (Allowed or Blocked, the active outgoing
+mail servers, the e-mails waiting in the queue, those failed in the last 24 hours) and the switch.
+
+* **Blocked** switches off the mail servers that are active and remembers exactly which ones. Nothing else in the
+  database changes. Odoo keeps new e-mails waiting in its queue; the person who clicked "send" in Odoo sees no error.
+* **Allowed** switches back on only the servers the block switched off that are still off. A server someone switched
+  on or deleted by hand meanwhile, and one turned on while blocked, are listed, never changed. Before it, the dialog
+  shows the oldest waiting e-mail and offers **Discard waiting e-mails older than N hours**
+  (`PRODUCTION_MAIL_STALE_HOURS`): a choice, never automatic. Discarded e-mails are cancelled in Odoo, not deleted.
+* **Send the queue now** asks Odoo's mail queue job to run at once. It is a separate confirmation, refused while
+  Blocked and while the instance's cron workers are off (the status line then says that scheduled actions are off,
+  which stops the queue too).
+* **Show failed e-mails** opens Odoo's e-mail list.
+* A restore of the instance's database forgets the block (the remembered servers were in the old database).
+* A block left on longer than `PRODUCTION_MAIL_BLOCK_ALERT_HOURS` sends an alert and shows a note on the card. The
+  panel never allows mail again by itself.
+
+Each press needs the permission `instances.mail_switch` (super admins and administrators) and `projects.manage` in the
+project, the instance's name typed, a reason, and **Confirm it's you**. Every press is in the activity log with the
+reason, the servers and the figures of that moment. Settings: [Configuration](CONFIGURATION.md#production-outgoing-mail).
+
+| Permission | Roles | What it allows |
+| :--- | :--- | :--- |
+| `instances.mail_switch` | administrators, super admins | Block and allow a production instance's outgoing mail, and send its queue now. |
+
 ### When the Mail tab stays empty
 
 | Check | How |

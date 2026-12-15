@@ -557,6 +557,9 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
     from sudoo.instances import access_rules
 
     access_rules.forget(name)  # a later instance of the same name starts without rules
+    from sudoo.mailcatcher import production as production_mail
+
+    production_mail.forget(name)  # nor with a block of its outgoing mail
     job.step("Removing the instance folder")
     from sudoo.instances import history
 

@@ -26,6 +26,7 @@ export type Permission =
   | "branches.create"
   | "caught_mail.view"
   | "caught_mail.manage"
+  | "instances.mail_switch"
   | "backups.manage"
   | "domains.manage"
   | "github.manage"
@@ -1723,6 +1724,7 @@ export interface Alert {
     | "drift"
     | "public_link"
     | "certificate"
+    | "mail_blocked"
     | "test"
     | "default_admin_password"
     | "country_database";

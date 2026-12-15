@@ -1484,6 +1484,37 @@ class Settings(BaseSettings):
         "person who pushed: what failed, the error details and what to do; at most once per branch and commit (each "
         "project can change it).",
     )
+    deploy_windows_enabled: bool = Field(
+        True,
+        description="Deploy windows (projects/deploy_windows.py): projects, their stages and branches can say when "
+        "pushes are applied to their instances (windows such as every day 22:00-23:59, and freezes between two dates "
+        "with a reason). A push outside a window waits and is applied when the next window opens. On by default: "
+        "nothing waits until a project sets a window. Off: every push is applied at once, as before, and what was "
+        "waiting is applied at the next check.",
+    )
+    deploy_window_timezone: str = Field(
+        "",
+        description="The time zone of deploy windows that do not name their own (an IANA name such as Africa/Cairo); "
+        "empty: TIMEZONE.",
+    )
+    deploy_force_requires_reason: bool = Field(
+        True,
+        description='"Apply now" while a deploy window is closed (and a scheduled update outside the windows) asks for '
+        "a reason, kept in the activity log and sent to the project's admins.",
+    )
+    deploy_force_roles: Literal["admins", "maintainers"] = Field(
+        "admins",
+        description="Who may apply an update while its deploy window is closed (the right deploys.force): "
+        '"admins" (super admins, administrators and each project\'s Admins) or "maintainers" (maintainers too). A '
+        "project can also give it to other levels in its roles.",
+    )
+    deploy_window_check_seconds: int = Field(
+        60,
+        ge=15,
+        le=600,
+        description="How often the panel looks for waiting updates whose deploy window opened or whose scheduled time "
+        "came, in seconds.",
+    )
     project_promotion_backup_hours: int = Field(
         24,
         ge=0,
@@ -1810,6 +1841,33 @@ class Settings(BaseSettings):
 
     metrics_interval_seconds: float = Field(
         5, ge=2, le=60, description="Seconds between two measurements of the server and the instances."
+    )
+    metrics_history_days: int = Field(
+        7,
+        ge=1,
+        le=90,
+        description="Days of instance figures kept on disk (in manager/metrics.db) for the longer chart ranges; a "
+        "range longer than this is shown as unavailable.",
+    )
+    metrics_raw_hours: int = Field(
+        2,
+        ge=1,
+        le=24,
+        description="Hours every measurement is kept on disk; older figures are kept as 5-minute points.",
+    )
+    metrics_five_minute_hours: int = Field(
+        48,
+        ge=1,
+        le=2160,
+        description="Hours 5-minute points are kept on disk; older figures are kept as hourly points, up to "
+        "METRICS_HISTORY_DAYS.",
+    )
+    metrics_write_seconds: int = Field(
+        60,
+        ge=5,
+        le=3600,
+        description="Seconds measurements wait in memory before they are written to disk together; a restart loses "
+        "at most this much.",
     )
     daily_backups: bool = Field(
         True,
@@ -4026,6 +4084,17 @@ class Settings(BaseSettings):
             raise ValueError("must be an https:// address")
         return value.rstrip("/")
 
+    @field_validator("deploy_window_timezone")
+    @classmethod
+    def _deploy_window_timezone(cls, value: str) -> str:
+        if not value:
+            return ""
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as error:
+            raise ValueError("unknown time zone; use a name such as UTC or Africa/Cairo, or leave it empty") from error
+        return value
+
     @field_validator("timezone")
     @classmethod
     def _known_timezone(cls, value: str) -> str:
@@ -4393,6 +4462,10 @@ EDITABLE = (
     *PROJECT_SETTINGS,
     "poll_minutes",
     "metrics_interval_seconds",
+    "metrics_history_days",
+    "metrics_raw_hours",
+    "metrics_five_minute_hours",
+    "metrics_write_seconds",
     "daily_backups",
     "daily_backup_time",
     "backup_schedule_production",
@@ -4427,6 +4500,11 @@ EDITABLE = (
     "confirm_by_typing",
     "project_delete_with_instances",
     "project_delete_with_instances_role",
+    "deploy_windows_enabled",
+    "deploy_window_timezone",
+    "deploy_force_requires_reason",
+    "deploy_force_roles",
+    "deploy_window_check_seconds",
     "confirm_by_typing_actions",
     "restore_to_new_instance",
     "restore_to_new_stages",

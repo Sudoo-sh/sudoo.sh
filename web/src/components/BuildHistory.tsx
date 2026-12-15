@@ -38,6 +38,7 @@ import type {
 import { STAGE_LABEL } from "@/components/StageTag";
 import { Button, Empty, MarkSpinner, Skeleton } from "@/components/app/basics";
 import { CommitHash } from "@/components/CommitHash";
+import { DeployMark } from "@/components/DeployWindows";
 import { ConnectButton } from "@/components/ConnectAs";
 import { ChecksBadge } from "@/components/RepoGuard";
 import { ExplainWithAi } from "@/components/ExplainWithAi";
@@ -217,6 +218,7 @@ function BuildCard({ build, ctx, branch }: { build: Build; ctx: Context; branch:
         </div>
         <div className="bh-side">
           <BuildStatusTag status={build.status} />
+          {build.deploy && build.deploy.kind !== "now" && <DeployMark kind={build.deploy.kind} />}
           <ChecksBadge project={ctx.project} sha={build.commit?.full_sha} />
           {live && instance?.url && ctx.mayOpen && (
             <ConnectButton

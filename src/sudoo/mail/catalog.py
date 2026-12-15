@@ -19,6 +19,10 @@ below stay as they are, so "Reset to default" only forgets the change. Texts are
     plugin_notice        a notice for the super admins about a plugin (licence ending, switched off, ...)
     push_failed          a deployment triggered by someone's push failed: to the person who pushed
                          (projects/push_failed.py); push_failed_ar is the same in Arabic
+    deploy_result        a scheduled update ("Apply at") ended: to who scheduled it and the project's admins
+                         (projects/deploy_windows.py); deploy_result_ar in Arabic
+    deploy_forced        an update was forced outside the deploy window (or scheduled outside it): to the project's
+                         admins; deploy_forced_ar in Arabic
     instance_expiry_warning  an instance expires in a few days; instance_stopped: it expired and was stopped
                          (instances/expiry.py); _ar in Arabic
     access_granted       project access given, changed or removed: to the person (projects/notices.py); also
@@ -240,6 +244,23 @@ _CONFIRM_PLACEHOLDERS = (
     ),
 )
 
+_DEPLOY_RESULT_PLACEHOLDERS = (
+    Placeholder("name", "The first name of the person told", "Ada"),
+    Placeholder("project", "The project", "Acme ERP"),
+    Placeholder("branch", "The branch", "main"),
+    Placeholder("instance", "The instance updated", "acme-main"),
+    Placeholder("result", "How it went", "succeeded"),
+    Placeholder("by", "Who scheduled it", "omar"),
+    Placeholder("link", "The branch in the panel", "https://panel.example.com/projects/acme/branches/main", LINK),
+)
+_DEPLOY_FORCED_PLACEHOLDERS = (
+    Placeholder("name", "The first name of the admin told", "Ada"),
+    Placeholder("project", "The project", "Acme ERP"),
+    Placeholder("branch", "The branch", "main"),
+    Placeholder("by", "Who forced it", "omar"),
+    Placeholder("reason", "The reason given", "A customer is blocked by the invoice bug"),
+    Placeholder("link", "The branch in the panel", "https://panel.example.com/projects/acme/branches/main", LINK),
+)
 _PUSH_PLACEHOLDERS = (
     Placeholder("name", "The name of who pushed", "Huda"),
     Placeholder("project", "The project", "Acme ERP"),
@@ -1023,6 +1044,84 @@ MESSAGES: dict[str, Message] = {
             ),
             placeholders=_PUSH_PLACEHOLDERS,
             required=("reason",),
+        ),
+        Message(
+            key="deploy_result",
+            name="Scheduled update result",
+            description='A scheduled update ("Apply at") ended: sent to the person who scheduled it and the '
+            "project's admins.",
+            recipients="Who scheduled the update, and the project's admins",
+            kicker="{{ project }}",
+            preheader="The scheduled update of {{ instance }} {{ result }}",
+            subject="Scheduled update of {{ branch }} in {{ project }}: {{ result }}",
+            title="The scheduled update {{ result }}",
+            body=(
+                "Hello {{ name }},\n\n"
+                "The update of **{{ branch }}** ({{ instance }}) in **{{ project }}** scheduled by {{ by }} "
+                "**{{ result }}**.\n\n"
+                "A backup was taken first; a failed update or failed tests put the instance back.\n\n"
+                "[Open the branch]({{ link }})"
+            ),
+            placeholders=_DEPLOY_RESULT_PLACEHOLDERS,
+            required=("result",),
+        ),
+        Message(
+            key="deploy_result_ar",
+            name="Scheduled update result (Arabic)",
+            description="The same e-mail in Arabic, for people whose panel account (or the panel) uses Arabic.",
+            recipients="Who scheduled the update, and the project's admins",
+            kicker="{{ project }}",
+            preheader="نتيجة التحديث المجدول لـ {{ instance }}: {{ result }}",
+            subject="التحديث المجدول لـ {{ branch }} في {{ project }}: {{ result }}",
+            title="نتيجة التحديث المجدول: {{ result }}",
+            body=(
+                "مرحبًا {{ name }}،\n\n"
+                "تحديث **{{ branch }}** ({{ instance }}) في **{{ project }}** الذي جدوله {{ by }}: "
+                "**{{ result }}**.\n\n"
+                "أُخذت نسخة احتياطية أولًا، ويُعاد المثيل إلى حاله إن فشل التحديث أو الاختبارات.\n\n"
+                "[افتح الفرع]({{ link }})"
+            ),
+            placeholders=_DEPLOY_RESULT_PLACEHOLDERS,
+            required=("result",),
+        ),
+        Message(
+            key="deploy_forced",
+            name="Update forced outside the deploy window",
+            description="Someone applied (or scheduled) an update while the branch's deploy window was closed: sent "
+            "to the project's admins.",
+            recipients="The project's admins",
+            kicker="{{ project }}",
+            preheader="{{ by }}: {{ reason }}",
+            subject="{{ by }} forced an update of {{ branch }} in {{ project }}",
+            title="An update was forced outside the deploy window",
+            body=(
+                "Hello {{ name }},\n\n"
+                "**{{ by }}** applied an update of **{{ branch }}** in **{{ project }}** while its deploy window "
+                "was closed.\n\n"
+                "**Reason:** {{ reason }}\n\n"
+                "[Open the branch]({{ link }})"
+            ),
+            placeholders=_DEPLOY_FORCED_PLACEHOLDERS,
+            required=("by",),
+        ),
+        Message(
+            key="deploy_forced_ar",
+            name="Update forced outside the deploy window (Arabic)",
+            description="The same e-mail in Arabic, for people whose panel account (or the panel) uses Arabic.",
+            recipients="The project's admins",
+            kicker="{{ project }}",
+            preheader="{{ by }}: {{ reason }}",
+            subject="فرض {{ by }} تحديث {{ branch }} في {{ project }}",
+            title="فُرض تحديث خارج نافذة النشر",
+            body=(
+                "مرحبًا {{ name }}،\n\n"
+                "طبّق **{{ by }}** تحديثًا على **{{ branch }}** في **{{ project }}** بينما كانت نافذة النشر "
+                "مغلقة.\n\n"
+                "**السبب:** {{ reason }}\n\n"
+                "[افتح الفرع]({{ link }})"
+            ),
+            placeholders=_DEPLOY_FORCED_PLACEHOLDERS,
+            required=("by",),
         ),
         Message(
             key="client_access_request",

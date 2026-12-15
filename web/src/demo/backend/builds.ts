@@ -244,6 +244,8 @@ function instanceEntries(projectId: string, name: string): HistoryEntry[] {
       // the code checks of a finished, successful job (checks/): the same results on every visit
       checks: buildSummary(`b${job.id}`, !running && job.status === "success"),
       messages,
+      // "Why it failed", as a job's (with the recognised cause when the panel knew it)
+      failure: !running && job.status === "failed" ? (job.failure ?? null) : null,
       job: jobId,
       queued_at: job.started_at,
       started_at: job.started_at,

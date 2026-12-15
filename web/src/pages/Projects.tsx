@@ -53,6 +53,7 @@ import { ColumnsMenu, Parts } from "@/components/Customise";
 import { AREAS } from "@/lib/ui-layout-registry";
 import { ProjectCodeChecks } from "@/components/CodeChecks";
 import { ProjectBackupSchedule } from "@/components/BackupScheduleSettings";
+import { ProjectDeployWindows } from "@/components/DeployWindows";
 import { ServerPin } from "@/components/ServerPin";
 import { ProjectStarterData } from "@/components/StarterDataRules";
 import { ProjectBuilds } from "@/components/ProjectBuilds";
@@ -662,6 +663,9 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           "project-settings:resources": <ProjectResources project={project} meta={meta} />,
           "project-settings:open-odoo": <ProjectOpenOdoo project={project} />,
           "project-settings:backup-schedule": <ProjectBackupSchedule project={project} />,
+          "project-settings:deploy-windows": project.kind !== "plain" && !project.workspace && (
+            <ProjectDeployWindows project={project} />
+          ),
           "project-settings:code-checks": !project.workspace && project.kind !== "plain" && (
             <ProjectCodeChecks project={project} />
           ),

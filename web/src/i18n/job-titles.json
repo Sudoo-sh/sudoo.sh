@@ -1,6 +1,7 @@
 {
   "jobs": [
     "Add submodule",
+    "Apply now",
     "Apply products",
     "Apply resources",
     "Archive (branch deleted on GitHub)",
@@ -47,6 +48,7 @@
     "Roll back the restore",
     "Run the Odoo {} upgrade test again",
     "Scheduled refresh from production",
+    "Scheduled update",
     "Start",
     "Start (someone opened it)",
     "Stopped at the end of its lifetime",
@@ -56,6 +58,8 @@
     "Uninstall {}",
     "Update Odoo",
     "Update Odoo (automatic)",
+    "Update forced outside the deploy window",
+    "Update in the deploy window",
     "Update submodules",
     "Update the public address",
     "Update {}",

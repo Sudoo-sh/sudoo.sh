@@ -156,6 +156,15 @@ export function weekdays(days: string): string {
   return new Intl.ListFormat(tag(), { type: "conjunction" }).format(names);
 }
 
+/** A short date ("15 Dec"), for the axis of a chart over several days; with the clock time when `withTime`. */
+export function shortDay(value: Date, withTime = false): string {
+  return value.toLocaleString(tag(), {
+    day: "numeric",
+    month: "short",
+    ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+  });
+}
+
 export function day(value: string | number | null | undefined): string {
   const parsed = toDate(value);
   return parsed ? parsed.toLocaleDateString(tag(), { dateStyle: "medium" }) : "—";

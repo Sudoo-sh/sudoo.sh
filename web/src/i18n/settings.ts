@@ -271,6 +271,10 @@ const en = {
       title: "Deleting projects",
       text: "Whether a project can be deleted together with its instances, and who may do it",
     },
+    deployWindows: {
+      title: "Deploy windows",
+      text: "When pushes are applied: projects, stages and branches set their windows and freezes",
+    },
     confirmations: {
       title: "Confirmations",
       text: "Which dangerous actions on an instance ask for its name before they run",
@@ -333,7 +337,7 @@ const en = {
     },
     monitoring: {
       title: "Monitoring",
-      text: "How often figures are measured, and where the Cloudflare connector is downloaded from",
+      text: "How often figures are measured, how long they are kept, and where the Cloudflare connector is downloaded from",
     },
     stayingUp: {
       title: "When something fails",
@@ -683,6 +687,11 @@ const en = {
     log_view_refresh_seconds: "Live log refresh choices, seconds",
     project_delete_with_instances: "Delete a project with its instances",
     project_delete_with_instances_role: "Who may delete a project with its instances",
+    deploy_windows_enabled: "Deploy windows",
+    deploy_window_timezone: "Time zone of deploy windows",
+    deploy_force_requires_reason: "A reason to apply while the window is closed",
+    deploy_force_roles: "Who may apply while the window is closed",
+    deploy_window_check_seconds: "Look for waiting updates every (seconds)",
     confirm_by_typing: "Type the name to confirm",
     confirm_by_typing_actions: "Actions that ask for the name",
     restore_to_new_instance: "Offer Restore to a new instance",
@@ -712,6 +721,10 @@ const en = {
     address_check_timeout_seconds: "Each address check may take, seconds",
     github_webhook_secret: "GitHub webhook secret",
     metrics_interval_seconds: "Measure every, seconds",
+    metrics_history_days: "Keep instance figures, days",
+    metrics_raw_hours: "Keep every measurement, hours",
+    metrics_five_minute_hours: "Keep 5-minute points, hours",
+    metrics_write_seconds: "Write to disk every, seconds",
     plugin_failure_limit: "Switch a plugin off after failures in a row",
     background_restart_seconds: "First pause before restarting background work, seconds",
     background_restart_max_seconds: "Longest pause before restarting background work, seconds",
@@ -982,6 +995,10 @@ const en = {
       admins: "Administrators and super admins",
       super_admins: "Super admins only",
     },
+    deploy_force_roles: {
+      admins: "Administrators and project Admins",
+      maintainers: "And maintainers",
+    },
     ui_customisation_roles: {
       super_admins: "Super admins only",
       admins: "Super admins and administrators",
@@ -1108,6 +1125,16 @@ const en = {
       "A project that still has instances can be deleted together with all of them: one job deletes the instances one by one, each with its usual deletion backup, then the project, and stops at the first that fails, keeping the project. The person types the project's name, confirms production, and confirms it's them (without a second factor, also a code sent by e-mail). Off: a project must be empty before it is deleted.",
     project_delete_with_instances_role:
       "Who may delete a project with its instances while it is switched on. Maintainers never may.",
+    deploy_windows_enabled:
+      "Projects, stages and branches can say when pushes are applied. A push outside a window waits and the newest code is applied when the window opens. Nothing waits until a project sets a window. Off: every push is applied at once.",
+    deploy_window_timezone:
+      "The time zone of windows that do not name their own, such as Africa/Cairo. Empty: the server's time zone.",
+    deploy_force_requires_reason:
+      "Apply now while a window is closed, and a scheduled update outside the windows, ask for a reason. It is kept in the activity log and sent to the project's admins.",
+    deploy_force_roles:
+      "Who has the right deploys.force: administrators, super admins and each project's Admins, or maintainers too. A project's roles can give it to other levels.",
+    deploy_window_check_seconds:
+      "How often the panel looks for windows that opened and scheduled times that came. 15 to 600.",
     github_sign_in_role:
       "The panel role of an account created for a member of GITHUB_SIGN_IN_ORGS. Member: no rights by itself; each project's role comes from GitHub or from its Access tab.",
     github_sign_in_skips_second_factor:
@@ -1630,6 +1657,13 @@ const en = {
     admin_contact_phone: "Phone number of the contact.",
     admin_contact_email: "E-mail address of the contact.",
     metrics_interval_seconds: "Seconds between two measurements of the server and the instances.",
+    metrics_history_days:
+      "Days of instance figures kept on disk for the longer chart ranges; a range longer than this is shown as unavailable.",
+    metrics_raw_hours: "Hours every measurement is kept on disk; older figures are kept as 5-minute points.",
+    metrics_five_minute_hours:
+      "Hours 5-minute points are kept on disk; older figures are kept as hourly points, up to the days kept.",
+    metrics_write_seconds:
+      "Seconds measurements wait in memory before they are written to disk together; a restart loses at most this much.",
     plugin_failure_limit:
       "Failures in a row after which a plugin is switched off and the panel uses its built-in default instead, until an administrator switches the plugin on again (the banner shown to administrators); 0: never switched off.",
     background_restart_seconds:
@@ -2180,6 +2214,10 @@ const ar: typeof en = {
       title: "حذف المشاريع",
       text: "هل يمكن حذف مشروع مع بيئاته، ومن يستطيع ذلك",
     },
+    deployWindows: {
+      title: "نوافذ النشر",
+      text: "متى تُطبَّق الدفعات: تحدد المشاريع والمراحل والفروع نوافذها وفترات تجميدها",
+    },
     confirmations: {
       title: "التأكيدات",
       text: "الإجراءات الخطرة على البيئة التي تطلب اسمها قبل أن تعمل",
@@ -2237,7 +2275,7 @@ const ar: typeof en = {
       title: "مسارات الفروع",
       text: "دمج فرع في آخر، وتفريع فرع، وتحويل الإنتاج إلى شيفرة فرع آخر، وتغيير عنوان الإنتاج",
     },
-    monitoring: { title: "المراقبة", text: "كم مرة تُقاس الأرقام، ومن أين يُنزَّل موصل Cloudflare" },
+    monitoring: { title: "المراقبة", text: "كم مرة تُقاس الأرقام، وكم تُحفظ، ومن أين يُنزَّل موصل Cloudflare" },
     stayingUp: {
       title: "عند حدوث عطل",
       text: "متى تُوقَف الإضافة التي تتعطل، ومتى يُعاد تشغيل عمل الخلفية الذي فشل، والحدود التي تمنع مهمة عالقة أو قائمة انتظار ممتلئة من تعطيل اللوحة",
@@ -2586,6 +2624,11 @@ const ar: typeof en = {
     log_view_refresh_seconds: "خيارات تحديث السجل المباشر، بالثواني",
     project_delete_with_instances: "حذف مشروع مع بيئاته",
     project_delete_with_instances_role: "من يستطيع حذف مشروع مع بيئاته",
+    deploy_windows_enabled: "نوافذ النشر",
+    deploy_window_timezone: "المنطقة الزمنية لنوافذ النشر",
+    deploy_force_requires_reason: "سبب للتطبيق والنافذة مغلقة",
+    deploy_force_roles: "من يستطيع التطبيق والنافذة مغلقة",
+    deploy_window_check_seconds: "البحث عن التحديثات المنتظرة كل (ثانية)",
     confirm_by_typing: "اكتب الاسم للتأكيد",
     confirm_by_typing_actions: "الإجراءات التي تطلب الاسم",
     restore_to_new_instance: "إتاحة الاستعادة إلى بيئة جديدة",
@@ -2615,6 +2658,10 @@ const ar: typeof en = {
     address_check_timeout_seconds: "أقصى مدة لكل فحص للعنوان، بالثواني",
     github_webhook_secret: "سرّ webhook في GitHub",
     metrics_interval_seconds: "القياس كل، بالثواني",
+    metrics_history_days: "حفظ أرقام البيئات، بالأيام",
+    metrics_raw_hours: "حفظ كل قياس، بالساعات",
+    metrics_five_minute_hours: "حفظ نقاط الدقائق الخمس، بالساعات",
+    metrics_write_seconds: "الكتابة على القرص كل، بالثواني",
     plugin_failure_limit: "إيقاف الإضافة بعد عدد من الأعطال المتتالية",
     background_restart_seconds: "أول مهلة قبل إعادة تشغيل عمل الخلفية، بالثواني",
     background_restart_max_seconds: "أطول مهلة قبل إعادة تشغيل عمل الخلفية، بالثواني",
@@ -2870,6 +2917,10 @@ const ar: typeof en = {
       admins: "المسؤولون والمسؤولون الأعلى",
       super_admins: "المسؤولون الأعلى فقط",
     },
+    deploy_force_roles: {
+      admins: "المسؤولون ومديرو المشاريع",
+      maintainers: "ومعهم مشرفو الصيانة",
+    },
     ui_customisation_roles: {
       super_admins: "المسؤولون الأعلى فقط",
       admins: "المسؤولون الأعلى والمسؤولون",
@@ -2993,6 +3044,15 @@ const ar: typeof en = {
       "يمكن حذف مشروع ما زالت فيه بيئات مع كل بيئاته: تحذف مهمة واحدة البيئات واحدة تلو الأخرى، لكل منها نسخة الحذف الاحتياطية المعتادة، ثم المشروع، وتتوقف عند أول بيئة يتعذر حذفها فيبقى المشروع. يكتب الشخص اسم المشروع ويؤكد الإنتاج ويؤكد هويته (ومن لا عامل تحقق ثانيًا له يكتب أيضًا رمزًا يُرسل بالبريد). عند الإيقاف: يجب أن يكون المشروع فارغًا قبل حذفه.",
     project_delete_with_instances_role:
       "من يستطيع حذف مشروع مع بيئاته ما دام ذلك مفعّلًا. ولا يستطيعه مشرفو الصيانة أبدًا.",
+    deploy_windows_enabled:
+      "تستطيع المشاريع والمراحل والفروع تحديد متى تُطبَّق الدفعات. الدفع خارج النافذة ينتظر وتُطبَّق أحدث شيفرة عند فتح النافذة. لا شيء ينتظر حتى يحدد مشروع نافذة. عند الإيقاف: كل دفع يُطبَّق فورًا.",
+    deploy_window_timezone:
+      "المنطقة الزمنية للنوافذ التي لا تحدد منطقتها، مثل Africa/Cairo. فارغة: منطقة الخادم الزمنية.",
+    deploy_force_requires_reason:
+      "يطلب «تطبيق الآن» والنافذة مغلقة، والتحديث المجدول خارج النوافذ، سببًا يُحفظ في سجل النشاط ويُرسل إلى مديري المشروع.",
+    deploy_force_roles:
+      "من يملك صلاحية deploys.force: المسؤولون والمسؤولون الأعلى ومدير كل مشروع، أو مشرفو الصيانة أيضًا. ويمكن لأدوار المشروع منحها لمستويات أخرى.",
+    deploy_window_check_seconds: "كم مرة تبحث اللوحة عن نوافذ فُتحت وأوقات مجدولة حانت. من 15 إلى 600.",
     github_sign_in_role:
       "دور اللوحة للحساب الذي يُنشأ لعضو في GITHUB_SIGN_IN_ORGS. العضو: بلا صلاحيات بذاته؛ يأتي دوره في كل مشروع من GitHub أو من تبويب الوصول.",
     github_sign_in_skips_second_factor:
@@ -3495,6 +3555,13 @@ const ar: typeof en = {
     admin_contact_phone: "هاتف جهة التواصل.",
     admin_contact_email: "بريد جهة التواصل.",
     metrics_interval_seconds: "الثواني بين قياسين للخادم والبيئات.",
+    metrics_history_days:
+      "الأيام التي تُحفظ فيها أرقام البيئات على القرص لمدد الرسم الأطول؛ وتظهر المدة الأطول من ذلك غير متاحة.",
+    metrics_raw_hours: "الساعات التي يُحفظ فيها كل قياس على القرص؛ وتُحفظ الأرقام الأقدم نقاطاً لكل 5 دقائق.",
+    metrics_five_minute_hours:
+      "الساعات التي تُحفظ فيها نقاط الدقائق الخمس على القرص؛ وتُحفظ الأرقام الأقدم نقاطاً لكل ساعة حتى نهاية أيام الحفظ.",
+    metrics_write_seconds:
+      "الثواني التي تنتظرها القياسات في الذاكرة قبل كتابتها معاً على القرص؛ ولا تفقد إعادة التشغيل أكثر من ذلك.",
     plugin_failure_limit:
       "عدد الأعطال المتتالية التي تُوقَف بعدها الإضافة وتستخدم اللوحة بدلاً منها الإضافة المدمجة، حتى يعيد مسؤول تشغيلها؛ 0: لا تُوقَف أبداً.",
     background_restart_seconds: "الثواني قبل إعادة تشغيل عمل خلفية فشل؛ وتتضاعف المهلة بعد كل فشل متتالٍ.",

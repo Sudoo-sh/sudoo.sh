@@ -1073,6 +1073,258 @@
       }
     },
     {
+      "key": "deploy_result",
+      "name": "Scheduled update result",
+      "description": "A scheduled update (\"Apply at\") ended: sent to the person who scheduled it and the project's admins.",
+      "recipients": "Who scheduled the update, and the project's admins",
+      "kicker": "{{ project }}",
+      "preheader": "The scheduled update of {{ instance }} {{ result }}",
+      "default": {
+        "subject": "Scheduled update of {{ branch }} in {{ project }}: {{ result }}",
+        "title": "The scheduled update {{ result }}",
+        "body": "Hello {{ name }},\n\nThe update of **{{ branch }}** ({{ instance }}) in **{{ project }}** scheduled by {{ by }} **{{ result }}**.\n\nA backup was taken first; a failed update or failed tests put the instance back.\n\n[Open the branch]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person told",
+          "kind": "text"
+        },
+        {
+          "name": "project",
+          "description": "The project",
+          "kind": "text"
+        },
+        {
+          "name": "branch",
+          "description": "The branch",
+          "kind": "text"
+        },
+        {
+          "name": "instance",
+          "description": "The instance updated",
+          "kind": "text"
+        },
+        {
+          "name": "result",
+          "description": "How it went",
+          "kind": "text"
+        },
+        {
+          "name": "by",
+          "description": "Who scheduled it",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The branch in the panel",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["result"],
+      "samples": {
+        "name": "Ada",
+        "project": "Acme ERP",
+        "branch": "main",
+        "instance": "acme-main",
+        "result": "succeeded",
+        "by": "omar",
+        "link": "https://panel.example.com/projects/acme/branches/main",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "deploy_result_ar",
+      "name": "Scheduled update result (Arabic)",
+      "description": "The same e-mail in Arabic, for people whose panel account (or the panel) uses Arabic.",
+      "recipients": "Who scheduled the update, and the project's admins",
+      "kicker": "{{ project }}",
+      "preheader": "نتيجة التحديث المجدول لـ {{ instance }}: {{ result }}",
+      "default": {
+        "subject": "التحديث المجدول لـ {{ branch }} في {{ project }}: {{ result }}",
+        "title": "نتيجة التحديث المجدول: {{ result }}",
+        "body": "مرحبًا {{ name }}،\n\nتحديث **{{ branch }}** ({{ instance }}) في **{{ project }}** الذي جدوله {{ by }}: **{{ result }}**.\n\nأُخذت نسخة احتياطية أولًا، ويُعاد المثيل إلى حاله إن فشل التحديث أو الاختبارات.\n\n[افتح الفرع]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the person told",
+          "kind": "text"
+        },
+        {
+          "name": "project",
+          "description": "The project",
+          "kind": "text"
+        },
+        {
+          "name": "branch",
+          "description": "The branch",
+          "kind": "text"
+        },
+        {
+          "name": "instance",
+          "description": "The instance updated",
+          "kind": "text"
+        },
+        {
+          "name": "result",
+          "description": "How it went",
+          "kind": "text"
+        },
+        {
+          "name": "by",
+          "description": "Who scheduled it",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The branch in the panel",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["result"],
+      "samples": {
+        "name": "Ada",
+        "project": "Acme ERP",
+        "branch": "main",
+        "instance": "acme-main",
+        "result": "succeeded",
+        "by": "omar",
+        "link": "https://panel.example.com/projects/acme/branches/main",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "deploy_forced",
+      "name": "Update forced outside the deploy window",
+      "description": "Someone applied (or scheduled) an update while the branch's deploy window was closed: sent to the project's admins.",
+      "recipients": "The project's admins",
+      "kicker": "{{ project }}",
+      "preheader": "{{ by }}: {{ reason }}",
+      "default": {
+        "subject": "{{ by }} forced an update of {{ branch }} in {{ project }}",
+        "title": "An update was forced outside the deploy window",
+        "body": "Hello {{ name }},\n\n**{{ by }}** applied an update of **{{ branch }}** in **{{ project }}** while its deploy window was closed.\n\n**Reason:** {{ reason }}\n\n[Open the branch]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the admin told",
+          "kind": "text"
+        },
+        {
+          "name": "project",
+          "description": "The project",
+          "kind": "text"
+        },
+        {
+          "name": "branch",
+          "description": "The branch",
+          "kind": "text"
+        },
+        {
+          "name": "by",
+          "description": "Who forced it",
+          "kind": "text"
+        },
+        {
+          "name": "reason",
+          "description": "The reason given",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The branch in the panel",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["by"],
+      "samples": {
+        "name": "Ada",
+        "project": "Acme ERP",
+        "branch": "main",
+        "by": "omar",
+        "reason": "A customer is blocked by the invoice bug",
+        "link": "https://panel.example.com/projects/acme/branches/main",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
+      "key": "deploy_forced_ar",
+      "name": "Update forced outside the deploy window (Arabic)",
+      "description": "The same e-mail in Arabic, for people whose panel account (or the panel) uses Arabic.",
+      "recipients": "The project's admins",
+      "kicker": "{{ project }}",
+      "preheader": "{{ by }}: {{ reason }}",
+      "default": {
+        "subject": "فرض {{ by }} تحديث {{ branch }} في {{ project }}",
+        "title": "فُرض تحديث خارج نافذة النشر",
+        "body": "مرحبًا {{ name }}،\n\nطبّق **{{ by }}** تحديثًا على **{{ branch }}** في **{{ project }}** بينما كانت نافذة النشر مغلقة.\n\n**السبب:** {{ reason }}\n\n[افتح الفرع]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "name",
+          "description": "The first name of the admin told",
+          "kind": "text"
+        },
+        {
+          "name": "project",
+          "description": "The project",
+          "kind": "text"
+        },
+        {
+          "name": "branch",
+          "description": "The branch",
+          "kind": "text"
+        },
+        {
+          "name": "by",
+          "description": "Who forced it",
+          "kind": "text"
+        },
+        {
+          "name": "reason",
+          "description": "The reason given",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The branch in the panel",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["by"],
+      "samples": {
+        "name": "Ada",
+        "project": "Acme ERP",
+        "branch": "main",
+        "by": "omar",
+        "reason": "A customer is blocked by the invoice bug",
+        "link": "https://panel.example.com/projects/acme/branches/main",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
       "key": "client_access_request",
       "name": "Access request (client portal)",
       "description": "Someone of your team asks a client to open a project or branch the client closed: sent to each client of the project, who answers in the client portal.",

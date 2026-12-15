@@ -66,6 +66,7 @@ LABELS: dict[str, tuple[str, str]] = {
     "instances.shell": ("Open a terminal in instances", "فتح طرفية في البيئات"),
     "instances.database_shell": ("Open instances' databases (SQL)", "فتح قواعد بيانات البيئات (SQL)"),
     "instances.profile": ("Use the code profiler", "استخدام محلّل أداء الكود"),
+    "deploys.force": ("Apply updates while the deploy window is closed", "تطبيق التحديثات ونافذة النشر مغلقة"),
     "shells.supervise": ("Watch and end other people's shells", "مراقبة طرفيات الآخرين وإنهاؤها"),
     "servers.manage": ("Manage servers", "إدارة الخوادم"),
     "instances.move": ("Move instances to another server", "نقل البيئات إلى خادم آخر"),

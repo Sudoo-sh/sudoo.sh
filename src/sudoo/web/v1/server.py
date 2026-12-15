@@ -21,7 +21,7 @@ from flask import Blueprint, Response, abort, g, request
 from sudoo import exposure
 from sudoo.config import settings
 from sudoo.core import events, jobs
-from sudoo.instances import capacity, metrics, panel_address
+from sudoo.instances import capacity, metrics, metrics_history, panel_address
 from sudoo.projects import access
 
 from .. import validation as check
@@ -125,6 +125,28 @@ def instance(name: str) -> Response:
             {"minutes": minutes, "interval_seconds": interval},
         ),
     )
+
+
+@blueprint.get("/metrics/ranges")
+@require("instances.view")
+def history_ranges() -> Response:
+    """The instance chart's longer ranges, and whether the figures kept on disk (METRICS_HISTORY_DAYS) cover each."""
+    _figures()
+    return ok(metrics_history.ranges())
+
+
+@blueprint.get("/instances/<name>/metrics/history")
+@require("instances.view")
+def instance_range(name: str) -> Response:
+    """An instance's figures over one of the ranges (1h, 6h, 24h, 2d, 7d, 30d), from the finest points kept for all
+    of it (instances/metrics_history.py); a range longer than METRICS_HISTORY_DAYS has `available` false and the
+    reason."""
+    _figures()
+    code = request.args.get("range", "1h")
+    if code not in metrics_history.RANGES:
+        abort(400, f"range must be one of {', '.join(metrics_history.RANGES)}.")
+    existing(name)
+    return ok(metrics_history.history_file().instance_range(name, code, time.time()))
 
 
 @blueprint.post("/server/restart")

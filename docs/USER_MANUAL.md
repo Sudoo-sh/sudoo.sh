@@ -325,6 +325,13 @@ GitHub), or create a read-only deploy key for it and add it on GitHub. **Check a
 every repository can be read, **Retry the update** runs the update again. The **Builds** tab shows the step and the
 reason on each failed build; pressing the reason opens the branch's history.
 
+**Deploy windows.** A project, a stage or a branch can say when pushes are applied (for example every day
+22:00-23:59), and freeze deploys between two dates with a reason. A push outside the window waits: the branch's
+**Branch settings** tab shows "Waiting for the deploy window", when it opens and the commits waiting, and the newest
+code is applied when the window opens (backup first, put back if it fails). **Apply at…** schedules an update at a
+time you choose; **Apply now** applies it at once (while the window is closed only people with the right
+`deploys.force` can, with a reason). See [Deploy windows](ADMIN_GUIDE.md#deploy-windows).
+
 **E-mail to the person who pushed.** When a build started by a push fails, the person who pushed receives an e-mail
 with the project, the branch, the commit, what failed, the error details and what to do (for a repository the panel
 cannot read: the same two ways, with a link to the branch). It is sent once per branch and commit, never to a GitHub
@@ -801,7 +808,7 @@ automatically", "automatic Odoo update failed").
 
 | Tab | Contents |
 | :--- | :--- |
-| **Overview** | Four cards with the processor, memory, requests per minute and response time of this instance, each with a small line of the last hour; one live chart with a **CPU / Memory / Requests / Response** switch; the **Backups** card; details such as the database, its size and how long it has been running. |
+| **Overview** | Four cards with the processor, memory, requests per minute and response time of this instance, each with a small line of the last hour; one chart with a **CPU / Memory / Requests / Response** switch and a time range: 15 minutes to 1 hour follow live, 6 hours to 30 days come from the figures the panel keeps (they survive a restart; a range longer than the panel keeps is greyed out with the reason, and a time the panel was stopped shows as a break in the line); the **Backups** card; details such as the database, its size and how long it has been running. |
 | **Activity** | Every job on this instance, newest first. Click one to open a panel with its steps (the running one with its progress, such as "Downloading Odoo 19.0: 2 of 5 parts"), notes and, if it failed, **Why it failed**: the step, the reason and the error details. It follows live while the job runs. |
 | **Code** | The repository and branch, the recent commits, and the submodules, with **Add submodule** and **Remove** ([section 7](#7-submodules)). |
 | **Logs** | Odoo's log as it is written, taken apart and searchable, and Odoo's own output of the latest module installs and updates ([The Logs tab](#the-logs-tab)). Lines with `ERROR` or `Traceback` usually explain a problem. |

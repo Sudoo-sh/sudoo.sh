@@ -61,12 +61,14 @@ def job_steps(job: jobs.Job) -> list[dict[str, Any]]:
 
 
 def failure_resource(found: dict[str, Any] | None) -> dict[str, Any] | None:
-    """ "Why it failed" (core/failure.py): {"step", "reason", "kind", "details": [lines], "repository"}; None when
-    nothing failed. The details are the few lines that explain the failure, cleaned; never the technical log. A
-    submodule the panel did not download adds "submodule" (repos/submodule_guard.SubmoduleRefused)."""
+    """ "Why it failed" (core/failure.py): {"step", "reason", "kind", "details": [lines], "repository"} and, when
+    core/failure_rules.py recognised the cause, "rule" ({"id", "title", "explanation", "fix", "captured",
+    "excerpt_line"?}); None when nothing failed. The details are the few lines that explain the failure, cleaned;
+    never the technical log. A submodule the panel did not download adds "submodule"
+    (repos/submodule_guard.SubmoduleRefused)."""
     if not found:
         return None
-    result = {
+    shown: dict[str, Any] = {
         "step": found.get("step"),
         "reason": found.get("reason") or "",
         "kind": found.get("kind") or "other",
@@ -75,10 +77,31 @@ def failure_resource(found: dict[str, Any] | None) -> dict[str, Any] | None:
     }
     submodule = found.get("submodule")
     if isinstance(submodule, dict):
-        result["submodule"] = {
+        shown["submodule"] = {
             key: submodule.get(key) for key in ("code", "path", "address", "repository", "host", "project", "home")
         }
-    return result
+    rule = found.get("rule")
+    if isinstance(rule, dict) and rule.get("id"):  # older entries and unrecognised causes have no "rule" key
+        shown["rule"] = {
+            "id": str(rule["id"]),
+            "title": str(rule.get("title") or ""),
+            "explanation": str(rule.get("explanation") or ""),
+            "fix": str(rule.get("fix") or ""),
+            "captured": {str(k): str(v) for k, v in dict(rule.get("captured") or {}).items()},
+        } | ({"excerpt_line": int(rule["excerpt_line"])} if rule.get("excerpt_line") else {})
+    return shown
+
+
+def failure_without_log(failure: Any) -> Any:
+    """A failure for someone who may not read the logs: the step, the reason and the recognised cause's own text,
+    without the lines, the repository or what the cause captured from the log."""
+    if not isinstance(failure, dict):
+        return failure
+    hidden = {**failure, "details": [], "repository": None}
+    rule = failure.get("rule")
+    if isinstance(rule, dict):
+        hidden["rule"] = {k: v for k, v in rule.items() if k != "excerpt_line"} | {"captured": {}}
+    return hidden
 
 
 def current_job(job: jobs.Job) -> dict[str, Any]:

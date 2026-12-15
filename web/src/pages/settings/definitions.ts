@@ -142,6 +142,16 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
         ],
       },
       {
+        id: "deployWindows",
+        keys: [
+          "deploy_windows_enabled",
+          "deploy_window_timezone",
+          "deploy_force_requires_reason",
+          "deploy_force_roles",
+          "deploy_window_check_seconds",
+        ],
+      },
+      {
         id: "codeChecks",
         keys: [
           "checks_enabled",
@@ -776,7 +786,17 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
   {
     id: "advanced",
     groups: [
-      { id: "monitoring", keys: ["metrics_interval_seconds", "cloudflared_image"] },
+      {
+        id: "monitoring",
+        keys: [
+          "metrics_interval_seconds",
+          "metrics_history_days",
+          "metrics_raw_hours",
+          "metrics_five_minute_hours",
+          "metrics_write_seconds",
+          "cloudflared_image",
+        ],
+      },
       {
         id: "stayingUp",
         keys: [

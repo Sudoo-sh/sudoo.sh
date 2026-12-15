@@ -36,6 +36,9 @@ describe("masking personal data in copies", () => {
     });
     expect(changed.status).toBe(200);
     expect(changed.data?.enabled).toBe(true);
-    expect((await call("PUT", "/projects/acme-retail/masking", { rules: [{ model: "x", field: "a b", kind: "name" }] })).status).toBe(400);
+    expect(
+      (await call("PUT", "/projects/acme-retail/masking", { rules: [{ model: "x", field: "a b", kind: "name" }] }))
+        .status,
+    ).toBe(400);
   });
 });

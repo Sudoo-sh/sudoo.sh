@@ -45,9 +45,7 @@ export const maskOf = (mode: Mode): boolean | null => (mode === "server" ? null 
 
 /** The rules sent on save: complete rows only, trimmed. */
 export function cleanRules(rules: MaskingRule[]): MaskingRule[] {
-  return rules
-    .map((r) => ({ ...r, model: r.model.trim(), field: r.field.trim() }))
-    .filter((r) => r.model && r.field);
+  return rules.map((r) => ({ ...r, model: r.model.trim(), field: r.field.trim() })).filter((r) => r.model && r.field);
 }
 
 export function ProjectMaskingView({

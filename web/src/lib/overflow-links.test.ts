@@ -1,15 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { linksThatFit } from "./overflow-links";
+import { hiddenLinks } from "./overflow-links";
 
-describe("project tab overflow", () => {
-  it("shows every link when they fit without needing a menu", () => {
-    expect(linksThatFit(212, 6, [100, 106], 65)).toBe(2);
+// the row is the scrolling area (its left and right edges on screen); each link is where it is drawn now
+const row = { left: 100, right: 400 };
+const at = (left: number, right: number) => ({ left, right });
+
+describe("which tabs are out of sight", () => {
+  it("is none when every tab is inside the row", () => {
+    expect(hiddenLinks(row, [at(100, 180), at(186, 300), at(306, 400)])).toEqual([]);
   });
-  it("reserves the menu width and gaps only when there is overflow", () => {
-    expect(linksThatFit(211, 6, [100, 106], 65)).toBe(1);
-    expect(linksThatFit(170, 6, [100, 106], 65)).toBe(0);
+
+  it("is every tab past the end, cut or entirely", () => {
+    expect(hiddenLinks(row, [at(100, 180), at(186, 300), at(306, 420), at(426, 500)])).toEqual([2, 3]);
   });
-  it("preserves the order and offers More even if no individual link fits", () => {
-    expect(linksThatFit(130, 6, [100, 40, 40], 65)).toBe(0);
+
+  it("is the tabs scrolled off the start too, once the row is scrolled", () => {
+    // scrolled: the first tab is gone past the start, the second is cut, the rest are in sight
+    expect(hiddenLinks(row, [at(-20, 60), at(66, 180), at(186, 300), at(306, 400)])).toEqual([0, 1]);
+  });
+
+  it("forgives a pixel of rounding at either edge", () => {
+    expect(hiddenLinks(row, [at(99.5, 180), at(306, 400.6)])).toEqual([]);
   });
 });

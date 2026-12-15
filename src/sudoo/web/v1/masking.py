@@ -1,11 +1,11 @@
 """Personal data masked in copies (instances/masking.py).
 
-    GET /api/v1/projects/<id>/masking     whether copies of the project are masked, its own choice, its rules and
-                                          the standard rules (instances.view in the project)
-    PUT /api/v1/projects/<id>/masking     {"mask"?: true | false | null (follow the server), "rules"?: [{"model",
-                                          "field", "kind"}]} (projects.manage in the project; audit-logged)
-    GET /api/v1/instances/<name>/masking  the report of the last copy masked into the instance, or null
-                                          (instances.view)
+GET /api/v1/projects/<id>/masking     whether copies of the project are masked, its own choice, its rules and
+                                      the standard rules (instances.view in the project)
+PUT /api/v1/projects/<id>/masking     {"mask"?: true | false | null (follow the server), "rules"?: [{"model",
+                                      "field", "kind"}]} (projects.manage in the project; audit-logged)
+GET /api/v1/instances/<name>/masking  the report of the last copy masked into the instance, or null
+                                      (instances.view)
 """
 
 from __future__ import annotations

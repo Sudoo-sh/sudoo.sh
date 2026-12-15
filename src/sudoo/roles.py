@@ -100,6 +100,8 @@ PERMISSIONS: dict[str, str] = {
     "administrator's maxima, and apply them",
     "caught_mail.view": "Read the e-mails caught from staging and development instances (the Mail tab)",
     "caught_mail.manage": "Delete caught e-mails and release them (send a copy to an address)",
+    "instances.mail_switch": "Block and allow a production instance's outgoing mail, and send its mail queue now "
+    "(super admins and administrators; production also needs projects.manage)",
     "backups.manage": "Download and delete backups; see, check and copy again off-site copies",
     "offsite.configure": "Set up where off-site copies go, and test it",
     "offsite.restore": "Restore an instance from an off-site copy (it is downloaded and verified first)",

@@ -104,6 +104,17 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "project_quick_actions",
         ],
       },
+      {
+        id: "interface",
+        keys: [
+          "ui_customisation",
+          "ui_customisation_roles",
+          "ui_customisation_max_kb",
+          "ui_customisation_versions",
+          "ui_customisation_name_max",
+          "ui_customisation_import_confirm",
+        ],
+      },
       { id: "help", keys: ["support_url", "hub_support_url", "docs_url", "plan_pricing_url", "plan_account_url"] },
     ],
   },

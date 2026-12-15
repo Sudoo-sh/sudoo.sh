@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Customise the interface (Task 134): super admins hide, rename and reorder menu items and groups, choose the Projects list's default columns and their order, and hide or reorder the sections of the Overview, a project's Settings tab, an instance's tabs and the client portal's optional sections, for everyone or chosen roles. Customise mode works in place (eye buttons, drag handles that the arrow keys move too, Rename in English and Arabic) with Save, Discard and Reset to default; the Customise page lists every part, the history with going back, and export and import as JSON (previewed, then "Confirm it's you"). A rename changes the menu label, the top bar and the browser tab, and Search lists the page by both names. Presentation only: no permission changes and the server checks everything; the sign-in steps, My account, the audit log, the Customise page and the licence can never be hidden or renamed, and anything new shows by default. Stored server-side with versions and the audit log (`GET/PUT/DELETE /api/v1/ui-layout`, `/ui-layout/versions`, `/ui-layout/export`, `/ui-layout/import`). New right `ui.customise` and settings `UI_CUSTOMISATION` (on), `UI_CUSTOMISATION_ROLES` (`super_admins`), `UI_CUSTOMISATION_MAX_KB` (64), `UI_CUSTOMISATION_VERSIONS` (50), `UI_CUSTOMISATION_NAME_MAX` (60) and `UI_CUSTOMISATION_IMPORT_CONFIRM` (on); changing the first, second or last asks to confirm it's you. Each person can still pick their own columns (the new `columns` preference).
+
 ### Changed
 
 - Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.

@@ -2714,6 +2714,9 @@ const SECURITY_SETTINGS = new Set([
   "submodules_of_other_projects",
   "project_delete_with_instances",
   "project_delete_with_instances_role",
+  "ui_customisation",
+  "ui_customisation_roles",
+  "ui_customisation_import_confirm",
 ]);
 route("PATCH", "/settings", ({ body }) => {
   need("settings.manage", "/api/v1/settings");

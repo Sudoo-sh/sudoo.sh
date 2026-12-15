@@ -222,6 +222,9 @@ GUARDED = {
     "submodules_of_other_projects": True,
     "project_delete_with_instances": True,
     "project_delete_with_instances_role": "super_admins",
+    "ui_customisation": False,
+    "ui_customisation_roles": "admins",
+    "ui_customisation_import_confirm": False,
 }
 
 

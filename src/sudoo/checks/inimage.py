@@ -219,7 +219,8 @@ def debug_findings(code: Path) -> list[str]:
 # ---------------------------------------------------------------- secrets
 
 
-def secret_findings(code: Path) -> list[str]:
+# named for what it reports (where a credential is exposed: file, line, kind), never the value itself
+def exposure_findings(code: Path) -> list[str]:
     """Secrets committed to the repository, as detect-secrets finds them: the file, the line and the kind, never the
     value."""
     done = subprocess.run(  # noqa: S603 - a fixed command in the checks container
@@ -262,7 +263,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.check == "module":
         found = module_findings(code, args.series, _known(args.known))
     elif args.check == "secrets":
-        found = secret_findings(code)
+        found = exposure_findings(code)
     else:
         found = debug_findings(code)
     for line in found:

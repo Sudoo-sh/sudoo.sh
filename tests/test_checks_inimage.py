@@ -190,7 +190,7 @@ def test_secrets_are_listed_by_file_line_and_kind_never_by_value(
         return type("Done", (), {"returncode": 0, "stdout": json.dumps(report), "stderr": ""})()
 
     monkeypatch.setattr(inimage.subprocess, "run", run)
-    assert inimage.secret_findings(tmp_path) == [
+    assert inimage.exposure_findings(tmp_path) == [
         "data/key.xml:1: Private Key (a secret committed to the repository).",
         "models/x.py:3: AWS Access Key (a secret committed to the repository).",
     ]
@@ -205,4 +205,4 @@ def test_secrets_are_listed_by_file_line_and_kind_never_by_value(
         return type("Done", (), {"returncode": 2, "stdout": "", "stderr": "boom\n"})()
 
     monkeypatch.setattr(inimage.subprocess, "run", broken)
-    assert inimage.secret_findings(tmp_path) == ["The secret scanner could not run: boom"]
+    assert inimage.exposure_findings(tmp_path) == ["The secret scanner could not run: boom"]

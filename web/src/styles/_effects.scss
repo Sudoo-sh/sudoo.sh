@@ -246,7 +246,11 @@
   }
   @include on {
     > .learn-more-text {
-      background: none;
+      // at rest a faint full underline (a link must not rely on its colour alone); the solid one draws over it
+      background-image: linear-gradient(
+        color-mix(in oklab, currentcolor 35%, transparent),
+        color-mix(in oklab, currentcolor 35%, transparent)
+      );
       position: relative;
       &::after {
         content: "";
@@ -255,12 +259,9 @@
         bottom: 0;
         height: 1px;
         background: currentcolor;
-        transform: scaleX(0.35);
+        transform: scaleX(0);
         transform-origin: left;
-        opacity: 0.5;
-        transition:
-          transform var(--dur-ui) var(--ease),
-          opacity var(--dur-ui) var(--ease);
+        transition: transform var(--dur-ui) var(--ease);
       }
     }
     > .learn-more-arrow {
@@ -269,7 +270,6 @@
     @media (hover: hover) and (pointer: fine) {
       &:hover > .learn-more-text::after {
         transform: none;
-        opacity: 1;
       }
       &:hover > .learn-more-arrow {
         translate: 3px 0;
@@ -277,7 +277,6 @@
     }
     &:focus-visible > .learn-more-text::after {
       transform: none;
-      opacity: 1;
     }
   }
 }
@@ -321,6 +320,9 @@
 }
 .dissolve-char {
   display: inline-block;
+}
+input[data-dissolving]::placeholder {
+  color: transparent;
 }
 
 // ---------------------------------------------------------------- a card tilting (useTilt)

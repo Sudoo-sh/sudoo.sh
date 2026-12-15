@@ -18,7 +18,7 @@ import {
   ThumbsUp,
   Trash2,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from "react";
 import { NavLink, useNavigate, useParams } from "react-router";
 import { api, ApiError, errorText } from "@/api/client";
 import {
@@ -218,6 +218,12 @@ const ACTION_TONE: Partial<Record<CatalogPlugin["action"], "positive" | "accent"
   renew: "caution",
   incompatible: "caution",
 };
+
+/** A plugin card that leans a little towards the pointer while the catalogue is browsed (useTilt). */
+function TiltCard(props: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type">) {
+  const tilt = useTilt<HTMLButtonElement>();
+  return <button ref={tilt} type="button" {...props} />;
+}
 
 function PluginCard({ plugin, onOpen, first }: { plugin: CatalogPlugin; onOpen: () => void; first?: boolean }) {
   const t = useT(dict);
@@ -697,12 +703,7 @@ export function Catalogue({
           </h2>
           <div className="reco-row">
             {recommended.map((pick) => (
-              <button
-                key={pick.plugin.id}
-                type="button"
-                className="card link plugin-card"
-                onClick={() => openSuggestion(pick)}
-              >
+              <TiltCard key={pick.plugin.id} className="card link plugin-card" onClick={() => openSuggestion(pick)}>
                 <div className="pc-head">
                   <PluginIcon plugin={pick.plugin} />
                   <div className="pc-titles">
@@ -718,7 +719,7 @@ export function Catalogue({
                   <span className="spacer" />
                   <Countries plugin={pick.plugin} />
                 </div>
-              </button>
+              </TiltCard>
             ))}
           </div>
         </section>

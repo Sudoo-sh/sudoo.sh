@@ -199,12 +199,12 @@ describe("SkeletonReveal", () => {
 });
 
 describe("useClearDissolve", () => {
-  function Search() {
-    const [value, setValue] = useState("odoo 19");
+  function Search({ text = "odoo 19", direction }: { text?: string; direction?: "ltr" | "rtl" }) {
+    const [value, setValue] = useState(text);
     const input = useClearDissolve<HTMLInputElement>(value);
     return (
       <span className="field">
-        <input ref={input} value={value} onChange={(e) => setValue(e.target.value)} />
+        <input ref={input} value={value} style={{ direction }} onChange={(e) => setValue(e.target.value)} />
         <button onClick={() => setValue("")}>clear</button>
         <button onClick={() => setValue("odoo 1")}>back</button>
       </span>
@@ -218,6 +218,17 @@ describe("useClearDissolve", () => {
     expect(ghost.getAttribute("aria-hidden")).toBe("true");
     expect(ghost.textContent).toBe("odoo 19");
     expect(ghost.querySelectorAll(".dissolve-char")).toHaveLength(7);
+    // the field's hint waits until the words have gone
+    expect(host.querySelector("input")!.dataset.dissolving).toBe("");
+  });
+
+  it("keeps the cleared words in their own reading order, whatever the page's direction", () => {
+    draw(<Search direction="rtl" />);
+    act(() => host.querySelectorAll("button")[0]!.click());
+    expect(host.querySelector<HTMLElement>(".dissolve")!.dir).toBe("ltr");
+    draw(<Search key="arabic" text="مخزون المتجر" direction="ltr" />);
+    act(() => host.querySelectorAll("button")[0]!.click());
+    expect([...host.querySelectorAll<HTMLElement>(".dissolve")].at(-1)!.dir).toBe("rtl");
   });
 
   it("does nothing for one character taken away (typing, not clearing)", () => {

@@ -241,6 +241,10 @@ export function SkeletonReveal({
 // ---------------------------------------------------------------- a search field cleared
 
 const ARABIC = /\p{Script=Arabic}/u;
+/** The first letter of a text, which sets the order its pieces are laid out in (Latin words keep their order in an
+ *  Arabic page, Arabic words theirs in an English one). */
+const FIRST_LETTER = /\p{L}/u;
+const RIGHT_TO_LEFT = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
 
 /** For a search field: when its words are cleared at once (Escape, the clear button), they dissolve where they
  *  stood instead of vanishing: each letter (each word in Arabic, whose letters join) drifts up a little, blurs and
@@ -268,6 +272,9 @@ function dissolve(field: HTMLInputElement, text: string) {
   const ghost = document.createElement("span");
   ghost.className = "dissolve";
   ghost.setAttribute("aria-hidden", "true");
+  // each piece is a box of its own, which the page's direction would line up: lay them out in the text's own order
+  const letter = text.match(FIRST_LETTER)?.[0];
+  ghost.dir = (letter ? RIGHT_TO_LEFT.test(letter) : rtl) ? "rtl" : "ltr";
   ghost.style.font = style.font;
   ghost.style.letterSpacing = style.letterSpacing;
   const parts = ARABIC.test(text) ? text.split(/(\s+)/) : [...text];
@@ -300,7 +307,12 @@ function dissolve(field: HTMLInputElement, text: string) {
       { duration: 380, delay: Math.min(i, 24) * 10, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "both" },
     ),
   );
-  void Promise.allSettled(flights.map((flight) => flight.finished)).then(() => ghost.remove());
+  // the field's hint waits until the words have gone, so the two are not seen on top of each other
+  field.dataset.dissolving = "";
+  void Promise.allSettled(flights.map((flight) => flight.finished)).then(() => {
+    ghost.remove();
+    delete field.dataset.dissolving;
+  });
 }
 
 // ---------------------------------------------------------------- a 3D tilt under the pointer

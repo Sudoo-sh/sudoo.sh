@@ -1103,6 +1103,18 @@ catcher](ADMIN_GUIDE.md#23-mail-catcher), [Security, Mail catcher](SECURITY.md#1
 | `MAIL_CATCHER_MAX_MESSAGE_MB` | int | `25` | **live** | Largest e-mail the catcher accepts, in MB (1 to 100); a larger one is refused, and Odoo shows it as not sent. |
 | `MAIL_CATCHER_RELEASE` | bool | `true` | **live** | Administrators may **Release** a caught e-mail: send a copy, from the panel's own address (`MAIL_FROM`), to one address they type. Every release is audit-logged. `false`: nobody can. |
 
+### Production outgoing mail
+
+A production instance sends real e-mail through its own outgoing mail servers. Its **Settings** tab shows them and a
+switch **Allowed / Blocked** ([Admin guide, Production outgoing mail](ADMIN_GUIDE.md#production-outgoing-mail)).
+Settings page, **E-mail**, group **Production outgoing mail**.
+
+| Setting | Type | Default | Applies | Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| `PRODUCTION_MAIL_SWITCH` | bool | `true` | **live** | Show a production instance's outgoing mail status and the switch Allowed / Blocked (super admins and administrators can use it). Nothing changes until someone uses it. `false`: neither is shown. |
+| `PRODUCTION_MAIL_STALE_HOURS` | float | `24` | **live** | Before outgoing mail is allowed again, waiting e-mails older than this many hours (1 to 720) may be discarded. It is a choice offered in the dialog, never automatic. |
+| `PRODUCTION_MAIL_BLOCK_ALERT_HOURS` | float | `4` | **live** | Hours a block may last (0 to 720) before an alert is sent and the instance's page shows a note. `0`: no alert. Outgoing mail is never allowed again automatically. |
+
 ---
 
 ## Help panel

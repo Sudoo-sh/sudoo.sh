@@ -51,6 +51,10 @@ LABELS: dict[str, tuple[str, str]] = {
     "projects.resources": ("Set projects' resources", "ضبط موارد المشاريع"),
     "caught_mail.view": ("Read caught e-mails", "قراءة الرسائل الملتقطة"),
     "caught_mail.manage": ("Delete and release caught e-mails", "حذف الرسائل الملتقطة وإطلاقها"),
+    "instances.mail_switch": (
+        "Block and allow production outgoing mail",
+        "إيقاف البريد الصادر للإنتاج والسماح به",
+    ),
     "backups.manage": ("Download and delete backups", "تنزيل النسخ الاحتياطية وحذفها"),
     "offsite.configure": ("Set up off-site copies", "إعداد النسخ الخارجية"),
     "offsite.restore": ("Restore from off-site copies", "الاستعادة من النسخ الخارجية"),

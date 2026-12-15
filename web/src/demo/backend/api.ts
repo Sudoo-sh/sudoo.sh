@@ -55,6 +55,7 @@ import * as centre from "./notifications";
 import * as offsite from "./offsite";
 import * as statusPages from "./status";
 import * as accessRules from "./access-rules";
+import * as productionMail from "./production-mail";
 import * as guard from "./repo-guard";
 import { projectHealth } from "./health";
 import { branchBuilds, branchHistory, findEntry, recordStageChange } from "./builds";
@@ -2415,6 +2416,49 @@ route("PUT", "/instances/:name/access-rules", ({ params, body }) => {
   const saved = accessRules.change(instance.name, body, ME);
   record(ME, "access rules changed", { instance: instance.name, detail: accessRules.summary(saved) });
   return ok(accessRules.accessState(instance.name, instance.stage === "production", true));
+});
+// ---------------------------------------------------------------- production outgoing mail switch
+const mayMailSwitch = () => roleInfo(session.role).permissions.includes("instances.mail_switch");
+function mailPress(name: string, body: Record<string, unknown>, what: string) {
+  const instance = instanceOf(name);
+  if (setting("production_mail_switch") === false || instance.stage !== "production")
+    productionMail.checkPress(instance, body); // the 404 or 409, before the rights
+  need("instances.mail_switch", `/api/v1/instances/${name}/production-mail`);
+  needOn(name, "projects.manage", `/api/v1/instances/${name}/production-mail`);
+  try {
+    productionMail.checkPress(instance, body);
+  } catch (error) {
+    record(ME, `${what} refused`, { instance: name, ok: false });
+    throw error;
+  }
+  confirmed();
+  return instance;
+}
+route("GET", "/instances/:name/production-mail", ({ params }) => {
+  needOn(params.name!, "instances.view");
+  return ok(productionMail.mailState(instanceOf(params.name!), mayMailSwitch()));
+});
+route("POST", "/instances/:name/production-mail", ({ params, body }) => {
+  const blocked = body.blocked === true;
+  const what = `production outgoing mail ${blocked ? "block" : "allow"}`;
+  const instance = mailPress(params.name!, body, what);
+  const reason = String(body.reason).trim();
+  const result = blocked
+    ? productionMail.block(instance, ME, reason)
+    : productionMail.allow(instance, body.discard_stale === true);
+  record(ME, blocked ? "production outgoing mail blocked" : "production outgoing mail allowed", {
+    instance: instance.name,
+    detail: reason,
+  });
+  return ok({ ...productionMail.mailState(instance, true), result });
+});
+route("POST", "/instances/:name/production-mail/send-queue", ({ params, body }) => {
+  const instance = mailPress(params.name!, body, "production mail queue send");
+  if (body.confirm_send !== true)
+    throw new Problem(400, 'Sending the queue reaches real recipients. Confirm it ("confirm_send": true).');
+  const result = productionMail.sendQueue(instance);
+  record(ME, "production mail queue sent now", { instance: instance.name, detail: String(body.reason).trim() });
+  return ok({ ...productionMail.mailState(instance, true), result });
 });
 route("POST", "/instances/:name/open-link", ({ params, body }) => {
   needOn(params.name!, "instances.view");

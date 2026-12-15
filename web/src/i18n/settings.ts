@@ -210,6 +210,10 @@ const en = {
       title: "Mail catcher",
       text: "Staging and development instances never send real e-mail: it is caught and shown on their Mail tab. How long it is kept, how much, and whether administrators may release a copy",
     },
+    productionMail: {
+      title: "Production outgoing mail",
+      text: "Whether a production instance's Settings tab shows its outgoing mail and the switch Allowed / Blocked, which waiting e-mails may be discarded before allowing again, and when a block left on is alerted",
+    },
     servers: {
       title: "Servers",
       text: "This server's name and region, and how the agents of the other servers reach the panel, report and wait for it",
@@ -495,6 +499,9 @@ const en = {
     mail_catcher_max_mb: "Space per instance, MB",
     mail_catcher_max_message_mb: "Largest e-mail, MB",
     mail_catcher_release: "Administrators may release a copy",
+    production_mail_switch: "Show the production outgoing mail switch",
+    production_mail_stale_hours: "Stale waiting e-mails, hours",
+    production_mail_block_alert_hours: "Alert after a block of, hours",
     kubernetes_mail_egress: "E-mail from Kubernetes instances",
     server_name: "Name of this server",
     server_region: "Region of this server",
@@ -1392,6 +1399,12 @@ const en = {
     mail_catcher_max_message_mb: "Largest e-mail the mail catcher accepts, in MB; a larger one is refused.",
     mail_catcher_release:
       "Administrators may release a caught e-mail: send a copy of it, from the panel's own address, to an address they type (audit-logged); off: nobody can.",
+    production_mail_switch:
+      "A production instance's Settings tab shows its outgoing mail and the switch Allowed / Blocked (for super admins and administrators); nothing changes until someone uses it. Off: neither is shown.",
+    production_mail_stale_hours:
+      "Before outgoing mail is allowed again, waiting e-mails older than this many hours may be discarded (a choice offered, never automatic).",
+    production_mail_block_alert_hours:
+      "Hours a production instance's outgoing mail may stay blocked before an alert is sent and its page shows a note; 0: no alert. It is never allowed again automatically.",
     kubernetes_mail_egress:
       "Lets the Odoo of a Kubernetes (beta) instance connect to the outgoing mail server above (its host and port) and nowhere else. Off by default. A change reaches an instance the next time it is started or updated.",
     server_name: "The main server's name on the Servers page and on its instances.",
@@ -2245,6 +2258,10 @@ const ar: typeof en = {
       title: "ملتقط البريد",
       text: "لا ترسل بيئات التجهيز والتطوير بريدًا حقيقيًا أبدًا: يُلتقط ويظهر في تبويب البريد الخاص بها. مدة الاحتفاظ به وكميته، وهل يمكن للمسؤولين إطلاق نسخة منه",
     },
+    productionMail: {
+      title: "البريد الصادر للإنتاج",
+      text: "هل يظهر في تبويب الإعدادات لبيئة الإنتاج بريدها الصادر ومفتاح مسموح / موقوف، وأي الرسائل المنتظرة يمكن إسقاطها قبل السماح من جديد، ومتى يُنبَّه إلى إيقاف تُرك قائمًا",
+    },
     servers: {
       title: "الخوادم",
       text: "اسم هذا الخادم ومنطقته، وكيف تصل وكلاء الخوادم الأخرى إلى اللوحة وترسل تقاريرها وتنتظرها",
@@ -2512,6 +2529,9 @@ const ar: typeof en = {
     mail_catcher_max_mb: "المساحة لكل بيئة، بالميغابايت",
     mail_catcher_max_message_mb: "أكبر رسالة، بالميغابايت",
     mail_catcher_release: "يمكن للمسؤولين إطلاق نسخة",
+    production_mail_switch: "إظهار مفتاح البريد الصادر للإنتاج",
+    production_mail_stale_hours: "الرسائل المنتظرة القديمة، بالساعات",
+    production_mail_block_alert_hours: "التنبيه بعد إيقاف مدته، بالساعات",
     kubernetes_mail_egress: "البريد من بيئات Kubernetes",
     server_name: "اسم هذا الخادم",
     server_region: "منطقة هذا الخادم",
@@ -3373,6 +3393,12 @@ const ar: typeof en = {
     mail_catcher_max_message_mb: "أكبر رسالة يقبلها ملتقط البريد بالميغابايت؛ وتُرفض الأكبر منها.",
     mail_catcher_release:
       "يمكن للمسؤولين إطلاق رسالة ملتقطة: إرسال نسخة منها من عنوان اللوحة نفسها إلى عنوان يكتبونه (مع تسجيل ذلك في سجل التدقيق)؛ وعند التعطيل لا يستطيع ذلك أحد.",
+    production_mail_switch:
+      "يُظهر تبويب الإعدادات لبيئة الإنتاج بريدها الصادر ومفتاح مسموح / موقوف (للمشرفين العامين والمسؤولين)؛ ولا يتغير شيء حتى يستخدمه أحد. عند التعطيل لا يظهر أيٌّ منهما.",
+    production_mail_stale_hours:
+      "قبل السماح بالبريد الصادر من جديد، يمكن إسقاط الرسائل المنتظرة الأقدم من هذا العدد من الساعات (خيار يُعرض، لا يحدث تلقائيًا أبدًا).",
+    production_mail_block_alert_hours:
+      "عدد الساعات التي يمكن أن يبقى فيها البريد الصادر لبيئة إنتاج موقوفًا قبل إرسال تنبيه وظهور ملاحظة في صفحتها؛ 0: بلا تنبيه. لا يُسمح به من جديد تلقائيًا أبدًا.",
     kubernetes_mail_egress:
       "يسمح لـ Odoo في بيئة على Kubernetes (تجريبي) بالاتصال بخادم البريد الصادر أعلاه (عنوانه ومنفذه) دون أي عنوان آخر. متوقف افتراضيًا. يصل التغيير إلى البيئة في المرة التالية التي تُشغَّل فيها أو تُحدَّث.",
     server_name: "اسم الخادم الرئيسي في صفحة الخوادم وعلى بيئاته.",

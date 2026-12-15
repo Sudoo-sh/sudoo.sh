@@ -1112,6 +1112,25 @@ A visitor turned away sees a calm page saying "This site isn't available from yo
 country, a reference to give the administrator and how to reach them. Countries are a convenience barrier: anyone can
 appear to be in another country with a VPN. Address rules are stronger. Country data: IP geolocation by DB-IP.
 
+### Outgoing mail of a production instance
+
+A production instance's **Settings** tab has an **Outgoing mail** card. Its status line says whether outgoing mail
+is **Allowed** or **Blocked**, how many outgoing mail servers are active in Odoo, how many e-mails wait in the queue
+and how many failed in the last 24 hours. When the instance's cron workers are off, it also says that scheduled
+actions are off: the queue does not move then either.
+
+Super admins and administrators can switch it (each press asks for the instance's name, a reason and **Confirm it's
+you**):
+
+* **Block** switches off the active mail servers. New e-mails wait in Odoo's queue.
+* **Allow** switches back on only the servers the block switched off. It shows the oldest waiting e-mail first and
+  offers to discard waiting e-mails older than a number of hours, so old reminders do not all go out at once. Servers
+  changed by hand meanwhile are listed, not changed.
+* **Send the queue now** asks Odoo to send the waiting e-mails at once (not while Blocked).
+* **Show failed e-mails** opens Odoo's list of e-mails.
+
+A block left on for hours shows a note on the card and the administrators get an alert. It is never lifted by itself.
+
 ### Status pages
 
 When an instance cannot answer, its visitors see a page from the gateway instead of an error: **Starting up**

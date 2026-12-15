@@ -3935,6 +3935,27 @@ class Settings(BaseSettings):
         "to an address they type (audit-logged); off: nobody can.",
     )
 
+    # ------------------------------------------------------------------ production outgoing mail switch (mailcatcher/production.py)
+    production_mail_switch: bool = Field(
+        True,
+        description="A production instance's Settings tab shows its outgoing mail and the switch Allowed / Blocked "
+        "(for super admins and administrators); nothing changes until someone uses it. Off: neither is shown.",
+    )
+    production_mail_stale_hours: float = Field(
+        24,
+        ge=1,
+        le=720,
+        description="Before outgoing mail is allowed again, waiting e-mails older than this many hours may be "
+        "discarded (a choice offered, never automatic).",
+    )
+    production_mail_block_alert_hours: float = Field(
+        4,
+        ge=0,
+        le=720,
+        description="Hours a production instance's outgoing mail may stay blocked before an alert is sent and its "
+        "page shows a note; 0: no alert. It is never allowed again automatically.",
+    )
+
     # ------------------------------------------------------------------ help (the "?" button)
     docs_url: str = Field(
         "https://docs.sudoo.sh", description="Where the documentation links of the help panel go (https)."
@@ -4840,6 +4861,9 @@ EDITABLE = (
     "search_history_enabled",
     "search_history_default",
     *MAIL_CATCHER_SETTINGS,
+    "production_mail_switch",
+    "production_mail_stale_hours",
+    "production_mail_block_alert_hours",
     *STATUS_SETTINGS,
     *HEALTH_SETTINGS,
     "docs_url",

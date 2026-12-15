@@ -7,6 +7,7 @@ import { keys, useCall } from "@/api/queries";
 import { type Instance, type Stage } from "@/api/types";
 import { ResourcesCard } from "@/components/ResourcesCard";
 import { AccessRulesCard } from "@/components/AccessRules";
+import { ProductionMailCard } from "@/components/ProductionMail";
 import { Button, Callout, Switch } from "@/components/app/basics";
 import { SelectBox } from "@/components/app/select";
 import { Modal, useToast } from "@/components/app/overlay";
@@ -156,6 +157,7 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
         )}
       </div>
       <AccessRulesCard instance={instance} />
+      <ProductionMailCard instance={instance} />
       <ResourcesCard instance={instance} />
     </div>
   );

@@ -8,6 +8,9 @@ measurement, instances/disk_use.py) is alerted once at STORAGE_WARNING_PERCENT o
 production instance over its quota is alerted again every day until it is back under it. An instance that is paused,
 switched off, busy with a job or deleted is not watched: an open alert about it is closed without a notice.
 
+A production instance whose outgoing mail stays blocked (mailcatcher/production.py) longer than
+PRODUCTION_MAIL_BLOCK_ALERT_HOURS is alerted once; allowing it again sends a recovery notice. Nothing here unblocks it.
+
 Drift (changes made outside the panel) is reported by instances/integrity.py through alerts.send.
 """
 
@@ -117,6 +120,32 @@ def check(now: float | None = None) -> None:
     now = time.time() if now is None else now
     _check_server(now)
     _check_instances(now)
+    _check_mail_blocks(now)
+
+
+def _check_mail_blocks(now: float) -> None:
+    """Alert, once, about a production instance whose outgoing mail has been blocked for
+    PRODUCTION_MAIL_BLOCK_ALERT_HOURS (0: never); a recovery notice once it is allowed again."""
+    from sudoo.mailcatcher import production
+
+    found = production.blocks()
+    for key in [k for k in _ACTIVE if k.startswith("mail_blocked:")]:
+        name = key.split(":", 1)[1]
+        if name not in found:
+            _over(key, Alert("mail_blocked", f"{name}: outgoing mail allowed again",
+                             f"Production instance {name} sends e-mail again.", instance=name,
+                             path=_instance_path(name) + "/settings"), now)  # fmt: skip
+    for name, block in sorted(found.items()):
+        key = f"mail_blocked:{name}"
+        if not production.overdue(block, now):
+            continue
+        hours = float(settings.production_mail_block_alert_hours)
+        _raise(key, Alert("mail_blocked", f"{name}: outgoing mail blocked for {hours:g} hours",
+                          f"Production instance {name} has sent no e-mail since {block.get('by') or 'someone'} "
+                          f"blocked its outgoing mail ({block.get('reason') or 'no reason given'}). Its e-mails wait "
+                          "in the queue. Allow it again on the instance's Settings tab when the work is done; the "
+                          "panel never does it by itself.", instance=name,
+                          path=_instance_path(name) + "/settings"), now)  # fmt: skip
 
 
 def _check_server(now: float) -> None:

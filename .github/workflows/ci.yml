@@ -24,6 +24,15 @@ jobs:
           enable-cache: true
       - name: Install the project and its development tools
         run: uv sync --frozen
+      # the prettier hook runs the web app's own prettier (web/package-lock.json); without it npx downloads one on
+      # every run, which now and then arrives incomplete and fails the job
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the web app's packages
+        run: npm ci --prefix web
       - name: Run every pre-commit hook on every file
         run: uv run pre-commit run --all-files --show-diff-on-failure
 

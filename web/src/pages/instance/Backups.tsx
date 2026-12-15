@@ -5,6 +5,8 @@ import { Database, Download, History } from "lucide-react";
 import { useState } from "react";
 import { type Instance, type InstanceBackup } from "@/api/types";
 import { BackupPicker } from "@/components/BackupPicker";
+import { ScheduleSentence } from "@/components/BackupScheduleSettings";
+import { RestoreFromStorageDialog } from "@/components/BackupStorage";
 import { BackupCommentDialog, ImportDatabaseButton } from "@/components/ImportDatabase";
 import { Button, Callout, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -34,6 +36,7 @@ export function BackupsCard({
   const toNew = useRestoreToNewOffered();
   const [picking, setPicking] = useState(false);
   const [commenting, setCommenting] = useState(false);
+  const [fromStorage, setFromStorage] = useState(false);
   const list = instance.backups ?? [];
   const latest = list.find((b) => b.file === instance.restorable_backup);
   const all = useT(words);
@@ -66,8 +69,18 @@ export function BackupsCard({
             {t.restoreAnother}
           </Button>
         )}
+        {can("instances.restore") && can("backups.manage") && can("offsite.restore") && (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => setFromStorage(true)}>
+            {t.restoreFromStorage}
+          </Button>
+        )}
         {can("instances.restore") && <ImportDatabaseButton instance={instance} busy={busy} />}
       </div>
+      {instance.backup_schedule && (
+        <div className="card-body">
+          <ScheduleSentence schedule={instance.backup_schedule} />
+        </div>
+      )}
       {latest ? (
         <div className="backup-latest">
           <div>
@@ -162,6 +175,13 @@ export function BackupsCard({
           instance={instance}
           onClose={() => setPicking(false)}
           onRun={(file) => act("restore", all.jobs.restore, { file })}
+        />
+      )}
+      {fromStorage && (
+        <RestoreFromStorageDialog
+          instance={instance}
+          onClose={() => setFromStorage(false)}
+          onRun={(destination, file) => act("restore-from-storage", all.jobs.restore, { destination, file })}
         />
       )}
       {commenting && (

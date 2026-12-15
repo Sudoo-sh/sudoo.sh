@@ -139,6 +139,7 @@ import {
 } from "./state";
 import { DAY, hash, hex, HOUR, iso, MINUTE, OPENED, Problem, slug } from "./util";
 import * as openOdoo from "./open-odoo";
+import * as backupSchedule from "./backup-schedule";
 
 export interface Answer {
   status: number;
@@ -1785,10 +1786,11 @@ const ACTIONS: Record<string, [title: string, kind: string, permission: Permissi
   repair: ["Restore the panel's configuration", "repair", "instances.operate"],
   restore: ["Restore a backup", "restore", "instances.restore"],
   rollback: ["Roll back the restore", "restore", "instances.restore"],
+  "restore-from-storage": ["Restore from backup storage", "restore", "instances.restore"],
   delete: ["Delete instance", "delete", "instances.delete"],
 };
 const REPOSITORY_ACTIONS = ["update", "update-submodules", "switch-branch", "add-submodule", "remove-submodule"];
-const PRODUCTION_CONFIRMED = ["pause", "switch-off", "restore", "rollback"];
+const PRODUCTION_CONFIRMED = ["pause", "switch-off", "restore", "restore-from-storage", "rollback"];
 
 function newCommit(instance: Instance) {
   const repo = findRepo(instance.git.repository);
@@ -2074,6 +2076,26 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
           };
           wake(instance);
         },
+      });
+    }
+    case "restore-from-storage": {
+      need("offsite.restore", `/api/v1/instances/${instance.name}/actions/restore-from-storage`);
+      if (!ENTITLEMENTS[currentPlan()].features.offsite_backups) needPremium("offsite");
+      const destination = backupSchedule.destinationOf(String(body.destination ?? ""));
+      const copy = backupSchedule.copiesOf(destination).find((c) => c.file === String(body.file ?? ""));
+      if (!copy) throw new Problem(400, "Choose a backup copy by its file name.");
+      return startJob({
+        ...base,
+        steps: [
+          `Fetching ${copy.file} from ${destination}`,
+          "Saving the current state first",
+          "Stopping Odoo",
+          "Restoring the backup",
+          "Starting Odoo",
+        ],
+        seconds: 2.4,
+        status: "busy",
+        onDone: () => wake(instance),
       });
     }
     case "rollback": {
@@ -3374,6 +3396,46 @@ route("GET", "/backups", ({ query }) => {
     ),
   );
 });
+// ---------------------------------------------------------------- backup storage (web/v1/backup_storage.py)
+
+const storageEntitled = () => Boolean(ENTITLEMENTS[currentPlan()].features.offsite_backups);
+function needStorage() {
+  if (!storageEntitled()) needPremium("offsite");
+}
+route("GET", "/backup-storage", () => {
+  need("backups.manage", "/api/v1/backup-storage");
+  return ok(backupSchedule.storageOverview(storageEntitled()));
+});
+route("POST", "/backup-storage/:name/test", ({ params }) => {
+  need("offsite.configure", "/api/v1/backup-storage/test");
+  const name = backupSchedule.destinationOf(params.name!);
+  needStorage();
+  const answer = backupSchedule.testDestination(name);
+  record(ME, answer.ok ? "backup storage tested" : "backup storage test failed", { ok: answer.ok, detail: name });
+  return ok(answer);
+});
+route("GET", "/backup-storage/:name/copies", ({ params, query }) => {
+  need("backups.manage", "/api/v1/backup-storage/copies");
+  const name = backupSchedule.destinationOf(params.name!);
+  needStorage();
+  return ok(backupSchedule.copiesOf(name, query.get("instance") ?? undefined));
+});
+route("POST", "/backup-storage/:name/copies/:file/verify", ({ params }) => {
+  need("backups.manage", "/api/v1/backup-storage/verify");
+  const name = backupSchedule.destinationOf(params.name!);
+  needStorage();
+  return ok(backupSchedule.verifyCopy(name, params.file!));
+});
+route("DELETE", "/backup-storage/:name/copies/:file", ({ params }) => {
+  need("backups.manage", "/api/v1/backup-storage/copies");
+  need("offsite.delete", "/api/v1/backup-storage/copies");
+  const name = backupSchedule.destinationOf(params.name!);
+  needStorage();
+  backupSchedule.deleteCopy(name, params.file!);
+  record(ME, "backup copy deleted", { detail: `${name}: ${params.file}` });
+  return none();
+});
+
 route("GET", "/backups/keep-policy", () => {
   need("backups.manage", "/api/v1/backups/keep-policy");
   return ok(keepPolicy());
@@ -5122,6 +5184,47 @@ route("PUT", "/projects/:id/branches/:*branch/open-odoo", ({ params, body }) => 
   record(ME, "open odoo settings changed", { detail: `${project.id} ${name}: ${changed}` });
   publishProject(project);
   return ok(openOdoo.view(project.id, name, stageOf(project, name), openOdooCan(project, name)));
+});
+
+// ---------------------------------------------------------------- backup schedule (web/v1/backup_schedule.py)
+
+function scheduleCan(project: DemoProject, branch?: string) {
+  try {
+    needIn(project.access, "projects.manage", project.name, branch);
+    return can("projects.manage");
+  } catch {
+    return false;
+  }
+}
+route("GET", "/projects/:id/backup-schedule", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.view");
+  return ok(backupSchedule.view(project.id, undefined, undefined, scheduleCan(project)));
+});
+route("PUT", "/projects/:id/backup-schedule", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage");
+  const changed = backupSchedule.change(project.id, undefined, undefined, body, ME);
+  record(ME, "backup schedule changed", { detail: `${project.id}: ${changed}` });
+  publishProject(project);
+  return ok(backupSchedule.view(project.id, undefined, undefined, scheduleCan(project)));
+});
+route("GET", "/projects/:id/branches/:*branch/backup-schedule", ({ params }) => {
+  const project = projectOf(params.id!);
+  const name = params.branch!;
+  needInProject(project, "instances.view", name);
+  openOdooBranch(project, name);
+  return ok(backupSchedule.view(project.id, name, stageOf(project, name), scheduleCan(project, name)));
+});
+route("PUT", "/projects/:id/branches/:*branch/backup-schedule", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const name = params.branch!;
+  needInProject(project, "projects.manage", name);
+  openOdooBranch(project, name);
+  const changed = backupSchedule.change(project.id, name, stageOf(project, name), body, ME);
+  record(ME, "backup schedule changed", { detail: `${project.id} ${name}: ${changed}` });
+  publishProject(project);
+  return ok(backupSchedule.view(project.id, name, stageOf(project, name), scheduleCan(project, name)));
 });
 
 // ---------------------------------------------------------------- resources of projects and branches (web/v1/project_resources.py)

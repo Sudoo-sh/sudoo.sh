@@ -49,6 +49,7 @@ import { ProjectBuildDefaults } from "@/components/BuildOptions";
 import { SubmoduleProjects } from "@/components/SubmoduleProjects";
 import { ProjectResources } from "@/components/ProjectResources";
 import { ProjectOpenOdoo } from "@/components/OpenOdooSettings";
+import { ProjectBackupSchedule } from "@/components/BackupScheduleSettings";
 import { ServerPin } from "@/components/ServerPin";
 import { ProjectStarterData } from "@/components/StarterDataRules";
 import { ProjectBuilds } from "@/components/ProjectBuilds";
@@ -642,6 +643,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
       {!project.workspace && project.kind !== "plain" && <SubmoduleProjects project={project} editable={editable} />}
       <ProjectResources project={project} meta={meta} />
       <ProjectOpenOdoo project={project} />
+      <ProjectBackupSchedule project={project} />
       <ServerPin
         kind="project"
         id={project.id}

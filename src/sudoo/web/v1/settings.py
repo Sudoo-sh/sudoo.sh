@@ -182,12 +182,16 @@ SENSITIVE = (
     "submodules_of_other_projects",
     "project_delete_with_instances",
     "project_delete_with_instances_role",
+    "checks_image",
+    "checks_custom",
+    "checks_fetch_network",
 )
 """The settings that decide how instance passwords are protected, who must use a second factor and how a session
 starts or lasts (including the GitHub path that can skip the second factor), who "Open Odoo" signs in as and what it
 asks first (instances/open_odoo.py), whether a submodule may be any other project's repository (the GitHub App's
 token reads every repository of its installation; repos/submodule_guard.py), whether and by whom a project can be
-deleted with its instances (projects/deletion.py), the replay windows of signed requests
+deleted with its instances (projects/deletion.py), what code checks run and whether one may reach the network
+(checks/: the image, custom commands, the hooks download), the replay windows of signed requests
 and the size guards against archive bombs and oversized frames. Changing or resetting one needs a super
 admin with a second factor and a valid "Confirm it's you" window of this session (web/credential_gate.py: 403
 "confirm_required" without one, 403 "second_factor_required" for an account without a second factor). Private proposal

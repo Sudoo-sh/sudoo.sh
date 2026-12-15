@@ -66,6 +66,7 @@ import { BranchHistory } from "@/components/BuildHistory";
 import { BranchSettings } from "@/components/BuildOptions";
 import { BranchResources } from "@/components/ProjectResources";
 import { BranchOpenOdoo } from "@/components/OpenOdooSettings";
+import { CodeChecksBadge, CodeChecksMark } from "@/components/CodeChecks";
 import { BranchProducts } from "@/components/BranchProducts";
 import { BranchStarterData } from "@/components/StarterDataRules";
 import {
@@ -268,6 +269,7 @@ function RowBody({ branch, members, version }: { branch: ProjectBranch; members:
           <ShieldOff className="ws-lock" aria-hidden />
         </span>
       )}
+      <CodeChecksMark summary={branch.checks} />
       <span className="ws-version">{version}</span>
     </>
   );
@@ -639,6 +641,7 @@ function BranchIdentity({
         <StageTag stage={branch.stage} />
         {branch.default && <Tag>{t.defaultBranch}</Tag>}
         {branch.lock && <LockTag lock={branch.lock} branch={branch.name} />}
+        <CodeChecksBadge summary={branch.checks} />
         <ClientTag access={branch.client_access} />
         {branch.restricted && (
           <span title={l.lock.restrictedHint}>

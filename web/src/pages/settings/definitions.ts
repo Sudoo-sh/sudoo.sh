@@ -295,6 +295,18 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
         ],
       },
       {
+        id: "backupSchedule",
+        keys: [
+          "backup_schedule_production",
+          "backup_schedule_staging",
+          "backup_schedule_development",
+          "backup_time_production",
+          "backup_time_staging",
+          "backup_time_development",
+          "backup_keep_hourly",
+        ],
+      },
+      {
         id: "keepPolicy",
         keys: [
           "backup_retention",
@@ -311,6 +323,17 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
       {
         id: "restoreToNew",
         keys: ["restore_to_new_instance", "restore_to_new_stages", "restore_to_new_name", "restore_to_new_date_format"],
+      },
+      {
+        id: "backupStorage",
+        keys: [
+          "backup_storage",
+          "backup_storage_local_path",
+          "backup_storage_encrypt",
+          "backup_storage_bandwidth_kbps",
+          "backup_storage_kinds",
+          "backup_storage_keep_days",
+        ],
       },
       { id: "offsiteStorage", keys: ["offsite_backups", "offsite_provider"] },
       {

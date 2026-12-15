@@ -141,6 +141,8 @@ paths_to_mutate = [
     "src/sudoo/projects/merge_review.py",
     "src/sudoo/projects/production_switch.py",
     "src/sudoo/projects/address.py",
+    "src/sudoo/instances/backup_schedule.py",
+    "src/sudoo/backup_storage/",
     "src/sudoo/mailcatcher/production.py",
 ]
 pytest_add_cli_args_test_selection = [
@@ -154,6 +156,8 @@ pytest_add_cli_args_test_selection = [
     "tests/test_merge_review.py",
     "tests/test_production_switch.py",
     "tests/test_address_rename.py",
+    "tests/test_backup_schedule.py",
+    "tests/test_backup_storage.py",
     "tests/test_production_mail.py",
 ]
 also_copy = ["src", "tests", "README.md", "docs"]

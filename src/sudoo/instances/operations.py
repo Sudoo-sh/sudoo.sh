@@ -666,6 +666,14 @@ def daily_backup(job: Job, name: str) -> None:
     backup(job, name, "daily")
 
 
+def hourly_backup(job: Job, name: str) -> None:
+    """The hourly backup of an instance used since its newest hourly or daily one (instances/backup_schedule.py); the
+    hourly backups beyond BACKUP_KEEP_HOURLY are deleted. The daily backup's marker (used_since) is left alone."""
+    backup(job, name, "hourly")
+    for removed in backups.prune_hourly(name):
+        job.write(f"Removed the older hourly backup {removed}\n")
+
+
 def chosen_backup(name: str, file_name: str | None) -> dict[str, Any]:
     """The backup a restore of instance `name` puts back: `file_name` (a backup of any instance), or the latest
     restorable backup of the instance. Raises JobError when it cannot go into this instance."""

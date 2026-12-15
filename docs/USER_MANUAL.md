@@ -943,8 +943,10 @@ The **Backups** card holds the instance's backups. It is on the **Overview** tab
 | **Back up now** | Saves the database and the files as an Odoo backup now, with an optional comment that says why ("before the price import"). A running instance keeps running; a paused one stays paused. |
 | **Import database** | Replaces the instance's database with a dump from elsewhere. |
 | **Restore the latest** | Puts back the newest backup taken by hand, daily or before a deletion. Greyed out when the instance has none. |
+| **Restore from backup storage** | Lists this instance's copies kept on other storage (a NAS, S3, SFTP...), when the administrator set it up. Pick one and confirm: it is downloaded and checked first, then restored like any backup. Shown to roles that may restore, manage backups and restore off-site copies. |
 | **Restore another backup…** | Opens a list of every backup on the server, grouped by instance, with its Odoo version and date. Pick one and confirm to put it into this instance, even a backup of another instance. Backups of another Odoo version, or Enterprise backups on a Community instance, are greyed out with the reason. Shown to roles that may both restore and manage backups (administrators and super admins). |
 | **Latest backup** | The date and time of that backup, its kind, its size and how long ago it was taken. |
+| The schedule | One sentence that says how often the instance is backed up automatically (daily at a time, or every few hours) and whether its project or branch chose it. |
 | The list | Every backup of the instance, newest first, with when it was taken, its kind, the revision (the commit the code was at, linked to the repository), the comment and its size. **Restore** puts back that backup; **Download** (the arrow) saves the zip, for roles that may manage backups. |
 
 The kinds of backup are explained in [section 11](#11-backups-and-audit-log).

@@ -133,6 +133,7 @@ const en = {
     backUpNow: "Back up now",
     restoreLatest: "Restore the latest",
     restoreAnother: "Restore another backup…",
+    restoreFromStorage: "Restore from backup storage",
     latest: "Latest backup",
     nightly:
       "A daily backup is taken each night after a day the instance was used. Back up now to have one right away.",
@@ -421,6 +422,7 @@ const en = {
   backupKinds: {
     manual: "By hand",
     daily: "Daily",
+    hourly: "Hourly",
     deletion: "Before deletion",
     "before-restore": "Before a restore",
     "before-rollback": "Before a rollback",
@@ -572,6 +574,7 @@ const ar: typeof en = {
     backUpNow: "انسخ احتياطيًا الآن",
     restoreLatest: "استعد الأحدث",
     restoreAnother: "استعد نسخة احتياطية أخرى…",
+    restoreFromStorage: "استعد من تخزين النسخ",
     latest: "أحدث نسخة احتياطية",
     nightly: "تُؤخذ نسخة احتياطية يومية كل ليلة بعد يوم استُخدمت فيه البيئة. انسخ احتياطيًا الآن لتحصل على واحدة فورًا.",
     taken: "أُخذت",
@@ -849,6 +852,7 @@ const ar: typeof en = {
   backupKinds: {
     manual: "يدوية",
     daily: "يومية",
+    hourly: "كل ساعة",
     deletion: "قبل الحذف",
     "before-restore": "قبل استعادة",
     "before-rollback": "قبل تراجع",

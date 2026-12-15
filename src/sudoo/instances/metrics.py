@@ -13,8 +13,10 @@ with `add_requests()`, gateway_link.py). From both, each interval gets one sampl
 The server's figures include the panel's own footprint (`panel_*`: its backend, web service and gateway, and the
 Cloudflare connectors), now and at most over the history, which capacity.py turns into how many instances the server can run.
 
-History is kept in memory as fixed-size rings (240 samples: one hour), so it costs a few hundred kilobytes and no
-database; it starts empty when the panel restarts. The API returns it in columns ({"t": [...], "cpu_percent":
+History is kept in memory as fixed-size rings (one hour), so reading it costs nothing. Every instance sample is also
+handed to metrics_history.py, which writes them to their own file every METRICS_WRITE_SECONDS and keeps them, as
+coarser points, for METRICS_HISTORY_DAYS (the chart's longer ranges); when the panel starts, `restore()` fills the
+hour in memory again from that file. The API returns it in columns ({"t": [...], "cpu_percent":
 [...]}), the shape charts draw from directly, and the live "metrics" event carries each new sample.
 """
 
@@ -24,10 +26,12 @@ import math
 import threading
 import time
 from collections import defaultdict, deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 from sudoo.config import settings
+from sudoo.instances import metrics_history
 
 INSTANCE_SERIES = (
     "cpu_percent",
@@ -156,6 +160,7 @@ def sample(server: dict[str, Any], usage: dict[str, Usage], panel: dict[str, Any
         INSTANCES.pop(name, None)
         OBSERVED.pop(name, None)
         _INSTANCE_HISTORY.pop(name, None)
+        _on_disk(metrics_history.history_file, "forget", name)
     for name, measured in usage.items():
         counted = requests.get(name, _Requests())
         figures = {
@@ -178,8 +183,37 @@ def sample(server: dict[str, Any], usage: dict[str, Usage], panel: dict[str, Any
             OBSERVED.pop(name, None)
         else:
             OBSERVED[name] = measured.observed_seq  # the state is from this number or later, never earlier
-        _INSTANCE_HISTORY[name].append({"t": int(now), **{key: figures[key] for key in INSTANCE_SERIES}})
+        point = {"t": int(now), **{key: figures[key] for key in INSTANCE_SERIES}}
+        _INSTANCE_HISTORY[name].append(point)
+        _on_disk(metrics_history.history_file, "add", name, int(now), point)
+    _on_disk(metrics_history.history_file, "maybe_flush", now)
     return snapshot()
+
+
+def _on_disk(opened: Callable[[], metrics_history.HistoryFile], method: str, *args: Any) -> None:
+    """Hand figures to the history file; a file that cannot be written never stops the measurements."""
+    try:
+        getattr(opened(), method)(*args)
+    except Exception as exc:  # noqa: BLE001 - the error is logged; memory keeps the last hour
+        print("metrics history error:", repr(exc), flush=True)
+
+
+def restore(names: list[str]) -> None:
+    """When the panel starts: fill the hour kept in memory again from the history file, and delete the history of
+    instances that no longer exist (`names`: those that do; nothing is deleted when there are none)."""
+    try:
+        opened = metrics_history.history_file()
+        if names:
+            opened.forget_all_but(names)
+        since = time.time() - 3600
+        for name in names:
+            ring = _INSTANCE_HISTORY[name]
+            known = {point["t"] for point in ring}
+            merged = [p for p in opened.recent(name, since) if p["t"] not in known] + list(ring)
+            ring.clear()
+            ring.extend(sorted(merged, key=lambda p: p["t"])[-_HISTORY_SAMPLES:])
+    except Exception as exc:  # noqa: BLE001 - the charts start empty, as before the history file
+        print("metrics history error:", repr(exc), flush=True)
 
 
 def _peak(key: str) -> Any:

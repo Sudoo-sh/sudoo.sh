@@ -550,6 +550,8 @@ anything is counted.
 | `GET /server/capacity` | `instances.view` | | 200, how many instances the server can run at once, how many run, the panel's own use, disk headroom ([Capacity](#capacity)); **503** before the first measurement |
 | `GET /metrics/history?minutes=60` | `instances.view` | | 200, up to one hour of figures, in columns |
 | `GET /instances/<name>/metrics?minutes=60` | `instances.view` | | 200, one instance's latest figures and history |
+| `GET /instances/<name>/metrics/history?range=7d` | `instances.view` | | 200, one instance's figures over a longer range (`1h`, `6h`, `24h`, `2d`, `7d`, `30d`), from the figures kept on disk; `available` false and `reason` beyond `METRICS_HISTORY_DAYS` ([Metrics](#9-metrics)) |
+| `GET /metrics/ranges` | `instances.view` | | 200, the instance chart's ranges, each with `available`, `reason` and `kept_days` |
 | `GET /settings` | `settings.manage` | | 200, every setting ([Settings](#7-settings)) |
 | `PATCH /settings` | `settings.manage` | `{"idle_hours": 4}` | 200, the settings |
 | `DELETE /settings/<key>` | `settings.manage` | | **204**, back to the `.env` value |
@@ -1605,6 +1607,15 @@ libraries draw from directly; `t` holds the times (Unix seconds):
 ```
 
 A dashboard loads the history once, then appends the sample of every `metrics` [live event](#8-live-events).
+
+Longer ranges of one instance come from the figures kept on disk (`METRICS_HISTORY_DAYS`, 7 days by default):
+`GET /api/v1/instances/<name>/metrics/history?range=7d` (`1h`, `6h`, `24h`, `2d`, `7d` or `30d`) returns
+`range`, `seconds`, `step_seconds` (seconds between two points: every measurement, 300 or 3600), `available`,
+`reason`, `kept_days` and `history` in the same columns. A time the panel did not measure has one point with empty
+figures, so a chart breaks its line there. A range longer than `METRICS_HISTORY_DAYS` has `available` false, an
+empty `history` and the `reason`. `GET /api/v1/metrics/ranges` lists every range with `available`, `reason` and
+`kept_days`, so a range picker can grey out those not kept.
+
 `GET /metrics` and the `metrics` event also carry `capacity`, the estimate below (`null` before the first
 measurement).
 

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.
+
 ### Tests
 
 - The Instance page is recorded before it is split (Task 153): every tab of a production instance, three more roles, a development and a staging instance, the page inside a project branch with its extra tabs, and Arabic, 26 recordings rendered with the demo's own data (`web/src/pages/Instance.baseline.test.tsx`). A move that changes nothing on screen leaves them all unchanged. `jsdom` is added for tests only.

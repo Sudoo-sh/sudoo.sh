@@ -12,6 +12,12 @@ The names are one label, `<branch>-<project>` (`-<stage>`, then `-2`, `-3` when 
 Cloudflare's free certificate covers `*.<domain>` and nothing deeper (`a.b.<domain>` needs a paid certificate). The
 name of an instance never changes when it restarts; it changes only when its branch or project does.
 
+A project's production address can be renamed (projects/address.py): the instance's record then holds the chosen
+label ("chosen": kept whatever its branch, so a restart never gives the earlier name back), a "pending" label while
+the new name is checked (served for PENDING_SECONDS so the check can reach it), and its earlier labels under
+"previous" with the time until which they redirect to the new one (OLD_ADDRESS_REDIRECT_DAYS). A label that still
+redirects is not given to another instance.
+
 No Cloudflare API key is held. The tunnel's token is a secret (TUNNEL_TOKEN: stored encrypted, never shown again,
 passed to the connector in its environment, never on a command line and never logged). The two public hostnames are
 added once in the Cloudflare dashboard (docs/ADMIN_GUIDE.md, "Public addresses").
@@ -26,6 +32,8 @@ import json
 import os
 import re
 import subprocess
+import time
+from typing import Any
 
 from sudoo.config import Settings
 from sudoo.core.shared import SharedLock
@@ -39,6 +47,7 @@ CONNECTOR = "server"
 PANEL_LABEL = "panel"
 _DOMAIN = re.compile(r"^(?=.{1,200}$)(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$")
 _RESERVED = frozenset({PANEL_LABEL, "www", "api", "mail", "hub", "app", "auth", "account"})
+PENDING_SECONDS = 600
 
 
 def dns_label(text: str) -> str:
@@ -89,31 +98,110 @@ def wanted_label(env: dict[str, str], stage: str, nth: int = 0) -> str:
     return chosen[:63].strip("-")
 
 
+def _held(records: dict[str, Any], except_name: str, now: float) -> set[str]:
+    """Every label in use by another instance than `except_name`: its own, the one it is checking, and its earlier
+    ones while they still redirect."""
+    used: set[str] = set()
+    for key, record in records.items():
+        if key == except_name:
+            continue
+        used.add(str(record.get("label")))
+        if record.get("pending") and float(record.get("pending_until") or 0) > now:
+            used.add(str(record["pending"]))
+        used.update(str(p["label"]) for p in record.get("previous") or [] if float(p.get("until") or 0) > now)
+    return used
+
+
 def assign(name: str, env: dict[str, str], stage: str) -> str:
     """The label of instance `name`, kept once given. A label another instance holds is never taken (the first
-    keeps it); an instance whose branch or project changed gets a new one."""
+    keeps it); an instance whose branch or project changed gets a new one, unless its label was chosen (renamed)."""
     base = wanted_label(env, stage)
     with _LOCK:  # two instances created together must not take the same name
         records = storage().all(COLLECTION)
         mine = records.get(name)
-        if mine and mine.get("base") == base and mine.get("label"):
+        if mine and mine.get("label") and (mine.get("base") == base or mine.get("chosen")):
             return str(mine["label"])
-        used = {str(r.get("label")) for key, r in records.items() if key != name}
+        used = _held(records, name, time.time())
         for nth in range(0, 200):
             label = wanted_label(env, stage, nth)
             if label and label not in used and label not in _RESERVED:
-                storage().put(COLLECTION, name, {"label": label, "base": base})
+                storage().put(COLLECTION, name, {**(mine or {}), "label": label, "base": base})
                 return label
     raise ValueError("no free name for this instance")
+
+
+def label_problem(name: str, label: str, now: float | None = None) -> str | None:
+    """Why instance `name` cannot be given `label`, or None: one DNS label (a-z, 0-9 and "-", at most 63: Cloudflare's
+    free certificate covers one level), not reserved, not held by another instance."""
+    if not label or dns_label(label) != label:
+        return "Use one name of lower-case letters, digits and dashes (at most 63), without dots or a dash at an end."
+    if label in _RESERVED:
+        return f'"{label}" is kept for the panel and its services. Choose another name.'
+    if label in _held(storage().all(COLLECTION), name, time.time() if now is None else now):
+        return f'"{label}" is used by another instance (or still redirects to one). Choose another name.'
+    return None
+
+
+def label_of(name: str) -> str | None:
+    record = storage().get(COLLECTION, name)
+    return str(record["label"]) if record and record.get("label") else None
+
+
+def propose(name: str, label: str, now: float | None = None) -> None:
+    """Serve `label` for instance `name` for PENDING_SECONDS, so that a check can reach it before it is saved."""
+    moment = time.time() if now is None else now
+    with _LOCK:
+        record = dict(storage().get(COLLECTION, name) or {})
+        record.update(pending=label, pending_until=moment + PENDING_SECONDS)
+        storage().put(COLLECTION, name, record)
+
+
+def rename(name: str, label: str, redirect_until: float, now: float | None = None) -> str:
+    """Give instance `name` the chosen `label`; its earlier label redirects until `redirect_until` (not at all when
+    that is not in the future). Returns the earlier label."""
+    moment = time.time() if now is None else now
+    with _LOCK:
+        record = dict(storage().get(COLLECTION, name) or {})
+        old = str(record.get("label") or "")
+        previous = [
+            p for p in record.get("previous") or [] if float(p.get("until") or 0) > moment and p["label"] != label
+        ]
+        if old and old != label and redirect_until > moment:
+            previous.append({"label": old, "until": redirect_until})
+        record.update(label=label, chosen=True, previous=previous)
+        record.pop("pending", None)
+        record.pop("pending_until", None)
+        storage().put(COLLECTION, name, record)
+    return old
 
 
 def forget(name: str) -> None:
     storage().delete(COLLECTION, name)
 
 
-def hosts(domain: str) -> dict[str, str]:
-    """{hostname: instance} of every instance with a name; what the gateway's tunnel listener answers."""
-    return {f"{r['label']}.{domain}": key for key, r in storage().all(COLLECTION).items() if r.get("label")}
+def hosts(domain: str, now: float | None = None) -> dict[str, str]:
+    """{hostname: instance} of every instance with a name (and the name it is checking, for a while); what the
+    gateway's tunnel listener answers."""
+    moment = time.time() if now is None else now
+    found: dict[str, str] = {}
+    for key, record in storage().all(COLLECTION).items():
+        if record.get("pending") and float(record.get("pending_until") or 0) > moment:
+            found[f"{record['pending']}.{domain}"] = key
+        if record.get("label"):
+            found[f"{record['label']}.{domain}"] = key
+    return found
+
+
+def redirects(domain: str, now: float | None = None) -> dict[str, str]:
+    """{earlier hostname: current hostname} of renamed instances, while their earlier names still redirect."""
+    moment = time.time() if now is None else now
+    return {
+        f"{p['label']}.{domain}": f"{record['label']}.{domain}"
+        for record in storage().all(COLLECTION).values()
+        if record.get("label")
+        for p in record.get("previous") or []
+        if float(p.get("until") or 0) > moment
+    }
 
 
 class NamedTunnel:
@@ -146,6 +234,29 @@ class NamedTunnel:
 
     def tunnel_hosts(self) -> dict[str, str]:
         return hosts(self.domain()) if valid_domain(self.domain()) else {}
+
+    def tunnel_redirects(self) -> dict[str, str]:
+        return redirects(self.domain()) if valid_domain(self.domain()) else {}
+
+    # ---- renaming an instance's address (projects/address.py)
+    renames_addresses = True
+
+    def address_label(self, target: Target) -> str | None:
+        return label_of(target.name)
+
+    def address_for(self, label: str) -> str | None:
+        return f"https://{label}.{self.domain()}" if valid_domain(self.domain()) else None
+
+    def label_problem(self, target: Target, label: str) -> str | None:
+        if not valid_domain(self.domain()):
+            return "The tunnel's domain (TUNNEL_DOMAIN) is not set."
+        return label_problem(target.name, label)
+
+    def propose_address(self, target: Target, label: str) -> None:
+        propose(target.name, label)
+
+    def rename_address(self, target: Target, label: str, redirect_until: float, now: float | None = None) -> str:
+        return rename(target.name, label, redirect_until, now)
 
     # ---- the connector
     def ensure(self, target: Target) -> None:

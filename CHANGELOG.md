@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.
+- Web app: the Settings page's definitions (its tabs, the groups of settings in each and which settings a tab shows) move from `pages/Settings.tsx` to `pages/settings/definitions.ts`; the page goes from 1,631 to 903 lines. Behaviour-preserving: moved unchanged, every recording of the page identical.
 
 ### Tests
 

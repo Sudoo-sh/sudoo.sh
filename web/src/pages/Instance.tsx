@@ -31,11 +31,10 @@ import {
   Zap,
   CircleHelp,
 } from "lucide-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { useCapacity, useInstance, useInstances } from "@/api/queries";
-import { type Instance, type Permission } from "@/api/types";
-import { burstConfetti } from "@/lib/effects";
+import { useCapacity, useInstance } from "@/api/queries";
+import { type Permission } from "@/api/types";
 import { Monogram } from "@/components/InstanceCard";
 import { StageTag } from "@/components/StageTag";
 import { DomainsCore } from "@/components/DomainsCore";
@@ -208,23 +207,6 @@ export function InstancePage() {
 /** An instance's page: its head, banners and tabs. On its own at /i/<name>/<tab>, or inside a project's branch pane
  *  (`embedded`), where `tabLink` keeps the tabs' links in the project, the project is not named again, and a deleted
  *  instance leads back to `afterDelete`. */
-/** The panel's first instance becoming ready while its page is open (the creation turning into the instance's own
- *  page): a small burst of confetti out of its name. Only once, never for later instances, and only with
- *  PANEL_CONFETTI and the effects on (lib/effects.ts burstConfetti). */
-function useFirstInstanceCelebration(instance: Instance | undefined, title: RefObject<HTMLElement | null>) {
-  const { data: instances } = useInstances();
-  const was = useRef(instance?.status);
-  const status = instance?.status;
-  const first = (instances?.length ?? 0) <= 1;
-  useEffect(() => {
-    const before = was.current;
-    was.current = status;
-    if (before !== "creating" || !status || status === "creating" || !first) return;
-    const frame = requestAnimationFrame(() => burstConfetti(title.current));
-    return () => cancelAnimationFrame(frame);
-  }, [status, first, title]);
-}
-
 export function InstanceView({
   name,
   tab,
@@ -269,7 +251,6 @@ export function InstanceView({
   const finished = (action: string) => (run.finished?.action === action ? run.finished : null);
   const restarted = useDone(finished("restart")?.id, !!finished("restart")?.ok);
   const updated = useDone(finished("update")?.id, !!finished("update")?.ok);
-  useFirstInstanceCelebration(instance, hero);
   if (error && !instance) return <MissingInstance name={name} error={error} onRetry={refetch} />;
   if (instance?.status === "creating" && instance.current_job) return <CreatingInstance instance={instance} />;
   if (isPending || !instance)

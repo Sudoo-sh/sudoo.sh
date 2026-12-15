@@ -72,19 +72,16 @@ describe("the display settings", () => {
 });
 
 describe("the interface effects", () => {
-  const effects = async () =>
-    ((await call("GET", "/session")).body.data as { effects: { on: boolean; confetti: boolean } }).effects;
+  const effects = async () => ((await call("GET", "/session")).body.data as { effects: { on: boolean } }).effects;
 
-  test("are on, with their confetti, by default", async () => {
-    expect(await effects()).toEqual({ on: true, confetti: true });
+  test("are on by default", async () => {
+    expect(await effects()).toEqual({ on: true });
   });
 
-  test("the confetti can be turned off on its own, and never shows while the effects are off", async () => {
-    await call("PATCH", "/settings", { panel_confetti: false });
-    expect(await effects()).toEqual({ on: true, confetti: false });
-    await call("PATCH", "/settings", { panel_confetti: null, panel_effects: false });
-    expect(await effects()).toEqual({ on: false, confetti: false });
+  test("can be turned off, and on again", async () => {
+    await call("PATCH", "/settings", { panel_effects: false });
+    expect(await effects()).toEqual({ on: false });
     await call("PATCH", "/settings", { panel_effects: null });
-    expect(await effects()).toEqual({ on: true, confetti: true });
+    expect(await effects()).toEqual({ on: true });
   });
 });

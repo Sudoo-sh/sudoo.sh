@@ -1,5 +1,4 @@
-"""The display settings of the web app: PANEL_TEXT_SELECTION, PANEL_EFFECTS and PANEL_CONFETTI (the session tells the
-web app) and OVERVIEW_RECENT_ACTIVITY (the Overview's own endpoint sends no entries while it is off)."""
+"""The display settings of the web app: PANEL_TEXT_SELECTION and PANEL_EFFECTS (the session tells the web app) and OVERVIEW_RECENT_ACTIVITY (the Overview's own endpoint sends no entries while it is off)."""
 
 from __future__ import annotations
 
@@ -62,12 +61,9 @@ def test_the_session_tells_the_web_app_about_text_selection(admin: Client) -> No
 
 def test_the_session_tells_the_web_app_about_the_interface_effects(admin: Client) -> None:
     try:
-        assert settings.panel_effects is True and settings.panel_confetti is True
-        assert admin[0].get("/api/v1/session").get_json()["data"]["effects"] == {"on": True, "confetti": True}
-        live.change({"panel_confetti": False})
-        assert admin[0].get("/api/v1/session").get_json()["data"]["effects"] == {"on": True, "confetti": False}
-        # with the effects off there is no confetti either, whatever PANEL_CONFETTI says
-        live.change({"panel_effects": False, "panel_confetti": True})
-        assert admin[0].get("/api/v1/session").get_json()["data"]["effects"] == {"on": False, "confetti": False}
+        assert settings.panel_effects is True
+        assert admin[0].get("/api/v1/session").get_json()["data"]["effects"] == {"on": True}
+        live.change({"panel_effects": False})
+        assert admin[0].get("/api/v1/session").get_json()["data"]["effects"] == {"on": False}
     finally:
-        live.change({"panel_effects": None, "panel_confetti": None})
+        live.change({"panel_effects": None})

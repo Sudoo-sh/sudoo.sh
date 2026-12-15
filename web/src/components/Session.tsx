@@ -29,13 +29,12 @@ export function RequireSession() {
     applyTextSelection(session?.text_selection);
     return () => applyTextSelection(undefined);
   }, [session?.text_selection]);
-  // PANEL_EFFECTS, PANEL_CONFETTI: signed out (or an older panel), the effects are on
+  // PANEL_EFFECTS: signed out (or an older panel), the effects are on
   const effectsOff = session?.effects?.on === false;
-  const confettiOff = session?.effects?.confetti === false;
   useEffect(() => {
-    applyEffects({ on: !effectsOff, confetti: !confettiOff });
+    applyEffects({ on: !effectsOff });
     return () => applyEffects(undefined);
-  }, [effectsOff, confettiOff]);
+  }, [effectsOff]);
   if (isPending)
     return (
       <div style={{ display: "grid", placeItems: "center", height: "100vh" }}>

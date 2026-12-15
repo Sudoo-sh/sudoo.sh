@@ -761,23 +761,6 @@ input[data-dissolving]::placeholder {
   }
 }
 
-// ---------------------------------------------------------------- confetti (lib/effects.ts burstConfetti)
-.confetti {
-  position: fixed;
-  z-index: 70;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-  > i {
-    position: absolute;
-    width: 7px;
-    height: 10px;
-    margin: -5px -3px;
-    border-radius: 2px;
-    will-change: transform, opacity;
-  }
-}
-
 // ---------------------------------------------------------------- avatars spreading apart (a project's people)
 // the overlapping avatars of a project card (components/ProjectList.tsx) spread apart under the pointer, each one
 // moving towards the inline end by its place in the row, and the one pointed at shows its name above it

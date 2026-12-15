@@ -231,8 +231,7 @@ toasts, tabs, lists to choose from, cards, tags, empty states, skeletons) alread
 ### Extra effects
 
 Small touches on top of the motion system, each where it answers something real. They play only while the panel's
-`PANEL_EFFECTS` setting is on (the default) and the device does not ask for reduced motion; the confetti also needs
-`PANEL_CONFETTI`. Off, the page carries `data-effects="off"` and everything below falls back to the plain motion
+`PANEL_EFFECTS` setting is on (the default) and the device does not ask for reduced motion. Off, the page carries `data-effects="off"` and everything below falls back to the plain motion
 above. The components are in `components/app/effects.tsx` (and `state-button.tsx`), the script side in
 `lib/effects.ts`, the CSS in `_effects.scss`. Only transform, opacity and a small blur move, except the check's stroke,
 the menu's clip-path and the gooey filter on the "+" shapes; motion that follows the reading direction turns round in
@@ -244,7 +243,6 @@ Arabic.
 | Number roll: the digits that changed roll up (bigger) or down (smaller); on arrival the digits pop in | Overview counters, processor, memory and the other figure cards | `<RollingNumber>` |
 | Text state swap: the old label rises out blurred while the new one comes up; room kept for the longest label | **Restart** and **Get latest code** on an instance ("Restarting…", "Restarted") | `<TextSwap>`, `useDone()`, `<StateButton>` |
 | Icon swap and success check: the button's icon becomes a spinner, then a check that draws itself in | The same buttons; every copy button (copy into check) | `<MorphIcon>`, `<SuccessCheck>` |
-| Confetti: a small burst out of the instance's name | The panel's first instance becoming ready | `burstConfetti()` |
 | Gooey "+": the "+" turns into "×" and its choices flow out of it as one soft shape | The Overview's New project / New instance | `<PlusMenu>` |
 | Avatar group: overlapping avatars spread apart, the one pointed at shows its name | People on project cards | `.avatar-group` |
 | Card stack: the newest backups piled up, fanning out towards the inline start under the pointer or focus | A project's Backups tab, beside each branch | `<CardStack>` |

@@ -724,7 +724,6 @@ const en = {
     ui_customisation_import_confirm: "Confirm it's you before an import",
     panel_text_selection: "Selecting and copying page text",
     panel_effects: "Interface effects",
-    panel_confetti: "Confetti for the first instance",
     account_pictures: "Profile pictures",
     account_picture_max_kb: "Profile picture size (KB)",
     account_picture_min_px: "Profile picture smallest side (px)",
@@ -1109,8 +1108,6 @@ const en = {
     tours_enabled: "Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
     panel_effects:
       "On: small extra effects (cards tilting, figures rolling, labels changing state, menus growing out of their button, a burst on a star). Off: the plain motion only. Reduced motion on a device always turns them off.",
-    panel_confetti:
-      "A small burst of confetti when the first instance is ready. Never while the interface effects are off.",
     ui_customisation:
       "Let those allowed hide, rename and reorder the menu, list columns, page sections and tabs for everyone or chosen roles (the Customise page). It only changes what is shown: every permission stays as it is. Off: no layout rule applies and nobody can change it; the rules are kept.",
     ui_customisation_roles:
@@ -2600,7 +2597,6 @@ const ar: typeof en = {
     ui_customisation_import_confirm: "تأكيد الهوية قبل الاستيراد",
     panel_text_selection: "تحديد نص الصفحات ونسخه",
     panel_effects: "مؤثرات الواجهة",
-    panel_confetti: "قصاصات احتفال لأول بيئة",
     account_pictures: "صور الملفات الشخصية",
     account_picture_max_kb: "حجم صورة الملف الشخصي (كيلوبايت)",
     account_picture_min_px: "أصغر ضلع لصورة الملف الشخصي (بكسل)",
@@ -2967,7 +2963,6 @@ const ar: typeof en = {
       "إظهار الجولات الإرشادية في اللوحة. عند الإيقاف لا تبدأ أي جولة، لا من تلقاء نفسها ولا من المساعدة، لأي شخص.",
     panel_effects:
       "عند التشغيل: مؤثرات إضافية صغيرة (بطاقات تميل، وأرقام تتدحرج، وتسميات تتغير مع الحالة، وقوائم تنمو من زرها، وانفجار صغير عند النجمة). عند الإيقاف: الحركة الأساسية فقط. تقليل الحركة على الجهاز يوقفها دائمًا.",
-    panel_confetti: "دفعة صغيرة من قصاصات الاحتفال عندما تصبح أول بيئة جاهزة. لا تظهر أبدًا ومؤثرات الواجهة متوقفة.",
     ui_customisation:
       "يتيح لمن يُسمح لهم إخفاء القائمة وأعمدة القوائم وأقسام الصفحات والتبويبات وإعادة تسميتها وترتيبها للجميع أو لأدوار مختارة (صفحة التخصيص). يغيّر ما يُعرض فقط: تبقى كل الصلاحيات كما هي. عند الإيقاف لا تنطبق أي قاعدة ولا يمكن لأحد تغييرها؛ وتبقى القواعد محفوظة.",
     ui_customisation_roles: "يستطيع المسؤولون الأعلى ذلك دائمًا، والمسؤولون أيضًا عند اختيارهم. يطلب تغييره تأكيد هويتك.",

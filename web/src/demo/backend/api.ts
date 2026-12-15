@@ -272,10 +272,7 @@ export function me(): Session {
     recovery_codes_needed: users.find((u) => u.name === ME)!.second_factors.includes("totp") && recovery.left === 0,
     brand_color: String(setting("brand_color") ?? "#714B67"),
     text_selection: setting("panel_text_selection") === true,
-    effects: {
-      on: setting("panel_effects") !== false,
-      confetti: setting("panel_effects") !== false && setting("panel_confetti") !== false,
-    },
+    effects: { on: setting("panel_effects") !== false },
     account_pictures: setting("account_pictures") !== false,
     project_list: {
       pins: setting("project_pins") !== false,

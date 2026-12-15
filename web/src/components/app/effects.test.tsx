@@ -136,7 +136,7 @@ describe("RollingNumber", () => {
   });
 
   it("is the plain gliding number when the effects are off", () => {
-    applyEffects({ on: false, confetti: false });
+    applyEffects({ on: false });
     draw(<RollingNumber value={7} />);
     expect(host.querySelector(".roll")).toBeNull();
     expect(host.querySelector(".num")!.textContent).toBe("7");
@@ -154,7 +154,7 @@ describe("TextReveal", () => {
   });
 
   it("is the plain text when the effects are off", () => {
-    applyEffects({ on: false, confetti: false });
+    applyEffects({ on: false });
     draw(<TextReveal text="Welcome" />);
     expect(host.innerHTML).toBe("Welcome");
   });

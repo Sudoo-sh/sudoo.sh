@@ -58,7 +58,7 @@ describe("the toasts' pile", () => {
   });
 
   it("is a plain column when the panel's effects are off", () => {
-    applyEffects({ on: false, confetti: false });
+    applyEffects({ on: false });
     act(() =>
       root.render(
         <ToastProvider>

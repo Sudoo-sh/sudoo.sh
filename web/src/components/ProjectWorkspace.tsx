@@ -1,8 +1,9 @@
 // A project's workspace, the Odoo.sh way: its branches in a sidebar, grouped by stage (production, staging,
 // development), and the chosen branch beside them with its instance's tabs; the branch's name, tags, menu and commands
 // to copy are in the project's header (BranchIdentity and BranchTools, given to `head`). A branch dragged
-// onto another stage asks for confirmation (StageDialog) before its stage changes; the branch's menu does the same
-// for keyboards and screen readers, and the drag itself works with a mouse, a finger (long press) and the keyboard.
+// onto another stage asks for confirmation (StageDialog) before its stage changes; dropped onto another branch it opens
+// the merge review (MergeReview.tsx). The branch's menu does the same (Move to, Merge into) for keyboards and screen
+// readers, and the drag itself works with a mouse, a finger (long press) and the keyboard.
 
 import {
   DndContext,
@@ -30,7 +31,9 @@ import {
   Ellipsis,
   EyeOff,
   GitBranch,
+  GitBranchPlus,
   GitCommitHorizontal,
+  GitMerge,
   GitCompareArrows,
   ListChecks,
   History,
@@ -63,6 +66,7 @@ import { BranchHistory } from "@/components/BuildHistory";
 import { BranchSettings } from "@/components/BuildOptions";
 import { BranchResources } from "@/components/ProjectResources";
 import { BranchOpenOdoo } from "@/components/OpenOdooSettings";
+import { CodeChecksBadge, CodeChecksMark } from "@/components/CodeChecks";
 import { BranchProducts } from "@/components/BranchProducts";
 import { BranchStarterData } from "@/components/StarterDataRules";
 import {
@@ -74,6 +78,8 @@ import {
   type BranchDialog,
 } from "@/components/BranchDialogs";
 import { CompareDialog } from "@/components/BranchCompare";
+import { MergeReviewDialog } from "@/components/MergeReview";
+import { ProductionSwitchDialog } from "@/components/ProductionSwitch";
 import { JobDrawer } from "@/components/JobDrawer";
 import { PromotionDialog } from "@/components/PromotionChecklist";
 import { LockTag } from "@/components/LockTag";
@@ -94,6 +100,8 @@ import buildWords from "@/i18n/builds";
 import optionWords from "@/i18n/build-options";
 import words from "@/i18n/projects";
 import promotionWords from "@/i18n/promotion";
+import flowWords from "@/i18n/branch-flows";
+import { forkName } from "@/lib/fork-name";
 import teamWords from "@/i18n/teams";
 import { ago, count, statusLabel } from "@/lib/format";
 import { useMedia } from "@/lib/media";
@@ -168,10 +176,20 @@ const stageKeys: KeyboardCoordinateGetter = (event, { context }) => {
   return next?.rect ? { x: next.rect.left + 8, y: next.rect.top + 8 } : undefined;
 };
 
-/** Where the pointer is; with the keyboard (no pointer), the group the branch overlaps most. */
+const BRANCH_DROP = "branch:";
+/** The branch a drop id names (a branch row), or null for a stage's group. */
+export const droppedBranch = (id: UniqueIdentifier | undefined): string | null =>
+  typeof id === "string" && id.startsWith(BRANCH_DROP) ? id.slice(BRANCH_DROP.length) : null;
+
+/** Where the pointer is, a branch row before its group (the merge review); with the keyboard (no pointer), the group
+ *  the branch overlaps most. */
 const collisions: CollisionDetection = (args) => {
-  const within = pointerWithin(args);
-  return within.length ? within : rectIntersection(args);
+  const within = pointerWithin(args).filter((c) => droppedBranch(c.id) !== String(args.active.id));
+  if (within.length) {
+    const row = within.find((c) => droppedBranch(c.id) !== null);
+    return row ? [row] : within;
+  }
+  return rectIntersection(args).filter((c) => droppedBranch(c.id) === null);
 };
 
 // ---------------------------------------------------------------- copying
@@ -251,6 +269,7 @@ function RowBody({ branch, members, version }: { branch: ProjectBranch; members:
           <ShieldOff className="ws-lock" aria-hidden />
         </span>
       )}
+      <CodeChecksMark summary={branch.checks} />
       <span className="ws-version">{version}</span>
     </>
   );
@@ -278,17 +297,24 @@ function SideRow({
     data: { stage: branch.stage },
     disabled: !movable,
   });
+  // another branch dropped here: the merge review of it into this one
+  const drop = useDroppable({ id: `${BRANCH_DROP}${branch.name}`, disabled: branch.on_github === false });
+  const ref = (node: HTMLAnchorElement | null) => {
+    setNodeRef(node);
+    drop.setNodeRef(node);
+  };
   // a link stays a link for screen readers; the drag is described by aria-describedby (the instructions)
   const { role: _role, ...dragAttributes } = attributes;
   return (
     <Link
-      ref={setNodeRef}
+      ref={ref}
       to={to}
       viewTransition
       draggable={false}
       className="ws-row"
       aria-current={selected ? "page" : undefined}
       data-dragging={isDragging || undefined}
+      data-merge-over={(drop.isOver && !isDragging) || undefined}
       data-movable={movable || undefined}
       onClick={onPick}
       {...(movable ? { ...dragAttributes, ...listeners } : {})}
@@ -364,6 +390,7 @@ function BranchMenu({
   const w = useT(words).workspace;
   const l = useT(teamWords);
   const pw = useT(promotionWords);
+  const f = useT(flowWords);
   const roleCan = useCan();
   const branchCan = useBranchCan();
   const can = (permission: Permission) => branchCan(branch, permission);
@@ -418,6 +445,27 @@ function BranchMenu({
                 <GitCompareArrows /> {pw.compare.menu}
               </MenuItem>
             )}
+          {branch.on_github !== false &&
+            project.branches_list.some((b) => b.name !== branch.name && b.on_github !== false) && (
+              <MenuItem
+                onSelect={() => {
+                  close();
+                  onDialog({ kind: "merge", branch });
+                }}
+              >
+                <GitMerge /> {f.menu.mergeInto}
+              </MenuItem>
+            )}
+          {branch.on_github !== false && can("branches.create") && (
+            <MenuItem
+              onSelect={() => {
+                close();
+                onDialog({ kind: "fork", branch });
+              }}
+            >
+              <GitBranchPlus /> {f.menu.fork}
+            </MenuItem>
+          )}
           {branch.stage === "staging" && (
             <MenuItem
               onSelect={() => {
@@ -593,6 +641,7 @@ function BranchIdentity({
         <StageTag stage={branch.stage} />
         {branch.default && <Tag>{t.defaultBranch}</Tag>}
         {branch.lock && <LockTag lock={branch.lock} branch={branch.name} />}
+        <CodeChecksBadge summary={branch.checks} />
         <ClientTag access={branch.client_access} />
         {branch.restricted && (
           <span title={l.lock.restrictedHint}>
@@ -789,24 +838,29 @@ function NewBranchDialog({
   project,
   stage,
   from: initial,
+  fork = false,
   onClose,
 }: {
   project: ProjectDetail;
   stage: Stage;
   from: string;
+  /** Fork: a development branch from `from`, with a suggested name (BRANCH_FORK_SUFFIX) */
+  fork?: boolean;
   onClose: () => void;
 }) {
   const w = useT(words).workspace;
+  const fw = useT(flowWords).fork;
   const c = useT(common).common;
   const toast = useToast();
   const sources = project.branches_list.filter((b) => b.on_github !== false).map((b) => b.name);
   const [from, setFrom] = useState(sources.includes(initial) ? initial : (sources[0] ?? ""));
-  const [name, setName] = useState("");
+  // what the GitHub App may do here, read when the dialog opens; unknown or a failed read keeps the git commands
+  const { data: access } = useBranchCreateAccess(project.id);
+  const [edited, setName] = useState<string | null>(null);
+  const name = edited ?? (fork ? forkName(from, sources, access?.fork_suffix) : "");
   const typed = name.trim();
   const valid = BRANCH_NAME.test(typed);
   const shown = valid ? typed : "new-branch";
-  // what the GitHub App may do here, read when the dialog opens; unknown or a failed read keeps the git commands
-  const { data: access } = useBranchCreateAccess(project.id);
   const [lost, setLost] = useState(false);
   const [half, setHalf] = useState(false);
   const [done, setDone] = useState<BranchCreated | null>(null);
@@ -845,7 +899,7 @@ function NewBranchDialog({
   );
   return (
     <Modal
-      title={w.newBranchTitle(STAGE_LABEL[stage])}
+      title={fork ? fw.title(from) : w.newBranchTitle(STAGE_LABEL[stage])}
       onClose={onClose}
       footer={
         <>
@@ -890,6 +944,7 @@ function NewBranchDialog({
         </div>
       ) : (
         <div className="stack">
+          {fork && <p className="small">{fw.text}</p>}
           <p className="small muted">{can ? w.createText(STAGE_LABEL[stage]) : w.newBranchText}</p>
           {!can && stage === "staging" && <p className="small muted">{w.newStagingText}</p>}
           {!lost && access?.state === "read_only" && <p className="small muted">{w.readOnlyNote}</p>}
@@ -1168,12 +1223,19 @@ export function ProjectWorkspace({
                   collisionDetection={collisions}
                   accessibility={{ announcements, screenReaderInstructions: { draggable: w.instructions } }}
                   onDragStart={({ active }) => setDragging(branches.find((b) => b.name === active.id) ?? null)}
-                  onDragOver={({ over }) => setOverStage((over?.id as Stage | undefined) ?? null)}
+                  onDragOver={({ over }) =>
+                    setOverStage(over && droppedBranch(over.id) === null ? (over.id as Stage) : null)
+                  }
                   onDragCancel={endDrag}
                   onDragEnd={({ active, over }) => {
                     const branch = branches.find((b) => b.name === active.id);
-                    const stage = over?.id as Stage | undefined;
+                    const target = droppedBranch(over?.id);
                     endDrag();
+                    if (branch && target && target !== branch.name) {
+                      setDialog({ kind: "merge", branch, target });
+                      return;
+                    }
+                    const stage = target === null ? (over?.id as Stage | undefined) : undefined;
                     if (branch && stage && stage !== branch.stage) setDialog({ kind: "stage", branch, stage });
                   }}
                 >
@@ -1260,6 +1322,36 @@ export function ProjectWorkspace({
             stage={dialog.stage}
             onClose={() => setDialog(null)}
             onCompare={(base) => setDialog({ kind: "compare", branch: dialog.branch, base })}
+            onSwitch={
+              production && dialog.stage === "production" && dialog.branch.stage !== "production"
+                ? () => setDialog({ kind: "switch", branch: dialog.branch })
+                : undefined
+            }
+          />
+        )}
+        {dialog?.kind === "merge" && (
+          <MergeReviewDialog
+            project={project}
+            source={dialog.branch}
+            target={dialog.target}
+            onClose={() => setDialog(null)}
+          />
+        )}
+        {dialog?.kind === "fork" && (
+          <NewBranchDialog
+            project={project}
+            stage="development"
+            from={dialog.branch.name}
+            fork
+            onClose={() => setDialog(null)}
+          />
+        )}
+        {dialog?.kind === "switch" && (
+          <ProductionSwitchDialog
+            project={project}
+            branch={dialog.branch}
+            onClose={() => setDialog(null)}
+            onJob={setJobId}
           />
         )}
         {dialog?.kind === "compare" && (

@@ -85,7 +85,7 @@ const en = {
     noMatch: "No branch matches",
     noBranch: "No branch",
     showBranches: "Branches",
-    dragHint: "Drag a branch to another stage to change its stage.",
+    dragHint: "Drag a branch to another stage to change its stage, or onto another branch to review merging it.",
     dropHere: (stage: string) => `Drop here to make it ${stage.toLowerCase()}`,
     noInstance: "No instance",
     locked: "Locked",
@@ -220,6 +220,9 @@ const en = {
       "What the project does by itself when its repository changes. A value you do not set follows the panel's setting.",
     auto_development: "New branches get a development instance",
     max_auto_development: "Development instances created this way, at most (0: no limit)",
+    new_branch_version: "Odoo version for new branches",
+    version_from_modules: "The version the branch's modules are written for",
+    version_from_project: "The project's version",
     development_demo_data: "Development instances start with demo data",
     staging_on_push: "A push to a staging branch",
     rebuild: "Rebuilds it from production",
@@ -245,6 +248,8 @@ const en = {
     hint_branch_create_start_instance:
       "Staging copies production's data, neutralised, when production has an instance and you may copy it; otherwise it starts empty, like a development instance. Nothing is asked: the project's defaults are used and written in the branch's history.",
     hint_branch_deleted: "What happens to the instance of a branch when that branch is deleted on GitHub.",
+    hint_new_branch_version:
+      "The modules' version is read from their __manifest__.py (20.0.1.0.0 is Odoo 20.0). When they do not agree, or the panel does not offer that version, the project's version is used and the creation says why.",
     hint_upgrade_test_on_push:
       "On: each push to the upgrade branch runs the upgrade test again. Off: it runs only when asked.",
     hint_email_pusher:
@@ -263,13 +268,6 @@ const en = {
       "Everyone works in this project with their role on the panel, except the teams and people its access names.",
     accessRestricted: "Only the teams and people granted access see this project; each still works within their role.",
     manageAccess: "Manage access",
-    danger: "Delete the project",
-    dangerText: "Only a project without instances can be deleted. The repository on GitHub is never touched.",
-    deleteTitle: (name: string) => `Delete ${name}`,
-    typeId: (id: ReactNode) => ["Type ", id, " to confirm."],
-    deleteProject: "Delete project",
-    deleted: "Project deleted",
-    notDeleted: "The project was not deleted",
   },
   wizard: {
     title: "New project",
@@ -448,7 +446,7 @@ const ar: typeof en = {
     noMatch: "لا فرع مطابق",
     noBranch: "لا فرع",
     showBranches: "الفروع",
-    dragHint: "اسحب فرعًا إلى مرحلة أخرى لتغيير مرحلته.",
+    dragHint: "اسحب فرعًا إلى مرحلة أخرى لتغيير مرحلته، أو أفلته على فرع آخر لمراجعة دمجه فيه.",
     dropHere: (stage) => `أفلته هنا لنقله إلى مرحلة ${stage}`,
     noInstance: "لا بيئة",
     locked: "مقفل",
@@ -579,6 +577,9 @@ const ar: typeof en = {
     automationText: "ما يفعله المشروع من تلقاء نفسه حين يتغيّر مستودعه. القيمة التي لا تحدّدها تتبع إعداد اللوحة.",
     auto_development: "تحصل الفروع الجديدة على بيئة تطوير",
     max_auto_development: "أقصى عدد لبيئات التطوير المنشأة بهذه الطريقة (0: دون حد)",
+    new_branch_version: "إصدار Odoo للفروع الجديدة",
+    version_from_modules: "الإصدار الذي كُتبت له وحدات الفرع",
+    version_from_project: "إصدار المشروع",
     development_demo_data: "تبدأ بيئات التطوير ببيانات تجريبية",
     staging_on_push: "الدفع إلى فرع تجهيز",
     rebuild: "يعيد بناءه من الإنتاج",
@@ -604,6 +605,8 @@ const ar: typeof en = {
     hint_branch_create_start_instance:
       "يستنسخ التجهيز بيانات الإنتاج بعد تعطيل مراسلاتها حين يكون للإنتاج بيئة ويحق لك نسخها، وإلا يبدأ فارغًا كبيئة التطوير. لا يُسأل عن شيء: تُستعمل إعدادات المشروع وتُكتب في سجل الفرع.",
     hint_branch_deleted: "ما يحدث لبيئة الفرع حين يُحذف هذا الفرع في GitHub.",
+    hint_new_branch_version:
+      "يُقرأ إصدار الوحدات من ملف ‎__manifest__.py‎ لكل وحدة (20.0.1.0.0 يعني Odoo 20.0). وحين لا تتفق الوحدات أو لا تقدّم اللوحة ذلك الإصدار، يُستعمل إصدار المشروع ويُذكر السبب أثناء الإنشاء.",
     hint_upgrade_test_on_push:
       "عند التشغيل: يعيد كل دفع إلى فرع الترقية اختبار الترقية. عند الإيقاف: لا يعمل إلا عند الطلب.",
     hint_email_pusher: "عند التشغيل: يصل بريد إلى من دفع الإيداع حين يفشل النشر الذي بدأه. عند الإيقاف: لا يُرسل بريد.",
@@ -620,13 +623,6 @@ const ar: typeof en = {
     accessText: "يعمل الجميع في هذا المشروع بأدوارهم في اللوحة، إلا الفرق والأشخاص الذين يسمّيهم وصوله.",
     accessRestricted: "لا يرى هذا المشروع إلا الفرق والأشخاص الممنوحون الوصول؛ ويعمل كل منهم ضمن دوره.",
     manageAccess: "إدارة الوصول",
-    danger: "حذف المشروع",
-    dangerText: "لا يُحذف إلا مشروع بلا بيئات. ولا يُمسّ المستودع في GitHub أبدًا.",
-    deleteTitle: (name) => `حذف ${name}`,
-    typeId: (id) => ["اكتب ", id, " للتأكيد."],
-    deleteProject: "حذف المشروع",
-    deleted: "حُذف المشروع",
-    notDeleted: "لم يُحذف المشروع",
   },
   wizard: {
     title: "مشروع جديد",

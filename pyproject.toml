@@ -1,6 +1,6 @@
 [project]
 name = "sudoo"
-version = "3.10.2"
+version = "3.10.3"
 description = "Web panel that runs many independent Odoo instances on one Docker server, from any Git branch."
 readme = "README.md"
 license = { file = "LICENSE.md" }
@@ -77,6 +77,7 @@ github-app = "sudoo.triggers.github_app:GitHubAppWebhook"
 [dependency-groups]
 dev = [
     "black>=24.10",
+    "mutmut>=3.3",
     "mypy>=1.13",
     "pre-commit>=4.0",
     "pytest>=8.3",
@@ -125,3 +126,30 @@ addopts = "-q"
 
 [tool.uv.sources]
 sudoo-plugin-sdk = { git = "https://github.com/Sudoo-sh/sudoo-plugin-sdk", rev = "1dd89da15b8f4c5551a8c60fda63b8bef52b59ee" }
+
+[tool.mutmut]
+# Mutation check (docs/TESTING.md "Mutation testing"): the modules below, each against its own focused tests, so a
+# run takes minutes; `uv run mutmut run` then `uv run mutmut results`. Add a module with its tests when it gets them.
+paths_to_mutate = [
+    "src/sudoo/projects/module_versions.py",
+    "src/sudoo/checks/catalogue.py",
+    "src/sudoo/checks/policy.py",
+    "src/sudoo/checks/isolation.py",
+    "src/sudoo/checks/inimage.py",
+    "src/sudoo/ui_layout.py",
+    "src/sudoo/projects/merge_review.py",
+    "src/sudoo/projects/production_switch.py",
+    "src/sudoo/projects/address.py",
+]
+pytest_add_cli_args_test_selection = [
+    "tests/test_module_versions.py",
+    "tests/test_checks_catalogue.py",
+    "tests/test_checks_policy.py",
+    "tests/test_checks_isolation.py",
+    "tests/test_checks_inimage.py",
+    "tests/test_ui_layout.py",
+    "tests/test_merge_review.py",
+    "tests/test_production_switch.py",
+    "tests/test_address_rename.py",
+]
+also_copy = ["src", "tests", "README.md", "docs"]

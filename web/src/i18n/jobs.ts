@@ -37,6 +37,9 @@ const AR_EXACT: Record<string, string> = {
   Rollback: "التراجع",
   Restore: "الاستعادة",
   "Delete instance": "حذف البيئة",
+  "Delete instance (project deleted)": "حذف البيئة (حُذف المشروع)",
+  "Delete project with its instances": "حذف المشروع مع بيئاته",
+  "Deleting the project": "حذف المشروع",
   "Apply resources": "تطبيق الموارد",
   "Writing the new resources": "كتابة الموارد الجديدة",
   "Backing up the database and files before the change": "نسخ قاعدة البيانات والملفات احتياطيًا قبل التغيير",
@@ -111,6 +114,11 @@ const AR_EXACT: Record<string, string> = {
   "Install premium features": "تثبيت الميزات المتقدمة",
   "Move to another engine": "النقل إلى محرك آخر",
   "Rebuild from production": "إعادة البناء من الإنتاج",
+  "Update the public address": "تحديث العنوان العام",
+  "Backing up production before the switch": "نسخ الإنتاج احتياطيًا قبل التحويل",
+  "Putting production in maintenance": "وضع الإنتاج في الصيانة",
+  "Starting Odoo on the new code": "تشغيل Odoo على الشيفرة الجديدة",
+  "Telling Odoo its new address": "إبلاغ Odoo بعنوانه الجديد",
   "Scheduled refresh from production": "تحديث مجدول من الإنتاج",
   "Automatic new build": "بناء جديد تلقائي",
   "Change the admin password": "تغيير كلمة مرور المدير",
@@ -143,6 +151,7 @@ const AR_EXACT: Record<string, string> = {
 
 /** Arabic for titles with values: the English pattern and the Arabic sentence made from its groups. */
 const AR_PATTERNS: Pattern[] = [
+  [/^Deleting (\S+)$/, (name) => `حذف ${ltr(name!)}`],
   // products and starter data (products/apply.py, starter_data/load.py)
   [/^Adding (.+) as the submodule (\S+)$/, (name, path) => `إضافة ${ltr(name!)} كوحدة فرعية ${ltr(path!)}`],
   [
@@ -252,6 +261,9 @@ const AR_PATTERNS: Pattern[] = [
   [/^Restoring the backup of (.+)$/, (taken) => `استعادة النسخة الاحتياطية من ${taken}`],
   [/^Rolling back to (.+), before the restore$/, (taken) => `التراجع إلى ${taken}، قبل الاستعادة`],
   [/^Switching the code to branch (.+)$/, (branch) => `تبديل الشيفرة إلى الفرع ${ltr(branch!)}`],
+  [/^Switching the code to (.+)$/, (branch) => `تبديل الشيفرة إلى ${ltr(branch!)}`],
+  [/^Use (.+) for production$/, (branch) => `استخدام ${ltr(branch!)} للإنتاج`],
+  [/^Putting production back on (.+)$/, (branch) => `إعادة الإنتاج إلى ${ltr(branch!)}`],
   [/^Upgrading modules: changed modules$/, () => "ترقية الوحدات: الوحدات التي تغيّرت"],
   [/^Upgrading modules: (.+)$/, (modules) => `ترقية الوحدات: ${ltr(modules!)}`],
   [/^Downloading (\S+) (\S+)$/, (plugin, version) => `تنزيل ${ltr(plugin!)} ${ltr(version!)}`],

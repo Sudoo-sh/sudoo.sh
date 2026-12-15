@@ -24,6 +24,7 @@ const KEYS = new Set([
   "instance.range",
   "sidebar.folded",
   "sidebar.favourites",
+  "columns",
   "notifications",
   "search_history",
 ]);

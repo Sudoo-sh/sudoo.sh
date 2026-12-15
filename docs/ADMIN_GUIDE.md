@@ -47,6 +47,8 @@ domains and certificates, off-site copies of backups.
 35. [Products](#35-products)
 36. [Starter data](#36-starter-data)
 37. [Selling](#37-selling)
+38. [Code checks](#38-code-checks)
+39. [Customise the interface](#39-customise-the-interface)
 
 ---
 
@@ -316,7 +318,7 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 
 | Option | Meaning |
 | :--- | :--- |
-| `--version 3.10.2` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
+| `--version 3.10.3` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
 | `--yes`, `--allow-all` | Answer yes to every question (for scripts). |
 | `--accept-licence` | Accept the licence agreement without the prompt (for scripts). `--yes` does not accept it. |
 | `--dry-run` | Show what would be done; change nothing. |
@@ -747,6 +749,14 @@ The panel and every instance have their own public https address. How they get i
 | `proxy` | `https://<PANEL_DOMAIN or PUBLIC_HOST>`, served by your proxy | its custom domain, else `https://<PUBLIC_HOST>:<gateway port>` |
 | `tunnel` | `https://<words>.trycloudflare.com` | the same, one per instance |
 | `cloudflare-tunnel` | `https://panel.<TUNNEL_DOMAIN>` | `https://<branch>-<project>.<TUNNEL_DOMAIN>`; stable, one connector for the server, no open port ([setup](concepts/PUBLIC_ADDRESSES.md#5b-cloudflare-tunnel-with-your-own-domain-exposurecloudflare-tunnel)) |
+
+**Renaming a production address (`cloudflare-tunnel`):** a project's **Settings** has **Production address**
+(`PROJECT_ADDRESS_RENAME`, on). The new name is checked before anything is saved: one label, free, its DNS resolves
+(amber when not where the panel's name does), it reaches this server's gateway and that instance
+(`/.well-known/sudoo-address-check`, served for ten minutes while it is checked) over https with a valid certificate.
+The earlier name then answers with a redirect (308) for `OLD_ADDRESS_REDIRECT_DAYS` (30; 0: none) and is not given to
+another instance meanwhile; the instance's `web.base.url` is updated by a job. The chosen name stays when the branch
+changes. The other exposures give addresses the panel cannot choose, so the card only says so.
 
 **Firewall with `direct`:** open TCP 80 and 443 to the internet (at the hosting provider too). The certificate
 authority checks port 80; everything else is https on 443. Open the gateway ports (from `GATEWAY_PORT_START`, 8069)
@@ -1496,7 +1506,8 @@ What the app may do, and nothing more:
 | | |
 | :--- | :--- |
 | Repository permissions | **Contents: read**, **Metadata: read** (no write to code); **Commit statuses: write**, to show each build's result next to its commit ([Commit statuses](#commit-statuses)); **Pull requests: write** and **Issues: write**, to hear of pull requests and write one comment on each with its preview's link ([Pull-request previews](#pull-request-previews)); **Administration: write** only when you allow it, to create empty repositories for new projects ([below](#creating-repositories-for-new-projects)) |
-| Optional: Contents: write | Grant **Contents: write** on a repository in GitHub (the app's page, Permissions, accept the change) to let "New branch" in the panel create the branch there. Without it the dialog shows the git commands instead. The panel only creates a branch reference with it; setting `BRANCH_CREATE_FROM_PANEL` turns it off. |
+| Optional: Contents: write | Grant **Contents: write** on a repository in GitHub (the app's page, Permissions, accept the change) to let "New branch" in the panel create the branch there. Without it the dialog shows the git commands instead. The panel only creates a branch reference with it; setting `BRANCH_CREATE_FROM_PANEL` turns it off. With `BRANCH_MERGE_BY_PANEL` on (off by default), the merge review's **Merge** uses it too, for one call: `POST /repos/{owner}/{repo}/merges` of the reviewed commit (GitHub's REST reference lists Contents: write for it); never into a production branch unless `BRANCH_MERGE_PRODUCTION_ALLOWED`. |
+| Optional: Pull requests: write for the merge review | With `BRANCH_MERGE_PR_BY_PANEL` on (off by default), the merge review's **Open a pull request** calls `POST /repos/{owner}/{repo}/pulls` (Pull requests: write) with a token limited to that one repository and permission. Without it, or with the setting off, the review links to GitHub's own pre-filled pull request page, where people merge with their own rights. Each button appears only where GitHub reports the permission, read again before each call. The panel never changes the repository's default branch: after **Use this branch for production** it shows the steps. |
 | Events | **Push**, **Create**, **Delete** (branches), **Pull request**, plus the installation events GitHub always sends |
 | Visibility | Private: only the account that owns it can install it |
 | Webhook | `<panel address>/hooks/github-app`, signed with a secret GitHub creates |
@@ -1578,6 +1589,32 @@ Without a connected app, the message advises a deploy key instead.
   `github-app` on the Settings page (Plugins) and restart the panel.
 * Every two minutes the panel compares its public address with the app's webhook address and, when the default
   public-link extension gave the panel a new address, updates the webhook on GitHub (an audit-log entry says so).
+
+### Projects allowed as submodules
+
+One installation token reads every repository the GitHub App is installed on. So the panel does not download a
+submodule that is the repository of **another project** of this panel: otherwise anyone who may work in project A
+could get the code of a project B they were never given, by naming B's repository in A's `.gitmodules`. The job stops
+at **Downloading the code from GitHub** and says which submodule (its path and repository), which project it belongs
+to and what to do, with a button to the setting.
+
+When project A really uses project B's repository as a submodule (a shared module repository that is also deployed on
+its own), allow it on A:
+
+1. Open project A, **Settings**, **Projects allowed as submodules**, and choose **Add a project**.
+2. Pick B. You need to be able to manage project A (**Manage projects**) and to have access to the whole of project
+   B: the panel checks both, refuses otherwise, and writes the change to the activity log.
+3. Run the job again (create the instance, or **Get latest code**).
+
+From then on, everyone who works in A gets B's code through A's instances: allow only projects whose code they may
+see. Removing B from the list needs only the right to manage A. A super admin can still allow every project's
+repository everywhere with `SUBMODULES_OF_OTHER_PROJECTS` (**Settings**, **Security**, with "Confirm it's you";
+[Configuration](CONFIGURATION.md)), as before the list existed. API: `PUT /projects/<id>/submodule-projects`
+([Panel API](PANEL_API.md#projects)).
+
+The other submodule checks name the submodule too: one whose address is on a private or local network, whose host
+cannot be found, that uses a way of fetching other than https or ssh, or that is nested more than eight levels deep
+is not downloaded, and the message says what to change in `.gitmodules` ([Security](SECURITY.md)).
 
 * When a build of a project's branch starts and ends, the panel sets the commit's status on GitHub with a separate
   token that may only write statuses ([Commit statuses](#commit-statuses)).
@@ -2743,7 +2780,10 @@ existing branch.
   as the user `system`, unless the branch has an instance or another stage recorded, the project has
   `PROJECT_MAX_AUTO_DEVELOPMENT` instances it created this way already, or the server is at `MAX_INSTANCES` or
   `MAX_RUNNING_INSTANCES`. A refusal is in the audit log ("no instance for a new branch") with the reason; the
-  project page still offers **Create instance**.
+  project page still offers **Create instance**. Its Odoo version follows `PROJECT_NEW_BRANCH_VERSION` (or the
+  project's **Odoo version for new branches**): by default the version all the branch's modules are written for
+  (their `__manifest__.py`, read from the panel's own copy of the repository, never run), else the project's; the
+  first line of the creation's log says why when it differs from the project's or could not be used.
 * **Deleted branch:** its instances show that the branch is gone. With `archive` a development instance is backed
   up and switched off (it can be started again, and its lifetime still ends it); with `delete` it is deleted after a
   backup. Staging is archived at most and production is never touched. A busy instance is left as it is.
@@ -2804,6 +2844,7 @@ the panel's settings ([Configuration](CONFIGURATION.md#projects)):
 | Module installation (`module_install`) | `repository`: every module of the repository; `all`: every module Odoo has, with the repository's (localisations, `test_*`, `hw_*` and `theme_*` modules are left out, and modules Odoo marks as not installable; tests are off); `list`: only `modules`; `none`: base installation only (Enterprise keeps its interface) | `PROJECT_MODULE_INSTALL` (`repository`) |
 | Test suite (`test_suite`) | `off`; `selection`: the tests of the repository's installed modules; `custom`: `test_tags` in Odoo's `--test-tags` syntax | `PROJECT_TEST_SUITE` (`off`) |
 | Demo data (`demo_data`) | new development databases get Odoo's demo data | `PROJECT_DEVELOPMENT_DEMO_DATA` |
+| Modules of submodules (`submodule_modules`, `submodule_paths`) | `off`: only the repository's own modules; `all`: the modules of every submodule too; `chosen`: those of the submodules whose paths `submodule_paths` lists ([below](#modules-of-submodules)) | `PROJECT_SUBMODULE_MODULES` (`off`) |
 
 Module installation and demo data apply to new development databases (a new instance, or a `new_build`). Demo data
 uses the flag each version knows: Odoo 19 and later load it with `--with-demo`; Odoo 18 and earlier load it unless
@@ -2830,6 +2871,25 @@ distinct line once). Odoo exits with code 1 when a test fails. The build is then
 first ten error lines, **warning** when the tests passed with warnings in the log, or **success** with the number of
 tests that passed. A failed test does not stop the instance: it starts with the new code, and the build shows that it
 failed, as on Odoo.sh.
+
+### Modules of submodules
+
+A submodule's code is downloaded with the repository and is on Odoo's addons path, but by default its modules are not
+installed in a new database: only the repository's own modules are (a submodule often brings many modules, such as a
+whole OCA repository, of which you need a few). **Modules of submodules** changes that, per project (**Settings**,
+**Development branches defaults**) and per branch (**Branch settings**):
+
+* **Off** (`off`, the default): the repository's own modules only, as before.
+* **All submodules** (`all`): the modules of every submodule too, nested submodules included.
+* **Only these submodules** (`chosen`): the modules of the submodules whose paths you list, comma-separated, as
+  `.gitmodules` names them (`car_rent`, `vendor/oca-web`). A path inside a submodule (a nested submodule, or one of
+  its folders) works too; a path outside every submodule installs nothing. Choosing it without a path is refused.
+
+It adds to **Install all the modules of the repository** and to **Install every Odoo module**; **Install only these
+modules** and **Base installation only** install exactly what they say. It applies to every new database of the
+project made without a copy: a new development instance or build, and a new staging or production instance that
+starts empty. The job's log lists the submodules' modules it installed, and a note says so when none was found. The
+panel's default is `PROJECT_SUBMODULE_MODULES` (with `PROJECT_SUBMODULE_PATHS`), [Configuration](CONFIGURATION.md#projects).
 
 ### Commit statuses
 
@@ -3037,6 +3097,31 @@ Every running instance takes memory and processor time, so many branches running
 The project page shows the server's capacity estimate ([How many instances can my server run?](#how-many-instances-can-my-server-run))
 and warns when one more running instance would go beyond it; development instances pause when idle, which keeps
 the number down. `MAX_RUNNING_INSTANCES` turns the warning into a limit.
+
+### Deleting a project with its instances
+
+A project is normally deleted only once it has no instances left (the project's **Settings** tab, **Delete the
+project**; the repository on GitHub is never touched). Set `PROJECT_DELETE_WITH_INSTANCES=true` to let a project be
+deleted together with all its instances. It is off by default, and only a super admin with a second factor can change
+it (it is one of the security settings).
+
+- **Who:** the roles in `PROJECT_DELETE_WITH_INSTANCES_ROLE`: `admins` (administrators and super admins, the default)
+  or `super_admins`. Maintainers, who may delete an empty project, never may delete one with its instances. The person
+  must also be allowed to delete each of its instances.
+- **What the dialog asks:** it lists every instance that will be deleted, with production instances marked, and says
+  that each instance gets its usual deletion backup first (kept like any deletion backup). The person types the
+  project's name; when the project has production instances, they also type `production` (or tick the confirmation
+  when `CONFIRM_BY_TYPING` is off or does not list `delete`), as for deleting one production instance.
+- **Confirm it's you:** the deletion needs a fresh **Confirm it's you** window. An account without a second factor,
+  which confirms with its password alone, also types a code the panel e-mails to the account's address (the panel's
+  e-mail must be set up; otherwise set up a second factor first).
+- **The job:** one job deletes the instances one by one, each through the usual instance deletion (its own job, its
+  deletion backup, its line in **Recently deleted**), then the project. When an instance cannot be deleted (for
+  example its backup fails), the job stops there: the project and the instances not deleted yet are kept, and the job
+  says which instance failed and why. Fix the cause and delete the project again. The deletion does not start while
+  one of the instances is busy, still being created, or runs on another server.
+- **Audit log:** "project deletion with its instances requested" (with the list of instances), "instance deleted with
+  its project" for each instance, "project deletion stopped" when one fails, and "project deleted".
 
 ### Permissions and data
 
@@ -4050,6 +4135,121 @@ When a store order's instance is ready, the panel makes the customer's user insi
 The buyer's e-mail address is sent to the seller's panel with the order, and is shown to the whole view only, not to layer members.
 
 Terms line for the store (placeholder, **owner to approve**): "[Wording owned by the product owner: the buyer's e-mail address is shared with the seller that prepares the order, to set up and support the Workspace.]"
+
+---
+
+## 38. Code checks
+
+After every build of a project's branch, the panel runs code checks on the code that was built and shows the
+results with the build, in the branch list (a badge) and on the build's card. This version only reports: a check that
+finds something is a **warning**, and nothing stops a build, a promotion or a deployment. GitHub commit statuses do
+not carry the checks yet. Turn them all off with `CHECKS_ENABLED=false`.
+
+### The checks
+
+| Check | What it runs |
+| :--- | :--- |
+| Formatting | black (`--target-version` per Odoo series, `CHECKS_BLACK_TARGETS`) and isort |
+| Lint | ruff, and pylint with the OCA's pylint-odoo plugin (`CHECKS_PYLINT_ENABLE`) |
+| Odoo modules | each manifest is a dictionary, its version starts with the branch's series, a license is set, the data and demo files it lists exist, each dependency is in the repository or in Odoo, every XML file is well-formed, every `.po`/`.pot` file parses |
+| Front-end | prettier and eslint on the `static/` folders (JavaScript, SCSS, XML), only when there is one |
+| Odoo tests | the repository's modules installed with demo data on a fresh database, their tests run (post_install included); a failing test or any ERROR or CRITICAL line in Odoo's log is a warning, and the whole log is kept |
+| Security | a secret scanner (detect-secrets: the file, the line and the kind, never the value) and debug leftovers (`pdb`, `breakpoint()`, `print()` in models) |
+| The repository's own | its `.pre-commit-config.yaml`, only when there is one; off unless a level switches it on |
+
+`CHECKS_DEFAULT` sets which are on and `CHECKS_STAGES` in which stages. `CHECKS_CUSTOM` adds the server's own checks:
+a name, a command and minutes each, run in the checks image on the branch's code with the same limits.
+
+### Who changes them
+
+* **Server** (super admins and administrators, the Settings page): the default set, the stages, the tool versions,
+  the server's custom checks, the limits, and `CHECKS_LOCKED`, the checks no project may switch off.
+* **Project** (the project's admins; maintainers too with `CHECKS_FOR_MAINTAINERS`): the **Checks** card of the
+  project's **Settings** tab switches each check for the whole project and for each stage (development, staging,
+  production), and adds the project's own custom checks. A locked check cannot be switched off; a value saved before
+  the lock does not apply. Every change is in the audit log.
+
+### How a check runs
+
+1. When the build's job succeeds, the panel copies the built code without `.git` (no remote address, no credential)
+   into `<ODOO_ROOT>/checks/<run>/`, with Odoo's module names and the repository's `.pre-commit-config.yaml` beside
+   it. The checks then run in the background: the instance is already serving, and at most `CHECKS_PARALLEL` builds
+   are checked at once.
+2. The checks image is made ready: `CHECKS_IMAGE`, or `sudoo-checks:<hash>` built the first time from
+   `python:3.12-slim` with the exact versions of `CHECKS_TOOL_VERSIONS`. This is the only moment tools are downloaded;
+   it needs the server to reach Docker Hub, PyPI and npm once. Use your own scanned image in `CHECKS_IMAGE` to avoid
+   it.
+3. Each tool runs in a fresh container, removed when it ends: no network, no Docker socket, a read-only root, every
+   capability dropped, no-new-privileges, the unprivileged user 65534, `CHECKS_CPUS`, `CHECKS_MEMORY_MB` (no swap),
+   `CHECKS_PIDS` and a `/tmp` of `CHECKS_TMP_MB` in memory (noexec). It sees only the read-only copy of the code and
+   the read-only inputs: no variable of the panel, no secret, token or vault key, no other instance's data. It is
+   stopped and removed after `CHECK_TIMEOUT_MINUTES`.
+4. The Odoo tests run in the instance's own Odoo image (its unprivileged `odoo` user, no capability, the same limits)
+   against a throwaway PostgreSQL whose data lives in memory, both on an internal network created for that run only;
+   the containers and the network are removed afterwards, also after a timeout or an error
+   (`CHECKS_TESTS_TIMEOUT_MINUTES`). Enterprise projects also get the Enterprise add-ons, read-only.
+5. The repository's own checks read their hooks from a Docker volume of the project, read-only. With
+   `CHECKS_FETCH_NETWORK=true`, a separate step downloads them first with a network, given only the
+   `.pre-commit-config.yaml` (never the code). Off (the default), hooks that need downloading make the check
+   **not run**, with a note.
+6. Each result is plain text: the status, the seconds, a one-line summary and the output, cut to `CHECKS_OUTPUT_KB`
+   and passed through the secret scrubber. Results go with the builds a branch keeps (`PROJECT_BUILDS_KEPT`). A
+   restart of the panel marks unfinished checks **unavailable**.
+
+**Cost per build:** the copy of the code, one short container per tool (seconds each) and the Odoo tests (minutes:
+an install of the repository's modules with demo data). Switch the tests off per stage on busy servers.
+
+**Not yet:** a check that blocks promotion or deployment, and GitHub commit statuses for the checks; both will come as
+separate settings, off by default. Egress to an allow-list of hosts is not built: the fetch step has a network or
+none.
+## 39. Customise the interface
+
+Super admins (and administrators when `UI_CUSTOMISATION_ROLES` is `admins`) can shape what the panel shows, without
+code: hide, rename and reorder menu items and menu groups, choose which columns the Projects list shows by default and
+in which order, and hide or reorder the sections of the Overview, of a project's **Settings** tab, the tabs of an
+instance and the optional sections of the client portal. Each change applies to everyone or to chosen roles
+(Viewer, Developer, Maintainer, Administrator, Member, Client).
+
+**Hiding only tidies the screen.** It never gives or takes a permission: the server checks every request as before,
+a hidden page still opens by its link, and Search still lists it. Renaming changes the menu label and the page's
+title (the top bar, the browser tab and Search), in English and Arabic; the original name still finds the page in
+Search. A rule for clients only changes how the portal shows what clients already see.
+
+Some parts can never be hidden or renamed: signing in and its second factor, **My account** (its security), the
+**Audit log**, the **Customise** page itself and the licence. The menu groups that hold them can be renamed and moved
+but not hidden. Rules about them are left out when you save or import, and the answer says so. Anything new that an
+update adds shows by default: the layout keeps only what is hidden.
+
+### Customise mode
+
+1. Press the sliders button in the top bar (or **Edit in place** on **Administration, Customise**).
+2. Choose who the changes apply to: **Everyone** or one role. The page shows at once what that role would see
+   (each role still sees only what its permissions allow).
+3. On the menu and on the pages, use the eye to hide or show a part, the handle to move it (drag it, or focus it and
+   use the arrow keys; Home and End move it to the start or the end), and the pencil to rename a menu item, group or
+   tab. On the Projects list in the list view, **Columns** sets the default columns and their order.
+4. **Save** keeps the changes as a new version, **Discard** drops them, **Reset to default** goes back to how
+   Sudoo.sh shows everything (as a new version too).
+
+People still choose their own columns from **Columns** (kept for their account); their choice wins over the default.
+
+### The Customise page
+
+**Administration, Customise** lists every part that can be customised, including pages you are not on and the client
+portal, with the same controls in Customise mode. It also lists rules about parts this version does not have
+(removed by an update or from another server's file; they are ignored), and the **History**: each version with who
+changed it and when, and **Go back to this version**, which saves the earlier rules as a new version. The last
+`UI_CUSTOMISATION_VERSIONS` versions are kept.
+
+**Export** downloads the layout as a JSON file; **Import a file** reads one from another Sudoo.sh server, shows what it
+holds first (how many rules, those left out, those naming parts this version does not have), then asks you to
+confirm it's you (`UI_CUSTOMISATION_IMPORT_CONFIRM`). A file of another kind or schema, a name with markup, an unknown
+action or a file over `UI_CUSTOMISATION_MAX_KB` is refused. Nothing in the file can touch rights, accounts or
+settings.
+
+Every save, reset, revert, export and import is in the audit log, with the parts and roles it touched. Turning
+`UI_CUSTOMISATION` off stops every rule at once (they are kept). Changing `UI_CUSTOMISATION`,
+`UI_CUSTOMISATION_ROLES` or `UI_CUSTOMISATION_IMPORT_CONFIRM` asks you to confirm it's you.
 
 ---
 

@@ -219,6 +219,15 @@ GUARDED = {
     "open_odoo_confirm_non_production": True,
     "open_production_confirmation": "passkey_only",
     "open_production_confirmation_locked": True,
+    "submodules_of_other_projects": True,
+    "project_delete_with_instances": True,
+    "project_delete_with_instances_role": "super_admins",
+    "checks_image": "ghcr.io/acme/checks:1",
+    "checks_custom": '[{"name": "Notes", "command": "true"}]',
+    "checks_fetch_network": True,
+    "ui_customisation": False,
+    "ui_customisation_roles": "admins",
+    "ui_customisation_import_confirm": False,
 }
 
 

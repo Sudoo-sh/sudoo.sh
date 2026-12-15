@@ -6,9 +6,56 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Projects: the merge review. Drop a branch onto another (or **Merge into…** in its menu) to see what merging it brings: commits ahead and behind, changed files and modules, whether it merges cleanly, the target's latest build, and for production the pre-promotion checklist; then GitHub's pre-filled pull request page and the git commands. The panel may also open the pull request (`BRANCH_MERGE_PR_BY_PANEL`, Pull requests: write) or merge the reviewed commit (`BRANCH_MERGE_BY_PANEL`, Contents: write), both off by default, never into production unless `BRANCH_MERGE_PRODUCTION_ALLOWED`. Audit-logged.
+- Projects: **Fork…** creates a development branch on GitHub from a branch with a suggested name (`BRANCH_FORK_SUFFIX`), through the New branch flow.
+- Projects: **Use this branch for production** next to moving a branch into production: production keeps its database, files and address and takes the branch's code (backup first, maintenance page by default with `BRANCH_PRODUCTION_SWITCH_MAINTENANCE`, upgrade, rollback on failure, typed project name and "Confirm it's you"), with a reminder to set the GitHub default branch (`BRANCH_PRODUCTION_SWITCH`).
+- Projects: change the production address from the project's settings where the exposure lets the panel choose names (`EXPOSURE=cloudflare-tunnel`): name, DNS, routing and certificate checked before saving, the old address redirecting for `OLD_ADDRESS_REDIRECT_DAYS` (30), `web.base.url` updated (`PROJECT_ADDRESS_RENAME`, `ADDRESS_CHECK_TIMEOUT_SECONDS`).
+- Code checks on every branch (Task 139): after each build, formatting (black with the series' target version, isort), lint (ruff, pylint-odoo), Odoo module checks (manifest, version, license, data files, dependencies, XML, translations), front-end (prettier, eslint on `static/`), Odoo tests on a throwaway database with demo data (a failing test or an ERROR/CRITICAL line is a warning) and security basics (secret scanner, debug leftovers), plus the repository's own `.pre-commit-config.yaml` (off by default) and custom checks of the server and of each project. Each runs in a fresh container with no network, no Docker socket, a read-only root, no capabilities, an unprivileged user and CPU, memory, process, scratch and time limits; the tests use their own internal network and an in-memory database, removed afterwards. Results (pass, warning, timed out, not run, unavailable; time, summary, output cut and scrubbed) show on the build, as a badge in the branch list and through `GET /projects/<id>/builds/<build>/checks`. They only report: no promotion gate and no GitHub status yet. Server settings `CHECKS_*` (19, on by default) with `CHECKS_LOCKED`; a **Checks** card in the project's Settings for its admins (maintainers with `CHECKS_FOR_MAINTAINERS`), per project and per stage.
+- Customise the interface (Task 134): super admins hide, rename and reorder menu items and groups, choose the Projects list's default columns and their order, and hide or reorder the sections of the Overview, a project's Settings tab, an instance's tabs and the client portal's optional sections, for everyone or chosen roles. Customise mode works in place (eye buttons, drag handles that the arrow keys move too, Rename in English and Arabic) with Save, Discard and Reset to default; the Customise page lists every part, the history with going back, and export and import as JSON (previewed, then "Confirm it's you"). A rename changes the menu label, the top bar and the browser tab, and Search lists the page by both names. Presentation only: no permission changes and the server checks everything; the sign-in steps, My account, the audit log, the Customise page and the licence can never be hidden or renamed, and anything new shows by default. Stored server-side with versions and the audit log (`GET/PUT/DELETE /api/v1/ui-layout`, `/ui-layout/versions`, `/ui-layout/export`, `/ui-layout/import`). New right `ui.customise` and settings `UI_CUSTOMISATION` (on), `UI_CUSTOMISATION_ROLES` (`super_admins`), `UI_CUSTOMISATION_MAX_KB` (64), `UI_CUSTOMISATION_VERSIONS` (50), `UI_CUSTOMISATION_NAME_MAX` (60) and `UI_CUSTOMISATION_IMPORT_CONFIRM` (on); changing the first, second or last asks to confirm it's you. Each person can still pick their own columns (the new `columns` preference).
+
+### Changed
+
+- Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.
+- Web app: the Settings page's definitions (its tabs, the groups of settings in each and which settings a tab shows) move from `pages/Settings.tsx` to `pages/settings/definitions.ts`; the page goes from 1,631 to 903 lines. Behaviour-preserving: moved unchanged, every recording of the page identical.
+
+### Tests
+
+- The Settings page is recorded before its definitions move out (Task 153): every tab as a super admin with the demo's settings, the administrator's view, and three tabs in Arabic (`web/src/pages/Settings.baseline.test.tsx`, 23 recordings). The way pages are rendered with the demo for these recordings is shared in `web/src/test/demo-page.tsx` (the Instance page recordings use it too, unchanged).
+- The Instance page is recorded before it is split (Task 153): every tab of a production instance, three more roles, a development and a staging instance, the page inside a project branch with its extra tabs, and Arabic, 26 recordings rendered with the demo's own data (`web/src/pages/Instance.baseline.test.tsx`). A move that changes nothing on screen leaves them all unchanged. `jsdom` is added for tests only.
+
 ### Fixed
 
 - Failed jobs and builds: the recognised cause of a failure (for example a missing Python package) now reaches the web app, so the cause card shows in the job's details and in the Builds list. `failure.rule` is part of `GET /jobs/<id>`, the job list, the build resources and their live events; people who may not read a branch's logs see the cause without the values it took from the log.
+- Tabs that did not fit could not be reached: an instance's tabs (also inside a project branch, with History and Branch settings) were cut off at the edge, with no way to scroll to them. Now every row of tab links (an instance's and a project's) scrolls sideways, with the mouse wheel too, and a **More** button after it lists the tabs out of sight at that moment, at either end: scroll on and the first tabs move into More. The open tab is scrolled into view. Every other row of tabs (Plugins, Settings, Demos) scrolls sideways with the mouse wheel when it is too long, in English and Arabic.
+- E-mails in Outlook on Windows: buttons keep their shape (Outlook ignores a link's padding, so the coloured cell shrank to the text; it now gets a rounded button of its own, same link, label and colour, and other mail programs keep the usual one), and a company logo keeps its proportions at the header's height (Outlook ignores a CSS size and stretched it to its own width; the width is now read from the picture, at most 140 pixels).
+- Web tests run in UTC whatever the machine's time zone (set in `vite.config.ts` before any worker starts). The Instance page recordings set it inside the test, which a worker thread ignores, so `npm run mutation` (Stryker runs tests in threads) stopped at its first run on a machine outside UTC.
+- Web app (development only): `qs`, which Stryker brings in through `typed-rest-client`, is held at 6.16.1 or later (an `overrides` entry), closing two moderate advisories (crashes of `qs.stringify` in comma-format arrays). Nothing in the built web app uses it.
+- Arabic: the hint for choosing submodules no longer ends on the file name `.gitmodules` right before the full stop, which read oddly from right to left.
+
+### Tests
+
+- Mutation testing with mutmut (`uv run mutmut run`, described in CONTRIBUTING.md), starting with the new-branch version module: 128 of its 130 mutants are caught; the two left make no difference to behaviour. New tests for the shortened module list, the quiet answers and how the repository copy is read.
+- Mutation testing of the web app with Stryker (`npm run mutation`, `mutation:incremental`, `mutation:diff`), starting with the search ranking (`lib/fuzzy.ts`) and the naming helpers (`lib/naming.ts`): from 98 of 149 mutants caught to 142; the seven left make no difference to behaviour. New tests pin the ranking rules (place, word starts, letters next to each other, skipped letters, labels over keywords, limit, ties) and the strict address and series parsing.
+
+## [3.10.3] - 2026-12-14
+
+### Fixed
+
+- Project > Branches: with the pointer over the list of branches (Production, Staging, Development), the mouse wheel scrolls the page again; before, the page only scrolled with the pointer over the branch beside it.
+
+### Added
+
+- **Projects allowed as submodules:** a project can list other projects of the panel whose repository its code may use as a submodule (project Settings > Projects allowed as submodules, `PUT /projects/<id>/submodule-projects`). Adding a project needs the right to manage this project and access to the whole other project, both checked on the server, and every change is in the activity log. Without it a submodule that is another project's repository is still not downloaded, as before.
+- **Modules of submodules:** a new database can also get the modules of the repository's submodules: off (the default, as before), all submodules, or only the submodules listed by path. It is a build option of each project and branch (Development branches defaults, Branch settings), with the panel's default in `PROJECT_SUBMODULE_MODULES` and `PROJECT_SUBMODULE_PATHS`.
+- **Delete a project with its instances:** a new security setting `PROJECT_DELETE_WITH_INSTANCES` (default off, as before: a project must be empty) lets the roles in `PROJECT_DELETE_WITH_INSTANCES_ROLE` (default `admins`: administrators and super admins) delete a project together with all its instances. The dialog lists each instance with production marked, says each gets its usual deletion backup, asks for the project's name (and `production` for production instances) and **Confirm it's you**; an account without a second factor also types a code sent by e-mail. One job deletes the instances one by one, then the project, and stops at the first instance that fails, keeping the project and naming the instance and the reason. Each step is in the audit log. API: `DELETE /projects/<id>` with `"with_instances": true` (202, a job), `GET /projects/<id>/deletion`, `POST /projects/<id>/deletion/code`.
+- Projects: the instance a new branch gets by itself now uses the Odoo version its modules are written for (read from their `__manifest__.py`, for example `20.0.1.0.0` is Odoo 20.0), not always the project's version. When the modules name different versions, none, or a version the panel does not offer, the project's version is used and the creation's log says why. New setting **Odoo version for new branches** (`PROJECT_NEW_BRANCH_VERSION`, default `modules`); each project can change it, and `project` keeps the earlier behaviour.
+
+### Changed
+
+- `SUBMODULES_OF_OTHER_PROJECTS` can now be changed in the panel (Settings > Security > Submodules of other projects), by a super admin after "Confirm it's you", like the other security settings. The default stays off.
+- A submodule that is not downloaded is reported in plain words, in English and Arabic: which submodule (its path and repository), which project it belongs to and what to do, with a button to Projects allowed as submodules. A submodule on a private address, a host that cannot be found, an address that is not https or ssh and submodules nested too deeply also name the submodule and the next step. Jobs and builds carry the details as `failure.submodule`.
 
 ## [3.10.2] - 2026-12-14
 
@@ -2532,7 +2579,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.2...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.3...HEAD
+[3.10.3]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.2...v3.10.3
 [3.10.2]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.1...v3.10.2
 [3.10.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.9.9...v3.10.0

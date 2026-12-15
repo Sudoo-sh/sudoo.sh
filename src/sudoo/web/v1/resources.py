@@ -53,7 +53,8 @@ def failure_resource(found: dict[str, Any] | None) -> dict[str, Any] | None:
     """ "Why it failed" (core/failure.py): {"step", "reason", "kind", "details": [lines], "repository"} and, when
     core/failure_rules.py recognised the cause, "rule" ({"id", "title", "explanation", "fix", "captured",
     "excerpt_line"?}); None when nothing failed. The details are the few lines that explain the failure, cleaned;
-    never the technical log."""
+    never the technical log. A submodule the panel did not download adds "submodule"
+    (repos/submodule_guard.SubmoduleRefused)."""
     if not found:
         return None
     shown: dict[str, Any] = {
@@ -63,6 +64,11 @@ def failure_resource(found: dict[str, Any] | None) -> dict[str, Any] | None:
         "details": list(found.get("details") or []),
         "repository": found.get("repository"),
     }
+    submodule = found.get("submodule")
+    if isinstance(submodule, dict):
+        shown["submodule"] = {
+            key: submodule.get(key) for key in ("code", "path", "address", "repository", "host", "project", "home")
+        }
     rule = found.get("rule")
     if isinstance(rule, dict) and rule.get("id"):  # older entries and unrecognised causes have no "rule" key
         shown["rule"] = {

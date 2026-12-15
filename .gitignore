@@ -31,3 +31,8 @@ web/demo-premium/
 
 # Wrangler's local cache (Cloudflare account details): never committed
 .wrangler/
+# mutation testing of the web app (web/stryker.config.mjs)
+web/.stryker-tmp/
+web/reports/
+# mutation testing (CONTRIBUTING.md)
+mutants/

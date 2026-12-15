@@ -36,7 +36,7 @@ const BUMP_TONE: Record<ModuleChange["bump"], "positive" | "negative" | undefine
   unknown: undefined,
 };
 
-function Result({ data }: { data: BranchCompare }) {
+export function CompareResult({ data }: { data: BranchCompare }) {
   const t = useT(words).compare;
   const bump = { up: t.upgraded, down: t.downgraded, same: t.unchanged, unknown: t.unknown };
   const { added, removed, changed } = data.modules;
@@ -218,7 +218,7 @@ export function CompareDialog({
         ) : query.error ? (
           <Callout tone="warning">{errorText(query.error)}</Callout>
         ) : (
-          <Result data={query.data} />
+          <CompareResult data={query.data} />
         )}
       </div>
     </Modal>

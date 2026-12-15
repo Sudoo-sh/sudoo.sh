@@ -34,6 +34,7 @@ import { capacity, currentMetrics, history, listed, mayShowFigures, newProfile, 
 import { applied, cleanLimits, markPending, resourcesOf, setOwn } from "./resources";
 import * as sizing from "./project-resources";
 import * as promotion from "./promotion";
+import * as flows from "./branch-flows";
 import * as mail from "./mail";
 import * as caught from "./caught-mail";
 import * as centre from "./notifications";
@@ -139,6 +140,7 @@ import {
 } from "./state";
 import { DAY, hash, hex, HOUR, iso, MINUTE, OPENED, Problem, slug } from "./util";
 import * as openOdoo from "./open-odoo";
+import * as checks from "./checks";
 
 export interface Answer {
   status: number;
@@ -2711,6 +2713,15 @@ const SECURITY_SETTINGS = new Set([
   "open_odoo_confirm_non_production",
   "open_production_confirmation",
   "open_production_confirmation_locked",
+  "submodules_of_other_projects",
+  "project_delete_with_instances",
+  "project_delete_with_instances_role",
+  "checks_image",
+  "checks_custom",
+  "checks_fetch_network",
+  "ui_customisation",
+  "ui_customisation_roles",
+  "ui_customisation_import_confirm",
 ]);
 route("PATCH", "/settings", ({ body }) => {
   need("settings.manage", "/api/v1/settings");
@@ -4019,7 +4030,12 @@ route("GET", "/projects/name-check", ({ query }) => {
 route("GET", "/projects/:id", ({ params }) => {
   need("instances.view");
   const project = projectOf(params.id!);
-  return ok({ ...projectResource(project), branches_list: branchList(project) }, projectMeta(project));
+  // each branch carries the code checks of its newest build (checks/), for the branch list's badge
+  const branches = branchList(project).map((b) => ({
+    ...b,
+    checks: branchBuilds(project.id, b.name, b.instances).find((e) => e.type === "build")?.checks ?? null,
+  }));
+  return ok({ ...projectResource(project), branches_list: branches }, projectMeta(project));
 });
 
 route("POST", "/projects", ({ body }) => {
@@ -4480,6 +4496,8 @@ const BUILD_OPTIONS = [
   "modules",
   "test_suite",
   "test_tags",
+  "submodule_modules",
+  "submodule_paths",
   "staging_tests",
   "commit_statuses",
 ];
@@ -4510,6 +4528,32 @@ route("PUT", "/projects/:id/servers", ({ params, body }) => {
   project.pinned_servers = [...new Set(body.servers as string[])];
   publishProject(project);
   return ok(project);
+});
+
+// projects allowed as submodules (projects/submodule_projects.py): managing this project, and access to each one added
+route("PUT", "/projects/:id/submodule-projects", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage", undefined, `/api/v1/projects/${project.id}/submodule-projects`);
+  if (!Array.isArray(body.projects) || !body.projects.every((p: unknown) => typeof p === "string"))
+    throw new Problem(400, 'Send the projects as a list of project ids: {"projects": ["car-rent"]}.');
+  const wanted = [...new Set(body.projects as string[])];
+  if (wanted.includes(project.id))
+    throw new Problem(400, "A project's own repository is always allowed: it does not need to be listed.");
+  const before = project.submodule_projects ?? [];
+  for (const id of wanted.filter((i) => !before.includes(i))) {
+    const other = projects.get(id);
+    if (!other) throw new Problem(404, `There is no project '${id}' you have access to.`);
+    needInProject(other, "instances.view", undefined, `/api/v1/projects/${project.id}/submodule-projects`);
+  }
+  const added = wanted.filter((i) => !before.includes(i));
+  const removed = before.filter((i) => !wanted.includes(i));
+  project.submodule_projects = wanted;
+  if (added.length || removed.length)
+    record(ME, "project submodule projects changed", {
+      detail: `${project.id}: ${[...added.map((i) => `+${i}`), ...removed.map((i) => `-${i}`)].join(", ")}`,
+    });
+  publishProject(project);
+  return ok(projectResource(project));
 });
 
 const TAG = /^[\p{L}\p{N}_][\p{L}\p{N}_ -]{0,23}$/u;
@@ -4559,6 +4603,8 @@ route("PATCH", "/projects/:id", ({ params, body }) => {
       modules: String(merged.modules ?? ""),
       test_suite: merged.test_suite as "custom",
       test_tags: String(merged.test_tags ?? ""),
+      submodule_modules: merged.submodule_modules as "chosen",
+      submodule_paths: String(merged.submodule_paths ?? ""),
     });
     if (refused) throw new Problem(400, refused);
   }
@@ -4579,9 +4625,139 @@ route("PATCH", "/projects/:id", ({ params, body }) => {
   return ok(projectResource(project));
 });
 
+/** Deleting a project with its instances (PROJECT_DELETE_WITH_INSTANCES, src/sudoo/projects/deletion.py): who may,
+ *  and the e-mailed code an account without a second factor types (any 6 digits once one was "sent"). */
+const DELETE_ROLES: Record<string, string[]> = { admins: ["admin", "super_admin"], super_admins: ["super_admin"] };
+const deletionCodeSent = new Set<string>();
+function deletionRefusal(project: DemoProject): [number, string] | null {
+  if (setting("project_delete_with_instances") !== true)
+    return [
+      409,
+      `${project.name} still has instances, and deleting a project together with its instances is switched off on this panel (PROJECT_DELETE_WITH_INSTANCES). Delete the instances first.`,
+    ];
+  const role = String(setting("project_delete_with_instances_role") ?? "admins");
+  if (!(DELETE_ROLES[role] ?? DELETE_ROLES.super_admins!).includes(session.role))
+    return [
+      403,
+      `Only ${role === "super_admins" ? "super admins" : "administrators"} can delete a project together with its instances.`,
+    ];
+  return null;
+}
+const hasSecondFactor = () =>
+  passkeyCount() > 0 || users.find((u) => u.name === ME)!.second_factors.some((f) => f === "totp" || f === "email");
+const productionTyped = () =>
+  setting("confirm_by_typing") !== false &&
+  String(setting("confirm_by_typing_actions") ?? "delete")
+    .split(",")
+    .includes("delete");
+const deletionRows = (project: DemoProject) =>
+  membersOf(project.id).map((i) => ({
+    name: i.name,
+    stage: i.stage,
+    branch: i.git?.branch ?? "",
+    production: i.stage === "production",
+    blocked: i.current_job ? ("busy" as const) : null,
+  }));
+
+route("GET", "/projects/:id/deletion", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage");
+  const rows = deletionRows(project);
+  const refusal = deletionRefusal(project);
+  return ok({
+    instances: rows,
+    with_instances: {
+      enabled: setting("project_delete_with_instances") === true,
+      allowed: refusal === null,
+      role: String(setting("project_delete_with_instances_role") ?? "admins"),
+      refusal: refusal?.[1] ?? null,
+    },
+    blockers: rows.filter((r) => r.blocked).map((r) => `${r.name} is busy with another job`),
+    backups: "deletion",
+    production_typed: productionTyped(),
+    email_code: !hasSecondFactor(),
+  });
+});
+
+route("POST", "/projects/:id/deletion/code", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage");
+  const refusal = deletionRefusal(project);
+  if (refusal) throw new Problem(...refusal);
+  if (hasSecondFactor())
+    throw new Problem(400, "Your account has a second factor: confirm it's you with it, no e-mailed code is needed.");
+  deletionCodeSent.add(project.id);
+  record(ME, "project deletion code sent", { detail: project.id });
+  return ok({ sent_to: "s***@example.com" });
+});
+
+function deleteWithInstances(project: DemoProject, body: Record<string, unknown>): Answer {
+  const refusal = deletionRefusal(project);
+  if (refusal) {
+    record(ME, `refused: delete project ${project.id} with its instances`, { ok: false });
+    throw new Problem(...refusal);
+  }
+  const rows = deletionRows(project);
+  for (const row of rows) needOn(row.name, "instances.delete", `/api/v1/projects/${project.id}`);
+  if (body.confirm !== project.name) throw new Problem(400, "Type the project's name exactly to confirm.");
+  const production = rows.filter((r) => r.production).map((r) => r.name);
+  if (production.length) {
+    const typed = body.confirm_stage === "production";
+    if (productionTyped() && !typed)
+      throw new Problem(
+        400,
+        `The project has production instances (${production.join(", ")}): type "production" as well.`,
+      );
+    if (!typed && body.confirm_production !== true)
+      throw new Problem(
+        400,
+        `The project has production instances (${production.join(", ")}): confirm that they are deleted ("confirm_production": true).`,
+      );
+  }
+  confirmed();
+  if (!hasSecondFactor()) {
+    const code = String(body.email_code ?? "").replace(/\s/g, "");
+    if (!code) throw new ConfirmRequired({ code: "email_code_required", sent_to: "s***@example.com" });
+    if (!deletionCodeSent.has(project.id) || !/^\d{6}$/.test(code))
+      throw new Problem(400, "The code is not correct, or it has expired.");
+    deletionCodeSent.delete(project.id);
+  }
+  const blocked = rows.filter((r) => r.blocked).map((r) => `${r.name} is busy with another job`);
+  if (blocked.length) throw new Problem(409, `${project.name} cannot be deleted now: ${blocked.join("; ")}.`);
+  const names = rows.map((r) => r.name);
+  record(ME, "project deletion with its instances requested", {
+    detail: `${project.name}: ${names.join(", ") || "no instances"}`,
+  });
+  const job = startJob({
+    instance: `project:${project.id}`,
+    action: "Delete project with its instances",
+    kind: "project-delete",
+    panel: true,
+    steps: [...names.map((name) => `Deleting ${name}`), "Deleting the project"],
+    seconds: [...names.map(() => 2), 1],
+    onDone: () => {
+      for (const name of names) {
+        const instance = instances.get(name);
+        if (!instance) continue;
+        addBackup(instance, "deletion", Date.now());
+        instances.delete(name);
+        fleet.forget(name);
+        profiles.delete(name);
+        record(ME, "instance deleted with its project", { instance: name, detail: project.id });
+        publish("instance.deleted", name, { name });
+      }
+      projects.delete(project.id);
+      record(ME, "project deleted", { detail: `${project.name}, with ${names.length} instances` });
+      publish("project", project.id, { id: project.id, deleted: true });
+    },
+  });
+  return accepted(job);
+}
+
 route("DELETE", "/projects/:id", ({ params, body }) => {
   const project = projectOf(params.id!);
   needInProject(project, "projects.manage");
+  if (body.with_instances === true) return deleteWithInstances(project, body);
   if (body.confirm !== project.id) throw new Problem(400, "Type the project's id exactly to confirm.");
   const members = membersOf(project.id);
   if (members.length)
@@ -4869,6 +5045,54 @@ route("GET", "/projects/:id/builds/:build", ({ params }) => {
   return ok(found);
 });
 
+route("GET", "/projects/:id/builds/:build/checks", ({ params }) => {
+  need("instances.view");
+  const project = projectOf(params.id!);
+  const branches = branchList(project);
+  const found = findEntry(
+    project.id,
+    params.build!,
+    branches.map((b) => ({ name: b.name, instances: b.instances })),
+  );
+  if (!found || found.type !== "build") throw new Problem(404, "There is no such build in this project.");
+  let logs: boolean;
+  try {
+    needIn(project.access, "instances.logs", project.name, found.branch);
+    logs = can("instances.logs");
+  } catch {
+    logs = false;
+  }
+  const stage = branches.find((b) => b.name === found.branch)?.stage ?? "development";
+  return ok(checks.buildChecks(found.id, found.checks != null, stage, logs));
+});
+
+// ---------------------------------------------------------------- code checks of a project (web/v1/checks.py)
+
+function checksCan(project: DemoProject) {
+  const has = (permission: Permission) => {
+    try {
+      needIn(project.access, permission, project.name);
+      return can(permission);
+    } catch {
+      return false;
+    }
+  };
+  return has("projects.access") || (setting("checks_for_maintainers") === true && has("projects.manage"));
+}
+route("GET", "/projects/:id/checks", ({ params }) => {
+  need("instances.view");
+  const project = projectOf(params.id!);
+  return ok(checks.view(project.id, checksCan(project)));
+});
+route("PUT", "/projects/:id/checks", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  if (!checksCan(project)) throw new Problem(403, "Only the project's admins may change its code checks.");
+  checks.change(project.id, body as Parameters<typeof checks.change>[1], ME);
+  record(ME, "code checks changed", { detail: project.id });
+  publishProject(project);
+  return ok(checks.view(project.id, true));
+});
+
 route("GET", "/projects/:id/branches/:*branch/history", ({ params, query }) => {
   const project = projectOf(params.id!);
   const name = params.branch!.replace(/\/history$/, "");
@@ -5033,6 +5257,133 @@ route("GET", "/projects/:id/compare", ({ params, query }) => {
   const head = knownBranch(project, query.get("head") ?? "");
   if (base === head) throw new Problem(400, "Choose two different branches to compare.");
   return ok(promotion.compare(project, base, head));
+});
+// ---------------------------------------------------------------- branch flows (web/v1/branch_flows.py)
+
+const mayIn = (project: DemoProject, permission: Permission) =>
+  can(permission) && permissionsIn(project.access).includes(permission);
+route("GET", "/projects/:id/merge-review", ({ params, query }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.view");
+  const source = knownBranch(project, query.get("source") ?? "");
+  const target = knownBranch(project, query.get("target") ?? "");
+  return ok(flows.mergeReview(project, source, target, mayIn(project, "instances.update")));
+});
+function mergeWrite(project: DemoProject, body: Record<string, unknown>) {
+  const source = knownBranch(project, String(body.source ?? ""));
+  const target = knownBranch(project, String(body.target ?? ""));
+  if (source === target) throw new Problem(400, "Choose two different branches.");
+  needInProject(project, "instances.update", target);
+  if (stageOf(project, target) === "production") {
+    needInProject(project, "projects.manage", target);
+    if (body.confirm_production !== true)
+      throw new Problem(400, `${target} is a production branch: confirm that it changes ("confirm_production": true).`);
+    confirmed();
+  }
+  return { source, target };
+}
+route("POST", "/projects/:id/merge-review/pull-request", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const { source, target } = mergeWrite(project, body);
+  if (!setting("branch_merge_pr_by_panel"))
+    throw new Problem(409, "Opening pull requests from the panel is switched off (BRANCH_MERGE_PR_BY_PANEL).");
+  const number = 40 + (hash(`${project.id}${source}${target}`) % 50);
+  record(ME, "pull request opened from the merge review", {
+    detail: `${project.id} ${source} -> ${target}: #${number}`,
+  });
+  return created({ number, url: `https://github.com/${project.repository}/pull/${number}` });
+});
+route("POST", "/projects/:id/merge-review/merge", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const { source, target } = mergeWrite(project, body);
+  if (!setting("branch_merge_by_panel"))
+    throw new Problem(409, "Merging from the panel is switched off (BRANCH_MERGE_BY_PANEL). Open a pull request.");
+  if (stageOf(project, target) === "production" && !setting("branch_merge_production_allowed"))
+    throw new Problem(
+      409,
+      `${target} is a production branch: the panel never merges into production (BRANCH_MERGE_PRODUCTION_ALLOWED). Open a pull request, or use the panel's production flow.`,
+    );
+  record(ME, "branches merged from the merge review", { detail: `${project.id} ${source} -> ${target}` });
+  return ok({ merged: true, sha: hex(40), message: `${source} was merged into ${target}.` });
+});
+route("GET", "/projects/:id/branches/:*branch/production-switch", ({ params }) => {
+  const project = projectOf(params.id!);
+  const branch = knownBranch(project, params.branch!);
+  needInProject(project, "instances.view", branch);
+  return ok(flows.productionSwitch(project, branch, mayIn(project, "projects.manage")));
+});
+route("POST", "/projects/:id/branches/:*branch/production-switch", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const branch = knownBranch(project, params.branch!);
+  needInProject(project, "projects.manage", branch);
+  const plan = flows.productionSwitch(project, branch, true);
+  if (!plan.available || !plan.production.instance)
+    throw new Problem(409, "This branch cannot be used for production now.");
+  if (body.confirm !== project.name) throw new Problem(400, "Type the project's name exactly to confirm.");
+  if (body.confirm_production !== true)
+    throw new Problem(
+      400,
+      `${plan.production.instance} is production: confirm that its code changes ("confirm_production": true).`,
+    );
+  confirmed();
+  if (plan.checklist?.blocking && body.promote_anyway !== true)
+    throw new Problem(409, "The pre-promotion checklist has red items. Fix them, or switch anyway.");
+  const instance = instances.get(plan.production.instance)!;
+  const before = plan.production.branch ?? "";
+  record(ME, "production branch switch started", {
+    instance: instance.name,
+    detail: `${project.id}: ${before} -> ${branch}`,
+  });
+  return accepted(
+    startJob({
+      instance: instance.name,
+      action: `Use ${branch} for production`,
+      kind: "production-switch",
+      steps: [
+        "Backing up production before the switch",
+        ...(plan.maintenance ? ["Putting production in maintenance"] : []),
+        `Switching the code to ${branch}`,
+        "Upgrading modules",
+        "Starting Odoo on the new code",
+      ],
+      status: "busy",
+      onStart: () => addBackup(instance, "before-update", Date.now()),
+      onDone: () => {
+        instance.git.branch = branch;
+        project.stages[branch] = "production";
+        if (before) delete project.stages[before];
+        record(ME, "production branch switched", {
+          instance: instance.name,
+          detail: `${project.id}: ${before} -> ${branch}`,
+        });
+        publishProject(project);
+        wake(instance);
+      },
+    }),
+  );
+});
+const productionBranchOf = (project: DemoProject) => productionInstance(project)?.git.branch ?? undefined;
+route("GET", "/projects/:id/address", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.view");
+  return ok(flows.address(project, mayIn(project, "projects.manage")));
+});
+route("POST", "/projects/:id/address/check", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage", productionBranchOf(project));
+  if (!flows.address(project, true).supported) throw new Problem(409, "The production address cannot be changed here.");
+  return ok(flows.checkAddress(project, String(body.label ?? "")));
+});
+route("PUT", "/projects/:id/address", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage", productionBranchOf(project));
+  if (!flows.address(project, true).supported) throw new Problem(409, "The production address cannot be changed here.");
+  if (body.confirm_production !== true)
+    throw new Problem(400, 'This changes where production is reached: confirm it ("confirm_production": true).');
+  confirmed();
+  const done = flows.renameAddress(project, String(body.label ?? ""));
+  record(ME, "production address changed", { detail: `${project.id}: ${done.old} -> ${done.url}` });
+  return ok({ address: done.url, old_address: done.old, redirect_until: null, job: hex(12) });
 });
 route("GET", "/projects/:id/staging-refresh", ({ params }) => {
   const project = projectOf(params.id!);

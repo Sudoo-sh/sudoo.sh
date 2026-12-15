@@ -63,6 +63,9 @@ AR_EXACT: dict[str, str] = {
     "Rollback": "التراجع",
     "Restore": "الاستعادة",
     "Delete instance": "حذف البيئة",
+    "Delete instance (project deleted)": "حذف البيئة (حُذف المشروع)",
+    "Delete project with its instances": "حذف المشروع مع بيئاته",
+    "Deleting the project": "حذف المشروع",
     "Apply resources": "تطبيق الموارد",
     "Writing the new resources": "كتابة الموارد الجديدة",
     "Backing up the database and files before the change": "نسخ قاعدة البيانات والملفات احتياطيًا قبل التغيير",
@@ -136,6 +139,11 @@ AR_EXACT: dict[str, str] = {
     "Install premium features": "تثبيت الميزات المتقدمة",
     "Move to another engine": "النقل إلى محرك آخر",
     "Rebuild from production": "إعادة البناء من الإنتاج",
+    "Update the public address": "تحديث العنوان العام",
+    "Backing up production before the switch": "نسخ الإنتاج احتياطيًا قبل التحويل",
+    "Putting production in maintenance": "وضع الإنتاج في الصيانة",
+    "Starting Odoo on the new code": "تشغيل Odoo على الشيفرة الجديدة",
+    "Telling Odoo its new address": "إبلاغ Odoo بعنوانه الجديد",
     "Scheduled refresh from production": "تحديث مجدول من الإنتاج",
     "Automatic new build": "بناء جديد تلقائي",
     "Change the admin password": "تغيير كلمة مرور المدير",
@@ -165,6 +173,7 @@ AR_EXACT: dict[str, str] = {
 }
 
 AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
+    (re.compile(r"^Deleting (\S+)$"), lambda name: f"حذف {ltr(name)}"),
     # products and starter data (products/apply.py, starter_data/load.py)
     (
         re.compile(r"^Adding (.+) as the submodule (\S+)$"),
@@ -306,6 +315,9 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     (re.compile(r"^Restoring the backup of (.+)$"), lambda taken: f"استعادة النسخة الاحتياطية من {taken}"),
     (re.compile(r"^Rolling back to (.+), before the restore$"), lambda taken: f"التراجع إلى {taken}، قبل الاستعادة"),
     (re.compile(r"^Switching the code to branch (.+)$"), lambda branch: f"تبديل الشيفرة إلى الفرع {ltr(branch)}"),
+    (re.compile(r"^Switching the code to (.+)$"), lambda branch: f"تبديل الشيفرة إلى {ltr(branch)}"),
+    (re.compile(r"^Use (.+) for production$"), lambda branch: f"استخدام {ltr(branch)} للإنتاج"),
+    (re.compile(r"^Putting production back on (.+)$"), lambda branch: f"إعادة الإنتاج إلى {ltr(branch)}"),
     (re.compile(r"^Upgrading modules: changed modules$"), lambda: "ترقية الوحدات: الوحدات التي تغيّرت"),
     (re.compile(r"^Upgrading modules: (.+)$"), lambda modules: f"ترقية الوحدات: {ltr(modules)}"),
     (re.compile(r"^Downloading (\S+) (\S+)$"), lambda plugin, version: f"تنزيل {ltr(plugin)} {ltr(version)}"),

@@ -50,3 +50,23 @@ describe("project names", () => {
     expect(normalName("Daet Kall")).not.toBe(normalName("Daet Kall 2"));
   });
 });
+
+describe("strictness", () => {
+  it("reads only a whole address", () => {
+    for (const text of [
+      "see https://github.com/acme/erp",
+      "https://github.com/acme/erp x",
+      "https://github.com/ac me/erp",
+    ])
+      expect(repositoryName(text)).toBeNull();
+    expect(odooSeries("v17.0")).toBeNull();
+    expect(odooSeries(" 17.10 ")).toBe("17.10");
+  });
+
+  it("gives the compared form itself", () => {
+    expect(normalName("Daet  KALL")).toBe("daet kall");
+    expect(normalName("Straße")).toBe("strasse");
+    expect(normalName("ΟΔΟΣ")).toBe("οδοσ"); // the final sigma is compared as σ, like Python's casefold()
+    expect(friendlyName("acme/_web")).toBe("Web");
+  });
+});

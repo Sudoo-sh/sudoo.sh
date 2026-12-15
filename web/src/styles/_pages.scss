@@ -2249,6 +2249,57 @@ tr.invited {
 .danger-zone {
   border-color: color-mix(in srgb, var(--negative) 30%, var(--hairline));
 }
+// deleting a project with its instances (ProjectDelete.tsx): every instance that goes, production marked
+.project-delete-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--s3);
+    align-items: center;
+    padding: var(--s2) var(--s3);
+    border-top: 1px solid var(--hairline);
+    &:first-child {
+      border-top: 0;
+    }
+    &[data-production] {
+      background: color-mix(in srgb, var(--negative) 6%, transparent);
+    }
+  }
+  .name {
+    font-family: var(--mono);
+    font-size: var(--text-13);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tags {
+    display: flex;
+    gap: var(--s1);
+  }
+}
+.project-delete-tick {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  grid-template-columns: none;
+  border-top: 0;
+  padding: 0;
+}
+@media (max-width: 767px) {
+  .project-delete-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    > .muted {
+      display: none;
+    }
+  }
+}
 
 .branch-commit {
   display: flex;
@@ -2280,7 +2331,8 @@ tr.invited {
   top: calc(var(--top-inset, 0px) + var(--topbar) + var(--s4));
   max-height: calc(100dvh - var(--topbar) - var(--s8));
   overflow-y: auto;
-  overscroll-behavior: contain;
+  // no overscroll-behavior: contain here: a list too short to scroll would then swallow the wheel, and the page
+  // would only scroll with the pointer over the branch beside it; a long list scrolls first, then the page
   display: flex;
   flex-direction: column;
   gap: var(--s3);
@@ -2404,6 +2456,11 @@ tr.invited {
   }
   &[data-dragging] {
     opacity: 0.4;
+  }
+  // another branch held over this one: dropping it opens the merge review
+  &[data-merge-over] {
+    background: var(--brand-soft);
+    box-shadow: inset 0 0 0 1px var(--brand);
   }
   &:focus-visible {
     outline: 2px solid var(--brand-ring);
@@ -3415,6 +3472,159 @@ tr.invited {
   }
   code {
     font-size: var(--text-12);
+  }
+}
+// code checks (components/CodeChecks.tsx): the line on a build's card, each check's result, the branch list's mark
+// and the project's Checks card
+.cc-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-3);
+  border-radius: var(--radius-sm, 4px);
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+  &.pass {
+    color: var(--positive);
+  }
+  &.warning {
+    color: var(--caution);
+  }
+  &.unavailable {
+    color: var(--negative);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus, currentColor);
+    outline-offset: 2px;
+  }
+}
+.spin {
+  animation: cc-spin 1s linear infinite;
+}
+@keyframes cc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+.cc-line {
+  display: grid;
+  gap: var(--s2);
+  .cc-line-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    font-size: var(--text-13);
+    color: var(--text-2);
+    > svg {
+      width: 14px;
+      height: 14px;
+      flex: none;
+    }
+  }
+}
+.cc-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.cc-result {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm, 6px);
+  padding: var(--s2) var(--s3);
+  background: var(--raised);
+  .cc-result-head {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    flex-wrap: wrap;
+  }
+  .cc-result-name {
+    font-weight: 600;
+    font-size: var(--text-13);
+  }
+  .cc-summary {
+    margin: 4px 0 0;
+    color: var(--text-2);
+    overflow-wrap: anywhere;
+  }
+  .cc-output pre {
+    margin: var(--s2) 0 0;
+    max-height: 320px;
+    overflow: auto;
+    font-size: var(--text-12);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--sunken, var(--raised));
+    padding: var(--s2);
+    border-radius: var(--radius-sm, 4px);
+  }
+}
+.cc-status {
+  font-size: var(--text-12);
+  color: var(--text-3);
+  &.pass {
+    color: var(--positive);
+  }
+  &.warning,
+  &.timed_out {
+    color: var(--caution);
+  }
+  &.unavailable {
+    color: var(--negative);
+  }
+}
+.cc-table-wrap {
+  overflow-x: auto;
+}
+.cc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-13);
+  th,
+  td {
+    padding: var(--s2);
+    text-align: start;
+    vertical-align: top;
+    border-bottom: 1px solid var(--hairline);
+  }
+  thead th {
+    color: var(--text-2);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  tbody th {
+    font-weight: 400;
+    min-width: 200px;
+    .cc-check-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+  }
+  td {
+    min-width: 130px;
+  }
+}
+.cc-custom {
+  gap: var(--s2);
+  align-items: center;
+  .cc-command {
+    flex: 1 1 260px;
+    font-family: var(--font-mono, monospace);
+  }
+  .cc-minutes {
+    width: 90px;
   }
 }
 // a commit the branch did not build (Behaviour upon new commits: Do nothing)

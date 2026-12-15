@@ -342,6 +342,28 @@ on GitHub, by pushing one. Choose the branch to start from and a name, and copy 
 (`git checkout -b <new> origin/<from> && git push -u origin <new>`). The new branch appears in **Development** when the
 branches are read again; drag it to **Staging** to make it a staging branch.
 
+**Merging one branch into another.** Drop a branch onto another branch (or choose **Merge into…** in its menu, or
+**Review the merge** on the **Merge** tab of its commands) to open the merge review. It only reads: how many commits it
+brings and how many the target has that it lacks, the changed files and Odoo modules, whether it merges cleanly (or the
+files in conflict), the target's latest build and, for a production target, the checklist before production. Then
+press **Open a pull request on GitHub**: GitHub opens a new pull request, filled in, and you merge it there with your
+own rights. The git commands are under it. Where the administrator allows it, the review also has **Open a pull
+request** (the panel opens it for you) and **Merge** (the panel merges the reviewed commit; never into production
+unless the administrator allows that too, and then only after "Confirm it's you"). The target builds as on any push.
+
+**Forking a branch.** **Fork…** in a branch's menu (or **Fork** on its commands' **Fork** tab) opens the New branch
+dialog with a suggested name (`<branch>-fork`): **Create branch** makes it on GitHub as a development branch, with its
+instance when the project starts one for new branches.
+
+**Use this branch for production.** When you move a branch into production, the dialog shows two ways side by side:
+**Move this branch's own instance** (its instances become production) and **Use this branch for production**: the
+production instance keeps its database, its files and its address and takes this branch's code. It takes a backup
+first (nothing happens if that fails), shows the maintenance page meanwhile, upgrades the modules that changed, starts
+Odoo, and only then makes the branch the production branch. If anything fails, the earlier code comes back, and the
+backup too when the database changed: a database change is undone only by that backup, which loses what was written
+in between. You type the project's name, confirm, and confirm it's you. Afterwards, make the branch the default branch
+on GitHub too (the dialog lists the steps); the panel does not change it.
+
 The menu (**…**) next to the branch's name has its actions:
 
 | Action | What it does | Who |
@@ -438,14 +460,32 @@ commits through the safe update.
   **Tests on staging** on.
 * **Demo data** for new development databases.
 
+**Code checks** run after every build, in the background: formatting, lint, Odoo module checks, front-end, Odoo
+tests on a fresh database and security basics. The branch list shows a badge for the newest build (**Checks
+passed**, **Checks: 2 warnings**, **Checks running**), and **Checks** on a build's card lists each check with its
+result (**Passed**, **Warning**, **Timed out**, **Not run**, **Unavailable**), its time, a short summary and the full
+output (for those who may read the branch's logs). They only report: a warning never stops the build or a
+deployment. The project's **Settings** tab has a **Checks** card where the project's admins switch each check for the
+whole project and for each stage, and add the project's own checks (a name, a command and minutes); a check the
+server requires shows a lock and cannot be switched off. See the [Admin guide](ADMIN_GUIDE.md#38-code-checks).
+
 When the GitHub App may write commit statuses, each build's result also shows next to its commit on GitHub (and in
 pull requests) as `sudoo/development`, `sudoo/staging` or `sudoo/production`; **Details** opens the branch's history
 here. The project's **Commit statuses** switches it off.
 
+**Production address** (in the project's **Settings**, under its name). Renaming a project keeps production's address.
+Where the panel can choose instance names (a named Cloudflare Tunnel), you can change it here: type the new name
+(one name of lower-case letters, digits and dashes) and press **Check**. The panel checks the name, its DNS, that it
+reaches production on this server, and its certificate, before anything is saved. The risks are listed (people are
+signed out; links holding the old address work only while it redirects), and the old address redirects to the new
+one for 30 days unless the administrator chose otherwise. **Change the address** asks you to confirm and to confirm
+it's you, then tells Odoo its new address (`web.base.url`). With another kind of address the card says it cannot be
+chosen.
+
 **Settings** (the project's tab, maintainers and up): the name, the Odoo version and edition of new instances, what
 happens with new, pushed and deleted branches, the build options above, the lifetimes of new development and staging
 instances, and
-**Delete the project** (only without instances; the repository on GitHub stays). A value you do not set follows the
+**Delete the project** (only without instances, unless an administrator switched on deleting a project with its instances; the repository on GitHub stays). With that switched on, administrators can delete a project and all its instances at once: the dialog lists each instance (production marked), says that each one is backed up first, asks for the project's name (and `production` when it has production instances) and for **Confirm it's you**; without a second factor you also type a code sent to your e-mail. The instances are deleted one by one; if one cannot be deleted, the deletion stops and the project stays, and the job says which instance failed and why ([Admin guide](ADMIN_GUIDE.md#deleting-a-project-with-its-instances)). A value you do not set follows the
 panel's setting (**Settings**, **Instances**, **Projects**); the reset button next to it goes back to it.
 
 **Scheduled refresh from production** (in **Settings**): staging can be rebuilt from a new copy of production by
@@ -1412,6 +1452,17 @@ Adding and removing change the repository on GitHub, so the server needs a deplo
 main repository ("Allow write access" ticked on GitHub); the GitHub App only reads. If it is not, GitHub refuses, the panel undoes the change on the
 server and tells you so: the server and GitHub never disagree.
 
+**Modules of submodules.** A submodule's modules are on Odoo's addons path, but a new database installs only the
+repository's own modules. In a project you can change that: **Settings**, **Development branches defaults**,
+**Modules of submodules** (or a branch's **Branch settings**): **All submodules**, or **Only these submodules** with
+their folders, such as `car_rent, oca/web`. See [Modules of submodules](ADMIN_GUIDE.md#modules-of-submodules).
+
+**A submodule that is another project's repository.** The panel does not download it unless your project allows that
+project: the job stops with "The submodule `car_rent` (`OdooTec/car_rent`) is the repository of the project Car Rent,
+so it was not downloaded", and **Open Projects allowed as submodules** takes you to the setting. Someone who may manage
+your project and has access to the other project adds it there; then run the job again. See
+[Projects allowed as submodules](ADMIN_GUIDE.md#projects-allowed-as-submodules).
+
 ---
 
 ## 8. GitHub access (private repositories)
@@ -2029,6 +2080,12 @@ to end it at once; **Withdraw** ends one grant. Everything they do is in the aud
 shells are recorded. They cannot see or change accounts, API tokens, teams, access rules or the panel's settings.
 
 Every setting is described in [Configuration](CONFIGURATION.md).
+
+**Customise the interface.** Super admins can hide, rename and reorder the menu, the Projects list's columns, page
+sections and tabs, for everyone or for chosen roles: the sliders button in the top bar, or **Administration,
+Customise** ([Admin guide](ADMIN_GUIDE.md#39-customise-the-interface)). This only changes what is shown, never what
+anyone may do. If a page is missing from your menu, Search still finds it. On the Projects list (list view),
+**Columns** lets you pick your own columns; **Back to the default** drops your choice.
 
 ---
 

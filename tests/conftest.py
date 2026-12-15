@@ -65,8 +65,10 @@ def app() -> Flask:
 def passwords() -> dict[str, str]:
     """One super admin and one developer, created once with passwords they chose (so no change is asked for)."""
     chosen = {"admin": "plum-river-lantern-42", "operator": "copper-meadow-violin-17"}
-    accounts.create("admin1", "super_admin", chosen["admin"], first_name="Ada", email="ada@example.com")
-    accounts.create("sync1", "developer", chosen["operator"])
+    if accounts.get("admin1") is None:  # a second session in the same process (the mutation check) finds them
+        accounts.create("admin1", "super_admin", chosen["admin"], first_name="Ada", email="ada@example.com")
+    if accounts.get("sync1") is None:
+        accounts.create("sync1", "developer", chosen["operator"])
     # the panel's licence agreement is accepted, as after first-run setup (test_licence.py tests the step itself)
     from sudoo import licence
 
@@ -154,3 +156,25 @@ def unlimited_plan(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(
         entitlements, "current", lambda: entitlements.Current(dict(unlimited), "hub", linked=True, account_name="t")
     )
+
+
+@pytest.fixture(autouse=True)
+def no_repository_copies(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A new branch's modules are read from the panel's copy of the repository (projects/module_versions.py), which
+    git would clone from GitHub: every test but that module's own sees a branch without modules."""
+    if request.module.__name__ == "test_module_versions":
+        return
+    from sudoo.projects import module_versions
+
+    monkeypatch.setattr(module_versions, "_read", lambda repository, sha: {})
+
+
+@pytest.fixture(autouse=True)
+def no_code_checks(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A finished build starts its code checks (checks/runner.py), which would copy the code and call Docker in a
+    thread: every test but the code checks' own sees builds without them."""
+    if request.module.__name__.startswith("test_checks_"):
+        return
+    from sudoo.checks import runner
+
+    monkeypatch.setattr(runner, "schedule", lambda *args: None)

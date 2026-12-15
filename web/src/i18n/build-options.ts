@@ -23,6 +23,7 @@ const en = {
     module_install: "Off with every module",
     empty_list: "No modules listed",
     empty_tags: "No test tags",
+    empty_paths: "No submodules listed",
   },
   sourceHint: {
     branch: "Set for this branch only.",
@@ -32,6 +33,7 @@ const en = {
     module_install: "Odoo's test suites do not run when every module is installed.",
     empty_list: "The list of modules is empty, so the repository's modules are installed.",
     empty_tags: "No test tags are set, so no tests run.",
+    empty_paths: "No submodule is listed, so no submodule's modules are installed.",
   },
   reset: "Use the default again",
   // Behaviour upon new commits
@@ -80,6 +82,22 @@ const en = {
   modulesLabel: "Modules",
   modulesPlaceholder: "sale_custom, stock_custom",
   modulesRequired: "Name at least one module.",
+  submodules: "Modules of submodules",
+  submoduleModules: {
+    off: "Do not install them",
+    all: "Install the modules of every submodule",
+    chosen: "Install the modules of these submodules only",
+  },
+  submoduleModulesHint: {
+    off: "The usual choice: submodules are on Odoo's addons path, only the repository's own modules are installed.",
+    all: "Nested submodules included. A submodule such as a whole OCA repository can bring many modules.",
+    chosen: "Their folders in the repository, separated by commas, as .gitmodules names them.",
+  },
+  submodulesExact:
+    "Install only these modules and Base installation only install exactly what they say, so this choice waits.",
+  submodulePathsLabel: "Submodule folders",
+  submodulePathsPlaceholder: "car_rent, oca/web",
+  submodulePathsRequired: "Name at least one submodule folder.",
   tests: "Test suite",
   testSuite: {
     off: "No tests",
@@ -133,6 +151,7 @@ const ar: typeof en = {
     module_install: "متوقفة مع كل الوحدات",
     empty_list: "لا وحدات مذكورة",
     empty_tags: "لا وسوم اختبار",
+    empty_paths: "لا وحدات فرعية مذكورة",
   },
   sourceHint: {
     branch: "محدّد لهذا الفرع وحده.",
@@ -142,6 +161,7 @@ const ar: typeof en = {
     module_install: "لا تُشغَّل مجموعات اختبارات Odoo عند تثبيت كل الوحدات.",
     empty_list: "قائمة الوحدات فارغة، لذا تُثبَّت وحدات المستودع.",
     empty_tags: "لم تُحدَّد وسوم اختبار، لذا لا تُشغَّل اختبارات.",
+    empty_paths: "لم تُذكر أي وحدة فرعية، لذا لا تُثبَّت وحدات أي وحدة فرعية.",
   },
   reset: "العودة إلى القيمة الافتراضية",
   behaviour: "السلوك عند الإيداعات الجديدة",
@@ -187,6 +207,21 @@ const ar: typeof en = {
   modulesLabel: "الوحدات",
   modulesPlaceholder: "sale_custom, stock_custom",
   modulesRequired: "اذكر وحدة واحدة على الأقل.",
+  submodules: "وحدات الوحدات الفرعية",
+  submoduleModules: {
+    off: "عدم تثبيتها",
+    all: "تثبيت وحدات كل الوحدات الفرعية",
+    chosen: "تثبيت وحدات هذه الوحدات الفرعية فقط",
+  },
+  submoduleModulesHint: {
+    off: "الخيار المعتاد: الوحدات الفرعية موجودة في مسار إضافات Odoo، وتُثبَّت وحدات المستودع نفسه فقط.",
+    all: "بما فيها الوحدات الفرعية المتداخلة. قد تجلب وحدة فرعية مثل مستودع OCA كامل وحدات كثيرة.",
+    chosen: "مجلداتها في المستودع كما يسمّيها ملف ⁦.gitmodules⁩، مفصولة بفواصل.",
+  },
+  submodulesExact: "خيارا تثبيت هذه الوحدات فقط والتثبيت الأساسي فقط يثبّتان ما يذكرانه بالضبط، لذا ينتظر هذا الخيار.",
+  submodulePathsLabel: "مجلدات الوحدات الفرعية",
+  submodulePathsPlaceholder: "car_rent, oca/web",
+  submodulePathsRequired: "اذكر مجلد وحدة فرعية واحدًا على الأقل.",
   tests: "مجموعة الاختبارات",
   testSuite: {
     off: "دون اختبارات",

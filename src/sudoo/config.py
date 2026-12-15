@@ -698,6 +698,31 @@ class Settings(BaseSettings):
         True,
         description="Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
     )
+    # ------------------------------------------------------------------ the interface layout (ui_layout.py, docs/ADMIN_GUIDE.md "Customise the interface")
+    ui_customisation: bool = Field(
+        True,
+        description="Those with the ui.customise right may hide, rename and reorder menu items, list columns, page "
+        "sections and tabs for everyone or chosen roles (presentation only: no right changes); off: no layout rule "
+        "applies and nobody may change them (the rules are kept).",
+    )
+    ui_customisation_roles: Literal["super_admins", "admins"] = Field(
+        "super_admins",
+        description='Who holds the ui.customise right: "super_admins" (super admins only) or "admins" (and '
+        "administrators).",
+    )
+    ui_customisation_max_kb: int = Field(
+        64, ge=4, le=1024, description="Largest size of the interface layout (and of a file imported), in KB."
+    )
+    ui_customisation_versions: int = Field(
+        50, ge=1, le=1000, description="Earlier versions of the interface layout kept for going back; the oldest go."
+    )
+    ui_customisation_name_max: int = Field(
+        60, ge=1, le=200, description="Longest new name of a menu item, group, section or tab, in characters."
+    )
+    ui_customisation_import_confirm: bool = Field(
+        True,
+        description='Importing an interface layout from a file asks "Confirm it\'s you" first; off: the right alone.',
+    )
     panel_text_selection: bool = Field(
         False,
         description="Let people select and copy the text of the web app. Off (the default): page text cannot be "
@@ -1341,10 +1366,30 @@ class Settings(BaseSettings):
         description="Production branches one project may have; 0: no limit (MAX_PRODUCTION_INSTANCES still limits "
         "the whole server).",
     )
+    project_delete_with_instances: bool = Field(
+        False,
+        description="A project that still has instances can be deleted together with all of them, in one job that "
+        "deletes the instances one by one (each with its usual deletion backup) and then the project; it stops at the "
+        "first instance that cannot be deleted and keeps the project. Only the roles in "
+        "PROJECT_DELETE_WITH_INSTANCES_ROLE, after typing the project's name and confirming it is them (an account "
+        "without a second factor also types a code sent by e-mail). Off: a project must have no instances left "
+        "before it can be deleted.",
+    )
+    project_delete_with_instances_role: Literal["admins", "super_admins"] = Field(
+        "admins",
+        description="Who may delete a project together with its instances while PROJECT_DELETE_WITH_INSTANCES is on: "
+        "admins (administrators and super admins) or super_admins (super admins only).",
+    )
     project_auto_development: bool = Field(
         True,
         description="New projects create a development instance for every new branch pushed to their repository "
         "(each project can change it).",
+    )
+    project_new_branch_version: Literal["modules", "project"] = Field(
+        "modules",
+        description='The Odoo version of the instance a new branch gets by itself: "modules" (the version all the '
+        "branch's modules are written for, read from their __manifest__.py, when the panel offers it; otherwise the "
+        "project's) or \"project\" (always the project's version). Each project can change it.",
     )
     project_max_auto_development: int = Field(
         3,
@@ -1395,6 +1440,19 @@ class Settings(BaseSettings):
         max_length=4000,
         description='The modules installed when PROJECT_MODULE_INSTALL is "list", comma-separated (each project and '
         "branch can change it).",
+    )
+    project_submodule_modules: Literal["off", "all", "chosen"] = Field(
+        "off",
+        description='The modules of the repository\'s submodules in a new database: "off" (not installed: only the '
+        'repository\'s own modules, as before), "all" (the modules of every submodule too) or "chosen" (those of the '
+        'submodules PROJECT_SUBMODULE_PATHS names). Not with module_install "list" or "none". Each project and branch '
+        "can change it.",
+    )
+    project_submodule_paths: str = Field(
+        "",
+        max_length=4000,
+        description='The submodules whose modules are installed when PROJECT_SUBMODULE_MODULES is "chosen": their '
+        "paths in the repository, comma-separated (each project and branch can change it).",
     )
     project_test_suite: Literal["off", "selection", "custom"] = Field(
         "off",
@@ -1566,9 +1624,11 @@ class Settings(BaseSettings):
     )
     submodules_of_other_projects: bool = Field(
         False,
-        description="A submodule of an instance may be the repository of another project of this panel. Off: it is "
+        description="A submodule of an instance may be the repository of any other project of this panel. Off: it is "
         "refused (the GitHub App's token reaches every repository of its installation, so a developer could otherwise "
-        "have the panel check out a project they may not see). On: allowed, as before.",
+        "have the panel check out a project they may not see), unless the project lists the other one under Projects "
+        "allowed as submodules. On: allowed everywhere, as before. Changing it needs a super admin who confirmed "
+        "it is them.",
     )
     products_module_way: Literal["linked", "submodule"] = Field(
         "linked",
@@ -1631,6 +1691,13 @@ class Settings(BaseSettings):
         from sudoo.core.odoo_args import parse_modules
 
         return ",".join(parse_modules(value))
+
+    @field_validator("project_submodule_paths")
+    @classmethod
+    def _submodule_paths_valid(cls, value: str) -> str:
+        from sudoo.core.odoo_args import parse_submodule_paths
+
+        return ",".join(parse_submodule_paths(value))
 
     @field_validator("project_test_tags")
     @classmethod
@@ -2971,6 +3038,78 @@ class Settings(BaseSettings):
         "seconds (a refresh button reads at once). 0: read every time.",
     )
 
+    branch_merge_review: bool = Field(
+        True,
+        description="The merge review: dropping a branch onto another (or Merge into... in its menu) shows what "
+        "merging it brings (commits, files, modules, whether it merges cleanly, the target's last build) with the git "
+        "commands and a pre-filled pull request page on GitHub. It only reads. Off: the git commands only.",
+    )
+
+    branch_merge_pr_by_panel: bool = Field(
+        False,
+        description="The merge review's Open a pull request button: the panel opens the pull request on GitHub "
+        "itself, only where its GitHub App has Pull requests: write on the repository (read again before each one). "
+        "GitHub's own reviews, checks and branch protection then apply. Off: the pre-filled GitHub page only.",
+    )
+
+    branch_merge_by_panel: bool = Field(
+        False,
+        description="The merge review's Merge button: the panel merges the reviewed commit on GitHub itself, only "
+        "where its GitHub App has Contents: write on the repository (read again before each merge). Branch "
+        "protection and rulesets can still refuse it. Never into a production branch unless "
+        "BRANCH_MERGE_PRODUCTION_ALLOWED. Off: a pull request or the git commands.",
+    )
+
+    branch_merge_production_allowed: bool = Field(
+        False,
+        description="Whether the panel's own Merge (BRANCH_MERGE_BY_PANEL) may merge into a production branch. Off "
+        "(the default): production changes only through a pull request or the panel's production flow.",
+    )
+
+    branch_fork_suffix: str = Field(
+        "-fork",
+        max_length=40,
+        pattern=r"^[A-Za-z0-9._-]{1,40}$",
+        description="What the Fork dialog adds to a branch's name to suggest the new branch's name (then -2, -3 when "
+        "that name is taken). The name can always be changed in the dialog.",
+    )
+
+    branch_production_switch: bool = Field(
+        True,
+        description='Offer "Use this branch for production" next to moving a branch into production: the '
+        "production instance keeps its database, files and address and only takes the branch's code (backup first, "
+        "checks, update, rollback on failure). Off: only the move of the branch's own instance.",
+    )
+
+    branch_production_switch_maintenance: bool = Field(
+        True,
+        description="During a production branch switch, production is stopped and its visitors see the maintenance "
+        "page until the new code runs (nothing is written meanwhile). Off: it keeps serving the old code until Odoo "
+        "restarts on the new one.",
+    )
+
+    project_address_rename: bool = Field(
+        True,
+        description="Renaming a project offers to change its production address too, where the exposure plugin lets "
+        "the panel choose names (EXPOSURE=cloudflare-tunnel): DNS, routing and the certificate are checked before "
+        "anything is saved.",
+    )
+
+    old_address_redirect_days: int = Field(
+        30,
+        ge=0,
+        le=3650,
+        description="After a production address changes, the old address keeps answering with a redirect to the new "
+        "one for this many days. 0: it stops answering at once.",
+    )
+
+    address_check_timeout_seconds: int = Field(
+        10,
+        ge=1,
+        le=60,
+        description="How long each check of a new address (DNS, routing, certificate) may take, in seconds.",
+    )
+
     ai_support_enabled: bool = Field(
         False,
         description="AI support: an investigator that reads a ticket and the project's code and reports what it "
@@ -3203,6 +3342,130 @@ class Settings(BaseSettings):
         "not used: the panel runs `sh` and `py-spy` in it). Empty: the panel builds sudoo-profiler from "
         "python:3.12-slim and a pinned, hash-checked py-spy release the first time it is needed.",
     )
+
+    # ------------------------------------------------------------------ code checks (checks/)
+    checks_enabled: bool = Field(
+        True,
+        description="Code checks run after every build of a project's branch (formatting, lint, Odoo module checks, "
+        "front-end, Odoo tests, security basics) and report their results with the build. They never stop a build, "
+        "a promotion or a deployment.",
+    )
+    checks_default: str = Field(
+        "formatting,lint,module,frontend,tests,security",
+        description="The checks on by default (formatting, lint, module, frontend, tests, security, repository); "
+        "projects and their stages can switch each one.",
+    )
+    checks_locked: str = Field(
+        "",
+        description="Checks projects cannot switch off (built-in names, or custom:<name> for the server's custom "
+        "checks). Empty: projects decide.",
+    )
+    checks_stages: str = Field(
+        "development,staging,production",
+        description="The stages whose builds run the default checks; a project can change it per stage.",
+    )
+    checks_for_maintainers: bool = Field(
+        False,
+        description="Project maintainers may change a project's checks too; off: only the project's admins.",
+    )
+    checks_image: str = Field(
+        "",
+        max_length=200,
+        pattern=r"^$|^[a-z0-9][a-z0-9._/:@-]*$",
+        description="The image the checks run in, as its registry names it. Empty: the panel builds sudoo-checks "
+        "from python:3.12-slim with the tool versions of CHECKS_TOOL_VERSIONS the first time it is needed.",
+    )
+    checks_tool_versions: str = Field(
+        "",
+        max_length=1000,
+        description="Exact versions of the check tools, such as black=24.10.0,ruff=0.8.4 (black, isort, ruff, "
+        "pylint-odoo, detect-secrets, pre-commit, prettier, @prettier/plugin-xml, eslint, @eslint/js, globals). "
+        "Empty or a tool left out: the panel's tested versions. A new set builds a new image.",
+    )
+    checks_black_targets: str = Field(
+        "14.0=py36,15.0=py37,16.0=py37,17.0=py310,18.0=py310,19.0=py310",
+        max_length=500,
+        description="Black's --target-version per Odoo series; a series not listed lets black decide.",
+    )
+    checks_pylint_enable: str = Field(
+        "odoolint",
+        max_length=1000,
+        pattern=r"^[a-z0-9][a-z0-9,_-]*$",
+        description="The pylint messages or groups the lint check enables (pylint-odoo's odoolint: all of them).",
+    )
+    checks_custom: str = Field(
+        "",
+        max_length=20000,
+        description='The server\'s own checks, as a JSON list: [{"name": "Upgrade notes", "command": "python3 -m '
+        'tool", "minutes": 5}]. Each command runs in the checks image on the branch\'s code, with the same limits.',
+    )
+    checks_cpus: float = Field(1.0, ge=0.1, le=16.0, description="CPUs of one check's container.")
+    checks_memory_mb: int = Field(1024, ge=128, le=32768, description="Memory of one check's container, in MB.")
+    checks_pids: int = Field(256, ge=16, le=8192, description="Processes one check's container may have.")
+    checks_tmp_mb: int = Field(512, ge=16, le=8192, description="Scratch space of one check's container, in MB.")
+    check_timeout_minutes: int = Field(
+        10, ge=1, le=240, description="Minutes one check may take before it is stopped (custom checks never longer)."
+    )
+    checks_tests_timeout_minutes: int = Field(
+        60, ge=1, le=1440, description="Minutes the Odoo tests check may take before it is stopped."
+    )
+    checks_output_kb: int = Field(64, ge=4, le=1024, description="Output kept from one check, in KB; the rest is cut.")
+    checks_parallel: int = Field(1, ge=1, le=16, description="Builds whose checks run at the same time on this server.")
+    checks_fetch_network: bool = Field(
+        False,
+        description="The repository's own checks may download their hooks in a separate step with network access "
+        "(no code of the branch in it); off: no check ever has a network.",
+    )
+
+    @field_validator("checks_default")
+    @classmethod
+    def _checks_default(cls, value: str) -> str:
+        from sudoo.checks import catalogue
+
+        return ",".join(catalogue.parse_ids(value, catalogue.BUILTIN))
+
+    @field_validator("checks_locked")
+    @classmethod
+    def _checks_locked(cls, value: str) -> str:
+        from sudoo.checks import catalogue
+
+        chosen = [part.strip() for part in value.split(",") if part.strip()]
+        bad = [
+            c for c in chosen if c not in catalogue.BUILTIN and not (c.startswith("custom:") and catalogue.valid_id(c))
+        ]
+        if bad:
+            raise ValueError(f"unknown check: {bad[0][:40]}")
+        return ",".join(dict.fromkeys(chosen))
+
+    @field_validator("checks_stages")
+    @classmethod
+    def _checks_stages(cls, value: str) -> str:
+        chosen = [part.strip() for part in value.split(",") if part.strip()]
+        if any(c not in STAGES for c in chosen):
+            raise ValueError("stages are development, staging and production")
+        return ",".join(s for s in reversed(STAGES) if s in chosen)
+
+    @field_validator("checks_tool_versions")
+    @classmethod
+    def _checks_tool_versions(cls, value: str) -> str:
+        from sudoo.checks import catalogue
+
+        return ",".join(f"{k}={v}" for k, v in catalogue.parse_versions(value).items())
+
+    @field_validator("checks_black_targets")
+    @classmethod
+    def _checks_black_targets(cls, value: str) -> str:
+        from sudoo.checks import catalogue
+
+        return ",".join(f"{k}={v}" for k, v in catalogue.parse_targets(value).items())
+
+    @field_validator("checks_custom")
+    @classmethod
+    def _checks_custom(cls, value: str) -> str:
+        from sudoo.checks import catalogue
+
+        catalogue.parse_custom(value, limit_minutes=240)
+        return value.strip()
 
     # ------------------------------------------------------------------ audit log export (core/audit.py)
     audit_export_max_rows: int = Field(
@@ -3930,11 +4193,51 @@ changed in the panel."""
 AI_SUPPORT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("ai_support_"))
 """Every setting of AI support (ai_support/); all of them can be changed in the panel."""
 
+BRANCH_FLOW_SETTINGS = (
+    "branch_merge_review",
+    "branch_merge_pr_by_panel",
+    "branch_merge_by_panel",
+    "branch_merge_production_allowed",
+    "branch_fork_suffix",
+    "branch_production_switch",
+    "branch_production_switch_maintenance",
+    "project_address_rename",
+    "old_address_redirect_days",
+    "address_check_timeout_seconds",
+)
+"""The branch flows of a project (merge review, fork, production branch switch, address rename); all of them can be
+changed in the panel."""
+
 EDITABLE = (
     # take effect at once
+    "checks_enabled",
+    "checks_default",
+    "checks_locked",
+    "checks_stages",
+    "checks_for_maintainers",
+    "checks_image",
+    "checks_tool_versions",
+    "checks_black_targets",
+    "checks_pylint_enable",
+    "checks_custom",
+    "checks_cpus",
+    "checks_memory_mb",
+    "checks_pids",
+    "checks_tmp_mb",
+    "check_timeout_minutes",
+    "checks_tests_timeout_minutes",
+    "checks_output_kb",
+    "checks_parallel",
+    "checks_fetch_network",
     "brand_color",
     "default_language",
     "tours_enabled",
+    "ui_customisation",
+    "ui_customisation_roles",
+    "ui_customisation_max_kb",
+    "ui_customisation_versions",
+    "ui_customisation_name_max",
+    "ui_customisation_import_confirm",
     "panel_text_selection",
     "overview_recent_activity",
     "account_pictures",
@@ -4007,6 +4310,7 @@ EDITABLE = (
     "odoosh_client_link_enabled",
     "odoosh_client_link_days",
     "odoosh_client_link_failures_per_minute",
+    "submodules_of_other_projects",
     "odoosh_ssh_enabled",
     "odoosh_ssh_panel_ip",
     "odoosh_ssh_filestore_path",
@@ -4020,6 +4324,8 @@ EDITABLE = (
     "log_view_lines",
     "log_view_refresh_seconds",
     "confirm_by_typing",
+    "project_delete_with_instances",
+    "project_delete_with_instances_role",
     "confirm_by_typing_actions",
     "restore_to_new_instance",
     "restore_to_new_stages",
@@ -4177,6 +4483,7 @@ EDITABLE = (
     *BACKUP_RETENTION_SETTINGS,
     *SALES_SETTINGS,
     *AI_SUPPORT_SETTINGS,
+    *BRANCH_FLOW_SETTINGS,
 )
 """Settings that can be changed in the panel, taking effect at once."""
 

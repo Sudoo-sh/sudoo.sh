@@ -93,6 +93,30 @@ panel is also tested end to end on a real server, through the public addresses, 
 
 How to repeat these checks is described in the [Administrator guide](docs/ADMIN_GUIDE.md#12-checking-that-everything-works).
 
+### Test first, and mutation testing
+
+A behaviour change starts with a test that fails without it (a bug report is first reproduced in a test), then the
+smallest change that passes, then a tidy-up with the tests green. Before a pull request is ready, check that the
+tests really guard the change: [mutmut](https://github.com/boxed/mutmut) makes small changes to the code (a `>`
+becomes `>=`, a value becomes `None`) and runs the tests against each one; a change no test notices is a gap.
+
+```bash
+uv run mutmut run       # the modules in [tool.mutmut] of pyproject.toml, each against its own focused tests
+uv run mutmut results   # what survived; `uv run mutmut show <name>` shows the change
+```
+
+The web app uses [Stryker](https://stryker-mutator.io/) the same way (`web/stryker.config.mjs`):
+
+```bash
+cd web
+npm run mutation               # the modules listed in stryker.config.mjs (report in web/reports/mutation/)
+npm run mutation:incremental   # the same, reusing the last run's results for what did not change
+npm run mutation:diff          # only the web source files this branch changed (commit first)
+```
+
+Add a module and its test file to `[tool.mutmut]` when it gets focused tests. A surviving change is either a missing
+test (add it) or makes no difference to behaviour (say so in the pull request). The runs write `mutants/`, `web/.stryker-tmp/` and `web/reports/`, which git ignores.
+
 ### Demo build
 
 `npm run build:demo` (in `web/`) builds the web app as a static demo with sample data: an in-browser backend

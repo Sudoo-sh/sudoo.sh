@@ -1811,6 +1811,33 @@ class Settings(BaseSettings):
     metrics_interval_seconds: float = Field(
         5, ge=2, le=60, description="Seconds between two measurements of the server and the instances."
     )
+    metrics_history_days: int = Field(
+        7,
+        ge=1,
+        le=90,
+        description="Days of instance figures kept on disk (in manager/metrics.db) for the longer chart ranges; a "
+        "range longer than this is shown as unavailable.",
+    )
+    metrics_raw_hours: int = Field(
+        2,
+        ge=1,
+        le=24,
+        description="Hours every measurement is kept on disk; older figures are kept as 5-minute points.",
+    )
+    metrics_five_minute_hours: int = Field(
+        48,
+        ge=1,
+        le=2160,
+        description="Hours 5-minute points are kept on disk; older figures are kept as hourly points, up to "
+        "METRICS_HISTORY_DAYS.",
+    )
+    metrics_write_seconds: int = Field(
+        60,
+        ge=5,
+        le=3600,
+        description="Seconds measurements wait in memory before they are written to disk together; a restart loses "
+        "at most this much.",
+    )
     daily_backups: bool = Field(
         True,
         description="Back up every instance that was used since its last daily backup, once a day; each keeps only "
@@ -4299,6 +4326,10 @@ EDITABLE = (
     *PROJECT_SETTINGS,
     "poll_minutes",
     "metrics_interval_seconds",
+    "metrics_history_days",
+    "metrics_raw_hours",
+    "metrics_five_minute_hours",
+    "metrics_write_seconds",
     "daily_backups",
     "daily_backup_time",
     "timezone",

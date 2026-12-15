@@ -561,7 +561,11 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | `AUTO_UPDATE` | bool | `true` | **live** | New instances get new code from their branch automatically. |
 | `AUTO_UPGRADE` | bool | `true` | **live** | New instances upgrade changed modules after an update. |
 | `DELETE_AFTER_DAYS` | int | `30` | **live** | Default lifetime of a new instance, in days; 0: keep. The end date counts from creation, and each person can choose another lifetime when creating. |
-| `METRICS_INTERVAL_SECONDS` | float | `5` | **live** | Seconds between two measurements of the server and the instances (2 to 60). One hour of figures is kept. |
+| `METRICS_INTERVAL_SECONDS` | float | `5` | **live** | Seconds between two measurements of the server and the instances (2 to 60). One hour of figures is kept in memory; instance figures are also kept on disk (the next four settings). |
+| `METRICS_HISTORY_DAYS` | int | `7` | **live** | Days of instance figures kept on disk for the chart's longer ranges (1 to 90). They are in their own file, `<ODOO_ROOT>/manager/metrics.db`, apart from the panel's data; deleting it loses only older chart figures. A chart range longer than this is shown as unavailable. |
+| `METRICS_RAW_HOURS` | int | `2` | **live** | Hours every measurement is kept on disk (1 to 24). |
+| `METRICS_FIVE_MINUTE_HOURS` | int | `48` | **live** | Hours 5-minute points (the average of each 5 minutes) are kept on disk (1 to 2160). Older figures are kept as hourly points, up to `METRICS_HISTORY_DAYS`. A chart range uses the finest points kept for all of it: with the defaults, 1 hour every measurement, 6 hours to 2 days 5-minute points, 7 and 30 days hourly points. |
+| `METRICS_WRITE_SECONDS` | int | `60` | **live** | Seconds measurements wait in memory before they are written to disk together (5 to 3600). A restart loses at most this much. |
 | `DAILY_BACKUPS` | bool | `true` | **live** | Once a day, back up every instance that was used since its last daily backup. Each instance keeps only its latest daily backup, or, while `BACKUP_RETENTION` is on, the ones its keep policy keeps (`BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY`, `BACKUP_KEEP_MONTHLY`); they are removed when the instance is deleted. |
 | `DAILY_BACKUP_TIME` | text | `00:00` | **live** | When the daily backups run, `HH:MM` on a 24-hour clock, in `TIMEZONE`. |
 | `TIMEZONE` | text | `UTC` | **live** | Time zone of `DAILY_BACKUP_TIME` and of the times in backup names shown in the panel, for example `Africa/Cairo`. |

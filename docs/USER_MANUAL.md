@@ -801,7 +801,7 @@ automatically", "automatic Odoo update failed").
 
 | Tab | Contents |
 | :--- | :--- |
-| **Overview** | Four cards with the processor, memory, requests per minute and response time of this instance, each with a small line of the last hour; one live chart with a **CPU / Memory / Requests / Response** switch; the **Backups** card; details such as the database, its size and how long it has been running. |
+| **Overview** | Four cards with the processor, memory, requests per minute and response time of this instance, each with a small line of the last hour; one chart with a **CPU / Memory / Requests / Response** switch and a time range: 15 minutes to 1 hour follow live, 6 hours to 30 days come from the figures the panel keeps (they survive a restart; a range longer than the panel keeps is greyed out with the reason, and a time the panel was stopped shows as a break in the line); the **Backups** card; details such as the database, its size and how long it has been running. |
 | **Activity** | Every job on this instance, newest first. Click one to open a panel with its steps (the running one with its progress, such as "Downloading Odoo 19.0: 2 of 5 parts"), notes and, if it failed, **Why it failed**: the step, the reason and the error details. It follows live while the job runs. |
 | **Code** | The repository and branch, the recent commits, and the submodules, with **Add submodule** and **Remove** ([section 7](#7-submodules)). |
 | **Logs** | Odoo's log as it is written, taken apart and searchable, and Odoo's own output of the latest module installs and updates ([The Logs tab](#the-logs-tab)). Lines with `ERROR` or `Traceback` usually explain a problem. |

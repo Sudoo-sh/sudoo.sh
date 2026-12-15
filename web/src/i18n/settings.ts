@@ -325,7 +325,7 @@ const en = {
     },
     monitoring: {
       title: "Monitoring",
-      text: "How often figures are measured, and where the Cloudflare connector is downloaded from",
+      text: "How often figures are measured, how long they are kept, and where the Cloudflare connector is downloaded from",
     },
     stayingUp: {
       title: "When something fails",
@@ -691,6 +691,10 @@ const en = {
     address_check_timeout_seconds: "Each address check may take, seconds",
     github_webhook_secret: "GitHub webhook secret",
     metrics_interval_seconds: "Measure every, seconds",
+    metrics_history_days: "Keep instance figures, days",
+    metrics_raw_hours: "Keep every measurement, hours",
+    metrics_five_minute_hours: "Keep 5-minute points, hours",
+    metrics_write_seconds: "Write to disk every, seconds",
     plugin_failure_limit: "Switch a plugin off after failures in a row",
     background_restart_seconds: "First pause before restarting background work, seconds",
     background_restart_max_seconds: "Longest pause before restarting background work, seconds",
@@ -1579,6 +1583,13 @@ const en = {
     admin_contact_phone: "Phone number of the contact.",
     admin_contact_email: "E-mail address of the contact.",
     metrics_interval_seconds: "Seconds between two measurements of the server and the instances.",
+    metrics_history_days:
+      "Days of instance figures kept on disk for the longer chart ranges; a range longer than this is shown as unavailable.",
+    metrics_raw_hours: "Hours every measurement is kept on disk; older figures are kept as 5-minute points.",
+    metrics_five_minute_hours:
+      "Hours 5-minute points are kept on disk; older figures are kept as hourly points, up to the days kept.",
+    metrics_write_seconds:
+      "Seconds measurements wait in memory before they are written to disk together; a restart loses at most this much.",
     plugin_failure_limit:
       "Failures in a row after which a plugin is switched off and the panel uses its built-in default instead, until an administrator switches the plugin on again (the banner shown to administrators); 0: never switched off.",
     background_restart_seconds:
@@ -2162,7 +2173,7 @@ const ar: typeof en = {
       title: "مسارات الفروع",
       text: "دمج فرع في آخر، وتفريع فرع، وتحويل الإنتاج إلى شيفرة فرع آخر، وتغيير عنوان الإنتاج",
     },
-    monitoring: { title: "المراقبة", text: "كم مرة تُقاس الأرقام، ومن أين يُنزَّل موصل Cloudflare" },
+    monitoring: { title: "المراقبة", text: "كم مرة تُقاس الأرقام، وكم تُحفظ، ومن أين يُنزَّل موصل Cloudflare" },
     stayingUp: {
       title: "عند حدوث عطل",
       text: "متى تُوقَف الإضافة التي تتعطل، ومتى يُعاد تشغيل عمل الخلفية الذي فشل، والحدود التي تمنع مهمة عالقة أو قائمة انتظار ممتلئة من تعطيل اللوحة",
@@ -2527,6 +2538,10 @@ const ar: typeof en = {
     address_check_timeout_seconds: "أقصى مدة لكل فحص للعنوان، بالثواني",
     github_webhook_secret: "سرّ webhook في GitHub",
     metrics_interval_seconds: "القياس كل، بالثواني",
+    metrics_history_days: "حفظ أرقام البيئات، بالأيام",
+    metrics_raw_hours: "حفظ كل قياس، بالساعات",
+    metrics_five_minute_hours: "حفظ نقاط الدقائق الخمس، بالساعات",
+    metrics_write_seconds: "الكتابة على القرص كل، بالثواني",
     plugin_failure_limit: "إيقاف الإضافة بعد عدد من الأعطال المتتالية",
     background_restart_seconds: "أول مهلة قبل إعادة تشغيل عمل الخلفية، بالثواني",
     background_restart_max_seconds: "أطول مهلة قبل إعادة تشغيل عمل الخلفية، بالثواني",
@@ -3377,6 +3392,13 @@ const ar: typeof en = {
     admin_contact_phone: "هاتف جهة التواصل.",
     admin_contact_email: "بريد جهة التواصل.",
     metrics_interval_seconds: "الثواني بين قياسين للخادم والبيئات.",
+    metrics_history_days:
+      "الأيام التي تُحفظ فيها أرقام البيئات على القرص لمدد الرسم الأطول؛ وتظهر المدة الأطول من ذلك غير متاحة.",
+    metrics_raw_hours: "الساعات التي يُحفظ فيها كل قياس على القرص؛ وتُحفظ الأرقام الأقدم نقاطاً لكل 5 دقائق.",
+    metrics_five_minute_hours:
+      "الساعات التي تُحفظ فيها نقاط الدقائق الخمس على القرص؛ وتُحفظ الأرقام الأقدم نقاطاً لكل ساعة حتى نهاية أيام الحفظ.",
+    metrics_write_seconds:
+      "الثواني التي تنتظرها القياسات في الذاكرة قبل كتابتها معاً على القرص؛ ولا تفقد إعادة التشغيل أكثر من ذلك.",
     plugin_failure_limit:
       "عدد الأعطال المتتالية التي تُوقَف بعدها الإضافة وتستخدم اللوحة بدلاً منها الإضافة المدمجة، حتى يعيد مسؤول تشغيلها؛ 0: لا تُوقَف أبداً.",
     background_restart_seconds: "الثواني قبل إعادة تشغيل عمل خلفية فشل؛ وتتضاعف المهلة بعد كل فشل متتالٍ.",

@@ -106,6 +106,9 @@ const en = {
     range: "Time range",
     minutes: (n: number) => `${n} min`,
     hour: "1 hour",
+    hours: (n: number) => `${n} hours`,
+    days: (n: number) => `${n} days`,
+    notKept: (days: number) => `Kept for ${days === 1 ? "1 day" : `${days} days`} only`,
   },
 };
 
@@ -214,6 +217,10 @@ const ar: typeof en = {
     range: "المدة الزمنية",
     minutes: (n: number) => `${n} دقيقة`,
     hour: "ساعة واحدة",
+    hours: (n: number) => (n <= 10 ? `${n} ساعات` : `${n} ساعة`),
+    days: (n: number) => (n === 2 ? "يومان" : n <= 10 ? `${n} أيام` : `${n} يوماً`),
+    notKept: (days: number) =>
+      `تُحفظ الأرقام ${days === 1 ? "يوماً واحداً" : days === 2 ? "يومين" : days <= 10 ? `${days} أيام` : `${days} يوماً`} فقط`,
   },
 };
 

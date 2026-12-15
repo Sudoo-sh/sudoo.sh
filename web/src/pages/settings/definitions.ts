@@ -753,7 +753,17 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
   {
     id: "advanced",
     groups: [
-      { id: "monitoring", keys: ["metrics_interval_seconds", "cloudflared_image"] },
+      {
+        id: "monitoring",
+        keys: [
+          "metrics_interval_seconds",
+          "metrics_history_days",
+          "metrics_raw_hours",
+          "metrics_five_minute_hours",
+          "metrics_write_seconds",
+          "cloudflared_image",
+        ],
+      },
       {
         id: "stayingUp",
         keys: [

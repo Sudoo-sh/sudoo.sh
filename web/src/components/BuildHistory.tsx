@@ -5,6 +5,7 @@
 // read, the fix), with Odoo's messages to unfold; every entry with a job opens its steps. The live event
 // stream ("build") reads the timeline again whenever an entry is added or changes.
 
+import { CodeChecksLine } from "@/components/CodeChecks";
 import { Avatar } from "@/components/Avatar";
 import { useQueries } from "@tanstack/react-query";
 import {
@@ -37,6 +38,7 @@ import type {
 import { STAGE_LABEL } from "@/components/StageTag";
 import { Button, Empty, MarkSpinner, Skeleton } from "@/components/app/basics";
 import { CommitHash } from "@/components/CommitHash";
+import { DeployMark } from "@/components/DeployWindows";
 import { ConnectButton } from "@/components/ConnectAs";
 import { ChecksBadge } from "@/components/RepoGuard";
 import { ExplainWithAi } from "@/components/ExplainWithAi";
@@ -217,6 +219,7 @@ function BuildCard({ build, ctx, branch }: { build: Build; ctx: Context; branch:
         </div>
         <div className="bh-side">
           <BuildStatusTag status={build.status} />
+          {build.deploy && build.deploy.kind !== "now" && <DeployMark kind={build.deploy.kind} />}
           <ChecksBadge project={ctx.project} sha={build.commit?.full_sha} />
           {live && instance?.url && ctx.mayOpen && (
             <ConnectButton
@@ -254,6 +257,7 @@ function BuildCard({ build, ctx, branch }: { build: Build; ctx: Context; branch:
       {build.status === "failed" && <Notified notified={build.notified} />}
       {build.tests && <TestsLine tests={build.tests} />}
       <ModuleOutcomeLine modules={build.modules} />
+      {build.checks && <CodeChecksLine project={ctx.project} build={build} />}
       <Messages lines={build.messages} />
       {(build.job || ends) && (
         <div className="bh-foot">

@@ -95,7 +95,17 @@ export const SEVERITY: Record<NotifyKind, number> = {
 export interface CentreItem {
   id: string;
   source: "alert" | "activity";
-  kind: "alert" | "push_received" | "build_started" | "build_succeeded" | "build_failed" | "build_warning";
+  kind:
+    | "alert"
+    | "push_received"
+    | "build_started"
+    | "build_succeeded"
+    | "build_failed"
+    | "build_warning"
+    | "deploy_waiting"
+    | "deploy_forced"
+    | "deploy_succeeded"
+    | "deploy_failed";
   type: string;
   severity: "problem" | "warning" | "success" | "info" | "recovered";
   title: string;

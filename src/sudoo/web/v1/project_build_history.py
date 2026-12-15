@@ -12,7 +12,7 @@ from sudoo.config import settings
 from sudoo.projects import access, builds
 
 from .. import validation as check
-from .resources import failure_resource
+from .resources import failure_resource, failure_without_log
 from .responses import PREFIX, iso, ok
 
 PER_BRANCH_DEFAULT = 10
@@ -91,7 +91,10 @@ def history_resource(entry: Mapping[str, Any]) -> dict[str, Any]:
             "tests": _tests(entry.get("tests")),
             # the modules the build upgraded, next to its code (projects/module_outcome.py); None for older builds
             "modules": dict(entry["modules"]) if isinstance(entry.get("modules"), Mapping) else None,
+            # the summary of its code checks (checks/results.py): None when none ran
+            "checks": checks_summary(entry.get("checks")),
         }
+        links["checks"] = f"{base}/builds/{entry['id']}/checks"
     links["job"] = f"{PREFIX}/jobs/{job_id}" if job_id else None
     resource["links"] = links
     return resource
@@ -106,6 +109,16 @@ def _tests(found: Any) -> dict[str, Any] | None:
     return {"status": found.get("status") or "success", **counts, "modules": list(found.get("modules") or [])}
 
 
+CHECK_KEYS = ("total", "passed", "warnings", "not_run", "unavailable")
+
+
+def checks_summary(found: Any) -> dict[str, Any] | None:
+    """A build's code checks as lists show them: the status (running, pass, warning, unavailable) and the counts."""
+    if not isinstance(found, Mapping):
+        return None
+    return {"status": found.get("status") or "running", **{key: int(found.get(key) or 0) for key in CHECK_KEYS}}
+
+
 def _sees(project: Mapping[str, Any], branch: str) -> bool:
     return access.sees_branch(g.user, project, branch)
 
@@ -115,9 +128,7 @@ def _shown(project: Mapping[str, Any], branch: str, resource: dict[str, Any]) ->
     the reason of a failure, without its lines, its messages or its job."""
     if access.allowed(g.user, "instances.logs", project, branch):
         return resource
-    failure = resource.get("failure")
-    if isinstance(failure, dict):
-        resource["failure"] = {**failure, "details": [], "repository": None}
+    resource["failure"] = failure_without_log(resource.get("failure"))
     if "messages" in resource:
         resource["messages"] = []
     if isinstance(resource.get("modules"), dict):  # the names stay; the log lines go

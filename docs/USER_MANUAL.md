@@ -326,6 +326,13 @@ GitHub), or create a read-only deploy key for it and add it on GitHub. **Check a
 every repository can be read, **Retry the update** runs the update again. The **Builds** tab shows the step and the
 reason on each failed build; pressing the reason opens the branch's history.
 
+**Deploy windows.** A project, a stage or a branch can say when pushes are applied (for example every day
+22:00-23:59), and freeze deploys between two dates with a reason. A push outside the window waits: the branch's
+**Branch settings** tab shows "Waiting for the deploy window", when it opens and the commits waiting, and the newest
+code is applied when the window opens (backup first, put back if it fails). **Apply at…** schedules an update at a
+time you choose; **Apply now** applies it at once (while the window is closed only people with the right
+`deploys.force` can, with a reason). See [Deploy windows](ADMIN_GUIDE.md#deploy-windows).
+
 **E-mail to the person who pushed.** When a build started by a push fails, the person who pushed receives an e-mail
 with the project, the branch, the commit, what failed, the error details and what to do (for a repository the panel
 cannot read: the same two ways, with a link to the branch). It is sent once per branch and commit, never to a GitHub
@@ -342,6 +349,28 @@ who may change the branch's stage can drag it (the project's access and the bran
 on GitHub, by pushing one. Choose the branch to start from and a name, and copy the command
 (`git checkout -b <new> origin/<from> && git push -u origin <new>`). The new branch appears in **Development** when the
 branches are read again; drag it to **Staging** to make it a staging branch.
+
+**Merging one branch into another.** Drop a branch onto another branch (or choose **Merge into…** in its menu, or
+**Review the merge** on the **Merge** tab of its commands) to open the merge review. It only reads: how many commits it
+brings and how many the target has that it lacks, the changed files and Odoo modules, whether it merges cleanly (or the
+files in conflict), the target's latest build and, for a production target, the checklist before production. Then
+press **Open a pull request on GitHub**: GitHub opens a new pull request, filled in, and you merge it there with your
+own rights. The git commands are under it. Where the administrator allows it, the review also has **Open a pull
+request** (the panel opens it for you) and **Merge** (the panel merges the reviewed commit; never into production
+unless the administrator allows that too, and then only after "Confirm it's you"). The target builds as on any push.
+
+**Forking a branch.** **Fork…** in a branch's menu (or **Fork** on its commands' **Fork** tab) opens the New branch
+dialog with a suggested name (`<branch>-fork`): **Create branch** makes it on GitHub as a development branch, with its
+instance when the project starts one for new branches.
+
+**Use this branch for production.** When you move a branch into production, the dialog shows two ways side by side:
+**Move this branch's own instance** (its instances become production) and **Use this branch for production**: the
+production instance keeps its database, its files and its address and takes this branch's code. It takes a backup
+first (nothing happens if that fails), shows the maintenance page meanwhile, upgrades the modules that changed, starts
+Odoo, and only then makes the branch the production branch. If anything fails, the earlier code comes back, and the
+backup too when the database changed: a database change is undone only by that backup, which loses what was written
+in between. You type the project's name, confirm, and confirm it's you. Afterwards, make the branch the default branch
+on GitHub too (the dialog lists the steps); the panel does not change it.
 
 The menu (**…**) next to the branch's name has its actions:
 
@@ -439,9 +468,27 @@ commits through the safe update.
   **Tests on staging** on.
 * **Demo data** for new development databases.
 
+**Code checks** run after every build, in the background: formatting, lint, Odoo module checks, front-end, Odoo
+tests on a fresh database and security basics. The branch list shows a badge for the newest build (**Checks
+passed**, **Checks: 2 warnings**, **Checks running**), and **Checks** on a build's card lists each check with its
+result (**Passed**, **Warning**, **Timed out**, **Not run**, **Unavailable**), its time, a short summary and the full
+output (for those who may read the branch's logs). They only report: a warning never stops the build or a
+deployment. The project's **Settings** tab has a **Checks** card where the project's admins switch each check for the
+whole project and for each stage, and add the project's own checks (a name, a command and minutes); a check the
+server requires shows a lock and cannot be switched off. See the [Admin guide](ADMIN_GUIDE.md#38-code-checks).
+
 When the GitHub App may write commit statuses, each build's result also shows next to its commit on GitHub (and in
 pull requests) as `sudoo/development`, `sudoo/staging` or `sudoo/production`; **Details** opens the branch's history
 here. The project's **Commit statuses** switches it off.
+
+**Production address** (in the project's **Settings**, under its name). Renaming a project keeps production's address.
+Where the panel can choose instance names (a named Cloudflare Tunnel), you can change it here: type the new name
+(one name of lower-case letters, digits and dashes) and press **Check**. The panel checks the name, its DNS, that it
+reaches production on this server, and its certificate, before anything is saved. The risks are listed (people are
+signed out; links holding the old address work only while it redirects), and the old address redirects to the new
+one for 30 days unless the administrator chose otherwise. **Change the address** asks you to confirm and to confirm
+it's you, then tells Odoo its new address (`web.base.url`). With another kind of address the card says it cannot be
+chosen.
 
 **Settings** (the project's tab, maintainers and up): the name, the Odoo version and edition of new instances, what
 happens with new, pushed and deleted branches, the build options above, the lifetimes of new development and staging
@@ -762,7 +809,7 @@ automatically", "automatic Odoo update failed").
 
 | Tab | Contents |
 | :--- | :--- |
-| **Overview** | Four cards with the processor, memory, requests per minute and response time of this instance, each with a small line of the last hour; one live chart with a **CPU / Memory / Requests / Response** switch; the **Backups** card; details such as the database, its size and how long it has been running. |
+| **Overview** | Four cards with the processor, memory, requests per minute and response time of this instance, each with a small line of the last hour; one chart with a **CPU / Memory / Requests / Response** switch and a time range: 15 minutes to 1 hour follow live, 6 hours to 30 days come from the figures the panel keeps (they survive a restart; a range longer than the panel keeps is greyed out with the reason, and a time the panel was stopped shows as a break in the line); the **Backups** card; details such as the database, its size and how long it has been running. |
 | **Activity** | Every job on this instance, newest first. Click one to open a panel with its steps (the running one with its progress, such as "Downloading Odoo 19.0: 2 of 5 parts"), notes and, if it failed, **Why it failed**: the step, the reason and the error details. It follows live while the job runs. |
 | **Code** | The repository and branch, the recent commits, and the submodules, with **Add submodule** and **Remove** ([section 7](#7-submodules)). |
 | **Logs** | Odoo's log as it is written, taken apart and searchable, and Odoo's own output of the latest module installs and updates ([The Logs tab](#the-logs-tab)). Lines with `ERROR` or `Traceback` usually explain a problem. |
@@ -2041,6 +2088,12 @@ to end it at once; **Withdraw** ends one grant. Everything they do is in the aud
 shells are recorded. They cannot see or change accounts, API tokens, teams, access rules or the panel's settings.
 
 Every setting is described in [Configuration](CONFIGURATION.md).
+
+**Customise the interface.** Super admins can hide, rename and reorder the menu, the Projects list's columns, page
+sections and tabs, for everyone or for chosen roles: the sliders button in the top bar, or **Administration,
+Customise** ([Admin guide](ADMIN_GUIDE.md#39-customise-the-interface)). This only changes what is shown, never what
+anyone may do. If a page is missing from your menu, Search still finds it. On the Projects list (list view),
+**Columns** lets you pick your own columns; **Back to the default** drops your choice.
 
 ---
 

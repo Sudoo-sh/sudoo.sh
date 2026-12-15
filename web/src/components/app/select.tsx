@@ -19,6 +19,8 @@ interface Option {
   label: ReactNode;
   disabled?: boolean;
   lang?: string;
+  /** the option's `title`: shown next to it in the open list (why a disabled option cannot be chosen) */
+  hint?: string;
 }
 
 /** The <option> elements given as children (in arrays and fragments too), as a native <select> reads them: an
@@ -29,9 +31,9 @@ function optionsOf(children: ReactNode): Option[] {
     if (!isValidElement<OptionHTMLAttributes<HTMLOptionElement> & { children?: ReactNode }>(child)) return;
     if (child.type === Fragment) options.push(...optionsOf(child.props.children));
     if (child.type !== "option") return;
-    const { value, children: label, disabled, lang } = child.props;
+    const { value, children: label, disabled, lang, title } = child.props;
     const text = value != null ? String(value) : Children.toArray(label).join("");
-    options.push({ key: child.key ?? text, value: text, label, disabled, lang });
+    options.push({ key: child.key ?? text, value: text, label, disabled, lang, hint: title });
   });
   return options;
 }
@@ -85,8 +87,15 @@ export function SelectBox({
       </SelectTrigger>
       <SelectContent position="popper" sideOffset={4} collisionPadding={8}>
         {options.map((o) => (
-          <SelectItem key={o.key} value={encode(o.value)} disabled={o.disabled} lang={o.lang}>
+          <SelectItem
+            key={o.key}
+            value={encode(o.value)}
+            disabled={o.disabled}
+            lang={o.lang}
+            className={o.hint ? "select-hinted" : undefined}
+          >
             {dir ? <span dir={dir}>{o.label}</span> : o.label}
+            {o.hint && <small className="select-hint">{o.hint}</small>}
           </SelectItem>
         ))}
       </SelectContent>

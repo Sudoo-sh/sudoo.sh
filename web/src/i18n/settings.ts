@@ -74,6 +74,10 @@ const en = {
       text: "Test inbound e-mails for staging and development, and production's outgoing mail status",
     },
     costs: { title: "Cost view", text: "What the server costs, shared between the projects by their instances" },
+    interface: {
+      title: "Customise the interface",
+      text: "Who may hide, rename and reorder menus, list columns, page sections and tabs for everyone or chosen roles, and the limits of the layout",
+    },
     contact: {
       title: "Contact and appearance",
       text: "Who people are told to contact, the accent colour of the panel and its e-mails, and the panel's language for accounts that have not chosen one",
@@ -135,6 +139,10 @@ const en = {
     openOdoo: {
       title: "Open Odoo",
       text: "Who Open Odoo signs in as, and what it asks first. Projects and branches can choose their own values on their Settings tab",
+    },
+    codeChecks: {
+      title: "Code checks",
+      text: "Checks after every build, each in an isolated container, that only report. Projects and their stages switch each one on their Settings tab, within what the server locks",
     },
     submodules: {
       title: "Submodules of other projects",
@@ -284,6 +292,10 @@ const en = {
       title: "Deleting projects",
       text: "Whether a project can be deleted together with its instances, and who may do it",
     },
+    deployWindows: {
+      title: "Deploy windows",
+      text: "When pushes are applied: projects, stages and branches set their windows and freezes",
+    },
     confirmations: {
       title: "Confirmations",
       text: "Which dangerous actions on an instance ask for its name before they run",
@@ -332,9 +344,13 @@ const en = {
       title: "Code updates",
       text: "How new code reaches the instances: how often GitHub is checked, and what else starts an update",
     },
+    branchFlows: {
+      title: "Branch flows",
+      text: "Merging one branch into another, forking a branch, switching production to another branch's code, and renaming the production address",
+    },
     monitoring: {
       title: "Monitoring",
-      text: "How often figures are measured, and where the Cloudflare connector is downloaded from",
+      text: "How often figures are measured, how long they are kept, and where the Cloudflare connector is downloaded from",
     },
     stayingUp: {
       title: "When something fails",
@@ -629,6 +645,25 @@ const en = {
     project_test_tags: "Test tags (for custom tests)",
     project_staging_tests: "Staging builds run the tests too",
     project_test_timeout_minutes: "Longest test run, minutes",
+    checks_enabled: "Run code checks after every build",
+    checks_default: "Checks on by default",
+    checks_locked: "Checks projects cannot switch off",
+    checks_stages: "Stages that run the checks",
+    checks_for_maintainers: "Maintainers may change a project's checks",
+    checks_image: "Checks image",
+    checks_tool_versions: "Tool versions",
+    checks_black_targets: "Black target version per Odoo series",
+    checks_pylint_enable: "Pylint messages enabled",
+    checks_custom: "The server's own checks",
+    checks_cpus: "CPUs of one check",
+    checks_memory_mb: "Memory of one check, MB",
+    checks_pids: "Processes of one check",
+    checks_tmp_mb: "Scratch space of one check, MB",
+    check_timeout_minutes: "Longest check, minutes",
+    checks_tests_timeout_minutes: "Longest Odoo tests check, minutes",
+    checks_output_kb: "Output kept per check, KB",
+    checks_parallel: "Builds checked at the same time",
+    checks_fetch_network: "Let the repository's own checks download their hooks",
     project_commit_statuses: "Report builds on GitHub as commit statuses",
     project_email_pusher: "E-mail the pusher when a deployment fails",
     project_promotion_backup_hours: "Freshest production backup before promotion, hours",
@@ -681,6 +716,11 @@ const en = {
     log_view_refresh_seconds: "Live log refresh choices, seconds",
     project_delete_with_instances: "Delete a project with its instances",
     project_delete_with_instances_role: "Who may delete a project with its instances",
+    deploy_windows_enabled: "Deploy windows",
+    deploy_window_timezone: "Time zone of deploy windows",
+    deploy_force_requires_reason: "A reason to apply while the window is closed",
+    deploy_force_roles: "Who may apply while the window is closed",
+    deploy_window_check_seconds: "Look for waiting updates every (seconds)",
     confirm_by_typing: "Type the name to confirm",
     confirm_by_typing_actions: "Actions that ask for the name",
     restore_to_new_instance: "Offer Restore to a new instance",
@@ -698,8 +738,22 @@ const en = {
     backup_keep_before_upgrade_days: "Backups before an Odoo upgrade kept, days",
     safe_updates: "Back up before updates, put back failed ones",
     poll_minutes: "Check GitHub every, minutes",
+    branch_merge_review: "Merge review",
+    branch_merge_pr_by_panel: "The panel opens pull requests",
+    branch_merge_by_panel: "The panel merges",
+    branch_merge_production_allowed: "The panel may merge into production",
+    branch_fork_suffix: "Suggested name of a fork ends with",
+    branch_production_switch: 'Offer "Use this branch for production"',
+    branch_production_switch_maintenance: "Maintenance page during a production switch",
+    project_address_rename: "Offer to change the production address",
+    old_address_redirect_days: "Old address redirects for, days",
+    address_check_timeout_seconds: "Each address check may take, seconds",
     github_webhook_secret: "GitHub webhook secret",
     metrics_interval_seconds: "Measure every, seconds",
+    metrics_history_days: "Keep instance figures, days",
+    metrics_raw_hours: "Keep every measurement, hours",
+    metrics_five_minute_hours: "Keep 5-minute points, hours",
+    metrics_write_seconds: "Write to disk every, seconds",
     plugin_failure_limit: "Switch a plugin off after failures in a row",
     background_restart_seconds: "First pause before restarting background work, seconds",
     background_restart_max_seconds: "Longest pause before restarting background work, seconds",
@@ -712,6 +766,12 @@ const en = {
     brand_color: "Accent colour",
     default_language: "Default language",
     tours_enabled: "Guided tours",
+    ui_customisation: "Customise the interface",
+    ui_customisation_roles: "Who may customise the interface",
+    ui_customisation_max_kb: "Largest layout, KB",
+    ui_customisation_versions: "Earlier versions kept",
+    ui_customisation_name_max: "Longest new name, characters",
+    ui_customisation_import_confirm: "Confirm it's you before an import",
     panel_text_selection: "Selecting and copying page text",
     account_pictures: "Profile pictures",
     account_picture_max_kb: "Profile picture size (KB)",
@@ -945,6 +1005,14 @@ const en = {
       admins: "Administrators and super admins",
       super_admins: "Super admins only",
     },
+    deploy_force_roles: {
+      admins: "Administrators and project Admins",
+      maintainers: "And maintainers",
+    },
+    ui_customisation_roles: {
+      super_admins: "Super admins only",
+      admins: "Super admins and administrators",
+    },
     github_sign_in_role: {
       member: "Member",
       viewer: "Viewer",
@@ -1109,6 +1177,16 @@ const en = {
       "A project that still has instances can be deleted together with all of them: one job deletes the instances one by one, each with its usual deletion backup, then the project, and stops at the first that fails, keeping the project. The person types the project's name, confirms production, and confirms it's them (without a second factor, also a code sent by e-mail). Off: a project must be empty before it is deleted.",
     project_delete_with_instances_role:
       "Who may delete a project with its instances while it is switched on. Maintainers never may.",
+    deploy_windows_enabled:
+      "Projects, stages and branches can say when pushes are applied. A push outside a window waits and the newest code is applied when the window opens. Nothing waits until a project sets a window. Off: every push is applied at once.",
+    deploy_window_timezone:
+      "The time zone of windows that do not name their own, such as Africa/Cairo. Empty: the server's time zone.",
+    deploy_force_requires_reason:
+      "Apply now while a window is closed, and a scheduled update outside the windows, ask for a reason. It is kept in the activity log and sent to the project's admins.",
+    deploy_force_roles:
+      "Who has the right deploys.force: administrators, super admins and each project's Admins, or maintainers too. A project's roles can give it to other levels.",
+    deploy_window_check_seconds:
+      "How often the panel looks for windows that opened and scheduled times that came. 15 to 600.",
     github_sign_in_role:
       "The panel role of an account created for a member of GITHUB_SIGN_IN_ORGS. Member: no rights by itself; each project's role comes from GitHub or from its Access tab.",
     github_sign_in_skips_second_factor:
@@ -1130,6 +1208,15 @@ const en = {
     brand_color: "Accent colour of e-mails, as #RRGGBB.",
     default_language: 'Language of the web app for accounts that have not chosen one: "en" or "ar".',
     tours_enabled: "Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
+    ui_customisation:
+      "Let those allowed hide, rename and reorder the menu, list columns, page sections and tabs for everyone or chosen roles (the Customise page). It only changes what is shown: every permission stays as it is. Off: no layout rule applies and nobody can change it; the rules are kept.",
+    ui_customisation_roles:
+      "Super admins always may. Administrators too when chosen. Changing it asks you to confirm it's you.",
+    ui_customisation_max_kb: "Largest size of the interface layout and of a layout file imported.",
+    ui_customisation_versions: "How many earlier versions of the layout are kept for going back; the oldest go first.",
+    ui_customisation_name_max: "Longest new name of a menu item, group or tab.",
+    ui_customisation_import_confirm:
+      "Importing a layout from a file asks to confirm it's you first. Changing it asks you to confirm it's you too.",
     panel_text_selection:
       "On: people can select and copy any text of the web app. Off: page text cannot be selected, except code, addresses, tokens, form fields, logs and tables of identifiers.",
     account_pictures:
@@ -1504,6 +1591,32 @@ const en = {
     project_staging_tests:
       "Staging builds run the project's tests too, on a throw-away copy of the staging database (each project can change it).",
     project_test_timeout_minutes: "Tests of a build that take longer are stopped and the build fails.",
+    checks_enabled:
+      "Formatting, lint, Odoo module checks, front-end, Odoo tests and security basics, each in an isolated container. They only report: they never stop a build, a promotion or a deployment.",
+    checks_default:
+      "formatting, lint, module, frontend, tests, security, repository. Projects and their stages can switch each one.",
+    checks_locked:
+      "Names of checks (custom:<name> for the server's custom checks) that projects can switch on but never off. Empty: projects decide.",
+    checks_stages: "development, staging, production. A project can switch checks per stage.",
+    checks_for_maintainers: "Off: only the project's admins change its checks.",
+    checks_image:
+      "As its registry names it. Empty: the panel builds sudoo-checks from python:3.12-slim with the tool versions below, the first time it is needed.",
+    checks_tool_versions:
+      "Exact versions such as black=24.10.0,ruff=0.8.4. A tool left out keeps the panel's tested version; a new set builds a new image.",
+    checks_black_targets: "Such as 19.0=py310. A series not listed lets black decide.",
+    checks_pylint_enable: "Messages or groups of pylint-odoo, separated by commas (odoolint: all of them).",
+    checks_custom:
+      'A JSON list: [{"name": "Upgrade notes", "command": "python3 -m tool", "minutes": 5}]. Each command runs in the checks image on the branch\'s code, with the same limits.',
+    checks_cpus: "CPUs one check's container may use.",
+    checks_memory_mb: "Memory of one check's container, without swap. The test database gets as much.",
+    checks_pids: "Processes one check's container may have.",
+    checks_tmp_mb: "The in-memory /tmp of one check's container.",
+    check_timeout_minutes: "A check that takes longer is stopped. Custom checks never take longer.",
+    checks_tests_timeout_minutes: "The Odoo tests check is stopped after this.",
+    checks_output_kb: "The rest of a check's output is cut.",
+    checks_parallel: "The checks of other builds wait their turn.",
+    checks_fetch_network:
+      "A separate step with network access, given only the .pre-commit-config.yaml, never the code. Off: no check ever has a network.",
     project_commit_statuses:
       "Each build's result appears on GitHub next to its commit (sudoo/development, sudoo/staging), when the GitHub App may write commit statuses (each project can change it).",
     project_email_pusher:
@@ -1550,6 +1663,24 @@ const en = {
     upgrade_max_hours: "Longest time one upgrade may take before it is stopped.",
     staging_daily_backups: "Staging instances get the daily backup too (when daily_backups is on).",
     poll_minutes: "polling: check GitHub for new commits this often.",
+    branch_merge_review:
+      "Dropping a branch onto another (or Merge into in its menu) shows what merging it brings, with the git commands and a pre-filled pull request page on GitHub. It only reads.",
+    branch_merge_pr_by_panel:
+      "The panel opens the pull request on GitHub itself, only where its GitHub App has Pull requests: write. GitHub's reviews and branch protection then decide.",
+    branch_merge_by_panel:
+      "The panel merges the reviewed commit on GitHub itself, only where its GitHub App has Contents: write. Branch protection can still refuse it.",
+    branch_merge_production_allowed:
+      "Off: production changes only through a pull request or the panel's production flow, never through the panel's Merge.",
+    branch_fork_suffix:
+      "Added to the branch's name to suggest the fork's name (then -2, -3 when taken). It can always be changed.",
+    branch_production_switch:
+      "Production keeps its database, files and address and takes another branch's code: backup first, update, rollback on failure.",
+    branch_production_switch_maintenance:
+      "Production is stopped and shows the maintenance page until the new code runs. Off: it serves the old code until the restart.",
+    project_address_rename:
+      "Only where the exposure lets the panel choose names (a named Cloudflare Tunnel). DNS, routing and the certificate are checked before saving.",
+    old_address_redirect_days: "The old address redirects to the new one this long. 0: it stops answering at once.",
+    address_check_timeout_seconds: "The longest wait for DNS, routing and the certificate of a new address.",
     session_idle_minutes: "Panel sign-out after this long without activity.",
     session_max_hours: "Longest panel session.",
     super_admin_requires_authenticator:
@@ -1578,6 +1709,13 @@ const en = {
     admin_contact_phone: "Phone number of the contact.",
     admin_contact_email: "E-mail address of the contact.",
     metrics_interval_seconds: "Seconds between two measurements of the server and the instances.",
+    metrics_history_days:
+      "Days of instance figures kept on disk for the longer chart ranges; a range longer than this is shown as unavailable.",
+    metrics_raw_hours: "Hours every measurement is kept on disk; older figures are kept as 5-minute points.",
+    metrics_five_minute_hours:
+      "Hours 5-minute points are kept on disk; older figures are kept as hourly points, up to the days kept.",
+    metrics_write_seconds:
+      "Seconds measurements wait in memory before they are written to disk together; a restart loses at most this much.",
     plugin_failure_limit:
       "Failures in a row after which a plugin is switched off and the panel uses its built-in default instead, until an administrator switches the plugin on again (the banner shown to administrators); 0: never switched off.",
     background_restart_seconds:
@@ -1939,6 +2077,10 @@ const ar: typeof en = {
       text: "رسائل واردة تجريبية للتجهيز والتطوير، وحالة البريد الصادر للإنتاج",
     },
     costs: { title: "عرض التكلفة", text: "ما يكلّفه الخادم، موزّعًا على المشاريع بحسب نسخها" },
+    interface: {
+      title: "تخصيص الواجهة",
+      text: "من يمكنه إخفاء القوائم وأعمدة القوائم وأقسام الصفحات والتبويبات وإعادة تسميتها وترتيبها للجميع أو لأدوار مختارة، وحدود التخطيط",
+    },
     contact: {
       title: "التواصل والمظهر",
       text: "من يُطلب من الناس التواصل معه، ولون التمييز في اللوحة ورسائلها، ولغة اللوحة للحسابات التي لم تختر لغة",
@@ -1991,6 +2133,10 @@ const ar: typeof en = {
     openOdoo: {
       title: "افتح أودو",
       text: "المستخدم الذي يدخل «افتح أودو» باسمه، وما يطلبه أولًا. يمكن للمشاريع والفروع اختيار قيمها من لسان الإعدادات فيها",
+    },
+    codeChecks: {
+      title: "فحوص الشيفرة",
+      text: "فحوص بعد كل بناء، كل منها في حاوية معزولة، للإبلاغ فقط. وتفعّلها المشاريع ومراحلها أو توقفها من لسان الإعدادات فيها، ضمن ما يقفله الخادم",
     },
     submodules: {
       title: "الوحدات الفرعية من مشاريع أخرى",
@@ -2125,6 +2271,10 @@ const ar: typeof en = {
       title: "حذف المشاريع",
       text: "هل يمكن حذف مشروع مع بيئاته، ومن يستطيع ذلك",
     },
+    deployWindows: {
+      title: "نوافذ النشر",
+      text: "متى تُطبَّق الدفعات: تحدد المشاريع والمراحل والفروع نوافذها وفترات تجميدها",
+    },
     confirmations: {
       title: "التأكيدات",
       text: "الإجراءات الخطرة على البيئة التي تطلب اسمها قبل أن تعمل",
@@ -2170,7 +2320,11 @@ const ar: typeof en = {
       title: "تحديثات الشيفرة",
       text: "كيف تصل الشيفرة الجديدة إلى البيئات: كم مرة يُفحص GitHub، وما الذي يبدأ التحديث أيضًا",
     },
-    monitoring: { title: "المراقبة", text: "كم مرة تُقاس الأرقام، ومن أين يُنزَّل موصل Cloudflare" },
+    branchFlows: {
+      title: "مسارات الفروع",
+      text: "دمج فرع في آخر، وتفريع فرع، وتحويل الإنتاج إلى شيفرة فرع آخر، وتغيير عنوان الإنتاج",
+    },
+    monitoring: { title: "المراقبة", text: "كم مرة تُقاس الأرقام، وكم تُحفظ، ومن أين يُنزَّل موصل Cloudflare" },
     stayingUp: {
       title: "عند حدوث عطل",
       text: "متى تُوقَف الإضافة التي تتعطل، ومتى يُعاد تشغيل عمل الخلفية الذي فشل، والحدود التي تمنع مهمة عالقة أو قائمة انتظار ممتلئة من تعطيل اللوحة",
@@ -2464,6 +2618,25 @@ const ar: typeof en = {
     project_test_tags: "وسوم الاختبار (للاختبارات المخصّصة)",
     project_staging_tests: "تشغّل أبنية التجهيز الاختبارات أيضًا",
     project_test_timeout_minutes: "أطول مدة لتشغيل الاختبارات، بالدقائق",
+    checks_enabled: "تشغيل فحوص الشيفرة بعد كل بناء",
+    checks_default: "الفحوص المفعّلة افتراضيًا",
+    checks_locked: "فحوص لا يمكن للمشاريع إيقافها",
+    checks_stages: "المراحل التي تشغّل الفحوص",
+    checks_for_maintainers: "يمكن للمشرفين تغيير فحوص المشروع",
+    checks_image: "صورة الفحوص",
+    checks_tool_versions: "إصدارات الأدوات",
+    checks_black_targets: "إصدار Black المستهدف لكل سلسلة أودو",
+    checks_pylint_enable: "رسائل pylint المفعّلة",
+    checks_custom: "فحوص الخادم الخاصة",
+    checks_cpus: "المعالجات لكل فحص",
+    checks_memory_mb: "ذاكرة كل فحص، بالميغابايت",
+    checks_pids: "العمليات لكل فحص",
+    checks_tmp_mb: "المساحة المؤقتة لكل فحص، بالميغابايت",
+    check_timeout_minutes: "أطول مدة للفحص، بالدقائق",
+    checks_tests_timeout_minutes: "أطول مدة لفحص اختبارات أودو، بالدقائق",
+    checks_output_kb: "المخرجات المحفوظة لكل فحص، بالكيلوبايت",
+    checks_parallel: "الأبنية التي تُفحص في الوقت نفسه",
+    checks_fetch_network: "السماح لفحوص المستودع بتنزيل خطافاتها",
     project_commit_statuses: "عرض نتائج الأبنية في GitHub كحالات للإيداعات",
     project_email_pusher: "مراسلة من دفع الإيداع بالبريد حين يفشل النشر",
     project_promotion_backup_hours: "أحدث نسخة احتياطية للإنتاج قبل الترقية، بالساعات",
@@ -2516,6 +2689,11 @@ const ar: typeof en = {
     log_view_refresh_seconds: "خيارات تحديث السجل المباشر، بالثواني",
     project_delete_with_instances: "حذف مشروع مع بيئاته",
     project_delete_with_instances_role: "من يستطيع حذف مشروع مع بيئاته",
+    deploy_windows_enabled: "نوافذ النشر",
+    deploy_window_timezone: "المنطقة الزمنية لنوافذ النشر",
+    deploy_force_requires_reason: "سبب للتطبيق والنافذة مغلقة",
+    deploy_force_roles: "من يستطيع التطبيق والنافذة مغلقة",
+    deploy_window_check_seconds: "البحث عن التحديثات المنتظرة كل (ثانية)",
     confirm_by_typing: "اكتب الاسم للتأكيد",
     confirm_by_typing_actions: "الإجراءات التي تطلب الاسم",
     restore_to_new_instance: "إتاحة الاستعادة إلى بيئة جديدة",
@@ -2533,8 +2711,22 @@ const ar: typeof en = {
     backup_keep_before_upgrade_days: "مدة حفظ النسخ قبل ترقية Odoo، بالأيام",
     safe_updates: "نسخ احتياطي قبل التحديثات، وإرجاع الفاشلة منها",
     poll_minutes: "فحص GitHub كل، بالدقائق",
+    branch_merge_review: "مراجعة الدمج",
+    branch_merge_pr_by_panel: "اللوحة تفتح طلبات الدمج",
+    branch_merge_by_panel: "اللوحة تدمج",
+    branch_merge_production_allowed: "يجوز للوحة الدمج في الإنتاج",
+    branch_fork_suffix: "ينتهي الاسم المقترح للتفريع بـ",
+    branch_production_switch: 'اعرض "استخدم هذا الفرع للإنتاج"',
+    branch_production_switch_maintenance: "صفحة الصيانة أثناء تحويل الإنتاج",
+    project_address_rename: "اعرض تغيير عنوان الإنتاج",
+    old_address_redirect_days: "العنوان القديم يحوّل لمدة، بالأيام",
+    address_check_timeout_seconds: "أقصى مدة لكل فحص للعنوان، بالثواني",
     github_webhook_secret: "سرّ webhook في GitHub",
     metrics_interval_seconds: "القياس كل، بالثواني",
+    metrics_history_days: "حفظ أرقام البيئات، بالأيام",
+    metrics_raw_hours: "حفظ كل قياس، بالساعات",
+    metrics_five_minute_hours: "حفظ نقاط الدقائق الخمس، بالساعات",
+    metrics_write_seconds: "الكتابة على القرص كل، بالثواني",
     plugin_failure_limit: "إيقاف الإضافة بعد عدد من الأعطال المتتالية",
     background_restart_seconds: "أول مهلة قبل إعادة تشغيل عمل الخلفية، بالثواني",
     background_restart_max_seconds: "أطول مهلة قبل إعادة تشغيل عمل الخلفية، بالثواني",
@@ -2547,6 +2739,12 @@ const ar: typeof en = {
     brand_color: "لون التمييز",
     default_language: "اللغة الافتراضية",
     tours_enabled: "الجولات الإرشادية",
+    ui_customisation: "تخصيص الواجهة",
+    ui_customisation_roles: "من يمكنه تخصيص الواجهة",
+    ui_customisation_max_kb: "أكبر حجم للتخطيط، بالكيلوبايت",
+    ui_customisation_versions: "الإصدارات السابقة المحفوظة",
+    ui_customisation_name_max: "أطول اسم جديد، بالأحرف",
+    ui_customisation_import_confirm: "تأكيد الهوية قبل الاستيراد",
     panel_text_selection: "تحديد نص الصفحات ونسخه",
     account_pictures: "صور الملفات الشخصية",
     account_picture_max_kb: "حجم صورة الملف الشخصي (كيلوبايت)",
@@ -2757,6 +2955,14 @@ const ar: typeof en = {
       admins: "المسؤولون والمسؤولون الأعلى",
       super_admins: "المسؤولون الأعلى فقط",
     },
+    deploy_force_roles: {
+      admins: "المسؤولون ومديرو المشاريع",
+      maintainers: "ومعهم مشرفو الصيانة",
+    },
+    ui_customisation_roles: {
+      super_admins: "المسؤولون الأعلى فقط",
+      admins: "المسؤولون الأعلى والمسؤولون",
+    },
     github_sign_in_role: {
       member: "عضو",
       viewer: "مشاهد",
@@ -2916,6 +3122,15 @@ const ar: typeof en = {
       "يمكن حذف مشروع ما زالت فيه بيئات مع كل بيئاته: تحذف مهمة واحدة البيئات واحدة تلو الأخرى، لكل منها نسخة الحذف الاحتياطية المعتادة، ثم المشروع، وتتوقف عند أول بيئة يتعذر حذفها فيبقى المشروع. يكتب الشخص اسم المشروع ويؤكد الإنتاج ويؤكد هويته (ومن لا عامل تحقق ثانيًا له يكتب أيضًا رمزًا يُرسل بالبريد). عند الإيقاف: يجب أن يكون المشروع فارغًا قبل حذفه.",
     project_delete_with_instances_role:
       "من يستطيع حذف مشروع مع بيئاته ما دام ذلك مفعّلًا. ولا يستطيعه مشرفو الصيانة أبدًا.",
+    deploy_windows_enabled:
+      "تستطيع المشاريع والمراحل والفروع تحديد متى تُطبَّق الدفعات. الدفع خارج النافذة ينتظر وتُطبَّق أحدث شيفرة عند فتح النافذة. لا شيء ينتظر حتى يحدد مشروع نافذة. عند الإيقاف: كل دفع يُطبَّق فورًا.",
+    deploy_window_timezone:
+      "المنطقة الزمنية للنوافذ التي لا تحدد منطقتها، مثل Africa/Cairo. فارغة: منطقة الخادم الزمنية.",
+    deploy_force_requires_reason:
+      "يطلب «تطبيق الآن» والنافذة مغلقة، والتحديث المجدول خارج النوافذ، سببًا يُحفظ في سجل النشاط ويُرسل إلى مديري المشروع.",
+    deploy_force_roles:
+      "من يملك صلاحية deploys.force: المسؤولون والمسؤولون الأعلى ومدير كل مشروع، أو مشرفو الصيانة أيضًا. ويمكن لأدوار المشروع منحها لمستويات أخرى.",
+    deploy_window_check_seconds: "كم مرة تبحث اللوحة عن نوافذ فُتحت وأوقات مجدولة حانت. من 15 إلى 600.",
     github_sign_in_role:
       "دور اللوحة للحساب الذي يُنشأ لعضو في GITHUB_SIGN_IN_ORGS. العضو: بلا صلاحيات بذاته؛ يأتي دوره في كل مشروع من GitHub أو من تبويب الوصول.",
     github_sign_in_skips_second_factor:
@@ -2938,6 +3153,14 @@ const ar: typeof en = {
     default_language: 'لغة اللوحة للحسابات التي لم تختر لغة: "en" أو "ar".',
     tours_enabled:
       "إظهار الجولات الإرشادية في اللوحة. عند الإيقاف لا تبدأ أي جولة، لا من تلقاء نفسها ولا من المساعدة، لأي شخص.",
+    ui_customisation:
+      "يتيح لمن يُسمح لهم إخفاء القائمة وأعمدة القوائم وأقسام الصفحات والتبويبات وإعادة تسميتها وترتيبها للجميع أو لأدوار مختارة (صفحة التخصيص). يغيّر ما يُعرض فقط: تبقى كل الصلاحيات كما هي. عند الإيقاف لا تنطبق أي قاعدة ولا يمكن لأحد تغييرها؛ وتبقى القواعد محفوظة.",
+    ui_customisation_roles: "يستطيع المسؤولون الأعلى ذلك دائمًا، والمسؤولون أيضًا عند اختيارهم. يطلب تغييره تأكيد هويتك.",
+    ui_customisation_max_kb: "أكبر حجم لتخطيط الواجهة ولملف تخطيط مستورد.",
+    ui_customisation_versions: "عدد الإصدارات السابقة من التخطيط المحفوظة للعودة إليها؛ يُحذف الأقدم أولًا.",
+    ui_customisation_name_max: "أطول اسم جديد لعنصر في القائمة أو مجموعة أو تبويب.",
+    ui_customisation_import_confirm:
+      "يطلب استيراد تخطيط من ملف تأكيد هويتك أولًا. ويطلب تغيير هذا الخيار تأكيد هويتك أيضًا.",
     panel_text_selection:
       "عند التشغيل: يمكن تحديد أي نص في اللوحة ونسخه. عند الإيقاف: لا يمكن تحديد نص الصفحات، إلا الشيفرة والعناوين والرموز وحقول النماذج والسجلات وجداول المعرّفات.",
     account_pictures:
@@ -3293,6 +3516,32 @@ const ar: typeof en = {
     project_staging_tests:
       "تشغّل أبنية التجهيز اختبارات المشروع أيضًا، على نسخة مؤقتة من قاعدة بيانات التجهيز (ويمكن لكل مشروع تغييره).",
     project_test_timeout_minutes: "تُوقَف اختبارات البناء التي تستغرق أطول من ذلك ويفشل البناء.",
+    checks_enabled:
+      "التنسيق والتدقيق وفحوص وحدات أودو والواجهة واختبارات أودو وأساسيات الأمان، كل منها في حاوية معزولة. وهي للإبلاغ فقط: لا توقف بناءً ولا ترقية ولا نشرًا.",
+    checks_default:
+      "‏formatting وlint وmodule وfrontend وtests وsecurity وrepository. ويمكن للمشاريع ومراحلها تفعيل كل منها أو إيقافه.",
+    checks_locked:
+      "أسماء فحوص (custom:<name> لفحوص الخادم المخصصة) يمكن للمشاريع تفعيلها ولا يمكنها إيقافها. فارغ: تقرر المشاريع.",
+    checks_stages: "‏development وstaging وproduction. ويمكن للمشروع تغيير الفحوص لكل مرحلة.",
+    checks_for_maintainers: "عند الإيقاف: لا يغيّر فحوص المشروع إلا مسؤولوه.",
+    checks_image:
+      "كما يسمّيها سجلّها. فارغ: تبني اللوحة صورة sudoo-checks من python:3.12-slim بإصدارات الأدوات أدناه عند أول حاجة.",
+    checks_tool_versions:
+      "إصدارات محددة مثل black=24.10.0,ruff=0.8.4. والأداة غير المذكورة تبقى على الإصدار الذي اختبرته اللوحة؛ وكل مجموعة جديدة تبني صورة جديدة.",
+    checks_black_targets: "مثل 19.0=py310. وفي السلسلة غير المذكورة تقرر أداة Black.",
+    checks_pylint_enable: "رسائل أو مجموعات pylint-odoo مفصولة بفواصل (odoolint: كلها).",
+    checks_custom:
+      'قائمة JSON: [{"name": "Upgrade notes", "command": "python3 -m tool", "minutes": 5}]. يُشغَّل كل أمر في صورة الفحوص على شيفرة الفرع، بالحدود نفسها.',
+    checks_cpus: "المعالجات التي تستخدمها حاوية الفحص الواحد.",
+    checks_memory_mb: "ذاكرة حاوية الفحص الواحد، بلا ذاكرة تبديل. وتحصل قاعدة بيانات الاختبار على مثلها.",
+    checks_pids: "العمليات التي يمكن أن تملكها حاوية الفحص الواحد.",
+    checks_tmp_mb: "مجلد ‎/tmp في الذاكرة لحاوية الفحص الواحد.",
+    check_timeout_minutes: "يُوقَف الفحص الذي يستغرق أطول من ذلك. ولا تستغرق الفحوص المخصصة أطول منه أبدًا.",
+    checks_tests_timeout_minutes: "يُوقَف فحص اختبارات أودو بعد هذه المدة.",
+    checks_output_kb: "يُقَصّ باقي مخرجات الفحص.",
+    checks_parallel: "تنتظر فحوص الأبنية الأخرى دورها.",
+    checks_fetch_network:
+      "خطوة منفصلة لها وصول إلى الشبكة، لا تُعطى إلا ملف ‎.pre-commit-config.yaml وليس الشيفرة أبدًا. عند الإيقاف: لا يصل أي فحص إلى الشبكة.",
     project_commit_statuses:
       "تظهر نتيجة كل بناء في GitHub بجانب إيداعه (⁦sudoo/development⁩ و⁦sudoo/staging⁩) حين يملك تطبيق GitHub إذن كتابة حالات الإيداع (ويمكن لكل مشروع تغييره).",
     project_email_pusher:
@@ -3339,6 +3588,23 @@ const ar: typeof en = {
     upgrade_max_hours: "أطول مدة قد تستغرقها ترقية واحدة قبل إيقافها.",
     staging_daily_backups: "تحصل بيئات التجهيز على النسخة الاحتياطية اليومية أيضًا (حين تكون daily_backups مفعّلة).",
     poll_minutes: "polling: افحص GitHub بحثًا عن إيداعات جديدة بهذا التواتر.",
+    branch_merge_review:
+      'سحب فرع وإفلاته على آخر (أو "دمج في" من قائمته) يعرض ما يجلبه الدمج، مع أوامر git وصفحة طلب دمج معبأة مسبقًا على GitHub. يقرأ فقط.',
+    branch_merge_pr_by_panel:
+      "تفتح اللوحة طلب الدمج على GitHub بنفسها، فقط حيث يملك تطبيق GitHub صلاحية Pull requests: write. ثم تقرر مراجعات GitHub وحماية الفرع.",
+    branch_merge_by_panel:
+      "تدمج اللوحة الإيداع الذي رُوجع على GitHub بنفسها، فقط حيث يملك تطبيق GitHub صلاحية Contents: write. قد ترفضه حماية الفرع.",
+    branch_merge_production_allowed:
+      "إيقاف: لا يتغير الإنتاج إلا بطلب دمج أو بمسار الإنتاج في اللوحة، وليس أبدًا بزر الدمج في اللوحة.",
+    branch_fork_suffix: "يُضاف إلى اسم الفرع لاقتراح اسم التفريع (ثم ‎-2 و‎-3 إن كان مأخوذًا). يمكن تغييره دائمًا.",
+    branch_production_switch:
+      "يحتفظ الإنتاج بقاعدة بياناته وملفاته وعنوانه ويأخذ شيفرة فرع آخر: نسخة احتياطية أولًا، ثم التحديث، والتراجع عند الفشل.",
+    branch_production_switch_maintenance:
+      "يتوقف الإنتاج ويعرض صفحة الصيانة حتى تعمل الشيفرة الجديدة. إيقاف: يخدم الشيفرة القديمة حتى إعادة التشغيل.",
+    project_address_rename:
+      "فقط حيث تسمح طريقة النشر للوحة باختيار الأسماء (نفق Cloudflare مسمّى). يُفحص DNS والتوجيه والشهادة قبل الحفظ.",
+    old_address_redirect_days: "يحوّل العنوان القديم إلى الجديد هذه المدة. 0: يتوقف عن الرد فورًا.",
+    address_check_timeout_seconds: "أطول انتظار لفحص DNS والتوجيه والشهادة لعنوان جديد.",
     session_idle_minutes: "تسجيل الخروج من اللوحة بعد هذه المدة دون نشاط.",
     session_max_hours: "أطول جلسة في اللوحة.",
     super_admin_requires_authenticator:
@@ -3367,6 +3633,13 @@ const ar: typeof en = {
     admin_contact_phone: "هاتف جهة التواصل.",
     admin_contact_email: "بريد جهة التواصل.",
     metrics_interval_seconds: "الثواني بين قياسين للخادم والبيئات.",
+    metrics_history_days:
+      "الأيام التي تُحفظ فيها أرقام البيئات على القرص لمدد الرسم الأطول؛ وتظهر المدة الأطول من ذلك غير متاحة.",
+    metrics_raw_hours: "الساعات التي يُحفظ فيها كل قياس على القرص؛ وتُحفظ الأرقام الأقدم نقاطاً لكل 5 دقائق.",
+    metrics_five_minute_hours:
+      "الساعات التي تُحفظ فيها نقاط الدقائق الخمس على القرص؛ وتُحفظ الأرقام الأقدم نقاطاً لكل ساعة حتى نهاية أيام الحفظ.",
+    metrics_write_seconds:
+      "الثواني التي تنتظرها القياسات في الذاكرة قبل كتابتها معاً على القرص؛ ولا تفقد إعادة التشغيل أكثر من ذلك.",
     plugin_failure_limit:
       "عدد الأعطال المتتالية التي تُوقَف بعدها الإضافة وتستخدم اللوحة بدلاً منها الإضافة المدمجة، حتى يعيد مسؤول تشغيلها؛ 0: لا تُوقَف أبداً.",
     background_restart_seconds: "الثواني قبل إعادة تشغيل عمل خلفية فشل؛ وتتضاعف المهلة بعد كل فشل متتالٍ.",

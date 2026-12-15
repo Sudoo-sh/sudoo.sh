@@ -47,7 +47,9 @@ domains and certificates, off-site copies of backups.
 35. [Products](#35-products)
 36. [Starter data](#36-starter-data)
 37. [Selling](#37-selling)
-38. [Recovery checks, handoff and costs](#38-recovery-checks-handoff-and-costs)
+38. [Code checks](#38-code-checks)
+39. [Customise the interface](#39-customise-the-interface)
+40. [Recovery checks, handoff and costs](#40-recovery-checks-handoff-and-costs)
 
 ---
 
@@ -567,7 +569,7 @@ Every setting belongs to one of three classes:
 
 | Class | Settings | How a change applies |
 | :--- | :--- | :--- |
-| **Now** | Almost everything: second factor requirement, session times, e-mail (including the mail password), limits, defaults for new instances, daily backups (`DAILY_BACKUPS`, `DAILY_BACKUP_TIME`, `TIMEZONE`), `SAFE_UPDATES`, Odoo versions and downloads, instance limits and `DRIFT_ACTION`, Enterprise paths, update checks, webhook secret, contact, accent colour, `METRICS_INTERVAL_SECONDS`. | At once, when saved on the Settings page. Instance limits reach an instance when it next starts or restarts. |
+| **Now** | Almost everything: second factor requirement, session times, e-mail (including the mail password), limits, defaults for new instances, daily backups (`DAILY_BACKUPS`, `DAILY_BACKUP_TIME`, `TIMEZONE`), `SAFE_UPDATES`, Odoo versions and downloads, instance limits and `DRIFT_ACTION`, Enterprise paths, update checks, webhook secret, contact, accent colour, `METRICS_INTERVAL_SECONDS` and how long instance figures are kept (`METRICS_HISTORY_DAYS`, `METRICS_RAW_HOURS`, `METRICS_FIVE_MINUTE_HOURS`, `METRICS_WRITE_SECONDS`). | At once, when saved on the Settings page. Instance limits reach an instance when it next starts or restarts. |
 | **Restart** | The settings that choose plugins: `MAILER`, `SECOND_FACTORS`, `UPDATE_TRIGGERS`, `ENTERPRISE_SOURCE`, `AUTH`, `RATE_LIMITER`. | After **Restart the panel** (Settings, Advanced, or the notice above the tabs while a restart waits). The restart stops only the backend for a few seconds and is refused while jobs run. |
 | **.env only** | `ODOO_ROOT`, `DOCS_DIR`, `MEMORY_DIR`, `EXPOSURE`, `STORAGE`, `PUBLIC_HOST`, `PUBLIC_SCHEME`, all ports (`PANEL_PORT`, `API_PORT`, `EVENTS_PORT`, `GATEWAY_PORT_START`, `ODOO_PORT_START`, connector ports), `CONNECTOR_PREFIX`. | Edit `.env`, then `cd /opt/odoo/manager && docker compose up -d`. The Settings page lists them under **Advanced**, **Server**, read only. |
 
@@ -749,6 +751,14 @@ The panel and every instance have their own public https address. How they get i
 | `tunnel` | `https://<words>.trycloudflare.com` | the same, one per instance |
 | `cloudflare-tunnel` | `https://panel.<TUNNEL_DOMAIN>` | `https://<branch>-<project>.<TUNNEL_DOMAIN>`; stable, one connector for the server, no open port ([setup](concepts/PUBLIC_ADDRESSES.md#5b-cloudflare-tunnel-with-your-own-domain-exposurecloudflare-tunnel)) |
 
+**Renaming a production address (`cloudflare-tunnel`):** a project's **Settings** has **Production address**
+(`PROJECT_ADDRESS_RENAME`, on). The new name is checked before anything is saved: one label, free, its DNS resolves
+(amber when not where the panel's name does), it reaches this server's gateway and that instance
+(`/.well-known/sudoo-address-check`, served for ten minutes while it is checked) over https with a valid certificate.
+The earlier name then answers with a redirect (308) for `OLD_ADDRESS_REDIRECT_DAYS` (30; 0: none) and is not given to
+another instance meanwhile; the instance's `web.base.url` is updated by a job. The chosen name stays when the branch
+changes. The other exposures give addresses the panel cannot choose, so the card only says so.
+
 **Firewall with `direct`:** open TCP 80 and 443 to the internet (at the hosting provider too). The certificate
 authority checks port 80; everything else is https on 443. Open the gateway ports (from `GATEWAY_PORT_START`, 8069)
 only if instances without a name must be reachable. With `proxy`, open nothing: only the proxy reaches the local
@@ -831,6 +841,8 @@ Do not restart or recreate the connectors by hand: their links would change.
 │   │                                        passwords in it are ENCRYPTED
 │   ├── sudoo.db                             SQLite: accounts (password HASHES), second factors, API tokens,
 │   │                                        audit log, instance state, creation times (mode 600)
+│   ├── metrics.db                           SQLite: instance figures for the longer chart ranges (mode 600;
+│   │                                        can be deleted, see "Instance figures on disk")
 │   ├── vault.key                            encrypts stored secrets, peppers password hashes (mode 600)
 │   ├── secret_key                           signs session cookies (mode 600)
 │   ├── keys/known_hosts                     GitHub's SSH host key, recorded on first use
@@ -861,6 +873,27 @@ Do not restart or recreate the connectors by hand: their links would change.
     │                                        owned by Odoo's user)
     └── addons/                              the repository, with its submodules (empty for plain Odoo)
 ```
+
+### Instance figures on disk
+
+The panel measures every instance every `METRICS_INTERVAL_SECONDS` and keeps the last hour in memory. For the
+longer ranges of an instance's chart (6 hours to 30 days) it also writes the figures to `manager/metrics.db`, a
+file of its own, apart from `sudoo.db`:
+
+| Kept | For | Setting |
+| :--- | :--- | :--- |
+| Every measurement | 2 hours | `METRICS_RAW_HOURS` |
+| One point per 5 minutes (the average) | 48 hours | `METRICS_FIVE_MINUTE_HOURS` |
+| One point per hour (the average) | 7 days, at most 90 | `METRICS_HISTORY_DAYS` |
+
+Measurements are written together every 60 seconds (`METRICS_WRITE_SECONDS`), so a restart loses at most that much.
+A range longer than `METRICS_HISTORY_DAYS` is greyed out in the chart with the reason. Deleting an instance deletes
+its figures. With the defaults the file holds about 210 KB per instance (measured with
+`perf/metrics_history_cost.py`: 6 MB for 30 instances over 7 days). Writing it takes well under a thousandth of one
+processor core, and about 2 MB of disk writes per hour per instance (60 MB an hour for 30 instances); a longer
+`METRICS_WRITE_SECONDS` writes less often and less in total. To start the figures afresh, delete `metrics.db` (and `metrics.db-wal`, `metrics.db-shm`) while
+the panel is stopped: it makes a new, empty file, and only the older chart figures are lost. All four settings are
+on the Settings page, **Advanced** > **Monitoring**.
 
 ### Useful commands
 
@@ -1497,7 +1530,8 @@ What the app may do, and nothing more:
 | | |
 | :--- | :--- |
 | Repository permissions | **Contents: read**, **Metadata: read** (no write to code); **Commit statuses: write**, to show each build's result next to its commit ([Commit statuses](#commit-statuses)); **Pull requests: write** and **Issues: write**, to hear of pull requests and write one comment on each with its preview's link ([Pull-request previews](#pull-request-previews)); **Administration: write** only when you allow it, to create empty repositories for new projects ([below](#creating-repositories-for-new-projects)) |
-| Optional: Contents: write | Grant **Contents: write** on a repository in GitHub (the app's page, Permissions, accept the change) to let "New branch" in the panel create the branch there. Without it the dialog shows the git commands instead. The panel only creates a branch reference with it; setting `BRANCH_CREATE_FROM_PANEL` turns it off. |
+| Optional: Contents: write | Grant **Contents: write** on a repository in GitHub (the app's page, Permissions, accept the change) to let "New branch" in the panel create the branch there. Without it the dialog shows the git commands instead. The panel only creates a branch reference with it; setting `BRANCH_CREATE_FROM_PANEL` turns it off. With `BRANCH_MERGE_BY_PANEL` on (off by default), the merge review's **Merge** uses it too, for one call: `POST /repos/{owner}/{repo}/merges` of the reviewed commit (GitHub's REST reference lists Contents: write for it); never into a production branch unless `BRANCH_MERGE_PRODUCTION_ALLOWED`. |
+| Optional: Pull requests: write for the merge review | With `BRANCH_MERGE_PR_BY_PANEL` on (off by default), the merge review's **Open a pull request** calls `POST /repos/{owner}/{repo}/pulls` (Pull requests: write) with a token limited to that one repository and permission. Without it, or with the setting off, the review links to GitHub's own pre-filled pull request page, where people merge with their own rights. Each button appears only where GitHub reports the permission, read again before each call. The panel never changes the repository's default branch: after **Use this branch for production** it shows the steps. |
 | Events | **Push**, **Create**, **Delete** (branches), **Pull request**, plus the installation events GitHub always sends |
 | Visibility | Private: only the account that owns it can install it |
 | Webhook | `<panel address>/hooks/github-app`, signed with a secret GitHub creates |
@@ -1986,6 +2020,8 @@ overwrites a text you changed.
 | Daily summary of alerts | Once a day with `ALERT_DIGEST` | Alert recipients |
 | Plugin notice | A plugin's licence ends soon or ended, a plugin was switched off | Every super admin with an address |
 | Deployment of a push failed (and its Arabic version) | A build started by a push failed ([E-mail to the person who pushed](#e-mail-to-the-person-who-pushed)) | The person who pushed |
+| Scheduled update result (and its Arabic version) | A scheduled update ended ([Deploy windows](#deploy-windows)) | Who scheduled it and the project's admins |
+| Update forced outside the deploy window (and its Arabic version) | **Apply now** while the window was closed, or **Apply at** outside it | The project's admins |
 | Test e-mail | **Send a test** on Settings, E-mail, and `sudoo.sh test-email` | The address typed |
 
 The panel sends no invitation or password-reset e-mails: new accounts and new passwords are handed over by the
@@ -2820,6 +2856,48 @@ Each branch keeps its last `PROJECT_BUILDS_KEPT` builds (200 by default; **Setti
 kept in the panel's storage (collection `build_history`) and removed with its project. Reading it needs what
 reading the project needs; branches hidden from someone keep their history from them too
 ([API](PANEL_API.md#projects): `GET /projects/<id>/builds`, `GET /projects/<id>/branches/<branch>/history`).
+
+### Deploy windows
+
+Deploy windows say **when** pushes are applied to a branch's instances, so production (or any branch) only changes at
+agreed times. They are set in a project's **Settings** (the whole project, and each stage) and in a branch's
+**Branch settings** ([API](PANEL_API.md#deploy-windows)). Nothing is restricted until a window or a freeze is set:
+pushes are applied at once, as before.
+
+* **Windows**: days of the week and a time span, for example every day 22:00-23:59, weekdays 18:00-24:00, or every day
+  but Friday 00:00-00:00 (the whole day). A span whose end is not after its start crosses midnight and belongs to the
+  day it starts (Friday 22:00-02:00 is Friday night). No window at all: any time, except the freezes.
+* **Freezes**: no deploys between two dates (both included), with a reason shown to everyone on the branch, such as
+  holidays or month-end closing. A freeze wins over every window.
+* **Time zone**: each policy can name its own; otherwise `DEPLOY_WINDOW_TIMEZONE`, else `TIMEZONE`. The page shows
+  the zone and its UTC offset next to the next opening. On the days the clocks change the windows follow the local
+  clock: a window starting in the skipped hour opens when the clock jumps, and in the repeated hour at the first time.
+
+**Levels.** A branch follows its stage, a stage the project, and the project the server (nothing restricted). A lower
+level's own policy wins, unless a level above **locked** its policy: then the levels below keep it, and their own
+policy is ignored and refused when saved. Changing a level needs `projects.manage` there.
+
+**What happens to a push.** Outside the window the push is received and the commits it brings are read from GitHub
+(the running code is not touched), but it is not applied: the branch shows "Waiting for the deploy window", when it
+opens and how many commits wait. When the window opens, the newest code is applied the usual way: backup first,
+update, put back when the update or its tests fail. Several pushes become one update listing all their commits. A
+locked branch or a busy instance keeps waiting until the next check (`DEPLOY_WINDOW_CHECK_SECONDS`). **Get latest
+code** waits for the window too.
+
+**Apply at.** Anyone who may get new code (`instances.update`) can schedule an update at a chosen time, on a waiting
+update or on any branch. A time outside the windows needs `deploys.force` and a reason. The person who scheduled it
+and the project's admins get the result by e-mail ("Scheduled update result") and in the bell.
+
+**Apply now.** Inside a window it applies at once. While the window is closed it needs the right `deploys.force`:
+super admins, administrators and each project's Admins by default; `DEPLOY_FORCE_ROLES` adds maintainers, and a
+project's roles can give it to other levels. A reason is required (`DEPLOY_FORCE_REQUIRES_REASON`), production also
+asks to **Confirm it's you**, the activity log records it and the project's admins are told ("Update forced outside
+the deploy window").
+
+**Seeing it.** The branch and the project show the window, the next opening, what waits and who forced what (the
+last 50 updates applied this way per project). The Builds page marks builds **Applied in window**, **Scheduled** or
+**Forced**. `DEPLOY_WINDOWS_ENABLED` off applies every push at once again, and what waited is applied at the next
+check.
 
 ### Build options and tests
 
@@ -4126,7 +4204,122 @@ The buyer's e-mail address is sent to the seller's panel with the order, and is 
 
 Terms line for the store (placeholder, **owner to approve**): "[Wording owned by the product owner: the buyer's e-mail address is shared with the seller that prepares the order, to set up and support the Workspace.]"
 
-## 38. Recovery checks, handoff and costs
+## 38. Code checks
+
+After every build of a project's branch, the panel runs code checks on the code that was built and shows the
+results with the build, in the branch list (a badge) and on the build's card. This version only reports: a check that
+finds something is a **warning**, and nothing stops a build, a promotion or a deployment. GitHub commit statuses do
+not carry the checks yet. Turn them all off with `CHECKS_ENABLED=false`.
+
+### The checks
+
+| Check | What it runs |
+| :--- | :--- |
+| Formatting | black (`--target-version` per Odoo series, `CHECKS_BLACK_TARGETS`) and isort |
+| Lint | ruff, and pylint with the OCA's pylint-odoo plugin (`CHECKS_PYLINT_ENABLE`) |
+| Odoo modules | each manifest is a dictionary, its version starts with the branch's series, a license is set, the data and demo files it lists exist, each dependency is in the repository or in Odoo, every XML file is well-formed, every `.po`/`.pot` file parses |
+| Front-end | prettier and eslint on the `static/` folders (JavaScript, SCSS, XML), only when there is one |
+| Odoo tests | the repository's modules installed with demo data on a fresh database, their tests run (post_install included); a failing test or any ERROR or CRITICAL line in Odoo's log is a warning, and the whole log is kept |
+| Security | a secret scanner (detect-secrets: the file, the line and the kind, never the value) and debug leftovers (`pdb`, `breakpoint()`, `print()` in models) |
+| The repository's own | its `.pre-commit-config.yaml`, only when there is one; off unless a level switches it on |
+
+`CHECKS_DEFAULT` sets which are on and `CHECKS_STAGES` in which stages. `CHECKS_CUSTOM` adds the server's own checks:
+a name, a command and minutes each, run in the checks image on the branch's code with the same limits.
+
+### Who changes them
+
+* **Server** (super admins and administrators, the Settings page): the default set, the stages, the tool versions,
+  the server's custom checks, the limits, and `CHECKS_LOCKED`, the checks no project may switch off.
+* **Project** (the project's admins; maintainers too with `CHECKS_FOR_MAINTAINERS`): the **Checks** card of the
+  project's **Settings** tab switches each check for the whole project and for each stage (development, staging,
+  production), and adds the project's own custom checks. A locked check cannot be switched off; a value saved before
+  the lock does not apply. Every change is in the audit log.
+
+### How a check runs
+
+1. When the build's job succeeds, the panel copies the built code without `.git` (no remote address, no credential)
+   into `<ODOO_ROOT>/checks/<run>/`, with Odoo's module names and the repository's `.pre-commit-config.yaml` beside
+   it. The checks then run in the background: the instance is already serving, and at most `CHECKS_PARALLEL` builds
+   are checked at once.
+2. The checks image is made ready: `CHECKS_IMAGE`, or `sudoo-checks:<hash>` built the first time from
+   `python:3.12-slim` with the exact versions of `CHECKS_TOOL_VERSIONS`. This is the only moment tools are downloaded;
+   it needs the server to reach Docker Hub, PyPI and npm once. Use your own scanned image in `CHECKS_IMAGE` to avoid
+   it.
+3. Each tool runs in a fresh container, removed when it ends: no network, no Docker socket, a read-only root, every
+   capability dropped, no-new-privileges, the unprivileged user 65534, `CHECKS_CPUS`, `CHECKS_MEMORY_MB` (no swap),
+   `CHECKS_PIDS` and a `/tmp` of `CHECKS_TMP_MB` in memory (noexec). It sees only the read-only copy of the code and
+   the read-only inputs: no variable of the panel, no secret, token or vault key, no other instance's data. It is
+   stopped and removed after `CHECK_TIMEOUT_MINUTES`.
+4. The Odoo tests run in the instance's own Odoo image (its unprivileged `odoo` user, no capability, the same limits)
+   against a throwaway PostgreSQL whose data lives in memory, both on an internal network created for that run only;
+   the containers and the network are removed afterwards, also after a timeout or an error
+   (`CHECKS_TESTS_TIMEOUT_MINUTES`). Enterprise projects also get the Enterprise add-ons, read-only.
+5. The repository's own checks read their hooks from a Docker volume of the project, read-only. With
+   `CHECKS_FETCH_NETWORK=true`, a separate step downloads them first with a network, given only the
+   `.pre-commit-config.yaml` (never the code). Off (the default), hooks that need downloading make the check
+   **not run**, with a note.
+6. Each result is plain text: the status, the seconds, a one-line summary and the output, cut to `CHECKS_OUTPUT_KB`
+   and passed through the secret scrubber. Results go with the builds a branch keeps (`PROJECT_BUILDS_KEPT`). A
+   restart of the panel marks unfinished checks **unavailable**.
+
+**Cost per build:** the copy of the code, one short container per tool (seconds each) and the Odoo tests (minutes:
+an install of the repository's modules with demo data). Switch the tests off per stage on busy servers.
+
+**Not yet:** a check that blocks promotion or deployment, and GitHub commit statuses for the checks; both will come as
+separate settings, off by default. Egress to an allow-list of hosts is not built: the fetch step has a network or
+none.
+## 39. Customise the interface
+
+Super admins (and administrators when `UI_CUSTOMISATION_ROLES` is `admins`) can shape what the panel shows, without
+code: hide, rename and reorder menu items and menu groups, choose which columns the Projects list shows by default and
+in which order, and hide or reorder the sections of the Overview, of a project's **Settings** tab, the tabs of an
+instance and the optional sections of the client portal. Each change applies to everyone or to chosen roles
+(Viewer, Developer, Maintainer, Administrator, Member, Client).
+
+**Hiding only tidies the screen.** It never gives or takes a permission: the server checks every request as before,
+a hidden page still opens by its link, and Search still lists it. Renaming changes the menu label and the page's
+title (the top bar, the browser tab and Search), in English and Arabic; the original name still finds the page in
+Search. A rule for clients only changes how the portal shows what clients already see.
+
+Some parts can never be hidden or renamed: signing in and its second factor, **My account** (its security), the
+**Audit log**, the **Customise** page itself and the licence. The menu groups that hold them can be renamed and moved
+but not hidden. Rules about them are left out when you save or import, and the answer says so. Anything new that an
+update adds shows by default: the layout keeps only what is hidden.
+
+### Customise mode
+
+1. Press the sliders button in the top bar (or **Edit in place** on **Administration, Customise**).
+2. Choose who the changes apply to: **Everyone** or one role. The page shows at once what that role would see
+   (each role still sees only what its permissions allow).
+3. On the menu and on the pages, use the eye to hide or show a part, the handle to move it (drag it, or focus it and
+   use the arrow keys; Home and End move it to the start or the end), and the pencil to rename a menu item, group or
+   tab. On the Projects list in the list view, **Columns** sets the default columns and their order.
+4. **Save** keeps the changes as a new version, **Discard** drops them, **Reset to default** goes back to how
+   Sudoo.sh shows everything (as a new version too).
+
+People still choose their own columns from **Columns** (kept for their account); their choice wins over the default.
+
+### The Customise page
+
+**Administration, Customise** lists every part that can be customised, including pages you are not on and the client
+portal, with the same controls in Customise mode. It also lists rules about parts this version does not have
+(removed by an update or from another server's file; they are ignored), and the **History**: each version with who
+changed it and when, and **Go back to this version**, which saves the earlier rules as a new version. The last
+`UI_CUSTOMISATION_VERSIONS` versions are kept.
+
+**Export** downloads the layout as a JSON file; **Import a file** reads one from another Sudoo.sh server, shows what it
+holds first (how many rules, those left out, those naming parts this version does not have), then asks you to
+confirm it's you (`UI_CUSTOMISATION_IMPORT_CONFIRM`). A file of another kind or schema, a name with markup, an unknown
+action or a file over `UI_CUSTOMISATION_MAX_KB` is refused. Nothing in the file can touch rights, accounts or
+settings.
+
+Every save, reset, revert, export and import is in the audit log, with the parts and roles it touched. Turning
+`UI_CUSTOMISATION` off stops every rule at once (they are kept). Changing `UI_CUSTOMISATION`,
+`UI_CUSTOMISATION_ROLES` or `UI_CUSTOMISATION_IMPORT_CONFIRM` asks you to confirm it's you.
+
+---
+
+## 40. Recovery checks, handoff and costs
 
 Every rule below is a setting (docs/CONFIGURATION.md); the defaults keep the panel as it was, except where noted.
 

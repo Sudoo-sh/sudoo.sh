@@ -17,6 +17,7 @@ import type {
   StageChange,
 } from "@/api/types";
 import { effective, projectById } from "./build-options";
+import { buildSummary } from "./checks";
 import { publish, subscribe } from "./bus";
 import { instances, jobs } from "./state";
 import { hash, iso, DAY, HOUR, MINUTE } from "./util";
@@ -240,7 +241,11 @@ function instanceEntries(projectId: string, name: string): HistoryEntry[] {
                 ? `${DONE[why]}. ${testResult}`
                 : DONE[why],
       tests,
+      // the code checks of a finished, successful job (checks/): the same results on every visit
+      checks: buildSummary(`b${job.id}`, !running && job.status === "success"),
       messages,
+      // "Why it failed", as a job's (with the recognised cause when the panel knew it)
+      failure: !running && job.status === "failed" ? (job.failure ?? null) : null,
       job: jobId,
       queued_at: job.started_at,
       started_at: job.started_at,

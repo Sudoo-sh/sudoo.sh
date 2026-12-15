@@ -250,6 +250,9 @@ role is missing. "public" means no sign-in; "signed in" means any account or tok
 | `GET /instances/<name>/logs/download?log=odoo.log&<filters>` | `instances.logs` | | 200, the log as a text file (`text/plain`, attachment): its last `LOG_DOWNLOAD_MAX_LINES` lines, only the entries the filters keep; audit-logged with the filters |
 | `GET /instances/<name>/odoo-users` | `instances.credentials` | | 200, the active internal Odoo users: `[{"id", "login", "name"}]` (read again after 30 seconds); 409 when the database is not running |
 | `POST /instances/<name>/connect` | `instances.connect` | `{"uid": 7}`; a production instance also `"confirm_stage": "production"`. Or `{"default": true}`: Open Odoo's default user | **201**, `{"url", "expires_at", "login"}`: a link that opens Odoo signed in as that user, once, within 60 seconds ([Connect as](#connect-as)); audit-logged, and so is its use. With active access rules the link goes through the panel's pass first. `"default": true` asks only what the Open Odoo settings say (nothing in development and staging by default; "Confirm it's you" in production: 403 `confirm_required`, with `"methods": ["passkey"]` under `passkey_only`, or 403 `passkey_required` for an account without one); 409 `"code": "default_user_missing"` with `"login"` when that user does not exist or is not an active internal user |
+| `GET /projects/<id>/checks` | `instances.view` | | 200, the project's code checks: per check the server's value, the project's own (`own`), `locked`, and per stage the `value` with its `source` and `locked_by`; the project's `custom` checks; `level` (`warning`: they only report); `can_change` |
+| `PUT /projects/<id>/checks` | the project's admins (`projects.access`), maintainers too with `CHECKS_FOR_MAINTAINERS` | `{"own"?: {check: "on" \| "off" \| null}, "stages"?: {stage: {check: ...}}, "custom"?: [{"name", "command", "minutes"?}]}` | 200, the same. A check locked by `CHECKS_LOCKED` cannot be switched off (400). Audit-logged |
+| `GET /projects/<id>/builds/<build>/checks` | `instances.view` in the branch | | 200, `{"build", "status" (running, done, none), "summary", "results": [{"id", "name", "kind", "status", "seconds", "summary", "output", "cut"}]}`; `output` is empty without `instances.logs` there |
 | `GET /instances/<name>/open-odoo` | `instances.connect` | | 200, what Open Odoo does here: `{"default_user", "default_user_source", "stage", "confirmation", "confirmation_source"}` |
 | `GET /projects/<id>/open-odoo` | `instances.view` | | 200, the Open Odoo settings of the project: the server's values, the project's own (`own`), what applies with its `source`, the bound a lock sets (`floor`, `locked_by`), `can_change`, `can_change_production` |
 | `PUT /projects/<id>/open-odoo` | `projects.manage` | `{"default_user"?, "production_confirmation"?, "production_confirmation_locked"?}` (null or "" inherits) | 200, the same. The production values also need `instances.credentials` in production; a value weaker than the server's lock is 400. Audit-logged |
@@ -380,7 +383,15 @@ instance; `null` for plain Odoo). See [Projects and branches](ADMIN_GUIDE.md#24-
 | `POST /projects/<id>/move/<move>/cancel` | `instances.move` | | 200, the move; 409 once it has started |
 | `POST /projects/<id>/move/<move>/back` | `instances.move` | | **202**, a new move to the server the finished move came from; 409 when the move is not finished or a later move exists |
 | `GET /projects/<id>/previews` | `instances.view` | | 200, the project's [pull-request previews](ADMIN_GUIDE.md#pull-request-previews), newest first: `number`, `title`, `url`, `branch`, `repository`, `fork`, `head_sha`, `instance` (`null` when there is none or it is hidden from the caller), `instance_exists`, `existing` (the branch's instance from before the pull request: never deleted for it), `status` (`creating`, `building`, `ready`, `failed`, `deleted`, `refused`), `reason`, `commented`, `opened_at`; `meta`: `enabled`, `limit`, `forks`, `app_connected`, `can_comment` (the GitHub App may comment on pull requests), `created` |
-| `GET /projects/<id>/branches/create-access` | `branches.create` | | 200, `{"mode": "write" or "read_only" or "repo_not_in_installation" or "unknown", "enabled"}`: the live check of the GitHub App's access (cached 3 minutes, cleared by installation events) |
+| `GET /projects/<id>/branches/create-access` | `branches.create` | | 200, `{"mode": "write" or "read_only" or "repo_not_in_installation" or "unknown", "enabled"}`: the live check of the GitHub App's access (cached 3 minutes, cleared by installation events); `fork_suffix`: what the Fork dialog adds to a branch's name (`BRANCH_FORK_SUFFIX`) |
+| `GET /projects/<id>/merge-review?source=<branch>&target=<branch>&refresh=1` | `instances.view` in both branches | | 200, what merging `source` into `target` brings, read only: `source` and `target` (`branch`, `sha`; the target's `stage`), `ahead`, `behind`, `commits`, `files_changed`, `modules`, `migrations` (as `/compare`), `mergeable` (`state`: `clean`, `conflicts`, `unknown`, `up_to_date`; `conflicts`: paths), `target_build` (a checklist item), `production`, `checklist` (a production target: `items`, `blocked`, `blocking`), `links` (`compare`, `pull_request`: GitHub's pre-filled page), `commands`, `actions` (`pull_request`, `merge`: `available`, `state` `off`, `no_right`, `production`, `write`, `read_only`, `repo_not_in_installation`, `unknown`, and `message`), `rollback`. 409 when `BRANCH_MERGE_REVIEW` is off |
+| `POST /projects/<id>/merge-review/pull-request` | `instances.update` in `target`; production also `projects.manage`, `"confirm_production"` and "Confirm it's you" | `{"source", "target", "title"?, "body"?}` | 201, `{"number", "url"}`: the pull request opened on GitHub (`BRANCH_MERGE_PR_BY_PANEL`; the App's Pull requests: write, re-read first). 409 when off, without the permission (`state`), or one is open already |
+| `POST /projects/<id>/merge-review/merge` | as above | `{"source", "target", "head_sha" (the reviewed commit), "confirm_production"?}` | 200, `{"merged", "sha", "message"}` (`BRANCH_MERGE_BY_PANEL`; the App's Contents: write, re-read first). 409 into a production branch unless `BRANCH_MERGE_PRODUCTION_ALLOWED`, when the source moved since the review (`moved`), on a conflict or a branch protection refusal |
+| `GET /projects/<id>/branches/<branch>/production-switch` | `instances.view` | | 200, "Use this branch for production": `available`, `reason` (`off`, `production_already`, `no_production`, `same_branch`, `busy`), `reason_text`, `may`, `production` (`branch`, `instance`, `address`), `checklist`, `maintenance`, `warning`, `default_branch` (`url`, `steps`) |
+| `POST /projects/<id>/branches/<branch>/production-switch` | `projects.manage` in the branch and production's branch, `instances.update` on production, "Confirm it's you" | `{"confirm" (the project's name), "confirm_production": true, "promote_anyway"?}` | **202**, the job on the production instance: backup first, maintenance (`BRANCH_PRODUCTION_SWITCH_MAINTENANCE`), the branch's code, upgrade, start; a failure puts the earlier code (and the backup when the database changed) back. 409 when not available, red checklist items, or production limits |
+| `GET /projects/<id>/address` | `instances.view` | | 200, the production address: `supported`, `reason` (`off`, `exposure`, `no_production`), `may`, `instance`, `address`, `label`, `suggested`, `domain`, `redirect_days`, `risks` |
+| `POST /projects/<id>/address/check` | `projects.manage` in production's branch | `{"label"}` | 200, `{"ok", "url", "checks": [{"key" (`name`, `dns`, `routing`, `certificate`), "status", "text"}]}`; nothing saved |
+| `PUT /projects/<id>/address` | as above, `"confirm_production"` and "Confirm it's you" | `{"label", "confirm_production": true}` | 200, `{"address", "old_address", "redirect_until", "job"}` (the job updates `web.base.url`); 409 with `checks` when a check fails |
 | `POST /projects/<id>/branches` | `branches.create` | `{"name", "base"? (default branch), "stage"? ("development" or "staging"), "resume"?}` | 201, the branch created on GitHub from `base`; the access is re-read uncached first (**403** when it is not write, with the git commands' data). The instance starts as `BRANCH_CREATE_START_INSTANCE` (or the project's option `branch_create_start_instance`: `true`, `development_only`, `false`) says: development through the normal automation, staging from a neutralised copy of production's data when production has an instance and the caller may restore it, else empty like a development instance (the branch's history records the choice). The answer has `instance`, `instance_note` (what was started, or why not) and `instance_retry` (the start was refused for limits or capacity: the same request with `"resume": true` starts it, never a second one). `"resume": true` continues after the ref exists without creating it twice. **409** when the branch exists, **400** for a bad name or base |
 | `POST /projects/<id>/branches/<branch>/instances` | `instances.create`; staging also `instances.restore` | `{"name"?, "demo"? (development only; the project's option by default), "install_modules"? (true), "modules"? (more modules, [Choosing the modules](#choosing-the-modules)), "odoo_version"? (one of `GET /versions`)}` | **202**, the creation's job: an instance of the branch in the branch's stage, with the branch's Odoo version (`"odoo_version"` when given, which the branch keeps from then on; else the branch's own; else the project's) and the project's edition and lifetime. Staging starts from a neutralised copy of the project's production instance (**409** when it has none, or another Odoo version or edition; **403** when the caller may not restore production's instance); a staging branch with its own Odoo version of another series than production's starts with an empty database instead. **400** for a version the panel does not offer; **409** when the branch has an instance, or one is being created for it (the panel's own for a new branch included), unless the body has `"another": true`; 404 when GitHub has no such branch |
 | `POST /projects/<id>/branches/<branch>/rebuild` | `instances.restore` | `{"instance"?}` (the branch's first instance by default) | **202**, the job "Rebuild from production"; 409 for an instance that is not staging, or a project without a production instance; 403 when production's branch is locked against the caller, or the caller may not restore production's instance |
@@ -401,6 +412,27 @@ locked branch takes every project permission but `instances.view` from whoever i
 (`/instances/<name>/...`, its jobs, backups, off-site copies, shell tickets): an instance hidden from the caller
 answers 404 like one that does not exist, a refused permission 403 with the reason, and lists leave hidden ones out.
 `GET /instances/<name>` has `meta.permissions`, what the caller may do in it, and every instance has `lock`.
+
+### Deploy windows
+
+When pushes are applied to a project's branches ([Deploy windows](ADMIN_GUIDE.md#deploy-windows)). A policy is
+`{"timezone": "Africa/Cairo" or null, "windows": [{"days": [0-6, Monday is 0], "start": "HH:MM", "end": "HH:MM" or
+"24:00"}], "freezes": [{"start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "reason"}]}` (at most 20 windows and 50 freezes);
+`null` inherits. What applies says `status` (`open`, `waiting`, `frozen`, `no_opening`), `next_opening` (UTC),
+`timezone`, `utc_offset` and `freeze`. Changes, forces and schedules are audit-logged.
+
+| Method and path | Permission | Body | Answer |
+| :--- | :--- | :--- | :--- |
+| `GET /projects/<id>/deploy-windows` | `instances.view` | | 200, `own` (`policy`, `locked`), what applies (`applies`, `source`, `status`, ...), `stages` (each stage's own `policy` and `locked`, and what applies), `waiting` (the instances of visible branches with something waiting), `log` (updates applied this way, newest first: `kind` `window`, `scheduled`, `forced` or `now`, `by`, `reason`, `commits`), `server`, `can_change` |
+| `PUT /projects/<id>/deploy-windows` | `projects.manage` | `{"stage"?, "policy"?, "locked"?}` | 200, the same. 400 for a policy that is not valid, or a stage while the project locked its policy |
+| `GET /projects/<id>/branches/<branch>/deploy-windows` | `instances.view` | | 200, the branch's `policy`, `source` (`server`, `project`, `stage`, `branch`), `locked_by`, `own`, what applies now, `waiting` (`count`, `commits`, `head`, `pushes`, `since`, `scheduled`: `at`, `by`, `reason`, `forced`), `log`, `can_change`, `can_apply`, `can_force`, `requires_reason` |
+| `PUT /projects/<id>/branches/<branch>/deploy-windows` | `projects.manage` | `{"policy"}` | 200, the same; 400 while a level above locked its policy |
+| `POST /projects/<id>/branches/<branch>/deploy-windows/apply` | `instances.update`; while closed also `deploys.force` | `{"reason"?}` | 202, the job. While closed: a reason (`DEPLOY_FORCE_REQUIRES_REASON`), and in production 403 `confirm_required` without a fresh "Confirm it's you"; the project's admins are told. 409 when the branch has no instance or it is busy |
+| `POST /projects/<id>/branches/<branch>/deploy-windows/schedule` | `instances.update`; outside the windows also `deploys.force` | `{"at": "2026-12-15T22:00:00Z", "reason"?}` | 200, the branch as above. 400 for a time in the past or more than 400 days ahead |
+| `DELETE /projects/<id>/branches/<branch>/deploy-windows/schedule` | `instances.update` | | 200, the branch; a waiting push keeps waiting for its window |
+
+While a branch's window is closed, `POST /instances/<name>/actions/update` and `update-submodules` answer 409 with
+the problem code `deploy_window_closed` and `next_opening`.
 
 ### Repository guard
 
@@ -551,6 +583,8 @@ anything is counted.
 | `GET /server/capacity` | `instances.view` | | 200, how many instances the server can run at once, how many run, the panel's own use, disk headroom ([Capacity](#capacity)); **503** before the first measurement |
 | `GET /metrics/history?minutes=60` | `instances.view` | | 200, up to one hour of figures, in columns |
 | `GET /instances/<name>/metrics?minutes=60` | `instances.view` | | 200, one instance's latest figures and history |
+| `GET /instances/<name>/metrics/history?range=7d` | `instances.view` | | 200, one instance's figures over a longer range (`1h`, `6h`, `24h`, `2d`, `7d`, `30d`), from the figures kept on disk; `available` false and `reason` beyond `METRICS_HISTORY_DAYS` ([Metrics](#9-metrics)) |
+| `GET /metrics/ranges` | `instances.view` | | 200, the instance chart's ranges, each with `available`, `reason` and `kept_days` |
 | `GET /settings` | `settings.manage` | | 200, every setting ([Settings](#7-settings)) |
 | `PATCH /settings` | `settings.manage` | `{"idle_hours": 4}` | 200, the settings |
 | `DELETE /settings/<key>` | `settings.manage` | | **204**, back to the `.env` value |
@@ -858,8 +892,16 @@ to `/help/<path>`, the web app's Help pages.
 | `DELETE /account/second-factors/<name>` | signed in | `{"password"}` (and a fresh second-factor check) | **204**; the account's other sessions end; removing `totp` removes the recovery codes |
 | `POST /account/recovery-codes` | signed in | `{"password"}` | **201**, `{"codes", "left", "total", "created_at"}`: new codes, shown once; the earlier ones stop working. 400 without the authenticator app or with a wrong password |
 | `GET /account/preferences` | a person signed in (not an API token) | | 200, the caller's saved preferences `{key: value}` (only those changed); `meta`: `keys`, `max_bytes` |
-| `PUT /account/preferences` | the same | `{key: value}`; `null` puts a key back to its default. Keys: `projects.view`, `projects.sort`, `projects.filters`, `overview.charts`, `audit.sort`, `audit.size`, `project.tab`, `instance.chart`, `instance.range`, `sidebar.folded`, `sidebar.favourites`, `notifications`, `search_history` | 200, every saved preference; the keys not named are kept. 400 for an unknown key or a value of the wrong kind; 413 beyond `PREFERENCES_MAX_KB` |
+| `PUT /account/preferences` | the same | `{key: value}`; `null` puts a key back to its default. Keys: `projects.view`, `projects.sort`, `projects.filters`, `overview.charts`, `audit.sort`, `audit.size`, `project.tab`, `instance.chart`, `instance.range`, `sidebar.folded`, `sidebar.favourites`, `columns` (per list, `{"hidden", "shown"}`: the person's own columns over the interface layout's default), `notifications`, `search_history` | 200, every saved preference; the keys not named are kept. 400 for an unknown key or a value of the wrong kind; 413 beyond `PREFERENCES_MAX_KB` |
 | `DELETE /account/preferences` | the same | | **204**, every preference back to its default |
+| `GET /ui-layout` | signed in (clients too) | | 200, the interface layout's rules for the caller's role: `{"version", "rules", "enabled"}` (no rules while `UI_CUSTOMISATION` is off); `ETag`, so an unchanged layout answers **304** |
+| `GET /ui-layout/document` | `ui.customise` | | 200, the whole layout `{"version", "updated_by", "updated_at", "rules"}`; `meta`: `protected`, `unhideable`, `actions`, `roles`, `name_max`, `max_bytes`, `import_confirm` |
+| `PUT /ui-layout` | `ui.customise` | `{"version", "rules"}`; a rule is `{"target", "action": "hide" \| "rename" \| "order", "value"?, "roles": "everyone" \| [roles]}` | 200, the new version; rules on protected parts are left out and listed in `meta.dropped`. **409** when someone saved meanwhile, 400 for a bad rule, 413 beyond `UI_CUSTOMISATION_MAX_KB`. Audit-logged |
+| `DELETE /ui-layout` | `ui.customise` | | 200, back to the default (no rules) as a new version. Audit-logged |
+| `GET /ui-layout/versions` | `ui.customise` | | 200, the versions kept, newest first: `version`, `updated_by`, `updated_at`, `change` (`save`, `reset`, `import`, `revert:<n>`), `rules` (how many) |
+| `POST /ui-layout/versions/<n>/revert` | `ui.customise` | | 200, version n's rules as a new version; **404** when it is no longer kept. Audit-logged |
+| `GET /ui-layout/export` | `ui.customise` | | 200, a JSON file `{"kind": "sudoo-ui-layout", "schema": 1, "version", "rules"}` |
+| `POST /ui-layout/import` | `ui.customise` | `{"document", "dry_run"?}` | `dry_run: true`: 200 `{"rules", "dropped"}`, nothing changes; otherwise 200 the new version, after "Confirm it's you" while `UI_CUSTOMISATION_IMPORT_CONFIRM` is on (403 `confirm_required`). 400 for a file of another kind or schema, an unknown action or a name with markup |
 | `GET /account/devices` | signed in | | 200, `{devices: [{id, browser, system, last_seen, current}], when, limit}`: the devices the account has signed in from (auth/devices.py), newest first; `current` marks the browser asking |
 | `DELETE /account/devices/<id>` | signed in | | **204**; the device is forgotten and its next sign-in sends the e-mail again; 404 for an unknown id |
 | `DELETE /account/devices` | signed in | | **204**; every device of the account is forgotten |
@@ -1103,7 +1145,11 @@ at most 60, without server paths, addresses or secrets; empty when nothing expla
 does not allow; `private_address`, `host_not_found`, `bad_address` or `too_deep`), `path` (its folder), `address`
 (its url, without a user or password), `repository` (`owner/name` for `other_project`), `host`, `project` (`id` and
 `name` of the other project, or `null`) and `home` (the id of the project whose code it is, or `null`); `reason` then
-says the same in plain words with what to do. Each step has `started_at` and, while it runs,
+says the same in plain words with what to do. When the panel recognised the cause,
+`failure.rule` gives it: `id` (for example `python_module_missing`), `title`, `explanation`, `fix`, `captured` (what
+the log named, cleaned: any of `module`, `file`, `line`, `package`, `port`) and `excerpt_line` (the 1-based line of
+`details` where the cause was found, when it is among them). `rule` is missing when nothing was recognised. People who
+may not read a branch's logs get a build's `rule` without `captured` and `excerpt_line`. Each step has `started_at` and, while it runs,
 `progress` (a plain sentence such as "Downloading Odoo 19.0: 2 of 5 parts", or `null`) and `progress_percent`. A job's
 technical log is never part of the answer: it is in the backend's log.
 `progress_percent` is the share of steps done (below 100 until the job has finished), or `null` for jobs whose
@@ -1606,6 +1652,15 @@ libraries draw from directly; `t` holds the times (Unix seconds):
 ```
 
 A dashboard loads the history once, then appends the sample of every `metrics` [live event](#8-live-events).
+
+Longer ranges of one instance come from the figures kept on disk (`METRICS_HISTORY_DAYS`, 7 days by default):
+`GET /api/v1/instances/<name>/metrics/history?range=7d` (`1h`, `6h`, `24h`, `2d`, `7d` or `30d`) returns
+`range`, `seconds`, `step_seconds` (seconds between two points: every measurement, 300 or 3600), `available`,
+`reason`, `kept_days` and `history` in the same columns. A time the panel did not measure has one point with empty
+figures, so a chart breaks its line there. A range longer than `METRICS_HISTORY_DAYS` has `available` false, an
+empty `history` and the `reason`. `GET /api/v1/metrics/ranges` lists every range with `available`, `reason` and
+`kept_days`, so a range picker can grey out those not kept.
+
 `GET /metrics` and the `metrics` event also carry `capacity`, the estimate below (`null` before the first
 measurement).
 

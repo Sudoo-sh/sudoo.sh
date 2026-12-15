@@ -305,7 +305,12 @@
 .pl-tr {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(180px, 2fr) 130px minmax(140px, 1.6fr) minmax(130px, 1.2fr) 80px minmax(110px, 1fr);
+  // the columns shown (components/ProjectList.tsx sets --pl-columns when the interface layout or the person hides
+  // or moves some)
+  grid-template-columns: var(
+    --pl-columns,
+    minmax(180px, 2fr) 130px minmax(140px, 1.6fr) minmax(130px, 1.2fr) 80px minmax(110px, 1fr)
+  );
   align-items: center;
   gap: var(--s4);
   padding: var(--s3) var(--s5);
@@ -385,7 +390,7 @@
     .pl-cell-name {
       grid-column: 1;
     }
-    > :nth-child(2) {
+    .pl-cell-status {
       grid-column: 2;
       grid-row: 1;
       align-self: start;
@@ -394,10 +399,10 @@
     .pl-cell-deploy {
       grid-column: 1 / -1;
     }
-    > :nth-child(5) {
+    .pl-cell-branches {
       display: none; // the card's branches count; the list on a phone keeps the instances
     }
-    > :nth-child(6) {
+    .pl-cell-instances {
       grid-column: 1 / -1;
       font-size: var(--text-12);
       color: var(--text-3);

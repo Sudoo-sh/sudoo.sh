@@ -1,7 +1,7 @@
 // The Overview tab of an instance's page (pages/Instance.tsx): the production note, live usage charts with the
 // chosen range and metric, the instance's figures and its latest backups.
 
-import { useHistory } from "@/api/queries";
+import { useHistory, useMetricRanges, useRangeHistory } from "@/api/queries";
 import { type Instance } from "@/api/types";
 import { LiveChart } from "@/components/charts/LiveChart";
 import { StatCard } from "@/components/StatCard";
@@ -15,6 +15,7 @@ import { ago, bytes, dateTime, duration, ms, number, percent } from "@/lib/forma
 import { BackupsCard } from "./Backups";
 import { MailStatusCard } from "@/components/MailChecks";
 import { OwnershipCard, ResponsibilityCard } from "@/components/OwnershipCards";
+import { RANGES, rangeChoices, shownRange } from "./chart-ranges";
 
 /** What the production stage changes, shown on a production instance's overview. */
 function ProductionNote() {
@@ -37,7 +38,6 @@ const METRICS = {
 } as const;
 type Metric = keyof typeof METRICS;
 const METRIC_NAMES = Object.keys(METRICS) as Metric[];
-const RANGES = [15, 30, 60] as const;
 
 export function Overview({
   instance,
@@ -51,21 +51,27 @@ export function Overview({
   const { data: history } = useHistory(); // only for who may see figures (enabled inside)
   // the figure and the time range of the chart are kept for the account (lib/preferences.ts)
   const [metric, setMetric] = usePreference<Metric>("instance.chart", "cpu_percent", oneOf(METRIC_NAMES));
-  const [range, setRange] = usePreference<number>("instance.range", 60, oneOf(RANGES));
+  const [chosen, setRange] = usePreference<number>("instance.range", 60, oneOf(RANGES));
   const n = useT(notificationWords).instance;
+  // up to an hour from the live figures in memory; longer ranges from those the panel keeps on disk (chart-ranges.ts)
+  const choices = rangeChoices(useMetricRanges().data, n.notKept);
+  const range = shownRange(chosen, choices);
+  const kept = choices.find((c) => c.minutes === range)?.code ?? null;
+  const { data: longer } = useRangeHistory(instance.name, kept);
   const series = history?.instances[instance.name];
   // the chart shows the last `range` minutes of the hour the panel keeps
   const from = series ? series.t.findIndex((at) => at >= (series.t[series.t.length - 1] ?? 0) - range * 60) : 0;
-  const shown =
+  const recent =
     series && from > 0
       ? (Object.fromEntries(
           Object.entries(series).map(([key, values]) => [key, (values as unknown[]).slice(from)]),
         ) as typeof series)
       : series;
+  const shown = kept ? longer?.history : recent;
   const u = instance.usage;
-  const chosen = METRICS[metric];
+  const figure = METRICS[metric];
   const t = useT(words).overview;
-  const label = t[chosen.label];
+  const label = t[figure.label];
   return (
     <div className="stack">
       {instance.stage === "production" && <ProductionNote />}
@@ -126,9 +132,15 @@ export function Overview({
                 value={String(range)}
                 onValueChange={(value) => setRange(Number(value))}
               >
-                {RANGES.map((minutes) => (
-                  <option key={minutes} value={String(minutes)}>
-                    {minutes === 60 ? n.hour : n.minutes(minutes)}
+                {choices.map(({ minutes, available, reason }) => (
+                  <option key={minutes} value={String(minutes)} disabled={!available} title={reason ?? undefined}>
+                    {minutes === 60
+                      ? n.hour
+                      : minutes < 60
+                        ? n.minutes(minutes)
+                        : minutes < 1440 * 2
+                          ? n.hours(minutes / 60)
+                          : n.days(minutes / 1440)}
                   </option>
                 ))}
               </SelectBox>
@@ -136,8 +148,9 @@ export function Overview({
             <div className="chart-body">
               <LiveChart
                 t={shown?.t ?? []}
-                max={"max" in chosen ? chosen.max : undefined}
-                format={chosen.format}
+                max={"max" in figure ? figure.max : undefined}
+                format={figure.format}
+                gaps={kept !== null}
                 series={[{ label, values: shown?.[metric] ?? [], color: "--brand", fill: true }]}
               />
             </div>

@@ -285,6 +285,15 @@
     height: 0;
   }
 }
+// an option with a hint (components/app/select.tsx): when disabled its name is greyed, the hint stays readable
+[data-slot="select-item"].select-hinted[data-disabled] {
+  opacity: 1;
+  color: var(--text-3);
+}
+.select-hint {
+  color: var(--text-2);
+  font-size: var(--text-13);
+}
 [data-slot="select-content"],
 [data-slot="dropdown-menu-content"] {
   padding: var(--s1);

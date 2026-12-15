@@ -24,6 +24,7 @@
   @include meta.load-css("story");
   @include meta.load-css("confirm");
   @include meta.load-css("readiness");
+  @include meta.load-css("customise");
 }
 
 @include meta.load-css("look");

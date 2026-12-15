@@ -170,3 +170,18 @@ def test_a_step_s_own_explanation_wins_over_a_rule() -> None:
     log = "ModuleNotFoundError: No module named 'barcode'" + hints.panel_hint("The disk is full.")
     d = failure.describe("Update", hints.friendly_hint(log), log)
     assert "rule" not in d and d["reason"] == "The disk is full."
+
+
+def test_without_the_log_the_cause_keeps_its_text_but_not_what_it_captured() -> None:
+    """Someone who may not read a branch's logs sees which cause it was, never the module, file or line it named."""
+    from sudoo.web.v1.resources import failure_resource, failure_without_log
+
+    log = "\n== Install requirements\nModuleNotFoundError: No module named 'secret_pkg'\n"
+    shown = failure_resource(failure.describe("Install requirements", "Step failed", log))
+    assert shown is not None and shown["rule"]["captured"] == {"package": "secret_pkg"}
+    hidden = failure_without_log(shown)
+    assert hidden["details"] == [] and hidden["repository"] is None
+    assert hidden["rule"]["id"] == shown["rule"]["id"] and hidden["rule"]["title"] == shown["rule"]["title"]
+    assert hidden["rule"]["captured"] == {} and "excerpt_line" not in hidden["rule"]
+    assert "secret_pkg" not in str({k: v for k, v in hidden.items() if k != "reason"})
+    assert failure_without_log(None) is None

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Code checks on every branch (Task 139): after each build, formatting (black with the series' target version, isort), lint (ruff, pylint-odoo), Odoo module checks (manifest, version, license, data files, dependencies, XML, translations), front-end (prettier, eslint on `static/`), Odoo tests on a throwaway database with demo data (a failing test or an ERROR/CRITICAL line is a warning) and security basics (secret scanner, debug leftovers), plus the repository's own `.pre-commit-config.yaml` (off by default) and custom checks of the server and of each project. Each runs in a fresh container with no network, no Docker socket, a read-only root, no capabilities, an unprivileged user and CPU, memory, process, scratch and time limits; the tests use their own internal network and an in-memory database, removed afterwards. Results (pass, warning, timed out, not run, unavailable; time, summary, output cut and scrubbed) show on the build, as a badge in the branch list and through `GET /projects/<id>/builds/<build>/checks`. They only report: no promotion gate and no GitHub status yet. Server settings `CHECKS_*` (19, on by default) with `CHECKS_LOCKED`; a **Checks** card in the project's Settings for its admins (maintainers with `CHECKS_FOR_MAINTAINERS`), per project and per stage.
+
 ### Changed
 
 - Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.

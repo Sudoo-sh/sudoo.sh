@@ -222,6 +222,9 @@ GUARDED = {
     "submodules_of_other_projects": True,
     "project_delete_with_instances": True,
     "project_delete_with_instances_role": "super_admins",
+    "checks_image": "ghcr.io/acme/checks:1",
+    "checks_custom": '[{"name": "Notes", "command": "true"}]',
+    "checks_fetch_network": True,
 }
 
 

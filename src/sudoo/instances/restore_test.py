@@ -57,7 +57,7 @@ def _production_instances() -> list[tuple[str, Mapping[str, Any]]]:
     from sudoo import projects
     from sudoo.instances import stages, store
 
-    found = []
+    found: list[tuple[str, Mapping[str, Any]]] = []
     for name in store.names():
         env = store.read_env(name)
         project = projects.get(env.get("PROJECT") or "") if env.get("PROJECT") else None
@@ -126,10 +126,8 @@ def evaluate(database: bool, login: bool, expected: Iterable[str] | None, instal
     """The result of the checks: {"ok", "checks": {"database", "login", "modules"}, "reason", "modules"}."""
     wanted = None if expected is None else len(list(expected))
     have = None if installed is None else len(installed)
-    if wanted is None or have is None or not database:
-        modules = "unknown"
-    else:
-        modules = "ok" if have >= wanted else "failed"
+    known = wanted is not None and have is not None and database
+    modules = ("ok" if (have or 0) >= (wanted or 0) else "failed") if known else "unknown"
     checks = {
         "database": "ok" if database else "failed",
         "login": "ok" if login and database else "failed",

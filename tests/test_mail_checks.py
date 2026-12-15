@@ -10,12 +10,12 @@ from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
+from tests.instance_helpers import make_instance, remove
 
 from sudoo.config import live, settings
 from sudoo.core import jobs
 from sudoo.instances import mail_status, monitor
 from sudoo.mailcatcher import inbound
-from tests.instance_helpers import make_instance, remove
 
 Client = tuple[FlaskClient, dict[str, str]]
 MADE: list[str] = []
@@ -120,7 +120,9 @@ def test_the_api_sends_a_test_e_mail_into_staging(admin: Client, monkeypatch: py
     assert bad.status_code == 400 and not started
     answer = client.post("/api/v1/instances/mc-qa/inbound-mail", json=FIELDS, headers=headers)
     assert answer.status_code == 202 and started[0][3] is inbound.deliver
-    assert client.get("/api/v1/audit?limit=2").get_json()["data"][0]["event"] == "test e-mail delivered into an instance"
+    assert (
+        client.get("/api/v1/audit?limit=2").get_json()["data"][0]["event"] == "test e-mail delivered into an instance"
+    )
 
 
 def test_the_api_refuses_a_test_e_mail_into_production(admin: Client) -> None:

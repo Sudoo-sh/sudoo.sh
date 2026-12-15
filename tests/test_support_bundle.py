@@ -8,11 +8,11 @@ from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
+from tests.instance_helpers import make_instance, remove
 
 from sudoo import mail
 from sudoo.config import live
 from sudoo.instances import odoo, support
-from tests.instance_helpers import make_instance, remove
 
 Client = tuple[FlaskClient, dict[str, str]]
 MADE: list[str] = []

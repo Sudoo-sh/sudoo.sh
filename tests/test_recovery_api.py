@@ -10,12 +10,12 @@ from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
+from tests.instance_helpers import make_instance, remove
 
 from sudoo.config import live, settings
 from sudoo.core import jobs
 from sudoo.instances import restore_preview, restore_test
 from sudoo.storage import storage
-from tests.instance_helpers import make_instance, remove
 
 Client = tuple[FlaskClient, dict[str, str]]
 MADE: list[str] = []
@@ -80,9 +80,7 @@ def test_a_restore_without_room_is_refused_with_the_reason(admin: Client, monkey
     assert answer.status_code == 202 and started
 
 
-def test_restore_tests_are_read_and_started_for_production_only(
-    admin: Client, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_restore_tests_are_read_and_started_for_production_only(admin: Client, monkeypatch: pytest.MonkeyPatch) -> None:
     client, headers = admin
     make_instance(MADE, "rv-prod", "production", INSTANCE_ID="c" * 32)
     make_instance(MADE, "rv-dev", "development")

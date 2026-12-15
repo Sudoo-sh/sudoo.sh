@@ -36,7 +36,9 @@ LOST = (
     "back it up now if you need any of it."
 )
 PROMOTE = "Promote moves code only: the branch's commits reach production; production's data stays as it is."
-REFRESH = "Refresh moves data only: production's data is copied to staging; production's code and data stay as they are."
+REFRESH = (
+    "Refresh moves data only: production's data is copied to staging; production's code and data stay as they are."
+)
 
 
 def preview(project: Mapping[str, Any], branch: str) -> dict[str, Any]:

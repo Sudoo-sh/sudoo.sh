@@ -62,7 +62,9 @@ def readiness(status: dict[str, Any], free: dict[str, Any], now: float | None = 
     days_left = None if ends is None else max(0, int((ends - now) // DAY))
     ended = ends is not None and ends <= now
     paid = status.get("plan") not in (None, "free")
-    notice = paid and ends is not None and (ended or (days_left is not None and days_left < settings.plan_end_notice_days))
+    notice = (
+        paid and ends is not None and (ended or (days_left is not None and days_left < settings.plan_end_notice_days))
+    )
     return {
         "plan": status.get("plan"),
         "trial": bool((status.get("entitlements") or {}).get("trial_plan")),

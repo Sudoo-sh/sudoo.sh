@@ -245,7 +245,11 @@ def plan_move(project_id: str) -> Response:
     from sudoo.instances import cutover, stages, store
 
     for name in projects.instances(project_id):
-        if store.exists(name) and stages.is_production(store.read_env(name)) and (held := cutover.refusal(name, "move")):
+        if (
+            store.exists(name)
+            and stages.is_production(store.read_env(name))
+            and (held := cutover.refusal(name, "move"))
+        ):
             abort(409, held)
     try:
         doc = project_move.request(

@@ -55,7 +55,12 @@ def test_contents_without_a_module_list_says_none(tmp_path: Path) -> None:
 def test_contents_of_an_unreadable_file_is_empty(tmp_path: Path) -> None:
     broken = tmp_path / "broken.zip"
     broken.write_bytes(b"not a zip")
-    assert restore_preview.contents(broken) == {"database_bytes": None, "files_bytes": None, "files": 0, "modules": None}
+    assert restore_preview.contents(broken) == {
+        "database_bytes": None,
+        "files_bytes": None,
+        "files": 0,
+        "modules": None,
+    }
 
 
 def test_space_needed_counts_the_saved_state_and_the_restored_data_with_the_margin(defaults: None) -> None:

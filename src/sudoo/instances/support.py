@@ -40,7 +40,6 @@ def contact() -> str | None:
 def responsible(name: str) -> dict[str, Any]:
     from sudoo import accounts, projects
     from sudoo.instances import ownership, store
-    from sudoo.projects import notices
 
     env = store.read_env(name)
     project = projects.get(env.get("PROJECT") or "") if env.get("PROJECT") else None
@@ -50,10 +49,18 @@ def responsible(name: str) -> dict[str, Any]:
         "owner": owner or None,
         "owner_name": accounts.display_name(owner, owner_account) if owner_account else owner or None,
         "project": project["name"] if project else None,
-        "project_admins": sorted(accounts.display_name(user, account) for user, account in notices.admins(project))
-        if project else [],  # fmt: skip
+        "project_admins": _admin_names(project),
         "support_contact": contact(),
     }
+
+
+def _admin_names(project: Any) -> list[str]:
+    from sudoo import accounts
+    from sudoo.projects import notices
+
+    if not project:
+        return []
+    return sorted(accounts.display_name(user, account) for user, account in notices.admins(project))
 
 
 def scrub(text: str) -> str:

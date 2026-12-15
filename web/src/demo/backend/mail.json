@@ -2153,6 +2153,50 @@
       }
     },
     {
+      "key": "support_bundle",
+      "name": "Support bundle",
+      "description": "An instance's support bundle, sent to the support team after the person checked what it includes (Who is responsible > Send to support; instances/support.py).",
+      "recipients": "The support team's address (SUPPORT_BUNDLE_EMAIL)",
+      "kicker": null,
+      "preheader": null,
+      "default": {
+        "subject": "Support bundle: {{ instance }}",
+        "title": "Support bundle",
+        "body": "Hello,\n\n**{{ sender }}** sends the support bundle of **{{ instance }}** ({{ stage }}). It includes: {{ parts }}. The bundle is attached as a text file.\n\n[Open Sudoo.sh]({{ panel_link }})"
+      },
+      "placeholders": [
+        {
+          "name": "sender",
+          "description": "Who sent it",
+          "kind": "text"
+        },
+        {
+          "name": "instance",
+          "description": "The instance",
+          "kind": "text"
+        },
+        {
+          "name": "stage",
+          "description": "Its stage",
+          "kind": "text"
+        },
+        {
+          "name": "parts",
+          "description": "What the bundle includes",
+          "kind": "text"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": [],
+      "samples": {
+        "panel_link": "https://demo.sudoo.sh"
+      }
+    },
+    {
       "key": "test",
       "name": "Test e-mail",
       "description": "Proves the mail settings work (Settings, E-mail, Send a test; sudoo.sh test-email).",

@@ -57,9 +57,7 @@ def parse_counts(out: str) -> dict[str, int]:
             found["sent"] += number
         elif key in ("n_exception", "n_bounce"):
             found["failed"] += number
-        elif key in ("n_ready", "n_process", "n_pending"):
-            found["queued"] += number
-        elif key == "queued":
+        elif key in ("n_ready", "n_process", "n_pending") or key == "queued":
             found["queued"] += number
         elif key == "today":
             found["sent_today"] = number

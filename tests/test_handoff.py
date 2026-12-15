@@ -10,11 +10,11 @@ from collections.abc import Iterator
 
 import pytest
 from flask.testing import FlaskClient
+from tests.instance_helpers import clear, make_instance
 
 from sudoo import accounts, projects
 from sudoo.config import live, settings
 from sudoo.projects import handoff
-from tests.instance_helpers import clear, make_instance
 
 Client = tuple[FlaskClient, dict[str, str]]
 MADE: list[str] = []
@@ -24,8 +24,7 @@ MADE: list[str] = []
 def project() -> Iterator[dict[str, object]]:
     found = projects.create(repository="Acme/Handoff", odoo_version="18.0", edition="community", origin="linked",
                             user="admin1")  # fmt: skip
-    make_instance(MADE, "ho-prod", "production", PROJECT=found["id"], GIT_BRANCH="main",
-                  INSTANCE_ID="9" * 32)
+    make_instance(MADE, "ho-prod", "production", PROJECT=found["id"], GIT_BRANCH="main", INSTANCE_ID="9" * 32)
     settings.backups_dir.mkdir(parents=True, exist_ok=True)
     backup = settings.backups_dir / "ho-prod__ho_prod__20261201-000000__daily.zip"
     with zipfile.ZipFile(backup, "w") as archive:

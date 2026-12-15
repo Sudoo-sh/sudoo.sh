@@ -10,12 +10,11 @@ from collections.abc import Iterator
 
 import pytest
 from flask.testing import FlaskClient
+from tests.instance_helpers import make_instance, remove
 
 from sudoo.config import live, settings
 from sudoo.instances import cutover
 from sudoo.storage import storage
-
-from tests.instance_helpers import make_instance, remove
 
 Client = tuple[FlaskClient, dict[str, str]]
 

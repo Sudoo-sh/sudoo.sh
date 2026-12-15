@@ -7,10 +7,10 @@ from collections.abc import Iterator
 
 import pytest
 from flask.testing import FlaskClient
+from tests.instance_helpers import clear, make_instance
 
 from sudoo import projects
 from sudoo.projects import refresh_preview
-from tests.instance_helpers import clear, make_instance
 
 Client = tuple[FlaskClient, dict[str, str]]
 MADE: list[str] = []

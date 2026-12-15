@@ -35,7 +35,9 @@ blueprint = Blueprint("mail_checks", __name__)
 def inbound_state(name: str) -> Response:
     env = store.read_env(instances_api.existing(name))
     reason = inbound.refusal(env)
-    return ok({"enabled": reason is None, "reason": reason, "address": inbound.address(name) if reason is None else None})
+    return ok(
+        {"enabled": reason is None, "reason": reason, "address": inbound.address(name) if reason is None else None}
+    )
 
 
 @blueprint.post("/instances/<name>/inbound-mail")

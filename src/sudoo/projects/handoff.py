@@ -24,7 +24,7 @@ import io
 import json
 import time
 import zipfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from sudoo.config import settings
@@ -180,7 +180,7 @@ def pack(project: Mapping[str, Any]) -> bytes:
     return out.getvalue()
 
 
-def full_export(found: list[Mapping[str, Any]]) -> bytes:
+def full_export(found: Sequence[Mapping[str, Any]]) -> bytes:
     """One archive with the pack of each of these projects, each in a folder named by its id."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:

@@ -405,8 +405,10 @@ def _build_log(job: Job) -> str:
 
 def _missed(modules: list[str]) -> str:
     shown = ", ".join(modules[:5]) + (f" and {len(modules) - 5} more" if len(modules) > 5 else "")
-    return f"The code was deployed, but {_plural(len(modules), 'module')} {'was' if len(modules) == 1 else 'were'} " \
-           f"not upgraded: {shown}."
+    return (
+        f"The code was deployed, but {_plural(len(modules), 'module')} {'was' if len(modules) == 1 else 'were'} "
+        f"not upgraded: {shown}."
+    )
 
 
 def modules_summary(job: Job) -> dict[str, Any]:

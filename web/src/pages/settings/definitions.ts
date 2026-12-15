@@ -614,7 +614,27 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
       webhookGroup(3),
     ],
   },
-  { id: "github", groups: [{ id: "codeUpdates", keys: ["poll_minutes", "update_triggers", "github_webhook_secret"] }] },
+  {
+    id: "github",
+    groups: [
+      { id: "codeUpdates", keys: ["poll_minutes", "update_triggers", "github_webhook_secret"] },
+      {
+        id: "branchFlows",
+        keys: [
+          "branch_merge_review",
+          "branch_merge_pr_by_panel",
+          "branch_merge_by_panel",
+          "branch_merge_production_allowed",
+          "branch_fork_suffix",
+          "branch_production_switch",
+          "branch_production_switch_maintenance",
+          "project_address_rename",
+          "old_address_redirect_days",
+          "address_check_timeout_seconds",
+        ],
+      },
+    ],
+  },
   { id: "marketplace", groups: [] },
   {
     id: "plan",

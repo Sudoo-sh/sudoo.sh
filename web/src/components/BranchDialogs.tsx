@@ -7,6 +7,7 @@ import { api, errorText } from "@/api/client";
 import { keys, useCall, useInstance, usePlan, useVersions } from "@/api/queries";
 import type { Instance, Job, ProjectBranch, ProjectDetail, ProjectMeta, Stage } from "@/api/types";
 import { ModulePicker, useModuleChoice } from "@/components/ModulePicker";
+import { ProductionChoice } from "@/components/ProductionSwitch";
 import { PromotionChecklist, promotionKey, usePromotionCheck } from "@/components/PromotionChecklist";
 import { STAGE_LABEL } from "@/components/StageTag";
 import { Button, Callout, Field, Switch } from "@/components/app/basics";
@@ -43,7 +44,10 @@ export type BranchDialog =
   | { kind: "rebuild"; branch: ProjectBranch; instance: string }
   | { kind: "delete"; instance: Instance }
   | { kind: "compare"; branch: ProjectBranch; base: string }
-  | { kind: "promotion"; branch: ProjectBranch };
+  | { kind: "promotion"; branch: ProjectBranch }
+  | { kind: "merge"; branch: ProjectBranch; target?: string }
+  | { kind: "fork"; branch: ProjectBranch }
+  | { kind: "switch"; branch: ProjectBranch };
 
 export function StageDialog({
   project,
@@ -52,6 +56,7 @@ export function StageDialog({
   stage,
   onClose,
   onCompare,
+  onSwitch,
 }: {
   project: ProjectDetail;
   meta: ProjectMeta;
@@ -59,6 +64,8 @@ export function StageDialog({
   stage: Stage;
   onClose: () => void;
   onCompare?: (base: string) => void;
+  /** "Use this branch for production" instead (ProductionSwitch.tsx), when the project has a production instance */
+  onSwitch?: () => void;
 }) {
   const t = useT(words);
   const d = t.stageDialog;
@@ -122,6 +129,7 @@ export function StageDialog({
             {meta.production_limit ? <> {d.productionLimit(meta.production_limit)}</> : null}
           </Callout>
         )}
+        {promoting && onSwitch && <ProductionChoice onSwitch={onSwitch} />}
         {branch.stage === "production" && <Callout tone="warning">{d.leaving}</Callout>}
         {stage === "staging" && branch.instances.length > 0 && <p className="small muted">{d.staging}</p>}
         {stage === "development" && branch.instances.length > 0 && branch.stage !== "production" && (

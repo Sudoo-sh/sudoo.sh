@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Projects: the merge review. Drop a branch onto another (or **Merge into…** in its menu) to see what merging it brings: commits ahead and behind, changed files and modules, whether it merges cleanly, the target's latest build, and for production the pre-promotion checklist; then GitHub's pre-filled pull request page and the git commands. The panel may also open the pull request (`BRANCH_MERGE_PR_BY_PANEL`, Pull requests: write) or merge the reviewed commit (`BRANCH_MERGE_BY_PANEL`, Contents: write), both off by default, never into production unless `BRANCH_MERGE_PRODUCTION_ALLOWED`. Audit-logged.
+- Projects: **Fork…** creates a development branch on GitHub from a branch with a suggested name (`BRANCH_FORK_SUFFIX`), through the New branch flow.
+- Projects: **Use this branch for production** next to moving a branch into production: production keeps its database, files and address and takes the branch's code (backup first, maintenance page by default with `BRANCH_PRODUCTION_SWITCH_MAINTENANCE`, upgrade, rollback on failure, typed project name and "Confirm it's you"), with a reminder to set the GitHub default branch (`BRANCH_PRODUCTION_SWITCH`).
+- Projects: change the production address from the project's settings where the exposure lets the panel choose names (`EXPOSURE=cloudflare-tunnel`): name, DNS, routing and certificate checked before saving, the old address redirecting for `OLD_ADDRESS_REDIRECT_DAYS` (30), `web.base.url` updated (`PROJECT_ADDRESS_RENAME`, `ADDRESS_CHECK_TIMEOUT_SECONDS`).
 - Deploy windows: a project, a stage or a branch can say when pushes are applied (windows such as every day
   22:00-23:59, freezes between two dates with a reason, in the server's or the project's time zone; a lock keeps the
   levels below on it). A push outside a window waits with its commits listed and the newest code is applied when the

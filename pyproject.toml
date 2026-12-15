@@ -138,6 +138,9 @@ paths_to_mutate = [
     "src/sudoo/checks/inimage.py",
     "src/sudoo/projects/deploy_policy.py",
     "src/sudoo/ui_layout.py",
+    "src/sudoo/projects/merge_review.py",
+    "src/sudoo/projects/production_switch.py",
+    "src/sudoo/projects/address.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/test_module_versions.py",
@@ -147,5 +150,8 @@ pytest_add_cli_args_test_selection = [
     "tests/test_checks_inimage.py",
     "tests/test_deploy_policy.py",
     "tests/test_ui_layout.py",
+    "tests/test_merge_review.py",
+    "tests/test_production_switch.py",
+    "tests/test_address_rename.py",
 ]
 also_copy = ["src", "tests", "README.md", "docs"]

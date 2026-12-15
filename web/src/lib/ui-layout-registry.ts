@@ -81,6 +81,7 @@ export const AREAS = {
     id: "area:project-settings",
     parts: [
       "project-settings:general",
+      "project-settings:address",
       "project-settings:pictures",
       "project-settings:automation",
       "project-settings:odoo-updates",

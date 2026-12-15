@@ -115,6 +115,9 @@ async function send<T>(
       ...(json.created === true ? { created: true } : {}),
       ...(json.resume === true ? { resume: true } : {}),
       ...(typeof json.login === "string" ? { login: json.login } : {}),
+      // a merge refused because the source moved since its review; an address whose checks failed
+      ...(json.moved === true ? { moved: true } : {}),
+      ...(Array.isArray(json.checks) ? { checks: json.checks } : {}),
     });
   }
   return json as Envelope<T>;

@@ -24,6 +24,7 @@ role (roles.py), and the same permission checks apply.
     projects.py    projects (one GitHub repository each), their branches and stages, access and locked branches
     project_resources.py  a project's and a branch's resources: workers, timeouts, memory per stage; storage
     promotion.py   the pre-promotion checklist, comparing branches, the scheduled staging refresh, PR previews
+    branch_flows.py  the merge review, the production branch switch and a project's production address
     project_status.py  a project's Status tab (uptime, incidents) and its public status page
     repo_guard.py  a project's repository guard: CI checks through a pull request, their results, branch rules
     explain.py         optional "Explain with AI" for a failed build (off by default, preview then confirm)
@@ -82,6 +83,7 @@ from . import (  # selling (sales/)
     account_pictures,
     alerts,
     backups,
+    branch_flows,
     capacity_queue,
     caught_mail,
     checks,
@@ -182,6 +184,7 @@ def register(app: Flask) -> None:
         deploy_windows,
         checks,
         promotion,
+        branch_flows,
         project_status,
         repo_guard,
         notifications,

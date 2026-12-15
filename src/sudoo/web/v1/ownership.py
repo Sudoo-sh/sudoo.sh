@@ -167,7 +167,10 @@ def transfer_project(project_id: str) -> Response:
 def full_export() -> Response:
     if not settings.full_export:
         abort(409, "The full export is switched off on this panel (FULL_EXPORT).")
-    found = [p for p in projects.all_projects() if access.sees_project(g.user, p)]
+    # a project its client closed to this person is left out, like everywhere else outside its card
+    found = [
+        p for p in projects.all_projects() if access.sees_project(g.user, p) and not access.project_shut(g.user, p)
+    ]
     data = handoff.full_export(found)
     log("full export downloaded", detail=f"{len(found)} projects")
     return _download(data, f"sudoo-export-{_stamp()}.zip")

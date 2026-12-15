@@ -131,7 +131,7 @@ def preflight(name: str, backup: dict[str, Any]) -> dict[str, Any]:
     """check() of restoring `backup` into instance `name`, from the archive and the instance's last measurement."""
     from sudoo.instances import backups, disk_use
 
-    path = backups.path_of(backup["file"])
+    path = backups.path_of(backup["file"]) if backup.get("file") else None
     found = contents(path) if path else {"database_bytes": None, "files_bytes": None}
     needed = space_needed(found, disk_use.usage(name)["total_bytes"])
     return check(needed, free_disk(), free_memory())

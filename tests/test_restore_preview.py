@@ -103,6 +103,18 @@ def test_refusal_only_while_the_preflight_is_on(defaults: None) -> None:
     assert restore_preview.refusal(restore_preview.check(needed=1, free_disk=2, free_memory=None)) is None
 
 
+def test_a_backup_entry_without_a_file_counts_as_unknown_sizes(
+    defaults: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.instances import disk_use
+
+    monkeypatch.setattr(disk_use, "usage", lambda name: {"total_bytes": None})
+    monkeypatch.setattr(restore_preview, "free_disk", lambda: 10)
+    monkeypatch.setattr(restore_preview, "free_memory", lambda: None)
+    found = restore_preview.preflight("any", {"db": "x"})
+    assert found["ok"] and found["needed_bytes"] == 0
+
+
 def test_module_changes_compare_the_backup_with_now() -> None:
     assert restore_preview.module_changes(["base", "sale", "crm"], {"base", "sale", "stock"}) == {
         "added": ["crm"],

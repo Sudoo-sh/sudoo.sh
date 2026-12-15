@@ -305,6 +305,8 @@ def job_started(job: Job) -> None:
                 "commit": None,
                 "result": "",
                 "messages": [],
+                # how a deploy window applied it (projects/deploy_windows.py): {"kind", "by", "reason"}
+                **({"deploy": dict(job.details["deploy"])} if job.details.get("deploy") else {}),
             }
         )
         found |= {"build": entry["id"], "code": _code(job.instance)}

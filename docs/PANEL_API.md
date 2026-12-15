@@ -412,6 +412,27 @@ locked branch takes every project permission but `instances.view` from whoever i
 answers 404 like one that does not exist, a refused permission 403 with the reason, and lists leave hidden ones out.
 `GET /instances/<name>` has `meta.permissions`, what the caller may do in it, and every instance has `lock`.
 
+### Deploy windows
+
+When pushes are applied to a project's branches ([Deploy windows](ADMIN_GUIDE.md#deploy-windows)). A policy is
+`{"timezone": "Africa/Cairo" or null, "windows": [{"days": [0-6, Monday is 0], "start": "HH:MM", "end": "HH:MM" or
+"24:00"}], "freezes": [{"start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "reason"}]}` (at most 20 windows and 50 freezes);
+`null` inherits. What applies says `status` (`open`, `waiting`, `frozen`, `no_opening`), `next_opening` (UTC),
+`timezone`, `utc_offset` and `freeze`. Changes, forces and schedules are audit-logged.
+
+| Method and path | Permission | Body | Answer |
+| :--- | :--- | :--- | :--- |
+| `GET /projects/<id>/deploy-windows` | `instances.view` | | 200, `own` (`policy`, `locked`), what applies (`applies`, `source`, `status`, ...), `stages` (each stage's own `policy` and `locked`, and what applies), `waiting` (the instances of visible branches with something waiting), `log` (updates applied this way, newest first: `kind` `window`, `scheduled`, `forced` or `now`, `by`, `reason`, `commits`), `server`, `can_change` |
+| `PUT /projects/<id>/deploy-windows` | `projects.manage` | `{"stage"?, "policy"?, "locked"?}` | 200, the same. 400 for a policy that is not valid, or a stage while the project locked its policy |
+| `GET /projects/<id>/branches/<branch>/deploy-windows` | `instances.view` | | 200, the branch's `policy`, `source` (`server`, `project`, `stage`, `branch`), `locked_by`, `own`, what applies now, `waiting` (`count`, `commits`, `head`, `pushes`, `since`, `scheduled`: `at`, `by`, `reason`, `forced`), `log`, `can_change`, `can_apply`, `can_force`, `requires_reason` |
+| `PUT /projects/<id>/branches/<branch>/deploy-windows` | `projects.manage` | `{"policy"}` | 200, the same; 400 while a level above locked its policy |
+| `POST /projects/<id>/branches/<branch>/deploy-windows/apply` | `instances.update`; while closed also `deploys.force` | `{"reason"?}` | 202, the job. While closed: a reason (`DEPLOY_FORCE_REQUIRES_REASON`), and in production 403 `confirm_required` without a fresh "Confirm it's you"; the project's admins are told. 409 when the branch has no instance or it is busy |
+| `POST /projects/<id>/branches/<branch>/deploy-windows/schedule` | `instances.update`; outside the windows also `deploys.force` | `{"at": "2026-12-15T22:00:00Z", "reason"?}` | 200, the branch as above. 400 for a time in the past or more than 400 days ahead |
+| `DELETE /projects/<id>/branches/<branch>/deploy-windows/schedule` | `instances.update` | | 200, the branch; a waiting push keeps waiting for its window |
+
+While a branch's window is closed, `POST /instances/<name>/actions/update` and `update-submodules` answer 409 with
+the problem code `deploy_window_closed` and `next_opening`.
+
 ### Repository guard
 
 A project's [repository guard](ADMIN_GUIDE.md#repository-guard): CI checks added through a pull request, their

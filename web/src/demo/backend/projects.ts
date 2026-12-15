@@ -3,6 +3,7 @@
 // repositories; their stages from what was recorded, else from their instances.
 
 import { seedOpenOdoo } from "./open-odoo";
+import { seedDeployWindows } from "./deploy-windows";
 import { seedChecks } from "./checks";
 import type { Build, Instance, Project, ProjectBranch, ProjectOptions, Stage } from "@/api/types";
 import {
@@ -157,6 +158,7 @@ export function seedProjects() {
   }
   seedBuildOptions();
   seedOpenOdoo();
+  seedDeployWindows();
   seedChecks();
   resetBuilds();
 }

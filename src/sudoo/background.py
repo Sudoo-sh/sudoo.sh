@@ -87,6 +87,10 @@ def start() -> None:
     from sudoo.projects import builds  # late: projects/ imports the instances package, as this module does
 
     resilience.attempt("build history", builds.listen)
+    from sudoo.projects import deploy_windows
+
+    resilience.attempt("deploy windows", deploy_windows.listen)  # the result of scheduled updates
+    resilience.start_thread("deploy-windows", deploy_windows.watch_forever)  # waiting pushes, scheduled updates
     from sudoo.projects import previews, refresh
 
     resilience.attempt("pull request previews", previews.listen)

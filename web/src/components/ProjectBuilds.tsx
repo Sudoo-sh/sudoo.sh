@@ -10,6 +10,7 @@ import { useBuilds, useInstances } from "@/api/queries";
 import type { Build, Instance, ProjectBranch, ProjectDetail, Stage } from "@/api/types";
 import { RebuildDialog } from "@/components/BranchDialogs";
 import { BuildStatusTag, CommitSubject, liveBuilds } from "@/components/BuildHistory";
+import { DeployMark } from "@/components/DeployWindows";
 import { CommitHash } from "@/components/CommitHash";
 import { ConnectButton } from "@/components/ConnectAs";
 import { ChecksBadge } from "@/components/RepoGuard";
@@ -140,6 +141,7 @@ function BuildTile({
       )}
       <div className="pb-foot">
         <BuildStatusTag status={build.status} />
+        {build.deploy && build.deploy.kind !== "now" && <DeployMark kind={build.deploy.kind} />}
         <ChecksBadge project={project} sha={build.commit?.full_sha} />
         {live && instance?.url && mayOpen && (
           <ConnectButton instance={instance} connectAs={!!access} access={access} size="sm" />

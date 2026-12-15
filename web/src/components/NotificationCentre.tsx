@@ -221,6 +221,10 @@ export function NotificationCentre({ onClose }: { onClose: () => void }) {
     "build_succeeded",
     "build_failed",
     "build_warning",
+    "deploy_waiting",
+    "deploy_forced",
+    "deploy_succeeded",
+    "deploy_failed",
   ] as const;
   return (
     <Drawer

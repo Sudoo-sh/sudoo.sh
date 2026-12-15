@@ -47,7 +47,10 @@ import type {
   Job,
   Metrics,
   MetricsHistory,
+  MetricRange,
   Permission,
+  RangeCode,
+  RangeHistory,
   Plan,
   PlanStatus,
   Project,
@@ -326,6 +329,27 @@ export const useHistory = () => {
     queryFn: () => api.get<MetricsHistory>("/metrics/history?minutes=60"),
     staleTime: Infinity,
     enabled: figures,
+  });
+};
+
+/** The instance chart's longer ranges, and whether the figures kept on disk cover each. */
+export const useMetricRanges = () => {
+  const figures = useFigures();
+  return useQuery({
+    queryKey: ["metrics-ranges"],
+    queryFn: () => api.get<MetricRange[]>("/metrics/ranges"),
+    enabled: figures,
+  });
+};
+/** One instance's figures over a longer range, read again once a newer point can exist (every point's step). */
+export const useRangeHistory = (name: string, range: RangeCode | null) => {
+  const figures = useFigures();
+  return useQuery({
+    queryKey: ["metrics-range", name, range],
+    queryFn: () => api.get<RangeHistory>(`/instances/${encodeURIComponent(name)}/metrics/history?range=${range}`),
+    enabled: figures && range !== null,
+    placeholderData: keepPreviousData,
+    refetchInterval: (query) => (query.state.data?.step_seconds ?? 300) * 1000,
   });
 };
 

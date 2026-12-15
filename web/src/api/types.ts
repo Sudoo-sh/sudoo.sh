@@ -20,6 +20,7 @@ export type Permission =
   | "instances.delete"
   | "instances.credentials"
   | "instances.connect"
+  | "deploys.force"
   | "instances.resources"
   | "projects.resources"
   | "branches.create"
@@ -774,6 +775,117 @@ export interface BranchBuildOptions {
 
 /** What Open Odoo asks before it signs in to production (instances/open_odoo.py), weakest first */
 export type OpenConfirmation = "off" | "any_second_factor" | "passkey_only";
+// ---------------------------------------------------------------- deploy windows (projects/deploy_windows.py)
+
+export interface DeployWindow {
+  /** 0 (Monday) to 6 (Sunday) */
+  days: number[];
+  /** HH:MM */
+  start: string;
+  /** HH:MM or 24:00; not after the start: the window crosses midnight */
+  end: string;
+}
+export interface DeployFreeze {
+  /** YYYY-MM-DD, both days included */
+  start: string;
+  end: string;
+  reason: string;
+}
+export interface DeployPolicy {
+  /** an IANA name; null: the server's DEPLOY_WINDOW_TIMEZONE (else TIMEZONE) */
+  timezone: string | null;
+  windows: DeployWindow[];
+  freezes: DeployFreeze[];
+}
+export type DeployStatus = "open" | "waiting" | "frozen" | "no_opening";
+export type DeployLevel = "server" | "project" | "stage" | "branch";
+/** how an update was applied: at the window's opening, at a scheduled time, forced while closed, or Apply now */
+export type DeployKind = "window" | "scheduled" | "forced" | "now";
+/** What a policy means now */
+export interface DeployState {
+  restricted: boolean;
+  open: boolean;
+  status: DeployStatus;
+  freeze: DeployFreeze | null;
+  /** UTC; null: no opening within a year */
+  next_opening: string | null;
+  timezone: string;
+  /** "+02:00" */
+  utc_offset: string;
+  enabled: boolean;
+}
+export interface DeployCommit {
+  sha: string;
+  full_sha: string;
+  subject: string;
+  author: string;
+  when: string;
+}
+export interface DeployWaiting {
+  instance: string;
+  since: string | null;
+  head: string | null;
+  pushes: number;
+  /** commits waiting (the pushes when they could not be read) */
+  count: number;
+  commits: DeployCommit[];
+  scheduled: { at: string; by: string; reason: string; forced: boolean } | null;
+}
+export interface DeployLogEntry {
+  at: string | null;
+  branch: string;
+  instance: string;
+  kind: DeployKind;
+  by: string;
+  reason: string;
+  commits: number;
+  head: string | null;
+  job?: string;
+}
+/** GET /projects/<id>/branches/<branch>/deploy-windows (web/v1/deploy_windows.py) */
+export interface DeployWindowsBranch extends DeployState {
+  project: string;
+  branch: string;
+  stage: Stage;
+  policy: DeployPolicy;
+  source: DeployLevel;
+  locked_by: DeployLevel | null;
+  ignored: DeployLevel[];
+  waiting: DeployWaiting | null;
+  own: { policy: DeployPolicy | null };
+  /** the level above whose lock keeps this branch on its policy */
+  bound: DeployLevel | null;
+  instances: string[];
+  log: DeployLogEntry[];
+  requires_reason: boolean;
+  can_change: boolean;
+  can_apply: boolean;
+  can_force: boolean;
+  changed_by: string | null;
+  changed_at: string | null;
+}
+export interface DeployStageView extends DeployState {
+  policy: DeployPolicy | null;
+  locked: boolean;
+  applies: DeployPolicy;
+  source: DeployLevel;
+  bound: DeployLevel | null;
+}
+/** GET /projects/<id>/deploy-windows */
+export interface DeployWindowsProject extends DeployState {
+  project: string;
+  own: { policy: DeployPolicy | null; locked: boolean };
+  applies: DeployPolicy;
+  source: DeployLevel;
+  stages: Record<Stage, DeployStageView>;
+  waiting: (DeployWaiting & { branch: string })[];
+  log: DeployLogEntry[];
+  server: { enabled: boolean; timezone: string; requires_reason: boolean };
+  can_change: boolean;
+  changed_by: string | null;
+  changed_at: string | null;
+}
+
 /** The level a layered value comes from (layered.py) */
 export type SettingLevel = "server" | "project" | "branch";
 
@@ -1269,6 +1381,8 @@ export interface Build extends HistoryEntryBase {
   dropped_at: string | null;
   /** the build's tests (projects/testing.py); null when it ran none */
   tests?: BuildTests | null;
+  /** how a deploy window applied it (projects/deploy_windows.py); absent for an update applied as it came */
+  deploy?: { kind: DeployKind; by: string; reason: string } | null;
   /** the summary of its code checks (checks/results.py); null when none ran */
   checks?: CodeChecksSummary | null;
 }
@@ -1531,6 +1645,24 @@ export type Columns = { t: number[] } & Record<string, (number | null)[]>;
 export interface MetricsHistory {
   server: Columns;
   instances: Record<string, Columns>;
+}
+
+/** The instance chart's longer ranges (GET /metrics/ranges), kept on disk for METRICS_HISTORY_DAYS. */
+export type RangeCode = "1h" | "6h" | "24h" | "2d" | "7d" | "30d";
+export interface MetricRange {
+  range: RangeCode;
+  seconds: number;
+  available: boolean;
+  /** why it is not available (longer than the days kept); null when it is */
+  reason: string | null;
+  kept_days: number;
+}
+/** One instance's figures over a range (GET /instances/<name>/metrics/history?range=); a time not measured has one
+ *  point with empty figures, so the line breaks there. */
+export interface RangeHistory extends MetricRange {
+  /** seconds between two points: every measurement, 300 (5 minutes) or 3600 (an hour) */
+  step_seconds: number;
+  history: Columns;
 }
 
 export interface Server {

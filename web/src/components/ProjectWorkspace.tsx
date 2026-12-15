@@ -66,6 +66,7 @@ import { BranchHistory } from "@/components/BuildHistory";
 import { BranchSettings } from "@/components/BuildOptions";
 import { BranchResources } from "@/components/ProjectResources";
 import { BranchOpenOdoo } from "@/components/OpenOdooSettings";
+import { BranchDeployNotice, BranchDeployWindows } from "@/components/DeployWindows";
 import { CodeChecksBadge, CodeChecksMark } from "@/components/CodeChecks";
 import { BranchProducts } from "@/components/BranchProducts";
 import { BranchStarterData } from "@/components/StarterDataRules";
@@ -727,19 +728,22 @@ function BranchPane({
   const hb = useT(buildWords).history;
   // the branch's History comes first (the address without a view); the instance's own overview is "overview"
   const history = (
-    <BranchHistory
-      project={project}
-      branch={branch}
-      instances={instances}
-      mayOpen={!branch.lock || can(branch, "instances.logs")}
-      connectAs={can(branch, "instances.connect")}
-      access={(name) =>
-        can(branch, "instances.credentials")
-          ? branchPath(project.id, branch.name, "access", name === branch.instances[0] ? null : name)
-          : null
-      }
-      onJob={onJob}
-    />
+    <>
+      <BranchDeployNotice project={project.id} branch={branch.name} />
+      <BranchHistory
+        project={project}
+        branch={branch}
+        instances={instances}
+        mayOpen={!branch.lock || can(branch, "instances.logs")}
+        connectAs={can(branch, "instances.connect")}
+        access={(name) =>
+          can(branch, "instances.credentials")
+            ? branchPath(project.id, branch.name, "access", name === branch.instances[0] ? null : name)
+            : null
+        }
+        onJob={onJob}
+      />
+    </>
   );
   const instanceTab = view === "" || view === "history" ? "history" : view === "overview" ? "" : view;
   // the branch's settings (Odoo.sh's SETTINGS tab): what a new commit does, how a new build is made, its tests
@@ -767,6 +771,7 @@ function BranchPane({
         </p>
       )}
       <BranchSettings project={project} branch={branch} editable={can(branch, "projects.manage")} />
+      <BranchDeployWindows project={project} branch={branch} />
       <BranchResources project={project} branch={branch} />
       <BranchOpenOdoo project={project} branch={branch} />
       <BranchProducts project={project} branch={branch} editable={can(branch, "projects.manage")} />

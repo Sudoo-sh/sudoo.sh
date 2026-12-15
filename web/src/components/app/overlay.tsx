@@ -40,6 +40,7 @@ import { DURATION, glide, measure } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Button } from "./basics";
 import { SuccessCheck } from "./motion";
+import { effectsOn } from "@/lib/effects";
 
 const ModalDrawer = lazy(() => import("./modal-drawer").then((module) => ({ default: module.ModalDrawer })));
 
@@ -302,7 +303,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts(update);
   }, []);
   useLayoutEffect(() => {
-    if (stack.current && before.current.size) glide(toastNodes(stack.current), before.current, toastKey);
+    // with the extra effects on, the toasts pile up behind the newest one (styles/_effects.scss) and move by their
+    // own transitions; otherwise they stand in a column and glide (FLIP)
+    const piled = stack.current ? pile(stack.current, effectsOn()) : false;
+    if (!piled && stack.current && before.current.size) glide(toastNodes(stack.current), before.current, toastKey);
     before.current = new Map();
   }, [toasts]);
   const close = useCallback(
@@ -382,6 +386,38 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 const toastNodes = (stack: HTMLElement) => [...stack.children] as HTMLElement[];
+
+const PILE_GAP = 8;
+const PILE_SHOWN = 3;
+
+/** Marks the toasts for the pile (or takes the marks away): each one's place behind the newest (--depth, the fourth
+ *  and older hidden) and how far it moves up when the pile spreads into a column (--offset: the heights of the newer
+ *  ones). Written on the elements themselves, so nothing renders again. Returns whether the toasts are piled. */
+function pile(stack: HTMLElement, on: boolean): boolean {
+  const nodes = toastNodes(stack);
+  if (!on) {
+    delete stack.dataset.pile;
+    for (const node of nodes) {
+      node.style.removeProperty("--depth");
+      node.style.removeProperty("--offset");
+      delete node.dataset.depth;
+      delete node.dataset.depthHidden;
+    }
+    return false;
+  }
+  stack.dataset.pile = "";
+  let offset = 0;
+  nodes.reverse().forEach((node, depth) => {
+    node.style.setProperty("--depth", String(depth));
+    node.style.setProperty("--offset", String(offset));
+    node.dataset.depth = String(depth);
+    if (depth >= PILE_SHOWN) node.dataset.depthHidden = "";
+    else delete node.dataset.depthHidden;
+    offset += node.offsetHeight + PILE_GAP;
+  });
+  stack.style.setProperty("--pile-height", String(Math.max(0, offset - PILE_GAP)));
+  return true;
+}
 const toastKey = (element: HTMLElement) => element.dataset.id;
 
 export const useToast = () => useContext(ToastContext);

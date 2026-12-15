@@ -16,6 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/modules";
+import { useClearDissolve } from "@/components/app/effects";
 
 const NAME = /^[a-z0-9_]{1,64}$/;
 const DEFAULT_MAX = 200;
@@ -127,6 +128,7 @@ function Row({
 export function ModulePicker({ choice, note }: { choice: ModuleChoice; note?: string }) {
   const t = useT(words);
   const [query, setQuery] = useState("");
+  const searchField = useClearDissolve<HTMLInputElement>(query);
   const [other, setOther] = useState("");
   const [otherError, setOtherError] = useState("");
   const chosen = useMemo(() => new Set(choice.selected), [choice.selected]);
@@ -193,6 +195,7 @@ export function ModulePicker({ choice, note }: { choice: ModuleChoice; note?: st
       <div className="input-group">
         <Search />
         <Input
+          ref={searchField}
           type="search"
           placeholder={t.search}
           aria-label={t.search}

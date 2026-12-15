@@ -70,3 +70,18 @@ describe("the display settings", () => {
     expect(await textSelection()).toBe(false);
   });
 });
+
+describe("the interface effects", () => {
+  const effects = async () => ((await call("GET", "/session")).body.data as { effects: { on: boolean } }).effects;
+
+  test("are on by default", async () => {
+    expect(await effects()).toEqual({ on: true });
+  });
+
+  test("can be turned off, and on again", async () => {
+    await call("PATCH", "/settings", { panel_effects: false });
+    expect(await effects()).toEqual({ on: false });
+    await call("PATCH", "/settings", { panel_effects: null });
+    expect(await effects()).toEqual({ on: true });
+  });
+});

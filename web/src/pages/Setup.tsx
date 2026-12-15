@@ -49,6 +49,7 @@ import auth from "@/i18n/auth";
 import common from "@/i18n/common";
 import setupWords from "@/i18n/setup";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { TextReveal } from "@/components/app/effects";
 
 /** What this browser keeps of a setup in progress (sessionStorage): the setup code, the licence acceptance and the
  *  furthest step reached. The choices themselves are kept by the panel (GET/PUT /setup/draft); passwords never. */
@@ -486,7 +487,7 @@ function StepHead({
   return (
     <header className="setup-head">
       <h1 ref={heading} tabIndex={-1}>
-        {title}
+        <TextReveal key={title} text={title} />
         {optional && <span className="faint small"> · {t.optional}</span>}
       </h1>
       <p>{text}</p>

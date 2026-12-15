@@ -55,6 +55,8 @@ const en = {
     text: "Your projects at a glance, and anything that needs you.",
     newProject: "New project",
     newInstance: "New instance",
+    /** the "+" of the Overview that opens into New project and New instance (with the interface effects on) */
+    create: "Create",
     tiles: {
       projects: "Projects",
       projectsDetail: (branches: string) => `${branches} branches in all`,
@@ -173,6 +175,7 @@ const ar: typeof en = {
     text: "مشاريعك في لمحة، وكل ما يحتاج إليك.",
     newProject: "مشروع جديد",
     newInstance: "بيئة جديدة",
+    create: "إنشاء",
     tiles: {
       projects: "المشاريع",
       projectsDetail: (branches) => `الفروع إجمالًا: ${branches}`,

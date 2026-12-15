@@ -85,6 +85,7 @@ def me() -> dict[str, Any]:
         "recovery_codes_needed": recovery.needed(account),
         "brand_color": settings.brand_color,
         "text_selection": settings.panel_text_selection,  # PANEL_TEXT_SELECTION: the web app marks its page text
+        "effects": {"on": settings.panel_effects},  # PANEL_EFFECTS: the web app's extra effects
         # ACCOUNT_PICTURES: whether this person may set a picture (a client account has none)
         "account_pictures": settings.account_pictures and g.user["role"] != roles.CLIENT,
         "language": accounts.language(account),

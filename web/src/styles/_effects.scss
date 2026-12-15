@@ -1,0 +1,826 @@
+// The extra effects (docs/DESIGN.md, Motion, "Extra effects"): small touches on top of the motion system, each
+// where it answers something real. The components are in components/app/effects.tsx, the script side in
+// lib/effects.ts. Everything here plays only while the panel has its effects on (PANEL_EFFECTS: no
+// data-effects="off" on <html>) and the device does not ask for reduced motion: the plain look stays otherwise.
+// Only transform, opacity and a small blur move (the check's stroke and the gooey shapes' filter are the exceptions);
+// motion that follows the reading direction turns round in Arabic.
+
+@mixin on {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-effects="off"]) & {
+      @content;
+    }
+  }
+}
+
+// the same, on an Arabic (right-to-left) page: <html dir="rtl"> is the root itself
+@mixin on-rtl {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[dir="rtl"]:not([data-effects="off"]) & {
+      @content;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- a label that changes state (TextSwap)
+// the labels share one cell: the sizers keep the room of the longest, the old label rises out softly blurred while
+// the new one comes up from below
+.text-swap {
+  display: inline-grid;
+  justify-items: center;
+  > * {
+    grid-area: 1 / 1;
+    white-space: nowrap;
+  }
+  > .text-swap-sizer {
+    visibility: hidden;
+  }
+}
+.text-swap-item {
+  @include on {
+    &[data-state="entering"] {
+      animation: swap-in var(--dur-enter) var(--spring) both;
+    }
+    &[data-state="leaving"] {
+      animation: swap-out var(--dur-exit) var(--ease) both;
+    }
+  }
+  &[data-state="leaving"] {
+    pointer-events: none;
+  }
+}
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(45%);
+    filter: blur(3px);
+  }
+}
+@keyframes swap-out {
+  to {
+    opacity: 0;
+    transform: translateY(-45%);
+    filter: blur(3px);
+  }
+}
+
+// ---------------------------------------------------------------- a number rolling (RollingNumber)
+// every digit has its own slot; a digit that changed comes in from below (up) or above (down) while the old one
+// leaves the other way; on first arrival the digits pop in one after the other from the left
+.roll-number {
+  display: inline-flex;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.roll {
+  display: inline-flex;
+}
+.roll-slot {
+  position: relative;
+  display: inline-block;
+}
+.roll-was {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.roll-digit,
+.roll-was {
+  display: inline-block;
+}
+.roll-slot {
+  @include on {
+    > .roll-digit[data-roll="up"] {
+      animation: roll-in-up var(--dur-surface) var(--spring-bounce) calc(var(--place, 0) * 30ms) both;
+    }
+    > .roll-digit[data-roll="down"] {
+      animation: roll-in-down var(--dur-surface) var(--spring-bounce) calc(var(--place, 0) * 30ms) both;
+    }
+    > .roll-was[data-roll="up"] {
+      animation: roll-out-up var(--dur-ui) var(--ease) both;
+    }
+    > .roll-was[data-roll="down"] {
+      animation: roll-out-down var(--dur-ui) var(--ease) both;
+    }
+  }
+  > .roll-was {
+    opacity: 0;
+  }
+}
+@keyframes roll-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(0.55em) scale(0.9);
+    filter: blur(2px);
+  }
+}
+@keyframes roll-in-down {
+  from {
+    opacity: 0;
+    transform: translateY(-0.55em) scale(0.9);
+    filter: blur(2px);
+  }
+}
+@keyframes roll-out-up {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-0.55em);
+    filter: blur(2px);
+  }
+}
+@keyframes roll-out-down {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(0.55em);
+    filter: blur(2px);
+  }
+}
+
+// ---------------------------------------------------------------- a heading word by word (TextReveal)
+.text-reveal-word {
+  display: inline-block;
+  @include on {
+    animation: word-in 420ms var(--ease) calc(80ms + var(--word, 0) * 60ms) both;
+  }
+}
+@keyframes word-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+    filter: blur(6px);
+  }
+}
+
+// ---------------------------------------------------------------- shimmer on words of something running
+// a light sweeping across the words in the reading direction (the right to the left in Arabic): the words keep
+// their colour, a lighter band passes over them. `data-organic`: two softer lights at uneven speeds that never line
+// up the same way twice, for long waits.
+@property --shine {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 150%;
+}
+@property --shine-2 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 150%;
+}
+.shimmer-text {
+  @include on {
+    background-image: linear-gradient(
+      100deg,
+      currentcolor 0 40%,
+      color-mix(in oklab, currentcolor 35%, var(--surface)) 50%,
+      currentcolor 60% 100%
+    );
+    background-size: 250% 100%;
+    background-position: var(--shine) 0;
+    background-repeat: no-repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shine 1.8s linear infinite;
+    &[data-organic] {
+      background-image:
+        radial-gradient(
+          ellipse 30% 120% at var(--shine) 50%,
+          color-mix(in oklab, currentcolor 45%, var(--surface)),
+          transparent 70%
+        ),
+        radial-gradient(
+          ellipse 22% 120% at var(--shine-2) 50%,
+          color-mix(in oklab, var(--brand) 30%, var(--surface)),
+          transparent 70%
+        ),
+        linear-gradient(currentcolor, currentcolor);
+      background-size: 100% 100%;
+      background-position: 0 0;
+      animation:
+        shine 3.7s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite,
+        shine-2 5.3s cubic-bezier(0.37, 0, 0.63, 1) -1.9s infinite;
+    }
+  }
+}
+@keyframes shine {
+  from {
+    --shine: 150%;
+  }
+  to {
+    --shine: -50%;
+  }
+}
+@keyframes shine-2 {
+  from {
+    --shine-2: 130%;
+  }
+  to {
+    --shine-2: -30%;
+  }
+}
+.shimmer-text {
+  @include on-rtl {
+    animation-direction: reverse;
+  }
+}
+
+// ---------------------------------------------------------------- "Learn more" (LearnMore)
+// the underline draws in from the start of the words and the arrow slides on a little; in Arabic both turn round
+.learn-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none !important;
+  > .learn-more-text {
+    background: linear-gradient(currentcolor, currentcolor) no-repeat 0 100% / 100% 1px;
+  }
+  > .learn-more-arrow {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+  @include on {
+    > .learn-more-text {
+      // at rest a faint full underline (a link must not rely on its colour alone); the solid one draws over it
+      background-image: linear-gradient(
+        color-mix(in oklab, currentcolor 35%, transparent),
+        color-mix(in oklab, currentcolor 35%, transparent)
+      );
+      position: relative;
+      &::after {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0;
+        height: 1px;
+        background: currentcolor;
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform var(--dur-ui) var(--ease);
+      }
+    }
+    > .learn-more-arrow {
+      transition: translate var(--dur-ui) var(--spring-bounce);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      &:hover > .learn-more-text::after {
+        transform: none;
+      }
+      &:hover > .learn-more-arrow {
+        translate: 3px 0;
+      }
+    }
+    &:focus-visible > .learn-more-text::after {
+      transform: none;
+    }
+  }
+}
+.learn-more {
+  @include on-rtl {
+    > .learn-more-text::after {
+      transform-origin: right;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      &:hover > .learn-more-arrow {
+        translate: -3px 0;
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- skeleton, then the content (SkeletonReveal)
+.skeleton-reveal {
+  display: inline-block;
+  @include on {
+    animation: content-in var(--dur-surface) var(--ease) both;
+  }
+}
+@keyframes content-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(2px);
+  }
+}
+
+// ---------------------------------------------------------------- a cleared search dissolving (useClearDissolve)
+.dissolve {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  color: var(--text);
+  pointer-events: none;
+}
+.dissolve-char {
+  display: inline-block;
+}
+input[data-dissolving]::placeholder {
+  color: transparent;
+}
+
+// ---------------------------------------------------------------- a card tilting (useTilt)
+// the card writes its own transform while the pointer is over it; this only keeps the move soft and the card lifted
+[data-tilt] {
+  @include on {
+    transition-property: transform, box-shadow, border-color, background-color;
+    transition-duration: var(--dur-ui);
+    transition-timing-function: var(--ease);
+    will-change: transform;
+  }
+}
+
+// ---------------------------------------------------------------- the "+" that opens (PlusMenu)
+// the shapes (circles behind the "+" and each choice) flow out of the "+" together under a gooey filter, so they look
+// like one soft shape stretching; the choices' words and icons are drawn above them, sharp. The choices open
+// downwards, their words at the inline start of their circle.
+.plus-menu {
+  --plus-size: 36px;
+  --plus-gap: 8px;
+  position: relative;
+  display: inline-flex;
+  width: var(--plus-size);
+  height: var(--plus-size);
+  flex: none;
+}
+.plus-menu-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.plus-menu-shapes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.plus-menu-shape {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--brand);
+  transform: scale(0.7);
+  transition: transform var(--dur-surface) var(--spring);
+  &:first-child {
+    transform: none;
+  }
+}
+.plus-menu[data-open] .plus-menu-shape {
+  transform: translateY(calc(var(--i, 0) * (var(--plus-size) + var(--plus-gap)))) scale(1);
+  transition-delay: calc(var(--i, 0) * 40ms);
+}
+.plus-menu-trigger {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--on-brand);
+  cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease);
+  &:active {
+    transform: scale(0.94);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--brand-ring);
+    outline-offset: 2px;
+  }
+  svg {
+    width: 18px;
+    height: 18px;
+    transition: transform var(--dur-surface) var(--spring-bounce);
+  }
+}
+.plus-menu[data-open] .plus-menu-trigger svg {
+  transform: rotate(135deg);
+}
+.plus-menu-list {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+  > li {
+    position: absolute;
+    inset-inline-end: 0;
+    top: calc(var(--i) * (var(--plus-size) + var(--plus-gap)));
+    opacity: 0;
+    transform: translateY(calc(var(--i) * (var(--plus-size) + var(--plus-gap)) * -1)) scale(0.7);
+    transition:
+      opacity var(--dur-exit) var(--ease),
+      transform var(--dur-surface) var(--spring);
+  }
+}
+.plus-menu[data-open] .plus-menu-list {
+  pointer-events: auto;
+  > li {
+    opacity: 1;
+    transform: none;
+    transition-delay: calc(var(--i) * 40ms);
+    transition-duration: var(--dur-enter), var(--dur-surface);
+  }
+}
+.plus-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--text);
+  text-decoration: none !important;
+  white-space: nowrap;
+  > .plus-menu-label {
+    padding: 4px 10px;
+    border-radius: var(--radius-tag);
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+    font-size: var(--text-13);
+    font-weight: 500;
+  }
+  > .plus-menu-icon {
+    display: grid;
+    place-items: center;
+    width: var(--plus-size);
+    height: var(--plus-size);
+    color: var(--on-brand);
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+  &:focus-visible {
+    outline: none;
+    > .plus-menu-label {
+      outline: 2px solid var(--brand-ring);
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover > .plus-menu-label {
+      background: var(--raised);
+    }
+  }
+}
+// effects off or reduced motion: the shapes and choices simply appear and go
+@media (prefers-reduced-motion: reduce) {
+  .plus-menu * {
+    transition-duration: 0ms !important;
+  }
+}
+:root[data-effects="off"] .plus-menu * {
+  transition-duration: 0ms !important;
+}
+
+// ---------------------------------------------------------------- a stack of cards (CardStack)
+// the newest few, stacked with the newest on top and the others peeking out a little lower and smaller; under the
+// pointer or the keyboard focus they fan out towards the inline start, a little turned, so each can be read
+.card-stack {
+  position: relative;
+  display: grid;
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+  border-radius: var(--radius-control);
+  &:focus-visible {
+    outline: 2px solid var(--brand-ring);
+    outline-offset: 4px;
+  }
+}
+.card-stack-item {
+  grid-area: 1 / 1;
+  min-width: 132px;
+  padding: 6px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-small);
+  font-size: var(--text-12);
+  line-height: 1.35;
+  transform: translateY(calc(var(--depth) * 4px)) scale(calc(1 - var(--depth) * 0.05));
+  transform-origin: 50% 100%;
+  > * {
+    display: block;
+  }
+  &:not(:first-child) > * {
+    opacity: 0;
+  }
+}
+.card-stack {
+  @include on {
+    > .card-stack-item {
+      transition: transform var(--dur-surface) var(--spring);
+      > * {
+        transition: opacity var(--dur-ui) var(--ease);
+      }
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover > .card-stack-item {
+      transform: translateX(calc(var(--depth) * (-100% - 8px))) rotate(calc(var(--depth) * -2deg));
+      > * {
+        opacity: 1;
+      }
+    }
+  }
+  &:focus-visible > .card-stack-item {
+    transform: translateX(calc(var(--depth) * (-100% - 8px))) rotate(calc(var(--depth) * -2deg));
+    > * {
+      opacity: 1;
+    }
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  [dir="rtl"] .card-stack:hover > .card-stack-item {
+    transform: translateX(calc(var(--depth) * (100% + 8px))) rotate(calc(var(--depth) * 2deg));
+  }
+}
+[dir="rtl"] .card-stack:focus-visible > .card-stack-item {
+  transform: translateX(calc(var(--depth) * (100% + 8px))) rotate(calc(var(--depth) * 2deg));
+}
+
+// ---------------------------------------------------------------- a burst on a star (LikeBurst)
+.like-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border: 2px solid var(--caution);
+    border-radius: 50%;
+    opacity: 0;
+  }
+  > i {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    margin: -2px;
+    border-radius: 50%;
+    background: var(--caution);
+    opacity: 0;
+    rotate: calc(var(--spark) * 60deg);
+  }
+  @include on {
+    &::before {
+      animation: burst-ring 420ms var(--ease) both;
+    }
+    > i {
+      animation: burst-spark 520ms var(--ease) 60ms both;
+    }
+  }
+}
+@keyframes burst-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+@keyframes burst-spark {
+  0% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-17px) scale(0.4);
+  }
+}
+.like-star {
+  @include on {
+    &[data-pop] {
+      animation: star-pop 420ms var(--spring-bounce) both;
+    }
+  }
+}
+@keyframes star-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  45% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+// ---------------------------------------------------------------- a check box checked
+// the box springs a little and the check draws itself in (components/ui/checkbox.tsx)
+[data-slot="checkbox-indicator"] path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+[data-slot="checkbox"] {
+  @include on {
+    &[data-state="checked"] {
+      animation: check-box 280ms var(--spring-bounce);
+      [data-slot="checkbox-indicator"] path {
+        animation: check-draw 220ms var(--ease) 40ms both;
+      }
+    }
+  }
+}
+@keyframes check-box {
+  0% {
+    transform: scale(0.85);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+// ---------------------------------------------------------------- a menu growing out of its button
+// with the effects on, a menu (components/app/overlay.tsx Menu) starts as the size of the button that opened it, at
+// its corner, and opens out to its own size (a clip-path inset, from the button's width and height Radix gives) as
+// it fades in; it closes back into the button. The corner follows the side the menu lines up with, and turns round
+// in Arabic.
+.menu[data-slot="dropdown-menu-content"] {
+  @include on {
+    --morph-w: calc(100% - var(--radix-dropdown-menu-trigger-width, 100%));
+    --morph-h: calc(100% - var(--radix-dropdown-menu-trigger-height, 100%));
+    --morph-from: inset(0 var(--morph-w) var(--morph-h) 0 round var(--radius-control));
+    &[data-align="end"] {
+      --morph-from: inset(0 0 var(--morph-h) var(--morph-w) round var(--radius-control));
+    }
+    &[data-side="top"] {
+      --morph-from: inset(var(--morph-h) var(--morph-w) 0 0 round var(--radius-control));
+    }
+    &[data-side="top"][data-align="end"] {
+      --morph-from: inset(var(--morph-h) 0 0 var(--morph-w) round var(--radius-control));
+    }
+    &[data-state="open"] {
+      animation: menu-morph var(--dur-enter) var(--spring) both;
+    }
+    &[data-state="closed"] {
+      animation: menu-morph-out var(--dur-exit) var(--ease) both;
+    }
+  }
+}
+.menu[data-slot="dropdown-menu-content"] {
+  @include on-rtl {
+    --morph-from: inset(0 0 var(--morph-h) var(--morph-w) round var(--radius-control));
+    &[data-align="end"] {
+      --morph-from: inset(0 var(--morph-w) var(--morph-h) 0 round var(--radius-control));
+    }
+    &[data-side="top"] {
+      --morph-from: inset(var(--morph-h) 0 0 var(--morph-w) round var(--radius-control));
+    }
+    &[data-side="top"][data-align="end"] {
+      --morph-from: inset(var(--morph-h) var(--morph-w) 0 0 round var(--radius-control));
+    }
+  }
+}
+@keyframes menu-morph {
+  from {
+    opacity: 0.4;
+    clip-path: var(--morph-from);
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round var(--radius-control));
+    transform: none;
+  }
+}
+@keyframes menu-morph-out {
+  from {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round var(--radius-control));
+  }
+  to {
+    opacity: 0;
+    clip-path: var(--morph-from);
+    transform: translateY(-4px);
+  }
+}
+
+// ---------------------------------------------------------------- toasts stacking
+// with the effects on, several toasts pile up behind the newest one (each a little higher, smaller and fainter, the
+// fourth hidden); under the pointer or the keyboard focus the pile spreads out into a column so each can be read.
+// Each toast's place in the pile (--depth) and its place in the column (--offset, the height of the newer ones) are
+// set on it by components/app/overlay.tsx.
+.toasts[data-pile] {
+  @include on {
+    display: grid;
+    align-items: end;
+    > .toast {
+      grid-area: 1 / 1;
+      transform: translateY(calc(var(--depth, 0) * -10px)) scale(calc(1 - var(--depth, 0) * 0.05));
+      transform-origin: 50% 0;
+      &[data-depth-hidden] {
+        opacity: 0;
+        pointer-events: none;
+      }
+      &:not([data-depth="0"]) > * {
+        opacity: 0;
+        transition: opacity var(--dur-ui) var(--ease);
+      }
+    }
+    > .toast[data-closing] {
+      opacity: 0;
+      transform: translateX(var(--toast-from));
+    }
+    &:is(:hover, :focus-within) > .toast:not([data-closing]) {
+      transform: translateY(calc(var(--offset, 0) * -1px));
+      &[data-depth-hidden] {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      > * {
+        opacity: 1;
+      }
+    }
+    // the room the spread toasts take, so the pointer moving up to them stays over the pile
+    &:is(:hover, :focus-within)::before {
+      content: "";
+      grid-area: 1 / 1;
+      align-self: end;
+      height: calc(var(--pile-height, 0) * 1px);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- avatars spreading apart (a project's people)
+// the overlapping avatars of a project card (components/ProjectList.tsx) spread apart under the pointer, each one
+// moving towards the inline end by its place in the row, and the one pointed at shows its name above it
+.avatar-group {
+  position: relative;
+  z-index: 1; // above the link that covers the card, so the pointer reaches them
+}
+.avatar-group-item {
+  position: relative;
+  display: inline-flex;
+  &::after {
+    content: attr(data-name);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    padding: 2px 8px;
+    border-radius: var(--radius-tag);
+    background: var(--text);
+    color: var(--surface);
+    font-size: var(--text-12);
+    font-weight: 500;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.96);
+  }
+}
+.avatar-group {
+  @include on {
+    > * {
+      transition: transform var(--dur-enter) var(--spring);
+    }
+    > .avatar-group-item {
+      &::after {
+        transition:
+          opacity var(--dur-micro) var(--ease),
+          transform var(--dur-ui) var(--spring);
+      }
+    }
+    @media (hover: hover) and (pointer: fine) {
+      &:hover > * {
+        transform: translateX(calc(var(--i, 0) * 7px));
+      }
+      > .avatar-group-item:hover::after {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+  }
+  @include on-rtl {
+    @media (hover: hover) and (pointer: fine) {
+      &:hover > * {
+        transform: translateX(calc(var(--i, 0) * -7px));
+      }
+    }
+  }
+}
+
+// a button's spinner waiting in its MorphIcon (StateButton) does not turn while it is not shown
+.morph-icon-item:not([data-active]) .spinner,
+.morph-icon-item:not([data-active]) .spinner * {
+  animation-play-state: paused;
+}

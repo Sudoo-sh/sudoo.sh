@@ -812,6 +812,7 @@ const en = {
     ui_customisation_name_max: "Longest new name, characters",
     ui_customisation_import_confirm: "Confirm it's you before an import",
     panel_text_selection: "Selecting and copying page text",
+    panel_effects: "Interface effects",
     account_pictures: "Profile pictures",
     account_picture_max_kb: "Profile picture size (KB)",
     account_picture_min_px: "Profile picture smallest side (px)",
@@ -1300,6 +1301,8 @@ const en = {
     brand_color: "Accent colour of e-mails, as #RRGGBB.",
     default_language: 'Language of the web app for accounts that have not chosen one: "en" or "ar".',
     tours_enabled: "Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
+    panel_effects:
+      "On: small extra effects (cards tilting, figures rolling, labels changing state, menus growing out of their button, a burst on a star). Off: the plain motion only. Reduced motion on a device always turns them off.",
     ui_customisation:
       "Let those allowed hide, rename and reorder the menu, list columns, page sections and tabs for everyone or chosen roles (the Customise page). It only changes what is shown: every permission stays as it is. Off: no layout rule applies and nobody can change it; the rules are kept.",
     ui_customisation_roles:
@@ -2945,6 +2948,7 @@ const ar: typeof en = {
     ui_customisation_name_max: "أطول اسم جديد، بالأحرف",
     ui_customisation_import_confirm: "تأكيد الهوية قبل الاستيراد",
     panel_text_selection: "تحديد نص الصفحات ونسخه",
+    panel_effects: "مؤثرات الواجهة",
     account_pictures: "صور الملفات الشخصية",
     account_picture_max_kb: "حجم صورة الملف الشخصي (كيلوبايت)",
     account_picture_min_px: "أصغر ضلع لصورة الملف الشخصي (بكسل)",
@@ -3405,6 +3409,8 @@ const ar: typeof en = {
     default_language: 'لغة اللوحة للحسابات التي لم تختر لغة: "en" أو "ar".',
     tours_enabled:
       "إظهار الجولات الإرشادية في اللوحة. عند الإيقاف لا تبدأ أي جولة، لا من تلقاء نفسها ولا من المساعدة، لأي شخص.",
+    panel_effects:
+      "عند التشغيل: مؤثرات إضافية صغيرة (بطاقات تميل، وأرقام تتدحرج، وتسميات تتغير مع الحالة، وقوائم تنمو من زرها، وانفجار صغير عند النجمة). عند الإيقاف: الحركة الأساسية فقط. تقليل الحركة على الجهاز يوقفها دائمًا.",
     ui_customisation:
       "يتيح لمن يُسمح لهم إخفاء القائمة وأعمدة القوائم وأقسام الصفحات والتبويبات وإعادة تسميتها وترتيبها للجميع أو لأدوار مختارة (صفحة التخصيص). يغيّر ما يُعرض فقط: تبقى كل الصلاحيات كما هي. عند الإيقاف لا تنطبق أي قاعدة ولا يمكن لأحد تغييرها؛ وتبقى القواعد محفوظة.",
     ui_customisation_roles: "يستطيع المسؤولون الأعلى ذلك دائمًا، والمسؤولون أيضًا عند اختيارهم. يطلب تغييره تأكيد هويتك.",

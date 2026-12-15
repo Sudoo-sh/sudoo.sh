@@ -32,6 +32,7 @@ import cardWords from "@/i18n/project-cards";
 import words from "@/i18n/projects";
 import { ago, fullDateTime } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
+import { LikeBurst } from "@/components/app/effects";
 import { RequestDialog } from "@/components/ClientAccess";
 import { healthOf } from "@/lib/project-health";
 import { matches, matchRanges } from "@/lib/search";
@@ -294,8 +295,11 @@ export function PinButton({ project }: { project: Project }) {
   const toast = useToast();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
+  // each press that stars the project bursts once (LikeBurst); unstarring is quiet
+  const [bursts, setBursts] = useState(0);
   const on = !!project.pinned;
   const toggle = async () => {
+    if (!on) setBursts((n) => n + 1);
     setBusy(true);
     try {
       if (on) await api.del(`/projects/${project.id}/pin`);
@@ -317,7 +321,8 @@ export function PinButton({ project }: { project: Project }) {
       disabled={busy}
       onClick={() => void toggle()}
     >
-      <Star aria-hidden />
+      <Star aria-hidden className="like-star" key={bursts} data-pop={bursts > 0 || undefined} />
+      {bursts > 0 && <LikeBurst key={`burst-${bursts}`} />}
     </button>
   );
 }
@@ -349,16 +354,29 @@ function People({ project }: { project: Project }) {
   const more = people.total - people.shown.length;
   return (
     <span
-      className="pl-people"
+      className="pl-people avatar-group"
       role="img"
       aria-label={t.label(people.total)}
       title={people.shown.map((p) => p.display_name).join(", ")}
     >
-      {people.shown.map((p) => (
-        <Avatar key={p.name} name={p.display_name} picture={p.picture_url} className="pl-avatar" />
+      {/* under the pointer the avatars spread apart and each shows its name (styles/_effects.scss) */}
+      {people.shown.map((p, i) => (
+        <span
+          key={p.name}
+          className="avatar-group-item"
+          data-name={p.display_name}
+          style={{ "--i": i } as CSSProperties}
+        >
+          <Avatar name={p.display_name} picture={p.picture_url} className="pl-avatar" />
+        </span>
       ))}
       {more > 0 && (
-        <span className="pl-avatar pl-more" aria-hidden title={t.more(more)}>
+        <span
+          className="pl-avatar pl-more"
+          aria-hidden
+          title={t.more(more)}
+          style={{ "--i": people.shown.length } as CSSProperties}
+        >
           +{more}
         </span>
       )}

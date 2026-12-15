@@ -1,8 +1,8 @@
 import { forwardRef } from "react";
-import { Link } from "react-router";
 import type tourWords from "@/i18n/tour";
 import { manualPath, type TourStepDef } from "@/lib/tour";
 import { Button } from "./ui/button";
+import { LearnMore } from "./app/effects";
 
 type Words = (typeof tourWords)["en"];
 
@@ -48,9 +48,11 @@ export const TourCard = forwardRef<
       <div style={{ fontSize: 12, opacity: 0.7 }}>{words.stepOf(index + 1, total)}</div>
       <h2 style={{ fontSize: 16, fontWeight: 600, margin: "4px 0" }}>{text.title}</h2>
       <p style={{ fontSize: 14, margin: "0 0 8px" }}>{text.body}</p>
-      <Link to={manualPath(step.doc)} onClick={onLearn} style={{ fontSize: 14, textDecoration: "underline" }}>
-        {words.learnMore}
-      </Link>
+      <span style={{ fontSize: 14 }}>
+        <LearnMore to={manualPath(step.doc)} onClick={onLearn}>
+          {words.learnMore}
+        </LearnMore>
+      </span>
       <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12 }}>
         <Button type="button" variant="ghost" onClick={onSkip}>
           {words.skip}

@@ -102,6 +102,8 @@ export interface Session extends Profile {
   brand_color: string;
   /** PANEL_TEXT_SELECTION: false (the default): the page text of the web app cannot be selected, except where copying is needed */
   text_selection: boolean;
+  /** PANEL_EFFECTS: the web app's extra effects (missing from older panels: on) */
+  effects?: { on: boolean };
   /** ACCOUNT_PICTURES: this person may set a profile picture (the "Change picture" item of the account menu) */
   account_pictures?: boolean;
   /** the web app's language: the account's own choice, or the server's DEFAULT_LANGUAGE */

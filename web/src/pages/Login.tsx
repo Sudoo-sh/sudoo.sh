@@ -26,6 +26,7 @@ import { useT } from "@/i18n";
 import auth from "@/i18n/auth";
 import clientWords from "@/i18n/clients";
 import { redirectTarget, signInLookFor } from "@/lib/frame";
+import { TextReveal } from "@/components/app/effects";
 
 // the story beside the form: its own small file, loaded once the form is drawn (the form never waits for it); the
 // empty column it takes is there from the start, so nothing moves when it arrives
@@ -325,12 +326,17 @@ export function LoginPage() {
               {look === "portal" ? (
                 <header>
                   {portalInfo?.name && <p className="small muted portal-auth-name">{p.of(portalInfo.name)}</p>}
-                  <h1>{p.signInTitle}</h1>
+                  <h1>
+                    <TextReveal text={p.signInTitle} />
+                  </h1>
                   <p>{p.signInText}</p>
                 </header>
               ) : (
                 <header>
-                  <h1>{t.title}</h1>
+                  {/* a rare screen: its title comes in word by word */}
+                  <h1>
+                    <TextReveal text={t.title} />
+                  </h1>
                   <p>{t.text}</p>
                 </header>
               )}

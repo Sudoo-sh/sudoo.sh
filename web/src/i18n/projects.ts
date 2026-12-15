@@ -199,6 +199,8 @@ const en = {
   backups: {
     text: "The backups of every branch of this project: yours first, then the others, newest first. Restore puts a backup back into the instance it was taken from; the Backups page has those of every project.",
     none: "No backups yet",
+    /** the small stack of a branch's newest backups beside its name (with the interface effects on) */
+    latest: "Newest backups",
     showAutomatic: "Show automatic backups",
     showAutomaticHint:
       "Daily backups and the ones taken before an update, a repair, an upgrade or a staging copy. Off: only manual backups and the ones taken before a deletion. Yours come first.",
@@ -561,6 +563,7 @@ const ar: typeof en = {
   backups: {
     text: "النسخ الاحتياطية لكل فروع هذا المشروع: نسخك أولًا ثم الباقي، الأحدث أولًا. «استعد» يعيد النسخة إلى البيئة التي أُخذت منها؛ وفي صفحة النسخ الاحتياطية نسخ كل المشاريع.",
     none: "لا توجد نسخ احتياطية بعد",
+    latest: "أحدث النسخ الاحتياطية",
     showAutomatic: "إظهار النسخ التلقائية",
     showAutomaticHint:
       "النسخ اليومية والمأخوذة قبل تحديث أو إصلاح أو ترقية أو نسخ تجهيز. عند الإيقاف: النسخ اليدوية والمأخوذة قبل الحذف فقط. نسخك أولًا.",

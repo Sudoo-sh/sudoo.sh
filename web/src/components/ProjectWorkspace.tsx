@@ -109,6 +109,8 @@ import { ago, count, statusLabel } from "@/lib/format";
 import { useMedia } from "@/lib/media";
 import { DURATION, easing } from "@/lib/motion";
 import { InstanceView } from "@/pages/Instance";
+import { LearnMore } from "./app/effects";
+import { MorphIcon } from "./app/motion";
 
 const STAGES: Stage[] = ["production", "staging", "development"];
 const ASLEEP = ["paused", "switched_off", "stopped"];
@@ -222,7 +224,7 @@ function Command({ label, command }: { label: string; command: string }) {
       <Button
         size="sm"
         variant="ghost"
-        icon={copied ? <Check /> : <Copy />}
+        icon={<MorphIcon icons={{ copy: <Copy />, done: <Check /> }} active={copied ? "done" : "copy"} />}
         onClick={() => copy(command)}
         aria-label={`${c.copy}: ${label}`}
         title={copied ? c.copied : c.copy}
@@ -618,7 +620,7 @@ function BranchIdentity({
         <Button
           size="sm"
           variant="ghost"
-          icon={copied ? <Check /> : <Copy />}
+          icon={<MorphIcon icons={{ copy: <Copy />, done: <Check /> }} active={copied ? "done" : "copy"} />}
           onClick={() => copy(branch.name)}
           aria-label={w.copyName}
           title={copied ? c.copied : w.copyName}
@@ -1170,9 +1172,7 @@ export function ProjectWorkspace({
         {capacity?.warning && capacity.message && (
           <Callout tone="warning">
             {t.capacity(capacity.message)} {running > 1 && t.parallel(running)}{" "}
-            <Link to="/help/docs/ADMIN_GUIDE.md#how-many-instances-can-my-server-run" viewTransition>
-              {t.howMany}
-            </Link>
+            <LearnMore to="/help/docs/ADMIN_GUIDE.md#how-many-instances-can-my-server-run">{t.howMany}</LearnMore>
           </Callout>
         )}
         {meta.branches_error && (

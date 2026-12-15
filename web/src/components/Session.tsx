@@ -6,6 +6,7 @@ import { Navigate, Outlet, useLocation } from "react-router";
 import { setCsrfToken } from "@/api/client";
 import { useSession } from "@/api/queries";
 import type { Permission, Session } from "@/api/types";
+import { applyEffects } from "@/lib/effects";
 import { applyBrandColor, applyTextSelection } from "@/lib/theme";
 import { LoadFailed, Spinner } from "./app/basics";
 
@@ -28,6 +29,12 @@ export function RequireSession() {
     applyTextSelection(session?.text_selection);
     return () => applyTextSelection(undefined);
   }, [session?.text_selection]);
+  // PANEL_EFFECTS: signed out (or an older panel), the effects are on
+  const effectsOff = session?.effects?.on === false;
+  useEffect(() => {
+    applyEffects({ on: !effectsOff });
+    return () => applyEffects(undefined);
+  }, [effectsOff]);
   if (isPending)
     return (
       <div style={{ display: "grid", placeItems: "center", height: "100vh" }}>

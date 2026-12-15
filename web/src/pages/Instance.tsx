@@ -63,6 +63,8 @@ import { Menu, MenuItem, MenuSeparator } from "@/components/app/overlay";
 import { useHero } from "@/components/app/motion";
 import { OverflowLinks } from "@/components/app/OverflowLinks";
 import common from "@/i18n/common";
+import { useDone } from "@/components/app/effects";
+import { StateButton } from "@/components/app/state-button";
 import { useLocale, useT } from "@/i18n";
 import words from "@/i18n/instance";
 import { PartControls, useDropTarget, useLayout } from "@/components/Customise";
@@ -249,6 +251,9 @@ export function InstanceView({
   const e = useT(engineWords);
   const { data: offered } = useOfferedEngines(instance?.odoo.version ?? "", !!instance && can("instances.move"));
 
+  const finished = (action: string) => (run.finished?.action === action ? run.finished : null);
+  const restarted = useDone(finished("restart")?.id, !!finished("restart")?.ok);
+  const updated = useDone(finished("update")?.id, !!finished("update")?.ok);
   if (error && !instance) return <MissingInstance name={name} error={error} onRetry={refetch} />;
   if (instance?.status === "creating" && instance.current_job) return <CreatingInstance instance={instance} />;
   if (isPending || !instance)
@@ -287,6 +292,10 @@ export function InstanceView({
       title,
       body: production && PRODUCTION_CONFIRMED.includes(action) ? { ...body, confirm_production: true } : body,
     });
+  // Restart and Get latest code say what they are doing while their job runs (the job names itself by its English
+  // title), and that it is done for a moment after it succeeded
+  const runs = (action: string, title: string) =>
+    (run.isPending && run.variables?.action === action) || instance.current_job?.action === title;
 
   return (
     <Page>
@@ -393,24 +402,26 @@ export function InstanceView({
                 {t.start}
               </Button>
             ) : (
-              <Button
+              <StateButton
                 className="header-secondary"
                 icon={<RotateCw />}
+                labels={{ idle: t.restart, busy: t.restarting, done: t.restarted }}
+                running={runs("restart", "Restart")}
+                done={restarted}
                 disabled={busy}
                 onClick={() => act("restart", j.restart)}
-              >
-                {t.restart}
-              </Button>
+              />
             ))}
           {can("instances.update") && !plain && (
-            <Button
+            <StateButton
               className="header-secondary"
               icon={<DownloadCloud />}
+              labels={{ idle: t.getLatest, busy: t.gettingLatest, done: t.gotLatest }}
+              running={runs("update", "Get latest code")}
+              done={updated}
               disabled={busy || !instance.git.repository}
               onClick={() => act("update", j.update)}
-            >
-              {t.getLatest}
-            </Button>
+            />
           )}
           {/* several servers (premium): Move to another server */}
           <PremiumSlot name="instance.actions" props={{ instance, busy, onJob: setJobId }} />

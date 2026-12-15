@@ -10,6 +10,7 @@ import words from "@/i18n/job-progress";
 import { jobTitle, progressText, stepTitle } from "@/i18n/jobs";
 import { elapsed, percent as asPercent } from "@/lib/format";
 import { Progress } from "./app/basics";
+import { ShimmerText } from "./app/effects";
 
 type Shown = Pick<Job, "action" | "status" | "progress_percent" | "steps" | "expected_steps"> & {
   started_at?: string | null;
@@ -59,7 +60,12 @@ export function JobHero({ job, compact }: { job: Shown; compact?: boolean }) {
           {since && <span>{t.elapsed(elapsed(since))}</span>}
         </div>
         <div className="job-hero-title" aria-live="polite">
-          {queued ? t.queued : step ? stepTitle(step.title) : t.starting}
+          {queued ? (
+            t.queued
+          ) : (
+            // something running right now: a soft light sweeps across its words
+            <ShimmerText>{step ? stepTitle(step.title) : t.starting}</ShimmerText>
+          )}
         </div>
         {!queued && step?.progress && <div className="job-hero-progress small">{progressText(step.progress)}</div>}
       </div>

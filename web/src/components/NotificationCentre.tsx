@@ -39,6 +39,7 @@ import { Drawer } from "./app/overlay";
 import { SelectBox } from "./app/select";
 import { BELL_LIMIT } from "./Notifier";
 import { useCan, useMe } from "./Session";
+import { useClearDissolve } from "@/components/app/effects";
 
 const LEGACY_SEEN = "sudoo.alerts.seen"; // the bell's "seen" before it was kept on the server (this browser only)
 const STANDING = new Set(["default_admin_password", "country_database"]);
@@ -196,6 +197,7 @@ export function NotificationCentre({ onClose }: { onClose: () => void }) {
   const chosen = notifySettings(preferences?.notifications);
   const wording = useWording();
   const search = useRef<HTMLInputElement>(null);
+  useClearDissolve(text, search);
   const items = data?.items ?? [];
   const anySeen = items.some((item) => item.seen && !item.standing);
   const clear = () => {

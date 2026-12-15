@@ -163,6 +163,9 @@ class DomainRoutes:
     names to."""
     tunnel_hosts: Mapping[str, str] = field(default_factory=dict)
     """EXPOSURE=cloudflare-tunnel: {hostname: instance}."""
+    tunnel_redirects: Mapping[str, str] = field(default_factory=dict)
+    """EXPOSURE=cloudflare-tunnel: {earlier hostname: current hostname} of renamed addresses, while they redirect
+    (OLD_ADDRESS_REDIRECT_DAYS)."""
 
     def wanted(self) -> dict[str, tuple[str, int]]:
         """The two listeners, when there is any domain or the panel is answered here ("" listens on every address,
@@ -183,6 +186,7 @@ HTTP_LISTENER, HTTPS_LISTENER, TUNNEL_LISTENER = (
 SERVER_CERTIFICATE = "*server"  # the panel's own certificate, in _CONTEXT_DOMAIN (never a domain)
 PANEL_CLIENT_IP_HEADER = "X-Sudoo-Client-IP"  # the visitor's address, for the panel (exposure/direct.py)
 CHALLENGE_PATH = "/.well-known/acme-challenge/"
+ADDRESS_CHECK_PATH = "/.well-known/sudoo-address-check"  # which instance a tunnel name reaches (projects/address.py)
 DOMAINS = DomainRoutes()  # the custom domains served now (set by reconcile)
 
 
@@ -258,6 +262,10 @@ class PanelHost:
         return status_pages.render(request, name, found.page, since=found.since, progress=found.progress)
 
     async def situation(self, name: str) -> status_pages.Situation:
+        from sudoo.projects import production_switch  # late: projects/ imports the instances package
+
+        if production_switch.in_maintenance(name):  # production switching to another branch's code
+            return status_pages.Situation("maintenance", time.time(), public_progress(name))
         page, since = wake_decision(name)
         if page == "busy":  # a job of planned maintenance: the visitor is told it was planned (maintenance.py)
             from sudoo import maintenance
@@ -704,10 +712,18 @@ class TunnelEdge:
 
 
 async def _handle_tunnel(request: web.Request) -> web.StreamResponse:
-    """The tunnel listener: the instance whose name is in Host (the name must be one the panel gave)."""
-    instance = DOMAINS.tunnel_hosts.get(_domain_of(request))
+    """The tunnel listener: the instance whose name is in Host (the name must be one the panel gave); an earlier name
+    of a renamed address redirects to the current one (308: the method and body are kept); ADDRESS_CHECK_PATH says
+    which instance a name reaches (projects/address.py checks a new name with it before saving it)."""
+    domain = _domain_of(request)
+    moved = DOMAINS.tunnel_redirects.get(domain)
+    if moved is not None and moved not in DOMAINS.tunnel_redirects:
+        return web.Response(status=308, headers={"Location": f"https://{moved}{request.path_qs}"})
+    instance = DOMAINS.tunnel_hosts.get(domain)
     if instance is None:
         return web.Response(status=404, text="This address is not served here.")
+    if request.path == ADDRESS_CHECK_PATH:
+        return web.json_response({"host": domain, "instance": instance}, headers={"Cache-Control": "no-store"})
     return await _to_instance(request, instance, TunnelEdge())
 
 

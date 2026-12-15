@@ -2457,6 +2457,11 @@ tr.invited {
   &[data-dragging] {
     opacity: 0.4;
   }
+  // another branch held over this one: dropping it opens the merge review
+  &[data-merge-over] {
+    background: var(--brand-soft);
+    box-shadow: inset 0 0 0 1px var(--brand);
+  }
   &:focus-visible {
     outline: 2px solid var(--brand-ring);
     outline-offset: -2px;

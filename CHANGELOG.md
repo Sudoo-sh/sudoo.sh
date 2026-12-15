@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Projects: the merge review. Drop a branch onto another (or **Merge into…** in its menu) to see what merging it brings: commits ahead and behind, changed files and modules, whether it merges cleanly, the target's latest build, and for production the pre-promotion checklist; then GitHub's pre-filled pull request page and the git commands. The panel may also open the pull request (`BRANCH_MERGE_PR_BY_PANEL`, Pull requests: write) or merge the reviewed commit (`BRANCH_MERGE_BY_PANEL`, Contents: write), both off by default, never into production unless `BRANCH_MERGE_PRODUCTION_ALLOWED`. Audit-logged.
+- Projects: **Fork…** creates a development branch on GitHub from a branch with a suggested name (`BRANCH_FORK_SUFFIX`), through the New branch flow.
+- Projects: **Use this branch for production** next to moving a branch into production: production keeps its database, files and address and takes the branch's code (backup first, maintenance page by default with `BRANCH_PRODUCTION_SWITCH_MAINTENANCE`, upgrade, rollback on failure, typed project name and "Confirm it's you"), with a reminder to set the GitHub default branch (`BRANCH_PRODUCTION_SWITCH`).
+- Projects: change the production address from the project's settings where the exposure lets the panel choose names (`EXPOSURE=cloudflare-tunnel`): name, DNS, routing and certificate checked before saving, the old address redirecting for `OLD_ADDRESS_REDIRECT_DAYS` (30), `web.base.url` updated (`PROJECT_ADDRESS_RENAME`, `ADDRESS_CHECK_TIMEOUT_SECONDS`).
+
 ### Changed
 
 - Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.

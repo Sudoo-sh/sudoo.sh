@@ -3013,6 +3013,78 @@ class Settings(BaseSettings):
         "seconds (a refresh button reads at once). 0: read every time.",
     )
 
+    branch_merge_review: bool = Field(
+        True,
+        description="The merge review: dropping a branch onto another (or Merge into... in its menu) shows what "
+        "merging it brings (commits, files, modules, whether it merges cleanly, the target's last build) with the git "
+        "commands and a pre-filled pull request page on GitHub. It only reads. Off: the git commands only.",
+    )
+
+    branch_merge_pr_by_panel: bool = Field(
+        False,
+        description="The merge review's Open a pull request button: the panel opens the pull request on GitHub "
+        "itself, only where its GitHub App has Pull requests: write on the repository (read again before each one). "
+        "GitHub's own reviews, checks and branch protection then apply. Off: the pre-filled GitHub page only.",
+    )
+
+    branch_merge_by_panel: bool = Field(
+        False,
+        description="The merge review's Merge button: the panel merges the reviewed commit on GitHub itself, only "
+        "where its GitHub App has Contents: write on the repository (read again before each merge). Branch "
+        "protection and rulesets can still refuse it. Never into a production branch unless "
+        "BRANCH_MERGE_PRODUCTION_ALLOWED. Off: a pull request or the git commands.",
+    )
+
+    branch_merge_production_allowed: bool = Field(
+        False,
+        description="Whether the panel's own Merge (BRANCH_MERGE_BY_PANEL) may merge into a production branch. Off "
+        "(the default): production changes only through a pull request or the panel's production flow.",
+    )
+
+    branch_fork_suffix: str = Field(
+        "-fork",
+        max_length=40,
+        pattern=r"^[A-Za-z0-9._-]{1,40}$",
+        description="What the Fork dialog adds to a branch's name to suggest the new branch's name (then -2, -3 when "
+        "that name is taken). The name can always be changed in the dialog.",
+    )
+
+    branch_production_switch: bool = Field(
+        True,
+        description='Offer "Use this branch for production" next to moving a branch into production: the '
+        "production instance keeps its database, files and address and only takes the branch's code (backup first, "
+        "checks, update, rollback on failure). Off: only the move of the branch's own instance.",
+    )
+
+    branch_production_switch_maintenance: bool = Field(
+        True,
+        description="During a production branch switch, production is stopped and its visitors see the maintenance "
+        "page until the new code runs (nothing is written meanwhile). Off: it keeps serving the old code until Odoo "
+        "restarts on the new one.",
+    )
+
+    project_address_rename: bool = Field(
+        True,
+        description="Renaming a project offers to change its production address too, where the exposure plugin lets "
+        "the panel choose names (EXPOSURE=cloudflare-tunnel): DNS, routing and the certificate are checked before "
+        "anything is saved.",
+    )
+
+    old_address_redirect_days: int = Field(
+        30,
+        ge=0,
+        le=3650,
+        description="After a production address changes, the old address keeps answering with a redirect to the new "
+        "one for this many days. 0: it stops answering at once.",
+    )
+
+    address_check_timeout_seconds: int = Field(
+        10,
+        ge=1,
+        le=60,
+        description="How long each check of a new address (DNS, routing, certificate) may take, in seconds.",
+    )
+
     ai_support_enabled: bool = Field(
         False,
         description="AI support: an investigator that reads a ticket and the project's code and reports what it "
@@ -3972,6 +4044,21 @@ changed in the panel."""
 AI_SUPPORT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("ai_support_"))
 """Every setting of AI support (ai_support/); all of them can be changed in the panel."""
 
+BRANCH_FLOW_SETTINGS = (
+    "branch_merge_review",
+    "branch_merge_pr_by_panel",
+    "branch_merge_by_panel",
+    "branch_merge_production_allowed",
+    "branch_fork_suffix",
+    "branch_production_switch",
+    "branch_production_switch_maintenance",
+    "project_address_rename",
+    "old_address_redirect_days",
+    "address_check_timeout_seconds",
+)
+"""The branch flows of a project (merge review, fork, production branch switch, address rename); all of them can be
+changed in the panel."""
+
 EDITABLE = (
     # take effect at once
     "brand_color",
@@ -4222,6 +4309,7 @@ EDITABLE = (
     *BACKUP_RETENTION_SETTINGS,
     *SALES_SETTINGS,
     *AI_SUPPORT_SETTINGS,
+    *BRANCH_FLOW_SETTINGS,
 )
 """Settings that can be changed in the panel, taking effect at once."""
 

@@ -95,6 +95,7 @@ import words from "@/i18n/projects";
 import clientWords from "@/i18n/clients";
 import { cleanName, friendlyName } from "@/lib/naming";
 import { ProjectNameField, useProjectNameCheck } from "@/components/ProjectNameField";
+import { ProjectAddress } from "@/components/ProjectAddress";
 import { ProjectPictures } from "@/components/ProjectPictures";
 import { ProjectIcon } from "@/components/ProjectArt";
 import { PROJECTS_TOUR } from "@/lib/tour";
@@ -596,6 +597,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           </div>
         </div>
       </section>
+      <ProjectAddress project={project} />
       <ProjectPictures project={project} />
       <section className="card">
         <div className="card-head">

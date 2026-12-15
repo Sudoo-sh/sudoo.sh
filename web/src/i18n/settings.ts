@@ -311,6 +311,10 @@ const en = {
       title: "Code updates",
       text: "How new code reaches the instances: how often GitHub is checked, and what else starts an update",
     },
+    branchFlows: {
+      title: "Branch flows",
+      text: "Merging one branch into another, forking a branch, switching production to another branch's code, and renaming the production address",
+    },
     monitoring: {
       title: "Monitoring",
       text: "How often figures are measured, and where the Cloudflare connector is downloaded from",
@@ -648,6 +652,16 @@ const en = {
     backup_keep_before_upgrade_days: "Backups before an Odoo upgrade kept, days",
     safe_updates: "Back up before updates, put back failed ones",
     poll_minutes: "Check GitHub every, minutes",
+    branch_merge_review: "Merge review",
+    branch_merge_pr_by_panel: "The panel opens pull requests",
+    branch_merge_by_panel: "The panel merges",
+    branch_merge_production_allowed: "The panel may merge into production",
+    branch_fork_suffix: "Suggested name of a fork ends with",
+    branch_production_switch: 'Offer "Use this branch for production"',
+    branch_production_switch_maintenance: "Maintenance page during a production switch",
+    project_address_rename: "Offer to change the production address",
+    old_address_redirect_days: "Old address redirects for, days",
+    address_check_timeout_seconds: "Each address check may take, seconds",
     github_webhook_secret: "GitHub webhook secret",
     metrics_interval_seconds: "Measure every, seconds",
     plugin_failure_limit: "Switch a plugin off after failures in a row",
@@ -1447,6 +1461,24 @@ const en = {
     upgrade_max_hours: "Longest time one upgrade may take before it is stopped.",
     staging_daily_backups: "Staging instances get the daily backup too (when daily_backups is on).",
     poll_minutes: "polling: check GitHub for new commits this often.",
+    branch_merge_review:
+      "Dropping a branch onto another (or Merge into in its menu) shows what merging it brings, with the git commands and a pre-filled pull request page on GitHub. It only reads.",
+    branch_merge_pr_by_panel:
+      "The panel opens the pull request on GitHub itself, only where its GitHub App has Pull requests: write. GitHub's reviews and branch protection then decide.",
+    branch_merge_by_panel:
+      "The panel merges the reviewed commit on GitHub itself, only where its GitHub App has Contents: write. Branch protection can still refuse it.",
+    branch_merge_production_allowed:
+      "Off: production changes only through a pull request or the panel's production flow, never through the panel's Merge.",
+    branch_fork_suffix:
+      "Added to the branch's name to suggest the fork's name (then -2, -3 when taken). It can always be changed.",
+    branch_production_switch:
+      "Production keeps its database, files and address and takes another branch's code: backup first, update, rollback on failure.",
+    branch_production_switch_maintenance:
+      "Production is stopped and shows the maintenance page until the new code runs. Off: it serves the old code until the restart.",
+    project_address_rename:
+      "Only where the exposure lets the panel choose names (a named Cloudflare Tunnel). DNS, routing and the certificate are checked before saving.",
+    old_address_redirect_days: "The old address redirects to the new one this long. 0: it stops answering at once.",
+    address_check_timeout_seconds: "The longest wait for DNS, routing and the certificate of a new address.",
     session_idle_minutes: "Panel sign-out after this long without activity.",
     session_max_hours: "Longest panel session.",
     super_admin_requires_authenticator:
@@ -2046,6 +2078,10 @@ const ar: typeof en = {
       title: "تحديثات الشيفرة",
       text: "كيف تصل الشيفرة الجديدة إلى البيئات: كم مرة يُفحص GitHub، وما الذي يبدأ التحديث أيضًا",
     },
+    branchFlows: {
+      title: "مسارات الفروع",
+      text: "دمج فرع في آخر، وتفريع فرع، وتحويل الإنتاج إلى شيفرة فرع آخر، وتغيير عنوان الإنتاج",
+    },
     monitoring: { title: "المراقبة", text: "كم مرة تُقاس الأرقام، ومن أين يُنزَّل موصل Cloudflare" },
     stayingUp: {
       title: "عند حدوث عطل",
@@ -2380,6 +2416,16 @@ const ar: typeof en = {
     backup_keep_before_upgrade_days: "مدة حفظ النسخ قبل ترقية Odoo، بالأيام",
     safe_updates: "نسخ احتياطي قبل التحديثات، وإرجاع الفاشلة منها",
     poll_minutes: "فحص GitHub كل، بالدقائق",
+    branch_merge_review: "مراجعة الدمج",
+    branch_merge_pr_by_panel: "اللوحة تفتح طلبات الدمج",
+    branch_merge_by_panel: "اللوحة تدمج",
+    branch_merge_production_allowed: "يجوز للوحة الدمج في الإنتاج",
+    branch_fork_suffix: "ينتهي الاسم المقترح للتفريع بـ",
+    branch_production_switch: 'اعرض "استخدم هذا الفرع للإنتاج"',
+    branch_production_switch_maintenance: "صفحة الصيانة أثناء تحويل الإنتاج",
+    project_address_rename: "اعرض تغيير عنوان الإنتاج",
+    old_address_redirect_days: "العنوان القديم يحوّل لمدة، بالأيام",
+    address_check_timeout_seconds: "أقصى مدة لكل فحص للعنوان، بالثواني",
     github_webhook_secret: "سرّ webhook في GitHub",
     metrics_interval_seconds: "القياس كل، بالثواني",
     plugin_failure_limit: "إيقاف الإضافة بعد عدد من الأعطال المتتالية",
@@ -3143,6 +3189,23 @@ const ar: typeof en = {
     upgrade_max_hours: "أطول مدة قد تستغرقها ترقية واحدة قبل إيقافها.",
     staging_daily_backups: "تحصل بيئات التجهيز على النسخة الاحتياطية اليومية أيضًا (حين تكون daily_backups مفعّلة).",
     poll_minutes: "polling: افحص GitHub بحثًا عن إيداعات جديدة بهذا التواتر.",
+    branch_merge_review:
+      'سحب فرع وإفلاته على آخر (أو "دمج في" من قائمته) يعرض ما يجلبه الدمج، مع أوامر git وصفحة طلب دمج معبأة مسبقًا على GitHub. يقرأ فقط.',
+    branch_merge_pr_by_panel:
+      "تفتح اللوحة طلب الدمج على GitHub بنفسها، فقط حيث يملك تطبيق GitHub صلاحية Pull requests: write. ثم تقرر مراجعات GitHub وحماية الفرع.",
+    branch_merge_by_panel:
+      "تدمج اللوحة الإيداع الذي رُوجع على GitHub بنفسها، فقط حيث يملك تطبيق GitHub صلاحية Contents: write. قد ترفضه حماية الفرع.",
+    branch_merge_production_allowed:
+      "إيقاف: لا يتغير الإنتاج إلا بطلب دمج أو بمسار الإنتاج في اللوحة، وليس أبدًا بزر الدمج في اللوحة.",
+    branch_fork_suffix: "يُضاف إلى اسم الفرع لاقتراح اسم التفريع (ثم ‎-2 و‎-3 إن كان مأخوذًا). يمكن تغييره دائمًا.",
+    branch_production_switch:
+      "يحتفظ الإنتاج بقاعدة بياناته وملفاته وعنوانه ويأخذ شيفرة فرع آخر: نسخة احتياطية أولًا، ثم التحديث، والتراجع عند الفشل.",
+    branch_production_switch_maintenance:
+      "يتوقف الإنتاج ويعرض صفحة الصيانة حتى تعمل الشيفرة الجديدة. إيقاف: يخدم الشيفرة القديمة حتى إعادة التشغيل.",
+    project_address_rename:
+      "فقط حيث تسمح طريقة النشر للوحة باختيار الأسماء (نفق Cloudflare مسمّى). يُفحص DNS والتوجيه والشهادة قبل الحفظ.",
+    old_address_redirect_days: "يحوّل العنوان القديم إلى الجديد هذه المدة. 0: يتوقف عن الرد فورًا.",
+    address_check_timeout_seconds: "أطول انتظار لفحص DNS والتوجيه والشهادة لعنوان جديد.",
     session_idle_minutes: "تسجيل الخروج من اللوحة بعد هذه المدة دون نشاط.",
     session_max_hours: "أطول جلسة في اللوحة.",
     super_admin_requires_authenticator:

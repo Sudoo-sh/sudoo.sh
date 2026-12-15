@@ -10,7 +10,13 @@
                               whether managing is limited because the deadline passed (link_deadline.py); for
                               super admins and administrators only (null for everyone else, who see no banner)
 
-Everyone signed in may read it (instances.view): the web app uses it to say what a plan allows before someone tries.
+    GET    /api/v1/plan/readiness   before a trial or plan ends (plan_readiness.py): {"plan", "trial", "ends_at",
+                              "days_left", "ended", "notice", "notice_days", "stops", "export": {"enabled"}}
+                              (settings.manage: administrators)
+    GET    /api/v1/server/costs     the cost view (costs.py): {"enabled"} or {"enabled", "currency", "monthly_cost",
+                              "instances", "per_instance", "projects", "comparison"} (settings.manage)
+
+Everyone signed in may read the plan (instances.view): the web app uses it to say what a plan allows before someone tries.
 Nothing secret is in it. Changing the plan happens on the account site, never in the panel.
 """
 
@@ -18,7 +24,7 @@ from __future__ import annotations
 
 from flask import Blueprint, Response, g
 
-from sudoo import entitlements, link_deadline, roles
+from sudoo import costs, entitlements, link_deadline, plan_readiness, roles
 
 from ..security import require
 from .responses import iso, ok
@@ -42,3 +48,17 @@ def plan() -> Response:
             "deadline": iso(deadline["deadline"]),
         }
     return ok(found)
+
+
+@blueprint.get("/plan/readiness")
+@require("settings.manage")
+def readiness() -> Response:
+    found = plan_readiness.readiness(entitlements.status(), entitlements.FREE)
+    found["ends_at"] = iso(found["ends_at"])
+    return ok(found)
+
+
+@blueprint.get("/server/costs")
+@require("settings.manage")
+def server_costs() -> Response:
+    return ok(costs.current())

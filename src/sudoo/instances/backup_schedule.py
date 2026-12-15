@@ -78,10 +78,7 @@ def slot(schedule: str, at: str, now: float | None = None) -> float:
 
 def own(project: Mapping[str, Any], branch: str | None = None) -> str | None:
     """The level's own schedule (None: it inherits)."""
-    if branch:
-        found = ((project.get("branches") or {}).get(branch) or {}).get(KEY) or {}
-    else:
-        found = project.get(KEY) or {}
+    found = (((project.get("branches") or {}).get(branch) or {}).get(KEY) or {}) if branch else (project.get(KEY) or {})
     return found.get("schedule") or None
 
 

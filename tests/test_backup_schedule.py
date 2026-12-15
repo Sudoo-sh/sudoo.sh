@@ -153,12 +153,18 @@ def test_a_project_and_a_branch_may_only_back_up_more_often(project: dict[str, A
     current = projects.get(project["id"]) or project
     found = backup_schedule.effective("development", current, "dev")
     assert (found.value, found.source, found.ignored) == ("6h", "project", ("branch",))
-    backup_schedule.change(project["id"], "dev", "2h", "admin1")
+    backup_schedule.change(project["id"], "dev", "2h", "branch-admin")
     current = projects.get(project["id"]) or project
     assert backup_schedule.effective("development", current, "dev").value == "2h"
     assert backup_schedule.effective("development", current, "qa").value == "6h"
     assert backup_schedule.bound_for(current, "branch", "development").floor == "6h"
     assert backup_schedule.bound_for(current, "project", "production").floor == "daily"
+    assert backup_schedule.bound_for(current, "project", "development").floor == "12h"
+    assert backup_schedule.bound_for(None, "branch", "development").value == "12h"
+    assert (
+        backup_schedule.changed(current, "dev")[0] == "branch-admin" and backup_schedule.changed(current)[0] == "admin1"
+    )
+    assert (current.get("branches") or {})["dev"]["stage"] == "development"  # the branch keeps what it had
     assert backup_schedule.own(current, "dev") == "2h" and backup_schedule.own(current) == "6h"
     backup_schedule.change(project["id"], "dev", None, "admin1")  # inherit again
     assert backup_schedule.own(projects.get(project["id"]) or project, "dev") is None
@@ -168,7 +174,7 @@ def test_a_schedule_is_cleaned() -> None:
     assert backup_schedule.clean(None) is None and backup_schedule.clean("") is None
     assert backup_schedule.clean("3h") == "3h"
     for wrong in ("5h", "hourly", 4, "1H"):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="daily, 12h, 8h, 6h, 4h, 3h, 2h, 1h, or null"):
             backup_schedule.clean(wrong)
 
 
@@ -195,7 +201,7 @@ def test_every_n_hours_backs_up_an_instance_used_since_its_last_backup(started: 
     assert backup_schedule.hourly_slot_due("bs-prod", env, now) is None
     STATE.update("bs-prod", last_visit=slot - 5)  # used again since
     assert backup_schedule.hourly_slot_due("bs-prod", env, now) == slot
-    _backup("bs-prod", "daily", slot + 1, "20261116-000001")  # the daily backup covers the slot
+    _backup("bs-prod", "daily", slot, "20261116-000001")  # a backup taken at the slot covers it
     assert backup_schedule.hourly_slot_due("bs-prod", env, now) is None
 
 
@@ -284,6 +290,8 @@ def test_the_description_says_how_often_and_where_it_comes_from(project: dict[st
         "production": False,
         "keep_hourly": 24,
     }
+    live.change({"backup_time_development": "04:30"})
+    assert backup_schedule.describe("bs-dev")["daily_time"] == "04:30"
     backup_schedule.change(project["id"], None, "3h", "admin1")
     found = backup_schedule.describe("bs-dev")
     assert (found["schedule"], found["every_hours"], found["source"]) == ("3h", 3, "project")

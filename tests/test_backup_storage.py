@@ -125,6 +125,19 @@ def test_a_changed_or_cut_sealed_file_is_refused() -> None:
     for broken in (bytes(changed), data[: len(data) - 100], data[:-4200], data + b"more", b"not sealed at all"):
         with pytest.raises(sealed.SealError):
             sealed.unseal(io.BytesIO(broken), io.BytesIO(), key)
+    for wrong in (b"x" * 16 + data[16:], data[:10]):
+        with pytest.raises(sealed.SealError, match="not an encrypted copy"):
+            sealed.unseal(io.BytesIO(wrong), io.BytesIO(), key)
+    with pytest.raises(sealed.SealError, match="incomplete"):
+        sealed.unseal(io.BytesIO(data[:16]), io.BytesIO(), key)
+    with pytest.raises(sealed.SealError, match="damaged"):
+        sealed.unseal(io.BytesIO(data[:16] + b"\x00\x00\x00\x05\x01" + b"x" * 5), io.BytesIO(), key)
+    with pytest.raises(sealed.SealError, match="damaged"):
+        sealed.unseal(io.BytesIO(data[:16] + b"\x00\x00\x00\x40\x07" + b"x" * 64), io.BytesIO(), key)
+    with pytest.raises(sealed.SealError, match="after its end"):
+        sealed.unseal(io.BytesIO(data + b"x"), io.BytesIO(), key)
+    with pytest.raises(sealed.SealError, match="changed"):
+        sealed.unseal(io.BytesIO(bytes(changed)), io.BytesIO(), key)
 
 
 def test_an_empty_file_seals_too() -> None:
@@ -209,6 +222,10 @@ def test_a_folder_refuses_names_that_leave_it(tmp_path: Path) -> None:
 
 
 def test_errors_of_any_destination_are_told_plainly() -> None:
+    message = str(base.plain_error(ConnectionRefusedError(), "S3"))
+    assert "S3 could not be reached: ConnectionRefusedError" in message and "this server can connect" in message
+    assert str(base.plain_error(KeyError("k" * 300), "S3")).startswith("S3: KeyError: ")
+    assert len(str(base.plain_error(ValueError("v" * 300), "S3"))) == len("S3: ValueError: ") + 200
     assert isinstance(base.plain_error(OSError(errno.ENOSPC, "x"), "S3"), base.DestinationFull)
     assert isinstance(base.plain_error(OSError(errno.EDQUOT, "x"), "S3"), base.DestinationFull)
     assert isinstance(base.plain_error(ConnectionRefusedError(), "S3"), base.DestinationUnreachable)
@@ -230,9 +247,7 @@ def test_a_copy_is_encrypted_with_a_checksum_beside_it(nas: Path) -> None:
     assert not stored.startswith(b"PK") and source.read_bytes() not in stored
     assert (nas / (FILE + ".sealed.sha256")).read_text().split()[0] == result["sha256"]
     found = backup_storage.copies("local")
-    assert [(c["file"], c["instance"], c["kind"], c["encrypted"]) for c in found] == [
-        (FILE, "bst-shop", "daily", True)
-    ]
+    assert [(c["file"], c["instance"], c["kind"], c["encrypted"]) for c in found] == [(FILE, "bst-shop", "daily", True)]
     assert backup_storage.verify("local", FILE)["sha256"] == result["sha256"]
     back = settings.backups_dir / "back.zip"
     backup_storage.fetch("local", FILE, back)
@@ -311,8 +326,13 @@ def test_new_backups_of_the_chosen_kinds_are_copied_and_recorded(nas: Path) -> N
     assert backup_storage.copy_now("bst-shop", "before-update", [source]) == []  # not a kind that is copied
     done = backup_storage.copy_now("bst-shop", "daily", [source])
     assert [(d["destination"], d["ok"]) for d in done] == [("local", True)]
-    assert backup_storage.last("local")["ok"] is True and backup_storage.last("local")["file"] == FILE
-    assert any(e.get("event") == "backup copied" for e in audit.latest(10))
+    last = backup_storage.last("local") or {}
+    assert {k: last.get(k) for k in ("ok", "file", "instance", "error", "reason")} == {
+        "ok": True, "file": FILE, "instance": "bst-shop", "error": None, "reason": None}  # fmt: skip
+    assert abs(float(last["at"]) - time.time()) < 60
+    entry = next(e for e in audit.latest(10) if e.get("event") == "backup copied")
+    assert (entry["user"], entry.get("instance"), entry["ok"]) == ("system", "bst-shop", True)
+    assert entry["detail"] == f"local: {FILE}" and not entry.get("ip")
 
 
 def test_a_failed_copy_is_recorded_with_its_reason(nas: Path) -> None:
@@ -321,7 +341,48 @@ def test_a_failed_copy_is_recorded_with_its_reason(nas: Path) -> None:
     done = backup_storage.copy_now("bst-shop", "daily", [source])
     assert done[0]["ok"] is False and "mounted" in done[0]["error"]
     assert backup_storage.last("local")["reason"] == "unreachable"
-    assert any(e.get("event") == "backup copy failed" and e.get("ok") is False for e in audit.latest(10))
+    entry = next(e for e in audit.latest(10) if e.get("event") == "backup copy failed")
+    assert (entry["user"], entry.get("instance"), entry["ok"]) == ("system", "bst-shop", False)
+    assert entry["detail"].startswith(f"local: {FILE}: ") and "mounted" in entry["detail"]
+
+
+def test_copies_go_to_every_destination_and_old_ones_expire_after(nas: Path, memory: Memory) -> None:
+    live.change({"backup_storage": "local, memory", "backup_storage_keep_days": 10})
+    assert backup_storage.configured() == ["local", "memory"]
+    older = _zip(settings.backups_dir, "bst-shop__bst_shop__20260901-000000__daily.zip")
+    backup_storage.put("local", older)
+    for path in nas.iterdir():
+        os.utime(path, (time.time() - 40 * 86400,) * 2)
+    done = backup_storage.copy_now("bst-shop", "daily", [_zip(settings.backups_dir)])
+    assert [d["destination"] for d in done] == ["local", "memory"]
+    assert [c["file"] for c in backup_storage.copies("local")] == [FILE]  # the old copy expired after the new one
+    assert backup_storage.label("local") == "A mounted folder (NAS)" and backup_storage.label("nowhere") == "nowhere"
+
+
+def test_the_verify_answer_and_the_reasons() -> None:
+    assert backup_storage.reason(base.DestinationFull("x")) == "full"
+    assert backup_storage.reason(base.DestinationUnreachable("x")) == "unreachable"
+    assert backup_storage.reason(base.DestinationError("x")) == "error"
+
+
+def test_verify_says_what_it_checked(nas: Path) -> None:
+    source = _zip(settings.backups_dir)
+    stored = backup_storage.put("local", source)
+    assert backup_storage.verify("local", FILE) == {"ok": True, "file": FILE, "size": source.stat().st_size,
+                                                    "sha256": stored["sha256"]}  # fmt: skip
+
+
+def test_a_destination_that_loses_or_changes_the_test_file_fails_its_test(memory: Memory, monkeypatch: Any) -> None:
+    live.change({"backup_storage": "memory"})
+    listing = memory.list
+    memory.list = lambda prefix="": []  # type: ignore[method-assign]
+    with pytest.raises(base.DestinationError, match="does not list it"):
+        backup_storage.test("memory")
+    memory.list = listing  # type: ignore[method-assign]
+    real = memory.download
+    monkeypatch.setattr(memory, "download", lambda name, local: (real(name, local), local.write_bytes(b"other")))
+    with pytest.raises(base.DestinationError, match="another file"):
+        backup_storage.test("memory")
 
 
 def test_nothing_is_copied_without_the_plan_feature(nas: Path, monkeypatch: pytest.MonkeyPatch) -> None:

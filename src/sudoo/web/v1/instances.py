@@ -1278,10 +1278,13 @@ def _restore_from_storage(name: str, data: Mapping[str, Any]) -> tuple[Callable[
     if not found:
         abort(400, "Choose a backup copy by its file name.")
     source = found["instance"]
-    if source != name and not access.sees_everything(g.user):
-        # another instance's copy: only one whose backups the caller manages (never a deleted instance's)
-        if not store.exists(source) or not access.allowed_instance(g.user, "backups.manage", source):
-            abort(404, "There is no such copy.")
+    # another instance's copy: only one whose backups the caller manages (never a deleted instance's)
+    if (
+        source != name
+        and not access.sees_everything(g.user)
+        and (not store.exists(source) or not access.allowed_instance(g.user, "backups.manage", source))
+    ):
+        abort(404, "There is no such copy.")
     return backup_storage.restore_from, (name, destination, file_name)
 
 

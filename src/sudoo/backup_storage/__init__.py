@@ -32,6 +32,7 @@ same rights and confirmation as any restore), and the fetched file is removed af
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import queue
 import secrets
@@ -41,7 +42,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any
 
 from sudoo.config import settings
 from sudoo.core import audit, vault
@@ -58,7 +59,6 @@ COLLECTION = "backup_storage"
 SEALED = ".sealed"
 CHECKSUM = ".sha256"
 _KEY_LABEL = "backup-storage-key"
-_T = TypeVar("_T")
 
 __all__ = [
     "DestinationError",
@@ -120,13 +120,11 @@ def entitled() -> bool:
     return entitlements.current().has("offsite_backups")
 
 
-def _call(name: str, fn: Callable[[Any], _T]) -> _T:
+def _call[T](name: str, fn: Callable[[Any], T]) -> T:
     """Call fn with the destination, within the bandwidth limit; its errors become DestinationErrors."""
     found = destination(name)
-    try:
+    with contextlib.suppress(AttributeError):  # a destination without the attribute has no limit of its own
         found.bandwidth_limit = settings.backup_storage_bandwidth_kbps * 1024
-    except AttributeError:  # a destination without the attribute has no limit of its own
-        pass
     try:
         return fn(found)
     except Exception as error:  # noqa: BLE001 - any failure of a plugin is told in words
@@ -244,7 +242,9 @@ def fetch(name: str, file: str, into: Path) -> str:
             partial.replace(into)
             return expected
         except sealed.SealError as error:
-            raise DestinationError(f"The copy of {file} matches its checksum but cannot be decrypted: {error}") from error
+            raise DestinationError(
+                f"The copy of {file} matches its checksum but cannot be decrypted: {error}"
+            ) from error
         finally:
             partial.unlink(missing_ok=True)
 
@@ -348,10 +348,8 @@ def copy_now(instance: str, kind: str, paths: list[Path]) -> list[dict[str, Any]
                              detail=f"{name}: {path.name}: {error}"[:300])  # fmt: skip
             storage().put(COLLECTION, f"last:{name}", result)
             done.append(result)
-        try:
+        with contextlib.suppress(DestinationError):  # told at the next copy or test
             expire(name)
-        except DestinationError:
-            pass  # told at the next copy or test
     return done
 
 

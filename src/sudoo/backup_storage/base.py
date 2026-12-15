@@ -47,7 +47,9 @@ def plain_error(error: BaseException, label: str) -> DestinationError:
     if isinstance(error, DestinationError):
         return error
     if isinstance(error, OSError) and error.errno in _FULL:
-        return DestinationFull(f"{label} is full: there is no room left for the copy. Free some space or raise its quota.")
+        return DestinationFull(
+            f"{label} is full: there is no room left for the copy. Free some space or raise its quota."
+        )
     if isinstance(error, ConnectionError | TimeoutError | socket.gaierror):
         return DestinationUnreachable(f"{label} could not be reached: {type(error).__name__}. Check its address and "
                                       "that this server can connect to it.")  # fmt: skip

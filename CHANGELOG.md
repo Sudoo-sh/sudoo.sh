@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.
 - Web app: the Settings page's definitions (its tabs, the groups of settings in each and which settings a tab shows) move from `pages/Settings.tsx` to `pages/settings/definitions.ts`; the page goes from 1,631 to 903 lines. Behaviour-preserving: moved unchanged, every recording of the page identical.
 
 ### Tests
@@ -17,6 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Web tests run in UTC whatever the machine's time zone (set in `vite.config.ts` before any worker starts). The Instance page recordings set it inside the test, which a worker thread ignores, so `npm run mutation` (Stryker runs tests in threads) stopped at its first run on a machine outside UTC.
+- Web app (development only): `qs`, which Stryker brings in through `typed-rest-client`, is held at 6.16.1 or later (an `overrides` entry), closing two moderate advisories (crashes of `qs.stringify` in comma-format arrays). Nothing in the built web app uses it.
 - Arabic: the hint for choosing submodules no longer ends on the file name `.gitmodules` right before the full stop, which read oddly from right to left.
 
 ### Tests

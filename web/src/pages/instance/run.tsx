@@ -1,0 +1,55 @@
+// Running an instance's actions (pages/Instance.tsx and the branch commands): the request, its job opening in the
+// drawer, and the toast when a quiet action ends.
+
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api, errorText } from "@/api/client";
+import { keys, useCall } from "@/api/queries";
+import { isWaiting, type Job, type WaitingRequest } from "@/api/types";
+import { ended, opensDrawer } from "@/lib/quiet-actions";
+import { useToast } from "@/components/app/overlay";
+import { useT } from "@/i18n";
+import words from "@/i18n/instance";
+import queueWords from "@/i18n/capacity-queue";
+
+type Action = { action: string; body?: Record<string, unknown>; title: string };
+
+export function useRun(name: string, openJob: (id: string) => void) {
+  const toast = useToast();
+  const t = useT(words).run;
+  const q = useT(queueWords);
+  // the job of a quiet action (lib/quiet-actions.ts), followed until it ends: the drawer opens only if it fails
+  const [watched, setWatched] = useState<string | null>(null);
+  const { data: outcome } = useQuery({
+    queryKey: keys.job(watched ?? ""),
+    queryFn: () => api.get<Job>(`/jobs/${watched}`),
+    enabled: !!watched,
+    // the live stream updates it; asking again now and then covers a stream that is not connected
+    refetchInterval: (query) => (ended(query.state.data?.status) ? false : 3000),
+  });
+  useEffect(() => {
+    if (!watched || !outcome || outcome.id !== watched || !ended(outcome.status)) return;
+    setWatched(null);
+    if (outcome.status === "failed") openJob(outcome.id); // why it failed; a paused instance shows in its status
+  }, [watched, outcome, openJob]);
+  return useCall(
+    async ({ action, body, title }: Action) => {
+      try {
+        const job = await api.post<Job | WaitingRequest>(`/instances/${name}/actions/${action}`, body ?? {});
+        if (isWaiting(job)) {
+          // over a running limit with CAPACITY_QUEUE on: the request waits in line instead of being refused
+          toast("success", q.queued(name, job.position), q.queuedText);
+          return job;
+        }
+        toast("success", t.started(title), t.startedText);
+        if (opensDrawer(action)) openJob(job.id);
+        else setWatched(job.id);
+        return job;
+      } catch (error) {
+        toast("error", t.notStarted(title), errorText(error));
+        throw error;
+      }
+    },
+    [keys.instance(name), keys.jobs(name), ["capacity-queue"]],
+  );
+}

@@ -6,6 +6,11 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
+// Tests run in UTC, whatever the machine's time zone, so recorded pages show the same times everywhere (CI runs in
+// UTC). Set here, before any test worker starts: a worker thread cannot change its time zone later (Stryker runs the
+// tests in threads).
+if (process.env.VITEST) process.env.TZ = "UTC";
+
 // `npm run dev`: the app with live reload; the API comes from a backend running locally (or through an SSH tunnel
 // to a server: ssh -L 9002:127.0.0.1:9002 -L 9001:127.0.0.1:9001 <server>).
 const api = process.env.SUDOO_API ?? "http://127.0.0.1:9002";

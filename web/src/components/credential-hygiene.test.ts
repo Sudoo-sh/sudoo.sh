@@ -1,11 +1,17 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("credential screens keep nothing and log nothing", () => {
   const stepUp = read("./ConfirmDialog.tsx");
-  const instance = read("../pages/Instance.tsx");
+  // the Instance page: the page itself and its tabs and dialogs (pages/instance/)
+  const instance = [
+    read("../pages/Instance.tsx"),
+    ...readdirSync(new URL("../pages/instance/", import.meta.url))
+      .filter((file) => file.endsWith(".tsx"))
+      .map((file) => read(`../pages/instance/${file}`)),
+  ].join("\n");
   const queries = read("../api/queries.ts");
 
   it("writes no console output and puts nothing in an address", () => {

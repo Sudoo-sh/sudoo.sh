@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -12,6 +12,10 @@ describe("call sites of the confirmation", () => {
     ["Settings", "../pages/Settings.tsx"],
     ["Account", "../pages/Account.tsx"],
     ["Instance", "../pages/Instance.tsx"],
+    // the Instance page's tabs and dialogs (pages/instance/)
+    ...readdirSync(new URL("../pages/instance/", import.meta.url))
+      .filter((file) => file.endsWith(".tsx"))
+      .map((file): [string, string] => [`Instance: ${file}`, `../pages/instance/${file}`]),
     ["Tokens", "../pages/Tokens.tsx"],
     ["RecoveryCodes", "./RecoveryCodes.tsx"],
     ["Passkeys", "./Passkeys.tsx"],
@@ -29,7 +33,7 @@ describe("call sites of the confirmation", () => {
   }
 
   it("the reveal of an instance password sends no password", () => {
-    const source = read("../pages/Instance.tsx");
+    const source = read("../pages/instance/AccessTab.tsx");
     const read_ = source.slice(source.indexOf("const read = async"), source.indexOf("const hide = useCallback"));
     expect(read_).toContain("/reveal");
     expect(read_).not.toMatch(/password[,}]/);

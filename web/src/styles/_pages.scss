@@ -4687,3 +4687,9 @@ tr.invited {
 .health-history {
   height: 48px;
 }
+
+// personal data masked in copies (components/ProjectMasking.tsx)
+.masking-rule > input {
+  flex: 1 1 160px;
+  min-width: 0;
+}

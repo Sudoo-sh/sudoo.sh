@@ -114,7 +114,16 @@ const TABS: { id: TabId; groups: Group[] }[] = [
         id: "newInstances",
         keys: ["auto_pause", "idle_hours", "auto_update", "auto_upgrade", "delete_after_days", "odoo_admin_password"],
       },
-      { id: "stages", keys: ["max_production_instances", "production_auto_update", "staging_delete_after_days"] },
+      {
+        id: "stages",
+        keys: [
+          "max_production_instances",
+          "production_auto_update",
+          "staging_delete_after_days",
+          "staging_mask_personal_data",
+          "staging_mask_rules_max",
+        ],
+      },
       { id: "confirmations", keys: ["confirm_by_typing", "confirm_by_typing_actions"] },
       {
         id: "expiry",

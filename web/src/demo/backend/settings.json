@@ -3415,6 +3415,34 @@
     "description": "Default lifetime of a new staging instance, in days; 0: keep."
   },
   {
+    "key": "staging_mask_personal_data",
+    "env": "STAGING_MASK_PERSONAL_DATA",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "When production's data is copied into a staging or development instance, mask personal data in the copy (names, e-mails, phones, addresses, bank accounts, VAT numbers, notes) before anyone can open it; each project can change it."
+  },
+  {
+    "key": "staging_mask_rules_max",
+    "env": "STAGING_MASK_RULES_MAX",
+    "value": 100,
+    "env_value": 100,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "The most masking rules (model, field, kind) a project may add to the standard ones."
+  },
+  {
     "key": "expiry_extend_max_days",
     "env": "EXPIRY_EXTEND_MAX_DAYS",
     "value": 30,

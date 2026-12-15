@@ -516,6 +516,12 @@ Changing resources needs the **Project resources** permission (administrators by
 * **Public status page** (maintainers and up): a read-only link you can give to your customers. It shows only names,
   states and uptime. **New link** makes the old one stop working.
 
+**Personal data in copies.** On a project's **Settings** tab, **Personal data in copies** chooses whether the
+copies of production made for staging and development get fake names, e-mails, phones, addresses, bank accounts,
+VAT numbers and notes (the same fake for the same person everywhere), and lets those who manage the project add
+their own models and fields. The copy is masked before anyone can open it; the instance's **Overview** then says
+what was masked.
+
 **Health score.** Each project has a score from 0 to 100 with a colour, on its card (the **Projects** page and the
 **Overview**) and at the top of its **Status** tab. The tab also lists the three things to fix first, each with a
 button to where you fix it (take a backup, rebuild staging from production, fix the latest build, look at the

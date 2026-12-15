@@ -1283,6 +1283,32 @@ for an action not listed, a plain confirmation is asked; the API still needs its
 choices are `LOG_VIEW_REFRESH_SECONDS`; each browser remembers its own), keeps the most recent `LOG_VIEW_LINES` lines
 (500), and offers **Pause** and **Resume**, a Live or Paused status, and **Show: All** or **Errors and warnings**.
 
+### Personal data in copies
+
+When production's data is copied into a staging or development instance (a new staging instance, a rebuild from
+production, a restore of another instance's backup, an import, an upgrade's test or rehearsal), the panel can mask
+the copy's personal data right after neutralising it, with Odoo still stopped, so nobody can open the copy before
+it is masked. `STAGING_MASK_PERSONAL_DATA` (off by default) decides for the server; each project chooses **As the
+server decides**, **On** or **Off** on its **Settings** tab, card **Personal data in copies**. A copy into a
+production instance is never changed.
+
+* **What is masked.** Standard rules cover Odoo's contacts (names, e-mails, phones, streets, VAT numbers, internal
+  notes), their bank accounts, employees (work and private contact details, identification and passport numbers,
+  notes), leads, the sender addresses of messages and the recipients and bodies of outgoing mail. The contacts of
+  the companies themselves keep their details. User logins are not masked: people still sign in to the copy.
+* **Project rules.** Those who manage the project add their own rules (an Odoo model, a field and a kind: name,
+  e-mail, phone, address, VAT number, bank account, identifier, note), at most `STAGING_MASK_RULES_MAX` (100), or
+  keep a standard field as it is with the kind **Keep**. A field the database does not have, or that is not text,
+  is skipped.
+* **Consistent fake values.** Each value becomes a fixed function of the original and a random salt drawn for that
+  copy: the same person gets the same fake name and address in every table, so records still match; the salt is
+  never stored. Notes are emptied. Everything runs in one transaction.
+* **If it fails** the job fails before Odoo starts, so a half-masked copy is never served.
+* **The report.** The instance's **Overview** shows what was masked (each field with how many values) and the rules
+  that did not apply; the job's notes and the activity log say it too. Values are never kept.
+
+Masking is not anonymisation: free text, attachments and fields without a rule may still hold personal data.
+
 ### The panel itself
 
 Back up `/opt/odoo/manager`. The parts that cannot be recreated:

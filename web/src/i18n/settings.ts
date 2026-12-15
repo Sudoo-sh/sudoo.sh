@@ -555,6 +555,8 @@ const en = {
     delete_after_days: "Default lifetime, days",
     max_production_instances: "Production instances at most",
     production_auto_update: "Production gets new code automatically",
+    staging_mask_rules_max: "Masking rules per project, at most",
+    staging_mask_personal_data: "Mask personal data in staging and development copies",
     staging_delete_after_days: "Staging default lifetime, days",
     expiry_extend_max_days: "Longest extension, days",
     expiry_extend_max_count: "Extensions allowed",
@@ -1418,6 +1420,9 @@ const en = {
     max_production_instances: "Instances that may be in the production stage at the same time; 0: no limit.",
     production_auto_update:
       "New production instances get new code automatically (off: updates only when someone asks, or once switched on for the instance).",
+    staging_mask_rules_max: "How many rules (model, field, kind) a project may add to the standard ones.",
+    staging_mask_personal_data:
+      "Names, e-mails, phones, addresses, bank accounts, VAT numbers and notes get consistent fake values in the copy, before anyone can open it. Each project can change it.",
     staging_delete_after_days: "Default lifetime of a new staging instance, in days; 0: keep.",
     expiry_extend_max_days:
       "The most days someone without the right to extend without limits (instances.extend_unlimited) may add in one extension; 0: no limit.",
@@ -2362,6 +2367,8 @@ const ar: typeof en = {
     delete_after_days: "مدة البقاء الافتراضية، بالأيام",
     max_production_instances: "أقصى عدد لبيئات الإنتاج",
     production_auto_update: "الإنتاج يجلب الشيفرة الجديدة تلقائيًا",
+    staging_mask_rules_max: "الحد الأقصى لقواعد الإخفاء لكل مشروع",
+    staging_mask_personal_data: "إخفاء البيانات الشخصية في نسخ الاختبار والتطوير",
     staging_delete_after_days: "مدة بقاء التجهيز الافتراضية، بالأيام",
     expiry_extend_max_days: "أطول تمديد، بالأيام",
     expiry_extend_max_count: "عدد التمديدات المسموحة",
@@ -3182,6 +3189,9 @@ const ar: typeof en = {
     max_production_instances: "البيئات التي يمكن أن تكون في مرحلة الإنتاج في الوقت نفسه؛ 0: دون حد.",
     production_auto_update:
       "تجلب بيئات الإنتاج الجديدة الشيفرة الجديدة تلقائيًا (متوقف: تحديثات فقط حين يطلبها أحد، أو بعد تفعيلها للبيئة).",
+    staging_mask_rules_max: "عدد القواعد (النموذج والحقل والنوع) التي يمكن لمشروع إضافتها إلى القواعد المعتادة.",
+    staging_mask_personal_data:
+      "تأخذ الأسماء والعناوين البريدية والهواتف والعناوين والحسابات المصرفية والأرقام الضريبية والملاحظات قيمًا وهمية ثابتة في النسخة، قبل أن يتمكن أحد من فتحها. ويمكن لكل مشروع تغيير ذلك.",
     staging_delete_after_days: "مدة البقاء الافتراضية لبيئة التجهيز الجديدة، بالأيام؛ 0: إبقاء.",
     expiry_extend_max_days:
       "أكثر عدد أيام يمكن لمن ليس لديه صلاحية التمديد دون حدود (instances.extend_unlimited) إضافته في تمديد واحد؛ 0: دون حد.",

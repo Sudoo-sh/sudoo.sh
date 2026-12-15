@@ -137,6 +137,7 @@ from . import (  # selling (sales/)
     users,
 )
 from . import events as stream
+from . import masking as masking_api
 from .resources import instance_resource, job_resource
 from .responses import PREFIX, add_request_id, problem
 
@@ -206,6 +207,7 @@ def register(app: Flask) -> None:
         teams,
         clients,
         upgrades,
+        masking_api,
         updates,
         products,
         starter_data,

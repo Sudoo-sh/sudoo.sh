@@ -754,6 +754,8 @@ export interface ProjectOptions {
   staging_on_push: "rebuild" | "keep_data";
   branch_deleted: "keep" | "archive" | "delete";
   upgrade_test_on_push: boolean;
+  /** personal data masked in copies of production (STAGING_MASK_PERSONAL_DATA; missing from older panels) */
+  mask_personal_data?: boolean;
   development_lifetime_days: number;
   staging_lifetime_days: number;
   /** build options: the defaults of every branch (BranchBuildOptions) */

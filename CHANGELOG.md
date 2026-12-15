@@ -36,6 +36,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `UPGRADE_REHEARSAL_KEEP_DAYS`, `UPGRADE_REHEARSAL_RUN_TESTS` (on), `UPGRADE_REHEARSALS_KEPT` (10);
   `POST/GET /instances/<name>/upgrade/rehearsals`, `GET .../rehearsals/<id>`, `GET .../rehearsals/<id>/report`.
 
+- **Data-safe staging** (Task 145): when production's data is copied into a staging or development instance, its
+  personal data can be masked inside the copy before anyone can open it: names, e-mails, phones, addresses, bank
+  accounts, VAT numbers and notes, with the same fake value for the same person in every table (a fixed function of
+  the value and a random salt per copy, never stored). Standard rules for Odoo's contacts, bank accounts, employees,
+  leads and e-mails; each project adds its own or keeps a standard field (**Settings** > **Personal data in
+  copies**). A failed mask fails the job before Odoo starts. The instance's Overview reports what was masked.
+  Settings `STAGING_MASK_PERSONAL_DATA` (off) with a per-project override, and `STAGING_MASK_RULES_MAX` (100);
+  `GET/PUT /projects/<id>/masking`, `GET /instances/<name>/masking`.
+
 ### Changed
 
 - Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.

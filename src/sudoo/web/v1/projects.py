@@ -167,6 +167,7 @@ from .. import credential_gate, grant_gate, signin
 from .. import validation as check
 from ..security import client_ip, log, refuse_unless, refuse_without_feature, refuse_without_premium
 from . import instances as instances_api
+from . import masking as masking_api
 from . import project_build_history, project_health
 from .project_build_history import build_event as build_event
 from .resources import job_resource
@@ -189,7 +190,7 @@ OPTION_CHOICES = {
 }
 OPTION_FLAGS = (
     "auto_development", "development_demo_data", "upgrade_test_on_push", "staging_tests", "commit_statuses",
-    "pr_previews", "pr_previews_forks", "email_pusher",
+    "pr_previews", "pr_previews_forks", "email_pusher", "mask_personal_data",
 )  # fmt: skip
 OPTION_TEXTS = ("modules", "test_tags", "submodule_paths")  # checked by projects/build_options.clean
 OPTION_NUMBERS = {
@@ -1620,6 +1621,7 @@ def rebuild(project_id: str, branch: str) -> Response:
 # Keep the build and history routes on the project blueprint.
 project_build_history.register(blueprint, _project, _branch, _refuse_unless)
 project_health.register(blueprint, _project)  # the project health score (projects/health.py)
+masking_api.register(blueprint, _project)  # personal data masked in copies (instances/masking.py)
 
 
 # ---------------------------------------------------------------- build options of a branch

@@ -168,6 +168,7 @@ const OPTION_SETTINGS: Record<keyof ProjectOptions, string> = {
   staging_on_push: "project_staging_on_push",
   branch_deleted: "project_branch_deleted",
   upgrade_test_on_push: "project_upgrade_test_on_push",
+  mask_personal_data: "staging_mask_personal_data",
   development_lifetime_days: "delete_after_days",
   staging_lifetime_days: "staging_delete_after_days",
   development_on_new_commit: "project_development_on_new_commit",

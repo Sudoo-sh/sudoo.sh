@@ -5434,6 +5434,74 @@ route("GET", "/projects/:id/previews", ({ params }) => {
 
 const managesProject = (project: DemoProject) =>
   can("projects.manage") && permissionsIn(project.access).includes("projects.manage");
+// personal data masked in copies (instances/masking.py): the project's choice and rules; the demo's copies are not
+// masked, so instances have no report
+const MASK_KINDS = ["name", "email", "phone", "street", "vat", "bank_account", "identifier", "note", "keep"];
+const DEMO_MASK_DEFAULTS = [
+  ["res.partner", "name", "name"],
+  ["res.partner", "email", "email"],
+  ["res.partner", "phone", "phone"],
+  ["res.partner", "street", "street"],
+  ["res.partner", "vat", "vat"],
+  ["res.partner", "comment", "note"],
+  ["res.partner.bank", "acc_number", "bank_account"],
+  ["hr.employee", "work_email", "email"],
+  ["crm.lead", "email_from", "email"],
+].map(([model, field, kind]) => ({ model: model!, field: field!, kind: kind! }));
+const demoMasking = new Map<string, { own: boolean | null; rules: { model: string; field: string; kind: string }[] }>();
+
+function maskingView(project: DemoProject) {
+  const found = demoMasking.get(project.id) ?? { own: null, rules: [] };
+  const server = setting("staging_mask_personal_data") === true;
+  return {
+    enabled: found.own ?? server,
+    own: found.own,
+    server,
+    rules: found.rules,
+    defaults: DEMO_MASK_DEFAULTS,
+    kinds: MASK_KINDS,
+    rules_max: Number(setting("staging_mask_rules_max") ?? 100),
+  };
+}
+
+route("GET", "/projects/:id/masking", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.view");
+  return ok(maskingView(project));
+});
+
+route("PUT", "/projects/:id/masking", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage");
+  const found = demoMasking.get(project.id) ?? { own: null, rules: [] };
+  if ("mask" in body) {
+    if (body.mask !== null && typeof body.mask !== "boolean")
+      throw new Problem(400, '"mask" is true, false or null (follow the server).');
+    found.own = body.mask as boolean | null;
+  }
+  if ("rules" in body) {
+    const rules = Array.isArray(body.rules) ? (body.rules as Record<string, unknown>[]) : [];
+    for (const rule of rules) {
+      if (!/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/.test(String(rule.model ?? "")))
+        throw new Problem(400, `${String(rule.model)} is not an Odoo model name (such as res.partner).`);
+      if (!/^[a-z_][a-z0-9_]{0,62}$/.test(String(rule.field ?? "")))
+        throw new Problem(400, `${String(rule.field)} is not an Odoo field name (such as email).`);
+      if (!MASK_KINDS.includes(String(rule.kind)))
+        throw new Problem(400, `${String(rule.kind)} is not a kind of value.`);
+    }
+    found.rules = rules.map((r) => ({ model: String(r.model), field: String(r.field), kind: String(r.kind) }));
+  }
+  demoMasking.set(project.id, found);
+  record(ME, "masking of copies changed", { detail: project.id });
+  return ok(maskingView(project));
+});
+
+route("GET", "/instances/:name/masking", ({ params }) => {
+  needOn(params.name!, "instances.view");
+  instanceOf(params.name!);
+  return ok(null);
+});
+
 route("GET", "/projects/:id/health", ({ params }) => {
   const project = projectOf(params.id!);
   needInProject(project, "instances.view");

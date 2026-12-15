@@ -13,6 +13,7 @@ import { oneOf, usePreference } from "@/lib/preferences";
 import words from "@/i18n/instance";
 import { ago, bytes, dateTime, duration, ms, number, percent } from "@/lib/format";
 import { BackupsCard } from "./Backups";
+import { MaskingReport } from "@/components/ProjectMasking";
 
 /** What the production stage changes, shown on a production instance's overview. */
 function ProductionNote() {
@@ -212,6 +213,7 @@ export function Overview({
             </dl>
           </div>
         </section>
+        {instance.stage !== "production" && <MaskingReport instance={instance.name} />}
       </div>
       <BackupsCard instance={instance} busy={busy} act={act} />
     </div>

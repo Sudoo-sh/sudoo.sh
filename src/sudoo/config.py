@@ -1434,6 +1434,18 @@ class Settings(BaseSettings):
     staging_delete_after_days: int = Field(
         90, ge=0, description="Default lifetime of a new staging instance, in days; 0: keep."
     )
+    staging_mask_personal_data: bool = Field(
+        False,
+        description="When production's data is copied into a staging or development instance, mask personal data "
+        "in the copy (names, e-mails, phones, addresses, bank accounts, VAT numbers, notes) before "
+        "anyone can open it; each project can change it.",
+    )
+    staging_mask_rules_max: int = Field(
+        100,
+        ge=0,
+        le=1000,
+        description="The most masking rules (model, field, kind) a project may add to the standard ones.",
+    )
     expiry_extend_max_days: int = Field(
         30,
         ge=0,
@@ -4209,6 +4221,8 @@ EDITABLE = (
     "max_production_instances",
     "production_auto_update",
     "staging_delete_after_days",
+    "staging_mask_personal_data",
+    "staging_mask_rules_max",
     "expiry_extend_max_days",
     "expiry_extend_max_count",
     "expiry_extend_presets",

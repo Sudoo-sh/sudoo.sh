@@ -1395,6 +1395,12 @@ copy, then you upgrade production. Open the instance, tab **Upgrade**, which off
 * **Community databases** use OpenUpgrade, the Odoo Community Association's open-source upgrade project. It goes one
   version at a time, and its coverage varies by module and version: a module it does not cover stops the upgrade.
 
+**Rehearse the upgrade.** Before you plan the real upgrade, **Rehearse the upgrade** on the **Upgrade** tab copies
+the instance into a temporary instance, upgrades the copy, installs and tests its modules and writes a report: which
+modules fail or are missing in the new version, the errors in Odoo's log, how long it took and how much the database
+grew. Your instance does not change. The temporary instance is deleted after a few days (your administrator sets
+how many); **Download the report** gives a page you can send to your client or print to PDF.
+
 **What no method does for you.** Your own modules must be ported to the new version by developers, in the upgrade
 branch. The upgrade moves your data; the code that runs on it is yours.
 

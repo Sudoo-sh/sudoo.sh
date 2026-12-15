@@ -23,6 +23,7 @@ import type {
   Upgrade,
   UpgradeMethod,
   UpgradeReport,
+  UpgradeRehearsal,
   User,
 } from "@/api/types";
 import { browserLocale, getLocale, isLocale, storedLocale, type Locale } from "@/i18n";
@@ -4197,6 +4198,7 @@ function upgradeResource(instance: Instance): Upgrade {
     promotion: found.promotion,
     rollback_open: found.state === "promoted" && until > Date.now(),
     rollback_minutes: Number(setting("upgrade_rollback_minutes") ?? 60),
+    rehearsal_keep_days: Number(setting("upgrade_rehearsal_keep_days") ?? 3),
     history: found.history,
   };
 }
@@ -4346,6 +4348,67 @@ route("POST", "/instances/:name/upgrade/test", ({ params, body }) => {
   });
   return answer;
 });
+// upgrade rehearsals (upgrades/rehearsal.py): the demo runs the job on the instance itself and keeps the result
+const demoRehearsals: UpgradeRehearsal[] = [];
+
+route("GET", "/instances/:name/upgrade/rehearsals", ({ params }) => {
+  needOn(params.name!, "instances.view");
+  const instance = instanceOf(params.name!);
+  return ok(demoRehearsals.filter((r) => r.source === instance.name));
+});
+
+route("POST", "/instances/:name/upgrade/rehearsals", ({ params, body }) => {
+  needOn(params.name!, "instances.upgrade");
+  const instance = instanceOf(params.name!);
+  const offered = upgradeResource(instance).targets;
+  const target = typeof body.target === "string" && body.target ? body.target : offered[0];
+  if (!target || !offered.includes(target))
+    throw new Problem(400, `Choose a version ${instance.name} can be upgraded to: ${offered.join(", ") || "none"}.`);
+  upgradeCode(instance, body);
+  const method = upgradeMethod(instance);
+  const rehearsal: UpgradeRehearsal = {
+    id: hex(12),
+    source: instance.name,
+    target,
+    method,
+    instance: `${instance.name.slice(0, 14)}-rehearsal-${target.split(".")[0]}`,
+    instance_exists: false,
+    state: "running",
+    by: ME,
+    job: null,
+    started_at: iso(Date.now()),
+    finished_at: null,
+    verdict: null,
+    counts: null,
+    keep_days: Number(setting("upgrade_rehearsal_keep_days") ?? 3),
+  };
+  demoRehearsals.unshift(rehearsal);
+  demoRehearsals.splice(Number(setting("upgrade_rehearsals_kept") ?? 10));
+  record(ME, "upgrade rehearsal started", { instance: instance.name, detail: `to Odoo ${target}` });
+  const job = startJob({
+    instance: instance.name,
+    action: `Rehearse the Odoo ${target} upgrade`,
+    kind: "upgrade-rehearsal",
+    steps: [
+      `Backing up ${instance.name}`,
+      `Upgrading the copy to Odoo ${target} (${method === "enterprise" ? "Odoo's upgrade service" : "OpenUpgrade"})`,
+      "Reading the rehearsal's results",
+      "Testing the modules on the upgraded copy",
+    ],
+    seconds: [2, 6, 1.5, 3],
+    onDone: () => {
+      Object.assign(rehearsal, {
+        state: "done",
+        finished_at: iso(Date.now()),
+        verdict: "problems",
+        counts: { checked: 42, ok: 39, failed: 1, missing: 1, not_ported: 1 },
+      });
+    },
+  });
+  rehearsal.job = job.id;
+  return accepted(job);
+});
+
 route("POST", "/instances/:name/upgrade/promote", ({ params, body }) => {
   needOn(params.name!, "instances.upgrade");
   const instance = instanceOf(params.name!);

@@ -1881,6 +1881,24 @@ class Settings(BaseSettings):
     upgrade_max_hours: float = Field(
         8, gt=0, le=72, description="Longest time one database upgrade (Odoo's service or OpenUpgrade) may take."
     )
+    upgrade_rehearsal_keep_days: int = Field(
+        3,
+        ge=1,
+        le=60,
+        description="An upgrade rehearsal's temporary instance (a copy of production upgraded to the next Odoo "
+        "version) is deleted after this many days; its report is kept.",
+    )
+    upgrade_rehearsal_run_tests: bool = Field(
+        True,
+        description="An upgrade rehearsal runs the tests of the repository's installed modules on the upgraded "
+        "copy (within PROJECT_TEST_TIMEOUT_MINUTES).",
+    )
+    upgrade_rehearsals_kept: int = Field(
+        10,
+        ge=1,
+        le=200,
+        description="Upgrade rehearsals (and their reports) kept per instance; older ones are forgotten.",
+    )
 
     session_idle_minutes: float = Field(60, gt=0, description="Panel sign-out after this long without activity.")
     session_max_hours: float = Field(12, gt=0, description="Longest panel session.")
@@ -4243,6 +4261,9 @@ EDITABLE = (
     "openupgrade_lib",
     "upgrade_rollback_minutes",
     "upgrade_max_hours",
+    "upgrade_rehearsal_keep_days",
+    "upgrade_rehearsal_run_tests",
+    "upgrade_rehearsals_kept",
     "odoo_versions",
     "odoo_min_version",
     "prepull_images",

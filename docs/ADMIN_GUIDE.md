@@ -3269,6 +3269,26 @@ admins); upgrading or cancelling on a production instance also needs `"confirm_p
 * **Audit.** Every pre-check, test, promotion, failure, cancel and automatic rollback is in the audit log
   (`database upgrade: ...`) and in the upgrade's own history on the Upgrade tab.
 
+### Upgrade rehearsals
+
+**Rehearse the upgrade** (the instance's **Upgrade** tab, `instances.upgrade`) answers "what would break?" before
+anyone plans the real upgrade, in one click: the pre-check runs, a new backup of the instance is copied into a
+temporary staging instance, the copy is upgraded with the same method as a test (OpenUpgrade or Odoo's service), the
+repository's installed modules are tested there (`UPGRADE_REHEARSAL_RUN_TESTS`), and a report is written:
+
+* a verdict: ready, needs work first, or failed;
+* the modules installed before that fail after the upgrade (left to upgrade or install), are missing from the new
+  version, or are not ported in the upgrade branch;
+* the result of the tests, Odoo's errors and warnings during the job (cleaned like **Why it failed**), how long each
+  step took, and the database's size before and after.
+
+Nothing in production changes: it is only read (its backup, installed modules and size). The temporary instance is
+deleted after `UPGRADE_REHEARSAL_KEEP_DAYS` (3), like any instance whose lifetime ends; open it meanwhile to look at
+the key pages, as the panel takes no screenshots (no browser runs on the server). A rehearsal that fails keeps its
+report too. **Download the report** gives one self-contained HTML page to send to the client (print it to PDF from
+the browser); reading or downloading it needs `instances.logs`. The last `UPGRADE_REHEARSALS_KEPT` (10) rehearsals of
+an instance are kept. Starting one and downloading a report are in the activity log.
+
 ### The methods and what the server needs
 
 * **Odoo's upgrade service (Enterprise databases).** A temporary helper with the instance's PostgreSQL version, on the

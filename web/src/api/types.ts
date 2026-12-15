@@ -348,6 +348,25 @@ export interface ProjectHealth {
   thresholds: { green: number; amber: number };
 }
 
+/** An upgrade rehearsal of an instance (upgrades/rehearsal.py), as GET /instances/<name>/upgrade/rehearsals lists it */
+export interface UpgradeRehearsal {
+  id: string;
+  source: string;
+  target: string;
+  method: UpgradeMethod;
+  /** the temporary instance, and whether it still exists (deleted after UPGRADE_REHEARSAL_KEEP_DAYS) */
+  instance: string | null;
+  instance_exists: boolean;
+  state: "running" | "done" | "failed";
+  by: string | null;
+  job: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  verdict: "ready" | "problems" | "failed" | null;
+  counts: { checked: number; ok: number; failed: number; missing: number; not_ported: number } | null;
+  keep_days: number;
+}
+
 /** The ready change for a failed build with a known, fixable cause (projects/build_fixes.py) */
 export interface BuildFix {
   id: "missing_dependency" | "version_prefix" | "missing_data_file" | "xml_syntax" | "python_requirement";
@@ -2453,6 +2472,8 @@ export interface UpgradeReport {
 /** GET /instances/<name>/upgrade: the database upgrade of an instance to a newer Odoo version */
 export interface Upgrade {
   instance: string;
+  /** days an upgrade rehearsal's temporary instance is kept (UPGRADE_REHEARSAL_KEEP_DAYS; missing from older panels) */
+  rehearsal_keep_days?: number;
   from_version: string;
   edition: "community" | "enterprise";
   method: UpgradeMethod;

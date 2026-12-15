@@ -745,6 +745,9 @@ How databases move to a newer Odoo version ([User Manual](USER_MANUAL.md#upgradi
 | `OPENUPGRADE_LIB` | text | `openupgradelib==3.13.7` | **live** | The openupgradelib package installed in the temporary container (a pip requirement). |
 | `UPGRADE_ROLLBACK_MINUTES` | int | `60` | **live** | After production was upgraded: how long **Cancel the upgrade** is offered (back to the backup taken just before it), and how long the panel watches Odoo, putting the instance back by itself when Odoo stops answering for two minutes. 0 to 10080; 0: neither. |
 | `UPGRADE_MAX_HOURS` | float | `8` | **live** | Longest time one upgrade (Odoo's service, or OpenUpgrade) may take before it is stopped (up to 72). |
+| `UPGRADE_REHEARSAL_KEEP_DAYS` | int | `3` | **live** | An upgrade rehearsal's temporary instance (a copy of production upgraded to the next Odoo version, [Upgrade rehearsals](ADMIN_GUIDE.md#upgrade-rehearsals)) is deleted after this many days, like any instance whose lifetime ends; its report is kept. 1 to 60. |
+| `UPGRADE_REHEARSAL_RUN_TESTS` | bool | `true` | **live** | An upgrade rehearsal runs the tests of the repository's installed modules on the upgraded copy (stopped after `PROJECT_TEST_TIMEOUT_MINUTES`); their result is in the report. |
+| `UPGRADE_REHEARSALS_KEPT` | int | `10` | **live** | Upgrade rehearsals (and their reports) kept per instance; the oldest are forgotten first. |
 
 ---
 

@@ -27,6 +27,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   settings (`HEALTH_*`, Settings > Instances > Project health score). `GET /projects/<id>/health`; `GET /projects`
   adds `health`.
 
+- **Upgrade rehearsal** (Task 144): **Rehearse the upgrade** on an instance's Upgrade tab runs, in one click, the
+  pre-check, a copy of the instance into a temporary instance upgraded to the next Odoo version with the existing
+  upgrade flow, the tests of its modules, and a report: the verdict, the modules that fail, are missing or are not
+  ported, Odoo's errors, the timings and the database's size change. Nothing in production changes. The temporary
+  instance is deleted after `UPGRADE_REHEARSAL_KEEP_DAYS` (3); the report downloads as one HTML page to send to the
+  client (print to PDF from the browser). The panel takes no screenshots (no browser on the server). Settings
+  `UPGRADE_REHEARSAL_KEEP_DAYS`, `UPGRADE_REHEARSAL_RUN_TESTS` (on), `UPGRADE_REHEARSALS_KEPT` (10);
+  `POST/GET /instances/<name>/upgrade/rehearsals`, `GET .../rehearsals/<id>`, `GET .../rehearsals/<id>/report`.
+
 ### Changed
 
 - Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.

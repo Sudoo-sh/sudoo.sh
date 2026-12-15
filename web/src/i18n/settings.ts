@@ -608,6 +608,9 @@ const en = {
     openupgrade_refs: "OpenUpgrade commits",
     openupgrade_lib: "openupgradelib package",
     upgrade_rollback_minutes: "Cancelling offered for, minutes",
+    upgrade_rehearsals_kept: "Rehearsals kept per instance",
+    upgrade_rehearsal_run_tests: "Rehearsals run the modules' tests",
+    upgrade_rehearsal_keep_days: "Rehearsal instances deleted after, days",
     upgrade_max_hours: "Longest upgrade, hours",
     staging_daily_backups: "Daily backups of staging instances",
     odoo_admin_password: "Odoo admin password",
@@ -1511,6 +1514,11 @@ const en = {
     openupgrade_lib: "The pip requirement installed for the temporary upgrade run, such as openupgradelib==3.13.7.",
     upgrade_rollback_minutes:
       "After production was upgraded: how long Cancel the upgrade is offered and Odoo is watched (put back by itself when it stops answering); 0: neither.",
+    upgrade_rehearsals_kept: "Older rehearsals and their reports are forgotten beyond this number.",
+    upgrade_rehearsal_run_tests:
+      "The tests of the repository's installed modules run on the upgraded copy; the result is in the report.",
+    upgrade_rehearsal_keep_days:
+      "The temporary instance of an upgrade rehearsal is deleted after this many days; its report is kept.",
     upgrade_max_hours: "Longest time one upgrade may take before it is stopped.",
     staging_daily_backups: "Staging instances get the daily backup too (when daily_backups is on).",
     poll_minutes: "polling: check GitHub for new commits this often.",
@@ -2407,6 +2415,9 @@ const ar: typeof en = {
     openupgrade_refs: "إيداعات OpenUpgrade",
     openupgrade_lib: "حزمة openupgradelib",
     upgrade_rollback_minutes: "إتاحة الإلغاء لمدة، بالدقائق",
+    upgrade_rehearsals_kept: "عدد تجارب الترقية المحفوظة لكل بيئة",
+    upgrade_rehearsal_run_tests: "تشغيل اختبارات الوحدات في تجارب الترقية",
+    upgrade_rehearsal_keep_days: "حذف بيئات تجربة الترقية بعد، بالأيام",
     upgrade_max_hours: "أطول مدة للترقية، بالساعات",
     staging_daily_backups: "نسخ احتياطية يومية لبيئات التجهيز",
     odoo_admin_password: "كلمة مرور admin في Odoo",
@@ -3267,6 +3278,9 @@ const ar: typeof en = {
     openupgrade_lib: "متطلب pip الذي يُثبَّت لتشغيل الترقية المؤقت، مثل openupgradelib==3.13.7.",
     upgrade_rollback_minutes:
       "بعد ترقية الإنتاج: مدة إتاحة إلغاء الترقية ومراقبة Odoo (يُعاد تلقائيًا إن توقف عن الاستجابة)؛ 0: لا هذا ولا ذاك.",
+    upgrade_rehearsals_kept: "تُنسى التجارب الأقدم وتقاريرها بعد هذا العدد.",
+    upgrade_rehearsal_run_tests: "تعمل اختبارات وحدات المستودع المثبتة على النسخة المرقّاة، وتظهر النتيجة في التقرير.",
+    upgrade_rehearsal_keep_days: "تُحذف البيئة المؤقتة لتجربة الترقية بعد هذا العدد من الأيام، ويبقى تقريرها.",
     upgrade_max_hours: "أطول مدة قد تستغرقها ترقية واحدة قبل إيقافها.",
     staging_daily_backups: "تحصل بيئات التجهيز على النسخة الاحتياطية اليومية أيضًا (حين تكون daily_backups مفعّلة).",
     poll_minutes: "polling: افحص GitHub بحثًا عن إيداعات جديدة بهذا التواتر.",

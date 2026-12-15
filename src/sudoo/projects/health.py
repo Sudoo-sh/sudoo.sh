@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from sudoo.config import settings
@@ -404,11 +404,16 @@ def record_forever() -> None:  # pragma: no cover - the loop around record_all()
             print(f"health: {error!r}", flush=True)
 
 
-def summary(project_id: str) -> dict[str, Any] | None:
-    """What the project list shows: the last recorded score and its colour, or None (off, never recorded)."""
+def summary(project_id: str, shows: Callable[[str], bool] | None = None) -> dict[str, Any] | None:
+    """What the project list shows: the last recorded score and its colour, or None (off, never recorded). With
+    `shows` (whether the caller sees a branch), the score is that of the worst production branch they see."""
     if not settings.health_score:
         return None
     last = latest(project_id)
     if last is None:
         return None
-    return {"score": last["score"], "colour": colour(last["score"])}
+    value = last["score"]
+    if shows is not None:
+        scored = [int(v) for b, v in (last.get("branches") or {}).items() if v is not None and shows(b)]
+        value = min(scored) if scored else None
+    return {"score": value, "colour": colour(value)}

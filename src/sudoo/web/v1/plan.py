@@ -22,9 +22,13 @@ Nothing secret is in it. Changing the plan happens on the account site, never in
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
+from typing import Any
+
 from flask import Blueprint, Response, g
 
-from sudoo import costs, entitlements, link_deadline, plan_readiness, roles
+from sudoo import costs, entitlements, link_deadline, plan_readiness, projects, roles
+from sudoo.projects import access
 
 from ..security import require
 from .responses import iso, ok
@@ -32,10 +36,30 @@ from .responses import iso, ok
 blueprint = Blueprint("plan", __name__)
 
 
+def _shown_keys(user: Mapping[str, Any], keys: Iterable[str]) -> list[str]:
+    """The production branches ("<project>/<branch>") and instances outside a project ("<instance>") of `keys` the
+    caller may see; the others are not named (the plan still counts them)."""
+    keys = list(keys)
+    if access.sees_everything(user):
+        return keys
+    shown = []
+    for key in keys:
+        project_id, _, branch = key.partition("/")
+        if branch:
+            project = projects.get(project_id)
+            if project is not None and access.sees_project(user, project) and access.sees_branch(user, project, branch):
+                shown.append(key)
+        elif access.sees_instance(user, key):
+            shown.append(key)
+    return shown
+
+
 @blueprint.get("/plan")
 @require("instances.view")
 def plan() -> Response:
     found = entitlements.status()
+    usage = found["usage"]
+    found["usage"] = {**usage, "production_branch_names": _shown_keys(g.user, usage["production_branch_names"])}
     found["received_at"] = iso(found["received_at"])
     found["valid_until"] = iso(found["valid_until"])
     found["checked_at"] = iso(found["checked_at"])

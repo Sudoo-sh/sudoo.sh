@@ -26,7 +26,7 @@ from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.instances import operations, store
-from sudoo.projects import deletion
+from sudoo.projects import access, deletion
 from sudoo.storage import storage
 
 Client = tuple[FlaskClient, dict[str, str]]
@@ -34,7 +34,7 @@ NAMES = ("pdw-prod", "pdw-dev", "pdw-stage")
 PASSWORD = "lichen-harbour-quartz-61"
 
 
-def _instance(name: str, stage: str, project_id: str) -> None:
+def _instance(name: str, stage: str, project_id: str, branch: str = "main") -> None:
     folder = store.folder(name)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "docker-compose.yml").write_text("services: {}\n")
@@ -44,7 +44,7 @@ def _instance(name: str, stage: str, project_id: str) -> None:
             "ODOO_VERSION": "18.0",
             "EDITION": "community",
             "DB_NAME": name.replace("-", "_"),
-            "GIT_BRANCH": "main",
+            "GIT_BRANCH": branch,
             "STAGE": stage,
             "PROJECT": project_id,
             "CREATED_AT": int(time.time()),
@@ -250,3 +250,28 @@ def test_a_busy_instance_keeps_the_deletion_from_starting(
     answer = client.delete(f"/api/v1/projects/{project['id']}", json=_body(project), headers=headers)
     assert answer.status_code == 409 and "pdw-prod is busy" in answer.get_json()["detail"]
     assert deleted == []
+
+
+def test_the_plan_names_only_the_instances_the_caller_may_see(app: Flask, deleted: list[str]) -> None:
+    _on()
+    client, headers = _verified(app)
+    project = projects.create(repository="Acme/PDW", odoo_version="18.0", edition="community", origin="linked",
+                              user="t")  # fmt: skip
+    _instance("pdw-prod", "production", project["id"])
+    _instance("pdw-dev", "development", project["id"], branch="dev")
+    restricted = {"branches": {"main": {"restricted": True, "grants": [{"type": "user", "id": "admin1",
+                                                                         "level": "admin"}]}}}  # fmt: skip
+    projects.change(project["id"], lambda p: {**p, "access": restricted})
+    access.forget_restrictions()
+    try:
+        url = f"/api/v1/projects/{project['id']}"
+        plan = client.get(f"{url}/deletion", headers=headers).get_json()["data"]
+        assert [row["name"] for row in plan["instances"]] == ["pdw-dev"]
+        assert "pdw-prod" not in json.dumps(plan)
+        assert plan["with_instances"]["allowed"] is False
+        answer = client.delete(url, json=_body(project, confirm_stage="production"), headers=headers)
+        assert answer.status_code == 403 and "pdw-prod" not in json.dumps(answer.get_json())
+        assert deleted == [] and projects.get(project["id"]) is not None
+    finally:
+        projects.change(project["id"], lambda p: {**p, "access": {}})
+        access.forget_restrictions()

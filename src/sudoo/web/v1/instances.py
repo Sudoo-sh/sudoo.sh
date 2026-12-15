@@ -23,6 +23,10 @@
                                                      restore: {"file"} optional (any instance's backup of the
                                                      same Odoo series), the latest backup otherwise
                                                      rollback: back to before the last restore (ROLLBACK_HOURS)
+                                                     restore-from-storage: {"destination", "file"} a copy kept in
+                                                     backup storage, fetched and checked first, then restored as
+                                                     "restore" does (also needs offsite.restore and the plan's
+                                                     off-site backups)
                                                      backup: {"comment"} optional, kept with the backup
                                                      connect-repository: {"repo", "branch", "install_modules"}
                                                      gives plain Odoo a repository (its data is kept)
@@ -109,7 +113,7 @@ from sudoo.repos.gitrepo import origin_url
 
 from .. import credential_gate, signin, step_up
 from .. import validation as check
-from ..security import client_ip, log, message_for_user, refuse_unless, require
+from ..security import client_ip, log, message_for_user, refuse_unless, refuse_without_feature, require
 from .backups import refuse_unusable
 from .resources import instance_resource, job_resource
 from .responses import PREFIX, ok, page
@@ -134,12 +138,15 @@ ACTIONS = {
     "repair": ("Restore the panel's configuration", "repair", "instances.operate"),
     "restore": ("Restore a backup", "restore", "instances.restore"),
     "rollback": ("Roll back the restore", "restore", "instances.restore"),
+    "restore-from-storage": ("Restore from backup storage", "restore", "instances.restore"),
     "delete": ("Delete instance", "delete", "instances.delete"),
     "change-engine": ("Move to another engine", "move", "instances.move"),
 }
 
 
-STARTING_ACTIONS = frozenset({"start", "restart", "restore", "rollback", "upgrade", "change-engine"})
+STARTING_ACTIONS = frozenset(
+    {"start", "restart", "restore", "restore-from-storage", "rollback", "upgrade", "change-engine"}
+)
 """Actions that always end with Odoo running (operations.wake, restart, _finish_restore, upgrade_modules): on an
 instance that is not running they count as one more running instance, like a start."""
 
@@ -1137,6 +1144,7 @@ PRODUCTION_CONFIRMED = {
     "pause": "pause",
     "switch-off": "switch off",
     "restore": "restore a backup into",
+    "restore-from-storage": "restore a backup into",
     "rollback": "roll back",
     "change-engine": "move to another engine (it is switched off during the move)",
 }
@@ -1225,6 +1233,8 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
             log("restore refused by the capacity check", instance=name, ok=False, detail=refused)
             abort(409, refused)
         return operations.restore, (name, file_name)
+    if action == "restore-from-storage":
+        return _restore_from_storage(name, data)
     if action == "change-engine":
         kind = check.one_of(
             check.text(data, "engine", max_length=20), engines.offered(), "Choose an engine this panel offers."
@@ -1262,6 +1272,30 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
         path = check.submodule_path(path or cast(str, github.repo_name(url)).split("/")[-1])
         return operations.add_submodule, (name, url, path, branch)
     return operations.remove_submodule, (name, check.submodule_path(path))
+
+
+def _restore_from_storage(name: str, data: Mapping[str, Any]) -> tuple[Callable[..., Any], tuple[Any, ...]]:
+    """A copy kept in backup storage, restored the usual way once it is fetched and checked (backup_storage)."""
+    from sudoo import backup_storage
+
+    refuse_unless("offsite.restore", f"restore {name} from backup storage")
+    refuse_without_feature("offsite_backups", f"restore {name} from backup storage")
+    destination = check.text(data, "destination", max_length=50)
+    if destination not in backup_storage.configured():
+        abort(400, "Choose a backup storage destination that is set up (BACKUP_STORAGE).")
+    file_name = check.text(data, "file", max_length=200)
+    found = backups.FILE_RE.match(file_name)
+    if not found:
+        abort(400, "Choose a backup copy by its file name.")
+    source = found["instance"]
+    # another instance's copy: only one whose backups the caller manages (never a deleted instance's)
+    if (
+        source != name
+        and not access.sees_everything(g.user)
+        and (not store.exists(source) or not access.allowed_instance(g.user, "backups.manage", source))
+    ):
+        abort(404, "There is no such copy.")
+    return backup_storage.restore_from, (name, destination, file_name)
 
 
 def _move_production_branch(name: str, branch: str) -> Callable[[], None] | None:

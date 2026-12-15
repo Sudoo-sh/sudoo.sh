@@ -288,6 +288,8 @@ def change() -> Response:
         abort(400, 'Send the settings to change, for example {"idle_hours": 4}.')
     if values.get("offsite_backups") is True and not settings.offsite_backups:  # turning off-site copies on
         refuse_without_feature("offsite_backups", "turn off-site copies on")
+    if values.get("backup_storage") and not settings.backup_storage:  # choosing a first backup storage destination
+        refuse_without_feature("offsite_backups", "choose where copies of backups go")
     _change(values, confirmation)
     return ok(resource())
 

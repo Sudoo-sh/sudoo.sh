@@ -14,7 +14,18 @@ from sudoo.config import settings
 from sudoo.core import jobs
 from sudoo.core.cache import VersionedMemo
 from sudoo.core.state import STATE
-from sudoo.instances import backups, gateway, integrity, metrics, monitor, operations, restore_copy, stages, store
+from sudoo.instances import (
+    backup_schedule,
+    backups,
+    gateway,
+    integrity,
+    metrics,
+    monitor,
+    operations,
+    restore_copy,
+    stages,
+    store,
+)
 from sudoo.repos.gitrepo import commits, origin_url, submodules
 
 from .responses import PREFIX, iso
@@ -372,6 +383,8 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
                 for b in backups.own_backups(name)
             ],
             "restorable_backup": (latest or {}).get("file"),
+            # how often it is backed up automatically (instances/backup_schedule.py), for the Backups tab's sentence
+            "backup_schedule": backup_schedule.describe(name),
             "rollback": rollback(name),
             # a newer copy of its Odoo image is on this server: "Update Odoo" moves it there (instances/odoo_updates.py)
             "newer_odoo_image": newer,

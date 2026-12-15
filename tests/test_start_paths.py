@@ -25,7 +25,7 @@ GAP = "may restart or start an instance: no running-limit check, no slot hold (o
 EXPECTED: dict[tuple[str, str, str | None], tuple[int, str]] = {
     ("background.py", "wake", None): (1, HOLD),
     ("background.py", "pause", None): (2, NOT_STARTING),
-    ("background.py", "backup", None): (1, NOT_STARTING),
+    ("background.py", "backup", None): (2, NOT_STARTING),
     ("background.py", "delete", None): (1, NOT_STARTING),
     ("instances/planning.py", "create", None): (1, HOLD),
     ("instances/integrity.py", "repair", "True"): (1, HOLD),

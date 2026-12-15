@@ -651,6 +651,8 @@ export interface Instance {
   backups?: InstanceBackup[];
   /** the backup "Restore the latest backup" puts back */
   restorable_backup?: string | null;
+  /** How often it is backed up automatically (instances/backup_schedule.py) */
+  backup_schedule?: BackupSchedule;
   /** while the state before the last restore is kept (ROLLBACK_HOURS): what Rollback puts back, and until when */
   rollback?: { backups: string[]; taken_at: string; until: string } | null;
   /** a newer Odoo of its version is on this server: "Update Odoo" moves it there */
@@ -1980,6 +1982,7 @@ export interface Token {
 export type BackupKind =
   | "manual"
   | "daily"
+  | "hourly"
   | "deletion"
   | "before-restore"
   | "before-rollback"
@@ -3486,4 +3489,81 @@ export interface ServerCosts {
   per_instance?: number | null;
   projects?: { project: string | null; name: string | null; instances: number; monthly_cost: number }[];
   comparison?: { per_environment: number; monthly_elsewhere: number; difference: number } | null;
+}
+
+/** A backup schedule: daily, or every N hours (instances/backup_schedule.py), from the least to the most often */
+export type BackupScheduleValue = "daily" | "12h" | "8h" | "6h" | "4h" | "3h" | "2h" | "1h";
+
+/** An instance's automatic backups, for the Backups tab's sentence */
+export interface BackupSchedule {
+  schedule: BackupScheduleValue;
+  every_hours: number | null;
+  daily_time: string;
+  timezone: string;
+  source: "server" | "project" | "branch";
+  automatic: boolean;
+  production: boolean;
+  keep_hourly: number;
+}
+
+/** GET /projects/<id>/backup-schedule and /projects/<id>/branches/<branch>/backup-schedule */
+export interface BackupScheduleSettings {
+  project: string;
+  server: Record<"production" | "staging" | "development", BackupScheduleValue>;
+  own: BackupScheduleValue | null;
+  order: BackupScheduleValue[];
+  can_change: boolean;
+  changed_by: string | null;
+  changed_at: string | null;
+  floor: BackupScheduleValue;
+  /** a branch: what applies and where it comes from; a project: the same per stage */
+  effective:
+    { value: BackupScheduleValue; source: string } | Record<string, { value: BackupScheduleValue; source: string }>;
+  branch?: string;
+  stage?: string;
+  ignored?: string[];
+  daily_time?: string;
+}
+
+/** The last copy made to a backup storage destination */
+export interface StorageLastCopy {
+  ok: boolean;
+  file: string | null;
+  instance: string | null;
+  error: string | null;
+  reason: "full" | "unreachable" | "error" | null;
+  at: string | null;
+}
+
+/** GET /backup-storage */
+export interface BackupStorageOverview {
+  entitled: boolean;
+  encrypt: boolean;
+  bandwidth_kbps: number;
+  kinds: string[];
+  keep_days: number;
+  destinations: { name: string; label: string; last: StorageLastCopy | null }[];
+  available: string[];
+}
+
+/** A copy kept in a backup storage destination (GET /backup-storage/<name>/copies) */
+export interface StorageCopy {
+  file: string;
+  instance: string;
+  database: string;
+  kind: BackupKind;
+  size_bytes: number;
+  created_at: string;
+  encrypted: boolean;
+  destination: string;
+}
+
+/** POST /backup-storage/<name>/test and /copies/<file>/verify */
+export interface StorageCheck {
+  ok: boolean;
+  steps?: string[];
+  sha256?: string | null;
+  size?: number | null;
+  error: string | null;
+  reason: "full" | "unreachable" | "error" | null;
 }

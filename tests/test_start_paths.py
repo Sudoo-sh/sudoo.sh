@@ -30,6 +30,7 @@ EXPECTED: dict[tuple[str, str, str | None], tuple[int, str]] = {
     ("instances/planning.py", "create", None): (1, HOLD),
     ("instances/integrity.py", "repair", "True"): (1, HOLD),
     ("instances/restore_test.py", "restore-test", "True"): (1, HOLD),
+    ("web/v1/mail_checks.py", "inbound-mail", None): (1, NOT_STARTING),
     ("limits/queue.py", "wake", None): (1, HOLD),
     ("maintenance.py", "<dynamic>", "True"): (1, HOLD),
     ("instances/odoo_updates.py", "update", "True"): (1, HOLD),

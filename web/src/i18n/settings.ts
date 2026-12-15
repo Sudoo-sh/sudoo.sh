@@ -53,6 +53,27 @@ const en = {
     about: "About",
   },
   groups: {
+    supportBundle: {
+      title: "Support ownership",
+      text: "Who supports this panel's users, and where Send to support sends an instance's support bundle",
+    },
+    deploys: {
+      title: "Builds and cutovers",
+      text: "The repository check before a build, a build whose modules failed, and the checklist before production is upgraded or moved",
+    },
+    restoreChecks: {
+      title: "Restore checks",
+      text: "Scheduled restore tests of production's backups, and the free disk and memory checked before a restore",
+    },
+    handoff: {
+      title: "Handoff and export",
+      text: "Handoff packs of projects, handing a project over, the full export, and the notice before a plan ends",
+    },
+    mailChecks: {
+      title: "Mail checks",
+      text: "Test inbound e-mails for staging and development, and production's outgoing mail status",
+    },
+    costs: { title: "Cost view", text: "What the server costs, shared between the projects by their instances" },
     interface: {
       title: "Customise the interface",
       text: "Who may hide, rename and reorder menus, list columns, page sections and tabs for everyone or chosen roles, and the limits of the layout",
@@ -107,6 +128,10 @@ const en = {
       text: "Which versions are offered and where Odoo and PostgreSQL come from",
     },
     enterprise: { title: "Enterprise add-ons", text: "Where the Enterprise add-ons of each version are" },
+    health: {
+      title: "Project health score",
+      text: "One score from 0 to 100 per project and production branch: what counts, how much, and its colours",
+    },
     upgrades: {
       title: "Database upgrades",
       text: "How databases move to a newer Odoo version: Odoo's upgrade service for Enterprise, OpenUpgrade for Community",
@@ -353,6 +378,35 @@ const en = {
     "Alerts posted to Slack, Discord, Teams (their incoming webhook address) or your own system (signed JSON). https only",
   webhookOther: "Another place alerts are posted to",
   titles: {
+    restore_test_every_days: "Test a restore of production every (days)",
+    restore_test_offsite: "Test the off-site copy too",
+    restore_test_results_kept: "Restore test results kept",
+    restore_preflight: "Check room before a restore",
+    restore_space_margin_percent: "Extra free disk for a restore (%)",
+    restore_min_free_memory_mb: "Free memory needed for a restore (MB)",
+    cutover_checklist: "Cutover checklist",
+    cutover_checklist_steps: "Cutover checklist steps",
+    cutover_checklist_valid_hours: "A saved checklist counts for (hours)",
+    build_failed_modules_status: "A build whose modules failed to upgrade",
+    build_preflight: "Check the repository before a build",
+    build_preflight_pinned: "Also check pinned submodule commits",
+    build_preflight_timeout_seconds: "Time for each check (seconds)",
+    instance_owner_change: "Who may change an instance's owner",
+    project_handoff_export: "Handoff packs",
+    project_transfer: "Hand projects over",
+    full_export: "Full export",
+    plan_end_notice_days: "Notice before a plan ends (days)",
+    mail_inbound_test: "Test inbound e-mails",
+    mail_inbound_domain: "Domain of the test inbound addresses",
+    mail_status_production: "Production mail status",
+    mail_status_days: "Days the mail status counts",
+    mail_daily_limit: "E-mails a production instance may send a day",
+    support_contact: "Support contact",
+    support_bundle_email: "Support team's address for bundles",
+    support_bundle_log_lines: "Log lines a support bundle may include",
+    server_monthly_cost: "What the server costs a month",
+    cost_currency: "Currency of the cost view",
+    cost_per_environment: "One environment a month elsewhere",
     licence_required_version: "Required licence version",
     link_deadline_days: "Days to link to Sudoo.sh",
     require_second_factor: "Second factor required for",
@@ -582,6 +636,8 @@ const en = {
     delete_after_days: "Default lifetime, days",
     max_production_instances: "Production instances at most",
     production_auto_update: "Production gets new code automatically",
+    staging_mask_rules_max: "Masking rules per project, at most",
+    staging_mask_personal_data: "Mask personal data in staging and development copies",
     staging_delete_after_days: "Staging default lifetime, days",
     expiry_extend_max_days: "Longest extension, days",
     expiry_extend_max_count: "Extensions allowed",
@@ -610,6 +666,8 @@ const en = {
     project_test_tags: "Test tags (for custom tests)",
     project_staging_tests: "Staging builds run the tests too",
     project_test_timeout_minutes: "Longest test run, minutes",
+    build_fix_pull_requests: "Open fixes as pull requests",
+    build_fix_suggestions: "Offer the fix of a failed build",
     checks_enabled: "Run code checks after every build",
     checks_default: "Checks on by default",
     checks_locked: "Checks projects cannot switch off",
@@ -652,6 +710,9 @@ const en = {
     openupgrade_refs: "OpenUpgrade commits",
     openupgrade_lib: "openupgradelib package",
     upgrade_rollback_minutes: "Cancelling offered for, minutes",
+    upgrade_rehearsals_kept: "Rehearsals kept per instance",
+    upgrade_rehearsal_run_tests: "Rehearsals run the modules' tests",
+    upgrade_rehearsal_keep_days: "Rehearsal instances deleted after, days",
     upgrade_max_hours: "Longest upgrade, hours",
     staging_daily_backups: "Daily backups of staging instances",
     odoo_admin_password: "Odoo admin password",
@@ -763,6 +824,29 @@ const en = {
     project_tags_max: "Tags per project",
     project_card_people: "People on a project card",
     project_health_dot: "Health dot on projects",
+    health_cache_minutes: "Read scheduled actions again after, minutes",
+    health_history_days: "Score history kept, days",
+    health_record_minutes: "Record the score every, minutes",
+    health_amber: "Amber from",
+    health_green: "Green from",
+    health_supported_odoo_versions: "Supported Odoo versions",
+    health_certificate_days: "Certificate days with full points",
+    health_growth_percent: "Weekly growth with full points, %",
+    health_response_ms: "Response time with full points, ms",
+    health_error_percent: "Error rate with no points, %",
+    health_restore_test_days: "Restore test with full points, days",
+    health_backup_hours: "Backup age with full points, hours",
+    health_weight_scheduled_actions: "Weight: Failed scheduled actions",
+    health_weight_updates: "Weight: Pending updates",
+    health_weight_odoo_version: "Weight: Odoo version support",
+    health_weight_certificate: "Weight: Certificate expiry",
+    health_weight_growth: "Weight: Disk and database growth",
+    health_weight_response_time: "Weight: Response time",
+    health_weight_errors: "Weight: Error rate",
+    health_weight_code_checks: "Weight: Code checks",
+    health_weight_restore_test: "Weight: Last restore test",
+    health_weight_backups: "Weight: Last backup",
+    health_score: "Show the project health score",
     project_quick_actions: "Quick actions on project cards",
     marketplace: "Use the marketplace",
     mailer: "Mailer",
@@ -856,6 +940,17 @@ const en = {
     ...webhookTitles("Address", "Format", "Signing secret (json)"),
   } as Record<string, string>,
   choices: {
+    cutover_checklist: {
+      off: "Off",
+      offer: "Offer it, nothing waits",
+      require: "Require it before production changes",
+    },
+    build_failed_modules_status: { warning: "A warning", failed: "A failed build" },
+    instance_owner_change: {
+      off: "Nobody",
+      owner_and_admins: "Its owner and the project's administrators",
+      admins: "The project's administrators",
+    },
     subscription_end_action: { uninstall: "Uninstall the sold modules", pause: "Pause the instance", both: "Both" },
     default_language: { en: "English", ar: "العربية" },
     require_second_factor: { none: "Nobody", admins: "Super admins and administrators", everyone: "Everyone" },
@@ -1031,6 +1126,48 @@ const en = {
   } as Record<string, Record<string, string>>,
   /** the server's explanations, in English (the English page shows the server's own) */
   descriptions: {
+    restore_test_every_days:
+      "Production's latest backup is restored into a temporary instance, checked (the database opens, the administrator can sign in, the modules match) and deleted again; 0: never. Each project can change it.",
+    restore_test_offsite: "A restore test also tests the latest off-site copy, when off-site copies are set up.",
+    restore_test_results_kept: "How many restore test results each instance keeps (the newest ones).",
+    restore_preflight:
+      "Before a restore, check the free disk and memory, and refuse the restore with the reason when there is not enough. Off: the restore starts without the check.",
+    restore_space_margin_percent: "Extra free disk a restore needs, as a percentage of the backup's data.",
+    restore_min_free_memory_mb: "Free memory the server needs before a restore starts; 0: memory is not checked.",
+    cutover_checklist:
+      "Offer: shown and saved in the activity log, nothing waits for it. Require: the upgrade or move of production waits for a complete, recent checklist.",
+    cutover_checklist_steps:
+      "The steps, comma-separated, in order: downtime, freeze, final_backup, notify, verify, backout.",
+    cutover_checklist_valid_hours: "How long a saved checklist counts for the upgrade or move.",
+    build_failed_modules_status:
+      "The code was deployed but some modules failed to upgrade. Either way the build shows the module result next to the code.",
+    build_preflight:
+      "Before a build takes a place, check the repository can be read, the branch exists and every submodule's address is allowed; stop at once with the reason.",
+    build_preflight_pinned:
+      "Also check that each submodule's pinned commit can be fetched (one more request per submodule).",
+    build_preflight_timeout_seconds: "How long each check before a build may take.",
+    instance_owner_change: "The owner of a staging or development instance gets its expiry warnings.",
+    project_handoff_export:
+      "Project administrators can download a signed archive with everything another team needs to take a project over (never passwords or keys).",
+    project_transfer:
+      "The owner, or someone who manages the project's access, can hand a project to another account that already manages it.",
+    full_export: "Administrators can download every project's handoff pack in one archive.",
+    plan_end_notice_days:
+      "Days before a trial or plan ends that the Plan page shows what stops and offers the full export; 0: once it has ended.",
+    mail_inbound_test:
+      "Staging and development instances get a test inbound address; the panel's form delivers test e-mails into one instance only. Never production.",
+    mail_inbound_domain: "Empty: only the panel's form delivers test e-mails.",
+    mail_status_production:
+      "Production instances show sent, failed and waiting e-mails and the last error, read from Odoo's mail queue (never the messages).",
+    mail_status_days: "How many days of outgoing mail the status counts.",
+    mail_daily_limit: "Your mail provider's daily limit, shown next to what was sent today; 0: none shown.",
+    support_contact:
+      "A name, an e-mail address or a link shown on every instance's Who is responsible card. Empty: the help panel's support address.",
+    support_bundle_email: "Empty: no Send to support button.",
+    support_bundle_log_lines: "The most recent log lines a support bundle may include.",
+    server_monthly_cost: "Shared between the projects by the instances they run; 0: no cost view.",
+    cost_currency: "A three-letter code, for example USD.",
+    cost_per_environment: "For the comparison in the cost view; 0: no comparison.",
     licence_required_version:
       "Oldest version of the Sudoo.sh Licence Agreement that counts. While no super admin has accepted it (or a later one), the next super admin to sign in must accept it before anything else. Instances keep running. It cannot be newer than the version this release bundles.",
     link_deadline_days:
@@ -1193,6 +1330,40 @@ const en = {
       "People with access shown on a project card, with +N for the others. Administrators are not counted. 0: none, and the panel does not send them.",
     project_health_dot:
       "A green, amber or red dot on each project, from its production instance's state and checks, with the reasons in its tooltip.",
+    health_cache_minutes: "The failed scheduled actions of a production database are read at most this often.",
+    health_history_days: "Days of history the chart of each project's score shows.",
+    health_record_minutes: "Each project's score is recorded this often for its history.",
+    health_amber: "Scores from this value up and below green are amber; lower ones are red.",
+    health_green: "Scores from this value up are green.",
+    health_supported_odoo_versions:
+      "The newest versions keep full points, the oldest supported one 60, older versions none.",
+    health_certificate_days: "Fewer days left lose points, down to none when it expires.",
+    health_growth_percent: "Faster growth loses points; over the storage quota leaves none.",
+    health_response_ms: "Slower answers lose points, down to none at four times as long.",
+    health_error_percent: "0 % keeps full points; this rate or more leaves none.",
+    health_restore_test_days:
+      "A staging rebuild from production proves production's data restores; older ones lose points.",
+    health_backup_hours: "Older backups lose points, down to none at four times as old.",
+    health_weight_scheduled_actions:
+      "How much scheduled actions that failed in Odoo counts in the score; 0 leaves it out.",
+    health_weight_updates: "How much a newer Odoo waiting or a failed update counts in the score; 0 leaves it out.",
+    health_weight_odoo_version:
+      "How much whether the instance's Odoo version is still supported counts in the score; 0 leaves it out.",
+    health_weight_certificate:
+      "How much the days left on the certificates of the instance's own domains counts in the score; 0 leaves it out.",
+    health_weight_growth:
+      "How much disk use against the storage quota and the growth of the database and files counts in the score; 0 leaves it out.",
+    health_weight_response_time:
+      "How much the average response time over the last hour counts in the score; 0 leaves it out.",
+    health_weight_errors:
+      "How much the share of requests answered with an error over the last hour counts in the score; 0 leaves it out.",
+    health_weight_code_checks:
+      "How much the result of the production branch's latest build and its tests counts in the score; 0 leaves it out.",
+    health_weight_restore_test:
+      "How much the last successful restore of production's data (a staging rebuild from production) counts in the score; 0 leaves it out.",
+    health_weight_backups: "How much the age of the last backup counts in the score; 0 leaves it out.",
+    health_score:
+      "A score from 0 to 100 and a colour per project and per production branch, with the three things to fix first.",
     project_quick_actions:
       "Open Odoo, deploy, logs and settings on each project card, each only for those whose role allows it. Off: the card only opens the project.",
     show_resource_figures:
@@ -1506,6 +1677,9 @@ const en = {
     max_production_instances: "Instances that may be in the production stage at the same time; 0: no limit.",
     production_auto_update:
       "New production instances get new code automatically (off: updates only when someone asks, or once switched on for the instance).",
+    staging_mask_rules_max: "How many rules (model, field, kind) a project may add to the standard ones.",
+    staging_mask_personal_data:
+      "Names, e-mails, phones, addresses, bank accounts, VAT numbers and notes get consistent fake values in the copy, before anyone can open it. Each project can change it.",
     staging_delete_after_days: "Default lifetime of a new staging instance, in days; 0: keep.",
     expiry_extend_max_days:
       "The most days someone without the right to extend without limits (instances.extend_unlimited) may add in one extension; 0: no limit.",
@@ -1555,6 +1729,10 @@ const en = {
     project_staging_tests:
       "Staging builds run the project's tests too, on a throw-away copy of the staging database (each project can change it).",
     project_test_timeout_minutes: "Tests of a build that take longer are stopped and the build fails.",
+    build_fix_pull_requests:
+      "The fix can be proposed as a pull request from a branch of the panel's own; the panel never pushes to the branch itself. Needs the GitHub App's Contents: write and Pull requests: write; otherwise the patch is shown to copy.",
+    build_fix_suggestions:
+      "When a build failed for a known reason with one certain repair (a missing dependency in a manifest, a wrong version prefix, a data file that does not exist, a bare & in XML, a missing Python requirement), the build shows the change that fixes it.",
     checks_enabled:
       "Formatting, lint, Odoo module checks, front-end, Odoo tests and security basics, each in an isolated container. They only report: they never stop a build, a promotion or a deployment.",
     checks_default:
@@ -1624,6 +1802,11 @@ const en = {
     openupgrade_lib: "The pip requirement installed for the temporary upgrade run, such as openupgradelib==3.13.7.",
     upgrade_rollback_minutes:
       "After production was upgraded: how long Cancel the upgrade is offered and Odoo is watched (put back by itself when it stops answering); 0: neither.",
+    upgrade_rehearsals_kept: "Older rehearsals and their reports are forgotten beyond this number.",
+    upgrade_rehearsal_run_tests:
+      "The tests of the repository's installed modules run on the upgraded copy; the result is in the report.",
+    upgrade_rehearsal_keep_days:
+      "The temporary instance of an upgrade rehearsal is deleted after this many days; its report is kept.",
     upgrade_max_hours: "Longest time one upgrade may take before it is stopped.",
     staging_daily_backups: "Staging instances get the daily backup too (when daily_backups is on).",
     poll_minutes: "polling: check GitHub for new commits this often.",
@@ -2036,6 +2219,27 @@ const ar: typeof en = {
     about: "حول",
   },
   groups: {
+    supportBundle: {
+      title: "مسؤولية الدعم",
+      text: "من يدعم مستخدمي هذه اللوحة، وإلى أين يُرسل زر الإرسال إلى الدعم حزمة دعم النسخة",
+    },
+    deploys: {
+      title: "عمليات البناء والانتقال",
+      text: "فحص المستودع قبل البناء، والبناء الذي فشلت وحداته، والقائمة التي تسبق ترقية الإنتاج أو نقله",
+    },
+    restoreChecks: {
+      title: "فحوص الاستعادة",
+      text: "اختبارات استعادة مجدولة لنسخ الإنتاج الاحتياطية، والمساحة والذاكرة المتاحتان اللتان تُفحصان قبل الاستعادة",
+    },
+    handoff: {
+      title: "التسليم والتصدير",
+      text: "حزم تسليم المشاريع، وتسليم مشروع لشخص آخر، والتصدير الكامل، والتنبيه قبل انتهاء الخطة",
+    },
+    mailChecks: {
+      title: "فحوص البريد",
+      text: "رسائل واردة تجريبية للتجهيز والتطوير، وحالة البريد الصادر للإنتاج",
+    },
+    costs: { title: "عرض التكلفة", text: "ما يكلّفه الخادم، موزّعًا على المشاريع بحسب نسخها" },
     interface: {
       title: "تخصيص الواجهة",
       text: "من يمكنه إخفاء القوائم وأعمدة القوائم وأقسام الصفحات والتبويبات وإعادة تسميتها وترتيبها للجميع أو لأدوار مختارة، وحدود التخطيط",
@@ -2081,6 +2285,10 @@ const ar: typeof en = {
     },
     versions: { title: "إصدارات Odoo ومصادر تنزيلها", text: "الإصدارات المعروضة، ومن أين يأتي Odoo وPostgreSQL" },
     enterprise: { title: "إضافات Enterprise", text: "مكان إضافات Enterprise لكل إصدار" },
+    health: {
+      title: "درجة صحة المشروع",
+      text: "درجة واحدة من 0 إلى 100 لكل مشروع وفرع إنتاج: ما يُحتسب فيها، ومقداره، وألوانها",
+    },
     upgrades: {
       title: "ترقيات قواعد البيانات",
       text: "كيف تنتقل قواعد البيانات إلى إصدار أحدث من Odoo: خدمة الترقية من Odoo لـ Enterprise، وOpenUpgrade لـ Community",
@@ -2306,6 +2514,35 @@ const ar: typeof en = {
     "تنبيهات تُرسل إلى Slack أو Discord أو Teams (عنوان incoming webhook الخاص بها) أو إلى نظامك الخاص (JSON موقّع). عبر https فقط",
   webhookOther: "مكان آخر تُرسل إليه التنبيهات",
   titles: {
+    restore_test_every_days: "اختبار استعادة الإنتاج كل (أيام)",
+    restore_test_offsite: "اختبار النسخة خارج الخادم أيضًا",
+    restore_test_results_kept: "نتائج اختبار الاستعادة المحفوظة",
+    restore_preflight: "فحص المساحة قبل الاستعادة",
+    restore_space_margin_percent: "مساحة إضافية للاستعادة (%)",
+    restore_min_free_memory_mb: "الذاكرة المتاحة اللازمة للاستعادة (ميغابايت)",
+    cutover_checklist: "قائمة الانتقال",
+    cutover_checklist_steps: "خطوات قائمة الانتقال",
+    cutover_checklist_valid_hours: "مدة صلاحية القائمة المحفوظة (ساعات)",
+    build_failed_modules_status: "بناء فشلت ترقية بعض وحداته",
+    build_preflight: "فحص المستودع قبل البناء",
+    build_preflight_pinned: "فحص إيداعات الوحدات الفرعية المثبّتة أيضًا",
+    build_preflight_timeout_seconds: "مهلة كل فحص (ثوانٍ)",
+    instance_owner_change: "من يمكنه تغيير مالك النسخة",
+    project_handoff_export: "حزم التسليم",
+    project_transfer: "تسليم المشاريع",
+    full_export: "التصدير الكامل",
+    plan_end_notice_days: "التنبيه قبل انتهاء الخطة (أيام)",
+    mail_inbound_test: "رسائل واردة تجريبية",
+    mail_inbound_domain: "نطاق العناوين الواردة التجريبية",
+    mail_status_production: "حالة بريد الإنتاج",
+    mail_status_days: "الأيام التي تحسبها حالة البريد",
+    mail_daily_limit: "عدد الرسائل التي يمكن للإنتاج إرسالها يوميًا",
+    support_contact: "جهة الدعم",
+    support_bundle_email: "عنوان فريق الدعم للحزم",
+    support_bundle_log_lines: "أسطر السجل التي قد تتضمنها حزمة الدعم",
+    server_monthly_cost: "تكلفة الخادم شهريًا",
+    cost_currency: "عملة عرض التكلفة",
+    cost_per_environment: "تكلفة البيئة الواحدة شهريًا في مكان آخر",
     licence_required_version: "إصدار الترخيص المطلوب",
     link_deadline_days: "أيام الربط بـ Sudoo.sh",
     require_second_factor: "عامل التحقق الثاني مطلوب من",
@@ -2535,6 +2772,8 @@ const ar: typeof en = {
     delete_after_days: "مدة البقاء الافتراضية، بالأيام",
     max_production_instances: "أقصى عدد لبيئات الإنتاج",
     production_auto_update: "الإنتاج يجلب الشيفرة الجديدة تلقائيًا",
+    staging_mask_rules_max: "الحد الأقصى لقواعد الإخفاء لكل مشروع",
+    staging_mask_personal_data: "إخفاء البيانات الشخصية في نسخ الاختبار والتطوير",
     staging_delete_after_days: "مدة بقاء التجهيز الافتراضية، بالأيام",
     expiry_extend_max_days: "أطول تمديد، بالأيام",
     expiry_extend_max_count: "عدد التمديدات المسموحة",
@@ -2563,6 +2802,8 @@ const ar: typeof en = {
     project_test_tags: "وسوم الاختبار (للاختبارات المخصّصة)",
     project_staging_tests: "تشغّل أبنية التجهيز الاختبارات أيضًا",
     project_test_timeout_minutes: "أطول مدة لتشغيل الاختبارات، بالدقائق",
+    build_fix_pull_requests: "فتح الإصلاحات كطلبات سحب",
+    build_fix_suggestions: "اقتراح إصلاح البناء الفاشل",
     checks_enabled: "تشغيل فحوص الشيفرة بعد كل بناء",
     checks_default: "الفحوص المفعّلة افتراضيًا",
     checks_locked: "فحوص لا يمكن للمشاريع إيقافها",
@@ -2605,6 +2846,9 @@ const ar: typeof en = {
     openupgrade_refs: "إيداعات OpenUpgrade",
     openupgrade_lib: "حزمة openupgradelib",
     upgrade_rollback_minutes: "إتاحة الإلغاء لمدة، بالدقائق",
+    upgrade_rehearsals_kept: "عدد تجارب الترقية المحفوظة لكل بيئة",
+    upgrade_rehearsal_run_tests: "تشغيل اختبارات الوحدات في تجارب الترقية",
+    upgrade_rehearsal_keep_days: "حذف بيئات تجربة الترقية بعد، بالأيام",
     upgrade_max_hours: "أطول مدة للترقية، بالساعات",
     staging_daily_backups: "نسخ احتياطية يومية لبيئات التجهيز",
     odoo_admin_password: "كلمة مرور admin في Odoo",
@@ -2716,6 +2960,29 @@ const ar: typeof en = {
     project_tags_max: "عدد الوسوم لكل مشروع",
     project_card_people: "الأشخاص على بطاقة المشروع",
     project_health_dot: "نقطة الحالة الصحية للمشاريع",
+    health_cache_minutes: "إعادة قراءة الإجراءات المجدولة بعد، بالدقائق",
+    health_history_days: "مدة حفظ سجل الدرجة، بالأيام",
+    health_record_minutes: "تسجيل الدرجة كل، بالدقائق",
+    health_amber: "الكهرماني من",
+    health_green: "الأخضر من",
+    health_supported_odoo_versions: "إصدارات Odoo المدعومة",
+    health_certificate_days: "أيام الشهادة بالدرجة الكاملة",
+    health_growth_percent: "النمو الأسبوعي بالدرجة الكاملة، %",
+    health_response_ms: "زمن الاستجابة بالدرجة الكاملة، بالمللي ثانية",
+    health_error_percent: "نسبة الأخطاء التي لا تبقى عندها نقاط، %",
+    health_restore_test_days: "اختبار الاستعادة بالدرجة الكاملة، بالأيام",
+    health_backup_hours: "عمر النسخة الاحتياطية بالدرجة الكاملة، بالساعات",
+    health_weight_scheduled_actions: "الوزن: الإجراءات المجدولة الفاشلة",
+    health_weight_updates: "الوزن: التحديثات المعلقة",
+    health_weight_odoo_version: "الوزن: دعم إصدار Odoo",
+    health_weight_certificate: "الوزن: انتهاء الشهادة",
+    health_weight_growth: "الوزن: نمو القرص وقاعدة البيانات",
+    health_weight_response_time: "الوزن: زمن الاستجابة",
+    health_weight_errors: "الوزن: نسبة الأخطاء",
+    health_weight_code_checks: "الوزن: فحوص الشيفرة",
+    health_weight_restore_test: "الوزن: آخر اختبار استعادة",
+    health_weight_backups: "الوزن: آخر نسخة احتياطية",
+    health_score: "إظهار درجة صحة المشروع",
     project_quick_actions: "الإجراءات السريعة على بطاقات المشاريع",
     marketplace: "استخدام متجر الإضافات",
     mailer: "مرسل البريد",
@@ -2809,6 +3076,9 @@ const ar: typeof en = {
     ...webhookTitles("العنوان", "الصيغة", "سرّ التوقيع (json)"),
   },
   choices: {
+    cutover_checklist: { off: "متوقفة", offer: "تُعرض ولا شيء ينتظرها", require: "مطلوبة قبل تغيير الإنتاج" },
+    build_failed_modules_status: { warning: "تحذير", failed: "بناء فاشل" },
+    instance_owner_change: { off: "لا أحد", owner_and_admins: "مالكها ومسؤولو المشروع", admins: "مسؤولو المشروع" },
     subscription_end_action: { uninstall: "إزالة الوحدات المبيعة", pause: "إيقاف البيئة مؤقتًا", both: "كلاهما" },
     default_language: { en: "English", ar: "العربية" },
     require_second_factor: { none: "لا أحد", admins: "المسؤولون الأعلون والمسؤولون", everyone: "الجميع" },
@@ -2971,6 +3241,46 @@ const ar: typeof en = {
     ...webhookChoices("JSON موقّع (نظامك الخاص)"),
   },
   descriptions: {
+    restore_test_every_days:
+      "تُستعاد أحدث نسخة احتياطية للإنتاج في نسخة مؤقتة، وتُفحص (تُفتح قاعدة البيانات، ويستطيع المسؤول الدخول، وتتطابق الوحدات) ثم تُحذف؛ 0: أبدًا. ويمكن لكل مشروع تغييره.",
+    restore_test_offsite: "يختبر اختبار الاستعادة أيضًا أحدث نسخة خارج الخادم، حين تكون هذه النسخ مُعدّة.",
+    restore_test_results_kept: "عدد نتائج اختبار الاستعادة التي تحفظها كل نسخة (الأحدث منها).",
+    restore_preflight:
+      "قبل الاستعادة، تُفحص المساحة والذاكرة المتاحتان، وتُرفض الاستعادة مع السبب إن لم تكفيا. عند الإيقاف: تبدأ الاستعادة دون فحص.",
+    restore_space_margin_percent: "المساحة الإضافية التي تحتاجها الاستعادة، نسبةً من بيانات النسخة.",
+    restore_min_free_memory_mb: "الذاكرة المتاحة التي يحتاجها الخادم قبل بدء الاستعادة؛ 0: لا تُفحص الذاكرة.",
+    cutover_checklist:
+      "العرض: تظهر وتُحفظ في سجل النشاط ولا شيء ينتظرها. الطلب: تنتظر ترقية الإنتاج أو نقله قائمة مكتملة وحديثة.",
+    cutover_checklist_steps:
+      "الخطوات مفصولة بفواصل وبالترتيب: downtime و freeze و final_backup و notify و verify و backout.",
+    cutover_checklist_valid_hours: "مدة احتساب القائمة المحفوظة للترقية أو النقل.",
+    build_failed_modules_status:
+      "نُشرت الشيفرة لكن فشلت ترقية بعض الوحدات. وفي الحالتين يعرض البناء نتيجة الوحدات بجانب الشيفرة.",
+    build_preflight:
+      "قبل أن يأخذ البناء مكانًا، يُفحص أن المستودع مقروء وأن الفرع موجود وأن عنوان كل وحدة فرعية مسموح به؛ ويتوقف فورًا مع السبب.",
+    build_preflight_pinned: "يُفحص أيضًا أن إيداع كل وحدة فرعية المثبّت يمكن جلبه (طلب إضافي لكل وحدة فرعية).",
+    build_preflight_timeout_seconds: "المدة التي قد يستغرقها كل فحص قبل البناء.",
+    instance_owner_change: "يتلقى مالك نسخة التجهيز أو التطوير تنبيهات انتهائها.",
+    project_handoff_export:
+      "يستطيع مسؤولو المشروع تنزيل أرشيف موقّع فيه كل ما يحتاجه فريق آخر لتسلّم المشروع (بلا كلمات مرور أو مفاتيح).",
+    project_transfer: "يستطيع المالك، أو من يدير الوصول إلى المشروع، تسليمه لحساب آخر يديره من قبل.",
+    full_export: "يستطيع المسؤولون تنزيل حزم تسليم كل المشاريع في أرشيف واحد.",
+    plan_end_notice_days:
+      "عدد الأيام قبل انتهاء الفترة التجريبية أو الخطة التي تعرض فيها صفحة الخطة ما يتوقف وتقترح التصدير الكامل؛ 0: بعد انتهائها.",
+    mail_inbound_test:
+      "تحصل نسخ التجهيز والتطوير على عنوان وارد تجريبي، ويوصل نموذج اللوحة رسائل تجريبية إلى نسخة واحدة فقط. ولا يحدث ذلك للإنتاج أبدًا.",
+    mail_inbound_domain: "إن تُرك فارغًا: لا يوصل الرسائل التجريبية إلا نموذج اللوحة.",
+    mail_status_production:
+      "تعرض نسخ الإنتاج الرسائل المرسلة والفاشلة والمنتظرة وآخر خطأ، من طابور البريد في Odoo (دون محتوى الرسائل).",
+    mail_status_days: "عدد أيام البريد الصادر التي تحسبها الحالة.",
+    mail_daily_limit: "الحد اليومي لمزوّد بريدك، يظهر بجانب ما أُرسل اليوم؛ 0: لا يظهر حد.",
+    support_contact:
+      "اسم أو عنوان بريد أو رابط يظهر في بطاقة من المسؤول لكل نسخة. إن تُرك فارغًا: عنوان الدعم في لوحة المساعدة.",
+    support_bundle_email: "إن تُرك فارغًا: لا يظهر زر الإرسال إلى الدعم.",
+    support_bundle_log_lines: "أحدث أسطر السجل التي قد تتضمنها حزمة الدعم.",
+    server_monthly_cost: "تُوزَّع على المشاريع بحسب النسخ التي تشغّلها؛ 0: لا عرض للتكلفة.",
+    cost_currency: "رمز من ثلاثة أحرف، مثل USD.",
+    cost_per_environment: "للمقارنة في عرض التكلفة؛ 0: لا مقارنة.",
     licence_required_version:
       "أقدم إصدار من اتفاقية ترخيص Sudoo.sh يُعتدّ به. ما دام لم يقبله مسؤول أعلى (أو إصداراً أحدث)، يجب على أول مسؤول أعلى يسجّل الدخول أن يقبله قبل أي شيء آخر. تبقى النسخ تعمل. لا يمكن أن يكون أحدث من الإصدار المرفق مع هذا الإصدار من اللوحة.",
     link_deadline_days:
@@ -3127,6 +3437,33 @@ const ar: typeof en = {
       "عدد من لديهم وصول ممن يظهرون على بطاقة المشروع، مع +N للباقين. لا يُحسب المسؤولون. 0: لا أحد، ولا ترسلهم اللوحة.",
     project_health_dot:
       "نقطة خضراء أو كهرمانية أو حمراء على كل مشروع، من حالة بيئة الإنتاج وفحوصها، مع الأسباب في تلميحها.",
+    health_cache_minutes:
+      "تُقرأ الإجراءات المجدولة الفاشلة في قاعدة بيانات الإنتاج مرة واحدة على الأكثر خلال هذه المدة.",
+    health_history_days: "أيام السجل التي يعرضها مخطط درجة كل مشروع.",
+    health_record_minutes: "تُسجَّل درجة كل مشروع بهذا التواتر لسجلها.",
+    health_amber: "الدرجات من هذه القيمة وحتى ما دون الأخضر كهرمانية، والأدنى حمراء.",
+    health_green: "الدرجات من هذه القيمة فما فوق خضراء.",
+    health_supported_odoo_versions: "تبقي الإصدارات الأحدث الدرجة كاملة، وأقدم إصدار مدعوم 60، والأقدم منه لا شيء.",
+    health_certificate_days: "تفقد الأيام الأقل نقاطًا حتى لا يبقى منها شيء عند انتهاء الشهادة.",
+    health_growth_percent: "يفقد النمو الأسرع نقاطًا، وتجاوز حصة التخزين لا يبقي شيئًا.",
+    health_response_ms: "تفقد الإجابات الأبطأ نقاطًا حتى لا يبقى منها شيء عند أربعة أضعاف هذا الزمن.",
+    health_error_percent: "النسبة 0 % تبقي الدرجة كاملة، وهذه النسبة أو أكثر لا تبقي شيئًا.",
+    health_restore_test_days: "إعادة بناء بيئة الاختبار من الإنتاج تثبت أن بيانات الإنتاج تُستعاد، وتفقد الأقدم نقاطًا.",
+    health_backup_hours: "تفقد النسخ الأقدم نقاطًا حتى لا يبقى منها شيء عند أربعة أضعاف هذا العمر.",
+    health_weight_scheduled_actions: "مقدار ما يُحتسب في الدرجة من الإجراءات المجدولة التي فشلت في Odoo، و0 يستبعده.",
+    health_weight_updates: "مقدار ما يُحتسب في الدرجة من إصدار أحدث من Odoo بانتظار التحديث أو تحديث فاشل، و0 يستبعده.",
+    health_weight_odoo_version: "مقدار ما يُحتسب في الدرجة من هل ما زال إصدار Odoo في البيئة مدعومًا، و0 يستبعده.",
+    health_weight_certificate:
+      "مقدار ما يُحتسب في الدرجة من الأيام المتبقية في شهادات النطاقات الخاصة بالبيئة، و0 يستبعده.",
+    health_weight_growth:
+      "مقدار ما يُحتسب في الدرجة من استخدام القرص مقارنة بحصة التخزين ونمو قاعدة البيانات والملفات، و0 يستبعده.",
+    health_weight_response_time: "مقدار ما يُحتسب في الدرجة من متوسط زمن الاستجابة خلال الساعة الأخيرة، و0 يستبعده.",
+    health_weight_errors: "مقدار ما يُحتسب في الدرجة من نسبة الطلبات التي أجيبت بخطأ خلال الساعة الأخيرة، و0 يستبعده.",
+    health_weight_code_checks: "مقدار ما يُحتسب في الدرجة من نتيجة آخر بناء لفرع الإنتاج واختباراته، و0 يستبعده.",
+    health_weight_restore_test:
+      "مقدار ما يُحتسب في الدرجة من آخر استعادة ناجحة لبيانات الإنتاج (إعادة بناء بيئة الاختبار من الإنتاج)، و0 يستبعده.",
+    health_weight_backups: "مقدار ما يُحتسب في الدرجة من عمر آخر نسخة احتياطية، و0 يستبعده.",
+    health_score: "درجة من 0 إلى 100 ولون لكل مشروع ولكل فرع إنتاج، مع أهم ثلاثة أمور يجب إصلاحها أولًا.",
     project_quick_actions:
       "فتح Odoo والنشر والسجلات والإعدادات على كل بطاقة مشروع، كلٌّ لمن يسمح له دوره فقط. عند الإيقاف: البطاقة تفتح المشروع فقط.",
     show_resource_figures:
@@ -3421,6 +3758,9 @@ const ar: typeof en = {
     max_production_instances: "البيئات التي يمكن أن تكون في مرحلة الإنتاج في الوقت نفسه؛ 0: دون حد.",
     production_auto_update:
       "تجلب بيئات الإنتاج الجديدة الشيفرة الجديدة تلقائيًا (متوقف: تحديثات فقط حين يطلبها أحد، أو بعد تفعيلها للبيئة).",
+    staging_mask_rules_max: "عدد القواعد (النموذج والحقل والنوع) التي يمكن لمشروع إضافتها إلى القواعد المعتادة.",
+    staging_mask_personal_data:
+      "تأخذ الأسماء والعناوين البريدية والهواتف والعناوين والحسابات المصرفية والأرقام الضريبية والملاحظات قيمًا وهمية ثابتة في النسخة، قبل أن يتمكن أحد من فتحها. ويمكن لكل مشروع تغيير ذلك.",
     staging_delete_after_days: "مدة البقاء الافتراضية لبيئة التجهيز الجديدة، بالأيام؛ 0: إبقاء.",
     expiry_extend_max_days:
       "أكثر عدد أيام يمكن لمن ليس لديه صلاحية التمديد دون حدود (instances.extend_unlimited) إضافته في تمديد واحد؛ 0: دون حد.",
@@ -3470,6 +3810,10 @@ const ar: typeof en = {
     project_staging_tests:
       "تشغّل أبنية التجهيز اختبارات المشروع أيضًا، على نسخة مؤقتة من قاعدة بيانات التجهيز (ويمكن لكل مشروع تغييره).",
     project_test_timeout_minutes: "تُوقَف اختبارات البناء التي تستغرق أطول من ذلك ويفشل البناء.",
+    build_fix_pull_requests:
+      "يمكن اقتراح الإصلاح كطلب سحب من فرع خاص باللوحة، ولا تدفع اللوحة أبدًا إلى الفرع نفسه. يحتاج إلى صلاحيتي Contents: write وPull requests: write لتطبيق GitHub، وإلا يُعرض التعديل للنسخ.",
+    build_fix_suggestions:
+      "حين يفشل بناء لسبب معروف له إصلاح واحد مؤكد (اعتماد ناقص في ملف البيان، أو بادئة إصدار خاطئة، أو ملف بيانات غير موجود، أو علامة & مكشوفة في XML، أو مكتبة Python ناقصة)، يعرض البناء التغيير الذي يصلحه.",
     checks_enabled:
       "التنسيق والتدقيق وفحوص وحدات أودو والواجهة واختبارات أودو وأساسيات الأمان، كل منها في حاوية معزولة. وهي للإبلاغ فقط: لا توقف بناءً ولا ترقية ولا نشرًا.",
     checks_default:
@@ -3539,6 +3883,9 @@ const ar: typeof en = {
     openupgrade_lib: "متطلب pip الذي يُثبَّت لتشغيل الترقية المؤقت، مثل openupgradelib==3.13.7.",
     upgrade_rollback_minutes:
       "بعد ترقية الإنتاج: مدة إتاحة إلغاء الترقية ومراقبة Odoo (يُعاد تلقائيًا إن توقف عن الاستجابة)؛ 0: لا هذا ولا ذاك.",
+    upgrade_rehearsals_kept: "تُنسى التجارب الأقدم وتقاريرها بعد هذا العدد.",
+    upgrade_rehearsal_run_tests: "تعمل اختبارات وحدات المستودع المثبتة على النسخة المرقّاة، وتظهر النتيجة في التقرير.",
+    upgrade_rehearsal_keep_days: "تُحذف البيئة المؤقتة لتجربة الترقية بعد هذا العدد من الأيام، ويبقى تقريرها.",
     upgrade_max_hours: "أطول مدة قد تستغرقها ترقية واحدة قبل إيقافها.",
     staging_daily_backups: "تحصل بيئات التجهيز على النسخة الاحتياطية اليومية أيضًا (حين تكون daily_backups مفعّلة).",
     poll_minutes: "polling: افحص GitHub بحثًا عن إيداعات جديدة بهذا التواتر.",

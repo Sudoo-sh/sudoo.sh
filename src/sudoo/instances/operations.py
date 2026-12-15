@@ -579,6 +579,9 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
     from sudoo import upgrades  # late: upgrades/ uses this module
 
     upgrades.forget_staging(name)  # a later instance of the same name is never an upgrade's test instance
+    from sudoo.instances import masking
+
+    masking.forget(name)  # the report of what was masked in its copy
     backups.remove_daily(name)  # the backup above is newer
 
 
@@ -1013,6 +1016,7 @@ def upgrade_modules(job: Job, name: str, modules: list[str], stay_paused: bool =
 
 def _upgrade(job: Job, name: str, modules: list[str]) -> None:
     job.step(f"Upgrading modules: {', '.join(modules)}")
+    job.details["modules_upgrade"] = list(modules)  # the build's module result (projects/module_outcome.py)
     refresh_addons_path(job, name)
     engines.of(name).up(job, name, "db", timeout=300)
     engines.of(name).stop(job, name, "odoo")

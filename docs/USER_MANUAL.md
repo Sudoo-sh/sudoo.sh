@@ -30,6 +30,7 @@ your computer.
 17. [Maintenance](#17-maintenance)
 18. [Panel updates](#18-panel-updates)
 19. [Selling and suggestions](#19-selling-and-suggestions)
+20. [Recovery, ownership and mail checks](#20-recovery-ownership-and-mail-checks)
 
 Words used in this manual:
 
@@ -325,6 +326,12 @@ GitHub), or create a read-only deploy key for it and add it on GitHub. **Check a
 every repository can be read, **Retry the update** runs the update again. The **Builds** tab shows the step and the
 reason on each failed build; pressing the reason opens the branch's history.
 
+**Suggested fix.** When a build failed for a known reason with one certain repair, its **Why it failed** also shows
+the change that fixes it: a module missing from a manifest's dependencies, a manifest version of another Odoo series,
+a data file the manifest lists that does not exist, a bare `&` in an XML file, or a Python library missing from
+`requirements.txt`. You see the diff and **Copy the patch** (apply it with `git apply`). When your administrator
+allows it and the GitHub App may, **Open a pull request with this fix** proposes it on GitHub from a branch of the
+panel's own; the panel never changes your branch by itself, so you review and merge it there.
 **Deploy windows.** A project, a stage or a branch can say when pushes are applied (for example every day
 22:00-23:59), and freeze deploys between two dates with a reason. A push outside the window waits: the branch's
 **Branch settings** tab shows "Waiting for the deploy window", when it opens and the commits waiting, and the newest
@@ -555,6 +562,18 @@ Changing resources needs the **Project resources** permission (administrators by
 * **Incidents**: each time something was not up, when it started, how long it lasted and what was seen.
 * **Public status page** (maintainers and up): a read-only link you can give to your customers. It shows only names,
   states and uptime. **New link** makes the old one stop working.
+
+**Personal data in copies.** On a project's **Settings** tab, **Personal data in copies** chooses whether the
+copies of production made for staging and development get fake names, e-mails, phones, addresses, bank accounts,
+VAT numbers and notes (the same fake for the same person everywhere), and lets those who manage the project add
+their own models and fields. The copy is masked before anyone can open it; the instance's **Overview** then says
+what was masked.
+
+**Health score.** Each project has a score from 0 to 100 with a colour, on its card (the **Projects** page and the
+**Overview**) and at the top of its **Status** tab. The tab also lists the three things to fix first, each with a
+button to where you fix it (take a backup, rebuild staging from production, fix the latest build, look at the
+logs...), the score of each production branch with what it is made of, and the score over time. What counts, and
+how much, is set by your administrator.
 
 **Notifications** (the project's tab, maintainers and up): where the project tells you what happened. **Add channel**,
 choose Slack, Discord, Telegram, Microsoft Teams, Webhook or E-mail, paste the address (or the bot token and chat id,
@@ -1449,6 +1468,12 @@ copy, then you upgrade production. Open the instance, tab **Upgrade**, which off
   needs, often an hour or more.
 * **Community databases** use OpenUpgrade, the Odoo Community Association's open-source upgrade project. It goes one
   version at a time, and its coverage varies by module and version: a module it does not cover stops the upgrade.
+
+**Rehearse the upgrade.** Before you plan the real upgrade, **Rehearse the upgrade** on the **Upgrade** tab copies
+the instance into a temporary instance, upgrades the copy, installs and tests its modules and writes a report: which
+modules fail or are missing in the new version, the errors in Odoo's log, how long it took and how much the database
+grew. Your instance does not change. The temporary instance is deleted after a few days (your administrator sets
+how many); **Download the report** gives a page you can send to your client or print to PDF.
 
 **What no method does for you.** Your own modules must be ported to the new version by developers, in the upgrade
 branch. The upgrade moves your data; the code that runs on it is yours.
@@ -2364,3 +2389,27 @@ These pages show only to the people who use them:
   accounts never see it.
 
 Step by step: [Selling](manual/15-selling.md). For administrators: [Admin guide, Selling](ADMIN_GUIDE.md#37-selling).
+
+## 20. Recovery, ownership and mail checks
+
+* **Restore preview.** Before you restore a backup, the dialog shows when it was taken, the Odoo version then and
+  now, the size of the database and files, and the installed modules then and now. The panel checks that the server
+  has enough free disk and memory first; when it has not, the restore is refused and the dialog says why.
+* **Verified recovery.** A production instance's **Backups** tab shows the **Last verified restore**: the latest
+  backup was restored into a temporary instance, checked and deleted again. **Test a restore now** runs one. Your
+  administrator chooses how often it runs; each project can change it in **Settings > Lifetimes**.
+* **Cutover checklist.** Before you upgrade or move production, tick the steps on the **Upgrade** tab (downtime,
+  freezing writes, final backup, checks afterwards, the way back) and save them. The save is in the activity log. Your
+  panel may wait for a complete checklist before it upgrades or moves production.
+* **Module result of a build.** Each build in a branch's history shows the modules it upgraded and those that failed
+  or were skipped, with the view errors and schema warnings, next to the code it deployed.
+* **Owner and lifetime.** A staging or development instance's overview shows its exact end date with the time zone
+  and its owner. The owner gets the expiry warnings. The owner or a project administrator can change the owner.
+* **Who is responsible.** Every instance's overview names its owner, the project's administrators and who to
+  contact for support. **Send to support** shows the bundle (versions, recent changes, recent log lines) before it is
+  sent, and sends it only after you confirm.
+* **Mail.** A production instance's overview shows sent, failed and waiting e-mails and the last error. On a staging
+  or development instance, the **Mail** tab can deliver a test e-mail into that instance only, to test aliases and
+  ticket routing, when your administrator has switched it on.
+* **Handoff.** A project's **Settings** tab downloads a signed handoff pack for another team, and its owner can hand
+  the project to someone who already manages it.

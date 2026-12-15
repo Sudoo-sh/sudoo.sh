@@ -85,6 +85,8 @@ OPTIONS: dict[str, str] = {
     "staging_on_push": "project_staging_on_push",
     "branch_deleted": "project_branch_deleted",
     "upgrade_test_on_push": "project_upgrade_test_on_push",
+    # personal data masked in copies of production (instances/masking.py)
+    "mask_personal_data": "staging_mask_personal_data",
     "development_lifetime_days": "delete_after_days",
     "staging_lifetime_days": "staging_delete_after_days",
     # build options (projects/build_options.py: each branch can change them too)
@@ -106,6 +108,8 @@ OPTIONS: dict[str, str] = {
     "odoo_auto_update": "project_odoo_auto_update",
     # the New branch dialog's Create branch (projects/branch_create.py): true, development_only, false
     "branch_create_start_instance": "branch_create_start_instance",
+    # restore tests of production's latest backup (instances/restore_test.py), every N days; 0: off
+    "restore_test_every_days": "restore_test_every_days",
 }
 """A project's options and the panel settings that give their defaults."""
 

@@ -148,6 +148,7 @@ from sudoo.projects import (
     commit_status,
     deletion,
     elevation,
+    health,
     images,
     listing,
     notices,
@@ -166,7 +167,8 @@ from .. import credential_gate, grant_gate, signin
 from .. import validation as check
 from ..security import client_ip, log, refuse_unless, refuse_without_feature, refuse_without_premium
 from . import instances as instances_api
-from . import project_build_history
+from . import masking as masking_api
+from . import project_build_history, project_health
 from .project_build_history import build_event as build_event
 from .project_build_history import checks_summary
 from .resources import job_resource
@@ -189,12 +191,12 @@ OPTION_CHOICES = {
 }
 OPTION_FLAGS = (
     "auto_development", "development_demo_data", "upgrade_test_on_push", "staging_tests", "commit_statuses",
-    "pr_previews", "pr_previews_forks", "email_pusher",
+    "pr_previews", "pr_previews_forks", "email_pusher", "mask_personal_data",
 )  # fmt: skip
 OPTION_TEXTS = ("modules", "test_tags", "submodule_paths")  # checked by projects/build_options.clean
 OPTION_NUMBERS = {
     "max_auto_development": 100, "development_lifetime_days": 3650, "staging_lifetime_days": 3650,
-    "pr_preview_limit": 50,
+    "pr_preview_limit": 50, "restore_test_every_days": 365,
 }  # fmt: skip
 
 
@@ -330,6 +332,8 @@ def project_resource(
             project, (lambda other: access.sees_project(user, other)) if user is not None else None
         ),
         "people": _people(project, user, staff),
+        # the last recorded health score and its colour (projects/health.py; None: off or not recorded yet)
+        "health": health.summary(str(project["id"])),
         # whether this person may change the pictures here (projects/branding.py)
         "can_change_pictures": branding.allowed(user, project) if user is not None else False,
         # a Workspace's project of the store: its customer company and Product instead of a repository of its own
@@ -469,6 +473,7 @@ def _shut_card(project: Mapping[str, Any], user: Mapping[str, Any], resource: di
         "attention": [],
         "workspace": None,
         "people": [],
+        "health": None,
         "shut": {
             "state": "locked" if locked else "closed",
             "by": (locked or {}).get("by") or closure.get("by"),
@@ -1619,6 +1624,8 @@ def rebuild(project_id: str, branch: str) -> Response:
 
 # Keep the build and history routes on the project blueprint.
 project_build_history.register(blueprint, _project, _branch, _refuse_unless)
+project_health.register(blueprint, _project)  # the project health score (projects/health.py)
+masking_api.register(blueprint, _project)  # personal data masked in copies (instances/masking.py)
 
 
 # ---------------------------------------------------------------- build options of a branch

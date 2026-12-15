@@ -918,6 +918,156 @@ class Settings(BaseSettings):
         description="Show quick actions on each project card (open Odoo, deploy, logs, settings), each only to "
         "those who may do it. Off: the card only opens the project.",
     )
+    health_score: bool = Field(
+        True,
+        description="Show each project's health score (0-100 and a colour) on the project list, the Overview and "
+        "its Status tab, with the three things to fix first.",
+    )
+    health_weight_backups: int = Field(
+        20,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the age of the last backup; 0 leaves it out.",
+    )
+    health_weight_restore_test: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the last successful restore of production's data (a staging "
+        "rebuild from production); 0 leaves it out.",
+    )
+    health_weight_code_checks: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the result of the production branch's latest build and its "
+        "tests; 0 leaves it out.",
+    )
+    health_weight_errors: int = Field(
+        15,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the share of requests answered with an error over the last "
+        "hour; 0 leaves it out.",
+    )
+    health_weight_response_time: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the average response time over the last hour; 0 leaves it out.",
+    )
+    health_weight_growth: int = Field(
+        5,
+        ge=0,
+        le=100,
+        description="Weight in the health score of disk use against the storage quota and the growth of the "
+        "database and files; 0 leaves it out.",
+    )
+    health_weight_certificate: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the days left on the certificates of the instance's own "
+        "domains; 0 leaves it out.",
+    )
+    health_weight_odoo_version: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of whether the instance's Odoo version is still supported; 0 "
+        "leaves it out.",
+    )
+    health_weight_updates: int = Field(
+        5,
+        ge=0,
+        le=100,
+        description="Weight in the health score of a newer Odoo waiting or a failed update; 0 leaves it out.",
+    )
+    health_weight_scheduled_actions: int = Field(
+        5,
+        ge=0,
+        le=100,
+        description="Weight in the health score of scheduled actions that failed in Odoo; 0 leaves it out.",
+    )
+    health_backup_hours: float = Field(
+        26.0,
+        ge=1,
+        le=720,
+        description="A backup up to this many hours old keeps full points; the points fall to none at four times "
+        "as old.",
+    )
+    health_restore_test_days: int = Field(
+        30,
+        ge=1,
+        le=365,
+        description="A successful restore of production's data (a staging rebuild from production) up to this many "
+        "days old keeps full points; none at three times as old, or when there was none.",
+    )
+    health_error_percent: float = Field(
+        5.0,
+        ge=0.1,
+        le=100,
+        description="The error rate (share of requests answered with a 5xx error) at which the errors signal has "
+        "no points left.",
+    )
+    health_response_ms: int = Field(
+        800,
+        ge=50,
+        le=60000,
+        description="An average response time up to this many milliseconds keeps full points; none at four times "
+        "as long.",
+    )
+    health_growth_percent: float = Field(
+        10.0,
+        ge=1,
+        le=1000,
+        description="Growth of the database and files over a week up to this percentage keeps full points; none at "
+        "five times as much.",
+    )
+    health_certificate_days: int = Field(
+        21,
+        ge=1,
+        le=365,
+        description="A certificate with at least this many days left keeps full points; none when it has expired.",
+    )
+    health_supported_odoo_versions: int = Field(
+        3,
+        ge=1,
+        le=10,
+        description="How many of the newest Odoo versions are supported: the newer ones keep full points, the "
+        "oldest of them 60, older none.",
+    )
+    health_green: int = Field(
+        80,
+        ge=1,
+        le=100,
+        description="A score from this value up is green.",
+    )
+    health_amber: int = Field(
+        50,
+        ge=0,
+        le=100,
+        description="A score from this value up (and below green) is amber; lower is red.",
+    )
+    health_record_minutes: int = Field(
+        60,
+        ge=5,
+        le=1440,
+        description="How often each project's score is recorded for its history.",
+    )
+    health_history_days: int = Field(
+        90,
+        ge=1,
+        le=730,
+        description="Days of each project's score history kept (its chart).",
+    )
+    health_cache_minutes: int = Field(
+        15,
+        ge=1,
+        le=1440,
+        description="How long the failed scheduled actions read from a production database are reused before they "
+        "are read again.",
+    )
 
     # ------------------------------------------------------------------ resources (instances/resources.py)
     # Priority under load, by stage: weights that only act when instances compete for the processor or memory.
@@ -1315,6 +1465,18 @@ class Settings(BaseSettings):
     staging_delete_after_days: int = Field(
         90, ge=0, description="Default lifetime of a new staging instance, in days; 0: keep."
     )
+    staging_mask_personal_data: bool = Field(
+        False,
+        description="When production's data is copied into a staging or development instance, mask personal data "
+        "in the copy (names, e-mails, phones, addresses, bank accounts, VAT numbers, notes) before "
+        "anyone can open it; each project can change it.",
+    )
+    staging_mask_rules_max: int = Field(
+        100,
+        ge=0,
+        le=1000,
+        description="The most masking rules (model, field, kind) a project may add to the standard ones.",
+    )
     expiry_extend_max_days: int = Field(
         30,
         ge=0,
@@ -1483,6 +1645,18 @@ class Settings(BaseSettings):
         True,
         description="Builds report their result on GitHub as commit statuses (sudoo/<stage>) when the GitHub App may "
         "write statuses (each project can change it).",
+    )
+    build_fix_suggestions: bool = Field(
+        True,
+        description="A failed build whose cause has one certain repair (a module missing from a manifest's depends, "
+        "a version of another Odoo series, a data file that does not exist, a bare & in XML, a missing Python requirement) offers "
+        "that repair as a ready change (a diff).",
+    )
+    build_fix_pull_requests: bool = Field(
+        False,
+        description="The fix of a failed build can be opened as a pull request from a branch of the panel's own "
+        "(sudoo/fix-<build>), never pushed to the branch itself; needs the GitHub App's Contents: write and Pull "
+        "requests: write. Off: the patch is shown to copy.",
     )
     project_email_pusher: bool = Field(
         True,
@@ -1781,6 +1955,24 @@ class Settings(BaseSettings):
     upgrade_max_hours: float = Field(
         8, gt=0, le=72, description="Longest time one database upgrade (Odoo's service or OpenUpgrade) may take."
     )
+    upgrade_rehearsal_keep_days: int = Field(
+        3,
+        ge=1,
+        le=60,
+        description="An upgrade rehearsal's temporary instance (a copy of production upgraded to the next Odoo "
+        "version) is deleted after this many days; its report is kept.",
+    )
+    upgrade_rehearsal_run_tests: bool = Field(
+        True,
+        description="An upgrade rehearsal runs the tests of the repository's installed modules on the upgraded "
+        "copy (within PROJECT_TEST_TIMEOUT_MINUTES).",
+    )
+    upgrade_rehearsals_kept: int = Field(
+        10,
+        ge=1,
+        le=200,
+        description="Upgrade rehearsals (and their reports) kept per instance; older ones are forgotten.",
+    )
 
     session_idle_minutes: float = Field(60, gt=0, description="Panel sign-out after this long without activity.")
     session_max_hours: float = Field(12, gt=0, description="Longest panel session.")
@@ -2069,6 +2261,176 @@ class Settings(BaseSettings):
         if not re.fullmatch(r"(%[YymdHM]|-){1,12}", value):
             raise ValueError("Use %Y, %y, %m, %d, %H, %M and dashes.")
         return value
+
+    # ---- Task 151: recovery checks, cutover, deploy results, ownership, handoff, mail checks, support, costs
+    restore_test_every_days: int = Field(
+        0,
+        ge=0,
+        le=365,
+        description="Test that production's latest backup can really be restored, every this many days: it is "
+        "restored into a temporary instance, checked (the database opens, the administrator can sign in, the number "
+        "of installed modules matches the backup) and deleted again; the date of the last verified restore is shown "
+        "on the production branch. 0: off (as before). Each project can change it.",
+    )
+    restore_test_offsite: bool = Field(
+        True,
+        description="A restore test also tests the latest off-site copy, when off-site backups are set up and the "
+        "copy can be fetched.",
+    )
+    restore_test_results_kept: int = Field(
+        30, ge=1, le=1000, description="Restore test results kept per instance (the newest ones)."
+    )
+    restore_preflight: bool = Field(
+        True,
+        description="Before a restore, check that the server has enough free disk (the state saved first plus the "
+        "backup's data and RESTORE_SPACE_MARGIN_PERCENT) and memory (RESTORE_MIN_FREE_MEMORY_MB), and refuse the "
+        "restore with the reason when it has not. Off: the restore starts without the check.",
+    )
+    restore_space_margin_percent: int = Field(
+        10, ge=0, le=500, description="Extra free disk a restore needs, as a percentage of the backup's data."
+    )
+    restore_min_free_memory_mb: int = Field(
+        256, ge=0, description="Free memory (MB) the server needs before a restore starts; 0: memory is not checked."
+    )
+    cutover_checklist: Literal["off", "offer", "require"] = Field(
+        "offer",
+        description="The cutover checklist of a production upgrade or move (downtime estimate, freezing writes, final "
+        'backup, checks afterwards, the way back). "offer": shown and saved in the activity log when ticked, nothing '
+        'waits for it (as before); "require": the upgrade or move of production waits until it is complete and saved '
+        'within CUTOVER_CHECKLIST_VALID_HOURS; "off": not shown.',
+    )
+    cutover_checklist_steps: str = Field(
+        "downtime,freeze,final_backup,verify,backout",
+        description="The steps of the cutover checklist, comma-separated, in order: downtime, freeze, final_backup, "
+        "notify, verify, backout.",
+    )
+
+    @field_validator("cutover_checklist_steps")
+    @classmethod
+    def _cutover_checklist_steps(cls, value: str) -> str:
+        known = ("downtime", "freeze", "final_backup", "notify", "verify", "backout")
+        parts = [part.strip() for part in value.split(",") if part.strip()]
+        if not parts or any(part not in known for part in parts) or len(set(parts)) != len(parts):
+            raise ValueError(f"Use one or more of {', '.join(known)}, each once.")
+        return ",".join(parts)
+
+    cutover_checklist_valid_hours: int = Field(
+        24, ge=1, le=720, description="How long a saved cutover checklist counts for the upgrade or move, in hours."
+    )
+    build_failed_modules_status: Literal["warning", "failed"] = Field(
+        "warning",
+        description="The result of a build whose code was deployed but some modules failed to upgrade: "
+        '"warning" (as before) or "failed". Either way the build shows the module result next to the code.',
+    )
+    build_preflight: bool = Field(
+        True,
+        description="Before a build of a project's branch takes a place in the queue, check the repository can be "
+        "read, the branch exists and every submodule's address is allowed, and stop at once with the exact reason. "
+        "Off: these problems show up later, during the build.",
+    )
+    build_preflight_pinned: bool = Field(
+        False,
+        description="The repository check before a build also checks that each submodule's pinned commit can be "
+        "fetched (one more request per submodule).",
+    )
+    build_preflight_timeout_seconds: int = Field(
+        20, ge=1, le=300, description="Seconds each check before a build may take."
+    )
+    instance_owner_change: Literal["off", "owner_and_admins", "admins"] = Field(
+        "owner_and_admins",
+        description="Who may change the owner of a staging or development instance: owner_and_admins (its owner and "
+        "the project's administrators), admins (the project's administrators only), or off.",
+    )
+    project_handoff_export: bool = Field(
+        True,
+        description="Project administrators can download a project's handoff pack: a signed archive with its "
+        "repository and branches, settings, people and roles, latest backups with checksums, off-site locations and "
+        "recovery steps (never passwords or keys).",
+    )
+    project_transfer: bool = Field(
+        True,
+        description="A project's owner (or an administrator) can hand the project over to another account that has "
+        "access to it, after typing the project's name.",
+    )
+    full_export: bool = Field(
+        True,
+        description="Administrators can download a full export of the panel in one click: every project's handoff "
+        "pack (backups with checksums, code links, settings) in one archive.",
+    )
+    plan_end_notice_days: int = Field(
+        14,
+        ge=0,
+        le=365,
+        description="Days before a trial or plan ends that the Plan page shows what will stop and offers the full "
+        "export; 0: only once it has ended.",
+    )
+    mail_inbound_test: bool = Field(
+        False,
+        description="Staging and development instances get a test inbound address (<instance>@MAIL_INBOUND_DOMAIN): "
+        "e-mails sent there are delivered into that instance only, through Odoo's incoming mail, to test aliases and "
+        "ticket routing. The panel's form can also send one. Never for production.",
+    )
+    mail_inbound_domain: str = Field(
+        "",
+        description="The domain of the test inbound addresses (its MX record points at this server). Empty: only "
+        "the panel's form can deliver test e-mails.",
+    )
+    mail_status_production: bool = Field(
+        True,
+        description="Production instances show their outgoing mail: sent, failed and queued e-mails of the last "
+        "MAIL_STATUS_DAYS days and the last error, read from Odoo's mail queue (never the messages themselves).",
+    )
+    mail_status_days: int = Field(7, ge=1, le=90, description="Days of outgoing mail the mail status counts.")
+    mail_daily_limit: int = Field(
+        0,
+        ge=0,
+        description="The number of e-mails a production instance may send a day with your mail provider, shown next "
+        "to what it sent today; 0: no limit shown.",
+    )
+    support_contact: str = Field(
+        "",
+        description="Who supports this panel's users (a name, an e-mail address or a link), shown on every "
+        "instance's Who is responsible card. Empty: the help panel's support address.",
+    )
+    support_bundle_email: str = Field(
+        "",
+        description="The support team's e-mail address that Send to support sends an instance's support bundle to "
+        "(recent log lines, versions, recent changes), after the person checks what is included. Empty: no button.",
+    )
+
+    @field_validator("support_bundle_email")
+    @classmethod
+    def _support_bundle_email(cls, value: str) -> str:
+        value = value.strip()
+        if value and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
+            raise ValueError("Enter one e-mail address, or leave it empty.")
+        return value
+
+    support_bundle_log_lines: int = Field(
+        300, ge=10, le=5000, description="Recent log lines a support bundle may include."
+    )
+    server_monthly_cost: float = Field(
+        0,
+        ge=0,
+        description="What this server costs a month, entered by the owner: the cost view shares it between the "
+        "projects by the instances they run. 0: no cost view.",
+    )
+    cost_currency: str = Field("USD", description="The currency of the cost view (a three-letter code).")
+
+    @field_validator("cost_currency")
+    @classmethod
+    def _cost_currency(cls, value: str) -> str:
+        value = value.strip().upper()
+        if not re.fullmatch(r"[A-Z]{3}", value):
+            raise ValueError("Use a three-letter currency code, for example USD.")
+        return value
+
+    cost_per_environment: float = Field(
+        0,
+        ge=0,
+        description="What one environment costs a month with per-environment hosting, for the comparison in the "
+        "cost view; 0: no comparison.",
+    )
 
     backup_retention: bool = Field(
         False,
@@ -4346,6 +4708,9 @@ PRODUCT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswi
 CLIENT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith(("client_", "portal_")))
 """Every setting of the client portal (projects/clients.py); all of them can be changed in the panel."""
 
+HEALTH_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("health_"))
+"""Every setting of the project health score (projects/health.py); all of them can be changed in the panel."""
+
 STATUS_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith(("status_", "notification")))
 """Every setting of project status checks (status/) and notifications (notifications/); all can be changed in the
 panel."""
@@ -4478,6 +4843,8 @@ EDITABLE = (
     "max_production_instances",
     "production_auto_update",
     "staging_delete_after_days",
+    "staging_mask_personal_data",
+    "staging_mask_rules_max",
     "expiry_extend_max_days",
     "expiry_extend_max_count",
     "expiry_extend_presets",
@@ -4488,6 +4855,8 @@ EDITABLE = (
     "expiry_grace_days",
     "staging_daily_backups",
     *PROJECT_SETTINGS,
+    "build_fix_suggestions",
+    "build_fix_pull_requests",
     "poll_minutes",
     "metrics_interval_seconds",
     "metrics_history_days",
@@ -4538,12 +4907,44 @@ EDITABLE = (
     "restore_to_new_stages",
     "restore_to_new_name",
     "restore_to_new_date_format",
+    "restore_test_every_days",
+    "restore_test_offsite",
+    "restore_test_results_kept",
+    "restore_preflight",
+    "restore_space_margin_percent",
+    "restore_min_free_memory_mb",
+    "cutover_checklist",
+    "cutover_checklist_steps",
+    "cutover_checklist_valid_hours",
+    "build_failed_modules_status",
+    "build_preflight",
+    "build_preflight_pinned",
+    "build_preflight_timeout_seconds",
+    "instance_owner_change",
+    "project_handoff_export",
+    "project_transfer",
+    "full_export",
+    "plan_end_notice_days",
+    "mail_inbound_test",
+    "mail_inbound_domain",
+    "mail_status_production",
+    "mail_status_days",
+    "mail_daily_limit",
+    "support_contact",
+    "support_bundle_email",
+    "support_bundle_log_lines",
+    "server_monthly_cost",
+    "cost_currency",
+    "cost_per_environment",
     "upgrade_methods",
     "openupgrade_repository",
     "openupgrade_refs",
     "openupgrade_lib",
     "upgrade_rollback_minutes",
     "upgrade_max_hours",
+    "upgrade_rehearsal_keep_days",
+    "upgrade_rehearsal_run_tests",
+    "upgrade_rehearsals_kept",
     "odoo_versions",
     "odoo_min_version",
     "prepull_images",
@@ -4670,6 +5071,7 @@ EDITABLE = (
     "production_mail_stale_hours",
     "production_mail_block_alert_hours",
     *STATUS_SETTINGS,
+    *HEALTH_SETTINGS,
     "docs_url",
     "support_url",
     "hub_support_url",

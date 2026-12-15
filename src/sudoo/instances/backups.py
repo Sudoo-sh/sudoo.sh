@@ -187,6 +187,9 @@ def _backup_database(job: Job, name: str, db: str, facts: dict[str, str], stamp:
             files,
             "file storage copy",
         )
+        # the installed modules, for the restore preview and restore tests (instances/restore_preview.py); a
+        # database that cannot be asked records none
+        modules = sorted(installed_modules(name, db))
         partial = target.with_name(target.name + ".part")
         with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.write(dump, "dump.sql")
@@ -211,6 +214,7 @@ def _backup_database(job: Job, name: str, db: str, facts: dict[str, str], stamp:
                         "branch": facts.get("branch", ""),
                         **({"revision": facts["revision"]} if facts.get("revision") else {}),
                         **({"comment": facts["comment"]} if facts.get("comment") else {}),
+                        **({"modules": modules} if modules else {}),
                     },
                     indent=2,
                 ),
@@ -572,6 +576,9 @@ def neutralize(job: Job, name: str, db: str) -> str:
             name, "db", "psql", "-q", "-X", "-v", "ON_ERROR_STOP=1", "-U", "odoo", "-d", db, "-c", sql
         )
     )
+    from sudoo.instances import masking  # personal data masked too, when it applies (before Odoo starts)
+
+    masking.apply(job, name, db)
     return (
         f"The data comes from another instance, so it was neutralised ({how}): it sends no e-mail and runs no "
         "scheduled actions until you switch them back on in Odoo."

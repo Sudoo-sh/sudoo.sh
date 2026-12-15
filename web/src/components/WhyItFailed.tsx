@@ -24,6 +24,7 @@ import type { Failure, FailureRule, GitHubAppState, RepoAccess, SubmoduleFailure
 import { useT } from "@/i18n";
 import words from "@/i18n/failure";
 import { stepTitle } from "@/i18n/jobs";
+import { BuildFix } from "./BuildFix";
 import { useCan } from "./Session";
 import { Button, Callout, CopyField, Tag } from "./app/basics";
 import { MorphIcon } from "./app/motion";
@@ -355,15 +356,18 @@ function RepositoryFix({ instance, repository }: { instance: string; repository:
   );
 }
 
-/** "Why it failed" of a job or a build. `instance`: offer the fix for a repository the panel cannot read. */
+/** "Why it failed" of a job or a build. `instance`: offer the fix for a repository the panel cannot read. `build`: a
+ *  failed build of a project, which may offer a ready change that fixes it (components/BuildFix.tsx). */
 export function WhyItFailed({
   failure,
   fallback,
   instance,
+  build,
 }: {
   failure?: Failure | null;
   fallback?: string | null;
   instance?: string | null;
+  build?: { project: string; id: string } | null;
 }) {
   const t = useT(words);
   const reason = failure?.reason || fallback || t.noReason;
@@ -384,6 +388,9 @@ export function WhyItFailed({
       </Callout>
       {submodule && <SubmoduleCause found={submodule} />}
       {failure?.rule && !submodule && <Cause rule={failure.rule} />}
+      {build && failure && !submodule && failure.kind !== "repository" && (
+        <BuildFix project={build.project} build={build.id} />
+      )}
       {failure && <Details lines={failure.details} mark={failure.rule?.excerpt_line} />}
       {failure?.kind === "repository" && instance && (
         <RepositoryFix instance={instance} repository={failure.repository} />

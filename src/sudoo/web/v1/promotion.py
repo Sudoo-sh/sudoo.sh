@@ -109,6 +109,21 @@ def read_schedule(project_id: str) -> Response:
     return ok(_schedule_resource(found), meta={"branches": _staging_branches(found), "timezone": settings.timezone})
 
 
+@blueprint.get("/projects/<project_id>/staging-refresh/preview")
+def refresh_preview(project_id: str) -> Response:
+    """GET .../staging-refresh/preview?branch=: what a refresh of the branch's staging instances replaces and keeps
+    (projects/refresh_preview.py); every staging branch's when none is named. instances.view in the project."""
+    found = _project(project_id)
+    from flask import request
+
+    from sudoo.projects import refresh_preview as preview
+
+    wanted = check.text(dict(request.args), "branch", max_length=200)
+    names = [wanted] if wanted else [b["name"] for b in _staging_branches(found)]
+    visible = [b for b in names if access.sees_branch(g.user, found, b)]
+    return ok([preview.preview(found, branch) for branch in visible])
+
+
 @blueprint.put("/projects/<project_id>/staging-refresh")
 def change_schedule(project_id: str) -> Response:
     found = _project(project_id, "projects.manage")
@@ -227,6 +242,15 @@ def plan_move(project_id: str) -> Response:
     server = values.get("server")
     if not isinstance(server, str) or not server:
         abort(400, '"server" is the server to move to.')
+    from sudoo.instances import cutover, stages, store
+
+    for name in projects.instances(project_id):
+        if (
+            store.exists(name)
+            and stages.is_production(store.read_env(name))
+            and (held := cutover.refusal(name, "move"))
+        ):
+            abort(409, held)
     try:
         doc = project_move.request(
             project_id, server, g.user["name"], values.get("when"), values.get("confirm_production") is True

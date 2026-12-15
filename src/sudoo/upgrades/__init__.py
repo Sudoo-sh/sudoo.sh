@@ -259,5 +259,6 @@ def resource(name: str) -> dict[str, Any]:
         "promotion": promotion or None,
         "rollback_open": rollback_open(doc),
         "rollback_minutes": settings.upgrade_rollback_minutes,
+        "rehearsal_keep_days": settings.upgrade_rehearsal_keep_days,
         "history": list(reversed(doc.get("history") or []))[:20],
     }

@@ -1,0 +1,91 @@
+// Recovery checks, the cutover checklist, ownership and support, mail checks and the module result of a build
+// (components/RecoveryCard.tsx, CutoverChecklist.tsx, OwnershipCards.tsx, MailChecks.tsx, ModuleOutcome.tsx,
+// RefreshPreview.tsx). Colours come from the tokens, which change with the theme.
+
+.restore-preview {
+  padding-top: var(--s2);
+  border-top: 1px solid var(--hairline);
+
+  h3 {
+    margin: 0;
+  }
+}
+
+.restore-tests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s1);
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s1);
+  }
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.restore-tests .ok,
+.bh-modules.upgraded b {
+  color: var(--positive);
+}
+
+.restore-tests .bad,
+.dl .bad,
+.bh-modules.failed b {
+  color: var(--negative);
+}
+
+.bh-modules {
+  display: grid;
+  gap: var(--s1);
+  margin-top: var(--s1);
+
+  &.unknown b {
+    color: var(--caution);
+  }
+
+  summary {
+    cursor: pointer;
+    color: var(--text-2);
+  }
+}
+
+.log-box {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius-control);
+  background: var(--log-bg);
+  color: var(--log-text);
+  font-family: var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.refresh-preview {
+  summary {
+    cursor: pointer;
+    font-weight: 500;
+  }
+
+  ul {
+    margin: 0;
+    padding-inline-start: var(--s4);
+  }
+
+  h3 {
+    margin: 0;
+  }
+
+  .warning-text {
+    color: var(--caution);
+  }
+}

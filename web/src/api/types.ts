@@ -310,6 +310,88 @@ export interface FailureRule {
   excerpt_line?: number;
 }
 
+export type HealthColour = "green" | "amber" | "red" | "grey";
+export type HealthSignalKey =
+  | "backups"
+  | "restore_test"
+  | "code_checks"
+  | "errors"
+  | "response_time"
+  | "growth"
+  | "certificate"
+  | "odoo_version"
+  | "updates"
+  | "scheduled_actions";
+export interface HealthSignal {
+  key: HealthSignalKey;
+  /** 0-100, or null when it could not be measured (left out of the score) */
+  score: number | null;
+  value: string | number | boolean | null;
+  weight: number;
+  action: HealthSignalKey;
+}
+export interface HealthFix extends HealthSignal {
+  branch: string;
+  instance: string;
+}
+/** GET /projects/<id>/health */
+export interface ProjectHealth {
+  score: number | null;
+  colour: HealthColour;
+  coverage: number;
+  branches: {
+    branch: string;
+    instance: string;
+    score: number | null;
+    colour: HealthColour;
+    coverage: number;
+    signals: HealthSignal[];
+  }[];
+  fixes: HealthFix[];
+  history: { at: string; score: number | null }[];
+  weights: Record<HealthSignalKey, number>;
+  thresholds: { green: number; amber: number };
+}
+
+/** An upgrade rehearsal of an instance (upgrades/rehearsal.py), as GET /instances/<name>/upgrade/rehearsals lists it */
+export interface UpgradeRehearsal {
+  id: string;
+  source: string;
+  target: string;
+  method: UpgradeMethod;
+  /** the temporary instance, and whether it still exists (deleted after UPGRADE_REHEARSAL_KEEP_DAYS) */
+  instance: string | null;
+  instance_exists: boolean;
+  state: "running" | "done" | "failed";
+  by: string | null;
+  job: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  verdict: "ready" | "problems" | "failed" | null;
+  counts: { checked: number; ok: number; failed: number; missing: number; not_ported: number } | null;
+  keep_days: number;
+}
+
+/** The ready change for a failed build with a known, fixable cause (projects/build_fixes.py) */
+export interface BuildFix {
+  id: "missing_dependency" | "version_prefix" | "missing_data_file" | "xml_syntax" | "python_requirement";
+  title: string;
+  explanation: string;
+  captured: Record<string, string>;
+  files: { path: string; before: string; after: string; diff: string }[];
+  /** every file's diff, as git apply reads it */
+  patch: string;
+}
+
+/** GET /projects/<id>/builds/<build>/fix */
+export interface BuildFixOffer {
+  fix: BuildFix | null;
+  /** why there is no fix: the setting is off, the build did not fail, its code is gone, nothing certain */
+  reason: "off" | "not_failed" | "code_gone" | "none" | null;
+  pull_requests: { enabled: boolean; allowed: boolean; missing: string[] };
+  pull: { number: number; url: string; branch: string } | null;
+}
+
 /** An instance's job in progress: the reference with its steps so far */
 export interface CurrentJob extends JobRef {
   steps: JobStep[];
@@ -641,6 +723,8 @@ export interface Instance {
   deletes_at?: string | null;
   current_job: CurrentJob | null;
   created_by: string | null;
+  /** who owns it: who made it unless the owner was changed (instances/ownership.py) */
+  owner?: string | null;
   /** the backup it was started from (Restore to a new instance, New instance from a backup); `taken_at`: ISO 8601 */
   from_backup?: { file: string; instance: string | null; taken_at: string | null } | null;
   // only on GET /instances/<name>
@@ -679,6 +763,8 @@ export interface ProjectOptions {
   staging_on_push: "rebuild" | "keep_data";
   branch_deleted: "keep" | "archive" | "delete";
   upgrade_test_on_push: boolean;
+  /** personal data masked in copies of production (STAGING_MASK_PERSONAL_DATA; missing from older panels) */
+  mask_personal_data?: boolean;
   development_lifetime_days: number;
   staging_lifetime_days: number;
   /** build options: the defaults of every branch (BranchBuildOptions) */
@@ -709,6 +795,8 @@ export interface ProjectOptions {
   odoo_auto_update?: OdooAutoUpdateChoice;
   /** branches made from the New branch dialog start an instance: true (development and staging), development_only, false */
   branch_create_start_instance: "true" | "development_only" | "false";
+  /** restore tests of production's latest backup every N days; 0: off (instances/restore_test.py) */
+  restore_test_every_days?: number;
 }
 
 /** A project's choice of automatic Odoo updates; "server" follows ODOO_AUTO_UPDATE */
@@ -980,6 +1068,8 @@ export interface Project {
     by: string | null;
     commit: { sha: string; subject: string; author: string } | null;
   } | null;
+  /** the last recorded health score and its colour (projects/health.py); null: off or not recorded yet */
+  health?: { score: number | null; colour: HealthColour } | null;
   production_branches: string[];
   options: ProjectOptions;
   own_options: Partial<ProjectOptions>;
@@ -1366,6 +1456,8 @@ export interface Build extends HistoryEntryBase {
   result: string;
   /** Odoo's warning and error lines (the first ten) */
   messages: string[];
+  /** what happened to the modules the build upgraded, next to its code (projects/module_outcome.py) */
+  modules?: ModuleOutcome | null;
   /** the job (its steps) while the panel keeps it (the last 300 jobs) */
   job: string | null;
   /** why it failed; null unless it did */
@@ -2610,6 +2702,8 @@ export interface UpgradeReport {
 /** GET /instances/<name>/upgrade: the database upgrade of an instance to a newer Odoo version */
 export interface Upgrade {
   instance: string;
+  /** days an upgrade rehearsal's temporary instance is kept (UPGRADE_REHEARSAL_KEEP_DAYS; missing from older panels) */
+  rehearsal_keep_days?: number;
   from_version: string;
   edition: "community" | "enterprise";
   method: UpgradeMethod;
@@ -3307,6 +3401,186 @@ export interface KeepPolicy {
   before_upgrade_days?: number;
   /** BACKUP_KEEP_WEEK_START: the day a week starts on (missing from older panels: Monday) */
   week_start?: string;
+}
+
+// ---------------------------------------------------------------- recovery, cutover, ownership, mail checks, costs
+
+/** A build's module result (projects/module_outcome.py) */
+export interface ModuleOutcome {
+  state: "not_run" | "upgraded" | "failed" | "unknown";
+  requested: string[];
+  upgraded: string[];
+  failed: string[];
+  skipped: string[];
+  view_errors: string[];
+  schema_errors: string[];
+}
+
+/** GET /instances/<name>/restore-preview (instances/restore_preview.py) */
+export interface RestorePreview {
+  backup: {
+    file: string;
+    created: number;
+    kind: string;
+    instance: string;
+    archive_bytes: number;
+    version: string | null;
+    revision: string | null;
+    database_bytes: number | null;
+    files_bytes: number | null;
+    files: number;
+    modules: string[] | null;
+    module_count: number | null;
+  };
+  current: {
+    version: string | null;
+    database_bytes: number | null;
+    files_bytes: number | null;
+    measured_at: number | null;
+    module_count: number | null;
+  };
+  modules: { added: string[]; removed: string[]; same: number } | null;
+  preflight: {
+    ok: boolean;
+    reasons: string[];
+    needed_bytes: number;
+    free_disk_bytes: number;
+    free_memory_bytes: number | null;
+    min_memory_bytes: number;
+    enforced: boolean;
+  };
+}
+
+export interface RestoreTestResult {
+  at: number;
+  ok: boolean;
+  source?: "local" | "offsite";
+  backup?: string;
+  reason?: string | null;
+  checks?: Partial<Record<"database" | "login" | "modules", "ok" | "failed" | "unknown">>;
+}
+
+/** GET /instances/<name>/restore-tests (instances/restore_test.py) */
+export interface RestoreTests {
+  last_verified: number | null;
+  last: RestoreTestResult | null;
+  every_days: number;
+  results: RestoreTestResult[];
+  production: boolean;
+}
+
+export type CutoverStep = "downtime" | "freeze" | "final_backup" | "notify" | "verify" | "backout";
+
+/** GET /instances/<name>/cutover (instances/cutover.py) */
+export interface Cutover {
+  mode: "off" | "offer" | "require";
+  steps: CutoverStep[];
+  valid_hours: number;
+  saved: {
+    operation: "upgrade" | "move";
+    ticked: Partial<Record<CutoverStep, boolean>>;
+    downtime_minutes: number | null;
+    notes: string;
+    saved_by: string;
+    saved_at: number;
+    complete: boolean;
+  } | null;
+  missing: CutoverStep[];
+}
+
+/** GET /instances/<name>/ownership (instances/ownership.py) */
+export interface Ownership {
+  owner: string | null;
+  created_by: string | null;
+  stage: Stage;
+  expires_at: string | null;
+  expires_text: string | null;
+  timezone: string;
+  warning_days: number;
+  extend_max_days: number;
+  extend_max_count: number;
+  may_change_owner: boolean;
+}
+
+/** GET /projects/<id>/owner (projects/handoff.py) */
+export interface ProjectOwner {
+  owner: string | null;
+  may_transfer: boolean;
+  transfer: boolean;
+  handoff_export: boolean;
+}
+
+/** GET /projects/<id>/staging-refresh/preview (projects/refresh_preview.py) */
+export interface RefreshPreview {
+  branch: string;
+  source: string | null;
+  source_branch: string | null;
+  targets: { name: string; problem: string | null }[];
+  production_backup_at: number | null;
+  replaced: string[];
+  kept: string[];
+  neutralised: string[];
+  lost: string;
+  promote: string;
+  refresh: string;
+}
+
+/** GET /instances/<name>/inbound-mail (mailcatcher/inbound.py) */
+export interface InboundMail {
+  enabled: boolean;
+  reason: string | null;
+  address: string | null;
+}
+
+/** GET /instances/<name>/mail-status (instances/mail_status.py) */
+export interface MailStatus {
+  enabled: boolean;
+  days?: number;
+  daily_limit?: number | null;
+  measured?: boolean;
+  sent?: number | null;
+  failed?: number | null;
+  queued?: number | null;
+  sent_today?: number | null;
+  last_error?: { at: number; text: string | null } | null;
+}
+
+export type SupportPart = "versions" | "changes" | "logs";
+
+/** GET /instances/<name>/responsibility (instances/support.py) */
+export interface Responsibility {
+  owner: string | null;
+  owner_name: string | null;
+  project: string | null;
+  project_admins: string[];
+  support_contact: string | null;
+  bundle: { available: boolean; recipient: string | null; parts: SupportPart[] };
+}
+
+/** GET /plan/readiness (plan_readiness.py) */
+export interface PlanReadiness {
+  plan: string | null;
+  trial: boolean;
+  ends_at: string | null;
+  days_left: number | null;
+  ended: boolean;
+  notice: boolean;
+  notice_days: number;
+  stops: (
+    { kind: "feature"; feature: string } | { kind: "production_branches" | "servers"; over: number; allowed: number }
+  )[];
+  export: { enabled: boolean };
+}
+
+/** GET /server/costs (costs.py) */
+export interface ServerCosts {
+  enabled: boolean;
+  currency?: string;
+  monthly_cost?: number;
+  instances?: number;
+  per_instance?: number | null;
+  projects?: { project: string | null; name: string | null; instances: number; monthly_cost: number }[];
+  comparison?: { per_environment: number; monthly_elsewhere: number; difference: number } | null;
 }
 
 /** A backup schedule: daily, or every N hours (instances/backup_schedule.py), from the least to the most often */

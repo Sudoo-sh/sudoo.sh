@@ -93,6 +93,7 @@ from . import (  # selling (sales/)
     clients,
     confirm,
     connect,
+    cutover,
     demo_requests,
     deploy_windows,
     docs,
@@ -107,6 +108,7 @@ from . import (  # selling (sales/)
     kubernetes,
     licence,
     logs,
+    mail_checks,
     mail_templates,
     maintenance,
     notification_centre,
@@ -116,6 +118,7 @@ from . import (  # selling (sales/)
     odoosh_ssh,
     open_odoo,
     orders,
+    ownership,
     plan,
     plugins,
     preferences,
@@ -127,6 +130,7 @@ from . import (  # selling (sales/)
     project_status,
     projects,
     promotion,
+    recovery,
     repo_guard,
     restore_copy,
     sales,
@@ -147,6 +151,7 @@ from . import (  # selling (sales/)
     users,
 )
 from . import events as stream
+from . import masking as masking_api
 from .resources import instance_resource, job_resource
 from .responses import PREFIX, add_request_id, problem
 
@@ -179,6 +184,10 @@ def register(app: Flask) -> None:
         access_requests,
         imports,
         restore_copy,
+        recovery,
+        mail_checks,
+        ownership,
+        cutover,
         odoosh_link,
         odoosh_move,
         odoosh_ssh,
@@ -223,6 +232,7 @@ def register(app: Flask) -> None:
         teams,
         clients,
         upgrades,
+        masking_api,
         updates,
         products,
         starter_data,

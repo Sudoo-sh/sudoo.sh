@@ -265,6 +265,7 @@ def creating_resource(job: jobs.Job, full: bool = False) -> dict[str, Any]:
         "update_failure": None,
         "created_at": iso(job.started),
         "created_by": plan.get("created_by") or job.user,
+        "owner": plan.get("created_by") or job.user,
         "last_visit_at": None,
         "pauses_at": None,
         "expires_at": None,
@@ -338,6 +339,7 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
         "update_failure": update_failure(state.get("update_failed")),
         "created_at": iso(env["CREATED_AT"]),
         "created_by": env.get("CREATED_BY") or None,
+        "owner": env.get("OWNER") or env.get("CREATED_BY") or None,  # instances/ownership.py
         # the backup it was started from (Restore to a new instance, or New instance from a backup), or None
         "from_backup": _from_backup(env),
         "last_visit_at": iso(last_visit),

@@ -8,6 +8,55 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Verified recovery:** production's latest backup (and its latest off-site copy, when the off-site package can fetch it) can be restored into a temporary instance on a schedule, checked (the database opens, the administrator can sign in, the number of installed modules matches the backup) and deleted again. **Last verified restore** and the latest results are on a production instance's Backups tab, with **Test a restore now**. Off by default: `RESTORE_TEST_EVERY_DAYS=0`, and each project can change it (project Settings > Lifetimes). Also `RESTORE_TEST_OFFSITE`, `RESTORE_TEST_RESULTS_KEPT`. Backups now record their installed modules in `manifest.json`. API: `GET`/`POST /instances/<name>/restore-tests`.
+- **Restore preview and capacity check:** before a restore, the dialog shows what the backup holds and what it replaces (when it was taken, the Odoo version then and now, database and file sizes, installed modules then and now, modules that come back or go). The panel checks free disk (the state saved first plus the backup's data and `RESTORE_SPACE_MARGIN_PERCENT`, default 10) and free memory (`RESTORE_MIN_FREE_MEMORY_MB`, default 256) and refuses the restore with the reason when there is not enough (`RESTORE_PREFLIGHT`, default on). API: `GET /instances/<name>/restore-preview?file=`.
+- **Cutover checklist:** a production instance's Upgrade tab has a checklist for an upgrade or a move (downtime estimate, freezing writes, final backup, checks afterwards, the way back), ticked and saved in the activity log. `CUTOVER_CHECKLIST` `offer` (the default) holds nothing back, `require` makes the production upgrade, the engine move and a project move wait for a complete checklist saved within `CUTOVER_CHECKLIST_VALID_HOURS`; the steps are `CUTOVER_CHECKLIST_STEPS`. API: `GET`/`PUT /instances/<name>/cutover`.
+- **One result per deploy:** a build keeps what happened to the modules it upgraded next to its code (upgraded, failed, skipped; view errors and schema warnings from Odoo's log), shown on the branch's history, so a green build never hides a failed module upgrade. `BUILD_FAILED_MODULES_STATUS` makes such a build a `warning` (the default, as before) or `failed`. Builds carry `modules`.
+- **Owner and lifetime:** staging and development instances show their exact end date with the time zone and their owner (who made it, until changed), with the warning days and extension limits. The owner gets the expiry warnings. `INSTANCE_OWNER_CHANGE` (default: the owner and the project's administrators) says who may change the owner. API: `GET /instances/<name>/ownership`, `PUT /instances/<name>/owner`; instances carry `owner`.
+- **Handoff:** a project's Settings tab downloads a handoff pack (`PROJECT_HANDOFF_EXPORT`, default on): repository and branches with their stages, options, people and roles, the latest backups with SHA-256 checksums, off-site locations and recovery steps, signed with the panel's installation key, never passwords or keys. The project can be handed to another account that already manages it, after typing its name (`PROJECT_TRANSFER`, default on). API: `GET /projects/<id>/handoff`, `GET`/`PUT /projects/<id>/owner`.
+- **Staging refresh preview:** the Staging refresh card says what a refresh replaces, what stays and what is neutralised, that staging is not backed up first, and that promote moves code while refresh moves data. API: `GET /projects/<id>/staging-refresh/preview`.
+- **Test inbound e-mail:** with `MAIL_INBOUND_TEST` on (off by default) a staging or development instance's Mail tab delivers a test e-mail into that instance only, through Odoo's incoming mail, to test aliases and ticket routing; its test address is `<instance>@MAIL_INBOUND_DOMAIN`. Never production. API: `GET`/`POST /instances/<name>/inbound-mail`.
+- **Production mail status:** a production instance's overview shows sent, failed and waiting e-mails of the last `MAIL_STATUS_DAYS` days, those sent today against `MAIL_DAILY_LIMIT`, and the last error with addresses removed (`MAIL_STATUS_PRODUCTION`, default on). API: `GET /instances/<name>/mail-status`.
+- **Repository check before a build:** an automatic build first checks that the repository can be read, the branch exists and every submodule's address is allowed, and fails at once with the reason, without taking a running slot (`BUILD_PREFLIGHT`, default on; `BUILD_PREFLIGHT_PINNED`, off, also checks the pinned submodule commits; `BUILD_PREFLIGHT_TIMEOUT_SECONDS`).
+- **Who is responsible:** every instance's overview names its owner, the project's administrators and the support contact (`SUPPORT_CONTACT`). With `SUPPORT_BUNDLE_EMAIL` set, **Send to support** builds a bundle (versions, recent changes, recent log lines with addresses removed), shows it, and sends it after the person confirms. API: `GET /instances/<name>/responsibility`, `POST /instances/<name>/support-bundle/preview`, `POST /instances/<name>/support-bundle`.
+- **Before your plan ends:** from `PLAN_END_NOTICE_DAYS` (14) before a trial or plan ends, Settings > Plan shows what stops on the Free plan and offers a full export of every project's handoff pack (`FULL_EXPORT`, default on). API: `GET /plan/readiness`, `GET /export`.
+- **Cost view:** with `SERVER_MONTHLY_COST` set (0 by default: hidden), Settings > Plan shows the server's cost shared between the projects by their instances, in `COST_CURRENCY`, and against `COST_PER_ENVIRONMENT` elsewhere. API: `GET /server/costs`.
+- **Fix suggested for a failed build** (Task 142): when a build fails for a known reason with one certain repair, its
+  **Why it failed** shows the change that fixes it, as a diff with **Copy the patch**: a module missing from a
+  manifest's `depends`, a manifest version of another Odoo series, a data file the manifest lists that does not exist,
+  a bare `&` in an XML file, or a Python library missing from `requirements.txt`. The files are read from the build's
+  commit; only people who may read the branch's logs see it. With `BUILD_FIX_PULL_REQUESTS` (off by default) and the
+  GitHub App's Contents and Pull requests write access, **Open a pull request with this fix** proposes it from the
+  panel's own branch `sudoo/fix-<build>` (never a push to the branch itself), audit-logged. Settings
+  `BUILD_FIX_SUGGESTIONS` (on) and `BUILD_FIX_PULL_REQUESTS` (off); `GET /projects/<id>/builds/<build>/fix`,
+  `POST .../fix/pull-request`.
+
+- **Project health score** (Task 143): one score from 0 to 100 and a colour per project and per production branch,
+  from the last backup, the last restore test (a staging rebuild from production), the latest build and its tests,
+  the error rate and response time, disk and database growth, certificate expiry, Odoo version support, pending
+  updates and failed scheduled actions. What cannot be measured is left out and the coverage is shown. The project's
+  card (Projects and Overview) shows the score; its **Status** tab adds the three things to fix first with a button to
+  each, every production branch's signals and the score's history. Weights, thresholds, colours and history are
+  settings (`HEALTH_*`, Settings > Instances > Project health score). `GET /projects/<id>/health`; `GET /projects`
+  adds `health`.
+
+- **Upgrade rehearsal** (Task 144): **Rehearse the upgrade** on an instance's Upgrade tab runs, in one click, the
+  pre-check, a copy of the instance into a temporary instance upgraded to the next Odoo version with the existing
+  upgrade flow, the tests of its modules, and a report: the verdict, the modules that fail, are missing or are not
+  ported, Odoo's errors, the timings and the database's size change. Nothing in production changes. The temporary
+  instance is deleted after `UPGRADE_REHEARSAL_KEEP_DAYS` (3); the report downloads as one HTML page to send to the
+  client (print to PDF from the browser). The panel takes no screenshots (no browser on the server). Settings
+  `UPGRADE_REHEARSAL_KEEP_DAYS`, `UPGRADE_REHEARSAL_RUN_TESTS` (on), `UPGRADE_REHEARSALS_KEPT` (10);
+  `POST/GET /instances/<name>/upgrade/rehearsals`, `GET .../rehearsals/<id>`, `GET .../rehearsals/<id>/report`.
+
+- **Data-safe staging** (Task 145): when production's data is copied into a staging or development instance, its
+  personal data can be masked inside the copy before anyone can open it: names, e-mails, phones, addresses, bank
+  accounts, VAT numbers and notes, with the same fake value for the same person in every table (a fixed function of
+  the value and a random salt per copy, never stored). Standard rules for Odoo's contacts, bank accounts, employees,
+  leads and e-mails; each project adds its own or keeps a standard field (**Settings** > **Personal data in
+  copies**). A failed mask fails the job before Odoo starts. The instance's Overview reports what was masked.
+  Settings `STAGING_MASK_PERSONAL_DATA` (off) with a per-project override, and `STAGING_MASK_RULES_MAX` (100);
+  `GET/PUT /projects/<id>/masking`, `GET /instances/<name>/masking`.
 - Web app: nineteen small interface effects on top of the motion system, each where it answers something real: plugin cards that tilt towards the pointer, figures whose digits roll to their new value, **Restart** and **Get latest code** that say "Restarting…" then "Restarted" with a check, a "+" on the Overview that opens into New project and New instance, avatars that spread apart with their names, a stack of a branch's newest backups, cleared searches that dissolve, content revealed out of its skeleton, sign-in and first-run titles that come in word by word, a light sweeping across a running job's words, menus that grow out of their button, toasts that pile up, a burst when starring a project, "Learn more" links whose arrow slides on, and checkboxes whose check draws in (docs/DESIGN.md, Extra effects). The setting `PANEL_EFFECTS` (on by default) turns them all off. People whose device asks for reduced motion never get them.
 - Projects: the merge review. Drop a branch onto another (or **Merge into…** in its menu) to see what merging it brings: commits ahead and behind, changed files and modules, whether it merges cleanly, the target's latest build, and for production the pre-promotion checklist; then GitHub's pre-filled pull request page and the git commands. The panel may also open the pull request (`BRANCH_MERGE_PR_BY_PANEL`, Pull requests: write) or merge the reviewed commit (`BRANCH_MERGE_BY_PANEL`, Contents: write), both off by default, never into production unless `BRANCH_MERGE_PRODUCTION_ALLOWED`. Audit-logged.
 - Projects: **Fork…** creates a development branch on GitHub from a branch with a suggested name (`BRANCH_FORK_SUFFIX`), through the New branch flow.

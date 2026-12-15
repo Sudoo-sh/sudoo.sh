@@ -2,6 +2,7 @@
 // by stage in a workspace, components/ProjectWorkspace.tsx), the project's settings, and the new-project wizard (link
 // a repository, or create a new, empty one through the GitHub App).
 
+import { ProjectMasking } from "@/components/ProjectMasking";
 import {
   Activity,
   Archive,
@@ -67,6 +68,7 @@ import { OdooshMove } from "@/components/OdooshMove";
 import { OdooshSsh } from "@/components/OdooshSsh";
 import { ProjectMove } from "@/components/ProjectMove";
 import { ProjectDangerZone } from "@/components/ProjectDelete";
+import { ProjectHandoff } from "@/components/ProjectHandoff";
 import { StagingRefresh } from "@/components/StagingRefresh";
 import { Page, PageHead, useCan, useMe, useSubCrumb } from "@/components/Shell";
 import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
@@ -547,13 +549,15 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
       </SelectBox>
     </OptionRow>
   );
-  const days = (key: "max_auto_development" | "development_lifetime_days" | "staging_lifetime_days") => (
+  const days = (
+    key: "max_auto_development" | "development_lifetime_days" | "staging_lifetime_days" | "restore_test_every_days",
+  ) => (
     <OptionRow label={s[key]} hint={s[`hint_${key}`]} own={key in own} onReset={() => setOption(key, null)}>
       <Input
         className="number"
         type="number"
         min={0}
-        max={key === "max_auto_development" ? 100 : 3650}
+        max={key === "max_auto_development" ? 100 : key === "restore_test_every_days" ? 365 : 3650}
         disabled={!editable}
         defaultValue={value(key)}
         key={`${key}-${value(key)}`}
@@ -663,6 +667,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           "project-settings:submodules": !project.workspace && project.kind !== "plain" && (
             <SubmoduleProjects project={project} editable={editable} />
           ),
+          "project-settings:masking": <ProjectMasking project={project.id} editable={editable} />,
           "project-settings:resources": <ProjectResources project={project} meta={meta} />,
           "project-settings:open-odoo": <ProjectOpenOdoo project={project} />,
           "project-settings:backup-schedule": <ProjectBackupSchedule project={project} />,
@@ -696,12 +701,14 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
                 <div className="settings-list card-flush">
                   {days("development_lifetime_days")}
                   {days("staging_lifetime_days")}
+                  {days("restore_test_every_days")}
                 </div>
               </div>
             </section>
           ),
           "project-settings:github-check": <GitHubCheckCard project={project} />,
           "project-settings:repo-guard": <RepoGuard project={project} />,
+          "project-settings:handoff": <ProjectHandoff project={project} />,
         }}
       />
       <section className="card">

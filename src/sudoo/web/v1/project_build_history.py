@@ -9,9 +9,10 @@ from flask import Blueprint, Response, abort, g, request
 
 from sudoo import account_pictures, projects
 from sudoo.config import settings
-from sudoo.projects import access, builds
+from sudoo.projects import access, build_fixes, builds
 
 from .. import validation as check
+from ..security import log
 from .resources import failure_resource, failure_without_log
 from .responses import PREFIX, iso, ok
 
@@ -89,6 +90,8 @@ def history_resource(entry: Mapping[str, Any]) -> dict[str, Any]:
             "dropped_at": iso(entry.get("dropped_at")),
             "messages": list(entry.get("messages") or []),
             "tests": _tests(entry.get("tests")),
+            # the modules the build upgraded, next to its code (projects/module_outcome.py); None for older builds
+            "modules": dict(entry["modules"]) if isinstance(entry.get("modules"), Mapping) else None,
             # the summary of its code checks (checks/results.py): None when none ran
             "checks": checks_summary(entry.get("checks")),
         }
@@ -129,6 +132,8 @@ def _shown(project: Mapping[str, Any], branch: str, resource: dict[str, Any]) ->
     resource["failure"] = failure_without_log(resource.get("failure"))
     if "messages" in resource:
         resource["messages"] = []
+    if isinstance(resource.get("modules"), dict):  # the names stay; the log lines go
+        resource["modules"] = {**resource["modules"], "view_errors": [], "schema_errors": []}
     resource["job"] = None
     resource.setdefault("links", {})["job"] = None
     return resource
@@ -175,6 +180,37 @@ def register(
         if entry is None or not _sees(found, str(entry["branch"])):
             abort(404, "There is no such build in this project.")
         return ok(_shown(found, str(entry["branch"]), history_resource(entry)))
+
+    def _failed_build(project_id: str, build_id: str) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
+        """The project and the build, for someone who may read the branch's logs (a fix shows the repository's
+        files and the error lines)."""
+        found = _project(project_id)
+        entry = builds.find(build_id, project_id) if build_id.isalnum() and len(build_id) <= 40 else None
+        if entry is None or not _sees(found, str(entry["branch"])):
+            abort(404, "There is no such build in this project.")
+        _refuse_unless("instances.logs", found, f"fix of build {build_id} of {project_id}", str(entry["branch"]))
+        return found, entry
+
+    @blueprint.get("/projects/<project_id>/builds/<build_id>/fix")
+    def read_build_fix(project_id: str, build_id: str) -> Response:
+        """The fix a failed build offers (projects/build_fixes.py): the change, its patch and whether a pull
+        request can be opened."""
+        found, entry = _failed_build(project_id, build_id)
+        return ok(build_fixes.offer(found, entry))
+
+    @blueprint.post("/projects/<project_id>/builds/<build_id>/fix/pull-request")
+    def open_build_fix(project_id: str, build_id: str) -> Response:
+        """Open the fix as a pull request from the panel's own branch (never a push to the branch itself)."""
+        found, entry = _failed_build(project_id, build_id)
+        branch = str(entry["branch"])
+        _refuse_unless("instances.update", found, f"open the fix of build {build_id} of {project_id}", branch)
+        try:
+            pull = build_fixes.open_pull(found, entry)
+        except build_fixes.FixError as error:
+            log("build fix pull request refused", detail=f"{project_id} {branch} {build_id}: {error}", ok=False)
+            abort(error.status, str(error))
+        log("build fix pull request opened", detail=f"{project_id} {branch} {build_id}: {pull['url']}")
+        return ok({"pull": pull}, status=201)
 
     @blueprint.get("/projects/<project_id>/branches/<path:branch>/history")
     def branch_history(project_id: str, branch: str) -> Response:

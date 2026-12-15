@@ -114,6 +114,9 @@ def start() -> None:
     from sudoo.instances import odoo_updates
 
     resilience.start_thread("odoo-updates", odoo_updates.run_forever)  # automatic Odoo updates, in the window
+    from sudoo.instances import restore_test
+
+    resilience.start_thread("restore-tests", restore_test.run_forever)  # RESTORE_TEST_EVERY_DAYS (0: none)
     from sudoo import sales
 
     resilience.attempt("demo ready e-mails", sales.listen)  # "Your demo is ready" when a demo's creation ends
@@ -127,6 +130,9 @@ def start() -> None:
 
     resilience.attempt("notification centre", centre.start)  # the bell's pushes and builds
     resilience.start_thread("status-checks", status_checks.run_forever)
+    from sudoo.projects import health
+
+    resilience.start_thread("project-health", health.record_forever)  # the health score's history
     resilience.attempt("premium background work", _start_premium_jobs)
     resilience.attempt("gateway", gateway.start, start_wake_job)
     live.on_change(_domain_settings_changed)

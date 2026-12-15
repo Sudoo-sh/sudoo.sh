@@ -33,6 +33,7 @@ import words from "@/i18n/status";
 import { ago, day as dayText, duration, fullDateTime, ms, number } from "@/lib/format";
 import { dayTone } from "@/lib/uptime";
 import { Sparkline } from "./charts/Sparkline";
+import { ProjectHealth } from "./ProjectHealth";
 import { Button, Callout, CopyField, Empty, Skeleton, Switch } from "./app/basics";
 import { useToast } from "./app/overlay";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -76,6 +77,7 @@ export function ProjectStatus({ project }: { project: ProjectDetail }) {
   return (
     <div className="stack tab-panel project-status">
       <Banner state={data.state} interval={data.interval_seconds} refreshing={isFetching} onRefresh={() => refetch()} />
+      <ProjectHealth project={project.id} />
       {!data.checks && <Callout tone="warning">{t.checksOff}</Callout>}
       {!data.production && <Callout>{t.noProduction}</Callout>}
       <div className="status-grid">

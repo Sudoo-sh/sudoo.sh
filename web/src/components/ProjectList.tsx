@@ -5,6 +5,7 @@
 // and the quick actions (PROJECT_QUICK_ACTIONS), each only for those whose role allows it. Search matches the name,
 // repository, branches, addresses, company, version and tags (lib/search.ts), and highlights what matched.
 
+import { HealthBadge } from "./ProjectHealth";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ExternalLink,
@@ -576,6 +577,7 @@ export function ProjectCard({
           </div>
           <div className="pl-title-sub">
             <StateBadge state={row.state} />
+            <HealthBadge health={project.health} />
             <Source row={row} query={query} />
           </div>
         </div>

@@ -553,25 +553,28 @@
   }
 }
 
+// a row of tab links that scrolls, with More after it listing the tabs out of sight (components/app/OverflowLinks.tsx)
 .overflow-links {
-  position: relative;
+  display: flex;
+  align-items: stretch;
   min-inline-size: 0;
-}
-.overflow-links-meter {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  inline-size: max-content;
-  max-inline-size: 100%;
-  visibility: hidden;
-  pointer-events: none;
-}
-.overflow-links-meter > *,
-.overflow-links-row > :not(.tab-ink) {
-  flex: 0 0 auto;
+  border-bottom: 1px solid var(--hairline);
+  > .tabs {
+    border-bottom: 0;
+  }
 }
 .overflow-links-row {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  > :not(.tab-ink) {
+    flex: 0 0 auto;
+  }
+}
+.overflow-links-more {
+  flex: 0 0 auto;
   overflow: visible;
+  padding-inline-start: var(--s1);
+  border-inline-start: 1px solid var(--hairline);
 }
 
 // ---------------------------------------------------------------- tables

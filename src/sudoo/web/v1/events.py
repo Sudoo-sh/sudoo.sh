@@ -256,7 +256,10 @@ def for_caller(user: dict[str, str], event: Event, data: Any) -> Any:
             return data
         failure = data.get("failure")  # without the branch's logs: the step and the reason only (projects._shown)
         hidden = {**failure, "details": [], "repository": None} if isinstance(failure, dict) else failure
-        return {**data, "messages": [], "job": None, "failure": hidden}
+        modules = data.get("modules")
+        if isinstance(modules, dict):
+            modules = {**modules, "view_errors": [], "schema_errors": []}
+        return {**data, "messages": [], "job": None, "failure": hidden, "modules": modules}
     if topic == "metrics" and isinstance(data, dict):
         return {**data, "instances": access.visible_map(user, data.get("instances") or {})}
     if topic == "project" and isinstance(data, dict) and not data.get("deleted"):

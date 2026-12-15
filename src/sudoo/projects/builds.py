@@ -43,6 +43,7 @@ from sudoo.core import events, failure, jobs
 from sudoo.core.hints import GENERAL_HINT
 from sudoo.core.jobs import Job
 from sudoo.instances import stages, store
+from sudoo.projects import module_outcome
 from sudoo.repos import gitrepo
 from sudoo.storage import Document, storage
 
@@ -373,12 +374,15 @@ def outcome(job: Job, trigger: str) -> tuple[str, str, list[str]]:
     tests = job.details.get("tests") or {}
     if tests.get("status") == "failed":
         return "failed", str(tests.get("result") or AT_LEAST_ONE)[:500], list(tests.get("messages") or [])
-    log = job.log
-    span = job.details.get("tests_log")
-    if span:  # the tests' own warnings and errors are the tests' result, not the build's
-        log = [*job.log[: span[0]], *job.log[span[1] :]]
-    warnings, errors, lines = odoo_messages("".join(log))
+    log = _build_log(job)
+    modules = module_outcome.summarise(log, job.details.get("modules_upgrade"))
+    missed = module_outcome.not_upgraded(modules) if modules["state"] == "failed" else []
+    if missed and settings.build_failed_modules_status == "failed":
+        return "failed", _missed(missed), []
+    warnings, errors, lines = odoo_messages(log)
     noted = [n["text"] for n in job.notes if n.get("level") == "warning" and n["text"] != tests.get("result")]
+    if missed and not (warnings or errors):
+        return "warning", _missed(missed), []
     if warnings or errors:
         parts = [_plural(n, w) for n, w in ((warnings, "warning"), (errors, "error")) if n]
         return "warning", f"{' and '.join(parts)} in Odoo's log while loading the modules", lines
@@ -388,6 +392,26 @@ def outcome(job: Job, trigger: str) -> tuple[str, str, list[str]]:
         return "warning", str(tests.get("result"))[:500], list(tests.get("messages") or [])
     done = DONE.get(trigger, "Built")
     return "success", f"{done}. {tests['result']}" if tests.get("result") else done, []
+
+
+def _build_log(job: Job) -> str:
+    """Odoo's log of a build job without its tests' part (the tests' warnings and errors are their own result)."""
+    log = job.log
+    span = job.details.get("tests_log")
+    if span:
+        log = [*job.log[: span[0]], *job.log[span[1] :]]
+    return "".join(log)
+
+
+def _missed(modules: list[str]) -> str:
+    shown = ", ".join(modules[:5]) + (f" and {len(modules) - 5} more" if len(modules) > 5 else "")
+    return f"The code was deployed, but {_plural(len(modules), 'module')} {'was' if len(modules) == 1 else 'were'} " \
+           f"not upgraded: {shown}."
+
+
+def modules_summary(job: Job) -> dict[str, Any]:
+    """What happened to the modules the build upgraded (projects/module_outcome.py), kept with the build."""
+    return module_outcome.summarise(_build_log(job), job.details.get("modules_upgrade"))
 
 
 def build_failure(job: Job, status: str, result: str) -> dict[str, Any] | None:
@@ -473,6 +497,7 @@ def _finish(job: Job, project_id: str, branch: str, build_id: str, code_before: 
         messages=messages,
         **({"failure": found_failure} if found_failure else {}),
         finished_at=job.finished or time.time(),
+        modules=modules_summary(job),
         **({"commit": commit} if commit else {}),
         **({"tests": tests_summary(job.details["tests"])} if job.details.get("tests") else {}),
     )

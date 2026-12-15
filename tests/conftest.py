@@ -34,6 +34,8 @@ os.environ.update(
     PREMIUM_AUTO_INSTALL="false",  # test_premium.py turns it on where it is tested
     # the earlier access model in the tests made before project roles; test_project_roles.py tests project roles
     PROJECT_ACCESS_MODEL="legacy",
+    # the repository check before a build asks GitHub; test_preflight.py tests it with git answers given
+    BUILD_PREFLIGHT="false",
 )
 
 from flask import Flask  # noqa: E402

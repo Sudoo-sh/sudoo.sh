@@ -132,6 +132,13 @@ def request_update(name: str, reason: str) -> None:
                 holds_slot=True,
             )  # fmt: skip
 
+    if settings.build_preflight:  # the repository is checked first, off the caller's thread (a webhook answers now)
+        threading.Thread(target=_after_preflight, args=(name, begin, reason, details), daemon=True).start()
+        return
+    _admit(name, begin)
+
+
+def _admit(name: str, begin: Any) -> None:
     from sudoo.core import audit
     from sudoo.instances import capacity
 
@@ -140,6 +147,26 @@ def request_update(name: str, reason: str) -> None:
         job is None and why is not None
     ):  # a running limit (or the slot record) refuses it: said so; the next push or poll tries again
         audit.record("system", None, "automatic update skipped (running limit)", name, ok=False, detail=str(why)[:200])
+
+
+def _after_preflight(name: str, begin: Any, reason: str, details: dict[str, Any]) -> None:
+    """BUILD_PREFLIGHT: check the repository (repos/preflight.py); a problem becomes a build that failed with its
+    reason at once, without a running slot; otherwise the update starts as usual."""
+    from sudoo.core import audit
+    from sudoo.limits import quotas
+    from sudoo.repos import preflight
+
+    problems = preflight.project_check(name)
+    if not problems:
+        _admit(name, begin)
+        return
+    with quotas.LOCK:
+        if jobs.unfinished(name):
+            return
+        jobs.start(name, f"Automatic update: {reason}", "update", preflight.fail_fast, name, problems[0],
+                   details=details)  # fmt: skip
+    audit.record("system", None, "automatic update stopped (repository check)", name, ok=False,
+                 detail=problems[0]["message"][:200])  # fmt: skip
 
 
 def _name(trigger: UpdateTrigger) -> str:

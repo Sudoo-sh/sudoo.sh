@@ -1121,7 +1121,11 @@ at most 60, without server paths, addresses or secrets; empty when nothing expla
 does not allow; `private_address`, `host_not_found`, `bad_address` or `too_deep`), `path` (its folder), `address`
 (its url, without a user or password), `repository` (`owner/name` for `other_project`), `host`, `project` (`id` and
 `name` of the other project, or `null`) and `home` (the id of the project whose code it is, or `null`); `reason` then
-says the same in plain words with what to do. Each step has `started_at` and, while it runs,
+says the same in plain words with what to do. When the panel recognised the cause,
+`failure.rule` gives it: `id` (for example `python_module_missing`), `title`, `explanation`, `fix`, `captured` (what
+the log named, cleaned: any of `module`, `file`, `line`, `package`, `port`) and `excerpt_line` (the 1-based line of
+`details` where the cause was found, when it is among them). `rule` is missing when nothing was recognised. People who
+may not read a branch's logs get a build's `rule` without `captured` and `excerpt_line`. Each step has `started_at` and, while it runs,
 `progress` (a plain sentence such as "Downloading Odoo 19.0: 2 of 5 parts", or `null`) and `progress_percent`. A job's
 technical log is never part of the answer: it is in the backend's log.
 `progress_percent` is the share of steps done (below 100 until the job has finished), or `null` for jobs whose

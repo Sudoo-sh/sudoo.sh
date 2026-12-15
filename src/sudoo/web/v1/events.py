@@ -55,7 +55,7 @@ from sudoo.instances import gateway
 from sudoo.projects import access
 
 from ..security import api_caller, audience, client_ip_of, user_of_session
-from . import log_stream, shell_socket
+from . import log_stream, resources, shell_socket
 
 PATH = "/api/v1/events"
 FLASK_APP = web.AppKey("flask", Flask)
@@ -254,8 +254,8 @@ def for_caller(user: dict[str, str], event: Event, data: Any) -> Any:
             return None
         if access.allowed(user, "instances.logs", found, branch):
             return data
-        failure = data.get("failure")  # without the branch's logs: the step and the reason only (projects._shown)
-        hidden = {**failure, "details": [], "repository": None} if isinstance(failure, dict) else failure
+        # without the branch's logs: the step, the reason and the cause's own text only (project_build_history._shown)
+        hidden = resources.failure_without_log(data.get("failure"))
         return {**data, "messages": [], "job": None, "failure": hidden}
     if topic == "metrics" and isinstance(data, dict):
         return {**data, "instances": access.visible_map(user, data.get("instances") or {})}

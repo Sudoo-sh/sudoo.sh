@@ -156,9 +156,12 @@ def verify(name: str, file: str) -> Response:
 @require("backups.manage")
 def delete(name: str, file: str) -> Response:
     name, file = _destination(name), _file(file)
-    refuse_unless("offsite.delete", f"delete the copy {file}")
     refuse_without_feature("offsite_backups", "delete a backup copy")
     _refuse_unseen(file)
+    instance = file.split("__", 1)[0]
+    # the right in the copy's own project, not in any project; a deleted instance's copies are only seen (above) by
+    # those who see everything, whose right is the panel's
+    refuse_unless("offsite.delete", f"delete the copy {file}", instance=instance if store.exists(instance) else None)
     try:
         removed = backup_storage.delete(name, file)
     except DestinationError as error:

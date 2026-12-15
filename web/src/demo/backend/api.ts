@@ -1819,7 +1819,7 @@ const ACTIONS: Record<string, [title: string, kind: string, permission: Permissi
   delete: ["Delete instance", "delete", "instances.delete"],
 };
 const REPOSITORY_ACTIONS = ["update", "update-submodules", "switch-branch", "add-submodule", "remove-submodule"];
-const PRODUCTION_CONFIRMED = ["pause", "switch-off", "restore", "restore-from-storage", "rollback"];
+const PRODUCTION_CONFIRMED = ["pause", "switch-off", "restore", "restore-from-storage", "rollback", "switch-branch"];
 
 function newCommit(instance: Instance) {
   const repo = findRepo(instance.git.repository);
@@ -1939,6 +1939,11 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
     case "switch-branch": {
       const branch = String(body.branch ?? "").trim();
       if (!branch) throw new Problem(400, "Choose a branch.");
+      // production moved to another branch makes that branch production: as the production switch asks
+      if (instance.stage === "production" && branch !== instance.git.branch) {
+        if (instance.project) needInProject(projectOf(instance.project.id), "projects.manage", branch);
+        confirmed();
+      }
       return startJob({
         ...base,
         steps: [`Switching the code to branch ${branch}`, "Upgrading modules: changed modules", "Restarting Odoo"],

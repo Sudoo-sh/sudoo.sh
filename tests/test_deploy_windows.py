@@ -503,6 +503,25 @@ def test_get_latest_code_waits_for_the_window_too(
     assert client.post("/api/v1/instances/dw-dev/actions/update", json={}, headers=headers).status_code == 202
 
 
+def test_adding_and_removing_a_submodule_wait_for_the_window_too(
+    maintainer: Client, project: dict[str, Any], started: list[Job], clock: Clock
+) -> None:
+    """A submodule added or removed changes the instance's code like Get latest code: refused while the window is
+    closed (Apply now or Apply at are the ways), allowed once it is open."""
+    _nightly(project)
+    client, headers = maintainer
+    add = ("/api/v1/instances/dw-dev/actions/add-submodule", {"url": "https://github.com/Acme/Extras"})
+    remove = ("/api/v1/instances/dw-dev/actions/remove-submodule", {"path": "extras"})
+    for url, body in (add, remove):
+        refused = client.post(url, json=body, headers=headers)
+        assert refused.status_code == 409 and refused.get_json()["code"] == "deploy_window_closed", refused.get_json()
+    assert started == []
+    clock.at = NIGHT
+    for url, body in (add, remove):
+        answer = client.post(url, json=body, headers=headers)
+        assert answer.status_code == 202, answer.get_json()
+
+
 def test_the_project_view_lists_what_waits_and_who_forced(
     admin: Client, project: dict[str, Any], started: list[Job]
 ) -> None:

@@ -31,9 +31,10 @@ export const windowCrossesMidnight = (found: DeployWindow) => found.end <= found
 export const withDay = (days: number[], day: number) =>
   (days.includes(day) ? days.filter((d) => d !== day) : [...days, day]).sort((a, b) => a - b);
 
-/** The day (YYYY-MM-DD) and the time (HH:MM, 24 hours) of a UTC moment in `timezone`. */
-export function openingParts(iso: string, timezone: string, locale: string): { day: string; time: string } {
-  const parts = new Intl.DateTimeFormat(locale === "ar" ? "en" : locale, {
+/** The day (YYYY-MM-DD) and the time (HH:MM, 24 hours) of a UTC moment in `timezone`, in Western digits whatever the
+ *  language shown (the words around them are translated). */
+export function openingParts(iso: string, timezone: string): { day: string; time: string } {
+  const parts = new Intl.DateTimeFormat("en", {
     timeZone: timezone,
     year: "numeric",
     month: "2-digit",

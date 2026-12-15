@@ -25,7 +25,7 @@ import { Modal, useToast } from "@/components/app/overlay";
 import { CommitHash } from "@/components/CommitHash";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useLocale, useT } from "@/i18n";
+import { useT } from "@/i18n";
 import words from "@/i18n/deploy-windows";
 import { ago } from "@/lib/format";
 import {
@@ -48,8 +48,7 @@ export const deployKey = (project: string, branch?: string) =>
 // ---------------------------------------------------------------- the state in words
 
 function useOpening() {
-  const locale = useLocale();
-  return (iso: string, timezone: string) => openingParts(iso, timezone, locale);
+  return (iso: string, timezone: string) => openingParts(iso, timezone);
 }
 
 function StatusLine({ state }: { state: DeployState }) {

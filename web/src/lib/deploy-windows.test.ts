@@ -23,6 +23,18 @@ describe("checking a policy before it is saved", () => {
     expect(policyProblem(policy({ windows: [{ days: [1], start: "24:00", end: "20:00" }] }))).toBe("badTime");
     expect(policyProblem(policy({ windows: [{ days: [1], start: "9:00", end: "20:00" }] }))).toBe("badTime");
     expect(policyProblem(policy({ windows: [{ days: [1], start: "09:00", end: "24:01" }] }))).toBe("badTime");
+    for (const [start, end] of [
+      ["09:000", "10:00"],
+      ["09:00", "10:000"],
+      ["09:00", "1a:00"],
+      ["09:00", "10:7x"],
+      ["09:00", "10:6"],
+      ["09:00", "x10:00"],
+    ])
+      expect(policyProblem(policy({ windows: [{ days: [1], start: start!, end: end! }] }))).toBe("badTime");
+    expect(policyProblem(policy({ freezes: [{ start: "x2026-12-24", end: "2026-12-24", reason: "x" }] }))).toBe(
+      "freezeDates",
+    );
     expect(policyProblem(policy({ freezes: [{ start: "2026-12-26", end: "2026-12-24", reason: "x" }] }))).toBe(
       "freezeOrder",
     );
@@ -49,8 +61,8 @@ describe("windows", () => {
 
 describe("times", () => {
   it("shows the next opening in the policy's time zone", () => {
-    expect(openingParts("2026-12-15T20:00:00Z", "Africa/Cairo", "en")).toEqual({ day: "2026-12-15", time: "22:00" });
-    expect(openingParts("2026-12-15T23:30:00Z", "Asia/Tokyo", "en")).toEqual({ day: "2026-12-16", time: "08:30" });
+    expect(openingParts("2026-12-15T20:00:00Z", "Africa/Cairo")).toEqual({ day: "2026-12-15", time: "22:00" });
+    expect(openingParts("2026-12-15T23:30:00Z", "Asia/Tokyo")).toEqual({ day: "2026-12-16", time: "08:30" });
   });
 
   it("turns the browser's local date and time into UTC", () => {

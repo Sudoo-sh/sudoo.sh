@@ -1,0 +1,525 @@
+"""Backup storage (backup_storage/, web/v1/backup_storage.py): copies of backups kept on other storage through
+destination plugins (group sudoo.backups; built in: a mounted folder), encrypted by the panel before they leave it
+(the key in the vault), checked by SHA-256, sent within a bandwidth limit, with plain errors when the destination is
+full or cannot be reached, and restored through the usual restore. Every destination here is a local double: a
+folder, or a fake plugin in memory; no real S3, SFTP or cloud service is reached."""
+
+from __future__ import annotations
+
+import errno
+import io
+import os
+import shutil
+import time
+import zipfile
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from flask.testing import FlaskClient
+from sudoo_plugin_sdk.plugins import BackupDestination, StoredBackup
+
+from sudoo import backup_storage, entitlements
+from sudoo.backup_storage import base, local, sealed
+from sudoo.config import live, settings
+from sudoo.core import audit, jobs
+from sudoo.core.jobs import Job, JobError
+from sudoo.instances import backups, operations, store
+
+Client = tuple[FlaskClient, dict[str, str]]
+FILE = "bst-shop__bst_shop__20261116-000000__daily.zip"
+
+
+def _zip(folder: Path, name: str = FILE, size: int = 3000) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / name
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("dump.sql", os.urandom(size).hex())
+        archive.writestr("manifest.json", '{"version": "18.0", "instance": "bst-shop"}')
+    return path
+
+
+class Memory:
+    """A destination plugin as the SDK describes it (BackupDestination), keeping its files in memory; `fail` makes
+    every call raise that error."""
+
+    name = "memory"
+    label = "Memory"
+
+    def __init__(self) -> None:
+        self.files: dict[str, bytes] = {}
+        self.fail: BaseException | None = None
+        self.bandwidth_limit = 0
+
+    def _check(self) -> None:
+        if self.fail is not None:
+            raise self.fail
+
+    def upload(self, local: Path, name: str) -> None:
+        self._check()
+        self.files[name] = local.read_bytes()
+
+    def list(self, prefix: str = "") -> list[StoredBackup]:
+        self._check()
+        return [StoredBackup(n, len(d), time.time()) for n, d in self.files.items() if n.startswith(prefix)]
+
+    def download(self, name: str, local: Path) -> None:
+        self._check()
+        if name not in self.files:
+            raise FileNotFoundError(name)
+        local.write_bytes(self.files[name])
+
+    def delete(self, name: str) -> bool:
+        self._check()
+        return self.files.pop(name, None) is not None
+
+
+@pytest.fixture
+def memory(monkeypatch: pytest.MonkeyPatch) -> Memory:
+    made = Memory()
+    real = backup_storage.destination
+    monkeypatch.setattr(backup_storage, "destination", lambda name: made if name == "memory" else real(name))
+    return made
+
+
+@pytest.fixture
+def nas(tmp_path: Path) -> Iterator[Path]:
+    folder = tmp_path / "nas"
+    folder.mkdir()
+    live.change({"backup_storage": "local", "backup_storage_local_path": str(folder)})
+    yield folder
+
+
+@pytest.fixture(autouse=True)
+def clean() -> Iterator[None]:
+    yield
+    shutil.rmtree(settings.backups_dir, ignore_errors=True)
+    shutil.rmtree(store.folder("bst-shop"), ignore_errors=True)
+    live.change(dict.fromkeys(live.overrides()))
+
+
+# ---------------------------------------------------------------- encryption
+
+
+def test_sealing_round_trips_and_needs_the_key() -> None:
+    key = os.urandom(32)
+    plain = os.urandom(10_000)
+    out = io.BytesIO()
+    sealed.seal(io.BytesIO(plain), out, key, chunk=4096)
+    assert plain not in out.getvalue() and out.getvalue().startswith(sealed.MAGIC)
+    back = io.BytesIO()
+    sealed.unseal(io.BytesIO(out.getvalue()), back, key)
+    assert back.getvalue() == plain
+    with pytest.raises(sealed.SealError):
+        sealed.unseal(io.BytesIO(out.getvalue()), io.BytesIO(), os.urandom(32))
+
+
+def test_a_changed_or_cut_sealed_file_is_refused() -> None:
+    key = os.urandom(32)
+    out = io.BytesIO()
+    sealed.seal(io.BytesIO(os.urandom(9000)), out, key, chunk=4096)
+    data = out.getvalue()
+    changed = bytearray(data)
+    changed[len(data) // 2] ^= 1
+    for broken in (bytes(changed), data[: len(data) - 100], data[:-4200], data + b"more", b"not sealed at all"):
+        with pytest.raises(sealed.SealError):
+            sealed.unseal(io.BytesIO(broken), io.BytesIO(), key)
+    for wrong in (b"x" * 16 + data[16:], data[:10]):
+        with pytest.raises(sealed.SealError, match="not an encrypted copy"):
+            sealed.unseal(io.BytesIO(wrong), io.BytesIO(), key)
+    with pytest.raises(sealed.SealError, match="incomplete"):
+        sealed.unseal(io.BytesIO(data[:16]), io.BytesIO(), key)
+    with pytest.raises(sealed.SealError, match="damaged"):
+        sealed.unseal(io.BytesIO(data[:16] + b"\x00\x00\x00\x05\x01" + b"x" * 5), io.BytesIO(), key)
+    with pytest.raises(sealed.SealError, match="damaged"):
+        sealed.unseal(io.BytesIO(data[:16] + b"\x00\x00\x00\x40\x07" + b"x" * 64), io.BytesIO(), key)
+    with pytest.raises(sealed.SealError, match="after its end"):
+        sealed.unseal(io.BytesIO(data + b"x"), io.BytesIO(), key)
+    with pytest.raises(sealed.SealError, match="changed"):
+        sealed.unseal(io.BytesIO(bytes(changed)), io.BytesIO(), key)
+
+
+def test_an_empty_file_seals_too() -> None:
+    key = os.urandom(32)
+    out, back = io.BytesIO(), io.BytesIO()
+    sealed.seal(io.BytesIO(b""), out, key)
+    sealed.unseal(io.BytesIO(out.getvalue()), back, key)
+    assert back.getvalue() == b""
+
+
+def test_the_key_is_kept_in_the_vault_and_stays_the_same() -> None:
+    first = backup_storage.key()
+    assert len(first) == 32 and backup_storage.key() == first
+    stored = backup_storage.storage().get(backup_storage.COLLECTION, "key") or {}
+    assert stored["key"].startswith("enc:v1:")
+
+
+# ---------------------------------------------------------------- the bandwidth limit
+
+
+def test_copying_within_a_bandwidth_limit_waits_between_pieces() -> None:
+    clock = [0.0]
+    waited: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        waited.append(seconds)
+        clock[0] += seconds
+
+    out = io.BytesIO()
+    base.throttled_copy(io.BytesIO(b"x" * 4000), out, 1000, chunk=1000, clock=lambda: clock[0], sleep=sleep)
+    assert out.getvalue() == b"x" * 4000
+    assert sum(waited) == pytest.approx(4.0)
+    waited.clear()
+    base.throttled_copy(io.BytesIO(b"x" * 4000), io.BytesIO(), 0, chunk=1000, clock=lambda: clock[0], sleep=sleep)
+    assert waited == []  # no limit
+
+
+# ---------------------------------------------------------------- the mounted folder
+
+
+def test_a_mounted_folder_stores_lists_fetches_and_deletes(tmp_path: Path) -> None:
+    folder = tmp_path / "nas"
+    folder.mkdir()
+    made = local.LocalFolder(folder)
+    assert isinstance(made, BackupDestination)
+    source = _zip(tmp_path / "src")
+    made.upload(source, FILE)
+    assert [(c.name, c.size) for c in made.list()] == [(FILE, source.stat().st_size)]
+    assert made.list("other") == []
+    made.download(FILE, tmp_path / "back.zip")
+    assert (tmp_path / "back.zip").read_bytes() == source.read_bytes()
+    assert made.delete(FILE) and not made.delete(FILE)
+    assert made.list() == []
+
+
+def test_a_missing_folder_is_unreachable_and_a_full_one_says_so(tmp_path: Path, monkeypatch: Any) -> None:
+    source = _zip(tmp_path / "src")
+    with pytest.raises(base.DestinationUnreachable, match="mounted"):
+        local.LocalFolder(tmp_path / "gone").upload(source, FILE)
+    with pytest.raises(base.DestinationUnreachable, match="BACKUP_STORAGE_LOCAL_PATH"):
+        local.LocalFolder(None).list()
+    folder = tmp_path / "nas"
+    folder.mkdir()
+
+    def full(*_: Any, **__: Any) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(base, "throttled_copy", full)
+    with pytest.raises(base.DestinationFull, match="full"):
+        local.LocalFolder(folder).upload(source, FILE)
+    assert list(folder.iterdir()) == []  # no half-written file left
+
+
+def test_a_folder_refuses_names_that_leave_it(tmp_path: Path) -> None:
+    made = local.LocalFolder(tmp_path)
+    for name in ("../x.zip", "a/b.zip", "", ".hidden"):
+        with pytest.raises(base.DestinationError):
+            made.delete(name)
+
+
+# ---------------------------------------------------------------- errors in plain words
+
+
+def test_errors_of_any_destination_are_told_plainly() -> None:
+    message = str(base.plain_error(ConnectionRefusedError(), "S3"))
+    assert "S3 could not be reached: ConnectionRefusedError" in message and "this server can connect" in message
+    assert str(base.plain_error(KeyError("k" * 300), "S3")).startswith("S3: KeyError: ")
+    assert len(str(base.plain_error(ValueError("v" * 300), "S3"))) == len("S3: ValueError: ") + 200
+    assert isinstance(base.plain_error(OSError(errno.ENOSPC, "x"), "S3"), base.DestinationFull)
+    assert isinstance(base.plain_error(OSError(errno.EDQUOT, "x"), "S3"), base.DestinationFull)
+    assert isinstance(base.plain_error(ConnectionRefusedError(), "S3"), base.DestinationUnreachable)
+    assert isinstance(base.plain_error(TimeoutError(), "S3"), base.DestinationUnreachable)
+    unreachable = base.DestinationUnreachable("down")
+    assert base.plain_error(unreachable, "S3") is unreachable
+    other = base.plain_error(ValueError("odd"), "S3")
+    assert type(other) is base.DestinationError and "S3" in str(other) and "odd" in str(other)
+
+
+# ---------------------------------------------------------------- copies, checksums, fetching
+
+
+def test_a_copy_is_encrypted_with_a_checksum_beside_it(nas: Path) -> None:
+    source = _zip(settings.backups_dir)
+    result = backup_storage.put("local", source)
+    assert result["stored"] == FILE + ".sealed" and result["encrypted"] is True
+    stored = (nas / (FILE + ".sealed")).read_bytes()
+    assert not stored.startswith(b"PK") and source.read_bytes() not in stored
+    assert (nas / (FILE + ".sealed.sha256")).read_text().split()[0] == result["sha256"]
+    found = backup_storage.copies("local")
+    assert [(c["file"], c["instance"], c["kind"], c["encrypted"]) for c in found] == [(FILE, "bst-shop", "daily", True)]
+    assert backup_storage.verify("local", FILE)["sha256"] == result["sha256"]
+    back = settings.backups_dir / "back.zip"
+    backup_storage.fetch("local", FILE, back)
+    assert back.read_bytes() == source.read_bytes()
+
+
+def test_without_encryption_the_copy_is_the_backup_itself(nas: Path) -> None:
+    live.change({"backup_storage_encrypt": False})
+    source = _zip(settings.backups_dir)
+    result = backup_storage.put("local", source)
+    assert result["stored"] == FILE and (nas / FILE).read_bytes() == source.read_bytes()
+    assert backup_storage.copies("local")[0]["encrypted"] is False
+    back = settings.backups_dir / "back.zip"
+    backup_storage.fetch("local", FILE, back)
+    assert back.read_bytes() == source.read_bytes()
+
+
+def test_a_copy_changed_at_the_destination_fails_its_checksum(nas: Path) -> None:
+    source = _zip(settings.backups_dir)
+    backup_storage.put("local", source)
+    target = nas / (FILE + ".sealed")
+    data = bytearray(target.read_bytes())
+    data[100] ^= 1
+    target.write_bytes(bytes(data))
+    with pytest.raises(base.DestinationError, match="checksum"):
+        backup_storage.verify("local", FILE)
+    back = settings.backups_dir / "back.zip"
+    with pytest.raises(base.DestinationError, match="checksum"):
+        backup_storage.fetch("local", FILE, back)
+    assert not back.exists() and not list(settings.backups_dir.glob("*.part"))
+
+
+def test_a_missing_copy_is_told(nas: Path) -> None:
+    with pytest.raises(base.DestinationError, match="no copy"):
+        backup_storage.verify("local", FILE)
+
+
+def test_deleting_a_copy_removes_its_checksum_too(nas: Path) -> None:
+    backup_storage.put("local", _zip(settings.backups_dir))
+    assert backup_storage.delete("local", FILE)
+    assert list(nas.iterdir()) == [] and not backup_storage.delete("local", FILE)
+
+
+def test_testing_a_destination_writes_reads_and_removes_a_small_file(nas: Path) -> None:
+    steps = backup_storage.test("local")
+    assert steps == ["write", "list", "read", "delete"] and list(nas.iterdir()) == []
+    shutil.rmtree(nas)
+    with pytest.raises(base.DestinationUnreachable):
+        backup_storage.test("local")
+
+
+def test_a_plugin_destination_gets_the_bandwidth_limit_and_its_errors_are_plain(memory: Memory) -> None:
+    live.change({"backup_storage": "memory", "backup_storage_bandwidth_kbps": 256})
+    source = _zip(settings.backups_dir)
+    backup_storage.put("memory", source)
+    assert memory.bandwidth_limit == 256 * 1024
+    assert set(memory.files) == {FILE + ".sealed", FILE + ".sealed.sha256"}
+    memory.fail = OSError(errno.ENOSPC, "quota")
+    with pytest.raises(base.DestinationFull):
+        backup_storage.put("memory", source)
+    memory.fail = ConnectionError("refused")
+    with pytest.raises(base.DestinationUnreachable):
+        backup_storage.copies("memory")
+
+
+def test_an_unknown_destination_is_refused() -> None:
+    with pytest.raises(base.DestinationError, match="nowhere"):
+        backup_storage.destination("nowhere")
+
+
+# ---------------------------------------------------------------- copying new backups
+
+
+def test_new_backups_of_the_chosen_kinds_are_copied_and_recorded(nas: Path) -> None:
+    source = _zip(settings.backups_dir)
+    assert backup_storage.copy_now("bst-shop", "before-update", [source]) == []  # not a kind that is copied
+    done = backup_storage.copy_now("bst-shop", "daily", [source])
+    assert [(d["destination"], d["ok"]) for d in done] == [("local", True)]
+    last = backup_storage.last("local") or {}
+    assert {k: last.get(k) for k in ("ok", "file", "instance", "error", "reason")} == {
+        "ok": True, "file": FILE, "instance": "bst-shop", "error": None, "reason": None}  # fmt: skip
+    assert abs(float(last["at"]) - time.time()) < 60
+    entry = next(e for e in audit.latest(10) if e.get("event") == "backup copied")
+    assert (entry["user"], entry.get("instance"), entry["ok"]) == ("system", "bst-shop", True)
+    assert entry["detail"] == f"local: {FILE}" and not entry.get("ip")
+
+
+def test_a_failed_copy_is_recorded_with_its_reason(nas: Path) -> None:
+    source = _zip(settings.backups_dir)
+    shutil.rmtree(nas)
+    done = backup_storage.copy_now("bst-shop", "daily", [source])
+    assert done[0]["ok"] is False and "mounted" in done[0]["error"]
+    assert backup_storage.last("local")["reason"] == "unreachable"
+    entry = next(e for e in audit.latest(10) if e.get("event") == "backup copy failed")
+    assert (entry["user"], entry.get("instance"), entry["ok"]) == ("system", "bst-shop", False)
+    assert entry["detail"].startswith(f"local: {FILE}: ") and "mounted" in entry["detail"]
+
+
+def test_copies_go_to_every_destination_and_old_ones_expire_after(nas: Path, memory: Memory) -> None:
+    live.change({"backup_storage": "local, memory", "backup_storage_keep_days": 10})
+    assert backup_storage.configured() == ["local", "memory"]
+    older = _zip(settings.backups_dir, "bst-shop__bst_shop__20260901-000000__daily.zip")
+    backup_storage.put("local", older)
+    for path in nas.iterdir():
+        os.utime(path, (time.time() - 40 * 86400,) * 2)
+    done = backup_storage.copy_now("bst-shop", "daily", [_zip(settings.backups_dir)])
+    assert [d["destination"] for d in done] == ["local", "memory"]
+    assert [c["file"] for c in backup_storage.copies("local")] == [FILE]  # the old copy expired after the new one
+    assert backup_storage.label("local") == "A mounted folder (NAS)" and backup_storage.label("nowhere") == "nowhere"
+
+
+def test_the_verify_answer_and_the_reasons() -> None:
+    assert backup_storage.reason(base.DestinationFull("x")) == "full"
+    assert backup_storage.reason(base.DestinationUnreachable("x")) == "unreachable"
+    assert backup_storage.reason(base.DestinationError("x")) == "error"
+
+
+def test_verify_says_what_it_checked(nas: Path) -> None:
+    source = _zip(settings.backups_dir)
+    stored = backup_storage.put("local", source)
+    assert backup_storage.verify("local", FILE) == {"ok": True, "file": FILE, "size": source.stat().st_size,
+                                                    "sha256": stored["sha256"]}  # fmt: skip
+
+
+def test_a_destination_that_loses_or_changes_the_test_file_fails_its_test(memory: Memory, monkeypatch: Any) -> None:
+    live.change({"backup_storage": "memory"})
+    listing = memory.list
+    memory.list = lambda prefix="": []  # type: ignore[method-assign]
+    with pytest.raises(base.DestinationError, match="does not list it"):
+        backup_storage.test("memory")
+    memory.list = listing  # type: ignore[method-assign]
+    real = memory.download
+    monkeypatch.setattr(memory, "download", lambda name, local: (real(name, local), local.write_bytes(b"other")))
+    with pytest.raises(base.DestinationError, match="another file"):
+        backup_storage.test("memory")
+
+
+def test_nothing_is_copied_without_the_plan_feature(nas: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    current = entitlements.current()
+    plain = entitlements.Current({**current.values, "features": {}}, "hub", linked=True, account_name="t")
+    monkeypatch.setattr(entitlements, "current", lambda: plain)
+    assert backup_storage.copy_now("bst-shop", "daily", [_zip(settings.backups_dir)]) == []
+    assert list(nas.iterdir()) == []
+
+
+def test_old_copies_go_after_the_days_kept_but_never_the_newest_of_an_instance(nas: Path) -> None:
+    live.change({"backup_storage_keep_days": 10})
+    old = _zip(settings.backups_dir, "bst-shop__bst_shop__20261001-000000__daily.zip")
+    older = _zip(settings.backups_dir, "bst-shop__bst_shop__20260901-000000__daily.zip")
+    for path in (old, older):
+        backup_storage.put("local", path)
+    for path in nas.iterdir():
+        os.utime(path, (time.time() - 40 * 86400,) * 2)
+    os.utime(nas / (old.name + ".sealed"), (time.time() - 20 * 86400,) * 2)
+    assert backup_storage.expire("local") == [older.name]  # the newest stays, however old
+    assert [c["file"] for c in backup_storage.copies("local")] == [old.name]
+    live.change({"backup_storage_keep_days": 0})
+    assert backup_storage.expire("local") == []
+
+
+# ---------------------------------------------------------------- restoring from a destination
+
+
+def test_restoring_fetches_the_copy_then_runs_the_usual_restore(nas: Path, monkeypatch: Any) -> None:
+    source = _zip(settings.backups_dir)
+    content = source.read_bytes()
+    backup_storage.put("local", source)
+    source.unlink()
+    seen: list[tuple[str, str | None, bytes]] = []
+
+    def usual(job: Job, name: str, file_name: str | None = None) -> None:
+        seen.append((name, file_name, (settings.backups_dir / str(file_name)).read_bytes()))
+
+    monkeypatch.setattr(operations, "restore", usual)
+    backup_storage.restore_from(Job("bst-shop", "Restore", "restore", "t"), "bst-shop", "local", FILE)
+    assert seen == [("bst-shop", FILE, content)]
+    assert not (settings.backups_dir / FILE).exists()  # the fetched file was only for the restore
+
+
+def test_a_backup_still_here_is_restored_without_fetching(nas: Path, monkeypatch: Any) -> None:
+    source = _zip(settings.backups_dir)
+    monkeypatch.setattr(operations, "restore", lambda job, name, file_name=None: None)
+    monkeypatch.setattr(backup_storage, "fetch", lambda *a: pytest.fail("fetched"))
+    backup_storage.restore_from(Job("bst-shop", "Restore", "restore", "t"), "bst-shop", "local", FILE)
+    assert source.exists()
+
+
+def test_a_copy_that_fails_its_check_is_never_restored(nas: Path, monkeypatch: Any) -> None:
+    backup_storage.put("local", _zip(settings.backups_dir))
+    (settings.backups_dir / FILE).unlink()
+    target = nas / (FILE + ".sealed")
+    target.write_bytes(target.read_bytes()[:-10])
+    monkeypatch.setattr(operations, "restore", lambda *a, **k: pytest.fail("restored"))
+    with pytest.raises(JobError, match="checksum"):
+        backup_storage.restore_from(Job("bst-shop", "Restore", "restore", "t"), "bst-shop", "local", FILE)
+
+
+# ---------------------------------------------------------------- the API
+
+
+def _instance(name: str = "bst-shop") -> None:
+    folder = store.folder(name)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "docker-compose.yml").write_text("services: {}\n")
+    store.write_env(
+        name,
+        {"ODOO_VERSION": "18.0", "EDITION": "community", "DB_NAME": "bst_shop", "STAGE": "development",
+         "GIT_BRANCH": "main", "GATEWAY_PORT": 39500, "ODOO_PORT": 39501, "AUTO_UPDATE": "true",
+         "AUTO_UPGRADE": "true", "AUTO_PAUSE": "false", "DELETE_AFTER_DAYS": "30",
+         "CREATED_AT": int(time.time() - 86400)},
+    )  # fmt: skip
+
+
+def test_the_api_lists_tests_verifies_and_deletes_copies(admin: Client, nas: Path) -> None:
+    client, headers = admin
+    _instance()
+    backup_storage.put("local", _zip(settings.backups_dir))
+    data = client.get("/api/v1/backup-storage", headers=headers).get_json()["data"]
+    assert data["entitled"] is True and data["encrypt"] is True
+    assert [d["name"] for d in data["destinations"]] == ["local"] and "local" in data["available"]
+    answer = client.post("/api/v1/backup-storage/local/test", headers=headers)
+    assert answer.status_code == 200 and answer.get_json()["data"]["ok"] is True
+    copies = client.get("/api/v1/backup-storage/local/copies?instance=bst-shop", headers=headers).get_json()["data"]
+    assert [c["file"] for c in copies] == [FILE]
+    answer = client.post(f"/api/v1/backup-storage/local/copies/{FILE}/verify", headers=headers)
+    assert answer.status_code == 200 and answer.get_json()["data"]["ok"] is True
+    answer = client.delete(f"/api/v1/backup-storage/local/copies/{FILE}", headers=headers)
+    assert answer.status_code == 204
+    assert any(e.get("event") == "backup copy deleted" for e in audit.latest(10))
+    assert client.get("/api/v1/backup-storage/other/copies", headers=headers).status_code == 404
+
+
+def test_a_failing_test_says_why(admin: Client, nas: Path) -> None:
+    client, headers = admin
+    shutil.rmtree(nas)
+    data = client.post("/api/v1/backup-storage/local/test", headers=headers).get_json()["data"]
+    assert data["ok"] is False and data["reason"] == "unreachable" and "mounted" in data["error"]
+
+
+def test_the_api_needs_the_plan_feature(admin: Client, nas: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, headers = admin
+    current = entitlements.current()
+    plain = entitlements.Current({**current.values, "features": {}}, "hub", linked=True, account_name="t")
+    monkeypatch.setattr(entitlements, "current", lambda: plain)
+    assert client.get("/api/v1/backup-storage", headers=headers).get_json()["data"]["entitled"] is False
+    assert client.post("/api/v1/backup-storage/local/test", headers=headers).status_code == 403
+    assert client.get("/api/v1/backup-storage/local/copies", headers=headers).status_code == 403
+
+
+def test_restore_from_storage_is_an_instance_action(admin: Client, nas: Path, monkeypatch: Any) -> None:
+    client, headers = admin
+    _instance()
+    started: list[tuple[Any, tuple[Any, ...]]] = []
+
+    def fake_start(instance: str, action: str, kind: str, fn: Any, *args: Any, **_: Any) -> jobs.Job:
+        started.append((fn, args))
+        return jobs.Job(instance, action, kind, "admin1")
+
+    monkeypatch.setattr(jobs, "start", fake_start)
+    url = "/api/v1/instances/bst-shop/actions/restore-from-storage"
+    answer = client.post(url, json={"destination": "local", "file": FILE}, headers=headers)
+    assert answer.status_code == 202, answer.get_json()
+    assert started == [(backup_storage.restore_from, ("bst-shop", "local", FILE))]
+    assert client.post(url, json={"destination": "other", "file": FILE}, headers=headers).status_code == 400
+    assert client.post(url, json={"destination": "local", "file": "../x"}, headers=headers).status_code == 400
+
+
+def test_storage_settings_need_the_offsite_right(admin: Client) -> None:
+    from sudoo import config
+
+    assert "backup_storage_local_path" in config.OFFSITE_SETTINGS or "backup_storage_local_path" in (
+        config.BACKUP_STORAGE_SETTINGS
+    )
+    assert set(config.BACKUP_STORAGE_SETTINGS) <= set(config.EDITABLE)
+    assert backups.FILE_RE.match(FILE)

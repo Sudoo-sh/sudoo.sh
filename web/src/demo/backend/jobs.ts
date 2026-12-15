@@ -10,6 +10,7 @@ import { listed, shown } from "./metrics";
 import { addJob, backups, contextOf, instances, jobs, logs, profiles, record, session } from "./state";
 import { hex, iso, pause, SECOND } from "./util";
 import { hasNewer, instanceUpdates } from "./odoo-updates";
+import { describe as backupSchedule } from "./backup-schedule";
 
 export const reference = (job: Job): JobRef & { links: { self: string } } => ({
   id: job.id,
@@ -33,7 +34,7 @@ export function full(instance: Instance): Instance {
       revision: b.revision ?? null,
       comment: b.comment ?? null,
     }));
-  const restorable = own.find((b) => ["manual", "daily", "deletion"].includes(b.kind));
+  const restorable = own.find((b) => ["manual", "daily", "hourly", "deletion"].includes(b.kind));
   const newer = hasNewer(instance, instances.values());
   return {
     ...shown(instance),
@@ -41,6 +42,7 @@ export function full(instance: Instance): Instance {
     odoo_updates: instanceUpdates(instance, newer),
     backups: own,
     restorable_backup: restorable?.file ?? null,
+    backup_schedule: backupSchedule(instance),
     recent_jobs: jobs
       .filter((j) => j.instance === instance.name)
       .slice(0, 15)

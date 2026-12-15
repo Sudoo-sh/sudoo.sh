@@ -569,6 +569,13 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | `DAILY_BACKUPS` | bool | `true` | **live** | Once a day, back up every instance that was used since its last daily backup. Each instance keeps only its latest daily backup, or, while `BACKUP_RETENTION` is on, the ones its keep policy keeps (`BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY`, `BACKUP_KEEP_MONTHLY`); they are removed when the instance is deleted. |
 | `DAILY_BACKUP_TIME` | text | `00:00` | **live** | When the daily backups run, `HH:MM` on a 24-hour clock, in `TIMEZONE`. |
 | `TIMEZONE` | text | `UTC` | **live** | Time zone of `DAILY_BACKUP_TIME` and of the times in backup names shown in the panel, for example `Africa/Cairo`. |
+| `BACKUP_SCHEDULE_PRODUCTION` | text | `daily` | **live** | How often production instances are backed up automatically: `daily` (at `BACKUP_TIME_PRODUCTION`), or every `12h`, `8h`, `6h`, `4h`, `3h`, `2h` or `1h`, counted from that time (with `00:00` and `6h`: 00:00, 06:00, 12:00, 18:00). Every N hours adds hourly backups of an instance used since its last backup; the daily backup is still taken. A project or a branch may choose more often, never less. |
+| `BACKUP_SCHEDULE_STAGING` | text | `daily` | **live** | The same for staging instances. |
+| `BACKUP_SCHEDULE_DEVELOPMENT` | text | `daily` | **live** | The same for development instances. |
+| `BACKUP_TIME_PRODUCTION` | text | empty | **live** | When production's daily backup runs (`HH:MM`, in `TIMEZONE`); empty: `DAILY_BACKUP_TIME`. |
+| `BACKUP_TIME_STAGING` | text | empty | **live** | The same for staging; empty: `DAILY_BACKUP_TIME`. |
+| `BACKUP_TIME_DEVELOPMENT` | text | empty | **live** | The same for development; empty: `DAILY_BACKUP_TIME`. |
+| `BACKUP_KEEP_HOURLY` | int | `24` | **live** | Hourly backups kept per instance: the newest this many (1 to 1000); older ones are deleted when a new one is taken. |
 | `BACKUP_RETENTION` | bool | `false` | **live** | Delete local backups by the keep policy and by age (the next six settings). Off: nothing is deleted by them, and each instance keeps only its latest daily backup. The newest good backup of each instance is never deleted. |
 | `BACKUP_KEEP_DAILY` | int | `7` | **live** | Daily backups kept per instance: the newest of each of this many most recent days that have one (1 to 3650). When it is not set, an older `BACKUP_KEEP_DAYS_PRODUCTION` or `BACKUP_KEEP_DAYS_OTHER` that is set (in `.env` or the panel) gives the number for its stage; once `BACKUP_KEEP_DAILY` is set, it wins. |
 | `BACKUP_KEEP_WEEKLY` | int | `4` | **live** | Also kept: the newest daily backup of each of this many most recent weeks (starting on `BACKUP_KEEP_WEEK_START`, in `TIMEZONE`) that have one (0 to 520; 0: none). |
@@ -785,6 +792,20 @@ the permission `offsite.configure` (super admins).
 
 The newest verified copy of an instance (before any check: its newest stored copy) is never removed by the retention
 rules, whatever they say.
+
+### Backup storage
+
+Copies of backups on other storage through destination plugins (the admin guide, "Backup storage"). They need the
+plan's off-site backups, and changing them needs the permission `offsite.configure`.
+
+| Setting | Type | Default | Applies | Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| `BACKUP_STORAGE` | text | empty | **live** | Where copies of backups are also kept, comma-separated destination names: `local` (a mounted folder) or a destination plugin installed from the marketplace (S3, SFTP, ...). Empty: nowhere. |
+| `BACKUP_STORAGE_LOCAL_PATH` | text | empty | **live** | `local`: the folder copies go to, as the panel's container sees it (a NAS share or a second disk mounted into it). It must exist; a missing folder is reported as unreachable and never created. |
+| `BACKUP_STORAGE_ENCRYPT` | bool | `true` | **live** | Encrypt every copy before it leaves the panel (AES-256-GCM, the key kept in the vault). A destination then only holds encrypted files. |
+| `BACKUP_STORAGE_BANDWIDTH_KBPS` | int | `0` | **live** | Speed limit of each upload and download, in KB/s; `0`: no limit. |
+| `BACKUP_STORAGE_KINDS` | text | `manual,daily,hourly,deletion` | **live** | Which backups are copied, comma-separated: `manual`, `daily`, `hourly`, `deletion`, `before-update`, `before-restore`, `before-rollback`, `before-repair`, `staging-copy`, `before-upgrade`. |
+| `BACKUP_STORAGE_KEEP_DAYS` | int | `0` | **live** | Copies older than this many days are deleted from each destination after a new copy; the newest copy of each instance always stays. `0`: never (a destination's own lifecycle rules may still apply). |
 
 ---
 

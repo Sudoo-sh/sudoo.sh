@@ -1133,6 +1133,7 @@ part and count as `manual`.
 | :--- | :--- | :--- |
 | `manual` | **Back up now** on an instance's page. | Until someone deletes it. |
 | `daily` | Once a day, for each instance used since its last daily backup (below). | Only the latest per instance; the new one replaces the previous. Removed when the instance is deleted. |
+| `hourly` | Every N hours, when the [backup schedule](#10-backups) of the instance's stage, project or branch says so, for each instance used since its last backup. | The newest `BACKUP_KEEP_HOURLY` (24) per instance. Removed when the instance is deleted. |
 | `deletion` | Before every deletion, automatic or by hand. If it fails, the instance is not deleted. | Until someone deletes it. |
 | `before-restore` | At the start of every restore: the state just before it, offered as **Rollback**. | Only the latest per instance, for `ROLLBACK_HOURS` (24 by default). Removed when the instance is deleted. |
 | `before-rollback` | At the start of every rollback: the state just before it. | Only the latest per instance, for `ROLLBACK_HOURS`. Removed when the instance is deleted. |
@@ -1160,6 +1161,54 @@ daily backup (`used_since` in the instance state) and clears it when the daily b
 * `DAILY_BACKUPS=false` turns them off. All three settings are on the Settings page under **Backups** and apply at
   once. `TIMEZONE` takes a name of the time zone database, such as `UTC` or `Africa/Cairo` (the panel includes
   the time zone data).
+
+**Backup schedule.** Under **Settings**, **Backups**, **Backup schedule**, each stage has its own daily time
+(`BACKUP_TIME_PRODUCTION`, `_STAGING`, `_DEVELOPMENT`; empty: `DAILY_BACKUP_TIME`) and its own schedule
+(`BACKUP_SCHEDULE_PRODUCTION`, `_STAGING`, `_DEVELOPMENT`): `daily`, the default, or every `12h`, `8h`, `6h`, `4h`, `3h`,
+`2h` or `1h`, counted from the daily time (with `00:00` and `6h`: 00:00, 06:00, 12:00 and 18:00).
+
+* Every N hours adds `hourly` backups: at each slot, an instance used since its newest hourly or daily backup is
+  backed up. The daily backup is still taken, so production keeps its daily backup whatever happens.
+* Each instance keeps its newest `BACKUP_KEEP_HOURLY` (24) hourly backups; older ones are deleted when a new one is
+  taken. Daily, weekly and monthly backups follow the keep policy as before.
+* Stages whose automatic backups are off (`DAILY_BACKUPS`, `STAGING_DAILY_BACKUPS`) get no hourly backups either.
+* A backup already running is never started twice, and a slot already covered by a newer backup is not caught up
+  again after a restart.
+* A project or a branch can back up **more often** than the level above it, never less: **Backup schedule** on its
+  Settings tab (needs `projects.manage` there). The instance's Backups tab says which schedule applies and where it
+  comes from.
+
+### Backup storage
+
+Besides off-site copies, backups can be copied to other storage through **destination plugins**: the built-in
+`local` destination (a folder mounted into the panel's container, such as a NAS share or a second disk), or a
+destination plugin installed from the marketplace (S3-compatible storage, SFTP and others). Set it up under
+**Settings**, **Backups**, **Backup storage** (needs `offsite.configure` and the plan's off-site backups):
+
+1. `BACKUP_STORAGE`: the destinations, comma-separated, for example `local`.
+2. `BACKUP_STORAGE_LOCAL_PATH`: for `local`, the folder as the container sees it. Mount it first; a missing folder is
+   reported as unreachable and never created.
+3. On the **Backups** page, **Test** writes, lists, reads back and deletes a small file.
+
+What the panel does for every destination:
+
+* **Encrypts** each copy before it leaves the server (AES-256-GCM, `BACKUP_STORAGE_ENCRYPT`, on by default). The key is
+  made once and kept encrypted with the vault key: keep a copy of the vault key, or the copies cannot be read on a
+  rebuilt server.
+* Keeps a **SHA-256** beside each copy (`<copy>.sha256`) and checks it whenever the copy is read back (**Check**, and
+  before a restore). A copy that does not match is never used.
+* Limits each upload and download to `BACKUP_STORAGE_BANDWIDTH_KBPS` (0: no limit).
+* Copies the kinds in `BACKUP_STORAGE_KINDS` (`manual,daily,hourly,deletion`) after each backup, in the background.
+  The last result of each destination is shown on the Backups page; a failed copy says whether the destination was
+  full or could not be reached, and is in the audit log ("backup copy failed").
+* Deletes copies older than `BACKUP_STORAGE_KEEP_DAYS` after each copy (0, the default: never). The newest copy of each
+  instance always stays. A destination's own lifecycle rules (for example on an S3 bucket) may also apply.
+
+**Restoring from backup storage.** On an instance's **Backups** tab, **Restore from backup storage** lists that
+instance's copies. Choose one and confirm as for any restore: the copy is downloaded, checked against its SHA-256 and
+decrypted into `BACKUPS_DIR`, then the usual restore runs (the current state is saved first and **Rollback** is
+offered). The fetched file is removed afterwards. It needs `instances.restore`, `backups.manage` and
+`offsite.restore`; a production instance must be confirmed.
 
 **Restoring.** Roles with the `instances.restore` permission (maintainer, administrator, super admin) restore an
 instance from its **Overview** tab: **Restore the latest** (the newest `manual`, `daily` or `deletion` backup of a

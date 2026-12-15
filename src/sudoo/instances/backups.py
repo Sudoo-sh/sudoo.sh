@@ -15,6 +15,9 @@ Kinds (files of earlier versions have no kind and count as "manual"):
     daily           once a day (DAILY_BACKUP_TIME in TIMEZONE) for each instance used since its last daily backup;
                     each instance keeps only its latest one (while BACKUP_RETENTION is on: those its keep policy
                     keeps, backup_retention.py), and they go when the instance is deleted
+    hourly          every N hours (BACKUP_SCHEDULE_*, instances/backup_schedule.py) for each instance used since its
+                    newest hourly or daily backup; each instance keeps its newest BACKUP_KEEP_HOURLY, and they go when
+                    the instance is deleted
     deletion        taken before an instance is deleted; kept
     before-restore  the state an instance had before a restore; each instance keeps only its latest one, for
                     ROLLBACK_HOURS: while it exists the instance offers "Rollback" (see rollback_snapshot)
@@ -69,12 +72,13 @@ from sudoo.instances import odoo, store
 
 FILE_RE = re.compile(
     r"^(?P<instance>[a-z0-9][a-z0-9-]{0,30})__(?P<db>[a-z0-9_]{1,63})__(?P<stamp>\d{8}-\d{6})"
-    r"(?:__(?P<kind>manual|daily|deletion|before-restore|before-rollback|before-repair|before-update|staging-copy|before-upgrade))?\.zip$"
+    r"(?:__(?P<kind>manual|daily|hourly|deletion|before-restore|before-rollback|before-repair|before-update|staging-copy|before-upgrade))?\.zip$"
 )
 DB_NAME_RE = re.compile(r"[a-z0-9_]{1,63}")  # the database names the panel gives (and FILE_RE accepts)
 KINDS = (
     "manual",
     "daily",
+    "hourly",
     "deletion",
     "before-restore",
     "before-rollback",
@@ -83,7 +87,7 @@ KINDS = (
     "staging-copy",
     "before-upgrade",
 )
-RESTORABLE = ("manual", "daily", "deletion")  # what "Restore the latest backup" chooses from
+RESTORABLE = ("manual", "daily", "hourly", "deletion")  # what "Restore the latest backup" chooses from
 SNAPSHOTS = ("before-restore", "before-rollback")  # safety copies, removed ROLLBACK_HOURS after they were taken
 _KEEP_ONE = (
     "daily",
@@ -311,10 +315,19 @@ def latest(name: str) -> dict[str, Any] | None:
 
 
 def remove_daily(name: str) -> None:
-    """Delete the instance's daily and safety (before-restore, before-rollback, before-repair, before-update,
+    """Delete the instance's daily, hourly and safety (before-restore, before-rollback, before-repair, before-update,
     staging-copy) backups (when it is deleted)."""
-    for backup in of_instance(name, _KEEP_ONE):
+    for backup in of_instance(name, (*_KEEP_ONE, "hourly")):
         (settings.backups_dir / backup["file"]).unlink(missing_ok=True)
+
+
+def prune_hourly(name: str) -> list[str]:
+    """Delete the instance's hourly backups beyond its newest BACKUP_KEEP_HOURLY; return the removed file names."""
+    removed = []
+    for older in of_instance(name, ("hourly",))[settings.backup_keep_hourly :]:
+        (settings.backups_dir / older["file"]).unlink(missing_ok=True)
+        removed.append(older["file"])
+    return removed
 
 
 # ---------------------------------------------------------------- what a backup contains

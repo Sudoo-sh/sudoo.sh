@@ -17,6 +17,7 @@ const en = {
     kinds: {
       manual: "By hand",
       daily: "Daily",
+      hourly: "Hourly",
       deletion: "Before deletion",
       "before-restore": "Before a restore",
       "before-rollback": "Before a rollback",
@@ -117,6 +118,7 @@ const ar: typeof en = {
     kinds: {
       manual: "يدوية",
       daily: "يومية",
+      hourly: "كل ساعة",
       deletion: "قبل الحذف",
       "before-restore": "قبل استعادة",
       "before-rollback": "قبل تراجع",

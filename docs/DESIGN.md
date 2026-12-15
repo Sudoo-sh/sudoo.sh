@@ -228,6 +228,38 @@ toasts, tabs, lists to choose from, cards, tags, empty states, skeletons) alread
 | `useHero(key)` and `startHero(key, element)` | One element that moves from one page into the next (a card's title into the page's title) |
 | `play()`, `shake()`, `glide()` (`lib/motion.ts`) | Web Animations with the same tokens; interruptible; FLIP for a list that reflows |
 
+### Extra effects
+
+Small touches on top of the motion system, each where it answers something real. They play only while the panel's
+`PANEL_EFFECTS` setting is on (the default) and the device does not ask for reduced motion; the confetti also needs
+`PANEL_CONFETTI`. Off, the page carries `data-effects="off"` and everything below falls back to the plain motion
+above. The components are in `components/app/effects.tsx` (and `state-button.tsx`), the script side in
+`lib/effects.ts`, the CSS in `_effects.scss`. Only transform, opacity and a small blur move, except the check's stroke,
+the menu's clip-path and the gooey filter on the "+" shapes; motion that follows the reading direction turns round in
+Arabic.
+
+| Effect | Where | Component |
+| :--- | :--- | :--- |
+| 3D tilt: the card leans up to 6 degrees towards the pointer (real pointers only) | Plugin cards in the catalogue | `useTilt()` |
+| Number roll: the digits that changed roll up (bigger) or down (smaller); on arrival the digits pop in | Overview counters, processor, memory and the other figure cards | `<RollingNumber>` |
+| Text state swap: the old label rises out blurred while the new one comes up; room kept for the longest label | **Restart** and **Get latest code** on an instance ("Restarting…", "Restarted") | `<TextSwap>`, `useDone()`, `<StateButton>` |
+| Icon swap and success check: the button's icon becomes a spinner, then a check that draws itself in | The same buttons; every copy button (copy into check) | `<MorphIcon>`, `<SuccessCheck>` |
+| Confetti: a small burst out of the instance's name | The panel's first instance becoming ready | `burstConfetti()` |
+| Gooey "+": the "+" turns into "×" and its choices flow out of it as one soft shape | The Overview's New project / New instance | `<PlusMenu>` |
+| Avatar group: overlapping avatars spread apart, the one pointed at shows its name | People on project cards | `.avatar-group` |
+| Card stack: the newest backups piled up, fanning out towards the inline start under the pointer or focus | A project's Backups tab, beside each branch | `<CardStack>` |
+| Error shake | Sign-in and other invalid fields (the plain motion system) | `shake()` |
+| Input clear with dissolve: cleared words drift up, blur and fade, letter by letter (word by word in Arabic) | Search fields (Projects, logs, notifications, modules, caught mail) | `useClearDissolve()` |
+| Skeleton reveal: the skeleton, then the content fading in out of a 4 px blur | Overview and figure cards | `<SkeletonReveal>` |
+| Text reveal: word by word, each rising out of a blur | Sign-in and first-run titles | `<TextReveal>` |
+| Shimmer text: a light sweeping across the words in the reading direction | The running step of a job | `<ShimmerText>` |
+| Organic shimmer: two soft lights at uneven speeds | "Creating" while an instance is created | `<ShimmerText organic>` |
+| Dropdown morph: the menu opens out of its button's size and corner, and closes back into it | Every menu (`Menu`) | CSS on `.menu` |
+| Toast pile: toasts pile up behind the newest, spreading into a column under the pointer or focus | Every toast | `ToastProvider` |
+| Like burst: the star pops and a ring with six sparks bursts once | Starring a project | `<LikeBurst>` |
+| "Learn more": the underline draws in from the start and the arrow slides on | Links to the help pages | `<LearnMore>` |
+| Checkbox: the box springs and the check draws in | Every checkbox | `components/ui/checkbox.tsx` |
+
 Do:
 
 - Give every animation a reason you could say in one sentence (where it came from, that it worked, what changed).

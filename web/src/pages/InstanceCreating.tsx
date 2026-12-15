@@ -19,6 +19,7 @@ import instanceWords from "@/i18n/instance";
 import { jobTitle } from "@/i18n/jobs";
 import { elapsed, percent as asPercent } from "@/lib/format";
 import { NotFoundPage } from "./NotFound";
+import { ShimmerText } from "@/components/app/effects";
 
 /** Re-render every `ms` while `on`, so a running time keeps counting between events. */
 function useTick(ms: number, on: boolean) {
@@ -84,7 +85,8 @@ export function CreatingInstance({ instance }: { instance: Instance }) {
       />
       <section className="card" aria-live="polite">
         <div className="card-head">
-          <h2>{queued ? t.waiting : t.creating}</h2>
+          {/* a long wait: a slow, uneven light drifts across "Creating" while it runs */}
+          <h2>{queued ? t.waiting : <ShimmerText organic>{t.creating}</ShimmerText>}</h2>
           <span className="spacer" />
           <span className="mono faint xsmall">
             {percent != null && !queued ? `${asPercent(percent)} · ` : ""}

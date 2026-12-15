@@ -26,6 +26,7 @@ import words from "@/i18n/failure";
 import { stepTitle } from "@/i18n/jobs";
 import { useCan } from "./Session";
 import { Button, Callout, CopyField, Tag } from "./app/basics";
+import { MorphIcon } from "./app/motion";
 
 /** The error details: a monospace box, left to right inside right-to-left pages, with a copy button. */
 function Details({ lines, mark }: { lines: string[]; mark?: number }) {
@@ -45,7 +46,7 @@ function Details({ lines, mark }: { lines: string[]; mark?: number }) {
         <Button
           size="sm"
           variant="ghost"
-          icon={copied ? <Check /> : <Copy />}
+          icon={<MorphIcon icons={{ copy: <Copy />, done: <Check /> }} active={copied ? "done" : "copy"} />}
           onClick={copy}
           aria-label={t.copy}
           title={t.copy}

@@ -51,6 +51,7 @@ import common from "@/i18n/common";
 import dict from "@/i18n/plugins";
 import { ago, day, money, number } from "@/lib/format";
 import { waitForBackend } from "@/lib/restart";
+import { useTilt } from "@/components/app/effects";
 
 /** An amount without ".00" when it is whole: 10000, "usd" -> "$100". */
 function price(cents: number, currency: string) {
@@ -222,8 +223,11 @@ function PluginCard({ plugin, onOpen, first }: { plugin: CatalogPlugin; onOpen: 
   const t = useT(dict);
   const label = t.actionTags[plugin.action] ?? "";
   const tone = ACTION_TONE[plugin.action];
+  // browsing the catalogue: the card leans a little towards the pointer
+  const tilt = useTilt<HTMLButtonElement>();
   return (
     <button
+      ref={tilt}
       type="button"
       className="card link plugin-card"
       onClick={onOpen}

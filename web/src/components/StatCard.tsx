@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Sparkline } from "./charts/Sparkline";
 import { Skeleton } from "./app/basics";
-import { AnimatedNumber } from "./app/motion";
+import { RollingNumber, SkeletonReveal } from "./app/effects";
 
 /** A figure with its label, a line of how it moved over the last hour, and what it compares to. */
 export function StatCard({
@@ -24,14 +24,15 @@ export function StatCard({
     <div className="card stat">
       <span className="label">{label}</span>
       <span className="figure">
-        {value === undefined ? (
-          <Skeleton height={32} width={72} />
-        ) : value === null ? (
-          "—"
-        ) : (
-          // counts up from 0 when the figure first arrives, then glides to each new value
-          <AnimatedNumber value={value} from={0} format={(n) => n.toFixed(decimals)} />
-        )}
+        <SkeletonReveal loading={value === undefined} skeleton={<Skeleton height={32} width={72} />}>
+          {value === null || value === undefined ? (
+            "—"
+          ) : (
+            // pops in when the figure first arrives, then each digit that changes rolls to its new value (effects
+            // off: counts up from 0, then glides)
+            <RollingNumber value={value} from={0} format={(n) => n.toFixed(decimals)} />
+          )}
+        </SkeletonReveal>
         {value != null && unit && <small>{unit}</small>}
       </span>
       {trend && <Sparkline t={trend.t} values={trend.values} max={trend.max} color={trend.color} />}

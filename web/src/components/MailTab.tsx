@@ -17,6 +17,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/mail";
 import { ago, bytes, fullDateTime } from "@/lib/format";
+import { useClearDissolve } from "@/components/app/effects";
 
 const PAGE = 50;
 const DEMO = import.meta.env.MODE === "demo";
@@ -29,6 +30,7 @@ export function MailTab({ instance }: { instance: Instance }) {
   const manage = can("caught_mail.manage");
   const t = useT(words);
   const [query, setQuery] = useState("");
+  const searchField = useClearDissolve<HTMLInputElement>(query);
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const [selected, setSelected] = useState<string | null>(null);
@@ -74,6 +76,7 @@ export function MailTab({ instance }: { instance: Instance }) {
           <label className="input-group caught-mail-search">
             <Search aria-hidden="true" />
             <Input
+              ref={searchField}
               type="search"
               value={query}
               placeholder={t.search}

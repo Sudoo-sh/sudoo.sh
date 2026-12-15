@@ -1,5 +1,6 @@
 // Running an instance's actions (pages/Instance.tsx and the branch commands): the request, its job opening in the
-// drawer, and the toast when a quiet action ends.
+// drawer, the toast when a quiet action ends, and how the last action it started ended (its button says so for a
+// moment: "Restarted").
 
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -18,21 +19,25 @@ export function useRun(name: string, openJob: (id: string) => void) {
   const toast = useToast();
   const t = useT(words).run;
   const q = useT(queueWords);
-  // the job of a quiet action (lib/quiet-actions.ts), followed until it ends: the drawer opens only if it fails
-  const [watched, setWatched] = useState<string | null>(null);
+  // the job of the action started here, followed until it ends; for a quiet action (lib/quiet-actions.ts) the drawer
+  // opens only if it fails
+  const [watched, setWatched] = useState<{ id: string; action: string } | null>(null);
+  const [finished, setFinished] = useState<{ id: string; action: string; ok: boolean } | null>(null);
   const { data: outcome } = useQuery({
-    queryKey: keys.job(watched ?? ""),
-    queryFn: () => api.get<Job>(`/jobs/${watched}`),
+    queryKey: keys.job(watched?.id ?? ""),
+    queryFn: () => api.get<Job>(`/jobs/${watched!.id}`),
     enabled: !!watched,
     // the live stream updates it; asking again now and then covers a stream that is not connected
     refetchInterval: (query) => (ended(query.state.data?.status) ? false : 3000),
   });
   useEffect(() => {
-    if (!watched || !outcome || outcome.id !== watched || !ended(outcome.status)) return;
+    if (!watched || !outcome || outcome.id !== watched.id || !ended(outcome.status)) return;
     setWatched(null);
-    if (outcome.status === "failed") openJob(outcome.id); // why it failed; a paused instance shows in its status
+    setFinished({ id: outcome.id, action: watched.action, ok: outcome.status === "success" });
+    // why it failed (a paused instance shows in its status); an action that opened the drawer shows it there already
+    if (outcome.status === "failed" && !opensDrawer(watched.action)) openJob(outcome.id);
   }, [watched, outcome, openJob]);
-  return useCall(
+  const call = useCall(
     async ({ action, body, title }: Action) => {
       try {
         const job = await api.post<Job | WaitingRequest>(`/instances/${name}/actions/${action}`, body ?? {});
@@ -43,7 +48,7 @@ export function useRun(name: string, openJob: (id: string) => void) {
         }
         toast("success", t.started(title), t.startedText);
         if (opensDrawer(action)) openJob(job.id);
-        else setWatched(job.id);
+        setWatched({ id: job.id, action });
         return job;
       } catch (error) {
         toast("error", t.notStarted(title), errorText(error));
@@ -52,4 +57,5 @@ export function useRun(name: string, openJob: (id: string) => void) {
     },
     [keys.instance(name), keys.jobs(name), ["capacity-queue"]],
   );
+  return { ...call, finished };
 }

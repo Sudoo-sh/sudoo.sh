@@ -703,6 +703,17 @@ class Settings(BaseSettings):
         description="Let people select and copy the text of the web app. Off (the default): page text cannot be "
         "selected, except code, addresses, tokens, form fields, logs and tables of identifiers.",
     )
+    panel_effects: bool = Field(
+        True,
+        description="The extra interface effects of the web app (a card tilting under the pointer, labels and figures "
+        "rolling to their new state, menus growing out of their button, a burst on a star). Off: the plain motion "
+        "only. People who ask their device for reduced motion never get them.",
+    )
+    panel_confetti: bool = Field(
+        True,
+        description="A small burst of confetti when the panel's first instance is ready. Off, or with PANEL_EFFECTS "
+        "off: none.",
+    )
     overview_recent_activity: bool = Field(
         False,
         description="Show the last audit events on the Overview. Off (the default): the Overview shows none and the "
@@ -3978,6 +3989,8 @@ EDITABLE = (
     "default_language",
     "tours_enabled",
     "panel_text_selection",
+    "panel_effects",
+    "panel_confetti",
     "overview_recent_activity",
     "account_pictures",
     "account_picture_max_kb",

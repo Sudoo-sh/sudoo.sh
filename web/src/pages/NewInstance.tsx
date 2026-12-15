@@ -46,6 +46,7 @@ import engineWords from "@/i18n/kubernetes";
 import { PremiumSlot } from "@/premium/components";
 import { ago, number } from "@/lib/format";
 import { NEW_INSTANCE_TOUR } from "@/lib/tour";
+import { LearnMore } from "@/components/app/effects";
 
 export function useDebounced<T>(value: T, delay = 450): T {
   const [shown, setShown] = useState(value);
@@ -794,9 +795,7 @@ export function CapacityNote() {
   return (
     <Callout tone="warning">
       {capacity.message}{" "}
-      <Link to="/help/docs/ADMIN_GUIDE.md#how-many-instances-can-my-server-run" viewTransition>
-        {t.why}
-      </Link>
+      <LearnMore to="/help/docs/ADMIN_GUIDE.md#how-many-instances-can-my-server-run">{t.why}</LearnMore>
     </Callout>
   );
 }

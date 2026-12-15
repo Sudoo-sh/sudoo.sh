@@ -31,10 +31,11 @@ import {
   Zap,
   CircleHelp,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link, useParams } from "react-router";
-import { useCapacity, useInstance } from "@/api/queries";
-import { type Permission } from "@/api/types";
+import { useCapacity, useInstance, useInstances } from "@/api/queries";
+import { type Instance, type Permission } from "@/api/types";
+import { burstConfetti } from "@/lib/effects";
 import { Monogram } from "@/components/InstanceCard";
 import { StageTag } from "@/components/StageTag";
 import { DomainsCore } from "@/components/DomainsCore";
@@ -61,6 +62,8 @@ import { Button, Callout, Skeleton, Status, Tag } from "@/components/app/basics"
 import { FromBackupNote } from "@/components/RestoreToNew";
 import { Menu, MenuItem, MenuSeparator } from "@/components/app/overlay";
 import { TabInk, useHero } from "@/components/app/motion";
+import { useDone } from "@/components/app/effects";
+import { StateButton } from "@/components/app/state-button";
 import { useT } from "@/i18n";
 import words from "@/i18n/instance";
 import engineWords from "@/i18n/kubernetes";
@@ -134,6 +137,23 @@ export function InstancePage() {
 /** An instance's page: its head, banners and tabs. On its own at /i/<name>/<tab>, or inside a project's branch pane
  *  (`embedded`), where `tabLink` keeps the tabs' links in the project, the project is not named again, and a deleted
  *  instance leads back to `afterDelete`. */
+/** The panel's first instance becoming ready while its page is open (the creation turning into the instance's own
+ *  page): a small burst of confetti out of its name. Only once, never for later instances, and only with
+ *  PANEL_CONFETTI and the effects on (lib/effects.ts burstConfetti). */
+function useFirstInstanceCelebration(instance: Instance | undefined, title: RefObject<HTMLElement | null>) {
+  const { data: instances } = useInstances();
+  const was = useRef(instance?.status);
+  const status = instance?.status;
+  const first = (instances?.length ?? 0) <= 1;
+  useEffect(() => {
+    const before = was.current;
+    was.current = status;
+    if (before !== "creating" || !status || status === "creating" || !first) return;
+    const frame = requestAnimationFrame(() => burstConfetti(title.current));
+    return () => cancelAnimationFrame(frame);
+  }, [status, first, title]);
+}
+
 export function InstanceView({
   name,
   tab,
@@ -172,6 +192,10 @@ export function InstanceView({
   const e = useT(engineWords);
   const { data: offered } = useOfferedEngines(instance?.odoo.version ?? "", !!instance && can("instances.move"));
 
+  const finished = (action: string) => (run.finished?.action === action ? run.finished : null);
+  const restarted = useDone(finished("restart")?.id, !!finished("restart")?.ok);
+  const updated = useDone(finished("update")?.id, !!finished("update")?.ok);
+  useFirstInstanceCelebration(instance, hero);
   if (error && !instance) return <MissingInstance name={name} error={error} onRetry={refetch} />;
   if (instance?.status === "creating" && instance.current_job) return <CreatingInstance instance={instance} />;
   if (isPending || !instance)
@@ -193,6 +217,10 @@ export function InstanceView({
       title,
       body: production && PRODUCTION_CONFIRMED.includes(action) ? { ...body, confirm_production: true } : body,
     });
+  // Restart and Get latest code say what they are doing while their job runs (the job names itself by its English
+  // title), and that it is done for a moment after it succeeded
+  const runs = (action: string, title: string) =>
+    (run.isPending && run.variables?.action === action) || instance.current_job?.action === title;
 
   return (
     <Page>
@@ -299,24 +327,26 @@ export function InstanceView({
                 {t.start}
               </Button>
             ) : (
-              <Button
+              <StateButton
                 className="header-secondary"
                 icon={<RotateCw />}
+                labels={{ idle: t.restart, busy: t.restarting, done: t.restarted }}
+                running={runs("restart", "Restart")}
+                done={restarted}
                 disabled={busy}
                 onClick={() => act("restart", j.restart)}
-              >
-                {t.restart}
-              </Button>
+              />
             ))}
           {can("instances.update") && !plain && (
-            <Button
+            <StateButton
               className="header-secondary"
               icon={<DownloadCloud />}
+              labels={{ idle: t.getLatest, busy: t.gettingLatest, done: t.gotLatest }}
+              running={runs("update", "Get latest code")}
+              done={updated}
               disabled={busy || !instance.git.repository}
               onClick={() => act("update", j.update)}
-            >
-              {t.getLatest}
-            </Button>
+            />
           )}
           {/* several servers (premium): Move to another server */}
           <PremiumSlot name="instance.actions" props={{ instance, busy, onJob: setJobId }} />

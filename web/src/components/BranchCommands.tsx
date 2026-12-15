@@ -15,6 +15,7 @@ import { useT } from "@/i18n";
 import words from "@/i18n/branch-commands";
 import instanceWords from "@/i18n/instance";
 import { SubmoduleDialog, useRun } from "@/pages/Instance";
+import { MorphIcon } from "./app/motion";
 
 const TABS = ["clone", "fork", "merge", "ssh", "sql", "submodule", "delete"] as const;
 type Tab = (typeof TABS)[number];
@@ -58,7 +59,7 @@ function CommandField({ command, example }: { command: string; example?: boolean
       <Button
         size="sm"
         variant="ghost"
-        icon={copied ? <Check /> : <Copy />}
+        icon={<MorphIcon icons={{ copy: <Copy />, done: <Check /> }} active={copied ? "done" : "copy"} />}
         onClick={copy}
         aria-label={t.copy}
         title={copied ? t.copied : t.copy}

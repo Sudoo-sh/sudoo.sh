@@ -1,0 +1,282 @@
+// The extra effects' components (components/app/effects.tsx), as people meet them: what is read out, what changes
+// and when, and the plain version when the panel's effects are off or the device asks for reduced motion.
+// Run with `npm test`.
+
+// @vitest-environment jsdom
+import { act, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applyEffects } from "@/lib/effects";
+import {
+  CardStack,
+  LearnMore,
+  PlusMenu,
+  RollingNumber,
+  SkeletonReveal,
+  TextReveal,
+  TextSwap,
+  useClearDissolve,
+  useDone,
+} from "./effects";
+import { MemoryRouter } from "react-router";
+
+(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+
+function preferReducedMotion(reduce: boolean) {
+  window.matchMedia = ((query: string) => ({
+    matches: reduce && query.includes("reduce"),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+}
+
+let root: Root;
+let host: HTMLElement;
+beforeEach(() => {
+  preferReducedMotion(false);
+  applyEffects(undefined);
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  Element.prototype.animate = (() => ({
+    finished: Promise.resolve(),
+    cancel() {},
+    addEventListener() {},
+  })) as unknown as Element["animate"];
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.useRealTimers();
+});
+
+const draw = (node: React.ReactNode) => act(() => root.render(<MemoryRouter>{node}</MemoryRouter>));
+
+describe("TextSwap", () => {
+  it("keeps the old label on its way out while the new one comes in, then lets it go", () => {
+    vi.useFakeTimers();
+    draw(<TextSwap text="Restart" />);
+    draw(<TextSwap text="Restarting…" />);
+    const parts = [...host.querySelectorAll(".text-swap-item")];
+    expect(parts.map((p) => [p.textContent, p.getAttribute("data-state")])).toEqual([
+      ["Restart", "leaving"],
+      ["Restarting…", "entering"],
+    ]);
+    // only the new one is read out
+    expect(parts[0]!.getAttribute("aria-hidden")).toBe("true");
+    act(() => vi.advanceTimersByTime(400));
+    expect(host.querySelectorAll(".text-swap-item")).toHaveLength(1);
+    expect(host.textContent).toContain("Restarting…");
+  });
+
+  it("keeps room for its longest label, so the button around it never changes size", () => {
+    draw(<TextSwap text="Restart" reserve={["Restart", "Restarting…", "Restarted"]} />);
+    const sizers = [...host.querySelectorAll(".text-swap-sizer")].map((s) => s.textContent);
+    expect(sizers).toEqual(["Restart", "Restarting…", "Restarted"]);
+    expect(host.querySelector(".text-swap-sizer")!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("changes the label at once with reduced motion", () => {
+    preferReducedMotion(true);
+    draw(<TextSwap text="Restart" />);
+    draw(<TextSwap text="Restarted" />);
+    expect([...host.querySelectorAll(".text-swap-item")].map((p) => p.textContent)).toEqual(["Restarted"]);
+  });
+});
+
+describe("useDone", () => {
+  function Probe({ id, ok }: { id: string | null; ok: boolean }) {
+    return <b>{useDone(id, ok, 1000) ? "done" : "idle"}</b>;
+  }
+
+  it("says done for a moment when a new success arrives, then goes back", () => {
+    vi.useFakeTimers();
+    draw(<Probe id={null} ok={false} />);
+    expect(host.textContent).toBe("idle");
+    draw(<Probe id="job-1" ok />);
+    expect(host.textContent).toBe("done");
+    act(() => vi.advanceTimersByTime(1001));
+    expect(host.textContent).toBe("idle");
+  });
+
+  it("never says done for a failure", () => {
+    draw(<Probe id="job-2" ok={false} />);
+    expect(host.textContent).toBe("idle");
+  });
+
+  it("does not say done again for the same outcome", () => {
+    vi.useFakeTimers();
+    draw(<Probe id="job-3" ok />);
+    act(() => vi.advanceTimersByTime(1001));
+    draw(<Probe id="job-3" ok />);
+    expect(host.textContent).toBe("idle");
+  });
+});
+
+describe("RollingNumber", () => {
+  it("reads out the whole value once, the rolling digits hidden from screen readers", () => {
+    draw(<RollingNumber value={42} format={(n) => `${n}`} />);
+    expect(host.querySelector(".sr-only")!.textContent).toBe("42");
+    expect(host.querySelector(".roll")!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("rolls the digits that changed, in the direction the number went", () => {
+    draw(<RollingNumber value={128} />);
+    draw(<RollingNumber value={131} />);
+    const rolled = [...host.querySelectorAll(".roll-digit[data-roll]")].map((d) => [
+      d.textContent,
+      d.getAttribute("data-roll"),
+    ]);
+    expect(rolled).toEqual([
+      ["3", "up"],
+      ["1", "up"],
+    ]);
+    draw(<RollingNumber value={129} />);
+    expect(host.querySelector(".roll-digit[data-roll]")!.getAttribute("data-roll")).toBe("down");
+  });
+
+  it("is the plain gliding number when the effects are off", () => {
+    applyEffects({ on: false, confetti: false });
+    draw(<RollingNumber value={7} />);
+    expect(host.querySelector(".roll")).toBeNull();
+    expect(host.querySelector(".num")!.textContent).toBe("7");
+  });
+});
+
+describe("TextReveal", () => {
+  it("brings a heading in word by word while it is read out whole", () => {
+    draw(<TextReveal text="Sign in to Sudoo.sh" />);
+    const words = [...host.querySelectorAll(".text-reveal-word")];
+    expect(words.map((w) => w.textContent)).toEqual(["Sign", "in", "to", "Sudoo.sh"]);
+    expect(host.querySelector(".text-reveal > .sr-only")!.textContent).toBe("Sign in to Sudoo.sh");
+    expect(host.querySelector(".text-reveal-words")!.getAttribute("aria-hidden")).toBe("true");
+    expect((words[2] as HTMLElement).style.getPropertyValue("--word")).toBe("2");
+  });
+
+  it("is the plain text when the effects are off", () => {
+    applyEffects({ on: false, confetti: false });
+    draw(<TextReveal text="Welcome" />);
+    expect(host.innerHTML).toBe("Welcome");
+  });
+});
+
+describe("LearnMore", () => {
+  it("is a link with its arrow, which turns round in Arabic", () => {
+    draw(<LearnMore to="/help">Learn more</LearnMore>);
+    const link = host.querySelector("a.learn-more")!;
+    expect(link.getAttribute("href")).toBe("/help");
+    expect(link.querySelector(".learn-more-arrow.flip-rtl")).not.toBeNull();
+    expect(link.querySelector(".learn-more-arrow")!.getAttribute("aria-hidden")).toBe("true");
+  });
+});
+
+describe("SkeletonReveal", () => {
+  it("shows the skeleton, then reveals what came", () => {
+    draw(
+      <SkeletonReveal loading skeleton={<i className="sk" />}>
+        <b>42</b>
+      </SkeletonReveal>,
+    );
+    expect(host.querySelector(".sk")).not.toBeNull();
+    draw(
+      <SkeletonReveal loading={false} skeleton={<i className="sk" />}>
+        <b>42</b>
+      </SkeletonReveal>,
+    );
+    expect(host.querySelector(".sk")).toBeNull();
+    expect(host.querySelector(".skeleton-reveal")!.textContent).toBe("42");
+  });
+
+  it("does not play the reveal for content that was already there (nothing was waited for)", () => {
+    draw(
+      <SkeletonReveal loading={false} skeleton={<i />}>
+        <b>42</b>
+      </SkeletonReveal>,
+    );
+    expect(host.querySelector(".skeleton-reveal")).toBeNull();
+    expect(host.textContent).toBe("42");
+  });
+});
+
+describe("useClearDissolve", () => {
+  function Search() {
+    const [value, setValue] = useState("odoo 19");
+    const input = useClearDissolve<HTMLInputElement>(value);
+    return (
+      <span className="field">
+        <input ref={input} value={value} onChange={(e) => setValue(e.target.value)} />
+        <button onClick={() => setValue("")}>clear</button>
+        <button onClick={() => setValue("odoo 1")}>back</button>
+      </span>
+    );
+  }
+
+  it("leaves the cleared words dissolving where they were, hidden from screen readers", () => {
+    draw(<Search />);
+    act(() => host.querySelectorAll("button")[0]!.click());
+    const ghost = host.querySelector(".dissolve")!;
+    expect(ghost.getAttribute("aria-hidden")).toBe("true");
+    expect(ghost.textContent).toBe("odoo 19");
+    expect(ghost.querySelectorAll(".dissolve-char")).toHaveLength(7);
+  });
+
+  it("does nothing for one character taken away (typing, not clearing)", () => {
+    draw(<Search />);
+    act(() => host.querySelectorAll("button")[1]!.click());
+    expect(host.querySelector(".dissolve")).toBeNull();
+  });
+
+  it("does nothing with reduced motion", () => {
+    preferReducedMotion(true);
+    draw(<Search />);
+    act(() => host.querySelectorAll("button")[0]!.click());
+    expect(host.querySelector(".dissolve")).toBeNull();
+  });
+});
+
+describe("PlusMenu", () => {
+  const menu = (
+    <PlusMenu
+      label="New"
+      items={[
+        { key: "instance", label: "New instance", to: "/new", icon: <i /> },
+        { key: "project", label: "New project", to: "/projects/new", icon: <i /> },
+      ]}
+    />
+  );
+
+  it("opens into its choices and says so, and Escape closes it again", () => {
+    draw(menu);
+    const button = host.querySelector<HTMLButtonElement>("button.plus-menu-trigger")!;
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    act(() => button.click());
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    const links = [...host.querySelectorAll<HTMLAnchorElement>(".plus-menu-item")];
+    expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.tabIndex])).toEqual([
+      ["New instance", "/new", 0],
+      ["New project", "/projects/new", 0],
+    ]);
+    act(() => {
+      host.querySelector(".plus-menu")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("keeps closed choices out of the keyboard's way", () => {
+    draw(menu);
+    expect([...host.querySelectorAll<HTMLAnchorElement>(".plus-menu-item")].map((a) => a.tabIndex)).toEqual([-1, -1]);
+  });
+});
+
+describe("CardStack", () => {
+  it("piles the newest few, the newest on top, and reads them out in order", () => {
+    draw(<CardStack label="Latest backups" items={["a", "b", "c", "d"].map((k) => ({ key: k, content: k }))} />);
+    const cards = [...host.querySelectorAll(".card-stack-item")];
+    expect(cards.map((c) => [c.textContent, (c as HTMLElement).style.getPropertyValue("--depth")])).toEqual([
+      ["a", "0"],
+      ["b", "1"],
+      ["c", "2"],
+    ]);
+    expect(host.querySelector(".card-stack")!.getAttribute("aria-label")).toBe("Latest backups");
+  });
+});

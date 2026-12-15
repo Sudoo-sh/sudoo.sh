@@ -70,3 +70,21 @@ describe("the display settings", () => {
     expect(await textSelection()).toBe(false);
   });
 });
+
+describe("the interface effects", () => {
+  const effects = async () =>
+    ((await call("GET", "/session")).body.data as { effects: { on: boolean; confetti: boolean } }).effects;
+
+  test("are on, with their confetti, by default", async () => {
+    expect(await effects()).toEqual({ on: true, confetti: true });
+  });
+
+  test("the confetti can be turned off on its own, and never shows while the effects are off", async () => {
+    await call("PATCH", "/settings", { panel_confetti: false });
+    expect(await effects()).toEqual({ on: true, confetti: false });
+    await call("PATCH", "/settings", { panel_confetti: null, panel_effects: false });
+    expect(await effects()).toEqual({ on: false, confetti: false });
+    await call("PATCH", "/settings", { panel_effects: null });
+    expect(await effects()).toEqual({ on: true, confetti: true });
+  });
+});

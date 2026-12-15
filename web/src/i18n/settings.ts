@@ -663,6 +663,8 @@ const en = {
     default_language: "Default language",
     tours_enabled: "Guided tours",
     panel_text_selection: "Selecting and copying page text",
+    panel_effects: "Interface effects",
+    panel_confetti: "Confetti for the first instance",
     account_pictures: "Profile pictures",
     account_picture_max_kb: "Profile picture size (KB)",
     account_picture_min_px: "Profile picture smallest side (px)",
@@ -1027,6 +1029,10 @@ const en = {
     brand_color: "Accent colour of e-mails, as #RRGGBB.",
     default_language: 'Language of the web app for accounts that have not chosen one: "en" or "ar".',
     tours_enabled: "Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
+    panel_effects:
+      "On: small extra effects (cards tilting, figures rolling, labels changing state, menus growing out of their button, a burst on a star). Off: the plain motion only. Reduced motion on a device always turns them off.",
+    panel_confetti:
+      "A small burst of confetti when the first instance is ready. Never while the interface effects are off.",
     panel_text_selection:
       "On: people can select and copy any text of the web app. Off: page text cannot be selected, except code, addresses, tokens, form fields, logs and tables of identifiers.",
     account_pictures:
@@ -2395,6 +2401,8 @@ const ar: typeof en = {
     default_language: "اللغة الافتراضية",
     tours_enabled: "الجولات الإرشادية",
     panel_text_selection: "تحديد نص الصفحات ونسخه",
+    panel_effects: "مؤثرات الواجهة",
+    panel_confetti: "قصاصات احتفال لأول بيئة",
     account_pictures: "صور الملفات الشخصية",
     account_picture_max_kb: "حجم صورة الملف الشخصي (كيلوبايت)",
     account_picture_min_px: "أصغر ضلع لصورة الملف الشخصي (بكسل)",
@@ -2742,6 +2750,9 @@ const ar: typeof en = {
     default_language: 'لغة اللوحة للحسابات التي لم تختر لغة: "en" أو "ar".',
     tours_enabled:
       "إظهار الجولات الإرشادية في اللوحة. عند الإيقاف لا تبدأ أي جولة، لا من تلقاء نفسها ولا من المساعدة، لأي شخص.",
+    panel_effects:
+      "عند التشغيل: مؤثرات إضافية صغيرة (بطاقات تميل، وأرقام تتدحرج، وتسميات تتغير مع الحالة، وقوائم تنمو من زرها، وانفجار صغير عند النجمة). عند الإيقاف: الحركة الأساسية فقط. تقليل الحركة على الجهاز يوقفها دائمًا.",
+    panel_confetti: "دفعة صغيرة من قصاصات الاحتفال عندما تصبح أول بيئة جاهزة. لا تظهر أبدًا ومؤثرات الواجهة متوقفة.",
     panel_text_selection:
       "عند التشغيل: يمكن تحديد أي نص في اللوحة ونسخه. عند الإيقاف: لا يمكن تحديد نص الصفحات، إلا الشيفرة والعناوين والرموز وحقول النماذج والسجلات وجداول المعرّفات.",
     account_pictures:

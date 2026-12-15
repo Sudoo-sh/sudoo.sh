@@ -2086,6 +2086,34 @@
     "description": "Let people select and copy the text of the web app. Off (the default): page text cannot be selected, except code, addresses, tokens, form fields, logs and tables of identifiers."
   },
   {
+    "key": "panel_effects",
+    "env": "PANEL_EFFECTS",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "The extra interface effects of the web app (a card tilting under the pointer, labels and figures rolling to their new state, menus growing out of their button, a burst on a star). Off: the plain motion only. People who ask their device for reduced motion never get them."
+  },
+  {
+    "key": "panel_confetti",
+    "env": "PANEL_CONFETTI",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "A small burst of confetti when the panel's first instance is ready. Off, or with PANEL_EFFECTS off: none."
+  },
+  {
     "key": "account_pictures",
     "env": "ACCOUNT_PICTURES",
     "value": true,

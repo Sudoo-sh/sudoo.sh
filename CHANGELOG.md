@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Web app: twenty small interface effects on top of the motion system, each where it answers something real: plugin cards that tilt towards the pointer, figures whose digits roll to their new value, **Restart** and **Get latest code** that say "Restarting…" then "Restarted" with a check, confetti when the panel's first instance is ready, a "+" on the Overview that opens into New project and New instance, avatars that spread apart with their names, a stack of a branch's newest backups, cleared searches that dissolve, content revealed out of its skeleton, sign-in and first-run titles that come in word by word, a light sweeping across a running job's words, menus that grow out of their button, toasts that pile up, a burst when starring a project, "Learn more" links whose arrow slides on, and checkboxes whose check draws in (docs/DESIGN.md, Extra effects). Two settings, both on by default: `PANEL_EFFECTS` turns them all off, `PANEL_CONFETTI` the confetti alone. People whose device asks for reduced motion never get them.
+
 ### Changed
 
 - Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.

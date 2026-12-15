@@ -19,6 +19,8 @@ import { Button, Callout, Empty, Skeleton, Switch, Tag } from "./app/basics";
 import { useConfirm } from "./app/confirm";
 import { useTypedConfirm } from "./app/typed-confirm";
 import { Modal, useToast } from "./app/overlay";
+import { CardStack } from "./app/effects";
+import { useEffectsOn } from "@/lib/effects";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { JobDrawer } from "./JobDrawer";
 import { KeepPolicy } from "./KeepPolicy";
@@ -131,6 +133,7 @@ function BranchBackups({
   const toNew = useRestoreToNewOffered();
   const [confirm, askDialog] = useConfirm();
   const several = branch.instances.length > 1;
+  const effects = useEffectsOn();
   return (
     <section className="card" aria-label={branch.name}>
       {askDialog}
@@ -156,6 +159,23 @@ function BranchBackups({
             {o.local(rows.length)}
           </div>
         </div>
+        {effects && rows.length > 1 && (
+          // the newest few, piled up; they fan out under the pointer or the keyboard focus
+          <CardStack
+            label={t.latest}
+            items={[...rows]
+              .sort((a, b) => b.created - a.created)
+              .map((backup) => ({
+                key: backup.file,
+                content: (
+                  <span>
+                    <b>{o.kinds[backup.kind] ?? backup.kind}</b>
+                    <span className="faint"> · {ago(backup.created)}</span>
+                  </span>
+                ),
+              }))}
+          />
+        )}
       </div>
       <Table>
         <TableHeader>

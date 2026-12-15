@@ -2077,6 +2077,11 @@ anywhere but in a text field; **Esc** closes it). It has:
 **Light** and **Dark**. The choice is kept in your browser. The accent colour is chosen by a super admin
 (**Settings, General**).
 
+**Motion.** Small effects answer what you do: a figure's digits roll to its new value, **Restart** says
+**Restarting…** and then **Restarted**, menus grow out of their button, a cleared search dissolves. A super admin can
+turn them off for everyone (**Settings, General, Interface effects**). When your device asks for reduced motion, the
+panel shows none of them and changes happen in place.
+
 **Language.** The panel is in English and Arabic (right to left). The button next to the theme button at the bottom
 of the sidebar switches to the other language, and **My account, Language** chooses one, or the panel's default
 (**Settings, General, Default language**). The choice is kept on your account, so every browser you sign in with

@@ -99,6 +99,7 @@ import { ProjectPictures } from "@/components/ProjectPictures";
 import { ProjectIcon } from "@/components/ProjectArt";
 import { PROJECTS_TOUR } from "@/lib/tour";
 import { RepositoryPicker } from "./NewInstance";
+import { useClearDissolve } from "@/components/app/effects";
 
 function useInstanceMap() {
   const { data } = useLiveInstances();
@@ -194,6 +195,8 @@ export function ProjectsPage() {
     listSettings.pins,
   );
   const searchBox = useRef<HTMLInputElement>(null);
+  // cleared at once (Escape, the field's ×), the words dissolve where they stood
+  useClearDissolve(query, searchBox);
   useEffect(() => {
     // "/" anywhere on the page (not while typing elsewhere) goes to the search box
     const onKey = (event: KeyboardEvent) => {

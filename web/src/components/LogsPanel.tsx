@@ -69,6 +69,7 @@ import {
   type MatchAt,
   type TextSize,
 } from "./LogView";
+import { useClearDissolve } from "@/components/app/effects";
 
 interface LogFile {
   name: string;
@@ -179,6 +180,7 @@ export function LogsPanel({ name }: { name: string }) {
   recentNow.current = recentLines;
   const surface = useRef<LogSurfaceHandle>(null);
   const searchBox = useRef<HTMLInputElement>(null);
+  useClearDissolve(typed, searchBox);
   const jobLog = log !== "odoo.log";
 
   useEffect(() => {

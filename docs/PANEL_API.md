@@ -720,6 +720,14 @@ An account:
 | `GET /backups/keep-policy` | `backups.manage` | | 200, what local retention keeps: `retention` (`BACKUP_RETENTION`), `production` and `other` (`daily`, `weekly`, `monthly`: how many of each are kept), `week_start`, `manual_days`, `safety_days` (`production`, `other`) |
 | `GET /instances/<name>/restore-to-new` | `instances.restore` | | 200, where a backup of the instance may go as a new instance: `available`, `reason` (why not), `name` (the suggested name, `RESTORE_TO_NEW_NAME`), `branch` (the instance's), `branches` (`name`, `stage`, `problem`: the instance's branch first, then the project's branches of the stages `RESTORE_TO_NEW_STAGES` names, among those the caller may create and restore in) |
 | `POST /instances/<name>/restore-to-new` | `instances.restore`; `instances.create` and `instances.restore` in the target branch; `backups.manage` for another instance's backup | `{"file", "branch"?, "name"?, "confirm_production"?}` | **202**, the new instance's creation job (`Content-Location`: the new instance). The instance the backup comes from is not touched. 400: a branch whose stage is not allowed, or production without `"confirm_production": true`; 409: another Odoo series, `RESTORE_TO_NEW_INSTANCE` off, or the limits. The new instance's `from_backup` (`file`, `instance`, `taken_at`) says which backup it came from |
+| `GET /projects/<id>/backup-schedule` | `instances.view` in the project | | 200, `{"server"` (each stage's `BACKUP_SCHEDULE_*`), `"own"` (the project's, `null`: inherit), `"effective"` (per stage: `value`, `source`), `"floor"` (the least often it may choose), `"order"`, `"can_change"`, `"changed_by"`, `"changed_at"}` |
+| `PUT /projects/<id>/backup-schedule` | `projects.manage` in the project | `{"schedule"}`: `daily`, `12h`, `8h`, `6h`, `4h`, `3h`, `2h`, `1h`, or `null` to inherit | 200, as above; 400 for a value less often than the server's; audit-logged |
+| `GET`/`PUT /projects/<id>/branches/<branch>/backup-schedule` | as above, in the branch | `{"schedule"}` | 200, the same for a branch, with `stage`, `effective` (`value`, `source`), `ignored`, `floor` and `daily_time`; 400 for a value less often than the project's |
+| `GET /backup-storage` | `backups.manage` | | 200, `{"entitled", "encrypt", "bandwidth_kbps", "kinds", "keep_days", "destinations": [{"name", "label", "last"}], "available"}` |
+| `POST /backup-storage/<dest>/test` | `offsite.configure` | | 200, `{"ok", "steps", "error", "reason"}` (`reason`: `full`, `unreachable` or `error`); 403 without the plan's off-site backups |
+| `GET /backup-storage/<dest>/copies` | `backups.manage` | `?instance=<name>` optional | 200, the copies, newest first: `{"file", "instance", "database", "kind", "size_bytes", "created_at", "encrypted", "destination"}` (only those of instances whose backups the caller manages); 502 when the destination fails |
+| `POST /backup-storage/<dest>/copies/<file>/verify` | `backups.manage` | | 200, `{"ok", "sha256", "size", "error", "reason"}`: downloaded, checked against its SHA-256 and decrypted |
+| `DELETE /backup-storage/<dest>/copies/<file>` | `offsite.delete` | | **204**, the copy and its checksum deleted; audit-logged |
 | `GET /offsite` | `backups.manage` | | 200, `{"enabled", "provider", "configured", "active", "location", "endpoint", "other_stages", "kinds", "public_key", "fingerprint", "last_scan"}` (never the secret) |
 | `GET /offsite/public-key` | `backups.manage` | | the public signing key, `sudoo-offsite-signing.pub.pem` |
 | `POST /offsite/test` | `offsite.configure` | | 200, `{"provider", "location", "steps"}`: a test file written, read back, listed and deleted with the saved settings of the chosen storage; 502 with the storage's reason |
@@ -806,6 +814,7 @@ Enterprise instance.
 | :--- | :--- | :--- |
 | `manual` | The `backup` action (**Back up now**); also every file of earlier versions, which have no kind in their name | Until deleted |
 | `daily` | Once a day for each instance used since its last daily backup | Only the latest per instance; removed with the instance |
+| `hourly` | Every N hours (`BACKUP_SCHEDULE_*`, or a project's or branch's backup schedule) for each instance used since its newest hourly or daily backup | The newest `BACKUP_KEEP_HOURLY` per instance; removed with the instance |
 | `deletion` | Before an instance is deleted | Until deleted |
 | `before-restore` | At the start of a `restore` action | Only the latest per instance, for `ROLLBACK_HOURS`; removed with the instance |
 | `before-rollback` | At the start of a `rollback` action | Only the latest per instance, for `ROLLBACK_HOURS`; removed with the instance |
@@ -1223,11 +1232,12 @@ Actions (`POST /instances/<name>/actions/<action>`); each needs its own permissi
 | `repair` | Restore the panel's configuration after a change made outside the panel (also started on its own with `DRIFT_ACTION=restore`) | `instances.operate` | `{}` |
 | `restore` | Restore a backup: replaces the database and the filestore | `instances.restore` (and `backups.manage` for another instance's backup) | `{}` for the latest, or `{"file": "<backup file name>"}` |
 | `rollback` | Go back to the state before the last restore, while it is kept (`ROLLBACK_HOURS`) | `instances.restore` | `{}` |
+| `restore-from-storage` | Restore a copy kept in backup storage: downloaded, checked against its SHA-256 and decrypted, then restored as `restore` does | `instances.restore` and `offsite.restore` (and `backups.manage` in the instance a copy of another instance comes from), with the plan's off-site backups | `{"destination", "file"}` |
 | `delete` | Delete, after a backup (same as `DELETE /instances/<name>`) | `instances.delete` | `{"confirm": "<name>"}`; production: also `"confirm_stage": "production"` |
 
 By role: a Developer may run the `instances.update` actions, a Maintainer every action except `delete`, a Super
-admin or Administrator all of them. On a production instance, `pause`, `switch-off`, `restore` and `rollback` also
-need `"confirm_production": true` in the body, and `delete` needs `"confirm_stage": "production"` besides the name;
+admin or Administrator all of them. On a production instance, `pause`, `switch-off`, `restore`, `restore-from-storage`
+and `rollback` also need `"confirm_production": true` in the body, and `delete` needs `"confirm_stage": "production"` besides the name;
 without them the answer is 400 and nothing starts.
 
 #### Choosing the modules

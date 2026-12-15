@@ -66,6 +66,7 @@ import { BranchHistory } from "@/components/BuildHistory";
 import { BranchSettings } from "@/components/BuildOptions";
 import { BranchResources } from "@/components/ProjectResources";
 import { BranchOpenOdoo } from "@/components/OpenOdooSettings";
+import { BranchBackupSchedule } from "@/components/BackupScheduleSettings";
 import { BranchDeployNotice, BranchDeployWindows } from "@/components/DeployWindows";
 import { CodeChecksBadge, CodeChecksMark } from "@/components/CodeChecks";
 import { BranchProducts } from "@/components/BranchProducts";
@@ -774,6 +775,7 @@ function BranchPane({
       <BranchDeployWindows project={project} branch={branch} />
       <BranchResources project={project} branch={branch} />
       <BranchOpenOdoo project={project} branch={branch} />
+      <BranchBackupSchedule project={project} branch={branch} />
       <BranchProducts project={project} branch={branch} editable={can(branch, "projects.manage")} />
       <BranchStarterData project={project} branch={branch} editable={can(branch, "projects.manage")} />
     </div>

@@ -149,10 +149,12 @@ def check_server(now: float) -> Result:
 
 
 def backup_deadline(now: float) -> float:
-    """The time the latest backup must be newer than: the last daily slot whose grace period is over."""
-    from sudoo.instances import backups
+    """The time the latest backup must be newer than: production's last daily slot (BACKUP_TIME_PRODUCTION, else
+    DAILY_BACKUP_TIME) whose grace period is over."""
+    from sudoo.instances import backup_schedule, backups
 
-    slot = backups.daily_slot(now)
+    own = settings.backup_time_production
+    slot = backup_schedule.slot("daily", own, now) if own else backups.daily_slot(now)
     if now - slot < settings.status_backup_grace_hours * 3600:
         slot -= DAY
     return slot

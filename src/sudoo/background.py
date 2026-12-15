@@ -24,6 +24,7 @@ from sudoo.core.state import STATE
 from sudoo.hub import marketplace
 from sudoo.instances import (
     backup_retention,
+    backup_schedule,
     backups,
     custom_domains,
     domain_worker,
@@ -84,6 +85,9 @@ def start() -> None:
     ):
         resilience.start_thread(loop.__name__, loop)
     resilience.attempt("alerts", alerts.start)
+    from sudoo import backup_storage
+
+    resilience.attempt("backup storage", backup_storage.start)  # copies of new backups to BACKUP_STORAGE
     from sudoo.projects import builds  # late: projects/ imports the instances package, as this module does
 
     resilience.attempt("build history", builds.listen)
@@ -343,27 +347,48 @@ def delete_expired_instances(now: float | None = None) -> list[str]:
 
 
 def _daily_backups() -> None:
-    """Every minute: once DAILY_BACKUP_TIME has passed, back up each instance that is due (daily_backups)."""
+    """Every minute: once its stage's daily time has passed, back up each instance that is due (daily_backups); then
+    the hourly backups of the instances backed up every N hours (hourly_backups)."""
     tried: dict[str, float] = {}
+    tried_hourly: dict[str, float] = {}
     while True:
         time.sleep(60)
         daily_backups(tried)
+        hourly_backups(tried_hourly)
 
 
 def daily_backups(tried: dict[str, float], now: float | None = None) -> list[str]:
-    """Start the daily backup of each instance due for the current slot (stages.daily_backup_due: production every
-    day, the others when DAILY_BACKUPS is on and they were used since their last one); return their names. `tried`
-    remembers the slot each instance was tried for: one that is busy is tried again a minute later, one whose
-    backup failed waits for the next day."""
-    slot = backups.daily_slot(now)
+    """Start the daily backup of each instance due for the current slot (its stage's daily time,
+    backup_schedule.daily_time; stages.daily_backup_due: production every day, the others when DAILY_BACKUPS is on
+    and they were used since their last one); return their names. `tried` remembers the slot each instance was tried
+    for: one that is busy is tried again a minute later, one whose backup failed waits for the next day."""
     started: list[str] = []
     for name in store.names():
+        env = store.read_env(name)
+        slot = backup_schedule.slot("daily", backup_schedule.daily_time(stages.of(env)), now)
         if tried.get(name) == slot or jobs.busy(name):
             continue
-        if stages.daily_backup_due(name, store.read_env(name), STATE.get(name).get("used_since"), slot):
+        if stages.daily_backup_due(name, env, STATE.get(name).get("used_since"), slot):
             tried[name] = slot
             jobs.start(name, "Daily backup", "backup", operations.daily_backup, name)
             started.append(name)
+    return started
+
+
+def hourly_backups(tried: dict[str, float], now: float | None = None) -> list[str]:
+    """Start the hourly backup of each instance due for its current slot (backup_schedule.hourly_slot_due); return
+    their names. `tried` remembers the slot each instance was tried for (once per slot); a busy instance (a backup
+    already running, or any other job) is tried again a minute later, never started twice."""
+    started: list[str] = []
+    for name in store.names():
+        if jobs.busy(name):
+            continue
+        slot = backup_schedule.hourly_slot_due(name, store.read_env(name), now)
+        if slot is None or tried.get(name) == slot:
+            continue
+        tried[name] = slot
+        jobs.start(name, "Hourly backup", "backup", operations.hourly_backup, name)
+        started.append(name)
     return started
 
 

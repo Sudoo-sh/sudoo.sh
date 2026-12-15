@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { api } from "@/api/client";
 import { useBackups, useCall, useInstances } from "@/api/queries";
 import type { Backup } from "@/api/types";
+import { BackupStorageCard } from "@/components/BackupStorage";
 import { KeepPolicy } from "@/components/KeepPolicy";
 import { Page, PageHead } from "@/components/Shell";
 import { Button, Empty, LoadFailed, Skeleton, Tag } from "@/components/app/basics";
@@ -55,6 +56,7 @@ export function BackupsPage() {
       </PageHead>
       <KeepPolicy />
       <PremiumSlot name="backups.offsite" />
+      <BackupStorageCard />
       {isError && !backups ? (
         <div className="card rise">
           <LoadFailed error={error} onRetry={refetch} />

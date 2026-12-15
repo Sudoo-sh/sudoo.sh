@@ -119,11 +119,11 @@ def test_a_problem_becomes_a_failed_build_without_a_slot(monkeypatch: pytest.Mon
     monkeypatch.setattr(jobs, "start", lambda *a, **k: started.append((a, k)))
     monkeypatch.setattr(jobs, "unfinished", lambda name: False)
     admitted: list[str] = []
-    monkeypatch.setattr(triggers, "_admit", lambda name, begin: admitted.append(name))
-    triggers._after_preflight("acme", lambda: None, "pushed", {"build": "push"})
+    monkeypatch.setattr(triggers, "_push_update", lambda name, reason, details: admitted.append(name))
+    triggers._after_preflight("acme", "pushed", {"build": "push"})
     ((args, kwargs),) = started
     assert args[3] is preflight.fail_fast and args[5] == found and "holds_slot" not in kwargs
     assert admitted == []
     monkeypatch.setattr(preflight, "project_check", lambda name: [])
-    triggers._after_preflight("acme", lambda: None, "pushed", {"build": "push"})
+    triggers._after_preflight("acme", "pushed", {"build": "push"})
     assert admitted == ["acme"]

@@ -115,6 +115,15 @@ def request_update(name: str, reason: str) -> None:
     details: dict[str, Any] = {"build": "push"}
     if pusher:  # who to tell if it fails (projects/push_failed.py); polling: the commit's author, read then
         details["pusher"] = pusher
+    if settings.build_preflight:  # the repository is checked first, off the caller's thread (a webhook answers now)
+        threading.Thread(target=_after_preflight, args=(name, reason, details), daemon=True).start()
+        return
+    _push_update(name, reason, details)
+
+
+def _push_update(name: str, reason: str, details: dict[str, Any]) -> None:
+    from sudoo.projects import deploy_windows
+
     job, _ = start_update(name, reason, details)
     if job is not None:
         deploy_windows.forget(name)  # applied now: nothing waits for a window any more
@@ -152,13 +161,10 @@ def start_update(
                 user=user, details=details, holds_slot=True,
             )  # fmt: skip
 
-    if settings.build_preflight:  # the repository is checked first, off the caller's thread (a webhook answers now)
-        threading.Thread(target=_after_preflight, args=(name, begin, reason, details), daemon=True).start()
-        return
-    _admit(name, begin)
+    return _admit(name, begin)
 
 
-def _admit(name: str, begin: Any) -> None:
+def _admit(name: str, begin: Any) -> tuple[jobs.Job | None, str | None]:
     from sudoo.core import audit
     from sudoo.instances import capacity
 
@@ -170,16 +176,16 @@ def _admit(name: str, begin: Any) -> None:
     return job, (str(why) if why is not None else None)
 
 
-def _after_preflight(name: str, begin: Any, reason: str, details: dict[str, Any]) -> None:
-    """BUILD_PREFLIGHT: check the repository (repos/preflight.py); a problem becomes a build that failed with its
-    reason at once, without a running slot; otherwise the update starts as usual."""
+def _after_preflight(name: str, reason: str, details: dict[str, Any]) -> None:
+    """BUILD_PREFLIGHT, for an update a push asks for: check the repository (repos/preflight.py); a problem becomes a
+    build that failed with its reason at once, without a running slot; otherwise the update starts as usual."""
     from sudoo.core import audit
     from sudoo.limits import quotas
     from sudoo.repos import preflight
 
     problems = preflight.project_check(name)
     if not problems:
-        _admit(name, begin)
+        _push_update(name, reason, details)
         return
     with quotas.LOCK:
         if jobs.unfinished(name):

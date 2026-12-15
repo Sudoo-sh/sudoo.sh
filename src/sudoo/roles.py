@@ -91,6 +91,8 @@ PERMISSIONS: dict[str, str] = {
     "that was stopped at the end of its lifetime (which starts it again)",
     "instances.credentials": "See Odoo passwords and ports",
     "instances.connect": "Open an instance's Odoo signed in as one of its users (Connect), and its login link",
+    "deploys.force": "Apply an update while its deploy window is closed, or schedule one outside the windows (with a "
+    "reason; production also asks to confirm it's you)",
     "instances.resources": "Set an instance's resources: Odoo workers, time and memory limits, Odoo and database limits",
     "projects.resources": "Set a project's and its branches' resources (workers, timeouts, memory) within the "
     "administrator's maxima, and apply them",
@@ -243,6 +245,9 @@ def normalize(role: str) -> str:
     return role if role in ROLES else "viewer"
 
 
+DEPLOY_FORCE = "deploys.force"
+"""Applying an update while its deploy window is closed (projects/deploy_windows.py): administrators always, maintainers
+too when DEPLOY_FORCE_ROLES is "maintainers"; inside a project its Admins, and the levels its roles give it to."""
 SHELL_PERMISSIONS = frozenset({"instances.shell", "instances.database_shell"})
 PROFILE = "instances.profile"
 SHELL_ROLES = {"admins": (), "maintainers": ("maintainer",), "developers": ("maintainer", "developer")}
@@ -257,6 +262,8 @@ def permissions(role: str) -> frozenset[str]:
     found = ROLES[role].permissions
     if role == "maintainer" and not settings.projects_move_for_maintainers:
         found = found - {"projects.move"}
+    if role == "maintainer" and settings.deploy_force_roles == "maintainers":
+        found = found | {DEPLOY_FORCE}
     if role == CLIENT:  # a shell only while shells are on; never the profiler
         return found if settings.shell_enabled else found - SHELL_PERMISSIONS
     if not settings.profiler_enabled:  # the profiler switched off: nobody has it (the Tools tab disappears)

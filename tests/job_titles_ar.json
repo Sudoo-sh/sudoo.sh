@@ -183,5 +183,9 @@
   "Using Odoo my-value_1.2 (each node of the cluster downloads it the first time it runs it)": "استخدام Odoo ⁦my-value_1.2⁩ (تنزّله كل عقدة في العنقود عند أول تشغيل له)",
   "Using Odoo my-value_1.2 already on this server": "استخدام Odoo ⁦my-value_1.2⁩ الموجود على هذا الخادم",
   "Waiting for Odoo to be ready": "انتظار جاهزية Odoo",
-  "Writing the new resources": "كتابة الموارد الجديدة"
+  "Writing the new resources": "كتابة الموارد الجديدة",
+  "Update in the deploy window": "تحديث في نافذة النشر",
+  "Scheduled update": "تحديث مجدول",
+  "Update forced outside the deploy window": "تحديث مفروض خارج نافذة النشر",
+  "Apply now": "تطبيق الآن"
 }

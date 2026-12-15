@@ -90,6 +90,7 @@ const ALL: Permission[] = [
   "demos.manage",
   "subscriptions.manage",
   "suggestions.manage",
+  "deploys.force",
 ];
 const SHELL: Permission[] = ["instances.shell", "instances.database_shell"];
 
@@ -121,6 +122,8 @@ export const PERMISSIONS: Record<Permission, string> = {
   "instances.delete": "Delete instances",
   "instances.credentials": "See Odoo passwords and ports",
   "instances.connect": "Open an instance's Odoo signed in as one of its users (Connect), and its login link",
+  "deploys.force":
+    "Apply an update while its deploy window is closed, or schedule one outside the windows (with a reason; production also asks to confirm it's you)",
   "instances.resources": "Set an instance's resources: Odoo workers, time and memory limits, Odoo and database limits",
   "projects.resources":
     "Set a project's and its branches' resources (workers, timeouts, memory) within the administrator's maxima, and apply them",

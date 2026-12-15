@@ -171,6 +171,16 @@ const TABS: { id: TabId; groups: Group[] }[] = [
         ],
       },
       {
+        id: "deployWindows",
+        keys: [
+          "deploy_windows_enabled",
+          "deploy_window_timezone",
+          "deploy_force_requires_reason",
+          "deploy_force_roles",
+          "deploy_window_check_seconds",
+        ],
+      },
+      {
         id: "howMany",
         keys: ["max_instances", "max_instances_per_user", "create_cooldown_minutes", "max_initial_modules"],
       },

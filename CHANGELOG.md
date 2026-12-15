@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Deploy windows: a project, a stage or a branch can say when pushes are applied (windows such as every day
+  22:00-23:59, freezes between two dates with a reason, in the server's or the project's time zone; a lock keeps the
+  levels below on it). A push outside a window waits with its commits listed and the newest code is applied when the
+  window opens (backup first, put back on failure). "Apply at" schedules an update and tells the result; "Apply now"
+  while closed needs the new right `deploys.force` (administrators and project Admins; `DEPLOY_FORCE_ROLES`), a reason
+  and, in production, "Confirm it's you". Builds are marked "Applied in window", "Scheduled" or "Forced". Settings
+  `DEPLOY_WINDOWS_ENABLED`, `DEPLOY_WINDOW_TIMEZONE`, `DEPLOY_FORCE_REQUIRES_REASON`, `DEPLOY_FORCE_ROLES`,
+  `DEPLOY_WINDOW_CHECK_SECONDS`.
+
 ### Changed
 
 - Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.

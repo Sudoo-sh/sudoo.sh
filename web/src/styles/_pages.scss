@@ -4638,3 +4638,98 @@ tr.invited {
     gap: var(--s1);
   }
 }
+
+// ---------------------------------------------------------------- deploy windows (components/DeployWindows.tsx)
+.dw-status {
+  gap: var(--s2);
+  align-items: center;
+}
+.dw-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+}
+.dw-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dw-day {
+  min-width: 44px;
+  min-height: 32px;
+  padding: 0 var(--s2);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--text-13);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease-out,
+    border-color 160ms ease-out,
+    transform 120ms ease-out;
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  &[aria-pressed="true"] {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    color: var(--text);
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--brand-ring);
+    outline-offset: 2px;
+  }
+}
+.dw-times {
+  gap: var(--s3);
+  align-items: flex-end;
+}
+.dw-time {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 9rem;
+}
+.dw-reason {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dw-stage {
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--s3);
+  > summary {
+    cursor: pointer;
+    list-style: none;
+    gap: var(--s2);
+    align-items: center;
+    margin-bottom: var(--s3);
+  }
+}
+.dw-commits,
+.dw-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-subject {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dw-waiting + .dw-waiting {
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--s2);
+}

@@ -325,6 +325,13 @@ GitHub), or create a read-only deploy key for it and add it on GitHub. **Check a
 every repository can be read, **Retry the update** runs the update again. The **Builds** tab shows the step and the
 reason on each failed build; pressing the reason opens the branch's history.
 
+**Deploy windows.** A project, a stage or a branch can say when pushes are applied (for example every day
+22:00-23:59), and freeze deploys between two dates with a reason. A push outside the window waits: the branch's
+**Branch settings** tab shows "Waiting for the deploy window", when it opens and the commits waiting, and the newest
+code is applied when the window opens (backup first, put back if it fails). **Apply at…** schedules an update at a
+time you choose; **Apply now** applies it at once (while the window is closed only people with the right
+`deploys.force` can, with a reason). See [Deploy windows](ADMIN_GUIDE.md#deploy-windows).
+
 **E-mail to the person who pushed.** When a build started by a push fails, the person who pushed receives an e-mail
 with the project, the branch, the commit, what failed, the error details and what to do (for a repository the panel
 cannot read: the same two ways, with a link to the branch). It is sent once per branch and commit, never to a GitHub

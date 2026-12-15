@@ -20,7 +20,7 @@ from sudoo.instances import operations, store
 from sudoo.triggers.base import RequestUpdate, UpdateTrigger
 
 __all__ = ["RequestUpdate", "UpdateTrigger", "blueprints", "enabled", "note_pusher", "pusher_of", "request_update",
-           "start_all"]  # fmt: skip
+           "start_all", "start_update"]  # fmt: skip
 
 
 _PUSHERS: dict[str, tuple[float, dict[str, str]]] = {}  # instance -> (when, who pushed) for its next update
@@ -107,18 +107,38 @@ def request_update(name: str, reason: str) -> None:
 
     if automation.skips_update(name):  # its branch builds nothing on new commits: the commit is recorded
         return
-    details: dict[str, Any] = {"build": "push"}
+    from sudoo.projects import deploy_windows
+
     pusher = _take_pusher(name)
+    if deploy_windows.hold(name, reason, pusher):  # outside its deploy window: applied when the window opens
+        return
+    details: dict[str, Any] = {"build": "push"}
     if pusher:  # who to tell if it fails (projects/push_failed.py); polling: the commit's author, read then
         details["pusher"] = pusher
+    job, _ = start_update(name, reason, details)
+    if job is not None:
+        deploy_windows.forget(name)  # applied now: nothing waits for a window any more
+
+
+def start_update(
+    name: str, reason: str, details: dict[str, Any], user: str = "system", action: str | None = None
+) -> tuple[jobs.Job | None, str | None]:
+    """Start the update a push asks for (a staging rebuild or a new build where the branch says so,
+    projects/automation.py; otherwise operations.update_code), under the running limits. Returns (the job, None), or
+    (None, why it was refused: None when another job of the instance is unfinished). Also used by the deploy windows
+    (projects/deploy_windows.py) to apply a waiting update, with `user` (who applies it) and `action` (the job's whole title).
+    """
+    from sudoo.projects import automation
+
     special = automation.update_for(name)
     if special is not None:
-        title, kind, fn, args = special
+        special_title, kind, fn, args = special
 
         def begin() -> jobs.Job | None:
             if jobs.unfinished(name):  # checked again where the start happens (quotas.LOCK): see below
                 return None
-            return jobs.start(name, f"{title}: {reason}", kind, fn, *args, details=details, holds_slot=True)
+            return jobs.start(name, action or f"{special_title}: {reason}", kind, fn, *args, user=user,
+                              details=details, holds_slot=True)  # fmt: skip
 
     else:
 
@@ -128,8 +148,8 @@ def request_update(name: str, reason: str) -> None:
             if jobs.unfinished(name):
                 return None
             return jobs.start(
-                name, f"Automatic update: {reason}", "update", operations.update_code, name, details=details,
-                holds_slot=True,
+                name, action if action else f"Automatic update: {reason}", "update", operations.update_code, name,
+                user=user, details=details, holds_slot=True,
             )  # fmt: skip
 
     from sudoo.core import audit
@@ -140,6 +160,7 @@ def request_update(name: str, reason: str) -> None:
         job is None and why is not None
     ):  # a running limit (or the slot record) refuses it: said so; the next push or poll tries again
         audit.record("system", None, "automatic update skipped (running limit)", name, ok=False, detail=str(why)[:200])
+    return job, (str(why) if why is not None else None)
 
 
 def _name(trigger: UpdateTrigger) -> str:

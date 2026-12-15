@@ -136,6 +136,7 @@ export const STAGE_RIGHTS: Permission[] = [
   "instances.connect",
   "instances.logs",
   "instances.update",
+  "deploys.force",
   "instances.operate",
   "instances.create",
   "instances.delete",
@@ -165,6 +166,7 @@ const TEST: Permission[] = [...SEE, "instances.connect"];
 const DEVELOP_DEV = STAGE_RIGHTS.filter(
   (r) =>
     ![
+      "deploys.force",
       "instances.upgrade",
       "instances.move",
       "instances.resources",
@@ -244,6 +246,7 @@ export const PROJECT_PERMISSIONS: Permission[] = [
   "instances.delete",
   "instances.credentials",
   "instances.connect",
+  "deploys.force",
   "instances.resources",
   "instances.shell",
   "instances.database_shell",

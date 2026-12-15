@@ -41,6 +41,7 @@ STAGE_RIGHTS: tuple[str, ...] = (
     "instances.connect",
     "instances.logs",
     "instances.update",
+    "deploys.force",
     "instances.operate",
     "instances.create",
     "instances.delete",
@@ -80,6 +81,7 @@ RIGHT_LABELS = {
     "instances.connect": "open Odoo signed in (Connect)",
     "instances.logs": "read logs and monitoring",
     "instances.update": "restart, start and get new code",
+    "deploys.force": "apply updates while the deploy window is closed",
     "instances.operate": "pause, switch off, back up, change automation",
     "instances.create": "create instances",
     "instances.delete": "delete instances",
@@ -108,6 +110,7 @@ RIGHT_LABELS = {
 _SEE = frozenset({"instances.view"})
 _TEST = _SEE | {"instances.connect"}
 _DEVELOP_DEV = frozenset(STAGE_RIGHTS) - {
+    "deploys.force",  # the Admin level's (DEPLOY_FORCE_ROLES adds maintainers); a project's roles can give it on
     "instances.upgrade",
     "instances.move",
     "instances.resources",
@@ -161,9 +164,24 @@ def matrix(project: Mapping[str, Any] | None) -> dict[str, dict[str, frozenset[s
     return found
 
 
+def _level_extras(level: str) -> frozenset[str]:
+    """Rights the panel's settings add to a level in every stage: deploys.force for maintainers while
+    DEPLOY_FORCE_ROLES is "maintainers"."""
+    from sudoo.config import settings
+
+    return (
+        frozenset({"deploys.force"})
+        if level == "maintainer" and settings.deploy_force_roles == "maintainers"
+        else frozenset()
+    )
+
+
 def rights(project: Mapping[str, Any] | None, level: str, stage: str | None) -> frozenset[str]:
     """What `level` may do in `stage` of the project (with the project-wide rights); stage None: in any stage."""
     found = matrix(project).get(level) or DEFAULTS["none"]
+    extras = _level_extras(level)
+    if extras:
+        found = {scope: (granted | extras if scope in STAGES else granted) for scope, granted in found.items()}
     project_wide = found.get("project", frozenset())
     if level != "admin":
         project_wide = project_wide - ADMIN_ONLY

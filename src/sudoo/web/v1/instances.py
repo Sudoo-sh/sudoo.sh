@@ -75,6 +75,7 @@ from collections.abc import Callable, Mapping
 from typing import Any, NoReturn, cast
 
 from flask import Blueprint, Response, abort, g, request, session
+from werkzeug.exceptions import Conflict
 
 from sudoo import accounts, addons, auth, engines, entitlements, link_deadline, projects, roles
 from sudoo.auth import email_code, passkeys, recovery
@@ -1349,6 +1350,33 @@ def _queued(item: Mapping[str, Any]) -> Response:
     return response
 
 
+DEPLOY_WINDOW_CLOSED = "deploy_window_closed"
+
+
+class _WindowClosed(Conflict):
+    """409 with the problem code "deploy_window_closed" and when the window opens next."""
+
+    def __init__(self, detail: str, problem: dict[str, Any]) -> None:
+        super().__init__(detail)
+        self.problem = problem
+
+
+def _refuse_closed_window(name: str, action: str) -> None:
+    """New code waits for the deploy window like a push (projects/deploy_windows.py): while it is closed, Get latest
+    code and Update submodules are refused; "Apply now" on the branch (deploys.force) or "Apply at" are the ways."""
+    from sudoo.projects import deploy_windows
+
+    closed = deploy_windows.closed_now(name)
+    if closed is None:
+        return
+    opens = closed["next_opening"] or "not within a year"
+    log(f"{action} refused (deploy window closed)", instance=name, ok=False, detail=f"opens {opens}")
+    raise _WindowClosed(
+        f"The deploy window of {name} is closed (it opens {opens}). Use Apply now or Apply at on the branch.",
+        {"code": DEPLOY_WINDOW_CLOSED, "next_opening": closed["next_opening"], "window_status": closed["status"]},
+    )
+
+
 def run(name: str, action: str) -> Response:
     existing(name)
     if action not in ACTIONS:
@@ -1369,6 +1397,8 @@ def run(name: str, action: str) -> Response:
     refuse_unless(permission, f"{action} on {name}")
     if action in link_deadline.DEPLOY_ACTIONS:
         refuse_unlinked("updating and deploying instances", f"{action} on {name} refused (panel not linked)")
+    if action in BUILD_ACTIONS:
+        _refuse_closed_window(name, action)
     data = check.body()
     fn, args = _job_for(action, name, data)
     build = {"build": "manual"} if action in BUILD_ACTIONS else None  # a new build in the branch's history

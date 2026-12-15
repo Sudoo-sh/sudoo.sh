@@ -37,6 +37,10 @@ const en = {
       build_succeeded: "Build succeeded",
       build_failed: "Build failed",
       build_warning: "Build has warnings",
+      deploy_waiting: "Waiting for a deploy window",
+      deploy_forced: "Update forced",
+      deploy_succeeded: "Scheduled update succeeded",
+      deploy_failed: "Scheduled update failed",
     },
   },
   titles: {
@@ -45,6 +49,10 @@ const en = {
     build_succeeded: (branch: string) => `Build of ${branch} succeeded`,
     build_failed: (branch: string) => `Build of ${branch} failed`,
     build_warning: (branch: string) => `Build of ${branch} has warnings`,
+    deploy_waiting: (branch: string) => `Waiting for the deploy window on ${branch}`,
+    deploy_forced: (branch: string) => `Update forced on ${branch}`,
+    deploy_succeeded: (branch: string) => `Scheduled update of ${branch} succeeded`,
+    deploy_failed: (branch: string) => `Scheduled update of ${branch} failed`,
     warning: "Needs attention",
   },
   toast: {
@@ -145,6 +153,10 @@ const ar: typeof en = {
       build_succeeded: "نجاح البناء",
       build_failed: "فشل البناء",
       build_warning: "بناء مع تحذيرات",
+      deploy_waiting: "بانتظار نافذة النشر",
+      deploy_forced: "تحديث مفروض",
+      deploy_succeeded: "نجاح تحديث مجدول",
+      deploy_failed: "فشل تحديث مجدول",
     },
   },
   titles: {
@@ -153,6 +165,10 @@ const ar: typeof en = {
     build_succeeded: (branch: string) => `نجح بناء ${branch}`,
     build_failed: (branch: string) => `فشل بناء ${branch}`,
     build_warning: (branch: string) => `بناء ${branch} فيه تحذيرات`,
+    deploy_waiting: (branch: string) => `بانتظار نافذة النشر على ${branch}`,
+    deploy_forced: (branch: string) => `فُرض تحديث على ${branch}`,
+    deploy_succeeded: (branch: string) => `نجح التحديث المجدول لـ ${branch}`,
+    deploy_failed: (branch: string) => `فشل التحديث المجدول لـ ${branch}`,
     warning: "يحتاج إلى انتباه",
   },
   toast: {

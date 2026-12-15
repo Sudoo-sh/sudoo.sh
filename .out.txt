@@ -1,0 +1,11 @@
+1441:              {tab === "sales" && (
+1516:            {tab === "resources" && (
+1523:            {tab === "backups" && <PremiumSlot name="settings.offsite" props={{ dirty }} />}
+1524:            {tab === "domains" && <TunnelSwitch />}
+1525:            {tab === "domains" && <ManagedSubdomainsCard />}
+1526:            {tab === "servers" && <KubernetesCard />}
+1527:            {tab === "marketplace" && (
+1544:            {tab === "plan" && (
+1550:            {tab === "support" && <PremiumSlot name="settings.support" fallback={<PlanCard id="support" />} />}
+1551:            {tab === "about" && (
+1554:            {tab === "advanced" && (

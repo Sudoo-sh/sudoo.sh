@@ -256,6 +256,9 @@ const en = {
       "On: the person who pushed gets an e-mail when the deployment their push started fails. Off: no e-mail is sent.",
     hint_development_lifetime_days: "After this many days a development instance is deleted, with a backup first.",
     hint_staging_lifetime_days: "After this many days a staging instance is deleted, with a backup first.",
+    restore_test_every_days: "Test a restore of production's backup every (days, 0: never)",
+    hint_restore_test_every_days:
+      "Production's latest backup is restored into a temporary instance, checked and deleted again; the date of the last verified restore is shown on its Backups tab.",
     development_lifetime_days: "Development, days",
     staging_lifetime_days: "Staging, days",
     ownValue: "Set for this project",
@@ -612,6 +615,9 @@ const ar: typeof en = {
     hint_email_pusher: "عند التشغيل: يصل بريد إلى من دفع الإيداع حين يفشل النشر الذي بدأه. عند الإيقاف: لا يُرسل بريد.",
     hint_development_lifetime_days: "بعد هذا العدد من الأيام تُحذف بيئة التطوير، بعد أخذ نسخة احتياطية أولًا.",
     hint_staging_lifetime_days: "بعد هذا العدد من الأيام تُحذف بيئة التجهيز، بعد أخذ نسخة احتياطية أولًا.",
+    restore_test_every_days: "اختبار استعادة نسخة الإنتاج كل (أيام، 0: أبدًا)",
+    hint_restore_test_every_days:
+      "تُستعاد أحدث نسخة احتياطية للإنتاج في نسخة مؤقتة، وتُفحص ثم تُحذف؛ ويظهر تاريخ آخر استعادة مُتحقَّق منها في تبويب النسخ الاحتياطية.",
     development_lifetime_days: "التطوير، بالأيام",
     staging_lifetime_days: "التجهيز، بالأيام",
     ownValue: "محدّد لهذا المشروع",

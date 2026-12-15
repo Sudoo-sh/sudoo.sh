@@ -22,6 +22,7 @@ import { RESOURCE_KNOBS, type Server, type Setting, type Stage } from "@/api/typ
 import { LicenceSettings } from "@/components/LicenceSettings";
 import { MarketplaceSettings } from "@/components/Marketplace";
 import { PlanSettings } from "@/components/PlanSettings";
+import { PlanReadinessCard, ServerCostCard } from "@/components/PlanReadiness";
 import { KubernetesCard } from "@/components/KubernetesCard";
 import { ManagedSubdomainsCard } from "@/components/ManagedSubdomainsCard";
 import { TunnelSwitch } from "@/components/TunnelSwitch";
@@ -105,6 +106,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
         ],
       },
       { id: "help", keys: ["support_url", "hub_support_url", "docs_url", "plan_pricing_url", "plan_account_url"] },
+      { id: "supportBundle", keys: ["support_contact", "support_bundle_email", "support_bundle_log_lines"] },
     ],
   },
   {
@@ -127,6 +129,19 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "deleted_history_days",
           "expiry_card_days",
           "expiry_card_rows",
+          "instance_owner_change",
+        ],
+      },
+      {
+        id: "deploys",
+        keys: [
+          "build_preflight",
+          "build_preflight_pinned",
+          "build_preflight_timeout_seconds",
+          "build_failed_modules_status",
+          "cutover_checklist",
+          "cutover_checklist_steps",
+          "cutover_checklist_valid_hours",
         ],
       },
       {
@@ -307,6 +322,18 @@ const TABS: { id: TabId; groups: Group[] }[] = [
         id: "restoreToNew",
         keys: ["restore_to_new_instance", "restore_to_new_stages", "restore_to_new_name", "restore_to_new_date_format"],
       },
+      {
+        id: "restoreChecks",
+        keys: [
+          "restore_test_every_days",
+          "restore_test_offsite",
+          "restore_test_results_kept",
+          "restore_preflight",
+          "restore_space_margin_percent",
+          "restore_min_free_memory_mb",
+        ],
+      },
+      { id: "handoff", keys: ["project_handoff_export", "project_transfer", "full_export", "plan_end_notice_days"] },
       { id: "offsiteStorage", keys: ["offsite_backups", "offsite_provider"] },
       {
         id: "offsiteS3",
@@ -539,6 +566,16 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "mail_catcher_release",
         ],
       },
+      {
+        id: "mailChecks",
+        keys: [
+          "mail_inbound_test",
+          "mail_inbound_domain",
+          "mail_status_production",
+          "mail_status_days",
+          "mail_daily_limit",
+        ],
+      },
     ],
   },
   {
@@ -561,6 +598,7 @@ const TABS: { id: TabId; groups: Group[] }[] = [
         ],
       },
       { id: "moves", keys: ["move_max_backup_gb", "move_chunk_mb", "move_at_once", "move_health_seconds"] },
+      { id: "costs", keys: ["server_monthly_cost", "cost_currency", "cost_per_environment"] },
     ],
   },
   {
@@ -1544,6 +1582,8 @@ export function SettingsPage() {
             {tab === "plan" && (
               <>
                 <PlanSettings />
+                <PlanReadinessCard />
+                <ServerCostCard />
                 <PremiumFeaturesCard />
               </>
             )}

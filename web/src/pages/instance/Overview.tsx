@@ -13,6 +13,8 @@ import { oneOf, usePreference } from "@/lib/preferences";
 import words from "@/i18n/instance";
 import { ago, bytes, dateTime, duration, ms, number, percent } from "@/lib/format";
 import { BackupsCard } from "./Backups";
+import { MailStatusCard } from "@/components/MailChecks";
+import { OwnershipCard, ResponsibilityCard } from "@/components/OwnershipCards";
 
 /** What the production stage changes, shown on a production instance's overview. */
 function ProductionNote() {
@@ -212,6 +214,10 @@ export function Overview({
             </dl>
           </div>
         </section>
+      </div>
+      <div className="grid-2">
+        <ResponsibilityCard instance={instance} />
+        {instance.stage === "production" ? <MailStatusCard instance={instance} /> : <OwnershipCard instance={instance} />}
       </div>
       <BackupsCard instance={instance} busy={busy} act={act} />
     </div>

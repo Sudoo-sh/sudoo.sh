@@ -10,6 +10,7 @@ import { Button, Callout, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useTypedConfirm } from "@/components/app/typed-confirm";
 import { RestoreToNewButton, RestoreToNewDialog, useRestoreToNewOffered } from "@/components/RestoreToNew";
+import { RestorePreviewPanel } from "@/components/RecoveryCard";
 import { Modal } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
@@ -227,6 +228,7 @@ function RestoreDialog({
         <p className="small muted">
           {t.restoreAfter(<b key="r">{t.rollbackWord}</b>, <bdi key="n">{instance.name}</bdi>)}
         </p>
+        <RestorePreviewPanel instance={instance.name} file={backup.file} />
         {typed.field}
       </div>
     </Modal>
@@ -289,6 +291,7 @@ function AnotherBackupDialog({
             {foreign && t.neutralised}
           </Callout>
         )}
+        {file && <RestorePreviewPanel instance={instance.name} file={file} />}
         {file && typed.field}
       </div>
     </Modal>

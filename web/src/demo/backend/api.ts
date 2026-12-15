@@ -2718,6 +2718,9 @@ const SECURITY_SETTINGS = new Set([
   "checks_image",
   "checks_custom",
   "checks_fetch_network",
+  "ui_customisation",
+  "ui_customisation_roles",
+  "ui_customisation_import_confirm",
 ]);
 route("PATCH", "/settings", ({ body }) => {
   need("settings.manage", "/api/v1/settings");

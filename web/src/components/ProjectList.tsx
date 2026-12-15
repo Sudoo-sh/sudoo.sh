@@ -16,7 +16,8 @@ import {
   Star,
   Tags as TagsIcon,
 } from "lucide-react";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useColumns } from "@/components/Customise";
 import { Link, useNavigate } from "react-router";
 import { api, errorText } from "@/api/client";
 import { keys } from "@/api/queries";
@@ -622,6 +623,18 @@ export function ProjectCardSkeleton() {
   );
 }
 
+/** The list view's columns after the project's name (always first), in their default order; the interface layout
+ *  and each person's own choice hide or move them (components/Customise.tsx useColumns). */
+export const PROJECT_COLUMNS = ["status", "address", "deploy", "branches", "instances"] as const;
+const PROJECT_NAME_TRACK = "minmax(180px, 2fr)";
+const PROJECT_TRACKS: Record<string, string> = {
+  status: "130px",
+  address: "minmax(140px, 1.6fr)",
+  deploy: "minmax(130px, 1.2fr)",
+  branches: "80px",
+  instances: "minmax(110px, 1fr)",
+};
+
 /** The list view: one row per project with the same facts in columns; the headers sort it. */
 export function ProjectTable({
   rows,
@@ -637,6 +650,9 @@ export function ProjectTable({
   const t = useT(words).browse;
   const c = t.columns;
   const shown = useListSettings();
+  const columns = useColumns("projects", PROJECT_COLUMNS).shown;
+  const tracks = columns.map((id) => PROJECT_TRACKS[id]).join(" ");
+  const changed = columns.join() !== PROJECT_COLUMNS.join();
   const header = (label: string, by?: ProjectSort) =>
     by ? (
       <div role="columnheader" aria-sort={sort === by ? (by === "name" ? "ascending" : "descending") : "none"}>
@@ -648,14 +664,23 @@ export function ProjectTable({
       <div role="columnheader">{label}</div>
     );
   return (
-    <div className="card pl-table" role="table" aria-label={t.searchLabel}>
+    <div
+      className="card pl-table"
+      role="table"
+      aria-label={t.searchLabel}
+      style={changed ? ({ "--pl-columns": `${PROJECT_NAME_TRACK} ${tracks}` } as CSSProperties) : undefined}
+    >
       <div className="pl-tr pl-thead" role="row">
         {header(c.project, "name")}
-        {header(c.status, "attention")}
-        {header(c.address)}
-        {header(c.deploy, "recent")}
-        {header(c.branches)}
-        {header(c.instances)}
+        {columns.map((id) => (
+          <Fragment key={id}>
+            {id === "status"
+              ? header(c.status, "attention")
+              : id === "deploy"
+                ? header(c.deploy, "recent")
+                : header(c[id as keyof typeof c])}
+          </Fragment>
+        ))}
       </div>
       {rows.map((row) => (
         <div className="pl-tr" role="row" key={row.project.id} data-state={row.state}>
@@ -674,21 +699,35 @@ export function ProjectTable({
               <Source row={row} query={query} />
             </div>
           </div>
-          <div role="cell">
-            <StateBadge state={row.state} />
-          </div>
-          <div role="cell" className="pl-cell-address">
-            <Address row={row} query={query} />
-          </div>
-          <div role="cell" className="pl-cell-deploy">
-            <Deploy row={row} compact />
-          </div>
-          <div role="cell" className="pl-num">
-            {row.project.branches.total}
-          </div>
-          <div role="cell">
-            <Instances row={row} />
-          </div>
+          {columns.map((id) => (
+            <Fragment key={id}>
+              {id === "status" && (
+                <div role="cell" className="pl-cell-status">
+                  <StateBadge state={row.state} />
+                </div>
+              )}
+              {id === "address" && (
+                <div role="cell" className="pl-cell-address">
+                  <Address row={row} query={query} />
+                </div>
+              )}
+              {id === "deploy" && (
+                <div role="cell" className="pl-cell-deploy">
+                  <Deploy row={row} compact />
+                </div>
+              )}
+              {id === "branches" && (
+                <div role="cell" className="pl-num pl-cell-branches">
+                  {row.project.branches.total}
+                </div>
+              )}
+              {id === "instances" && (
+                <div role="cell" className="pl-cell-instances">
+                  <Instances row={row} />
+                </div>
+              )}
+            </Fragment>
+          ))}
         </div>
       ))}
     </div>

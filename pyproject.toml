@@ -136,6 +136,7 @@ paths_to_mutate = [
     "src/sudoo/checks/policy.py",
     "src/sudoo/checks/isolation.py",
     "src/sudoo/checks/inimage.py",
+    "src/sudoo/ui_layout.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/test_module_versions.py",
@@ -143,5 +144,6 @@ pytest_add_cli_args_test_selection = [
     "tests/test_checks_policy.py",
     "tests/test_checks_isolation.py",
     "tests/test_checks_inimage.py",
+    "tests/test_ui_layout.py",
 ]
 also_copy = ["src", "tests", "README.md", "docs"]

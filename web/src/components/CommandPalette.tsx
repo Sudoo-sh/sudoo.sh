@@ -26,8 +26,10 @@ import { isWaiting, type Instance, type Job, type Permission, type Project, type
 import queueWords from "@/i18n/capacity-queue";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useDirection } from "@/components/ui/direction";
-import { useT } from "@/i18n";
+import { useLocale, useT } from "@/i18n";
 import instanceWords from "@/i18n/instance";
+import { useLayout } from "./Customise";
+import { renamed } from "@/lib/ui-layout";
 import buildWords from "@/i18n/builds";
 import projectWords from "@/i18n/projects";
 import { ProjectIcon } from "@/components/ProjectArt";
@@ -110,6 +112,8 @@ function useItems() {
   const tabs = useT(instanceWords).tabs;
   const projectTabs = useT(projectWords).page;
   const buildTab = useT(buildWords).builds.tab;
+  const layout = useLayout();
+  const locale = useLocale();
   // a project is found by what the Projects page's search looks through (components/ProjectList.tsx searchFields)
   const byName = useMemo(() => new Map((instances ?? []).map((i) => [i.name, i])), [instances]);
   const rows = useProjectRows(projects?.projects, byName);
@@ -130,9 +134,13 @@ function useItems() {
       ["/help", t.palette.pages.help, null],
       ["/account", t.palette.pages.account, null],
     ];
+    // a page renamed in the interface layout is listed by its new name, and its original name still finds it; a
+    // hidden one stays here, so it is always one search away
     for (const [to, label, permission] of pages)
-      if (!permission || can(permission))
-        items.push({ id: `page:${to}`, group: "pages", label, keywords: [to], icon: LayoutGrid, to });
+      if (!permission || can(permission)) {
+        const shown = renamed(layout.rules, `menu:${to}`, locale) ?? label;
+        items.push({ id: `page:${to}`, group: "pages", label: shown, keywords: [to, label], icon: LayoutGrid, to });
+      }
 
     for (const project of projects?.projects ?? []) {
       items.push({
@@ -236,7 +244,7 @@ function useItems() {
         to: `/projects/${found.project}/branches/${encodeURIComponent(found.branch)}`,
       });
     return items;
-  }, [can, projects, instances, fields, t, tabs, projectTabs, buildTab]);
+  }, [can, projects, instances, fields, t, tabs, projectTabs, buildTab, layout.rules, locale]);
   return { items, projectsReady: projectsReady && !projectsFetching };
 }
 

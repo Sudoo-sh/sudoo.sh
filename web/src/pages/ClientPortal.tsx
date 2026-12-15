@@ -58,6 +58,8 @@ import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { MaintenanceBanner, MaintenanceList } from "@/components/Maintenance";
 import { PortalDemoPage, PortalSubscriptionsPage, SubscriptionBanner } from "@/components/PortalSales";
 import { useMe } from "@/components/Session";
+import { LayoutProvider, Parts } from "@/components/Customise";
+import { AREAS } from "@/lib/ui-layout-registry";
 import { ThemeButton } from "@/components/ThemeButton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -114,81 +116,84 @@ export function ClientPortal() {
   else if (pathname === "/demo") page = <PortalDemoPage />;
   else page = <Navigate to="/" replace />;
   return (
-    <div className="portal">
-      <header className="portal-top">
-        <Link to="/" className="portal-brand" viewTransition>
-          <span className="mark">
-            <Mark />
+    // the interface layout's rules for clients: presentation of what the portal shows them, nothing more
+    <LayoutProvider canEdit={false}>
+      <div className="portal">
+        <header className="portal-top">
+          <Link to="/" className="portal-brand" viewTransition>
+            <span className="mark">
+              <Mark />
+            </span>
+            <span className="portal-names">
+              <b className="truncate">{portal?.name ?? t.title}</b>
+              {portal?.name && <span className="xsmall faint">{t.title}</span>}
+            </span>
+          </Link>
+          <nav className="portal-nav" aria-label={t.title}>
+            <NavLink
+              to="/"
+              className={() => `portal-link ${pathname === "/" || pathname.startsWith("/p/") ? "active" : ""}`}
+              viewTransition
+            >
+              <FolderKanban /> <span>{t.projects}</span>
+            </NavLink>
+            <NavLink
+              to="/maintenance"
+              className={({ isActive }) => `portal-link ${isActive ? "active" : ""}`}
+              viewTransition
+            >
+              <Wrench /> <span>{maintenance}</span>
+            </NavLink>
+            <NavLink
+              to="/subscriptions"
+              className={({ isActive }) => `portal-link ${isActive ? "active" : ""}`}
+              viewTransition
+            >
+              <Repeat /> <span>{sales.subscriptions}</span>
+            </NavLink>
+            <NavLink to="/demo" className={({ isActive }) => `portal-link ${isActive ? "active" : ""}`} viewTransition>
+              <CalendarPlus /> <span>{sales.demo}</span>
+            </NavLink>
+            <NavLink to="/help" className={({ isActive }) => `portal-link ${isActive ? "active" : ""}`} viewTransition>
+              <CircleHelp /> <span>{t.help}</span>
+            </NavLink>
+          </nav>
+          <span className="spacer" />
+          <span className="portal-actions">
+            <LanguageSwitch signedIn />
+            <ThemeButton />
+            <Menu
+              trigger={(toggle) => (
+                <Button variant="ghost" size="sm" icon={<UserRound />} onClick={toggle} aria-label={t.account}>
+                  <span className="hide-sm truncate" style={{ maxWidth: 160 }}>
+                    {me.display_name}
+                  </span>
+                </Button>
+              )}
+            >
+              {(close) => (
+                <>
+                  <MenuItem asChild>
+                    <Link to="/account" viewTransition onClick={close}>
+                      <UserRound /> {t.account}
+                    </Link>
+                  </MenuItem>
+                  <MenuSeparator />
+                  <MenuItem danger onSelect={signOut}>
+                    <LogOut /> {t.signOut}
+                  </MenuItem>
+                </>
+              )}
+            </Menu>
           </span>
-          <span className="portal-names">
-            <b className="truncate">{portal?.name ?? t.title}</b>
-            {portal?.name && <span className="xsmall faint">{t.title}</span>}
-          </span>
-        </Link>
-        <nav className="portal-nav" aria-label={t.title}>
-          <NavLink
-            to="/"
-            className={() => `portal-link ${pathname === "/" || pathname.startsWith("/p/") ? "active" : ""}`}
-            viewTransition
-          >
-            <FolderKanban /> <span>{t.projects}</span>
-          </NavLink>
-          <NavLink
-            to="/maintenance"
-            className={({ isActive }) => `portal-link ${isActive ? "active" : ""}`}
-            viewTransition
-          >
-            <Wrench /> <span>{maintenance}</span>
-          </NavLink>
-          <NavLink
-            to="/subscriptions"
-            className={({ isActive }) => `portal-link ${isActive ? "active" : ""}`}
-            viewTransition
-          >
-            <Repeat /> <span>{sales.subscriptions}</span>
-          </NavLink>
-          <NavLink to="/demo" className={({ isActive }) => `portal-link ${isActive ? "active" : ""}`} viewTransition>
-            <CalendarPlus /> <span>{sales.demo}</span>
-          </NavLink>
-          <NavLink to="/help" className={({ isActive }) => `portal-link ${isActive ? "active" : ""}`} viewTransition>
-            <CircleHelp /> <span>{t.help}</span>
-          </NavLink>
-        </nav>
-        <span className="spacer" />
-        <span className="portal-actions">
-          <LanguageSwitch signedIn />
-          <ThemeButton />
-          <Menu
-            trigger={(toggle) => (
-              <Button variant="ghost" size="sm" icon={<UserRound />} onClick={toggle} aria-label={t.account}>
-                <span className="hide-sm truncate" style={{ maxWidth: 160 }}>
-                  {me.display_name}
-                </span>
-              </Button>
-            )}
-          >
-            {(close) => (
-              <>
-                <MenuItem asChild>
-                  <Link to="/account" viewTransition onClick={close}>
-                    <UserRound /> {t.account}
-                  </Link>
-                </MenuItem>
-                <MenuSeparator />
-                <MenuItem danger onSelect={signOut}>
-                  <LogOut /> {t.signOut}
-                </MenuItem>
-              </>
-            )}
-          </Menu>
-        </span>
-      </header>
-      <div className="portal-main">
-        {pathname !== "/maintenance" && pathname !== "/confirm" && <MaintenanceBanner client />}
-        {pathname !== "/subscriptions" && <SubscriptionBanner />}
-        {page}
+        </header>
+        <div className="portal-main">
+          {pathname !== "/maintenance" && pathname !== "/confirm" && <MaintenanceBanner client />}
+          {pathname !== "/subscriptions" && <SubscriptionBanner />}
+          {page}
+        </div>
       </div>
-    </div>
+    </LayoutProvider>
   );
 }
 
@@ -759,86 +764,94 @@ function ProjectPage({ id }: { id: string }) {
       </section>
 
       <div className="portal-two">
-        <section className="card">
-          <div className="card-head">
-            <h2>{all.passes.title}</h2>
-          </div>
-          <div className="card-body stack-sm">
-            {project.passes.length === 0 ? (
-              <p className="small faint">{all.passes.none}</p>
-            ) : (
-              project.passes.map((p) => (
-                <div key={p.id} className="row-wrap small">
-                  <Tag tone={p.kind === "emergency" ? "negative" : undefined}>
-                    {p.kind === "emergency" ? all.passes.emergency : all.passes.request}
-                  </Tag>
-                  <span>
-                    <bdi>{p.people.map((x) => x.display_name).join(", ")}</bdi> · {p.branch ?? all.requests.whole}
-                  </span>
-                  <span className="faint">{all.passes.ends(dateTime(p.until))}</span>
-                  <span className="spacer" />
-                  <Button
-                    size="sm"
-                    loading={busy}
-                    onClick={() => run(() => clientCalls.endPass(id, p.id), all.passes.ended)}
-                  >
-                    {all.passes.end}
-                  </Button>
+        <Parts
+          area={AREAS.portal}
+          parts={{
+            "portal:passes": (
+              <section className="card">
+                <div className="card-head">
+                  <h2>{all.passes.title}</h2>
                 </div>
-              ))
-            )}
-          </div>
-        </section>
-
-        <section className="card">
-          <div className="card-head">
-            <h2>{all.allow.title}</h2>
-          </div>
-          <div className="card-body stack-sm">
-            <p className="small muted">{all.allow.text}</p>
-            {project.allow.length === 0 ? (
-              <p className="small faint">{all.allow.none}</p>
-            ) : (
-              <div className="row-wrap">
-                {project.allow.map((a) => (
-                  <span key={a.name} className="portal-chip">
-                    <bdi>{a.display_name}</bdi>
-                    <button
-                      type="button"
-                      aria-label={all.allow.remove(a.display_name)}
-                      onClick={() => saveAllow(allowNames.filter((n) => n !== a.name))}
+                <div className="card-body stack-sm">
+                  {project.passes.length === 0 ? (
+                    <p className="small faint">{all.passes.none}</p>
+                  ) : (
+                    project.passes.map((p) => (
+                      <div key={p.id} className="row-wrap small">
+                        <Tag tone={p.kind === "emergency" ? "negative" : undefined}>
+                          {p.kind === "emergency" ? all.passes.emergency : all.passes.request}
+                        </Tag>
+                        <span>
+                          <bdi>{p.people.map((x) => x.display_name).join(", ")}</bdi> · {p.branch ?? all.requests.whole}
+                        </span>
+                        <span className="faint">{all.passes.ends(dateTime(p.until))}</span>
+                        <span className="spacer" />
+                        <Button
+                          size="sm"
+                          loading={busy}
+                          onClick={() => run(() => clientCalls.endPass(id, p.id), all.passes.ended)}
+                        >
+                          {all.passes.end}
+                        </Button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </section>
+            ),
+            "portal:allow": (
+              <section className="card">
+                <div className="card-head">
+                  <h2>{all.allow.title}</h2>
+                </div>
+                <div className="card-body stack-sm">
+                  <p className="small muted">{all.allow.text}</p>
+                  {project.allow.length === 0 ? (
+                    <p className="small faint">{all.allow.none}</p>
+                  ) : (
+                    <div className="row-wrap">
+                      {project.allow.map((a) => (
+                        <span key={a.name} className="portal-chip">
+                          <bdi>{a.display_name}</bdi>
+                          <button
+                            type="button"
+                            aria-label={all.allow.remove(a.display_name)}
+                            onClick={() => saveAllow(allowNames.filter((n) => n !== a.name))}
+                          >
+                            <X />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="row-wrap">
+                    <SelectBox size="sm" aria-label={all.allow.choose} value={adding} onValueChange={setAdding}>
+                      <option value="">{all.allow.choose}</option>
+                      {project.people
+                        .filter((p) => !allowNames.includes(p.name))
+                        .map((p) => (
+                          <option key={p.name} value={p.name}>
+                            {p.display_name}
+                          </option>
+                        ))}
+                    </SelectBox>
+                    <Button
+                      size="sm"
+                      disabled={!adding}
+                      loading={busy}
+                      onClick={() => {
+                        void saveAllow([...allowNames, adding]);
+                        setAdding("");
+                      }}
                     >
-                      <X />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-            <div className="row-wrap">
-              <SelectBox size="sm" aria-label={all.allow.choose} value={adding} onValueChange={setAdding}>
-                <option value="">{all.allow.choose}</option>
-                {project.people
-                  .filter((p) => !allowNames.includes(p.name))
-                  .map((p) => (
-                    <option key={p.name} value={p.name}>
-                      {p.display_name}
-                    </option>
-                  ))}
-              </SelectBox>
-              <Button
-                size="sm"
-                disabled={!adding}
-                loading={busy}
-                onClick={() => {
-                  void saveAllow([...allowNames, adding]);
-                  setAdding("");
-                }}
-              >
-                {all.allow.add}
-              </Button>
-            </div>
-          </div>
-        </section>
+                      {all.allow.add}
+                    </Button>
+                  </div>
+                </div>
+              </section>
+            ),
+          }}
+        />
       </div>
 
       {project.odoo_updates && (
@@ -851,78 +864,85 @@ function ProjectPage({ id }: { id: string }) {
         />
       )}
 
-      <section className="card">
-        <div className="card-head">
-          <h2>{all.emergency.title}</h2>
-        </div>
-        <div className="card-body stack-sm">
-          <Switch
-            checked={project.emergency_allowed}
-            disabled={busy}
-            label={all.emergency.allow}
-            onChange={(on) =>
-              run(() => clientCalls.setEmergency(id, on), on ? all.emergency.turnedOn : all.emergency.turnedOff)
-            }
-          />
-          <p className="small muted">
-            {project.emergency_allowed ? all.emergency.onText(meta.emergency_minutes) : all.emergency.offText}
-          </p>
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="card-head">
-          <h2>{all.backups.title}</h2>
-        </div>
-        <div className="card-body stack-sm">
-          {!project.given.backups ? (
-            <p className="small faint">{all.backups.notGiven}</p>
-          ) : (
-            <>
-              <p className="small muted">{all.backups.text}</p>
-              {!backups?.length ? (
-                <p className="small faint">{all.backups.none}</p>
-              ) : (
-                backups.slice(0, 20).map((b) => (
-                  <div key={b.file} className="row-wrap small">
-                    <bdi dir="ltr" className="mono truncate">
-                      {b.instance}
-                    </bdi>
-                    <span className="faint">
-                      {dateTime(b.created_at)} · {bytes(b.size_bytes)}
-                    </span>
-                    <span className="spacer" />
-                    <Button size="sm" asChild>
-                      <a href={`/api/v1/backups/${encodeURIComponent(b.file)}`} download>
-                        <Download /> {all.backups.download}
-                      </a>
-                    </Button>
-                  </div>
-                ))
-              )}
-            </>
-          )}
-        </div>
-      </section>
-
-      {answered.length > 0 && (
-        <section className="card">
-          <div className="card-head">
-            <h2>{all.requests.title}</h2>
-          </div>
-          <div className="card-body stack-sm">
-            {answered.map((r) => (
-              <div key={r.id} className="row-wrap small">
-                <Tag tone={r.status === "approved" ? "positive" : r.status === "refused" ? "negative" : undefined}>
-                  {all.requests.status[r.status] ?? r.status}
-                </Tag>
-                <span>{all.requests.asks(r.by.display_name, r.branch ?? all.requests.whole, r.hours)}</span>
-                <span className="faint">{dateTime(r.decided_at ?? r.asked_at)}</span>
+      <Parts
+        area={AREAS.portal}
+        parts={{
+          "portal:emergency": (
+            <section className="card">
+              <div className="card-head">
+                <h2>{all.emergency.title}</h2>
               </div>
-            ))}
-          </div>
-        </section>
-      )}
+              <div className="card-body stack-sm">
+                <Switch
+                  checked={project.emergency_allowed}
+                  disabled={busy}
+                  label={all.emergency.allow}
+                  onChange={(on) =>
+                    run(() => clientCalls.setEmergency(id, on), on ? all.emergency.turnedOn : all.emergency.turnedOff)
+                  }
+                />
+                <p className="small muted">
+                  {project.emergency_allowed ? all.emergency.onText(meta.emergency_minutes) : all.emergency.offText}
+                </p>
+              </div>
+            </section>
+          ),
+          "portal:backups": (
+            <section className="card">
+              <div className="card-head">
+                <h2>{all.backups.title}</h2>
+              </div>
+              <div className="card-body stack-sm">
+                {!project.given.backups ? (
+                  <p className="small faint">{all.backups.notGiven}</p>
+                ) : (
+                  <>
+                    <p className="small muted">{all.backups.text}</p>
+                    {!backups?.length ? (
+                      <p className="small faint">{all.backups.none}</p>
+                    ) : (
+                      backups.slice(0, 20).map((b) => (
+                        <div key={b.file} className="row-wrap small">
+                          <bdi dir="ltr" className="mono truncate">
+                            {b.instance}
+                          </bdi>
+                          <span className="faint">
+                            {dateTime(b.created_at)} · {bytes(b.size_bytes)}
+                          </span>
+                          <span className="spacer" />
+                          <Button size="sm" asChild>
+                            <a href={`/api/v1/backups/${encodeURIComponent(b.file)}`} download>
+                              <Download /> {all.backups.download}
+                            </a>
+                          </Button>
+                        </div>
+                      ))
+                    )}
+                  </>
+                )}
+              </div>
+            </section>
+          ),
+          "portal:history": answered.length > 0 && (
+            <section className="card">
+              <div className="card-head">
+                <h2>{all.requests.title}</h2>
+              </div>
+              <div className="card-body stack-sm">
+                {answered.map((r) => (
+                  <div key={r.id} className="row-wrap small">
+                    <Tag tone={r.status === "approved" ? "positive" : r.status === "refused" ? "negative" : undefined}>
+                      {all.requests.status[r.status] ?? r.status}
+                    </Tag>
+                    <span>{all.requests.asks(r.by.display_name, r.branch ?? all.requests.whole, r.hours)}</span>
+                    <span className="faint">{dateTime(r.decided_at ?? r.asked_at)}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ),
+        }}
+      />
 
       <Limit />
       {approving && (

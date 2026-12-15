@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Web app: the Settings page's definitions (its tabs, the groups of settings in each and which settings a tab shows) move from `pages/Settings.tsx` to `pages/settings/definitions.ts`; the page goes from 1,631 to 903 lines. Behaviour-preserving: moved unchanged, every recording of the page identical.
+
 ### Tests
 
 - The Settings page is recorded before its definitions move out (Task 153): every tab as a super admin with the demo's settings, the administrator's view, and three tabs in Arabic (`web/src/pages/Settings.baseline.test.tsx`, 23 recordings). The way pages are rendered with the demo for these recordings is shared in `web/src/test/demo-page.tsx` (the Instance page recordings use it too, unchanged).

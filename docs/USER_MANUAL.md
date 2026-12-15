@@ -325,6 +325,13 @@ GitHub), or create a read-only deploy key for it and add it on GitHub. **Check a
 every repository can be read, **Retry the update** runs the update again. The **Builds** tab shows the step and the
 reason on each failed build; pressing the reason opens the branch's history.
 
+**Suggested fix.** When a build failed for a known reason with one certain repair, its **Why it failed** also shows
+the change that fixes it: a module missing from a manifest's dependencies, a manifest version of another Odoo series,
+a data file the manifest lists that does not exist, a bare `&` in an XML file, or a Python library missing from
+`requirements.txt`. You see the diff and **Copy the patch** (apply it with `git apply`). When your administrator
+allows it and the GitHub App may, **Open a pull request with this fix** proposes it on GitHub from a branch of the
+panel's own; the panel never changes your branch by itself, so you review and merge it there.
+
 **E-mail to the person who pushed.** When a build started by a push fails, the person who pushed receives an e-mail
 with the project, the branch, the commit, what failed, the error details and what to do (for a repository the panel
 cannot read: the same two ways, with a link to the branch). It is sent once per branch and commit, never to a GitHub

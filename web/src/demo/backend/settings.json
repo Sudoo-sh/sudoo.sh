@@ -3499,6 +3499,34 @@
     "description": "Builds report their result on GitHub as commit statuses (sudoo/<stage>) when the GitHub App may write statuses (each project can change it)."
   },
   {
+    "key": "build_fix_suggestions",
+    "env": "BUILD_FIX_SUGGESTIONS",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "A failed build whose cause has one certain repair (a module missing from a manifest's depends, a version of another Odoo series, a data file that does not exist, a bare & in XML, a missing Python requirement) offers that repair as a ready change (a diff)."
+  },
+  {
+    "key": "build_fix_pull_requests",
+    "env": "BUILD_FIX_PULL_REQUESTS",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "The fix of a failed build can be opened as a pull request from a branch of the panel's own (sudoo/fix-<build>), never pushed to the branch itself; needs the GitHub App's Contents: write and Pull requests: write. Off: the patch is shown to copy."
+  },
+  {
     "key": "project_email_pusher",
     "env": "PROJECT_EMAIL_PUSHER",
     "value": true,

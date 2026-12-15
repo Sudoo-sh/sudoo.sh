@@ -3975,6 +3975,16 @@ tr.invited {
 .why-lines span {
   white-space: pre-wrap;
 }
+.fix-diff .fix-add {
+  color: var(--positive);
+}
+.fix-diff .fix-del {
+  color: var(--negative);
+}
+.fix-diff .fix-hunk,
+.fix-diff .fix-file {
+  opacity: 0.7;
+}
 .why-fix {
   padding: var(--s3);
   border: 1px solid var(--hairline-strong);

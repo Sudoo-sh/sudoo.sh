@@ -305,6 +305,26 @@ export interface FailureRule {
   excerpt_line?: number;
 }
 
+/** The ready change for a failed build with a known, fixable cause (projects/build_fixes.py) */
+export interface BuildFix {
+  id: "missing_dependency" | "version_prefix" | "missing_data_file" | "xml_syntax" | "python_requirement";
+  title: string;
+  explanation: string;
+  captured: Record<string, string>;
+  files: { path: string; before: string; after: string; diff: string }[];
+  /** every file's diff, as git apply reads it */
+  patch: string;
+}
+
+/** GET /projects/<id>/builds/<build>/fix */
+export interface BuildFixOffer {
+  fix: BuildFix | null;
+  /** why there is no fix: the setting is off, the build did not fail, its code is gone, nothing certain */
+  reason: "off" | "not_failed" | "code_gone" | "none" | null;
+  pull_requests: { enabled: boolean; allowed: boolean; missing: string[] };
+  pull: { number: number; url: string; branch: string } | null;
+}
+
 /** An instance's job in progress: the reference with its steps so far */
 export interface CurrentJob extends JobRef {
   steps: JobStep[];

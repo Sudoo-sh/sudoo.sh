@@ -152,6 +152,8 @@ const TABS: { id: TabId; groups: Group[] }[] = [
           "project_staging_tests",
           "project_test_timeout_minutes",
           "project_commit_statuses",
+          "build_fix_suggestions",
+          "build_fix_pull_requests",
           "project_email_pusher",
           "project_promotion_backup_hours",
           "project_promotion_blocks",

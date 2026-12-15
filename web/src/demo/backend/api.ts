@@ -15,6 +15,8 @@ import type {
   Job,
   Permission,
   BranchCreateAccess,
+  BuildFixOffer,
+  HistoryEntry,
   ProjectOptions,
   Session,
   Stage,
@@ -5030,6 +5032,72 @@ route("GET", "/projects/:id/builds/:build", ({ params }) => {
   );
   if (!found) throw new Problem(404, "This build does not exist.");
   return ok(found);
+});
+
+// the fix a failed build offers (projects/build_fixes.py): the demo's one failed build lacks a dependency
+const demoFixPulls = new Map<string, { number: number; url: string; branch: string }>();
+const DEMO_MANIFEST = `{\n    'name': 'Nile WMS',\n    'version': '18.0.1.2.0',\n    'depends': ['stock'],\n}\n`;
+
+function buildFixOffer(project: DemoProject, buildId: string, entry: HistoryEntry): BuildFixOffer {
+  const enabled = setting("build_fix_pull_requests") === true;
+  const offer: BuildFixOffer = {
+    fix: null,
+    reason: null,
+    pull_requests: { enabled, allowed: enabled, missing: [] },
+    pull: demoFixPulls.get(`${project.id}:${buildId}`) ?? null,
+  };
+  if (setting("build_fix_suggestions") === false) return { ...offer, reason: "off" };
+  if (entry.type !== "build" || entry.status !== "failed") return { ...offer, reason: "not_failed" };
+  if (entry.failure?.rule?.id !== "odoo_xml_parse_error") return { ...offer, reason: "none" };
+  const after = DEMO_MANIFEST.replace("['stock']", "['stock', 'stock_picking_batch']");
+  const diff =
+    "--- a/nile_wms/__manifest__.py\n+++ b/nile_wms/__manifest__.py\n@@ -1,5 +1,5 @@\n {\n" +
+    "     'name': 'Nile WMS',\n     'version': '18.0.1.2.0',\n-    'depends': ['stock'],\n" +
+    "+    'depends': ['stock', 'stock_picking_batch'],\n }\n";
+  return {
+    ...offer,
+    fix: {
+      id: "missing_dependency",
+      title: "Add the missing module to the manifest's dependencies",
+      explanation: "The module uses a record of another module that it does not depend on, so Odoo may load it first.",
+      captured: { module: "nile_wms", dependency: "stock_picking_batch" },
+      files: [{ path: "nile_wms/__manifest__.py", before: DEMO_MANIFEST, after, diff }],
+      patch: diff,
+    },
+  };
+}
+
+function failedEntry(params: Record<string, string | undefined>) {
+  const project = projectOf(params.id!);
+  const entry = findEntry(
+    project.id,
+    params.build!,
+    branchList(project).map((b) => ({ name: b.name, instances: b.instances })),
+  );
+  if (!entry) throw new Problem(404, "There is no such build in this project.");
+  needInProject(project, "instances.logs", entry.branch);
+  return { project, entry };
+}
+
+route("GET", "/projects/:id/builds/:build/fix", ({ params }) => {
+  const { project, entry } = failedEntry(params);
+  return ok(buildFixOffer(project, params.build!, entry));
+});
+
+route("POST", "/projects/:id/builds/:build/fix/pull-request", ({ params }) => {
+  const { project, entry } = failedEntry(params);
+  needInProject(project, "instances.update", entry.branch);
+  const offer = buildFixOffer(project, params.build!, entry);
+  if (!offer.fix || !offer.pull_requests.enabled || !offer.pull_requests.allowed)
+    throw new Problem(409, "Opening fixes as pull requests is off on this panel (Settings, Projects): copy the patch.");
+  const pull = offer.pull ?? {
+    number: 40 + demoFixPulls.size,
+    url: `https://github.com/${project.repository}/pull/${40 + demoFixPulls.size}`,
+    branch: `sudoo/fix-${params.build}`,
+  };
+  demoFixPulls.set(`${project.id}:${params.build}`, pull);
+  record(ME, "build fix pull request opened", { detail: `${project.id} ${entry.branch} ${params.build}: ${pull.url}` });
+  return created({ pull });
 });
 
 route("GET", "/projects/:id/branches/:*branch/history", ({ params, query }) => {

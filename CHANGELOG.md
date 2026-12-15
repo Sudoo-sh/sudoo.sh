@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Fix suggested for a failed build** (Task 142): when a build fails for a known reason with one certain repair, its
+  **Why it failed** shows the change that fixes it, as a diff with **Copy the patch**: a module missing from a
+  manifest's `depends`, a manifest version of another Odoo series, a data file the manifest lists that does not exist,
+  a bare `&` in an XML file, or a Python library missing from `requirements.txt`. The files are read from the build's
+  commit; only people who may read the branch's logs see it. With `BUILD_FIX_PULL_REQUESTS` (off by default) and the
+  GitHub App's Contents and Pull requests write access, **Open a pull request with this fix** proposes it from the
+  panel's own branch `sudoo/fix-<build>` (never a push to the branch itself), audit-logged. Settings
+  `BUILD_FIX_SUGGESTIONS` (on) and `BUILD_FIX_PULL_REQUESTS` (off); `GET /projects/<id>/builds/<build>/fix`,
+  `POST .../fix/pull-request`.
+
 ### Changed
 
 - Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.

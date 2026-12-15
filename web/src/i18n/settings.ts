@@ -579,6 +579,8 @@ const en = {
     project_test_tags: "Test tags (for custom tests)",
     project_staging_tests: "Staging builds run the tests too",
     project_test_timeout_minutes: "Longest test run, minutes",
+    build_fix_pull_requests: "Open fixes as pull requests",
+    build_fix_suggestions: "Offer the fix of a failed build",
     project_commit_statuses: "Report builds on GitHub as commit statuses",
     project_email_pusher: "E-mail the pusher when a deployment fails",
     project_promotion_backup_hours: "Freshest production backup before promotion, hours",
@@ -1401,6 +1403,10 @@ const en = {
     project_staging_tests:
       "Staging builds run the project's tests too, on a throw-away copy of the staging database (each project can change it).",
     project_test_timeout_minutes: "Tests of a build that take longer are stopped and the build fails.",
+    build_fix_pull_requests:
+      "The fix can be proposed as a pull request from a branch of the panel's own; the panel never pushes to the branch itself. Needs the GitHub App's Contents: write and Pull requests: write; otherwise the patch is shown to copy.",
+    build_fix_suggestions:
+      "When a build failed for a known reason with one certain repair (a missing dependency in a manifest, a wrong version prefix, a data file that does not exist, a bare & in XML, a missing Python requirement), the build shows the change that fixes it.",
     project_commit_statuses:
       "Each build's result appears on GitHub next to its commit (sudoo/development, sudoo/staging), when the GitHub App may write commit statuses (each project can change it).",
     project_email_pusher:
@@ -2311,6 +2317,8 @@ const ar: typeof en = {
     project_test_tags: "وسوم الاختبار (للاختبارات المخصّصة)",
     project_staging_tests: "تشغّل أبنية التجهيز الاختبارات أيضًا",
     project_test_timeout_minutes: "أطول مدة لتشغيل الاختبارات، بالدقائق",
+    build_fix_pull_requests: "فتح الإصلاحات كطلبات سحب",
+    build_fix_suggestions: "اقتراح إصلاح البناء الفاشل",
     project_commit_statuses: "عرض نتائج الأبنية في GitHub كحالات للإيداعات",
     project_email_pusher: "مراسلة من دفع الإيداع بالبريد حين يفشل النشر",
     project_promotion_backup_hours: "أحدث نسخة احتياطية للإنتاج قبل الترقية، بالساعات",
@@ -3097,6 +3105,10 @@ const ar: typeof en = {
     project_staging_tests:
       "تشغّل أبنية التجهيز اختبارات المشروع أيضًا، على نسخة مؤقتة من قاعدة بيانات التجهيز (ويمكن لكل مشروع تغييره).",
     project_test_timeout_minutes: "تُوقَف اختبارات البناء التي تستغرق أطول من ذلك ويفشل البناء.",
+    build_fix_pull_requests:
+      "يمكن اقتراح الإصلاح كطلب سحب من فرع خاص باللوحة، ولا تدفع اللوحة أبدًا إلى الفرع نفسه. يحتاج إلى صلاحيتي Contents: write وPull requests: write لتطبيق GitHub، وإلا يُعرض التعديل للنسخ.",
+    build_fix_suggestions:
+      "حين يفشل بناء لسبب معروف له إصلاح واحد مؤكد (اعتماد ناقص في ملف البيان، أو بادئة إصدار خاطئة، أو ملف بيانات غير موجود، أو علامة & مكشوفة في XML، أو مكتبة Python ناقصة)، يعرض البناء التغيير الذي يصلحه.",
     project_commit_statuses:
       "تظهر نتيجة كل بناء في GitHub بجانب إيداعه (⁦sudoo/development⁩ و⁦sudoo/staging⁩) حين يملك تطبيق GitHub إذن كتابة حالات الإيداع (ويمكن لكل مشروع تغييره).",
     project_email_pusher:

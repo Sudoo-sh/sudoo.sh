@@ -2899,6 +2899,31 @@ permission on the installation's page (GitHub sends them an e-mail). The panel s
 next look at the installations (within a minute of opening GitHub access, or **Refresh**). Until then no status is
 set, and the project's branch options say so (`commit_statuses.available`).
 
+### Fixes for failed builds
+
+When a build fails for a known reason that has one certain repair, its **Why it failed** shows that repair as a
+ready change (`BUILD_FIX_SUGGESTIONS`, on by default). The panel reads the files of the build's commit from the
+instance's code on the server and offers a fix only when it is sure:
+
+* **A module missing from the manifest's dependencies**: a view or data file uses another module's record
+  ("External ID not found in the system: sale.view_order_form") and that module is not in `depends`;
+* **A version of another Odoo series**: "Invalid version '17.0.1.0.3'" on Odoo 18 becomes `18.0.1.0.3`;
+* **A data file that does not exist**: the manifest lists a file the repository does not have; the entry is removed;
+* **A bare `&` in XML** ("xmlParseEntityRef: no name"): written `&amp;`, and offered only when the file is then
+  valid XML;
+* **A missing Python library** ("No module named 'yaml'"): its pip name (`PyYAML`) is added to the repository's
+  `requirements.txt`.
+
+Anything else, or a case where the repair is not certain, keeps the explanation only. Only people who may read the
+branch's logs see the fix.
+
+**Pull requests.** With `BUILD_FIX_PULL_REQUESTS` on (off by default), **Open a pull request with this fix** opens a
+pull request from a branch of the panel's own, `sudoo/fix-<build>`, made from the branch's newest commit; the fix is
+computed again on that commit, so a branch that moved on is never given a stale change. The panel never pushes to the
+branch itself. It needs the GitHub App's **Contents: Read and write** and **Pull requests: Read and write**
+(add them in the app's permissions, then accept them on the installation); without them the patch is shown to copy.
+Opening it needs **instances.update** in the branch and is recorded in the activity log.
+
 ### Promoting to production
 
 Moving a branch into production (dragging it onto **Production**, or **Move to, Production** in its menu) opens the

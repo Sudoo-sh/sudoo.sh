@@ -1453,6 +1453,18 @@ class Settings(BaseSettings):
         description="Builds report their result on GitHub as commit statuses (sudoo/<stage>) when the GitHub App may "
         "write statuses (each project can change it).",
     )
+    build_fix_suggestions: bool = Field(
+        True,
+        description="A failed build whose cause has one certain repair (a module missing from a manifest's depends, "
+        "a version of another Odoo series, a data file that does not exist, a bare & in XML, a missing Python requirement) offers "
+        "that repair as a ready change (a diff).",
+    )
+    build_fix_pull_requests: bool = Field(
+        False,
+        description="The fix of a failed build can be opened as a pull request from a branch of the panel's own "
+        "(sudoo/fix-<build>), never pushed to the branch itself; needs the GitHub App's Contents: write and Pull "
+        "requests: write. Off: the patch is shown to copy.",
+    )
     project_email_pusher: bool = Field(
         True,
         description="When a deployment triggered by a push fails (an automatic update, a rebuild on push), e-mail the "
@@ -4036,6 +4048,8 @@ EDITABLE = (
     "expiry_grace_days",
     "staging_daily_backups",
     *PROJECT_SETTINGS,
+    "build_fix_suggestions",
+    "build_fix_pull_requests",
     "poll_minutes",
     "metrics_interval_seconds",
     "daily_backups",

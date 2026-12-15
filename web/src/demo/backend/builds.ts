@@ -239,6 +239,8 @@ function instanceEntries(projectId: string, name: string): HistoryEntry[] {
               : testResult
                 ? `${DONE[why]}. ${testResult}`
                 : DONE[why],
+      // "Why it failed" of the build's job, as the panel keeps it with the build (projects/builds.py)
+      failure: job.status === "failed" ? (job.failure ?? null) : null,
       tests,
       messages,
       job: jobId,

@@ -136,6 +136,11 @@ def _update(project_id: str, branch: str, entry_id: str, **values: Any) -> None:
     _change_branch(project_id, branch, apply)
 
 
+def set_fix_pull(project_id: str, branch: str, entry_id: str, pull: Document) -> None:
+    """Remember the pull request opened with the fix of a failed build (projects/build_fixes.py)."""
+    _update(project_id, branch, entry_id, fix_pull=dict(pull))
+
+
 def _remove(project_id: str, branch: str, entry_id: str) -> None:
     _change_branch(project_id, branch, lambda entries: [e for e in entries if e["id"] != entry_id])
     events.publish("build", entry_id, {"id": entry_id, "project": project_id, "branch": branch, "removed": True})

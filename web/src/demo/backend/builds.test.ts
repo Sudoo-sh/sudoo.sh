@@ -2,7 +2,7 @@
 // timeline with its live build, an entry by id, and a stage change joining the timeline. Run with `npm test`.
 
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import type { BranchBuildOptions, Build, BranchBuilds, HistoryEntry } from "@/api/types";
+import type { BuildFixOffer, BranchBuildOptions, Build, BranchBuilds, HistoryEntry } from "@/api/types";
 import { answer } from "./api";
 import { seedTeams } from "./access";
 import { seedProjects } from "./projects";
@@ -113,5 +113,16 @@ describe("build options", () => {
     const all = (await call("GET", "/projects/acme-retail/branches/loyalty-points/history?commits=1")).body
       .data as HistoryEntry[];
     expect(all.filter((e) => e.type === "commit")).toHaveLength(2);
+  });
+
+  test("the failed build offers its fix, and the pull request once the setting is on", async () => {
+    const all = (await call("GET", "/projects/nile-logistics/builds?per_branch=50")).body.data as BranchBuilds[];
+    const failed = all.flatMap((b) => b.builds).find((b) => b.status === "failed" && b.failure?.rule);
+    expect(failed).toBeTruthy();
+    const url = `/projects/nile-logistics/builds/${failed!.id}/fix`;
+    const offer = (await call("GET", url)).body.data as BuildFixOffer;
+    expect(offer.fix?.id).toBe("missing_dependency");
+    expect(offer.pull_requests.enabled).toBe(false);
+    expect((await call("POST", `${url}/pull-request`, {})).status).toBe(409);
   });
 });

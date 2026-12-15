@@ -305,6 +305,49 @@ export interface FailureRule {
   excerpt_line?: number;
 }
 
+export type HealthColour = "green" | "amber" | "red" | "grey";
+export type HealthSignalKey =
+  | "backups"
+  | "restore_test"
+  | "code_checks"
+  | "errors"
+  | "response_time"
+  | "growth"
+  | "certificate"
+  | "odoo_version"
+  | "updates"
+  | "scheduled_actions";
+export interface HealthSignal {
+  key: HealthSignalKey;
+  /** 0-100, or null when it could not be measured (left out of the score) */
+  score: number | null;
+  value: string | number | boolean | null;
+  weight: number;
+  action: HealthSignalKey;
+}
+export interface HealthFix extends HealthSignal {
+  branch: string;
+  instance: string;
+}
+/** GET /projects/<id>/health */
+export interface ProjectHealth {
+  score: number | null;
+  colour: HealthColour;
+  coverage: number;
+  branches: {
+    branch: string;
+    instance: string;
+    score: number | null;
+    colour: HealthColour;
+    coverage: number;
+    signals: HealthSignal[];
+  }[];
+  fixes: HealthFix[];
+  history: { at: string; score: number | null }[];
+  weights: Record<HealthSignalKey, number>;
+  thresholds: { green: number; amber: number };
+}
+
 /** The ready change for a failed build with a known, fixable cause (projects/build_fixes.py) */
 export interface BuildFix {
   id: "missing_dependency" | "version_prefix" | "missing_data_file" | "xml_syntax" | "python_requirement";
@@ -882,6 +925,8 @@ export interface Project {
     by: string | null;
     commit: { sha: string; subject: string; author: string } | null;
   } | null;
+  /** the last recorded health score and its colour (projects/health.py); null: off or not recorded yet */
+  health?: { score: number | null; colour: HealthColour } | null;
   production_branches: string[];
   options: ProjectOptions;
   own_options: Partial<ProjectOptions>;

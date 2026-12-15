@@ -115,7 +115,7 @@ def test_an_unescaped_ampersand_in_xml_is_escaped() -> None:
 
 
 def test_entities_already_written_stay_and_other_xml_errors_get_no_fix() -> None:
-    good = '<odoo>\n  <a>Tea &amp; Coffee &lt; &#38; &#x26;</a>\n</odoo>\n'
+    good = "<odoo>\n  <a>Tea &amp; Coffee &lt; &#38; &#x26;</a>\n</odoo>\n"
     lines = ["lxml.etree.XMLSyntaxError: xmlParseEntityRef: no name, line 2, column 10"]
     assert build_fixes.suggest(lines, shop(**{"shop/views/menu.xml": good}), "18.0") is None
     broken = "<odoo>\n  <a>Tea</b>\n</odoo>\n"  # a tag mismatch: what was meant cannot be told

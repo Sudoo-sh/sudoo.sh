@@ -441,7 +441,9 @@ def missing_permissions(project: Mapping[str, Any]) -> list[str]:
 
     owner = str(project.get("repository") or "").partition("/")[0]
     have = guard.granted(owner) if owner else {}
-    return [k for k, level in PULL_PERMISSIONS.items() if guard.LEVEL_RANK.get(have.get(k), 0) < guard.LEVEL_RANK[level]]
+    return [
+        k for k, level in PULL_PERMISSIONS.items() if guard.LEVEL_RANK.get(have.get(k), 0) < guard.LEVEL_RANK[level]
+    ]
 
 
 def _pulls(project: Mapping[str, Any]) -> dict[str, Any]:

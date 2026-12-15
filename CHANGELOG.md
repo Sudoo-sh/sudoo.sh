@@ -18,6 +18,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `BUILD_FIX_SUGGESTIONS` (on) and `BUILD_FIX_PULL_REQUESTS` (off); `GET /projects/<id>/builds/<build>/fix`,
   `POST .../fix/pull-request`.
 
+- **Project health score** (Task 143): one score from 0 to 100 and a colour per project and per production branch,
+  from the last backup, the last restore test (a staging rebuild from production), the latest build and its tests,
+  the error rate and response time, disk and database growth, certificate expiry, Odoo version support, pending
+  updates and failed scheduled actions. What cannot be measured is left out and the coverage is shown. The project's
+  card (Projects and Overview) shows the score; its **Status** tab adds the three things to fix first with a button to
+  each, every production branch's signals and the score's history. Weights, thresholds, colours and history are
+  settings (`HEALTH_*`, Settings > Instances > Project health score). `GET /projects/<id>/health`; `GET /projects`
+  adds `health`.
+
 ### Changed
 
 - Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.

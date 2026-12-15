@@ -516,6 +516,12 @@ Changing resources needs the **Project resources** permission (administrators by
 * **Public status page** (maintainers and up): a read-only link you can give to your customers. It shows only names,
   states and uptime. **New link** makes the old one stop working.
 
+**Health score.** Each project has a score from 0 to 100 with a colour, on its card (the **Projects** page and the
+**Overview**) and at the top of its **Status** tab. The tab also lists the three things to fix first, each with a
+button to where you fix it (take a backup, rebuild staging from production, fix the latest build, look at the
+logs...), the score of each production branch with what it is made of, and the score over time. What counts, and
+how much, is set by your administrator.
+
 **Notifications** (the project's tab, maintainers and up): where the project tells you what happened. **Add channel**,
 choose Slack, Discord, Telegram, Microsoft Teams, Webhook or E-mail, paste the address (or the bot token and chat id,
 or the addresses), and tick the events you want. Saved addresses and tokens are never shown again, only their last 4

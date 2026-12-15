@@ -4648,3 +4648,42 @@ tr.invited {
     gap: var(--s1);
   }
 }
+
+// the project health score (components/ProjectHealth.tsx)
+.health-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-12);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.health-card .health-score {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  min-width: 64px;
+}
+.health-fixes {
+  margin: 0;
+  padding-inline-start: var(--s4);
+}
+.health-fixes .grow {
+  flex: 1 1 200px;
+}
+.health-branch summary {
+  cursor: pointer;
+  padding-block: var(--s1);
+}
+.health-branch ul {
+  list-style: none;
+  margin: 0;
+  padding: var(--s2) 0;
+}
+.health-signal[data-score="none"] {
+  opacity: 0.6;
+}
+.health-history {
+  height: 48px;
+}

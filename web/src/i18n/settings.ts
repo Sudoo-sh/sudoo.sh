@@ -103,6 +103,10 @@ const en = {
       text: "Which versions are offered and where Odoo and PostgreSQL come from",
     },
     enterprise: { title: "Enterprise add-ons", text: "Where the Enterprise add-ons of each version are" },
+    health: {
+      title: "Project health score",
+      text: "One score from 0 to 100 per project and production branch: what counts, how much, and its colours",
+    },
     upgrades: {
       title: "Database upgrades",
       text: "How databases move to a newer Odoo version: Odoo's upgrade service for Enterprise, OpenUpgrade for Community",
@@ -676,6 +680,29 @@ const en = {
     project_tags_max: "Tags per project",
     project_card_people: "People on a project card",
     project_health_dot: "Health dot on projects",
+    health_cache_minutes: "Read scheduled actions again after, minutes",
+    health_history_days: "Score history kept, days",
+    health_record_minutes: "Record the score every, minutes",
+    health_amber: "Amber from",
+    health_green: "Green from",
+    health_supported_odoo_versions: "Supported Odoo versions",
+    health_certificate_days: "Certificate days with full points",
+    health_growth_percent: "Weekly growth with full points, %",
+    health_response_ms: "Response time with full points, ms",
+    health_error_percent: "Error rate with no points, %",
+    health_restore_test_days: "Restore test with full points, days",
+    health_backup_hours: "Backup age with full points, hours",
+    health_weight_scheduled_actions: "Weight: Failed scheduled actions",
+    health_weight_updates: "Weight: Pending updates",
+    health_weight_odoo_version: "Weight: Odoo version support",
+    health_weight_certificate: "Weight: Certificate expiry",
+    health_weight_growth: "Weight: Disk and database growth",
+    health_weight_response_time: "Weight: Response time",
+    health_weight_errors: "Weight: Error rate",
+    health_weight_code_checks: "Weight: Code checks",
+    health_weight_restore_test: "Weight: Last restore test",
+    health_weight_backups: "Weight: Last backup",
+    health_score: "Show the project health score",
     project_quick_actions: "Quick actions on project cards",
     marketplace: "Use the marketplace",
     mailer: "Mailer",
@@ -1047,6 +1074,40 @@ const en = {
       "People with access shown on a project card, with +N for the others. Administrators are not counted. 0: none, and the panel does not send them.",
     project_health_dot:
       "A green, amber or red dot on each project, from its production instance's state and checks, with the reasons in its tooltip.",
+    health_cache_minutes: "The failed scheduled actions of a production database are read at most this often.",
+    health_history_days: "Days of history the chart of each project's score shows.",
+    health_record_minutes: "Each project's score is recorded this often for its history.",
+    health_amber: "Scores from this value up and below green are amber; lower ones are red.",
+    health_green: "Scores from this value up are green.",
+    health_supported_odoo_versions:
+      "The newest versions keep full points, the oldest supported one 60, older versions none.",
+    health_certificate_days: "Fewer days left lose points, down to none when it expires.",
+    health_growth_percent: "Faster growth loses points; over the storage quota leaves none.",
+    health_response_ms: "Slower answers lose points, down to none at four times as long.",
+    health_error_percent: "0 % keeps full points; this rate or more leaves none.",
+    health_restore_test_days:
+      "A staging rebuild from production proves production's data restores; older ones lose points.",
+    health_backup_hours: "Older backups lose points, down to none at four times as old.",
+    health_weight_scheduled_actions:
+      "How much scheduled actions that failed in Odoo counts in the score; 0 leaves it out.",
+    health_weight_updates: "How much a newer Odoo waiting or a failed update counts in the score; 0 leaves it out.",
+    health_weight_odoo_version:
+      "How much whether the instance's Odoo version is still supported counts in the score; 0 leaves it out.",
+    health_weight_certificate:
+      "How much the days left on the certificates of the instance's own domains counts in the score; 0 leaves it out.",
+    health_weight_growth:
+      "How much disk use against the storage quota and the growth of the database and files counts in the score; 0 leaves it out.",
+    health_weight_response_time:
+      "How much the average response time over the last hour counts in the score; 0 leaves it out.",
+    health_weight_errors:
+      "How much the share of requests answered with an error over the last hour counts in the score; 0 leaves it out.",
+    health_weight_code_checks:
+      "How much the result of the production branch's latest build and its tests counts in the score; 0 leaves it out.",
+    health_weight_restore_test:
+      "How much the last successful restore of production's data (a staging rebuild from production) counts in the score; 0 leaves it out.",
+    health_weight_backups: "How much the age of the last backup counts in the score; 0 leaves it out.",
+    health_score:
+      "A score from 0 to 100 and a colour per project and per production branch, with the three things to fix first.",
     project_quick_actions:
       "Open Odoo, deploy, logs and settings on each project card, each only for those whose role allows it. Off: the card only opens the project.",
     show_resource_figures:
@@ -1862,6 +1923,10 @@ const ar: typeof en = {
     },
     versions: { title: "إصدارات Odoo ومصادر تنزيلها", text: "الإصدارات المعروضة، ومن أين يأتي Odoo وPostgreSQL" },
     enterprise: { title: "إضافات Enterprise", text: "مكان إضافات Enterprise لكل إصدار" },
+    health: {
+      title: "درجة صحة المشروع",
+      text: "درجة واحدة من 0 إلى 100 لكل مشروع وفرع إنتاج: ما يُحتسب فيها، ومقداره، وألوانها",
+    },
     upgrades: {
       title: "ترقيات قواعد البيانات",
       text: "كيف تنتقل قواعد البيانات إلى إصدار أحدث من Odoo: خدمة الترقية من Odoo لـ Enterprise، وOpenUpgrade لـ Community",
@@ -2414,6 +2479,29 @@ const ar: typeof en = {
     project_tags_max: "عدد الوسوم لكل مشروع",
     project_card_people: "الأشخاص على بطاقة المشروع",
     project_health_dot: "نقطة الحالة الصحية للمشاريع",
+    health_cache_minutes: "إعادة قراءة الإجراءات المجدولة بعد، بالدقائق",
+    health_history_days: "مدة حفظ سجل الدرجة، بالأيام",
+    health_record_minutes: "تسجيل الدرجة كل، بالدقائق",
+    health_amber: "الكهرماني من",
+    health_green: "الأخضر من",
+    health_supported_odoo_versions: "إصدارات Odoo المدعومة",
+    health_certificate_days: "أيام الشهادة بالدرجة الكاملة",
+    health_growth_percent: "النمو الأسبوعي بالدرجة الكاملة، %",
+    health_response_ms: "زمن الاستجابة بالدرجة الكاملة، بالمللي ثانية",
+    health_error_percent: "نسبة الأخطاء التي لا تبقى عندها نقاط، %",
+    health_restore_test_days: "اختبار الاستعادة بالدرجة الكاملة، بالأيام",
+    health_backup_hours: "عمر النسخة الاحتياطية بالدرجة الكاملة، بالساعات",
+    health_weight_scheduled_actions: "الوزن: الإجراءات المجدولة الفاشلة",
+    health_weight_updates: "الوزن: التحديثات المعلقة",
+    health_weight_odoo_version: "الوزن: دعم إصدار Odoo",
+    health_weight_certificate: "الوزن: انتهاء الشهادة",
+    health_weight_growth: "الوزن: نمو القرص وقاعدة البيانات",
+    health_weight_response_time: "الوزن: زمن الاستجابة",
+    health_weight_errors: "الوزن: نسبة الأخطاء",
+    health_weight_code_checks: "الوزن: فحوص الشيفرة",
+    health_weight_restore_test: "الوزن: آخر اختبار استعادة",
+    health_weight_backups: "الوزن: آخر نسخة احتياطية",
+    health_score: "إظهار درجة صحة المشروع",
     project_quick_actions: "الإجراءات السريعة على بطاقات المشاريع",
     marketplace: "استخدام متجر الإضافات",
     mailer: "مرسل البريد",
@@ -2768,6 +2856,33 @@ const ar: typeof en = {
       "عدد من لديهم وصول ممن يظهرون على بطاقة المشروع، مع +N للباقين. لا يُحسب المسؤولون. 0: لا أحد، ولا ترسلهم اللوحة.",
     project_health_dot:
       "نقطة خضراء أو كهرمانية أو حمراء على كل مشروع، من حالة بيئة الإنتاج وفحوصها، مع الأسباب في تلميحها.",
+    health_cache_minutes:
+      "تُقرأ الإجراءات المجدولة الفاشلة في قاعدة بيانات الإنتاج مرة واحدة على الأكثر خلال هذه المدة.",
+    health_history_days: "أيام السجل التي يعرضها مخطط درجة كل مشروع.",
+    health_record_minutes: "تُسجَّل درجة كل مشروع بهذا التواتر لسجلها.",
+    health_amber: "الدرجات من هذه القيمة وحتى ما دون الأخضر كهرمانية، والأدنى حمراء.",
+    health_green: "الدرجات من هذه القيمة فما فوق خضراء.",
+    health_supported_odoo_versions: "تبقي الإصدارات الأحدث الدرجة كاملة، وأقدم إصدار مدعوم 60، والأقدم منه لا شيء.",
+    health_certificate_days: "تفقد الأيام الأقل نقاطًا حتى لا يبقى منها شيء عند انتهاء الشهادة.",
+    health_growth_percent: "يفقد النمو الأسرع نقاطًا، وتجاوز حصة التخزين لا يبقي شيئًا.",
+    health_response_ms: "تفقد الإجابات الأبطأ نقاطًا حتى لا يبقى منها شيء عند أربعة أضعاف هذا الزمن.",
+    health_error_percent: "النسبة 0 % تبقي الدرجة كاملة، وهذه النسبة أو أكثر لا تبقي شيئًا.",
+    health_restore_test_days: "إعادة بناء بيئة الاختبار من الإنتاج تثبت أن بيانات الإنتاج تُستعاد، وتفقد الأقدم نقاطًا.",
+    health_backup_hours: "تفقد النسخ الأقدم نقاطًا حتى لا يبقى منها شيء عند أربعة أضعاف هذا العمر.",
+    health_weight_scheduled_actions: "مقدار ما يُحتسب في الدرجة من الإجراءات المجدولة التي فشلت في Odoo، و0 يستبعده.",
+    health_weight_updates: "مقدار ما يُحتسب في الدرجة من إصدار أحدث من Odoo بانتظار التحديث أو تحديث فاشل، و0 يستبعده.",
+    health_weight_odoo_version: "مقدار ما يُحتسب في الدرجة من هل ما زال إصدار Odoo في البيئة مدعومًا، و0 يستبعده.",
+    health_weight_certificate:
+      "مقدار ما يُحتسب في الدرجة من الأيام المتبقية في شهادات النطاقات الخاصة بالبيئة، و0 يستبعده.",
+    health_weight_growth:
+      "مقدار ما يُحتسب في الدرجة من استخدام القرص مقارنة بحصة التخزين ونمو قاعدة البيانات والملفات، و0 يستبعده.",
+    health_weight_response_time: "مقدار ما يُحتسب في الدرجة من متوسط زمن الاستجابة خلال الساعة الأخيرة، و0 يستبعده.",
+    health_weight_errors: "مقدار ما يُحتسب في الدرجة من نسبة الطلبات التي أجيبت بخطأ خلال الساعة الأخيرة، و0 يستبعده.",
+    health_weight_code_checks: "مقدار ما يُحتسب في الدرجة من نتيجة آخر بناء لفرع الإنتاج واختباراته، و0 يستبعده.",
+    health_weight_restore_test:
+      "مقدار ما يُحتسب في الدرجة من آخر استعادة ناجحة لبيانات الإنتاج (إعادة بناء بيئة الاختبار من الإنتاج)، و0 يستبعده.",
+    health_weight_backups: "مقدار ما يُحتسب في الدرجة من عمر آخر نسخة احتياطية، و0 يستبعده.",
+    health_score: "درجة من 0 إلى 100 ولون لكل مشروع ولكل فرع إنتاج، مع أهم ثلاثة أمور يجب إصلاحها أولًا.",
     project_quick_actions:
       "فتح Odoo والنشر والسجلات والإعدادات على كل بطاقة مشروع، كلٌّ لمن يسمح له دوره فقط. عند الإيقاف: البطاقة تفتح المشروع فقط.",
     show_resource_figures:

@@ -887,6 +887,156 @@ class Settings(BaseSettings):
         description="Show quick actions on each project card (open Odoo, deploy, logs, settings), each only to "
         "those who may do it. Off: the card only opens the project.",
     )
+    health_score: bool = Field(
+        True,
+        description="Show each project's health score (0-100 and a colour) on the project list, the Overview and "
+        "its Status tab, with the three things to fix first.",
+    )
+    health_weight_backups: int = Field(
+        20,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the age of the last backup; 0 leaves it out.",
+    )
+    health_weight_restore_test: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the last successful restore of production's data (a staging "
+        "rebuild from production); 0 leaves it out.",
+    )
+    health_weight_code_checks: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the result of the production branch's latest build and its "
+        "tests; 0 leaves it out.",
+    )
+    health_weight_errors: int = Field(
+        15,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the share of requests answered with an error over the last "
+        "hour; 0 leaves it out.",
+    )
+    health_weight_response_time: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the average response time over the last hour; 0 leaves it out.",
+    )
+    health_weight_growth: int = Field(
+        5,
+        ge=0,
+        le=100,
+        description="Weight in the health score of disk use against the storage quota and the growth of the "
+        "database and files; 0 leaves it out.",
+    )
+    health_weight_certificate: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the days left on the certificates of the instance's own "
+        "domains; 0 leaves it out.",
+    )
+    health_weight_odoo_version: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of whether the instance's Odoo version is still supported; 0 "
+        "leaves it out.",
+    )
+    health_weight_updates: int = Field(
+        5,
+        ge=0,
+        le=100,
+        description="Weight in the health score of a newer Odoo waiting or a failed update; 0 leaves it out.",
+    )
+    health_weight_scheduled_actions: int = Field(
+        5,
+        ge=0,
+        le=100,
+        description="Weight in the health score of scheduled actions that failed in Odoo; 0 leaves it out.",
+    )
+    health_backup_hours: float = Field(
+        26.0,
+        ge=1,
+        le=720,
+        description="A backup up to this many hours old keeps full points; the points fall to none at four times "
+        "as old.",
+    )
+    health_restore_test_days: int = Field(
+        30,
+        ge=1,
+        le=365,
+        description="A successful restore of production's data (a staging rebuild from production) up to this many "
+        "days old keeps full points; none at three times as old, or when there was none.",
+    )
+    health_error_percent: float = Field(
+        5.0,
+        ge=0.1,
+        le=100,
+        description="The error rate (share of requests answered with a 5xx error) at which the errors signal has "
+        "no points left.",
+    )
+    health_response_ms: int = Field(
+        800,
+        ge=50,
+        le=60000,
+        description="An average response time up to this many milliseconds keeps full points; none at four times "
+        "as long.",
+    )
+    health_growth_percent: float = Field(
+        10.0,
+        ge=1,
+        le=1000,
+        description="Growth of the database and files over a week up to this percentage keeps full points; none at "
+        "five times as much.",
+    )
+    health_certificate_days: int = Field(
+        21,
+        ge=1,
+        le=365,
+        description="A certificate with at least this many days left keeps full points; none when it has expired.",
+    )
+    health_supported_odoo_versions: int = Field(
+        3,
+        ge=1,
+        le=10,
+        description="How many of the newest Odoo versions are supported: the newer ones keep full points, the "
+        "oldest of them 60, older none.",
+    )
+    health_green: int = Field(
+        80,
+        ge=1,
+        le=100,
+        description="A score from this value up is green.",
+    )
+    health_amber: int = Field(
+        50,
+        ge=0,
+        le=100,
+        description="A score from this value up (and below green) is amber; lower is red.",
+    )
+    health_record_minutes: int = Field(
+        60,
+        ge=5,
+        le=1440,
+        description="How often each project's score is recorded for its history.",
+    )
+    health_history_days: int = Field(
+        90,
+        ge=1,
+        le=730,
+        description="Days of each project's score history kept (its chart).",
+    )
+    health_cache_minutes: int = Field(
+        15,
+        ge=1,
+        le=1440,
+        description="How long the failed scheduled actions read from a production database are reused before they "
+        "are read again.",
+    )
 
     # ------------------------------------------------------------------ resources (instances/resources.py)
     # Priority under load, by stage: weights that only act when instances compete for the processor or memory.
@@ -3947,6 +4097,9 @@ PRODUCT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswi
 CLIENT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith(("client_", "portal_")))
 """Every setting of the client portal (projects/clients.py); all of them can be changed in the panel."""
 
+HEALTH_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("health_"))
+"""Every setting of the project health score (projects/health.py); all of them can be changed in the panel."""
+
 STATUS_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith(("status_", "notification")))
 """Every setting of project status checks (status/) and notifications (notifications/); all can be changed in the
 panel."""
@@ -4213,6 +4366,7 @@ EDITABLE = (
     "search_history_default",
     *MAIL_CATCHER_SETTINGS,
     *STATUS_SETTINGS,
+    *HEALTH_SETTINGS,
     "docs_url",
     "support_url",
     "hub_support_url",

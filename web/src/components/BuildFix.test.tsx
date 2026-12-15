@@ -58,14 +58,20 @@ describe("BuildFix", () => {
     const open = { ...offer, pull_requests: { enabled: true, allowed: true, missing: [] } };
     expect(render(open)).toContain("Open a pull request with this fix");
     expect(render(open, false)).not.toContain("Open a pull request with this fix");
-    const lacking = { ...offer, pull_requests: { enabled: true, allowed: false, missing: ["contents", "pull_requests"] } };
+    const lacking = {
+      ...offer,
+      pull_requests: { enabled: true, allowed: false, missing: ["contents", "pull_requests"] },
+    };
     const html = render(lacking);
     expect(html).not.toContain("Open a pull request with this fix");
     expect(html).toContain("Contents: write and Pull requests: write");
   });
 
   it("links the pull request once it is open", () => {
-    const html = render({ ...offer, pull: { number: 12, url: "https://github.com/a/b/pull/12", branch: "sudoo/fix-1" } });
+    const html = render({
+      ...offer,
+      pull: { number: 12, url: "https://github.com/a/b/pull/12", branch: "sudoo/fix-1" },
+    });
     expect(html).toContain("Pull request #12");
     expect(html).toContain('href="https://github.com/a/b/pull/12"');
     expect(html).not.toContain("Open a pull request with this fix");

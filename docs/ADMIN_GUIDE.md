@@ -1916,6 +1916,36 @@ keys, and any address with a user name or password in it is masked. The link in 
 the reader to sign in.
 
 
+### Project health score
+
+Each project gets one score from 0 to 100 and a colour (green, amber, red; grey without a score), per production
+branch and for the project (its worst production branch). It shows on the project's card (the **Projects** page and
+the **Overview**) and, with the three things to fix first (each with a button to where it is fixed), every
+production branch's signals and a chart of its history, at the top of the project's **Status** tab. `HEALTH_SCORE`
+turns it off.
+
+Each production instance is scored on these signals, 0 to 100 points each:
+
+| Signal | Full points | No points |
+| :--- | :--- | :--- |
+| Last backup | up to `HEALTH_BACKUP_HOURS` (26) old | four times as old, or no backup |
+| Last restore test (a staging instance rebuilt from production: a backup alone proves nothing) | up to `HEALTH_RESTORE_TEST_DAYS` (30) old | three times as old, or never |
+| Code checks: the branch's latest build and its tests | success (warning: 60) | failed |
+| Error rate over the last hour (the gateway's metrics) | 0 % | `HEALTH_ERROR_PERCENT` (5) |
+| Response time over the last hour | up to `HEALTH_RESPONSE_MS` (800) | four times as long |
+| Disk and database growth (the storage quota, and a week's growth from the score's history) | up to `HEALTH_GROWTH_PERCENT` (10) a week, under the quota's warning | five times as much, or over the quota |
+| Certificate expiry (the instance's own domains) | `HEALTH_CERTIFICATE_DAYS` (21) or more left | expired |
+| Odoo version support | among the newest `HEALTH_SUPPORTED_ODOO_VERSIONS` (3) of `ODOO_VERSIONS` (the oldest of them: 60) | older |
+| Pending updates | none (a newer Odoo waiting: 70) | a failed update |
+| Failed scheduled actions (Odoo 17 and later, read every `HEALTH_CACHE_MINUTES`) | none (25 points less each) | four or more |
+
+A signal the panel cannot measure (no traffic in the last hour, no own domain, an older Odoo) is left out, never
+guessed, and the card says how much of the score was measured. The score is the average of the measured signals
+weighted by `HEALTH_WEIGHT_<SIGNAL>` (0 leaves one out); colours from `HEALTH_GREEN` (80) and `HEALTH_AMBER` (50).
+A point of history is kept every `HEALTH_RECORD_MINUTES` (60) for `HEALTH_HISTORY_DAYS` (90); the project list shows
+the last one. Everyone who sees the project sees its score; branches hidden from them are left out of the detail.
+All of these are under **Settings**, **Instances**, **Project health score**.
+
 ### Project status and notifications
 
 Next to the alerts for the whole panel, each project has a **Status** tab and its own **Notifications**, as Odoo.sh

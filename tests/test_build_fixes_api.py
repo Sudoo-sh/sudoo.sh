@@ -90,7 +90,9 @@ def build(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
     _git(addons, "add", ".")
     _git(addons, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "first")
     sha = _git(addons, "rev-parse", "HEAD")
-    project = projects.create(repository=REPOSITORY, odoo_version="18.0", edition="community", origin="linked", user="t")
+    project = projects.create(
+        repository=REPOSITORY, odoo_version="18.0", edition="community", origin="linked", user="t"
+    )
     entry = builds.add_entry({
         "type": "build", "project": project["id"], "branch": "main", "instance": INSTANCE, "status": "failed",
         "trigger": "push", "commit": {"sha": sha[:7], "full_sha": sha},

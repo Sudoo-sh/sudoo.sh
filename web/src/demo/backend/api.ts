@@ -43,6 +43,7 @@ import * as offsite from "./offsite";
 import * as statusPages from "./status";
 import * as accessRules from "./access-rules";
 import * as guard from "./repo-guard";
+import { projectHealth } from "./health";
 import { branchBuilds, branchHistory, findEntry, recordStageChange } from "./builds";
 import {
   branchOptions,
@@ -5370,6 +5371,14 @@ route("GET", "/projects/:id/previews", ({ params }) => {
 
 const managesProject = (project: DemoProject) =>
   can("projects.manage") && permissionsIn(project.access).includes("projects.manage");
+route("GET", "/projects/:id/health", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.view");
+  if (setting("health_score") === false) throw new Problem(404, "The project health score is off on this panel.");
+  const production = membersOf(project.id).filter((i) => i.stage === "production");
+  return ok(projectHealth(production, setting));
+});
+
 route("GET", "/projects/:id/status", ({ params }) => {
   const project = projectOf(params.id!);
   needInProject(project, "instances.view");

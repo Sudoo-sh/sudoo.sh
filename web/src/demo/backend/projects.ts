@@ -26,6 +26,7 @@ import {
   type DemoRepo,
 } from "./state";
 import { branchBuilds, resetBuilds } from "./builds";
+import { projectHealth } from "./health";
 import { seedBuildOptions } from "./build-options";
 import { iso, OPENED, DAY } from "./util";
 import { projectSummary } from "./odoo-updates";
@@ -290,6 +291,7 @@ export function projectResource(project: DemoProject): Project {
           )[0] ?? [],
       ),
     ),
+    health: healthSummary(members),
     production_branches: listed.filter((b) => b.stage === "production").map((b) => b.name),
     options: options(project),
     own_options: { ...project.own },
@@ -318,6 +320,16 @@ export function projectResource(project: DemoProject): Project {
     people: peopleOf(project),
     links: { self: `/api/v1/projects/${project.id}` },
   };
+}
+
+/** The last recorded health score of the project (projects/health.py summary): null when off or without production. */
+function healthSummary(members: Instance[]): Project["health"] {
+  if (setting("health_score") === false) return null;
+  const found = projectHealth(
+    members.filter((i) => i.stage === "production"),
+    setting,
+  );
+  return found.score == null ? null : { score: found.score, colour: found.colour };
 }
 
 /** The newest of the branches' newest builds, as GET /projects shows it (web/v1/projects.py _last_deploy). */

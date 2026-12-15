@@ -158,6 +158,9 @@ const AR_EXACT: Record<string, string> = {
   "Signing and writing the manifest": "توقيع البيان وكتابته",
   "Applying the off-site retention rules": "تطبيق قواعد الاحتفاظ بالنسخ خارج الخادم",
   "Checking the signature of the manifest": "التحقق من توقيع البيان",
+  // upgrade rehearsals (upgrades/rehearsal.py)
+  "Testing the modules on the upgraded copy": "اختبار الوحدات على النسخة المرقّاة",
+  "Reading the rehearsal's results": "قراءة نتائج التجربة",
 };
 
 /** Arabic for titles with values: the English pattern and the Arabic sentence made from its groups. */

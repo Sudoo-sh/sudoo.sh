@@ -84,6 +84,9 @@ def forget(project_id: str) -> None:
     from sudoo.projects import builds
 
     builds.forget_project(project_id)
+    from sudoo.projects import health
+
+    health.forget(project_id)
     explain.forget_project(project_id)
     events.publish("project", project_id)
 

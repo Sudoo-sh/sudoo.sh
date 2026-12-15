@@ -127,6 +127,28 @@ const en = {
   notStarted: "Could not start",
   checkFailed: "The pre-check failed",
   confirmUpgrade: "Upgrade production",
+  rehearsals: {
+    title: "Rehearsals",
+    text: "One click copies this instance into a temporary instance, upgrades the copy, tests its modules and writes a report for your client. Nothing here changes.",
+    rehearse: "Rehearse the upgrade",
+    dialog: (version: string) => `Rehearse the upgrade to Odoo ${version}`,
+    steps: (name: ReactNode, days: number) => [
+      "A new backup of ",
+      name,
+      ` is copied into a temporary instance and upgraded there; the modules are installed and tested, and a report says what fails or is missing. `,
+      name,
+      ` keeps running and does not change. The temporary instance is deleted after ${days} days.`,
+    ],
+    none: "No rehearsal yet.",
+    states: { running: "Running", done: "Done", failed: "Failed" },
+    verdicts: { ready: "Ready to upgrade", problems: "Needs work first", failed: "Upgrade failed" },
+    counts: (failed: number, missing: number, notPorted: number) =>
+      `${failed} failing, ${missing} missing, ${notPorted} not ported`,
+    on: "Instance",
+    gone: "deleted",
+    download: "Download the report",
+    downloadHint: "An HTML page to send to your client; print it to PDF from the browser.",
+  },
 };
 
 const ar: typeof en = {
@@ -250,6 +272,27 @@ const ar: typeof en = {
   notStarted: "تعذّر البدء",
   checkFailed: "فشل الفحص المسبق",
   confirmUpgrade: "ترقية الإنتاج",
+  rehearsals: {
+    title: "تجارب الترقية",
+    text: "بنقرة واحدة تُنسخ هذه البيئة في بيئة مؤقتة، وتُرقّى النسخة، وتُختبر وحداتها، ويُكتب تقرير لعميلك. ولا يتغير شيء هنا.",
+    rehearse: "تجربة الترقية",
+    dialog: (version) => `تجربة الترقية إلى Odoo ${version}`,
+    steps: (name, days) => [
+      "تُنسخ نسخة احتياطية جديدة من ",
+      name,
+      " في بيئة مؤقتة وتُرقّى هناك، وتُثبّت الوحدات وتُختبر، ويذكر تقرير ما يفشل أو ينقص. ويستمر ",
+      name,
+      ` في العمل دون أن يتغير. وتُحذف البيئة المؤقتة بعد ${days} يوم.`,
+    ],
+    none: "لا توجد تجربة بعد.",
+    states: { running: "قيد التشغيل", done: "انتهت", failed: "فشلت" },
+    verdicts: { ready: "جاهزة للترقية", problems: "تحتاج إلى عمل أولًا", failed: "فشلت الترقية" },
+    counts: (failed, missing, notPorted) => `${failed} تفشل، ${missing} ناقصة، ${notPorted} غير منقولة`,
+    on: "البيئة",
+    gone: "محذوفة",
+    download: "تنزيل التقرير",
+    downloadHint: "صفحة HTML ترسلها إلى عميلك، ويمكن طباعتها بصيغة PDF من المتصفح.",
+  },
 };
 
 export default { en, ar };

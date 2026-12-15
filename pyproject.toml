@@ -152,6 +152,10 @@ paths_to_mutate = [
     "src/sudoo/mailcatcher/inbound.py",
     "src/sudoo/plan_readiness.py",
     "src/sudoo/costs.py",
+    "src/sudoo/projects/build_fixes.py",
+    "src/sudoo/projects/health.py",
+    "src/sudoo/upgrades/rehearsal.py",
+    "src/sudoo/instances/masking.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/test_module_versions.py",
@@ -173,5 +177,9 @@ pytest_add_cli_args_test_selection = [
     "tests/test_ownership.py",
     "tests/test_mail_checks.py",
     "tests/test_plan_readiness_costs.py",
+    "tests/test_build_fixes.py",
+    "tests/test_health.py",
+    "tests/test_upgrade_rehearsal.py",
+    "tests/test_masking.py",
 ]
 also_copy = ["src", "tests", "README.md", "docs"]

@@ -326,6 +326,12 @@ GitHub), or create a read-only deploy key for it and add it on GitHub. **Check a
 every repository can be read, **Retry the update** runs the update again. The **Builds** tab shows the step and the
 reason on each failed build; pressing the reason opens the branch's history.
 
+**Suggested fix.** When a build failed for a known reason with one certain repair, its **Why it failed** also shows
+the change that fixes it: a module missing from a manifest's dependencies, a manifest version of another Odoo series,
+a data file the manifest lists that does not exist, a bare `&` in an XML file, or a Python library missing from
+`requirements.txt`. You see the diff and **Copy the patch** (apply it with `git apply`). When your administrator
+allows it and the GitHub App may, **Open a pull request with this fix** proposes it on GitHub from a branch of the
+panel's own; the panel never changes your branch by itself, so you review and merge it there.
 **Deploy windows.** A project, a stage or a branch can say when pushes are applied (for example every day
 22:00-23:59), and freeze deploys between two dates with a reason. A push outside the window waits: the branch's
 **Branch settings** tab shows "Waiting for the deploy window", when it opens and the commits waiting, and the newest
@@ -556,6 +562,18 @@ Changing resources needs the **Project resources** permission (administrators by
 * **Incidents**: each time something was not up, when it started, how long it lasted and what was seen.
 * **Public status page** (maintainers and up): a read-only link you can give to your customers. It shows only names,
   states and uptime. **New link** makes the old one stop working.
+
+**Personal data in copies.** On a project's **Settings** tab, **Personal data in copies** chooses whether the
+copies of production made for staging and development get fake names, e-mails, phones, addresses, bank accounts,
+VAT numbers and notes (the same fake for the same person everywhere), and lets those who manage the project add
+their own models and fields. The copy is masked before anyone can open it; the instance's **Overview** then says
+what was masked.
+
+**Health score.** Each project has a score from 0 to 100 with a colour, on its card (the **Projects** page and the
+**Overview**) and at the top of its **Status** tab. The tab also lists the three things to fix first, each with a
+button to where you fix it (take a backup, rebuild staging from production, fix the latest build, look at the
+logs...), the score of each production branch with what it is made of, and the score over time. What counts, and
+how much, is set by your administrator.
 
 **Notifications** (the project's tab, maintainers and up): where the project tells you what happened. **Add channel**,
 choose Slack, Discord, Telegram, Microsoft Teams, Webhook or E-mail, paste the address (or the bot token and chat id,
@@ -1450,6 +1468,12 @@ copy, then you upgrade production. Open the instance, tab **Upgrade**, which off
   needs, often an hour or more.
 * **Community databases** use OpenUpgrade, the Odoo Community Association's open-source upgrade project. It goes one
   version at a time, and its coverage varies by module and version: a module it does not cover stops the upgrade.
+
+**Rehearse the upgrade.** Before you plan the real upgrade, **Rehearse the upgrade** on the **Upgrade** tab copies
+the instance into a temporary instance, upgrades the copy, installs and tests its modules and writes a report: which
+modules fail or are missing in the new version, the errors in Odoo's log, how long it took and how much the database
+grew. Your instance does not change. The temporary instance is deleted after a few days (your administrator sets
+how many); **Download the report** gives a page you can send to your client or print to PDF.
 
 **What no method does for you.** Your own modules must be ported to the new version by developers, in the upgrade
 branch. The upgrade moves your data; the code that runs on it is yours.

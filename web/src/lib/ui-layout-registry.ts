@@ -87,6 +87,7 @@ export const AREAS = {
       "project-settings:odoo-updates",
       "project-settings:build-defaults",
       "project-settings:submodules",
+      "project-settings:masking",
       "project-settings:resources",
       "project-settings:open-odoo",
       "project-settings:backup-schedule",

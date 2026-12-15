@@ -2,6 +2,7 @@
 // by stage in a workspace, components/ProjectWorkspace.tsx), the project's settings, and the new-project wizard (link
 // a repository, or create a new, empty one through the GitHub App).
 
+import { ProjectMasking } from "@/components/ProjectMasking";
 import {
   Activity,
   Archive,
@@ -663,6 +664,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           "project-settings:submodules": !project.workspace && project.kind !== "plain" && (
             <SubmoduleProjects project={project} editable={editable} />
           ),
+          "project-settings:masking": <ProjectMasking project={project.id} editable={editable} />,
           "project-settings:resources": <ProjectResources project={project} meta={meta} />,
           "project-settings:open-odoo": <ProjectOpenOdoo project={project} />,
           "project-settings:backup-schedule": <ProjectBackupSchedule project={project} />,

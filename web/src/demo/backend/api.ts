@@ -15,12 +15,15 @@ import type {
   Job,
   Permission,
   BranchCreateAccess,
+  BuildFixOffer,
+  HistoryEntry,
   ProjectOptions,
   Session,
   Stage,
   Upgrade,
   UpgradeMethod,
   UpgradeReport,
+  UpgradeRehearsal,
   User,
 } from "@/api/types";
 import { browserLocale, getLocale, isLocale, storedLocale, type Locale } from "@/i18n";
@@ -54,6 +57,7 @@ import * as statusPages from "./status";
 import * as accessRules from "./access-rules";
 import * as productionMail from "./production-mail";
 import * as guard from "./repo-guard";
+import { projectHealth } from "./health";
 import { branchBuilds, branchHistory, findEntry, recordStageChange } from "./builds";
 import {
   branchOptions,
@@ -4339,6 +4343,7 @@ function upgradeResource(instance: Instance): Upgrade {
     promotion: found.promotion,
     rollback_open: found.state === "promoted" && until > Date.now(),
     rollback_minutes: Number(setting("upgrade_rollback_minutes") ?? 60),
+    rehearsal_keep_days: Number(setting("upgrade_rehearsal_keep_days") ?? 3),
     history: found.history,
   };
 }
@@ -4488,6 +4493,67 @@ route("POST", "/instances/:name/upgrade/test", ({ params, body }) => {
   });
   return answer;
 });
+// upgrade rehearsals (upgrades/rehearsal.py): the demo runs the job on the instance itself and keeps the result
+const demoRehearsals: UpgradeRehearsal[] = [];
+
+route("GET", "/instances/:name/upgrade/rehearsals", ({ params }) => {
+  needOn(params.name!, "instances.view");
+  const instance = instanceOf(params.name!);
+  return ok(demoRehearsals.filter((r) => r.source === instance.name));
+});
+
+route("POST", "/instances/:name/upgrade/rehearsals", ({ params, body }) => {
+  needOn(params.name!, "instances.upgrade");
+  const instance = instanceOf(params.name!);
+  const offered = upgradeResource(instance).targets;
+  const target = typeof body.target === "string" && body.target ? body.target : offered[0];
+  if (!target || !offered.includes(target))
+    throw new Problem(400, `Choose a version ${instance.name} can be upgraded to: ${offered.join(", ") || "none"}.`);
+  upgradeCode(instance, body);
+  const method = upgradeMethod(instance);
+  const rehearsal: UpgradeRehearsal = {
+    id: hex(12),
+    source: instance.name,
+    target,
+    method,
+    instance: `${instance.name.slice(0, 14)}-rehearsal-${target.split(".")[0]}`,
+    instance_exists: false,
+    state: "running",
+    by: ME,
+    job: null,
+    started_at: iso(Date.now()),
+    finished_at: null,
+    verdict: null,
+    counts: null,
+    keep_days: Number(setting("upgrade_rehearsal_keep_days") ?? 3),
+  };
+  demoRehearsals.unshift(rehearsal);
+  demoRehearsals.splice(Number(setting("upgrade_rehearsals_kept") ?? 10));
+  record(ME, "upgrade rehearsal started", { instance: instance.name, detail: `to Odoo ${target}` });
+  const job = startJob({
+    instance: instance.name,
+    action: `Rehearse the Odoo ${target} upgrade`,
+    kind: "upgrade-rehearsal",
+    steps: [
+      `Backing up ${instance.name}`,
+      `Upgrading the copy to Odoo ${target} (${method === "enterprise" ? "Odoo's upgrade service" : "OpenUpgrade"})`,
+      "Reading the rehearsal's results",
+      "Testing the modules on the upgraded copy",
+    ],
+    seconds: [2, 6, 1.5, 3],
+    onDone: () => {
+      Object.assign(rehearsal, {
+        state: "done",
+        finished_at: iso(Date.now()),
+        verdict: "problems",
+        counts: { checked: 42, ok: 39, failed: 1, missing: 1, not_ported: 1 },
+      });
+    },
+  });
+  rehearsal.job = job.id;
+  return accepted(job);
+});
+
 route("POST", "/instances/:name/upgrade/promote", ({ params, body }) => {
   needOn(params.name!, "instances.upgrade");
   const instance = instanceOf(params.name!);
@@ -5177,6 +5243,72 @@ route("GET", "/projects/:id/builds/:build", ({ params }) => {
   return ok(found);
 });
 
+// the fix a failed build offers (projects/build_fixes.py): the demo's one failed build lacks a dependency
+const demoFixPulls = new Map<string, { number: number; url: string; branch: string }>();
+const DEMO_MANIFEST = `{\n    'name': 'Nile WMS',\n    'version': '18.0.1.2.0',\n    'depends': ['stock'],\n}\n`;
+
+function buildFixOffer(project: DemoProject, buildId: string, entry: HistoryEntry): BuildFixOffer {
+  const enabled = setting("build_fix_pull_requests") === true;
+  const offer: BuildFixOffer = {
+    fix: null,
+    reason: null,
+    pull_requests: { enabled, allowed: enabled, missing: [] },
+    pull: demoFixPulls.get(`${project.id}:${buildId}`) ?? null,
+  };
+  if (setting("build_fix_suggestions") === false) return { ...offer, reason: "off" };
+  if (entry.type !== "build" || entry.status !== "failed") return { ...offer, reason: "not_failed" };
+  if (entry.failure?.rule?.id !== "odoo_xml_parse_error") return { ...offer, reason: "none" };
+  const after = DEMO_MANIFEST.replace("['stock']", "['stock', 'stock_picking_batch']");
+  const diff =
+    "--- a/nile_wms/__manifest__.py\n+++ b/nile_wms/__manifest__.py\n@@ -1,5 +1,5 @@\n {\n" +
+    "     'name': 'Nile WMS',\n     'version': '18.0.1.2.0',\n-    'depends': ['stock'],\n" +
+    "+    'depends': ['stock', 'stock_picking_batch'],\n }\n";
+  return {
+    ...offer,
+    fix: {
+      id: "missing_dependency",
+      title: "Add the missing module to the manifest's dependencies",
+      explanation: "The module uses a record of another module that it does not depend on, so Odoo may load it first.",
+      captured: { module: "nile_wms", dependency: "stock_picking_batch" },
+      files: [{ path: "nile_wms/__manifest__.py", before: DEMO_MANIFEST, after, diff }],
+      patch: diff,
+    },
+  };
+}
+
+function failedEntry(params: Record<string, string | undefined>) {
+  const project = projectOf(params.id!);
+  const entry = findEntry(
+    project.id,
+    params.build!,
+    branchList(project).map((b) => ({ name: b.name, instances: b.instances })),
+  );
+  if (!entry) throw new Problem(404, "There is no such build in this project.");
+  needInProject(project, "instances.logs", entry.branch);
+  return { project, entry };
+}
+
+route("GET", "/projects/:id/builds/:build/fix", ({ params }) => {
+  const { project, entry } = failedEntry(params);
+  return ok(buildFixOffer(project, params.build!, entry));
+});
+
+route("POST", "/projects/:id/builds/:build/fix/pull-request", ({ params }) => {
+  const { project, entry } = failedEntry(params);
+  needInProject(project, "instances.update", entry.branch);
+  const offer = buildFixOffer(project, params.build!, entry);
+  if (!offer.fix || !offer.pull_requests.enabled || !offer.pull_requests.allowed)
+    throw new Problem(409, "Opening fixes as pull requests is off on this panel (Settings, Projects): copy the patch.");
+  const pull = offer.pull ?? {
+    number: 40 + demoFixPulls.size,
+    url: `https://github.com/${project.repository}/pull/${40 + demoFixPulls.size}`,
+    branch: `sudoo/fix-${params.build}`,
+  };
+  demoFixPulls.set(`${project.id}:${params.build}`, pull);
+  record(ME, "build fix pull request opened", { detail: `${project.id} ${entry.branch} ${params.build}: ${pull.url}` });
+  return created({ pull });
+});
+
 route("GET", "/projects/:id/builds/:build/checks", ({ params }) => {
   need("instances.view");
   const project = projectOf(params.id!);
@@ -5828,6 +5960,82 @@ route("GET", "/projects/:id/previews", ({ params }) => {
 
 const managesProject = (project: DemoProject) =>
   can("projects.manage") && permissionsIn(project.access).includes("projects.manage");
+// personal data masked in copies (instances/masking.py): the project's choice and rules; the demo's copies are not
+// masked, so instances have no report
+const MASK_KINDS = ["name", "email", "phone", "street", "vat", "bank_account", "identifier", "note", "keep"];
+const DEMO_MASK_DEFAULTS = [
+  ["res.partner", "name", "name"],
+  ["res.partner", "email", "email"],
+  ["res.partner", "phone", "phone"],
+  ["res.partner", "street", "street"],
+  ["res.partner", "vat", "vat"],
+  ["res.partner", "comment", "note"],
+  ["res.partner.bank", "acc_number", "bank_account"],
+  ["hr.employee", "work_email", "email"],
+  ["crm.lead", "email_from", "email"],
+].map(([model, field, kind]) => ({ model: model!, field: field!, kind: kind! }));
+const demoMasking = new Map<string, { own: boolean | null; rules: { model: string; field: string; kind: string }[] }>();
+
+function maskingView(project: DemoProject) {
+  const found = demoMasking.get(project.id) ?? { own: null, rules: [] };
+  const server = setting("staging_mask_personal_data") === true;
+  return {
+    enabled: found.own ?? server,
+    own: found.own,
+    server,
+    rules: found.rules,
+    defaults: DEMO_MASK_DEFAULTS,
+    kinds: MASK_KINDS,
+    rules_max: Number(setting("staging_mask_rules_max") ?? 100),
+  };
+}
+
+route("GET", "/projects/:id/masking", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.view");
+  return ok(maskingView(project));
+});
+
+route("PUT", "/projects/:id/masking", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage");
+  const found = demoMasking.get(project.id) ?? { own: null, rules: [] };
+  if ("mask" in body) {
+    if (body.mask !== null && typeof body.mask !== "boolean")
+      throw new Problem(400, '"mask" is true, false or null (follow the server).');
+    found.own = body.mask as boolean | null;
+  }
+  if ("rules" in body) {
+    const rules = Array.isArray(body.rules) ? (body.rules as Record<string, unknown>[]) : [];
+    for (const rule of rules) {
+      if (!/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/.test(String(rule.model ?? "")))
+        throw new Problem(400, `${String(rule.model)} is not an Odoo model name (such as res.partner).`);
+      if (!/^[a-z_][a-z0-9_]{0,62}$/.test(String(rule.field ?? "")))
+        throw new Problem(400, `${String(rule.field)} is not an Odoo field name (such as email).`);
+      if (!MASK_KINDS.includes(String(rule.kind)))
+        throw new Problem(400, `${String(rule.kind)} is not a kind of value.`);
+    }
+    found.rules = rules.map((r) => ({ model: String(r.model), field: String(r.field), kind: String(r.kind) }));
+  }
+  demoMasking.set(project.id, found);
+  record(ME, "masking of copies changed", { detail: project.id });
+  return ok(maskingView(project));
+});
+
+route("GET", "/instances/:name/masking", ({ params }) => {
+  needOn(params.name!, "instances.view");
+  instanceOf(params.name!);
+  return ok(null);
+});
+
+route("GET", "/projects/:id/health", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.view");
+  if (setting("health_score") === false) throw new Problem(404, "The project health score is off on this panel.");
+  const production = membersOf(project.id).filter((i) => i.stage === "production");
+  return ok(projectHealth(production, setting));
+});
+
 route("GET", "/projects/:id/status", ({ params }) => {
   const project = projectOf(params.id!);
   needInProject(project, "instances.view");

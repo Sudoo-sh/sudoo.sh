@@ -579,6 +579,9 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
     from sudoo import upgrades  # late: upgrades/ uses this module
 
     upgrades.forget_staging(name)  # a later instance of the same name is never an upgrade's test instance
+    from sudoo.instances import masking
+
+    masking.forget(name)  # the report of what was masked in its copy
     backups.remove_daily(name)  # the backup above is newer
 
 

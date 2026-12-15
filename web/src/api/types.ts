@@ -308,6 +308,88 @@ export interface FailureRule {
   excerpt_line?: number;
 }
 
+export type HealthColour = "green" | "amber" | "red" | "grey";
+export type HealthSignalKey =
+  | "backups"
+  | "restore_test"
+  | "code_checks"
+  | "errors"
+  | "response_time"
+  | "growth"
+  | "certificate"
+  | "odoo_version"
+  | "updates"
+  | "scheduled_actions";
+export interface HealthSignal {
+  key: HealthSignalKey;
+  /** 0-100, or null when it could not be measured (left out of the score) */
+  score: number | null;
+  value: string | number | boolean | null;
+  weight: number;
+  action: HealthSignalKey;
+}
+export interface HealthFix extends HealthSignal {
+  branch: string;
+  instance: string;
+}
+/** GET /projects/<id>/health */
+export interface ProjectHealth {
+  score: number | null;
+  colour: HealthColour;
+  coverage: number;
+  branches: {
+    branch: string;
+    instance: string;
+    score: number | null;
+    colour: HealthColour;
+    coverage: number;
+    signals: HealthSignal[];
+  }[];
+  fixes: HealthFix[];
+  history: { at: string; score: number | null }[];
+  weights: Record<HealthSignalKey, number>;
+  thresholds: { green: number; amber: number };
+}
+
+/** An upgrade rehearsal of an instance (upgrades/rehearsal.py), as GET /instances/<name>/upgrade/rehearsals lists it */
+export interface UpgradeRehearsal {
+  id: string;
+  source: string;
+  target: string;
+  method: UpgradeMethod;
+  /** the temporary instance, and whether it still exists (deleted after UPGRADE_REHEARSAL_KEEP_DAYS) */
+  instance: string | null;
+  instance_exists: boolean;
+  state: "running" | "done" | "failed";
+  by: string | null;
+  job: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  verdict: "ready" | "problems" | "failed" | null;
+  counts: { checked: number; ok: number; failed: number; missing: number; not_ported: number } | null;
+  keep_days: number;
+}
+
+/** The ready change for a failed build with a known, fixable cause (projects/build_fixes.py) */
+export interface BuildFix {
+  id: "missing_dependency" | "version_prefix" | "missing_data_file" | "xml_syntax" | "python_requirement";
+  title: string;
+  explanation: string;
+  captured: Record<string, string>;
+  files: { path: string; before: string; after: string; diff: string }[];
+  /** every file's diff, as git apply reads it */
+  patch: string;
+}
+
+/** GET /projects/<id>/builds/<build>/fix */
+export interface BuildFixOffer {
+  fix: BuildFix | null;
+  /** why there is no fix: the setting is off, the build did not fail, its code is gone, nothing certain */
+  reason: "off" | "not_failed" | "code_gone" | "none" | null;
+  pull_requests: { enabled: boolean; allowed: boolean; missing: string[] };
+  pull: { number: number; url: string; branch: string } | null;
+}
+
 /** An instance's job in progress: the reference with its steps so far */
 export interface CurrentJob extends JobRef {
   steps: JobStep[];
@@ -679,6 +761,8 @@ export interface ProjectOptions {
   staging_on_push: "rebuild" | "keep_data";
   branch_deleted: "keep" | "archive" | "delete";
   upgrade_test_on_push: boolean;
+  /** personal data masked in copies of production (STAGING_MASK_PERSONAL_DATA; missing from older panels) */
+  mask_personal_data?: boolean;
   development_lifetime_days: number;
   staging_lifetime_days: number;
   /** build options: the defaults of every branch (BranchBuildOptions) */
@@ -982,6 +1066,8 @@ export interface Project {
     by: string | null;
     commit: { sha: string; subject: string; author: string } | null;
   } | null;
+  /** the last recorded health score and its colour (projects/health.py); null: off or not recorded yet */
+  health?: { score: number | null; colour: HealthColour } | null;
   production_branches: string[];
   options: ProjectOptions;
   own_options: Partial<ProjectOptions>;
@@ -2614,6 +2700,8 @@ export interface UpgradeReport {
 /** GET /instances/<name>/upgrade: the database upgrade of an instance to a newer Odoo version */
 export interface Upgrade {
   instance: string;
+  /** days an upgrade rehearsal's temporary instance is kept (UPGRADE_REHEARSAL_KEEP_DAYS; missing from older panels) */
+  rehearsal_keep_days?: number;
   from_version: string;
   edition: "community" | "enterprise";
   method: UpgradeMethod;

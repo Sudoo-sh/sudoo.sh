@@ -85,6 +85,8 @@ OPTIONS: dict[str, str] = {
     "staging_on_push": "project_staging_on_push",
     "branch_deleted": "project_branch_deleted",
     "upgrade_test_on_push": "project_upgrade_test_on_push",
+    # personal data masked in copies of production (instances/masking.py)
+    "mask_personal_data": "staging_mask_personal_data",
     "development_lifetime_days": "delete_after_days",
     "staging_lifetime_days": "staging_delete_after_days",
     # build options (projects/build_options.py: each branch can change them too)

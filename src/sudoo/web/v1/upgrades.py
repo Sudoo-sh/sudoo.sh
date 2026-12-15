@@ -31,7 +31,7 @@ from sudoo.core import jobs
 from sudoo.instances import cutover, planning, stages, store
 from sudoo.limits import quotas
 from sudoo.repos.gitrepo import origin_url
-from sudoo.upgrades import Secret, precheck
+from sudoo.upgrades import Secret, precheck, rehearsal
 from sudoo.upgrades import run as upgrade_run
 
 from .. import validation as check
@@ -288,3 +288,123 @@ def forget(name: str) -> Response:
     upgrades.forget(name)
     log("database upgrade forgotten", instance=name)
     return no_content()
+
+
+# ---------------------------------------------------------------- rehearsals (upgrades/rehearsal.py)
+
+
+def _rehearsal_summary(doc: dict[str, Any]) -> dict[str, Any]:
+    report = doc.get("report") or {}
+    return {
+        "id": doc["id"],
+        "source": doc.get("source"),
+        "target": doc.get("target"),
+        "method": doc.get("method"),
+        "instance": doc.get("instance"),
+        "instance_exists": bool(doc.get("instance")) and store.exists(str(doc.get("instance"))),
+        "state": doc.get("state"),
+        "by": doc.get("by"),
+        "job": doc.get("job"),
+        "started_at": iso(doc.get("started_at")),
+        "finished_at": iso(doc.get("finished_at")),
+        "verdict": report.get("verdict"),
+        "counts": (report.get("modules") or {}).get("counts"),
+        "keep_days": settings.upgrade_rehearsal_keep_days,
+    }
+
+
+@blueprint.get("/instances/<name>/upgrade/rehearsals")
+@require("instances.view")
+def list_rehearsals(name: str) -> Response:
+    instances_api.existing(name)
+    return ok([_rehearsal_summary(doc) for doc in rehearsal.listed(name)])
+
+
+def _rehearsal_of(name: str, rehearsal_id: str) -> dict[str, Any]:
+    instances_api.existing(name)
+    found = rehearsal.get(rehearsal_id)
+    if found is None or found.get("source") != name:
+        abort(404, "There is no such rehearsal of this instance.")
+    return dict(found)
+
+
+@blueprint.get("/instances/<name>/upgrade/rehearsals/<rehearsal_id>")
+@require("instances.logs")
+def read_rehearsal(name: str, rehearsal_id: str) -> Response:
+    found = _rehearsal_of(name, rehearsal_id)
+    return ok({**_rehearsal_summary(found), "report": found.get("report")})
+
+
+@blueprint.get("/instances/<name>/upgrade/rehearsals/<rehearsal_id>/report")
+@require("instances.logs")
+def rehearsal_report(name: str, rehearsal_id: str) -> Response:
+    """The report as one HTML page to download and send to the client (print it to PDF from the browser)."""
+    found = _rehearsal_of(name, rehearsal_id)
+    if not found.get("report"):
+        abort(409, "This rehearsal is still running: its report is not written yet.")
+    page = rehearsal.render_html(found["report"], panel_name=settings.admin_contact_name or "Sudoo.sh")
+    response = Response(page, mimetype="text/html")
+    safe = re.sub(r"[^A-Za-z0-9._-]", "-", f"upgrade-rehearsal-{name}-odoo{found.get('target')}")
+    response.headers["Content-Disposition"] = f'attachment; filename="{safe}.html"'
+    log("upgrade rehearsal report downloaded", instance=name, detail=rehearsal_id)
+    return response
+
+
+@blueprint.post("/instances/<name>/upgrade/rehearsals")
+@require("instances.upgrade")
+def start_rehearsal(name: str) -> Response:
+    """One click: the pre-check, then a temporary copy of the instance upgraded to the next version, its modules
+    tested and a report written; production is only read. 202, the job."""
+    instances_api.existing(name)
+    data = check.body()
+    refused = upgrades.refusal(name)
+    if refused:
+        abort(409, refused)
+    target = _target(name, data)
+    report = precheck.report(name, target)
+    if report.get("blocking"):
+        abort(409, report["blocking"][0]["text"])
+    instances_api.refuse_unlinked("upgrade rehearsals", f"upgrade rehearsal of {name} refused (panel not linked)")
+    code = _code(name, data)
+    env = store.read_env(name)
+    branch = report["branch"] if report.get("branch_exists") else None
+    repo = origin_url(store.addons_dir(name)) if branch and not store.plain(env) else ""
+    project = projects.get(env.get("PROJECT", "")) if repo else None
+    if project is not None:
+        instances_api._refuse_in_branch("instances.create", project, str(branch), f"rehearse the upgrade of {name}")
+    with quotas.LOCK:
+        instances_api._refuse_over_capacity(
+            "upgrade rehearsal refused (running instances)", stages.STAGING, g.user["name"], queued=False
+        )
+        if settings.max_instances and len(store.names()) + len(jobs.being_created()) >= settings.max_instances:
+            abort(409, f"The server has its maximum of {settings.max_instances} instances; delete one first.")
+        try:
+            quotas.claim(g.user["name"])
+        except quotas.QuotaError as error:
+            g.retry_after = error.retry_after
+            abort(error.status, error.message)
+        rehearsal_id = rehearsal.new_id()
+        plan = planning.build(
+            repo=repo,
+            branch=str(branch or ""),
+            version=target,
+            edition=env.get("EDITION", "community"),
+            stage=stages.STAGING,
+            user=g.user["name"],
+            switches={
+                "auto_update": False,
+                "auto_upgrade": True,
+                "auto_pause": True,
+                "delete_after_days": int(settings.upgrade_rehearsal_keep_days),
+            },
+            custom_name=f"{name[:14]}-rehearsal-{upgrades.major(target)}",
+            project=project["id"] if project else None,
+        )
+        plan["upgrade"] = {"source": name, "target": target, "method": upgrades.method_for(env), "code": code,
+                           "rehearsal": rehearsal_id}  # fmt: skip
+        plan["precheck"] = report
+        job = planning.start(plan, g.user["name"], rehearsal.run)
+        rehearsal.remember_start(name, target, upgrades.method_for(env), plan["name"], g.user["name"], job.id,
+                                 rehearsal_id=rehearsal_id)  # fmt: skip
+        log("upgrade rehearsal started", instance=name, detail=f"to Odoo {target} on {plan['name']}")
+    return instances_api._accepted(job)

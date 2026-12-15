@@ -21,6 +21,42 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Who is responsible:** every instance's overview names its owner, the project's administrators and the support contact (`SUPPORT_CONTACT`). With `SUPPORT_BUNDLE_EMAIL` set, **Send to support** builds a bundle (versions, recent changes, recent log lines with addresses removed), shows it, and sends it after the person confirms. API: `GET /instances/<name>/responsibility`, `POST /instances/<name>/support-bundle/preview`, `POST /instances/<name>/support-bundle`.
 - **Before your plan ends:** from `PLAN_END_NOTICE_DAYS` (14) before a trial or plan ends, Settings > Plan shows what stops on the Free plan and offers a full export of every project's handoff pack (`FULL_EXPORT`, default on). API: `GET /plan/readiness`, `GET /export`.
 - **Cost view:** with `SERVER_MONTHLY_COST` set (0 by default: hidden), Settings > Plan shows the server's cost shared between the projects by their instances, in `COST_CURRENCY`, and against `COST_PER_ENVIRONMENT` elsewhere. API: `GET /server/costs`.
+- **Fix suggested for a failed build** (Task 142): when a build fails for a known reason with one certain repair, its
+  **Why it failed** shows the change that fixes it, as a diff with **Copy the patch**: a module missing from a
+  manifest's `depends`, a manifest version of another Odoo series, a data file the manifest lists that does not exist,
+  a bare `&` in an XML file, or a Python library missing from `requirements.txt`. The files are read from the build's
+  commit; only people who may read the branch's logs see it. With `BUILD_FIX_PULL_REQUESTS` (off by default) and the
+  GitHub App's Contents and Pull requests write access, **Open a pull request with this fix** proposes it from the
+  panel's own branch `sudoo/fix-<build>` (never a push to the branch itself), audit-logged. Settings
+  `BUILD_FIX_SUGGESTIONS` (on) and `BUILD_FIX_PULL_REQUESTS` (off); `GET /projects/<id>/builds/<build>/fix`,
+  `POST .../fix/pull-request`.
+
+- **Project health score** (Task 143): one score from 0 to 100 and a colour per project and per production branch,
+  from the last backup, the last restore test (a staging rebuild from production), the latest build and its tests,
+  the error rate and response time, disk and database growth, certificate expiry, Odoo version support, pending
+  updates and failed scheduled actions. What cannot be measured is left out and the coverage is shown. The project's
+  card (Projects and Overview) shows the score; its **Status** tab adds the three things to fix first with a button to
+  each, every production branch's signals and the score's history. Weights, thresholds, colours and history are
+  settings (`HEALTH_*`, Settings > Instances > Project health score). `GET /projects/<id>/health`; `GET /projects`
+  adds `health`.
+
+- **Upgrade rehearsal** (Task 144): **Rehearse the upgrade** on an instance's Upgrade tab runs, in one click, the
+  pre-check, a copy of the instance into a temporary instance upgraded to the next Odoo version with the existing
+  upgrade flow, the tests of its modules, and a report: the verdict, the modules that fail, are missing or are not
+  ported, Odoo's errors, the timings and the database's size change. Nothing in production changes. The temporary
+  instance is deleted after `UPGRADE_REHEARSAL_KEEP_DAYS` (3); the report downloads as one HTML page to send to the
+  client (print to PDF from the browser). The panel takes no screenshots (no browser on the server). Settings
+  `UPGRADE_REHEARSAL_KEEP_DAYS`, `UPGRADE_REHEARSAL_RUN_TESTS` (on), `UPGRADE_REHEARSALS_KEPT` (10);
+  `POST/GET /instances/<name>/upgrade/rehearsals`, `GET .../rehearsals/<id>`, `GET .../rehearsals/<id>/report`.
+
+- **Data-safe staging** (Task 145): when production's data is copied into a staging or development instance, its
+  personal data can be masked inside the copy before anyone can open it: names, e-mails, phones, addresses, bank
+  accounts, VAT numbers and notes, with the same fake value for the same person in every table (a fixed function of
+  the value and a random salt per copy, never stored). Standard rules for Odoo's contacts, bank accounts, employees,
+  leads and e-mails; each project adds its own or keeps a standard field (**Settings** > **Personal data in
+  copies**). A failed mask fails the job before Odoo starts. The instance's Overview reports what was masked.
+  Settings `STAGING_MASK_PERSONAL_DATA` (off) with a per-project override, and `STAGING_MASK_RULES_MAX` (100);
+  `GET/PUT /projects/<id>/masking`, `GET /instances/<name>/masking`.
 - Projects: the merge review. Drop a branch onto another (or **Merge into…** in its menu) to see what merging it brings: commits ahead and behind, changed files and modules, whether it merges cleanly, the target's latest build, and for production the pre-promotion checklist; then GitHub's pre-filled pull request page and the git commands. The panel may also open the pull request (`BRANCH_MERGE_PR_BY_PANEL`, Pull requests: write) or merge the reviewed commit (`BRANCH_MERGE_BY_PANEL`, Contents: write), both off by default, never into production unless `BRANCH_MERGE_PRODUCTION_ALLOWED`. Audit-logged.
 - Projects: **Fork…** creates a development branch on GitHub from a branch with a suggested name (`BRANCH_FORK_SUFFIX`), through the New branch flow.
 - Projects: **Use this branch for production** next to moving a branch into production: production keeps its database, files and address and takes the branch's code (backup first, maintenance page by default with `BRANCH_PRODUCTION_SWITCH_MAINTENANCE`, upgrade, rollback on failure, typed project name and "Confirm it's you"), with a reminder to set the GitHub default branch (`BRANCH_PRODUCTION_SWITCH`).

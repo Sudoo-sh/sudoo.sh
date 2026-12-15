@@ -912,6 +912,156 @@ class Settings(BaseSettings):
         description="Show quick actions on each project card (open Odoo, deploy, logs, settings), each only to "
         "those who may do it. Off: the card only opens the project.",
     )
+    health_score: bool = Field(
+        True,
+        description="Show each project's health score (0-100 and a colour) on the project list, the Overview and "
+        "its Status tab, with the three things to fix first.",
+    )
+    health_weight_backups: int = Field(
+        20,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the age of the last backup; 0 leaves it out.",
+    )
+    health_weight_restore_test: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the last successful restore of production's data (a staging "
+        "rebuild from production); 0 leaves it out.",
+    )
+    health_weight_code_checks: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the result of the production branch's latest build and its "
+        "tests; 0 leaves it out.",
+    )
+    health_weight_errors: int = Field(
+        15,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the share of requests answered with an error over the last "
+        "hour; 0 leaves it out.",
+    )
+    health_weight_response_time: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the average response time over the last hour; 0 leaves it out.",
+    )
+    health_weight_growth: int = Field(
+        5,
+        ge=0,
+        le=100,
+        description="Weight in the health score of disk use against the storage quota and the growth of the "
+        "database and files; 0 leaves it out.",
+    )
+    health_weight_certificate: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of the days left on the certificates of the instance's own "
+        "domains; 0 leaves it out.",
+    )
+    health_weight_odoo_version: int = Field(
+        10,
+        ge=0,
+        le=100,
+        description="Weight in the health score of whether the instance's Odoo version is still supported; 0 "
+        "leaves it out.",
+    )
+    health_weight_updates: int = Field(
+        5,
+        ge=0,
+        le=100,
+        description="Weight in the health score of a newer Odoo waiting or a failed update; 0 leaves it out.",
+    )
+    health_weight_scheduled_actions: int = Field(
+        5,
+        ge=0,
+        le=100,
+        description="Weight in the health score of scheduled actions that failed in Odoo; 0 leaves it out.",
+    )
+    health_backup_hours: float = Field(
+        26.0,
+        ge=1,
+        le=720,
+        description="A backup up to this many hours old keeps full points; the points fall to none at four times "
+        "as old.",
+    )
+    health_restore_test_days: int = Field(
+        30,
+        ge=1,
+        le=365,
+        description="A successful restore of production's data (a staging rebuild from production) up to this many "
+        "days old keeps full points; none at three times as old, or when there was none.",
+    )
+    health_error_percent: float = Field(
+        5.0,
+        ge=0.1,
+        le=100,
+        description="The error rate (share of requests answered with a 5xx error) at which the errors signal has "
+        "no points left.",
+    )
+    health_response_ms: int = Field(
+        800,
+        ge=50,
+        le=60000,
+        description="An average response time up to this many milliseconds keeps full points; none at four times "
+        "as long.",
+    )
+    health_growth_percent: float = Field(
+        10.0,
+        ge=1,
+        le=1000,
+        description="Growth of the database and files over a week up to this percentage keeps full points; none at "
+        "five times as much.",
+    )
+    health_certificate_days: int = Field(
+        21,
+        ge=1,
+        le=365,
+        description="A certificate with at least this many days left keeps full points; none when it has expired.",
+    )
+    health_supported_odoo_versions: int = Field(
+        3,
+        ge=1,
+        le=10,
+        description="How many of the newest Odoo versions are supported: the newer ones keep full points, the "
+        "oldest of them 60, older none.",
+    )
+    health_green: int = Field(
+        80,
+        ge=1,
+        le=100,
+        description="A score from this value up is green.",
+    )
+    health_amber: int = Field(
+        50,
+        ge=0,
+        le=100,
+        description="A score from this value up (and below green) is amber; lower is red.",
+    )
+    health_record_minutes: int = Field(
+        60,
+        ge=5,
+        le=1440,
+        description="How often each project's score is recorded for its history.",
+    )
+    health_history_days: int = Field(
+        90,
+        ge=1,
+        le=730,
+        description="Days of each project's score history kept (its chart).",
+    )
+    health_cache_minutes: int = Field(
+        15,
+        ge=1,
+        le=1440,
+        description="How long the failed scheduled actions read from a production database are reused before they "
+        "are read again.",
+    )
 
     # ------------------------------------------------------------------ resources (instances/resources.py)
     # Priority under load, by stage: weights that only act when instances compete for the processor or memory.
@@ -1309,6 +1459,18 @@ class Settings(BaseSettings):
     staging_delete_after_days: int = Field(
         90, ge=0, description="Default lifetime of a new staging instance, in days; 0: keep."
     )
+    staging_mask_personal_data: bool = Field(
+        False,
+        description="When production's data is copied into a staging or development instance, mask personal data "
+        "in the copy (names, e-mails, phones, addresses, bank accounts, VAT numbers, notes) before "
+        "anyone can open it; each project can change it.",
+    )
+    staging_mask_rules_max: int = Field(
+        100,
+        ge=0,
+        le=1000,
+        description="The most masking rules (model, field, kind) a project may add to the standard ones.",
+    )
     expiry_extend_max_days: int = Field(
         30,
         ge=0,
@@ -1477,6 +1639,18 @@ class Settings(BaseSettings):
         True,
         description="Builds report their result on GitHub as commit statuses (sudoo/<stage>) when the GitHub App may "
         "write statuses (each project can change it).",
+    )
+    build_fix_suggestions: bool = Field(
+        True,
+        description="A failed build whose cause has one certain repair (a module missing from a manifest's depends, "
+        "a version of another Odoo series, a data file that does not exist, a bare & in XML, a missing Python requirement) offers "
+        "that repair as a ready change (a diff).",
+    )
+    build_fix_pull_requests: bool = Field(
+        False,
+        description="The fix of a failed build can be opened as a pull request from a branch of the panel's own "
+        "(sudoo/fix-<build>), never pushed to the branch itself; needs the GitHub App's Contents: write and Pull "
+        "requests: write. Off: the patch is shown to copy.",
     )
     project_email_pusher: bool = Field(
         True,
@@ -1774,6 +1948,24 @@ class Settings(BaseSettings):
     )
     upgrade_max_hours: float = Field(
         8, gt=0, le=72, description="Longest time one database upgrade (Odoo's service or OpenUpgrade) may take."
+    )
+    upgrade_rehearsal_keep_days: int = Field(
+        3,
+        ge=1,
+        le=60,
+        description="An upgrade rehearsal's temporary instance (a copy of production upgraded to the next Odoo "
+        "version) is deleted after this many days; its report is kept.",
+    )
+    upgrade_rehearsal_run_tests: bool = Field(
+        True,
+        description="An upgrade rehearsal runs the tests of the repository's installed modules on the upgraded "
+        "copy (within PROJECT_TEST_TIMEOUT_MINUTES).",
+    )
+    upgrade_rehearsals_kept: int = Field(
+        10,
+        ge=1,
+        le=200,
+        description="Upgrade rehearsals (and their reports) kept per instance; older ones are forgotten.",
     )
 
     session_idle_minutes: float = Field(60, gt=0, description="Panel sign-out after this long without activity.")
@@ -4510,6 +4702,9 @@ PRODUCT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswi
 CLIENT_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith(("client_", "portal_")))
 """Every setting of the client portal (projects/clients.py); all of them can be changed in the panel."""
 
+HEALTH_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("health_"))
+"""Every setting of the project health score (projects/health.py); all of them can be changed in the panel."""
+
 STATUS_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith(("status_", "notification")))
 """Every setting of project status checks (status/) and notifications (notifications/); all can be changed in the
 panel."""
@@ -4641,6 +4836,8 @@ EDITABLE = (
     "max_production_instances",
     "production_auto_update",
     "staging_delete_after_days",
+    "staging_mask_personal_data",
+    "staging_mask_rules_max",
     "expiry_extend_max_days",
     "expiry_extend_max_count",
     "expiry_extend_presets",
@@ -4651,6 +4848,8 @@ EDITABLE = (
     "expiry_grace_days",
     "staging_daily_backups",
     *PROJECT_SETTINGS,
+    "build_fix_suggestions",
+    "build_fix_pull_requests",
     "poll_minutes",
     "metrics_interval_seconds",
     "metrics_history_days",
@@ -4736,6 +4935,9 @@ EDITABLE = (
     "openupgrade_lib",
     "upgrade_rollback_minutes",
     "upgrade_max_hours",
+    "upgrade_rehearsal_keep_days",
+    "upgrade_rehearsal_run_tests",
+    "upgrade_rehearsals_kept",
     "odoo_versions",
     "odoo_min_version",
     "prepull_images",
@@ -4862,6 +5064,7 @@ EDITABLE = (
     "production_mail_stale_hours",
     "production_mail_block_alert_hours",
     *STATUS_SETTINGS,
+    *HEALTH_SETTINGS,
     "docs_url",
     "support_url",
     "hub_support_url",

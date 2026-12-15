@@ -1366,6 +1366,32 @@ for an action not listed, a plain confirmation is asked; the API still needs its
 choices are `LOG_VIEW_REFRESH_SECONDS`; each browser remembers its own), keeps the most recent `LOG_VIEW_LINES` lines
 (500), and offers **Pause** and **Resume**, a Live or Paused status, and **Show: All** or **Errors and warnings**.
 
+### Personal data in copies
+
+When production's data is copied into a staging or development instance (a new staging instance, a rebuild from
+production, a restore of another instance's backup, an import, an upgrade's test or rehearsal), the panel can mask
+the copy's personal data right after neutralising it, with Odoo still stopped, so nobody can open the copy before
+it is masked. `STAGING_MASK_PERSONAL_DATA` (off by default) decides for the server; each project chooses **As the
+server decides**, **On** or **Off** on its **Settings** tab, card **Personal data in copies**. A copy into a
+production instance is never changed.
+
+* **What is masked.** Standard rules cover Odoo's contacts (names, e-mails, phones, streets, VAT numbers, internal
+  notes), their bank accounts, employees (work and private contact details, identification and passport numbers,
+  notes), leads, the sender addresses of messages and the recipients and bodies of outgoing mail. The contacts of
+  the companies themselves keep their details. User logins are not masked: people still sign in to the copy.
+* **Project rules.** Those who manage the project add their own rules (an Odoo model, a field and a kind: name,
+  e-mail, phone, address, VAT number, bank account, identifier, note), at most `STAGING_MASK_RULES_MAX` (100), or
+  keep a standard field as it is with the kind **Keep**. A field the database does not have, or that is not text,
+  is skipped.
+* **Consistent fake values.** Each value becomes a fixed function of the original and a random salt drawn for that
+  copy: the same person gets the same fake name and address in every table, so records still match; the salt is
+  never stored. Notes are emptied. Everything runs in one transaction.
+* **If it fails** the job fails before Odoo starts, so a half-masked copy is never served.
+* **The report.** The instance's **Overview** shows what was masked (each field with how many values) and the rules
+  that did not apply; the job's notes and the activity log say it too. Values are never kept.
+
+Masking is not anonymisation: free text, attachments and fields without a rule may still hold personal data.
+
 ### The panel itself
 
 Back up `/opt/odoo/manager`. The parts that cannot be recreated:
@@ -1999,6 +2025,36 @@ Alerts are written by the panel in plain words; they never copy a job's log, an 
 keys, and any address with a user name or password in it is masked. The link in an alert opens the panel, which asks
 the reader to sign in.
 
+
+### Project health score
+
+Each project gets one score from 0 to 100 and a colour (green, amber, red; grey without a score), per production
+branch and for the project (its worst production branch). It shows on the project's card (the **Projects** page and
+the **Overview**) and, with the three things to fix first (each with a button to where it is fixed), every
+production branch's signals and a chart of its history, at the top of the project's **Status** tab. `HEALTH_SCORE`
+turns it off.
+
+Each production instance is scored on these signals, 0 to 100 points each:
+
+| Signal | Full points | No points |
+| :--- | :--- | :--- |
+| Last backup | up to `HEALTH_BACKUP_HOURS` (26) old | four times as old, or no backup |
+| Last restore test (a staging instance rebuilt from production: a backup alone proves nothing) | up to `HEALTH_RESTORE_TEST_DAYS` (30) old | three times as old, or never |
+| Code checks: the branch's latest build and its tests | success (warning: 60) | failed |
+| Error rate over the last hour (the gateway's metrics) | 0 % | `HEALTH_ERROR_PERCENT` (5) |
+| Response time over the last hour | up to `HEALTH_RESPONSE_MS` (800) | four times as long |
+| Disk and database growth (the storage quota, and a week's growth from the score's history) | up to `HEALTH_GROWTH_PERCENT` (10) a week, under the quota's warning | five times as much, or over the quota |
+| Certificate expiry (the instance's own domains) | `HEALTH_CERTIFICATE_DAYS` (21) or more left | expired |
+| Odoo version support | among the newest `HEALTH_SUPPORTED_ODOO_VERSIONS` (3) of `ODOO_VERSIONS` (the oldest of them: 60) | older |
+| Pending updates | none (a newer Odoo waiting: 70) | a failed update |
+| Failed scheduled actions (Odoo 17 and later, read every `HEALTH_CACHE_MINUTES`) | none (25 points less each) | four or more |
+
+A signal the panel cannot measure (no traffic in the last hour, no own domain, an older Odoo) is left out, never
+guessed, and the card says how much of the score was measured. The score is the average of the measured signals
+weighted by `HEALTH_WEIGHT_<SIGNAL>` (0 leaves one out); colours from `HEALTH_GREEN` (80) and `HEALTH_AMBER` (50).
+A point of history is kept every `HEALTH_RECORD_MINUTES` (60) for `HEALTH_HISTORY_DAYS` (90); the project list shows
+the last one. Everyone who sees the project sees its score; branches hidden from them are left out of the detail.
+All of these are under **Settings**, **Instances**, **Project health score**.
 
 ### Project status and notifications
 
@@ -3056,6 +3112,31 @@ permission on the installation's page (GitHub sends them an e-mail). The panel s
 next look at the installations (within a minute of opening GitHub access, or **Refresh**). Until then no status is
 set, and the project's branch options say so (`commit_statuses.available`).
 
+### Fixes for failed builds
+
+When a build fails for a known reason that has one certain repair, its **Why it failed** shows that repair as a
+ready change (`BUILD_FIX_SUGGESTIONS`, on by default). The panel reads the files of the build's commit from the
+instance's code on the server and offers a fix only when it is sure:
+
+* **A module missing from the manifest's dependencies**: a view or data file uses another module's record
+  ("External ID not found in the system: sale.view_order_form") and that module is not in `depends`;
+* **A version of another Odoo series**: "Invalid version '17.0.1.0.3'" on Odoo 18 becomes `18.0.1.0.3`;
+* **A data file that does not exist**: the manifest lists a file the repository does not have; the entry is removed;
+* **A bare `&` in XML** ("xmlParseEntityRef: no name"): written `&amp;`, and offered only when the file is then
+  valid XML;
+* **A missing Python library** ("No module named 'yaml'"): its pip name (`PyYAML`) is added to the repository's
+  `requirements.txt`.
+
+Anything else, or a case where the repair is not certain, keeps the explanation only. Only people who may read the
+branch's logs see the fix.
+
+**Pull requests.** With `BUILD_FIX_PULL_REQUESTS` on (off by default), **Open a pull request with this fix** opens a
+pull request from a branch of the panel's own, `sudoo/fix-<build>`, made from the branch's newest commit; the fix is
+computed again on that commit, so a branch that moved on is never given a stale change. The panel never pushes to the
+branch itself. It needs the GitHub App's **Contents: Read and write** and **Pull requests: Read and write**
+(add them in the app's permissions, then accept them on the installation); without them the patch is shown to copy.
+Opening it needs **instances.update** in the branch and is recorded in the activity log.
+
 ### Promoting to production
 
 Moving a branch into production (dragging it onto **Production**, or **Move to, Production** in its menu) opens the
@@ -3370,6 +3451,26 @@ admins); upgrading or cancelling on a production instance also needs `"confirm_p
   switched off) it rolls back by itself and audit-logs it. A cancel saves the upgraded state first (`before-rollback`).
 * **Audit.** Every pre-check, test, promotion, failure, cancel and automatic rollback is in the audit log
   (`database upgrade: ...`) and in the upgrade's own history on the Upgrade tab.
+
+### Upgrade rehearsals
+
+**Rehearse the upgrade** (the instance's **Upgrade** tab, `instances.upgrade`) answers "what would break?" before
+anyone plans the real upgrade, in one click: the pre-check runs, a new backup of the instance is copied into a
+temporary staging instance, the copy is upgraded with the same method as a test (OpenUpgrade or Odoo's service), the
+repository's installed modules are tested there (`UPGRADE_REHEARSAL_RUN_TESTS`), and a report is written:
+
+* a verdict: ready, needs work first, or failed;
+* the modules installed before that fail after the upgrade (left to upgrade or install), are missing from the new
+  version, or are not ported in the upgrade branch;
+* the result of the tests, Odoo's errors and warnings during the job (cleaned like **Why it failed**), how long each
+  step took, and the database's size before and after.
+
+Nothing in production changes: it is only read (its backup, installed modules and size). The temporary instance is
+deleted after `UPGRADE_REHEARSAL_KEEP_DAYS` (3), like any instance whose lifetime ends; open it meanwhile to look at
+the key pages, as the panel takes no screenshots (no browser runs on the server). A rehearsal that fails keeps its
+report too. **Download the report** gives one self-contained HTML page to send to the client (print it to PDF from
+the browser); reading or downloading it needs `instances.logs`. The last `UPGRADE_REHEARSALS_KEPT` (10) rehearsals of
+an instance are kept. Starting one and downloading a report are in the activity log.
 
 ### The methods and what the server needs
 

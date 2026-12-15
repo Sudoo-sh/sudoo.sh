@@ -246,6 +246,7 @@ function BuildCard({ build, ctx, branch }: { build: Build; ctx: Context; branch:
           failure={build.failure}
           fallback={build.result}
           instance={ctx.instances.has(build.instance) ? build.instance : null}
+          build={{ project: ctx.project, id: build.id }}
         />
       ) : (
         (build.status === "failed" || build.status === "warning") &&

@@ -13,6 +13,7 @@ import { oneOf, usePreference } from "@/lib/preferences";
 import words from "@/i18n/instance";
 import { ago, bytes, dateTime, duration, ms, number, percent } from "@/lib/format";
 import { BackupsCard } from "./Backups";
+import { MaskingReport } from "@/components/ProjectMasking";
 import { MailStatusCard } from "@/components/MailChecks";
 import { OwnershipCard, ResponsibilityCard } from "@/components/OwnershipCards";
 import { RANGES, rangeChoices, shownRange } from "./chart-ranges";
@@ -227,6 +228,7 @@ export function Overview({
             </dl>
           </div>
         </section>
+        {instance.stage !== "production" && <MaskingReport instance={instance.name} />}
       </div>
       <div className="grid-2">
         <ResponsibilityCard instance={instance} />

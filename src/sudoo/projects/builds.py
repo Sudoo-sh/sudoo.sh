@@ -138,6 +138,11 @@ def _update(project_id: str, branch: str, entry_id: str, **values: Any) -> None:
     _change_branch(project_id, branch, apply)
 
 
+def set_fix_pull(project_id: str, branch: str, entry_id: str, pull: Document) -> None:
+    """Remember the pull request opened with the fix of a failed build (projects/build_fixes.py)."""
+    _update(project_id, branch, entry_id, fix_pull=dict(pull))
+
+
 def set_checks(project_id: str, branch: str, entry_id: str, checks: Mapping[str, Any]) -> None:
     """Keep the summary of a build's code checks with it (checks/results.py)."""
     _update(project_id, branch, entry_id, checks=dict(checks))

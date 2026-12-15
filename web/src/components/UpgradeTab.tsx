@@ -1,9 +1,20 @@
-import { ArrowRight, ArrowUpCircle, ClipboardCheck, FlaskConical, History, Rocket, Undo2 } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpCircle,
+  ClipboardCheck,
+  Download,
+  FileSearch,
+  FlaskConical,
+  History,
+  Rocket,
+  Undo2,
+} from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api, errorText } from "@/api/client";
 import { keys, useCall, useUpgrade } from "@/api/queries";
-import type { Instance, Job, Upgrade, UpgradeModuleStatus } from "@/api/types";
+import type { Instance, Job, Upgrade, UpgradeModuleStatus, UpgradeRehearsal } from "@/api/types";
 import { Button, Callout, Empty, Field, Skeleton, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -24,7 +35,7 @@ const STATUS_TONE: Record<UpgradeModuleStatus, "positive" | "caution" | "negativ
   missing: "negative",
 };
 
-type Dialog = null | "test" | "promote" | "cancel";
+type Dialog = null | "test" | "promote" | "cancel" | "rehearse";
 
 /** The Upgrade tab: the instance's database moved to a newer Odoo version (pre-check, test, production). */
 export function UpgradeTab({ instance, onJob }: { instance: Instance; onJob: (id: string) => void }) {
@@ -322,6 +333,8 @@ function UpgradeView({ instance, data, onJob }: { instance: Instance; data: Upgr
         </>
       )}
 
+      {target && <Rehearsals instance={instance} disabled={busy || blocked} onRehearse={() => setDialog("rehearse")} />}
+
       <section className="card">
         <div className="card-head">
           <History />
@@ -348,7 +361,7 @@ function UpgradeView({ instance, data, onJob }: { instance: Instance; data: Upgr
         </div>
       </section>
 
-      {(dialog === "test" || dialog === "promote") && target && (
+      {(dialog === "test" || dialog === "promote" || dialog === "rehearse") && target && (
         <RunDialog
           instance={instance}
           data={data}
@@ -356,7 +369,11 @@ function UpgradeView({ instance, data, onJob }: { instance: Instance; data: Upgr
           kind={dialog}
           onClose={() => setDialog(null)}
           onRun={(body) =>
-            call.mutate({ path: dialog, body: { ...body, target }, title: dialog === "test" ? t.test : t.promote })
+            call.mutate({
+              path: dialog === "rehearse" ? "rehearsals" : dialog,
+              body: { ...body, target },
+              title: dialog === "test" ? t.test : dialog === "rehearse" ? t.rehearsals.rehearse : t.promote,
+            })
           }
         />
       )}
@@ -389,7 +406,7 @@ function RunDialog({
   instance: Instance;
   data: Upgrade;
   target: string;
-  kind: "test" | "promote";
+  kind: "test" | "promote" | "rehearse";
   onClose: () => void;
   onRun: (body: Record<string, unknown>) => void;
 }) {
@@ -401,7 +418,7 @@ function RunDialog({
   const production = instance.stage === "production";
   // the instance's own database is upgraded: its name is typed first (a test only makes a new instance)
   const typed = useTypedConfirm(instance.name, "upgrade", production);
-  const ready = (!enterprise || (accepted && code.trim().length >= 4)) && (kind === "test" || typed.ready);
+  const ready = (!enterprise || (accepted && code.trim().length >= 4)) && (kind !== "promote" || typed.ready);
   const name = (
     <bdi key="n">
       <b>{instance.name}</b>
@@ -409,7 +426,13 @@ function RunDialog({
   );
   return (
     <Modal
-      title={kind === "test" ? t.dialogTest(target) : t.dialogPromote(target)}
+      title={
+        kind === "test"
+          ? t.dialogTest(target)
+          : kind === "rehearse"
+            ? t.rehearsals.dialog(target)
+            : t.dialogPromote(target)
+      }
       onClose={onClose}
       footer={
         <>
@@ -437,6 +460,7 @@ function RunDialog({
           </Callout>
         )}
         {kind === "test" && <p className="small">{t.testSteps(name)}</p>}
+        {kind === "rehearse" && <p className="small">{t.rehearsals.steps(name, data.rehearsal_keep_days ?? 3)}</p>}
         {enterprise ? (
           <>
             <Field label={t.code} hint={t.codeHint}>
@@ -517,5 +541,92 @@ function CancelDialog({ instance, onClose, onRun }: { instance: Instance; onClos
       </Callout>
       {typed.field}
     </Modal>
+  );
+}
+
+/** The instance's upgrade rehearsals (upgrades/rehearsal.py): "Rehearse the upgrade", and each rehearsal with its
+ *  verdict, what fails or is missing, its temporary instance while it exists, and the report to download. */
+export function RehearsalList({ rehearsals }: { rehearsals: UpgradeRehearsal[] }) {
+  const t = useT(words).rehearsals;
+  if (!rehearsals.length) return <p className="small muted">{t.none}</p>;
+  return (
+    <ul className="stack-sm" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+      {rehearsals.map((r) => (
+        <li key={r.id} className="row-wrap small" style={{ gap: 8 }} data-rehearsal={r.state}>
+          <Tag mono>{r.target}</Tag>
+          <span className="faint">{dateTime(r.started_at)}</span>
+          {r.verdict ? (
+            <Tag tone={r.verdict === "ready" ? "positive" : r.verdict === "problems" ? "caution" : "negative"}>
+              {t.verdicts[r.verdict]}
+            </Tag>
+          ) : (
+            <Tag>{t.states[r.state]}</Tag>
+          )}
+          {r.counts && (
+            <span className="muted">{t.counts(r.counts.failed, r.counts.missing, r.counts.not_ported)}</span>
+          )}
+          {r.instance && (
+            <span className="muted">
+              {t.on}{" "}
+              {r.instance_exists ? (
+                <Link to={`/i/${r.instance}`} viewTransition>
+                  <bdi>{r.instance}</bdi>
+                </Link>
+              ) : (
+                <>
+                  <bdi>{r.instance}</bdi> ({t.gone})
+                </>
+              )}
+            </span>
+          )}
+          <span className="spacer" />
+          {r.state !== "running" && (
+            <Button asChild size="sm" icon={<Download />}>
+              <a
+                href={`/api/v1/instances/${encodeURIComponent(r.source)}/upgrade/rehearsals/${r.id}/report`}
+                download
+                title={t.downloadHint}
+              >
+                {t.download}
+              </a>
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Rehearsals({
+  instance,
+  disabled,
+  onRehearse,
+}: {
+  instance: Instance;
+  disabled: boolean;
+  onRehearse: () => void;
+}) {
+  const t = useT(words).rehearsals;
+  const found = useQuery({
+    queryKey: [...keys.instance(instance.name), "upgrade", "rehearsals"],
+    queryFn: () => api.get<UpgradeRehearsal[]>(`/instances/${instance.name}/upgrade/rehearsals`),
+    refetchInterval: (query) => (query.state.data?.some((r) => r.state === "running") ? 10_000 : false),
+  });
+  return (
+    <section className="card">
+      <div className="card-head">
+        <FileSearch />
+        <div className="spacer">
+          <h2>{t.title}</h2>
+          <div className="sub">{t.text}</div>
+        </div>
+        <Button disabled={disabled} icon={<FlaskConical />} onClick={onRehearse}>
+          {t.rehearse}
+        </Button>
+      </div>
+      <div className="card-body">
+        {found.data ? <RehearsalList rehearsals={found.data} /> : <Skeleton height={40} />}
+      </div>
+    </section>
   );
 }

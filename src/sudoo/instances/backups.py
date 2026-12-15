@@ -576,6 +576,9 @@ def neutralize(job: Job, name: str, db: str) -> str:
             name, "db", "psql", "-q", "-X", "-v", "ON_ERROR_STOP=1", "-U", "odoo", "-d", db, "-c", sql
         )
     )
+    from sudoo.instances import masking  # personal data masked too, when it applies (before Odoo starts)
+
+    masking.apply(job, name, db)
     return (
         f"The data comes from another instance, so it was neutralised ({how}): it sends no e-mail and runs no "
         "scheduled actions until you switch them back on in Odoo."

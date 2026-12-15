@@ -181,6 +181,9 @@ AR_EXACT: dict[str, str] = {
     "Signing and writing the manifest": "توقيع البيان وكتابته",
     "Applying the off-site retention rules": "تطبيق قواعد الاحتفاظ بالنسخ خارج الخادم",
     "Checking the signature of the manifest": "التحقق من توقيع البيان",
+    # upgrade rehearsals (upgrades/rehearsal.py)
+    "Testing the modules on the upgraded copy": "اختبار الوحدات على النسخة المرقّاة",
+    "Reading the rehearsal's results": "قراءة نتائج التجربة",
 }
 
 AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [

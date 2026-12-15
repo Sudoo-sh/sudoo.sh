@@ -40,6 +40,7 @@ import { CommitHash } from "@/components/CommitHash";
 import { ConnectButton } from "@/components/ConnectAs";
 import { ChecksBadge } from "@/components/RepoGuard";
 import { ExplainWithAi } from "@/components/ExplainWithAi";
+import { ModuleOutcomeLine } from "@/components/ModuleOutcome";
 import { WhyItFailed } from "@/components/WhyItFailed";
 import { intlTag, useLocale, useT } from "@/i18n";
 import words from "@/i18n/builds";
@@ -252,6 +253,7 @@ function BuildCard({ build, ctx, branch }: { build: Build; ctx: Context; branch:
       )}
       {build.status === "failed" && <Notified notified={build.notified} />}
       {build.tests && <TestsLine tests={build.tests} />}
+      <ModuleOutcomeLine modules={build.modules} />
       <Messages lines={build.messages} />
       {(build.job || ends) && (
         <div className="bh-foot">

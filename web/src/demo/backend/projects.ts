@@ -184,6 +184,7 @@ const OPTION_SETTINGS: Record<keyof ProjectOptions, string> = {
   pr_previews_forks: "project_pr_previews_forks",
   odoo_auto_update: "project_odoo_auto_update",
   branch_create_start_instance: "branch_create_start_instance",
+  restore_test_every_days: "restore_test_every_days",
 };
 
 export function options(project: DemoProject): ProjectOptions {

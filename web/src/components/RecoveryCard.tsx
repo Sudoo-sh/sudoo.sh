@@ -29,7 +29,8 @@ export function RestorePreviewPanel({ instance, file }: { instance: string; file
   if (error) return null; // the restore dialog still works; the panel only adds what it could read
   if (!data) return <Loading height={60} label={t.loading} />;
   const { backup, current, modules, preflight } = data;
-  const size = (a: number | null, b: number | null) => (a == null && b == null ? t.unknown : bytes((a ?? 0) + (b ?? 0)));
+  const size = (a: number | null, b: number | null) =>
+    a == null && b == null ? t.unknown : bytes((a ?? 0) + (b ?? 0));
   return (
     <div className="stack restore-preview">
       <h3 className="small">{t.title}</h3>
@@ -65,7 +66,14 @@ export function RestorePreviewPanel({ instance, file }: { instance: string; file
         </Callout>
       ) : (
         <Callout tone={preflight.enforced ? "danger" : "warning"}>
-          <b>{t.refused}</b> {preflight.reasons.join(" ")} {!preflight.enforced && t.notEnforced}
+          <b>{t.refused}</b>{" "}
+          {preflight.needed_bytes > preflight.free_disk_bytes &&
+            t.noDisk(bytes(preflight.needed_bytes), bytes(preflight.free_disk_bytes))}{" "}
+          {preflight.free_memory_bytes != null &&
+            preflight.min_memory_bytes > 0 &&
+            preflight.free_memory_bytes < preflight.min_memory_bytes &&
+            t.noMemory(bytes(preflight.min_memory_bytes), bytes(preflight.free_memory_bytes))}{" "}
+          {!preflight.enforced && t.notEnforced}
         </Callout>
       )}
     </div>
@@ -122,7 +130,11 @@ export function RecoveryCard({ instance, canRestore }: { instance: Instance; can
           <ul className="small restore-tests">
             {data.results.slice(0, 5).map((r) => (
               <li key={`${r.at}-${r.source ?? "local"}`}>
-                {r.ok ? <CircleCheck className="ok" aria-label={t.passed} /> : <CircleX className="bad" aria-label={t.failed} />}{" "}
+                {r.ok ? (
+                  <CircleCheck className="ok" aria-label={t.passed} />
+                ) : (
+                  <CircleX className="bad" aria-label={t.failed} />
+                )}{" "}
                 {dateTime(r.at)} · {t.source[r.source ?? "local"]}
                 {r.checks &&
                   Object.entries(r.checks).map(([check, state]) => (

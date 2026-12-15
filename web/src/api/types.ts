@@ -3180,8 +3180,7 @@ export interface PlanReadiness {
   notice: boolean;
   notice_days: number;
   stops: (
-    | { kind: "feature"; feature: string }
-    | { kind: "production_branches" | "servers"; over: number; allowed: number }
+    { kind: "feature"; feature: string } | { kind: "production_branches" | "servers"; over: number; allowed: number }
   )[];
   export: { enabled: boolean };
 }

@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/promotion";
 import { ago } from "@/lib/format";
+import { RefreshPreviewList } from "./RefreshPreview";
 
 const key = (id: string) => ["project", id, "staging-refresh"] as const;
 const path = (id: string) => `/projects/${encodeURIComponent(id)}/staging-refresh`;
@@ -78,6 +79,7 @@ export function StagingRefresh({ project }: { project: ProjectDetail }) {
         <h2>{t.title}</h2>
       </div>
       <div className="card-body stack">
+        <RefreshPreviewList project={project} />
         <p className="small muted">{t.text}</p>
         <Field label={t.frequency} hint={t.frequencyHint}>
           <Segmented<RefreshFrequency>

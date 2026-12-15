@@ -10,7 +10,8 @@ const en = {
     text: "A backup is proven good once it has been restored: the latest one is restored into a temporary instance, checked and deleted again.",
     lastVerified: "Last verified restore",
     never: "Not verified yet",
-    every: (days: number) => (days ? `Tested every ${days} ${days === 1 ? "day" : "days"}` : "Not tested on a schedule"),
+    every: (days: number) =>
+      days ? `Tested every ${days} ${days === 1 ? "day" : "days"}` : "Not tested on a schedule",
     lastFailed: (why: string) => `The last test failed: ${why}`,
     testNow: "Test a restore now",
     started: "Restore test started",
@@ -32,10 +33,15 @@ const en = {
     modules: "Installed modules",
     unknown: "Not recorded",
     added: (n: number) => `${n} ${n === 1 ? "module comes back" : "modules come back"} that are not installed now`,
-    removed: (n: number) => `${n} ${n === 1 ? "module installed now is" : "modules installed now are"} not in the backup`,
+    removed: (n: number) =>
+      `${n} ${n === 1 ? "module installed now is" : "modules installed now are"} not in the backup`,
     fits: "The server has room for it",
     space: (needed: string, free: string) => `About ${needed} of disk needed, ${free} free.`,
     refused: "The restore will be refused",
+    noDisk: (needed: string, free: string) =>
+      `Not enough free disk: the restore needs about ${needed}, the server has ${free} free.`,
+    noMemory: (needed: string, free: string) =>
+      `Not enough free memory: Odoo needs at least ${needed} to start again, the server has ${free} free.`,
     notEnforced: "The check is switched off on this panel: the restore starts anyway.",
   },
   cutover: {
@@ -188,6 +194,24 @@ const en = {
     replaced: "Replaced",
     kept: "Stays",
     neutralised: "Neutralised in the copy",
+    replacedItems: [
+      "The staging database: every record in it (customers, orders, settings changed in Odoo, users made in staging) is replaced by production's data as it is now.",
+      "The staging files: attachments and images are replaced by production's.",
+      "The administrator's password in the copied data: it becomes the staging instance's admin password.",
+    ],
+    keptItems: [
+      "The staging branch's code: its latest commit is downloaded and the repository's modules are upgraded on the copy.",
+      "The staging instance's settings in the panel: its resources, lifetime, address and domains, automation.",
+      "The staging instance's own admin password and its address in Odoo.",
+    ],
+    neutralisedItems: [
+      "Outgoing and incoming mail servers are switched off; every e-mail goes to the mail catcher.",
+      "Scheduled actions are switched off, payment providers are put in test mode or off.",
+    ],
+    lost: "Anything made in staging since its last refresh is gone afterwards, and staging is not backed up first: back it up now if you need any of it.",
+    promote: "Promote moves code only: the branch's commits reach production; production's data stays as it is.",
+    refreshText:
+      "Refresh moves data only: production's data is copied to staging; production's code and data stay as they are.",
   },
 };
 
@@ -223,6 +247,10 @@ const ar: typeof en = {
     fits: "في الخادم مساحة كافية لها",
     space: (needed: string, free: string) => `يلزم نحو ${needed} من القرص، والمتاح ${free}.`,
     refused: "ستُرفض الاستعادة",
+    noDisk: (needed: string, free: string) =>
+      `لا توجد مساحة كافية على القرص: تحتاج الاستعادة نحو ${needed}، والمتاح ${free}.`,
+    noMemory: (needed: string, free: string) =>
+      `لا توجد ذاكرة كافية: يحتاج Odoo إلى ${needed} على الأقل ليعمل من جديد، والمتاح ${free}.`,
     notEnforced: "هذا الفحص متوقف في هذه اللوحة: تبدأ الاستعادة على أي حال.",
   },
   cutover: {
@@ -374,6 +402,23 @@ const ar: typeof en = {
     replaced: "يُستبدل",
     kept: "يبقى",
     neutralised: "يُحيَّد في النسخة",
+    replacedItems: [
+      "قاعدة بيانات التجهيز: يُستبدل كل سجل فيها (العملاء والطلبات والإعدادات المعدّلة في Odoo والمستخدمون المنشؤون في التجهيز) ببيانات الإنتاج كما هي الآن.",
+      "ملفات التجهيز: تُستبدل المرفقات والصور بملفات الإنتاج.",
+      "كلمة مرور المسؤول في البيانات المنسوخة: تصبح كلمة مرور المسؤول الخاصة بنسخة التجهيز.",
+    ],
+    keptItems: [
+      "شيفرة فرع التجهيز: يُنزَّل أحدث إيداع فيه وتُرقّى وحدات المستودع على النسخة.",
+      "إعدادات نسخة التجهيز في اللوحة: مواردها ومدة بقائها وعنوانها ونطاقاتها وأتمتتها.",
+      "كلمة مرور المسؤول الخاصة بنسخة التجهيز وعنوانها في Odoo.",
+    ],
+    neutralisedItems: [
+      "تُوقف خوادم البريد الصادر والوارد، ويذهب كل بريد إلى ملتقط البريد.",
+      "تُوقف الإجراءات المجدولة، وتُحوَّل بوابات الدفع إلى وضع الاختبار أو تُوقف.",
+    ],
+    lost: "كل ما صُنع في التجهيز منذ آخر تحديث يزول بعده، ولا يُنسخ التجهيز احتياطيًا أولًا: انسخه الآن إن كنت تحتاج شيئًا منه.",
+    promote: "الترقية إلى الإنتاج تنقل الشيفرة فقط: تصل إيداعات الفرع إلى الإنتاج وتبقى بياناته كما هي.",
+    refreshText: "التحديث ينقل البيانات فقط: تُنسخ بيانات الإنتاج إلى التجهيز وتبقى شيفرة الإنتاج وبياناته كما هي.",
   },
 };
 

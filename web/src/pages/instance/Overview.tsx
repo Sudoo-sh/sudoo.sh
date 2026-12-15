@@ -217,7 +217,11 @@ export function Overview({
       </div>
       <div className="grid-2">
         <ResponsibilityCard instance={instance} />
-        {instance.stage === "production" ? <MailStatusCard instance={instance} /> : <OwnershipCard instance={instance} />}
+        {instance.stage === "production" ? (
+          <MailStatusCard instance={instance} />
+        ) : (
+          <OwnershipCard instance={instance} />
+        )}
       </div>
       <BackupsCard instance={instance} busy={busy} act={act} />
     </div>

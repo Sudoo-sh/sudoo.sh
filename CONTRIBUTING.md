@@ -105,9 +105,17 @@ uv run mutmut run       # the modules in [tool.mutmut] of pyproject.toml, each a
 uv run mutmut results   # what survived; `uv run mutmut show <name>` shows the change
 ```
 
+The web app uses [Stryker](https://stryker-mutator.io/) the same way (`web/stryker.config.mjs`):
+
+```bash
+cd web
+npm run mutation               # the modules listed in stryker.config.mjs (report in web/reports/mutation/)
+npm run mutation:incremental   # the same, reusing the last run's results for what did not change
+npm run mutation:diff          # only the web source files this branch changed (commit first)
+```
+
 Add a module and its test file to `[tool.mutmut]` when it gets focused tests. A surviving change is either a missing
-test (add it) or makes no difference to behaviour (say so in the pull request). The run writes `mutants/`, which git
-ignores.
+test (add it) or makes no difference to behaviour (say so in the pull request). The runs write `mutants/`, `web/.stryker-tmp/` and `web/reports/`, which git ignores.
 
 ### Demo build
 

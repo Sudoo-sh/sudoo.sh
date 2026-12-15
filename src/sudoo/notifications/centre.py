@@ -10,6 +10,10 @@ What the bell lists
                         build_succeeded   a build succeeded             } projects/builds.py
                         build_failed      a build failed                }
                         build_warning     a build succeeded with warnings
+                        deploy_waiting    a push waits for the branch's deploy window  } projects/
+                        deploy_forced     an update was forced outside the window      } deploy_windows.py
+                        deploy_succeeded  a scheduled update succeeded                 }
+                        deploy_failed     a scheduled update failed                    }
 
     An activity notification is shown only to the people who may see its branch (projects/access.py, as the live
     "build" event), never to client accounts. Each one is published as the live event "inbox" (web/v1/events.py
@@ -44,7 +48,8 @@ FEED = "notification_feed"
 STATE = "notification_state"
 TOPIC = "inbox"
 STATE_TOPIC = "inbox.state"
-KINDS = ("push_received", "build_started", "build_succeeded", "build_failed", "build_warning")
+KINDS = ("push_received", "build_started", "build_succeeded", "build_failed", "build_warning", "deploy_waiting",
+         "deploy_forced", "deploy_succeeded", "deploy_failed")  # fmt: skip
 ALL_KINDS = ("alert", *KINDS)
 SEVERITY = {
     "push_received": "info",
@@ -52,6 +57,10 @@ SEVERITY = {
     "build_succeeded": "success",
     "build_failed": "problem",
     "build_warning": "warning",
+    "deploy_waiting": "info",
+    "deploy_forced": "warning",
+    "deploy_succeeded": "success",
+    "deploy_failed": "problem",
 }
 STANDING = frozenset({"default_admin_password", "country_database"})
 PUSH_SECONDS = 60  # pushes to the same branch within this time are one notification (several instances follow it)

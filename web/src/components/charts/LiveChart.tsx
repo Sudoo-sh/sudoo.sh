@@ -18,7 +18,7 @@ import { useEffect, useRef } from "react";
 import { useSeen } from "@/lib/seen";
 import { getLocale, useT } from "@/i18n";
 import charts from "@/i18n/charts";
-import { time } from "@/lib/format";
+import { shortDay, time } from "@/lib/format";
 import { alpha, token, useThemeVersion } from "./theme";
 
 Chart.register(LineController, LineElement, PointElement, LinearScale, Filler, Tooltip, Decimation);
@@ -36,6 +36,10 @@ const clock = (seconds: number, withSeconds = false) => time(new Date(seconds * 
 
 /** Seconds on the axis while the chart covers only a few minutes, so the labels differ. */
 const short = (t: number[]) => t.length > 1 && t[t.length - 1]! - t[0]! < 600;
+/** Dates on the axis, and in the tooltip, once the chart covers more than a day. */
+const days = (t: number[]) => t.length > 1 && t[t.length - 1]! - t[0]! > 86400;
+const label = (seconds: number, t: number[], tooltip = false) =>
+  days(t) ? shortDay(new Date(seconds * 1000), tooltip) : clock(seconds, tooltip || short(t));
 
 export function LiveChart({
   t,
@@ -43,19 +47,22 @@ export function LiveChart({
   format,
   max,
   height = 280,
+  gaps = false,
 }: {
   t: number[];
   series: Series[];
   format: (value: number) => string;
   max?: number;
   height?: number;
+  /** break the line at empty figures (a time the panel did not measure) instead of drawing across */
+  gaps?: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const chart = useRef<Chart<"line"> | null>(null);
   const theme = useThemeVersion();
   const seen = useSeen(canvas); // created when it comes near the viewport (lib/seen.ts)
-  const latest = useRef({ t, series, format });
-  latest.current = { t, series, format };
+  const latest = useRef({ t, series, format, gaps });
+  latest.current = { t, series, format, gaps };
   const drawn = useRef<unknown[]>([]); // the data the chart was created with: not drawn a second time
   const words = useT(charts);
 
@@ -76,7 +83,7 @@ export function LiveChart({
         pointHoverBorderColor: token("--surface"),
         pointHoverBorderWidth: 2,
         tension: 0.35,
-        spanGaps: true,
+        spanGaps: !latest.current.gaps,
         fill: s.fill ? "origin" : false,
         backgroundColor: (context: ScriptableContext<"line">) => {
           const area = context.chart.chartArea;
@@ -116,7 +123,7 @@ export function LiveChart({
               maxTicksLimit: 6,
               includeBounds: false, // no squeezed labels at the edges
               maxRotation: 0,
-              callback: (v) => clock(Number(v), short(latest.current.t)),
+              callback: (v) => label(Number(v), latest.current.t),
             },
           },
           y: {
@@ -134,8 +141,9 @@ export function LiveChart({
         },
         plugins: {
           legend: { display: false },
-          // an hour of samples: drawn from at most 360 points that keep its shape (LTTB), about one per 2 pixels
-          decimation: { enabled: true, algorithm: "lttb", samples: 360, threshold: 360 },
+          // an hour of samples: drawn from at most 360 points that keep its shape (LTTB), about one per 2 pixels;
+          // not for a broken line (a longer range, a few hundred points at most): its empty points would be lost
+          decimation: { enabled: !gaps, algorithm: "lttb", samples: 360, threshold: 360 },
           tooltip: {
             backgroundColor: token("--text"),
             titleColor: token("--bg"),
@@ -149,7 +157,7 @@ export function LiveChart({
             rtl: getLocale() === "ar",
             textDirection: getLocale() === "ar" ? "rtl" : "ltr",
             callbacks: {
-              title: (items) => clock(Number(items[0]?.parsed.x ?? 0), true),
+              title: (items) => label(Number(items[0]?.parsed.x ?? 0), latest.current.t, true),
               label: (item) =>
                 ` ${item.dataset.label}: ${item.parsed.y == null ? "—" : latest.current.format(item.parsed.y)}`,
             },
@@ -163,7 +171,7 @@ export function LiveChart({
       chart.current?.destroy();
       chart.current = null;
     };
-  }, [theme, max, seen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [theme, max, seen, gaps]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // new samples: change the data in place; the existing points glide to their new places
   useEffect(() => {
@@ -174,7 +182,7 @@ export function LiveChart({
     const fresh = datasets();
     fresh.forEach((dataset, i) => {
       const existing = current.data.datasets[i];
-      if (existing) existing.data = dataset.data;
+      if (existing) Object.assign(existing, { data: dataset.data, spanGaps: dataset.spanGaps });
       else current.data.datasets.push(dataset);
     });
     current.data.datasets.length = fresh.length;

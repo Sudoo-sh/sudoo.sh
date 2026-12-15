@@ -102,6 +102,7 @@ PROJECT_PERMISSIONS = frozenset(
         "instances.delete",
         "instances.credentials",
         "instances.connect",
+        "deploys.force",
         "instances.resources",
         "instances.move",
         "instances.shell",
@@ -134,6 +135,7 @@ _MAINTAIN = _DEVELOP | {
     "projects.manage",
     "branches.create",
     "projects.move",
+    "deploys.force",  # only while the role has it too (DEPLOY_FORCE_ROLES "maintainers"): role ∩ level
 }
 LEVEL_PERMISSIONS: dict[str, frozenset[str]] = {
     "none": frozenset(),

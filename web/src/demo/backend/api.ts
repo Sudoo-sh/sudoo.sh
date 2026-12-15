@@ -30,7 +30,18 @@ import { docPage, DOCS } from "./docs";
 import { addDomain, checkName, checkNow, domainsOf, findDomain, makePrimary, removeDomain } from "./domains";
 import { announce, full, reference, startJob } from "./jobs";
 import { NEWER } from "./odoo-updates";
-import { capacity, currentMetrics, history, listed, mayShowFigures, newProfile, setFiguresRule } from "./metrics";
+import {
+  capacity,
+  currentMetrics,
+  history,
+  isRange,
+  listed,
+  mayShowFigures,
+  metricRanges,
+  newProfile,
+  rangeHistory,
+  setFiguresRule,
+} from "./metrics";
 import { applied, cleanLimits, markPending, resourcesOf, setOwn } from "./resources";
 import * as sizing from "./project-resources";
 import * as promotion from "./promotion";
@@ -141,6 +152,7 @@ import {
 } from "./state";
 import { DAY, hash, hex, HOUR, iso, MINUTE, OPENED, Problem, slug } from "./util";
 import * as openOdoo from "./open-odoo";
+import * as deploy from "./deploy-windows";
 import * as checks from "./checks";
 
 export interface Answer {
@@ -1293,6 +1305,15 @@ route("GET", "/instances/:name/metrics", ({ params }) => {
   needFigures();
   instanceOf(params.name!);
   return ok({ latest: currentMetrics().instances[params.name!], history: history().instances[params.name!] });
+});
+
+route("GET", "/instances/:name/metrics/history", ({ params, query }) => {
+  need("instances.view");
+  needFigures();
+  const code = query.get("range") ?? "1h";
+  if (!isRange(code)) throw new Problem(400, "range must be one of 1h, 6h, 24h, 2d, 7d, 30d.");
+  instanceOf(params.name!);
+  return ok(rangeHistory(params.name!, code));
 });
 
 const DEFAULTS = (stage: Stage) => ({
@@ -2724,6 +2745,11 @@ route("GET", "/metrics/history", ({ query }) => {
   need("instances.view");
   needFigures();
   return ok(history(Number(query.get("minutes") ?? 60)), { minutes: 60, interval_seconds: 3 });
+});
+route("GET", "/metrics/ranges", () => {
+  need("instances.view");
+  needFigures();
+  return ok(metricRanges());
 });
 route("GET", "/settings", () => {
   need("settings.manage", "/api/v1/settings");
@@ -5227,6 +5253,171 @@ route("PUT", "/projects/:id/branches/:*branch/open-odoo", ({ params, body }) => 
   record(ME, "open odoo settings changed", { detail: `${project.id} ${name}: ${changed}` });
   publishProject(project);
   return ok(openOdoo.view(project.id, name, stageOf(project, name), openOdooCan(project, name)));
+});
+
+// ---------------------------------------------------------------- deploy windows (web/v1/deploy_windows.py)
+
+function deployHas(project: DemoProject, permission: Permission, branch?: string) {
+  try {
+    needIn(project.access, permission, project.name, branch);
+    return can(permission);
+  } catch {
+    return false;
+  }
+}
+function deployBranch(project: DemoProject, name: string) {
+  const found = branchList(project).find((b) => b.name === name);
+  if (!found) throw new Problem(404, `${project.repository} has no branch ${name}.`);
+  return found;
+}
+function deployBranchView(project: DemoProject, name: string) {
+  const branch = deployBranch(project, name);
+  const stage = stageOf(project, name);
+  const found = deploy.resolve(project.id, stage, name);
+  const level = deploy.ownOf(project.id, undefined, name);
+  return {
+    project: project.id,
+    branch: name,
+    stage,
+    ...deploy.describe(found.policy),
+    policy: found.policy,
+    source: found.source,
+    locked_by: found.locked_by,
+    ignored: found.ignored,
+    waiting: deploy.waitingOf(branch.instances),
+    own: { policy: level.policy },
+    bound: deploy.bound(project.id, "branch", stage),
+    instances: branch.instances,
+    log: deploy.logOf(project.id, name),
+    requires_reason: setting("deploy_force_requires_reason") !== false,
+    can_change: deployHas(project, "projects.manage", name),
+    can_apply: deployHas(project, "instances.update", name),
+    can_force: deployHas(project, "deploys.force", name),
+    changed_by: level.changed_by ?? null,
+    changed_at: iso(level.changed_at ?? null),
+    links: { self: `/api/v1/projects/${project.id}/branches/${name}/deploy-windows` },
+  };
+}
+function deployProjectView(project: DemoProject) {
+  const level = deploy.ownOf(project.id);
+  const found = deploy.resolve(project.id);
+  return {
+    project: project.id,
+    own: { policy: level.policy, locked: Boolean(level.locked) },
+    ...deploy.describe(found.policy),
+    applies: found.policy,
+    source: found.source,
+    stages: Object.fromEntries(
+      deploy.STAGES.map((stage) => {
+        const mine = deploy.ownOf(project.id, stage);
+        const resolved = deploy.resolve(project.id, stage);
+        return [
+          stage,
+          {
+            policy: mine.policy,
+            locked: Boolean(mine.locked),
+            ...deploy.describe(resolved.policy),
+            applies: resolved.policy,
+            source: resolved.source,
+            bound: deploy.bound(project.id, "stage"),
+          },
+        ];
+      }),
+    ),
+    waiting: deploy.waitingIn(project.id),
+    log: deploy.logOf(project.id),
+    server: {
+      enabled: deploy.enabled(),
+      timezone: String(setting("deploy_window_timezone") || setting("timezone") || "UTC"),
+      requires_reason: setting("deploy_force_requires_reason") !== false,
+    },
+    can_change: deployHas(project, "projects.manage"),
+    changed_by: level.changed_by ?? null,
+    changed_at: iso(level.changed_at ?? null),
+    links: { self: `/api/v1/projects/${project.id}/deploy-windows` },
+  };
+}
+const deployReason = (body: Record<string, unknown>, required: boolean) => {
+  const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+  if (required && !reason && setting("deploy_force_requires_reason") !== false)
+    throw new Problem(400, "reason: say why it cannot wait for the deploy window.");
+  return reason;
+};
+function deployForce(project: DemoProject, name: string, what: string) {
+  needInProject(project, "deploys.force", name, what);
+  if (stageOf(project, name) === "production") confirmed();
+}
+route("GET", "/projects/:id/deploy-windows", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.view");
+  return ok(deployProjectView(project));
+});
+route("PUT", "/projects/:id/deploy-windows", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage");
+  const stage = body.stage as Stage | undefined;
+  if (stage && deploy.bound(project.id, "stage"))
+    throw new Problem(
+      400,
+      "The deploy windows here are locked by the project: change them there, or unlock them first.",
+    );
+  deploy.change(project.id, body, ME, stage);
+  record(ME, "deploy windows changed", { detail: `${project.id}${stage ? ` ${stage}` : ""}` });
+  publishProject(project);
+  return ok(deployProjectView(project));
+});
+route("GET", "/projects/:id/branches/:*branch/deploy-windows", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.view", params.branch!);
+  return ok(deployBranchView(project, params.branch!));
+});
+route("PUT", "/projects/:id/branches/:*branch/deploy-windows", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const name = params.branch!;
+  needInProject(project, "projects.manage", name);
+  deployBranch(project, name);
+  if (deploy.bound(project.id, "branch", stageOf(project, name)))
+    throw new Problem(400, "The deploy windows here are locked above: change them there, or unlock them first.");
+  deploy.change(project.id, { policy: body.policy }, ME, undefined, name);
+  record(ME, "deploy windows changed", { detail: `${project.id} ${name}` });
+  publishProject(project);
+  return ok(deployBranchView(project, name));
+});
+route("POST", "/projects/:id/branches/:*branch/deploy-windows/apply", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const name = params.branch!;
+  needInProject(project, "instances.update", name);
+  const branch = deployBranch(project, name);
+  const instance = branch.instances[0];
+  if (!instance) throw new Problem(409, `${name} has no instance to update.`);
+  const forced = !deploy.describe(deploy.resolve(project.id, stageOf(project, name), name).policy).open;
+  const reason = deployReason(body, forced);
+  if (forced) deployForce(project, name, "apply the update now");
+  const job = runAction(instanceOf(instance), "update", { confirm_production: true });
+  deploy.applied(project.id, name, instance, forced ? "forced" : "now", ME, reason, job.id);
+  record(ME, forced ? "update forced outside the deploy window" : "update applied now", { instance, detail: reason });
+  return accepted(job);
+});
+route("POST", "/projects/:id/branches/:*branch/deploy-windows/schedule", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const name = params.branch!;
+  needInProject(project, "instances.update", name);
+  const branch = deployBranch(project, name);
+  if (!branch.instances.length) throw new Problem(409, `${name} has no instance to update.`);
+  const at = typeof body.at === "string" ? Date.parse(body.at) : NaN;
+  if (!Number.isFinite(at) || at <= Date.now()) throw new Problem(400, "at: a time in the future.");
+  const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+  deploy.schedule(project.id, name, branch.instances, iso(at)!, ME, reason, false);
+  record(ME, "update scheduled", { detail: `${project.id} ${name} ${iso(at)}` });
+  return ok(deployBranchView(project, name));
+});
+route("DELETE", "/projects/:id/branches/:*branch/deploy-windows/schedule", ({ params }) => {
+  const project = projectOf(params.id!);
+  const name = params.branch!;
+  needInProject(project, "instances.update", name);
+  deploy.cancel(deployBranch(project, name).instances);
+  record(ME, "scheduled update cancelled", { detail: `${project.id} ${name}` });
+  return ok(deployBranchView(project, name));
 });
 
 // ---------------------------------------------------------------- resources of projects and branches (web/v1/project_resources.py)

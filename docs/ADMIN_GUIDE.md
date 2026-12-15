@@ -568,7 +568,7 @@ Every setting belongs to one of three classes:
 
 | Class | Settings | How a change applies |
 | :--- | :--- | :--- |
-| **Now** | Almost everything: second factor requirement, session times, e-mail (including the mail password), limits, defaults for new instances, daily backups (`DAILY_BACKUPS`, `DAILY_BACKUP_TIME`, `TIMEZONE`), `SAFE_UPDATES`, Odoo versions and downloads, instance limits and `DRIFT_ACTION`, Enterprise paths, update checks, webhook secret, contact, accent colour, `METRICS_INTERVAL_SECONDS`. | At once, when saved on the Settings page. Instance limits reach an instance when it next starts or restarts. |
+| **Now** | Almost everything: second factor requirement, session times, e-mail (including the mail password), limits, defaults for new instances, daily backups (`DAILY_BACKUPS`, `DAILY_BACKUP_TIME`, `TIMEZONE`), `SAFE_UPDATES`, Odoo versions and downloads, instance limits and `DRIFT_ACTION`, Enterprise paths, update checks, webhook secret, contact, accent colour, `METRICS_INTERVAL_SECONDS` and how long instance figures are kept (`METRICS_HISTORY_DAYS`, `METRICS_RAW_HOURS`, `METRICS_FIVE_MINUTE_HOURS`, `METRICS_WRITE_SECONDS`). | At once, when saved on the Settings page. Instance limits reach an instance when it next starts or restarts. |
 | **Restart** | The settings that choose plugins: `MAILER`, `SECOND_FACTORS`, `UPDATE_TRIGGERS`, `ENTERPRISE_SOURCE`, `AUTH`, `RATE_LIMITER`. | After **Restart the panel** (Settings, Advanced, or the notice above the tabs while a restart waits). The restart stops only the backend for a few seconds and is refused while jobs run. |
 | **.env only** | `ODOO_ROOT`, `DOCS_DIR`, `MEMORY_DIR`, `EXPOSURE`, `STORAGE`, `PUBLIC_HOST`, `PUBLIC_SCHEME`, all ports (`PANEL_PORT`, `API_PORT`, `EVENTS_PORT`, `GATEWAY_PORT_START`, `ODOO_PORT_START`, connector ports), `CONNECTOR_PREFIX`. | Edit `.env`, then `cd /opt/odoo/manager && docker compose up -d`. The Settings page lists them under **Advanced**, **Server**, read only. |
 
@@ -840,6 +840,8 @@ Do not restart or recreate the connectors by hand: their links would change.
 │   │                                        passwords in it are ENCRYPTED
 │   ├── sudoo.db                             SQLite: accounts (password HASHES), second factors, API tokens,
 │   │                                        audit log, instance state, creation times (mode 600)
+│   ├── metrics.db                           SQLite: instance figures for the longer chart ranges (mode 600;
+│   │                                        can be deleted, see "Instance figures on disk")
 │   ├── vault.key                            encrypts stored secrets, peppers password hashes (mode 600)
 │   ├── secret_key                           signs session cookies (mode 600)
 │   ├── keys/known_hosts                     GitHub's SSH host key, recorded on first use
@@ -870,6 +872,27 @@ Do not restart or recreate the connectors by hand: their links would change.
     │                                        owned by Odoo's user)
     └── addons/                              the repository, with its submodules (empty for plain Odoo)
 ```
+
+### Instance figures on disk
+
+The panel measures every instance every `METRICS_INTERVAL_SECONDS` and keeps the last hour in memory. For the
+longer ranges of an instance's chart (6 hours to 30 days) it also writes the figures to `manager/metrics.db`, a
+file of its own, apart from `sudoo.db`:
+
+| Kept | For | Setting |
+| :--- | :--- | :--- |
+| Every measurement | 2 hours | `METRICS_RAW_HOURS` |
+| One point per 5 minutes (the average) | 48 hours | `METRICS_FIVE_MINUTE_HOURS` |
+| One point per hour (the average) | 7 days, at most 90 | `METRICS_HISTORY_DAYS` |
+
+Measurements are written together every 60 seconds (`METRICS_WRITE_SECONDS`), so a restart loses at most that much.
+A range longer than `METRICS_HISTORY_DAYS` is greyed out in the chart with the reason. Deleting an instance deletes
+its figures. With the defaults the file holds about 210 KB per instance (measured with
+`perf/metrics_history_cost.py`: 6 MB for 30 instances over 7 days). Writing it takes well under a thousandth of one
+processor core, and about 2 MB of disk writes per hour per instance (60 MB an hour for 30 instances); a longer
+`METRICS_WRITE_SECONDS` writes less often and less in total. To start the figures afresh, delete `metrics.db` (and `metrics.db-wal`, `metrics.db-shm`) while
+the panel is stopped: it makes a new, empty file, and only the older chart figures are lost. All four settings are
+on the Settings page, **Advanced** > **Monitoring**.
 
 ### Useful commands
 
@@ -1996,6 +2019,8 @@ overwrites a text you changed.
 | Daily summary of alerts | Once a day with `ALERT_DIGEST` | Alert recipients |
 | Plugin notice | A plugin's licence ends soon or ended, a plugin was switched off | Every super admin with an address |
 | Deployment of a push failed (and its Arabic version) | A build started by a push failed ([E-mail to the person who pushed](#e-mail-to-the-person-who-pushed)) | The person who pushed |
+| Scheduled update result (and its Arabic version) | A scheduled update ended ([Deploy windows](#deploy-windows)) | Who scheduled it and the project's admins |
+| Update forced outside the deploy window (and its Arabic version) | **Apply now** while the window was closed, or **Apply at** outside it | The project's admins |
 | Test e-mail | **Send a test** on Settings, E-mail, and `sudoo.sh test-email` | The address typed |
 
 The panel sends no invitation or password-reset e-mails: new accounts and new passwords are handed over by the
@@ -2859,6 +2884,48 @@ Each branch keeps its last `PROJECT_BUILDS_KEPT` builds (200 by default; **Setti
 kept in the panel's storage (collection `build_history`) and removed with its project. Reading it needs what
 reading the project needs; branches hidden from someone keep their history from them too
 ([API](PANEL_API.md#projects): `GET /projects/<id>/builds`, `GET /projects/<id>/branches/<branch>/history`).
+
+### Deploy windows
+
+Deploy windows say **when** pushes are applied to a branch's instances, so production (or any branch) only changes at
+agreed times. They are set in a project's **Settings** (the whole project, and each stage) and in a branch's
+**Branch settings** ([API](PANEL_API.md#deploy-windows)). Nothing is restricted until a window or a freeze is set:
+pushes are applied at once, as before.
+
+* **Windows**: days of the week and a time span, for example every day 22:00-23:59, weekdays 18:00-24:00, or every day
+  but Friday 00:00-00:00 (the whole day). A span whose end is not after its start crosses midnight and belongs to the
+  day it starts (Friday 22:00-02:00 is Friday night). No window at all: any time, except the freezes.
+* **Freezes**: no deploys between two dates (both included), with a reason shown to everyone on the branch, such as
+  holidays or month-end closing. A freeze wins over every window.
+* **Time zone**: each policy can name its own; otherwise `DEPLOY_WINDOW_TIMEZONE`, else `TIMEZONE`. The page shows
+  the zone and its UTC offset next to the next opening. On the days the clocks change the windows follow the local
+  clock: a window starting in the skipped hour opens when the clock jumps, and in the repeated hour at the first time.
+
+**Levels.** A branch follows its stage, a stage the project, and the project the server (nothing restricted). A lower
+level's own policy wins, unless a level above **locked** its policy: then the levels below keep it, and their own
+policy is ignored and refused when saved. Changing a level needs `projects.manage` there.
+
+**What happens to a push.** Outside the window the push is received and the commits it brings are read from GitHub
+(the running code is not touched), but it is not applied: the branch shows "Waiting for the deploy window", when it
+opens and how many commits wait. When the window opens, the newest code is applied the usual way: backup first,
+update, put back when the update or its tests fail. Several pushes become one update listing all their commits. A
+locked branch or a busy instance keeps waiting until the next check (`DEPLOY_WINDOW_CHECK_SECONDS`). **Get latest
+code** waits for the window too.
+
+**Apply at.** Anyone who may get new code (`instances.update`) can schedule an update at a chosen time, on a waiting
+update or on any branch. A time outside the windows needs `deploys.force` and a reason. The person who scheduled it
+and the project's admins get the result by e-mail ("Scheduled update result") and in the bell.
+
+**Apply now.** Inside a window it applies at once. While the window is closed it needs the right `deploys.force`:
+super admins, administrators and each project's Admins by default; `DEPLOY_FORCE_ROLES` adds maintainers, and a
+project's roles can give it to other levels. A reason is required (`DEPLOY_FORCE_REQUIRES_REASON`), production also
+asks to **Confirm it's you**, the activity log records it and the project's admins are told ("Update forced outside
+the deploy window").
+
+**Seeing it.** The branch and the project show the window, the next opening, what waits and who forced what (the
+last 50 updates applied this way per project). The Builds page marks builds **Applied in window**, **Scheduled** or
+**Forced**. `DEPLOY_WINDOWS_ENABLED` off applies every push at once again, and what waited is applied at the next
+check.
 
 ### Build options and tests
 

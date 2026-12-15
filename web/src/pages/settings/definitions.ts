@@ -76,6 +76,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
         ],
       },
       { id: "help", keys: ["support_url", "hub_support_url", "docs_url", "plan_pricing_url", "plan_account_url"] },
+      { id: "supportBundle", keys: ["support_contact", "support_bundle_email", "support_bundle_log_lines"] },
     ],
   },
   {
@@ -107,6 +108,19 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "deleted_history_days",
           "expiry_card_days",
           "expiry_card_rows",
+          "instance_owner_change",
+        ],
+      },
+      {
+        id: "deploys",
+        keys: [
+          "build_preflight",
+          "build_preflight_pinned",
+          "build_preflight_timeout_seconds",
+          "build_failed_modules_status",
+          "cutover_checklist",
+          "cutover_checklist_steps",
+          "cutover_checklist_valid_hours",
         ],
       },
       {
@@ -377,6 +391,18 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "backup_storage_keep_days",
         ],
       },
+      {
+        id: "restoreChecks",
+        keys: [
+          "restore_test_every_days",
+          "restore_test_offsite",
+          "restore_test_results_kept",
+          "restore_preflight",
+          "restore_space_margin_percent",
+          "restore_min_free_memory_mb",
+        ],
+      },
+      { id: "handoff", keys: ["project_handoff_export", "project_transfer", "full_export", "plan_end_notice_days"] },
       { id: "offsiteStorage", keys: ["offsite_backups", "offsite_provider"] },
       {
         id: "offsiteS3",
@@ -610,6 +636,16 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
         ],
       },
       {
+        id: "mailChecks",
+        keys: [
+          "mail_inbound_test",
+          "mail_inbound_domain",
+          "mail_status_production",
+          "mail_status_days",
+          "mail_daily_limit",
+        ],
+      },
+      {
         id: "productionMail",
         keys: ["production_mail_switch", "production_mail_stale_hours", "production_mail_block_alert_hours"],
       },
@@ -635,6 +671,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
         ],
       },
       { id: "moves", keys: ["move_max_backup_gb", "move_chunk_mb", "move_at_once", "move_health_seconds"] },
+      { id: "costs", keys: ["server_monthly_cost", "cost_currency", "cost_per_environment"] },
     ],
   },
   {

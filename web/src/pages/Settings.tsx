@@ -22,6 +22,7 @@ import { RESOURCE_KNOBS, type Server, type Setting, type Stage } from "@/api/typ
 import { LicenceSettings } from "@/components/LicenceSettings";
 import { MarketplaceSettings } from "@/components/Marketplace";
 import { PlanSettings } from "@/components/PlanSettings";
+import { PlanReadinessCard, ServerCostCard } from "@/components/PlanReadiness";
 import { KubernetesCard } from "@/components/KubernetesCard";
 import { ManagedSubdomainsCard } from "@/components/ManagedSubdomainsCard";
 import { TunnelSwitch } from "@/components/TunnelSwitch";
@@ -816,6 +817,8 @@ export function SettingsPage() {
             {tab === "plan" && (
               <>
                 <PlanSettings />
+                <PlanReadinessCard />
+                <ServerCostCard />
                 <PremiumFeaturesCard />
               </>
             )}

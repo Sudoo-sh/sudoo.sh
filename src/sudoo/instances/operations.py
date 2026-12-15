@@ -1016,6 +1016,7 @@ def upgrade_modules(job: Job, name: str, modules: list[str], stay_paused: bool =
 
 def _upgrade(job: Job, name: str, modules: list[str]) -> None:
     job.step(f"Upgrading modules: {', '.join(modules)}")
+    job.details["modules_upgrade"] = list(modules)  # the build's module result (projects/module_outcome.py)
     refresh_addons_path(job, name)
     engines.of(name).up(job, name, "db", timeout=300)
     engines.of(name).stop(job, name, "odoo")

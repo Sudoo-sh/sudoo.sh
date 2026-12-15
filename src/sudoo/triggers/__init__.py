@@ -115,6 +115,15 @@ def request_update(name: str, reason: str) -> None:
     details: dict[str, Any] = {"build": "push"}
     if pusher:  # who to tell if it fails (projects/push_failed.py); polling: the commit's author, read then
         details["pusher"] = pusher
+    if settings.build_preflight:  # the repository is checked first, off the caller's thread (a webhook answers now)
+        threading.Thread(target=_after_preflight, args=(name, reason, details), daemon=True).start()
+        return
+    _push_update(name, reason, details)
+
+
+def _push_update(name: str, reason: str, details: dict[str, Any]) -> None:
+    from sudoo.projects import deploy_windows
+
     job, _ = start_update(name, reason, details)
     if job is not None:
         deploy_windows.forget(name)  # applied now: nothing waits for a window any more
@@ -152,6 +161,10 @@ def start_update(
                 user=user, details=details, holds_slot=True,
             )  # fmt: skip
 
+    return _admit(name, begin)
+
+
+def _admit(name: str, begin: Any) -> tuple[jobs.Job | None, str | None]:
     from sudoo.core import audit
     from sudoo.instances import capacity
 
@@ -161,6 +174,26 @@ def start_update(
     ):  # a running limit (or the slot record) refuses it: said so; the next push or poll tries again
         audit.record("system", None, "automatic update skipped (running limit)", name, ok=False, detail=str(why)[:200])
     return job, (str(why) if why is not None else None)
+
+
+def _after_preflight(name: str, reason: str, details: dict[str, Any]) -> None:
+    """BUILD_PREFLIGHT, for an update a push asks for: check the repository (repos/preflight.py); a problem becomes a
+    build that failed with its reason at once, without a running slot; otherwise the update starts as usual."""
+    from sudoo.core import audit
+    from sudoo.limits import quotas
+    from sudoo.repos import preflight
+
+    problems = preflight.project_check(name)
+    if not problems:
+        _push_update(name, reason, details)
+        return
+    with quotas.LOCK:
+        if jobs.unfinished(name):
+            return
+        jobs.start(name, f"Automatic update: {reason}", "update", preflight.fail_fast, name, problems[0],
+                   details=details)  # fmt: skip
+    audit.record("system", None, "automatic update stopped (repository check)", name, ok=False,
+                 detail=problems[0]["message"][:200])  # fmt: skip
 
 
 def _name(trigger: UpdateTrigger) -> str:

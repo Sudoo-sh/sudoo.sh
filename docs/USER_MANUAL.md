@@ -30,6 +30,7 @@ your computer.
 17. [Maintenance](#17-maintenance)
 18. [Panel updates](#18-panel-updates)
 19. [Selling and suggestions](#19-selling-and-suggestions)
+20. [Recovery, ownership and mail checks](#20-recovery-ownership-and-mail-checks)
 
 Words used in this manual:
 
@@ -2383,3 +2384,27 @@ These pages show only to the people who use them:
   accounts never see it.
 
 Step by step: [Selling](manual/15-selling.md). For administrators: [Admin guide, Selling](ADMIN_GUIDE.md#37-selling).
+
+## 20. Recovery, ownership and mail checks
+
+* **Restore preview.** Before you restore a backup, the dialog shows when it was taken, the Odoo version then and
+  now, the size of the database and files, and the installed modules then and now. The panel checks that the server
+  has enough free disk and memory first; when it has not, the restore is refused and the dialog says why.
+* **Verified recovery.** A production instance's **Backups** tab shows the **Last verified restore**: the latest
+  backup was restored into a temporary instance, checked and deleted again. **Test a restore now** runs one. Your
+  administrator chooses how often it runs; each project can change it in **Settings > Lifetimes**.
+* **Cutover checklist.** Before you upgrade or move production, tick the steps on the **Upgrade** tab (downtime,
+  freezing writes, final backup, checks afterwards, the way back) and save them. The save is in the activity log. Your
+  panel may wait for a complete checklist before it upgrades or moves production.
+* **Module result of a build.** Each build in a branch's history shows the modules it upgraded and those that failed
+  or were skipped, with the view errors and schema warnings, next to the code it deployed.
+* **Owner and lifetime.** A staging or development instance's overview shows its exact end date with the time zone
+  and its owner. The owner gets the expiry warnings. The owner or a project administrator can change the owner.
+* **Who is responsible.** Every instance's overview names its owner, the project's administrators and who to
+  contact for support. **Send to support** shows the bundle (versions, recent changes, recent log lines) before it is
+  sent, and sends it only after you confirm.
+* **Mail.** A production instance's overview shows sent, failed and waiting e-mails and the last error. On a staging
+  or development instance, the **Mail** tab can deliver a test e-mail into that instance only, to test aliases and
+  ticket routing, when your administrator has switched it on.
+* **Handoff.** A project's **Settings** tab downloads a signed handoff pack for another team, and its owner can hand
+  the project to someone who already manages it.

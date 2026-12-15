@@ -76,6 +76,9 @@ import { CapacityNote } from "./NewInstance";
 import { useCanIn } from "./instance/permissions";
 import { Overview } from "./instance/Overview";
 import { BackupsCard } from "./instance/Backups";
+import { CutoverChecklist } from "@/components/CutoverChecklist";
+import { InboundMailCard } from "@/components/MailChecks";
+import { RecoveryCard } from "@/components/RecoveryCard";
 import { ActivityTab, JobList } from "./instance/ActivityTab";
 export { JobList };
 import { CodeTab } from "./instance/CodeTab";
@@ -656,12 +659,25 @@ export function InstanceView({
         )}
         {tab === "settings" && can("instances.operate") && <SettingsTab instance={instance} plain={plain} />}
         {tab === "access" && can("instances.credentials") && <AccessTab instance={instance} />}
-        {tab === "mail" && can("caught_mail.view") && !production && <MailTab instance={instance} />}
+        {tab === "mail" && can("caught_mail.view") && !production && (
+          <div className="stack">
+            <InboundMailCard instance={instance} canSend={can("instances.operate")} />
+            <MailTab instance={instance} />
+          </div>
+        )}
         {tab === "shell" && can("instances.shell") && <ShellTab instance={instance} />}
         {tab === "tools" && can("instances.profile") && <ToolsTab instance={instance} />}
-        {tab === "upgrade" && can("instances.upgrade") && <UpgradeTab instance={instance} onJob={setJobId} />}
+        {tab === "upgrade" && can("instances.upgrade") && (
+          <div className="stack">
+            {production && <CutoverChecklist instance={instance} />}
+            <UpgradeTab instance={instance} onJob={setJobId} />
+          </div>
+        )}
         {tab === "backups" && BACKUP_RIGHTS.some((p) => can(p)) && (
-          <BackupsCard instance={instance} busy={busy} act={act} />
+          <div className="stack">
+            <BackupsCard instance={instance} busy={busy} act={act} />
+            {production && <RecoveryCard instance={instance} canRestore={can("instances.restore")} />}
+          </div>
         )}
       </div>
 

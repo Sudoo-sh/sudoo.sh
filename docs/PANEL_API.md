@@ -44,6 +44,7 @@ Every endpoint needs a **permission** (for example `instances.create`). A person
 14. [Client portal](#14-client-portal)
 15. [Maintenance windows](#15-maintenance-windows)
 16. [Selling](#16-selling)
+17. [Recovery, cutover, ownership and mail checks](#17-recovery-cutover-ownership-and-mail-checks)
 
 ---
 
@@ -2302,3 +2303,32 @@ not retried. Every attempt is a line in the ticket's timeline (`kind: webhook`).
 | `PUT /products/<id>/servers` | `products.manage` | `{"servers": [ids], "revision"?}` | 200: the Product, with `pinned_servers`; 400, 409 on a changed revision |
 
 With both a project pin and a Product pin only the servers in both are offered. If none is in both, `GET /orders/<id>/placement` answers `servers: []` with a `message`, nothing can be chosen, and an order that reaches creation waits for capacity with that reason. A pin also binds the usual pick (also in automatic mode).
+
+## 17. Recovery, cutover, ownership and mail checks
+
+| Route | Permission | Body | Answer |
+| --- | --- | --- | --- |
+| `GET /instances/<name>/restore-preview?file=` | `instances.restore` | | 200: `backup`, `current`, `modules`, `preflight` (`ok`, `reasons`, `needed_bytes`, `free_disk_bytes`, `free_memory_bytes`, `min_memory_bytes`, `enforced`) |
+| `GET /instances/<name>/restore-tests` | `instances.view` | | 200: `last_verified`, `last`, `every_days`, `results`, `production` |
+| `POST /instances/<name>/restore-tests` | `instances.restore` | | 202: the job; 409 when not production, no backup or a running limit |
+| `GET /instances/<name>/cutover` | `instances.view` | | 200: `mode`, `steps`, `valid_hours`, `saved`, `missing` |
+| `PUT /instances/<name>/cutover` | `instances.upgrade` | `{"operation": "upgrade"\|"move", "ticked", "downtime_minutes", "notes"?}` | 200: as GET; 409 when not production or off |
+| `GET /instances/<name>/ownership` | `instances.view` | | 200: `owner`, `expires_at`, `expires_text`, `timezone`, `warning_days`, `may_change_owner`, ... |
+| `PUT /instances/<name>/owner` | `instances.view` and `INSTANCE_OWNER_CHANGE` | `{"owner"}` | 200: as GET; 403, 404, 409 |
+| `GET /instances/<name>/responsibility` | `instances.view` | | 200: `owner`, `owner_name`, `project_admins`, `support_contact`, `bundle` |
+| `POST /instances/<name>/support-bundle/preview` | `instances.logs` | `{"parts": ["versions", "changes", "logs"]}` | 200: `parts` (the text of each) |
+| `POST /instances/<name>/support-bundle` | `instances.logs` | `{"parts", "confirm": true}` | 200: `sent`; 409 without `SUPPORT_BUNDLE_EMAIL`; 502 when mail fails |
+| `GET /instances/<name>/inbound-mail` | `instances.view` | | 200: `enabled`, `reason`, `address` |
+| `POST /instances/<name>/inbound-mail` | `instances.operate` | `{"alias", "from", "subject", "body"}` | 202: the job; 409 when off or production |
+| `GET /instances/<name>/mail-status` | `instances.logs` | | 200: `enabled`, `sent`, `failed`, `queued`, `sent_today`, `daily_limit`, `last_error` |
+| `GET /projects/<id>/handoff` | `projects.manage` | | 200: the zip (`manifest.json`, `signature.json`, `RECOVERY.md`) |
+| `GET /projects/<id>/owner` | `instances.view` | | 200: `owner`, `may_transfer`, `transfer`, `handoff_export` |
+| `PUT /projects/<id>/owner` | the owner or `projects.access` | `{"owner", "confirm": project name}` | 200: as GET |
+| `GET /projects/<id>/staging-refresh/preview?branch=` | `instances.view` | | 200: one entry per staging branch: `source`, `targets`, `replaced`, `kept`, `neutralised`, `lost` |
+| `GET /plan/readiness` | `settings.manage` | | 200: `ends_at`, `days_left`, `ended`, `notice`, `stops`, `export` |
+| `GET /export` | `settings.manage` | | 200: a zip with every visible project's handoff pack |
+| `GET /server/costs` | `settings.manage` | | 200: `enabled`, and with a cost `currency`, `monthly_cost`, `per_instance`, `projects`, `comparison` |
+
+A build in a branch's history also carries `modules`: `state` (`not_run`, `upgraded`, `failed`, `unknown`),
+`requested`, `upgraded`, `failed`, `skipped`, `view_errors`, `schema_errors` (the two lists are empty for someone who
+may not read the branch's logs). Instances carry `owner`.

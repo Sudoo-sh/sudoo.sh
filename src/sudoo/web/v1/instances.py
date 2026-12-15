@@ -90,6 +90,7 @@ from sudoo.instances import (
     admin_credential,
     backups,
     capacity,
+    cutover,
     naming,
     odoo,
     odoo_apps,
@@ -97,6 +98,7 @@ from sudoo.instances import (
     operations,
     planning,
     resources,
+    restore_preview,
     stages,
     store,
 )
@@ -1225,6 +1227,11 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
             file_name = _usable_backup(file_name, env["ODOO_VERSION"], env.get("EDITION", "community"), name)
         elif backups.latest(name) is None:
             abort(409, "This instance has no backup to restore.")
+        chosen = next((b for b in backups.all_backups() if b["file"] == file_name), None) or backups.latest(name)
+        refused = restore_preview.refusal(restore_preview.preflight(name, chosen)) if chosen else None
+        if refused:
+            log("restore refused by the capacity check", instance=name, ok=False, detail=refused)
+            abort(409, refused)
         return operations.restore, (name, file_name)
     if action == "restore-from-storage":
         return _restore_from_storage(name, data)
@@ -1236,6 +1243,8 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
             abort(409, f"{name} runs on {kind} already.")
         if kind == engines.KUBERNETES and store.read_env(name).get("EDITION") == "enterprise":
             abort(409, "Enterprise instances cannot run on the Kubernetes engine yet (beta).")
+        if production and (held := cutover.refusal(name, "move")):
+            abort(409, held)
         return operations.change_engine, (name, kind)
     if action == "rollback":
         if not backups.rollback_snapshot(name):

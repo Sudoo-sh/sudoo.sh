@@ -103,6 +103,7 @@ export const AREAS = {
       "project-settings:lifetimes",
       "project-settings:github-check",
       "project-settings:repo-guard",
+      "project-settings:handoff",
     ],
     rename: false,
     order: true,

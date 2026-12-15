@@ -161,6 +161,11 @@ AR_EXACT: dict[str, str] = {
     "Checking that Odoo answers": "التحقق من استجابة Odoo",
     "Checking the file": "فحص الملف",
     "Checking the repository's modules": "فحص وحدات المستودع",
+    # recovery checks, repository preflight and mail checks
+    "Deliver a test e-mail": "تسليم رسالة تجريبية",
+    "Checking the repository before the build": "فحص المستودع قبل البناء",
+    "Checking the restored copy": "فحص النسخة المستعادة",
+    "Fetching the latest off-site copy": "جلب أحدث نسخة من خارج الخادم",
     "Installing and updating": "التثبيت والتحديث",
     "Leaving out the backup": "تخطي النسخ الاحتياطي",
     "Neutralising the imported data": "تحييد البيانات المستوردة",
@@ -182,6 +187,16 @@ AR_EXACT: dict[str, str] = {
 }
 
 AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
+    (re.compile(r"^Restore test of (\S+)$"), lambda name: f"اختبار استعادة {ltr(name)}"),
+    (re.compile(r"^Deleting the temporary instance (\S+)$"), lambda name: f"حذف البيئة المؤقتة {ltr(name)}"),
+    (
+        re.compile(r"^Restoring (\S+) into the temporary instance (\S+)$"),
+        lambda file, name: f"استعادة {ltr(file)} في البيئة المؤقتة {ltr(name)}",
+    ),
+    (
+        re.compile(r"^Delivering a test e-mail to (\S+) in (\S+)$"),
+        lambda alias, name: f"تسليم رسالة تجريبية إلى {ltr(alias)} في {ltr(name)}",
+    ),
     (re.compile(r"^Deleting (\S+)$"), lambda name: f"حذف {ltr(name)}"),
     # products and starter data (products/apply.py, starter_data/load.py)
     (

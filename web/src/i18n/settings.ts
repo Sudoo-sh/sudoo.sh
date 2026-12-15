@@ -53,6 +53,27 @@ const en = {
     about: "About",
   },
   groups: {
+    supportBundle: {
+      title: "Support ownership",
+      text: "Who supports this panel's users, and where Send to support sends an instance's support bundle",
+    },
+    deploys: {
+      title: "Builds and cutovers",
+      text: "The repository check before a build, a build whose modules failed, and the checklist before production is upgraded or moved",
+    },
+    restoreChecks: {
+      title: "Restore checks",
+      text: "Scheduled restore tests of production's backups, and the free disk and memory checked before a restore",
+    },
+    handoff: {
+      title: "Handoff and export",
+      text: "Handoff packs of projects, handing a project over, the full export, and the notice before a plan ends",
+    },
+    mailChecks: {
+      title: "Mail checks",
+      text: "Test inbound e-mails for staging and development, and production's outgoing mail status",
+    },
+    costs: { title: "Cost view", text: "What the server costs, shared between the projects by their instances" },
     interface: {
       title: "Customise the interface",
       text: "Who may hide, rename and reorder menus, list columns, page sections and tabs for everyone or chosen roles, and the limits of the layout",
@@ -357,6 +378,35 @@ const en = {
     "Alerts posted to Slack, Discord, Teams (their incoming webhook address) or your own system (signed JSON). https only",
   webhookOther: "Another place alerts are posted to",
   titles: {
+    restore_test_every_days: "Test a restore of production every (days)",
+    restore_test_offsite: "Test the off-site copy too",
+    restore_test_results_kept: "Restore test results kept",
+    restore_preflight: "Check room before a restore",
+    restore_space_margin_percent: "Extra free disk for a restore (%)",
+    restore_min_free_memory_mb: "Free memory needed for a restore (MB)",
+    cutover_checklist: "Cutover checklist",
+    cutover_checklist_steps: "Cutover checklist steps",
+    cutover_checklist_valid_hours: "A saved checklist counts for (hours)",
+    build_failed_modules_status: "A build whose modules failed to upgrade",
+    build_preflight: "Check the repository before a build",
+    build_preflight_pinned: "Also check pinned submodule commits",
+    build_preflight_timeout_seconds: "Time for each check (seconds)",
+    instance_owner_change: "Who may change an instance's owner",
+    project_handoff_export: "Handoff packs",
+    project_transfer: "Hand projects over",
+    full_export: "Full export",
+    plan_end_notice_days: "Notice before a plan ends (days)",
+    mail_inbound_test: "Test inbound e-mails",
+    mail_inbound_domain: "Domain of the test inbound addresses",
+    mail_status_production: "Production mail status",
+    mail_status_days: "Days the mail status counts",
+    mail_daily_limit: "E-mails a production instance may send a day",
+    support_contact: "Support contact",
+    support_bundle_email: "Support team's address for bundles",
+    support_bundle_log_lines: "Log lines a support bundle may include",
+    server_monthly_cost: "What the server costs a month",
+    cost_currency: "Currency of the cost view",
+    cost_per_environment: "One environment a month elsewhere",
     licence_required_version: "Required licence version",
     link_deadline_days: "Days to link to Sudoo.sh",
     require_second_factor: "Second factor required for",
@@ -889,6 +939,17 @@ const en = {
     ...webhookTitles("Address", "Format", "Signing secret (json)"),
   } as Record<string, string>,
   choices: {
+    cutover_checklist: {
+      off: "Off",
+      offer: "Offer it, nothing waits",
+      require: "Require it before production changes",
+    },
+    build_failed_modules_status: { warning: "A warning", failed: "A failed build" },
+    instance_owner_change: {
+      off: "Nobody",
+      owner_and_admins: "Its owner and the project's administrators",
+      admins: "The project's administrators",
+    },
     subscription_end_action: { uninstall: "Uninstall the sold modules", pause: "Pause the instance", both: "Both" },
     default_language: { en: "English", ar: "العربية" },
     require_second_factor: { none: "Nobody", admins: "Super admins and administrators", everyone: "Everyone" },
@@ -1064,6 +1125,48 @@ const en = {
   } as Record<string, Record<string, string>>,
   /** the server's explanations, in English (the English page shows the server's own) */
   descriptions: {
+    restore_test_every_days:
+      "Production's latest backup is restored into a temporary instance, checked (the database opens, the administrator can sign in, the modules match) and deleted again; 0: never. Each project can change it.",
+    restore_test_offsite: "A restore test also tests the latest off-site copy, when off-site copies are set up.",
+    restore_test_results_kept: "How many restore test results each instance keeps (the newest ones).",
+    restore_preflight:
+      "Before a restore, check the free disk and memory, and refuse the restore with the reason when there is not enough. Off: the restore starts without the check.",
+    restore_space_margin_percent: "Extra free disk a restore needs, as a percentage of the backup's data.",
+    restore_min_free_memory_mb: "Free memory the server needs before a restore starts; 0: memory is not checked.",
+    cutover_checklist:
+      "Offer: shown and saved in the activity log, nothing waits for it. Require: the upgrade or move of production waits for a complete, recent checklist.",
+    cutover_checklist_steps:
+      "The steps, comma-separated, in order: downtime, freeze, final_backup, notify, verify, backout.",
+    cutover_checklist_valid_hours: "How long a saved checklist counts for the upgrade or move.",
+    build_failed_modules_status:
+      "The code was deployed but some modules failed to upgrade. Either way the build shows the module result next to the code.",
+    build_preflight:
+      "Before a build takes a place, check the repository can be read, the branch exists and every submodule's address is allowed; stop at once with the reason.",
+    build_preflight_pinned:
+      "Also check that each submodule's pinned commit can be fetched (one more request per submodule).",
+    build_preflight_timeout_seconds: "How long each check before a build may take.",
+    instance_owner_change: "The owner of a staging or development instance gets its expiry warnings.",
+    project_handoff_export:
+      "Project administrators can download a signed archive with everything another team needs to take a project over (never passwords or keys).",
+    project_transfer:
+      "The owner, or someone who manages the project's access, can hand a project to another account that already manages it.",
+    full_export: "Administrators can download every project's handoff pack in one archive.",
+    plan_end_notice_days:
+      "Days before a trial or plan ends that the Plan page shows what stops and offers the full export; 0: once it has ended.",
+    mail_inbound_test:
+      "Staging and development instances get a test inbound address; the panel's form delivers test e-mails into one instance only. Never production.",
+    mail_inbound_domain: "Empty: only the panel's form delivers test e-mails.",
+    mail_status_production:
+      "Production instances show sent, failed and waiting e-mails and the last error, read from Odoo's mail queue (never the messages).",
+    mail_status_days: "How many days of outgoing mail the status counts.",
+    mail_daily_limit: "Your mail provider's daily limit, shown next to what was sent today; 0: none shown.",
+    support_contact:
+      "A name, an e-mail address or a link shown on every instance's Who is responsible card. Empty: the help panel's support address.",
+    support_bundle_email: "Empty: no Send to support button.",
+    support_bundle_log_lines: "The most recent log lines a support bundle may include.",
+    server_monthly_cost: "Shared between the projects by the instances they run; 0: no cost view.",
+    cost_currency: "A three-letter code, for example USD.",
+    cost_per_environment: "For the comparison in the cost view; 0: no comparison.",
     licence_required_version:
       "Oldest version of the Sudoo.sh Licence Agreement that counts. While no super admin has accepted it (or a later one), the next super admin to sign in must accept it before anything else. Instances keep running. It cannot be newer than the version this release bundles.",
     link_deadline_days:
@@ -2113,6 +2216,27 @@ const ar: typeof en = {
     about: "حول",
   },
   groups: {
+    supportBundle: {
+      title: "مسؤولية الدعم",
+      text: "من يدعم مستخدمي هذه اللوحة، وإلى أين يُرسل زر الإرسال إلى الدعم حزمة دعم النسخة",
+    },
+    deploys: {
+      title: "عمليات البناء والانتقال",
+      text: "فحص المستودع قبل البناء، والبناء الذي فشلت وحداته، والقائمة التي تسبق ترقية الإنتاج أو نقله",
+    },
+    restoreChecks: {
+      title: "فحوص الاستعادة",
+      text: "اختبارات استعادة مجدولة لنسخ الإنتاج الاحتياطية، والمساحة والذاكرة المتاحتان اللتان تُفحصان قبل الاستعادة",
+    },
+    handoff: {
+      title: "التسليم والتصدير",
+      text: "حزم تسليم المشاريع، وتسليم مشروع لشخص آخر، والتصدير الكامل، والتنبيه قبل انتهاء الخطة",
+    },
+    mailChecks: {
+      title: "فحوص البريد",
+      text: "رسائل واردة تجريبية للتجهيز والتطوير، وحالة البريد الصادر للإنتاج",
+    },
+    costs: { title: "عرض التكلفة", text: "ما يكلّفه الخادم، موزّعًا على المشاريع بحسب نسخها" },
     interface: {
       title: "تخصيص الواجهة",
       text: "من يمكنه إخفاء القوائم وأعمدة القوائم وأقسام الصفحات والتبويبات وإعادة تسميتها وترتيبها للجميع أو لأدوار مختارة، وحدود التخطيط",
@@ -2387,6 +2511,35 @@ const ar: typeof en = {
     "تنبيهات تُرسل إلى Slack أو Discord أو Teams (عنوان incoming webhook الخاص بها) أو إلى نظامك الخاص (JSON موقّع). عبر https فقط",
   webhookOther: "مكان آخر تُرسل إليه التنبيهات",
   titles: {
+    restore_test_every_days: "اختبار استعادة الإنتاج كل (أيام)",
+    restore_test_offsite: "اختبار النسخة خارج الخادم أيضًا",
+    restore_test_results_kept: "نتائج اختبار الاستعادة المحفوظة",
+    restore_preflight: "فحص المساحة قبل الاستعادة",
+    restore_space_margin_percent: "مساحة إضافية للاستعادة (%)",
+    restore_min_free_memory_mb: "الذاكرة المتاحة اللازمة للاستعادة (ميغابايت)",
+    cutover_checklist: "قائمة الانتقال",
+    cutover_checklist_steps: "خطوات قائمة الانتقال",
+    cutover_checklist_valid_hours: "مدة صلاحية القائمة المحفوظة (ساعات)",
+    build_failed_modules_status: "بناء فشلت ترقية بعض وحداته",
+    build_preflight: "فحص المستودع قبل البناء",
+    build_preflight_pinned: "فحص إيداعات الوحدات الفرعية المثبّتة أيضًا",
+    build_preflight_timeout_seconds: "مهلة كل فحص (ثوانٍ)",
+    instance_owner_change: "من يمكنه تغيير مالك النسخة",
+    project_handoff_export: "حزم التسليم",
+    project_transfer: "تسليم المشاريع",
+    full_export: "التصدير الكامل",
+    plan_end_notice_days: "التنبيه قبل انتهاء الخطة (أيام)",
+    mail_inbound_test: "رسائل واردة تجريبية",
+    mail_inbound_domain: "نطاق العناوين الواردة التجريبية",
+    mail_status_production: "حالة بريد الإنتاج",
+    mail_status_days: "الأيام التي تحسبها حالة البريد",
+    mail_daily_limit: "عدد الرسائل التي يمكن للإنتاج إرسالها يوميًا",
+    support_contact: "جهة الدعم",
+    support_bundle_email: "عنوان فريق الدعم للحزم",
+    support_bundle_log_lines: "أسطر السجل التي قد تتضمنها حزمة الدعم",
+    server_monthly_cost: "تكلفة الخادم شهريًا",
+    cost_currency: "عملة عرض التكلفة",
+    cost_per_environment: "تكلفة البيئة الواحدة شهريًا في مكان آخر",
     licence_required_version: "إصدار الترخيص المطلوب",
     link_deadline_days: "أيام الربط بـ Sudoo.sh",
     require_second_factor: "عامل التحقق الثاني مطلوب من",
@@ -2919,6 +3072,9 @@ const ar: typeof en = {
     ...webhookTitles("العنوان", "الصيغة", "سرّ التوقيع (json)"),
   },
   choices: {
+    cutover_checklist: { off: "متوقفة", offer: "تُعرض ولا شيء ينتظرها", require: "مطلوبة قبل تغيير الإنتاج" },
+    build_failed_modules_status: { warning: "تحذير", failed: "بناء فاشل" },
+    instance_owner_change: { off: "لا أحد", owner_and_admins: "مالكها ومسؤولو المشروع", admins: "مسؤولو المشروع" },
     subscription_end_action: { uninstall: "إزالة الوحدات المبيعة", pause: "إيقاف البيئة مؤقتًا", both: "كلاهما" },
     default_language: { en: "English", ar: "العربية" },
     require_second_factor: { none: "لا أحد", admins: "المسؤولون الأعلون والمسؤولون", everyone: "الجميع" },
@@ -3081,6 +3237,46 @@ const ar: typeof en = {
     ...webhookChoices("JSON موقّع (نظامك الخاص)"),
   },
   descriptions: {
+    restore_test_every_days:
+      "تُستعاد أحدث نسخة احتياطية للإنتاج في نسخة مؤقتة، وتُفحص (تُفتح قاعدة البيانات، ويستطيع المسؤول الدخول، وتتطابق الوحدات) ثم تُحذف؛ 0: أبدًا. ويمكن لكل مشروع تغييره.",
+    restore_test_offsite: "يختبر اختبار الاستعادة أيضًا أحدث نسخة خارج الخادم، حين تكون هذه النسخ مُعدّة.",
+    restore_test_results_kept: "عدد نتائج اختبار الاستعادة التي تحفظها كل نسخة (الأحدث منها).",
+    restore_preflight:
+      "قبل الاستعادة، تُفحص المساحة والذاكرة المتاحتان، وتُرفض الاستعادة مع السبب إن لم تكفيا. عند الإيقاف: تبدأ الاستعادة دون فحص.",
+    restore_space_margin_percent: "المساحة الإضافية التي تحتاجها الاستعادة، نسبةً من بيانات النسخة.",
+    restore_min_free_memory_mb: "الذاكرة المتاحة التي يحتاجها الخادم قبل بدء الاستعادة؛ 0: لا تُفحص الذاكرة.",
+    cutover_checklist:
+      "العرض: تظهر وتُحفظ في سجل النشاط ولا شيء ينتظرها. الطلب: تنتظر ترقية الإنتاج أو نقله قائمة مكتملة وحديثة.",
+    cutover_checklist_steps:
+      "الخطوات مفصولة بفواصل وبالترتيب: downtime و freeze و final_backup و notify و verify و backout.",
+    cutover_checklist_valid_hours: "مدة احتساب القائمة المحفوظة للترقية أو النقل.",
+    build_failed_modules_status:
+      "نُشرت الشيفرة لكن فشلت ترقية بعض الوحدات. وفي الحالتين يعرض البناء نتيجة الوحدات بجانب الشيفرة.",
+    build_preflight:
+      "قبل أن يأخذ البناء مكانًا، يُفحص أن المستودع مقروء وأن الفرع موجود وأن عنوان كل وحدة فرعية مسموح به؛ ويتوقف فورًا مع السبب.",
+    build_preflight_pinned: "يُفحص أيضًا أن إيداع كل وحدة فرعية المثبّت يمكن جلبه (طلب إضافي لكل وحدة فرعية).",
+    build_preflight_timeout_seconds: "المدة التي قد يستغرقها كل فحص قبل البناء.",
+    instance_owner_change: "يتلقى مالك نسخة التجهيز أو التطوير تنبيهات انتهائها.",
+    project_handoff_export:
+      "يستطيع مسؤولو المشروع تنزيل أرشيف موقّع فيه كل ما يحتاجه فريق آخر لتسلّم المشروع (بلا كلمات مرور أو مفاتيح).",
+    project_transfer: "يستطيع المالك، أو من يدير الوصول إلى المشروع، تسليمه لحساب آخر يديره من قبل.",
+    full_export: "يستطيع المسؤولون تنزيل حزم تسليم كل المشاريع في أرشيف واحد.",
+    plan_end_notice_days:
+      "عدد الأيام قبل انتهاء الفترة التجريبية أو الخطة التي تعرض فيها صفحة الخطة ما يتوقف وتقترح التصدير الكامل؛ 0: بعد انتهائها.",
+    mail_inbound_test:
+      "تحصل نسخ التجهيز والتطوير على عنوان وارد تجريبي، ويوصل نموذج اللوحة رسائل تجريبية إلى نسخة واحدة فقط. ولا يحدث ذلك للإنتاج أبدًا.",
+    mail_inbound_domain: "إن تُرك فارغًا: لا يوصل الرسائل التجريبية إلا نموذج اللوحة.",
+    mail_status_production:
+      "تعرض نسخ الإنتاج الرسائل المرسلة والفاشلة والمنتظرة وآخر خطأ، من طابور البريد في Odoo (دون محتوى الرسائل).",
+    mail_status_days: "عدد أيام البريد الصادر التي تحسبها الحالة.",
+    mail_daily_limit: "الحد اليومي لمزوّد بريدك، يظهر بجانب ما أُرسل اليوم؛ 0: لا يظهر حد.",
+    support_contact:
+      "اسم أو عنوان بريد أو رابط يظهر في بطاقة من المسؤول لكل نسخة. إن تُرك فارغًا: عنوان الدعم في لوحة المساعدة.",
+    support_bundle_email: "إن تُرك فارغًا: لا يظهر زر الإرسال إلى الدعم.",
+    support_bundle_log_lines: "أحدث أسطر السجل التي قد تتضمنها حزمة الدعم.",
+    server_monthly_cost: "تُوزَّع على المشاريع بحسب النسخ التي تشغّلها؛ 0: لا عرض للتكلفة.",
+    cost_currency: "رمز من ثلاثة أحرف، مثل USD.",
+    cost_per_environment: "للمقارنة في عرض التكلفة؛ 0: لا مقارنة.",
     licence_required_version:
       "أقدم إصدار من اتفاقية ترخيص Sudoo.sh يُعتدّ به. ما دام لم يقبله مسؤول أعلى (أو إصداراً أحدث)، يجب على أول مسؤول أعلى يسجّل الدخول أن يقبله قبل أي شيء آخر. تبقى النسخ تعمل. لا يمكن أن يكون أحدث من الإصدار المرفق مع هذا الإصدار من اللوحة.",
     link_deadline_days:

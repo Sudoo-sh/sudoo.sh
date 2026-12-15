@@ -196,7 +196,7 @@ OPTION_FLAGS = (
 OPTION_TEXTS = ("modules", "test_tags", "submodule_paths")  # checked by projects/build_options.clean
 OPTION_NUMBERS = {
     "max_auto_development": 100, "development_lifetime_days": 3650, "staging_lifetime_days": 3650,
-    "pr_preview_limit": 50,
+    "pr_preview_limit": 50, "restore_test_every_days": 365,
 }  # fmt: skip
 
 

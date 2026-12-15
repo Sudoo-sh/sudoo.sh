@@ -4,6 +4,7 @@
 
 import { seedOpenOdoo } from "./open-odoo";
 import { seedDeployWindows } from "./deploy-windows";
+import { seedChecks } from "./checks";
 import type { Build, Instance, Project, ProjectBranch, ProjectOptions, Stage } from "@/api/types";
 import {
   described,
@@ -158,6 +159,7 @@ export function seedProjects() {
   seedBuildOptions();
   seedOpenOdoo();
   seedDeployWindows();
+  seedChecks();
   resetBuilds();
 }
 

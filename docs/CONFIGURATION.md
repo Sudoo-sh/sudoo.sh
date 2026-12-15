@@ -68,6 +68,7 @@ reset with **Use .env**.
 30. [Selling](#selling)
 31. [Kubernetes engine (beta)](#kubernetes-engine-beta)
 32. [Locations](#locations)
+33. [Code checks](#code-checks)
 
 ---
 
@@ -909,6 +910,38 @@ Records what an instance's Odoo workers spend their time on, for up to a few min
 | `PROFILER_KEEP` | int | `5` | **live** | Recordings kept per instance (1 to 50); the oldest is deleted when a new one is saved. |
 | `PROFILER_RATE` | int | `100` | **live** | Samples per second taken of each Odoo process (10 to 500). |
 | `PROFILER_IMAGE` | text | (empty) | **live** | Container image with `py-spy` (and `sh`) that records profiles. Empty: the panel builds `sudoo-profiler:py-spy-<version>` from `python:3.12-slim` and a pinned py-spy wheel checked against its sha256, the first time a profile is recorded. |
+
+---
+
+## Code checks
+
+Formatting, lint, Odoo module checks, front-end, Odoo tests and security basics that run after every build of a
+project's branch, each in an isolated container, and report with the build. In this version they only report: they
+never stop a build, a promotion or a deployment. Settings page, **Instances**, group **Code checks** (the image, the
+custom checks and the network switch need a super admin and **Confirm it's you**). How it works:
+[Admin guide, Code checks](ADMIN_GUIDE.md#38-code-checks).
+
+| Setting | Type | Default | Applies | Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| `CHECKS_ENABLED` | bool | `true` | **live** | Code checks run after every build. `false`: none anywhere. |
+| `CHECKS_DEFAULT` | text | `formatting,lint,module,frontend,tests,security` | **live** | The checks on by default: `formatting`, `lint`, `module`, `frontend`, `tests`, `security`, `repository` (the repository's own `.pre-commit-config.yaml`). Projects and their stages can switch each one. |
+| `CHECKS_LOCKED` | text | (empty) | **live** | Checks projects cannot switch off (built-in names, or `custom:<name>` for the server's custom checks); a project may still switch on what the server leaves off. |
+| `CHECKS_STAGES` | text | `development,staging,production` | **live** | The stages whose builds run the default checks; a project can switch checks per stage. |
+| `CHECKS_FOR_MAINTAINERS` | bool | `false` | **live** | Project maintainers may change a project's checks too; `false`: only the project's admins. |
+| `CHECKS_IMAGE` | text | (empty) | **live** | The image the checks run in. Empty: the panel builds `sudoo-checks:<hash>` from `python:3.12-slim` with the versions of `CHECKS_TOOL_VERSIONS` the first time it is needed (the only moment it downloads tools). |
+| `CHECKS_TOOL_VERSIONS` | text | (empty) | **live** | Exact tool versions, such as `black=24.10.0,ruff=0.8.4`: `black`, `isort`, `ruff`, `pylint-odoo`, `detect-secrets`, `pre-commit`, `prettier`, `@prettier/plugin-xml`, `eslint`, `@eslint/js`, `globals`. A tool left out keeps the panel's tested version; a new set builds a new image. |
+| `CHECKS_BLACK_TARGETS` | text | `14.0=py36,15.0=py37,16.0=py37,17.0=py310,18.0=py310,19.0=py310` | **live** | Black's `--target-version` per Odoo series; a series not listed lets black decide. |
+| `CHECKS_PYLINT_ENABLE` | text | `odoolint` | **live** | The pylint messages or groups the lint check enables with the pylint-odoo plugin (`odoolint`: all of its checks). |
+| `CHECKS_CUSTOM` | text | (empty) | **live** | The server's own checks, a JSON list: `[{"name": "Upgrade notes", "command": "python3 -m tool", "minutes": 5}]` (at most 20). Each command runs in the checks image on the branch's code, with the same limits. |
+| `CHECKS_CPUS` | float | `1.0` | **live** | CPUs of one check's container (0.1 to 16). |
+| `CHECKS_MEMORY_MB` | int | `1024` | **live** | Memory of one check's container, in MB (128 to 32768); no swap. The test database gets as much. |
+| `CHECKS_PIDS` | int | `256` | **live** | Processes one check's container may have (16 to 8192). |
+| `CHECKS_TMP_MB` | int | `512` | **live** | Scratch space (`/tmp`, in memory) of one check's container, in MB (16 to 8192). |
+| `CHECK_TIMEOUT_MINUTES` | int | `10` | **live** | Minutes one check may take before it is stopped (1 to 240); custom checks never longer. |
+| `CHECKS_TESTS_TIMEOUT_MINUTES` | int | `60` | **live** | Minutes the Odoo tests check may take before it is stopped (1 to 1440). |
+| `CHECKS_OUTPUT_KB` | int | `64` | **live** | Output kept from one check, in KB (4 to 1024); the rest is cut. |
+| `CHECKS_PARALLEL` | int | `1` | **live** | Builds whose checks run at the same time on this server (1 to 16); the others wait. |
+| `CHECKS_FETCH_NETWORK` | bool | `false` | **live** | The repository's own checks may download their hooks in a separate step with network access, without the branch's code. `false`: no check ever has a network. |
 
 ---
 

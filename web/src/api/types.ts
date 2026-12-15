@@ -1319,6 +1319,8 @@ export interface ProjectBranch {
   restricted: boolean;
   /** what the caller may do in this branch (role ∩ access, the lock) */
   permissions?: Permission[];
+  /** the code checks of the branch's newest build (checks/); null when none ran */
+  checks?: CodeChecksSummary | null;
 }
 
 export type BuildStatus = "building" | "success" | "warning" | "failed" | "dropped";
@@ -1377,6 +1379,86 @@ export interface Build extends HistoryEntryBase {
   tests?: BuildTests | null;
   /** how a deploy window applied it (projects/deploy_windows.py); absent for an update applied as it came */
   deploy?: { kind: DeployKind; by: string; reason: string } | null;
+  /** the summary of its code checks (checks/results.py); null when none ran */
+  checks?: CodeChecksSummary | null;
+}
+
+/** The code checks of a build as lists show them (checks/results.py) */
+export interface CodeChecksSummary {
+  status: "running" | "pass" | "warning" | "unavailable";
+  /** checks that ran (not those with nothing to check) */
+  total: number;
+  passed: number;
+  /** warnings and checks that took too long */
+  warnings: number;
+  not_run: number;
+  unavailable: number;
+}
+
+export type CodeCheckStatus = "queued" | "running" | "pass" | "warning" | "timed_out" | "not_run" | "unavailable";
+
+/** One check of a build: GET /projects/<id>/builds/<build>/checks (web/v1/checks.py) */
+export interface CodeCheckResult {
+  id: string;
+  name: string;
+  kind: "builtin" | "custom";
+  status: CodeCheckStatus;
+  seconds: number | null;
+  summary: string;
+  /** plain text, cut to CHECKS_OUTPUT_KB and scrubbed; empty without the right to read the branch's logs */
+  output: string;
+  cut: boolean;
+}
+
+export interface BuildCodeChecks {
+  build: string;
+  status: "running" | "done" | "none";
+  stage?: Stage;
+  started_at?: string | null;
+  finished_at?: string | null;
+  summary: CodeChecksSummary | null;
+  results: CodeCheckResult[];
+}
+
+export type CheckSwitch = "on" | "off";
+
+/** GET /projects/<id>/checks (web/v1/checks.py, checks/policy.py) */
+export interface ProjectCodeChecks {
+  project: string;
+  enabled: boolean;
+  /** "warning": checks only report in this version */
+  level: "warning";
+  can_change: boolean;
+  checks: {
+    id: string;
+    name: string;
+    kind: "builtin" | "custom";
+    /** "server": a built-in check or a custom check of the server; "project": the project's own */
+    level: "server" | "project";
+    minutes: number;
+    server: CheckSwitch;
+    own: CheckSwitch | null;
+    locked: boolean;
+    stages: Record<
+      Stage,
+      {
+        value: CheckSwitch;
+        source: "server" | "project" | "stage";
+        own: CheckSwitch | null;
+        locked_by: "server" | null;
+      }
+    >;
+  }[];
+  custom: { name: string; command: string; minutes: number }[];
+  server: { default: string[]; stages: Stage[]; locked: string[]; for_maintainers: boolean; fetch_network: boolean };
+  changed_by: string | null;
+  changed_at: string | null;
+}
+
+export interface ProjectCodeChecksChange {
+  own?: Record<string, CheckSwitch | null>;
+  stages?: Partial<Record<Stage, Record<string, CheckSwitch | null>>>;
+  custom?: { name: string; command: string; minutes?: number }[];
 }
 
 /** What a build's tests found: the counts of Odoo's summary and the modules with a failing test */

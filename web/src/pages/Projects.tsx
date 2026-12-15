@@ -50,6 +50,7 @@ import { SubmoduleProjects } from "@/components/SubmoduleProjects";
 import { ProjectResources } from "@/components/ProjectResources";
 import { ProjectOpenOdoo } from "@/components/OpenOdooSettings";
 import { ProjectDeployWindows } from "@/components/DeployWindows";
+import { ProjectCodeChecks } from "@/components/CodeChecks";
 import { ServerPin } from "@/components/ServerPin";
 import { ProjectStarterData } from "@/components/StarterDataRules";
 import { ProjectBuilds } from "@/components/ProjectBuilds";
@@ -644,6 +645,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
       <ProjectResources project={project} meta={meta} />
       <ProjectOpenOdoo project={project} />
       {project.kind !== "plain" && !project.workspace && <ProjectDeployWindows project={project} />}
+      {!project.workspace && project.kind !== "plain" && <ProjectCodeChecks project={project} />}
       <ServerPin
         kind="project"
         id={project.id}

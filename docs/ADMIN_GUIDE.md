@@ -47,6 +47,7 @@ domains and certificates, off-site copies of backups.
 35. [Products](#35-products)
 36. [Starter data](#36-starter-data)
 37. [Selling](#37-selling)
+38. [Code checks](#38-code-checks)
 
 ---
 
@@ -4168,6 +4169,73 @@ When a store order's instance is ready, the panel makes the customer's user insi
 The buyer's e-mail address is sent to the seller's panel with the order, and is shown to the whole view only, not to layer members.
 
 Terms line for the store (placeholder, **owner to approve**): "[Wording owned by the product owner: the buyer's e-mail address is shared with the seller that prepares the order, to set up and support the Workspace.]"
+
+---
+
+## 38. Code checks
+
+After every build of a project's branch, the panel runs code checks on the code that was built and shows the
+results with the build, in the branch list (a badge) and on the build's card. This version only reports: a check that
+finds something is a **warning**, and nothing stops a build, a promotion or a deployment. GitHub commit statuses do
+not carry the checks yet. Turn them all off with `CHECKS_ENABLED=false`.
+
+### The checks
+
+| Check | What it runs |
+| :--- | :--- |
+| Formatting | black (`--target-version` per Odoo series, `CHECKS_BLACK_TARGETS`) and isort |
+| Lint | ruff, and pylint with the OCA's pylint-odoo plugin (`CHECKS_PYLINT_ENABLE`) |
+| Odoo modules | each manifest is a dictionary, its version starts with the branch's series, a license is set, the data and demo files it lists exist, each dependency is in the repository or in Odoo, every XML file is well-formed, every `.po`/`.pot` file parses |
+| Front-end | prettier and eslint on the `static/` folders (JavaScript, SCSS, XML), only when there is one |
+| Odoo tests | the repository's modules installed with demo data on a fresh database, their tests run (post_install included); a failing test or any ERROR or CRITICAL line in Odoo's log is a warning, and the whole log is kept |
+| Security | a secret scanner (detect-secrets: the file, the line and the kind, never the value) and debug leftovers (`pdb`, `breakpoint()`, `print()` in models) |
+| The repository's own | its `.pre-commit-config.yaml`, only when there is one; off unless a level switches it on |
+
+`CHECKS_DEFAULT` sets which are on and `CHECKS_STAGES` in which stages. `CHECKS_CUSTOM` adds the server's own checks:
+a name, a command and minutes each, run in the checks image on the branch's code with the same limits.
+
+### Who changes them
+
+* **Server** (super admins and administrators, the Settings page): the default set, the stages, the tool versions,
+  the server's custom checks, the limits, and `CHECKS_LOCKED`, the checks no project may switch off.
+* **Project** (the project's admins; maintainers too with `CHECKS_FOR_MAINTAINERS`): the **Checks** card of the
+  project's **Settings** tab switches each check for the whole project and for each stage (development, staging,
+  production), and adds the project's own custom checks. A locked check cannot be switched off; a value saved before
+  the lock does not apply. Every change is in the audit log.
+
+### How a check runs
+
+1. When the build's job succeeds, the panel copies the built code without `.git` (no remote address, no credential)
+   into `<ODOO_ROOT>/checks/<run>/`, with Odoo's module names and the repository's `.pre-commit-config.yaml` beside
+   it. The checks then run in the background: the instance is already serving, and at most `CHECKS_PARALLEL` builds
+   are checked at once.
+2. The checks image is made ready: `CHECKS_IMAGE`, or `sudoo-checks:<hash>` built the first time from
+   `python:3.12-slim` with the exact versions of `CHECKS_TOOL_VERSIONS`. This is the only moment tools are downloaded;
+   it needs the server to reach Docker Hub, PyPI and npm once. Use your own scanned image in `CHECKS_IMAGE` to avoid
+   it.
+3. Each tool runs in a fresh container, removed when it ends: no network, no Docker socket, a read-only root, every
+   capability dropped, no-new-privileges, the unprivileged user 65534, `CHECKS_CPUS`, `CHECKS_MEMORY_MB` (no swap),
+   `CHECKS_PIDS` and a `/tmp` of `CHECKS_TMP_MB` in memory (noexec). It sees only the read-only copy of the code and
+   the read-only inputs: no variable of the panel, no secret, token or vault key, no other instance's data. It is
+   stopped and removed after `CHECK_TIMEOUT_MINUTES`.
+4. The Odoo tests run in the instance's own Odoo image (its unprivileged `odoo` user, no capability, the same limits)
+   against a throwaway PostgreSQL whose data lives in memory, both on an internal network created for that run only;
+   the containers and the network are removed afterwards, also after a timeout or an error
+   (`CHECKS_TESTS_TIMEOUT_MINUTES`). Enterprise projects also get the Enterprise add-ons, read-only.
+5. The repository's own checks read their hooks from a Docker volume of the project, read-only. With
+   `CHECKS_FETCH_NETWORK=true`, a separate step downloads them first with a network, given only the
+   `.pre-commit-config.yaml` (never the code). Off (the default), hooks that need downloading make the check
+   **not run**, with a note.
+6. Each result is plain text: the status, the seconds, a one-line summary and the output, cut to `CHECKS_OUTPUT_KB`
+   and passed through the secret scrubber. Results go with the builds a branch keeps (`PROJECT_BUILDS_KEPT`). A
+   restart of the panel marks unfinished checks **unavailable**.
+
+**Cost per build:** the copy of the code, one short container per tool (seconds each) and the Odoo tests (minutes:
+an install of the repository's modules with demo data). Switch the tests off per stage on busy servers.
+
+**Not yet:** a check that blocks promotion or deployment, and GitHub commit statuses for the checks; both will come as
+separate settings, off by default. Egress to an allow-list of hosts is not built: the fetch step has a network or
+none.
 
 ---
 

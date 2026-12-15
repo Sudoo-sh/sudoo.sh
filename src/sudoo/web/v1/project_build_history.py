@@ -89,7 +89,10 @@ def history_resource(entry: Mapping[str, Any]) -> dict[str, Any]:
             "dropped_at": iso(entry.get("dropped_at")),
             "messages": list(entry.get("messages") or []),
             "tests": _tests(entry.get("tests")),
+            # the summary of its code checks (checks/results.py): None when none ran
+            "checks": checks_summary(entry.get("checks")),
         }
+        links["checks"] = f"{base}/builds/{entry['id']}/checks"
     links["job"] = f"{PREFIX}/jobs/{job_id}" if job_id else None
     resource["links"] = links
     return resource
@@ -102,6 +105,16 @@ def _tests(found: Any) -> dict[str, Any] | None:
         return None
     counts = {key: int(found.get(key) or 0) for key in ("tests", "failed", "errors", "warnings")}
     return {"status": found.get("status") or "success", **counts, "modules": list(found.get("modules") or [])}
+
+
+CHECK_KEYS = ("total", "passed", "warnings", "not_run", "unavailable")
+
+
+def checks_summary(found: Any) -> dict[str, Any] | None:
+    """A build's code checks as lists show them: the status (running, pass, warning, unavailable) and the counts."""
+    if not isinstance(found, Mapping):
+        return None
+    return {"status": found.get("status") or "running", **{key: int(found.get(key) or 0) for key in CHECK_KEYS}}
 
 
 def _sees(project: Mapping[str, Any], branch: str) -> bool:

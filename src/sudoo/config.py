@@ -3246,6 +3246,130 @@ class Settings(BaseSettings):
         "python:3.12-slim and a pinned, hash-checked py-spy release the first time it is needed.",
     )
 
+    # ------------------------------------------------------------------ code checks (checks/)
+    checks_enabled: bool = Field(
+        True,
+        description="Code checks run after every build of a project's branch (formatting, lint, Odoo module checks, "
+        "front-end, Odoo tests, security basics) and report their results with the build. They never stop a build, "
+        "a promotion or a deployment.",
+    )
+    checks_default: str = Field(
+        "formatting,lint,module,frontend,tests,security",
+        description="The checks on by default (formatting, lint, module, frontend, tests, security, repository); "
+        "projects and their stages can switch each one.",
+    )
+    checks_locked: str = Field(
+        "",
+        description="Checks projects cannot switch off (built-in names, or custom:<name> for the server's custom "
+        "checks). Empty: projects decide.",
+    )
+    checks_stages: str = Field(
+        "development,staging,production",
+        description="The stages whose builds run the default checks; a project can change it per stage.",
+    )
+    checks_for_maintainers: bool = Field(
+        False,
+        description="Project maintainers may change a project's checks too; off: only the project's admins.",
+    )
+    checks_image: str = Field(
+        "",
+        max_length=200,
+        pattern=r"^$|^[a-z0-9][a-z0-9._/:@-]*$",
+        description="The image the checks run in, as its registry names it. Empty: the panel builds sudoo-checks "
+        "from python:3.12-slim with the tool versions of CHECKS_TOOL_VERSIONS the first time it is needed.",
+    )
+    checks_tool_versions: str = Field(
+        "",
+        max_length=1000,
+        description="Exact versions of the check tools, such as black=24.10.0,ruff=0.8.4 (black, isort, ruff, "
+        "pylint-odoo, detect-secrets, pre-commit, prettier, @prettier/plugin-xml, eslint, @eslint/js, globals). "
+        "Empty or a tool left out: the panel's tested versions. A new set builds a new image.",
+    )
+    checks_black_targets: str = Field(
+        "14.0=py36,15.0=py37,16.0=py37,17.0=py310,18.0=py310,19.0=py310",
+        max_length=500,
+        description="Black's --target-version per Odoo series; a series not listed lets black decide.",
+    )
+    checks_pylint_enable: str = Field(
+        "odoolint",
+        max_length=1000,
+        pattern=r"^[a-z0-9][a-z0-9,_-]*$",
+        description="The pylint messages or groups the lint check enables (pylint-odoo's odoolint: all of them).",
+    )
+    checks_custom: str = Field(
+        "",
+        max_length=20000,
+        description='The server\'s own checks, as a JSON list: [{"name": "Upgrade notes", "command": "python3 -m '
+        'tool", "minutes": 5}]. Each command runs in the checks image on the branch\'s code, with the same limits.',
+    )
+    checks_cpus: float = Field(1.0, ge=0.1, le=16.0, description="CPUs of one check's container.")
+    checks_memory_mb: int = Field(1024, ge=128, le=32768, description="Memory of one check's container, in MB.")
+    checks_pids: int = Field(256, ge=16, le=8192, description="Processes one check's container may have.")
+    checks_tmp_mb: int = Field(512, ge=16, le=8192, description="Scratch space of one check's container, in MB.")
+    check_timeout_minutes: int = Field(
+        10, ge=1, le=240, description="Minutes one check may take before it is stopped (custom checks never longer)."
+    )
+    checks_tests_timeout_minutes: int = Field(
+        60, ge=1, le=1440, description="Minutes the Odoo tests check may take before it is stopped."
+    )
+    checks_output_kb: int = Field(64, ge=4, le=1024, description="Output kept from one check, in KB; the rest is cut.")
+    checks_parallel: int = Field(1, ge=1, le=16, description="Builds whose checks run at the same time on this server.")
+    checks_fetch_network: bool = Field(
+        False,
+        description="The repository's own checks may download their hooks in a separate step with network access "
+        "(no code of the branch in it); off: no check ever has a network.",
+    )
+
+    @field_validator("checks_default")
+    @classmethod
+    def _checks_default(cls, value: str) -> str:
+        from sudoo.checks import catalogue
+
+        return ",".join(catalogue.parse_ids(value, catalogue.BUILTIN))
+
+    @field_validator("checks_locked")
+    @classmethod
+    def _checks_locked(cls, value: str) -> str:
+        from sudoo.checks import catalogue
+
+        chosen = [part.strip() for part in value.split(",") if part.strip()]
+        bad = [
+            c for c in chosen if c not in catalogue.BUILTIN and not (c.startswith("custom:") and catalogue.valid_id(c))
+        ]
+        if bad:
+            raise ValueError(f"unknown check: {bad[0][:40]}")
+        return ",".join(dict.fromkeys(chosen))
+
+    @field_validator("checks_stages")
+    @classmethod
+    def _checks_stages(cls, value: str) -> str:
+        chosen = [part.strip() for part in value.split(",") if part.strip()]
+        if any(c not in STAGES for c in chosen):
+            raise ValueError("stages are development, staging and production")
+        return ",".join(s for s in reversed(STAGES) if s in chosen)
+
+    @field_validator("checks_tool_versions")
+    @classmethod
+    def _checks_tool_versions(cls, value: str) -> str:
+        from sudoo.checks import catalogue
+
+        return ",".join(f"{k}={v}" for k, v in catalogue.parse_versions(value).items())
+
+    @field_validator("checks_black_targets")
+    @classmethod
+    def _checks_black_targets(cls, value: str) -> str:
+        from sudoo.checks import catalogue
+
+        return ",".join(f"{k}={v}" for k, v in catalogue.parse_targets(value).items())
+
+    @field_validator("checks_custom")
+    @classmethod
+    def _checks_custom(cls, value: str) -> str:
+        from sudoo.checks import catalogue
+
+        catalogue.parse_custom(value, limit_minutes=240)
+        return value.strip()
+
     # ------------------------------------------------------------------ audit log export (core/audit.py)
     audit_export_max_rows: int = Field(
         100_000,
@@ -3995,6 +4119,25 @@ AI_SUPPORT_SETTINGS = tuple(name for name in Settings.model_fields if name.start
 
 EDITABLE = (
     # take effect at once
+    "checks_enabled",
+    "checks_default",
+    "checks_locked",
+    "checks_stages",
+    "checks_for_maintainers",
+    "checks_image",
+    "checks_tool_versions",
+    "checks_black_targets",
+    "checks_pylint_enable",
+    "checks_custom",
+    "checks_cpus",
+    "checks_memory_mb",
+    "checks_pids",
+    "checks_tmp_mb",
+    "check_timeout_minutes",
+    "checks_tests_timeout_minutes",
+    "checks_output_kb",
+    "checks_parallel",
+    "checks_fetch_network",
     "brand_color",
     "default_language",
     "tours_enabled",

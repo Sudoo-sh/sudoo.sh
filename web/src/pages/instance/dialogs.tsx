@@ -72,6 +72,7 @@ export function BranchDialog({
   const [error, setError] = useState("");
   const t = useT(words).branch;
   const c = useT(common).common;
+  const production = instance.stage === "production";
   if (branches === null && !error && instance.git.repository)
     api.get<{ branches: string[] }>(`/repositories/branches?url=${encodeURIComponent(instance.git.repository)}`).then(
       (r) => setBranches(r.branches),
@@ -86,7 +87,7 @@ export function BranchDialog({
         <>
           <Button onClick={onClose}>{c.cancel}</Button>
           <Button
-            variant="primary"
+            variant={production ? "danger" : "primary"}
             disabled={!branch}
             onClick={() => {
               onRun(branch);
@@ -98,6 +99,7 @@ export function BranchDialog({
         </>
       }
     >
+      {production && <Callout tone="warning">{t.production}</Callout>}
       {error ? (
         <Callout tone="danger">{error}</Callout>
       ) : (

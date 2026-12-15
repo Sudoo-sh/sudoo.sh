@@ -438,6 +438,15 @@ commits through the safe update.
   **Tests on staging** on.
 * **Demo data** for new development databases.
 
+**Code checks** run after every build, in the background: formatting, lint, Odoo module checks, front-end, Odoo
+tests on a fresh database and security basics. The branch list shows a badge for the newest build (**Checks
+passed**, **Checks: 2 warnings**, **Checks running**), and **Checks** on a build's card lists each check with its
+result (**Passed**, **Warning**, **Timed out**, **Not run**, **Unavailable**), its time, a short summary and the full
+output (for those who may read the branch's logs). They only report: a warning never stops the build or a
+deployment. The project's **Settings** tab has a **Checks** card where the project's admins switch each check for the
+whole project and for each stage, and add the project's own checks (a name, a command and minutes); a check the
+server requires shows a lock and cannot be switched off. See the [Admin guide](ADMIN_GUIDE.md#38-code-checks).
+
 When the GitHub App may write commit statuses, each build's result also shows next to its commit on GitHub (and in
 pull requests) as `sudoo/development`, `sudoo/staging` or `sudoo/production`; **Details** opens the branch's history
 here. The project's **Commit statuses** switches it off.
@@ -2040,6 +2049,12 @@ to end it at once; **Withdraw** ends one grant. Everything they do is in the aud
 shells are recorded. They cannot see or change accounts, API tokens, teams, access rules or the panel's settings.
 
 Every setting is described in [Configuration](CONFIGURATION.md).
+
+**Customise the interface.** Super admins can hide, rename and reorder the menu, the Projects list's columns, page
+sections and tabs, for everyone or for chosen roles: the sliders button in the top bar, or **Administration,
+Customise** ([Admin guide](ADMIN_GUIDE.md#39-customise-the-interface)). This only changes what is shown, never what
+anyone may do. If a page is missing from your menu, Search still finds it. On the Projects list (list view),
+**Columns** lets you pick your own columns; **Back to the default** drops your choice.
 
 ---
 

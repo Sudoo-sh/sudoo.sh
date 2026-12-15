@@ -81,6 +81,7 @@ LABELS: dict[str, tuple[str, str]] = {
     "support.read": ("Read AI support tickets", "قراءة تذاكر الدعم الذكي"),
     "support.manage": ("Manage every AI support ticket", "إدارة كل تذاكر الدعم الذكي"),
     "suggestions.manage": ("Answer suggestions", "الرد على الاقتراحات"),
+    "ui.customise": ("Customise the interface", "تخصيص الواجهة"),
 }
 
 # the panel roles' names in Arabic (the web app's own, web/src/i18n/common.ts)

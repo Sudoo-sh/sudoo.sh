@@ -90,6 +90,7 @@ const ALL: Permission[] = [
   "demos.manage",
   "subscriptions.manage",
   "suggestions.manage",
+  "ui.customise",
 ];
 const SHELL: Permission[] = ["instances.shell", "instances.database_shell"];
 
@@ -160,6 +161,8 @@ export const PERMISSIONS: Record<Permission, string> = {
   "subscriptions.manage": "See and change the subscriptions of customers (their end date, what happens at the end)",
   "suggestions.manage":
     "Set the status of a suggestion (new, planned, done, declined) with a reply, and choose the other people who may",
+  "ui.customise":
+    "Customise the interface for everyone or chosen roles: hide, rename and reorder menu items, list columns, page sections and tabs (presentation only), export and import the layout",
 };
 
 export const ROLES: RoleInfo[] = [
@@ -179,7 +182,8 @@ export const ROLES: RoleInfo[] = [
         p !== "mail.manage" &&
         p !== "offsite.configure" &&
         p !== "shells.supervise" &&
-        p !== "updates.manage",
+        p !== "updates.manage" &&
+        p !== "ui.customise",
     ),
   },
   {
@@ -215,7 +219,18 @@ const ROLES_OF = { admins: [], maintainers: ["maintainer"], developers: ["mainta
 >;
 /** A role with its permissions as the settings make them: PROFILER_ENABLED and PROFILER_ROLES, SHELL_ENABLED and
  *  SHELL_ROLES (as roles.permissions). */
-export const roleInfo = (role: Role): RoleInfo => {
+export const roleInfo = (role: Role): RoleInfo => withLayoutRight(shellAndProfiler(role));
+
+/** UI_CUSTOMISATION and UI_CUSTOMISATION_ROLES (roles.permissions): off, nobody customises the interface; "admins"
+ *  gives administrators the right too. */
+function withLayoutRight(info: RoleInfo): RoleInfo {
+  const others = info.permissions.filter((p) => p !== "ui.customise");
+  if (setting("ui_customisation") === false) return { ...info, permissions: others };
+  const admins = info.name === "admin" && setting("ui_customisation_roles") === "admins";
+  return admins ? { ...info, permissions: [...others, "ui.customise"] } : info;
+}
+
+function shellAndProfiler(role: Role): RoleInfo {
   const base = ROLES.find((r) => r.name === role) ?? ROLES[4]!;
   if (base.name === "client") return base; // a client: never the profiler, the shell only where given
   const profiles =
@@ -238,7 +253,7 @@ export const roleInfo = (role: Role): RoleInfo => {
   return (extra as string[]).includes(found.name)
     ? { ...found, permissions: [...found.permissions, "instances.shell"] }
     : found;
-};
+}
 
 // ---------------------------------------------------------------- repositories on GitHub
 

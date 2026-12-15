@@ -47,6 +47,8 @@ domains and certificates, off-site copies of backups.
 35. [Products](#35-products)
 36. [Starter data](#36-starter-data)
 37. [Selling](#37-selling)
+38. [Code checks](#38-code-checks)
+39. [Customise the interface](#39-customise-the-interface)
 
 ---
 
@@ -4147,6 +4149,121 @@ When a store order's instance is ready, the panel makes the customer's user insi
 The buyer's e-mail address is sent to the seller's panel with the order, and is shown to the whole view only, not to layer members.
 
 Terms line for the store (placeholder, **owner to approve**): "[Wording owned by the product owner: the buyer's e-mail address is shared with the seller that prepares the order, to set up and support the Workspace.]"
+
+---
+
+## 38. Code checks
+
+After every build of a project's branch, the panel runs code checks on the code that was built and shows the
+results with the build, in the branch list (a badge) and on the build's card. This version only reports: a check that
+finds something is a **warning**, and nothing stops a build, a promotion or a deployment. GitHub commit statuses do
+not carry the checks yet. Turn them all off with `CHECKS_ENABLED=false`.
+
+### The checks
+
+| Check | What it runs |
+| :--- | :--- |
+| Formatting | black (`--target-version` per Odoo series, `CHECKS_BLACK_TARGETS`) and isort |
+| Lint | ruff, and pylint with the OCA's pylint-odoo plugin (`CHECKS_PYLINT_ENABLE`) |
+| Odoo modules | each manifest is a dictionary, its version starts with the branch's series, a license is set, the data and demo files it lists exist, each dependency is in the repository or in Odoo, every XML file is well-formed, every `.po`/`.pot` file parses |
+| Front-end | prettier and eslint on the `static/` folders (JavaScript, SCSS, XML), only when there is one |
+| Odoo tests | the repository's modules installed with demo data on a fresh database, their tests run (post_install included); a failing test or any ERROR or CRITICAL line in Odoo's log is a warning, and the whole log is kept |
+| Security | a secret scanner (detect-secrets: the file, the line and the kind, never the value) and debug leftovers (`pdb`, `breakpoint()`, `print()` in models) |
+| The repository's own | its `.pre-commit-config.yaml`, only when there is one; off unless a level switches it on |
+
+`CHECKS_DEFAULT` sets which are on and `CHECKS_STAGES` in which stages. `CHECKS_CUSTOM` adds the server's own checks:
+a name, a command and minutes each, run in the checks image on the branch's code with the same limits.
+
+### Who changes them
+
+* **Server** (super admins and administrators, the Settings page): the default set, the stages, the tool versions,
+  the server's custom checks, the limits, and `CHECKS_LOCKED`, the checks no project may switch off.
+* **Project** (the project's admins; maintainers too with `CHECKS_FOR_MAINTAINERS`): the **Checks** card of the
+  project's **Settings** tab switches each check for the whole project and for each stage (development, staging,
+  production), and adds the project's own custom checks. A locked check cannot be switched off; a value saved before
+  the lock does not apply. Every change is in the audit log.
+
+### How a check runs
+
+1. When the build's job succeeds, the panel copies the built code without `.git` (no remote address, no credential)
+   into `<ODOO_ROOT>/checks/<run>/`, with Odoo's module names and the repository's `.pre-commit-config.yaml` beside
+   it. The checks then run in the background: the instance is already serving, and at most `CHECKS_PARALLEL` builds
+   are checked at once.
+2. The checks image is made ready: `CHECKS_IMAGE`, or `sudoo-checks:<hash>` built the first time from
+   `python:3.12-slim` with the exact versions of `CHECKS_TOOL_VERSIONS`. This is the only moment tools are downloaded;
+   it needs the server to reach Docker Hub, PyPI and npm once. Use your own scanned image in `CHECKS_IMAGE` to avoid
+   it.
+3. Each tool runs in a fresh container, removed when it ends: no network, no Docker socket, a read-only root, every
+   capability dropped, no-new-privileges, the unprivileged user 65534, `CHECKS_CPUS`, `CHECKS_MEMORY_MB` (no swap),
+   `CHECKS_PIDS` and a `/tmp` of `CHECKS_TMP_MB` in memory (noexec). It sees only the read-only copy of the code and
+   the read-only inputs: no variable of the panel, no secret, token or vault key, no other instance's data. It is
+   stopped and removed after `CHECK_TIMEOUT_MINUTES`.
+4. The Odoo tests run in the instance's own Odoo image (its unprivileged `odoo` user, no capability, the same limits)
+   against a throwaway PostgreSQL whose data lives in memory, both on an internal network created for that run only;
+   the containers and the network are removed afterwards, also after a timeout or an error
+   (`CHECKS_TESTS_TIMEOUT_MINUTES`). Enterprise projects also get the Enterprise add-ons, read-only.
+5. The repository's own checks read their hooks from a Docker volume of the project, read-only. With
+   `CHECKS_FETCH_NETWORK=true`, a separate step downloads them first with a network, given only the
+   `.pre-commit-config.yaml` (never the code). Off (the default), hooks that need downloading make the check
+   **not run**, with a note.
+6. Each result is plain text: the status, the seconds, a one-line summary and the output, cut to `CHECKS_OUTPUT_KB`
+   and passed through the secret scrubber. Results go with the builds a branch keeps (`PROJECT_BUILDS_KEPT`). A
+   restart of the panel marks unfinished checks **unavailable**.
+
+**Cost per build:** the copy of the code, one short container per tool (seconds each) and the Odoo tests (minutes:
+an install of the repository's modules with demo data). Switch the tests off per stage on busy servers.
+
+**Not yet:** a check that blocks promotion or deployment, and GitHub commit statuses for the checks; both will come as
+separate settings, off by default. Egress to an allow-list of hosts is not built: the fetch step has a network or
+none.
+## 39. Customise the interface
+
+Super admins (and administrators when `UI_CUSTOMISATION_ROLES` is `admins`) can shape what the panel shows, without
+code: hide, rename and reorder menu items and menu groups, choose which columns the Projects list shows by default and
+in which order, and hide or reorder the sections of the Overview, of a project's **Settings** tab, the tabs of an
+instance and the optional sections of the client portal. Each change applies to everyone or to chosen roles
+(Viewer, Developer, Maintainer, Administrator, Member, Client).
+
+**Hiding only tidies the screen.** It never gives or takes a permission: the server checks every request as before,
+a hidden page still opens by its link, and Search still lists it. Renaming changes the menu label and the page's
+title (the top bar, the browser tab and Search), in English and Arabic; the original name still finds the page in
+Search. A rule for clients only changes how the portal shows what clients already see.
+
+Some parts can never be hidden or renamed: signing in and its second factor, **My account** (its security), the
+**Audit log**, the **Customise** page itself and the licence. The menu groups that hold them can be renamed and moved
+but not hidden. Rules about them are left out when you save or import, and the answer says so. Anything new that an
+update adds shows by default: the layout keeps only what is hidden.
+
+### Customise mode
+
+1. Press the sliders button in the top bar (or **Edit in place** on **Administration, Customise**).
+2. Choose who the changes apply to: **Everyone** or one role. The page shows at once what that role would see
+   (each role still sees only what its permissions allow).
+3. On the menu and on the pages, use the eye to hide or show a part, the handle to move it (drag it, or focus it and
+   use the arrow keys; Home and End move it to the start or the end), and the pencil to rename a menu item, group or
+   tab. On the Projects list in the list view, **Columns** sets the default columns and their order.
+4. **Save** keeps the changes as a new version, **Discard** drops them, **Reset to default** goes back to how
+   Sudoo.sh shows everything (as a new version too).
+
+People still choose their own columns from **Columns** (kept for their account); their choice wins over the default.
+
+### The Customise page
+
+**Administration, Customise** lists every part that can be customised, including pages you are not on and the client
+portal, with the same controls in Customise mode. It also lists rules about parts this version does not have
+(removed by an update or from another server's file; they are ignored), and the **History**: each version with who
+changed it and when, and **Go back to this version**, which saves the earlier rules as a new version. The last
+`UI_CUSTOMISATION_VERSIONS` versions are kept.
+
+**Export** downloads the layout as a JSON file; **Import a file** reads one from another Sudoo.sh server, shows what it
+holds first (how many rules, those left out, those naming parts this version does not have), then asks you to
+confirm it's you (`UI_CUSTOMISATION_IMPORT_CONFIRM`). A file of another kind or schema, a name with markup, an unknown
+action or a file over `UI_CUSTOMISATION_MAX_KB` is refused. Nothing in the file can touch rights, accounts or
+settings.
+
+Every save, reset, revert, export and import is in the audit log, with the parts and roles it touched. Turning
+`UI_CUSTOMISATION` off stops every rule at once (they are kept). Changing `UI_CUSTOMISATION`,
+`UI_CUSTOMISATION_ROLES` or `UI_CUSTOMISATION_IMPORT_CONFIRM` asks you to confirm it's you.
 
 ---
 

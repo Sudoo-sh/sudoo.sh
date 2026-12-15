@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Production outgoing mail switch (Task 129): a production instance's Settings tab shows an **Outgoing mail** card with a status line (Allowed / Blocked, active outgoing mail servers in Odoo, e-mails waiting in the queue, failed in the last 24 hours, and "scheduled actions are off" when its cron workers are off) and the switch. **Blocked** switches off the active mail servers and remembers exactly which; **Allowed** turns back on only those still off and lists servers changed by hand, and can first discard waiting e-mails older than `PRODUCTION_MAIL_STALE_HOURS` (24, a choice, never automatic). **Send the queue now** (refused while blocked) and **Show failed e-mails** are there too. Each press needs the new permission `instances.mail_switch` (super admins and administrators) with `projects.manage`, the typed name, a reason and Confirm it's you, and is audit-logged with the figures. A restore forgets the block; a block left on longer than `PRODUCTION_MAIL_BLOCK_ALERT_HOURS` (4) raises an alert and a note, and is never lifted automatically. `PRODUCTION_MAIL_SWITCH` (on) shows it. API: `GET`/`POST /api/v1/instances/<name>/production-mail`, `POST .../production-mail/send-queue`.
+
 ### Changed
 
 - Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.

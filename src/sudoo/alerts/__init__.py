@@ -55,6 +55,7 @@ TYPES: dict[str, str | None] = {
     "certificate": "alert_certificate",
     "offsite_failed": "alert_offsite_failed",
     "offsite_missing": "alert_offsite_missing",
+    "mail_blocked": None,  # a production instance's outgoing mail blocked too long (PRODUCTION_MAIL_BLOCK_ALERT_HOURS)
     "plan": None,
     "product_update": None,  # a product's repository has new commits, read and checked again (products/watch.py)  # a production branch left production after the plan's downgrade (entitlements.py): always told
     "test": None,

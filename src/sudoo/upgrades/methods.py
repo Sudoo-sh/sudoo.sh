@@ -166,6 +166,9 @@ def load_dump(job: Job, name: str, db: str, dump: Path) -> None:
     """Replace database `db` of instance `name` with an upgraded dump (Odoo must be stopped)."""
     if not backups.DB_NAME_RE.fullmatch(db):
         raise JobError(f"{db[:70]!r} is not a database name this panel uses")
+    from sudoo.mailcatcher import production as production_mail
+
+    production_mail.forget(name)  # the mail servers it remembered were in the database being replaced
     container = store.container(name, "db")
     job.write(f"Loading the upgraded database into {db}\n")
     for sql in (

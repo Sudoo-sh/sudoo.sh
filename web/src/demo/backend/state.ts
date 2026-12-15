@@ -63,6 +63,7 @@ const ALL: Permission[] = [
   "projects.resources",
   "caught_mail.view",
   "caught_mail.manage",
+  "instances.mail_switch",
   "backups.manage",
   "domains.manage",
   "github.manage",
@@ -126,6 +127,8 @@ export const PERMISSIONS: Record<Permission, string> = {
     "Set a project's and its branches' resources (workers, timeouts, memory) within the administrator's maxima, and apply them",
   "caught_mail.view": "Read the e-mails caught from staging and development instances (the Mail tab)",
   "caught_mail.manage": "Delete caught e-mails and release them (send a copy to an address)",
+  "instances.mail_switch":
+    "Block and allow a production instance's outgoing mail, and send its mail queue now (super admins and administrators; production also needs projects.manage)",
   "backups.manage": "Download and delete backups; see, check and copy again off-site copies",
   "domains.manage": "Add and remove instances' custom domains (seeing them needs instances.view)",
   "github.manage": "Manage deploy keys; see the GitHub App's state",

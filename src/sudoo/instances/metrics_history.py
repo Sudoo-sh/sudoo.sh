@@ -276,6 +276,9 @@ def history_file() -> HistoryFile:
 
 
 def flush() -> None:
-    """Write what waits in memory now."""
+    """Write what waits in memory now (also when the process stops: an error is logged, never raised)."""
     if _FILE is not None:
-        _FILE.flush(time.time())
+        try:
+            _FILE.flush(time.time())
+        except Exception as exc:  # noqa: BLE001 - at most METRICS_WRITE_SECONDS of figures are lost
+            print("metrics history error:", repr(exc), flush=True)

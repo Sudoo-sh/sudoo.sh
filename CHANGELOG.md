@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Longer instance charts that survive restarts.** The chart on an instance's Overview offers 6 hours, 24 hours, 2 days, 7 days and 30 days next to 15 minutes, 30 minutes and 1 hour. The figures are kept on disk in their own file, `manager/metrics.db`, apart from the panel's data: every measurement for 2 hours (`METRICS_RAW_HOURS`), 5-minute points for 48 hours (`METRICS_FIVE_MINUTE_HOURS`), hourly points up to 7 days (`METRICS_HISTORY_DAYS`, 1 to 90). Measurements are written together every 60 seconds (`METRICS_WRITE_SECONDS`), so a restart loses at most that much, and the last hour is back in memory when the panel starts. A range longer than the days kept is greyed out with the reason; a time the panel did not measure breaks the line. Deleting an instance deletes its figures. All four settings are on the Settings page. New API: `GET /api/v1/instances/<name>/metrics/history?range=7d` and `GET /api/v1/metrics/ranges`.
+- `perf/metrics_history_cost.py` measures the file's size and the processor time and disk writes of keeping the figures.
+
 ### Changed
 
 - Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.

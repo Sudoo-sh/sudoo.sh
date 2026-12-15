@@ -364,3 +364,14 @@ def test_a_point_is_kept_until_all_of_its_time_is_older_than_the_limit(
     assert history.count("shop", step=3600) == 1
     history.flush(T0 + 2 * DAY + 3600)
     assert history.count("shop", step=3600) == 0
+
+
+def test_the_write_at_exit_never_raises(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    opened = metrics_history.history_file()
+
+    def full_disk(now: float) -> None:
+        raise OSError(122, "Disk quota exceeded")
+
+    monkeypatch.setattr(opened, "flush", full_disk)
+    metrics_history.flush()  # registered with atexit: an error there would fail the process's exit
+    assert "Disk quota exceeded" in capsys.readouterr().out

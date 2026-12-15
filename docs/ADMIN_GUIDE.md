@@ -566,7 +566,7 @@ Every setting belongs to one of three classes:
 
 | Class | Settings | How a change applies |
 | :--- | :--- | :--- |
-| **Now** | Almost everything: second factor requirement, session times, e-mail (including the mail password), limits, defaults for new instances, daily backups (`DAILY_BACKUPS`, `DAILY_BACKUP_TIME`, `TIMEZONE`), `SAFE_UPDATES`, Odoo versions and downloads, instance limits and `DRIFT_ACTION`, Enterprise paths, update checks, webhook secret, contact, accent colour, `METRICS_INTERVAL_SECONDS`. | At once, when saved on the Settings page. Instance limits reach an instance when it next starts or restarts. |
+| **Now** | Almost everything: second factor requirement, session times, e-mail (including the mail password), limits, defaults for new instances, daily backups (`DAILY_BACKUPS`, `DAILY_BACKUP_TIME`, `TIMEZONE`), `SAFE_UPDATES`, Odoo versions and downloads, instance limits and `DRIFT_ACTION`, Enterprise paths, update checks, webhook secret, contact, accent colour, `METRICS_INTERVAL_SECONDS` and how long instance figures are kept (`METRICS_HISTORY_DAYS`, `METRICS_RAW_HOURS`, `METRICS_FIVE_MINUTE_HOURS`, `METRICS_WRITE_SECONDS`). | At once, when saved on the Settings page. Instance limits reach an instance when it next starts or restarts. |
 | **Restart** | The settings that choose plugins: `MAILER`, `SECOND_FACTORS`, `UPDATE_TRIGGERS`, `ENTERPRISE_SOURCE`, `AUTH`, `RATE_LIMITER`. | After **Restart the panel** (Settings, Advanced, or the notice above the tabs while a restart waits). The restart stops only the backend for a few seconds and is refused while jobs run. |
 | **.env only** | `ODOO_ROOT`, `DOCS_DIR`, `MEMORY_DIR`, `EXPOSURE`, `STORAGE`, `PUBLIC_HOST`, `PUBLIC_SCHEME`, all ports (`PANEL_PORT`, `API_PORT`, `EVENTS_PORT`, `GATEWAY_PORT_START`, `ODOO_PORT_START`, connector ports), `CONNECTOR_PREFIX`. | Edit `.env`, then `cd /opt/odoo/manager && docker compose up -d`. The Settings page lists them under **Advanced**, **Server**, read only. |
 
@@ -830,6 +830,8 @@ Do not restart or recreate the connectors by hand: their links would change.
 │   │                                        passwords in it are ENCRYPTED
 │   ├── sudoo.db                             SQLite: accounts (password HASHES), second factors, API tokens,
 │   │                                        audit log, instance state, creation times (mode 600)
+│   ├── metrics.db                           SQLite: instance figures for the longer chart ranges (mode 600;
+│   │                                        can be deleted, see "Instance figures on disk")
 │   ├── vault.key                            encrypts stored secrets, peppers password hashes (mode 600)
 │   ├── secret_key                           signs session cookies (mode 600)
 │   ├── keys/known_hosts                     GitHub's SSH host key, recorded on first use
@@ -860,6 +862,27 @@ Do not restart or recreate the connectors by hand: their links would change.
     │                                        owned by Odoo's user)
     └── addons/                              the repository, with its submodules (empty for plain Odoo)
 ```
+
+### Instance figures on disk
+
+The panel measures every instance every `METRICS_INTERVAL_SECONDS` and keeps the last hour in memory. For the
+longer ranges of an instance's chart (6 hours to 30 days) it also writes the figures to `manager/metrics.db`, a
+file of its own, apart from `sudoo.db`:
+
+| Kept | For | Setting |
+| :--- | :--- | :--- |
+| Every measurement | 2 hours | `METRICS_RAW_HOURS` |
+| One point per 5 minutes (the average) | 48 hours | `METRICS_FIVE_MINUTE_HOURS` |
+| One point per hour (the average) | 7 days, at most 90 | `METRICS_HISTORY_DAYS` |
+
+Measurements are written together every 60 seconds (`METRICS_WRITE_SECONDS`), so a restart loses at most that much.
+A range longer than `METRICS_HISTORY_DAYS` is greyed out in the chart with the reason. Deleting an instance deletes
+its figures. With the defaults the file holds about 210 KB per instance (measured with
+`perf/metrics_history_cost.py`: 6 MB for 30 instances over 7 days). Writing it takes well under a thousandth of one
+processor core, and about 2 MB of disk writes per hour per instance (60 MB an hour for 30 instances); a longer
+`METRICS_WRITE_SECONDS` writes less often and less in total. To start the figures afresh, delete `metrics.db` (and `metrics.db-wal`, `metrics.db-shm`) while
+the panel is stopped: it makes a new, empty file, and only the older chart figures are lost. All four settings are
+on the Settings page, **Advanced** > **Monitoring**.
 
 ### Useful commands
 

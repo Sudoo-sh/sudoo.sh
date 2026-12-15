@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Tests
 
+- The Settings page is recorded before its definitions move out (Task 153): every tab as a super admin with the demo's settings, the administrator's view, and three tabs in Arabic (`web/src/pages/Settings.baseline.test.tsx`, 23 recordings). The way pages are rendered with the demo for these recordings is shared in `web/src/test/demo-page.tsx` (the Instance page recordings use it too, unchanged).
 - The Instance page is recorded before it is split (Task 153): every tab of a production instance, three more roles, a development and a staging instance, the page inside a project branch with its extra tabs, and Arabic, 26 recordings rendered with the demo's own data (`web/src/pages/Instance.baseline.test.tsx`). A move that changes nothing on screen leaves them all unchanged. `jsdom` is added for tests only.
 
 ### Fixed

@@ -44,14 +44,22 @@ describe("branch flows", () => {
 
   test("the merge review reads, and offers neither write by default", async () => {
     const { production, other } = await branches();
-    const found = await call("GET", "/projects/acme-retail/merge-review", undefined, `source=${other}&target=${production}`);
+    const found = await call(
+      "GET",
+      "/projects/acme-retail/merge-review",
+      undefined,
+      `source=${other}&target=${production}`,
+    );
     const review = found.data as MergeReview;
     expect(found.status).toBe(200);
     expect(review.production).toBe(true);
     expect(review.links.pull_request).toContain("?expand=1");
     expect(review.actions.pull_request.state).toBe("off");
     expect(review.actions.merge.state).toBe("off");
-    const refused = await call("POST", "/projects/acme-retail/merge-review/merge", { source: other, target: production });
+    const refused = await call("POST", "/projects/acme-retail/merge-review/merge", {
+      source: other,
+      target: production,
+    });
     expect(refused.status).toBe(400); // confirm_production first
   });
 

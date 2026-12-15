@@ -158,7 +158,14 @@ def test_a_failure_after_the_upgrade_restores_the_backup(world: World) -> None:
         "backup before-update", "stop odoo", "upgrade acme_sale", "reset code", "stop odoo", "restore", "start",
     ]  # fmt: skip
     assert ["git", "-C", str(store.addons_dir("x")), "checkout", "-B", "main", OLD] in world.commands
-    assert ["git", "-C", str(store.addons_dir("x")), "branch", "--set-upstream-to=origin/main", "main"] in world.commands
+    assert [
+        "git",
+        "-C",
+        str(store.addons_dir("x")),
+        "branch",
+        "--set-upstream-to=origin/main",
+        "main",
+    ] in world.commands
     assert world.restored == [{"file": "prod-1__prod__20261215-101500__before-update.zip", "db": "prod"}]
     assert world.env["GIT_BRANCH"] == "main" and "put back" in str(failed.value)
     assert _stage(world, "release") == stages.STAGING and _stage(world, "main") == stages.PRODUCTION

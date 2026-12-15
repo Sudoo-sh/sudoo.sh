@@ -141,7 +141,8 @@ export function ProjectAddress({ project }: { project: ProjectDetail }) {
                         },
                         onError: (e) => {
                           const extra = e instanceof ApiError ? e.extra : {};
-                          if (Array.isArray(extra.checks)) setResult({ ok: false, url: result.url, checks: extra.checks as AddressCheck["checks"] });
+                          if (Array.isArray(extra.checks))
+                            setResult({ ok: false, url: result.url, checks: extra.checks as AddressCheck["checks"] });
                           toast("error", t.notSaved, errorText(e));
                         },
                       })

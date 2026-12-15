@@ -42,7 +42,8 @@ export function mergeActions(target: Stage, may: boolean): MergeReview["actions"
 export function mergeReview(project: DemoProject, source: string, target: string, may: boolean): MergeReview {
   if (setting("branch_merge_review") === false)
     throw new Problem(409, "The merge review is switched off (BRANCH_MERGE_REVIEW). Use the git commands.");
-  if (source === target) throw new Problem(400, "Choose two different branches: a branch cannot be merged into itself.");
+  if (source === target)
+    throw new Problem(400, "Choose two different branches: a branch cannot be merged into itself.");
   const found = compare(project, target, source);
   const stage = stageOf(project, target);
   const build = promotionCheck(project, target).items.find((i) => i.key === "build") as CheckItem;
@@ -143,7 +144,11 @@ export function checkAddress(project: DemoProject, name: string): AddressCheck {
     checks: [
       { key: "name", status: "ok", text: `${host} is free.` },
       { key: "dns", status: "ok", text: `${host} resolves (104.16.0.1).` },
-      { key: "routing", status: "ok", text: `${host} reaches ${productionInstance(project)?.name ?? "production"} on this server.` },
+      {
+        key: "routing",
+        status: "ok",
+        text: `${host} reaches ${productionInstance(project)?.name ?? "production"} on this server.`,
+      },
       { key: "certificate", status: "ok", text: `${host} has a valid certificate.` },
     ],
   };
@@ -156,4 +161,3 @@ export function renameAddress(project: DemoProject, name: string): { old: string
   chosen.set(project.id, name);
   return { old: before, url: result.url! };
 }
-

@@ -214,14 +214,28 @@ _NOTE = (
     'font-size:14px; background-color:#FFF8E6; border:1px solid #E6CD93; border-radius:4px;">'
     '<tr><td style="padding:10px 14px; color:#5C4400;">{}</td></tr></table>'
 )
-# a button made of a table cell with its own colour, so every mail program (Outlook too) shows it as a button
+# a button made of a table cell with its own colour, so every mail program shows it as a button. Outlook on Windows
+# ignores the padding of the link, so the cell would shrink to the text: it gets a rounded VML button of its own
+# instead (same link, label and colour; its width from the label), and the cell is hidden from it.
 _BUTTON = (
+    '<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" '
+    'href="{href}" style="height:44px; v-text-anchor:middle; width:{width}px;" arcsize="23%" stroke="f" '
+    'fillcolor="{accent}"><w:anchorlock/><center style="color:#FFFFFF; font-family:Segoe UI, Arial, sans-serif; '
+    'font-size:15px; font-weight:600;">{label}</center></v:roundrect><![endif]-->'
+    "<!--[if !mso]><!-->"
     '<table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" '
     'style="margin:8px auto 22px auto;"><tr><td align="center" bgcolor="{accent}" '
     'style="border-radius:10px; background-color:{accent};"><a href="{href}" style="display:inline-block; '
     "padding:13px 22px; font-size:15px; font-weight:600; line-height:1.3; color:#FFFFFF; text-decoration:none; "
     'border-radius:10px;">{label}</a></td></tr></table>'
+    "<!--<![endif]-->"
 )
+BUTTON_MIN_WIDTH, BUTTON_MAX_WIDTH = 160, 520  # pixels of the Outlook button: a button at least, within the e-mail
+
+
+def _button_width(label: str) -> int:
+    """The Outlook button's width for `label` (about 9 pixels a letter at 15 pixels, plus its padding)."""
+    return max(BUTTON_MIN_WIDTH, min(BUTTON_MAX_WIDTH, len(label) * 9 + 48))
 
 
 def render(body: str, values: Mapping[str, Any], accent: str = "#714B67") -> tuple[Markup, str]:
@@ -278,8 +292,10 @@ def render(body: str, values: Mapping[str, Any], accent: str = "#714B67") -> tup
             href = re.search(r'href="([^"]*)"', shaped_html)
             if href:
                 label_html = re.sub(r"^<a [^>]*>|</a>$", "", shaped_html)
-                html_out.append(_BUTTON.format(href=href.group(1), label=label_html, accent=colour))
                 label_text = _shape(button.group(1), values)[1]
+                html_out.append(
+                    _BUTTON.format(href=href.group(1), label=label_html, accent=colour, width=_button_width(label_text))
+                )
                 text_out.append(f"{label_text}: {html.unescape(href.group(1))}")
             else:
                 html_out.append(_P.format(shaped_html))

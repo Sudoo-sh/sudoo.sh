@@ -493,6 +493,9 @@ def recreate_database(job: Job, name: str, db: str) -> None:
     if not DB_NAME_RE.fullmatch(db):  # it goes into SQL: only names the panel gives
         raise JobError(f"{db[:70]!r} is not a database name this panel uses")
     _database_up(job, name)
+    from sudoo.mailcatcher import production as production_mail
+
+    production_mail.forget(name)  # the mail servers it remembered were in the database being replaced
     engine = engines.of(name)
     job.write(f"Replacing database {db}\n")
     for sql in (

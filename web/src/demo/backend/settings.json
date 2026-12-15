@@ -7625,6 +7625,48 @@
     "description": "Administrators may release a caught e-mail: send a copy of it, from the panel's own address, to an address they type (audit-logged); off: nobody can."
   },
   {
+    "key": "production_mail_switch",
+    "env": "PRODUCTION_MAIL_SWITCH",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "A production instance's Settings tab shows its outgoing mail and the switch Allowed / Blocked (for super admins and administrators); nothing changes until someone uses it. Off: neither is shown."
+  },
+  {
+    "key": "production_mail_stale_hours",
+    "env": "PRODUCTION_MAIL_STALE_HOURS",
+    "value": 24.0,
+    "env_value": 24.0,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "number",
+    "minimum": 1,
+    "description": "Before outgoing mail is allowed again, waiting e-mails older than this many hours may be discarded (a choice offered, never automatic)."
+  },
+  {
+    "key": "production_mail_block_alert_hours",
+    "env": "PRODUCTION_MAIL_BLOCK_ALERT_HOURS",
+    "value": 4.0,
+    "env_value": 4.0,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "number",
+    "minimum": 0,
+    "description": "Hours a production instance's outgoing mail may stay blocked before an alert is sent and its page shows a note; 0: no alert. It is never allowed again automatically."
+  },
+  {
     "key": "docs_url",
     "env": "DOCS_URL",
     "value": "https://docs.sudoo.sh",

@@ -5,6 +5,7 @@ with an API token and a signature on every request (api_tokens.py, docs/PANEL_AP
 role (roles.py), and the same permission checks apply.
 
     access_rules.py  production access rules (beta) and the links that open an instance through a pass
+    production_mail.py  a production instance's outgoing mail: its status, Allowed / Blocked, send the queue now
     alerts.py      the alerts of the bell, test alerts
     notification_centre.py  the bell: alerts, pushes and builds, with each person's seen, unseen and deleted
     preferences.py the signed-in person's own preferences (views, filters, favourites, notification choices)
@@ -122,6 +123,7 @@ from . import (  # selling (sales/)
     plugins,
     preferences,
     premium,
+    production_mail,
     products,
     profiler,
     project_resources,
@@ -177,6 +179,7 @@ def register(app: Flask) -> None:
         logs,
         connect,
         access_rules,
+        production_mail,
         access_requests,
         imports,
         restore_copy,

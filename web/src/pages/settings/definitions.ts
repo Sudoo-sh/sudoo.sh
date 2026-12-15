@@ -603,6 +603,10 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "mail_daily_limit",
         ],
       },
+      {
+        id: "productionMail",
+        keys: ["production_mail_switch", "production_mail_stale_hours", "production_mail_block_alert_hours"],
+      },
     ],
   },
   {

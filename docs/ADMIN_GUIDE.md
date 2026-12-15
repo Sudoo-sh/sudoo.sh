@@ -48,6 +48,7 @@ domains and certificates, off-site copies of backups.
 36. [Starter data](#36-starter-data)
 37. [Selling](#37-selling)
 38. [Code checks](#38-code-checks)
+39. [Customise the interface](#39-customise-the-interface)
 
 ---
 
@@ -748,6 +749,14 @@ The panel and every instance have their own public https address. How they get i
 | `proxy` | `https://<PANEL_DOMAIN or PUBLIC_HOST>`, served by your proxy | its custom domain, else `https://<PUBLIC_HOST>:<gateway port>` |
 | `tunnel` | `https://<words>.trycloudflare.com` | the same, one per instance |
 | `cloudflare-tunnel` | `https://panel.<TUNNEL_DOMAIN>` | `https://<branch>-<project>.<TUNNEL_DOMAIN>`; stable, one connector for the server, no open port ([setup](concepts/PUBLIC_ADDRESSES.md#5b-cloudflare-tunnel-with-your-own-domain-exposurecloudflare-tunnel)) |
+
+**Renaming a production address (`cloudflare-tunnel`):** a project's **Settings** has **Production address**
+(`PROJECT_ADDRESS_RENAME`, on). The new name is checked before anything is saved: one label, free, its DNS resolves
+(amber when not where the panel's name does), it reaches this server's gateway and that instance
+(`/.well-known/sudoo-address-check`, served for ten minutes while it is checked) over https with a valid certificate.
+The earlier name then answers with a redirect (308) for `OLD_ADDRESS_REDIRECT_DAYS` (30; 0: none) and is not given to
+another instance meanwhile; the instance's `web.base.url` is updated by a job. The chosen name stays when the branch
+changes. The other exposures give addresses the panel cannot choose, so the card only says so.
 
 **Firewall with `direct`:** open TCP 80 and 443 to the internet (at the hosting provider too). The certificate
 authority checks port 80; everything else is https on 443. Open the gateway ports (from `GATEWAY_PORT_START`, 8069)
@@ -1497,7 +1506,8 @@ What the app may do, and nothing more:
 | | |
 | :--- | :--- |
 | Repository permissions | **Contents: read**, **Metadata: read** (no write to code); **Commit statuses: write**, to show each build's result next to its commit ([Commit statuses](#commit-statuses)); **Pull requests: write** and **Issues: write**, to hear of pull requests and write one comment on each with its preview's link ([Pull-request previews](#pull-request-previews)); **Administration: write** only when you allow it, to create empty repositories for new projects ([below](#creating-repositories-for-new-projects)) |
-| Optional: Contents: write | Grant **Contents: write** on a repository in GitHub (the app's page, Permissions, accept the change) to let "New branch" in the panel create the branch there. Without it the dialog shows the git commands instead. The panel only creates a branch reference with it; setting `BRANCH_CREATE_FROM_PANEL` turns it off. |
+| Optional: Contents: write | Grant **Contents: write** on a repository in GitHub (the app's page, Permissions, accept the change) to let "New branch" in the panel create the branch there. Without it the dialog shows the git commands instead. The panel only creates a branch reference with it; setting `BRANCH_CREATE_FROM_PANEL` turns it off. With `BRANCH_MERGE_BY_PANEL` on (off by default), the merge review's **Merge** uses it too, for one call: `POST /repos/{owner}/{repo}/merges` of the reviewed commit (GitHub's REST reference lists Contents: write for it); never into a production branch unless `BRANCH_MERGE_PRODUCTION_ALLOWED`. |
+| Optional: Pull requests: write for the merge review | With `BRANCH_MERGE_PR_BY_PANEL` on (off by default), the merge review's **Open a pull request** calls `POST /repos/{owner}/{repo}/pulls` (Pull requests: write) with a token limited to that one repository and permission. Without it, or with the setting off, the review links to GitHub's own pre-filled pull request page, where people merge with their own rights. Each button appears only where GitHub reports the permission, read again before each call. The panel never changes the repository's default branch: after **Use this branch for production** it shows the steps. |
 | Events | **Push**, **Create**, **Delete** (branches), **Pull request**, plus the installation events GitHub always sends |
 | Visibility | Private: only the account that owns it can install it |
 | Webhook | `<panel address>/hooks/github-app`, signed with a secret GitHub creates |
@@ -4221,6 +4231,54 @@ an install of the repository's modules with demo data). Switch the tests off per
 **Not yet:** a check that blocks promotion or deployment, and GitHub commit statuses for the checks; both will come as
 separate settings, off by default. Egress to an allow-list of hosts is not built: the fetch step has a network or
 none.
+## 39. Customise the interface
+
+Super admins (and administrators when `UI_CUSTOMISATION_ROLES` is `admins`) can shape what the panel shows, without
+code: hide, rename and reorder menu items and menu groups, choose which columns the Projects list shows by default and
+in which order, and hide or reorder the sections of the Overview, of a project's **Settings** tab, the tabs of an
+instance and the optional sections of the client portal. Each change applies to everyone or to chosen roles
+(Viewer, Developer, Maintainer, Administrator, Member, Client).
+
+**Hiding only tidies the screen.** It never gives or takes a permission: the server checks every request as before,
+a hidden page still opens by its link, and Search still lists it. Renaming changes the menu label and the page's
+title (the top bar, the browser tab and Search), in English and Arabic; the original name still finds the page in
+Search. A rule for clients only changes how the portal shows what clients already see.
+
+Some parts can never be hidden or renamed: signing in and its second factor, **My account** (its security), the
+**Audit log**, the **Customise** page itself and the licence. The menu groups that hold them can be renamed and moved
+but not hidden. Rules about them are left out when you save or import, and the answer says so. Anything new that an
+update adds shows by default: the layout keeps only what is hidden.
+
+### Customise mode
+
+1. Press the sliders button in the top bar (or **Edit in place** on **Administration, Customise**).
+2. Choose who the changes apply to: **Everyone** or one role. The page shows at once what that role would see
+   (each role still sees only what its permissions allow).
+3. On the menu and on the pages, use the eye to hide or show a part, the handle to move it (drag it, or focus it and
+   use the arrow keys; Home and End move it to the start or the end), and the pencil to rename a menu item, group or
+   tab. On the Projects list in the list view, **Columns** sets the default columns and their order.
+4. **Save** keeps the changes as a new version, **Discard** drops them, **Reset to default** goes back to how
+   Sudoo.sh shows everything (as a new version too).
+
+People still choose their own columns from **Columns** (kept for their account); their choice wins over the default.
+
+### The Customise page
+
+**Administration, Customise** lists every part that can be customised, including pages you are not on and the client
+portal, with the same controls in Customise mode. It also lists rules about parts this version does not have
+(removed by an update or from another server's file; they are ignored), and the **History**: each version with who
+changed it and when, and **Go back to this version**, which saves the earlier rules as a new version. The last
+`UI_CUSTOMISATION_VERSIONS` versions are kept.
+
+**Export** downloads the layout as a JSON file; **Import a file** reads one from another Sudoo.sh server, shows what it
+holds first (how many rules, those left out, those naming parts this version does not have), then asks you to
+confirm it's you (`UI_CUSTOMISATION_IMPORT_CONFIRM`). A file of another kind or schema, a name with markup, an unknown
+action or a file over `UI_CUSTOMISATION_MAX_KB` is refused. Nothing in the file can touch rights, accounts or
+settings.
+
+Every save, reset, revert, export and import is in the audit log, with the parts and roles it touched. Turning
+`UI_CUSTOMISATION` off stops every rule at once (they are kept). Changing `UI_CUSTOMISATION`,
+`UI_CUSTOMISATION_ROLES` or `UI_CUSTOMISATION_IMPORT_CONFIRM` asks you to confirm it's you.
 
 ---
 

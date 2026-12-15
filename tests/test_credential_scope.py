@@ -225,6 +225,9 @@ GUARDED = {
     "checks_image": "ghcr.io/acme/checks:1",
     "checks_custom": '[{"name": "Notes", "command": "true"}]',
     "checks_fetch_network": True,
+    "ui_customisation": False,
+    "ui_customisation_roles": "admins",
+    "ui_customisation_import_confirm": False,
 }
 
 

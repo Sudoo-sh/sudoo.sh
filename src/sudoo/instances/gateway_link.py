@@ -142,11 +142,14 @@ def domain_routes(instances: set[str] | None = None) -> gateway.DomainRoutes:
             )
         panel_port = settings.panel_port
         server_names = frozenset(panel_address.wanted_names())
-    tunnel_port, tunnel_hosts = None, {}
+    tunnel_port, tunnel_hosts, tunnel_redirects = None, {}, {}
     named = getattr(exposure.provider(), "tunnel_hosts", None)
     if named is not None:  # EXPOSURE=cloudflare-tunnel: one listener for the names of every instance
         tunnel_port = settings.tunnel_gateway_port
         tunnel_hosts = {host: name for host, name in named().items() if instances is None or name in instances}
+        moved = getattr(exposure.provider(), "tunnel_redirects", None)
+        if moved is not None:  # renamed addresses: the earlier names redirect for a while
+            tunnel_redirects = {old: new for old, new in moved().items() if new in tunnel_hosts}
     return gateway.DomainRoutes(
         settings.domain_http_port,
         settings.domain_https_port,
@@ -155,6 +158,7 @@ def domain_routes(instances: set[str] | None = None) -> gateway.DomainRoutes:
         server_names,
         tunnel_port,
         tunnel_hosts,
+        tunnel_redirects,
     )
 
 

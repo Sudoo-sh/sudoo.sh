@@ -25,6 +25,8 @@ only a named set of permissions:
 Shells (webshell/): super admins and administrators open terminals in instances' containers (instances.shell,
 instances.database_shell); the SHELL_ROLES setting adds maintainers, or maintainers and developers, for the Odoo
 container only (permissions() adds it); viewers never. Only super admins supervise shells (shells.supervise).
+Only super admins customise the interface (ui.customise, ui_layout.py); UI_CUSTOMISATION_ROLES "admins" adds
+administrators, and UI_CUSTOMISATION off takes it from everyone.
 SHELL_ENABLED off takes the shell permissions from everyone. The code profiler (instances.profile) follows the same
 pattern: super admins and administrators always, the PROFILER_ROLES setting adds maintainers, or maintainers and
 developers; PROFILER_ENABLED off takes it from everyone.
@@ -136,6 +138,9 @@ PERMISSIONS: dict[str, str] = {
     "settings.manage)",
     "suggestions.manage": "Set the status of a suggestion (new, planned, done, declined) with a reply, and choose the "
     "other people who may",
+    "ui.customise": "Customise the interface for everyone or chosen roles: hide, rename and reorder menu items, list "
+    "columns, page sections and tabs (presentation only), export and import the layout (super admins; administrators "
+    "too when UI_CUSTOMISATION_ROLES is admins; nobody while UI_CUSTOMISATION is off)",
 }
 
 
@@ -167,6 +172,7 @@ _ADMIN = frozenset(PERMISSIONS) - {
     "offsite.configure",
     "shells.supervise",
     "updates.manage",
+    "ui.customise",  # given back by permissions() when UI_CUSTOMISATION_ROLES is "admins"
 }
 CLIENT = "client"
 _CLIENT = frozenset({"instances.view", "instances.logs", "backups.manage", "instances.shell"})
@@ -245,6 +251,7 @@ def normalize(role: str) -> str:
     return role if role in ROLES else "viewer"
 
 
+UI_CUSTOMISE = "ui.customise"
 SHELL_PERMISSIONS = frozenset({"instances.shell", "instances.database_shell"})
 PROFILE = "instances.profile"
 SHELL_ROLES = {"admins": (), "maintainers": ("maintainer",), "developers": ("maintainer", "developer")}
@@ -259,6 +266,10 @@ def permissions(role: str) -> frozenset[str]:
     found = ROLES[role].permissions
     if role == "maintainer" and not settings.projects_move_for_maintainers:
         found = found - {"projects.move"}
+    if not settings.ui_customisation:  # the interface layout switched off: nobody changes it
+        found = found - {UI_CUSTOMISE}
+    elif role == "admin" and settings.ui_customisation_roles == "admins":
+        found = found | {UI_CUSTOMISE}
     if role == CLIENT:  # a shell only while shells are on; never the profiler
         return found if settings.shell_enabled else found - SHELL_PERMISSIONS
     if not settings.profiler_enabled:  # the profiler switched off: nobody has it (the Tools tab disappears)

@@ -126,6 +126,12 @@ def test_write_access_makes_the_button_available(fake: FakeGitHub) -> None:
     )
 
 
+def test_the_fork_dialog_is_told_the_suffix_it_suggests(fake: FakeGitHub, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert branch_create.available(_project(fake), True)["fork_suffix"] == "-fork"
+    monkeypatch.setattr(settings, "branch_fork_suffix", "-copy")
+    assert branch_create.available(_project(fake), False)["fork_suffix"] == "-copy"
+
+
 def test_a_read_only_installation_keeps_the_commands(fake: FakeGitHub) -> None:
     fake.permissions = {"contents": "read", "metadata": "read"}
     found = branch_create.available(_project(fake), True)
@@ -379,7 +385,7 @@ def test_the_routes(fake: FakeGitHub, admin: Client, operator: Client, monkeypat
     # the switch
     monkeypatch.setattr(settings, "branch_create_from_panel", False)
     assert client.get(base + "/create-access").get_json()["data"] == {
-        "available": False, "state": "off", "message": "", "stages": ["staging", "development"],
+        "available": False, "state": "off", "message": "", "stages": ["staging", "development"], "fork_suffix": "-fork",
     }  # fmt: skip
     off = client.post(base, json={**body, "name": "p3"}, headers=headers)
     assert off.status_code == 409 and len(fake.writes()) == 1

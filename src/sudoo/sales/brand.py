@@ -46,6 +46,28 @@ def media_type_of(data: bytes) -> str | None:
     return None
 
 
+LOGO_MAIL_HEIGHT, LOGO_MAIL_MAX_WIDTH = 28, 140  # pixels of the logo in an e-mail's header
+
+
+def size_of(data: bytes) -> tuple[int, int] | None:
+    """(width, height) of a PNG or JPEG from its header, or None when it cannot be read."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n") and len(data) >= 24 and data[12:16] == b"IHDR":
+        width, height = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+        return (width, height) if width and height else None
+    if data.startswith(b"\xff\xd8"):
+        at = 2
+        while at + 4 <= len(data) and data[at] == 0xFF:
+            marker, length = data[at + 1], int.from_bytes(data[at + 2 : at + 4], "big")
+            # a start of frame (SOF0-SOF15 but DHT, JPG and DAC) holds the height then the width
+            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC) and at + 9 <= len(data):
+                height, width = int.from_bytes(data[at + 5 : at + 7], "big"), int.from_bytes(
+                    data[at + 7 : at + 9], "big"
+                )
+                return (width, height) if width and height else None
+            at += 2 + length
+    return None
+
+
 def save(
     by: str, company: str | None = None, logo_base64: str | None = None, remove_logo: bool = False
 ) -> dict[str, Any]:
@@ -86,4 +108,9 @@ def for_mail(panel_link: str | None) -> dict[str, str]:
         shown["name"] = str(found["name"])
     if found.get("logo") and panel_link:
         shown["logo_url"] = f"{panel_link.rstrip('/')}{LOGO_PATH}?v={found.get('digest', '')}"
+        # Outlook ignores a CSS height: a width keeps the logo's shape at the header's height
+        size = size_of(base64.b64decode(found["logo"]))
+        if size:
+            width = round(LOGO_MAIL_HEIGHT * size[0] / size[1])
+            shown["logo_width"] = str(max(1, min(LOGO_MAIL_MAX_WIDTH, width)))
     return shown

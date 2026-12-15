@@ -67,8 +67,11 @@ def app() -> Flask:
 def passwords() -> dict[str, str]:
     """One super admin and one developer, created once with passwords they chose (so no change is asked for)."""
     chosen = {"admin": "plum-river-lantern-42", "operator": "copper-meadow-violin-17"}
-    accounts.create("admin1", "super_admin", chosen["admin"], first_name="Ada", email="ada@example.com")
-    accounts.create("sync1", "developer", chosen["operator"])
+    # a second session in the same process (the mutation check runs pytest more than once) finds them made
+    if accounts.get("admin1") is None:
+        accounts.create("admin1", "super_admin", chosen["admin"], first_name="Ada", email="ada@example.com")
+    if accounts.get("sync1") is None:
+        accounts.create("sync1", "developer", chosen["operator"])
     # the panel's licence agreement is accepted, as after first-run setup (test_licence.py tests the step itself)
     from sudoo import licence
 

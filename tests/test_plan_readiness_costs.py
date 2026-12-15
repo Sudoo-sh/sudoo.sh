@@ -106,3 +106,87 @@ def test_the_api_is_for_administrators(admin: Client, operator: Client) -> None:
     other, _ = operator
     assert other.get("/api/v1/server/costs").status_code == 403
     assert other.get("/api/v1/plan/readiness").status_code == 403
+
+
+def test_readiness_gives_the_whole_answer() -> None:
+    status = _status(NOW + 3 * DAY, trial_plan=True, features={"custom_domains": True})
+    assert plan_readiness.readiness(status, entitlements.FREE, NOW) == {
+        "plan": "pro",
+        "trial": True,
+        "ends_at": NOW + 3 * DAY,
+        "days_left": 3,
+        "ended": False,
+        "notice": True,
+        "notice_days": 14,
+        "stops": [{"kind": "feature", "feature": "custom_domains"}],
+        "export": {"enabled": True},
+    }
+    live.change({"full_export": False})
+    unknown = plan_readiness.readiness({"plan": "pro"}, entitlements.FREE, NOW)
+    assert unknown["ends_at"] is None and unknown["days_left"] is None and not unknown["ended"]
+    assert not unknown["notice"] and not unknown["trial"] and unknown["export"] == {"enabled": False}
+    assert plan_readiness.readiness({"plan": None}, entitlements.FREE, NOW)["stops"] == []
+    # the end itself counts as ended; a part of a day left counts as no whole day
+    at_end = plan_readiness.readiness(_status(NOW), entitlements.FREE, NOW)
+    assert at_end["ended"] and at_end["days_left"] == 0
+    assert plan_readiness.readiness(_status(NOW + DAY - 1), entitlements.FREE, NOW)["days_left"] == 0
+    assert plan_readiness.readiness(_status(NOW + DAY), entitlements.FREE, NOW)["days_left"] == 1
+
+
+def test_valid_until_is_the_end_without_renews_at() -> None:
+    assert plan_readiness.end_of({"renews_at": ""}, 12) == 12.0
+    assert plan_readiness.end_of({"renews_at": None}, 0) is None
+    assert plan_readiness.end_of({"renews_at": "2033-05-18T03:33:20+00:00"}, None) == NOW
+
+
+def test_stops_within_the_free_plan_is_nothing() -> None:
+    free = {"features": {"custom_domains": True}, "teams": True, "max_production_branches": 2, "max_servers": 2}
+    assert (
+        plan_readiness.stops(
+            {"features": {"custom_domains": True}, "teams": True}, {"production_branches": 2, "servers": 2}, free
+        )
+        == []
+    )
+    assert plan_readiness.stops({}, {}, {}) == []  # no servers recorded counts as this one, within one allowed
+    assert plan_readiness.stops({"features": {"x": 1}}, {}, {}) == []  # only a feature switched on (True) stops
+
+
+def test_the_cost_rounds_to_cents_and_lists_the_bigger_projects_first() -> None:
+    live.change({"server_monthly_cost": 10})
+    found = costs.view({"b": 1, "a": 1, "c": 1, costs.OUTSIDE: 3}, {"a": "A", "b": "B"})
+    assert found["per_instance"] == 1.67 and found["monthly_cost"] == 10.0 and found["enabled"] is True
+    assert found["projects"] == [
+        {"project": None, "name": None, "instances": 3, "monthly_cost": 5.0},
+        {"project": "a", "name": "A", "instances": 1, "monthly_cost": 1.67},
+        {"project": "b", "name": "B", "instances": 1, "monthly_cost": 1.67},
+        {"project": "c", "name": None, "instances": 1, "monthly_cost": 1.67},
+    ]
+    live.change({"cost_per_environment": 1.004})
+    assert costs.view({"a": 3}, {})["comparison"] == {"per_environment": 1.004, "monthly_elsewhere": 3.01,
+                                                      "difference": -6.99}  # fmt: skip
+
+
+def test_current_counts_the_instances_of_each_project(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo import projects
+    from sudoo.instances import store
+
+    envs = {"a1": {"PROJECT": "p"}, "a2": {"PROJECT": "p"}, "b1": {"PROJECT": ""}, "c1": {}}
+    monkeypatch.setattr(store, "names", lambda: list(envs))
+    monkeypatch.setattr(store, "read_env", lambda name: envs[name])
+    monkeypatch.setattr(projects, "all_projects", lambda: [{"id": "p", "name": "Shop"}, {"id": "q"}])
+    seen: list[tuple[object, object]] = []
+    monkeypatch.setattr(costs, "view", lambda counts, names: seen.append((counts, names)) or {})
+    costs.current()
+    assert seen == [({"p": 2, costs.OUTSIDE: 2}, {"p": "Shop", "q": "q"})]
+
+
+def test_readiness_reads_valid_until_the_usage_and_the_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    import time
+
+    status = {"plan": "pro", "valid_until": NOW + 2 * DAY + DAY // 2, "entitlements": {"teams": True},
+              "usage": {"production_branches": 4}}  # fmt: skip
+    found = plan_readiness.readiness(status, entitlements.FREE, NOW)
+    assert found["ends_at"] == NOW + 2 * DAY + DAY // 2 and found["days_left"] == 2
+    assert {"kind": "production_branches", "over": 3, "allowed": 1} in found["stops"]
+    monkeypatch.setattr(time, "time", lambda: NOW + 3 * DAY)
+    assert plan_readiness.readiness(status, entitlements.FREE)["ended"]

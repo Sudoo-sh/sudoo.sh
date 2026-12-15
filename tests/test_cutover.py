@@ -72,6 +72,24 @@ def test_refusal_only_when_required() -> None:
     assert cutover.refusal("prod", "move") is None
 
 
+def test_missing_lists_each_step_once_with_the_estimate_first() -> None:
+    every = dict.fromkeys(cutover.steps(), True)
+    assert cutover.missing({"ticked": {}, "downtime_minutes": None}) == cutover.steps()
+    assert cutover.missing({"ticked": {**every, "verify": False}, "downtime_minutes": None}) == ["downtime", "verify"]
+
+
+def test_a_checklist_without_a_time_is_as_old_as_can_be() -> None:
+    doc = {"operation": "upgrade", "complete": True}
+    assert not cutover.ready(doc, "upgrade", 24 * 3600 + 0.5)
+    assert cutover.ready(doc, "upgrade", 24 * 3600 - 0.5)
+
+
+def test_refusal_reads_the_time_it_is_given() -> None:
+    live.change({"cutover_checklist": "require"})
+    cutover.save("prod", "upgrade", dict.fromkeys(cutover.steps(), True), 20, "", "admin1")
+    assert cutover.refusal("prod", "upgrade", now=time.time() + 25 * 3600)  # saved more than a day before then
+
+
 def test_save_keeps_who_and_when_and_what_was_ticked() -> None:
     doc = cutover.save("prod", "move", {"freeze": True, "unknown": True}, 45, "  call the client  ", "admin1")
     assert doc["ticked"] == {"downtime": False, "freeze": True, "final_backup": False, "verify": False,

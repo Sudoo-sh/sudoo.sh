@@ -141,3 +141,33 @@ def test_a_clean_build_is_unchanged() -> None:
     assert status == "success" and result == "Built from the pushed commit"
     assert builds.modules_summary(_job(DONE, ["acme_base"]))["state"] == "upgraded"
     assert builds.modules_summary(_job(DONE, None))["state"] == "not_run"
+
+
+def test_schema_errors_and_critical_module_errors_count() -> None:
+    log = (
+        DONE
+        + line("ERROR", "odoo.models.schema", "Cannot add constraint")
+        + line("CRITICAL", "odoo.addons.acme_sale.models", "Crashed")
+        + line("ERROR", "odoo.addons.base.models.ir_model", "Not a module of the repository")
+        + line("ERROR", "odoo.http", "Failed to load registry")  # not the registry's own logger
+    )
+    found = module_outcome.summarise(log, ["acme_sale", "acme_base"])
+    assert found["schema_errors"] == ["Cannot add constraint"]
+    assert found["failed"] == ["acme_sale"] and found["upgraded"] == ["acme_base"]
+
+
+def test_long_lines_are_cut_to_300_characters_and_every_parse_error_counts() -> None:
+    long = "x" * 400
+    log = (
+        DONE
+        + line("WARNING", "odoo.schema", long)
+        + f"odoo.tools.convert.ParseError: while parsing /x/m1/views/v.xml:1 {long}\n"
+        + "odoo.tools.convert.ParseError: while parsing /x/m2/views/v.xml:1\n"
+    )
+    found = module_outcome.summarise(log, ["m1", "m2", "m3"])
+    assert found["schema_errors"] == ["x" * 300] and len(found["view_errors"][0]) == 300
+    assert found["failed"] == ["m1", "m2"] and found["upgraded"] == ["m3"]
+
+
+def test_missing_dependencies_must_be_a_list() -> None:
+    assert module_outcome._names("'acme'") == [] and module_outcome._names("['a', 1]") == ["a"]

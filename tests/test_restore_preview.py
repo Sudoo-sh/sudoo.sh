@@ -103,9 +103,7 @@ def test_refusal_only_while_the_preflight_is_on(defaults: None) -> None:
     assert restore_preview.refusal(restore_preview.check(needed=1, free_disk=2, free_memory=None)) is None
 
 
-def test_a_backup_entry_without_a_file_counts_as_unknown_sizes(
-    defaults: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_backup_entry_without_a_file_counts_as_unknown_sizes(defaults: None, monkeypatch: pytest.MonkeyPatch) -> None:
     from sudoo.instances import disk_use
 
     monkeypatch.setattr(disk_use, "usage", lambda name: {"total_bytes": None})
@@ -167,3 +165,37 @@ def test_a_backup_records_its_installed_modules_in_the_manifest(monkeypatch: pyt
         other.unlink()
     finally:
         target.unlink()
+
+
+def test_sizes_in_the_reasons_switch_to_gb_at_one_gb() -> None:
+    assert restore_preview._size(1024 * MB) == "1.0 GB"
+    assert restore_preview._size(1024 * MB - 1) == "1024 MB"
+    assert restore_preview._size(1536 * MB) == "1.5 GB"
+    assert restore_preview._size(1) == "1 MB" and restore_preview._size(0) == "0 MB"
+    assert restore_preview._size(3 * MB) == "3 MB"
+
+
+def test_space_needed_is_a_whole_number_of_bytes(defaults: None) -> None:
+    live.change({"restore_space_margin_percent": 10})
+    needed = restore_preview.space_needed({"database_bytes": 5, "files_bytes": 0}, current_bytes=None)
+    assert needed == 5 and isinstance(needed, int)
+
+
+def test_preflight_reads_the_backup_archive_and_the_instance_size(
+    defaults: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.instances import disk_use
+
+    live.change({"restore_space_margin_percent": 0, "restore_min_free_memory_mb": 1})
+    settings.backups_dir.mkdir(parents=True, exist_ok=True)
+    name = "rp-pre__rp_db__20261215-100000__manual.zip"
+    path = _zip(settings.backups_dir / name, dump=b"d" * 3000, files={"ab/1": b"f" * 1000})
+    try:
+        monkeypatch.setattr(disk_use, "usage", lambda instance: {"total_bytes": 500 if instance == "rp-pre" else 0})
+        monkeypatch.setattr(restore_preview, "free_disk", lambda: 4499)
+        monkeypatch.setattr(restore_preview, "free_memory", lambda: MB // 2)
+        found = restore_preview.preflight("rp-pre", {"file": name})
+        assert found["needed_bytes"] == 500 + 4000 and found["free_memory_bytes"] == MB // 2
+        assert not found["ok"] and len(found["reasons"]) == 2  # 1 byte of disk short, and too little memory
+    finally:
+        path.unlink()

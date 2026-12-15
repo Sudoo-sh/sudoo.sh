@@ -17,15 +17,18 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from flask import Flask
 from flask.testing import FlaskClient
 from sudoo_plugin_sdk.plugins import BackupDestination, StoredBackup
+from tests.test_project_roles import PASSWORD, _grant, _person
 
-from sudoo import backup_storage, entitlements
+from sudoo import backup_storage, entitlements, projects
 from sudoo.backup_storage import base, local, sealed
 from sudoo.config import live, settings
 from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.instances import backups, operations, store
+from sudoo.projects import access, elevation
 
 Client = tuple[FlaskClient, dict[str, str]]
 FILE = "bst-shop__bst_shop__20261116-000000__daily.zip"
@@ -523,3 +526,53 @@ def test_storage_settings_need_the_offsite_right(admin: Client) -> None:
     )
     assert set(config.BACKUP_STORAGE_SETTINGS) <= set(config.EDITABLE)
     assert backups.FILE_RE.match(FILE)
+
+
+# ---------------------------------------------------------------- the copy's own project
+
+
+def _project(name: str) -> dict[str, Any]:
+    made = projects.create(repository=f"Acme/{name}-{time.time_ns()}", odoo_version="18.0", edition="community",
+                           origin="linked", user="admin1")  # fmt: skip
+    return projects.change(made["id"], lambda p: {**p, "access": {**p["access"], "model": "project_roles"},
+                                                  "branches": {"main": {"stage": "production"}}}) or made  # fmt: skip
+
+
+@pytest.fixture
+def two_projects() -> Iterator[tuple[dict[str, Any], dict[str, Any]]]:
+    access.forget_restrictions()
+    made = _project("scope-a"), _project("scope-b")
+    yield made
+    for project in made:
+        projects.remove(project["id"])
+    live.change(dict.fromkeys(live.overrides()))
+    elevation.forget_cache()
+    access.forget_restrictions()
+
+
+def _instance_in(project: dict[str, Any], name: str = "bst-shop") -> None:
+    folder = store.folder(name)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "docker-compose.yml").write_text("services: {}\n")
+    store.write_env(name, {"ODOO_VERSION": "18.0", "EDITION": "community", "DB_NAME": "bst_shop",
+                           "STAGE": "production", "GIT_BRANCH": "main", "PROJECT": project["id"],
+                           "CREATED_AT": int(time.time() - 86400)})  # fmt: skip
+
+
+def test_a_copy_is_deleted_only_with_the_right_in_its_own_project(
+    app: Flask, nas: Path, two_projects: tuple[dict[str, Any], dict[str, Any]]
+) -> None:
+    from conftest import sign_in
+
+    mine, theirs = two_projects
+    _instance_in(theirs)
+    backup_storage.put("local", _zip(settings.backups_dir))
+    user = _person("member")
+    _grant(mine, user["name"], "admin")
+    _grant(theirs, user["name"], "maintainer")
+    client, headers = sign_in(app, user["name"], PASSWORD)
+    url = f"/api/v1/backup-storage/local/copies/{FILE}"
+    assert client.delete(url, headers=headers).status_code in (403, 404)
+    assert FILE in [c["file"] for c in backup_storage.copies("local", "bst-shop")]
+    _grant(theirs, user["name"], "admin")
+    assert client.delete(url, headers=headers).status_code == 204

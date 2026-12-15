@@ -8,6 +8,7 @@ role (roles.py), and the same permission checks apply.
     alerts.py      the alerts of the bell, test alerts
     notification_centre.py  the bell: alerts, pushes and builds, with each person's seen, unseen and deleted
     preferences.py the signed-in person's own preferences (views, filters, favourites, notification choices)
+    ui_layout.py   the interface layout: menus, columns, sections and tabs shown, renamed or ordered per role
     confirm.py     "Confirm it's you": the confirmation window of a session for sensitive actions
     session.py     sign in (password, then a second factor when needed) and out, own password, contact
     setup_wizard.py  the first-run setup wizard's server check, draft and test e-mail
@@ -23,6 +24,7 @@ role (roles.py), and the same permission checks apply.
     projects.py    projects (one GitHub repository each), their branches and stages, access and locked branches
     project_resources.py  a project's and a branch's resources: workers, timeouts, memory per stage; storage
     promotion.py   the pre-promotion checklist, comparing branches, the scheduled staging refresh, PR previews
+    branch_flows.py  the merge review, the production branch switch and a project's production address
     project_status.py  a project's Status tab (uptime, incidents) and its public status page
     repo_guard.py  a project's repository guard: CI checks through a pull request, their results, branch rules
     explain.py         optional "Explain with AI" for a failed build (off by default, preview then confirm)
@@ -83,8 +85,10 @@ from . import (  # selling (sales/)
     backup_schedule,
     backup_storage,
     backups,
+    branch_flows,
     capacity_queue,
     caught_mail,
+    checks,
     clients,
     confirm,
     connect,
@@ -134,6 +138,7 @@ from . import (  # selling (sales/)
     support_ai,
     teams,
     tokens,
+    ui_layout,
     updates,
     upgrades,
     users,
@@ -178,7 +183,9 @@ def register(app: Flask) -> None:
         project_resources,
         open_odoo,
         backup_schedule,
+        checks,
         promotion,
+        branch_flows,
         project_status,
         repo_guard,
         notifications,
@@ -192,6 +199,7 @@ def register(app: Flask) -> None:
         alerts,
         notification_centre,
         preferences,
+        ui_layout,
         server,
         kubernetes,
         users,

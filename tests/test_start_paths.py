@@ -40,6 +40,8 @@ EXPECTED: dict[tuple[str, str, str | None], tuple[int, str]] = {
     ("projects/previews.py", "delete", None): (1, NOT_STARTING),
     ("projects/deletion.py", "delete", None): (1, NOT_STARTING),  # each instance of a project deleted with it
     ("projects/refresh.py", "restore", "True"): (1, HOLD),
+    ("projects/address.py", "address-update", None): (1, NOT_STARTING),  # web.base.url (the database only)
+    ("web/v1/branch_flows.py", "production-switch", "True"): (1, HOLD),  # Use this branch for production
     ("projects/odoosh_move.py", "restore", "True"): (1, HOLD),  # the Odoo.sh move's import (admitted by its route)
     ("sales/install.py", "update", "True"): (3, HOLD),
     ("sales/subscriptions.py", "update", None): (1, NOT_STARTING),

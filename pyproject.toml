@@ -132,15 +132,28 @@ sudoo-plugin-sdk = { git = "https://github.com/Sudoo-sh/sudoo-plugin-sdk", rev =
 # run takes minutes; `uv run mutmut run` then `uv run mutmut results`. Add a module with its tests when it gets them.
 paths_to_mutate = [
     "src/sudoo/projects/module_versions.py",
+    "src/sudoo/checks/catalogue.py",
+    "src/sudoo/checks/policy.py",
+    "src/sudoo/checks/isolation.py",
+    "src/sudoo/checks/inimage.py",
+    "src/sudoo/ui_layout.py",
+    "src/sudoo/projects/merge_review.py",
+    "src/sudoo/projects/production_switch.py",
+    "src/sudoo/projects/address.py",
     "src/sudoo/instances/backup_schedule.py",
     "src/sudoo/backup_storage/",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/test_module_versions.py",
+    "tests/test_checks_catalogue.py",
+    "tests/test_checks_policy.py",
+    "tests/test_checks_isolation.py",
+    "tests/test_checks_inimage.py",
+    "tests/test_ui_layout.py",
+    "tests/test_merge_review.py",
+    "tests/test_production_switch.py",
+    "tests/test_address_rename.py",
     "tests/test_backup_schedule.py",
     "tests/test_backup_storage.py",
-    # the API tests sign in with the shared accounts, made once per process: mutmut runs pytest several times in one
-    "-k",
-    "not api and not viewer and not instance_shows and not says_why and not instance_action and not offsite_right",
 ]
 also_copy = ["src", "tests", "README.md", "docs"]

@@ -51,7 +51,8 @@ export type Permission =
   | "orders.manage"
   | "demos.manage"
   | "subscriptions.manage"
-  | "suggestions.manage";
+  | "suggestions.manage"
+  | "ui.customise";
 
 export interface Profile {
   /** the person's profile picture (src/sudoo/account_pictures.py): its address, or null for the initials */
@@ -1209,6 +1210,8 @@ export interface ProjectBranch {
   restricted: boolean;
   /** what the caller may do in this branch (role ∩ access, the lock) */
   permissions?: Permission[];
+  /** the code checks of the branch's newest build (checks/); null when none ran */
+  checks?: CodeChecksSummary | null;
 }
 
 export type BuildStatus = "building" | "success" | "warning" | "failed" | "dropped";
@@ -1265,6 +1268,86 @@ export interface Build extends HistoryEntryBase {
   dropped_at: string | null;
   /** the build's tests (projects/testing.py); null when it ran none */
   tests?: BuildTests | null;
+  /** the summary of its code checks (checks/results.py); null when none ran */
+  checks?: CodeChecksSummary | null;
+}
+
+/** The code checks of a build as lists show them (checks/results.py) */
+export interface CodeChecksSummary {
+  status: "running" | "pass" | "warning" | "unavailable";
+  /** checks that ran (not those with nothing to check) */
+  total: number;
+  passed: number;
+  /** warnings and checks that took too long */
+  warnings: number;
+  not_run: number;
+  unavailable: number;
+}
+
+export type CodeCheckStatus = "queued" | "running" | "pass" | "warning" | "timed_out" | "not_run" | "unavailable";
+
+/** One check of a build: GET /projects/<id>/builds/<build>/checks (web/v1/checks.py) */
+export interface CodeCheckResult {
+  id: string;
+  name: string;
+  kind: "builtin" | "custom";
+  status: CodeCheckStatus;
+  seconds: number | null;
+  summary: string;
+  /** plain text, cut to CHECKS_OUTPUT_KB and scrubbed; empty without the right to read the branch's logs */
+  output: string;
+  cut: boolean;
+}
+
+export interface BuildCodeChecks {
+  build: string;
+  status: "running" | "done" | "none";
+  stage?: Stage;
+  started_at?: string | null;
+  finished_at?: string | null;
+  summary: CodeChecksSummary | null;
+  results: CodeCheckResult[];
+}
+
+export type CheckSwitch = "on" | "off";
+
+/** GET /projects/<id>/checks (web/v1/checks.py, checks/policy.py) */
+export interface ProjectCodeChecks {
+  project: string;
+  enabled: boolean;
+  /** "warning": checks only report in this version */
+  level: "warning";
+  can_change: boolean;
+  checks: {
+    id: string;
+    name: string;
+    kind: "builtin" | "custom";
+    /** "server": a built-in check or a custom check of the server; "project": the project's own */
+    level: "server" | "project";
+    minutes: number;
+    server: CheckSwitch;
+    own: CheckSwitch | null;
+    locked: boolean;
+    stages: Record<
+      Stage,
+      {
+        value: CheckSwitch;
+        source: "server" | "project" | "stage";
+        own: CheckSwitch | null;
+        locked_by: "server" | null;
+      }
+    >;
+  }[];
+  custom: { name: string; command: string; minutes: number }[];
+  server: { default: string[]; stages: Stage[]; locked: string[]; for_maintainers: boolean; fetch_network: boolean };
+  changed_by: string | null;
+  changed_at: string | null;
+}
+
+export interface ProjectCodeChecksChange {
+  own?: Record<string, CheckSwitch | null>;
+  stages?: Partial<Record<Stage, Record<string, CheckSwitch | null>>>;
+  custom?: { name: string; command: string; minutes?: number }[];
 }
 
 /** What a build's tests found: the counts of Odoo's summary and the modules with a failing test */
@@ -2975,6 +3058,83 @@ export interface BranchCreateAccess {
   available: boolean;
   state: "write" | "read_only" | "repo_not_in_installation" | "unknown" | "off" | "no_right";
   stages: Stage[];
+  /** what the Fork dialog adds to the branch's name to suggest a new one (BRANCH_FORK_SUFFIX) */
+  fork_suffix?: string;
+}
+
+/** Whether the merge review may draw one of its writes (projects/merge_review.py). */
+export interface MergeAction {
+  available: boolean;
+  state: "write" | "read_only" | "repo_not_in_installation" | "unknown" | "off" | "no_right" | "production";
+  message: string;
+}
+
+/** GET /projects/<id>/merge-review?source=&target= */
+export interface MergeReview {
+  source: { branch: string; sha: string };
+  target: { branch: string; sha: string; stage: Stage };
+  ahead: number;
+  behind: number;
+  commits: CompareCommit[];
+  files_changed: number;
+  modules: ModuleChanges;
+  migrations: PendingMigration[];
+  mergeable: { state: "clean" | "conflicts" | "unknown" | "up_to_date"; conflicts: string[] };
+  target_build: CheckItem;
+  production: boolean;
+  checklist: Pick<PromotionCheck, "items" | "blocked" | "blocking"> | null;
+  links: { compare: string; pull_request: string };
+  commands: string;
+  actions: { pull_request: MergeAction; merge: MergeAction };
+  rollback: string;
+}
+export interface MergeDone {
+  merged: boolean;
+  sha: string;
+  message: string;
+}
+export interface PullRequestOpened {
+  number: number;
+  url: string;
+}
+
+/** GET /projects/<id>/branches/<branch>/production-switch: "Use this branch for production" */
+export interface ProductionSwitchOffer {
+  available: boolean;
+  reason: "" | "off" | "production_already" | "no_production" | "same_branch" | "busy";
+  reason_text: string;
+  may: boolean;
+  branch: string;
+  production: { branch: string | null; instance: string | null; address: string | null };
+  checklist: Pick<PromotionCheck, "items" | "blocked" | "blocking"> | null;
+  maintenance: boolean;
+  warning: string;
+  default_branch: { url: string; steps: string[] };
+}
+
+/** GET /projects/<id>/address: the production address and whether it can be renamed */
+export interface ProjectAddress {
+  supported: boolean;
+  reason: "" | "off" | "exposure" | "no_production";
+  may: boolean;
+  instance: string | null;
+  address: string | null;
+  label: string | null;
+  suggested: string;
+  domain: string | null;
+  redirect_days: number;
+  risks: string[];
+}
+export interface AddressCheck {
+  ok: boolean;
+  url: string | null;
+  checks: { key: "name" | "dns" | "routing" | "certificate"; status: CheckStatus; text: string }[];
+}
+export interface AddressChanged {
+  address: string;
+  old_address: string | null;
+  redirect_until: number | null;
+  job: string;
 }
 /** POST /projects/<id>/branches */
 export interface BranchCreated {

@@ -566,6 +566,7 @@ CLIENT_ENDPOINTS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ("DELETE", "account/.+"),
         ("GET", "contact"),
         ("GET", "portal"),
+        ("GET", "ui-layout"),  # the interface layout's rules for clients (presentation of what it already sees)
         ("GET", "client(/.+)?"),
         ("POST", "client/.+"),
         ("PUT", "client/.+"),

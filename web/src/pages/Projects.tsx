@@ -49,6 +49,9 @@ import { ProjectBuildDefaults } from "@/components/BuildOptions";
 import { SubmoduleProjects } from "@/components/SubmoduleProjects";
 import { ProjectResources } from "@/components/ProjectResources";
 import { ProjectOpenOdoo } from "@/components/OpenOdooSettings";
+import { ColumnsMenu, Parts } from "@/components/Customise";
+import { AREAS } from "@/lib/ui-layout-registry";
+import { ProjectCodeChecks } from "@/components/CodeChecks";
 import { ProjectBackupSchedule } from "@/components/BackupScheduleSettings";
 import { ServerPin } from "@/components/ServerPin";
 import { ProjectStarterData } from "@/components/StarterDataRules";
@@ -72,6 +75,7 @@ import {
   ProjectCard,
   ProjectCardSkeleton,
   ProjectTable,
+  PROJECT_COLUMNS,
   searchRows,
   sortRows,
   useListSettings,
@@ -96,6 +100,7 @@ import words from "@/i18n/projects";
 import clientWords from "@/i18n/clients";
 import { cleanName, friendlyName } from "@/lib/naming";
 import { ProjectNameField, useProjectNameCheck } from "@/components/ProjectNameField";
+import { ProjectAddress } from "@/components/ProjectAddress";
 import { ProjectPictures } from "@/components/ProjectPictures";
 import { ProjectIcon } from "@/components/ProjectArt";
 import { PROJECTS_TOUR } from "@/lib/tour";
@@ -318,6 +323,9 @@ export function ProjectsPage() {
             <option value="attention">{b.sortAttention}</option>
           </SelectBox>
           <span className="spacer" />
+          {view === "list" && (
+            <ColumnsMenu list="projects" area={AREAS.projectColumns} ids={PROJECT_COLUMNS} labels={b.columns} />
+          )}
           <Segmented<"grid" | "list">
             value={view}
             onChange={setView}
@@ -554,122 +562,141 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
   );
   return (
     <div className="stack tab-panel">
-      <section className="card">
-        <div className="card-head">
-          <h2>{s.general}</h2>
-        </div>
-        <div className="card-body stack">
-          <p className="small muted">{s.generalText}</p>
-          <div className="form-grid">
-            <ProjectNameField
-              label={s.name}
-              value={name}
-              state={nameState}
-              disabled={!editable}
-              onChange={setName}
-              onBlur={() => {
-                // never a name known to be taken; the server checks again, under its lock (409: taken meanwhile)
-                if (nameState === "free" || nameState === "checking") send({ name: cleanName(name) });
-              }}
+      <Parts
+        area={AREAS.projectSettings}
+        parts={{
+          "project-settings:general": (
+            <section className="card">
+              <div className="card-head">
+                <h2>{s.general}</h2>
+              </div>
+              <div className="card-body stack">
+                <p className="small muted">{s.generalText}</p>
+                <div className="form-grid">
+                  <ProjectNameField
+                    label={s.name}
+                    value={name}
+                    state={nameState}
+                    disabled={!editable}
+                    onChange={setName}
+                    onBlur={() => {
+                      // never a name known to be taken; the server checks again, under its lock (409: taken meanwhile)
+                      if (nameState === "free" || nameState === "checking") send({ name: cleanName(name) });
+                    }}
+                  />
+                  <Field label={s.version}>
+                    <SelectBox
+                      dir="ltr"
+                      value={project.odoo.version}
+                      disabled={!editable}
+                      onValueChange={(value) => send({ odoo_version: value })}
+                    >
+                      {(versions ?? [{ version: project.odoo.version, enterprise: true }]).map((v) => (
+                        <option key={v.version}>{v.version}</option>
+                      ))}
+                    </SelectBox>
+                  </Field>
+                  <Field label={s.edition}>
+                    <SelectBox
+                      value={project.odoo.edition}
+                      disabled={!editable}
+                      onValueChange={(value) => send({ edition: value })}
+                    >
+                      <option value="community">Community</option>
+                      <option value="enterprise">Enterprise</option>
+                    </SelectBox>
+                  </Field>
+                </div>
+              </div>
+            </section>
+          ),
+          "project-settings:address": <ProjectAddress project={project} />,
+          "project-settings:pictures": <ProjectPictures project={project} />,
+          "project-settings:automation": (
+            <section className="card">
+              <div className="card-head">
+                <h2>{s.automation}</h2>
+              </div>
+              <div className="card-body stack">
+                <p className="small muted">{s.automationText}</p>
+                <div className="settings-list card-flush">
+                  {flag("auto_development")}
+                  {days("max_auto_development")}
+                  <OptionRow
+                    label={s.new_branch_version}
+                    hint={s.hint_new_branch_version}
+                    own={"new_branch_version" in own}
+                    onReset={() => setOption("new_branch_version", null)}
+                  >
+                    <SelectBox
+                      value={String(value("new_branch_version"))}
+                      disabled={!editable}
+                      onValueChange={(v) => setOption("new_branch_version", v as ProjectOptions["new_branch_version"])}
+                    >
+                      <option value="modules">{s.version_from_modules}</option>
+                      <option value="project">{s.version_from_project}</option>
+                    </SelectBox>
+                  </OptionRow>
+                  {choice("staging_on_push", ["rebuild", "keep_data"])}
+                  {choice("branch_deleted", ["keep", "archive", "delete"])}
+                  {choice("branch_create_start_instance", ["true", "development_only", "false"])}
+                  {flag("upgrade_test_on_push")}
+                  {flag("email_pusher")}
+                </div>
+              </div>
+            </section>
+          ),
+          "project-settings:odoo-updates": project.odoo_updates && (
+            <OdooUpdatesSetting
+              summary={project.odoo_updates}
+              editable={editable}
+              readOnly={updatesWords.project.readOnly}
+              busy={save.isPending}
+              onChoose={(choice) => setOption("odoo_auto_update", choice)}
             />
-            <Field label={s.version}>
-              <SelectBox
-                dir="ltr"
-                value={project.odoo.version}
-                disabled={!editable}
-                onValueChange={(value) => send({ odoo_version: value })}
-              >
-                {(versions ?? [{ version: project.odoo.version, enterprise: true }]).map((v) => (
-                  <option key={v.version}>{v.version}</option>
-                ))}
-              </SelectBox>
-            </Field>
-            <Field label={s.edition}>
-              <SelectBox
-                value={project.odoo.edition}
-                disabled={!editable}
-                onValueChange={(value) => send({ edition: value })}
-              >
-                <option value="community">Community</option>
-                <option value="enterprise">Enterprise</option>
-              </SelectBox>
-            </Field>
-          </div>
-        </div>
-      </section>
-      <ProjectPictures project={project} />
-      <section className="card">
-        <div className="card-head">
-          <h2>{s.automation}</h2>
-        </div>
-        <div className="card-body stack">
-          <p className="small muted">{s.automationText}</p>
-          <div className="settings-list card-flush">
-            {flag("auto_development")}
-            {days("max_auto_development")}
-            <OptionRow
-              label={s.new_branch_version}
-              hint={s.hint_new_branch_version}
-              own={"new_branch_version" in own}
-              onReset={() => setOption("new_branch_version", null)}
-            >
-              <SelectBox
-                value={String(value("new_branch_version"))}
-                disabled={!editable}
-                onValueChange={(v) => setOption("new_branch_version", v as ProjectOptions["new_branch_version"])}
-              >
-                <option value="modules">{s.version_from_modules}</option>
-                <option value="project">{s.version_from_project}</option>
-              </SelectBox>
-            </OptionRow>
-            {choice("staging_on_push", ["rebuild", "keep_data"])}
-            {choice("branch_deleted", ["keep", "archive", "delete"])}
-            {choice("branch_create_start_instance", ["true", "development_only", "false"])}
-            {flag("upgrade_test_on_push")}
-            {flag("email_pusher")}
-          </div>
-        </div>
-      </section>
-      {project.odoo_updates && (
-        <OdooUpdatesSetting
-          summary={project.odoo_updates}
-          editable={editable}
-          readOnly={updatesWords.project.readOnly}
-          busy={save.isPending}
-          onChoose={(choice) => setOption("odoo_auto_update", choice)}
-        />
-      )}
-      <ProjectBuildDefaults project={project} meta={meta} editable={editable} />
-      {!project.workspace && project.kind !== "plain" && <SubmoduleProjects project={project} editable={editable} />}
-      <ProjectResources project={project} meta={meta} />
-      <ProjectOpenOdoo project={project} />
-      <ProjectBackupSchedule project={project} />
-      <ServerPin
-        kind="project"
-        id={project.id}
-        pinned={project.pinned_servers ?? []}
-        editable={can("projects.manage")}
+          ),
+          "project-settings:build-defaults": <ProjectBuildDefaults project={project} meta={meta} editable={editable} />,
+          "project-settings:submodules": !project.workspace && project.kind !== "plain" && (
+            <SubmoduleProjects project={project} editable={editable} />
+          ),
+          "project-settings:resources": <ProjectResources project={project} meta={meta} />,
+          "project-settings:open-odoo": <ProjectOpenOdoo project={project} />,
+          "project-settings:backup-schedule": <ProjectBackupSchedule project={project} />,
+          "project-settings:code-checks": !project.workspace && project.kind !== "plain" && (
+            <ProjectCodeChecks project={project} />
+          ),
+          "project-settings:servers": (
+            <ServerPin
+              kind="project"
+              id={project.id}
+              pinned={project.pinned_servers ?? []}
+              editable={can("projects.manage")}
+            />
+          ),
+          "project-settings:starter-data": <ProjectStarterData project={project} />,
+          "project-settings:staging-refresh": <StagingRefresh project={project} />,
+          "project-settings:move": <ProjectMove project={project} />,
+          "project-settings:odoosh-move": <OdooshMove project={project} />,
+          "project-settings:odoosh-ssh": <OdooshSsh project={project} />,
+          "project-settings:pr-previews": <PullRequestPreviews project={project} />,
+          "project-settings:lifetimes": (
+            <section className="card">
+              <div className="card-head">
+                <h2>{s.lifetimes}</h2>
+              </div>
+              <div className="card-body stack">
+                <p className="small muted">{s.lifetimesText}</p>
+                <div className="settings-list card-flush">
+                  {days("development_lifetime_days")}
+                  {days("staging_lifetime_days")}
+                </div>
+              </div>
+            </section>
+          ),
+          "project-settings:github-check": <GitHubCheckCard project={project} />,
+          "project-settings:repo-guard": <RepoGuard project={project} />,
+        }}
       />
-      <ProjectStarterData project={project} />
-      <StagingRefresh project={project} />
-      <ProjectMove project={project} />
-      <OdooshMove project={project} />
-      <OdooshSsh project={project} />
-      <PullRequestPreviews project={project} />
-      <section className="card">
-        <div className="card-head">
-          <h2>{s.lifetimes}</h2>
-        </div>
-        <div className="card-body stack">
-          <p className="small muted">{s.lifetimesText}</p>
-          <div className="settings-list card-flush">
-            {days("development_lifetime_days")}
-            {days("staging_lifetime_days")}
-          </div>
-        </div>
-      </section>
-      <GitHubCheckCard project={project} />
-      <RepoGuard project={project} />
       <section className="card">
         <div className="card-head">
           <h2 className="spacer">{s.access}</h2>

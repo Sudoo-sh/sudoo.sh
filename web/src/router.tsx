@@ -333,6 +333,14 @@ const routes: RouteObject[] = [
             ),
           },
           {
+            path: "/customise",
+            lazy: page(
+              () => import("./pages/Customise"),
+              (m) => m.CustomisePage,
+              "ui.customise",
+            ),
+          },
+          {
             path: "/activity",
             lazy: page(
               () => import("./pages/Audit"),

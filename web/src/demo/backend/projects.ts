@@ -4,6 +4,7 @@
 
 import { seedOpenOdoo } from "./open-odoo";
 import { seedBackupSchedule } from "./backup-schedule";
+import { seedChecks } from "./checks";
 import type { Build, Instance, Project, ProjectBranch, ProjectOptions, Stage } from "@/api/types";
 import {
   described,
@@ -158,6 +159,7 @@ export function seedProjects() {
   seedBuildOptions();
   seedOpenOdoo();
   seedBackupSchedule();
+  seedChecks();
   resetBuilds();
 }
 

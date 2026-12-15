@@ -34,6 +34,7 @@ import { capacity, currentMetrics, history, listed, mayShowFigures, newProfile, 
 import { applied, cleanLimits, markPending, resourcesOf, setOwn } from "./resources";
 import * as sizing from "./project-resources";
 import * as promotion from "./promotion";
+import * as flows from "./branch-flows";
 import * as mail from "./mail";
 import * as caught from "./caught-mail";
 import * as centre from "./notifications";
@@ -140,6 +141,7 @@ import {
 import { DAY, hash, hex, HOUR, iso, MINUTE, OPENED, Problem, slug } from "./util";
 import * as openOdoo from "./open-odoo";
 import * as backupSchedule from "./backup-schedule";
+import * as checks from "./checks";
 
 export interface Answer {
   status: number;
@@ -2736,6 +2738,12 @@ const SECURITY_SETTINGS = new Set([
   "submodules_of_other_projects",
   "project_delete_with_instances",
   "project_delete_with_instances_role",
+  "checks_image",
+  "checks_custom",
+  "checks_fetch_network",
+  "ui_customisation",
+  "ui_customisation_roles",
+  "ui_customisation_import_confirm",
 ]);
 route("PATCH", "/settings", ({ body }) => {
   need("settings.manage", "/api/v1/settings");
@@ -4084,7 +4092,12 @@ route("GET", "/projects/name-check", ({ query }) => {
 route("GET", "/projects/:id", ({ params }) => {
   need("instances.view");
   const project = projectOf(params.id!);
-  return ok({ ...projectResource(project), branches_list: branchList(project) }, projectMeta(project));
+  // each branch carries the code checks of its newest build (checks/), for the branch list's badge
+  const branches = branchList(project).map((b) => ({
+    ...b,
+    checks: branchBuilds(project.id, b.name, b.instances).find((e) => e.type === "build")?.checks ?? null,
+  }));
+  return ok({ ...projectResource(project), branches_list: branches }, projectMeta(project));
 });
 
 route("POST", "/projects", ({ body }) => {
@@ -5094,6 +5107,54 @@ route("GET", "/projects/:id/builds/:build", ({ params }) => {
   return ok(found);
 });
 
+route("GET", "/projects/:id/builds/:build/checks", ({ params }) => {
+  need("instances.view");
+  const project = projectOf(params.id!);
+  const branches = branchList(project);
+  const found = findEntry(
+    project.id,
+    params.build!,
+    branches.map((b) => ({ name: b.name, instances: b.instances })),
+  );
+  if (!found || found.type !== "build") throw new Problem(404, "There is no such build in this project.");
+  let logs: boolean;
+  try {
+    needIn(project.access, "instances.logs", project.name, found.branch);
+    logs = can("instances.logs");
+  } catch {
+    logs = false;
+  }
+  const stage = branches.find((b) => b.name === found.branch)?.stage ?? "development";
+  return ok(checks.buildChecks(found.id, found.checks != null, stage, logs));
+});
+
+// ---------------------------------------------------------------- code checks of a project (web/v1/checks.py)
+
+function checksCan(project: DemoProject) {
+  const has = (permission: Permission) => {
+    try {
+      needIn(project.access, permission, project.name);
+      return can(permission);
+    } catch {
+      return false;
+    }
+  };
+  return has("projects.access") || (setting("checks_for_maintainers") === true && has("projects.manage"));
+}
+route("GET", "/projects/:id/checks", ({ params }) => {
+  need("instances.view");
+  const project = projectOf(params.id!);
+  return ok(checks.view(project.id, checksCan(project)));
+});
+route("PUT", "/projects/:id/checks", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  if (!checksCan(project)) throw new Problem(403, "Only the project's admins may change its code checks.");
+  checks.change(project.id, body as Parameters<typeof checks.change>[1], ME);
+  record(ME, "code checks changed", { detail: project.id });
+  publishProject(project);
+  return ok(checks.view(project.id, true));
+});
+
 route("GET", "/projects/:id/branches/:*branch/history", ({ params, query }) => {
   const project = projectOf(params.id!);
   const name = params.branch!.replace(/\/history$/, "");
@@ -5299,6 +5360,133 @@ route("GET", "/projects/:id/compare", ({ params, query }) => {
   const head = knownBranch(project, query.get("head") ?? "");
   if (base === head) throw new Problem(400, "Choose two different branches to compare.");
   return ok(promotion.compare(project, base, head));
+});
+// ---------------------------------------------------------------- branch flows (web/v1/branch_flows.py)
+
+const mayIn = (project: DemoProject, permission: Permission) =>
+  can(permission) && permissionsIn(project.access).includes(permission);
+route("GET", "/projects/:id/merge-review", ({ params, query }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.view");
+  const source = knownBranch(project, query.get("source") ?? "");
+  const target = knownBranch(project, query.get("target") ?? "");
+  return ok(flows.mergeReview(project, source, target, mayIn(project, "instances.update")));
+});
+function mergeWrite(project: DemoProject, body: Record<string, unknown>) {
+  const source = knownBranch(project, String(body.source ?? ""));
+  const target = knownBranch(project, String(body.target ?? ""));
+  if (source === target) throw new Problem(400, "Choose two different branches.");
+  needInProject(project, "instances.update", target);
+  if (stageOf(project, target) === "production") {
+    needInProject(project, "projects.manage", target);
+    if (body.confirm_production !== true)
+      throw new Problem(400, `${target} is a production branch: confirm that it changes ("confirm_production": true).`);
+    confirmed();
+  }
+  return { source, target };
+}
+route("POST", "/projects/:id/merge-review/pull-request", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const { source, target } = mergeWrite(project, body);
+  if (!setting("branch_merge_pr_by_panel"))
+    throw new Problem(409, "Opening pull requests from the panel is switched off (BRANCH_MERGE_PR_BY_PANEL).");
+  const number = 40 + (hash(`${project.id}${source}${target}`) % 50);
+  record(ME, "pull request opened from the merge review", {
+    detail: `${project.id} ${source} -> ${target}: #${number}`,
+  });
+  return created({ number, url: `https://github.com/${project.repository}/pull/${number}` });
+});
+route("POST", "/projects/:id/merge-review/merge", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const { source, target } = mergeWrite(project, body);
+  if (!setting("branch_merge_by_panel"))
+    throw new Problem(409, "Merging from the panel is switched off (BRANCH_MERGE_BY_PANEL). Open a pull request.");
+  if (stageOf(project, target) === "production" && !setting("branch_merge_production_allowed"))
+    throw new Problem(
+      409,
+      `${target} is a production branch: the panel never merges into production (BRANCH_MERGE_PRODUCTION_ALLOWED). Open a pull request, or use the panel's production flow.`,
+    );
+  record(ME, "branches merged from the merge review", { detail: `${project.id} ${source} -> ${target}` });
+  return ok({ merged: true, sha: hex(40), message: `${source} was merged into ${target}.` });
+});
+route("GET", "/projects/:id/branches/:*branch/production-switch", ({ params }) => {
+  const project = projectOf(params.id!);
+  const branch = knownBranch(project, params.branch!);
+  needInProject(project, "instances.view", branch);
+  return ok(flows.productionSwitch(project, branch, mayIn(project, "projects.manage")));
+});
+route("POST", "/projects/:id/branches/:*branch/production-switch", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  const branch = knownBranch(project, params.branch!);
+  needInProject(project, "projects.manage", branch);
+  const plan = flows.productionSwitch(project, branch, true);
+  if (!plan.available || !plan.production.instance)
+    throw new Problem(409, "This branch cannot be used for production now.");
+  if (body.confirm !== project.name) throw new Problem(400, "Type the project's name exactly to confirm.");
+  if (body.confirm_production !== true)
+    throw new Problem(
+      400,
+      `${plan.production.instance} is production: confirm that its code changes ("confirm_production": true).`,
+    );
+  confirmed();
+  if (plan.checklist?.blocking && body.promote_anyway !== true)
+    throw new Problem(409, "The pre-promotion checklist has red items. Fix them, or switch anyway.");
+  const instance = instances.get(plan.production.instance)!;
+  const before = plan.production.branch ?? "";
+  record(ME, "production branch switch started", {
+    instance: instance.name,
+    detail: `${project.id}: ${before} -> ${branch}`,
+  });
+  return accepted(
+    startJob({
+      instance: instance.name,
+      action: `Use ${branch} for production`,
+      kind: "production-switch",
+      steps: [
+        "Backing up production before the switch",
+        ...(plan.maintenance ? ["Putting production in maintenance"] : []),
+        `Switching the code to ${branch}`,
+        "Upgrading modules",
+        "Starting Odoo on the new code",
+      ],
+      status: "busy",
+      onStart: () => addBackup(instance, "before-update", Date.now()),
+      onDone: () => {
+        instance.git.branch = branch;
+        project.stages[branch] = "production";
+        if (before) delete project.stages[before];
+        record(ME, "production branch switched", {
+          instance: instance.name,
+          detail: `${project.id}: ${before} -> ${branch}`,
+        });
+        publishProject(project);
+        wake(instance);
+      },
+    }),
+  );
+});
+const productionBranchOf = (project: DemoProject) => productionInstance(project)?.git.branch ?? undefined;
+route("GET", "/projects/:id/address", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.view");
+  return ok(flows.address(project, mayIn(project, "projects.manage")));
+});
+route("POST", "/projects/:id/address/check", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage", productionBranchOf(project));
+  if (!flows.address(project, true).supported) throw new Problem(409, "The production address cannot be changed here.");
+  return ok(flows.checkAddress(project, String(body.label ?? "")));
+});
+route("PUT", "/projects/:id/address", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "projects.manage", productionBranchOf(project));
+  if (!flows.address(project, true).supported) throw new Problem(409, "The production address cannot be changed here.");
+  if (body.confirm_production !== true)
+    throw new Problem(400, 'This changes where production is reached: confirm it ("confirm_production": true).');
+  confirmed();
+  const done = flows.renameAddress(project, String(body.label ?? ""));
+  record(ME, "production address changed", { detail: `${project.id}: ${done.old} -> ${done.url}` });
+  return ok({ address: done.url, old_address: done.old, redirect_until: null, job: hex(12) });
 });
 route("GET", "/projects/:id/staging-refresh", ({ params }) => {
   const project = projectOf(params.id!);

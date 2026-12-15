@@ -139,6 +139,7 @@ import {
 } from "./state";
 import { DAY, hash, hex, HOUR, iso, MINUTE, OPENED, Problem, slug } from "./util";
 import * as openOdoo from "./open-odoo";
+import * as checks from "./checks";
 
 export interface Answer {
   status: number;
@@ -2714,6 +2715,9 @@ const SECURITY_SETTINGS = new Set([
   "submodules_of_other_projects",
   "project_delete_with_instances",
   "project_delete_with_instances_role",
+  "checks_image",
+  "checks_custom",
+  "checks_fetch_network",
 ]);
 route("PATCH", "/settings", ({ body }) => {
   need("settings.manage", "/api/v1/settings");
@@ -4022,7 +4026,12 @@ route("GET", "/projects/name-check", ({ query }) => {
 route("GET", "/projects/:id", ({ params }) => {
   need("instances.view");
   const project = projectOf(params.id!);
-  return ok({ ...projectResource(project), branches_list: branchList(project) }, projectMeta(project));
+  // each branch carries the code checks of its newest build (checks/), for the branch list's badge
+  const branches = branchList(project).map((b) => ({
+    ...b,
+    checks: branchBuilds(project.id, b.name, b.instances).find((e) => e.type === "build")?.checks ?? null,
+  }));
+  return ok({ ...projectResource(project), branches_list: branches }, projectMeta(project));
 });
 
 route("POST", "/projects", ({ body }) => {
@@ -5030,6 +5039,54 @@ route("GET", "/projects/:id/builds/:build", ({ params }) => {
   );
   if (!found) throw new Problem(404, "This build does not exist.");
   return ok(found);
+});
+
+route("GET", "/projects/:id/builds/:build/checks", ({ params }) => {
+  need("instances.view");
+  const project = projectOf(params.id!);
+  const branches = branchList(project);
+  const found = findEntry(
+    project.id,
+    params.build!,
+    branches.map((b) => ({ name: b.name, instances: b.instances })),
+  );
+  if (!found || found.type !== "build") throw new Problem(404, "There is no such build in this project.");
+  let logs: boolean;
+  try {
+    needIn(project.access, "instances.logs", project.name, found.branch);
+    logs = can("instances.logs");
+  } catch {
+    logs = false;
+  }
+  const stage = branches.find((b) => b.name === found.branch)?.stage ?? "development";
+  return ok(checks.buildChecks(found.id, found.checks != null, stage, logs));
+});
+
+// ---------------------------------------------------------------- code checks of a project (web/v1/checks.py)
+
+function checksCan(project: DemoProject) {
+  const has = (permission: Permission) => {
+    try {
+      needIn(project.access, permission, project.name);
+      return can(permission);
+    } catch {
+      return false;
+    }
+  };
+  return has("projects.access") || (setting("checks_for_maintainers") === true && has("projects.manage"));
+}
+route("GET", "/projects/:id/checks", ({ params }) => {
+  need("instances.view");
+  const project = projectOf(params.id!);
+  return ok(checks.view(project.id, checksCan(project)));
+});
+route("PUT", "/projects/:id/checks", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  if (!checksCan(project)) throw new Problem(403, "Only the project's admins may change its code checks.");
+  checks.change(project.id, body as Parameters<typeof checks.change>[1], ME);
+  record(ME, "code checks changed", { detail: project.id });
+  publishProject(project);
+  return ok(checks.view(project.id, true));
 });
 
 route("GET", "/projects/:id/branches/:*branch/history", ({ params, query }) => {

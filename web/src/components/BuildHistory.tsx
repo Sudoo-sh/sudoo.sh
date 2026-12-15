@@ -5,6 +5,7 @@
 // read, the fix), with Odoo's messages to unfold; every entry with a job opens its steps. The live event
 // stream ("build") reads the timeline again whenever an entry is added or changes.
 
+import { CodeChecksLine } from "@/components/CodeChecks";
 import { Avatar } from "@/components/Avatar";
 import { useQueries } from "@tanstack/react-query";
 import {
@@ -252,6 +253,7 @@ function BuildCard({ build, ctx, branch }: { build: Build; ctx: Context; branch:
       )}
       {build.status === "failed" && <Notified notified={build.notified} />}
       {build.tests && <TestsLine tests={build.tests} />}
+      {build.checks && <CodeChecksLine project={ctx.project} build={build} />}
       <Messages lines={build.messages} />
       {(build.job || ends) && (
         <div className="bh-foot">

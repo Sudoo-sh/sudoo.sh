@@ -165,3 +165,14 @@ def no_repository_copies(request: pytest.FixtureRequest, monkeypatch: pytest.Mon
     from sudoo.projects import module_versions
 
     monkeypatch.setattr(module_versions, "_read", lambda repository, sha: {})
+
+
+@pytest.fixture(autouse=True)
+def no_code_checks(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A finished build starts its code checks (checks/runner.py), which would copy the code and call Docker in a
+    thread: every test but the code checks' own sees builds without them."""
+    if request.module.__name__.startswith("test_checks_"):
+        return
+    from sudoo.checks import runner
+
+    monkeypatch.setattr(runner, "schedule", lambda *args: None)

@@ -132,7 +132,7 @@ function BackUpNow({ item, onStarted }: { item: CheckItem; onStarted: () => void
   );
 }
 
-function Item({ item, onBackup }: { item: CheckItem; onBackup: () => void }) {
+export function ChecklistItem({ item, onBackup }: { item: CheckItem; onBackup: () => void }) {
   const t = useT(words).check;
   const can = useCan();
   const Icon = ICON[item.status];
@@ -230,7 +230,7 @@ export function PromotionChecklist({
       <p className="small muted">{base && base !== branch.name ? <>{t.against(base)}</> : t.noProduction}</p>
       <ul className="pc-list">
         {check.items.map((item) => (
-          <Item
+          <ChecklistItem
             key={item.key}
             item={item}
             onBackup={() => void client.invalidateQueries({ queryKey: promotionKey(project.id, branch.name, merge) })}

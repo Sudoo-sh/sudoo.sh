@@ -342,6 +342,28 @@ on GitHub, by pushing one. Choose the branch to start from and a name, and copy 
 (`git checkout -b <new> origin/<from> && git push -u origin <new>`). The new branch appears in **Development** when the
 branches are read again; drag it to **Staging** to make it a staging branch.
 
+**Merging one branch into another.** Drop a branch onto another branch (or choose **Merge into…** in its menu, or
+**Review the merge** on the **Merge** tab of its commands) to open the merge review. It only reads: how many commits it
+brings and how many the target has that it lacks, the changed files and Odoo modules, whether it merges cleanly (or the
+files in conflict), the target's latest build and, for a production target, the checklist before production. Then
+press **Open a pull request on GitHub**: GitHub opens a new pull request, filled in, and you merge it there with your
+own rights. The git commands are under it. Where the administrator allows it, the review also has **Open a pull
+request** (the panel opens it for you) and **Merge** (the panel merges the reviewed commit; never into production
+unless the administrator allows that too, and then only after "Confirm it's you"). The target builds as on any push.
+
+**Forking a branch.** **Fork…** in a branch's menu (or **Fork** on its commands' **Fork** tab) opens the New branch
+dialog with a suggested name (`<branch>-fork`): **Create branch** makes it on GitHub as a development branch, with its
+instance when the project starts one for new branches.
+
+**Use this branch for production.** When you move a branch into production, the dialog shows two ways side by side:
+**Move this branch's own instance** (its instances become production) and **Use this branch for production**: the
+production instance keeps its database, its files and its address and takes this branch's code. It takes a backup
+first (nothing happens if that fails), shows the maintenance page meanwhile, upgrades the modules that changed, starts
+Odoo, and only then makes the branch the production branch. If anything fails, the earlier code comes back, and the
+backup too when the database changed: a database change is undone only by that backup, which loses what was written
+in between. You type the project's name, confirm, and confirm it's you. Afterwards, make the branch the default branch
+on GitHub too (the dialog lists the steps); the panel does not change it.
+
 The menu (**…**) next to the branch's name has its actions:
 
 | Action | What it does | Who |
@@ -450,6 +472,15 @@ server requires shows a lock and cannot be switched off. See the [Admin guide](A
 When the GitHub App may write commit statuses, each build's result also shows next to its commit on GitHub (and in
 pull requests) as `sudoo/development`, `sudoo/staging` or `sudoo/production`; **Details** opens the branch's history
 here. The project's **Commit statuses** switches it off.
+
+**Production address** (in the project's **Settings**, under its name). Renaming a project keeps production's address.
+Where the panel can choose instance names (a named Cloudflare Tunnel), you can change it here: type the new name
+(one name of lower-case letters, digits and dashes) and press **Check**. The panel checks the name, its DNS, that it
+reaches production on this server, and its certificate, before anything is saved. The risks are listed (people are
+signed out; links holding the old address work only while it redirects), and the old address redirects to the new
+one for 30 days unless the administrator chose otherwise. **Change the address** asks you to confirm and to confirm
+it's you, then tells Odoo its new address (`web.base.url`). With another kind of address the card says it cannot be
+chosen.
 
 **Settings** (the project's tab, maintainers and up): the name, the Odoo version and edition of new instances, what
 happens with new, pushed and deleted branches, the build options above, the lifetimes of new development and staging

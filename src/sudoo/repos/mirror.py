@@ -11,6 +11,7 @@ or run: the manifests are read as Python literals (ast.literal_eval), never exec
     counts(path, base, head)       (ahead, behind): commits of head not in base, and of base not in head
     log(path, base, head)          the commits of head not in base, newest first
     changed_files(path, base, head)    the files that differ between the two (paths)
+    merge_check(path, base, head)  whether merging head into base would be clean, and the conflicting files
     manifests(path, sha)           {module: {"path", "version", "name"}} of every module at that commit
     migrations(path, sha, folder, version)  the migration scripts of a module for one version
 """
@@ -125,6 +126,22 @@ def changed_files(path: Path, base: str, head: str) -> list[str]:
     ancestor)."""
     output = _run(git(path, "diff", "--name-only", "--no-renames", f"{_sha(base)}...{_sha(head)}", "--"), timeout=60)
     return [line for line in output.splitlines() if line]
+
+
+def merge_check(path: Path, base: str, head: str) -> dict[str, Any]:
+    """Whether merging `head` into `base` is clean: {"clean", "conflicts" (paths)}. git computes the merge in memory
+    (merge-tree --write-tree): nothing is checked out and no ref moves. GitError when git cannot tell."""
+    args = git(path, "merge-tree", "--write-tree", "--name-only", "--no-messages", _sha(base), _sha(head))
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        raise GitError("GitHub did not answer in time.") from None
+    except OSError as error:
+        raise GitError(f"git could not run ({error.__class__.__name__}).") from None
+    if result.returncode not in (0, 1):
+        raise GitError("git could not tell whether the branches merge cleanly.")
+    lines = [line for line in result.stdout.splitlines()[1:] if line]
+    return {"clean": result.returncode == 0, "conflicts": sorted(set(lines)) if result.returncode == 1 else []}
 
 
 def _files(path: Path, sha: str) -> list[str]:

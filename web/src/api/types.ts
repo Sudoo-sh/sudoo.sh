@@ -3055,6 +3055,83 @@ export interface BranchCreateAccess {
   available: boolean;
   state: "write" | "read_only" | "repo_not_in_installation" | "unknown" | "off" | "no_right";
   stages: Stage[];
+  /** what the Fork dialog adds to the branch's name to suggest a new one (BRANCH_FORK_SUFFIX) */
+  fork_suffix?: string;
+}
+
+/** Whether the merge review may draw one of its writes (projects/merge_review.py). */
+export interface MergeAction {
+  available: boolean;
+  state: "write" | "read_only" | "repo_not_in_installation" | "unknown" | "off" | "no_right" | "production";
+  message: string;
+}
+
+/** GET /projects/<id>/merge-review?source=&target= */
+export interface MergeReview {
+  source: { branch: string; sha: string };
+  target: { branch: string; sha: string; stage: Stage };
+  ahead: number;
+  behind: number;
+  commits: CompareCommit[];
+  files_changed: number;
+  modules: ModuleChanges;
+  migrations: PendingMigration[];
+  mergeable: { state: "clean" | "conflicts" | "unknown" | "up_to_date"; conflicts: string[] };
+  target_build: CheckItem;
+  production: boolean;
+  checklist: Pick<PromotionCheck, "items" | "blocked" | "blocking"> | null;
+  links: { compare: string; pull_request: string };
+  commands: string;
+  actions: { pull_request: MergeAction; merge: MergeAction };
+  rollback: string;
+}
+export interface MergeDone {
+  merged: boolean;
+  sha: string;
+  message: string;
+}
+export interface PullRequestOpened {
+  number: number;
+  url: string;
+}
+
+/** GET /projects/<id>/branches/<branch>/production-switch: "Use this branch for production" */
+export interface ProductionSwitchOffer {
+  available: boolean;
+  reason: "" | "off" | "production_already" | "no_production" | "same_branch" | "busy";
+  reason_text: string;
+  may: boolean;
+  branch: string;
+  production: { branch: string | null; instance: string | null; address: string | null };
+  checklist: Pick<PromotionCheck, "items" | "blocked" | "blocking"> | null;
+  maintenance: boolean;
+  warning: string;
+  default_branch: { url: string; steps: string[] };
+}
+
+/** GET /projects/<id>/address: the production address and whether it can be renamed */
+export interface ProjectAddress {
+  supported: boolean;
+  reason: "" | "off" | "exposure" | "no_production";
+  may: boolean;
+  instance: string | null;
+  address: string | null;
+  label: string | null;
+  suggested: string;
+  domain: string | null;
+  redirect_days: number;
+  risks: string[];
+}
+export interface AddressCheck {
+  ok: boolean;
+  url: string | null;
+  checks: { key: "name" | "dns" | "routing" | "certificate"; status: CheckStatus; text: string }[];
+}
+export interface AddressChanged {
+  address: string;
+  old_address: string | null;
+  redirect_until: number | null;
+  job: string;
 }
 /** POST /projects/<id>/branches */
 export interface BranchCreated {

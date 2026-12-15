@@ -8,6 +8,7 @@ role (roles.py), and the same permission checks apply.
     alerts.py      the alerts of the bell, test alerts
     notification_centre.py  the bell: alerts, pushes and builds, with each person's seen, unseen and deleted
     preferences.py the signed-in person's own preferences (views, filters, favourites, notification choices)
+    ui_layout.py   the interface layout: menus, columns, sections and tabs shown, renamed or ordered per role
     confirm.py     "Confirm it's you": the confirmation window of a session for sensitive actions
     session.py     sign in (password, then a second factor when needed) and out, own password, contact
     setup_wizard.py  the first-run setup wizard's server check, draft and test e-mail
@@ -83,6 +84,7 @@ from . import (  # selling (sales/)
     backups,
     capacity_queue,
     caught_mail,
+    checks,
     clients,
     confirm,
     connect,
@@ -132,6 +134,7 @@ from . import (  # selling (sales/)
     support_ai,
     teams,
     tokens,
+    ui_layout,
     updates,
     upgrades,
     users,
@@ -175,6 +178,7 @@ def register(app: Flask) -> None:
         projects,
         project_resources,
         open_odoo,
+        checks,
         promotion,
         project_status,
         repo_guard,
@@ -189,6 +193,7 @@ def register(app: Flask) -> None:
         alerts,
         notification_centre,
         preferences,
+        ui_layout,
         server,
         kubernetes,
         users,

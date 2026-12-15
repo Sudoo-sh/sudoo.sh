@@ -230,3 +230,31 @@ def test_search_history_switched_off_for_everyone_keeps_nothing(
     assert stored is not None and stored["values"]["search_history"]["entries"] == []
     live.change({"search_history_enabled": True})
     assert client.get(URL).get_json()["data"]["search_history"]["entries"] == []
+
+
+def test_a_persons_own_columns_per_list(admin: tuple[FlaskClient, dict[str, str]]) -> None:
+    client, headers = admin
+    choice = {"projects": {"hidden": ["address", "address"], "shown": ["branches"]}, "accounts": {"hidden": []}}
+    answer = client.put(URL, json={"columns": choice}, headers=headers)
+    assert answer.status_code == 200, answer.get_json()
+    assert answer.get_json()["data"]["columns"] == {
+        "projects": {"hidden": ["address"], "shown": ["branches"]},
+        "accounts": {"hidden": []},
+    }
+
+
+@pytest.mark.parametrize(
+    "columns",
+    [
+        ["projects"],
+        {"Bad List": {"hidden": []}},
+        {"projects": {"order": ["a"]}},
+        {"projects": {"hidden": "address"}},
+        {"projects": {"hidden": ["<b>"]}},
+        {"projects": {"hidden": [f"c{n}" for n in range(41)]}},
+        {f"list{n}": {"hidden": []} for n in range(21)},
+    ],
+)
+def test_bad_columns_are_refused(admin: tuple[FlaskClient, dict[str, str]], columns: object) -> None:
+    client, headers = admin
+    assert client.put(URL, json={"columns": columns}, headers=headers).status_code == 400

@@ -29,6 +29,8 @@ import { CapacityQueue } from "@/components/CapacityQueue";
 import { ExpiringSoon } from "@/components/ExpiringSoon";
 import { RecentActivity } from "@/components/RecentActivity";
 import { Page, PageHead, useCan } from "@/components/Shell";
+import { Parts } from "@/components/Customise";
+import { AREAS } from "@/lib/ui-layout-registry";
 import { StatCard } from "@/components/StatCard";
 import { LearnMore, PlusMenu, RollingNumber, SkeletonReveal } from "@/components/app/effects";
 import { useEffectsOn } from "@/lib/effects";
@@ -334,126 +336,138 @@ function Overview() {
         </Callout>
       )}
 
-      <section className="card ov-summary stagger" data-tour="overview-summary" aria-label={t.title}>
-        <SummaryTile
-          to="/projects"
-          label={t.tiles.projects}
-          value={projects?.length}
-          detail={t.tiles.projectsDetail(number(projects?.reduce((n, p) => n + p.branches.total, 0) ?? 0))}
-        />
-        <SummaryTile
-          label={t.tiles.running}
-          value={instances ? counts.running : undefined}
-          detail={instances ? t.tiles.runningDetail(number(instances.length)) : "…"}
-          tone="positive"
-        />
-        <SummaryTile
-          label={t.tiles.paused}
-          value={instances ? counts.paused : undefined}
-          detail={t.tiles.pausedDetail}
-          tone="idle"
-        />
-        <SummaryTile
-          to="#attention"
-          label={t.tiles.attention}
-          value={instances && projects ? attention : undefined}
-          detail={attention ? t.tiles.attentionSome : t.tiles.attentionNone}
-          tone={attention ? "caution" : "positive"}
-        />
-      </section>
-
-      <section className="stack" data-tour="overview-projects" aria-labelledby="ov-projects">
-        <div className="ov-section-head">
-          <h2 id="ov-projects" className="section-title">
-            {t.projects}
-          </h2>
-          <span className="spacer" />
-          {(projects?.length ?? 0) > 0 && (
-            // the projects' search, from here: Enter opens Projects with the query (?q=)
-            <form
-              role="search"
-              className="input-group ov-search"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
-                navigate(q ? `/projects?q=${encodeURIComponent(q)}` : "/projects", { viewTransition: true });
-              }}
-            >
-              <Search />
-              <Input name="q" type="search" placeholder={searchWords.search} aria-label={searchWords.searchLabel} />
-            </form>
-          )}
-          {(projects?.length ?? 0) > 0 && (
-            <Link to="/projects" viewTransition className="ov-more small">
-              {t.allProjects(number(projects!.length))} <ChevronRight className="flip-rtl" aria-hidden />
-            </Link>
-          )}
-        </div>
-        {projectsQuery.isError && !projects ? (
-          <div className="card">
-            <LoadFailed error={projectsQuery.error} onRetry={projectsQuery.refetch} />
-          </div>
-        ) : !projects ? (
-          <div className="pl-grid">
-            {[0, 1, 2].map((i) => (
-              <ProjectCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : projects.length ? (
-          <div className="pl-grid stagger">
-            {sortRows(rows, "recent", listSettings.pins)
-              .slice(0, SHOWN_PROJECTS)
-              .map((row) => (
-                <ProjectCard key={row.project.id} row={row} />
-              ))}
-          </div>
-        ) : (
-          <div className="card">
-            <Empty
-              icon={<FolderGit2 />}
-              title={t.noProjectsTitle}
-              action={
-                can("projects.manage") ? (
-                  <Button asChild variant="primary">
-                    <Link to="/projects/new" viewTransition>
-                      <FolderPlus /> {t.newProject}
-                    </Link>
-                  </Button>
-                ) : undefined
-              }
-            >
-              {t.noProjectsText}
-            </Empty>
-          </div>
-        )}
-      </section>
-
-      <section className="stack" id="attention" data-tour="overview-attention" aria-labelledby="ov-attention">
-        <div className="ov-section-head">
-          <h2 id="ov-attention" className="section-title">
-            {t.attention.title}
-          </h2>
-          <span className="small muted">{t.attention.text}</span>
-        </div>
-        <Attention items={items} quiet={expiring > 0} />
-        <CapacityQueue />
-        <ExpiringSoon instances={instances} />
-      </section>
-
-      {figures && (
-        <section className="stack" aria-labelledby="ov-server">
-          <div className="ov-section-head">
-            <h2 id="ov-server" className="section-title">
-              {t.server}
-            </h2>
-            <span className="small muted">{t.serverText}</span>
-          </div>
-          <ServerFigures instances={instances} />
-          <MoreCharts instances={instances} />
-        </section>
-      )}
-
-      <RecentActivity />
+      <Parts
+        area={AREAS.overview}
+        parts={{
+          "overview:summary": (
+            <section className="card ov-summary stagger" data-tour="overview-summary" aria-label={t.title}>
+              <SummaryTile
+                to="/projects"
+                label={t.tiles.projects}
+                value={projects?.length}
+                detail={t.tiles.projectsDetail(number(projects?.reduce((n, p) => n + p.branches.total, 0) ?? 0))}
+              />
+              <SummaryTile
+                label={t.tiles.running}
+                value={instances ? counts.running : undefined}
+                detail={instances ? t.tiles.runningDetail(number(instances.length)) : "…"}
+                tone="positive"
+              />
+              <SummaryTile
+                label={t.tiles.paused}
+                value={instances ? counts.paused : undefined}
+                detail={t.tiles.pausedDetail}
+                tone="idle"
+              />
+              <SummaryTile
+                to="#attention"
+                label={t.tiles.attention}
+                value={instances && projects ? attention : undefined}
+                detail={attention ? t.tiles.attentionSome : t.tiles.attentionNone}
+                tone={attention ? "caution" : "positive"}
+              />
+            </section>
+          ),
+          "overview:projects": (
+            <section className="stack" data-tour="overview-projects" aria-labelledby="ov-projects">
+              <div className="ov-section-head">
+                <h2 id="ov-projects" className="section-title">
+                  {t.projects}
+                </h2>
+                <span className="spacer" />
+                {(projects?.length ?? 0) > 0 && (
+                  // the projects' search, from here: Enter opens Projects with the query (?q=)
+                  <form
+                    role="search"
+                    className="input-group ov-search"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+                      navigate(q ? `/projects?q=${encodeURIComponent(q)}` : "/projects", { viewTransition: true });
+                    }}
+                  >
+                    <Search />
+                    <Input
+                      name="q"
+                      type="search"
+                      placeholder={searchWords.search}
+                      aria-label={searchWords.searchLabel}
+                    />
+                  </form>
+                )}
+                {(projects?.length ?? 0) > 0 && (
+                  <Link to="/projects" viewTransition className="ov-more small">
+                    {t.allProjects(number(projects!.length))} <ChevronRight className="flip-rtl" aria-hidden />
+                  </Link>
+                )}
+              </div>
+              {projectsQuery.isError && !projects ? (
+                <div className="card">
+                  <LoadFailed error={projectsQuery.error} onRetry={projectsQuery.refetch} />
+                </div>
+              ) : !projects ? (
+                <div className="pl-grid">
+                  {[0, 1, 2].map((i) => (
+                    <ProjectCardSkeleton key={i} />
+                  ))}
+                </div>
+              ) : projects.length ? (
+                <div className="pl-grid stagger">
+                  {sortRows(rows, "recent", listSettings.pins)
+                    .slice(0, SHOWN_PROJECTS)
+                    .map((row) => (
+                      <ProjectCard key={row.project.id} row={row} />
+                    ))}
+                </div>
+              ) : (
+                <div className="card">
+                  <Empty
+                    icon={<FolderGit2 />}
+                    title={t.noProjectsTitle}
+                    action={
+                      can("projects.manage") ? (
+                        <Button asChild variant="primary">
+                          <Link to="/projects/new" viewTransition>
+                            <FolderPlus /> {t.newProject}
+                          </Link>
+                        </Button>
+                      ) : undefined
+                    }
+                  >
+                    {t.noProjectsText}
+                  </Empty>
+                </div>
+              )}
+            </section>
+          ),
+          "overview:attention": (
+            <section className="stack" id="attention" data-tour="overview-attention" aria-labelledby="ov-attention">
+              <div className="ov-section-head">
+                <h2 id="ov-attention" className="section-title">
+                  {t.attention.title}
+                </h2>
+                <span className="small muted">{t.attention.text}</span>
+              </div>
+              <Attention items={items} quiet={expiring > 0} />
+              <CapacityQueue />
+              <ExpiringSoon instances={instances} />
+            </section>
+          ),
+          "overview:server": figures && (
+            <section className="stack" aria-labelledby="ov-server">
+              <div className="ov-section-head">
+                <h2 id="ov-server" className="section-title">
+                  {t.server}
+                </h2>
+                <span className="small muted">{t.serverText}</span>
+              </div>
+              <ServerFigures instances={instances} />
+              <MoreCharts instances={instances} />
+            </section>
+          ),
+          "overview:activity": <RecentActivity />,
+        }}
+      />
     </Page>
   );
 }

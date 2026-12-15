@@ -40,6 +40,7 @@ below stay as they are, so "Reset to default" only forgets the change. Texts are
     maintenance_result   it is done, failed or was cancelled; _ar in Arabic
     passkey_added        a passkey was added to the account; passkey_removed: one was removed (auth/passkeys.py);
                          _ar in Arabic
+    support_bundle       an instance's support bundle, to SUPPORT_BUNDLE_EMAIL (instances/support.py)
     test                 the test e-mail of Settings, E-mail and `sudoo.sh test-email`
 
 Block placeholders (the code box, the details of a request, the list of alerts) are drawn by the functions at the
@@ -1303,6 +1304,29 @@ MESSAGES: dict[str, Message] = {
                 "[اعرض ما تمّ]({{ link }})"
             ),
             placeholders=_MAINTENANCE_PLACEHOLDERS,
+        ),
+        Message(
+            key="support_bundle",
+            name="Support bundle",
+            description="An instance's support bundle, sent to the support team after the person checked what it "
+            "includes (Who is responsible > Send to support; instances/support.py).",
+            recipients="The support team's address (SUPPORT_BUNDLE_EMAIL)",
+            kicker="Support",
+            preheader="A support bundle of {{ instance }}.",
+            subject="Support bundle: {{ instance }}",
+            title="Support bundle",
+            body=(
+                "Hello,\n\n"
+                "**{{ sender }}** sends the support bundle of **{{ instance }}** ({{ stage }}). It includes: "
+                "{{ parts }}. The bundle is attached as a text file.\n\n"
+                "[Open Sudoo.sh]({{ panel_link }})"
+            ),
+            placeholders=(
+                Placeholder("sender", "Who sent it", "Ada Lovelace"),
+                Placeholder("instance", "The instance", "acme-prod"),
+                Placeholder("stage", "Its stage", "production"),
+                Placeholder("parts", "What the bundle includes", "versions, recent changes, recent log lines"),
+            ),
         ),
         Message(
             key="test",

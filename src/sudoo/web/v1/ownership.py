@@ -19,7 +19,8 @@ from flask import Blueprint, Response, abort, g
 
 from sudoo import accounts, projects, roles
 from sudoo.config import settings
-from sudoo.instances import operations, ownership, stages, store
+from sudoo.instances import operations, ownership, stages, store, support
+from sudoo.mail import MailError
 from sudoo.projects import access, handoff
 
 from .. import validation as check
@@ -170,3 +171,55 @@ def full_export() -> Response:
     data = handoff.full_export(found)
     log("full export downloaded", detail=f"{len(found)} projects")
     return _download(data, f"sudoo-export-{_stamp()}.zip")
+
+
+# ---------------------------------------------------------------- support ownership (instances/support.py)
+
+
+def _parts(raw: object) -> list[str]:
+    if not isinstance(raw, list) or not raw or not all(isinstance(p, str) and p in support.PARTS for p in raw):
+        abort(400, f"Choose what the bundle includes: one or more of {', '.join(support.PARTS)}.")
+    return [str(p) for p in raw]
+
+
+def _may_send(name: str) -> bool:
+    return bool(settings.support_bundle_email) and access.allowed_instance(g.user, "instances.logs", name)
+
+
+@blueprint.get("/instances/<name>/responsibility")
+@require("instances.view")
+def responsibility(name: str) -> Response:
+    instances_api.existing(name)
+    return ok(support.responsible(name) | {"bundle": {
+        "available": _may_send(name),
+        "recipient": settings.support_bundle_email or None,
+        "parts": list(support.PARTS),
+    }})  # fmt: skip
+
+
+@blueprint.post("/instances/<name>/support-bundle/preview")
+@require("instances.logs")
+def bundle_preview(name: str) -> Response:
+    instances_api.existing(name)
+    parts = _parts(check.body().get("parts"))
+    return ok({"parts": support.build(name, parts), "recipient": settings.support_bundle_email or None})
+
+
+@blueprint.post("/instances/<name>/support-bundle")
+@require("instances.logs")
+def send_bundle(name: str) -> Response:
+    instances_api.existing(name)
+    if not settings.support_bundle_email:
+        abort(409, "No support address is set on this panel (SUPPORT_BUNDLE_EMAIL).")
+    data = check.body()
+    parts = _parts(data.get("parts"))
+    if check.flag(data, "confirm") is not True:
+        abort(400, 'Check what the bundle includes, then confirm it ("confirm": true).')
+    account = accounts.get(g.user["name"]) or {}
+    try:
+        support.send(name, parts, accounts.display_name(g.user["name"], account))
+    except MailError as error:
+        log("support bundle not sent", instance=name, ok=False, detail=str(error)[:200])
+        abort(502, f"The bundle could not be sent: {error}")
+    log("support bundle sent", instance=name, detail=f"{', '.join(parts)} to {settings.support_bundle_email}")
+    return ok({"sent": True, "recipient": settings.support_bundle_email, "parts": parts})

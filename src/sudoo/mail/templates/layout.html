@@ -53,7 +53,7 @@
       <tr>
         {% if brand.logo_url %}
         <td valign="middle" class="mail-pill" style="padding:5px; background-color:#eeeeef; color:#28282b; border-radius:7px;">
-          <img src="{{ brand.logo_url }}" alt="{{ brand.name or ('شعار الشركة' if rtl else 'Company logo') }}" height="28" style="display:block; height:28px; width:auto; max-width:140px; border:0; object-fit:contain;">
+          <img src="{{ brand.logo_url }}" alt="{{ brand.name or ('شعار الشركة' if rtl else 'Company logo') }}"{% if brand.logo_width %} width="{{ brand.logo_width }}"{% endif %} height="28" style="display:block; height:28px; width:auto; max-width:140px; border:0; object-fit:contain;">
         </td>
         {% elif not brand.name and panel_url %}
         <td valign="middle"><img src="{{ panel_url.rstrip('/') }}/mail/mark.png" width="28" height="28" alt="" style="display:block; width:28px; height:28px; border:0; border-radius:7px;"></td>

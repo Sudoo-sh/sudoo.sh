@@ -60,7 +60,9 @@ import tourWords from "@/i18n/tour";
 import { Button, Callout, Skeleton, Status, Tag } from "@/components/app/basics";
 import { FromBackupNote } from "@/components/RestoreToNew";
 import { Menu, MenuItem, MenuSeparator } from "@/components/app/overlay";
-import { TabInk, useHero } from "@/components/app/motion";
+import { useHero } from "@/components/app/motion";
+import { OverflowLinks } from "@/components/app/OverflowLinks";
+import common from "@/i18n/common";
 import { useLocale, useT } from "@/i18n";
 import words from "@/i18n/instance";
 import { PartControls, useDropTarget, useLayout } from "@/components/Customise";
@@ -233,6 +235,9 @@ export function InstanceView({
   // the title an instance card's name moves into when the page opens (components/app/motion.tsx useHero)
   const hero = useHero<HTMLElement>(`instance:${name}`);
   const t = all.head;
+  const more = useT(common).common.more;
+  const layout = useLayout();
+  const locale = useLocale();
   const j = all.jobs;
   const b = all.banners;
   const [dialog, setDialog] = useState<
@@ -255,6 +260,23 @@ export function InstanceView({
   const plain = instance.source === "plain"; // no repository: nothing to update, no branch, no submodules
   const asleep = ["paused", "switched_off", "stopped"].includes(instance.status);
   const production = instance.stage === "production";
+  const allowedTabs = TABS.filter(
+    (t) =>
+      (!t.permission || can(t.permission)) &&
+      (!t.anyOf || t.anyOf.some((p) => can(p))) &&
+      !(plain && t.id === "code") &&
+      !(production && t.id === "mail"),
+  );
+  // the tabs as the interface layout orders, names and hides them; the open tab always shows
+  const arrangedTabs = shownParts(
+    allowedTabs.map((item) => tabPart(item.id)),
+    AREAS.instanceTabs.id,
+    layout.rules,
+    [tabPart(tab)],
+  ).map((part) => {
+    const item = allowedTabs.find((each) => tabPart(each.id) === part)!;
+    return { id: item.id, icon: item.icon, label: renamed(layout.rules, part, locale) ?? all.tabs[item.label] };
+  });
   // on a production instance, what replaces or stops its data says so: the dialogs ask first, the request confirms
   const act = (action: string, title: string, body?: Record<string, unknown>) =>
     run.mutate({
@@ -582,40 +604,36 @@ export function InstanceView({
         </Callout>
       )}
 
-      <nav className="tabs" aria-label={instance.name} data-tour={embedded ? undefined : "instance-tabs"}>
-        {lead && (
-          <Link
-            to={tabLink(lead.id)}
-            viewTransition
-            className={tab === lead.id ? "active" : ""}
-            aria-current={tab === lead.id ? "page" : undefined}
-          >
-            {lead.icon} {lead.label}
-          </Link>
-        )}
-        <InstanceTabs
-          tab={tab}
-          tabLink={tabLink}
-          tabs={TABS.filter(
-            (t) =>
-              (!t.permission || can(t.permission)) &&
-              (!t.anyOf || t.anyOf.some((p) => can(p))) &&
-              !(plain && t.id === "code") &&
-              !(production && t.id === "mail"),
+      {/* the tabs that fit stay in the row, the others are under More (as a project's tabs); the interface layout
+          orders, renames and hides them (the open tab always shows), and Customise mode draws them with their controls */}
+      {layout.editing ? (
+        <nav className="tabs" aria-label={instance.name}>
+          {lead && (
+            <Link to={tabLink(lead.id)} viewTransition className={tab === lead.id ? "active" : ""}>
+              {lead.icon} {lead.label}
+            </Link>
           )}
+          <InstanceTabs tab={tab} tabLink={tabLink} tabs={allowedTabs} />
+          {trail && (
+            <Link to={tabLink(trail.id)} viewTransition className={tab === trail.id ? "active" : ""}>
+              {trail.icon} {trail.label}
+            </Link>
+          )}
+        </nav>
+      ) : (
+        <OverflowLinks
+          label={instance.name}
+          more={more}
+          tour={embedded ? undefined : "instance-tabs"}
+          links={[
+            ...(lead ? [{ to: tabLink(lead.id), label: lead.label, icon: lead.icon, current: tab === lead.id }] : []),
+            ...arrangedTabs.map((t) => ({ to: tabLink(t.id), label: t.label, icon: t.icon, current: tab === t.id })),
+            ...(trail
+              ? [{ to: tabLink(trail.id), label: trail.label, icon: trail.icon, current: tab === trail.id }]
+              : []),
+          ]}
         />
-        {trail && (
-          <Link
-            to={tabLink(trail.id)}
-            viewTransition
-            className={tab === trail.id ? "active" : ""}
-            aria-current={tab === trail.id ? "page" : undefined}
-          >
-            {trail.icon} {trail.label}
-          </Link>
-        )}
-        <TabInk />
-      </nav>
+      )}
 
       <div className="rise tab-panel" key={tab}>
         {lead && tab === lead.id && lead.content}

@@ -256,7 +256,10 @@ def for_caller(user: dict[str, str], event: Event, data: Any) -> Any:
             return data
         # without the branch's logs: the step, the reason and the cause's own text only (project_build_history._shown)
         hidden = resources.failure_without_log(data.get("failure"))
-        return {**data, "messages": [], "job": None, "failure": hidden}
+        modules = data.get("modules")
+        if isinstance(modules, dict):
+            modules = {**modules, "view_errors": [], "schema_errors": []}
+        return {**data, "messages": [], "job": None, "failure": hidden, "modules": modules}
     if topic == "metrics" and isinstance(data, dict):
         return {**data, "instances": access.visible_map(user, data.get("instances") or {})}
     if topic == "project" and isinstance(data, dict) and not data.get("deleted"):

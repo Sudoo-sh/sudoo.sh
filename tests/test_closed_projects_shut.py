@@ -6,7 +6,9 @@ always work; locks need a reason; every route of a project is walked."""
 
 from __future__ import annotations
 
+import io
 import threading
+import zipfile
 from collections.abc import Iterator
 from typing import Any
 
@@ -233,6 +235,14 @@ def test_two_people_locking_and_unlocking_at_once_end_in_one_state(app: Flask, p
 SECRETS = ('"cp-main"', '"cp-dev"', "Acme/Portal")
 
 
+def _readable(answer: Any) -> str:
+    """The answer's text; for a download (a zip archive) the text of every file inside it."""
+    if answer.mimetype != "application/zip":
+        return str(answer.get_data(as_text=True))
+    with zipfile.ZipFile(io.BytesIO(answer.get_data())) as archive:
+        return "\n".join(archive.read(member).decode(errors="replace") for member in archive.namelist())
+
+
 @pytest.mark.parametrize("who", ["cp-admin", "admin1"])
 def test_every_api_route_leaks_nothing_of_a_shut_project(
     app: Flask, project: str, on_for_super: None, who: str, passwords: dict[str, str]
@@ -265,7 +275,7 @@ def test_every_api_route_leaks_nothing_of_a_shut_project(
                     url = url.replace(form, value)
             answer = web.open(url, method=method, json={} if method != "GET" else None, headers=headers)
             walked += 1
-            body = answer.get_data(as_text=True)
+            body = _readable(answer)
             refused = answer.status_code in (403, 404)
             if inside and not refused:
                 problems.append(f"{method} {rule.rule} -> {answer.status_code}")

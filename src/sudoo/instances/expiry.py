@@ -7,7 +7,7 @@ An instance with an expiry (never production) is stopped when it expires and del
                             date, so it may be warned again)
   instance_stopped          when it was stopped, with the date it will be deleted
 
-They are the person who made it, the token's creator when a connected app made it, and the administrators of its
+They are its owner (the person who made it, unless the owner was changed: instances/ownership.py), the token's creator when a connected app made it, and the administrators of its
 project (projects.access). Each person may turn the e-mails off on their own account page (EXPIRY_EMAIL_FIELD), except
 a project administrator who made the instance. Nothing is sent while e-mail is not set up; a failing mail server never
 stops a job, and every pass of the warning is safe to repeat (the claim for an expiry date is kept in the storage).
@@ -44,7 +44,9 @@ def recipients(name: str) -> list[tuple[str, dict[str, Any]]]:
     from sudoo.projects import notices
 
     env = store.read_env(name)
-    maker = env.get("CREATED_BY") or ""
+    from sudoo.instances import ownership
+
+    maker = ownership.owner(env)  # who made it, unless its owner was changed (instances/ownership.py)
     project = projects.get(env["PROJECT"]) if env.get("PROJECT") else None
     admins = dict(notices.admins(project)) if project else {}
     if maker.startswith("api:"):  # made by a connected app: the person who made the token, while it exists

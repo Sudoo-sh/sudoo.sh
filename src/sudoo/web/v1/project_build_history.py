@@ -89,6 +89,8 @@ def history_resource(entry: Mapping[str, Any]) -> dict[str, Any]:
             "dropped_at": iso(entry.get("dropped_at")),
             "messages": list(entry.get("messages") or []),
             "tests": _tests(entry.get("tests")),
+            # the modules the build upgraded, next to its code (projects/module_outcome.py); None for older builds
+            "modules": dict(entry["modules"]) if isinstance(entry.get("modules"), Mapping) else None,
             # the summary of its code checks (checks/results.py): None when none ran
             "checks": checks_summary(entry.get("checks")),
         }
@@ -129,6 +131,8 @@ def _shown(project: Mapping[str, Any], branch: str, resource: dict[str, Any]) ->
     resource["failure"] = failure_without_log(resource.get("failure"))
     if "messages" in resource:
         resource["messages"] = []
+    if isinstance(resource.get("modules"), dict):  # the names stay; the log lines go
+        resource["modules"] = {**resource["modules"], "view_errors": [], "schema_errors": []}
     resource["job"] = None
     resource.setdefault("links", {})["job"] = None
     return resource

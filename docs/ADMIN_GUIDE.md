@@ -49,6 +49,7 @@ domains and certificates, off-site copies of backups.
 37. [Selling](#37-selling)
 38. [Code checks](#38-code-checks)
 39. [Customise the interface](#39-customise-the-interface)
+40. [Recovery checks, handoff and costs](#40-recovery-checks-handoff-and-costs)
 
 ---
 
@@ -4281,8 +4282,6 @@ The buyer's e-mail address is sent to the seller's panel with the order, and is 
 
 Terms line for the store (placeholder, **owner to approve**): "[Wording owned by the product owner: the buyer's e-mail address is shared with the seller that prepares the order, to set up and support the Workspace.]"
 
----
-
 ## 38. Code checks
 
 After every build of a project's branch, the panel runs code checks on the code that was built and shows the
@@ -4395,6 +4394,37 @@ settings.
 Every save, reset, revert, export and import is in the audit log, with the parts and roles it touched. Turning
 `UI_CUSTOMISATION` off stops every rule at once (they are kept). Changing `UI_CUSTOMISATION`,
 `UI_CUSTOMISATION_ROLES` or `UI_CUSTOMISATION_IMPORT_CONFIRM` asks you to confirm it's you.
+
+---
+
+## 40. Recovery checks, handoff and costs
+
+Every rule below is a setting (docs/CONFIGURATION.md); the defaults keep the panel as it was, except where noted.
+
+* **Restore tests** (`RESTORE_TEST_EVERY_DAYS`, 0: off; each project can change it). The latest backup of each
+  production instance is restored into a temporary development instance, checked (the database opens, the
+  administrator signs in through XML-RPC, the installed modules match the backup's manifest) and deleted without a
+  backup. The temporary instance passes the running limits like any new instance; a test refused by a limit is tried
+  again an hour later. With `RESTORE_TEST_OFFSITE` the latest off-site copy is tested too when the off-site package
+  can fetch it. Results: `RESTORE_TEST_RESULTS_KEPT` per instance.
+* **Restore capacity check** (`RESTORE_PREFLIGHT`, on). A restore needs free disk for the state saved first plus the
+  backup's data and `RESTORE_SPACE_MARGIN_PERCENT`, and `RESTORE_MIN_FREE_MEMORY_MB` of free memory; otherwise it is
+  refused with the reason and the refusal is in the audit log.
+* **Cutover checklist** (`CUTOVER_CHECKLIST`: `offer`, `require`, `off`). With `require`, the production upgrade,
+  the engine move and a project move wait for a complete checklist saved within `CUTOVER_CHECKLIST_VALID_HOURS`.
+* **Builds.** `BUILD_PREFLIGHT` checks the repository, the branch and the submodules' addresses before an automatic
+  build takes a running slot; a problem becomes a failed build with the reason. `BUILD_FAILED_MODULES_STATUS` makes a
+  build whose modules failed a warning or a failure.
+* **Owners.** `INSTANCE_OWNER_CHANGE` says who may change the owner of a staging or development instance.
+* **Handoff and export.** `PROJECT_HANDOFF_EXPORT`, `PROJECT_TRANSFER` and `FULL_EXPORT`. A pack is signed with the
+  panel's installation key (Ed25519; `signature.json` holds the public key) and never holds passwords, keys, tokens,
+  e-mail addresses or the backup files. `PLAN_END_NOTICE_DAYS` sets when Settings > Plan starts showing what stops
+  when the plan ends.
+* **Mail checks.** `MAIL_INBOUND_TEST` (off) and `MAIL_INBOUND_DOMAIN` for test inbound e-mails into staging and
+  development; the panel's form hands them to the instance's Odoo. Routing a real MX record to the server is not part
+  of the panel. `MAIL_STATUS_PRODUCTION`, `MAIL_STATUS_DAYS` and `MAIL_DAILY_LIMIT` for production's mail status.
+* **Support.** `SUPPORT_CONTACT`, `SUPPORT_BUNDLE_EMAIL` (empty: no button) and `SUPPORT_BUNDLE_LOG_LINES`.
+* **Costs.** `SERVER_MONTHLY_COST` (0: hidden), `COST_CURRENCY` and `COST_PER_ENVIRONMENT`.
 
 ---
 

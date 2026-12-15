@@ -106,6 +106,8 @@ OPTIONS: dict[str, str] = {
     "odoo_auto_update": "project_odoo_auto_update",
     # the New branch dialog's Create branch (projects/branch_create.py): true, development_only, false
     "branch_create_start_instance": "branch_create_start_instance",
+    # restore tests of production's latest backup (instances/restore_test.py), every N days; 0: off
+    "restore_test_every_days": "restore_test_every_days",
 }
 """A project's options and the panel settings that give their defaults."""
 

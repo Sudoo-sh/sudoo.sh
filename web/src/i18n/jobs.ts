@@ -137,6 +137,11 @@ const AR_EXACT: Record<string, string> = {
   "Checking that Odoo answers": "التحقق من استجابة Odoo",
   "Checking the file": "فحص الملف",
   "Checking the repository's modules": "فحص وحدات المستودع",
+  // recovery checks, repository preflight and mail checks
+  "Deliver a test e-mail": "تسليم رسالة تجريبية",
+  "Checking the repository before the build": "فحص المستودع قبل البناء",
+  "Checking the restored copy": "فحص النسخة المستعادة",
+  "Fetching the latest off-site copy": "جلب أحدث نسخة من خارج الخادم",
   "Installing and updating": "التثبيت والتحديث",
   "Leaving out the backup": "تخطي النسخ الاحتياطي",
   "Neutralising the imported data": "تحييد البيانات المستوردة",
@@ -157,6 +162,16 @@ const AR_EXACT: Record<string, string> = {
 
 /** Arabic for titles with values: the English pattern and the Arabic sentence made from its groups. */
 const AR_PATTERNS: Pattern[] = [
+  [/^Restore test of (\S+)$/, (name) => `اختبار استعادة ${ltr(name!)}`],
+  [/^Deleting the temporary instance (\S+)$/, (name) => `حذف البيئة المؤقتة ${ltr(name!)}`],
+  [
+    /^Restoring (\S+) into the temporary instance (\S+)$/,
+    (file, name) => `استعادة ${ltr(file!)} في البيئة المؤقتة ${ltr(name!)}`,
+  ],
+  [
+    /^Delivering a test e-mail to (\S+) in (\S+)$/,
+    (alias, name) => `تسليم رسالة تجريبية إلى ${ltr(alias!)} في ${ltr(name!)}`,
+  ],
   [/^Deleting (\S+)$/, (name) => `حذف ${ltr(name!)}`],
   // products and starter data (products/apply.py, starter_data/load.py)
   [/^Adding (.+) as the submodule (\S+)$/, (name, path) => `إضافة ${ltr(name!)} كوحدة فرعية ${ltr(path!)}`],

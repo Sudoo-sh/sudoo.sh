@@ -114,6 +114,9 @@ def start() -> None:
     from sudoo.instances import odoo_updates
 
     resilience.start_thread("odoo-updates", odoo_updates.run_forever)  # automatic Odoo updates, in the window
+    from sudoo.instances import restore_test
+
+    resilience.start_thread("restore-tests", restore_test.run_forever)  # RESTORE_TEST_EVERY_DAYS (0: none)
     from sudoo import sales
 
     resilience.attempt("demo ready e-mails", sales.listen)  # "Your demo is ready" when a demo's creation ends

@@ -6639,3 +6639,338 @@ route("DELETE", "/projects/:id/role-requests/:rid", ({ params }) => {
   publishProject(project);
   return none();
 });
+
+// ---------------------------------------------------------------- recovery, cutover, ownership, mail checks, costs
+// (src/sudoo/web/v1/recovery.py, cutover.py, ownership.py, mail_checks.py, plan.py; projects/refresh_preview.py)
+
+const DAY_S = 86400;
+const nowS = () => Math.round(Date.now() / 1000);
+const restoreTests = new Map<string, { at: number; ok: boolean; source: "local"; backup: string; checks: object }[]>();
+const cutovers = new Map<string, Record<string, unknown>>();
+const owners = new Map<string, string>();
+const projectOwners = new Map<string, string>();
+const CUTOVER_STEPS = () =>
+  String(setting("cutover_checklist_steps") ?? "downtime,freeze,final_backup,verify,backout")
+    .split(",")
+    .filter(Boolean);
+
+route("GET", "/instances/:name/restore-preview", ({ params, query }) => {
+  needOn(params.name!, "instances.restore");
+  const instance = instanceOf(params.name!);
+  const file = query.get("file");
+  const chosen = file
+    ? backups.find((b) => b.file === file)
+    : backups.filter((b) => b.instance === instance.name).sort((a, b) => b.created - a.created)[0];
+  if (!chosen) throw new Problem(409, "This instance has no backup to restore.");
+  const free = 120 * 1024 ** 3;
+  const needed = Math.round(chosen.size * 3.2);
+  return ok({
+    backup: {
+      file: chosen.file,
+      created: chosen.created,
+      kind: chosen.kind,
+      instance: chosen.instance,
+      archive_bytes: chosen.size,
+      version: chosen.version,
+      revision: chosen.revision ?? null,
+      database_bytes: Math.round(chosen.size * 1.9),
+      files_bytes: Math.round(chosen.size * 0.6),
+      files: 1240,
+      modules: null,
+      module_count: 86,
+    },
+    current: {
+      version: instance.odoo.version,
+      database_bytes: Math.round(chosen.size * 2),
+      files_bytes: Math.round(chosen.size * 0.6),
+      measured_at: nowS() - 1800,
+      module_count: 88,
+    },
+    modules: { added: [], removed: ["website_sale_stock", "sale_loyalty"], same: 86 },
+    preflight: {
+      ok: needed <= free,
+      reasons: [],
+      needed_bytes: needed,
+      free_disk_bytes: free,
+      free_memory_bytes: 6 * 1024 ** 3,
+      min_memory_bytes: Number(setting("restore_min_free_memory_mb") ?? 256) * 1024 ** 2,
+      enforced: setting("restore_preflight") !== false,
+    },
+  });
+});
+route("GET", "/instances/:name/restore-tests", ({ params }) => {
+  needOn(params.name!, "instances.view");
+  const instance = instanceOf(params.name!);
+  const seeded = [
+    { at: nowS() - 2 * DAY_S, ok: true, source: "local" as const, backup: "daily",
+      checks: { database: "ok", login: "ok", modules: "ok" } },
+  ]; // prettier-ignore
+  const results = restoreTests.get(instance.name) ?? seeded;
+  return ok({
+    last_verified: results.find((r) => r.ok)?.at ?? null,
+    last: results[0] ?? null,
+    every_days: Number(setting("restore_test_every_days") ?? 0),
+    results,
+    production: instance.stage === "production",
+  });
+});
+route("POST", "/instances/:name/restore-tests", ({ params }) => {
+  needOn(params.name!, "instances.restore");
+  const instance = instanceOf(params.name!);
+  if (instance.stage !== "production")
+    throw new Problem(409, "Restore tests are for production instances: their backups are the ones that must work.");
+  const result = { at: nowS(), ok: true, source: "local" as const, backup: "latest",
+    checks: { database: "ok", login: "ok", modules: "ok" } }; // prettier-ignore
+  restoreTests.set(instance.name, [result, ...(restoreTests.get(instance.name) ?? [])].slice(0, 10));
+  record(ME, "restore test started", { instance: instance.name });
+  return ok({ started: true }, undefined, 202);
+});
+const cutoverView = (name: string) => {
+  const saved = cutovers.get(name) ?? null;
+  const ticked = (saved?.ticked ?? {}) as Record<string, boolean>;
+  const missing = CUTOVER_STEPS().filter((step) => !ticked[step]);
+  return {
+    mode: String(setting("cutover_checklist") ?? "offer"),
+    steps: CUTOVER_STEPS(),
+    valid_hours: Number(setting("cutover_checklist_valid_hours") ?? 24),
+    saved,
+    missing,
+  };
+};
+route("GET", "/instances/:name/cutover", ({ params }) => {
+  needOn(params.name!, "instances.view");
+  instanceOf(params.name!);
+  return ok(cutoverView(params.name!));
+});
+route("PUT", "/instances/:name/cutover", ({ params, body }) => {
+  needOn(params.name!, "instances.upgrade");
+  const instance = instanceOf(params.name!);
+  if (instance.stage !== "production") throw new Problem(409, "The cutover checklist is for production instances.");
+  const operation = String(body.operation ?? "");
+  if (!["upgrade", "move"].includes(operation)) throw new Problem(400, "The operation is upgrade or move.");
+  const given = (body.ticked ?? {}) as Record<string, unknown>;
+  const ticked = Object.fromEntries(CUTOVER_STEPS().map((step) => [step, given[step] === true]));
+  const downtime = body.downtime_minutes == null ? null : Number(body.downtime_minutes);
+  const complete = Object.values(ticked).every(Boolean) && (downtime != null || !CUTOVER_STEPS().includes("downtime"));
+  cutovers.set(instance.name, {
+    operation, ticked, downtime_minutes: downtime, notes: String(body.notes ?? "").slice(0, 1000),
+    saved_by: ME, saved_at: nowS(), complete,
+  }); // prettier-ignore
+  record(ME, "cutover checklist saved", { instance: instance.name, detail: operation });
+  return ok(cutoverView(instance.name));
+});
+const ownershipView = (instance: Instance) => {
+  const owner = owners.get(instance.name) ?? instance.created_by ?? null;
+  const ends = instance.expires_at ? new Date(instance.expires_at) : null;
+  const mode = String(setting("instance_owner_change") ?? "owner_and_admins");
+  const admin = can("projects.access");
+  return {
+    owner,
+    created_by: instance.created_by,
+    stage: instance.stage,
+    expires_at: instance.expires_at,
+    expires_text: ends ? ends.toISOString().slice(0, 16).replace("T", " ") : null,
+    timezone: String(setting("timezone") ?? "UTC"),
+    warning_days: Number(setting("expiry_warning_days") ?? 3),
+    extend_max_days: Number(setting("expiry_extend_max_days") ?? 30),
+    extend_max_count: Number(setting("expiry_extend_max_count") ?? 3),
+    may_change_owner:
+      instance.stage !== "production" && mode !== "off" && (admin || (mode === "owner_and_admins" && owner === ME)),
+  };
+};
+route("GET", "/instances/:name/ownership", ({ params }) => {
+  needOn(params.name!, "instances.view");
+  return ok(ownershipView(instanceOf(params.name!)));
+});
+route("PUT", "/instances/:name/owner", ({ params, body }) => {
+  needOn(params.name!, "instances.view");
+  const instance = instanceOf(params.name!);
+  if (instance.stage === "production")
+    throw new Problem(409, "A production instance has no owner to change: it belongs to its project.");
+  if (!ownershipView(instance).may_change_owner)
+    throw new Problem(403, "You may not change the owner of this instance (INSTANCE_OWNER_CHANGE).");
+  const owner = String(body.owner ?? "").trim();
+  if (!users.some((u) => u.name === owner)) throw new Problem(404, "There is no such account.");
+  owners.set(instance.name, owner);
+  record(ME, "instance owner changed", { instance: instance.name, detail: owner });
+  return ok(ownershipView(instance));
+});
+route("GET", "/instances/:name/responsibility", ({ params }) => {
+  needOn(params.name!, "instances.view");
+  const instance = instanceOf(params.name!);
+  const owner = owners.get(instance.name) ?? instance.created_by ?? null;
+  const email = String(setting("support_bundle_email") ?? "");
+  return ok({
+    owner,
+    owner_name: owner,
+    project: instance.project?.name ?? null,
+    project_admins: instance.project ? ["Sara Haddad", "Omar Nasser"] : [],
+    support_contact: String(setting("support_contact") ?? "") || "mailto:support@example.com",
+    bundle: {
+      available: !!email && can("instances.logs"),
+      recipient: email || null,
+      parts: ["versions", "changes", "logs"],
+    },
+  });
+});
+const bundleParts = (body: Record<string, unknown>) => {
+  const parts = Array.isArray(body.parts) ? body.parts.map(String) : [];
+  if (!parts.length || parts.some((p) => !["versions", "changes", "logs"].includes(p)))
+    throw new Problem(400, "Choose what the bundle includes: one or more of versions, changes, logs.");
+  return parts;
+};
+route("POST", "/instances/:name/support-bundle/preview", ({ params, body }) => {
+  needOn(params.name!, "instances.logs");
+  const instance = instanceOf(params.name!);
+  const texts: Record<string, string> = {
+    versions: `Instance: ${instance.name}\nStage: ${instance.stage}\nOdoo: ${instance.odoo.version} ${instance.odoo.edition}`,
+    changes: `${new Date().toISOString().slice(0, 16)} ${ME}: instance restarted`,
+    logs: "2026-12-15 09:12:01,204 7 INFO acme odoo.modules.loading: Modules loaded.",
+  };
+  const parts = bundleParts(body);
+  return ok({ parts: Object.fromEntries(parts.map((p) => [p, texts[p]])), recipient: setting("support_bundle_email") });
+});
+route("POST", "/instances/:name/support-bundle", ({ params, body }) => {
+  needOn(params.name!, "instances.logs");
+  const instance = instanceOf(params.name!);
+  if (!setting("support_bundle_email"))
+    throw new Problem(409, "No support address is set on this panel (SUPPORT_BUNDLE_EMAIL).");
+  const parts = bundleParts(body);
+  if (body.confirm !== true)
+    throw new Problem(400, 'Check what the bundle includes, then confirm it ("confirm": true).');
+  record(ME, "support bundle sent", { instance: instance.name, detail: parts.join(", ") });
+  return ok({ sent: true, recipient: setting("support_bundle_email"), parts });
+});
+route("GET", "/instances/:name/inbound-mail", ({ params }) => {
+  needOn(params.name!, "instances.view");
+  const instance = instanceOf(params.name!);
+  const reason = !setting("mail_inbound_test")
+    ? "Inbound mail testing is switched off on this panel (MAIL_INBOUND_TEST)."
+    : instance.stage === "production"
+      ? "Test e-mails are for staging and development instances, never production."
+      : null;
+  const domain = String(setting("mail_inbound_domain") ?? "");
+  return ok({ enabled: !reason, reason, address: !reason && domain ? `${instance.name}@${domain}` : null });
+});
+route("POST", "/instances/:name/inbound-mail", ({ params, body }) => {
+  needOn(params.name!, "instances.operate");
+  const instance = instanceOf(params.name!);
+  if (!setting("mail_inbound_test") || instance.stage === "production")
+    throw new Problem(409, "Test e-mails are for staging and development instances, while MAIL_INBOUND_TEST is on.");
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,63}$/.test(String(body.alias ?? "")))
+    throw new Problem(400, "The alias is the part before @ (letters, digits, dots, dashes), for example support.");
+  record(ME, "test e-mail delivered into an instance", { instance: instance.name, detail: `to alias ${body.alias}` });
+  return ok({ started: true }, undefined, 202);
+});
+route("GET", "/instances/:name/mail-status", ({ params }) => {
+  needOn(params.name!, "instances.logs");
+  const instance = instanceOf(params.name!);
+  if (instance.stage !== "production" || setting("mail_status_production") === false) return ok({ enabled: false });
+  return ok({
+    enabled: true,
+    days: Number(setting("mail_status_days") ?? 7),
+    daily_limit: Number(setting("mail_daily_limit") ?? 0) || null,
+    measured: true,
+    sent: 1284,
+    failed: 3,
+    queued: 0,
+    sent_today: 162,
+    last_error: { at: nowS() - 5 * 3600, text: "550 5.1.1 (address): mailbox unavailable" },
+  });
+});
+route("GET", "/projects/:id/staging-refresh/preview", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.view");
+  const production = productionInstance(project);
+  return ok(
+    promotion.stagingBranches(project).map((branch) => ({
+      branch: branch.name,
+      source: production?.name ?? null,
+      source_branch: production?.git.branch ?? null,
+      targets: branch.instances.map((name) => ({ name, problem: null })),
+      production_backup_at: null,
+      replaced: [],
+      kept: [],
+      neutralised: [],
+      lost: "",
+      promote: "",
+      refresh: "",
+    })),
+  );
+});
+const ownerView = (project: DemoProject) => {
+  const owner = projectOwners.get(project.id) ?? ME;
+  return {
+    owner,
+    may_transfer: setting("project_transfer") !== false && (owner === ME || can("projects.access")),
+    transfer: setting("project_transfer") !== false,
+    handoff_export: setting("project_handoff_export") !== false,
+  };
+};
+route("GET", "/projects/:id/owner", ({ params }) => {
+  const project = projectOf(params.id!);
+  needInProject(project, "instances.view");
+  return ok(ownerView(project));
+});
+route("PUT", "/projects/:id/owner", ({ params, body }) => {
+  const project = projectOf(params.id!);
+  if (!ownerView(project).may_transfer)
+    throw new Problem(403, "Only the project's owner or someone who manages its access may hand it over.");
+  if (body.confirm !== project.name) throw new Problem(400, "Type the project's name to confirm the handover.");
+  const owner = String(body.owner ?? "").trim();
+  if (!users.some((u) => u.name === owner)) throw new Problem(404, "There is no such account.");
+  projectOwners.set(project.id, owner);
+  record(ME, "project handed over", { detail: `${project.id}: ${owner}` });
+  return ok(ownerView(project));
+});
+route("GET", "/plan/readiness", () => {
+  need("settings.manage");
+  const ends = Date.now() + 9 * DAY_S * 1000;
+  const notice = Number(setting("plan_end_notice_days") ?? 14);
+  return ok({
+    plan: "business",
+    trial: false,
+    ends_at: new Date(ends).toISOString(),
+    days_left: 9,
+    ended: false,
+    notice: 9 < notice,
+    notice_days: notice,
+    stops: [
+      { kind: "feature", feature: "custom_domains" },
+      { kind: "feature", feature: "offsite_backups" },
+      { kind: "production_branches", over: 2, allowed: 1 },
+    ],
+    export: { enabled: setting("full_export") !== false },
+  });
+});
+route("GET", "/server/costs", () => {
+  need("settings.manage");
+  const cost = Number(setting("server_monthly_cost") ?? 0);
+  if (cost <= 0) return ok({ enabled: false });
+  const counts = new Map<string, { name: string | null; n: number }>();
+  for (const instance of instances.values()) {
+    const key = instance.project?.id ?? "";
+    const row = counts.get(key) ?? { name: instance.project?.name ?? null, n: 0 };
+    row.n += 1;
+    counts.set(key, row);
+  }
+  const total = [...counts.values()].reduce((sum, row) => sum + row.n, 0);
+  const each = Number(setting("cost_per_environment") ?? 0);
+  return ok({
+    enabled: true,
+    currency: String(setting("cost_currency") ?? "USD"),
+    monthly_cost: cost,
+    instances: total,
+    per_instance: total ? Math.round((cost / total) * 100) / 100 : null,
+    projects: [...counts.entries()]
+      .sort((a, b) => b[1].n - a[1].n)
+      .map(([id, row]) => ({
+        project: id || null,
+        name: row.name,
+        instances: row.n,
+        monthly_cost: Math.round(((cost * row.n) / total) * 100) / 100,
+      })),
+    comparison:
+      each > 0 ? { per_environment: each, monthly_elsewhere: each * total, difference: each * total - cost } : null,
+  });
+});

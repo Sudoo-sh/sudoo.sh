@@ -3,7 +3,7 @@
 // branch under it, ready to copy, with the panel's own action beside it where there is one (the web shell, Add
 // submodule, Delete instance). The tab chosen is kept for the session.
 
-import { Check, Copy, Plus, SquareTerminal, Trash2 } from "lucide-react";
+import { Check, Copy, GitBranchPlus, GitMerge, Plus, SquareTerminal, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { Instance, ProjectBranch, ProjectDetail, Stage } from "@/api/types";
@@ -13,6 +13,7 @@ import { SelectBox } from "@/components/app/select";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/branch-commands";
+import flowWords from "@/i18n/branch-flows";
 import instanceWords from "@/i18n/instance";
 import { SubmoduleDialog, useRun } from "@/pages/Instance";
 import { MorphIcon } from "./app/motion";
@@ -39,7 +40,7 @@ function mergeDefault(branches: ProjectBranch[], branch: ProjectBranch): string 
 }
 
 /** The command, read-only and whole (it scrolls sideways when long), and its copy button. */
-function CommandField({ command, example }: { command: string; example?: boolean }) {
+export function CommandField({ command, example }: { command: string; example?: boolean }) {
   const t = useT(words);
   const [copied, setCopied] = useState(false);
   const timer = useRef<number>(undefined);
@@ -81,7 +82,8 @@ export function BranchCommands({
   branch: ProjectBranch;
   instance: Instance | undefined;
   can: (
-    permission: "instances.shell" | "instances.database_shell" | "instances.update" | "instances.delete",
+    permission:
+      "instances.shell" | "instances.database_shell" | "instances.update" | "instances.delete" | "branches.create",
   ) => boolean;
   /** the instance's Shell tab in this branch */
   shellLink: string | null;
@@ -89,6 +91,7 @@ export function BranchCommands({
   onJob: (id: string) => void;
 }) {
   const t = useT(words);
+  const f = useT(flowWords);
   const j = useT(instanceWords).jobs;
   const [tab, setTab] = useState<Tab>(remembered);
   const [forkName, setForkName] = useState("");
@@ -169,6 +172,11 @@ export function BranchCommands({
         value: `git checkout -b ${newBranch} origin/${branch.name} && git push -u origin ${newBranch}`,
         example: true,
       };
+      action = branch.on_github !== false && can("branches.create") && (
+        <Button size="sm" icon={<GitBranchPlus />} onClick={() => onDialog({ kind: "fork", branch })}>
+          {f.fork.action}
+        </Button>
+      );
       break;
     case "merge":
       text = t.merge;
@@ -182,6 +190,18 @@ export function BranchCommands({
         </SelectBox>
       );
       command = { value: `git merge ${mergeFrom || "<branch>"} && git push -u origin ${branch.name}`, example: true };
+      action = mergeFrom && branch.on_github !== false && (
+        <Button
+          size="sm"
+          icon={<GitMerge />}
+          onClick={() => {
+            const source = project.branches_list.find((b) => b.name === mergeFrom);
+            if (source) onDialog({ kind: "merge", branch: source, target: branch.name });
+          }}
+        >
+          {f.merge.reviewButton}
+        </Button>
+      );
       break;
     case "ssh":
       if (!names) break;

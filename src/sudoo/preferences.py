@@ -13,6 +13,8 @@ What is kept (KEYS, each with its own check; anything else is refused):
     instance.range         the minutes the instance page's chart covers: 15, 30 or 60
     sidebar.folded         the sidebar's groups folded away
     sidebar.favourites     the menu items starred into Favourites (their paths)
+    columns                per list (now "projects"): {"hidden", "shown"} the columns the person hid or showed
+                           on top of the interface layout's default (ui_layout.py); at most 20 lists of 40 columns
     notifications          sounds, toasts and desktop notifications per event, volume, scope, quiet hours, mute
                            (NOTIFICATION_KINDS below)
     search_history         navigation IDs and timestamps (no query text or labels); "enabled" is the person's own choice
@@ -111,6 +113,22 @@ def _short_text(key: str, value: Any) -> str:
 
 def _filters(key: str, value: Any) -> dict[str, Any]:
     return _object(key, value, dict.fromkeys(("status", "version", "tag", "bucket"), _short_text))
+
+
+_COLUMN = re.compile(r"^[a-z][a-z0-9_-]{0,39}$")
+
+
+def _columns(key: str, value: Any) -> dict[str, Any]:
+    """Per list, the columns the person hid and showed themselves (over the layout's default)."""
+    if not isinstance(value, dict) or len(value) > 20:
+        raise PreferenceError(f"{key} must be an object of at most 20 lists.")
+    choice = _list_of(_COLUMN, 40, "column names")
+    checked: dict[str, Any] = {}
+    for name, lists in value.items():
+        if not isinstance(name, str) or not _GROUP.match(name):
+            raise PreferenceError(f"{key} must name lists by short ids.")
+        checked[name] = _object(f"{key}.{name}", lists, {"hidden": choice, "shown": choice})
+    return checked
 
 
 def _volume(key: str, value: Any) -> int:
@@ -229,6 +247,7 @@ KEYS: dict[str, Callable[[str, Any], Any]] = {
     "instance.range": _one_of(15, 30, 60),
     "sidebar.folded": _list_of(_GROUP, 20, "group names"),
     "sidebar.favourites": _list_of(_PATH, 30, "paths of the panel (starting with /)"),
+    "columns": _columns,
     "notifications": _notifications,
     "search_history": _search_history,
 }

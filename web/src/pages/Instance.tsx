@@ -61,7 +61,9 @@ import tourWords from "@/i18n/tour";
 import { Button, Callout, Skeleton, Status, Tag } from "@/components/app/basics";
 import { FromBackupNote } from "@/components/RestoreToNew";
 import { Menu, MenuItem, MenuSeparator } from "@/components/app/overlay";
-import { TabInk, useHero } from "@/components/app/motion";
+import { useHero } from "@/components/app/motion";
+import { OverflowLinks } from "@/components/app/OverflowLinks";
+import common from "@/i18n/common";
 import { useDone } from "@/components/app/effects";
 import { StateButton } from "@/components/app/state-button";
 import { useT } from "@/i18n";
@@ -184,6 +186,7 @@ export function InstanceView({
   // the title an instance card's name moves into when the page opens (components/app/motion.tsx useHero)
   const hero = useHero<HTMLElement>(`instance:${name}`);
   const t = all.head;
+  const more = useT(common).common.more;
   const j = all.jobs;
   const b = all.banners;
   const [dialog, setDialog] = useState<
@@ -543,46 +546,25 @@ export function InstanceView({
         </Callout>
       )}
 
-      <nav className="tabs" aria-label={instance.name} data-tour={embedded ? undefined : "instance-tabs"}>
-        {lead && (
-          <Link
-            to={tabLink(lead.id)}
-            viewTransition
-            className={tab === lead.id ? "active" : ""}
-            aria-current={tab === lead.id ? "page" : undefined}
-          >
-            {lead.icon} {lead.label}
-          </Link>
-        )}
-        {TABS.filter(
-          (t) =>
-            (!t.permission || can(t.permission)) &&
-            (!t.anyOf || t.anyOf.some((p) => can(p))) &&
-            !(plain && t.id === "code") &&
-            !(production && t.id === "mail"),
-        ).map((t) => (
-          <Link
-            key={t.id}
-            to={tabLink(t.id)}
-            viewTransition
-            className={tab === t.id ? "active" : ""}
-            aria-current={tab === t.id ? "page" : undefined}
-          >
-            {t.icon} {all.tabs[t.label]}
-          </Link>
-        ))}
-        {trail && (
-          <Link
-            to={tabLink(trail.id)}
-            viewTransition
-            className={tab === trail.id ? "active" : ""}
-            aria-current={tab === trail.id ? "page" : undefined}
-          >
-            {trail.icon} {trail.label}
-          </Link>
-        )}
-        <TabInk />
-      </nav>
+      {/* the tabs that fit stay in the row, the others are under More (as a project's tabs) */}
+      <OverflowLinks
+        label={instance.name}
+        more={more}
+        tour={embedded ? undefined : "instance-tabs"}
+        links={[
+          ...(lead ? [{ to: tabLink(lead.id), label: lead.label, icon: lead.icon, current: tab === lead.id }] : []),
+          ...TABS.filter(
+            (t) =>
+              (!t.permission || can(t.permission)) &&
+              (!t.anyOf || t.anyOf.some((p) => can(p))) &&
+              !(plain && t.id === "code") &&
+              !(production && t.id === "mail"),
+          ).map((t) => ({ to: tabLink(t.id), label: all.tabs[t.label], icon: t.icon, current: tab === t.id })),
+          ...(trail
+            ? [{ to: tabLink(trail.id), label: trail.label, icon: trail.icon, current: tab === trail.id }]
+            : []),
+        ]}
+      />
 
       <div className="rise tab-panel" key={tab}>
         {lead && tab === lead.id && lead.content}

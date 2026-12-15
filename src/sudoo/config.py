@@ -698,6 +698,31 @@ class Settings(BaseSettings):
         True,
         description="Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
     )
+    # ------------------------------------------------------------------ the interface layout (ui_layout.py, docs/ADMIN_GUIDE.md "Customise the interface")
+    ui_customisation: bool = Field(
+        True,
+        description="Those with the ui.customise right may hide, rename and reorder menu items, list columns, page "
+        "sections and tabs for everyone or chosen roles (presentation only: no right changes); off: no layout rule "
+        "applies and nobody may change them (the rules are kept).",
+    )
+    ui_customisation_roles: Literal["super_admins", "admins"] = Field(
+        "super_admins",
+        description='Who holds the ui.customise right: "super_admins" (super admins only) or "admins" (and '
+        "administrators).",
+    )
+    ui_customisation_max_kb: int = Field(
+        64, ge=4, le=1024, description="Largest size of the interface layout (and of a file imported), in KB."
+    )
+    ui_customisation_versions: int = Field(
+        50, ge=1, le=1000, description="Earlier versions of the interface layout kept for going back; the oldest go."
+    )
+    ui_customisation_name_max: int = Field(
+        60, ge=1, le=200, description="Longest new name of a menu item, group, section or tab, in characters."
+    )
+    ui_customisation_import_confirm: bool = Field(
+        True,
+        description='Importing an interface layout from a file asks "Confirm it\'s you" first; off: the right alone.',
+    )
     panel_text_selection: bool = Field(
         False,
         description="Let people select and copy the text of the web app. Off (the default): page text cannot be "
@@ -4207,6 +4232,12 @@ EDITABLE = (
     "brand_color",
     "default_language",
     "tours_enabled",
+    "ui_customisation",
+    "ui_customisation_roles",
+    "ui_customisation_max_kb",
+    "ui_customisation_versions",
+    "ui_customisation_name_max",
+    "ui_customisation_import_confirm",
     "panel_text_selection",
     "overview_recent_activity",
     "account_pictures",

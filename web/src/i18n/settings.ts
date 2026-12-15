@@ -53,6 +53,10 @@ const en = {
     about: "About",
   },
   groups: {
+    interface: {
+      title: "Customise the interface",
+      text: "Who may hide, rename and reorder menus, list columns, page sections and tabs for everyone or chosen roles, and the limits of the layout",
+    },
     contact: {
       title: "Contact and appearance",
       text: "Who people are told to contact, the accent colour of the panel and its e-mails, and the panel's language for accounts that have not chosen one",
@@ -699,6 +703,12 @@ const en = {
     brand_color: "Accent colour",
     default_language: "Default language",
     tours_enabled: "Guided tours",
+    ui_customisation: "Customise the interface",
+    ui_customisation_roles: "Who may customise the interface",
+    ui_customisation_max_kb: "Largest layout, KB",
+    ui_customisation_versions: "Earlier versions kept",
+    ui_customisation_name_max: "Longest new name, characters",
+    ui_customisation_import_confirm: "Confirm it's you before an import",
     panel_text_selection: "Selecting and copying page text",
     account_pictures: "Profile pictures",
     account_picture_max_kb: "Profile picture size (KB)",
@@ -921,6 +931,10 @@ const en = {
       admins: "Administrators and super admins",
       super_admins: "Super admins only",
     },
+    ui_customisation_roles: {
+      super_admins: "Super admins only",
+      admins: "Super admins and administrators",
+    },
     github_sign_in_role: {
       member: "Member",
       viewer: "Viewer",
@@ -1064,6 +1078,15 @@ const en = {
     brand_color: "Accent colour of e-mails, as #RRGGBB.",
     default_language: 'Language of the web app for accounts that have not chosen one: "en" or "ar".',
     tours_enabled: "Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
+    ui_customisation:
+      "Let those allowed hide, rename and reorder the menu, list columns, page sections and tabs for everyone or chosen roles (the Customise page). It only changes what is shown: every permission stays as it is. Off: no layout rule applies and nobody can change it; the rules are kept.",
+    ui_customisation_roles:
+      "Super admins always may. Administrators too when chosen. Changing it asks you to confirm it's you.",
+    ui_customisation_max_kb: "Largest size of the interface layout and of a layout file imported.",
+    ui_customisation_versions: "How many earlier versions of the layout are kept for going back; the oldest go first.",
+    ui_customisation_name_max: "Longest new name of a menu item, group or tab.",
+    ui_customisation_import_confirm:
+      "Importing a layout from a file asks to confirm it's you first. Changing it asks you to confirm it's you too.",
     panel_text_selection:
       "On: people can select and copy any text of the web app. Off: page text cannot be selected, except code, addresses, tokens, form fields, logs and tables of identifiers.",
     account_pictures:
@@ -1896,6 +1919,10 @@ const ar: typeof en = {
     about: "حول",
   },
   groups: {
+    interface: {
+      title: "تخصيص الواجهة",
+      text: "من يمكنه إخفاء القوائم وأعمدة القوائم وأقسام الصفحات والتبويبات وإعادة تسميتها وترتيبها للجميع أو لأدوار مختارة، وحدود التخطيط",
+    },
     contact: {
       title: "التواصل والمظهر",
       text: "من يُطلب من الناس التواصل معه، ولون التمييز في اللوحة ورسائلها، ولغة اللوحة للحسابات التي لم تختر لغة",
@@ -2512,6 +2539,12 @@ const ar: typeof en = {
     brand_color: "لون التمييز",
     default_language: "اللغة الافتراضية",
     tours_enabled: "الجولات الإرشادية",
+    ui_customisation: "تخصيص الواجهة",
+    ui_customisation_roles: "من يمكنه تخصيص الواجهة",
+    ui_customisation_max_kb: "أكبر حجم للتخطيط، بالكيلوبايت",
+    ui_customisation_versions: "الإصدارات السابقة المحفوظة",
+    ui_customisation_name_max: "أطول اسم جديد، بالأحرف",
+    ui_customisation_import_confirm: "تأكيد الهوية قبل الاستيراد",
     panel_text_selection: "تحديد نص الصفحات ونسخه",
     account_pictures: "صور الملفات الشخصية",
     account_picture_max_kb: "حجم صورة الملف الشخصي (كيلوبايت)",
@@ -2719,6 +2752,10 @@ const ar: typeof en = {
       admins: "المسؤولون والمسؤولون الأعلى",
       super_admins: "المسؤولون الأعلى فقط",
     },
+    ui_customisation_roles: {
+      super_admins: "المسؤولون الأعلى فقط",
+      admins: "المسؤولون الأعلى والمسؤولون",
+    },
     github_sign_in_role: {
       member: "عضو",
       viewer: "مشاهد",
@@ -2860,6 +2897,14 @@ const ar: typeof en = {
     default_language: 'لغة اللوحة للحسابات التي لم تختر لغة: "en" أو "ar".',
     tours_enabled:
       "إظهار الجولات الإرشادية في اللوحة. عند الإيقاف لا تبدأ أي جولة، لا من تلقاء نفسها ولا من المساعدة، لأي شخص.",
+    ui_customisation:
+      "يتيح لمن يُسمح لهم إخفاء القائمة وأعمدة القوائم وأقسام الصفحات والتبويبات وإعادة تسميتها وترتيبها للجميع أو لأدوار مختارة (صفحة التخصيص). يغيّر ما يُعرض فقط: تبقى كل الصلاحيات كما هي. عند الإيقاف لا تنطبق أي قاعدة ولا يمكن لأحد تغييرها؛ وتبقى القواعد محفوظة.",
+    ui_customisation_roles: "يستطيع المسؤولون الأعلى ذلك دائمًا، والمسؤولون أيضًا عند اختيارهم. يطلب تغييره تأكيد هويتك.",
+    ui_customisation_max_kb: "أكبر حجم لتخطيط الواجهة ولملف تخطيط مستورد.",
+    ui_customisation_versions: "عدد الإصدارات السابقة من التخطيط المحفوظة للعودة إليها؛ يُحذف الأقدم أولًا.",
+    ui_customisation_name_max: "أطول اسم جديد لعنصر في القائمة أو مجموعة أو تبويب.",
+    ui_customisation_import_confirm:
+      "يطلب استيراد تخطيط من ملف تأكيد هويتك أولًا. ويطلب تغيير هذا الخيار تأكيد هويتك أيضًا.",
     panel_text_selection:
       "عند التشغيل: يمكن تحديد أي نص في اللوحة ونسخه. عند الإيقاف: لا يمكن تحديد نص الصفحات، إلا الشيفرة والعناوين والرموز وحقول النماذج والسجلات وجداول المعرّفات.",
     account_pictures:

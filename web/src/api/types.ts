@@ -51,7 +51,8 @@ export type Permission =
   | "orders.manage"
   | "demos.manage"
   | "subscriptions.manage"
-  | "suggestions.manage";
+  | "suggestions.manage"
+  | "ui.customise";
 
 export interface Profile {
   /** the person's profile picture (src/sudoo/account_pictures.py): its address, or null for the initials */

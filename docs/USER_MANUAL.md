@@ -2081,6 +2081,12 @@ shells are recorded. They cannot see or change accounts, API tokens, teams, acce
 
 Every setting is described in [Configuration](CONFIGURATION.md).
 
+**Customise the interface.** Super admins can hide, rename and reorder the menu, the Projects list's columns, page
+sections and tabs, for everyone or for chosen roles: the sliders button in the top bar, or **Administration,
+Customise** ([Admin guide](ADMIN_GUIDE.md#39-customise-the-interface)). This only changes what is shown, never what
+anyone may do. If a page is missing from your menu, Search still finds it. On the Projects list (list view),
+**Columns** lets you pick your own columns; **Back to the default** drops your choice.
+
 ---
 
 ## 13. Help pages and appearance

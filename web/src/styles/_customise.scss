@@ -1,0 +1,238 @@
+@use "mixins" as *;
+
+// The interface layout (components/Customise.tsx): the sidebar's groups in a column that can be reordered, and
+// Customise mode's bar, eye buttons, drag handles and faded hidden parts. Uses the design tokens only, so light and
+// dark follow.
+
+.sidebar .nav-sections {
+  display: flex;
+  flex-direction: column;
+}
+
+// ---------------------------------------------------------------- Customise mode
+
+.customise-bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s3) var(--s5);
+  border-top: 1px solid var(--hairline);
+  background: var(--material);
+  backdrop-filter: var(--material-blur);
+  -webkit-backdrop-filter: var(--material-blur);
+  box-shadow: var(--shadow-small);
+  @starting-style {
+    transform: translateY(100%);
+  }
+  transition: transform var(--dur-ui) var(--ease);
+  svg {
+    width: 16px;
+    height: 16px;
+    color: var(--brand);
+  }
+  p {
+    margin: 0;
+  }
+}
+
+.customise-bar-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+
+.customise-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  select {
+    height: 30px;
+    padding: 0 var(--s2);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+}
+
+// room under the page for the bar
+.shell:has(.customise-bar) .main {
+  padding-bottom: 120px;
+}
+
+// one part's controls: handle, eye, rename
+.part-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  button {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-tag);
+    background: none;
+    color: var(--text-2);
+    cursor: pointer;
+    @include press(0.97);
+    @include hover {
+      background: var(--raised);
+      color: var(--text);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 1px;
+    }
+    svg {
+      width: 14px;
+      height: 14px;
+      stroke-width: 1.75;
+    }
+  }
+  .part-handle {
+    cursor: grab;
+    &:active {
+      cursor: grabbing;
+    }
+  }
+  &[data-hidden] .part-eye {
+    color: var(--text-3);
+  }
+}
+
+.part-fixed {
+  padding: 0 var(--s1);
+  white-space: nowrap;
+}
+
+// a hidden part, still drawn in Customise mode so it can be shown again
+[data-hidden] > .nav-link,
+.nav-section[data-hidden] > button.nav-group,
+.ui-part[data-hidden] > .ui-part-body,
+.tab-part[data-hidden] > a,
+.customise-part[data-hidden] > .spacer {
+  opacity: 0.45;
+}
+
+// the menu in Customise mode: the controls sit after the item, the star moves out of the way
+.sidebar .nav-item:has(.part-controls) {
+  display: flex;
+  align-items: center;
+  .nav-link {
+    flex: 1;
+    min-width: 0;
+    padding-inline-end: var(--s2);
+  }
+  .nav-star {
+    display: none;
+  }
+}
+
+.sidebar .nav-section-controls {
+  display: flex;
+  justify-content: flex-end;
+  margin: var(--s4) var(--s2) calc(-1 * var(--s5));
+}
+
+// a section of a page in Customise mode
+.ui-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s2);
+  border: 1px dashed var(--hairline-strong, var(--hairline));
+  border-radius: var(--radius-card);
+}
+
+.ui-part-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding-inline-start: var(--s2);
+  color: var(--text-2);
+}
+
+// a tab in Customise mode
+.tab-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+// ---------------------------------------------------------------- the Columns menu
+
+.columns-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  min-width: 240px;
+  padding: var(--s2);
+}
+
+.columns-menu-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 30px;
+  padding: 0 var(--s1);
+  border-radius: var(--radius-tag);
+  cursor: pointer;
+  @include hover {
+    background: var(--raised);
+  }
+}
+
+// ---------------------------------------------------------------- the Customise page
+
+.customise-areas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--s5);
+}
+
+.customise-area h3 {
+  margin: 0 0 var(--s2);
+  color: var(--text-2);
+}
+
+.customise-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.customise-part {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 34px;
+  padding: 0 var(--s2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .customise-bar {
+    transition: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .customise-bar {
+    padding: var(--s3) var(--s4);
+  }
+}

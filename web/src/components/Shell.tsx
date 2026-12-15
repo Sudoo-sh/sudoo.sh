@@ -20,6 +20,7 @@ import {
   Puzzle,
   ScrollText,
   Settings2,
+  SlidersHorizontal,
   Sprout,
   Star,
   UserRound,
@@ -77,6 +78,19 @@ import { Notifier } from "./Notifier";
 
 import { Tour } from "./Tour";
 import { useCan, useMe } from "./Session";
+import {
+  CustomiseButton,
+  LayoutProvider,
+  PartControls,
+  useAreaOrder,
+  useDropTarget,
+  useLayout,
+  useRenamed,
+} from "./Customise";
+import layoutWords from "@/i18n/ui-layout";
+import { isHidden, renamed } from "@/lib/ui-layout";
+import { AREAS, MENU_AREAS, type Area } from "@/lib/ui-layout-registry";
+import { useLocale } from "@/i18n";
 
 export { RequirePermission, RequireSession, useCan, useMe } from "./Session";
 
@@ -113,6 +127,16 @@ interface NavEntry {
   count?: number;
 }
 const NavContext = createContext<NavState | null>(null);
+/** The area of the menu group being drawn (lib/ui-layout-registry.ts): its items can be hidden, renamed, moved. */
+const NavArea = createContext<Area | null>(null);
+
+/** An item's place in its group, as the layout orders it (CSS order: the items stay where the code draws them). */
+function useNavOrder(area: Area | null, id: string): number | undefined {
+  const order = useAreaOrder(area ?? AREAS.workspace);
+  if (!area) return undefined;
+  const index = order.indexOf(id);
+  return index < 0 ? order.length + 1 : index + 1;
+}
 
 export function NavItem({
   to,
@@ -130,15 +154,25 @@ export function NavItem({
   count?: number;
 }) {
   const nav = useContext(NavContext);
+  const area = useContext(NavArea);
+  const layout = useLayout();
   const t = useT(notificationWords).sidebar;
-  const register = nav && !nav.copy ? nav.register : null;
-  const name = typeof children === "string" ? children : to;
+  const id = `menu:${to}`;
+  const original = typeof children === "string" ? children : to;
+  const label = useRenamed(id, original);
+  const shown = typeof children === "string" ? label : children;
+  const hidden = !nav?.copy && isHidden(layout.rules, id);
+  const register = nav && !nav.copy && !hidden ? nav.register : null;
+  const name = label;
+  const place = useNavOrder(nav?.copy ? null : area, id);
+  const drop = useDropTarget(area ?? AREAS.workspace, id);
   useEffect(() => {
     if (!register) return;
-    return register(to, { icon, label: children, end, count });
+    return register(to, { icon, label: shown, end, count });
     // the item's words and count: its icon does not change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [register, to, name, end, count]);
+  if (hidden && !layout.editing) return null;
   const link = (
     <NavLink
       to={to}
@@ -148,15 +182,22 @@ export function NavItem({
       className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
     >
       {icon}
-      <span>{children}</span>
+      <span>{shown}</span>
       {count != null && <span className="count">{count}</span>}
     </NavLink>
   );
   if (!nav) return link;
   const starred = nav.favourites.includes(to);
+  const editing = layout.editing && area && !nav.copy;
   return (
-    <div className="nav-item">
+    <div
+      className="nav-item"
+      style={place !== undefined ? { order: place } : undefined}
+      data-hidden={editing && hidden ? true : undefined}
+      {...(editing ? drop : {})}
+    >
       {link}
+      {editing && <PartControls area={area} id={id} name={original} />}
       <button
         type="button"
         className="nav-star"
@@ -175,7 +216,14 @@ export function NavItem({
  *  it, kept for the person. */
 export function NavGroup({ id, title, children }: { id: string; title: ReactNode; children: ReactNode }) {
   const nav = useContext(NavContext);
+  const layout = useLayout();
   const t = useT(notificationWords).sidebar;
+  const partId = `menu-group:${id}`;
+  const area = MENU_AREAS[id] ?? null;
+  const original = typeof title === "string" ? title : id;
+  const renamedTitle = useRenamed(partId, original);
+  const groups = useAreaOrder(AREAS.menuGroups);
+  const drop = useDropTarget(AREAS.menuGroups, partId);
   if (!nav)
     return (
       <>
@@ -183,10 +231,26 @@ export function NavGroup({ id, title, children }: { id: string; title: ReactNode
         <nav>{children}</nav>
       </>
     );
+  const customisable = !nav.copy && area !== null;
+  const hidden = customisable && isHidden(layout.rules, partId);
+  if (hidden && !layout.editing) return null;
   const folded = nav.folded.includes(id);
-  const name = typeof title === "string" ? title : id;
+  const name = customisable ? renamedTitle : original;
+  const shownTitle = customisable && typeof title === "string" ? renamedTitle : title;
+  const editing = customisable && layout.editing;
+  const place = customisable ? groups.indexOf(partId) + 1 : 0;
   return (
-    <>
+    <div
+      className="nav-section"
+      style={{ order: place }}
+      data-hidden={editing && hidden ? true : undefined}
+      {...(editing ? drop : {})}
+    >
+      {editing && (
+        <div className="nav-section-controls">
+          <PartControls area={AREAS.menuGroups} id={partId} name={original} />
+        </div>
+      )}
       <button
         type="button"
         className="nav-group"
@@ -196,12 +260,12 @@ export function NavGroup({ id, title, children }: { id: string; title: ReactNode
         onClick={() => nav.toggleFold(id)}
       >
         <ChevronDown aria-hidden="true" />
-        {title}
+        {shownTitle}
       </button>
-      <nav id={`nav-group-${id}`} hidden={folded} aria-label={name}>
-        {children}
+      <nav id={`nav-group-${id}`} hidden={folded && !editing} aria-label={name}>
+        <NavArea.Provider value={customisable ? area : null}>{children}</NavArea.Provider>
       </nav>
-    </>
+    </div>
   );
 }
 
@@ -274,108 +338,117 @@ function Sidebar() {
     can("teams.manage") ||
     can("tokens.manage") ||
     can("plugins.view") ||
-    can("support_access.manage");
+    can("support_access.manage") ||
+    can("ui.customise");
   const nav = useNavState();
+  const layoutT = useT(layoutWords);
   return (
     <aside className="sidebar">
       <Brand />
       <NavContext.Provider value={nav}>
         <Favourites nav={nav} />
-        <NavGroup id="workspace" title={t.workspace}>
-          <NavItem to="/" end icon={<LayoutDashboard />}>
-            {t.overview}
-          </NavItem>
-          <NavItem to="/projects" tour="nav-projects" icon={<FolderKanban />} count={projects?.projects.length}>
-            {t.projects}
-          </NavItem>
-          <NavItem to="/products" icon={<Package />}>
-            {t.products}
-          </NavItem>
-          <NavItem to="/starter-data" icon={<Sprout />}>
-            {t.starterData}
-          </NavItem>
-          {can("instances.create") && (
-            <NavItem to="/new" tour="nav-new-instance" icon={<Plus />}>
-              {t.newInstance}
+        <div className="nav-sections">
+          <NavGroup id="workspace" title={t.workspace}>
+            <NavItem to="/" end icon={<LayoutDashboard />}>
+              {t.overview}
             </NavItem>
-          )}
-          <NavItem to="/maintenance" icon={<Wrench />}>
-            {maintenance}
-          </NavItem>
-          {can("updates.manage") && (
-            <NavItem to="/updates" icon={<ArrowUpCircle />}>
-              {updatesWords.nav}
+            <NavItem to="/projects" tour="nav-projects" icon={<FolderKanban />} count={projects?.projects.length}>
+              {t.projects}
             </NavItem>
+            <NavItem to="/products" icon={<Package />}>
+              {t.products}
+            </NavItem>
+            <NavItem to="/starter-data" icon={<Sprout />}>
+              {t.starterData}
+            </NavItem>
+            {can("instances.create") && (
+              <NavItem to="/new" tour="nav-new-instance" icon={<Plus />}>
+                {t.newInstance}
+              </NavItem>
+            )}
+            <NavItem to="/maintenance" icon={<Wrench />}>
+              {maintenance}
+            </NavItem>
+            {can("updates.manage") && (
+              <NavItem to="/updates" icon={<ArrowUpCircle />}>
+                {updatesWords.nav}
+              </NavItem>
+            )}
+            <SuggestionsNav />
+            <NavItem to="/help" tour="nav-help" icon={<BookOpen />}>
+              {t.help}
+            </NavItem>
+          </NavGroup>
+          <SalesNav />
+          {operations && (
+            <NavGroup id="operations" title={t.operations}>
+              {can("backups.manage") && (
+                <NavItem to="/backups" tour="nav-backups" icon={<DatabaseBackup />}>
+                  {t.backups}
+                </NavItem>
+              )}
+              {can("github.manage") && (
+                <NavItem to="/github" icon={<FolderGit2 />}>
+                  {t.github}
+                </NavItem>
+              )}
+              {can("audit.view") && (
+                <NavItem to="/activity" icon={<ScrollText />}>
+                  {t.audit}
+                </NavItem>
+              )}
+            </NavGroup>
           )}
-          <SuggestionsNav />
-          <NavItem to="/help" tour="nav-help" icon={<BookOpen />}>
-            {t.help}
-          </NavItem>
-        </NavGroup>
-        <SalesNav />
-        {operations && (
-          <NavGroup id="operations" title={t.operations}>
-            {can("backups.manage") && (
-              <NavItem to="/backups" tour="nav-backups" icon={<DatabaseBackup />}>
-                {t.backups}
-              </NavItem>
-            )}
-            {can("github.manage") && (
-              <NavItem to="/github" icon={<FolderGit2 />}>
-                {t.github}
-              </NavItem>
-            )}
-            {can("audit.view") && (
-              <NavItem to="/activity" icon={<ScrollText />}>
-                {t.audit}
-              </NavItem>
-            )}
-          </NavGroup>
-        )}
-        {administration && (
-          <NavGroup id="administration" title={t.administration}>
-            {can("settings.manage") && (
-              <NavItem to="/settings" icon={<Settings2 />}>
-                {t.settings}
-              </NavItem>
-            )}
-            {can("mail.manage") && (
-              <NavItem to="/email-templates" icon={<Mail />}>
-                {t.emailTemplates}
-              </NavItem>
-            )}
-            {can("plugins.view") && (
-              <NavItem to="/plugins" icon={<Puzzle />}>
-                {t.plugins}
-              </NavItem>
-            )}
-            {can("accounts.manage") && (
-              <NavItem to="/accounts" icon={<Users />}>
-                {t.accounts}
-              </NavItem>
-            )}
-            {can("teams.manage") && (
-              <NavItem to="/teams" icon={<UsersRound />}>
-                {t.teams}
-              </NavItem>
-            )}
-            {can("tokens.manage") && (
-              <NavItem to="/tokens" icon={<KeyRound />}>
-                {t.tokens}
-              </NavItem>
-            )}
-            {can("support_access.manage") && (
-              <NavItem to="/support-access" icon={<LifeBuoy />}>
-                {t.supportAccess}
-              </NavItem>
-            )}
-            {servers && (
-              <NavItem to="/servers" icon={<ServerCog />}>
-                {t.servers}
-              </NavItem>
-            )}
-          </NavGroup>
-        )}
+          {administration && (
+            <NavGroup id="administration" title={t.administration}>
+              {can("settings.manage") && (
+                <NavItem to="/settings" icon={<Settings2 />}>
+                  {t.settings}
+                </NavItem>
+              )}
+              {can("mail.manage") && (
+                <NavItem to="/email-templates" icon={<Mail />}>
+                  {t.emailTemplates}
+                </NavItem>
+              )}
+              {can("plugins.view") && (
+                <NavItem to="/plugins" icon={<Puzzle />}>
+                  {t.plugins}
+                </NavItem>
+              )}
+              {can("accounts.manage") && (
+                <NavItem to="/accounts" icon={<Users />}>
+                  {t.accounts}
+                </NavItem>
+              )}
+              {can("teams.manage") && (
+                <NavItem to="/teams" icon={<UsersRound />}>
+                  {t.teams}
+                </NavItem>
+              )}
+              {can("tokens.manage") && (
+                <NavItem to="/tokens" icon={<KeyRound />}>
+                  {t.tokens}
+                </NavItem>
+              )}
+              {can("support_access.manage") && (
+                <NavItem to="/support-access" icon={<LifeBuoy />}>
+                  {t.supportAccess}
+                </NavItem>
+              )}
+              {servers && (
+                <NavItem to="/servers" icon={<ServerCog />}>
+                  {t.servers}
+                </NavItem>
+              )}
+              {can("ui.customise") && (
+                <NavItem to="/customise" icon={<SlidersHorizontal />}>
+                  {layoutT.nav}
+                </NavItem>
+              )}
+            </NavGroup>
+          )}
+        </div>
       </NavContext.Provider>
       <div className="sidebar-foot">
         <Menu
@@ -509,8 +582,12 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   const sales = useT(salesWords).nav;
   const maintenance = useT(maintenanceWords).nav;
   const updates = useT(updatesDict).nav;
+  const layoutNav = useT(layoutWords).nav;
+  const { rules } = useLayout();
+  const locale = useLocale();
   // the pages whose names live with their own words, so every page names itself in the top bar
   const others: Record<string, string> = {
+    customise: layoutNav,
     maintenance,
     updates,
     orders: sales.orders,
@@ -519,7 +596,10 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
     suggestions: sales.suggestions,
   };
   const key = CRUMBS[parts[0] ?? ""];
-  const pageName = key ? all.nav[key] : others[parts[0] ?? ""];
+  // a page renamed in the interface layout carries its new name in the top bar and the browser's tab
+  const ownName = parts[0] === "recently-deleted" ? undefined : renamed(rules, `menu:/${parts[0] ?? ""}`, locale);
+  const pageName = ownName ?? (key ? all.nav[key] : others[parts[0] ?? ""]);
+  usePageTitle(ownName);
   const { data: instances } = useInstances();
   const { data: projects } = useProjects();
   const reference = parts[0] === "i" ? instances?.find((i) => i.name === parts[1])?.project : null;
@@ -563,6 +643,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
           {t.cpu} <b>{percent(server.cpu_percent)}</b> &nbsp; {t.memory} <b>{percent(server.memory_percent)}</b>
         </span>
       )}
+      <CustomiseButton />
       <CommandButton />
       <HelpButton />
       <NotificationBell />
@@ -618,6 +699,27 @@ function RecoveryCodesNotice() {
 
 /** The frame of every signed-in page: sidebar, top bar, live updates. */
 export function Shell() {
+  const can = useCan();
+  return (
+    <LayoutProvider canEdit={can("ui.customise")}>
+      <ShellFrame />
+    </LayoutProvider>
+  );
+}
+
+/** The browser tab's title is the page's new name while the interface layout renames it (the original otherwise). */
+function usePageTitle(name: string | undefined) {
+  useEffect(() => {
+    if (!name) return;
+    const before = document.title;
+    document.title = `${name} · Sudoo.sh`;
+    return () => {
+      document.title = before;
+    };
+  }, [name]);
+}
+
+function ShellFrame() {
   const sync = useLiveEvents(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const narrow = useMedia(NARROW);

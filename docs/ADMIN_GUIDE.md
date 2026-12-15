@@ -48,6 +48,7 @@ domains and certificates, off-site copies of backups.
 36. [Starter data](#36-starter-data)
 37. [Selling](#37-selling)
 38. [Code checks](#38-code-checks)
+39. [Customise the interface](#39-customise-the-interface)
 
 ---
 
@@ -4201,6 +4202,54 @@ an install of the repository's modules with demo data). Switch the tests off per
 **Not yet:** a check that blocks promotion or deployment, and GitHub commit statuses for the checks; both will come as
 separate settings, off by default. Egress to an allow-list of hosts is not built: the fetch step has a network or
 none.
+## 39. Customise the interface
+
+Super admins (and administrators when `UI_CUSTOMISATION_ROLES` is `admins`) can shape what the panel shows, without
+code: hide, rename and reorder menu items and menu groups, choose which columns the Projects list shows by default and
+in which order, and hide or reorder the sections of the Overview, of a project's **Settings** tab, the tabs of an
+instance and the optional sections of the client portal. Each change applies to everyone or to chosen roles
+(Viewer, Developer, Maintainer, Administrator, Member, Client).
+
+**Hiding only tidies the screen.** It never gives or takes a permission: the server checks every request as before,
+a hidden page still opens by its link, and Search still lists it. Renaming changes the menu label and the page's
+title (the top bar, the browser tab and Search), in English and Arabic; the original name still finds the page in
+Search. A rule for clients only changes how the portal shows what clients already see.
+
+Some parts can never be hidden or renamed: signing in and its second factor, **My account** (its security), the
+**Audit log**, the **Customise** page itself and the licence. The menu groups that hold them can be renamed and moved
+but not hidden. Rules about them are left out when you save or import, and the answer says so. Anything new that an
+update adds shows by default: the layout keeps only what is hidden.
+
+### Customise mode
+
+1. Press the sliders button in the top bar (or **Edit in place** on **Administration, Customise**).
+2. Choose who the changes apply to: **Everyone** or one role. The page shows at once what that role would see
+   (each role still sees only what its permissions allow).
+3. On the menu and on the pages, use the eye to hide or show a part, the handle to move it (drag it, or focus it and
+   use the arrow keys; Home and End move it to the start or the end), and the pencil to rename a menu item, group or
+   tab. On the Projects list in the list view, **Columns** sets the default columns and their order.
+4. **Save** keeps the changes as a new version, **Discard** drops them, **Reset to default** goes back to how
+   Sudoo.sh shows everything (as a new version too).
+
+People still choose their own columns from **Columns** (kept for their account); their choice wins over the default.
+
+### The Customise page
+
+**Administration, Customise** lists every part that can be customised, including pages you are not on and the client
+portal, with the same controls in Customise mode. It also lists rules about parts this version does not have
+(removed by an update or from another server's file; they are ignored), and the **History**: each version with who
+changed it and when, and **Go back to this version**, which saves the earlier rules as a new version. The last
+`UI_CUSTOMISATION_VERSIONS` versions are kept.
+
+**Export** downloads the layout as a JSON file; **Import a file** reads one from another Sudoo.sh server, shows what it
+holds first (how many rules, those left out, those naming parts this version does not have), then asks you to
+confirm it's you (`UI_CUSTOMISATION_IMPORT_CONFIRM`). A file of another kind or schema, a name with markup, an unknown
+action or a file over `UI_CUSTOMISATION_MAX_KB` is refused. Nothing in the file can touch rights, accounts or
+settings.
+
+Every save, reset, revert, export and import is in the audit log, with the parts and roles it touched. Turning
+`UI_CUSTOMISATION` off stops every rule at once (they are kept). Changing `UI_CUSTOMISATION`,
+`UI_CUSTOMISATION_ROLES` or `UI_CUSTOMISATION_IMPORT_CONFIRM` asks you to confirm it's you.
 
 ---
 

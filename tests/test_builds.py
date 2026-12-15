@@ -220,6 +220,27 @@ def test_a_failed_build_keeps_the_previous_one_live() -> None:
     assert previous["status"] == "success"
 
 
+def test_a_failed_build_sends_the_recognised_cause(admin: Client) -> None:
+    """The build resource carries failure.rule, so the builds list shows the recognised-cause card."""
+    client, _ = admin
+    pid = _project()
+    _instance("bh-main", pid, "main")
+    _push("main", "Missing dependency")
+
+    def fails(job: Job) -> None:
+        job.step("Starting Odoo")
+        job.write("Traceback (most recent call last):\nModuleNotFoundError: No module named 'x'\n")
+        raise JobError("Odoo did not start")
+
+    _run("bh-main", fails)
+    [branch] = client.get(f"/api/v1/projects/{pid}/builds").get_json()["data"]
+    newest = branch["builds"][0]
+    assert newest["status"] == "failed"
+    assert newest["failure"]["rule"]["captured"].get("package") == "x"
+    one = client.get(f"/api/v1/projects/{pid}/builds/{newest['id']}").get_json()["data"]
+    assert one["failure"]["rule"] == newest["failure"]["rule"]
+
+
 def test_a_newer_build_or_a_deletion_drops_the_older_one() -> None:
     pid = _project()
     _instance("bh-main", pid, "main")

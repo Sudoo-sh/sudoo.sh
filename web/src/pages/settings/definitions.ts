@@ -64,6 +64,17 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "project_quick_actions",
         ],
       },
+      {
+        id: "interface",
+        keys: [
+          "ui_customisation",
+          "ui_customisation_roles",
+          "ui_customisation_max_kb",
+          "ui_customisation_versions",
+          "ui_customisation_name_max",
+          "ui_customisation_import_confirm",
+        ],
+      },
       { id: "help", keys: ["support_url", "hub_support_url", "docs_url", "plan_pricing_url", "plan_account_url"] },
     ],
   },
@@ -167,6 +178,40 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "health_record_minutes",
           "health_history_days",
           "health_cache_minutes",
+        ],
+      },
+      {
+        id: "deployWindows",
+        keys: [
+          "deploy_windows_enabled",
+          "deploy_window_timezone",
+          "deploy_force_requires_reason",
+          "deploy_force_roles",
+          "deploy_window_check_seconds",
+        ],
+      },
+      {
+        id: "codeChecks",
+        keys: [
+          "checks_enabled",
+          "checks_default",
+          "checks_locked",
+          "checks_stages",
+          "checks_for_maintainers",
+          "checks_image",
+          "checks_tool_versions",
+          "checks_black_targets",
+          "checks_pylint_enable",
+          "checks_custom",
+          "checks_cpus",
+          "checks_memory_mb",
+          "checks_pids",
+          "checks_tmp_mb",
+          "check_timeout_minutes",
+          "checks_tests_timeout_minutes",
+          "checks_output_kb",
+          "checks_parallel",
+          "checks_fetch_network",
         ],
       },
       {
@@ -611,7 +656,27 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
       webhookGroup(3),
     ],
   },
-  { id: "github", groups: [{ id: "codeUpdates", keys: ["poll_minutes", "update_triggers", "github_webhook_secret"] }] },
+  {
+    id: "github",
+    groups: [
+      { id: "codeUpdates", keys: ["poll_minutes", "update_triggers", "github_webhook_secret"] },
+      {
+        id: "branchFlows",
+        keys: [
+          "branch_merge_review",
+          "branch_merge_pr_by_panel",
+          "branch_merge_by_panel",
+          "branch_merge_production_allowed",
+          "branch_fork_suffix",
+          "branch_production_switch",
+          "branch_production_switch_maintenance",
+          "project_address_rename",
+          "old_address_redirect_days",
+          "address_check_timeout_seconds",
+        ],
+      },
+    ],
+  },
   { id: "marketplace", groups: [] },
   {
     id: "plan",
@@ -740,7 +805,17 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
   {
     id: "advanced",
     groups: [
-      { id: "monitoring", keys: ["metrics_interval_seconds", "cloudflared_image"] },
+      {
+        id: "monitoring",
+        keys: [
+          "metrics_interval_seconds",
+          "metrics_history_days",
+          "metrics_raw_hours",
+          "metrics_five_minute_hours",
+          "metrics_write_seconds",
+          "cloudflared_image",
+        ],
+      },
       {
         id: "stayingUp",
         keys: [

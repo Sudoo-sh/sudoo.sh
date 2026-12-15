@@ -78,7 +78,10 @@ def forget() -> None:
         _cache.clear()
 
 
-def _read_access(repository: str) -> dict[str, str]:
+LABELS = {"contents": "Contents", "pull_requests": "Pull requests"}
+
+
+def _read_access(repository: str, permission: str = "contents") -> dict[str, str]:
     owner = repository.partition("/")[0]
     if not github_app.connected():
         return {"state": UNKNOWN, "message": "No GitHub App is connected."}
@@ -87,7 +90,7 @@ def _read_access(repository: str) -> dict[str, str]:
         return {"state": UNKNOWN, "message": f"The GitHub App is not installed on {owner}."}
     try:
         found = github_app.request("GET", f"/app/installations/{number}", bearer=github_app.app_jwt(), timeout=10)
-        granted = str((found.get("permissions") or {}).get("contents") or "")
+        granted = str((found.get("permissions") or {}).get(permission) or "")
         if found.get("repository_selection") != "all":
             github_app._repositories.pop(number, None)  # a fresh list: the cache is for the repository pages
             names = {
@@ -103,25 +106,30 @@ def _read_access(repository: str) -> dict[str, str]:
     except (GitHubError, KeyError, AttributeError, TypeError, ValueError):
         return {"state": UNKNOWN, "message": "GitHub did not say what the App may do on this repository."}
     if granted != "write":
-        return {
-            "state": READ_ONLY,
-            "message": "The GitHub App can read this repository but not write to it (Contents: read).",
-        }
+        if permission == "contents":
+            text = "The GitHub App can read this repository but not write to it (Contents: read)."
+        else:
+            label = LABELS.get(permission, permission)
+            text = f"The GitHub App may not do this on the repository ({label}: {granted or 'none'}; it needs write)."
+        return {"state": READ_ONLY, "message": text}
     return {"state": WRITE, "message": ""}
 
 
-def access(project: Mapping[str, Any], refresh: bool = False, now: float | None = None) -> dict[str, str]:
-    """{"state": "write" | "read_only" | "repo_not_in_installation" | "unknown", "message"} for the project's repository."""
+def access(
+    project: Mapping[str, Any], refresh: bool = False, now: float | None = None, permission: str = "contents"
+) -> dict[str, str]:
+    """{"state": "write" | "read_only" | "repo_not_in_installation" | "unknown", "message"} for the project's repository:
+    whether the installation grants `permission` ("contents", "pull_requests") with write access."""
     if projects.no_repository(project):
         return {"state": UNKNOWN, "message": "A Workspace has no GitHub repository of its own."}
     repository = str(project["repository"])
-    key = repository.lower()
+    key = repository.lower() if permission == "contents" else f"{repository.lower()}#{permission}"
     moment = time.time() if now is None else now
     with _lock:
         cached = _cache.get(key)
     if cached and not refresh and moment - cached[0] < int(settings.branch_create_access_cache_seconds):
         return dict(cached[1])
-    found = _read_access(repository)
+    found = _read_access(repository, permission)
     with _lock:
         _cache[key] = (moment, found)
     return dict(found)
@@ -129,16 +137,18 @@ def access(project: Mapping[str, Any], refresh: bool = False, now: float | None 
 
 def available(project: Mapping[str, Any], may: bool) -> dict[str, Any]:
     """What the dialog is told: whether the button may be drawn, why not, and the stages it works for."""
+    suffix = str(settings.branch_fork_suffix)
     if not settings.branch_create_from_panel:
-        return {"available": False, "state": "off", "message": "", "stages": list(STAGES)}
+        return {"available": False, "state": "off", "message": "", "stages": list(STAGES), "fork_suffix": suffix}
     if not may:
-        return {"available": False, "state": "no_right", "message": "", "stages": list(STAGES)}
+        return {"available": False, "state": "no_right", "message": "", "stages": list(STAGES), "fork_suffix": suffix}
     found = access(project)
     return {
         "available": found["state"] == WRITE,
         "state": found["state"],
         "message": found["message"] if found["state"] in (READ_ONLY, NOT_IN_INSTALLATION) else "",
         "stages": list(STAGES),
+        "fork_suffix": suffix,
     }
 
 

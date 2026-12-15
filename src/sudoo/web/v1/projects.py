@@ -170,6 +170,7 @@ from . import instances as instances_api
 from . import masking as masking_api
 from . import project_build_history, project_health
 from .project_build_history import build_event as build_event
+from .project_build_history import checks_summary
 from .resources import job_resource
 from .responses import PREFIX, created, iso, no_content, ok, problem
 
@@ -407,7 +408,10 @@ def full_resource(
     listed, facts = branches.listing(project, refresh)
     if user is not None:
         listed = [b for b in listed if access.sees_branch(user, project, b["name"])]
+    newest = builds.latest_builds(project["id"]).get(project["id"]) or {}
     for branch in listed:
+        # the code checks of the branch's newest build (checks/), for the branch list's badge
+        branch["checks"] = checks_summary((newest.get(branch["name"]) or {}).get("checks"))
         branch["lock"] = access.describe_lock(access.lock_of(project, branch["name"]))
         branch["restricted"] = bool(access.branch_access(project, branch["name"]).get("restricted"))
         branch["client_access"] = clients.describe(project, branch["name"], user)

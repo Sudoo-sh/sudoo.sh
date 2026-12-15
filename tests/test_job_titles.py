@@ -25,6 +25,14 @@ BY_HAND_JOBS = {
     "Automatic new build": ("projects/automation.py", '"Automatic new build"'),
     "Automatic new build: {}": ("projects/automation.py", '"Automatic new build"'),
     "Automatic upgrade test: {}": ("projects/automation.py", '"Automatic upgrade test"'),
+    # projects/deploy_windows.py TITLES: an update applied through a deploy window
+    "Update in the deploy window": ("projects/deploy_windows.py", '"window": "Update in the deploy window"'),
+    "Scheduled update": ("projects/deploy_windows.py", '"scheduled": "Scheduled update"'),
+    "Update forced outside the deploy window": (
+        "projects/deploy_windows.py",
+        '"forced": "Update forced outside the deploy window"',
+    ),
+    "Apply now": ("projects/deploy_windows.py", '"now": "Apply now"'),
     # web/v1/instances.py ACTIONS, web/v1/plugins.py (Install / Update with a name), the maintenance window's own
     # titles (maintenance.py TITLES), plugin_manager.py (Back up before ...)
     "Install {}": ("web/v1/plugins.py", 'f"Install {plugin_id}"'),

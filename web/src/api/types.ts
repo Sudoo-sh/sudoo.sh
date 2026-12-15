@@ -20,6 +20,7 @@ export type Permission =
   | "instances.delete"
   | "instances.credentials"
   | "instances.connect"
+  | "deploys.force"
   | "instances.resources"
   | "projects.resources"
   | "branches.create"
@@ -51,7 +52,8 @@ export type Permission =
   | "orders.manage"
   | "demos.manage"
   | "subscriptions.manage"
-  | "suggestions.manage";
+  | "suggestions.manage"
+  | "ui.customise";
 
 export interface Profile {
   /** the person's profile picture (src/sudoo/account_pictures.py): its address, or null for the initials */
@@ -854,6 +856,117 @@ export interface BranchBuildOptions {
 
 /** What Open Odoo asks before it signs in to production (instances/open_odoo.py), weakest first */
 export type OpenConfirmation = "off" | "any_second_factor" | "passkey_only";
+// ---------------------------------------------------------------- deploy windows (projects/deploy_windows.py)
+
+export interface DeployWindow {
+  /** 0 (Monday) to 6 (Sunday) */
+  days: number[];
+  /** HH:MM */
+  start: string;
+  /** HH:MM or 24:00; not after the start: the window crosses midnight */
+  end: string;
+}
+export interface DeployFreeze {
+  /** YYYY-MM-DD, both days included */
+  start: string;
+  end: string;
+  reason: string;
+}
+export interface DeployPolicy {
+  /** an IANA name; null: the server's DEPLOY_WINDOW_TIMEZONE (else TIMEZONE) */
+  timezone: string | null;
+  windows: DeployWindow[];
+  freezes: DeployFreeze[];
+}
+export type DeployStatus = "open" | "waiting" | "frozen" | "no_opening";
+export type DeployLevel = "server" | "project" | "stage" | "branch";
+/** how an update was applied: at the window's opening, at a scheduled time, forced while closed, or Apply now */
+export type DeployKind = "window" | "scheduled" | "forced" | "now";
+/** What a policy means now */
+export interface DeployState {
+  restricted: boolean;
+  open: boolean;
+  status: DeployStatus;
+  freeze: DeployFreeze | null;
+  /** UTC; null: no opening within a year */
+  next_opening: string | null;
+  timezone: string;
+  /** "+02:00" */
+  utc_offset: string;
+  enabled: boolean;
+}
+export interface DeployCommit {
+  sha: string;
+  full_sha: string;
+  subject: string;
+  author: string;
+  when: string;
+}
+export interface DeployWaiting {
+  instance: string;
+  since: string | null;
+  head: string | null;
+  pushes: number;
+  /** commits waiting (the pushes when they could not be read) */
+  count: number;
+  commits: DeployCommit[];
+  scheduled: { at: string; by: string; reason: string; forced: boolean } | null;
+}
+export interface DeployLogEntry {
+  at: string | null;
+  branch: string;
+  instance: string;
+  kind: DeployKind;
+  by: string;
+  reason: string;
+  commits: number;
+  head: string | null;
+  job?: string;
+}
+/** GET /projects/<id>/branches/<branch>/deploy-windows (web/v1/deploy_windows.py) */
+export interface DeployWindowsBranch extends DeployState {
+  project: string;
+  branch: string;
+  stage: Stage;
+  policy: DeployPolicy;
+  source: DeployLevel;
+  locked_by: DeployLevel | null;
+  ignored: DeployLevel[];
+  waiting: DeployWaiting | null;
+  own: { policy: DeployPolicy | null };
+  /** the level above whose lock keeps this branch on its policy */
+  bound: DeployLevel | null;
+  instances: string[];
+  log: DeployLogEntry[];
+  requires_reason: boolean;
+  can_change: boolean;
+  can_apply: boolean;
+  can_force: boolean;
+  changed_by: string | null;
+  changed_at: string | null;
+}
+export interface DeployStageView extends DeployState {
+  policy: DeployPolicy | null;
+  locked: boolean;
+  applies: DeployPolicy;
+  source: DeployLevel;
+  bound: DeployLevel | null;
+}
+/** GET /projects/<id>/deploy-windows */
+export interface DeployWindowsProject extends DeployState {
+  project: string;
+  own: { policy: DeployPolicy | null; locked: boolean };
+  applies: DeployPolicy;
+  source: DeployLevel;
+  stages: Record<Stage, DeployStageView>;
+  waiting: (DeployWaiting & { branch: string })[];
+  log: DeployLogEntry[];
+  server: { enabled: boolean; timezone: string; requires_reason: boolean };
+  can_change: boolean;
+  changed_by: string | null;
+  changed_at: string | null;
+}
+
 /** The level a layered value comes from (layered.py) */
 export type SettingLevel = "server" | "project" | "branch";
 
@@ -1293,6 +1406,8 @@ export interface ProjectBranch {
   restricted: boolean;
   /** what the caller may do in this branch (role ∩ access, the lock) */
   permissions?: Permission[];
+  /** the code checks of the branch's newest build (checks/); null when none ran */
+  checks?: CodeChecksSummary | null;
 }
 
 export type BuildStatus = "building" | "success" | "warning" | "failed" | "dropped";
@@ -1349,6 +1464,88 @@ export interface Build extends HistoryEntryBase {
   dropped_at: string | null;
   /** the build's tests (projects/testing.py); null when it ran none */
   tests?: BuildTests | null;
+  /** how a deploy window applied it (projects/deploy_windows.py); absent for an update applied as it came */
+  deploy?: { kind: DeployKind; by: string; reason: string } | null;
+  /** the summary of its code checks (checks/results.py); null when none ran */
+  checks?: CodeChecksSummary | null;
+}
+
+/** The code checks of a build as lists show them (checks/results.py) */
+export interface CodeChecksSummary {
+  status: "running" | "pass" | "warning" | "unavailable";
+  /** checks that ran (not those with nothing to check) */
+  total: number;
+  passed: number;
+  /** warnings and checks that took too long */
+  warnings: number;
+  not_run: number;
+  unavailable: number;
+}
+
+export type CodeCheckStatus = "queued" | "running" | "pass" | "warning" | "timed_out" | "not_run" | "unavailable";
+
+/** One check of a build: GET /projects/<id>/builds/<build>/checks (web/v1/checks.py) */
+export interface CodeCheckResult {
+  id: string;
+  name: string;
+  kind: "builtin" | "custom";
+  status: CodeCheckStatus;
+  seconds: number | null;
+  summary: string;
+  /** plain text, cut to CHECKS_OUTPUT_KB and scrubbed; empty without the right to read the branch's logs */
+  output: string;
+  cut: boolean;
+}
+
+export interface BuildCodeChecks {
+  build: string;
+  status: "running" | "done" | "none";
+  stage?: Stage;
+  started_at?: string | null;
+  finished_at?: string | null;
+  summary: CodeChecksSummary | null;
+  results: CodeCheckResult[];
+}
+
+export type CheckSwitch = "on" | "off";
+
+/** GET /projects/<id>/checks (web/v1/checks.py, checks/policy.py) */
+export interface ProjectCodeChecks {
+  project: string;
+  enabled: boolean;
+  /** "warning": checks only report in this version */
+  level: "warning";
+  can_change: boolean;
+  checks: {
+    id: string;
+    name: string;
+    kind: "builtin" | "custom";
+    /** "server": a built-in check or a custom check of the server; "project": the project's own */
+    level: "server" | "project";
+    minutes: number;
+    server: CheckSwitch;
+    own: CheckSwitch | null;
+    locked: boolean;
+    stages: Record<
+      Stage,
+      {
+        value: CheckSwitch;
+        source: "server" | "project" | "stage";
+        own: CheckSwitch | null;
+        locked_by: "server" | null;
+      }
+    >;
+  }[];
+  custom: { name: string; command: string; minutes: number }[];
+  server: { default: string[]; stages: Stage[]; locked: string[]; for_maintainers: boolean; fetch_network: boolean };
+  changed_by: string | null;
+  changed_at: string | null;
+}
+
+export interface ProjectCodeChecksChange {
+  own?: Record<string, CheckSwitch | null>;
+  stages?: Partial<Record<Stage, Record<string, CheckSwitch | null>>>;
+  custom?: { name: string; command: string; minutes?: number }[];
 }
 
 /** What a build's tests found: the counts of Odoo's summary and the modules with a failing test */
@@ -1531,6 +1728,24 @@ export type Columns = { t: number[] } & Record<string, (number | null)[]>;
 export interface MetricsHistory {
   server: Columns;
   instances: Record<string, Columns>;
+}
+
+/** The instance chart's longer ranges (GET /metrics/ranges), kept on disk for METRICS_HISTORY_DAYS. */
+export type RangeCode = "1h" | "6h" | "24h" | "2d" | "7d" | "30d";
+export interface MetricRange {
+  range: RangeCode;
+  seconds: number;
+  available: boolean;
+  /** why it is not available (longer than the days kept); null when it is */
+  reason: string | null;
+  kept_days: number;
+}
+/** One instance's figures over a range (GET /instances/<name>/metrics/history?range=); a time not measured has one
+ *  point with empty figures, so the line breaks there. */
+export interface RangeHistory extends MetricRange {
+  /** seconds between two points: every measurement, 300 (5 minutes) or 3600 (an hour) */
+  step_seconds: number;
+  history: Columns;
 }
 
 export interface Server {
@@ -3060,6 +3275,83 @@ export interface BranchCreateAccess {
   available: boolean;
   state: "write" | "read_only" | "repo_not_in_installation" | "unknown" | "off" | "no_right";
   stages: Stage[];
+  /** what the Fork dialog adds to the branch's name to suggest a new one (BRANCH_FORK_SUFFIX) */
+  fork_suffix?: string;
+}
+
+/** Whether the merge review may draw one of its writes (projects/merge_review.py). */
+export interface MergeAction {
+  available: boolean;
+  state: "write" | "read_only" | "repo_not_in_installation" | "unknown" | "off" | "no_right" | "production";
+  message: string;
+}
+
+/** GET /projects/<id>/merge-review?source=&target= */
+export interface MergeReview {
+  source: { branch: string; sha: string };
+  target: { branch: string; sha: string; stage: Stage };
+  ahead: number;
+  behind: number;
+  commits: CompareCommit[];
+  files_changed: number;
+  modules: ModuleChanges;
+  migrations: PendingMigration[];
+  mergeable: { state: "clean" | "conflicts" | "unknown" | "up_to_date"; conflicts: string[] };
+  target_build: CheckItem;
+  production: boolean;
+  checklist: Pick<PromotionCheck, "items" | "blocked" | "blocking"> | null;
+  links: { compare: string; pull_request: string };
+  commands: string;
+  actions: { pull_request: MergeAction; merge: MergeAction };
+  rollback: string;
+}
+export interface MergeDone {
+  merged: boolean;
+  sha: string;
+  message: string;
+}
+export interface PullRequestOpened {
+  number: number;
+  url: string;
+}
+
+/** GET /projects/<id>/branches/<branch>/production-switch: "Use this branch for production" */
+export interface ProductionSwitchOffer {
+  available: boolean;
+  reason: "" | "off" | "production_already" | "no_production" | "same_branch" | "busy";
+  reason_text: string;
+  may: boolean;
+  branch: string;
+  production: { branch: string | null; instance: string | null; address: string | null };
+  checklist: Pick<PromotionCheck, "items" | "blocked" | "blocking"> | null;
+  maintenance: boolean;
+  warning: string;
+  default_branch: { url: string; steps: string[] };
+}
+
+/** GET /projects/<id>/address: the production address and whether it can be renamed */
+export interface ProjectAddress {
+  supported: boolean;
+  reason: "" | "off" | "exposure" | "no_production";
+  may: boolean;
+  instance: string | null;
+  address: string | null;
+  label: string | null;
+  suggested: string;
+  domain: string | null;
+  redirect_days: number;
+  risks: string[];
+}
+export interface AddressCheck {
+  ok: boolean;
+  url: string | null;
+  checks: { key: "name" | "dns" | "routing" | "certificate"; status: CheckStatus; text: string }[];
+}
+export interface AddressChanged {
+  address: string;
+  old_address: string | null;
+  redirect_until: number | null;
+  job: string;
 }
 /** POST /projects/<id>/branches */
 export interface BranchCreated {

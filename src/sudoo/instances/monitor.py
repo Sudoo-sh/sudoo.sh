@@ -414,7 +414,8 @@ def publish_changes() -> None:
 
 
 def run_forever() -> None:
-    """Background loop: measure every MONITOR_INTERVAL_SECONDS."""
+    """Background loop: measure every MONITOR_INTERVAL_SECONDS (first, the last hour back from the history file)."""
+    metrics.restore(store.names())
     while True:
         try:
             collect()

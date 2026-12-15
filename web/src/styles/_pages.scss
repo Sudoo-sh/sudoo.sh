@@ -2457,6 +2457,11 @@ tr.invited {
   &[data-dragging] {
     opacity: 0.4;
   }
+  // another branch held over this one: dropping it opens the merge review
+  &[data-merge-over] {
+    background: var(--brand-soft);
+    box-shadow: inset 0 0 0 1px var(--brand);
+  }
   &:focus-visible {
     outline: 2px solid var(--brand-ring);
     outline-offset: -2px;
@@ -3467,6 +3472,159 @@ tr.invited {
   }
   code {
     font-size: var(--text-12);
+  }
+}
+// code checks (components/CodeChecks.tsx): the line on a build's card, each check's result, the branch list's mark
+// and the project's Checks card
+.cc-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-3);
+  border-radius: var(--radius-sm, 4px);
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+  &.pass {
+    color: var(--positive);
+  }
+  &.warning {
+    color: var(--caution);
+  }
+  &.unavailable {
+    color: var(--negative);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus, currentColor);
+    outline-offset: 2px;
+  }
+}
+.spin {
+  animation: cc-spin 1s linear infinite;
+}
+@keyframes cc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+.cc-line {
+  display: grid;
+  gap: var(--s2);
+  .cc-line-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    font-size: var(--text-13);
+    color: var(--text-2);
+    > svg {
+      width: 14px;
+      height: 14px;
+      flex: none;
+    }
+  }
+}
+.cc-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.cc-result {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm, 6px);
+  padding: var(--s2) var(--s3);
+  background: var(--raised);
+  .cc-result-head {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    flex-wrap: wrap;
+  }
+  .cc-result-name {
+    font-weight: 600;
+    font-size: var(--text-13);
+  }
+  .cc-summary {
+    margin: 4px 0 0;
+    color: var(--text-2);
+    overflow-wrap: anywhere;
+  }
+  .cc-output pre {
+    margin: var(--s2) 0 0;
+    max-height: 320px;
+    overflow: auto;
+    font-size: var(--text-12);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--sunken, var(--raised));
+    padding: var(--s2);
+    border-radius: var(--radius-sm, 4px);
+  }
+}
+.cc-status {
+  font-size: var(--text-12);
+  color: var(--text-3);
+  &.pass {
+    color: var(--positive);
+  }
+  &.warning,
+  &.timed_out {
+    color: var(--caution);
+  }
+  &.unavailable {
+    color: var(--negative);
+  }
+}
+.cc-table-wrap {
+  overflow-x: auto;
+}
+.cc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-13);
+  th,
+  td {
+    padding: var(--s2);
+    text-align: start;
+    vertical-align: top;
+    border-bottom: 1px solid var(--hairline);
+  }
+  thead th {
+    color: var(--text-2);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  tbody th {
+    font-weight: 400;
+    min-width: 200px;
+    .cc-check-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+  }
+  td {
+    min-width: 130px;
+  }
+}
+.cc-custom {
+  gap: var(--s2);
+  align-items: center;
+  .cc-command {
+    flex: 1 1 260px;
+    font-family: var(--font-mono, monospace);
+  }
+  .cc-minutes {
+    width: 90px;
   }
 }
 // a commit the branch did not build (Behaviour upon new commits: Do nothing)
@@ -4692,4 +4850,99 @@ tr.invited {
 .masking-rule > input {
   flex: 1 1 160px;
   min-width: 0;
+}
+
+// ---------------------------------------------------------------- deploy windows (components/DeployWindows.tsx)
+.dw-status {
+  gap: var(--s2);
+  align-items: center;
+}
+.dw-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+}
+.dw-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dw-day {
+  min-width: 44px;
+  min-height: 32px;
+  padding: 0 var(--s2);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--text-13);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease-out,
+    border-color 160ms ease-out,
+    transform 120ms ease-out;
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  &[aria-pressed="true"] {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    color: var(--text);
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--brand-ring);
+    outline-offset: 2px;
+  }
+}
+.dw-times {
+  gap: var(--s3);
+  align-items: flex-end;
+}
+.dw-time {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 9rem;
+}
+.dw-reason {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dw-stage {
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--s3);
+  > summary {
+    cursor: pointer;
+    list-style: none;
+    gap: var(--s2);
+    align-items: center;
+    margin-bottom: var(--s3);
+  }
+}
+.dw-commits,
+.dw-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-subject {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dw-waiting + .dw-waiting {
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--s2);
 }

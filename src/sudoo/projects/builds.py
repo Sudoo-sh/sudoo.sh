@@ -20,7 +20,8 @@ what the new stage does), **restore** entries (a backup restored into one of its
 back) and **commit** entries (a commit pushed to a branch that builds nothing on new commits,
 projects/build_options.py).
 
-When a build starts and ends, its commit's status on GitHub follows (projects/commit_status.py).
+When a build starts and ends, its commit's status on GitHub follows (projects/commit_status.py). When its job
+succeeded, the build's code checks run beside it and report their summary into the build ("checks"; checks/).
 
 Storage: collection "build_history", one document per project and branch (key "<project id>:<branch>"):
 {"project", "branch", "entries": [oldest first]}. Each branch keeps its last PROJECT_BUILDS_KEPT builds (and the
@@ -141,6 +142,11 @@ def set_fix_pull(project_id: str, branch: str, entry_id: str, pull: Document) ->
     _update(project_id, branch, entry_id, fix_pull=dict(pull))
 
 
+def set_checks(project_id: str, branch: str, entry_id: str, checks: Mapping[str, Any]) -> None:
+    """Keep the summary of a build's code checks with it (checks/results.py)."""
+    _update(project_id, branch, entry_id, checks=dict(checks))
+
+
 def _remove(project_id: str, branch: str, entry_id: str) -> None:
     _change_branch(project_id, branch, lambda entries: [e for e in entries if e["id"] != entry_id])
     events.publish("build", entry_id, {"id": entry_id, "project": project_id, "branch": branch, "removed": True})
@@ -200,6 +206,9 @@ def forget_project(project_id: str) -> None:
     """Remove the history of a deleted project."""
     for key in [k for k in storage().all(COLLECTION) if k.startswith(f"{project_id}:")]:
         storage().delete(COLLECTION, key)
+    from sudoo.checks import results
+
+    results.forget_project(project_id)
 
 
 # ---------------------------------------------------------------- timeline entries
@@ -301,6 +310,8 @@ def job_started(job: Job) -> None:
                 "commit": None,
                 "result": "",
                 "messages": [],
+                # how a deploy window applied it (projects/deploy_windows.py): {"kind", "by", "reason"}
+                **({"deploy": dict(job.details["deploy"])} if job.details.get("deploy") else {}),
             }
         )
         found |= {"build": entry["id"], "code": _code(job.instance)}
@@ -492,6 +503,13 @@ def _finish(job: Job, project_id: str, branch: str, build_id: str, code_before: 
         _update(project_id, branch, build_id, notified=notified)
     if status in LIVE:
         _drop(project_id, job.instance, keep=build_id, branch=None)
+    if job.status == "success" and store.exists(job.instance):  # its code checks report beside it (checks/)
+        from sudoo.checks import runner
+
+        try:
+            runner.schedule(job.instance, project_id, branch, build_id)
+        except Exception as error:  # noqa: BLE001 - the build's result stands whatever happens to its checks
+            job.write(f"The code checks could not start: {error!r}\n")
     from sudoo.projects import commit_status
 
     with _lock:
@@ -561,5 +579,8 @@ CUT_OFF = "The panel restarted before this build finished."
 def listen() -> None:
     """Follow jobs (called once when the panel starts). Builds left "building" by a restart are dropped."""
     _drop_building(lambda key: True, None)
+    from sudoo.checks import results
+
+    results.cut_off()
     jobs.on_start(job_started)
     jobs.on_end(job_ended)

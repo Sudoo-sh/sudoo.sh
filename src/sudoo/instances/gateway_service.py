@@ -232,7 +232,7 @@ def _parse_domains(raw: Any, instances: dict[str, tuple[int, gateway.Route]], po
         except ValueError:
             if _DOMAIN_RE.match(name):  # anything else (a name without a dot) is left out
                 server_names.add(name)
-    tunnel_port, tunnel_hosts = None, {}
+    tunnel_port, tunnel_hosts, tunnel_redirects = None, {}, {}
     if raw.get("tunnel_port") is not None:  # EXPOSURE=cloudflare-tunnel
         tunnel_port = _port(raw["tunnel_port"])
         if tunnel_port in ports | {http_port, https_port, panel_port}:
@@ -244,9 +244,17 @@ def _parse_domains(raw: Any, instances: dict[str, tuple[int, gateway.Route]], po
             if not isinstance(domain, str) or not _DOMAIN_RE.match(domain) or instance not in instances:
                 raise ValueError(f"not a tunnel name: {str(domain)[:80]!r}")
             tunnel_hosts[domain] = str(instance)
+        moved = raw.get("tunnel_redirects", {})  # absent in files of earlier panels: none
+        if not isinstance(moved, dict) or len(moved) > 5000:
+            raise ValueError("tunnel_redirects is not as expected")
+        for old, new in moved.items():
+            if not isinstance(old, str) or not _DOMAIN_RE.match(old) or new not in tunnel_hosts:
+                raise ValueError(f"not a renamed tunnel name: {str(old)[:80]!r}")
+            tunnel_redirects[old] = str(new)
     return gateway.DomainRoutes(
-        http_port, https_port, hosts, panel_port, frozenset(server_names), tunnel_port, tunnel_hosts
-    )
+        http_port, https_port, hosts, panel_port, frozenset(server_names), tunnel_port, tunnel_hosts,
+        tunnel_redirects,
+    )  # fmt: skip
 
 
 def routes_document(
@@ -284,6 +292,8 @@ def routes_document(
         if domains.tunnel_port is not None:
             document["domains"]["tunnel_port"] = domains.tunnel_port
             document["domains"]["tunnel_hosts"] = dict(sorted(domains.tunnel_hosts.items()))
+            if domains.tunnel_redirects:
+                document["domains"]["tunnel_redirects"] = dict(sorted(domains.tunnel_redirects.items()))
         if domains.panel_port is not None:
             document["domains"]["panel_port"] = domains.panel_port
             document["domains"]["server_names"] = sorted(domains.server_names)

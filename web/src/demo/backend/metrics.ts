@@ -1,7 +1,18 @@
 // The figures of the server and of every instance: one sample every few seconds, from smooth noise that is the same
 // for the same instance and time, so the last hour (generated at once) runs on into the live samples without a seam.
 
-import type { Capacity, Columns, Instance, Metrics, MetricsHistory, ServerFigures, Usage } from "@/api/types";
+import type {
+  Capacity,
+  Columns,
+  Instance,
+  MetricRange,
+  Metrics,
+  MetricsHistory,
+  RangeCode,
+  RangeHistory,
+  ServerFigures,
+  Usage,
+} from "@/api/types";
 import { publish } from "./bus";
 import { memoryLimit, reservations } from "./resources";
 import { ASLEEP, instances, MEMORY_LIMIT, profiles, setting, type Profile } from "./state";
@@ -223,6 +234,16 @@ export function currentMetrics(): Metrics {
   return mayShowFigures() ? { ...found, figures: true } : { ...found, figures: false, server: {}, instances: {} };
 }
 
+const SERIES = [
+  "cpu_percent",
+  "memory_percent",
+  "memory_bytes",
+  "requests_per_minute",
+  "error_rate_percent",
+  "response_ms_avg",
+  "response_ms_p95",
+] as const;
+
 export function history(minutes = 60): MetricsHistory {
   const end = tick();
   const start = end - Math.min(HISTORY, minutes * 60);
@@ -236,20 +257,72 @@ export function history(minutes = 60): MetricsHistory {
     for (const [name, s] of Object.entries(samples)) {
       const columns = (instanceColumns[name] ??= { t: [] } as unknown as Columns);
       columns.t.push(t);
-      for (const key of [
-        "cpu_percent",
-        "memory_percent",
-        "memory_bytes",
-        "requests_per_minute",
-        "error_rate_percent",
-        "response_ms_avg",
-        "response_ms_p95",
-      ] as const) {
+      for (const key of SERIES) {
         (columns[key] ??= []).push(s.running ? (s[key] ?? null) : null);
       }
     }
   }
   return { server: serverColumns, instances: instanceColumns };
+}
+
+// ---------------------------------------------------------------- longer ranges (instances/metrics_history.py)
+
+const RANGES: Record<RangeCode, number> = {
+  "1h": 3600,
+  "6h": 6 * 3600,
+  "24h": 24 * 3600,
+  "2d": 2 * 86400,
+  "7d": 7 * 86400,
+  "30d": 30 * 86400,
+};
+export const isRange = (code: string): code is RangeCode => code in RANGES;
+const keptDays = () => Number(setting("metrics_history_days") ?? 7);
+const reasonFor = (seconds: number) => {
+  const days = keptDays();
+  return seconds <= days * 86400
+    ? null
+    : `Figures are kept for ${days} day${days === 1 ? "" : "s"} (METRICS_HISTORY_DAYS).`;
+};
+
+/** The chart's ranges, and whether the days kept cover each (GET /metrics/ranges). */
+export const metricRanges = (): MetricRange[] =>
+  (Object.entries(RANGES) as [RangeCode, number][]).map(([range, seconds]) => ({
+    range,
+    seconds,
+    available: reasonFor(seconds) === null,
+    reason: reasonFor(seconds),
+    kept_days: keptDays(),
+  }));
+
+/** One instance's figures over a range, from the finest points the settings keep for all of it. */
+export function rangeHistory(name: string, code: RangeCode): RangeHistory {
+  const seconds = RANGES[code];
+  const kept = (hours: unknown) => Math.min(keptDays() * 86400, Number(hours) * 3600);
+  const step =
+    seconds <= kept(setting("metrics_raw_hours") ?? 2)
+      ? INTERVAL
+      : seconds <= kept(setting("metrics_five_minute_hours") ?? 48)
+        ? 300
+        : 3600;
+  const reason = reasonFor(seconds);
+  const columns = Object.fromEntries([["t", []], ...SERIES.map((key) => [key, []])]) as Columns;
+  const profile = profiles.get(name);
+  const end = tick() - (tick() % step);
+  for (let t = end - seconds + step; !reason && profile && t <= end; t += step) {
+    const figures = sample(profile, t + step / 2, MEMORY_LIMIT); // the middle of each point's time
+    if (!figures) continue;
+    columns.t.push(t);
+    for (const key of SERIES) columns[key]!.push(figures[key] ?? null);
+  }
+  return {
+    range: code,
+    seconds,
+    step_seconds: step,
+    available: !reason,
+    reason,
+    kept_days: keptDays(),
+    history: columns,
+  };
 }
 
 /** Starts the stream of samples: a "metrics" event every INTERVAL seconds, and the instances' new figures. */

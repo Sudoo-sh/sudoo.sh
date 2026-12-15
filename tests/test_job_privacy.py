@@ -86,6 +86,39 @@ def test_the_job_api_and_events_never_carry_the_log(admin: Client, monkeypatch: 
     assert "secret output" not in str(listed)
 
 
+def test_the_job_api_sends_the_recognised_cause(admin: Client) -> None:
+    """A known pattern in the failed step's lines reaches the web app as failure.rule (its recognised-cause card)."""
+    client, _ = admin
+
+    def work(job: Job) -> None:
+        job.step("Starting Odoo")
+        job.write("Traceback (most recent call last):\nModuleNotFoundError: No module named 'x'\n")
+        raise JobError("command failed: odoo")
+
+    job = jobs.start("privacy-box", "Start", "start", work, user="admin1")
+    _wait(job)
+    found = client.get(f"/api/v1/jobs/{job.id}").get_json()["data"]
+    rule = found["failure"]["rule"]
+    assert rule == job.failure["rule"]
+    assert rule["id"] and rule["title"] and rule["explanation"] and rule["fix"]
+    assert rule["captured"].get("package") == "x"
+    listed = client.get("/api/v1/jobs?instance=privacy-box").get_json()["data"]
+    assert next(j for j in listed if j["id"] == job.id)["failure"]["rule"] == rule
+
+
+def test_the_job_api_has_no_rule_key_when_no_cause_was_recognised(admin: Client) -> None:
+    client, _ = admin
+
+    def work(job: Job) -> None:
+        job.step("Starting Odoo")
+        job.write("something odd happened\n")
+        raise JobError("command failed: odoo")
+
+    job = jobs.start("privacy-box", "Start", "start", work, user="admin1")
+    _wait(job)
+    assert "rule" not in client.get(f"/api/v1/jobs/{job.id}").get_json()["data"]["failure"]
+
+
 def test_the_server_log_receives_every_line_with_the_job_and_instance() -> None:
     seen: list[str] = []
 

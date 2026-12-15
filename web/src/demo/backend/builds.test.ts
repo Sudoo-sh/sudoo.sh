@@ -125,4 +125,12 @@ describe("build options", () => {
     expect(offer.pull_requests.enabled).toBe(false);
     expect((await call("POST", `${url}/pull-request`, {})).status).toBe(409);
   });
+
+  test("a failed build carries its job's failure, with the recognised cause", async () => {
+    const { body } = await call("GET", "/projects/nile-logistics/builds?per_branch=10");
+    const all = (body.data as { builds: Build[] }[]).flatMap((b) => b.builds);
+    const failed = all.find((b) => b.instance === "nile-logistics-upgrade-18" && b.status === "failed" && b.failure);
+    expect(failed?.failure?.rule?.id).toBe("odoo_xml_parse_error");
+    expect(failed?.failure?.rule?.excerpt_line).toBe(2);
+  });
 });

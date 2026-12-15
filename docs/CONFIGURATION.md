@@ -68,6 +68,7 @@ reset with **Use .env**.
 30. [Selling](#selling)
 31. [Kubernetes engine (beta)](#kubernetes-engine-beta)
 32. [Locations](#locations)
+33. [Code checks](#code-checks)
 
 ---
 
@@ -81,6 +82,12 @@ reset with **Use .env**.
 | `BRAND_COLOR` | str | `#714B67` | **live** | Accent colour of the web app and of e-mails (title mark, buttons), as `#RRGGBB`. |
 | `DEFAULT_LANGUAGE` | str | `en` | **live** | Language of the web app for accounts that have not chosen one: `en` (English) or `ar` (Arabic, right to left). Each person can choose their own on the Account page; before signing in, the browser's language decides. E-mails stay in English. |
 | `TOURS_ENABLED` | bool | `true` | **live** | Show the guided tours of the web app. Off: no tour starts by itself or from Help, for everyone; what each person has seen stays on their account. |
+| `UI_CUSTOMISATION` | bool | `true` | **live** | Those with the `ui.customise` right may hide, rename and reorder menu items, list columns, page sections and tabs, for everyone or chosen roles ([Admin guide, Customise the interface](ADMIN_GUIDE.md#39-customise-the-interface)). Presentation only: no permission changes and the server checks every request. Off: no layout rule applies and nobody may change them; the rules are kept for when it is on again. Changing it asks to confirm it's you. |
+| `UI_CUSTOMISATION_ROLES` | str | `super_admins` | **live** | Who holds the `ui.customise` right: `super_admins` (super admins only) or `admins` (super admins and administrators). Changing it asks to confirm it's you. |
+| `UI_CUSTOMISATION_MAX_KB` | int | `64` | **live** | Largest size of the interface layout, and of a layout file imported, in KB. 4 to 1024. |
+| `UI_CUSTOMISATION_VERSIONS` | int | `50` | **live** | Earlier versions of the interface layout kept for going back; the oldest are removed first. 1 to 1000. |
+| `UI_CUSTOMISATION_NAME_MAX` | int | `60` | **live** | Longest new name of a menu item, group or tab, in characters (plain text only). 1 to 200. |
+| `UI_CUSTOMISATION_IMPORT_CONFIRM` | bool | `true` | **live** | Importing a layout from a file asks "Confirm it's you" first. Off: the right alone is enough. Changing it asks to confirm it's you. |
 | `PANEL_TEXT_SELECTION` | bool | `false` | **live** | Let people select and copy the text of the web app. Off: page text cannot be selected, except code, addresses, tokens and other text in form fields, logs, and tables of identifiers (instance names, branches, commits, digests). It is a display setting of the web app: screen readers, keyboard use and the browser's own reader are not affected, and the data is not hidden from anyone who can read the page. |
 | `OVERVIEW_RECENT_ACTIVITY` | bool | `false` | **live** | Show the last audit events on the Overview (`GET /api/v1/overview/activity`, for those who may see the audit log). Off: the Overview shows none and that endpoint answers `enabled: false` with no entries. The Audit log page and `GET /api/v1/audit` are not affected. |
 | `ACCOUNT_PICTURES` | bool | `true` | **live** | Profile pictures for people: each person may set one (PNG, JPEG, WebP or SVG) and the panel shows it wherever their initials were. Off: the panel shows and sends none and accepts none (`picture_url` is null everywhere); the stored pictures stay. |
@@ -577,7 +584,11 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | `AUTO_UPDATE` | bool | `true` | **live** | New instances get new code from their branch automatically. |
 | `AUTO_UPGRADE` | bool | `true` | **live** | New instances upgrade changed modules after an update. |
 | `DELETE_AFTER_DAYS` | int | `30` | **live** | Default lifetime of a new instance, in days; 0: keep. The end date counts from creation, and each person can choose another lifetime when creating. |
-| `METRICS_INTERVAL_SECONDS` | float | `5` | **live** | Seconds between two measurements of the server and the instances (2 to 60). One hour of figures is kept. |
+| `METRICS_INTERVAL_SECONDS` | float | `5` | **live** | Seconds between two measurements of the server and the instances (2 to 60). One hour of figures is kept in memory; instance figures are also kept on disk (the next four settings). |
+| `METRICS_HISTORY_DAYS` | int | `7` | **live** | Days of instance figures kept on disk for the chart's longer ranges (1 to 90). They are in their own file, `<ODOO_ROOT>/manager/metrics.db`, apart from the panel's data; deleting it loses only older chart figures. A chart range longer than this is shown as unavailable. |
+| `METRICS_RAW_HOURS` | int | `2` | **live** | Hours every measurement is kept on disk (1 to 24). |
+| `METRICS_FIVE_MINUTE_HOURS` | int | `48` | **live** | Hours 5-minute points (the average of each 5 minutes) are kept on disk (1 to 2160). Older figures are kept as hourly points, up to `METRICS_HISTORY_DAYS`. A chart range uses the finest points kept for all of it: with the defaults, 1 hour every measurement, 6 hours to 2 days 5-minute points, 7 and 30 days hourly points. |
+| `METRICS_WRITE_SECONDS` | int | `60` | **live** | Seconds measurements wait in memory before they are written to disk together (5 to 3600). A restart loses at most this much. |
 | `DAILY_BACKUPS` | bool | `true` | **live** | Once a day, back up every instance that was used since its last daily backup. Each instance keeps only its latest daily backup, or, while `BACKUP_RETENTION` is on, the ones its keep policy keeps (`BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY`, `BACKUP_KEEP_MONTHLY`); they are removed when the instance is deleted. |
 | `DAILY_BACKUP_TIME` | text | `00:00` | **live** | When the daily backups run, `HH:MM` on a 24-hour clock, in `TIMEZONE`. |
 | `TIMEZONE` | text | `UTC` | **live** | Time zone of `DAILY_BACKUP_TIME` and of the times in backup names shown in the panel, for example `Africa/Cairo`. |
@@ -690,6 +701,11 @@ project sets its own.
 | `BUILD_FIX_SUGGESTIONS` | bool | `true` | **live** | A failed build whose cause has one certain repair offers it as a ready change, with its diff and a patch to copy: a module missing from a manifest's `depends`, a manifest version of another Odoo series, a data file the manifest lists that does not exist, a bare `&` in an XML file, a Python library missing from `requirements.txt`. See [Fixes for failed builds](ADMIN_GUIDE.md#fixes-for-failed-builds). |
 | `BUILD_FIX_PULL_REQUESTS` | bool | `false` | **live** | The fix of a failed build can be opened as a pull request (**Open a pull request with this fix**) from a branch of the panel's own, `sudoo/fix-<build>`, made from the branch's newest commit; the panel never pushes to the branch itself. Needs the GitHub App's **Contents: Read and write** and **Pull requests: Read and write**; without them, or with this off, the patch is shown to copy. |
 | `PROJECT_EMAIL_PUSHER` | bool | `true` | **live** | When a deployment triggered by a push fails (an automatic update, a rebuild on push), e-mail the person who pushed: what failed, the error details and what to do; at most once per branch and commit, never to a GitHub noreply address. Each project can change it; see [E-mail to the person who pushed](ADMIN_GUIDE.md#e-mail-to-the-person-who-pushed). |
+| `DEPLOY_WINDOWS_ENABLED` | bool | `true` | **live** | Deploy windows: a project, one of its stages or a branch can say when pushes are applied to its instances (windows such as every day 22:00-23:59, freezes between two dates with a reason). A push outside a window is received, its commits listed, and applied when the next window opens (only the newest code, backup first, put back on failure). On: nothing waits until a project sets a window. Off: every push is applied at once, as before, and what waited is applied at the next check. See [Deploy windows](ADMIN_GUIDE.md#deploy-windows). |
+| `DEPLOY_WINDOW_TIMEZONE` | text | *(empty)* | **live** | The time zone of deploy windows that do not name their own (an IANA name such as `Africa/Cairo`). Empty: `TIMEZONE`. |
+| `DEPLOY_FORCE_REQUIRES_REASON` | bool | `true` | **live** | **Apply now** while a deploy window is closed (and **Apply at** a time outside the windows) asks for a reason, kept in the activity log and sent to the project's admins. |
+| `DEPLOY_FORCE_ROLES` | text | `admins` | **live** | Who has the right `deploys.force` (apply an update while its deploy window is closed): `admins` (super admins, administrators and each project's Admins) or `maintainers` (maintainers too). A project can also give it to other levels in its roles. |
+| `DEPLOY_WINDOW_CHECK_SECONDS` | int | `60` | **live** | How often the panel looks for waiting updates whose deploy window opened or whose scheduled time came, in seconds. 15 to 600. |
 | `PROJECT_PROMOTION_BACKUP_HOURS` | int | `24` | **live** | Before a branch goes into production, production's newest backup should be younger than this many hours; an older one (or none) shows amber in the pre-promotion checklist, with **Back up now**. 0 to 720; 0: not checked. See [Promoting to production](ADMIN_GUIDE.md#promoting-to-production). |
 | `PROJECT_PROMOTION_BLOCKS` | bool | `true` | **live** | Red items of the pre-promotion checklist (a failed build or failed tests, another Odoo version, a lock that does not let the person through, a production limit) stop the move into production, unless someone with `projects.manage` chooses **Promote anyway** (audit-logged). Off: red items are shown but never stop the move. |
 | `PROJECT_MOVE` | bool | `false` | **live** | Moving a whole project to another server is allowed (needs the servers package and `instances.move`). Off by default: no move can be planned and a planned one does not start. A move that already runs finishes or rolls back. See [Moving a project to another server](ADMIN_GUIDE.md#moving-a-project-to-another-server). |
@@ -934,6 +950,38 @@ Records what an instance's Odoo workers spend their time on, for up to a few min
 | `PROFILER_KEEP` | int | `5` | **live** | Recordings kept per instance (1 to 50); the oldest is deleted when a new one is saved. |
 | `PROFILER_RATE` | int | `100` | **live** | Samples per second taken of each Odoo process (10 to 500). |
 | `PROFILER_IMAGE` | text | (empty) | **live** | Container image with `py-spy` (and `sh`) that records profiles. Empty: the panel builds `sudoo-profiler:py-spy-<version>` from `python:3.12-slim` and a pinned py-spy wheel checked against its sha256, the first time a profile is recorded. |
+
+---
+
+## Code checks
+
+Formatting, lint, Odoo module checks, front-end, Odoo tests and security basics that run after every build of a
+project's branch, each in an isolated container, and report with the build. In this version they only report: they
+never stop a build, a promotion or a deployment. Settings page, **Instances**, group **Code checks** (the image, the
+custom checks and the network switch need a super admin and **Confirm it's you**). How it works:
+[Admin guide, Code checks](ADMIN_GUIDE.md#38-code-checks).
+
+| Setting | Type | Default | Applies | Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| `CHECKS_ENABLED` | bool | `true` | **live** | Code checks run after every build. `false`: none anywhere. |
+| `CHECKS_DEFAULT` | text | `formatting,lint,module,frontend,tests,security` | **live** | The checks on by default: `formatting`, `lint`, `module`, `frontend`, `tests`, `security`, `repository` (the repository's own `.pre-commit-config.yaml`). Projects and their stages can switch each one. |
+| `CHECKS_LOCKED` | text | (empty) | **live** | Checks projects cannot switch off (built-in names, or `custom:<name>` for the server's custom checks); a project may still switch on what the server leaves off. |
+| `CHECKS_STAGES` | text | `development,staging,production` | **live** | The stages whose builds run the default checks; a project can switch checks per stage. |
+| `CHECKS_FOR_MAINTAINERS` | bool | `false` | **live** | Project maintainers may change a project's checks too; `false`: only the project's admins. |
+| `CHECKS_IMAGE` | text | (empty) | **live** | The image the checks run in. Empty: the panel builds `sudoo-checks:<hash>` from `python:3.12-slim` with the versions of `CHECKS_TOOL_VERSIONS` the first time it is needed (the only moment it downloads tools). |
+| `CHECKS_TOOL_VERSIONS` | text | (empty) | **live** | Exact tool versions, such as `black=24.10.0,ruff=0.8.4`: `black`, `isort`, `ruff`, `pylint-odoo`, `detect-secrets`, `pre-commit`, `prettier`, `@prettier/plugin-xml`, `eslint`, `@eslint/js`, `globals`. A tool left out keeps the panel's tested version; a new set builds a new image. |
+| `CHECKS_BLACK_TARGETS` | text | `14.0=py36,15.0=py37,16.0=py37,17.0=py310,18.0=py310,19.0=py310` | **live** | Black's `--target-version` per Odoo series; a series not listed lets black decide. |
+| `CHECKS_PYLINT_ENABLE` | text | `odoolint` | **live** | The pylint messages or groups the lint check enables with the pylint-odoo plugin (`odoolint`: all of its checks). |
+| `CHECKS_CUSTOM` | text | (empty) | **live** | The server's own checks, a JSON list: `[{"name": "Upgrade notes", "command": "python3 -m tool", "minutes": 5}]` (at most 20). Each command runs in the checks image on the branch's code, with the same limits. |
+| `CHECKS_CPUS` | float | `1.0` | **live** | CPUs of one check's container (0.1 to 16). |
+| `CHECKS_MEMORY_MB` | int | `1024` | **live** | Memory of one check's container, in MB (128 to 32768); no swap. The test database gets as much. |
+| `CHECKS_PIDS` | int | `256` | **live** | Processes one check's container may have (16 to 8192). |
+| `CHECKS_TMP_MB` | int | `512` | **live** | Scratch space (`/tmp`, in memory) of one check's container, in MB (16 to 8192). |
+| `CHECK_TIMEOUT_MINUTES` | int | `10` | **live** | Minutes one check may take before it is stopped (1 to 240); custom checks never longer. |
+| `CHECKS_TESTS_TIMEOUT_MINUTES` | int | `60` | **live** | Minutes the Odoo tests check may take before it is stopped (1 to 1440). |
+| `CHECKS_OUTPUT_KB` | int | `64` | **live** | Output kept from one check, in KB (4 to 1024); the rest is cut. |
+| `CHECKS_PARALLEL` | int | `1` | **live** | Builds whose checks run at the same time on this server (1 to 16); the others wait. |
+| `CHECKS_FETCH_NETWORK` | bool | `false` | **live** | The repository's own checks may download their hooks in a separate step with network access, without the branch's code. `false`: no check ever has a network. |
 
 ---
 
@@ -1220,6 +1268,16 @@ and Suggestions pages (`PUT /api/v1/sales/...`, [Panel API](PANEL_API.md#16-sell
 | `BRANCH_CREATE_START_INSTANCE` | text | `true` | **live** | Branches created from the panel's New branch dialog start an instance by themselves. `true`: for development and staging branches (a staging branch copies production's data, neutralised, when production has an instance and the person may copy it, else it starts empty like a development one); `development_only`; `false`: none. Each project can change it. |
 | `BRANCH_CREATE_ACCESS_CACHE_SECONDS` | int | `180` | **live** | How long what the panel read about its GitHub App's write access to a repository is kept, in seconds (0 to 3600). The New branch dialog always reads it again; 0 reads every time. |
 | `BRANCHES_CACHE_SECONDS` | int | `30` | **live** | How long a project's branch list read from GitHub is kept before the panel reads it again, in seconds (0 to 600). A refresh reads at once. |
+| `BRANCH_MERGE_REVIEW` | bool | `true` | **live** | The merge review: dropping a branch onto another (or **Merge into...** in its menu) shows what merging it brings (commits, files, modules, whether it merges cleanly, the target's last build) with the git commands and a pre-filled pull request page on GitHub. It only reads. Off: the git commands only. |
+| `BRANCH_MERGE_PR_BY_PANEL` | bool | `false` | **live** | The merge review's **Open a pull request** button: the panel opens the pull request itself, only where its GitHub App has Pull requests: write on the repository (read again before each one). GitHub's reviews, checks and branch protection then apply. Off: the pre-filled GitHub page only. |
+| `BRANCH_MERGE_BY_PANEL` | bool | `false` | **live** | The merge review's **Merge** button: the panel merges the reviewed commit itself, only where its GitHub App has Contents: write (read again before each merge). Branch protection and rulesets can still refuse it. Never into a production branch unless `BRANCH_MERGE_PRODUCTION_ALLOWED`. |
+| `BRANCH_MERGE_PRODUCTION_ALLOWED` | bool | `false` | **live** | Whether the panel's own **Merge** may merge into a production branch. Off: production changes only through a pull request or the panel's production flow. |
+| `BRANCH_FORK_SUFFIX` | text | `-fork` | **live** | What the **Fork** dialog adds to a branch's name to suggest the new branch's name (then `-2`, `-3` when that is taken). Letters, digits, `.`, `_` and `-`, at most 40. |
+| `BRANCH_PRODUCTION_SWITCH` | bool | `true` | **live** | Offer **Use this branch for production** next to moving a branch into production: the production instance keeps its database, files and address and only takes the branch's code (backup first, checks, update, rollback on failure). |
+| `BRANCH_PRODUCTION_SWITCH_MAINTENANCE` | bool | `true` | **live** | During a production branch switch, production is stopped and its visitors see the maintenance page until the new code runs. Off: it keeps serving the old code until Odoo restarts on the new one. |
+| `PROJECT_ADDRESS_RENAME` | bool | `true` | **live** | A project's settings offer to change its production address too, where the exposure lets the panel choose names (`EXPOSURE=cloudflare-tunnel`). DNS, routing and the certificate are checked before anything is saved. |
+| `OLD_ADDRESS_REDIRECT_DAYS` | int | `30` | **live** | After a production address changes, the old address redirects to the new one for this many days (0 to 3650). 0: it stops answering at once. |
+| `ADDRESS_CHECK_TIMEOUT_SECONDS` | int | `10` | **live** | How long each check of a new address (DNS, routing, certificate) may take, in seconds (1 to 60). |
 | `AI_SUPPORT_ENABLED` | bool | `false` | **live** | AI support: an investigator that reads a ticket and the project's code and reports what it found, never changing anything. Off by default; it also needs a provider, a model and a key (below). |
 | `AI_SUPPORT_PROVIDER` | text | `anthropic` | **live** | Which AI provider answers for AI support. Only Anthropic (Claude) so far. |
 | `AI_SUPPORT_MODEL` | text | empty | **live** | The provider's model name for AI support. Empty: AI support cannot start. There is no default, so the panel never picks a model (and its cost) for you. |

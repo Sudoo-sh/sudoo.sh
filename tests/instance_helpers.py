@@ -34,7 +34,12 @@ def make_instance(made: list[str], name: str, stage: str, **env: Any) -> str:
 
 
 def remove(made: list[str]) -> Iterator[None]:
+    """A fixture's body: yields once, then removes the instances made."""
     yield
+    clear(made)
+
+
+def clear(made: list[str]) -> None:
     for name in made:
         shutil.rmtree(store.folder(name), ignore_errors=True)
     made.clear()

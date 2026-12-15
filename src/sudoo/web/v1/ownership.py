@@ -20,7 +20,7 @@ from flask import Blueprint, Response, abort, g
 from sudoo import accounts, projects, roles
 from sudoo.config import settings
 from sudoo.instances import operations, ownership, stages, store
-from sudoo.projects import access
+from sudoo.projects import access, handoff
 
 from .. import validation as check
 from ..security import log, require
@@ -86,3 +86,87 @@ def change_owner(name: str) -> Response:
     store.update_env(name, **{ownership.ENV_KEY: new})
     log("instance owner changed", instance=name, detail=f"{before or '?'} -> {new}")
     return ok(_view(name))
+
+
+# ---------------------------------------------------------------- projects: handoff pack, transfer, full export
+
+
+def _download(data: bytes, filename: str) -> Response:
+    response = Response(data, mimetype="application/zip")
+    response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _stamp() -> str:
+    return datetime.now(settings.zone).strftime("%Y%m%d-%H%M")
+
+
+@blueprint.get("/projects/<project_id>/handoff")
+def handoff_pack(project_id: str) -> Response:
+    from .projects import _project
+
+    found = _project(project_id, "projects.manage")
+    if not settings.project_handoff_export:
+        abort(409, "Handoff packs are switched off on this panel (PROJECT_HANDOFF_EXPORT).")
+    data = handoff.pack(found)
+    log("project handoff pack downloaded", detail=project_id)
+    return _download(data, f"handoff-{project_id}-{_stamp()}.zip")
+
+
+def _may_transfer(project: dict[str, Any]) -> bool:
+    if not settings.project_transfer:
+        return False
+    return handoff.owner(project) == g.user["name"] or access.allowed(g.user, "projects.access", project)
+
+
+def _owner_view(project: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "owner": handoff.owner(project) or None,
+        "may_transfer": _may_transfer(project),
+        "transfer": settings.project_transfer,
+        "handoff_export": settings.project_handoff_export,
+    }
+
+
+@blueprint.get("/projects/<project_id>/owner")
+def project_owner(project_id: str) -> Response:
+    from .projects import _project
+
+    return ok(_owner_view(_project(project_id)))
+
+
+@blueprint.put("/projects/<project_id>/owner")
+def transfer_project(project_id: str) -> Response:
+    from .projects import _project
+
+    found = _project(project_id)
+    if not settings.project_transfer:
+        abort(409, "Handing projects over is switched off on this panel (PROJECT_TRANSFER).")
+    if not _may_transfer(found):
+        log(f"refused: hand over project {project_id}", ok=False)
+        abort(403, "Only the project's owner or someone who manages its access may hand it over.")
+    data = check.body()
+    if check.text(data, "confirm", max_length=200) != found.get("name"):
+        abort(400, "Type the project's name to confirm the handover.")
+    new = check.text(data, "owner", max_length=100)
+    account = accounts.get(new) if new else None
+    if account is None:
+        abort(404, "There is no such account.")
+    user = {"name": new, "role": roles.normalize(str(account.get("role")))}
+    if not access.allowed(user, "projects.manage", found):
+        abort(409, f"{new} does not manage this project yet; give them that access first, then hand it over.")
+    before = handoff.transfer(project_id, new)
+    log("project handed over", detail=f"{project_id}: {before or '?'} -> {new}")
+    return ok(_owner_view(projects.get(project_id) or found))
+
+
+@blueprint.get("/export")
+@require("settings.manage")
+def full_export() -> Response:
+    if not settings.full_export:
+        abort(409, "The full export is switched off on this panel (FULL_EXPORT).")
+    found = [p for p in projects.all_projects() if access.sees_project(g.user, p)]
+    data = handoff.full_export(found)
+    log("full export downloaded", detail=f"{len(found)} projects")
+    return _download(data, f"sudoo-export-{_stamp()}.zip")

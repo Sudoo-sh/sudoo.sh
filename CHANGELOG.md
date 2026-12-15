@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Tabs that did not fit could not be reached: an instance's tabs (also inside a project branch, with History and Branch settings) were cut off at the edge, with no way to scroll to them. They now keep the tabs that fit in the row and put the others under **More**, as a project's tabs do. Every other row of tabs (Plugins, Settings, Demos) now scrolls sideways with the mouse wheel when it is too long for its width, in English and Arabic.
 - E-mails in Outlook on Windows: buttons keep their shape (Outlook ignores a link's padding, so the coloured cell shrank to the text; it now gets a rounded button of its own, same link, label and colour, and other mail programs keep the usual one), and a company logo keeps its proportions at the header's height (Outlook ignores a CSS size and stretched it to its own width; the width is now read from the picture, at most 140 pixels).
 - Web tests run in UTC whatever the machine's time zone (set in `vite.config.ts` before any worker starts). The Instance page recordings set it inside the test, which a worker thread ignores, so `npm run mutation` (Stryker runs tests in threads) stopped at its first run on a machine outside UTC.
 - Web app (development only): `qs`, which Stryker brings in through `typed-rest-client`, is held at 6.16.1 or later (an `overrides` entry), closing two moderate advisories (crashes of `qs.stringify` in comma-format arrays). Nothing in the built web app uses it.

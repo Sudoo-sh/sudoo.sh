@@ -12,7 +12,18 @@ export interface OverflowLink {
   current: boolean;
 }
 
-export function OverflowLinks({ label, more, links }: { label: string; more: string; links: OverflowLink[] }) {
+export function OverflowLinks({
+  label,
+  more,
+  links,
+  tour,
+}: {
+  label: string;
+  more: string;
+  links: OverflowLink[];
+  /** the guided tour's anchor on the row (lib/tour.ts) */
+  tour?: string;
+}) {
   const row = useRef<HTMLElement>(null);
   const meter = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<string | null>(null);
@@ -74,7 +85,7 @@ export function OverflowLinks({ label, more, links }: { label: string; more: str
           <Ellipsis /> {more}
         </button>
       </div>
-      <nav ref={row} className="tabs overflow-links-row" aria-label={label}>
+      <nav ref={row} className="tabs overflow-links-row" aria-label={label} data-tour={tour}>
         {links.slice(0, limit).map(({ to, label, icon, current }) => (
           <Link
             key={to}

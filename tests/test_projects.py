@@ -642,7 +642,7 @@ def test_switching_the_only_production_instance_moves_the_production_branch(
     projects.record_branch(pid, "main", stage="production")
     live.change({"project_production_branches": 1})
     url = "/api/v1/instances/erp-main/actions/switch-branch"
-    answer = client.post(url, json={"branch": "feature"}, headers=headers)
+    answer = client.post(url, json={"branch": "feature", "confirm_production": True}, headers=headers)
     assert answer.status_code == 202, answer.get_json()
     fn, args = started[-1][1], started[-1][2]
     assert fn is instances_api._switch_production_branch and args[:2] == ("erp-main", "feature")
@@ -679,19 +679,80 @@ def test_switching_a_production_instance_refused_beyond_the_production_branch_li
     projects.record_branch(pid, "main", stage="production")
     live.change({"project_production_branches": 1})
     url = "/api/v1/instances/erp-main/actions/switch-branch"
-    refused = client.post(url, json={"branch": "feature"}, headers=headers)
+    refused = client.post(url, json={"branch": "feature", "confirm_production": True}, headers=headers)
     assert refused.status_code == 409 and "production" in refused.get_json()["detail"], refused.get_json()
     assert not started and store.read_env("erp-main")["GIT_BRANCH"] == "main"
     assert "stage" not in (projects.get(pid) or {})["branches"].get("feature", {})
-    answer = client.post(url, json={"branch": "main"}, headers=headers)  # its own branch: nothing more
+    answer = client.post(url, json={"branch": "main", "confirm_production": True}, headers=headers)  # its own branch
     assert answer.status_code == 202 and started[-1][1] is operations.switch_branch
     other = client.post("/api/v1/instances/erp-dev/actions/switch-branch", json={"branch": "qa"}, headers=headers)
     assert other.status_code == 202  # not production: no limit
     live.change({"project_production_branches": 2})
-    answer = client.post(url, json={"branch": "feature"}, headers=headers)
+    answer = client.post(url, json={"branch": "feature", "confirm_production": True}, headers=headers)
     assert answer.status_code == 202 and started[-1][2][:2] == ("erp-main", "feature")
     recorded = (projects.get(pid) or {})["branches"]
     assert recorded["main"]["stage"] == "production" and recorded["feature"]["stage"] == "production"
+
+
+def test_switching_production_to_another_branch_asks_to_confirm_like_the_production_switch(
+    admin: Client, started: list[Any]
+) -> None:
+    """Moving a production instance to another branch makes that branch production: as the production switch, it
+    needs "confirm_production" and "Confirm it's you". A development instance switches as before."""
+    from tests.credential_helpers import grant_fresh, unconfirmed
+
+    client, headers = admin
+    pid = _linked(["main", "feature"])
+    _instance("erp-main", "production", "Acme/ERP", "main", PROJECT=pid)
+    _instance("erp-dev", "development", "Acme/ERP", "main", PROJECT=pid)
+    projects.record_branch(pid, "main", stage="production")
+    url = "/api/v1/instances/erp-main/actions/switch-branch"
+    refused = client.post(url, json={"branch": "feature"}, headers=headers)
+    assert refused.status_code == 400 and "confirm_production" in refused.get_json()["detail"], refused.get_json()
+    unconfirmed(client)
+    refused = client.post(url, json={"branch": "feature", "confirm_production": True}, headers=headers)
+    assert refused.status_code == 403 and refused.get_json()["code"] == "confirm_required", refused.get_json()
+    assert not started and "stage" not in (projects.get(pid) or {})["branches"].get("feature", {})
+    grant_fresh(client, "admin1")
+    answer = client.post(url, json={"branch": "feature", "confirm_production": True}, headers=headers)
+    assert answer.status_code == 202, answer.get_json()
+    assert (projects.get(pid) or {})["branches"]["feature"]["stage"] == "production"
+    unconfirmed(client)  # development: no confirmation, no step-up
+    other = client.post("/api/v1/instances/erp-dev/actions/switch-branch", json={"branch": "qa"}, headers=headers)
+    assert other.status_code == 202, other.get_json()
+
+
+def test_switching_production_to_another_branch_needs_the_right_to_manage_the_project(
+    app: Flask, started: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A member whose project roles let them operate production instances, but not manage the project, cannot make
+    another branch production by switching production's branch (as they cannot change its stage)."""
+    from tests.credential_helpers import grant_fresh
+
+    from sudoo.projects import project_roles
+
+    monkeypatch.setattr(settings, "closed_projects_shut", False)
+    pid = _linked(["main", "feature"])
+    _instance("erp-main", "production", "Acme/ERP", "main", PROJECT=pid)
+    production = sorted(project_roles.DEFAULTS["maintainer"]["production"] | {"instances.operate"})
+    projects.change(pid, lambda p: {**p, "access": {**p["access"], "model": "project_roles",
+                                                    "grants": [{"type": "user", "id": "swmaint", "level": "maintainer"}],
+                                                    "matrix": {"maintainer": {"production": production}}},
+                                    "branches": {"main": {"stage": "production"},
+                                                 "feature": {"stage": "development"}}})  # fmt: skip
+    access.forget_restrictions()
+    if accounts.get("swmaint") is None:
+        accounts.create("swmaint", "developer", "copper-meadow-signal-81", email="swmaint@example.com")
+    client, headers = sign_in(app, "swmaint", "copper-meadow-signal-81")
+    grant_fresh(client, "swmaint")
+    try:
+        url = "/api/v1/instances/erp-main/actions/switch-branch"
+        refused = client.post(url, json={"branch": "feature", "confirm_production": True}, headers=headers)
+        assert refused.status_code == 403, refused.get_json()
+        assert not started and store.read_env("erp-main")["GIT_BRANCH"] == "main"
+        assert (projects.get(pid) or {})["branches"]["feature"]["stage"] == "development"
+    finally:
+        access.forget_restrictions()
 
 
 def test_connecting_a_repository_to_production_keeps_to_the_production_branch_limit(

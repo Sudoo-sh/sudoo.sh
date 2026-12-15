@@ -444,8 +444,8 @@ When pushes are applied to a project's branches ([Deploy windows](ADMIN_GUIDE.md
 | `POST /projects/<id>/branches/<branch>/deploy-windows/schedule` | `instances.update`; outside the windows also `deploys.force` | `{"at": "2026-12-15T22:00:00Z", "reason"?}` | 200, the branch as above. 400 for a time in the past or more than 400 days ahead |
 | `DELETE /projects/<id>/branches/<branch>/deploy-windows/schedule` | `instances.update` | | 200, the branch; a waiting push keeps waiting for its window |
 
-While a branch's window is closed, `POST /instances/<name>/actions/update` and `update-submodules` answer 409 with
-the problem code `deploy_window_closed` and `next_opening`.
+While a branch's window is closed, `POST /instances/<name>/actions/update`, `update-submodules`, `add-submodule` and
+`remove-submodule` answer 409 with the problem code `deploy_window_closed` and `next_opening`.
 
 ### Repository guard
 
@@ -1239,7 +1239,7 @@ Actions (`POST /instances/<name>/actions/<action>`); each needs its own permissi
 | `switch-off` | Switch off (stays off until started) | `instances.operate` | `{}` |
 | `upgrade` | Upgrade modules | `instances.operate` | `{"modules": "sale_custom,stock_custom"}` or `{"modules": "all"}` |
 | `remove-submodule` | Remove a submodule | `instances.operate` | `{"path": "oca/web"}` |
-| `switch-branch` | Switch branch | `instances.operate` | `{"branch": "main"}`; for a production instance the new branch becomes a production branch in place of the earlier one (which stays production only while another production instance follows it); **409** when that is beyond the project's or the plan's limits |
+| `switch-branch` | Switch branch | `instances.operate`; a production instance moved to another branch of its project also needs `projects.manage` in the new branch and the earlier one, `instances.create` in the new branch as a production branch, and **Confirm it's you** (as `production-switch`) | `{"branch": "main"}` (production: also `"confirm_production": true`); for a production instance the new branch becomes a production branch in place of the earlier one (which stays production only while another production instance follows it); **409** when that is beyond the project's or the plan's limits, **403** without the rights, **403** `confirm_required` without a fresh **Confirm it's you** |
 | `connect-repository` | Give an instance of plain Odoo a GitHub repository: clone it, install its modules if asked, restart (data kept); 409 when it has one, or when a production instance would take its repository's project beyond its production branches | `instances.operate` | `{"repo": "https://github.com/acme/odoo-addons", "branch": "main", "install_modules": true}` (`branch` defaults to `main`) |
 | `backup` | Back up now | `instances.operate` | `{}`, or `{"comment": "before the price import"}` (up to 200 characters, kept in the backup's `manifest.json`) |
 | `update-images` | Download the instance's Odoo and PostgreSQL images again (same names and tags), pin the new digests, recreate the containers | `instances.operate` | `{}` |
@@ -1250,8 +1250,8 @@ Actions (`POST /instances/<name>/actions/<action>`); each needs its own permissi
 | `delete` | Delete, after a backup (same as `DELETE /instances/<name>`) | `instances.delete` | `{"confirm": "<name>"}`; production: also `"confirm_stage": "production"` |
 
 By role: a Developer may run the `instances.update` actions, a Maintainer every action except `delete`, a Super
-admin or Administrator all of them. On a production instance, `pause`, `switch-off`, `restore`, `restore-from-storage`
-and `rollback` also need `"confirm_production": true` in the body, and `delete` needs `"confirm_stage": "production"` besides the name;
+admin or Administrator all of them. On a production instance, `pause`, `switch-off`, `restore`, `restore-from-storage`,
+`rollback`, `change-engine` and `switch-branch` also need `"confirm_production": true` in the body, and `delete` needs `"confirm_stage": "production"` besides the name;
 without them the answer is 400 and nothing starts.
 
 #### Choosing the modules

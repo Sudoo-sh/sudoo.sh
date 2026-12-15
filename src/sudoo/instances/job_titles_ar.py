@@ -73,6 +73,8 @@ AR_EXACT: dict[str, str] = {
     "Putting the previous resources back": "إعادة الموارد السابقة",
     "Start (someone opened it)": "التشغيل (فتحها أحدهم)",
     "Daily backup": "النسخ الاحتياطي اليومي",
+    "Hourly backup": "النسخ الاحتياطي كل بضع ساعات",
+    "Restore from backup storage": "الاستعادة من مخزن النسخ الاحتياطية",
     "Back up before paid plugins are removed": "نسخ احتياطي قبل إزالة الإضافات المدفوعة",
     "Remove paid plugins (logged out of the account)": "إزالة الإضافات المدفوعة (فُصل الحساب)",
     "Cancel the Odoo upgrade": "إلغاء ترقية Odoo",
@@ -196,6 +198,7 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
         lambda n: f"إلغاء تثبيت وحدات المنتجات المُزالة ({n})",
     ),
     (re.compile(r"^Loading the starter data (.+)$"), lambda name: f"تحميل البيانات الأولية {ltr(name)}"),
+    (re.compile(r"^Fetching (\S+) from (.+)$"), lambda file, source: f"جلب {ltr(file)} من {ltr(source)}"),
     (re.compile(r"^Downloading (.+) \(([^()]+)\)$"), lambda name, branch: f"تنزيل {ltr(name)} ({ltr(branch)})"),
     (re.compile(r"^Upgrade to Odoo (\S+)$"), lambda version: f"الترقية إلى Odoo {ltr(version)}"),
     (

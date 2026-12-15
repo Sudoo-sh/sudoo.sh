@@ -2071,6 +2071,40 @@ class Settings(BaseSettings):
         "00:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When the daily backups run (HH:MM, 24 hours)."
     )
     timezone: str = Field("UTC", description="Time zone of the daily backup time, for example Africa/Cairo.")
+    backup_schedule_production: Literal["daily", "12h", "8h", "6h", "4h", "3h", "2h", "1h"] = Field(
+        "daily",
+        description="How often production instances are backed up automatically: daily (at BACKUP_TIME_PRODUCTION) "
+        "or every 12, 8, 6, 4, 3, 2 or 1 hours (counted from that time; the daily backup is still taken). A project "
+        "or branch may choose more often, never less (instances/backup_schedule.py).",
+    )
+    backup_schedule_staging: Literal["daily", "12h", "8h", "6h", "4h", "3h", "2h", "1h"] = Field(
+        "daily", description="The same for staging instances (BACKUP_SCHEDULE_PRODUCTION)."
+    )
+    backup_schedule_development: Literal["daily", "12h", "8h", "6h", "4h", "3h", "2h", "1h"] = Field(
+        "daily", description="The same for development instances (BACKUP_SCHEDULE_PRODUCTION)."
+    )
+    backup_time_production: str = Field(
+        "",
+        pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$",
+        description="When production's daily backup runs (HH:MM, 24 hours, in TIMEZONE); empty: DAILY_BACKUP_TIME.",
+    )
+    backup_time_staging: str = Field(
+        "",
+        pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$",
+        description="When staging's daily backup runs (HH:MM); empty: DAILY_BACKUP_TIME.",
+    )
+    backup_time_development: str = Field(
+        "",
+        pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$",
+        description="When development's daily backup runs (HH:MM); empty: DAILY_BACKUP_TIME.",
+    )
+    backup_keep_hourly: int = Field(
+        24,
+        ge=1,
+        le=1000,
+        description="Hourly backups (BACKUP_SCHEDULE_* every N hours) kept per instance: the newest this many; the "
+        "older ones are deleted when a new one is taken.",
+    )
     rollback_hours: float = Field(
         24,
         gt=0,
@@ -2272,6 +2306,39 @@ class Settings(BaseSettings):
         ge=0,
         le=600,
         description="Also kept: the newest daily backup of each of this many most recent months that have one; 0: none.",
+    )
+
+    # ------------------------------------------------------------------ backup storage (backup_storage/, docs/ADMIN_GUIDE.md "Backup storage")
+    backup_storage: str = Field(
+        "",
+        description="Where copies of backups are also kept, comma-separated destination names: local (a mounted "
+        "folder, BACKUP_STORAGE_LOCAL_PATH) or a destination plugin installed from the marketplace (group "
+        "sudoo.backups: S3, SFTP...). Empty: nowhere (as before). Needs the plan's off-site backups.",
+    )
+    backup_storage_local_path: str = Field(
+        "",
+        description="local: the folder the copies go to, as the panel's container sees it (a NAS or a second disk "
+        "mounted into it). It must exist; a missing folder is reported as unreachable, never created.",
+    )
+    backup_storage_encrypt: bool = Field(
+        True,
+        description="Encrypt every copy before it leaves the panel (AES-256-GCM, the key kept in the vault), so a "
+        "destination only ever holds encrypted files.",
+    )
+    backup_storage_bandwidth_kbps: int = Field(
+        0, ge=0, le=10_000_000, description="Upload and download speed limit per copy in KB/s; 0: no limit."
+    )
+    backup_storage_kinds: str = Field(
+        "manual,daily,hourly,deletion",
+        description="Which backups are copied, comma-separated: manual, daily, hourly, deletion, before-update, "
+        "before-restore, before-rollback, before-repair, staging-copy, before-upgrade.",
+    )
+    backup_storage_keep_days: int = Field(
+        0,
+        ge=0,
+        le=36500,
+        description="Copies older than this many days are deleted from each destination after a new copy (the "
+        "newest of each instance always stays); 0: never (a destination's own lifecycle rules may still apply).",
     )
 
     # ------------------------------------------------------------------ off-site copies (offsite/, docs/ADMIN_GUIDE.md "Off-site copies")
@@ -2568,6 +2635,26 @@ class Settings(BaseSettings):
         if "\n" in value.strip() or "\r" in value:
             raise ValueError("must be one line")
         return value.strip()
+
+    @field_validator("backup_storage")
+    @classmethod
+    def _backup_storage(cls, value: str) -> str:
+        names = [part.strip() for part in value.split(",") if part.strip()]
+        for name in names:
+            if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,40}", name):
+                raise ValueError(f"{name[:40]!r} is not a destination name")
+        return ",".join(dict.fromkeys(names))
+
+    @field_validator("backup_storage_kinds")
+    @classmethod
+    def _backup_storage_kinds(cls, value: str) -> str:
+        known = ("manual", "daily", "hourly", "deletion", "before-update", "before-restore", "before-rollback",
+                 "before-repair", "staging-copy", "before-upgrade")  # fmt: skip
+        kinds = [part.strip() for part in value.split(",") if part.strip()]
+        unknown = [kind for kind in kinds if kind not in known]
+        if unknown:
+            raise ValueError(f"unknown kind {unknown[0][:30]!r}; use {', '.join(known)}")
+        return ",".join(dict.fromkeys(kinds))
 
     @field_validator("offsite_kinds")
     @classmethod
@@ -4393,8 +4480,15 @@ RESOURCE_SETTINGS = tuple(
 )
 """Priority weights and default limits of each stage (instances/resources.py)."""
 
-OFFSITE_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("offsite_"))
-"""Every setting of off-site copies (offsite/); changing them also needs the permission offsite.configure."""
+BACKUP_STORAGE_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("backup_storage"))
+"""Every setting of backup storage (backup_storage/); all can be changed in the panel, with offsite.configure."""
+
+OFFSITE_SETTINGS = (
+    *(name for name in Settings.model_fields if name.startswith("offsite_")),
+    *BACKUP_STORAGE_SETTINGS,
+)
+"""Every setting of off-site copies (offsite/) and backup storage (backup_storage/); changing them also needs the
+permission offsite.configure."""
 
 ACCESS_RULES_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("access_rules_"))
 """Every setting of production access rules (instances/access_rules.py); all of them can be changed in the panel."""
@@ -4573,6 +4667,13 @@ EDITABLE = (
     "metrics_write_seconds",
     "daily_backups",
     "daily_backup_time",
+    "backup_schedule_production",
+    "backup_schedule_staging",
+    "backup_schedule_development",
+    "backup_time_production",
+    "backup_time_staging",
+    "backup_time_development",
+    "backup_keep_hourly",
     "timezone",
     "rollback_hours",
     "safe_updates",

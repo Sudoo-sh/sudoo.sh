@@ -141,6 +141,8 @@ paths_to_mutate = [
     "src/sudoo/projects/merge_review.py",
     "src/sudoo/projects/production_switch.py",
     "src/sudoo/projects/address.py",
+    "src/sudoo/instances/backup_schedule.py",
+    "src/sudoo/backup_storage/",
     "src/sudoo/projects/build_fixes.py",
     "src/sudoo/projects/health.py",
     "src/sudoo/upgrades/rehearsal.py",
@@ -157,12 +159,11 @@ pytest_add_cli_args_test_selection = [
     "tests/test_merge_review.py",
     "tests/test_production_switch.py",
     "tests/test_address_rename.py",
+    "tests/test_backup_schedule.py",
+    "tests/test_backup_storage.py",
     "tests/test_build_fixes.py",
     "tests/test_health.py",
     "tests/test_upgrade_rehearsal.py",
     "tests/test_masking.py",
-    # the tests that sign in run once per session only; mutmut runs the selection more than once in one process
-    "-k",
-    "not api and not without_production and not setting_hides and not one_click and not downloads and not only_those",
 ]
 also_copy = ["src", "tests", "README.md", "docs"]

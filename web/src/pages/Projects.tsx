@@ -51,6 +51,7 @@ import { ProjectResources } from "@/components/ProjectResources";
 import { ProjectOpenOdoo } from "@/components/OpenOdooSettings";
 import { ColumnsMenu, Parts } from "@/components/Customise";
 import { AREAS } from "@/lib/ui-layout-registry";
+import { ProjectCodeChecks } from "@/components/CodeChecks";
 import { ServerPin } from "@/components/ServerPin";
 import { ProjectStarterData } from "@/components/StarterDataRules";
 import { ProjectBuilds } from "@/components/ProjectBuilds";
@@ -657,6 +658,9 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           ),
           "project-settings:resources": <ProjectResources project={project} meta={meta} />,
           "project-settings:open-odoo": <ProjectOpenOdoo project={project} />,
+          "project-settings:code-checks": !project.workspace && project.kind !== "plain" && (
+            <ProjectCodeChecks project={project} />
+          ),
           "project-settings:servers": (
             <ServerPin
               kind="project"

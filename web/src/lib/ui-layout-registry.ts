@@ -88,6 +88,7 @@ export const AREAS = {
       "project-settings:submodules",
       "project-settings:resources",
       "project-settings:open-odoo",
+      "project-settings:code-checks",
       "project-settings:servers",
       "project-settings:starter-data",
       "project-settings:staging-refresh",

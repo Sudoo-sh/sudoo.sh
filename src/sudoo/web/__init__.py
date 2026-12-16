@@ -95,7 +95,7 @@ def create_app() -> Flask:
     def http_error(error: HTTPException) -> ResponseReturnValue:
         # Flask hands an HTTPException without a code straight back, so `code` is set here
         code = cast(int, error.code)
-        if request.path.startswith(security.API_PREFIX):
+        if security.is_api(request.path):
             return v1.problem(code, error.description or HTTPStatus(code).phrase, getattr(error, "problem", None))
         return jsonify(error=error.description), code  # the documentation's images, /healthz
 
@@ -140,7 +140,7 @@ def create_app() -> Flask:
     @app.after_request
     def api_request_id(response: Response) -> Response:
         """Every API answer carries X-Request-ID, also errors raised before a view ran."""
-        return v1.add_request_id(response) if request.path.startswith(security.API_PREFIX) else response
+        return v1.add_request_id(response) if security.is_api(request.path) else response
 
     if resilience.attempt("several servers", servers.is_agent, default=False):  # a server's agent: no web page,
         resilience.attempt("background work", background.start)  # no event stream; the panel passes requests on

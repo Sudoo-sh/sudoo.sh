@@ -2508,34 +2508,103 @@ tr.invited {
     box-shadow: none;
   }
 }
+// A branch's state (components/BranchDot.tsx): a 10px box, the shape drawn in it, each state its own shape as well as
+// its own colour: a disc (running), a half-filled ring breathing out (working), two bars (paused), a ring (switched
+// off), a crossed ring (waiting for deletion), a small disc (being checked), a triangle (failed), a dash (no instance).
 .ws-dot {
+  --c: var(--text-3);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
   flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  &.online {
-    background: var(--positive);
+  width: 10px;
+  height: 10px;
+  &::before {
+    content: "";
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--c);
   }
-  &.failed {
-    background: var(--negative);
+  &[data-look="running"] {
+    --c: var(--positive);
   }
-  &.busy {
-    position: relative;
-    background: var(--caution);
+  &[data-look="working"] {
+    --c: var(--working);
+    &::before {
+      border: 1.5px solid var(--c);
+      background: conic-gradient(var(--c) 0 50%, transparent 0);
+    }
     &::after {
       content: "";
       position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      background: inherit;
+      inset: 1px;
+      border-radius: 50%;
+      background: var(--c);
       animation: dot-pulse 1.6s var(--ease) infinite;
     }
   }
-  &.asleep {
-    border: 1.5px solid var(--idle);
+  &[data-look="paused"] {
+    --c: var(--caution);
+    &::before {
+      width: 7px;
+      border-radius: 1px;
+      background: linear-gradient(90deg, var(--c) 0 36%, transparent 36% 64%, var(--c) 64%);
+    }
   }
-  &.none {
-    border: 1.5px dashed var(--hairline-strong);
+  &[data-look="off"]::before {
+    border: 1.5px solid var(--c);
+    background: none;
+  }
+  &[data-look="expired"]::before {
+    border: 1.5px solid var(--c);
+    background: linear-gradient(135deg, transparent 42%, var(--c) 42% 58%, transparent 58%);
+  }
+  &[data-look="checking"]::before {
+    width: 5px;
+    height: 5px;
+  }
+  &[data-look="failed"] {
+    --c: var(--negative);
+    &::before {
+      width: 10px;
+      height: 9px;
+      border-radius: 0;
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    }
+  }
+  &[data-look="none"]::before {
+    height: 2px;
+    border-radius: 1px;
+  }
+}
+// what the dots mean, under the branch list
+.ws-legend {
+  padding-inline: var(--s2);
+  font-size: var(--text-12);
+  color: var(--text-3);
+  summary {
+    cursor: pointer;
+    width: fit-content;
+    border-radius: var(--radius-control);
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+  }
+  ul {
+    display: grid;
+    gap: var(--s1);
+    margin: var(--s2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    color: var(--text-2);
   }
 }
 .ws-toggle {

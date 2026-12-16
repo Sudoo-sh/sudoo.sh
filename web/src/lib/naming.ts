@@ -28,9 +28,21 @@ export function repositoryShortName(address: string): string {
   return repositoryName(address)?.split("/").at(-1) ?? "";
 }
 
-/** A name as the server keeps it: Unicode NFKC, spaces trimmed and collapsed to one (src/sudoo/projects clean_name). */
+/** Control and format characters (Unicode Cc and Cf) and the line and paragraph separators: invisible, or turning
+ *  the text around (U+202E, direction marks, zero-width characters). Names may not carry them; Arabic letters and
+ *  every other visible character stay allowed (src/sudoo/core/hidden_text.py). */
+const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+const HIDDEN_ALL = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+
+/** Whether `text` has a character that is invisible or changes the direction of the text (the server refuses it). */
+export function hasHiddenCharacters(text: string): boolean {
+  return HIDDEN.test(text);
+}
+
+/** A name as the server keeps it: Unicode NFKC, without invisible or direction-changing characters, spaces trimmed
+ *  and collapsed to one (src/sudoo/projects clean_name). */
 export function cleanName(text: string): string {
-  return text.normalize("NFKC").replace(/\s+/g, " ").trim();
+  return text.normalize("NFKC").replace(HIDDEN_ALL, "").replace(/\s+/g, " ").trim();
 }
 
 /** What two project names are compared by, as the server compares them (projects normal_name): cleanName in any

@@ -39,6 +39,7 @@ from typing import Any
 
 from sudoo.config import settings
 from sudoo.core import vault
+from sudoo.core.hidden_text import has_hidden
 from sudoo.core.shared import SharedLock
 from sudoo.roles import LABELS
 from sudoo.storage import Document, storage
@@ -306,6 +307,8 @@ def profile_problem(values: dict[str, Any]) -> str | None:
             return f"The {label} must be text of at most 60 characters."
         if value is not None and re.search(r"[\x00-\x1f<>]", value):  # each problem named as it is
             return f"The {label} may not contain < or > (or control characters)."
+        if value is not None and has_hidden(value):  # U+202E and the like: the name would read otherwise
+            return f"The {label} may not contain invisible or right-to-left control characters."
     email = values.get("email")
     if email and not EMAIL_RE.match(str(email)):
         return "Enter a valid e-mail address."

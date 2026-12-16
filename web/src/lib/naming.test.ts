@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { cleanName, friendlyName, normalName, odooSeries, repositoryName, repositoryShortName } from "./naming";
+import {
+  cleanName,
+  friendlyName,
+  hasHiddenCharacters,
+  normalName,
+  odooSeries,
+  repositoryName,
+  repositoryShortName,
+} from "./naming";
 
 describe("repositoryName", () => {
   it("reads GitHub addresses and owner/repo text as the server does", () => {
@@ -48,6 +56,20 @@ describe("project names", () => {
     expect(normalName("ﻣﺸﺮﻭﻉ")).toBe(normalName("مشروع"));
     expect(normalName("Straße")).toBe(normalName("STRASSE"));
     expect(normalName("Daet Kall")).not.toBe(normalName("Daet Kall 2"));
+  });
+});
+
+describe("hidden characters in names", () => {
+  it("finds invisible and direction-changing characters, never Arabic letters", () => {
+    for (const hidden of ["\u202e", "\u200b", "\u200f", "\u2066", "\ufeff", "\u061c", "\u0007", "\u2028"])
+      expect(hasHiddenCharacters(`Inv${hidden}oice`)).toBe(true);
+    expect(hasHiddenCharacters("مشروع المبيعات")).toBe(false);
+    expect(hasHiddenCharacters("Café Ｄａｅｔ")).toBe(false);
+  });
+
+  it("drops them from a name as the server keeps it", () => {
+    expect(cleanName("Inv\u202eoice\u200b Shop\u2066")).toBe("Invoice Shop");
+    expect(cleanName("مشروع\u200f المبيعات")).toBe("مشروع المبيعات");
   });
 });
 

@@ -598,7 +598,7 @@
   }
   // the ring that breathes out of a running status dot stands still: the colour already says "running"
   .status .dot::after,
-  .ws-dot.busy::after {
+  .ws-dot[data-look="working"]::after {
     animation: none !important;
     opacity: 0;
   }
@@ -606,7 +606,7 @@
 // the same when the panel's extra effects are off (lib/effects.ts)
 :root[data-effects="off"] {
   .status .dot::after,
-  .ws-dot.busy::after {
+  .ws-dot[data-look="working"]::after {
     animation: none !important;
     opacity: 0;
   }

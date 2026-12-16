@@ -196,6 +196,13 @@ def _same_origin() -> bool:
 
 
 API_PREFIX = "/api/v1/"  # the API: an API token and signature (other systems) or a session (the browser)
+
+
+def is_api(path: str) -> bool:
+    """Whether an address is the API's: /api and everything under it (an unknown one answers a 404 problem)."""
+    return path == "/api" or path.startswith("/api/")
+
+
 HOOKS_PREFIX = "/hooks/"  # webhooks of update triggers: each checks its sender's own signature
 PUBLIC_API = {
     ("GET", "/api/v1/setup"),
@@ -267,6 +274,8 @@ def _check_request() -> ResponseReturnValue | None:
         else:
             _authenticate_browser_call()
         return None
+    if is_api(request.path):  # /api itself, or another version than v1: there is nothing there
+        abort(404)
     # the documentation's images: read only, for a signed-in session
     if request.method not in SAFE_METHODS:
         abort(405)

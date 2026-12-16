@@ -150,6 +150,7 @@ def register(
     _project: Callable[[str], Mapping[str, Any]],
     _branch: Callable[[str], str],
     _refuse_unless: Callable[[str, Mapping[str, Any], str, str], None],
+    _known_branch: Callable[[Mapping[str, Any], str], None],
 ) -> None:
     """Keep the existing project blueprint and its project/branch checks."""
 
@@ -214,7 +215,8 @@ def register(
 
     @blueprint.get("/projects/<project_id>/branches/<path:branch>/history")
     def branch_history(project_id: str, branch: str) -> Response:
-        """The branch's timeline, newest first, a page at a time."""
+        """The branch's timeline, newest first, a page at a time; 404 for a branch the project never had (a branch
+        deleted since keeps the history it had)."""
         found = _project(project_id)
         branch = _branch(branch)
         _refuse_unless("instances.view", found, f"history of {project_id} {branch}", branch)
@@ -223,6 +225,8 @@ def register(
         )
         offset = check.whole_number(request.args.get("offset", "0"), "offset", minimum=0, maximum=1_000_000)
         entries = builds.history(project_id, branch)
+        if not entries:
+            _known_branch(found, branch)
         if request.args.get("commits") not in ("1", "true"):  # recorded commits only for those who ask for them
             entries = [entry for entry in entries if entry["type"] != "commit"]
         page = [_shown(found, branch, history_resource(entry)) for entry in entries[offset : offset + limit]]

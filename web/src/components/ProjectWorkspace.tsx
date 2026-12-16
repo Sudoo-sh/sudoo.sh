@@ -51,7 +51,15 @@ import {
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError, errorText } from "@/api/client";
-import { keys, useBranchCreateAccess, useBranchHistory, useCall, useInstance, useLiveInstances } from "@/api/queries";
+import {
+  isTrashed,
+  keys,
+  useBranchCreateAccess,
+  useBranchHistory,
+  useCall,
+  useInstance,
+  useInstances,
+} from "@/api/queries";
 import type {
   BranchCreated,
   Instance,
@@ -88,6 +96,7 @@ import { LockTag } from "@/components/LockTag";
 import { ClientTag } from "@/components/ClientAccess";
 import { LockDialog, UnlockDialog } from "@/components/ProjectAccess";
 import { useProjectBackups } from "@/components/ProjectBackups";
+import { BranchDot, BranchDotLegend, branchState, type BranchState } from "@/components/BranchDot";
 import { InsidePage, useCan } from "@/components/Shell";
 import { useMe } from "@/components/Session";
 import { STAGE_ICON, STAGE_LABEL, StageTag } from "@/components/StageTag";
@@ -105,7 +114,7 @@ import promotionWords from "@/i18n/promotion";
 import flowWords from "@/i18n/branch-flows";
 import { forkName } from "@/lib/fork-name";
 import teamWords from "@/i18n/teams";
-import { ago, count, statusLabel } from "@/lib/format";
+import { ago, count } from "@/lib/format";
 import { useMedia } from "@/lib/media";
 import { DURATION, easing } from "@/lib/motion";
 import { InstanceView } from "@/pages/Instance";
@@ -113,8 +122,6 @@ import { LearnMore } from "./app/effects";
 import { MorphIcon } from "./app/motion";
 
 const STAGES: Stage[] = ["production", "staging", "development"];
-const ASLEEP = ["paused", "switched_off", "stopped"];
-const WORKING = ["busy", "creating", "starting"];
 const PHONE = "(max-width: 767px)";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
@@ -122,22 +129,6 @@ const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 export function branchPath(project: string, branch: string, view = "", instance?: string | null) {
   const query = instance ? `?instance=${encodeURIComponent(instance)}` : "";
   return `/projects/${project}/branches/${encodeURIComponent(branch)}${view ? `/${view}` : ""}${query}`;
-}
-
-/** How a branch's instances are, as one dot: green online, red failing, amber working, grey hollow asleep. */
-export type Dot = "online" | "failed" | "busy" | "asleep" | "none";
-export function dotOf(members: Instance[]): Dot {
-  if (!members.length) return "none";
-  if (
-    members.some(
-      (i) => i.status === "unreachable" || i.gateway_error || (i.update_failure && !i.update_failure.rolled_back),
-    )
-  )
-    return "failed";
-  if (members.some((i) => WORKING.includes(i.status) || i.current_job)) return "busy";
-  if (members.some((i) => i.status === "online")) return "online";
-  if (members.every((i) => ASLEEP.includes(i.status))) return "asleep";
-  return "failed";
 }
 
 /** The production instance a staging branch is built from: the first production branch's production instance. */
@@ -240,14 +231,12 @@ function clientLockLabel(reason: string, tag: string, reasonIs: (reason: string)
   return reason ? `${tag}. ${reasonIs(reason)}` : tag;
 }
 
-function RowBody({ branch, members, version }: { branch: ProjectBranch; members: Instance[]; version: string }) {
+function RowBody({ branch, state, version }: { branch: ProjectBranch; state: BranchState; version: string }) {
   const w = useT(words).workspace;
   const c = useT(clientWords);
-  const dot = dotOf(members);
-  const label = members.length ? statusLabel(members[0]!.status) : w.noInstance;
   return (
     <>
-      <span className={`ws-dot ${dot}`} title={label} role="img" aria-label={label} />
+      <BranchDot state={state} />
       <bdi className="ws-name truncate" dir="ltr">
         {branch.name}
       </bdi>
@@ -281,7 +270,7 @@ function RowBody({ branch, members, version }: { branch: ProjectBranch; members:
 
 function SideRow({
   branch,
-  members,
+  state,
   version,
   to,
   selected,
@@ -289,7 +278,7 @@ function SideRow({
   onPick,
 }: {
   branch: ProjectBranch;
-  members: Instance[];
+  state: BranchState;
   version: string;
   to: string;
   selected: boolean;
@@ -323,7 +312,7 @@ function SideRow({
       onClick={onPick}
       {...(movable ? { ...dragAttributes, ...listeners } : {})}
     >
-      <RowBody branch={branch} members={members} version={version} />
+      <RowBody branch={branch} state={state} version={version} />
     </Link>
   );
 }
@@ -1031,8 +1020,14 @@ export function ProjectWorkspace({
   const t = useT(words).page;
   const w = useT(words).workspace;
   const branchCan = useBranchCan();
-  const { data: list } = useLiveInstances();
+  // every instance, those in the trash too: a branch whose only instance ended its lifetime says so, not "No instance"
+  const { data: everyInstance } = useInstances();
+  const list = useMemo(() => everyInstance?.filter((i) => !isTrashed(i)), [everyInstance]);
   const instances = useMemo(() => new Map((list ?? []).map((i) => [i.name, i])), [list]);
+  const trash = useMemo(
+    () => new Map((everyInstance ?? []).filter(isTrashed).map((i) => [i.name, i])),
+    [everyInstance],
+  );
   // how many backups each instance has, for the branch menu's backups link
   const { data: backupList } = useProjectBackups(project.id, mayManageBackups);
   const backupCounts = useMemo(() => {
@@ -1060,6 +1055,12 @@ export function ProjectWorkspace({
   const production = useMemo(() => productionOf(branches, instances), [branches, instances]);
   const membersOf = (branch: ProjectBranch) =>
     branch.instances.map((n) => instances.get(n)).filter((i): i is Instance => !!i);
+  const stateOf = (branch: ProjectBranch) =>
+    branchState(
+      membersOf(branch),
+      branch.instances.map((n) => trash.get(n)).filter((i): i is Instance => !!i),
+      !!everyInstance,
+    );
   const query = filter.trim().toLowerCase();
   const running = project.instances.names.filter((n) => instances.get(n)?.status === "online").length;
   const capacity = meta.capacity;
@@ -1262,7 +1263,7 @@ export function ProjectWorkspace({
                             <SideRow
                               key={branch.name}
                               branch={branch}
-                              members={membersOf(branch)}
+                              state={stateOf(branch)}
                               version={
                                 membersOf(branch)[0]?.odoo.version ?? branch.odoo_version ?? project.odoo.version
                               }
@@ -1290,7 +1291,7 @@ export function ProjectWorkspace({
                       <div className="ws-row ws-overlay">
                         <RowBody
                           branch={dragging}
-                          members={membersOf(dragging)}
+                          state={stateOf(dragging)}
                           version={
                             membersOf(dragging)[0]?.odoo.version ?? dragging.odoo_version ?? project.odoo.version
                           }
@@ -1299,6 +1300,7 @@ export function ProjectWorkspace({
                     ) : null}
                   </DragOverlay>
                 </DndContext>
+                <BranchDotLegend />
                 {branches.some((b) => branchCan(b, "projects.manage")) && <p className="ws-hint">{w.dragHint}</p>}
                 {meta.branches_read_at && <p className="ws-hint">{t.readAt(ago(meta.branches_read_at))}</p>}
               </div>

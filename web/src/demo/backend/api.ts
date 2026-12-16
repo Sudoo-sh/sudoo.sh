@@ -27,7 +27,7 @@ import type {
   User,
 } from "@/api/types";
 import { browserLocale, getLocale, isLocale, storedLocale, type Locale } from "@/i18n";
-import { cleanName, friendlyName, normalName } from "@/lib/naming";
+import { cleanName, friendlyName, hasHiddenCharacters, normalName } from "@/lib/naming";
 import { publish } from "./bus";
 import { docPage, DOCS } from "./docs";
 import { addDomain, checkName, checkNow, domainsOf, findDomain, makePrimary, removeDomain } from "./domains";
@@ -4173,6 +4173,16 @@ route("POST", "/projects/:id/github/check", ({ params }) => {
 // project names are unique in the panel, compared as normalName compares them (projects.claim_name)
 const nameOwner = (name: string, except?: string) =>
   [...projects.values()].find((p) => p.id !== except && normalName(p.name) === normalName(name))?.id ?? null;
+/** A name with invisible or direction-changing characters is refused, as the server does (web/validation.py). */
+const refuseHidden = (value: unknown, key = "name") => {
+  if (typeof value === "string" && hasHiddenCharacters(value))
+    throw new Problem(
+      400,
+      getLocale() === "ar"
+        ? `يحتوي الحقل '${key}' على محارف غير مرئية أو محارف تحكم (مثل علامات الاتجاه من اليمين إلى اليسار). احذفها واكتبه من جديد.`
+        : `The field '${key}' contains invisible or control characters (such as right-to-left marks). Remove them and type it again.`,
+    );
+};
 const nameTaken = (name: string) =>
   getLocale() === "ar"
     ? `يوجد مشروع آخر باسم «${name}». اختر اسمًا آخر.`
@@ -4180,6 +4190,7 @@ const nameTaken = (name: string) =>
 
 route("GET", "/projects/name-check", ({ query }) => {
   need("projects.manage", "/api/v1/projects/name-check");
+  refuseHidden(query.get("name"));
   const name = cleanName(String(query.get("name") ?? "").slice(0, 60));
   if (!name) throw new Problem(400, "Give the name to check.");
   const except = query.get("project") ?? undefined;
@@ -4231,6 +4242,7 @@ route("POST", "/projects", ({ body }) => {
   }
   if ([...projects.values()].some((p) => p.repository.toLowerCase() === repository.toLowerCase()))
     throw new Problem(409, `${repository} has a project already.`);
+  refuseHidden(body.name);
   let shown = cleanName(String(body.name ?? "").slice(0, 60));
   if (shown && nameOwner(shown)) throw new Problem(409, nameTaken(shown));
   if (!shown) {
@@ -4805,6 +4817,7 @@ route("PATCH", "/projects/:id", ({ params, body }) => {
   const project = projectOf(params.id!);
   needInProject(project, "projects.manage");
   if ("name" in body) {
+    refuseHidden(body.name);
     const name = cleanName(String(body.name ?? "").slice(0, 60));
     if (!name) throw new Problem(400, "Give the project a name.");
     if (normalName(name) !== normalName(project.name) && nameOwner(name, project.id))

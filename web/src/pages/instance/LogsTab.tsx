@@ -2,6 +2,7 @@
 
 import { LogsPanel } from "@/components/LogsPanel";
 
-export function LogsTab({ name }: { name: string }) {
-  return <LogsPanel name={name} />;
+/** `asleep`: the instance is paused, switched off or stopped (Odoo is not running: its last lines, nothing to follow). */
+export function LogsTab({ name, asleep }: { name: string; asleep?: boolean }) {
+  return <LogsPanel name={name} asleep={asleep} />;
 }

@@ -96,6 +96,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Logs tab: when Odoo is not running (the instance is paused, switched off or stopped), the Odoo server log no longer looks live. It shows **Not running · last lines** instead of **Live**, hides **Pause** and **Refresh every**, and keeps the last lines with search, filters and download. It follows the log again by itself when the instance starts. The notice "Odoo is not running" no longer disappears and comes back every few seconds. The demo's paused instances now show the last lines Odoo wrote before it stopped.
 - An instance's own HTTP workers are now bound by the same maximum as a project's (`RESOURCES_MAX_ODOO_WORKERS`, 8 by default; 0: no maximum). Before, 50 workers on a 2-core server were saved and applied with only a warning.
 - Creating an instance is refused when the memory it reserves would take the instances' total above what the server can spare for them, as a change of resources already was (`RESOURCES_RESERVATION_CHECK`, on by default; nothing is refused before the first measurement).
 - An instance's **Resources** section checks the values as they are typed, as a project's does: the field in error is marked, the server's own refusal is shown, and **Apply** stays off until the values can be applied. API: `PUT /instances/<name>/resources` with `"preview": true`.

@@ -25,7 +25,9 @@
                                                      {"confirm" (the project's name), "confirm_production": true,
                                                      "promote_anyway"?} -> 202 job on the production instance: backup
                                                      first, the branch's code, upgrade, start, rollback on failure
-                                                     (projects/production_switch.py)
+                                                     (projects/production_switch.py); 422 before anything changes when
+                                                     the branch is not on GitHub, cannot be read, has a refused
+                                                     submodule or modules of another Odoo version
 
 Reading needs instances.view in both branches. A write needs instances.update in the target branch (the target
 stage's update right); a production target also needs projects.manage in it, "confirm_production": true and the
@@ -199,6 +201,10 @@ def start_production_switch(project_id: str, branch: str) -> Response:
         abort(400, f'{production} is production: confirm that its code changes ("confirm_production": true).')
     instances_api.refuse_unlinked("switching production to another branch", f"{what} refused (panel not linked)")
     credential_gate.confirmed(what, production, data, password_sign_in=False)
+    invalid = production_switch.branch_refusal(production, branch)  # before any backup, maintenance or stop
+    if invalid:
+        log(f"refused: {what} (branch check)", instance=production, ok=False, detail=invalid[:300])
+        abort(422, invalid)
     checked = promotion.check(found, branch, g.user, merge=True)
     if checked["blocking"]:
         red = "; ".join(i["text"] for i in checked["items"] if i["status"] == promotion.BLOCKED)

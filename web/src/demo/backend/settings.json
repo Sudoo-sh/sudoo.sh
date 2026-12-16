@@ -1162,6 +1162,20 @@
     "description": "What happens when an instance's Odoo, database server or files were changed outside the panel: \"warn\" (report it) or \"restore\" (report it, then recreate Odoo and its database from the panel's own configuration). Connectors are only ever reported."
   },
   {
+    "key": "drift_restore_parallel",
+    "env": "DRIFT_RESTORE_PARALLEL",
+    "value": 1,
+    "env_value": 1,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "How many instances DRIFT_ACTION=restore recreates at the same time; the others wait their turn (also while the server's memory is at or above CAPACITY_WARNING_PERCENT)."
+  },
+  {
     "key": "enterprise_source",
     "env": "ENTERPRISE_SOURCE",
     "value": "folder",
@@ -5148,7 +5162,21 @@
     "secret": false,
     "type": "number",
     "minimum": 0,
-    "description": "Backups younger than this many hours cannot be deleted by hand (local backups and off-site copies); 0: no age protection. The newest backup of each instance can never be deleted by hand, whatever this says. The panel's own retention is not concerned."
+    "description": "Backups younger than this many hours cannot be deleted by hand (local backups and off-site copies); 0: no age protection. The newest backup of each instance can never be deleted by hand, whatever this says. The panel's own retention is not concerned, except the before-update backups beyond BACKUPS_KEEP_BEFORE_UPDATE, which wait for it too."
+  },
+  {
+    "key": "backups_keep_before_update",
+    "env": "BACKUPS_KEEP_BEFORE_UPDATE",
+    "value": 3,
+    "env_value": 3,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Before-update backups kept per instance and database: the newest this many (0: no limit). An older one is deleted only once it is older than BACKUP_DELETE_PROTECT_HOURS and is not the instance's newest backup; each deletion is audit-logged."
   },
   {
     "key": "timezone",
@@ -8575,6 +8603,20 @@
     "type": "integer",
     "minimum": 1,
     "description": "Seconds each check before a build may take."
+  },
+  {
+    "key": "git_max_parallel",
+    "env": "GIT_MAX_PARALLEL",
+    "value": 4,
+    "env_value": 4,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "Most git processes the panel runs at once to read repositories (its own copies of them, the module lists, the checks before a build); the others wait their turn."
   },
   {
     "key": "instance_owner_change",

@@ -1,13 +1,20 @@
 """A copy of each project's repository kept by the panel itself, to compare branches without touching any instance.
 
 One bare clone per repository in <ODOO_ROOT>/manager/mirrors/<owner>__<repo>.git, made without file contents
-(`--filter=blob:none`): git downloads only the history and the folder listings, and fetches the contents of the few
-files the panel reads (the modules' __manifest__.py) when they are read. It is fetched again at most every
-FETCH_SECONDS. git reaches GitHub the usual way (github.configure_git: the GitHub App's token, a deploy key or
+(`--filter=blob:none`) when the git server supports partial clone filters (GitHub does): git downloads only the history
+and the folder listings, and the panel fetches the contents of the few files it reads (the modules' __manifest__.py)
+in one request (prefetch). A server that does not support filters (uploadpack.allowFilter off, plain "dumb" HTTP)
+gets a complete copy instead, and a light copy whose server stopped supporting them is cloned again whole: git would
+otherwise fetch every missing object on its own, one `git fetch` each. git never fetches a missing object behind the
+panel's back (GIT_NO_LAZY_FETCH), and at most GIT_MAX_PARALLEL git processes run at once (run_git). It is fetched
+again at most every FETCH_SECONDS. git reaches GitHub the usual way (github.configure_git: the GitHub App's token, a deploy key or
 anonymously), so a repository the panel can build is a repository it can compare. Nothing in it is ever checked out
 or run: the manifests are read as Python literals (ast.literal_eval), never executed.
 
     refresh(address)               the clone, made or fetched; GitError when git cannot read the repository
+    run_git(args)                  a git command, within GIT_MAX_PARALLEL, never fetching missing objects lazily
+    prefetch(path, oids)           download the given files of a light copy in one request
+    contents(path, oids)           {object id: text} of the given files (one `git cat-file --batch`)
     counts(path, base, head)       (ahead, behind): commits of head not in base, and of base not in head
     log(path, base, head)          the commits of head not in base, newest first
     changed_files(path, base, head)    the files that differ between the two (paths)
@@ -22,8 +29,11 @@ import ast
 import contextlib
 import os
 import re
+import shutil
 import subprocess
+import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +57,50 @@ class GitError(Exception):
     """git could not read the repository or a commit; the message is meant for people."""
 
 
+class _Slots:
+    """At most GIT_MAX_PARALLEL git processes at once in this process (read at each start: a change applies at once)."""
+
+    def __init__(self) -> None:
+        self._changed = threading.Condition()
+        self._running = 0
+
+    @contextlib.contextmanager
+    def held(self) -> Iterator[None]:
+        with self._changed:
+            while self._running >= max(1, int(settings.git_max_parallel)):
+                self._changed.wait(timeout=1)
+            self._running += 1
+        try:
+            yield
+        finally:
+            with self._changed:
+                self._running -= 1
+                self._changed.notify()
+
+
+SLOTS = _Slots()
+NO_LAZY_FETCH = {"GIT_NO_LAZY_FETCH": "1"}
+
+
+def run_git(
+    args: list[str],
+    *,
+    stdin: str | bytes | None = None,
+    timeout: float = 120,
+    text: bool = True,
+    lazy: bool = False,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[Any]:
+    """Run a git command (an argument list) and return what it did: within GIT_MAX_PARALLEL, and without fetching a
+    missing object on its own unless `lazy` (a merge needs the contents it compares; git fetches those in batches)."""
+    extra = {**({} if lazy else NO_LAZY_FETCH), **(env or {})}
+    with SLOTS.held():
+        return subprocess.run(
+            args, input=stdin, capture_output=True, text=text, timeout=timeout,
+            env={**os.environ, **extra} if extra else None,
+        )  # fmt: skip
+
+
 def folder(address: str) -> Path:
     """Where the copy of the repository at `address` lives."""
     from sudoo.repos import github
@@ -55,9 +109,9 @@ def folder(address: str) -> Path:
     return settings.manager_dir / "mirrors" / (name.replace("/", "__") + ".git")
 
 
-def _run(args: list[str], timeout: float = 120) -> str:
+def _run(args: list[str], timeout: float = 120, lazy: bool = False) -> str:
     try:
-        result = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+        result = run_git(args, timeout=timeout, lazy=lazy)
     except subprocess.TimeoutExpired:
         raise GitError("GitHub did not answer in time.") from None
     except OSError as error:
@@ -77,13 +131,115 @@ def refresh(address: str, force: bool = False) -> Path:
             return path
         if not (path / "HEAD").exists():
             path.parent.mkdir(parents=True, exist_ok=True)
-            _run(["git", "clone", "-q", "--bare", "--filter=blob:none", "--", address, str(path)], timeout=600)
+            light = ["--filter=blob:none"] if server_filters(address) is True else []
+            _run(["git", "clone", "-q", "--bare", *light, "--", address, str(path)], timeout=600)
+        elif partial(path) and server_filters(address) is False:
+            _make_whole(path, address)
         else:
             _run(git(path, "fetch", "-q", "--prune", "origin", "+refs/heads/*:refs/heads/*"), timeout=600)
         stamp = path / STAMP
         stamp.touch()
         os.utime(stamp)
     return path
+
+
+FILTERS_SECONDS = 3600
+_FILTER_CAPABILITY = re.compile(r"(?:ls-remote< fetch=|\\0)[^\n]*\bfilter\b")
+_filters: dict[str, tuple[bool, float]] = {}
+_filters_lock = threading.Lock()
+
+
+def server_filters(address: str) -> bool | None:
+    """Whether the git server at `address` supports partial clone filters (its capabilities name "filter"): False
+    for one that does not, or does not speak git's smart protocol (plain HTTP); None when it could not be asked.
+    Remembered for an hour."""
+    with _filters_lock:
+        known = _filters.get(address)
+    if known is not None and time.monotonic() - known[1] < FILTERS_SECONDS:
+        return known[0]
+    try:
+        done = run_git(["git", "ls-remote", "--heads", "--", address], timeout=60, env={"GIT_TRACE_PACKET": "1"})
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    if done.returncode != 0:
+        return None
+    supported = bool(_FILTER_CAPABILITY.search(done.stderr or ""))
+    with _filters_lock:
+        _filters[address] = (supported, time.monotonic())
+    return supported
+
+
+def forget_filters() -> None:
+    """Ask the servers again whether they support filters (tests)."""
+    with _filters_lock:
+        _filters.clear()
+
+
+def partial(path: Path) -> bool:
+    """Whether the copy is a light one (made without file contents)."""
+    found = run_git(git(path, "config", "--get", "remote.origin.promisor"), timeout=30)
+    return found.stdout.strip() == "true"
+
+
+def _make_whole(path: Path, address: str) -> None:
+    """A light copy whose server no longer supports filters is replaced by a complete one (a new clone), so git never
+    looks for a missing object on that server one by one. When the clone fails the light copy stays, unchanged."""
+    fresh, old = path.with_name(path.name + ".whole"), path.with_name(path.name + ".light")
+    for leftover in (fresh, old):
+        shutil.rmtree(leftover, ignore_errors=True)
+    try:
+        _run(["git", "clone", "-q", "--bare", "--", address, str(fresh)], timeout=1800)
+    except GitError:
+        shutil.rmtree(fresh, ignore_errors=True)
+        raise
+    path.rename(old)
+    fresh.rename(path)
+    shutil.rmtree(old, ignore_errors=True)
+
+
+def prefetch(path: Path, oids: list[str]) -> None:
+    """Download the given files of a light copy in one request (nothing to do for a complete copy)."""
+    if not oids or not partial(path):
+        return
+    _run_input(
+        git(path, "-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "origin", "--no-tags",
+            "--no-write-fetch-head", "--recurse-submodules=no", "--filter=blob:none", "--stdin"),
+        "\n".join(oids) + "\n", timeout=600,
+    )  # fmt: skip
+
+
+def _run_input(args: list[str], stdin: str, timeout: float) -> str:
+    try:
+        result = run_git(args, stdin=stdin, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise GitError("GitHub did not answer in time.") from None
+    if result.returncode != 0:
+        from sudoo.core.hints import friendly_hint
+
+        raise GitError(friendly_hint(result.stderr) or "git could not read the repository.")
+    return str(result.stdout)
+
+
+def contents(path: Path, oids: list[str]) -> dict[str, str]:
+    """{object id: text} of the given files that are here (one `git cat-file --batch`; a missing one is left out)."""
+    if not oids:
+        return {}
+    try:
+        result = run_git(git(path, "cat-file", "--batch"), stdin=("\n".join(oids) + "\n").encode(), timeout=300,
+                         text=False)  # fmt: skip
+    except subprocess.TimeoutExpired:
+        raise GitError("Reading the repository's manifests took too long.") from None
+    found: dict[str, str] = {}
+    data, at = result.stdout, 0
+    while at < len(data):
+        end = data.index(b"\n", at)
+        header = data[at:end].decode(errors="replace").split()
+        at = end + 1
+        if len(header) == 3 and header[2].isdigit():
+            size = int(header[2])
+            found[header[0]] = data[at : at + size][:MANIFEST_MAX_BYTES].decode(errors="replace")
+            at += size + 1
+    return found
 
 
 def _fetched_at(path: Path) -> float:
@@ -133,7 +289,7 @@ def merge_check(path: Path, base: str, head: str) -> dict[str, Any]:
     (merge-tree --write-tree): nothing is checked out and no ref moves. GitError when git cannot tell."""
     args = git(path, "merge-tree", "--write-tree", "--name-only", "--no-messages", _sha(base), _sha(head))
     try:
-        result = subprocess.run(args, capture_output=True, text=True, timeout=120)
+        result = run_git(args, timeout=120, lazy=True)  # a light copy fetches the contents it merges, in batches
     except subprocess.TimeoutExpired:
         raise GitError("GitHub did not answer in time.") from None
     except OSError as error:
@@ -161,23 +317,39 @@ def manifests(path: Path, sha: str, files: list[str] | None = None) -> dict[str,
     """{module: {"path" (its folder), "version", "name"}} of every module of the repository at commit `sha` (submodules
     are other repositories: not included)."""
     found: dict[str, dict[str, Any]] = {}
+    wanted: dict[str, str] = {}  # module -> its manifest's path, the first one found
     for file in files if files is not None else _files(path, sha):
         if not file.endswith("/__manifest__.py") or any(skip in f"/{file}" for skip in _SKIP):
             continue
+        wanted.setdefault(file[: -len("/__manifest__.py")].rsplit("/", 1)[-1], file)
+    oids = _object_ids(path, sha, list(wanted.values()))
+    prefetch(path, list(dict.fromkeys(oids.values())))  # in one request, never one per manifest
+    texts = contents(path, list(dict.fromkeys(oids.values())))
+    for module, file in wanted.items():
         module_path = file[: -len("/__manifest__.py")]
-        module = module_path.rsplit("/", 1)[-1]
-        if module in found:
+        if oids.get(file) not in texts:
             continue
-        try:
-            text = _run(git(path, "show", f"{sha}:{file}"), timeout=60)
-        except GitError:
-            continue
-        data = read_manifest(text[:MANIFEST_MAX_BYTES])
+        data = read_manifest(texts[oids[file]])
         found[module] = {
             "path": module_path,
             "version": str(data.get("version") or ""),
             "name": str(data.get("name") or module)[:120],
         }
+    return found
+
+
+def _object_ids(path: Path, sha: str, files: list[str]) -> dict[str, str]:
+    """{path: object id} of the given files at commit `sha` (from the folder listings: nothing is downloaded)."""
+    if not files:
+        return {}
+    found: dict[str, str] = {}
+    output = _run(git(path, "ls-tree", "-r", "-z", "--full-tree", _sha(sha)), timeout=60)
+    wanted = set(files)
+    for item in output.split("\0"):
+        info, _, name = item.partition("\t")
+        parts = info.split()
+        if name in wanted and len(parts) == 3 and parts[1] == "blob":
+            found[name] = parts[2]
     return found
 
 

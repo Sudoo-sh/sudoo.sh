@@ -135,13 +135,51 @@ def network(name: str) -> str:
     return f"odoo-{name}_default"
 
 
-def state() -> dict[str, Any]:
-    """Whether the catcher's container exists and runs, and the networks it is connected to."""
-    found = capture(["docker", "inspect", "--format", "{{json .}}", HOST], timeout=10)
+CONTAINER_SECONDS = 60
+_container: dict[str, Any] = {"name": None, "at": 0.0}
+
+
+def _inspect(container: str) -> dict[str, Any] | None:
+    found = capture(["docker", "inspect", "--format", "{{json .}}", container], timeout=10)
     try:
         info = json.loads(found) if found else None
     except ValueError:
-        info = None
+        return None
+    return info if isinstance(info, dict) else None
+
+
+def container() -> str:
+    """This panel's catcher container: MAIL_CONTAINER when set; sudoo-mail for a panel of the default Compose project
+    (compose.yaml names it so); else the container of the "mail" service of this panel's Compose project
+    (COMPOSE_PROJECT_NAME), found by its Compose labels, else sudoo-mail unless that one belongs to another Compose
+    project (another panel on the same server: never touched)."""
+    if settings.mail_container:
+        return str(settings.mail_container)
+    if not settings.compose_project_name:
+        return HOST
+    if _container["name"] and time.monotonic() - _container["at"] < CONTAINER_SECONDS:
+        return str(_container["name"])
+    project = str(settings.compose_project_name)
+    found = capture(["docker", "ps", "-a", "--filter", f"label=com.docker.compose.project={project}", "--filter",
+                     "label=com.docker.compose.service=mail", "--format", "{{.Names}}"], timeout=10).split()  # fmt: skip
+    if found:
+        chosen = sorted(found)[0]
+    else:
+        legacy = _inspect(HOST)
+        owner = (((legacy or {}).get("Config") or {}).get("Labels") or {}).get("com.docker.compose.project")
+        chosen = HOST if owner in (None, "", project) else f"{project}-mail"
+    _container.update(name=chosen, at=time.monotonic())
+    return chosen
+
+
+def forget_container() -> None:
+    """Find the catcher's container again (tests, a recreated catcher)."""
+    _container.update(name=None, at=0.0)
+
+
+def state() -> dict[str, Any]:
+    """Whether the catcher's container exists and runs, and the networks it is connected to."""
+    info = _inspect(container())
     if not isinstance(info, dict):
         return {"exists": False, "running": False, "networks": []}
     return {
@@ -154,13 +192,13 @@ def state() -> dict[str, Any]:
 def attach(name: str) -> bool:
     """Connect the catcher to the instance's network (staging and development). False when it could not be done
     (no catcher, the network is not there yet): the next round of maintain() tries again."""
-    return succeeds(["docker", "network", "connect", "--alias", HOST, network(name), HOST], timeout=20)
+    return succeeds(["docker", "network", "connect", "--alias", HOST, network(name), container()], timeout=20)
 
 
 def detach(name: str) -> bool:
     """Disconnect the catcher from the instance's network: before the instance's containers and networks are
     removed (Docker refuses to remove a network something is still connected to), or when it moves to production."""
-    return succeeds(["docker", "network", "disconnect", "--force", network(name), HOST], timeout=20)
+    return succeeds(["docker", "network", "disconnect", "--force", network(name), container()], timeout=20)
 
 
 def reconcile() -> dict[str, list[str]]:

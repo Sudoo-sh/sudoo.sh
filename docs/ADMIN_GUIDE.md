@@ -1146,7 +1146,7 @@ part and count as `manual`.
 | `before-restore` | At the start of every restore: the state just before it, offered as **Rollback**. | Only the latest per instance, for `ROLLBACK_HOURS` (24 by default). Removed when the instance is deleted. |
 | `before-rollback` | At the start of every rollback: the state just before it. | Only the latest per instance, for `ROLLBACK_HOURS`. Removed when the instance is deleted. |
 | `before-repair` | Before the panel recreates a database server that was changed outside the panel ([drift](#hardened-instances-and-changes-made-by-hand)). | Only the latest per instance. Removed when the instance is deleted. |
-| `before-update` | Before an update changes an instance's code (a push, **Get latest code**, **Update submodules**), when `SAFE_UPDATES` is on; for a paused instance only when modules will be upgraded. Put back automatically when the update fails (below). | Only the latest per instance; one is kept for a restore by hand when the automatic rollback failed. Removed when the instance is deleted. |
+| `before-update` | Before an update changes an instance's code (a push, **Get latest code**, **Update submodules**), when `SAFE_UPDATES` is on; for a paused instance only when modules will be upgraded. Put back automatically when the update fails (below). | The newest `BACKUPS_KEEP_BEFORE_UPDATE` (3) per instance and database; an older one is deleted only once it is older than `BACKUP_DELETE_PROTECT_HOURS` and is not the instance's newest backup, and each such deletion is in the audit log. One is kept for a restore by hand when the automatic rollback failed. Removed when the instance is deleted. |
 
 This is Odoo's own backup format, with both the database and the filestore: restore it with **Restore Database**
 in any Odoo's database manager of the same version, or by hand (`createdb`, `psql -f dump.sql`, copy `filestore/`
@@ -2796,6 +2796,9 @@ touched. How it is protected: [Security](SECURITY.md#16-mail-catcher).
 * **The network.** The panel connects `sudoo-mail` to the network of each staging and development instance's Odoo
   (`odoo-<name>_default`; the database is on another network) and disconnects it from production
   instances, within 30 seconds of a change and at once when an instance starts.
+* **Several panels on one server.** Each panel needs its own catcher: in the second panel's `.env` set its own
+  `COMPOSE_PROJECT_NAME` and `MAIL_CONTAINER` (for example `panel-b` and `panel-b-mail`). Each panel then connects
+  only its own catcher; one that belongs to another Compose project is never touched.
 * **odoo.conf.** For staging and development the panel writes `smtp_server = sudoo-mail`, `smtp_port = 2525`,
   `smtp_user = <instance>` and a password of the instance's own (`.env`, `MAIL_CATCHER_PASSWORD`); production's
   `odoo.conf` has none of these.
@@ -3168,7 +3171,7 @@ into the production branch on GitHub. Each item is green, amber or red, with the
 
 | Item | Green | Amber | Red |
 | :--- | :--- | :--- | :--- |
-| Build | the branch's latest build succeeded (and its tests passed) | warnings, still building, or never built | the build failed or its tests failed |
+| Build | the branch's latest build succeeded (and its tests passed) | warnings, still building, or never built | the build failed or its tests failed, or modules failed to install or upgrade (a module with a syntax error: Odoo runs, the module does not) |
 | Backup | production's newest backup is younger than `PROJECT_PROMOTION_BACKUP_HOURS` (or there is no production yet) | older, or none: **Back up now** starts one | |
 | Modules | the modules added and with a new version, read from each `__manifest__.py` at both commits | a module removed, or a version going down | |
 | Migrations | no migration scripts to run | scripts in `<module>/migrations/<new version>/` will run on production's next upgrade: run them on staging first | |

@@ -118,6 +118,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "build_preflight",
           "build_preflight_pinned",
           "build_preflight_timeout_seconds",
+          "git_max_parallel",
           "build_failed_modules_status",
           "cutover_checklist",
           "cutover_checklist_steps",
@@ -260,6 +261,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "log_view_lines",
           "log_view_refresh_seconds",
           "drift_action",
+          "drift_restore_parallel",
         ],
       },
       {
@@ -362,6 +364,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "backup_time_development",
           "backup_keep_hourly",
           "backup_delete_protect_hours",
+          "backups_keep_before_update",
         ],
       },
       {

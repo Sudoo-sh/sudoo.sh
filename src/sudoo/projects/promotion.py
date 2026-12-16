@@ -3,7 +3,8 @@
 Each item is green ("ok"), amber ("warning": worth reading, never blocks) or red ("blocked"):
 
     build       the branch's latest build: success green; with warnings, still building or never built amber;
-                failed (or its tests failed) red
+                failed (or its tests failed) red, and so is a build whose modules failed to install or upgrade
+                (a module with a syntax error builds "with warnings": Odoo runs, the module does not)
     ci          only when the project's repository guard runs CI checks (repo_guard/): the checks of the latest
                 build's commit on GitHub passed green; running, missing or unreadable amber; failed amber, or red
                 when the project blocks promotion on failing checks (its guard's block_promotion, off by default)
@@ -65,11 +66,31 @@ def build_item(project_id: str, branch: str) -> dict[str, Any]:
         return _item("build", BLOCKED, f"The latest build of {branch} did not pass: {what}.", **shown)
     if status == "building":
         return _item("build", WARNING, f"{branch} is being built now; wait for its result.", **shown)
+    broken = _modules_failed(entry)
+    if broken is not None:
+        return _item("build", BLOCKED, f"The latest build of {branch} runs, but {broken}.", **shown)
     if status == "warning":
         return _item("build", WARNING, f"The latest build of {branch} succeeded with warnings.", **shown)
     if tests.get("status") == "success":
         return _item("build", OK, f"The latest build of {branch} succeeded and its tests passed.", **shown)
     return _item("build", OK, f"The latest build of {branch} succeeded.", **shown)
+
+
+NOT_INSTALLED = "could not be installed"  # the words of a build whose modules failed to install (operations, testing)
+
+
+def _modules_failed(entry: Mapping[str, Any]) -> str | None:
+    """What went wrong with the modules of a build that otherwise ran (a module that does not load, a syntax error in
+    its code, a missing dependency), or None: the modules it named as failed or skipped (projects/module_outcome.py),
+    or its result saying modules could not be installed."""
+    modules = entry.get("modules") or {}
+    names = sorted({*(modules.get("failed") or ()), *(modules.get("skipped") or ())})
+    if modules.get("state") == "failed":
+        listed = ", ".join(names[:8]) if names else "some of them"
+        return f"modules failed to install or upgrade ({listed})"
+    if NOT_INSTALLED in str(entry.get("result") or ""):
+        return "some of its modules could not be installed"
+    return None
 
 
 def ci_items(project: Mapping[str, Any], branch: str) -> list[dict[str, Any]]:

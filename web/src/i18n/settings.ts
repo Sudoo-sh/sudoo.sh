@@ -391,6 +391,7 @@ const en = {
     build_preflight: "Check the repository before a build",
     build_preflight_pinned: "Also check pinned submodule commits",
     build_preflight_timeout_seconds: "Time for each check (seconds)",
+    git_max_parallel: "Git processes at once",
     instance_owner_change: "Who may change an instance's owner",
     project_handoff_export: "Handoff packs",
     project_transfer: "Hand projects over",
@@ -729,6 +730,7 @@ const en = {
     container_log_max_size: "Log file size before rotation",
     container_log_max_files: "Rotated log files kept",
     drift_action: "When changed outside the panel",
+    drift_restore_parallel: "Restores at the same time",
     enterprise_path: "Folder",
     enterprise_git_url: "Git repository",
     enterprise_git_branch: "Branch of a version",
@@ -743,6 +745,7 @@ const en = {
     backup_time_development: "Development daily backup time",
     backup_keep_hourly: "Hourly backups kept",
     backup_delete_protect_hours: "Protect new backups from deletion, hours",
+    backups_keep_before_update: "Before-update backups kept",
     backup_storage: "Destinations",
     backup_storage_local_path: "Mounted folder",
     backup_storage_encrypt: "Encrypt copies",
@@ -1149,6 +1152,7 @@ const en = {
     build_preflight_pinned:
       "Also check that each submodule's pinned commit can be fetched (one more request per submodule).",
     build_preflight_timeout_seconds: "How long each check before a build may take.",
+    git_max_parallel: "Most git processes the panel runs at once to read repositories; the others wait their turn.",
     instance_owner_change: "The owner of a staging or development instance gets its expiry warnings.",
     project_handoff_export:
       "Project administrators can download a signed archive with everything another team needs to take a project over (never passwords or keys).",
@@ -1198,6 +1202,8 @@ const en = {
     container_log_max_files: "Rotated log files kept for Odoo and for the database of each instance.",
     drift_action:
       'What happens when an instance\'s Odoo, database server or files were changed outside the panel: "warn" (report it) or "restore" (report it, then recreate Odoo and its database from the panel\'s own configuration). Connectors are only ever reported.',
+    drift_restore_parallel:
+      "How many instances a restore recreates at once; the others wait their turn, also while the server's memory is short.",
     enterprise_source: 'Where Enterprise add-ons come from: "folder", "git" or "none".',
     enterprise_path:
       "folder source: where the add-ons of a version are; {version} (19.0) and {major} (19) are replaced.",
@@ -1890,6 +1896,8 @@ const en = {
     backup_keep_hourly: "The newest this many hourly backups of each instance are kept.",
     backup_delete_protect_hours:
       "Backups and off-site copies younger than this cannot be deleted by hand; 0: no age protection. The newest backup of each instance can never be deleted by hand.",
+    backups_keep_before_update:
+      "The newest this many before-update backups of each instance are kept; 0: no limit. An older one is deleted only after the protection above, and the audit log says so.",
     backup_storage:
       "Comma-separated: local (a mounted folder) or a destination plugin from the marketplace. Empty: nowhere.",
     backup_storage_local_path:
@@ -2536,6 +2544,7 @@ const ar: typeof en = {
     build_preflight: "فحص المستودع قبل البناء",
     build_preflight_pinned: "فحص إيداعات الوحدات الفرعية المثبّتة أيضًا",
     build_preflight_timeout_seconds: "مهلة كل فحص (ثوانٍ)",
+    git_max_parallel: "عمليات git في الوقت نفسه",
     instance_owner_change: "من يمكنه تغيير مالك النسخة",
     project_handoff_export: "حزم التسليم",
     project_transfer: "تسليم المشاريع",
@@ -2874,6 +2883,7 @@ const ar: typeof en = {
     container_log_max_size: "حجم ملف السجل قبل تدويره",
     container_log_max_files: "ملفات السجل المدوَّرة المحفوظة",
     drift_action: "عند التغيير خارج اللوحة",
+    drift_restore_parallel: "الاستعادات في الوقت نفسه",
     enterprise_path: "المجلد",
     enterprise_git_url: "مستودع Git",
     enterprise_git_branch: "فرع الإصدار",
@@ -2888,6 +2898,7 @@ const ar: typeof en = {
     backup_time_development: "وقت النسخة اليومية للتطوير",
     backup_keep_hourly: "النسخ كل ساعة المحتفظ بها",
     backup_delete_protect_hours: "حماية النسخ الجديدة من الحذف، بالساعات",
+    backups_keep_before_update: "نسخ ما قبل التحديث المحتفظ بها",
     backup_storage: "الوجهات",
     backup_storage_local_path: "المجلد المركّب",
     backup_storage_encrypt: "شفّر النسخ",
@@ -3272,6 +3283,7 @@ const ar: typeof en = {
       "قبل أن يأخذ البناء مكانًا، يُفحص أن المستودع مقروء وأن الفرع موجود وأن عنوان كل وحدة فرعية مسموح به؛ ويتوقف فورًا مع السبب.",
     build_preflight_pinned: "يُفحص أيضًا أن إيداع كل وحدة فرعية المثبّت يمكن جلبه (طلب إضافي لكل وحدة فرعية).",
     build_preflight_timeout_seconds: "المدة التي قد يستغرقها كل فحص قبل البناء.",
+    git_max_parallel: "أكبر عدد من عمليات git تشغّلها اللوحة في الوقت نفسه لقراءة المستودعات؛ وتنتظر البقية دورها.",
     instance_owner_change: "يتلقى مالك نسخة التجهيز أو التطوير تنبيهات انتهائها.",
     project_handoff_export:
       "يستطيع مسؤولو المشروع تنزيل أرشيف موقّع فيه كل ما يحتاجه فريق آخر لتسلّم المشروع (بلا كلمات مرور أو مفاتيح).",
@@ -3318,6 +3330,8 @@ const ar: typeof en = {
     container_log_max_files: "ملفات السجل المدوَّرة المحفوظة لـ Odoo ولقاعدة بيانات كل بيئة.",
     drift_action:
       'ما يحدث حين يُغيَّر Odoo أو خادم قاعدة البيانات أو ملفات بيئة خارج اللوحة: "warn" (أبلغ عنه) أو "restore" (أبلغ عنه، ثم أعد إنشاء Odoo وقاعدة بياناته من إعدادات اللوحة نفسها). أما الموصلات فيُبلَّغ عنها فقط.',
+    drift_restore_parallel:
+      "عدد البيئات التي تعيد الاستعادة إنشاءها في الوقت نفسه؛ وتنتظر البقية دورها، وكذلك حين تكون ذاكرة الخادم قليلة.",
     enterprise_source: 'مصدر إضافات Enterprise: "folder" أو "git" أو "none".',
     enterprise_path: "مصدر folder: مكان إضافات الإصدار؛ ويُستبدل {version} ‏(19.0) و{major} ‏(19).",
     enterprise_git_url: "مصدر git: المستودع الذي يضم فرعًا لكل إصدار من Odoo.",
@@ -3975,6 +3989,8 @@ const ar: typeof en = {
     backup_keep_hourly: "يُحتفظ بأحدث هذا العدد من النسخ كل ساعة لكل بيئة.",
     backup_delete_protect_hours:
       "لا يمكن حذف النسخ الاحتياطية والنسخ الخارجية الأحدث من هذه المدة يدويًا؛ 0 يلغي هذه الحماية. ولا يمكن أبدًا حذف أحدث نسخة احتياطية لكل بيئة يدويًا.",
+    backups_keep_before_update:
+      "يُحتفظ بأحدث هذا العدد من نسخ ما قبل التحديث لكل بيئة؛ 0: بلا حد. ولا تُحذف نسخة أقدم إلا بعد الحماية أعلاه، ويُسجَّل ذلك في سجل التدقيق.",
     backup_storage: "مفصولة بفواصل: local (مجلد مركّب) أو إضافة وجهة من السوق. فارغ: لا مكان.",
     backup_storage_local_path: "المجلد كما تراه حاوية اللوحة (مشاركة NAS أو قرص ثانٍ). يجب أن يكون موجودًا.",
     backup_storage_encrypt: "شفّر كل نسخة قبل أن تغادر هذا الخادم؛ ويبقى المفتاح في الخزنة.",

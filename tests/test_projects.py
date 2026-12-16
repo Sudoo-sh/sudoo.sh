@@ -25,7 +25,7 @@ from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.instances import backups, monitor, naming, operations, store
 from sudoo.limits import quotas
-from sudoo.projects import access, adopt, automation, branches, staging
+from sudoo.projects import access, adopt, automation, branches, production_switch, staging
 from sudoo.repos import github
 from sudoo.storage import storage
 
@@ -99,6 +99,9 @@ def started(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, Any, tuple[Any, 
 
     monkeypatch.setattr(jobs, "start", fake_start)
     monkeypatch.setattr(quotas, "claim", lambda user: None)
+    # a production branch switch asks GitHub first (production_switch.branch_refusal): the branch is there
+    monkeypatch.setattr(production_switch.preflight, "check", lambda address, branch, home=None: [])
+    monkeypatch.setattr(production_switch, "foreign_modules", lambda address, branch, series: [])
     return calls
 
 
@@ -664,6 +667,25 @@ def test_switching_the_only_production_instance_moves_the_production_branch(
     store.update_env("erp-main", GIT_BRANCH="feature")
     projects.move_production(pid, "main", "feature", "t", keep_before=False)
     assert projects.production_branches(projects.get(pid) or {}) == ["feature"]
+
+
+def test_switching_production_to_a_branch_missing_on_github_is_refused_at_once(
+    admin: Client, started: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ED-4: the branch is checked before anything happens (no job, no backup, no maintenance): 422."""
+    from sudoo.repos import preflight
+
+    client, headers = admin
+    pid = _linked(["main", "feature"])
+    _instance("erp-main", "production", "Acme/ERP", "main", PROJECT=pid)
+    projects.record_branch(pid, "main", stage="production")
+    monkeypatch.setattr(production_switch.preflight, "check", lambda address, branch, home=None: [
+        preflight.problem("branch", f"The branch {branch} does not exist on GitHub any more.")])  # fmt: skip
+    url = "/api/v1/instances/erp-main/actions/switch-branch"
+    refused = client.post(url, json={"branch": "gone", "confirm_production": True}, headers=headers)
+    assert refused.status_code == 422 and "does not exist" in refused.get_json()["detail"], refused.get_json()
+    assert not started and store.read_env("erp-main")["GIT_BRANCH"] == "main"
+    assert "gone" not in (projects.get(pid) or {})["branches"]
 
 
 def test_switching_a_production_instance_refused_beyond_the_production_branch_limit(

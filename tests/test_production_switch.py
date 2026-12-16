@@ -233,6 +233,9 @@ def started(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
     monkeypatch.setattr(jobs, "start", start)
     monkeypatch.setattr(staging, "production_instance", lambda project: "prod-1")
     monkeypatch.setattr(promotion, "check", lambda *a, **k: {"items": [], "blocked": [], "blocking": False})
+    # the branch exists on GitHub and its modules are of production's Odoo version (nothing is asked of GitHub)
+    monkeypatch.setattr(production_switch.preflight, "check", lambda address, branch, home=None: [])
+    monkeypatch.setattr(production_switch, "foreign_modules", lambda address, branch, series: [])
     return found
 
 
@@ -284,6 +287,10 @@ def test_red_items_block_unless_promoted_anyway(
     body = {"confirm": name, "confirm_production": True}
     assert client.post(url, json=body, headers=headers).status_code == 409 and started == []
     assert client.post(url, json={**body, "promote_anyway": True}, headers=headers).status_code == 202
+    from sudoo.core import audit
+
+    overridden = [e for e in audit.latest(20) if e["event"] == "promotion checklist overridden"]
+    assert overridden and "Other Odoo." in overridden[0]["detail"]  # the override is audit-logged
 
 
 def test_the_route_switched_off(world: World, started: list[tuple[Any, ...]], admin: Client,
@@ -307,3 +314,58 @@ def test_the_gateway_shows_the_maintenance_page_meanwhile() -> None:
     finally:
         production_switch.MAINTENANCE.discard("prod-9")
     assert found.page == "maintenance"
+
+
+# --------------------------------------------------------------------------------------------- checked first (ED-4)
+
+
+def _post_switch(world: World, admin: Client, monkeypatch: pytest.MonkeyPatch, branch: str = "release") -> Any:
+    from sudoo.web import credential_gate
+
+    monkeypatch.setattr(credential_gate, "confirmed", lambda *a, **k: {})
+    client, headers = admin
+    url = f"/api/v1/projects/{world.project_id}/branches/{branch}/production-switch"  # type: ignore[attr-defined]
+    name = (projects.get(world.project_id) or {})["name"]  # type: ignore[attr-defined]
+    return client.post(url, json={"confirm": name, "confirm_production": True}, headers=headers)
+
+
+def test_a_branch_missing_on_github_is_refused_before_any_backup_or_maintenance(
+    world: World, started: list[tuple[Any, ...]], admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.repos import preflight
+
+    asked: list[tuple[str, str]] = []
+
+    def missing(address: str, branch: str, home: str | None = None) -> list[dict[str, str]]:
+        asked.append((address, branch))
+        return [preflight.problem("branch", f"The branch {branch} does not exist on GitHub any more.")]
+
+    monkeypatch.setattr(production_switch.preflight, "check", missing)
+    answer = _post_switch(world, admin, monkeypatch)
+    assert answer.status_code == 422, answer.get_json()
+    assert "does not exist on GitHub" in answer.get_json()["detail"]
+    assert started == [] and world.events == [] and not production_switch.in_maintenance("prod-1")
+    assert asked == [("https://github.com/Acme/erp", "release")]
+
+
+def test_a_branch_of_another_odoo_version_is_refused_before_anything(
+    world: World, started: list[tuple[Any, ...]], admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str] = []
+    monkeypatch.setattr(production_switch, "foreign_modules",
+                        lambda address, branch, series: seen.append(series) or ["acme_sale"])  # fmt: skip
+    answer = _post_switch(world, admin, monkeypatch)
+    assert answer.status_code == 422 and "acme_sale" in answer.get_json()["detail"], answer.get_json()
+    assert seen == ["18.0"] and started == [] and world.events == []
+
+
+def test_foreign_modules_are_those_written_for_another_odoo_series(monkeypatch: pytest.MonkeyPatch) -> None:
+    found = {
+        "acme_sale": {"path": "acme_sale", "version": "17.0.1.0.0", "name": "Sale"},
+        "acme_ok": {"path": "acme_ok", "version": "18.0.2.0.0", "name": "OK"},
+        "acme_short": {"path": "acme_short", "version": "1.0", "name": "Short"},
+    }
+    monkeypatch.setattr(production_switch.mirror, "refresh", lambda address: Path("/nowhere"))
+    monkeypatch.setattr(production_switch.repository_modules, "branch_commit", lambda path, branch: OLD)
+    monkeypatch.setattr(production_switch.mirror, "manifests", lambda path, sha: found)
+    assert production_switch.foreign_modules("https://github.com/Acme/erp", "release", "18.0") == ["acme_sale"]

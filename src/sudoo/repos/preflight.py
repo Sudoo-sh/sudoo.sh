@@ -25,11 +25,13 @@ from sudoo.config import settings
 
 def _git(args: list[str], cwd: Path | None = None) -> tuple[bool, str, str]:
     """(succeeded, standard output, standard error) of a git command, within the timeout."""
+    from sudoo.repos.mirror import run_git
     from sudoo.repos.submodule_guard import PROTOCOLS
 
+    where = ["-C", str(cwd)] if cwd is not None else []
     try:
-        done = subprocess.run(["git", *PROTOCOLS, *args], capture_output=True, text=True, cwd=cwd,
-                              timeout=settings.build_preflight_timeout_seconds)  # fmt: skip
+        done = run_git(["git", *PROTOCOLS, *where, *args], timeout=settings.build_preflight_timeout_seconds,
+                       lazy=True)  # fmt: skip
     except subprocess.TimeoutExpired:
         return False, "", "GitHub did not answer in time."
     except OSError as error:

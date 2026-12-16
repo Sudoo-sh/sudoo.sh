@@ -107,7 +107,9 @@ services:
     # instances' mailboxes and reads the caught e-mails back. The backend connects it to each staging and
     # development instance's own network; its own network has no way out.
     image: ${SUDOO_PANEL_IMAGE:-sudoo-panel:local}
-    container_name: sudoo-mail
+    # one catcher per panel: a second panel on the same server sets its own COMPOSE_PROJECT_NAME and MAIL_CONTAINER
+    # in its .env (docs/CONFIGURATION.md); the backend finds its own catcher by this project's labels
+    container_name: ${MAIL_CONTAINER:-sudoo-mail}
     command: ["sudoo.sh", "mailcatcher"]
     restart: unless-stopped
     init: true
@@ -159,5 +161,5 @@ services:
 networks:
   # the mail catcher's own network: internal, so the catcher has no way out
   mail:
-    name: sudoo-mail
+    name: ${MAIL_CONTAINER:-sudoo-mail}
     internal: true

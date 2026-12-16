@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from sudoo.config import live
+from sudoo.config import Settings, live
 from sudoo.core import jobs
 from sudoo.core.state import STATE
 from sudoo.instances import integrity, odoo, operations, store
@@ -344,6 +344,63 @@ def test_drift_is_confirmed_reported_once_and_repaired(monkeypatch: pytest.Monke
     assert len(started) == 1 and len(mails) == 1  # not again for the same differences
     integrity.handle(NAME, [])
     assert STATE.get(NAME).get("drift") is None
+
+
+def test_drift_restores_one_instance_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A change made outside the panel to many instances at once (a `docker update` of every container) is put back
+    one instance at a time (DRIFT_RESTORE_PARALLEL, 1): recreating them all at once spikes the server's memory."""
+    from sudoo.instances import capacity
+
+    assert Settings().drift_restore_parallel == 1
+    running: list[jobs.Job] = []
+
+    def start(instance: str, action: str, kind: str, fn: Any, *args: Any, **kw: Any) -> jobs.Job:
+        job = jobs.Job(instance, action, kind, "system")
+        job.status = "running"
+        jobs.JOBS[job.id] = job
+        running.append(job)
+        return job
+
+    monkeypatch.setattr(jobs, "start", start)
+    monkeypatch.setattr(integrity, "_notify", lambda name, items: None)
+    monkeypatch.setattr(capacity, "start_admitted", lambda name, begin: (begin(), None))  # no running limit here
+    found = [integrity.Finding("odoo", "odoo: restart policy: always instead of unless-stopped")]
+    others = ["hard-b", "hard-c"]
+    try:
+        for name in [NAME, *others]:
+            integrity.handle(name, found)
+            integrity.handle(name, found)
+        assert [job.instance for job in running] == [NAME]  # the others wait for it
+        running[0].status = "success"
+        for name in others:
+            integrity.handle(name, found)
+        assert [job.instance for job in running] == [NAME, "hard-b"]
+        live.change({"drift_restore_parallel": 3})
+        integrity.handle("hard-c", found)
+        assert [job.instance for job in running] == [NAME, "hard-b", "hard-c"]
+    finally:
+        for job in running:
+            jobs.JOBS.pop(job.id, None)
+        for name in others:
+            integrity.forget(name)
+            STATE.remove(name)
+
+
+def test_drift_restore_waits_while_memory_is_short(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo.instances import capacity
+
+    started: list[Any] = []
+    monkeypatch.setattr(jobs, "start", lambda instance, *args, **kw: started.append(instance))
+    monkeypatch.setattr(integrity, "_notify", lambda name, items: None)
+    figures = {"memory_percent": 93.0, "warning_percent": 85.0}
+    monkeypatch.setattr(capacity, "current", lambda: dict(figures))
+    found = [integrity.Finding("odoo", "odoo: memory limit: 1 instead of 2")]
+    integrity.handle(NAME, found)
+    integrity.handle(NAME, found)
+    assert started == []  # the server's memory is above its warning level: not now
+    figures["memory_percent"] = 40.0
+    integrity.handle(NAME, found)
+    assert started == [NAME]
 
 
 def test_warn_only_reports(monkeypatch: pytest.MonkeyPatch) -> None:

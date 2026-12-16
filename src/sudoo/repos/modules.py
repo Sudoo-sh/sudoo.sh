@@ -45,16 +45,16 @@ def https_address(address: str) -> str:
     return f"https://github.com/{name}"
 
 
-def _git(path: Path, *args: str, stdin: str | None = None, timeout: float = 120) -> str:
+def _git(path: Path, *args: str, timeout: float = 120) -> str:
     try:
-        result = subprocess.run(git(path, *args), input=stdin, capture_output=True, text=True, timeout=timeout)
+        result = mirror.run_git(git(path, *args), timeout=timeout)
     except subprocess.TimeoutExpired:
         raise mirror.GitError("GitHub did not answer in time.") from None
     if result.returncode != 0:
         from sudoo.core.hints import friendly_hint
 
         raise mirror.GitError(friendly_hint(result.stderr) or "git could not read the repository.")
-    return result.stdout
+    return str(result.stdout)
 
 
 def _tree(path: Path, sha: str) -> list[tuple[str, str, str]]:
@@ -68,40 +68,6 @@ def _tree(path: Path, sha: str) -> list[tuple[str, str, str]]:
         if len(parts) == 3:
             entries.append((parts[1], parts[2], name))
     return entries
-
-
-def _prefetch(path: Path, oids: list[str]) -> None:
-    """Download the given files of a copy made without file contents, in one request (git would otherwise fetch them
-    one by one when read)."""
-    if not oids or _git(path, "config", "--default", "", "remote.origin.promisor").strip() != "true":
-        return
-    _git(
-        path, "-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "origin", "--no-tags", "--no-write-fetch-head",
-        "--recurse-submodules=no", "--filter=blob:none", "--stdin", stdin="\n".join(oids) + "\n", timeout=600,
-    )  # fmt: skip
-
-
-def _contents(path: Path, oids: list[str]) -> dict[str, str]:
-    """{object id: text} of the given files (one `git cat-file --batch`)."""
-    if not oids:
-        return {}
-    try:
-        result = subprocess.run(
-            git(path, "cat-file", "--batch"), input=("\n".join(oids) + "\n").encode(), capture_output=True, timeout=300
-        )
-    except subprocess.TimeoutExpired:
-        raise mirror.GitError("Reading the repository's manifests took too long.") from None
-    found: dict[str, str] = {}
-    data, at = result.stdout, 0
-    while at < len(data):
-        end = data.index(b"\n", at)
-        header = data[at:end].decode(errors="replace").split()
-        at = end + 1
-        if len(header) == 3 and header[2].isdigit():
-            size = int(header[2])
-            found[header[0]] = data[at : at + size][: mirror.MANIFEST_MAX_BYTES].decode(errors="replace")
-            at += size + 1
-    return found
 
 
 def _module_path_ok(module_path: str, modules: set[str]) -> bool:
@@ -149,8 +115,8 @@ def _read(
                                                                                             {prefix + p for p in paths})}  # fmt: skip
     gitmodules = next((oid for kind, oid, name in entries if kind == "blob" and name == ".gitmodules"), None)
     oids = list(dict.fromkeys([*kept.values(), *([gitmodules] if gitmodules else [])]))
-    _prefetch(path, oids)
-    texts = _contents(path, oids)
+    mirror.prefetch(path, oids)  # in one request, never one per manifest
+    texts = mirror.contents(path, oids)
     submodule = prefix.rstrip("/") or None
     found: list[dict[str, Any]] = []
     for module_path, oid in sorted(kept.items()):
@@ -185,7 +151,8 @@ def _read(
             sub_address = https_address(github._absolute(address, url))
             sub_mirror = mirror.refresh(sub_address)
             if not _commit_present(sub_mirror, sub_sha):  # a commit no branch points to (yet)
-                _git(sub_mirror, "fetch", "-q", "--filter=blob:none", "origin", sub_sha, timeout=600)
+                light = ["--filter=blob:none"] if mirror.partial(sub_mirror) else []
+                _git(sub_mirror, "fetch", "-q", *light, "origin", sub_sha, timeout=600)
             found += _read(sub_mirror, sub_sha, sub_address, shown + "/", depth + 1, budget, problems)
         except (mirror.GitError, AssertionError) as error:
             problems.append(f"The submodule {shown} could not be read: {error}")

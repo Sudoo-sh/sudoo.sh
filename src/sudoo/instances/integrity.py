@@ -20,7 +20,9 @@ Every INTEGRITY_CHECK_INTERVAL seconds (from the monitor) the panel compares, fo
 
 A difference seen in two checks in a row is drift: it goes to the audit log, the live events (the instance shows a
 banner), and an alert (alerts/: e-mail, webhooks, the bell). With DRIFT_ACTION=restore a "Restore the panel's
-configuration" job then runs as soon as nothing else runs on the instance: it backs the database up first when the
+configuration" job then runs as soon as nothing else runs on the instance, at most DRIFT_RESTORE_PARALLEL (1) of them
+at a time across the server, within the running limits (capacity.start_admitted) and not while the server's memory
+is at or above CAPACITY_WARNING_PERCENT (the others wait for a later check): it backs the database up first when the
 database container is affected, writes the panel's own files back, stops strange containers and recreates the
 affected containers. The panel itself never applies a compose file or odoo.conf it did not write: before every
 Compose command that creates or starts containers, a changed file is replaced by the recorded one.
@@ -70,6 +72,7 @@ _LOCK = SharedLock(
 FILES_LOCK = _LOCK  # taken before store.env_lock by every change of an instance's .env (store.change_env)
 _SEEN: dict[str, tuple[str, ...]] = {}  # instance -> differences found by the previous check, not yet confirmed
 _ATTEMPTED: dict[str, tuple[tuple[str, ...], float]] = {}  # instance -> (differences, when) of the last repair
+_WAITING: dict[str, tuple[tuple[str, ...], str]] = {}  # instance -> (differences, why) of a repair told to wait
 _REPAIR_RETRY_SECONDS = 1800
 _last_check = 0.0
 _IMAGES: dict[str, dict[str, Any]] = {}  # image id -> {"user", "env", "volumes"}
@@ -105,6 +108,7 @@ def forget(name: str) -> None:
     storage().delete(COLLECTION, name)
     _SEEN.pop(name, None)
     _ATTEMPTED.pop(name, None)
+    _WAITING.pop(name, None)
 
 
 def _sha(path: Path) -> str | None:
@@ -828,8 +832,16 @@ def _maybe_repair(name: str, found: list[Finding], signature: tuple[str, ...]) -
     attempted = _ATTEMPTED.get(name)
     if attempted and attempted[0] == signature and time.time() - attempted[1] < _REPAIR_RETRY_SECONDS:
         return  # tried already for these very differences; again after a while, or when they change
-    _ATTEMPTED[name] = (signature, time.time())
     from sudoo.instances import capacity, operations
+
+    waiting = _repair_wait()
+    if waiting is not None:  # tried again at the next check; nothing is marked as attempted
+        if _WAITING.get(name) != (signature, waiting):
+            _WAITING[name] = (signature, waiting)
+            audit.record("system", None, "repair waiting", name, detail=waiting[:200])
+        return
+    _WAITING.pop(name, None)
+    _ATTEMPTED[name] = (signature, time.time())
 
     job, why = capacity.start_admitted(
         name,
@@ -840,6 +852,25 @@ def _maybe_repair(name: str, found: list[Finding], signature: tuple[str, ...]) -
         job is None
     ):  # a running limit (or the slot record) refuses it: said so, tried again when the differences change or after a while
         audit.record("system", None, "repair skipped (running limit)", name, ok=False, detail=str(why)[:200])
+
+
+REPAIR_KIND = "repair"  # the kind of the job _maybe_repair starts
+
+
+def _repair_wait() -> str | None:
+    """Why a repair must wait for a later check, or None: DRIFT_RESTORE_PARALLEL repairs run already (in any worker
+    process), or the server's memory is at or above CAPACITY_WARNING_PERCENT (instances/capacity.py). Recreating
+    many instances at once after one change made outside the panel to all of them would spike the memory."""
+    running = sum(1 for job in jobs.live() if job.kind == REPAIR_KIND)
+    if running >= max(1, int(settings.drift_restore_parallel)):
+        return f"{running} repair{'s' if running != 1 else ''} running (DRIFT_RESTORE_PARALLEL)"
+    from sudoo.instances import capacity
+
+    found = capacity.current() or {}
+    used, warning = found.get("memory_percent"), found.get("warning_percent")
+    if used is not None and warning is not None and float(used) >= float(warning):
+        return f"memory at {float(used):g}% of the server (CAPACITY_WARNING_PERCENT {float(warning):g}%)"
+    return None
 
 
 def _notify(name: str, items: list[str]) -> None:

@@ -15,6 +15,7 @@ import {
   type LogEntry,
   type LogFilters,
 } from "@/lib/logs";
+import { ASLEEP } from "./state";
 import { hash, Problem } from "./util";
 
 interface Stored {
@@ -24,6 +25,8 @@ interface Stored {
 
 const HISTORY_MINUTES = 180;
 const STORES = new Map<string, { entries: Stored[]; n: number }>();
+// when each asleep instance (paused, switched off, stopped) was first seen asleep: Odoo writes nothing after it
+const ASLEEP_SINCE = new Map<string, number>();
 
 const PATHS = [
   ["POST", "/web/dataset/call_kw/sale.order/web_search_read"],
@@ -176,10 +179,10 @@ function entryAt(instance: Instance, n: number, at: number): Stored {
 // ids stay the same when the demo is opened again and a link to a line keeps working
 const SLOT = 1500;
 
-/** The entries of the slots up to now that are not in the store yet. */
-function catchUp(instance: Instance, store: { entries: Stored[]; n: number }): Stored[] {
+/** The entries of the slots up to `until` (now) that are not in the store yet. */
+function catchUp(instance: Instance, store: { entries: Stored[]; n: number }, until = Date.now()): Stored[] {
   const fresh: Stored[] = [];
-  const now = Math.floor(Date.now() / SLOT);
+  const now = Math.floor(until / SLOT);
   for (; store.n <= now; store.n++) {
     const r = hash(`${instance.name}#${store.n}`);
     if (r % 10 < 3) continue; // a quiet slot
@@ -195,6 +198,18 @@ function storeOf(instance: Instance) {
   if (!store) {
     store = { entries: [], n: Math.floor((Date.now() - HISTORY_MINUTES * 60_000) / SLOT) };
     STORES.set(instance.name, store);
+  }
+  // Odoo is not running: its log ends where it stopped; once it starts again, it writes from then on (nothing for
+  // the time it was not running)
+  const since = ASLEEP_SINCE.get(instance.name);
+  if (ASLEEP.includes(instance.status)) {
+    if (since === undefined) ASLEEP_SINCE.set(instance.name, Date.now());
+    catchUp(instance, store, since ?? Date.now());
+    return store;
+  }
+  if (since !== undefined) {
+    ASLEEP_SINCE.delete(instance.name);
+    store.n = Math.max(store.n, Math.floor(Date.now() / SLOT));
   }
   catchUp(instance, store);
   return store;

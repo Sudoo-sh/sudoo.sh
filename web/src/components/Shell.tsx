@@ -91,6 +91,7 @@ import layoutWords from "@/i18n/ui-layout";
 import { isHidden, renamed } from "@/lib/ui-layout";
 import { AREAS, MENU_AREAS, type Area } from "@/lib/ui-layout-registry";
 import { useLocale } from "@/i18n";
+import { BRAND, pageTitle } from "@/lib/page-title";
 
 export { RequirePermission, RequireSession, useCan, useMe } from "./Session";
 
@@ -599,11 +600,18 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   // a page renamed in the interface layout carries its new name in the top bar and the browser's tab
   const ownName = parts[0] === "recently-deleted" ? undefined : renamed(rules, `menu:/${parts[0] ?? ""}`, locale);
   const pageName = ownName ?? (key ? all.nav[key] : others[parts[0] ?? ""]);
-  usePageTitle(ownName);
   const { data: instances } = useInstances();
   const { data: projects } = useProjects();
   const reference = parts[0] === "i" ? instances?.find((i) => i.name === parts[1])?.project : null;
   const instanceProject = reference ? (projects?.projects.find((p) => p.id === reference.id) ?? reference) : null;
+  // the tab's title follows the breadcrumb, the most specific name first
+  usePageTitle(
+    pageName && sub
+      ? [sub, pageName]
+      : parts[0] === "i" && parts[1]
+        ? [parts[1], instanceProject ? instanceProject.name : all.nav.projects]
+        : [pageName],
+  );
   return (
     <header className="topbar">
       <Button
@@ -634,7 +642,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
             <bdi className="current truncate">{parts[1]}</bdi>
           </>
         ) : (
-          <span className="current">{pageName ?? "Sudoo.sh"}</span>
+          <span className="current">{pageName ?? BRAND}</span>
         )}
       </nav>
       <span className="spacer" />
@@ -707,16 +715,18 @@ export function Shell() {
   );
 }
 
-/** The browser tab's title is the page's new name while the interface layout renames it (the original otherwise). */
-function usePageTitle(name: string | undefined) {
+/** The browser tab's title while the page is open: its names as the breadcrumb shows them (a page renamed in the
+ *  interface layout by its new name), then the panel's name. The title the page had comes back when it closes. */
+function usePageTitle(names: readonly (string | null | undefined)[]) {
+  const title = names.some((name) => name?.trim()) ? pageTitle(names) : null;
   useEffect(() => {
-    if (!name) return;
+    if (!title) return;
     const before = document.title;
-    document.title = `${name} · Sudoo.sh`;
+    document.title = title;
     return () => {
       document.title = before;
     };
-  }, [name]);
+  }, [title]);
 }
 
 function ShellFrame() {

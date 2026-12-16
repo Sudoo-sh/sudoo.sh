@@ -11,6 +11,7 @@ import { useNotifications } from "@/api/notifications";
 import { useT } from "@/i18n";
 import words from "@/i18n/notifications";
 import {
+  DEFAULT_NOTIFY,
   decide,
   eventFromAlert,
   eventFromItem,
@@ -21,7 +22,7 @@ import {
 } from "@/lib/notify";
 import { usePreferences } from "@/lib/preferences";
 import { installAudioUnlock, playSound } from "@/lib/sounds";
-import { useToast } from "./app/overlay";
+import { useSetToastTime, useToast } from "./app/overlay";
 import { useMe } from "./Session";
 
 /** Events older than this when they arrive (a replay after the connection came back) only go to the bell. */
@@ -45,6 +46,13 @@ export function Notifier() {
   say.current = { toast, navigate, t };
   const gate = useMemo(() => new SoundGate((kind) => void playSound(kind, current.current.settings.volume)), []);
   const heard = useRef(new Set<string>());
+
+  // how long toasts stay is the person's choice too (My account > Notifications)
+  const setToastTime = useSetToastTime();
+  useEffect(() => {
+    setToastTime(settings.toastTime);
+    return () => setToastTime(DEFAULT_NOTIFY.toastTime);
+  }, [settings.toastTime, setToastTime]);
 
   useEffect(() => {
     installAudioUnlock();

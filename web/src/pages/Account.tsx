@@ -505,23 +505,39 @@ function SecurityCard() {
       <div className="card-body stack">
         <div className="row" style={{ alignItems: "flex-start" }}>
           <span className="spacer">
-            <span className="t" style={{ fontWeight: 500 }}>
+            <span className="t" style={{ fontWeight: 500 }} id="account-sign-in-email-name">
               {t.emailMe}
             </span>
             <br />
-            <span className="small muted">{hint}</span>
+            <span className="small muted" id="account-sign-in-email-desc">
+              {hint}
+            </span>
           </span>
-          <Switch checked={mail.enabled} disabled={busy || locked} onChange={choose} />
+          <Switch
+            checked={mail.enabled}
+            disabled={busy || locked}
+            onChange={choose}
+            aria-labelledby="account-sign-in-email-name"
+            aria-describedby="account-sign-in-email-desc"
+          />
         </div>
         <div className="row" style={{ alignItems: "flex-start" }}>
           <span className="spacer">
-            <span className="t" style={{ fontWeight: 500 }}>
+            <span className="t" style={{ fontWeight: 500 }} id="account-expiry-email-name">
               {t.expiryEmail}
             </span>
             <br />
-            <span className="small muted">{t.expiryEmailText}</span>
+            <span className="small muted" id="account-expiry-email-desc">
+              {t.expiryEmailText}
+            </span>
           </span>
-          <Switch checked={account.expiry_email !== false} disabled={busy || !account.email} onChange={chooseExpiry} />
+          <Switch
+            checked={account.expiry_email !== false}
+            disabled={busy || !account.email}
+            onChange={chooseExpiry}
+            aria-labelledby="account-expiry-email-name"
+            aria-describedby="account-expiry-email-desc"
+          />
         </div>
         <KnownDevices path="/account/devices" />
         <div className="row" style={{ alignItems: "flex-start" }}>
@@ -690,13 +706,21 @@ function ToursCard() {
         {me.tours.enabled ? null : <Callout tone="info">{t.off}</Callout>}
         <div className="row" style={{ alignItems: "flex-start" }}>
           <span className="spacer">
-            <span className="t" style={{ fontWeight: 500 }}>
+            <span className="t" style={{ fontWeight: 500 }} id="account-tour-tips-name">
               {t.tips}
             </span>
             <br />
-            <span className="small muted">{t.tipsText}</span>
+            <span className="small muted" id="account-tour-tips-desc">
+              {t.tipsText}
+            </span>
           </span>
-          <Switch checked={me.tours.tips} disabled={busy} onChange={(on: boolean) => void run({ tips: on })} />
+          <Switch
+            checked={me.tours.tips}
+            disabled={busy}
+            onChange={(on: boolean) => void run({ tips: on })}
+            aria-labelledby="account-tour-tips-name"
+            aria-describedby="account-tour-tips-desc"
+          />
         </div>
         <div className="row" style={{ alignItems: "flex-start" }}>
           <span className="spacer">

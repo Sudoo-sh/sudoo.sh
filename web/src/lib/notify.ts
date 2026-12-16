@@ -24,6 +24,20 @@ export interface NotifySettings {
   muted: boolean;
   /** desktop notifications switched on by the person (the browser's permission is asked then) */
   desktop: boolean;
+  /** how long a toast that closes by itself stays (one with a button always stays until it is closed) */
+  toastTime: ToastTime;
+}
+
+/** How long toasts stay: as they always have (4 seconds, 7 for an error), twice or three times as long, or until
+ *  they are closed. */
+export const TOAST_TIMES = ["standard", "longer", "longest", "until_closed"] as const;
+export type ToastTime = (typeof TOAST_TIMES)[number];
+
+/** How many milliseconds a toast stays before it closes by itself, or null when it stays until it is closed. */
+export function toastShownFor(tone: "success" | "error" | "info" | "warning", time: ToastTime): number | null {
+  if (time === "until_closed") return null;
+  const base = tone === "error" ? 7000 : 4000;
+  return base * { standard: 1, longer: 2, longest: 3 }[time];
 }
 
 export const DEFAULT_NOTIFY: NotifySettings = {
@@ -39,6 +53,7 @@ export const DEFAULT_NOTIFY: NotifySettings = {
   quiet: { on: false, from: "22:00", to: "07:00" },
   muted: false,
   desktop: false,
+  toastTime: "standard",
 };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -79,6 +94,9 @@ export function notifySettings(raw: unknown): NotifySettings {
     },
     muted: bool(given.muted, DEFAULT_NOTIFY.muted),
     desktop: bool(given.desktop, DEFAULT_NOTIFY.desktop),
+    toastTime: TOAST_TIMES.includes(given.toastTime as ToastTime)
+      ? (given.toastTime as ToastTime)
+      : DEFAULT_NOTIFY.toastTime,
   };
 }
 

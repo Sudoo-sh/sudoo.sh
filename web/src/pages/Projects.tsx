@@ -90,6 +90,7 @@ import { readRemembered } from "@/lib/remembered";
 import { oneOf, usePreference, usePreferencesReady } from "@/lib/preferences";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
+import { SettingRow } from "@/components/app/setting-row";
 import { OdooUpdatesSetting } from "@/components/OdooUpdates";
 import odooUpdateWords from "@/i18n/odoo-updates";
 import { useToast } from "@/components/app/overlay";
@@ -484,12 +485,7 @@ function OptionRow({
 }) {
   const s = useT(words).settings;
   return (
-    <div className="settings-row">
-      <div>
-        <div className="name">{label}</div>
-        <div className="desc">{own ? s.ownValue : s.follows}</div>
-        {hint && <div className="desc">{hint}</div>}
-      </div>
+    <SettingRow name={label} description={[own ? s.ownValue : s.follows, hint]}>
       <div className="row option-control">
         {children}
         {own && (
@@ -503,7 +499,7 @@ function OptionRow({
           />
         )}
       </div>
-    </div>
+    </SettingRow>
   );
 }
 

@@ -35,6 +35,7 @@ import { Button, Callout, Skeleton, Switch, Tag } from "@/components/app/basics"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
+import { SettingRow } from "@/components/app/setting-row";
 import { Modal, useToast } from "@/components/app/overlay";
 import { TabInk } from "@/components/app/motion";
 import { useLocale, useT } from "@/i18n";
@@ -629,10 +630,14 @@ export function SettingsPage() {
       if (!setting) return null;
       const value = key in draft ? draft[key]! : setting.secret ? "" : setting.value;
       return (
-        <div className={flash === key ? "settings-row flash" : "settings-row"} key={key} id={`setting-${key}`}>
-          <div>
-            <div className="name">
-              {t.titles[key] ?? key}
+        <SettingRow
+          className={flash === key ? "flash" : undefined}
+          key={key}
+          id={`setting-${key}`}
+          idBase={`setting-${key}`}
+          name={t.titles[key] ?? key}
+          tags={
+            <>
               {setting.secret && (
                 <Tag tone={setting.value ? "positive" : undefined}>{setting.value ? t.tags.set : t.tags.notSet}</Tag>
               )}
@@ -641,8 +646,10 @@ export function SettingsPage() {
               ) : (
                 setting.applies === "restart" && <Tag>{t.tags.plugin}</Tag>
               )}
-            </div>
-            <div className="desc">{describe(t, locale, setting)}</div>
+            </>
+          }
+          description={describe(t, locale, setting) ?? ""}
+          more={
             <div className="env">
               <span dir="ltr">{setting.env}</span>
               {setting.changed_in_panel && !setting.secret && (
@@ -668,9 +675,10 @@ export function SettingsPage() {
                 </Button>
               )}
             </div>
-          </div>
+          }
+        >
           <Editor setting={setting} value={value} onChange={(v) => setDraft((d) => ({ ...d, [key]: v }))} />
-        </div>
+        </SettingRow>
       );
     });
 

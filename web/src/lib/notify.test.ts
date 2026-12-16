@@ -8,6 +8,7 @@ import {
   inQuietHours,
   notifySettings,
   SoundGate,
+  toastShownFor,
   type CentreItem,
   type Context,
   type NotifyEvent,
@@ -223,5 +224,24 @@ describe("the sound gate", () => {
     gate.dispose();
     vi.advanceTimersByTime(2000);
     expect(played).toEqual([]);
+  });
+});
+
+describe("how long toasts stay", () => {
+  it("keeps today's times by default: 4 seconds, 7 for an error", () => {
+    expect(DEFAULT_NOTIFY.toastTime).toBe("standard");
+    expect(toastShownFor("success", "standard")).toBe(4000);
+    expect(toastShownFor("error", "standard")).toBe(7000);
+  });
+
+  it("makes them longer or keeps them until closed when the person chose so", () => {
+    expect(toastShownFor("info", "longer")).toBe(8000);
+    expect(toastShownFor("error", "longest")).toBe(21000);
+    expect(toastShownFor("warning", "until_closed")).toBeNull();
+  });
+
+  it("reads the saved choice, and the default for anything else", () => {
+    expect(notifySettings({ toastTime: "longest" }).toastTime).toBe("longest");
+    expect(notifySettings({ toastTime: "forever" }).toastTime).toBe("standard");
   });
 });

@@ -121,12 +121,16 @@ def run_git(
     lazy: bool = False,
     env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[Any]:
-    """Run a git command (an argument list) and return what it did: within GIT_MAX_PARALLEL, and without fetching a
-    missing object on its own unless `lazy` (a merge needs the contents it compares; git fetches those in batches)."""
+    """Run a git command (an argument list starting with "git") and return what it did: within GIT_MAX_PARALLEL, and
+    without fetching a missing object on its own unless `lazy` (a merge needs the contents it compares; git fetches
+    those in batches). The program is always git itself, never taken from the arguments; the callers check the
+    addresses and refs they pass (safe_address, safe_ref) and put "--" before them."""
+    if not args or args[0] != "git":
+        raise GitError("Only git runs here.")
     extra = {**({} if lazy else NO_LAZY_FETCH), **(env or {})}
     with SLOTS.held():
         return subprocess.run(
-            args, input=stdin, capture_output=True, text=text, timeout=timeout,
+            ["git", *args[1:]], input=stdin, capture_output=True, text=text, timeout=timeout,
             env={**os.environ, **extra} if extra else None,
         )  # fmt: skip
 

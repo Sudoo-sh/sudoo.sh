@@ -209,3 +209,11 @@ def test_a_ref_git_could_read_as_an_option_is_refused(ref: str, monkeypatch: pyt
 def test_the_refs_the_panel_uses_are_accepted() -> None:
     for ref in ("main", "feature/x-1", "18.0", "release_2026.12", "a" * 40):
         assert mirror.safe_ref(ref) == ref
+
+
+def test_only_git_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    ran: list[list[str]] = []
+    monkeypatch.setattr(mirror.subprocess, "run", lambda args, **kw: ran.append(args))
+    with pytest.raises(mirror.GitError):
+        mirror.run_git(["sh", "-c", "touch /tmp/pwned"])
+    assert ran == []

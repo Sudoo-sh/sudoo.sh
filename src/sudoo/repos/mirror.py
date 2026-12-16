@@ -57,6 +57,36 @@ class GitError(Exception):
     """git could not read the repository or a commit; the message is meant for people."""
 
 
+# the repository addresses git is ever given here: https://, ssh://, git@host:path (scp form), and file:// or an
+# absolute path (local repositories, as the tests use). Never an option (a leading "-", such as --upload-pack=...),
+# never a remote helper (ext::, fd::, any "<transport>::"), never whitespace or control characters.
+_ADDRESS_RE = re.compile(
+    r"^(?:https://(?:[^\s/@:]+(?::[^\s/@]*)?@)?[A-Za-z0-9.-]+(?::\d{1,5})?/[^\s]*"
+    r"|ssh://(?:[A-Za-z0-9._-]+@)?[A-Za-z0-9.-]+(?::\d{1,5})?/[^\s]*"
+    r"|[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[^\s/-][^\s]*"
+    r"|file:///[^\s]*"
+    r"|/[^\s]*)$"
+)
+_REF_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/+@-]{0,254}$")
+
+
+def safe_address(address: str) -> str:
+    """`address` when it is a repository address the panel uses (https, ssh, git@host:path, a local path); GitError
+    otherwise. Nothing that git could read as an option or a command reaches git."""
+    if not isinstance(address, str) or not _ADDRESS_RE.match(address) or "::" in address:
+        raise GitError("This is not a repository address the panel can use.")
+    if any(ord(char) < 32 or ord(char) == 127 for char in address):
+        raise GitError("This is not a repository address the panel can use.")
+    return address
+
+
+def safe_ref(ref: str) -> str:
+    """`ref` (a branch name or a commit) when git cannot read it as an option; GitError otherwise."""
+    if not isinstance(ref, str) or not _REF_RE.match(ref) or ".." in ref:
+        raise GitError("This is not a branch or commit the panel can use.")
+    return ref
+
+
 class _Slots:
     """At most GIT_MAX_PARALLEL git processes at once in this process (read at each start: a change applies at once)."""
 
@@ -125,6 +155,7 @@ def _run(args: list[str], timeout: float = 120, lazy: bool = False) -> str:
 
 def refresh(address: str, force: bool = False) -> Path:
     """The copy of the repository, made the first time and fetched again when it is older than FETCH_SECONDS."""
+    address = safe_address(address)
     path = folder(address)
     with _locks[path.name]:
         if not force and (path / "HEAD").exists() and time.time() - _fetched_at(path) < FETCH_SECONDS:
@@ -153,6 +184,7 @@ def server_filters(address: str) -> bool | None:
     """Whether the git server at `address` supports partial clone filters (its capabilities name "filter"): False
     for one that does not, or does not speak git's smart protocol (plain HTTP); None when it could not be asked.
     Remembered for an hour."""
+    address = safe_address(address)
     with _filters_lock:
         known = _filters.get(address)
     if known is not None and time.monotonic() - known[1] < FILTERS_SECONDS:
@@ -184,6 +216,7 @@ def partial(path: Path) -> bool:
 def _make_whole(path: Path, address: str) -> None:
     """A light copy whose server no longer supports filters is replaced by a complete one (a new clone), so git never
     looks for a missing object on that server one by one. When the clone fails the light copy stays, unchanged."""
+    address = safe_address(address)
     fresh, old = path.with_name(path.name + ".whole"), path.with_name(path.name + ".light")
     for leftover in (fresh, old):
         shutil.rmtree(leftover, ignore_errors=True)

@@ -93,6 +93,13 @@ def _submodules(path: Path, gitmodules: str) -> dict[str, str]:
     return {entry["path"]: entry["url"] for entry in by_name.values() if entry.get("path") and entry.get("url")}
 
 
+def _commit_id(sha: str) -> str:
+    """`sha` when it is a full commit id (what a submodule entry holds); GitError otherwise."""
+    if not mirror.SHA_RE.match(sha or ""):
+        raise mirror.GitError("Not a commit.")
+    return sha
+
+
 def _commit_present(path: Path, sha: str) -> bool:
     try:
         _git(path, "cat-file", "-e", f"{sha}^{{commit}}")
@@ -152,7 +159,7 @@ def _read(
             sub_mirror = mirror.refresh(sub_address)
             if not _commit_present(sub_mirror, sub_sha):  # a commit no branch points to (yet)
                 light = ["--filter=blob:none"] if mirror.partial(sub_mirror) else []
-                _git(sub_mirror, "fetch", "-q", *light, "origin", sub_sha, timeout=600)
+                _git(sub_mirror, "fetch", "-q", *light, "origin", "--", _commit_id(sub_sha), timeout=600)
             found += _read(sub_mirror, sub_sha, sub_address, shown + "/", depth + 1, budget, problems)
         except (mirror.GitError, AssertionError) as error:
             problems.append(f"The submodule {shown} could not be read: {error}")

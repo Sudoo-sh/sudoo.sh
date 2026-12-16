@@ -149,3 +149,63 @@ def test_git_processes_are_bounded_by_git_max_parallel(monkeypatch: pytest.Monke
     for thread in threads:
         thread.join(10)
     assert highest == 2
+
+
+# ---------------------------------------------------------------- nothing git could read as an option or a command
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "--upload-pack=touch /tmp/pwned",
+        "-uhttps://github.com/acme/shop",
+        "--config=core.sshCommand=touch /tmp/pwned",
+        "ext::sh -c touch% /tmp/pwned",
+        "fd::17",
+        "https://github.com/acme/shop --upload-pack=x",
+        "https://github.com/acme/shop\n--upload-pack=x",
+        "git@github.com:-oProxyCommand=x",
+        "relative/path",
+        "",
+    ],
+)
+def test_an_address_git_could_read_as_an_option_or_a_command_is_refused(
+    address: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ran: list[list[str]] = []
+    monkeypatch.setattr(mirror.subprocess, "run", lambda args, **kw: ran.append(args))
+    with pytest.raises(mirror.GitError):
+        mirror.refresh(address)
+    with pytest.raises(mirror.GitError):
+        mirror.server_filters(address)
+    from sudoo.repos import preflight
+
+    assert preflight.check(address, "main")[0]["code"] == "access"
+    assert ran == []  # git never ran
+
+
+@pytest.mark.parametrize("address", ["https://github.com/acme/shop", "ssh://git@github.com/acme/shop.git",
+                                     "git@github.com:acme/shop.git", "file:///srv/git/shop.git", "/srv/git/shop.git",
+                                     "https://x-access-token:abc@github.com/acme/shop"])  # fmt: skip
+def test_the_addresses_the_panel_uses_are_accepted(address: str) -> None:
+    assert mirror.safe_address(address) == address
+
+
+@pytest.mark.parametrize("ref", ["-main", "--upload-pack=x", "--output=/tmp/x", "main..dev", "a b", ""])
+def test_a_ref_git_could_read_as_an_option_is_refused(ref: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sudoo.repos import modules, preflight
+
+    ran: list[list[str]] = []
+    monkeypatch.setattr(mirror.subprocess, "run", lambda args, **kw: ran.append(args))
+    with pytest.raises(mirror.GitError):
+        mirror.safe_ref(ref)
+    assert preflight.check("https://github.com/acme/shop", ref)[0]["code"] == "access"
+    assert preflight._fetchable("https://github.com/acme/shop", ref) is False
+    with pytest.raises(mirror.GitError):
+        modules._commit_id(ref)
+    assert ran == []
+
+
+def test_the_refs_the_panel_uses_are_accepted() -> None:
+    for ref in ("main", "feature/x-1", "18.0", "release_2026.12", "a" * 40):
+        assert mirror.safe_ref(ref) == ref

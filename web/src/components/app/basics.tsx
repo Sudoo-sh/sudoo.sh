@@ -28,6 +28,7 @@ import { onePress } from "@/lib/one-press";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import { statusLabel } from "@/lib/format";
+import { useNamedBy } from "./setting-row";
 import { MorphIcon } from "./motion";
 
 type Variant = "primary" | "danger" | "ghost" | "soft" | "default";
@@ -150,6 +151,8 @@ export function Switch({
   label,
   hint,
   disabled,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
@@ -157,16 +160,21 @@ export function Switch({
   /** One plain sentence under the words: what the switch does, and what changes on or off. */
   hint?: ReactNode;
   disabled?: boolean;
+  /** the id of the words that name the switch, when they are not its label (a settings row names it by itself) */
+  "aria-labelledby"?: string;
+  /** the ids of the words that describe the switch, besides its hint */
+  "aria-describedby"?: string;
 }) {
   const hintId = useId();
+  // its own words name it; without them, the settings row it sits in does (components/app/setting-row.tsx)
+  const named = useNamedBy({
+    "aria-label": label ? "own" : undefined,
+    "aria-labelledby": ariaLabelledBy,
+    "aria-describedby": [ariaDescribedBy, hint ? hintId : undefined].filter(Boolean).join(" ") || undefined,
+  });
   return (
     <label className="switch-field" data-disabled={disabled || undefined}>
-      <UISwitch
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
-        aria-describedby={hint ? hintId : undefined}
-      />
+      <UISwitch checked={checked} disabled={disabled} onCheckedChange={onChange} {...named} />
       {(label || hint) && (
         <span className="switch-text">
           {label && <span>{label}</span>}

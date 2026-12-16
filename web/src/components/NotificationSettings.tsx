@@ -6,13 +6,21 @@ import { BellRing, Play, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useT } from "@/i18n";
 import words from "@/i18n/notifications";
-import { NOTIFY_KINDS, notifySettings, type NotifyKind, type NotifySettings } from "@/lib/notify";
+import {
+  NOTIFY_KINDS,
+  notifySettings,
+  TOAST_TIMES,
+  type NotifyKind,
+  type NotifySettings,
+  type ToastTime,
+} from "@/lib/notify";
 import { usePreferences, useResetPreferences, useSavePreferences } from "@/lib/preferences";
 import { previewSound } from "@/lib/sounds";
 import { Input } from "@/components/ui/input";
 import { Switch as UISwitch } from "@/components/ui/switch";
 import { Button, Callout, Segmented, Skeleton, Switch } from "./app/basics";
 import { useConfirm } from "./app/confirm";
+import { SelectBox } from "./app/select";
 import { useToast } from "./app/overlay";
 import { desktopPermission } from "./Notifier";
 
@@ -25,6 +33,7 @@ export function NotificationsCard() {
   const [permission, setPermission] = useState(desktopPermission);
   const [volume, setVolume] = useState(settings.volume);
   const volumeId = useId();
+  const toastTimeId = useId();
   const latest = useRef(settings);
   latest.current = settings;
   // the slider moves at once; the choice is saved when it stops moving
@@ -150,6 +159,28 @@ export function NotificationsCard() {
           label={t.muteAll}
           hint={t.muteAllText}
         />
+
+        <div className="stack" style={{ gap: 8 }}>
+          <span className="t" style={{ fontWeight: 500 }} id={`${toastTimeId}-name`}>
+            {t.toastTime}
+          </span>
+          <SelectBox
+            value={settings.toastTime}
+            style={{ maxWidth: 320 }}
+            aria-labelledby={`${toastTimeId}-name`}
+            aria-describedby={`${toastTimeId}-desc`}
+            onValueChange={(toastTime) => change({ toastTime: toastTime as ToastTime })}
+          >
+            {TOAST_TIMES.map((time) => (
+              <option key={time} value={time}>
+                {t.toastTimes[time]}
+              </option>
+            ))}
+          </SelectBox>
+          <span className="small muted" id={`${toastTimeId}-desc`}>
+            {t.toastTimeText}
+          </span>
+        </div>
 
         <div className="stack" style={{ gap: 8 }}>
           <span className="t" style={{ fontWeight: 500 }}>

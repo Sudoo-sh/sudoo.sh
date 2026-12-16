@@ -10,6 +10,7 @@ import { AccessRulesCard } from "@/components/AccessRules";
 import { ProductionMailCard } from "@/components/ProductionMail";
 import { Button, Callout, Switch } from "@/components/app/basics";
 import { SelectBox } from "@/components/app/select";
+import { SettingRow } from "@/components/app/setting-row";
 import { Modal, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
@@ -62,13 +63,8 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
   return (
     <div className="stack">
       <div className="card">
-        <div className="settings-row">
-          <div>
-            <div className="name">{t.stage}</div>
-            <div className="desc">{c.stages[instance.stage]?.text}</div>
-          </div>
+        <SettingRow name={t.stage} description={c.stages[instance.stage]?.text}>
           <SelectBox
-            aria-label={t.stage}
             value={instance.stage}
             disabled={save.isPending}
             onValueChange={(value) => changeStage(value as Stage)}
@@ -79,37 +75,30 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
               </option>
             ))}
           </SelectBox>
-        </div>
+        </SettingRow>
         {rows.map(([key, title, text]) => (
-          <div className="settings-row" key={key}>
-            <div>
-              <div className="name">{title}</div>
-              <div className="desc">{text}</div>
-            </div>
+          <SettingRow key={key} name={title} description={text}>
             <div style={{ justifySelf: "end" }}>
               <Switch checked={s[key] as boolean} onChange={(v) => set({ [key]: v })} />
             </div>
-          </div>
+          </SettingRow>
         ))}
         {production ? (
-          <div className="settings-row">
-            <div>
-              <div className="name">{t.lifetime}</div>
-              <div className="desc">{t.productionLifetime}</div>
-            </div>
+          <SettingRow name={t.lifetime} description={t.productionLifetime}>
             <span className="small muted" style={{ justifySelf: "end" }}>
               {t.kept}
             </span>
-          </div>
+          </SettingRow>
         ) : (
-          <div className="settings-row">
-            <div>
-              <div className="name">{t.lifetime}</div>
-              <div className="desc">
+          <SettingRow
+            name={t.lifetime}
+            description={
+              <>
                 {t.lifetimeText}
                 {!mayShorten && t.longerOnly}
-              </div>
-            </div>
+              </>
+            }
+          >
             <SelectBox value={s.delete_after_days} onValueChange={(value) => set({ delete_after_days: Number(value) })}>
               {[...new Set([7, 14, 30, 60, 90, 180, s.delete_after_days])]
                 .filter((d) => d > 0)
@@ -121,7 +110,7 @@ export function SettingsTab({ instance, plain }: { instance: Instance; plain: bo
                 ))}
               <option value={0}>{t.keepByHand}</option>
             </SelectBox>
-          </div>
+          </SettingRow>
         )}
         {leaving && (
           <Modal

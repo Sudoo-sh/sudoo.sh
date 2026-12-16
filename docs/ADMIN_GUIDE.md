@@ -1812,7 +1812,7 @@ Then turn it on: **Settings, Sign-in and security, GitHub sign-in**, `GITHUB_SIG
 | :--- | :--- |
 | Someone with an account whose **GitHub user name** you typed (Accounts, **Sign-in**) | The account is linked to that GitHub account once the sign-in succeeded, the account's second factor included |
 | Someone with an account whose e-mail address is their **verified** primary address on GitHub | Linked once the sign-in succeeded, the account's second factor included. An address GitHub has not verified never links anything |
-| Someone with a pending invitation naming their GitHub user name or their verified address | The invitation is accepted and the account created, with the invited role |
+| Someone with a pending invitation naming their GitHub user name or their verified address | The invitation is accepted and the account created, with the invited role (refused for an invitation that cannot be accepted: [Inviting clients](#inviting-clients)) |
 | A member of one of `GITHUB_SIGN_IN_ORGS` | An account is created with `GITHUB_SIGN_IN_ROLE` |
 | Anyone else | Refused, and recorded in the audit log |
 
@@ -3797,7 +3797,12 @@ on, `SHELL_ENABLED`) and **Choose automatic Odoo updates** (the project's **Keep
 the portal: [Odoo updates](#odoo-updates)); the project's **Clients** tab changes them later. Add the same client to more projects the same way; **Remove** takes it out (not the
 last client of a project it closed). A client account (role **Client**) sees its projects and nothing else of the
 panel: no settings, accounts, other projects or instances outside its projects. A client stays a client: its role
-cannot be changed to a staff role, nor the other way round.
+cannot be changed to a staff role, nor the other way round. Inviting someone as **Client** on the **Accounts** page,
+or approving an access request with the role **Client** (no role is chosen for you there), makes a client account
+too; it reaches nothing until you add it to a project. An invitation that names a client's projects with any role
+other than **Client**, or no known role, is refused when it is opened: it never becomes an account. Revoke it and
+invite the person again. An account whose stored role is unknown is treated as a **Member** (no rights by itself),
+never as a role that sees every project.
 
 ### The switch, requests and emergency access
 

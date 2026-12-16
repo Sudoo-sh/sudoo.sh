@@ -31,7 +31,7 @@ import supportWords from "@/i18n/premium";
 import { ago, dateTime, number } from "@/lib/format";
 import { oneOf, usePreference } from "@/lib/preferences";
 
-const FILTERS = ["q", "project", "branch", "instance", "user", "event", "ok", "since", "until"] as const;
+const FILTERS = ["q", "project", "branch", "instance", "target", "user", "event", "ok", "since", "until"] as const;
 const SIZES = ["50", "100", "200"];
 const SIZE_NUMBERS = [50, 100, 200] as const;
 const SORT_RE = /^-?(ts|user|event|instance|ip)$/;
@@ -209,6 +209,15 @@ export function AuditPage() {
                 onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
               />
             </Field>
+            <Field label={t.target} hint={t.targetHint}>
+              <Input
+                dir="ltr"
+                defaultValue={get("target")}
+                key={`target-${get("target")}`}
+                onBlur={(e) => e.target.value.trim() !== get("target") && set({ target: e.target.value.trim() })}
+                onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+              />
+            </Field>
             <Field label={t.user}>
               <SelectBox dir="ltr" value={get("user")} onValueChange={(v) => set({ user: v })}>
                 <option value="">{t.anyUser}</option>
@@ -323,6 +332,19 @@ export function AuditPage() {
                       )}
                       <bdi>{e.event}</bdi>
                     </div>
+                    {e.target && (
+                      <div className="xsmall audit-target" style={{ marginInlineStart: 23 }}>
+                        <span className="muted">{t.targetOf}</span>{" "}
+                        <button
+                          type="button"
+                          className="link-button"
+                          title={t.targetFilter(e.target)}
+                          onClick={() => set({ target: e.target! })}
+                        >
+                          <bdi>{e.target}</bdi>
+                        </button>
+                      </div>
+                    )}
                     {e.detail && (
                       <div className="xsmall faint" dir="auto" style={{ marginInlineStart: 23 }}>
                         {e.detail}

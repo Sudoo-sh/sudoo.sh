@@ -237,7 +237,8 @@ function withLayoutRight(info: RoleInfo): RoleInfo {
 }
 
 function shellAndProfiler(role: Role): RoleInfo {
-  const base = ROLES.find((r) => r.name === role) ?? ROLES[4]!;
+  // an unknown role is read as the one without rights (roles.normalize): never one that sees every project
+  const base = ROLES.find((r) => r.name === role) ?? ROLES.find((r) => r.name === "member")!;
   if (base.name === "client") return base; // a client: never the profiler, the shell only where given
   const profiles =
     setting("profiler_enabled") !== false &&

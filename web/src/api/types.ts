@@ -2183,6 +2183,8 @@ export interface AuditEntry {
   ok: boolean;
   instance?: string;
   detail?: string;
+  /** the account the entry is about (its user name, or the e-mail address of an invitation), when there is one */
+  target?: string;
   /** the project and branch the entry is about, when there is one */
   project?: string;
   branch?: string;

@@ -433,7 +433,7 @@ def _add_client(project_id: str, name: str, by: str, backups: bool, shell: bool,
         or "seeing the project"
     )
     audit.record(by, _ip(), "client added to the project" if known is None else "client's access changed",
-                 detail=f"{project_id}: {name} ({given})")  # fmt: skip
+                 detail=f"{project_id}: {name} ({given})", target=name)  # fmt: skip
     return changed
 
 
@@ -459,7 +459,7 @@ def _remove_client(project_id: str, name: str, by: str) -> Document:
         return found
 
     changed = _change(project_id, apply)
-    audit.record(by, _ip(), "client removed from the project", detail=f"{project_id}: {name}")
+    audit.record(by, _ip(), "client removed from the project", detail=f"{project_id}: {name}", target=name)
     return changed
 
 

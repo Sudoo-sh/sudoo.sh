@@ -241,7 +241,7 @@ def add_client(project_id: str) -> Response:
         if invitation.get("role") != roles.CLIENT:
             abort(409, "This address is invited already as someone of your team.")
         invitations.add_project(pending, entry)
-        log("client invitation extended", detail=f"{project_id}: {email}")
+        log("client invitation extended", detail=f"{project_id}: {email}", target=email)
         return created({"invitation": pending, "invited": True}, f"{PREFIX}/invitations/{pending}")
     if not mailer().ready:
         abort(400, "E-mail is not set up, so the invitation cannot be sent. Set it up in Settings, E-mail.")
@@ -261,9 +261,9 @@ def add_client(project_id: str) -> Response:
         send_invitation(link, invitation)
     except MailError as error:
         invitations.revoke(invitation_id)
-        log("invitation not sent", detail=f"{email}: {error}", ok=False)
+        log("invitation not sent", detail=f"{email}: {error}", ok=False, target=email)
         abort(502, f"The invitation could not be sent: {error}")
-    log("client invited", detail=f"{project_id}: {email}")
+    log("client invited", detail=f"{project_id}: {email}", target=email)
     return created({"invitation": invitation_id, "invited": True}, f"{PREFIX}/invitations/{invitation_id}")
 
 
@@ -749,7 +749,8 @@ TEAM_LABEL = "Team"
 def _activity(project: Document, project_id: str, kind: str) -> list[dict[str, Any]]:
     """The project's entries as a client may see them: the event, when and whether it was allowed. A name is shown
     for the caller and the project's other clients only (everyone else is "Team"), and the audit detail is never
-    shown: it can name accounts, branches or settings that were not meant for a client."""
+    shown: it can name accounts, branches or settings that were not meant for a client. The account an entry is about
+    (target) is kept only when it is the caller or another client of the project."""
     found, _ = audit.search({"project": project_id}, "ts", True, ACTIVITY_SCAN, 0)
     me = access.person(g.user)
     shown = []
@@ -759,7 +760,10 @@ def _activity(project: Document, project_id: str, kind: str) -> list[dict[str, A
             continue
         who = str(entry.get("user") or "")
         name = who if who == me or clients.entry(project, who) else TEAM_LABEL
-        shown.append({**entry, "user": name, "detail": None, "ip": entry.get("ip") if who == me else None})
+        target = str(entry.get("target") or "")
+        about = target if target == me or clients.entry(project, target) else None  # never a staff account
+        shown.append({**entry, "user": name, "detail": None, "target": about,
+                      "ip": entry.get("ip") if who == me else None})  # fmt: skip
     return shown
 
 

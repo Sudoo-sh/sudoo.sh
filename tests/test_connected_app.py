@@ -159,7 +159,7 @@ def test_the_scope_is_a_role_only_tokens_have(admin: Client) -> None:
         "instances.operate",
         "instances.delete",
     }
-    assert roles.CONNECTED_APP not in roles.ROLES and roles.normalize(roles.CONNECTED_APP) == "viewer"
+    assert roles.CONNECTED_APP not in roles.ROLES and roles.normalize(roles.CONNECTED_APP) == "member"
     client, headers = admin
     listed = client.get("/api/v1/roles").get_json()["data"]["roles"]
     assert roles.CONNECTED_APP not in {role["name"] for role in listed}

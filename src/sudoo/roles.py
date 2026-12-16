@@ -248,9 +248,13 @@ STAFF = frozenset(ROLES) - {CLIENT}
 """The panel owner's people: every role but clients."""
 
 
+NO_RIGHTS = "member"
+
+
 def normalize(role: str) -> str:
-    """A known role, or the role with the fewest permissions."""
-    return role if role in ROLES else "viewer"
+    """A known role, or the role with the fewest permissions ("member": no rights by itself). Never one that sees
+    every project: an unknown or missing role must not widen anyone's access."""
+    return role if role in ROLES else NO_RIGHTS
 
 
 DEPLOY_FORCE = "deploys.force"

@@ -832,7 +832,15 @@ def refuse_without_premium(package_id: str, what: str) -> None:
 
 
 def log(
-    event: str, instance: str | None = None, detail: str | None = None, ok: bool = True, *, whole: bool = False
+    event: str,
+    instance: str | None = None,
+    detail: str | None = None,
+    ok: bool = True,
+    *,
+    whole: bool = False,
+    target: str | None = None,
 ) -> None:
-    """Audit-log an event of the signed-in user. `whole`: keep `detail` beyond 300 characters (audit.record)."""
-    audit.record(g.user["name"], client_ip(), event, instance=instance, ok=ok, detail=detail, whole=whole)
+    """Audit-log an event of the signed-in user. `whole`: keep `detail` beyond 300 characters; `target`: the account
+    the event is about (audit.record)."""
+    audit.record(g.user["name"], client_ip(), event, instance=instance, ok=ok, detail=detail, whole=whole,
+                 target=target)  # fmt: skip

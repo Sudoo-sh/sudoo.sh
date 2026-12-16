@@ -18,9 +18,10 @@
     DELETE /api/v1/users/<name>                  delete -> 204
     GET    /api/v1/audit                         audit-log entries, newest first unless sorted: limit (at most
                                                  2000), offset, sort (ts, user, event, instance, ip, ok; "-" first
-                                                 for descending), filters user, event, instance, ip, ok
-                                                 (allowed|refused), since, until (ISO 8601 or Unix time), project,
-                                                 branch, q (text in any field); meta.total, meta.limit, meta.offset
+                                                 for descending), filters user, event, instance, ip, target (the
+                                                 account an entry is about), ok (allowed|refused), since, until
+                                                 (ISO 8601 or Unix time), project, branch, q (text in any field);
+                                                 meta.total, meta.limit, meta.offset
     GET    /api/v1/overview/activity             the last 10 entries for the Overview: {"enabled", "entries"}; none
                                                  read or sent while OVERVIEW_RECENT_ACTIVITY is off (the default)
     GET    /api/v1/audit/facets                  the users, events and projects there are, for the filters
@@ -157,11 +158,11 @@ def _client_guard(name: str) -> None:
 
     refused = clients.account_refusal(name)
     if refused:
-        log("refused: change a client's account (its project is closed)", ok=False, detail=name)
+        log("refused: change a client's account (its project is closed)", ok=False, detail=name, target=name)
         abort(409, refused)
     refused = clients.reach_refusal(name, g.user)  # an account a closure lets through, for a caller it shuts out
     if refused:
-        log("refused: change an account a client's closure lets through", ok=False, detail=name)
+        log("refused: change an account a client's closure lets through", ok=False, detail=name, target=name)
         abort(409, refused)
 
 
@@ -240,7 +241,7 @@ def create_user() -> Response:
         password = accounts.create(name, role, typed, must_change=must_change, **profile)
     except ValueError as error:
         abort(400, str(error))
-    log("account created", detail=f"{name} ({accounts.ROLES[role]})")
+    log("account created", detail=f"{name} ({accounts.ROLES[role]})", target=name)
     return created(user_resource(name, accounts.get(name) or {}) | {"password": password}, f"{PREFIX}/users/{name}")
 
 
@@ -312,7 +313,9 @@ def change_user(name: str) -> Response:
         if name == g.user["name"] and "role" not in values:
             session["version"] = version  # one's own identity change keeps this session and ends the others
     changed = sorted(values) + (["running_limit"] if own_limit != "unchanged" else [])
-    log("account changed", detail=f"{name}: {', '.join(changed)}")
+    before, after = roles.normalize(str(account["role"])), roles.normalize(str(values.get("role", account["role"])))
+    moved = f" ({accounts.ROLES[before]} to {accounts.ROLES[after]})" if before != after else ""
+    log("account changed", detail=f"{name}: {', '.join(changed)}{moved}", target=name)
     if "role" in values and roles.normalize(values["role"]) != roles.normalize(account["role"]):
         from sudoo import role_notices  # ROLE_CHANGE_EMAILS: tell the person, in the background
 
@@ -341,7 +344,7 @@ def forget_user_device(name: str, device_id: str) -> Response:
         _client_guard(name)
     if not devices.forget(name, device_id):
         abort(404, "No such device.")
-    log("known device forgotten for an account", detail=f"{name}: {device_id}")
+    log("known device forgotten for an account", detail=f"{name}: {device_id}", target=name)
     return no_content()
 
 
@@ -353,7 +356,7 @@ def forget_user_devices(name: str) -> Response:
     if name != g.user["name"]:
         _client_guard(name)
     count = devices.forget(name, None)
-    log("known devices forgotten for an account", detail=f"{name}: {count} devices")
+    log("known devices forgotten for an account", detail=f"{name}: {count} devices", target=name)
     return no_content()
 
 
@@ -370,7 +373,7 @@ def reset_password(name: str) -> Response:
     typed, must_change = _password(data, name, account)
     password = typed or accounts.generate_password()
     accounts.set_password(name, password, must_change=must_change)
-    log("password reset", detail=name)
+    log("password reset", detail=name, target=name)
     return ok({"password": password})
 
 
@@ -383,7 +386,7 @@ def reset_second_factors(name: str) -> Response:
     # the codes go with the app; passkeys go too (a lost phone often holds them)
     accounts.update(name, second_factors=None, totp_pending=None, recovery_codes=None, **{passkeys.FIELD: None})
     accounts.end_sessions(name)
-    log("second factors removed", detail=name)
+    log("second factors removed", detail=name, target=name)
     return no_content()
 
 
@@ -399,7 +402,7 @@ def unlink_github(name: str) -> Response:
     github.unlink(name)
     github_access.forget(name)
     accounts.end_sessions(name)
-    log("GitHub account unlinked", detail=f"{name}: {link.get('login')} (GitHub id {link['id']})")
+    log("GitHub account unlinked", detail=f"{name}: {link.get('login')} (GitHub id {link['id']})", target=name)
     return no_content()
 
 
@@ -416,10 +419,10 @@ def disable_user(name: str) -> Response:
     try:
         changed = accounts.disable(name, g.user["name"], reason)
     except ValueError as error:
-        log("refused: disable an account", ok=False, detail=f"{name}: {error}")
+        log("refused: disable an account", ok=False, detail=f"{name}: {error}", target=name)
         abort(400, str(error))
     if changed:
-        log("account disabled", detail=f"{name}: {reason}", whole=True)  # reason: at most 300, kept whole
+        log("account disabled", detail=f"{name}: {reason}", whole=True, target=name)  # reason: at most 300, kept whole
     return ok(user_resource(name, accounts.get(name) or {}), meta={"changed": changed})
 
 
@@ -439,6 +442,7 @@ def enable_user(name: str) -> Response:
             "account enabled",
             detail=f"{name}: {reason} (it was disabled because: {was or 'no reason recorded'})",
             whole=True,  # both reasons (each at most 300) are kept whole
+            target=name,
         )
     return ok(user_resource(name, accounts.get(name) or {}), meta={"changed": was is not None})
 
@@ -462,7 +466,7 @@ def delete_user(name: str) -> Response:
     in_projects = access.forget_user(name)
     access.forget_restrictions()
     log("account deleted", detail=name + (f"; removed from teams {', '.join(in_teams)}" if in_teams else "")
-        + (f"; removed from the access of {', '.join(in_projects)}" if in_projects else ""))  # fmt: skip
+        + (f"; removed from the access of {', '.join(in_projects)}" if in_projects else ""), target=name)  # fmt: skip
     return no_content()
 
 
@@ -482,7 +486,7 @@ def _when(name: str) -> int | None:
 
 def _audit_filters() -> dict[str, Any]:
     filters: dict[str, Any] = {}
-    for key in ("user", "event", "instance", "ip", "project", "branch"):
+    for key in ("user", "event", "instance", "ip", "project", "branch", "target"):
         value = (request.args.get(key) or "").strip()
         if len(value) > 200:
             abort(400, f"{key} is too long.")

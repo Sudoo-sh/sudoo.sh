@@ -170,9 +170,14 @@ def approve(request_id: str) -> Response:
         invitation_api.send_invitation(link, invitations.get(invitation_id) or {})
     except MailError as error:
         invitations.revoke(invitation_id)
-        log("access request approved but invitation not sent", ok=False, detail=f"{item['email']}: {error}")
+        log(
+            "access request approved but invitation not sent",
+            ok=False,
+            detail=f"{item['email']}: {error}",
+            target=item["email"],
+        )
         abort(502, f"The invitation could not be sent: {error}")
-    log("access request approved", detail=f"{item['email']} ({accounts.ROLES[role]})")
+    log("access request approved", detail=f"{item['email']} ({accounts.ROLES[role]})", target=item["email"])
     return ok(resource(request_id, decided))
 
 
@@ -186,5 +191,5 @@ def reject(request_id: str) -> Response:
     decided = access_requests.decide(request_id, "rejected", g.user["name"], reason=reason)
     if decided is None:
         abort(409, "This request was decided already.")
-    log("access request rejected", detail=f"{item['email']}: {reason}")
+    log("access request rejected", detail=f"{item['email']}: {reason}", target=item["email"])
     return ok(resource(request_id, decided))

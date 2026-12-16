@@ -53,6 +53,11 @@ def clean() -> Iterator[None]:
 
 @pytest.fixture
 def mailbox(monkeypatch: pytest.MonkeyPatch) -> FakeMailer:
+    return install_mailbox(monkeypatch)
+
+
+def install_mailbox(monkeypatch: pytest.MonkeyPatch) -> FakeMailer:
+    """A fake mailer the panel sends invitations through (the other invitation tests use it too)."""
     fake = FakeMailer()
     monkeypatch.setattr(sudoo.mail, "mailer", lambda: fake)
     import sudoo.web.v1.invitations as api

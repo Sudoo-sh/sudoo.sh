@@ -50,7 +50,11 @@ CREATE INDEX IF NOT EXISTS audit_user ON audit (user, id);
 CREATE INDEX IF NOT EXISTS audit_instance ON audit (instance, id);
 CREATE INDEX IF NOT EXISTS audit_ts ON audit (ts);
 """
-_AUDIT_SCOPE = (("project", "TEXT"), ("branch", "TEXT"))  # added in 3.2: the project and branch an entry is about
+_AUDIT_SCOPE = (
+    ("project", "TEXT"),  # added in 3.2: the project and branch an entry is about
+    ("branch", "TEXT"),
+    ("target", "TEXT"),  # added later: the account an entry is about (core/audit.py)
+)
 _AUDIT_SORT = {"ts": "ts", "user": "user", "event": "event", "instance": "instance", "ip": "ip", "ok": "ok"}
 _AUDIT_KEEP = 200_000  # entries; older ones are removed now and then
 
@@ -188,8 +192,8 @@ class SqliteStorage:
     @staticmethod
     def _insert_audit(db: sqlite3.Connection, entry: Document) -> None:
         cursor = db.execute(
-            "INSERT INTO audit (ts, user, ip, event, instance, ok, detail, project, branch)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO audit (ts, user, ip, event, instance, ok, detail, project, branch, target)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 entry["ts"],
                 entry["user"],
@@ -200,6 +204,7 @@ class SqliteStorage:
                 entry.get("detail"),
                 entry.get("project"),
                 entry.get("branch"),
+                entry.get("target"),
             ),
         )
         if cursor.lastrowid and cursor.lastrowid % 1000 == 0:
@@ -300,7 +305,7 @@ class SqliteStorage:
             where.append("instance = ?")
             values.append(instance)
         rows = self._db().execute(
-            "SELECT ts, user, ip, event, instance, ok, detail, project, branch FROM audit"
+            "SELECT ts, user, ip, event, instance, ok, detail, project, branch, target FROM audit"
             + (f" WHERE {' AND '.join(where)}" if where else "")
             + " ORDER BY id DESC LIMIT ? OFFSET ?",
             (*values, limit, offset),
@@ -319,7 +324,7 @@ class SqliteStorage:
         db = self._db()
         total = int(db.execute("SELECT COUNT(*) FROM audit" + clause, values).fetchone()[0])
         rows = db.execute(
-            "SELECT ts, user, ip, event, instance, ok, detail, project, branch FROM audit" + clause + order
+            "SELECT ts, user, ip, event, instance, ok, detail, project, branch, target FROM audit" + clause + order
             + " LIMIT ? OFFSET ?",
             (*values, limit, offset),
         )  # fmt: skip
@@ -363,6 +368,8 @@ def _entry(row: tuple[Any, ...]) -> Document:
         entry["project"] = scope[0]
     if len(scope) > 1 and scope[1]:
         entry["branch"] = scope[1]
+    if len(scope) > 2 and scope[2]:
+        entry["target"] = scope[2]
     return entry
 
 
@@ -375,7 +382,7 @@ def _in(column: str, names: list[str]) -> tuple[str, list[Any]]:
 def _audit_where(filters: dict[str, Any]) -> tuple[list[str], list[Any]]:
     where: list[str] = []
     values: list[Any] = []
-    for key in ("user", "instance", "event", "ip"):
+    for key in ("user", "instance", "event", "ip", "target"):
         if filters.get(key):
             where.append(f"{key} = ?")
             values.append(filters[key])
@@ -397,7 +404,7 @@ def _audit_where(filters: dict[str, Any]) -> tuple[list[str], list[Any]]:
         pattern = "%" + str(filters["text"]).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         where.append(
             "(user LIKE ? ESCAPE '\\' OR event LIKE ? ESCAPE '\\' OR instance LIKE ? ESCAPE '\\'"
-            " OR ip LIKE ? ESCAPE '\\' OR detail LIKE ? ESCAPE '\\')"
+            " OR ip LIKE ? ESCAPE '\\' OR detail LIKE ? ESCAPE '\\' OR target LIKE ? ESCAPE '\\')"
         )
-        values += [pattern] * 5
+        values += [pattern] * 6
     return where, values

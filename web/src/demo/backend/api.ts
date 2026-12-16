@@ -3064,7 +3064,8 @@ route("POST", "/users", ({ body }) => {
   if (!email) throw new Problem(400, "Enter the person's e-mail address: they sign in with it.");
   if (users.some((u) => u.email?.toLowerCase() === email))
     throw new Problem(400, "Another account already uses this e-mail address.");
-  const role = String(body.role ?? "viewer") as User["role"];
+  const role = String(body.role ?? "") as User["role"];
+  if (!ROLES.some((r) => r.name === role)) throw new Problem(400, "Choose a role from the list.");
   if (role === "super_admin" && session.role !== "super_admin")
     throw new Problem(403, "Only a super admin creates a super admin.");
   let name = String(body.name ?? "") || slug(email.split("@")[0]!).replace(/-/g, ".") || "user";
@@ -3091,13 +3092,20 @@ route("POST", "/users", ({ body }) => {
     has_password: true,
   };
   users.push(user);
-  record(ME, "account created", { detail: `${name} (${role})` });
+  record(ME, "account created", { detail: `${name} (${roleInfo(role).label})`, target: name });
   return created({ ...user, password: String(body.password ?? "") || generated() });
 });
 route("PATCH", "/users/:name", ({ params, body }) => {
   need("accounts.manage");
   const user = userOf(params.name!);
+  const before = user.role;
   if (body.role && body.role !== user.role) {
+    if (!ROLES.some((r) => r.name === body.role)) throw new Problem(400, "Choose a role from the list.");
+    if (user.role === "client" || body.role === "client")
+      throw new Problem(
+        409,
+        "A client account stays a client, and staff never become clients: create another account.",
+      );
     if (user.role === "super_admin" && superAdmins().length === 1)
       throw new Problem(400, "The last super admin must stay a super admin.");
     if (body.role === "super_admin" && session.role !== "super_admin")
@@ -3132,7 +3140,9 @@ route("PATCH", "/users/:name", ({ params, body }) => {
   }
   if ("github_login" in body) user.github_login = String(body.github_login ?? "").replace(/^@/, "") || null;
   user.display_name = [user.first_name, user.last_name].filter(Boolean).join(" ") || user.name;
-  record(ME, "account changed", { detail: user.name });
+  const changed = Object.keys(body).sort().join(", ");
+  const moved = before !== user.role ? ` (${roleInfo(before).label} to ${roleInfo(user.role).label})` : "";
+  record(ME, "account changed", { detail: `${user.name}: ${changed}${moved}`, target: user.name });
   return ok(user);
 });
 route("POST", "/users/:name/password", ({ params, body }) => {
@@ -3142,6 +3152,7 @@ route("POST", "/users/:name/password", ({ params, body }) => {
   confirmed();
   user.must_change_password = body.password ? body.must_change_password !== false : true;
   user.password_changed_at = iso(Date.now());
+  record(ME, "password reset", { detail: user.name, target: user.name });
   return ok({ password: String(body.password ?? "") || generated() });
 });
 route("DELETE", "/users/:name/github", ({ params }) => {
@@ -3149,14 +3160,16 @@ route("DELETE", "/users/:name/github", ({ params }) => {
   const user = userOf(params.name!);
   if (!user.github) throw new Problem(404, "No GitHub account is linked to this account.");
   confirmed();
-  record(ME, "GitHub account unlinked", { detail: `${user.name}: ${user.github.login}` });
+  record(ME, "GitHub account unlinked", { detail: `${user.name}: ${user.github.login}`, target: user.name });
   user.github = null;
   return none();
 });
 route("DELETE", "/users/:name/second-factors", ({ params }) => {
   need("accounts.manage");
   confirmed();
-  userOf(params.name!).second_factors = [];
+  const user = userOf(params.name!);
+  user.second_factors = [];
+  record(ME, "second factors removed", { detail: user.name, target: user.name });
   return none();
 });
 route("DELETE", "/users/:name", ({ params }) => {
@@ -3175,7 +3188,7 @@ route("DELETE", "/users/:name", ({ params }) => {
     for (const rule of Object.values(project.access.branches)) rule.grants = keep(rule.grants);
     for (const lock of Object.values(project.access.locks)) lock.allow = keep(lock.allow);
   }
-  record(ME, "account deleted", { detail: user.name });
+  record(ME, "account deleted", { detail: user.name, target: user.name });
   return none();
 });
 // ---------------------------------------------------------------- invitations
@@ -3257,12 +3270,13 @@ route("POST", "/invitations", ({ body }) => {
     throw new Problem(400, "An account already uses this e-mail address.");
   if (invitations.some((v) => v.email.toLowerCase() === email.toLowerCase() && Date.parse(v.expires_at) > Date.now()))
     throw new Problem(400, "This address is already invited. Send the invitation again from the list instead.");
-  const role = String(body.role ?? "viewer") as User["role"];
+  const role = String(body.role ?? "") as User["role"];
+  if (!ROLES.some((r) => r.name === role)) throw new Problem(400, "Choose a role from the list.");
   if (role === "super_admin" && session.role !== "super_admin")
     throw new Problem(403, "Only a super admin can invite super admins.");
   const made = makeInvitation(email, role, String(body.first_name ?? "") || null, String(body.last_name ?? "") || null);
   invitations.unshift(made);
-  record(ME, "invitation sent", { detail: `${email} (${roleInfo(role).label})` });
+  record(ME, "invitation sent", { detail: `${email} (${roleInfo(role).label})`, target: email });
   return created(shownInvitation(made));
 });
 route("POST", "/invitations/:id/resend", ({ params }) => {
@@ -3273,14 +3287,14 @@ route("POST", "/invitations/:id/resend", ({ params }) => {
   found.sent_count += 1;
   found.sent_at = iso(Date.now())!;
   found.expires_at = iso(Date.now() + invitationHours() * HOUR)!;
-  record(ME, "invitation sent again", { detail: found.email });
+  record(ME, "invitation sent again", { detail: found.email, target: found.email });
   return ok(shownInvitation(found));
 });
 route("DELETE", "/invitations/:id", ({ params }) => {
   need("accounts.manage");
   const found = invitationOf(params.id!);
   invitations.splice(invitations.indexOf(found), 1);
-  record(ME, "invitation revoked", { detail: found.email });
+  record(ME, "invitation revoked", { detail: found.email, target: found.email });
   return none();
 });
 // ---------------------------------------------------------------- disabled accounts, access requests
@@ -3303,7 +3317,7 @@ route("POST", "/users/:name/disable", ({ params, body }) => {
   user.disabled_at = iso(Date.now());
   user.disabled_by = ME;
   user.disabled_reason = reason;
-  record(ME, "account disabled", { detail: `${user.name}: ${reason}` });
+  record(ME, "account disabled", { detail: `${user.name}: ${reason}`, target: user.name });
   return ok(user, { changed: true });
 });
 route("POST", "/users/:name/enable", ({ params, body }) => {
@@ -3315,7 +3329,7 @@ route("POST", "/users/:name/enable", ({ params, body }) => {
   user.disabled_at = null;
   user.disabled_by = null;
   user.disabled_reason = null;
-  record(ME, "account enabled", { detail: `${user.name}: ${reason}` });
+  record(ME, "account enabled", { detail: `${user.name}: ${reason}`, target: user.name });
   return ok(user, { changed: true });
 });
 
@@ -3374,7 +3388,7 @@ route("POST", "/access-requests/:id/approve", ({ params, body }) => {
     throw new Problem(403, "Only a super admin can invite super admins.");
   invitations.unshift(makeInvitation(found.email, role, found.first_name, found.last_name));
   Object.assign(found, { status: "approved", role, decided_by: ME, decided_at: iso(Date.now()) });
-  record(ME, "access request approved", { detail: `${found.email} (${roleInfo(role).label})` });
+  record(ME, "access request approved", { detail: `${found.email} (${roleInfo(role).label})`, target: found.email });
   return ok(found);
 });
 route("POST", "/access-requests/:id/reject", ({ params, body }) => {
@@ -3383,7 +3397,7 @@ route("POST", "/access-requests/:id/reject", ({ params, body }) => {
   const reason = String(body.reason ?? "").trim();
   if (!reason) throw new Problem(400, "Say why: the reason stays in the list for the other administrators.");
   Object.assign(found, { status: "rejected", reason, decided_by: ME, decided_at: iso(Date.now()) });
-  record(ME, "access request rejected", { detail: `${found.email}: ${reason}` });
+  record(ME, "access request rejected", { detail: `${found.email}: ${reason}`, target: found.email });
   return ok(found);
 });
 route("POST", "/invitation", ({ body }) => {
@@ -3409,7 +3423,7 @@ route("POST", "/invitation/accept", ({ body }) => {
   // the demo has one person: accepting signs you in as them again (nothing here is real)
   session.signedIn = true;
   remember();
-  record(ME, "invitation accepted: account created", { detail: found.email });
+  record(ME, "invitation accepted: account created", { detail: found.email, target: found.email });
   return created(me());
 });
 
@@ -3432,13 +3446,14 @@ route("GET", "/audit", ({ query }) => {
       (!query.get("user") || e.user === query.get("user")) &&
       (!query.get("event") || e.event === query.get("event")) &&
       (!query.get("instance") || e.instance === query.get("instance")) &&
+      (!query.get("target") || e.target === query.get("target")) &&
       (!query.get("project") || e.project === query.get("project")) &&
       (!query.get("branch") || e.branch === query.get("branch")) &&
       (!query.get("ok") || e.ok === (query.get("ok") === "allowed")) &&
       (since === null || e.ts >= since) &&
       (until === null || e.ts < until) &&
       (!text ||
-        [e.user, e.event, e.instance, e.ip, e.detail].some((v) =>
+        [e.user, e.event, e.instance, e.ip, e.detail, e.target].some((v) =>
           String(v ?? "")
             .toLowerCase()
             .includes(text),

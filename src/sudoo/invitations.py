@@ -5,10 +5,12 @@ link (mail/catalog.py: invitation) to /invite#<id>.<secret>. The secret is in th
 which browsers never send to a server, so it stays out of access logs and Referer headers. Only a hash of it is kept
 (HMAC-SHA256 with a key derived from the vault key), so the stored invitations cannot be turned back into links.
 
-A link works once and until it expires (INVITATION_HOURS, 72 by default). Sending it again makes a new secret, so
-the old link stops working; revoking deletes the invitation. Opening the link shows who is invited and as what; the
-invitee chooses a password (the usual rules: accounts.password_problem) and their name, the account is created, the
-invitation is used up, and they are signed in, then offered a second factor (required first when
+An invitation gives exactly the role it was made with (granted_role): one whose role is missing or unknown, or that
+names a client's projects with a role other than client, is refused when it is accepted (it stays listed, to be
+revoked). A link works once and until it expires (INVITATION_HOURS, 72 by default). Sending it again makes a new
+secret, so the old link stops working; revoking deletes the invitation. Opening the link shows who is invited and
+as what; the invitee chooses a password (the usual rules: accounts.password_problem) and their name, the account is
+created, the invitation is used up, and they are signed in, then offered a second factor (required first when
 REQUIRE_SECOND_FACTOR applies to them).
 
 Invitations are stored in the panel's storage (collection "invitations"), apart from the accounts: an invited person
@@ -29,7 +31,7 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from sudoo import accounts
+from sudoo import accounts, roles
 from sudoo.config import settings
 from sudoo.core import vault
 from sudoo.core.shared import SharedLock, SharedWindow
@@ -124,6 +126,8 @@ def create(
     email = email.strip()
     if role not in accounts.ROLES:
         raise ValueError("Choose a role from the list.")
+    if projects and role != roles.CLIENT:
+        raise ValueError("Only a client is invited to a client's projects.")
     problem = accounts.profile_problem({"email": email, "first_name": first_name, "last_name": last_name})
     if problem:
         raise ValueError(problem)
@@ -175,12 +179,25 @@ def add_project(invitation_id: str, project: dict[str, Any]) -> Document | None:
     """Add a project to a client's invitation (or change what it is given there); returns the invitation."""
 
     def apply(invitation: Document | None) -> Document | None:
-        if invitation is None:
-            return None
+        if invitation is None or invitation.get("role") != roles.CLIENT:
+            return invitation  # unchanged: a client's projects never go into an invitation of staff
         listed = [p for p in invitation.get("projects") or () if p.get("id") != project["id"]]
         return {**invitation, "projects": [*listed, project]}
 
-    return storage().change(INVITATIONS, invitation_id, apply)
+    found = storage().change(INVITATIONS, invitation_id, apply)
+    return found if found is not None and found.get("role") == roles.CLIENT else None
+
+
+def granted_role(invitation: Document) -> str | None:
+    """The role accepting the invitation gives, or None when it gives none: its role is missing or unknown, or it
+    names a client's projects with a role other than client (saved wrongly). Read again at every acceptance, so an
+    invitation like that never becomes an account, whatever role it shows."""
+    role = str(invitation.get("role") or "")
+    if role not in accounts.ROLES:
+        return None
+    if invitation.get("projects") and role != roles.CLIENT:
+        return None
+    return role
 
 
 def renew(invitation_id: str) -> Link:

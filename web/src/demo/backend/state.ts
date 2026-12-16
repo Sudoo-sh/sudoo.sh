@@ -764,6 +764,37 @@ const SEEDS: Seed[] = [
     deleteAfter: 30,
   },
   {
+    // switched off by hand: the branch list shows a plain ring, not "No instance yet"
+    repo: "nile-logistics",
+    branch: "customs-docs",
+    stage: "development",
+    version: "17.0",
+    edition: "community",
+    status: "switched_off",
+    createdAgo: 20 * DAY,
+    createdBy: "lena",
+    visitedAgo: 6 * DAY,
+    profile: { cpu: 0.5, memory: 0.6 * GIB, rpm: 1, ms: 70, errors: 0 },
+    upFor: 0,
+    deleteAfter: 60,
+  },
+  {
+    // at the end of its lifetime, waiting for deletion (Recently deleted): its branch says so
+    repo: "zahra-clinic",
+    branch: "lab-results",
+    stage: "development",
+    version: "19.0",
+    edition: "enterprise",
+    status: "switched_off",
+    createdAgo: 40 * DAY,
+    expiredAgo: 1 * DAY,
+    createdBy: "sara",
+    visitedAgo: 12 * DAY,
+    profile: { cpu: 0.4, memory: 0.6 * GIB, rpm: 1, ms: 70, errors: 0 },
+    upFor: 0,
+    deleteAfter: 30,
+  },
+  {
     // the demo instance made for Lena Weber's booked demo of the Retail & POS Product (products/demo.py), asleep
     name: "demo-retail-pos",
     repo: "acme-retail",

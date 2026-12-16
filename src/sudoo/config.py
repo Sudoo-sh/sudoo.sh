@@ -57,13 +57,36 @@ def exposure_mode(name: str) -> str:
     return EXPOSURE_ALIASES.get(name, name)
 
 
+MEMORY_UNITS = {"b": "b", "k": "k", "kb": "k", "kib": "k", "m": "m", "mb": "m", "mib": "m", "g": "g", "gb": "g",
+                "gib": "g"}  # fmt: skip
+"""The units a quantity of memory may be written in, any case, and the Docker unit each stands for (1 GB = 1024 MB,
+as Docker counts)."""
+
+
+def memory_text(text: str) -> str | None:
+    """A quantity of memory as typed ("2GB", "512 MiB", "1.5g", "0") in Docker units ("2g", "512m", "1.5g", "0"), or
+    None when it does not read as one."""
+    found = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([a-z]*)", text.strip().lower())
+    if found is None:
+        return None
+    amount, unit = found.groups()
+    if not unit:
+        return "0" if float(amount) == 0 else None
+    return f"{amount}{MEMORY_UNITS[unit]}" if unit in MEMORY_UNITS else None
+
+
 def memory_bytes(text: str) -> int:
-    """Bytes of a quantity in Docker units ("512m", "2g", "0")."""
+    """Bytes of a quantity in Docker units ("512m", "2g", "0"); the other units of MEMORY_UNITS read too ("2GB")."""
     text = text.strip().lower()
     if not text or text == "0":
         return 0
+    normal = memory_text(text)
+    if normal is None:
+        raise ValueError(f"not a quantity of memory: {text}")
+    if normal == "0":
+        return 0
     units = {"b": 1, "k": 1024, "m": 1024**2, "g": 1024**3}
-    return int(float(text[:-1]) * units[text[-1]])
+    return int(float(normal[:-1]) * units[normal[-1]])
 
 
 _LIMIT_TEXT = {
@@ -1161,7 +1184,14 @@ class Settings(BaseSettings):
     development_db_max_connections: int = Field(0, ge=0, le=10000, description=_limit("development", "db_connections"))
 
     # The most project owners may set (projects.resources), per project or per branch; 0: no maximum.
-    resources_max_odoo_workers: int = Field(8, ge=0, le=256, description=_maximum("Odoo HTTP workers"))
+    resources_max_odoo_workers: int = Field(
+        8,
+        ge=0,
+        le=256,
+        description="The most Odoo HTTP workers a project owner may set, per project or per branch (projects.resources), "
+        "and an administrator may set for one instance (instances.resources). Stage defaults are not bound by it. 0: no "
+        "maximum.",
+    )
     resources_max_odoo_limit_request: int = Field(0, ge=0, le=2147483647, description=_maximum("requests per worker"))
     resources_max_odoo_cron_threads: int = Field(4, ge=0, le=64, description=_maximum("cron workers"))
     resources_max_odoo_limit_memory_soft_mb: int = Field(
@@ -1205,8 +1235,8 @@ class Settings(BaseSettings):
     )
     resources_reservation_check: bool = Field(
         True,
-        description="Refuse a resources change that raises the memory reserved by all instances above what the "
-        "server can spare for them (capacity's usable memory). Lowering is always allowed.",
+        description="Refuse a resources change, or a new instance, that raises the memory reserved by all instances "
+        "above what the server can spare for them (capacity's usable memory). Lowering is always allowed.",
     )
     capacity_overcommit: float = Field(
         0.5,

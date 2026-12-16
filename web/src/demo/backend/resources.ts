@@ -8,8 +8,10 @@ import {
   type InstanceResources,
   type ResourceKnob,
   type ResourceLimits,
+  type ResourcePlan,
   type Stage,
 } from "@/api/types";
+import { memoryBytes, memoryText } from "@/lib/memory";
 import { instances, setting } from "./state";
 import { Problem } from "./util";
 import { storageOf } from "./project-resources";
@@ -51,12 +53,9 @@ function seed() {
   if (first) own.set(first.name, { odoo_memory_limit: "6g", odoo_limit_time_real: 300 });
 }
 
-export function memoryBytes(text: string | number): number {
-  const match = /^(\d+(?:\.\d+)?)([bkmg])$/i.exec(String(text).trim());
-  return match ? Number(match[1]) * 1024 ** "bkmg".indexOf(match[2]!.toLowerCase()) : 0;
-}
+export { memoryBytes };
 
-const stageDefaults = (stage: Stage) =>
+export const stageDefaults = (stage: Stage) =>
   Object.fromEntries(RESOURCE_KNOBS.map((k) => [k, setting(`${stage}_${k}`) ?? 0])) as ResourceLimits;
 const priority = (stage: Stage) => ({
   rank: RANK[stage],
@@ -73,6 +72,49 @@ export function reservations() {
     by_stage[i.stage] += memoryBytes(p.memory_reservation) + memoryBytes(p.db_memory_reservation);
   }
   return { total_bytes: by_stage.production + by_stage.staging + by_stage.development, by_stage };
+}
+
+/** The memory one instance counts with (resources.reserved_bytes): for each container its limit, else its stage's
+ *  reservation; staging and development count CAPACITY_OVERCOMMIT of it, production fully. */
+function reservedBy(stage: Stage, limits: Partial<ResourceLimits>): number {
+  const p = priority(stage);
+  const odoo = memoryBytes(String(limits.odoo_memory_limit ?? "0")) || memoryBytes(p.memory_reservation);
+  const db = memoryBytes(String(limits.db_memory_limit ?? "0")) || memoryBytes(p.db_memory_reservation);
+  return stage === "production" ? odoo + db : Math.round((odoo + db) * Number(setting("capacity_overcommit") ?? 0.5));
+}
+
+/** The memory all instances reserve, with `changes` ({name: limits}) in place of what applies to them now. */
+function reservedAll(changes: Map<string, Partial<ResourceLimits>> = new Map()): number {
+  seed();
+  let total = 0;
+  for (const i of instances.values())
+    total += reservedBy(i.stage, changes.get(i.name) ?? { ...stageDefaults(i.stage), ...own.get(i.name) });
+  return total;
+}
+
+const GB = (value: number) => (value / GIB).toFixed(1);
+
+/** What a change of an instance's own limits does to the memory reserved on the server, and why it is refused
+ *  (RESOURCES_RESERVATION_CHECK), as resources.plan. */
+export function planFor(instance: Instance, limits: Partial<ResourceLimits>): ResourcePlan {
+  const before = reservedAll();
+  const after = reservedAll(new Map([[instance.name, { ...stageDefaults(instance.stage), ...limits }]]));
+  const refusal =
+    setting("resources_reservation_check") !== false && after > before && after > USABLE
+      ? `This change would reserve ${GB(after)} GB of memory for instances, more than the ${GB(USABLE)} GB this server can spare for them. Lower the workers or memory limits, pause or delete instances, or give the server more memory.`
+      : null;
+  return { before_bytes: before, after_bytes: after, usable_bytes: USABLE, refusal };
+}
+
+/** Why a new instance of `stage` may not be created: its memory would take the total above what the server can
+ *  spare for instances (resources.creation_refusal), or null. */
+export function creationRefusal(stage: Stage): string | null {
+  if (setting("resources_reservation_check") === false) return null;
+  const before = reservedAll();
+  const after = before + reservedBy(stage, stageDefaults(stage));
+  return after > before && after > USABLE
+    ? `A new ${stage} instance would bring the memory reserved for instances to ${GB(after)} GB, more than the ${GB(USABLE)} GB this server can spare for them. Pause or delete instances, lower the memory reservations or limits (Settings, Resources), or give the server more memory.`
+    : null;
 }
 
 /** The Odoo container's memory limit in bytes, or the server's memory when there is none (what Docker reports). */
@@ -128,6 +170,39 @@ export function resourcesOf(instance: Instance): InstanceResources {
   const defaults = stageDefaults(instance.stage);
   const mine = own.get(instance.name) ?? {};
   const limits = { ...defaults, ...mine };
+  return {
+    stage: instance.stage,
+    priority: priority(instance.stage),
+    limits,
+    own: mine,
+    stage_defaults: defaults,
+    maxima: Object.fromEntries(RESOURCE_KNOBS.map((k) => [k, setting(`resources_max_${k}`) ?? 0])) as ResourceLimits,
+    odoo_defaults: ODOO_DEFAULTS,
+    unlimited:
+      !memoryBytes(limits.odoo_memory_limit) &&
+      !memoryBytes(limits.db_memory_limit) &&
+      !Number(limits.odoo_cpu_limit) &&
+      !Number(limits.db_cpu_limit),
+    pending: pending.has(instance.name),
+    storage: storageOf(instance),
+    warnings: warningsOf(limits),
+    suggestion: suggestionOf(instance),
+    sizes: [
+      { name: "Small", cpu: 1, memory: "1g" },
+      { name: "Medium", cpu: 2, memory: "2g" },
+      { name: "Large", cpu: 4, memory: "4g" },
+    ],
+    server: {
+      cores: CORES,
+      memory_bytes: MEMORY_TOTAL,
+      usable_bytes: USABLE,
+      reserved_bytes: reservations().total_bytes,
+    },
+  };
+}
+
+/** What may not work well with these limits (resources.warnings); nothing here refuses anything. */
+export function warningsOf(limits: ResourceLimits): InstanceResources["warnings"] {
   const warnings: InstanceResources["warnings"] = [];
   const reserved = reservations().total_bytes;
   if (reserved > USABLE)
@@ -152,33 +227,13 @@ export function resourcesOf(instance: Instance): InstanceResources {
       text: "The workers may need more memory than the limit.",
       values: { workers, cron, limit_bytes: container },
     });
-  return {
-    stage: instance.stage,
-    priority: priority(instance.stage),
-    limits,
-    own: mine,
-    stage_defaults: defaults,
-    odoo_defaults: ODOO_DEFAULTS,
-    unlimited:
-      !memoryBytes(limits.odoo_memory_limit) &&
-      !memoryBytes(limits.db_memory_limit) &&
-      !Number(limits.odoo_cpu_limit) &&
-      !Number(limits.db_cpu_limit),
-    pending: pending.has(instance.name),
-    storage: storageOf(instance),
-    warnings,
-    suggestion: suggestionOf(instance),
-    sizes: [
-      { name: "Small", cpu: 1, memory: "1g" },
-      { name: "Medium", cpu: 2, memory: "2g" },
-      { name: "Large", cpu: 4, memory: "4g" },
-    ],
-    server: { cores: CORES, memory_bytes: MEMORY_TOTAL, usable_bytes: USABLE, reserved_bytes: reserved },
-  };
+  return warnings;
 }
 
-/** The instance's own limits from a request, checked as the backend checks them (resources.clean). */
-export function cleanLimits(data: unknown): Partial<ResourceLimits> {
+/** The instance's own limits from a request, checked as the backend checks them (resources.clean): the workers are
+ *  bound by RESOURCES_MAX_ODOO_WORKERS unless `bounded` (a project's or a branch's values, checked against every
+ *  maximum by the caller); memory reads in any unit of lib/memory and is kept in Docker units. */
+export function cleanLimits(data: unknown, bounded = false): Partial<ResourceLimits> {
   if (!data || typeof data !== "object")
     throw new Problem(400, 'Send the limits to set: {"limits": {"odoo_workers": 2}}.');
   const found: Partial<ResourceLimits> = {};
@@ -200,17 +255,23 @@ export function cleanLimits(data: unknown): Partial<ResourceLimits> {
       if (cores > CORES) throw new Problem(400, `${k}: this server has ${CORES} cores; no more can be given.`);
       found[k] = Math.round(cores * 100) / 100;
     } else {
-      if (text !== "0" && !/^\d+(\.\d+)?[bkmg]$/.test(text))
-        throw new Problem(400, `${k}: a quantity of memory is expected (512m, 2g), or 0.`);
-      if (text !== "0" && memoryBytes(text) < 128 * 1024 ** 2)
+      const normal = memoryText(text);
+      if (normal == null) throw new Problem(400, `${k}: a quantity of memory is expected (512m, 2g, 2GB), or 0.`);
+      if (normal !== "0" && memoryBytes(normal) < 128 * 1024 ** 2)
         throw new Problem(400, `${k}: at least 128m, or 0 for no limit.`);
-      found[k] = text;
+      found[k] = normal;
     }
   }
   const soft = Number(found.odoo_limit_memory_soft_mb ?? 0);
   const hard = Number(found.odoo_limit_memory_hard_mb ?? 0);
   if (soft && hard && soft > hard)
     throw new Problem(400, "The soft memory limit per worker is above the hard one: Odoo would stop requests first.");
+  const most = Number(setting("resources_max_odoo_workers") ?? 0);
+  if (!bounded && most && Number(found.odoo_workers ?? 0) > most)
+    throw new Problem(
+      400,
+      `odoo_workers: at most ${most}, the administrator's maximum (Settings, Resources: RESOURCES_MAX_ODOO_WORKERS).`,
+    );
   return found;
 }
 

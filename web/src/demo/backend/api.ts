@@ -45,7 +45,17 @@ import {
   rangeHistory,
   setFiguresRule,
 } from "./metrics";
-import { applied, cleanLimits, markPending, resourcesOf, setOwn } from "./resources";
+import {
+  applied,
+  cleanLimits,
+  creationRefusal,
+  markPending,
+  planFor,
+  resourcesOf,
+  setOwn,
+  stageDefaults as stageLimits,
+  warningsOf,
+} from "./resources";
 import * as sizing from "./project-resources";
 import * as promotion from "./promotion";
 import * as flows from "./branch-flows";
@@ -946,19 +956,26 @@ route("GET", "/instances/:name/resources", ({ params }) => {
 route("PUT", "/instances/:name/resources", ({ params, body }) => {
   needOn(params.name!, "instances.resources", `/api/v1/instances/${params.name}/resources`);
   const instance = instanceOf(params.name!);
+  const limits = cleanLimits(body.limits);
+  const plan = planFor(instance, limits);
+  if (body.preview === true) {
+    // checked as it is typed: nothing is saved or applied
+    const after = { ...stageLimits(instance.stage), ...limits };
+    return ok({ plan, limits: after, warnings: warningsOf(after) });
+  }
+  const production = instance.stage === "production";
+  if (production && body.confirm_production !== true)
+    throw new Problem(
+      400,
+      `${instance.name} is a production instance: applying resources restarts it. Confirm ("confirm_production": true).`,
+    );
+  if (plan.refusal) throw new Problem(409, plan.refusal);
   if (instance.status === "creating")
     throw new Problem(409, "This instance is still being created. Try again when its creation has finished.");
   if (instance.current_job)
     throw new Problem(
       409,
       `${instance.name} is busy with "${instance.current_job.action}". Try again when it has finished.`,
-    );
-  const limits = cleanLimits(body.limits);
-  const production = instance.stage === "production";
-  if (production && body.confirm_production !== true)
-    throw new Problem(
-      400,
-      `${instance.name} is a production instance: applying resources restarts it. Confirm ("confirm_production": true).`,
     );
   setOwn(instance, limits);
   record(ME, "instance resources changed", {
@@ -1535,6 +1552,8 @@ function createInstance(
   if (custom && !/^[a-z][a-z0-9-]{1,39}$/.test(custom))
     throw new Problem(400, "A name has 2 to 40 lower-case letters, digits and dashes, and starts with a letter.");
   if (custom && instances.has(custom)) throw new Problem(409, `An instance named ${custom} exists already.`);
+  const overMemory = creationRefusal(stage); // the memory it reserves (RESOURCES_RESERVATION_CHECK)
+  if (overMemory) throw new Problem(409, overMemory);
   if (stage === "production" && productionInfo().refusal) throw new Problem(409, productionInfo().refusal!);
   const chosenModules = checkModules(body.modules) ?? []; // Odoo apps and others, with the repository's (install_modules)
   const fromBackup = body.from_backup ? backups.find((b) => b.file === body.from_backup) : null;

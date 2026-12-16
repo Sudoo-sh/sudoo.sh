@@ -118,7 +118,9 @@ def test_maxima_refuse_owner_values_and_clamp_values_set_before_a_lower_maximum(
         resources.clean({"odoo_workers": 9}, available=4, bounded=True)
     with pytest.raises(resources.Invalid, match="no limit"):
         resources.clean({"odoo_memory_limit": "0"}, available=4, bounded=True)
-    assert resources.clean({"odoo_workers": 9}, available=4) == {"odoo_workers": 9}  # administrators: not bound
+    with pytest.raises(resources.Invalid, match="at most 8"):  # an instance's own workers: bound by the same maximum
+        resources.clean({"odoo_workers": 9}, available=4)
+    assert resources.clean({"odoo_cron_threads": 9}, available=4) == {"odoo_cron_threads": 9}  # the rest: not bound
     resources.save_project(project["id"], "production", {"odoo_workers": 6, "odoo_memory_limit": "12g"}, "t")
     live.change({"resources_max_odoo_workers": 4, "resources_max_odoo_memory_limit": "8g"})
     limits = resources.effective("pr-main")

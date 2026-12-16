@@ -11,9 +11,9 @@ import { Field, MarkSpinner } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import words from "@/i18n/projects";
-import { cleanName, normalName } from "@/lib/naming";
+import { cleanName, hasHiddenCharacters, normalName } from "@/lib/naming";
 
-export type NameState = "empty" | "unchanged" | "checking" | "free" | "taken";
+export type NameState = "empty" | "hidden" | "unchanged" | "checking" | "free" | "taken";
 
 /** How long typing must pause before the server is asked. */
 export const NAME_CHECK_DELAY_MS = 350;
@@ -23,11 +23,12 @@ export function useProjectNameCheck(name: string, projectId?: string, current?: 
   const { data } = useProjects();
   const cleaned = cleanName(name);
   const wanted = normalName(cleaned);
-  const unchanged = current != null && wanted === normalName(current);
+  const hidden = hasHiddenCharacters(name); // refused by the server: said at once, never asked about
+  const unchanged = !hidden && current != null && wanted === normalName(current);
   const seenTaken =
     !!wanted && !unchanged && (data?.projects ?? []).some((p) => p.id !== projectId && normalName(p.name) === wanted);
   const [asked, setAsked] = useState<{ name: string; free: boolean } | null>(null);
-  const known = !wanted || unchanged || seenTaken;
+  const known = !wanted || hidden || unchanged || seenTaken;
   useEffect(() => {
     if (known) return;
     const controller = new AbortController();
@@ -43,6 +44,7 @@ export function useProjectNameCheck(name: string, projectId?: string, current?: 
       clearTimeout(timer);
     };
   }, [cleaned, wanted, projectId, known]);
+  if (hidden) return "hidden";
   if (!wanted) return "empty";
   if (unchanged) return "unchanged";
   if (seenTaken) return "taken";
@@ -72,7 +74,14 @@ export function ProjectNameField({
   className?: string;
 }) {
   const t = useT(words).names;
-  const error = state === "taken" ? t.taken(cleanName(value)) : state === "empty" ? t.empty : undefined;
+  const error =
+    state === "taken"
+      ? t.taken(cleanName(value))
+      : state === "empty"
+        ? t.empty
+        : state === "hidden"
+          ? t.hidden
+          : undefined;
   const status =
     state === "checking" ? (
       <span className="name-check" role="status">

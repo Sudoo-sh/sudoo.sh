@@ -322,6 +322,7 @@ const en = {
     free: "This name is free.",
     taken: (name: string) => `Another project is already called “${name}”. Choose another name.`,
     empty: "Give the project a name.",
+    hidden: "The name contains invisible or right-to-left control characters. Remove them and type it again.",
   },
   browse: {
     search: "Search projects, branches, addresses…",
@@ -677,6 +678,7 @@ const ar: typeof en = {
     free: "هذا الاسم متاح.",
     taken: (name: string) => `يوجد مشروع آخر باسم «${name}». اختر اسمًا آخر.`,
     empty: "أعطِ المشروع اسمًا.",
+    hidden: "يحتوي الاسم على محارف غير مرئية أو محارف تحكم في الاتجاه. احذفها واكتب الاسم من جديد.",
   },
   browse: {
     search: "ابحث في المشاريع والفروع والعناوين…",

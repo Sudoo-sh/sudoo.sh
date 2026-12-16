@@ -11,7 +11,8 @@ import { ASLEEP, instances, roleInfo, session } from "./backend/state";
 import { websiteLink } from "./referrer";
 
 const ours = (url: URL) =>
-  url.origin === location.origin && (url.pathname.startsWith("/api/") || url.pathname === "/healthz");
+  url.origin === location.origin &&
+  (url.pathname === "/api" || url.pathname.startsWith("/api/") || url.pathname === "/healthz");
 
 /** A little latency, as over a network: loading states show for a moment instead of never. */
 const latency = () => new Promise((resolve) => setTimeout(resolve, 60 + Math.random() * 140));

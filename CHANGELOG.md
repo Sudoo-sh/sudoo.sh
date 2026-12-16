@@ -117,6 +117,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Web app, Arabic: a size or a percentage keeps its unit beside its number ("1.7 GB من 6.0 GB" read as "GB 6.0 من GB 1.7" before).
 - Web app: the banner that asks to link the panel to a Sudoo.sh account reads "...account: 5 days left." (a colon instead of a dash), in English and Arabic.
 - Web app, log viewer: the level and logger buttons on each line are at least 24 pixels tall, easier to hit.
+- API: an address under `/api` that does not exist now answers 404 in the API's problem format. Before, `/api` itself was answered by the web app's page (200), and other unknown addresses outside `/api/v1` sent a signed-out visitor to the sign-in page or answered a plain error.
+- Project names (and the other text fields, such as people's names) refuse control characters and invisible or direction-changing ones, such as the right-to-left override (U+202E), zero-width spaces and direction marks, so a name cannot read differently from what it is. The reason is given in English or Arabic, and the name field says it while you type. Arabic letters are accepted as before.
+- A branch's history (`GET /projects/<id>/branches/<branch>/history`) answers 404 for a branch the project never had, instead of an empty list. A branch deleted since keeps the history it had.
 
 ### Tests
 

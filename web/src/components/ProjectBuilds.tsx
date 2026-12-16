@@ -6,7 +6,7 @@
 import { FolderGit2, Hammer, RotateCcw, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { useBuilds, useInstances } from "@/api/queries";
+import { isTrashed, useBuilds, useInstances } from "@/api/queries";
 import type { Build, Instance, ProjectBranch, ProjectDetail, Stage } from "@/api/types";
 import { RebuildDialog } from "@/components/BranchDialogs";
 import { BuildStatusTag, CommitSubject, liveBuilds } from "@/components/BuildHistory";
@@ -15,7 +15,8 @@ import { CommitHash } from "@/components/CommitHash";
 import { ConnectButton } from "@/components/ConnectAs";
 import { ChecksBadge } from "@/components/RepoGuard";
 import { JobDrawer } from "@/components/JobDrawer";
-import { branchPath, dotOf, productionOf, useBranchCan } from "@/components/ProjectWorkspace";
+import { BranchDot, branchState } from "@/components/BranchDot";
+import { branchPath, productionOf, useBranchCan } from "@/components/ProjectWorkspace";
 import { STAGE_ICON, STAGE_LABEL } from "@/components/StageTag";
 import { submoduleText } from "@/components/WhyItFailed";
 import { Button, Empty, Skeleton } from "@/components/app/basics";
@@ -27,7 +28,7 @@ import { useT } from "@/i18n";
 import words from "@/i18n/builds";
 import failureWords from "@/i18n/failure";
 import { stepTitle } from "@/i18n/jobs";
-import { ago, duration, elapsed, fullDateTime, statusLabel } from "@/lib/format";
+import { ago, duration, elapsed, fullDateTime } from "@/lib/format";
 import { githubCommitUrl } from "@/lib/git";
 
 const STAGES: Stage[] = ["production", "staging", "development"];
@@ -168,8 +169,11 @@ function BranchRow({
 }) {
   const t = useT(words).builds;
   const can = useBranchCan();
-  const members = branch.instances.map((n) => instances.get(n)).filter((i): i is Instance => !!i);
-  const dot = dotOf(members);
+  const found = branch.instances.map((n) => instances.get(n)).filter((i): i is Instance => !!i);
+  const state = branchState(
+    found.filter((i) => !isTrashed(i)),
+    found.filter(isTrashed),
+  );
   const live = useMemo(() => liveBuilds(builds), [builds]);
   const first = branch.instances[0];
   const mayRebuild = branch.stage === "staging" && !!first && !!production && can(branch, "instances.restore");
@@ -183,12 +187,7 @@ function BranchRow({
     <div className="pb-row" role="group" aria-label={t.rowLabel(branch.name)}>
       <div className="pb-branch">
         <div className="pb-name">
-          {/* the dot is read out only when it says something (a branch without a build has no status) */}
-          {members.length ? (
-            <span className={`ws-dot ${dot}`} role="img" aria-label={statusLabel(members[0]!.status)} />
-          ) : (
-            <span className={`ws-dot ${dot}`} aria-hidden="true" />
-          )}
+          <BranchDot state={state} />
           <Link to={history} viewTransition className="truncate" title={t.openHistory(branch.name)}>
             <bdi dir="ltr">{branch.name}</bdi>
           </Link>

@@ -7,6 +7,10 @@
 // While it follows odoo.log, the view shows the lines that arrived every 5 s, 30 s or 1 min (remembered in this
 // browser) and keeps the most recent LOG_VIEW_LINES lines ("Up to N recent lines"); a chip says Live or Paused, and
 // "Show" keeps every line or only errors and warnings (Odoo's level, filtered on the server; lib/log-view.ts).
+// While Odoo is not running (the instance paused, switched off or stopped, or the stream ended with "stopped") there
+// is nothing to follow: the chip says Not running, the last lines stay with their search, filters and download, and
+// no Pause or refresh choice shows. The stream is opened again when the instance page says the instance started
+// (and quietly now and then, in case it started without it), and the view follows again once Odoo writes a line.
 
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -86,6 +90,11 @@ const ERRORS: Level[] = ["ERROR", "CRITICAL"];
 const PROBLEMS: Level[] = ["WARNING", "ERROR", "CRITICAL"];
 
 type State = "connecting" | "open" | "stopped" | "slow" | "failed";
+// while Odoo is not running, the stream is opened again this often to notice that it started: quietly (nothing
+// changes on screen until a new line comes); slower while the instance page says the instance is asleep, since its
+// status (live events) already opens it again when it starts
+const CHECK_AGAIN_MS = 10_000;
+const CHECK_ASLEEP_MS = 60_000;
 
 function stored(): { wrap: boolean; size: TextSize } {
   try {
@@ -126,7 +135,9 @@ const localInput = (iso: string) => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 
-export function LogsPanel({ name }: { name: string }) {
+/** `asleep`: the instance is paused, switched off or stopped (its status on the instance page), so Odoo is not
+ *  running; left out, the log stream alone says so. */
+export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) {
   const t = useT(logWords);
   const toast = useToast();
   const files = useQuery({
@@ -178,6 +189,10 @@ export function LogsPanel({ name }: { name: string }) {
   followingNow.current = following;
   const recentNow = useRef(recentLines);
   recentNow.current = recentLines;
+  const asleepNow = useRef(asleep);
+  asleepNow.current = asleep;
+  // opens the stream again after Odoo stopped: called when the instance starts
+  const resumeStream = useRef<(() => void) | null>(null);
   const surface = useRef<LogSurfaceHandle>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   useClearDissolve(typed, searchBox);
@@ -207,6 +222,30 @@ export function LogsPanel({ name }: { name: string }) {
     incoming.current.lines.push(...lines);
     incoming.current.ids.push(...(ids ?? lines.map(() => "")));
   }, []);
+
+  const setFollow = useCallback((next: boolean) => {
+    setFollowing(next);
+    if (!next) {
+      // what arrived since the last refresh waits with the rest until the view follows again
+      pending.current.lines.unshift(...incoming.current.lines);
+      pending.current.ids.unshift(...incoming.current.ids);
+      incoming.current = { lines: [], ids: [] };
+      if (pending.current.lines.length) setPendingCount(pending.current.lines.length);
+      return;
+    }
+    const { lines, ids } = pending.current;
+    pending.current = { lines: [], ids: [] };
+    setPendingCount(0);
+    setEntries((before) => recent(lines.length ? appendLines(before, lines, ids) : before, recentNow.current));
+  }, []);
+  // Odoo stopped: every line it wrote shows at once (those held aside by Pause and those waiting for the next refresh)
+  const showLast = useCallback(() => {
+    followingNow.current = true;
+    pending.current.lines.push(...incoming.current.lines);
+    pending.current.ids.push(...incoming.current.ids);
+    incoming.current = { lines: [], ids: [] };
+    setFollow(true);
+  }, [setFollow]);
 
   // following: the lines that arrived are shown every `refresh` seconds, the most recent LOG_VIEW_LINES kept
   useEffect(() => {
@@ -277,18 +316,25 @@ export function LogsPanel({ name }: { name: string }) {
       };
     }
     let lastId = "";
-    const open = (after?: string) => {
-      const query = new URLSearchParams({ log, tail: after ? "0" : String(recentLines), ...params });
+    // Odoo is not running: the stream is opened again (only for new lines) until it writes one
+    let stopped = false;
+    const open = (after?: string, again = false) => {
+      clearTimeout(timer);
+      resumeStream.current = null;
+      const query = new URLSearchParams({ log, tail: after || again ? "0" : String(recentLines), ...params });
       if (after) query.set("after", after);
       const current = new EventSource(`/api/v1/instances/${name}/logs/stream?${query}`);
       source = current;
-      current.onopen = () => setState((s) => (s === "connecting" || s === "stopped" ? "open" : s));
+      // opened again while Odoo is not running: nothing changes until it writes a line (no flashing every check)
+      current.onopen = () => setState((s) => (s === "connecting" ? "open" : s));
       current.addEventListener("lines", (event) => {
         const message = event as MessageEvent<string>;
         if (message.lastEventId) lastId = message.lastEventId;
         const data = JSON.parse(message.data) as { lines: string[]; ids?: string[] };
         add(data.lines, data.ids);
-        if (!after && data.lines.length) setHasBefore(true);
+        if (!after && !again && data.lines.length) setHasBefore(true);
+        if (stopped && !data.lines.length) return;
+        stopped = false;
         setState("open");
       });
       current.addEventListener("end", (event) => {
@@ -299,8 +345,14 @@ export function LogsPanel({ name }: { name: string }) {
         if (ended) return;
         if (reason === "max_duration") open(lastId || undefined);
         else if (reason === "stopped") {
-          setState("stopped");
-          timer = setTimeout(() => open(lastId || undefined), 5000);
+          if (!stopped) {
+            stopped = true;
+            setState("stopped");
+            showLast();
+          }
+          const reopen = () => open(lastId || undefined, true);
+          resumeStream.current = reopen;
+          timer = setTimeout(reopen, asleepNow.current ? CHECK_ASLEEP_MS : CHECK_AGAIN_MS);
         } else if (reason === "slow_pattern") setState("slow");
       });
       current.onerror = () => {
@@ -312,11 +364,18 @@ export function LogsPanel({ name }: { name: string }) {
     open();
     return () => {
       ended = true;
+      resumeStream.current = null;
       source?.close();
       clearTimeout(timer);
     };
     // filters.range is in serverKey; it is read again here to count from now
-  }, [name, log, serverKey, context, add, filesRead, recentLines]);
+  }, [name, log, serverKey, context, add, showLast, filesRead, recentLines]);
+
+  // the instance started (paused, switched off or stopped before): follow its log again
+  useEffect(() => {
+    if (asleep) return;
+    resumeStream.current?.();
+  }, [asleep]);
 
   const loadEarlier = useCallback(() => {
     const first = entries[0];
@@ -334,21 +393,6 @@ export function LogsPanel({ name }: { name: string }) {
       .finally(() => setLoadingEarlier(false));
   }, [entries, hasBefore, loadingEarlier, log, name, serverFilters, state, toast]);
 
-  const setFollow = useCallback((next: boolean) => {
-    setFollowing(next);
-    if (!next) {
-      // what arrived since the last refresh waits with the rest until the view follows again
-      pending.current.lines.unshift(...incoming.current.lines);
-      pending.current.ids.unshift(...incoming.current.ids);
-      incoming.current = { lines: [], ids: [] };
-      if (pending.current.lines.length) setPendingCount(pending.current.lines.length);
-      return;
-    }
-    const { lines, ids } = pending.current;
-    pending.current = { lines: [], ids: [] };
-    setPendingCount(0);
-    setEntries((before) => recent(lines.length ? appendLines(before, lines, ids) : before, recentNow.current));
-  }, []);
   const jump = () => {
     setFollow(true);
     surface.current?.toEnd();
@@ -404,7 +448,9 @@ export function LogsPanel({ name }: { name: string }) {
   };
   const levelView = levelViewOf(filters.levels, filters.tracebacks);
   const chooseLevels = (view: LevelView) => update({ levels: levelsFor(view), tracebacks: false });
-  const status = liveStatus(following);
+  // Odoo is not running: the last lines it wrote, nothing to follow
+  const notRunning = !jobLog && !context && (state === "stopped" || Boolean(asleep));
+  const status = liveStatus(following, !notRunning);
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
     for (const e of entries) c[e.level ?? "INFO"] = (c[e.level ?? "INFO"] ?? 0) + 1;
@@ -450,7 +496,7 @@ export function LogsPanel({ name }: { name: string }) {
     const action: Record<string, () => void> = {
       "/": () => searchBox.current?.focus(),
       "?": () => setKeys(true),
-      f: () => (jobLog || context ? undefined : following ? setFollow(false) : jump()),
+      f: () => (jobLog || context || notRunning ? undefined : following ? setFollow(false) : jump()),
       e: () => setFocus(focus === "errors" ? "all" : "errors"),
       w: () => setView((v) => ({ ...v, wrap: !v.wrap })),
     };
@@ -552,7 +598,7 @@ export function LogsPanel({ name }: { name: string }) {
         </div>
         <span className="logs-about">{t.about[log]}</span>
         <span className="spacer" />
-        {!jobLog && !context && (
+        {!jobLog && !context && !notRunning && (
           <Button
             size="sm"
             variant={following ? "default" : "soft"}
@@ -649,10 +695,12 @@ export function LogsPanel({ name }: { name: string }) {
               className="logs-status"
               data-status={status}
               role="status"
-              title={status === "live" ? t.liveText(every(refresh)) : t.pausedText}
+              title={
+                status === "live" ? t.liveText(every(refresh)) : status === "paused" ? t.pausedText : t.notRunningText
+              }
             >
               <i aria-hidden="true" />
-              {status === "live" ? t.live : t.pausedChip}
+              {status === "live" ? t.live : status === "paused" ? t.pausedChip : t.notRunning}
             </span>
             <span className="logs-recent" title={t.upToText}>
               {t.upTo(number(recentLines))}
@@ -671,7 +719,7 @@ export function LogsPanel({ name }: { name: string }) {
             ]}
           />
         </div>
-        {!jobLog && !context && (
+        {!jobLog && !context && !notRunning && (
           <div className="logs-live-choice" role="group" aria-label={t.refresh}>
             <span className="label">{t.refresh}</span>
             <Segmented<string>
@@ -872,7 +920,7 @@ export function LogsPanel({ name }: { name: string }) {
         </div>
       )}
 
-      {state === "stopped" && <Callout tone="info">{t.stopped}</Callout>}
+      {notRunning && <Callout tone="info">{t.stopped}</Callout>}
       <LogSurface
         ref={surface}
         entries={entries}

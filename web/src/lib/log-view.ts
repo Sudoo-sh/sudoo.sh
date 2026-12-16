@@ -85,7 +85,9 @@ export function levelViewOf(levels: Level[], tracebacks: boolean): LevelView | n
   return same ? "problems" : null;
 }
 
-/** The status the chip shows: Live while the view follows the log, Paused otherwise. */
-export function liveStatus(following: boolean): "live" | "paused" {
+/** The status the chip shows: Not running while Odoo is not running (the last lines it wrote, nothing to follow),
+ *  else Live while the view follows the log, Paused otherwise. */
+export function liveStatus(following: boolean, running = true): "live" | "paused" | "stopped" {
+  if (!running) return "stopped";
   return following ? "live" : "paused";
 }

@@ -107,6 +107,8 @@ describe("the live log view", () => {
     expect(levelViewOf([], true)).toBeNull();
     expect(liveStatus(true)).toBe("live");
     expect(liveStatus(false)).toBe("paused");
+    expect(liveStatus(true, false)).toBe("stopped");
+    expect(liveStatus(false, false)).toBe("stopped");
   });
 });
 

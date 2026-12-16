@@ -673,7 +673,7 @@ export function InstanceView({
             act={act}
           />
         )}
-        {tab === "logs" && can("instances.logs") && <LogsTab name={name} />}
+        {tab === "logs" && can("instances.logs") && <LogsTab name={name} asleep={asleep} />}
         {tab === "domains" && (
           <PremiumSlot name="instance.domains" props={{ instance }} fallback={<DomainsCore instance={instance} />} />
         )}

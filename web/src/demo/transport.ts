@@ -128,7 +128,8 @@ class DemoLogSource extends EventTarget {
   onerror: ((event: Event) => void) | null = null;
   onmessage: ((event: MessageEvent) => void) | null = null;
   private timers: ReturnType<typeof setTimeout>[] = [];
-  private sent = 0;
+  // the id of the last entry sent: each event's id, where a stream opened again continues (?after=), as the server's
+  private lastId = "";
 
   constructor(url: string | URL, name: string) {
     super();
@@ -145,6 +146,7 @@ class DemoLogSource extends EventTarget {
     const tail = Number(query.get("tail") ?? 300);
     const send = (entries: { id: string; lines: string[] }[]) => {
       const kept = entries.filter(keep);
+      if (kept.length) this.lastId = kept[kept.length - 1]!.id;
       this.send("lines", {
         lines: kept.flatMap((e) => e.lines),
         ids: kept.flatMap((e) => e.lines.map((_, i) => (i ? `${e.id}+${i}` : e.id))),
@@ -159,21 +161,24 @@ class DemoLogSource extends EventTarget {
         this.onopen?.(opened);
         this.dispatchEvent(opened);
         if (log !== "odoo.log") return this.fail(); // jobs' technical logs are never streamed
-        if (ASLEEP.includes(instance.status)) {
-          this.send("lines", { lines: [] });
-          this.send("end", { reason: "stopped" });
-          return;
-        }
-        // the last `tail` lines that pass the filters, then new ones every second or two
+        // the last `tail` lines that pass the filters (or those after ?after=), then new ones every second or two;
+        // Odoo not running: the last lines it wrote, then the end (as Docker's log of a stopped container)
+        const after = query.get("after") ?? "";
         const all = recent(instance, 20_000);
         let seen = all[all.length - 1]?.id ?? "";
         const earlier = all.filter(keep);
         const last: { id: string; lines: string[] }[] = [];
-        for (let i = earlier.length - 1, lines = 0; i >= 0 && lines < tail; i--) {
-          last.unshift(earlier[i]!);
-          lines += earlier[i]!.lines.length;
-        }
+        if (after) last.push(...earlier.filter((e) => e.id > after));
+        else
+          for (let i = earlier.length - 1, lines = 0; i >= 0 && lines < tail; i--) {
+            last.unshift(earlier[i]!);
+            lines += earlier[i]!.lines.length;
+          }
         send(last);
+        if (ASLEEP.includes(instance.status)) {
+          this.send("end", { reason: "stopped" });
+          return;
+        }
         const more = () => {
           if (this.readyState === 2) return;
           const fresh = recent(instance, 200).filter((e) => e.id > seen);
@@ -189,8 +194,7 @@ class DemoLogSource extends EventTarget {
   }
 
   private send(event: string, data: unknown) {
-    this.sent++;
-    const message = new MessageEvent(event, { data: JSON.stringify(data), lastEventId: String(this.sent) });
+    const message = new MessageEvent(event, { data: JSON.stringify(data), lastEventId: this.lastId });
     this.dispatchEvent(message);
   }
 

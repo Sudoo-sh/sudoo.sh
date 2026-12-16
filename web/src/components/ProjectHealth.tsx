@@ -36,7 +36,7 @@ export function fixLink(project: string, fix: Pick<HealthFix, "action" | "branch
 }
 
 const TONE: Record<HealthColour, string> = {
-  green: "var(--positive)",
+  green: "var(--positive-ink)",
   amber: "var(--caution)",
   red: "var(--negative)",
   grey: "var(--text-3)",

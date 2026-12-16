@@ -1417,7 +1417,9 @@ update when **Upgrade changed modules** is on. Otherwise use **Upgrade modules**
 names separated by commas, or `all`.
 
 **Switch branch.** Moves the instance to another branch of its repository (menu, **Switch branch**). Use it when the
-branch was merged and deleted on GitHub, or to show other work in the same database.
+branch was merged and deleted on GitHub, or to show other work in the same database. On a production instance the
+branch you choose becomes a production branch: as **Use this branch for production**, it needs the right to manage
+the project and asks you to **Confirm it's you**.
 
 **Settings tab** of an instance:
 

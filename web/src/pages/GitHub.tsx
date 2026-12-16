@@ -16,7 +16,18 @@ import { api, errorText } from "@/api/client";
 import { useCall, useDeployKeys, useGitHubApp } from "@/api/queries";
 import type { GitHubApp, GitHubInstallation } from "@/api/types";
 import { Page, PageHead } from "@/components/Shell";
-import { Button, Callout, CopyField, Empty, Field, Skeleton, Spinner, Switch, Tag } from "@/components/app/basics";
+import {
+  ActionsHead,
+  Button,
+  Callout,
+  CopyField,
+  Empty,
+  Field,
+  Skeleton,
+  Spinner,
+  Switch,
+  Tag,
+} from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/app/confirm";
@@ -199,7 +210,7 @@ function Installations({ app, canManage }: { app: GitHubApp; canManage: boolean 
               <TableHead>{t.columns.account}</TableHead>
               <TableHead>{t.columns.repositories}</TableHead>
               <TableHead>{t.columns.since}</TableHead>
-              <TableHead />
+              <ActionsHead />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -428,7 +439,7 @@ export function GitHubPage() {
                 <TableHead>{t.columns.repository}</TableHead>
                 <TableHead>{t.columns.key}</TableHead>
                 <TableHead>{t.columns.created}</TableHead>
-                <TableHead />
+                <ActionsHead />
               </TableRow>
             </TableHeader>
             <TableBody>

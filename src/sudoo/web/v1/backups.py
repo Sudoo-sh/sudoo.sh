@@ -66,14 +66,15 @@ def _owned(backup: Mapping[str, Any]) -> bool:
     return store.exists(backup["instance"]) and backups.belongs_to(backup["instance"], dict(backup))
 
 
-def _orphan_refusal(backup: Mapping[str, Any]) -> tuple[int, str] | None:
+def _orphan_refusal(backup: Mapping[str, Any], permission: str = "backups.manage") -> tuple[int, str] | None:
     """Why the caller may not manage a backup that is not the own backup of an instance that exists now (its instance
     was deleted, maybe replaced by another of the same name), or None: the project and branch recorded in the backup
-    decide; a backup that recorded none (an earlier version's) is only for those from whom nothing is hidden."""
+    ("scope" when given, as for a copy in backup storage) decide; a backup that recorded none (an earlier version's)
+    is only for those from whom nothing is hidden."""
     if _owned(backup):
         return None
     missing = (404, "This backup does not exist.")
-    recorded = backups.scope(backup["file"])
+    recorded = backup["scope"] if "scope" in backup else backups.scope(backup["file"])
     if recorded is None:
         return None if access.sees_everything(g.user) else missing
     project_id, branch = recorded
@@ -82,8 +83,16 @@ def _orphan_refusal(backup: Mapping[str, Any]) -> tuple[int, str] | None:
     project = projects.get(project_id)
     if project is None:  # its project was deleted since
         return None if access.sees_everything(g.user) else missing
-    found = access.refusal(g.user, "backups.manage", project, branch or None)
+    found = access.refusal(g.user, permission, project, branch or None)
     return missing if found and found[0] == 404 else found
+
+
+def refusal(backup: Mapping[str, Any], permission: str = "backups.manage") -> tuple[int, str] | None:
+    """Why the caller may not use the backup with `permission`, or None: in its instance when it is that instance's
+    own, else in the project and branch it recorded (as refuse_unusable)."""
+    if _owned(backup):
+        return access.instance_refusal(g.user, permission, backup["instance"])
+    return _orphan_refusal(backup, permission)
 
 
 def refuse_unusable(backup: Mapping[str, Any], what: str) -> None:

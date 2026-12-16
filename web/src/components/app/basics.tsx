@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Progress as UIProgress } from "@/components/ui/progress";
 import { Skeleton as UISkeleton } from "@/components/ui/skeleton";
 import { Switch as UISwitch } from "@/components/ui/switch";
+import { TableHead } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
@@ -269,12 +270,34 @@ export function Field({
   );
 }
 
-/** Progress of a job (shadcn's Progress): sweeping while the share is not known, red when it failed, green when done. */
-export function Progress({ value, status }: { value: number | null | undefined; status?: string }) {
+/** Progress of a job (shadcn's Progress): sweeping while the share is not known, red when it failed, green when done.
+ *  `label` names what is progressing (a job's title) for screen readers; without it the bar is read as "Progress". */
+export function Progress({
+  value,
+  status,
+  label,
+}: {
+  value: number | null | undefined;
+  status?: string;
+  label?: string;
+}) {
+  const t = useT(common).common;
   const unknown = value == null && status !== "success" && status !== "failed";
   const share = status === "success" ? 100 : status === "failed" ? Math.max(value ?? 100, 8) : (value ?? 0);
   const tone = status === "failed" ? "failed" : status === "success" ? "success" : undefined;
-  return <UIProgress value={unknown ? null : share} data-tone={tone} />;
+  return (
+    <UIProgress value={unknown ? null : share} data-tone={tone} aria-label={label ? t.progressOf(label) : t.progress} />
+  );
+}
+
+/** The header of a table's last column, where each row has its buttons: no visible title, "Actions" for screen readers. */
+export function ActionsHead() {
+  const t = useT(common).common;
+  return (
+    <TableHead>
+      <span className="sr-only">{t.actions}</span>
+    </TableHead>
+  );
 }
 
 export const Skeleton = ({ height = 16, width = "100%" }: { height?: number; width?: number | string }) => (
@@ -308,16 +331,20 @@ export function Empty({
   title,
   children,
   action,
+  level = 3,
 }: {
   icon: ReactNode;
   title: string;
   children?: ReactNode;
   action?: ReactNode;
+  /** the heading level of the title: 1 when the empty state is the whole page (Not found) */
+  level?: 1 | 2 | 3;
 }) {
+  const Heading = `h${level}` as const;
   return (
     <div className="empty">
       {icon}
-      <h3>{title}</h3>
+      <Heading>{title}</Heading>
       {children && <p>{children}</p>}
       {action}
     </div>

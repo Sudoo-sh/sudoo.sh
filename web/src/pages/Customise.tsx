@@ -14,7 +14,7 @@ import {
   type ImportPreview,
   type LayoutDocument,
 } from "@/api/ui-layout";
-import { Button, Callout, Skeleton, Tag } from "@/components/app/basics";
+import { ActionsHead, Button, Callout, Skeleton, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { PartControls, useAreaOrder, useDropTarget, useLayout } from "@/components/Customise";
 import { Page, PageHead } from "@/components/Shell";
@@ -194,7 +194,7 @@ function History({ current }: { current: LayoutDocument | undefined }) {
                 <TableHead>{t.columns.by}</TableHead>
                 <TableHead>{t.columns.when}</TableHead>
                 <TableHead>{t.columns.rules}</TableHead>
-                <TableHead />
+                <ActionsHead />
               </TableRow>
             </TableHeader>
             <TableBody>

@@ -183,11 +183,12 @@ function BranchRow({
     <div className="pb-row" role="group" aria-label={t.rowLabel(branch.name)}>
       <div className="pb-branch">
         <div className="pb-name">
-          <span
-            className={`ws-dot ${dot}`}
-            role="img"
-            aria-label={members.length ? statusLabel(members[0]!.status) : ""}
-          />
+          {/* the dot is read out only when it says something (a branch without a build has no status) */}
+          {members.length ? (
+            <span className={`ws-dot ${dot}`} role="img" aria-label={statusLabel(members[0]!.status)} />
+          ) : (
+            <span className={`ws-dot ${dot}`} aria-hidden="true" />
+          )}
           <Link to={history} viewTransition className="truncate" title={t.openHistory(branch.name)}>
             <bdi dir="ltr">{branch.name}</bdi>
           </Link>

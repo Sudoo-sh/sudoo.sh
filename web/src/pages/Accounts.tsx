@@ -36,6 +36,7 @@ import {
   Skeleton,
   Switch,
   Tag,
+  ActionsHead,
 } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
@@ -751,7 +752,7 @@ function RequestsTable({
           <TableHead>{a.requestColumns.person}</TableHead>
           <TableHead>{a.requestColumns.asked}</TableHead>
           <TableHead>{a.requestColumns.state}</TableHead>
-          <TableHead />
+          <ActionsHead />
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -910,7 +911,7 @@ export function AccountsPage() {
                 <TableHead>{t.columns.role}</TableHead>
                 <TableHead>{t.columns.factor}</TableHead>
                 <TableHead>{t.columns.lastSignIn}</TableHead>
-                <TableHead />
+                <ActionsHead />
               </TableRow>
             </TableHeader>
             <TableBody>

@@ -477,7 +477,8 @@
     transition:
       color var(--quick) var(--ease),
       transform var(--press) var(--ease);
-    &[aria-pressed="true"] {
+    &[aria-pressed="true"],
+    &[aria-checked="true"] {
       color: var(--text);
     }
     &:active:not(:disabled) {
@@ -736,7 +737,7 @@
     stroke-width: 1.75;
   }
   &.success > svg {
-    color: var(--positive);
+    color: var(--positive-ink);
   }
   [dir="rtl"] & {
     --toast-from: calc(-100% - var(--s5));
@@ -801,9 +802,15 @@
     stroke-width: 1.5;
     margin-bottom: var(--s2);
   }
+  // the title looks the same at any heading level (an h1 when the empty state is the whole page)
+  h1,
+  h2,
   h3 {
     color: var(--text);
     font-size: var(--text-15);
+    font-weight: 500;
+    line-height: inherit;
+    letter-spacing: normal;
   }
   p {
     max-width: 44ch;
@@ -923,7 +930,7 @@
       }
     }
     &:focus-visible {
-      outline: 2px solid var(--brand-ring);
+      outline: 2px solid var(--focus-ring);
       outline-offset: -2px;
     }
   }
@@ -1550,7 +1557,7 @@ th button.sort {
   gap: 4px;
 }
 th button.sort:focus-visible {
-  outline: 2px solid var(--brand-ring);
+  outline: 2px solid var(--focus-ring);
   border-radius: 4px;
 }
 .audit-pager .row {

@@ -261,7 +261,7 @@ function RepositoryFix({ instance, repository }: { instance: string; repository:
                 {r.url}
               </bdi>
               <Tag>{r.role === "main" ? t.main : t.submodule}</Tag>
-              <span style={{ color: r.ok ? "var(--positive)" : "var(--negative)" }}>
+              <span style={{ color: r.ok ? "var(--positive-ink)" : "var(--negative)" }}>
                 {r.ok ? t.accessOk : t.noAccess}
               </span>
             </li>
@@ -346,7 +346,7 @@ function RepositoryFix({ instance, repository }: { instance: string; repository:
         )}
       </div>
       {report?.all_ok && (
-        <p className="small" style={{ color: "var(--positive)" }}>
+        <p className="small" style={{ color: "var(--positive-ink)" }}>
           {t.allOk}
         </p>
       )}

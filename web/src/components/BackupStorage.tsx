@@ -9,7 +9,7 @@ import { useState } from "react";
 import { api, errorText } from "@/api/client";
 import type { BackupStorageOverview, Instance, StorageCheck, StorageCopy } from "@/api/types";
 import { useCan } from "@/components/Shell";
-import { Button, Callout, Skeleton, Tag } from "@/components/app/basics";
+import { ActionsHead, Button, Callout, Skeleton, Tag } from "@/components/app/basics";
 import { useConfirm } from "@/components/app/confirm";
 import { Modal, useToast } from "@/components/app/overlay";
 import { useTypedConfirm } from "@/components/app/typed-confirm";
@@ -157,7 +157,7 @@ function Copies({ destination }: { destination: string }) {
             <TableHead>{t.kind}</TableHead>
             <TableHead>{t.taken}</TableHead>
             <TableHead>{t.size}</TableHead>
-            <TableHead />
+            <ActionsHead />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -276,7 +276,7 @@ export function RestoreFromStorageDialog({
                 <TableHead>{t.taken}</TableHead>
                 <TableHead>{t.kind}</TableHead>
                 <TableHead>{t.size}</TableHead>
-                <TableHead />
+                <ActionsHead />
               </TableRow>
             </TableHeader>
             <TableBody>

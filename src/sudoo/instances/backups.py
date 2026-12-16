@@ -293,11 +293,12 @@ def belongs_to(name: str, backup: dict[str, Any]) -> bool:
 
     Both carry INSTANCE_ID (recorded at creation, and in each backup's manifest): they must be the same. A backup
     without one (taken before it was recorded) is the instance's own when it was taken after the instance was
-    created; one with an id is never the own backup of an instance without one."""
+    created; one with an id is never the own backup of an instance without one. A backup that says which id it was
+    taken from ("instance_id", as a copy kept in backup storage does) is judged by that id."""
     if backup["instance"] != name:
         return False
     env = store.read_env(name)
-    own, taken_from = env.get("INSTANCE_ID", ""), instance_id(backup["file"])
+    own, taken_from = env.get("INSTANCE_ID", ""), backup.get("instance_id") or instance_id(backup["file"])
     if taken_from:
         return taken_from == own
     try:

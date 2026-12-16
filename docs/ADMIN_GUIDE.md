@@ -1800,8 +1800,8 @@ Then turn it on: **Settings, Sign-in and security, GitHub sign-in**, `GITHUB_SIG
 
 | Who | What happens at the first sign-in |
 | :--- | :--- |
-| Someone with an account whose **GitHub user name** you typed (Accounts, **Sign-in**) | The account is linked to that GitHub account |
-| Someone with an account whose e-mail address is their **verified** primary address on GitHub | Linked. An address GitHub has not verified never links anything |
+| Someone with an account whose **GitHub user name** you typed (Accounts, **Sign-in**) | The account is linked to that GitHub account once the sign-in succeeded, the account's second factor included |
+| Someone with an account whose e-mail address is their **verified** primary address on GitHub | Linked once the sign-in succeeded, the account's second factor included. An address GitHub has not verified never links anything |
 | Someone with a pending invitation naming their GitHub user name or their verified address | The invitation is accepted and the account created, with the invited role |
 | A member of one of `GITHUB_SIGN_IN_ORGS` | An account is created with `GITHUB_SIGN_IN_ROLE` |
 | Anyone else | Refused, and recorded in the audit log |
@@ -3017,7 +3017,7 @@ policy is ignored and refused when saved. Changing a level needs `projects.manag
 opens and how many commits wait. When the window opens, the newest code is applied the usual way: backup first,
 update, put back when the update or its tests fail. Several pushes become one update listing all their commits. A
 locked branch or a busy instance keeps waiting until the next check (`DEPLOY_WINDOW_CHECK_SECONDS`). **Get latest
-code** waits for the window too.
+code**, **Update submodules** and adding or removing a submodule wait for the window too.
 
 **Apply at.** Anyone who may get new code (`instances.update`) can schedule an update at a chosen time, on a waiting
 update or on any branch. A time outside the windows needs `deploys.force` and a reason. The person who scheduled it

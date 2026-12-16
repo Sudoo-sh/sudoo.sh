@@ -57,7 +57,7 @@
     }
     &:focus-visible {
       outline: none;
-      box-shadow: inset 0 0 0 2px var(--brand-ring);
+      box-shadow: inset 0 0 0 2px var(--focus-ring);
     }
   }
   @media (max-width: 760px) {
@@ -160,7 +160,7 @@
   }
   &:focus-visible {
     outline: none;
-    box-shadow: inset 0 0 0 2px var(--brand-ring);
+    box-shadow: inset 0 0 0 2px var(--focus-ring);
   }
 }
 .ov-item-icon {
@@ -218,7 +218,7 @@
   svg {
     width: 16px;
     height: 16px;
-    color: var(--positive);
+    color: var(--positive-ink);
     flex: none;
   }
 }
@@ -248,7 +248,7 @@
   }
   &:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px var(--brand-ring);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
   > span {
     display: flex;
@@ -287,6 +287,6 @@
     flex: none;
   }
   &.free {
-    color: var(--positive);
+    color: var(--positive-ink);
   }
 }

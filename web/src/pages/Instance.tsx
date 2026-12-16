@@ -744,4 +744,4 @@ export function InstanceView({
   );
 }
 
-const PRODUCTION_CONFIRMED = ["pause", "switch-off", "restore", "restore-from-storage", "rollback"];
+const PRODUCTION_CONFIRMED = ["pause", "switch-off", "restore", "restore-from-storage", "rollback", "switch-branch"];

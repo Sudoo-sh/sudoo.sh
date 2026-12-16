@@ -340,7 +340,7 @@
   }
   &:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px var(--brand-ring);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
   svg {
     width: 16px;
@@ -540,7 +540,7 @@
   }
   &:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px var(--brand-ring);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
   &.primary {
     border-color: transparent;

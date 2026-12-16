@@ -107,7 +107,12 @@ export function AccessTab({ instance }: { instance: Instance }) {
                   <Revealed value={value.secret} onHide={hide} />
                 ) : (
                   <div className="stack">
-                    <select className="input" value={reason} onChange={(e) => setReason(e.target.value)}>
+                    <select
+                      className="input"
+                      aria-label={k.reason}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                    >
                       {Object.entries(k.reasons).map(([id, label]) => (
                         <option key={id} value={id}>
                           {label}

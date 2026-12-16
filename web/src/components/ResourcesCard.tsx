@@ -226,7 +226,9 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
                 <table className="table small">
                   <thead>
                     <tr>
-                      <th />
+                      <th>
+                        <span className="sr-only">{t.suggestion.setting}</span>
+                      </th>
                       <th>{t.suggestion.now}</th>
                       <th>{t.suggestion.suggested}</th>
                     </tr>

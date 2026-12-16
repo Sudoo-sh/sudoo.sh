@@ -28,14 +28,14 @@
     flex: none;
     color: var(--text-3);
     &.ok {
-      color: var(--positive);
+      color: var(--positive-ink);
     }
     &.missing {
       color: var(--caution);
     }
   }
   .inline-icon.ok {
-    color: var(--positive);
+    color: var(--positive-ink);
   }
   .guard-ok {
     display: flex;
@@ -253,7 +253,7 @@
   color: inherit;
   border-radius: var(--radius-control);
   &:focus-visible {
-    outline: 2px solid var(--brand-ring);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
 }

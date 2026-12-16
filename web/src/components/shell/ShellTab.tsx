@@ -212,7 +212,9 @@ function ShellSessions({ instance }: { instance: string }) {
               <TableHead>{t.started}</TableHead>
               <TableHead>{t.length}</TableHead>
               <TableHead>{t.ending}</TableHead>
-              <TableHead aria-label={t.play} />
+              <TableHead>
+                <span className="sr-only">{t.play}</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

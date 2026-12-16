@@ -18,6 +18,9 @@
   --on-brand: #ffffff;
   --brand-soft: color-mix(in oklab, var(--brand) 9%, var(--surface));
   --brand-ring: color-mix(in oklab, var(--brand) 30%, transparent);
+  // the keyboard focus indicator: the brand colour at full strength, so it stands out from any surface (3:1 or more);
+  // --brand-ring stays as the soft halo around a field whose border already turns --brand
+  --focus-ring: var(--brand);
 
   // graphite ramp
   --bg: #fafafa;
@@ -27,11 +30,14 @@
   --hairline-strong: rgb(23 23 23 / 0.14);
   --text: #171717;
   --text-2: #525252;
-  --text-3: #737373;
+  --text-3: #6b6b6b;
   --overlay: rgb(10 10 10 / 0.4);
 
   // meaning
   --positive: #16a34a;
+  // green used for text (scores, "Passed", badges): darker than --positive so it reads at 4.5:1 or more;
+  // --positive stays for dots and fills
+  --positive-ink: #15803d;
   --negative: #dc2626;
   --caution: #b45309;
   --working: #2563eb;
@@ -230,9 +236,10 @@
   --hairline-strong: rgb(237 237 237 / 0.14);
   --text: #ededed;
   --text-2: #a1a1a6;
-  --text-3: #85858b;
+  --text-3: #8e8e94;
   --overlay: rgb(0 0 0 / 0.6);
   --positive: #4cc38a;
+  --positive-ink: var(--positive);
   --negative: #e5484d;
   --caution: #e0a33d;
   --working: #6c9ef5;

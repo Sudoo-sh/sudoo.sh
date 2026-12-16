@@ -153,6 +153,9 @@ instance that is not running they count as one more running instance, like a sta
 BUILD_ACTIONS = frozenset({"update", "update-submodules"})
 """Actions that build the instance from its branch's latest code: each is a build of the branch (projects/builds.py)."""
 
+CODE_ACTIONS = BUILD_ACTIONS | {"add-submodule", "remove-submodule"}
+"""Actions that change the instance's code: they wait for the deploy window like a push (_refuse_closed_window)."""
+
 CONNECTED_APP_ACTIONS = frozenset({"start", "pause", "restart", "backup", "delete"})
 """The only actions a connected app (instances scope) may run, whatever its permissions would allow."""
 
@@ -1147,6 +1150,7 @@ PRODUCTION_CONFIRMED = {
     "restore-from-storage": "restore a backup into",
     "rollback": "roll back",
     "change-engine": "move to another engine (it is switched off during the move)",
+    "switch-branch": "put another branch's code on",
 }
 """Actions on a production instance that need "confirm_production": true (deleting has its own confirmation)."""
 
@@ -1258,9 +1262,12 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
         return operations.upgrade_modules, (name, check.module_list(check.text(data, "modules", max_length=4000)))
     if action == "switch-branch":
         branch = check.branch(check.text(data, "branch"))
-        home = projects.get(str(store.read_env(name).get("PROJECT") or ""))
+        env = store.read_env(name)
+        home = projects.get(str(env.get("PROJECT") or ""))
         if home is not None:  # the instance joins that branch: as creating an instance of it
             _refuse_in_branch("instances.create", home, branch, f"switch {name} to {home['id']} {branch}")
+        if production and branch != env.get("GIT_BRANCH"):
+            _check_production_branch_switch(name, home, str(env.get("GIT_BRANCH") or ""), branch, data)
         undo = _move_production_branch(name, branch)
         if undo is not None:
             return _switch_production_branch, (name, branch, undo)
@@ -1296,6 +1303,26 @@ def _restore_from_storage(name: str, data: Mapping[str, Any]) -> tuple[Callable[
     ):
         abort(404, "There is no such copy.")
     return backup_storage.restore_from, (name, destination, file_name)
+
+
+def _check_production_branch_switch(
+    name: str, home: Mapping[str, Any] | None, before: str, branch: str, data: Mapping[str, Any]
+) -> None:
+    """A production instance moved to another branch makes that branch production: what the production switch asks
+    (web/v1/branch_flows.py) is asked here too. In a project, projects.manage in the new branch and the earlier one
+    and the right to create instances in the new branch as a production branch; then "Confirm it's you"
+    ("confirm_production" is asked beforehand, PRODUCTION_CONFIRMED)."""
+    what = f"switch production {name} to {branch}"
+    if home is not None:
+        checks = [("projects.manage", branch), ("instances.create", branch)]
+        if before:
+            checks.append(("projects.manage", before))
+        for permission, where in checks:
+            refused = access.refusal(g.user, permission, home, where, stage=stages.PRODUCTION)
+            if refused is not None:
+                log(f"refused: {what}", instance=name, ok=False, detail=refused[1])
+                abort(*refused)
+    credential_gate.confirmed(what, name, dict(data), password_sign_in=False)
 
 
 def _move_production_branch(name: str, branch: str) -> Callable[[], None] | None:
@@ -1406,7 +1433,8 @@ class _WindowClosed(Conflict):
 
 def _refuse_closed_window(name: str, action: str) -> None:
     """New code waits for the deploy window like a push (projects/deploy_windows.py): while it is closed, Get latest
-    code and Update submodules are refused; "Apply now" on the branch (deploys.force) or "Apply at" are the ways."""
+    code, Update submodules and adding or removing a submodule (CODE_ACTIONS) are refused; "Apply now" on the branch
+    (deploys.force) or "Apply at" are the ways."""
     from sudoo.projects import deploy_windows
 
     closed = deploy_windows.closed_now(name)
@@ -1440,7 +1468,7 @@ def run(name: str, action: str) -> Response:
     refuse_unless(permission, f"{action} on {name}")
     if action in link_deadline.DEPLOY_ACTIONS:
         refuse_unlinked("updating and deploying instances", f"{action} on {name} refused (panel not linked)")
-    if action in BUILD_ACTIONS:
+    if action in CODE_ACTIONS:
         _refuse_closed_window(name, action)
     data = check.body()
     fn, args = _job_for(action, name, data)

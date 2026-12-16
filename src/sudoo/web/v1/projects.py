@@ -123,6 +123,7 @@ import contextlib
 import json
 import time
 from collections.abc import Mapping
+from functools import partial
 from typing import Any
 
 from flask import Blueprint, Response, abort, g, request, session
@@ -333,7 +334,11 @@ def project_resource(
         ),
         "people": _people(project, user, staff),
         # the last recorded health score and its colour (projects/health.py; None: off or not recorded yet)
-        "health": health.summary(str(project["id"])),
+        "health": health.summary(
+            str(project["id"]),
+            # people something may be hidden from: the worst production branch they see
+            None if user is None or access.sees_everything(user) else partial(access.sees_branch, user, project),
+        ),
         # whether this person may change the pictures here (projects/branding.py)
         "can_change_pictures": branding.allowed(user, project) if user is not None else False,
         # a Workspace's project of the store: its customer company and Product instead of a repository of its own
@@ -1102,6 +1107,11 @@ def delete_project(project_id: str) -> Response:
     return no_content()
 
 
+HIDDEN_INSTANCES = (
+    "Some of this project's instances are hidden from you, so you cannot delete it together with its instances."
+)
+
+
 def _deletion_refusal(found: Mapping[str, Any]) -> tuple[int, str] | None:
     """Why the caller may not delete this project with its instances (status, words), or None."""
     if not deletion.enabled():
@@ -1113,6 +1123,13 @@ def _deletion_refusal(found: Mapping[str, Any]) -> tuple[int, str] | None:
         who = "super admins" if settings.project_delete_with_instances_role == "super_admins" else "administrators"
         return 403, f"Only {who} can delete a project together with its instances."
     return None
+
+
+def _hidden_rows(listed: list[dict[str, Any]]) -> bool:
+    """Whether any of these instances is hidden from the caller (their names are never told)."""
+    if access.sees_everything(g.user):
+        return False
+    return any(not access.sees_instance(g.user, row["name"]) for row in listed)
 
 
 def _production_typed() -> bool:
@@ -1161,6 +1178,9 @@ def deletion_plan(project_id: str) -> Response:
     found = _project(project_id, "projects.manage")
     listed = deletion.rows(project_id)
     refusal = _deletion_refusal(found)
+    if _hidden_rows(listed):  # the instances of branches hidden from the caller are not named
+        listed = [row for row in listed if access.sees_instance(g.user, row["name"])]
+        refusal = refusal or (403, HIDDEN_INSTANCES)
     user = g.user["name"]
     account = accounts.get(user) if not user.startswith("api:") else None
     return ok(
@@ -1221,6 +1241,9 @@ def _delete_with_instances(found: dict[str, Any], data: Mapping[str, Any]) -> Re
         log(f"refused: {what}", ok=False, detail=refusal[1])
         abort(*refusal)
     listed = deletion.rows(project_id)
+    if _hidden_rows(listed):
+        log(f"refused: {what}", ok=False, detail="instances hidden from the caller")
+        abort(403, HIDDEN_INSTANCES)
     for row in listed:  # every instance must be one the caller may delete
         denied = access.instance_refusal(g.user, "instances.delete", row["name"])
         if denied is not None:

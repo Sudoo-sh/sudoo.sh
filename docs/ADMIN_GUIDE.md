@@ -3017,7 +3017,7 @@ policy is ignored and refused when saved. Changing a level needs `projects.manag
 opens and how many commits wait. When the window opens, the newest code is applied the usual way: backup first,
 update, put back when the update or its tests fail. Several pushes become one update listing all their commits. A
 locked branch or a busy instance keeps waiting until the next check (`DEPLOY_WINDOW_CHECK_SECONDS`). **Get latest
-code** waits for the window too.
+code**, **Update submodules** and adding or removing a submodule wait for the window too.
 
 **Apply at.** Anyone who may get new code (`instances.update`) can schedule an update at a chosen time, on a waiting
 update or on any branch. A time outside the windows needs `deploys.force` and a reason. The person who scheduled it

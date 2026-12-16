@@ -369,6 +369,9 @@ const en = {
     branch: "Branch",
     choose: "Choose a branch",
     loading: "Loading branches…",
+    production:
+      "This is a production instance: the branch you choose becomes a production branch and its code goes live. " +
+      "It needs the right to manage the project, and you confirm it's you.",
   },
   connect: {
     title: "Connect a repository",
@@ -804,6 +807,9 @@ const ar: typeof en = {
     branch: "الفرع",
     choose: "اختر فرعًا",
     loading: "جارٍ تحميل الفروع…",
+    production:
+      "هذه بيئة إنتاج: يصبح الفرع الذي تختاره فرع إنتاج وتُنشر شيفرته مباشرة. " +
+      "ويتطلب ذلك صلاحية إدارة المشروع، وتأكيد هويتك.",
   },
   connect: {
     title: "اربط مستودعًا",

@@ -58,22 +58,23 @@ def _item(item_id: str) -> dict[str, Any]:
     return found
 
 
+def _shown(item: dict[str, Any], now: float | None = None) -> dict[str, Any] | None:
+    """The item as the caller sees it: only the instances (and their projects) they may see; None when every
+    instance it works on is hidden from them."""
+    if access.sees_everything(g.user):
+        return maintenance.resource(item, now)
+    names = maintenance.affected(item)
+    visible = access.visible_instances(g.user, names)  # the instances and projects hidden from the caller are not told
+    if names and not visible:
+        return None
+    return maintenance.resource(item, now, instances_shown=visible)
+
+
 @blueprint.get("/maintenance")
 @require("instances.view")
 def list_items() -> Response:
     now = time.time()
-    shown = []
-    for item in maintenance.items():
-        names = maintenance.affected(item)
-        if access.sees_everything(g.user):
-            shown.append(maintenance.resource(item, now))
-            continue
-        visible = access.visible_instances(
-            g.user, names
-        )  # the instances and projects hidden from the caller are not told
-        if names and not visible:
-            continue
-        shown.append(maintenance.resource(item, now, instances_shown=visible))
+    shown = [found for found in (_shown(item, now) for item in maintenance.items()) if found is not None]
     return ok(
         shown,
         meta={**maintenance.settings_view(), "may_choose": can("maintenance.manage")},
@@ -84,12 +85,14 @@ def list_items() -> Response:
 @require("maintenance.manage")
 def choose(item_id: str) -> Response:
     found = _item(item_id)
+    if _shown(found) is None:
+        abort(404, "There is no such maintenance.")
     start = _choice(found)
     try:
         changed = maintenance.choose(found["id"], start, g.user["name"])
     except maintenance.MaintenanceError as error:
         _refuse(error)
-    return ok(maintenance.resource(changed))
+    return ok(_shown(changed))
 
 
 # ---------------------------------------------------------------- the client

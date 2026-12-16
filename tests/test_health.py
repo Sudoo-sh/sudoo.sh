@@ -238,3 +238,33 @@ def test_growth_is_read_from_the_history_over_a_week(project: dict[str, Any]) ->
     storage().put(health.COLLECTION, project["id"], {"project": project["id"], "points": [
         {"at": now - 3600, "score": 90, "branches": {}, "disk": {"health-prod": 1000}}]})  # fmt: skip
     assert health._growth(project["id"], "health-prod", 1100, now) is None  # less than a day of history
+
+
+def test_the_list_scores_only_the_production_branches_the_caller_sees(
+    app: Any, admin: Any, project: dict[str, Any], passwords: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from conftest import sign_in
+    from sudoo.projects import access
+
+    pid = str(project["id"])
+    monkeypatch.setattr(health, "production_instances",
+                        lambda project_id: [("health-prod", "main"), ("health-eu", "eu")])  # fmt: skip
+    monkeypatch.setattr(health, "facts", lambda name, now=None: {**HEALTHY, "build_status": "failed",
+                                                                  "update_failed": True} if name == "health-prod"
+                        else dict(HEALTHY))  # fmt: skip
+    found = health.record(project)
+    scores = {b["branch"]: b["score"] for b in found["branches"]}
+    assert scores["main"] < scores["eu"] and found["score"] == scores["main"]
+    restricted = {"branches": {"main": {"restricted": True, "grants": [{"type": "user", "id": "admin1",
+                                                                         "level": "admin"}]}}}  # fmt: skip
+    projects.change(pid, lambda p: {**p, "access": restricted})
+    access.forget_restrictions()
+    try:
+        client, _ = sign_in(app, "sync1", passwords["operator"])
+        mine = next(p for p in client.get("/api/v1/projects").get_json()["data"] if p["id"] == pid)
+        assert mine["health"] == {"score": scores["eu"], "colour": health.colour(scores["eu"])}
+        everything = next(p for p in admin[0].get("/api/v1/projects").get_json()["data"] if p["id"] == pid)
+        assert everything["health"] == {"score": scores["main"], "colour": health.colour(scores["main"])}
+    finally:
+        projects.change(pid, lambda p: {**p, "access": {}})
+        access.forget_restrictions()

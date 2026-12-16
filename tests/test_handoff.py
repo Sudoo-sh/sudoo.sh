@@ -9,12 +9,14 @@ import zipfile
 from collections.abc import Iterator
 
 import pytest
+from flask import Flask
 from flask.testing import FlaskClient
 from tests.instance_helpers import clear, make_instance
 
+from conftest import sign_in
 from sudoo import accounts, projects
 from sudoo.config import live, settings
-from sudoo.projects import handoff
+from sudoo.projects import access, handoff
 
 Client = tuple[FlaskClient, dict[str, str]]
 MADE: list[str] = []
@@ -115,3 +117,32 @@ def test_the_full_export_has_one_folder_per_project(admin: Client, project: dict
         assert f"{project['id']}/manifest.json" in archive.namelist() and "README.md" in archive.namelist()
     live.change({"full_export": False})
     assert client.get("/api/v1/export").status_code == 409
+
+
+def test_the_pack_leaves_out_the_branches_hidden_from_the_caller(app: Flask, admin: Client,
+                                                                 project: dict[str, object]) -> None:  # fmt: skip
+    pid = str(project["id"])
+    make_instance(MADE, "ho-dev", "development", PROJECT=pid, GIT_BRANCH="dev")
+    if accounts.get("ho-admin3") is None:
+        accounts.create("ho-admin3", "admin", "thistle-copper-harbor-63")
+    restricted = {"branches": {"main": {"restricted": True, "grants": [{"type": "user", "id": "admin1",
+                                                                         "level": "admin"}]}}}  # fmt: skip
+    projects.change(pid, lambda p: {**p, "access": restricted})
+    access.forget_restrictions()
+    try:
+        client, _ = sign_in(app, "ho-admin3", "thistle-copper-harbor-63")
+        answer = client.get(f"/api/v1/projects/{pid}/handoff")
+        assert answer.status_code == 200
+        with zipfile.ZipFile(io.BytesIO(answer.data)) as archive:
+            found = json.loads(archive.read("manifest.json"))
+            recovery = archive.read("RECOVERY.md").decode()
+        assert [b["name"] for b in found["branches"]] == ["dev"]
+        assert found["backups"] == [] and "ho-prod" not in recovery
+        full = admin[0].get(f"/api/v1/projects/{pid}/handoff")
+        with zipfile.ZipFile(io.BytesIO(full.data)) as archive:
+            everything = json.loads(archive.read("manifest.json"))
+        assert {b["name"] for b in everything["branches"]} == {"dev", "main"}
+        assert [b["instance"] for b in everything["backups"]] == ["ho-prod"]
+    finally:
+        projects.change(pid, lambda p: {**p, "access": {}})
+        access.forget_restrictions()

@@ -352,7 +352,8 @@ function Palette({ onClose }: { onClose: () => void }) {
     try {
       const job = await api.post<Job | WaitingRequest>(
         `/instances/${item.action.instance.name}/actions/${item.action.kind}`,
-        {},
+        // the palette asked first: that is the confirmation a production instance's restart needs
+        item.action.instance.stage === "production" ? { confirm_production: true } : {},
       );
       if (isWaiting(job)) {
         toast("success", q.queued(item.action.instance.name, job.position), q.queuedText);

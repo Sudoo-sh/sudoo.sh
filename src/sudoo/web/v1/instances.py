@@ -1151,6 +1151,14 @@ PRODUCTION_CONFIRMED = {
 """Actions on a production instance that need "confirm_production": true (deleting has its own confirmation)."""
 
 
+def _production_confirmed(action: str) -> str | None:
+    """What `action` does to a production instance, when it needs "confirm_production": true; None when it does not.
+    Restarting does while CONFIRM_PRODUCTION_RESTART is on (the default)."""
+    if action == "restart" and settings.confirm_production_restart:
+        return "restart"
+    return PRODUCTION_CONFIRMED.get(action)
+
+
 def _check_delete_confirmed(name: str, data: Mapping[str, Any], production: bool) -> None:
     """400 unless the deletion is confirmed. CONFIRM_BY_TYPING on (and "delete" in CONFIRM_BY_TYPING_ACTIONS):
     "confirm" is the instance's name, as typed (and
@@ -1204,10 +1212,11 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
         "repair": (operations.repair, (name,)),
     }
     production = stages.is_production(store.read_env(name))
-    if production and action in PRODUCTION_CONFIRMED and check.flag(data, "confirm_production") is not True:
+    confirmed = _production_confirmed(action) if production else None
+    if confirmed and check.flag(data, "confirm_production") is not True:
         abort(
             400,
-            f"{name} is a production instance: confirm that you want to {PRODUCTION_CONFIRMED[action]} it "
+            f"{name} is a production instance: confirm that you want to {confirmed} it "
             '("confirm_production": true).',
         )
     if action in simple:

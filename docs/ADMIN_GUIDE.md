@@ -1363,6 +1363,10 @@ production or importing a database over it ask the person to type the instance's
 for an action not listed, a plain confirmation is asked; the API still needs its explicit confirmation (deleting:
 `"confirm": true` or the name).
 
+**Asking before restarting production (`CONFIRM_PRODUCTION_RESTART`, on by default).** **Restart** on a production
+instance asks first, since its users lose access for about a minute, and the API needs `"confirm_production": true`.
+Turn it off to restart production with one press, as development and staging always do.
+
 **The live log view.** An instance's Logs tab follows `odoo.log` and shows what arrived every 5 s, 30 s or 1 min (the
 choices are `LOG_VIEW_REFRESH_SECONDS`; each browser remembers its own), keeps the most recent `LOG_VIEW_LINES` lines
 (500), and offers **Pause** and **Resume**, a Live or Paused status, and **Show: All** or **Errors and warnings**.

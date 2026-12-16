@@ -746,7 +746,7 @@ A warning appears when the instance's branch no longer exists on GitHub, or when
 | :--- | :--- |
 | **Open Odoo** | Opens the instance in a new tab, already signed in as the default Odoo user (`admin` unless the project, the branch or the server names another; [Open Odoo signed in](#open-odoo-signed-in)), for those who may connect. Its arrow offers **Connect as another user…** and **Open without signing in**. Others, and an instance that is paused, switched off or stopped, open it without signing in (sign in with the login on the **Access** tab). |
 | **Start** | Shown when the instance is paused, switched off or stopped. Starts it now. |
-| **Restart** | Shown while it runs. Stops and starts Odoo (about 30 seconds). Useful when Odoo behaves strangely. |
+| **Restart** | Shown while it runs. Stops and starts Odoo (about 30 seconds). Useful when Odoo behaves strangely. A production instance asks first, unless your administrator turned that off (`CONFIRM_PRODUCTION_RESTART`). |
 | **Get latest code** | Downloads the newest code of the branch from GitHub, upgrades the modules that changed and restarts. |
 | **...** (menu) | The actions below. |
 
@@ -2152,7 +2152,10 @@ as in the repository.
 
 A short tour starts by itself the first time you open the **Overview**, **Projects**, **Backups**, the **Audit log**, **Settings**, **Plugins**, **Accounts**, **API tokens**, **E-mail templates**, **GitHub access**, **Maintenance**, **New instance** or an **instance's own page**, once you have seen the first-visit
 tour. It outlines one item at a time in plum and never clicks anything for you; the **bin** on a backup is only
-pointed at, and deleting still asks you first. **Next**, **Back** and **Skip** work, and **Esc** closes it. To see a
+pointed at, and deleting still asks you first. The tour does not take the keyboard focus: a screen reader announces
+it, **Tab** reaches its buttons, and **F6** moves into it and back to where you were. **Next**, **Back** and **Skip**
+work, and **Esc** closes it. When you close another dialog while a tour is open, focus goes back to the button that
+opened that dialog. To see a
 tour again, press the small **?** beside the page title (**Take the tour**; it is not the **?** at the top right,
 which opens the help panel). **Restart all tours** and the tips switch are on the Account page. An administrator
 can turn every tour off with the `TOURS_ENABLED` setting, which also hides the small **?**. What you have seen is

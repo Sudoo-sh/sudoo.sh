@@ -29,6 +29,7 @@ export const TourCard = forwardRef<
       role="dialog"
       aria-label={words.label}
       data-tour-popover
+      aria-keyshortcuts="F6"
       tabIndex={-1}
       style={{
         position: "fixed",

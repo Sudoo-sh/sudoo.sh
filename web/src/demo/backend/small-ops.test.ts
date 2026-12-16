@@ -86,4 +86,24 @@ describe("the other settings", () => {
     await call("PATCH", "/settings", { confirm_by_typing: false });
     expect((await call("DELETE", `/instances/${instance.name}`, { confirm: true })).status).toBe(202);
   });
+
+  test("restarting production asks for its confirmation until the setting is turned off", async () => {
+    const list = (await call("GET", "/instances")).body.data as Instance[];
+    const production = list.find((i) => i.stage === "production" && !i.current_job && i.status === "online")!;
+    const other = list.find((i) => i.stage !== "production" && !i.current_job && i.status === "online")!;
+    const restart = (name: string, body: object) => call("POST", `/instances/${name}/actions/restart`, body);
+    expect(((await call("GET", "/session")).body.data as Record<string, unknown>).confirm_production_restart).toBe(
+      true,
+    );
+    const refused = await restart(production.name, {});
+    expect(refused.status).toBe(400);
+    expect(refused.body.detail).toContain("confirm_production");
+    expect((await restart(other.name, {})).status).toBe(202);
+    await call("PATCH", "/settings", { confirm_production_restart: false });
+    expect(((await call("GET", "/session")).body.data as Record<string, unknown>).confirm_production_restart).toBe(
+      false,
+    );
+    expect((await restart(production.name, {})).status).toBe(202);
+    await call("PATCH", "/settings", { confirm_production_restart: true });
+  });
 });

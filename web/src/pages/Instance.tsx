@@ -246,8 +246,20 @@ export function InstanceView({
   const j = all.jobs;
   const b = all.banners;
   const [dialog, setDialog] = useState<
-    null | "upgrade" | "branch" | "delete" | "submodule" | "rollback" | "connect" | "pause" | "switch-off" | "engine"
+    | null
+    | "upgrade"
+    | "branch"
+    | "delete"
+    | "submodule"
+    | "rollback"
+    | "connect"
+    | "pause"
+    | "switch-off"
+    | "restart"
+    | "engine"
   >(null);
+  // CONFIRM_PRODUCTION_RESTART (missing: on): Restart on a production instance asks first
+  const askRestart = useMe().confirm_production_restart !== false;
   const e = useT(engineWords);
   const { data: offered } = useOfferedEngines(instance?.odoo.version ?? "", !!instance && can("instances.move"));
 
@@ -292,6 +304,7 @@ export function InstanceView({
       title,
       body: production && PRODUCTION_CONFIRMED.includes(action) ? { ...body, confirm_production: true } : body,
     });
+  const restart = () => (production && askRestart ? setDialog("restart") : act("restart", j.restart));
   // Restart and Get latest code say what they are doing while their job runs (the job names itself by its English
   // title), and that it is done for a moment after it succeeded
   const runs = (action: string, title: string) =>
@@ -409,7 +422,7 @@ export function InstanceView({
                 running={runs("restart", "Restart")}
                 done={restarted}
                 disabled={busy}
-                onClick={() => act("restart", j.restart)}
+                onClick={restart}
               />
             ))}
           {can("instances.update") && !plain && (
@@ -445,11 +458,7 @@ export function InstanceView({
                   <>
                     {/* the header's own buttons, when the header is too narrow for them */}
                     {can("instances.update") && !asleep && (
-                      <MenuItem
-                        className="header-secondary-item"
-                        disabled={busy}
-                        onSelect={item(() => act("restart", j.restart))}
-                      >
+                      <MenuItem className="header-secondary-item" disabled={busy} onSelect={item(restart)}>
                         <RotateCw /> {t.restart}
                       </MenuItem>
                     )}
@@ -716,12 +725,12 @@ export function InstanceView({
       {dialog === "delete" && (
         <DeleteDialog name={name} production={production} after={afterDelete} onClose={() => setDialog(null)} />
       )}
-      {(dialog === "pause" || dialog === "switch-off") && (
+      {(dialog === "pause" || dialog === "switch-off" || dialog === "restart") && (
         <StopProductionDialog
           name={name}
           action={dialog}
           onClose={() => setDialog(null)}
-          onRun={() => act(dialog, dialog === "pause" ? j.pause : j.switchOff)}
+          onRun={() => act(dialog, { pause: j.pause, "switch-off": j.switchOff, restart: j.restart }[dialog])}
         />
       )}
       {dialog === "engine" && otherEngine(instance, offered) && (
@@ -744,4 +753,6 @@ export function InstanceView({
   );
 }
 
-const PRODUCTION_CONFIRMED = ["pause", "switch-off", "restore", "restore-from-storage", "rollback"];
+// restart: only reached on production after its question (CONFIRM_PRODUCTION_RESTART), or with the setting off,
+// when the server does not ask for the flag
+const PRODUCTION_CONFIRMED = ["pause", "switch-off", "restart", "restore", "restore-from-storage", "rollback"];

@@ -1,6 +1,7 @@
-// The confirmations of a production instance's page (pages/Instance.tsx): stopping it, and rolling it back.
+// The confirmations of a production instance's page (pages/Instance.tsx): stopping or restarting it, and rolling it
+// back.
 
-import { Undo2, Pause, Power } from "lucide-react";
+import { Undo2, Pause, Power, RotateCw } from "lucide-react";
 import { type Instance } from "@/api/types";
 import { Button, Callout } from "@/components/app/basics";
 import { useTypedConfirm } from "@/components/app/typed-confirm";
@@ -10,7 +11,8 @@ import common from "@/i18n/common";
 import words from "@/i18n/instance";
 import { dateTime } from "@/lib/format";
 
-/** Pausing or switching off a production instance takes its users offline: asked once more. */
+/** Pausing, switching off or restarting a production instance takes its users offline: asked once more (restarting
+ *  only while CONFIRM_PRODUCTION_RESTART is on). */
 export function StopProductionDialog({
   name,
   action,
@@ -18,17 +20,21 @@ export function StopProductionDialog({
   onRun,
 }: {
   name: string;
-  action: "pause" | "switch-off";
+  action: "pause" | "switch-off" | "restart";
   onClose: () => void;
   onRun: () => void;
 }) {
   const all = useT(words);
   const t = all.stop;
   const c = useT(common).common;
-  const verb = action === "pause" ? all.head.pause : all.head.switchOff;
+  const shown = {
+    pause: { verb: all.head.pause, title: t.pauseTitle(name), text: t.pauseText, icon: <Pause /> },
+    "switch-off": { verb: all.head.switchOff, title: t.switchOffTitle(name), text: t.switchOffText, icon: <Power /> },
+    restart: { verb: all.head.restart, title: t.restartTitle(name), text: t.restartText, icon: <RotateCw /> },
+  }[action];
   return (
     <Modal
-      title={action === "pause" ? t.pauseTitle(name) : t.switchOffTitle(name)}
+      title={shown.title}
       description={t.production}
       onClose={onClose}
       footer={
@@ -36,18 +42,18 @@ export function StopProductionDialog({
           <Button onClick={onClose}>{c.cancel}</Button>
           <Button
             variant="danger"
-            icon={action === "pause" ? <Pause /> : <Power />}
+            icon={shown.icon}
             onClick={() => {
               onRun();
               onClose();
             }}
           >
-            {verb}
+            {shown.verb}
           </Button>
         </>
       }
     >
-      <Callout tone="warning">{action === "pause" ? t.pauseText : t.switchOffText}</Callout>
+      <Callout tone="warning">{shown.text}</Callout>
     </Modal>
   );
 }

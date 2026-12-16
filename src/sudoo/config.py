@@ -2204,6 +2204,12 @@ class Settings(BaseSettings):
         "(staging from production), import (a database). The others ask a plain question.",
     )
 
+    confirm_production_restart: bool = Field(
+        True,
+        description='Restarting a production instance asks first, and the API needs "confirm_production": true. '
+        "Its users lose access for the minute it takes. Off: one press restarts it, as for development and staging.",
+    )
+
     @field_validator("confirm_by_typing_actions")
     @classmethod
     def _confirm_by_typing_actions(cls, value: str) -> str:
@@ -4903,6 +4909,7 @@ EDITABLE = (
     "deploy_force_roles",
     "deploy_window_check_seconds",
     "confirm_by_typing_actions",
+    "confirm_production_restart",
     "restore_to_new_instance",
     "restore_to_new_stages",
     "restore_to_new_name",

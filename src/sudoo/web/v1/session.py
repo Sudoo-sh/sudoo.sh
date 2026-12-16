@@ -103,6 +103,8 @@ def me() -> dict[str, Any]:
         "confirm_by_typing": settings.confirm_by_typing,
         # CONFIRM_BY_TYPING_ACTIONS: which of them (delete, upgrade, restore, rollback, rebuild, import)
         "confirm_by_typing_actions": [a for a in settings.confirm_by_typing_actions.split(",") if a],
+        # CONFIRM_PRODUCTION_RESTART: restarting a production instance asks first
+        "confirm_production_restart": settings.confirm_production_restart,
         # RESTORE_TO_NEW_INSTANCE: "Restore to a new instance" is offered next to Restore
         "restore_to_new_instance": settings.restore_to_new_instance,
         # the guided tours: the ones this person has seen, their tips choice, and the panel's switch (TOURS_ENABLED)

@@ -97,7 +97,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "staging_mask_rules_max",
         ],
       },
-      { id: "confirmations", keys: ["confirm_by_typing", "confirm_by_typing_actions"] },
+      { id: "confirmations", keys: ["confirm_by_typing", "confirm_by_typing_actions", "confirm_production_restart"] },
       {
         id: "expiry",
         keys: [

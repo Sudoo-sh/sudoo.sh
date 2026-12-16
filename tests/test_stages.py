@@ -303,6 +303,28 @@ def test_pause_switch_off_and_restore_of_production_need_a_confirmation(admin: C
     assert started[-1][0] == "dev"
 
 
+def test_restarting_production_needs_a_confirmation_unless_the_setting_is_off(admin: Client,
+                                                                             started: list[Any]) -> None:  # fmt: skip
+    """CONFIRM_PRODUCTION_RESTART (on by default): restarting a production instance needs "confirm_production": true;
+    development and staging restart as before, and with the setting off production does too."""
+    client, headers = admin
+    _instance("prod", "production")
+    _instance("stage", "staging")
+    url = "/api/v1/instances/prod/actions/restart"
+    assert client.get("/api/v1/session").get_json()["data"]["confirm_production_restart"] is True
+    answer = client.post(url, json={}, headers=headers)
+    assert answer.status_code == 400 and "confirm_production" in answer.get_json()["detail"]
+    assert not started
+    assert client.post(url, json={"confirm_production": True}, headers=headers).status_code == 202
+    assert client.post("/api/v1/instances/stage/actions/restart", json={}, headers=headers).status_code == 202
+    live.change({"confirm_production_restart": False})
+    try:
+        assert client.get("/api/v1/session").get_json()["data"]["confirm_production_restart"] is False
+        assert client.post(url, json={}, headers=headers).status_code == 202
+    finally:
+        live.change({"confirm_production_restart": None})
+
+
 def test_deleting_production_needs_its_name_and_the_word_production(admin: Client, maintainer: Client,
                                                                     started: list[Any]) -> None:  # fmt: skip
     client, headers = admin

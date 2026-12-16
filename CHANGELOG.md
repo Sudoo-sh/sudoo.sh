@@ -80,6 +80,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Restart on a production instance asks first** (`CONFIRM_PRODUCTION_RESTART`, on by default), as Pause and Switch off do, and the API needs `"confirm_production": true` for it. Administrators can turn it off in Settings > Instances > Confirmations; development and staging restart with one press as before. `GET /session` carries `confirm_production_restart`.
+- **Page tours no longer take the keyboard focus:** a tour still opens on the first visit to a page, but focus stays where it was. Screen readers announce it, Tab reaches its buttons, and F6 moves into it and back. Closing another dialog while a tour is open returns focus to the button that opened that dialog.
 - Web app: the Instance page (`pages/Instance.tsx`, 2,167 lines) is split into one file per tab and its dialogs under `pages/instance/` (the page is now 641 lines). Behaviour-preserving: the code is moved unchanged, every recording of the page is identical, and the existing imports from `pages/Instance` still work. The credential tests now check every file of the page.
 - Web app: the Settings page's definitions (its tabs, the groups of settings in each and which settings a tab shows) move from `pages/Settings.tsx` to `pages/settings/definitions.ts`; the page goes from 1,631 to 903 lines. Behaviour-preserving: moved unchanged, every recording of the page identical.
 

@@ -66,7 +66,7 @@
     background: var(--idle);
   }
   &[data-status="live"] {
-    color: var(--positive);
+    color: var(--positive-ink);
     border-color: color-mix(in oklab, var(--positive) 35%, transparent);
     background: color-mix(in oklab, var(--positive) 8%, var(--surface));
     i {
@@ -178,7 +178,7 @@
       background: none;
     }
     &:focus-visible {
-      outline: 2px solid var(--brand-ring);
+      outline: 2px solid var(--focus-ring);
       outline-offset: -1px;
     }
     &.regex {
@@ -234,7 +234,7 @@
       border-color: color-mix(in oklab, var(--brand) 40%, var(--hairline-strong));
     }
     &:focus-visible {
-      outline: 2px solid var(--brand-ring);
+      outline: 2px solid var(--focus-ring);
       outline-offset: 1px;
     }
   }
@@ -363,7 +363,7 @@
       background: var(--raised);
     }
     &:focus-visible {
-      outline: 2px solid var(--brand-ring);
+      outline: 2px solid var(--focus-ring);
       outline-offset: 0;
     }
   }
@@ -467,6 +467,8 @@
   --log-info: #8ab4f8;
   --log-link: #9ecbff;
   --log-row-hover: rgb(255 255 255 / 0.035);
+  // the log is dark in both themes: the focus ring is the light plum of its step lines, so it shows on --log-bg
+  --focus-ring: var(--log-step);
   height: max(420px, calc(100dvh - 330px));
   overflow: auto;
   overscroll-behavior: contain;
@@ -487,7 +489,7 @@
     font-size: 14px;
   }
   &:focus-visible {
-    outline: 2px solid var(--brand-ring);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
   mark {
@@ -596,6 +598,8 @@
 }
 .c-level,
 .c-logger {
+  // a target that a finger or an unsteady hand can hit: 24 px tall at least
+  min-block-size: 24px;
   padding: 0;
   border: 0;
   background: none;
@@ -618,7 +622,7 @@
     filter: brightness(1.2);
   }
   &:focus-visible {
-    outline: 2px solid var(--brand-ring);
+    outline: 2px solid var(--focus-ring);
   }
   &[data-level="debug"] {
     color: var(--log-muted);
@@ -649,7 +653,7 @@
     text-underline-offset: 2px;
   }
   &:focus-visible {
-    outline: 2px solid var(--brand-ring);
+    outline: 2px solid var(--focus-ring);
   }
 }
 .c-plain {
@@ -755,7 +759,7 @@
     color: var(--log-text);
   }
   &:focus-visible {
-    outline: 2px solid var(--brand-ring);
+    outline: 2px solid var(--focus-ring);
     border-radius: 3px;
   }
 }
@@ -792,7 +796,7 @@
       background: rgb(255 255 255 / 0.1);
     }
     &:focus-visible {
-      outline: 2px solid var(--brand-ring);
+      outline: 2px solid var(--focus-ring);
     }
   }
 }
@@ -830,7 +834,7 @@
     height: 15px;
   }
   &:focus-visible {
-    outline: 2px solid var(--brand-ring);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
 }

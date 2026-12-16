@@ -29,7 +29,7 @@ function JobRow({ job, onOpen }: { job: Job; onOpen: (id: string) => void }) {
           </div>
         )}
       </div>
-      <Progress value={job.progress_percent} status={job.status} />
+      <Progress value={job.progress_percent} status={job.status} label={jobTitle(job.action)} />
     </button>
   );
 }

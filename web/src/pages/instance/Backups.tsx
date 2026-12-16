@@ -8,7 +8,7 @@ import { BackupPicker } from "@/components/BackupPicker";
 import { ScheduleSentence } from "@/components/BackupScheduleSettings";
 import { RestoreFromStorageDialog } from "@/components/BackupStorage";
 import { BackupCommentDialog, ImportDatabaseButton } from "@/components/ImportDatabase";
-import { Button, Callout, Tag } from "@/components/app/basics";
+import { ActionsHead, Button, Callout, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useTypedConfirm } from "@/components/app/typed-confirm";
 import { RestoreToNewButton, RestoreToNewDialog, useRestoreToNewOffered } from "@/components/RestoreToNew";
@@ -104,7 +104,7 @@ export function BackupsCard({
               <TableHead>{tb.revision}</TableHead>
               <TableHead>{tb.comment}</TableHead>
               <TableHead>{t.size}</TableHead>
-              <TableHead />
+              <ActionsHead />
             </TableRow>
           </TableHeader>
           <TableBody>

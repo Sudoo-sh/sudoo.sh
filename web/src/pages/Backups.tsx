@@ -9,7 +9,7 @@ import type { Backup } from "@/api/types";
 import { BackupStorageCard } from "@/components/BackupStorage";
 import { KeepPolicy } from "@/components/KeepPolicy";
 import { Page, PageHead } from "@/components/Shell";
-import { Button, Empty, LoadFailed, Skeleton, Tag } from "@/components/app/basics";
+import { ActionsHead, Button, Empty, LoadFailed, Skeleton, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useConfirm } from "@/components/app/confirm";
 import { useToast } from "@/components/app/overlay";
@@ -97,7 +97,7 @@ export function BackupsPage() {
                   <TableHead>{t.taken}</TableHead>
                   <TableHead>{t.size}</TableHead>
                   <TableHead>{t.details}</TableHead>
-                  <TableHead />
+                  <ActionsHead />
                 </TableRow>
               </TableHeader>
               <TableBody>

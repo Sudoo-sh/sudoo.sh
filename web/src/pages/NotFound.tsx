@@ -13,6 +13,7 @@ export function NotFoundPage() {
         <Empty
           icon={<Compass />}
           title={t.title}
+          level={1}
           action={
             <Button asChild variant="primary">
               <Link to="/" viewTransition>

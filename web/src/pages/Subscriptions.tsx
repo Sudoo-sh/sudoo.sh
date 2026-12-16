@@ -12,7 +12,18 @@ import { dateTime } from "@/lib/format";
 import { Textarea } from "@/components/ui/textarea";
 import { Page, PageHead } from "@/components/Shell";
 import { SalesGate, useSellingOpen } from "@/components/SalesNav";
-import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
+import {
+  ActionsHead,
+  Button,
+  Callout,
+  Empty,
+  Field,
+  LoadFailed,
+  Segmented,
+  Skeleton,
+  Switch,
+  Tag,
+} from "@/components/app/basics";
 import { SelectBox } from "@/components/app/select";
 import { useConfirm } from "@/components/app/confirm";
 import { Modal, useToast } from "@/components/app/overlay";
@@ -82,7 +93,7 @@ export function SubscriptionsPage() {
                 <TableHead>{t.columns.ends}</TableHead>
                 <TableHead className="hide-sm">{t.columns.left}</TableHead>
                 <TableHead>{t.columns.status}</TableHead>
-                <TableHead />
+                <ActionsHead />
               </TableRow>
             </TableHeader>
             <TableBody>

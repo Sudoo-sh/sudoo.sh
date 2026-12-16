@@ -84,7 +84,7 @@
   --destructive: var(--negative);
   --border: var(--hairline);
   --input: var(--hairline-strong);
-  --ring: var(--brand);
+  --ring: var(--focus-ring);
 }
 
 /* What Tailwind's Preflight would give the components, for the components only (an element with data-slot, and

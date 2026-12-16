@@ -98,7 +98,7 @@ $story-ms: 3600ms; // STORY_STEP_MS
   }
   &:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px var(--brand-ring);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
 }
 // signed in: the tick draws, then the panel opens
@@ -112,7 +112,7 @@ $story-ms: 3600ms; // STORY_STEP_MS
   .auth-done-check {
     width: 56px;
     height: 56px;
-    color: var(--positive);
+    color: var(--positive-ink);
     circle,
     path {
       stroke-dasharray: 1;
@@ -529,7 +529,7 @@ $story-ms: 3600ms; // STORY_STEP_MS
     @include press(0.97);
     &:focus-visible {
       outline: none;
-      box-shadow: 0 0 0 3px var(--brand-ring);
+      box-shadow: 0 0 0 2px var(--focus-ring);
     }
     @include hover {
       .story-title {
@@ -691,7 +691,7 @@ $story-ms: 3600ms; // STORY_STEP_MS
   }
   &:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px var(--brand-ring);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
 }
 .admin-contact {

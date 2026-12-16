@@ -15,15 +15,18 @@
     POST   /api/v1/invitation/accept            {"token", "password", "first_name", "last_name", "phone"}: create
                                                 the account, use the link up and sign in -> 201 (public)
 
-The first four need accounts.manage; only a super admin invites super admins. Every step is in the audit log. Wrong,
-used or expired links count against the address like wrong passwords (5 per 15 minutes).
+The first four need accounts.manage; only a super admin invites super admins. An invitation gives exactly its role:
+one that names no known role, or a client's projects with a role other than client, is refused when it is opened or
+accepted (invitations.granted_role) and cannot be sent again. Every step is in the audit log, naming the invited
+address or the new account (target). Wrong, used or expired links count against the address like wrong passwords
+(5 per 15 minutes).
 """
 
 from __future__ import annotations
 
 import time
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, NoReturn
 
 from flask import Blueprint, Response, abort, g, request
 
@@ -135,7 +138,9 @@ def invite() -> Response:
         names["github_login"] = login
     _may_send()
     try:
-        invitation_id, link = invitations.create(email, role, g.user["name"], names["first_name"], names["last_name"])
+        invitation_id, link = invitations.create(
+            email, role, g.user["name"], names["first_name"], names["last_name"], names.get("github_login", "")
+        )
     except invitations.AlreadyInvited as error:
         if not error.recent:
             abort(400, str(error))
@@ -149,9 +154,9 @@ def invite() -> Response:
         send_invitation(link, invitation)
     except MailError as error:
         invitations.revoke(invitation_id)
-        log("invitation not sent", detail=f"{email}: {error}", ok=False)
+        log("invitation not sent", detail=f"{email}: {error}", ok=False, target=email)
         abort(502, f"The invitation could not be sent: {error}")
-    log("invitation sent", detail=f"{email} ({accounts.ROLES[role]})")
+    log("invitation sent", detail=f"{email} ({accounts.ROLES[role]})", target=email)
     return created(resource(invitation_id, invitation), f"{PREFIX}/invitations/{invitation_id}")
 
 
@@ -159,6 +164,8 @@ def invite() -> Response:
 @require("accounts.manage")
 def resend(invitation_id: str) -> Response:
     found = _invitation(invitation_id)
+    if invitations.granted_role(found) is None:
+        abort(400, "This invitation cannot be accepted as it was saved. Revoke it and invite the person again.")
     if users_module._holds_credentials(str(found.get("role"))):
         users_module._step_up(
             "sending again an invitation to a role that can read instance passwords", None, check.body()
@@ -171,9 +178,14 @@ def resend(invitation_id: str) -> Response:
     try:
         send_invitation(link, invitation)
     except MailError as error:
-        log("invitation not sent again", detail=f"{found.get('email')}: {error}", ok=False)
+        log(
+            "invitation not sent again",
+            detail=f"{found.get('email')}: {error}",
+            ok=False,
+            target=str(found.get("email")),
+        )
         abort(502, f"The invitation could not be sent: {error}")
-    log("invitation sent again", detail=str(found.get("email")))
+    log("invitation sent again", detail=str(found.get("email")), target=str(found.get("email")))
     return ok(resource(invitation_id, invitation))
 
 
@@ -182,7 +194,7 @@ def resend(invitation_id: str) -> Response:
 def revoke(invitation_id: str) -> Response:
     found = _invitation(invitation_id)
     invitations.revoke(invitation_id)
-    log("invitation revoked", detail=str(found.get("email")))
+    log("invitation revoked", detail=str(found.get("email")), target=str(found.get("email")))
     return no_content()
 
 
@@ -204,7 +216,18 @@ def _valid(data: dict[str, Any]) -> tuple[str, str, Document]:
             410,
             "This invitation link does not work: it was used, sent again, revoked or it expired. Ask for a new one.",
         )
+    if invitations.granted_role(found[1]) is None:
+        _refuse_wrong(found[1])
     return token, found[0], found[1]
+
+
+def _refuse_wrong(invitation: Document) -> NoReturn:
+    """410 for an invitation that gives no role (invitations.granted_role): saved wrongly, it never becomes an
+    account; it stays listed for an administrator to revoke. Audit-logged."""
+    email = str(invitation.get("email") or "")
+    audit.record("-", client_ip(), "invitation refused: its role cannot be given", ok=False,
+                 detail=f"{email} ({invitation.get('role') or 'no role'})", target=email or None)  # fmt: skip
+    abort(410, "This invitation cannot be accepted. Ask the person who invited you for a new one.")
 
 
 def _invitee(invitation_id: str, invitation: Document) -> dict[str, Any]:
@@ -236,7 +259,7 @@ def _join_projects(username: str, invitation: Document) -> None:
                                updates=bool(project.get("updates")))  # fmt: skip
         except clients.ClientError as error:
             audit.record(username, client_ip(), "client not added to the project", ok=False,
-                         detail=f"{project.get('id')}: {error}")  # fmt: skip
+                         detail=f"{project.get('id')}: {error}", target=username)  # fmt: skip
 
 
 @blueprint.post("/invitation")
@@ -278,7 +301,11 @@ def accept() -> Response:
         if used is None:
             accounts.THROTTLE.failed(ip, THROTTLE_KEY)
             abort(410, "This invitation link does not work any more. Ask for a new one.")
-        role = str(used["role"])
+        granted = invitations.granted_role(used)
+        if granted is None:  # changed since it was checked: it never becomes an account
+            invitations.give_back(_invitation_id, used)
+            _refuse_wrong(used)
+        role = granted
         try:
             accounts.create(username, role, password, must_change=False, **profile)
         except ValueError as error:
@@ -294,6 +321,7 @@ def accept() -> Response:
         "invitation accepted: account created",
         detail=f"{profile['email']} ({accounts.ROLES[role]}), "
         f"invited by {used.get('invited_by')} {int((time.time() - float(used.get('created', time.time()))) // 3600)} h ago",
+        target=username,
     )
     g.user = {"name": username, "role": roles.normalize(role)}
     return ok(me(), status=201, meta={"username": username})  # the name chosen for the account (it signs in with it)

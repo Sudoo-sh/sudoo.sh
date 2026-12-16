@@ -313,6 +313,24 @@ def test_a_pending_invitation_is_accepted_with_github(app: Flask, gh: type[FakeG
     assert invitations.get(invitation_id) is None
 
 
+def test_a_wrong_invitation_gives_no_account_with_github(app: Flask, gh: type[FakeGitHub]) -> None:
+    invitation_id, _ = invitations.create("wrong.invitee@example.com", "viewer", "admin1")
+    # saved wrongly: a client's project, but a staff role
+    storage().change(
+        invitations.INVITATIONS, invitation_id, lambda found: {**(found or {}), "projects": [{"id": "acme"}]}
+    )
+    _person(gh, "wronginvitee", user_id=1010, email="wrong.invitee@example.com")
+    answer = _github_sign_in(app.test_client(), gh, "wronginvitee")
+    assert answer.status_code == 403, answer.get_json()
+    assert accounts.find("wrong.invitee@example.com") is None and invitations.get(invitation_id) is not None
+    storage().change(
+        invitations.INVITATIONS, invitation_id, lambda found: {**(found or {}), "role": "", "projects": []}
+    )
+    assert _github_sign_in(app.test_client(), gh, "wronginvitee").status_code == 403
+    assert accounts.find("wrong.invitee@example.com") is None
+    invitations.revoke(invitation_id)
+
+
 def test_github_turned_off_for_an_account(app: Flask, gh: type[FakeGitHub], admin: Any) -> None:
     name = _account(email="nogh@example.com")
     client, headers = admin

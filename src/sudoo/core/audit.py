@@ -7,6 +7,10 @@ Each entry also names the project and branch it is about, when there is one: tho
 to a project itself (whose detail starts with the project's id, then the branch), those named there. Entries written
 before this was recorded are found by the instances the project and branch have now. search() filters, sorts and
 pages them; export() writes them as CSV or XLSX (core/xlsx.py).
+
+An entry about an account also names it ("target": the account's user name, or the e-mail address of a person who
+has no account yet, such as an invitation): role changes, disabling, enabling, password and second-factor resets,
+deletions, invitations and access requests. Never a password, a link or a code.
 """
 
 from __future__ import annotations
@@ -26,7 +30,7 @@ LISTENERS: list[Callable[[dict[str, Any]], None]] = []
 
 SORTS = ("ts", "user", "event", "instance", "ip", "ok")
 EXPORT_MAX_DAYS = 366
-COLUMNS = ("time", "user", "event", "allowed", "project", "branch", "instance", "address", "detail")
+COLUMNS = ("time", "user", "event", "allowed", "project", "branch", "instance", "address", "detail", "account")
 _PROJECT_DETAIL = re.compile(r"^([a-z0-9][a-z0-9-]{0,39})(?::|$| (?:\(|([^\s:()]+)(?::| \(|$)))")
 
 
@@ -61,6 +65,7 @@ def entry_for(
     detail: object = None,
     *,
     whole: bool = False,
+    target: str | None = None,
 ) -> dict[str, Any]:
     """The entry `record` would store (with its project and branch scope), without storing it: for a line that the
     storage writes in the same transaction as a change (storage commit_line)."""
@@ -69,6 +74,8 @@ def entry_for(
         entry["instance"] = instance
     if detail:
         entry["detail"] = str(detail) if whole else str(detail)[:300]
+    if target:
+        entry["target"] = str(target)[:254]
     project, branch = _scope(instance, entry.get("detail"))
     if project:
         entry["project"] = project
@@ -95,10 +102,12 @@ def record(
     detail: object = None,
     *,
     whole: bool = False,
+    target: str | None = None,
 ) -> None:
     """Record an event. `detail` is cut to 300 characters, unless `whole`: for a text made of parts whose length the
-    caller has checked already (such as an account's reason), which must be kept to the last character."""
-    entry = entry_for(user, ip, event, instance, ok, detail, whole=whole)
+    caller has checked already (such as an account's reason), which must be kept to the last character. `target`: the
+    account the event is about (see the module's description)."""
+    entry = entry_for(user, ip, event, instance, ok, detail, whole=whole, target=target)
     storage().log(entry)
     notify(entry)
 
@@ -129,7 +138,7 @@ def search(
 ) -> tuple[list[dict[str, Any]], int]:
     """One page of the entries matching `filters` and how many match in all.
 
-    filters: user, event, instance, ip (exact), ok (True: allowed, False: refused), since and until (Unix times,
+    filters: user, event, instance, ip, target (exact), ok (True: allowed, False: refused), since and until (Unix times,
     until excluded), project and branch (ids), text (in any field)."""
     sort = sort if sort in SORTS else "ts"
     filters = with_instances(filters)
@@ -164,7 +173,7 @@ def _scan(page: int = 2000) -> Iterator[dict[str, Any]]:
 
 
 def _matches(entry: dict[str, Any], filters: dict[str, Any]) -> bool:
-    for key in ("user", "instance", "event", "ip"):
+    for key in ("user", "instance", "event", "ip", "target"):
         if filters.get(key) and entry.get(key) != filters[key]:
             return False
     if filters.get("ok") is not None and bool(entry.get("ok")) != bool(filters["ok"]):
@@ -181,7 +190,9 @@ def _matches(entry: dict[str, Any], filters: dict[str, Any]) -> bool:
                 return False
     if filters.get("text"):
         text = str(filters["text"]).lower()
-        if not any(text in str(entry.get(k) or "").lower() for k in ("user", "event", "instance", "ip", "detail")):
+        if not any(
+            text in str(entry.get(k) or "").lower() for k in ("user", "event", "instance", "ip", "detail", "target")
+        ):
             return False
     return True
 
@@ -202,6 +213,7 @@ def row(entry: dict[str, Any]) -> list[str]:
         str(entry.get("instance") or ""),
         str(entry.get("ip") or ""),
         str(entry.get("detail") or ""),
+        str(entry.get("target") or ""),
     ]
 
 
@@ -243,4 +255,4 @@ def to_csv(rows: list[list[str]]) -> bytes:
 def to_xlsx(rows: list[list[str]]) -> bytes:
     from sudoo.core import xlsx
 
-    return xlsx.workbook("Audit log", [list(COLUMNS), *rows], widths=[20, 24, 30, 9, 18, 22, 28, 16, 80])
+    return xlsx.workbook("Audit log", [list(COLUMNS), *rows], widths=[20, 24, 30, 9, 18, 22, 28, 16, 80, 28])

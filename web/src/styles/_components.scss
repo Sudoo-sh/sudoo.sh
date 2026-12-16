@@ -1569,6 +1569,23 @@ th button.sort:focus-visible {
 .audit-table .phone-only {
   display: none;
 }
+// the account an entry is about: a button drawn as a link that shows only that account's entries
+.audit-target .link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--brand-ink);
+  cursor: pointer;
+  border-radius: 4px;
+  @include hover {
+    text-decoration: underline;
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--focus-ring);
+  }
+}
 @media (max-width: 767px) {
   // on a phone: when, who and what (the instance under it); the instance and address columns on wider screens
   .audit-table th:nth-child(n + 4),

@@ -44,6 +44,7 @@ from urllib.parse import urlencode
 
 from sudoo import accounts, invitations
 from sudoo.config import settings
+from sudoo.core import audit
 from sudoo.core.shared import SharedLock, SharedMap
 from sudoo.repos import github_app
 
@@ -393,7 +394,14 @@ def _from_invitation(person: GitHubUser) -> str | None:
             if taken is None:
                 continue
             email = str(taken.get("email") or "") or person.email
-            role = str(taken.get("role") or "viewer")
+            role = invitations.granted_role(taken) or ""
+            if not role:  # saved wrongly (no known role, or a client's projects with a staff role): never an account
+                invitations.give_back(invitation_id, taken)
+                audit.record("-", None, "invitation refused: its role cannot be given", ok=False,
+                             detail=f"{taken.get('email')} ({taken.get('role') or 'no role'})",
+                             target=str(taken.get("email") or "") or None)  # fmt: skip
+                raise GitHubSignInError("This invitation cannot be accepted. Ask the person who invited you for a new "
+                                        "one.", 403)  # fmt: skip
             if not methods.allows({"role": role}, "github"):
                 invitations.give_back(invitation_id, taken)
                 raise GitHubSignInError("Sign-in with GitHub is not offered for new accounts. Accept the e-mail.", 403)

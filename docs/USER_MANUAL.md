@@ -1665,7 +1665,7 @@ has none), role, whether it has a second factor and its last sign-in. Your own a
 
 | Action | What happens |
 | :--- | :--- |
-| **Invite** | Enter the person's **e-mail** (no other account may use it) and **role**; their name is optional. They receive an e-mail with a link that works **once** and for `INVITATION_HOURS` (72 hours by default): they choose their password (the [password rules](#password-rules)) and their name, are signed in, and are offered a second factor (asked to set one up first when the panel requires it). Until then the list shows **Invited** and when the link expires. |
+| **Invite** | Enter the person's **e-mail** (no other account may use it) and **role**; their name is optional. They receive an e-mail with a link that works **once** and for `INVITATION_HOURS` (72 hours by default): they choose their password (the [password rules](#password-rules)) and their name, are signed in, and are offered a second factor (asked to set one up first when the panel requires it). Until then the list shows **Invited** and when the link expires. The account gets exactly the role you chose: a **Client** reaches only the projects it is made a client of (a project's **Clients**), never the others. |
 | **Send again**, **Revoke invitation** (row menu of an invitation) | Sending again e-mails a new link with a new expiry; the previous link stops working. Revoking makes the link stop working. |
 | **New account** (only while e-mail is not set up, or when `INVITATION_PASSWORD_FALLBACK` allows it) | Enter first name, last name, **e-mail** (required: the person signs in with it, and no other account may use it), phone (optional) and a **role**, then choose the password (below). The user name is made from the e-mail address. |
 | **Edit** (row menu) | Change the first and last name, the e-mail address, the phone and the role. |
@@ -2031,10 +2031,13 @@ Restoring brings back both the data and the attachments, because both are in the
 
 **Audit log** (sidebar, Operations) lists what happened, newest first: sign-ins (also failed ones), refused actions,
 every job on an instance, viewing an instance's passwords, account, key, token and settings changes. Each line shows
-when, the account, what happened, the instance (or project and branch) and the address it came from. A changed
+when, the account, what happened, the instance (or project and branch) and the address it came from. A change to an
+account (a new role, with the old and new one, disabling, enabling, a new password, removed second factors, a
+deletion, an invitation) also names the account it was made to, under **Account:**; click it to see only that
+account's entries. A changed
 secret setting (a password or webhook secret) appears as `(set)`, never with its value.
 
-Filter by **Project** and **Branch**, **Instance**, **User**, **Action**, **From** and **To** dates and **Result**
+Filter by **Project** and **Branch**, **Instance**, **Account** (the account an entry is about), **User**, **Action**, **From** and **To** dates and **Result**
 (allowed or refused), or search any text; click a column's title to sort by it, and page through the results.
 The filters are part of the page's address, so a filtered view can be bookmarked or shared; a project's page links
 to its own entries (**Audit log**, under its name). **Export** downloads what the filters show as CSV or Excel

@@ -669,7 +669,10 @@ route("POST", "/projects/:id/clients", ({ params, body }) => {
       shell: Boolean(body.shell),
       updates: Boolean(body.updates),
     });
-  record(ME, existing ? "client added to the project" : "client invited", { detail: `${project.id}: ${email}` });
+  record(ME, existing ? "client added to the project" : "client invited", {
+    detail: `${project.id}: ${email}`,
+    target: existing?.name ?? email,
+  });
   changed(project);
   return created({ invited: !existing });
 });
@@ -688,7 +691,7 @@ route("DELETE", "/projects/:id/clients/:name", ({ params }) => {
       "The project or one of its branches is closed by this client, its only client: the client opens access first.",
     );
   client.clients = client.clients.filter((c) => c.id !== params.name);
-  record(ME, "client removed from the project", { detail: `${project.id}: ${params.name}` });
+  record(ME, "client removed from the project", { detail: `${project.id}: ${params.name}`, target: params.name });
   changed(project);
   return none();
 });

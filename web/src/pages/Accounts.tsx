@@ -40,8 +40,7 @@ import {
 } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { SelectBox } from "@/components/app/select";
-import { SelectItem } from "@/components/ui/select";
+import { RoleSelect } from "@/components/RoleSelect";
 import {
   ACCOUNT_TABS,
   accountTab,
@@ -686,7 +685,7 @@ function DecideRequest({
   const a = useT(words).access;
   const { data } = useRoles();
   const roles = (data?.roles ?? []).filter((x) => x.name !== "super_admin" || me.role === "super_admin");
-  const [role, setRole] = useState("viewer");
+  const [role, setRole] = useState(""); // chosen by the administrator: no role is given by default
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const approving = how === "approve";
@@ -718,13 +717,14 @@ function DecideRequest({
     >
       {approving ? (
         <Field label={a.role}>
-          <SelectBox value={role} onValueChange={setRole} aria-label={a.role}>
-            {roles.map((x) => (
-              <SelectItem key={x.name} value={x.name}>
-                {all.roles[x.name] ?? x.label}
-              </SelectItem>
-            ))}
-          </SelectBox>
+          <RoleSelect
+            roles={roles}
+            labels={all.roles}
+            value={role}
+            onValueChange={setRole}
+            placeholder={a.chooseRole}
+            label={a.role}
+          />
         </Field>
       ) : (
         <Field label={a.reason}>

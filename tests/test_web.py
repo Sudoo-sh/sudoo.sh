@@ -36,7 +36,7 @@ def test_csrf_token_is_required(admin: Client) -> None:
         ({"repo": "https://evil.example/a/b"}, "not a GitHub repository"),
         ({"version": "99.0"}, "Odoo version"),
         ({"demo": "yes"}, "true or false"),
-        ({"name": "x\u0000y"}, "not allowed"),
+        ({"name": "x\u0000y"}, "invisible or control characters"),
         ({"delete_after_days": "30"}, "whole number of days"),
     ],
 )

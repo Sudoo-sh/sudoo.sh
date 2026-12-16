@@ -274,3 +274,56 @@ def test_a_store_workspace_gets_a_free_name_and_shows_its_customer(admin: Client
     shown = next(p for p in listed if p["id"] == made["id"])
     assert shown["workspace"] == {"customer": "Gaza Sweets Co", "product": "retail-pos"}
     assert next(p for p in listed if p["name"] == f"Gaza Sweets {tag}")["workspace"] is None
+
+
+HIDDEN = ["‮", "​", "‏", "⁦", "﻿", "؜", "\u0007", " "]
+"""Right-to-left override, zero-width space, right-to-left mark, left-to-right isolate, zero-width no-break space,
+Arabic letter mark, a bell, a line separator: invisible, or turning the text around."""
+
+
+@pytest.mark.parametrize("hidden", HIDDEN)
+def test_a_project_name_with_invisible_or_direction_characters_is_refused(admin: Client, hidden: str) -> None:
+    client, headers = admin
+    tag = str(uuid.uuid4().int)[:6]
+    made = _create(f"Plain {tag}")
+    url = f"/api/v1/projects/{made['id']}"
+    refused = client.patch(url, json={"name": f"Inv{hidden}oice {tag}"}, headers=headers)
+    assert refused.status_code == 400 and refused.mimetype == "application/problem+json"
+    assert "invisible" in refused.get_json()["detail"]
+    assert projects.get(made["id"])["name"] == f"Plain {tag}"  # type: ignore[index]
+    checked = client.get(f"/api/v1/projects/name-check?name=Inv{hidden}oice {tag}", headers=headers)
+    assert checked.status_code == 400 and "invisible" in checked.get_json()["detail"]
+
+
+def test_arabic_project_names_stay_allowed_and_the_refusal_is_said_in_arabic(admin: Client) -> None:
+    client, headers = admin
+    tag = str(uuid.uuid4().int)[:6]
+    made = _create(f"Plain {tag}")
+    url = f"/api/v1/projects/{made['id']}"
+    arabic = client.patch(url, json={"name": f"مشروع المبيعات {tag}"}, headers=headers)
+    assert arabic.status_code == 200 and arabic.get_json()["data"]["name"] == f"مشروع المبيعات {tag}"
+    client.patch("/api/v1/account", json={"language": "ar"}, headers=headers)
+    try:
+        refused = client.patch(url, json={"name": f"مشروع‮ {tag}"}, headers=headers)
+        assert refused.status_code == 400 and "غير مرئية" in refused.get_json()["detail"]
+    finally:
+        client.patch("/api/v1/account", json={"language": None}, headers=headers)
+
+
+def test_names_made_elsewhere_lose_their_invisible_characters() -> None:
+    """A Workspace named after a store order, a project adopted from an instance: no API field checked them."""
+    assert projects.clean_name("Inv‮oice​ Shop⁦") == "Invoice Shop"
+    assert projects.clean_name("مشروع‏ المبيعات") == "مشروع المبيعات"
+
+
+def test_people_names_refuse_the_same_characters(admin: Client) -> None:
+    """A person's first and last name are read next to projects everywhere: the same check applies."""
+    from sudoo import accounts
+
+    client, headers = admin
+    before = client.get("/api/v1/account", headers=headers).get_json()["data"]["first_name"]
+    refused = client.patch("/api/v1/account", json={"first_name": "Ad‮a"}, headers=headers)
+    assert refused.status_code == 400 and "invisible" in refused.get_json()["detail"]
+    assert accounts.profile_problem({"last_name": "Lov​elace"}) is not None
+    assert accounts.profile_problem({"first_name": "يوسف", "last_name": "الصباح"}) is None
+    assert client.get("/api/v1/account", headers=headers).get_json()["data"]["first_name"] == before

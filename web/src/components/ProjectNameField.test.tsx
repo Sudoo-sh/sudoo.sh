@@ -46,6 +46,13 @@ describe("useProjectNameCheck", () => {
     expect(stateOf("   ")).toBe("empty");
   });
 
+  it("refuses invisible and right-to-left control characters at once, never asking the server", () => {
+    for (const name of ["Inv\u202eoice", "Daet\u200bKall", "Acme\u200f ERP", "\u2066Shop", "Bell\u0007"])
+      expect(stateOf(name)).toBe("hidden");
+    expect(stateOf("مشروع المبيعات")).toBe("checking"); // Arabic letters are fine
+    expect(asked).toEqual([]);
+  });
+
   it("asks the server about any other name (projects the person cannot see count too)", () => {
     expect(stateOf("Brand New")).toBe("checking");
   });
@@ -58,6 +65,17 @@ describe("ProjectNameField", () => {
     (i18n as unknown as { lang: { now: string } }).lang.now = "ar";
     try {
       expect(field("taken")).toContain("يوجد مشروع آخر باسم «Daet Kall». اختر اسمًا آخر.");
+    } finally {
+      (i18n as unknown as { lang: { now: string } }).lang.now = "en";
+    }
+  });
+
+  it("says why a name with hidden characters is refused, in the person's language", () => {
+    expect(field("hidden", "Inv\u202eoice")).toContain("invisible or right-to-left control characters");
+    expect(field("hidden", "Inv\u202eoice")).toContain('aria-invalid="true"');
+    (i18n as unknown as { lang: { now: string } }).lang.now = "ar";
+    try {
+      expect(field("hidden", "Inv\u202eoice")).toContain("محارف غير مرئية");
     } finally {
       (i18n as unknown as { lang: { now: string } }).lang.now = "en";
     }

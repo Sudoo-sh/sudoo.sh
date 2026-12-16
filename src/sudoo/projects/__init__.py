@@ -57,6 +57,7 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from sudoo.config import settings
+from sudoo.core.hidden_text import without_hidden
 from sudoo.core.shared import SharedLock
 from sudoo.instances import stages
 from sudoo.instances.naming import slug
@@ -139,8 +140,9 @@ _WORD_BREAKS = re.compile(r"[\s_.-]+")
 
 
 def clean_name(text: str) -> str:
-    """A name as it is kept: Unicode NFKC, spaces trimmed and collapsed to one."""
-    return _SPACES.sub(" ", unicodedata.normalize("NFKC", text)).strip()
+    """A name as it is kept: Unicode NFKC, without invisible or direction-changing characters (the API refuses them;
+    names made from a store order or an instance lose them here), spaces trimmed and collapsed to one."""
+    return _SPACES.sub(" ", without_hidden(unicodedata.normalize("NFKC", text))).strip()
 
 
 def normal_name(text: str) -> str:

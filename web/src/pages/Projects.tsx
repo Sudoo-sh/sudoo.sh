@@ -994,6 +994,7 @@ export function NewProjectPage() {
   const ready =
     !!chosenVersion &&
     nameState !== "taken" &&
+    nameState !== "hidden" &&
     nameState !== "checking" &&
     !(nameEdited && nameState === "empty") &&
     (mode === "link"

@@ -55,7 +55,7 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
-from sudoo.config import MIN_CONTAINER_MEMORY, RESOURCE_KNOBS, memory_bytes, settings
+from sudoo.config import MIN_CONTAINER_MEMORY, RESOURCE_KNOBS, memory_bytes, memory_text, settings
 from sudoo.instances import stages, store
 from sudoo.storage import storage
 
@@ -412,7 +412,9 @@ def websocket_port(name: str, limits: Mapping[str, Any]) -> int | None:
 
 def clean(data: Mapping[str, Any], available: int | None = None, bounded: bool = False) -> dict[str, Any]:
     """Limits from a request: {knob: value}; null or "" removes one (the layer below applies). Raises Invalid for a
-    value that cannot be applied, and with `bounded` (a project's or a branch's values) for one above its maximum."""
+    value that cannot be applied, and with `bounded` (a project's or a branch's values) for one above its maximum.
+    The workers are bound by RESOURCES_MAX_ODOO_WORKERS in every case (an instance's own too). Memory is read in any
+    unit of MEMORY_UNITS and kept in Docker units ("2GB" -> "2g")."""
     available = available or cores()
     unknown = sorted(set(data) - set(KNOBS))
     if unknown:
@@ -441,13 +443,10 @@ def clean(data: Mapping[str, Any], available: int | None = None, bounded: bool =
                 raise Invalid(f"{knob}: this server has {available} cores; no more can be given.")
             found[knob] = round(cpus, 2)
         else:
-            text = str(value).strip().lower()
-            try:
-                size = memory_bytes(text) if text[-1:] in "bkmg" or text == "0" else -1
-            except ValueError:
-                size = -1
-            if size < 0:
-                raise Invalid(f"{knob}: a quantity of memory is expected (512m, 2g), or 0.")
+            text = memory_text(str(value)) if isinstance(value, str | int) and not isinstance(value, bool) else None
+            if text is None:
+                raise Invalid(f"{knob}: a quantity of memory is expected (512m, 2g, 2GB), or 0.")
+            size = memory_bytes(text)
             if size and size < MIN_CONTAINER_MEMORY:
                 raise Invalid(f"{knob}: at least 128m, or 0 for no limit.")
             found[knob] = text
@@ -455,6 +454,12 @@ def clean(data: Mapping[str, Any], available: int | None = None, bounded: bool =
     hard = found.get("odoo_limit_memory_hard_mb")
     if soft and hard and soft > hard:
         raise Invalid("The soft memory limit per worker is above the hard one: Odoo would stop requests first.")
+    most = settings.resources_max_odoo_workers  # the workers are bound everywhere they are set by hand
+    if not bounded and most and found.get("odoo_workers", 0) > most:
+        raise Invalid(
+            f"odoo_workers: at most {most}, the administrator's maximum (Settings, Resources: "
+            "RESOURCES_MAX_ODOO_WORKERS)."
+        )
     if bounded:
         bounds = maxima()
         for knob, value in found.items():
@@ -520,6 +525,40 @@ def plan(changes: Mapping[str, tuple[str, Mapping[str, Any]]]) -> dict[str, Any]
         "usable_bytes": usable or None,
         "refusal": capacity.refusal(reservation=(before, after)) if settings.resources_reservation_check else None,
     }
+
+
+def creation_refusal(stage: str, limits: Mapping[str, Any]) -> str | None:
+    """Why a new instance of `stage` with the limits `limits` (its stage defaults, project and branch values) may not
+    be created on this server: the memory it reserves would take the instances' total above what the server can spare
+    for them (RESOURCES_RESERVATION_CHECK; nothing before the first measurement), or None."""
+    from sudoo.instances import capacity
+
+    if not settings.resources_reservation_check:
+        return None
+    before = reservations()["total_bytes"]
+    after = before + reserved_bytes(stage, limits)
+    found = capacity.current()
+    usable = int(found["memory"]["usable_bytes"]) if found else 0
+    if not usable or after <= before or after <= usable:
+        return None
+    return (
+        f"A new {stage} instance would bring the memory reserved for instances to {after / 1024**3:.1f} GB, more than "
+        f"the {usable / 1024**3:.1f} GB this server can spare for them. Pause or delete instances, lower the memory "
+        "reservations or limits (Settings, Resources), or give the server more memory."
+    )
+
+
+def new_limits(stage: str, project: Mapping[str, Any] | None, branch: str) -> dict[str, Any]:
+    """The limits a new instance of `stage` gets: the stage defaults, its project's and its branch's values (within
+    the maxima), with the computed container limits."""
+    bounds = maxima()
+    return resolve(
+        {
+            "stage": stage_defaults(stage),
+            "project": clamp(project_own(project, stage), bounds),
+            "branch": clamp(branch_own(project, branch), bounds),
+        }
+    )
 
 
 def _server_memory() -> tuple[int, int]:

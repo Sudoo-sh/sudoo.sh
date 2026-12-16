@@ -823,7 +823,7 @@
     "secret": false,
     "type": "integer",
     "minimum": 0,
-    "description": "The most a project owner may set for Odoo HTTP workers, per project or per branch (projects.resources). Administrators' stage defaults and an instance's own limits are not bound by it. 0: no maximum."
+    "description": "The most Odoo HTTP workers a project owner may set, per project or per branch (projects.resources), and an administrator may set for one instance (instances.resources). Stage defaults are not bound by it. 0: no maximum."
   },
   {
     "key": "resources_max_odoo_cron_threads",
@@ -1019,7 +1019,7 @@
     "secret": false,
     "type": "boolean",
     "minimum": null,
-    "description": "Refuse a resources change that raises the memory reserved by all instances above what the server can spare for them (capacity's usable memory). Lowering is always allowed."
+    "description": "Refuse a resources change, or a new instance, that raises the memory reserved by all instances above what the server can spare for them (capacity's usable memory). Lowering is always allowed."
   },
   {
     "key": "capacity_overcommit",

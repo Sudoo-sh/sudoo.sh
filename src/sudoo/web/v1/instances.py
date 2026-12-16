@@ -799,6 +799,7 @@ def _start_creation(
     waits = False
     if server_id == servers.MAIN:  # another server's agent checks its own running instances
         waits = _refuse_over_capacity("instance creation refused (running instances)", stage, g.user["name"])
+        _refuse_over_memory(stage, project, repo, branch)
     defaults = stages.defaults(stage)
     if stage == stages.PRODUCTION:
         refused = stages.production_refusal() or _project_production_refusal(project, repo, branch)
@@ -863,6 +864,19 @@ def _start_creation(
     response = _accepted(job)
     response.headers["Content-Location"] = f"{PREFIX}/instances/{name}"
     return response
+
+
+def _refuse_over_memory(stage: str, project: str | None, repo: str, branch: str) -> None:
+    """409 when the memory the new instance reserves (its stage's reservations, or the limits its stage, project and
+    branch give it) would take the instances' total above what this server can spare for them
+    (RESOURCES_RESERVATION_CHECK)."""
+    found = (
+        projects.get(project) if project else (projects.by_repository(github.repo_name(repo) or "") if repo else None)
+    )
+    refused = resources.creation_refusal(stage, resources.new_limits(stage, found, branch if found else ""))
+    if refused:
+        log("instance creation refused (memory)", ok=False, detail=refused)
+        abort(409, refused)
 
 
 def _placement(
@@ -1532,7 +1546,8 @@ def read_resources(name: str) -> Response:
 @require("instances.resources")
 def change_resources(name: str) -> Response:
     """Set the instance's own limits and apply them (a job): Odoo is restarted, or recreated when its container
-    changes. On production: only when confirmed, after a backup, and put back when Odoo does not answer."""
+    changes. On production: only when confirmed, after a backup, and put back when Odoo does not answer. With
+    "preview": true, only checked: {"plan", "limits", "warnings"} (a value that cannot be applied: 400, as without)."""
     existing(name)
     data = check.body()
     raw = data.get("limits")
@@ -1542,14 +1557,19 @@ def change_resources(name: str) -> Response:
         limits = resources.clean(raw)
     except resources.Invalid as error:
         abort(400, str(error))
+    stage = resources.stage_of(name)
+    after = resources.resolve(resources.layers(name, stage) | {"instance": limits})
+    found = resources.plan({name: (stage, after)})
+    refused = found["refusal"] if after != resources.effective(name, stage) else None
+    if check.flag(data, "preview") is True:  # checked as it is typed: nothing is saved or applied
+        return ok(
+            {"plan": found | {"refusal": refused}, "limits": after, "warnings": resources.warnings(name, after, stage)}
+        )
     if stages.is_production(store.read_env(name)) and check.flag(data, "confirm_production") is not True:
         abort(
             400,
             f'{name} is a production instance: applying resources restarts it. Confirm ("confirm_production": true).',
         )
-    stage = resources.stage_of(name)
-    after = resources.resolve(resources.layers(name, stage) | {"instance": limits})
-    refused = resources.plan({name: (stage, after)})["refusal"] if after != resources.effective(name, stage) else None
     if refused:
         log("instance resources refused", instance=name, ok=False, detail=refused)
         abort(409, refused)

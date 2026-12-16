@@ -244,7 +244,7 @@ export function branchResources(project: DemoProject, branch: string): BranchRes
 
 /** A project's or a branch's new values, checked as the backend checks them (maxima included). */
 function clean(raw: unknown): Partial<ResourceLimits> {
-  const found = cleanLimits(raw);
+  const found = cleanLimits(raw, true);
   const bounds = maxima();
   for (const [knob, value] of Object.entries(found)) {
     if (above(knob as ResourceKnob, value, bounds[knob as ResourceKnob]))

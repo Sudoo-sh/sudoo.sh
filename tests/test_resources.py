@@ -216,7 +216,9 @@ def test_pending_follows_the_stage() -> None:
         ({"odoo_cpu_limit": 8}, "4 cores"),
         ({"db_cpu_limit": "lots"}, "processor cores"),
         ({"odoo_memory_limit": "64m"}, "at least 128m"),
-        ({"odoo_memory_limit": "2 GB"}, "a quantity of memory"),
+        ({"odoo_memory_limit": "2 TB"}, "a quantity of memory"),
+        ({"odoo_memory_limit": "2"}, "a quantity of memory"),
+        ({"odoo_memory_limit": "lots"}, "a quantity of memory"),
         ({"odoo_limit_memory_soft_mb": 900, "odoo_limit_memory_hard_mb": 800}, "soft memory"),
         ({"swap": 1}, "Unknown"),
     ],
@@ -377,3 +379,102 @@ def test_named_sizes_read_from_the_setting_and_skip_what_does_not_read() -> None
         ]
     finally:
         live.change({"resource_sizes": None})
+
+
+# ---------------------------------------------------------------- sane bounds, units, checked as typed
+
+
+@pytest.mark.parametrize(
+    ("typed", "kept"),
+    [("2g", "2g"), ("2G", "2g"), ("2GB", "2g"), ("2gb", "2g"), ("2 GB", "2g"), ("2GiB", "2g"), ("1.5Gb", "1.5g"),
+     ("512m", "512m"), ("512MB", "512m"), ("512 mib", "512m"), ("524288k", "524288k"), ("1048576KB", "1048576k"),
+     ("0", "0")],
+)  # fmt: skip
+def test_memory_reads_common_units_in_any_case_and_is_kept_in_docker_units(typed: str, kept: str) -> None:
+    assert resources.clean({"odoo_memory_limit": typed}) == {"odoo_memory_limit": kept}
+    assert config.memory_bytes(typed) == config.memory_bytes(kept)
+
+
+def test_an_instances_workers_are_bound_by_the_same_maximum_as_a_projects() -> None:
+    assert config.settings.resources_max_odoo_workers == 8
+    assert resources.clean({"odoo_workers": 8}) == {"odoo_workers": 8}
+    with pytest.raises(resources.Invalid, match="at most 8"):
+        resources.clean({"odoo_workers": 50})
+    live.change({"resources_max_odoo_workers": 64})
+    assert resources.clean({"odoo_workers": 50}) == {"odoo_workers": 50}
+    live.change({"resources_max_odoo_workers": 0})  # 0: no maximum
+    assert resources.clean({"odoo_workers": 200}) == {"odoo_workers": 200}
+
+
+def test_api_refuses_workers_above_the_maximum_and_saves_nothing(admin: Client, started: list[Any]) -> None:
+    client, headers = admin
+    url = f"/api/v1/instances/{NAME}/resources"
+    answer = client.put(url, json={"limits": {"odoo_workers": 50}}, headers=headers)
+    assert answer.status_code == 400 and "at most 8" in answer.get_json()["detail"]
+    assert not started and resources.overrides(NAME) == {}
+
+
+def test_api_previews_a_change_as_it_is_typed_and_changes_nothing(admin: Client, started: list[Any]) -> None:
+    client, headers = admin
+    store.update_env(NAME, STAGE="production")  # a preview needs no confirmation
+    url = f"/api/v1/instances/{NAME}/resources"
+    answer = client.put(url, json={"limits": {"odoo_workers": 2, "odoo_memory_limit": "4GB"}, "preview": True},
+                        headers=headers)  # fmt: skip
+    assert answer.status_code == 200, answer.get_json()
+    data = answer.get_json()["data"]
+    assert data["limits"]["odoo_workers"] == 2 and data["limits"]["odoo_memory_limit"] == "4g"
+    assert data["plan"]["refusal"] is None and isinstance(data["warnings"], list)
+    assert not started and resources.overrides(NAME) == {}
+    bad = client.put(url, json={"limits": {"odoo_workers": 50}, "preview": True}, headers=headers)
+    assert bad.status_code == 400 and "at most 8" in bad.get_json()["detail"]
+
+
+def test_api_preview_says_when_the_server_cannot_hold_the_change(
+    admin: Client, started: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.instances import capacity
+
+    monkeypatch.setattr(
+        capacity, "current", lambda: {"memory": {"usable_bytes": 2 * 1024**3, "total_bytes": 8 * 1024**3}}
+    )
+    client, headers = admin
+    url = f"/api/v1/instances/{NAME}/resources"
+    body = {"limits": {"odoo_memory_limit": "6g"}}
+    data = client.put(url, json={**body, "preview": True}, headers=headers).get_json()["data"]
+    assert data["plan"]["refusal"] and "2.0 GB" in data["plan"]["refusal"]
+    assert client.put(url, json=body, headers=headers).status_code == 409 and not started
+
+
+def test_a_new_instance_is_refused_when_its_memory_would_pass_what_the_server_can_spare(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sudoo.instances import capacity
+
+    gb = 1024**3
+    usable = {"memory": {"usable_bytes": int(1.3 * gb), "total_bytes": 4 * gb}}
+    monkeypatch.setattr(capacity, "current", lambda: usable)
+    limits = resources.new_limits("production", None, "")
+    assert resources.reserved_bytes("production", limits) == int(1.5 * gb)  # 1g + 512m reserved by production
+    refused = resources.creation_refusal("production", limits)
+    assert refused and "1.3 GB" in refused
+    assert resources.creation_refusal("development", resources.new_limits("development", None, "")) is None  # 0 more
+    live.change({"resources_reservation_check": False})
+    assert resources.creation_refusal("production", limits) is None
+    live.change({"resources_reservation_check": None})
+    monkeypatch.setattr(capacity, "current", lambda: None)  # before the first measurement: nothing is refused
+    assert resources.creation_refusal("production", limits) is None
+
+
+def test_api_refuses_creating_an_instance_the_server_cannot_hold(
+    admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.instances import capacity
+
+    gb = 1024**3
+    monkeypatch.setattr(capacity, "current", lambda: {"memory": {"usable_bytes": int(1.3 * gb), "total_bytes": 4 * gb}})
+    live.change({"development_odoo_memory_limit": "4g"})  # half counted: 2 GB more than the 1.3 GB
+    client, headers = admin
+    answer = client.post("/api/v1/instances", json={"version": "18.0", "edition": "community", "name": "toobig"},
+                         headers=headers)  # fmt: skip
+    assert answer.status_code == 409, answer.get_json()
+    assert "1.3 GB" in answer.get_json()["detail"] and not store.exists("toobig")

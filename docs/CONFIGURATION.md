@@ -225,11 +225,12 @@ and the gateway sends them there.
 
 The most a project owner may set, per project or per branch (`projects.resources`). A value above its maximum is
 refused when it is set, and lowered to it when the maximum later falls. Administrators' stage defaults and an
-instance's own limits are not bound by them. `0`: no maximum.
+instance's own limits are not bound by them, except the workers: `RESOURCES_MAX_ODOO_WORKERS` binds an instance's own
+workers too. `0`: no maximum.
 
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| `RESOURCES_MAX_ODOO_WORKERS` | int | `8` | **live** | Odoo HTTP workers. |
+| `RESOURCES_MAX_ODOO_WORKERS` | int | `8` | **live** | Odoo HTTP workers. This one also binds an instance's own workers (Settings tab, Resources): a value above it is refused there too. |
 | `RESOURCES_MAX_ODOO_CRON_THREADS` | int | `4` | **live** | Cron workers. |
 | `RESOURCES_MAX_ODOO_LIMIT_REQUEST` | int | `0` | **live** | Maximum request limit per worker that projects or branches may set; `0`: no panel ceiling. |
 | `RESOURCES_MAX_ODOO_LIMIT_MEMORY_SOFT_MB` | int | `2048` | **live** | Memory per worker before recycling, MB. |
@@ -248,7 +249,7 @@ instance's own limits are not bound by them. `0`: no maximum.
 | `RESOURCES_COMPUTED_LIMITS` | bool | `true` | **live** | With workers set anywhere (stage default, project, branch or instance) and no Odoo container limit set anywhere, give the container limits computed from them: memory `RESOURCES_BASE_MEMORY_MB` + (workers + cron workers) x memory per worker before recycling, and max(1, workers) cores. A value set anywhere wins. |
 | `RESOURCE_SIZES` | text | `Small=1:1g, Medium=2:2g, Large=4:4g` | **live** | Named sizes offered as one click in an instance's **Resources** card, as `name=cores:memory` separated by commas (memory in Docker units: `512m`, `2g`). A size only fills `ODOO_CPU_LIMIT` and `ODOO_MEMORY_LIMIT` in the form; nothing is applied, and Odoo does not restart, until the form is applied. **Custom** shows when the values match no size. An entry that does not read is left out. |
 | `RESOURCES_BASE_MEMORY_MB` | int | `512` | **live** | The Odoo container's memory beside its workers in the computed limit, MB. |
-| `RESOURCES_RESERVATION_CHECK` | bool | `true` | **live** | Refuse a change of resources that raises the memory reserved by all instances above what the server can spare for them (the capacity's usable memory). Lowering is always allowed. |
+| `RESOURCES_RESERVATION_CHECK` | bool | `true` | **live** | Refuse a change of resources, or a new instance, that raises the memory reserved by all instances above what the server can spare for them (the capacity's usable memory). Lowering is always allowed. |
 | `CAPACITY_OVERCOMMIT` | float | `0.5` | **live** | Share of the memory of staging and development instances counted as reserved (0 to 1); production counts fully. An instance reserves, for each container, its memory limit, else its stage's memory reservation. |
 
 ### Storage

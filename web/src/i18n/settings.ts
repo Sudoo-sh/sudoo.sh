@@ -1553,7 +1553,7 @@ const en = {
     capacity_instance_memory_mb: "Memory one running instance is counted with while none has been measured yet, in MB.",
     capacity_warning_percent: "Server memory use, in %, from which the dashboard warns that instances may slow down.",
     resources_max_odoo_workers:
-      "The most a project owner may set per project or per branch; 0: no maximum. Stage defaults and an instance's own limits are not bound by it.",
+      "The most a project owner may set per project or per branch, and an administrator for one instance; 0: no maximum. Stage defaults are not bound by it.",
     resources_max_odoo_cron_threads:
       "The most a project owner may set per project or per branch; 0: no maximum. Stage defaults and an instance's own limits are not bound by it.",
     resources_max_odoo_limit_memory_soft_mb:
@@ -1582,7 +1582,7 @@ const en = {
     resource_sizes:
       "Named sizes shown as a shortcut in an instance's Resources card: name=cores:memory, separated by commas (for example Small=1:1g, Medium=2:2g). A size only fills the Odoo cores and memory fields.",
     resources_reservation_check:
-      "Refuse a change of resources that raises the memory reserved by all instances above what the server can spare for them. Lowering is always allowed.",
+      "Refuse a change of resources, or a new instance, that raises the memory reserved by all instances above what the server can spare for them. Lowering is always allowed.",
     capacity_overcommit:
       "Staging and development pause when unused, so only this share (0 to 1) of their memory counts as reserved; production counts fully.",
     storage_measure_minutes: "Minutes between two measurements of an instance's database and files (while it runs).",
@@ -3643,7 +3643,7 @@ const ar: typeof en = {
     capacity_instance_memory_mb: "الذاكرة التي تُحسب لبيئة عاملة ما دامت لم تُقس أي بيئة بعد، بالـ MB.",
     capacity_warning_percent: "نسبة استخدام ذاكرة الخادم التي تنبّه لوحة المعلومات ابتداءً منها إلى أن البيئات قد تبطؤ.",
     resources_max_odoo_workers:
-      "أقصى ما يضبطه مالك المشروع لكل مشروع أو فرع؛ 0: دون حد أقصى. لا تتقيد به القيم الافتراضية للمراحل ولا حدود البيئة الخاصة.",
+      "أقصى ما يضبطه مالك المشروع لكل مشروع أو فرع، والمسؤول لبيئة واحدة؛ 0: دون حد أقصى. لا تتقيد به القيم الافتراضية للمراحل.",
     resources_max_odoo_cron_threads:
       "أقصى ما يضبطه مالك المشروع لكل مشروع أو فرع؛ 0: دون حد أقصى. لا تتقيد به القيم الافتراضية للمراحل ولا حدود البيئة الخاصة.",
     resources_max_odoo_limit_memory_soft_mb:
@@ -3672,7 +3672,7 @@ const ar: typeof en = {
     resource_sizes:
       "أحجام مسمّاة تظهر كاختصار في بطاقة الموارد: الاسم=أنوية:ذاكرة، مفصولة بفواصل (مثل Small=1:1g, Medium=2:2g). الحجم يملأ حقلي أنوية Odoo وذاكرته فقط.",
     resources_reservation_check:
-      "رفض تغيير الموارد الذي يرفع الذاكرة المحجوزة لكل البيئات فوق ما يستطيع الخادم توفيره لها. الإنقاص مسموح دائمًا.",
+      "رفض تغيير الموارد، أو بيئة جديدة، يرفع الذاكرة المحجوزة لكل البيئات فوق ما يستطيع الخادم توفيره لها. الإنقاص مسموح دائمًا.",
     capacity_overcommit:
       "تتوقف بيئات الاختبار والتطوير مؤقتًا حين لا تُستخدم، فلا تُحتسب من ذاكرتها محجوزةً إلا هذه النسبة (من 0 إلى 1)؛ ويُحتسب الإنتاج كاملًا.",
     storage_measure_minutes: "الدقائق بين قياسين لقاعدة بيانات البيئة وملفاتها (أثناء عملها).",

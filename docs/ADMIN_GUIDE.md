@@ -210,7 +210,7 @@ existing instances do not change until someone sets a value. Each layer below ov
 
 Project owners stay within the **maxima** (the last column of the table, `RESOURCES_MAX_*`): a higher value is
 refused, and one set before a maximum was lowered is lowered to it. Administrators' stage defaults and an instance's
-own limits are not bound by them. The permission `projects.resources` belongs to administrators and super admins by
+own limits are not bound by them, except the workers (`RESOURCES_MAX_ODOO_WORKERS` binds an instance's own too). The permission `projects.resources` belongs to administrators and super admins by
 default, and to a project's **admin** level in its access settings.
 
 **Computed limits.** With workers set anywhere (a stage default, a project, a branch or one instance) and no Odoo limit set anywhere,
@@ -224,8 +224,14 @@ instance again gives its Odoo a memory cap and a core limit.
 its stage's memory reservation; an Odoo with workers and no memory limit counts at least `RESOURCES_BASE_MEMORY_MB` + (workers + cron threads) × the hard memory limit per worker (Odoo's 2560 MB when unset); staging and development count `CAPACITY_OVERCOMMIT` of it (half by default, they
 pause when unused), production fully. A change of resources that raises this total above the memory the server can
 spare for instances (see Capacity above) is refused with the figures; lowering is always allowed. The project's
-**Resources** section shows the line "This server: 9.1 GB of 14 GB reserved after this change" while you type.
-`RESOURCES_RESERVATION_CHECK=false` turns the refusal off.
+**Resources** section shows the line "This server: 9.1 GB of 14 GB reserved after this change" while you type, and
+an instance's **Resources** section checks its values the same way as you type. A new instance whose memory would take
+the total above what the server can spare is refused the same way (nothing is refused before the first measurement).
+`RESOURCES_RESERVATION_CHECK=false` turns both refusals off. The default refuses: a server whose reservations pass its
+memory slows every instance down or has Odoo stopped by the kernel, so going past it should be a choice.
+
+An instance's own workers are bound by `RESOURCES_MAX_ODOO_WORKERS` (8 by default), the maximum project owners have.
+Memory reads in `m`, `mb`, `mib`, `g`, `gb` or `gib`, in any case (`2GB` is kept as `2g`).
 
 The pages show what applies, where it comes from, and warn (without refusing) when:
 

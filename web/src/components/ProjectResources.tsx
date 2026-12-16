@@ -28,6 +28,7 @@ import { STAGE_LABEL, StageTag } from "@/components/StageTag";
 import { Button, Callout, Skeleton, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
+import { memoryBytes } from "@/lib/memory";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/resources";
@@ -57,13 +58,6 @@ export const resourceKeys = {
 };
 const branchPath = (id: string, branch: string) =>
   `/projects/${encodeURIComponent(id)}/branches/${branch.split("/").map(encodeURIComponent).join("/")}/resources`;
-
-/** Docker units ("512m", "4g") to bytes; 0 for "0" or anything else. */
-export function memoryBytes(text: string | number | undefined | null): number {
-  const match = /^(\d+(?:\.\d+)?)([bkmg])$/i.exec(String(text ?? "").trim());
-  if (!match) return 0;
-  return Number(match[1]) * 1024 ** "bkmg".indexOf(match[2]!.toLowerCase());
-}
 
 type T = (typeof words)["en"];
 const zero = (value: unknown) => value == null || value === "" || value === 0 || value === "0";
@@ -303,7 +297,10 @@ function ResourceEditor({
               .join(" "),
           );
         },
-        onError: (error) => toast("error", t.notApplied, errorText(error)),
+        onError: (error) => {
+          setAsking(false); // a refused change closes the question; the reason is said and the values stay
+          toast("error", t.notApplied, errorText(error));
+        },
       },
     );
 

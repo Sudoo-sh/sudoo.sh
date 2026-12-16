@@ -1,0 +1,150 @@
+// The Resources section of an instance's Settings tab checks its values as they are typed, as a project's Resources
+// section does, and a change the server refuses closes the Apply question. The page runs against the demo backend.
+
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { chart } = vi.hoisted(() => ({ chart: () => <div /> }));
+vi.mock("@/components/charts/LiveChart", () => ({ LiveChart: chart }));
+vi.mock("@/components/charts/Sparkline", () => ({ Sparkline: chart }));
+vi.mock("@/components/charts/Bars", () => ({ Bars: chart }));
+vi.mock("@/components/charts/Ring", () => ({ Ring: chart }));
+
+import type { Instance } from "@/api/types";
+import { answer } from "@/demo/backend/api";
+import { seedAll } from "@/demo/backend/state";
+import { seedProjects } from "@/demo/backend/projects";
+import { RequireSession } from "@/components/Session";
+import { startDemo } from "@/test/demo-page";
+import { InstanceView } from "@/pages/Instance";
+
+beforeAll(startDemo);
+
+let root: Root;
+let host: HTMLElement;
+
+beforeEach(() => {
+  seedAll();
+  seedProjects();
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  document.body.innerHTML = "";
+});
+
+const wait = (ms = 25) =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
+
+async function until<T>(find: () => T | null | undefined): Promise<T> {
+  for (let round = 0; round < 200; round++) {
+    const found = find();
+    if (found) return found;
+    await wait();
+  }
+  throw new Error("not found");
+}
+
+async function show(name: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/i/${name}/settings`]}>
+          <Routes>
+            <Route element={<RequireSession />}>
+              <Route path="*" element={<InstanceView name={name} tab="settings" />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  });
+}
+
+async function idle(stage: Instance["stage"]) {
+  const list = (await answer("GET", "/instances", new URLSearchParams(), undefined)).body as { data: Instance[] };
+  return list.data.find((i) => i.stage === stage && i.status === "online" && !i.current_job)!.name;
+}
+
+const field = (knob: string) => document.getElementById(`resource-${knob}`) as HTMLInputElement | null;
+const applyButton = () =>
+  [...document.querySelectorAll<HTMLButtonElement>(".resources-card .card-foot button")].find(
+    (b) => b.textContent?.trim() === "Apply",
+  )!;
+const dialog = () => document.querySelector<HTMLElement>('[data-slot="dialog-content"]');
+
+/** Types `value` into the field as a person would (React reads the native setter's value on input). */
+async function type(input: HTMLInputElement, value: string) {
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    setter.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+describe("an instance's Resources section", () => {
+  it("says workers above the maximum are refused while typing, and keeps Apply off", async () => {
+    await show(await idle("development"));
+    const workers = await until(() => field("odoo_workers"));
+    await type(workers, "50");
+    await wait();
+    expect(workers.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById("resource-odoo_workers-problem")?.textContent).toContain("At most 8 workers");
+    expect(applyButton().disabled).toBe(true);
+    await type(workers, "4");
+    await wait();
+    expect(workers.getAttribute("aria-invalid")).toBeNull();
+    expect(applyButton().disabled).toBe(false);
+  });
+
+  it("reads GB as memory, and says at once when memory does not read", async () => {
+    await show(await idle("development"));
+    const memory = await until(() => field("odoo_memory_limit"));
+    await type(memory, "2GB");
+    await wait(450);
+    expect(memory.getAttribute("aria-invalid")).toBeNull();
+    expect(memory.parentElement?.textContent).toContain("2.0 GB");
+    await type(memory, "lots");
+    await wait();
+    expect(memory.getAttribute("aria-invalid")).toBe("true");
+    expect(applyButton().disabled).toBe(true);
+  });
+
+  it("shows the server's own refusal as it is typed (checked a moment after the last keystroke)", async () => {
+    await show(await idle("development"));
+    const soft = await until(() => field("odoo_limit_memory_soft_mb"));
+    const hard = field("odoo_limit_memory_hard_mb")!;
+    await type(soft, "900");
+    await type(hard, "800");
+    await until(() => document.querySelector(".resources-card")?.textContent?.includes("soft memory limit per worker"));
+    expect(applyButton().disabled).toBe(true);
+  });
+
+  it("closes the Apply question when the change is refused", async () => {
+    const name = await idle("development");
+    await show(name);
+    const workers = await until(() => field("odoo_workers"));
+    await type(workers, "2");
+    await wait(450);
+    // the instance becomes busy after the form was checked: the change is refused when it is applied
+    await answer("POST", `/instances/${name}/actions/restart`, new URLSearchParams(), {});
+    await act(async () => applyButton().click());
+    const asked = await until(dialog);
+    const confirm = [...asked.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.textContent?.trim() === "Apply",
+    )!;
+    await act(async () => confirm.click());
+    await wait(50);
+    expect(dialog()).toBeNull();
+  });
+});

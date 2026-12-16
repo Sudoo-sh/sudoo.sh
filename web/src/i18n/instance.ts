@@ -288,9 +288,9 @@ const en = {
       odoo_limit_time_cpu: { label: "Processor time per request", hint: "In seconds." },
       odoo_limit_time_real: { label: "Total time per request (HTTP timeout)", hint: "In seconds." },
       odoo_limit_time_real_cron: { label: "Scheduled actions timeout", hint: "In seconds, per scheduled action." },
-      odoo_memory_limit: { label: "Odoo memory", hint: "Units: 512m, 4g." },
+      odoo_memory_limit: { label: "Odoo memory", hint: "Units: 512m, 4g or 4GB." },
       odoo_cpu_limit: { label: "Odoo processors", hint: "Cores: 0.5, 2." },
-      db_memory_limit: { label: "Database server memory", hint: "Units: 512m, 4g." },
+      db_memory_limit: { label: "Database server memory", hint: "Units: 512m, 4g or 4GB." },
       db_cpu_limit: { label: "Database server processors", hint: "Cores: 0.5, 2." },
       db_max_connections: {
         label: "Database connections",
@@ -315,6 +315,8 @@ const en = {
     started: "Applying resources",
     startedText: "Follow it in Activity.",
     notApplied: "Not applied",
+    tooManyWorkers: (most: string) => `At most ${most} workers, the administrator's maximum (Settings, Resources).`,
+    badMemory: "Type a quantity of memory, such as 512m, 2g or 2GB, or 0 for no limit.",
     warnings: {
       reserved_over_total: (reserved: string, total: string) =>
         `The memory reserved for instances (${reserved}) is more than this server has (${total}): under pressure not every reservation can be kept.`,
@@ -733,9 +735,9 @@ const ar: typeof en = {
       odoo_limit_time_cpu: { label: "وقت المعالج لكل طلب", hint: "بالثواني." },
       odoo_limit_time_real: { label: "الوقت الكلي لكل طلب (مهلة HTTP)", hint: "بالثواني." },
       odoo_limit_time_real_cron: { label: "مهلة الإجراءات المجدولة", hint: "بالثواني، لكل إجراء مجدول." },
-      odoo_memory_limit: { label: "ذاكرة Odoo", hint: "بالوحدات: ‏512m، 4g." },
+      odoo_memory_limit: { label: "ذاكرة Odoo", hint: "بالوحدات: ‏512m، 4g أو 4GB." },
       odoo_cpu_limit: { label: "معالجات Odoo", hint: "أنوية: 0.5، 2." },
-      db_memory_limit: { label: "ذاكرة خادم قاعدة البيانات", hint: "بالوحدات: ‏512m، 4g." },
+      db_memory_limit: { label: "ذاكرة خادم قاعدة البيانات", hint: "بالوحدات: ‏512m، 4g أو 4GB." },
       db_cpu_limit: { label: "معالجات خادم قاعدة البيانات", hint: "أنوية: 0.5، 2." },
       db_max_connections: {
         label: "اتصالات قاعدة البيانات",
@@ -757,6 +759,9 @@ const ar: typeof en = {
     started: "جارٍ تطبيق الموارد",
     startedText: "تابعه في النشاط.",
     notApplied: "لم يُطبَّق",
+    tooManyWorkers: (most: string) =>
+      `${most} عمّال على الأكثر، وهو الحد الأقصى الذي حدده المسؤول (الإعدادات، الموارد).`,
+    badMemory: "اكتب مقدارًا من الذاكرة، مثل 512m أو 2g أو 2GB، أو 0 لعدم وضع حد.",
     warnings: {
       reserved_over_total: (reserved: string, total: string) =>
         `الذاكرة المحفوظة للبيئات (${reserved}) أكثر مما لدى هذا الخادم (${total}): تحت الضغط لا يمكن الوفاء بكل حجز.`,

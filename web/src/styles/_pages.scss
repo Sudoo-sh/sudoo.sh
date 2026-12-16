@@ -1734,6 +1734,9 @@ tr.invited {
     border-radius: var(--radius-control);
     background: var(--raised);
   }
+  .resources-problem {
+    color: var(--negative);
+  }
   .resources-warnings {
     margin: 0;
     padding-inline-start: var(--s4);

@@ -1,8 +1,17 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Gauge } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api, errorText } from "@/api/client";
 import { keys, useCall, useInstanceResources } from "@/api/queries";
-import { RESOURCE_KNOBS, type Instance, type InstanceResources, type Job, type ResourceKnob } from "@/api/types";
+import {
+  RESOURCE_KNOBS,
+  type Instance,
+  type InstanceResources,
+  type Job,
+  type ResourceKnob,
+  type ResourceLimits,
+  type ResourcePlan,
+} from "@/api/types";
 import { useCan } from "@/components/Shell";
 import { Button, Callout, Skeleton } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
@@ -11,6 +20,7 @@ import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/instance";
 import { bytes, duration, number, percent } from "@/lib/format";
+import { memoryBytes, memoryText } from "@/lib/memory";
 import { StorageBar } from "@/components/ProjectResources";
 
 const GROUPS: { id: "odoo" | "containers"; knobs: ResourceKnob[] }[] = [
@@ -35,12 +45,9 @@ const GROUPS: { id: "odoo" | "containers"; knobs: ResourceKnob[] }[] = [
 const MEMORY = new Set<ResourceKnob>(["odoo_memory_limit", "db_memory_limit"]);
 const CORES = new Set<ResourceKnob>(["odoo_cpu_limit", "db_cpu_limit"]);
 
-/** Docker units ("512m", "4g") to bytes; 0 for "0" or anything else. */
-function memoryBytes(text: string | number): number {
-  const match = /^(\d+(?:\.\d+)?)([bkmg])$/i.exec(String(text).trim());
-  if (!match) return 0;
-  return Number(match[1]) * 1024 ** "bkmg".indexOf(match[2]!.toLowerCase());
-}
+type Preview = { plan: ResourcePlan; limits: ResourceLimits; warnings: InstanceResources["warnings"] };
+const limitsOf = (draft: Record<ResourceKnob, string>) =>
+  Object.fromEntries(RESOURCE_KNOBS.map((k) => [k, draft[k].trim() === "" ? null : draft[k].trim()]));
 
 /** The Resources section of an instance's Settings tab: its priority under load, what it uses now against its limits,
  *  and its own limits (administrators change them; an empty field follows the stage's default). */
@@ -90,10 +97,47 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
     return number(Number(value));
   };
 
+  // checked as it is typed, as a project's values are: the server's own checks, asked a moment after the last
+  // keystroke; what is plainly wrong (workers above the maximum, memory that does not read) is said at once
+  const [asked, setAsked] = useState(() => limitsOf(draft));
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAsked(limitsOf(draft)), 350);
+    return () => window.clearTimeout(timer);
+  }, [draft]);
+  const preview = useQuery({
+    queryKey: ["instance-resources-preview", instance.name, asked],
+    queryFn: () => api.put<Preview>(`/instances/${instance.name}/resources`, { limits: asked, preview: true }),
+    enabled: editable && dirty,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+  const most = Number(data.maxima?.odoo_workers ?? 0);
+  const typed = (knob: ResourceKnob): string | null => {
+    const value = draft[knob].trim();
+    if (value === "") return null;
+    if (knob === "odoo_workers" && /^\d+$/.test(value) && most && Number(value) > most)
+      return t.tooManyWorkers(number(most));
+    if (MEMORY.has(knob) && memoryText(value) == null) return t.badMemory;
+    return null;
+  };
+  const problems = Object.fromEntries(
+    RESOURCE_KNOBS.map((k) => [k, typed(k)]).filter((entry) => entry[1] != null),
+  ) as Partial<Record<ResourceKnob, string>>;
+  const previewError = dirty && preview.error ? errorText(preview.error) : null;
+  // the server names the field first ("odoo_workers: at most 8"): shown under that field
+  const named = previewError ? /^([a-z_]+): (.*)$/s.exec(previewError) : null;
+  const errorField =
+    named && (RESOURCE_KNOBS as readonly string[]).includes(named[1]!) ? (named[1] as ResourceKnob) : null;
+  const fieldError = (knob: ResourceKnob) => problems[knob] ?? (errorField === knob ? named![2]! : null);
+  const generalError = previewError && !errorField ? previewError : null;
+  const refusal = dirty && preview.data && !preview.error ? preview.data.plan.refusal : null;
+  const blocked = Object.keys(problems).length > 0 || Boolean(previewError) || Boolean(refusal);
+  const shownWarnings = dirty && preview.data && !preview.error ? preview.data.warnings : data.warnings;
+
   const run = () =>
     apply.mutate(
       {
-        limits: Object.fromEntries(RESOURCE_KNOBS.map((k) => [k, draft[k].trim() === "" ? null : draft[k].trim()])),
+        limits: limitsOf(draft),
         ...(production ? { confirm_production: true } : {}),
       },
       {
@@ -101,7 +145,11 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
           toast("success", t.started, t.startedText);
           setAsking(false);
         },
-        onError: (error) => toast("error", t.notApplied, errorText(error)),
+        onError: (error) => {
+          // a refused change closes the question: the reason is said, and the form keeps the values to correct
+          setAsking(false);
+          toast("error", t.notApplied, errorText(error));
+        },
       },
     );
 
@@ -202,10 +250,10 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
         {data.storage && <StorageBar use={data.storage} label={t.storage} />}
         {data.unlimited && <p className="small muted">{t.unlimited}</p>}
         {data.pending && <Callout tone="info">{t.pending}</Callout>}
-        {data.warnings.length > 0 && (
+        {shownWarnings.length > 0 && (
           <Callout tone="warning">
             <ul className="resources-warnings">
-              {data.warnings.map((w) => (
+              {shownWarnings.map((w) => (
                 <li key={w.code}>{warning(w)}</li>
               ))}
             </ul>
@@ -318,6 +366,7 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
           {group.knobs.map((knob) => {
             const words = t.knobs[knob];
             const id = `resource-${knob}`;
+            const problem = fieldError(knob);
             return (
               <div className="settings-row" key={knob}>
                 <div>
@@ -335,21 +384,34 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
                     disabled={!editable || apply.isPending}
                     placeholder={String((data.inherited ?? data.stage_defaults)[knob] ?? "")}
                     value={draft[knob]}
+                    aria-invalid={problem ? true : undefined}
+                    aria-describedby={problem ? `${id}-problem` : undefined}
                     onChange={(e) => setDraft((d) => ({ ...d, [knob]: e.target.value }))}
                   />
-                  <span className="small faint">
-                    {draft[knob] === ""
-                      ? data.computed?.includes(knob)
-                        ? t.computed(shown(knob, data.limits[knob]))
-                        : t.stageDefault(shown(knob, (data.inherited ?? data.stage_defaults)[knob] ?? 0))
-                      : shown(knob, draft[knob])}
-                  </span>
+                  {problem ? (
+                    <span id={`${id}-problem`} className="small resources-problem" role="alert">
+                      {problem}
+                    </span>
+                  ) : (
+                    <span className="small faint">
+                      {draft[knob] === ""
+                        ? data.computed?.includes(knob)
+                          ? t.computed(shown(knob, data.limits[knob]))
+                          : t.stageDefault(shown(knob, (data.inherited ?? data.stage_defaults)[knob] ?? 0))
+                        : shown(knob, draft[knob])}
+                    </span>
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
       ))}
+      {editable && (refusal || generalError) && (
+        <div className="card-body">
+          <Callout tone="warning">{refusal ?? generalError}</Callout>
+        </div>
+      )}
       {editable && (
         <div className="card-foot row-wrap">
           <span className="spacer" />
@@ -358,7 +420,7 @@ function Resources({ instance, data }: { instance: Instance; data: InstanceResou
           </Button>
           <Button
             variant="primary"
-            disabled={!dirty && !data.pending}
+            disabled={(!dirty && !data.pending) || (dirty && blocked)}
             loading={apply.isPending}
             onClick={() => setAsking(true)}
           >

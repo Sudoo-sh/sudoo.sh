@@ -1800,8 +1800,8 @@ Then turn it on: **Settings, Sign-in and security, GitHub sign-in**, `GITHUB_SIG
 
 | Who | What happens at the first sign-in |
 | :--- | :--- |
-| Someone with an account whose **GitHub user name** you typed (Accounts, **Sign-in**) | The account is linked to that GitHub account |
-| Someone with an account whose e-mail address is their **verified** primary address on GitHub | Linked. An address GitHub has not verified never links anything |
+| Someone with an account whose **GitHub user name** you typed (Accounts, **Sign-in**) | The account is linked to that GitHub account once the sign-in succeeded, the account's second factor included |
+| Someone with an account whose e-mail address is their **verified** primary address on GitHub | Linked once the sign-in succeeded, the account's second factor included. An address GitHub has not verified never links anything |
 | Someone with a pending invitation naming their GitHub user name or their verified address | The invitation is accepted and the account created, with the invited role |
 | A member of one of `GITHUB_SIGN_IN_ORGS` | An account is created with `GITHUB_SIGN_IN_ROLE` |
 | Anyone else | Refused, and recorded in the audit log |

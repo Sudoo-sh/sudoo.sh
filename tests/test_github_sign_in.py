@@ -373,6 +373,37 @@ def test_an_address_match_never_skips_the_second_factor_and_links_only_after_it(
     assert _github_sign_in(app.test_client(), gh, "intruder").status_code == 201  # linked: GitHub's 2FA may stand in
 
 
+def test_a_typed_login_never_skips_the_second_factor_and_links_only_after_it(app: Flask, gh: type[FakeGitHub]) -> None:
+    from sudoo.auth import totp
+
+    live.change({"github_sign_in_skips_second_factor": True})
+    name = _account(email="owner@example.com")
+    secret = "JBSWY3DPEHPK3PXP"
+    accounts.update(
+        name, github_login="typed-gh", second_factors={"totp": {"secret": vault.encrypt(secret, f"totp:{name}")}}
+    )
+    _person(gh, "typed-gh", user_id=1031, two_factor=True)  # no e-mail the app may read: only the typed login matches
+    client = app.test_client()
+    asked = _github_sign_in(client, gh, "typed-gh")
+    assert asked.status_code == 200 and asked.get_json()["data"]["second_factor"]["methods"][0]["name"] == "totp"
+    assert github.link_of(accounts.get(name) or {}) is None  # nothing stored before the second factor
+    assert github.linked_account(1031) is None
+    wrong = client.post("/api/v1/session/second-factor", json={"method": "totp", "code": "000000"}, headers=ORIGIN)
+    assert wrong.status_code in (400, 401, 403)
+    assert github.link_of(accounts.get(name) or {}) is None  # a failed second factor leaves no link
+    # a later sign-in by the same GitHub account is asked for the code again, never signed in without it
+    again = _github_sign_in(app.test_client(), gh, "typed-gh")
+    assert again.status_code == 200 and "second_factor" in again.get_json()["data"]
+    # the account's owner passes the second factor: now the link is stored and the typed login is used up
+    owner = app.test_client()
+    assert _github_sign_in(owner, gh, "typed-gh").status_code == 200
+    code = totp.code_at(secret, int(time.time() // 30))
+    done = owner.post("/api/v1/session/second-factor", json={"method": "totp", "code": code}, headers=ORIGIN)
+    assert done.status_code == 201
+    assert (github.link_of(accounts.get(name) or {}) or {}).get("id") == 1031
+    assert "github_login" not in (accounts.get(name) or {})
+
+
 def test_link_and_unlink_from_the_account_page(app: Flask, gh: type[FakeGitHub]) -> None:
     from conftest import sign_in
 

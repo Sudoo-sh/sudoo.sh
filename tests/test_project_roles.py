@@ -74,7 +74,7 @@ MATRIX = [
     ("tester", "development", "instances.shell", False),
     ("tester", "staging", "instances.logs", False),
     ("developer", "development", "instances.shell", True),
-    ("developer", "development", "instances.database_shell", True),
+    ("developer", "development", "instances.database_shell", False),  # psql: panel administrators only
     ("developer", "development", "backups.manage", True),
     ("developer", "development", "instances.connect", True),
     ("developer", "development", "instances.create", True),
@@ -107,7 +107,7 @@ MATRIX = [
     ("maintainer", "production", "projects.manage", False),
     ("maintainer", "production", "projects.access", False),
     ("admin", "production", "instances.shell", True),
-    ("admin", "production", "instances.database_shell", True),
+    ("admin", "production", "instances.database_shell", False),  # psql: panel administrators only
     ("admin", "production", "instances.restore", True),
     ("admin", "production", "projects.access", True),
     ("none", "development", "instances.view", False),
@@ -118,13 +118,35 @@ MATRIX = [
 def test_role_stage_action_matrix(
     app: Flask, project: dict[str, Any], level: str, stage: str, permission: str, expected: bool
 ) -> None:
+    live.change({"shell_roles": "developers"})  # the widest SHELL_ROLES: the matrix decides within it
     user = _person("member")  # the panel role gives nothing: the project role decides alone
     found = _grant(project, user["name"], level)
     assert access.allowed(user, permission, found, BRANCH[stage]) is expected
     refused = access.refusal(user, permission, found, BRANCH[stage])
     assert (refused is None) is expected
     if not expected and level != "none" and permission != "instances.view":
-        assert refused is not None and refused[0] == 403 and "temporary access" in refused[1]
+        ticked = permission in project_roles.rights(found, level, stage)  # psql ticked: the Shells setting refuses
+        why = "Shells setting" if permission == "instances.database_shell" and ticked else "temporary access"
+        assert refused is not None and refused[0] == 403 and why in refused[1]
+
+
+@pytest.mark.parametrize("shell_roles", ["admins", "maintainers", "developers"])
+@pytest.mark.parametrize("level", ["developer", "maintainer", "admin"])
+def test_shell_roles_is_the_outer_limit_of_the_matrix(
+    app: Flask, project: dict[str, Any], shell_roles: str, level: str
+) -> None:
+    """The matrix ticks the shells in development for these levels; SHELL_ROLES still decides who may have them, and
+    psql stays with the panel's super admins and administrators."""
+    live.change({"shell_roles": shell_roles})
+    user = _person("member")
+    found = _grant(project, user["name"], level)
+    allowed = {"admins": (), "maintainers": ("maintainer", "admin"), "developers": ("developer", "maintainer", "admin")}
+    assert access.allowed(user, "instances.shell", found, "dev") is (level in allowed[shell_roles])
+    assert not access.allowed(user, "instances.database_shell", found, "dev")
+    assert access.allowed(_person("admin"), "instances.database_shell", found, "dev")
+    if level not in allowed[shell_roles]:
+        refused = access.refusal(user, "instances.shell", found, "dev")
+        assert refused is not None and "Shells setting" in refused[1]
 
 
 def test_panel_roles_give_default_roles_and_never_cap(app: Flask, project: dict[str, Any]) -> None:
@@ -133,6 +155,7 @@ def test_panel_roles_give_default_roles_and_never_cap(app: Flask, project: dict[
     assert access.level(viewer, project) == "view"
     assert access.level(member, project) == "none" and not access.sees_project(member, project)
     # a viewer panel role made Maintainer of the project gets the Maintainer's rights: roles no longer cap
+    live.change({"shell_roles": "maintainers"})  # (shells only within SHELL_ROLES)
     found = _grant(project, viewer["name"], "maintainer")
     assert access.allowed(viewer, "instances.shell", found, "staging")
     assert access.level_and_source(viewer, found) == ("maintainer", "grant")
@@ -151,6 +174,7 @@ def test_administrators_have_everything_but_locks_apply(app: Flask, project: dic
 
 def test_a_customised_matrix(app: Flask, project: dict[str, Any], admin: Any) -> None:
     client, headers = admin
+    live.change({"shell_roles": "maintainers"})  # the matrix narrows within SHELL_ROLES
     user = _person("member")
     _grant(project, user["name"], "maintainer")
     answer = client.put(f"/api/v1/projects/{project['id']}/access/matrix",
@@ -180,7 +204,8 @@ def test_who_can_do_what_and_denials(app: Flask, project: dict[str, Any], admin:
     listed = client.get(f"/api/v1/projects/{project['id']}/access/people").get_json()["data"]
     mine = next(p for p in listed if p["user"] == user["name"])
     assert mine["level"] == "developer" and mine["source"] == "grant"
-    assert "instances.shell" in mine["stages"]["development"] and mine["stages"]["production"] == ["instances.view"]
+    assert "instances.update" in mine["stages"]["development"] and mine["stages"]["production"] == ["instances.view"]
+    assert "instances.shell" not in mine["stages"]["development"]  # SHELL_ROLES "admins" (the default) is the limit
     found = projects.get(project["id"]) or {}
     refused = access.refusal(user, "instances.logs", found, "main")
     assert refused == (403, f"Developers of {found['name']} cannot read logs and monitoring in production. Ask an admin "
@@ -465,6 +490,7 @@ def test_temporary_access_never_opens_what_the_client_closed(app: Flask, project
 
     assert clients.elevation_refusal in elevation._conditions  # registered by the client portal
     client = _client_of(project)
+    live.change({"shell_roles": "developers"})
     user = _person("member")
     _grant(project, user["name"], "developer")
     # a lock on production: no temporary access to production, development still possible

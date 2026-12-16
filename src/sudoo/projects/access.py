@@ -550,11 +550,25 @@ def _project_rights(
             found |= elevation.rights(person(user), project, stage)  # gets no temporary rights in it
     if user.get("token_id"):
         found &= roles.permissions(str(user["role"]))
+    if not full_access(user):  # SHELL_ROLES is the outer limit: the matrix and temporary access only narrow it
+        found -= roles.SHELL_PERMISSIONS - shell_limit(level(user, project, branch))
     if not settings.shell_enabled:
         found -= roles.SHELL_PERMISSIONS
     if not settings.profiler_enabled:
         found -= {roles.PROFILE}
     return found & PROJECT_PERMISSIONS
+
+
+def shell_limit(project_level: str) -> frozenset[str]:
+    """The most a person who is not a super admin or administrator may open in a project's shells, whatever its
+    matrix says: the Odoo container's terminal only for the levels SHELL_ROLES lets in ("maintainers": Maintainer and
+    Admin of the project; "developers": Developer too; "admins": none of them), never psql (it stays with super admins
+    and administrators, as SHELL_ROLES says)."""
+    from sudoo.config import settings
+
+    allowed_levels = {"admins": (), "maintainers": ("maintainer", "admin"), "developers": ("developer", "maintainer",
+                      "admin")}.get(settings.shell_roles, ())  # fmt: skip
+    return frozenset({"instances.shell"}) if project_level in allowed_levels else frozenset()
 
 
 def allowed(
@@ -646,6 +660,13 @@ def _roles_refusal(
     if permission in unlocked and lock is not None:
         by = lock.get("by") or "an administrator"
         return 403, f"The branch {branch} is locked by {by}: only the people and teams the lock allows may do this."
+    held_at = level(user, project, branch)
+    ticked = permission in project_roles.rights(project, held_at, stage)  # the matrix gives it; SHELL_ROLES does not
+    if permission in roles.SHELL_PERMISSIONS and ticked and permission not in shell_limit(held_at):
+        return 403, (
+            "Only the roles the panel's Shells setting lets in (Who may open a shell) open shells, and psql only "
+            f"super admins and administrators. {settings.contact_sentence()}"
+        )
     return 403, denial(user, permission, project, stage)
 
 

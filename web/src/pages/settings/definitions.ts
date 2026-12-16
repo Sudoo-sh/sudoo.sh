@@ -361,6 +361,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "backup_time_staging",
           "backup_time_development",
           "backup_keep_hourly",
+          "backup_delete_protect_hours",
         ],
       },
       {
@@ -548,6 +549,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "shell_roles",
           "shell_production",
           "shell_root",
+          "shell_requires_2fa",
           "shell_idle_minutes",
           "shell_max_minutes",
           "shell_max_per_user",

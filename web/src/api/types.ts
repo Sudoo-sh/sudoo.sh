@@ -2152,6 +2152,19 @@ export interface Backup {
   revision?: string | null;
   /** given with a manual backup */
   comment?: string | null;
+  /** its instance is in production: deleting it asks for the production confirmation and "Confirm it's you" */
+  production?: boolean;
+  /** why deleting it by hand would be refused (web/v1/backups.py), or null */
+  delete_refusal?: BackupDeleteRefusal | null;
+}
+
+/** A backup (or an off-site copy) kept from deletion by hand: the newest of its instance, or younger than
+ *  BACKUP_DELETE_PROTECT_HOURS ("hours", and from when it can be deleted, "deletable_at"). */
+export interface BackupDeleteRefusal {
+  code: "backup_newest" | "backup_too_new";
+  detail: string;
+  hours?: number;
+  deletable_at?: string;
 }
 
 /** A backup as an instance lists it. */
@@ -2558,7 +2571,8 @@ export interface ShellSession {
   recording: boolean;
   open: boolean;
 }
-/** asciicast v2: seconds since the start, "o" output, "i" input, "r" new size, "m" a note */
+/** asciicast v2: seconds since the start, "o" output, "r" new size, "m" a note; "i" (input) only in recordings made by
+ *  3.10.3 and earlier: what is typed is no longer recorded */
 export type ShellEvent = [number, "o" | "i" | "r" | "m", string];
 export interface ShellRecording {
   session: ShellSession | null;
@@ -3650,6 +3664,8 @@ export interface StorageCopy {
   created_at: string;
   encrypted: boolean;
   destination: string;
+  production?: boolean;
+  delete_refusal?: BackupDeleteRefusal | null;
 }
 
 /** POST /backup-storage/<name>/test and /copies/<file>/verify */

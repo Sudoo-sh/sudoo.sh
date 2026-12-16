@@ -6,14 +6,15 @@ import { useMemo } from "react";
 import { api } from "@/api/client";
 import { useBackups, useCall, useInstances } from "@/api/queries";
 import type { Backup } from "@/api/types";
+import { deleteFailure, useBackupDeletion, type DeleteBody } from "@/components/BackupDelete";
 import { BackupStorageCard } from "@/components/BackupStorage";
 import { KeepPolicy } from "@/components/KeepPolicy";
 import { Page, PageHead } from "@/components/Shell";
 import { ActionsHead, Button, Empty, LoadFailed, Skeleton, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useConfirm } from "@/components/app/confirm";
 import { useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
+import deleteWords from "@/i18n/backup-delete";
 import words from "@/i18n/operations";
 import { ago, bytes, count, dateTime } from "@/lib/format";
 import { BACKUPS_TOUR } from "@/lib/tour";
@@ -31,11 +32,15 @@ function Details({ backup: b }: { backup: Backup }) {
 export function BackupsPage() {
   const { data: backups, isPending, isError, error, refetch } = useBackups();
   const toast = useToast();
-  const remove = useCall((file: string) => api.del(`/backups/${encodeURIComponent(file)}`), [["backups"]]);
+  const remove = useCall(
+    ({ file, body }: { file: string; body: DeleteBody }) => api.del(`/backups/${encodeURIComponent(file)}`, body),
+    [["backups"]],
+  );
   const { data: instances } = useInstances();
   const total = backups?.reduce((sum, b) => sum + b.size, 0) ?? 0;
   const t = useT(words).backups;
-  const [confirm, askDialog] = useConfirm();
+  const kept = useT(deleteWords);
+  const [askDelete, askDialog] = useBackupDeletion();
 
   const groups = useMemo(() => {
     const byInstance = new Map<string, Backup[]>();
@@ -130,8 +135,18 @@ export function BackupsPage() {
                         icon={<Trash2 />}
                         aria-label={t.delete}
                         onClick={() =>
-                          void confirm(t.confirmDelete(backup.file), { action: t.delete, danger: true }).then((yes) => {
-                            if (yes) remove.mutate(backup.file, { onSuccess: () => toast("success", t.deleted) });
+                          void askDelete(backup, false, {
+                            text: t.confirmDelete(backup.file),
+                            action: t.delete,
+                          }).then((answer) => {
+                            if (answer)
+                              remove.mutate(
+                                { file: backup.file, body: answer.body },
+                                {
+                                  onSuccess: () => toast("success", t.deleted),
+                                  onError: (failure) => toast("error", deleteFailure(kept, failure, backup.instance)),
+                                },
+                              );
                           })
                         }
                       />

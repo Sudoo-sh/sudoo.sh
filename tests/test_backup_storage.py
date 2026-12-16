@@ -480,9 +480,47 @@ def test_the_api_lists_tests_verifies_and_deletes_copies(admin: Client, nas: Pat
     answer = client.post(f"/api/v1/backup-storage/local/copies/{FILE}/verify", headers=headers)
     assert answer.status_code == 200 and answer.get_json()["data"]["ok"] is True
     answer = client.delete(f"/api/v1/backup-storage/local/copies/{FILE}", headers=headers)
-    assert answer.status_code == 204
+    assert answer.status_code == 409 and answer.get_json()["code"] == "backup_newest"  # the only copy of bst-shop
+    newer = _zip(settings.backups_dir, FILE.replace("20261116", "20261117"))
+    os.utime(settings.backups_dir / FILE, (time.time() - 3 * 86400,) * 2)
+    backup_storage.delete("local", FILE)
+    backup_storage.put("local", settings.backups_dir / FILE)  # taken three days ago
+    backup_storage.put("local", newer)
+    answer = client.delete(f"/api/v1/backup-storage/local/copies/{FILE}", headers=headers)
+    assert answer.status_code == 204, answer.get_json()
     assert any(e.get("event") == "backup copy deleted" for e in audit.latest(10))
     assert client.get("/api/v1/backup-storage/other/copies", headers=headers).status_code == 404
+
+
+def test_copies_follow_the_same_deletion_rules_as_backups(admin: Client, nas: Path) -> None:
+    """The newest copy of an instance is kept, a copy younger than BACKUP_DELETE_PROTECT_HOURS is refused, and a
+    production instance's copy needs "confirm_production" and a fresh "Confirm it's you" check."""
+    from tests.credential_helpers import grant_fresh, unconfirmed
+
+    client, headers = admin
+    _instance()
+    store.update_env("bst-shop", STAGE="production")
+    names = [FILE.replace("20261116", day) for day in ("20261110", "20261111", "20261112")]
+    for name, age_hours in zip(names, (72, 2, 1), strict=True):
+        path = _zip(settings.backups_dir, name)
+        os.utime(path, (time.time() - age_hours * 3600,) * 2)
+        backup_storage.put("local", path)
+    old, fresh, newest = names
+
+    def delete(name: str, **body: Any) -> Any:
+        return client.delete(f"/api/v1/backup-storage/local/copies/{name}", json=body or None, headers=headers)
+
+    assert delete(newest, confirm_production=True).get_json()["code"] == "backup_newest"
+    too_new = delete(fresh, confirm_production=True).get_json()
+    assert too_new["code"] == "backup_too_new" and too_new["hours"] == 24
+    assert delete(old).status_code == 400  # production: confirm it
+    unconfirmed(client)
+    assert delete(old, confirm_production=True).get_json()["code"] == "confirm_required"
+    grant_fresh(client, "admin1")
+    assert delete(old, confirm_production=True).status_code == 204
+    assert [c["file"] for c in backup_storage.copies("local")] == [newest, fresh]
+    listed = {c["file"]: c for c in client.get("/api/v1/backup-storage/local/copies").get_json()["data"]}
+    assert listed[newest]["delete_refusal"]["code"] == "backup_newest" and listed[newest]["production"] is True
 
 
 def test_a_failing_test_says_why(admin: Client, nas: Path) -> None:
@@ -570,7 +608,11 @@ def test_a_copy_is_deleted_only_with_the_right_in_its_own_project(
 
     mine, theirs = two_projects
     _instance_in(theirs)
-    backup_storage.put("local", _zip(settings.backups_dir))
+    store.update_env("bst-shop", CREATED_AT=int(time.time() - 10 * 86400))
+    old = _zip(settings.backups_dir)
+    os.utime(old, (time.time() - 3 * 86400,) * 2)  # not its newest, nor too new: the deletion rules allow it
+    backup_storage.put("local", old)
+    backup_storage.put("local", _zip(settings.backups_dir, FILE.replace("20261116", "20261117")))
     user = _person("member")
     _grant(mine, user["name"], "admin")
     _grant(theirs, user["name"], "maintainer")
@@ -579,7 +621,8 @@ def test_a_copy_is_deleted_only_with_the_right_in_its_own_project(
     assert client.delete(url, headers=headers).status_code in (403, 404)
     assert FILE in [c["file"] for c in backup_storage.copies("local", "bst-shop")]
     _grant(theirs, user["name"], "admin")
-    assert client.delete(url, headers=headers).status_code == 204
+    answer = client.delete(url, json={"confirm_production": True}, headers=headers)  # a production instance's copy
+    assert answer.status_code == 204, answer.get_json()
 
 
 # ---------------------------------------------------------------- a deleted instance's copies

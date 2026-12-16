@@ -133,6 +133,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Mutation testing with mutmut (`uv run mutmut run`, described in CONTRIBUTING.md), starting with the new-branch version module: 128 of its 130 mutants are caught; the two left make no difference to behaviour. New tests for the shortened module list, the quiet answers and how the repository copy is read.
 - Mutation testing of the web app with Stryker (`npm run mutation`, `mutation:incremental`, `mutation:diff`), starting with the search ranking (`lib/fuzzy.ts`) and the naming helpers (`lib/naming.ts`): from 98 of 149 mutants caught to 142; the seven left make no difference to behaviour. New tests pin the ranking rules (place, word starts, letters next to each other, skipped letters, labels over keywords, limit, ties) and the strict address and series parsing.
 
+### Security
+
+- **Shell recordings no longer hold what is typed.** A recording now keeps only what the terminal showed (as asciinema
+  does by default), so a password typed at a prompt that hides it (`read -s`, `\password` in `psql`, `sudo`) is never
+  recorded. Recordings made by 3.10.3 and earlier also held the keystrokes: if any may hold a typed password, delete
+  them (Shell tab, **Shells in this instance**, or the `<id>.cast` files in `/opt/odoo/manager/shell-recordings/`). The
+  panel does not delete them for you. A recording that reaches `SHELL_RECORDING_MAX_MB` now closes its shell. The
+  recording format loses its `"i"` events (`GET /shells/<id>/recording`).
+- **Shells follow `SHELL_ROLES` in every project.** In a project that uses project roles, its role matrix gave the
+  Odoo terminal and `psql` to Developers of development instances even when `SHELL_ROLES` was `admins`. `SHELL_ROLES`
+  is now the outer limit there too, and the matrix can only narrow it; `psql` stays with super admins and
+  administrators. Opening a shell also needs a second factor and a fresh **Confirm it's you** check, as Connect as
+  does: new setting `SHELL_REQUIRES_2FA` (on by default).
+- **Backups are protected from deletion by hand.** The newest backup of each instance can no longer be deleted by hand
+  (409 `backup_newest`), backups younger than the new setting `BACKUP_DELETE_PROTECT_HOURS` (24 by default, 0 turns it
+  off) are refused (409 `backup_too_new`), and deleting a production instance's backup asks for the production
+  confirmation and a fresh **Confirm it's you** check. Off-site copies follow the same rules. The panel's own
+  retention is not concerned and still never deletes the newest backup.
+
 ## [3.10.3] - 2026-12-14
 
 ### Fixed

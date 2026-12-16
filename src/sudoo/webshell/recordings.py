@@ -1,14 +1,17 @@
 """Recordings of shells, and the list of past shells.
 
-A recording is what was shown and typed, in the asciicast v2 format (one JSON array per line: seconds since the
-start, "o" output, "i" input, "r" new size "COLSxROWS", "m" a note), so it can also be played with asciinema.
-Each line is encrypted with the vault key (core/vault.py, label "shell-recording:<session id>") before it is
-written: what was typed may include passwords. Files are in <ODOO_ROOT>/manager/shell-recordings/ (mode 600).
+A recording is what the terminal showed, in the asciicast v2 format (one JSON array per line: seconds since the
+start, "o" output, "r" new size "COLSxROWS", "m" a note), so it can also be played with asciinema. What is typed is
+never recorded (as asciinema does by default): a password typed at a prompt that does not show it (`read -s`, psql's
+\\password, sudo) never reaches a recording. Recordings made by versions up to 3.10.3 also held the typed input
+("i" events): delete those that may hold typed secrets. Each line is encrypted with the vault key (core/vault.py,
+label "shell-recording:<session id>") before it is written, since output can show secrets too. Files are in
+<ODOO_ROOT>/manager/shell-recordings/ (mode 600).
 
-Size: one recording holds at most SHELL_RECORDING_MAX_MB; beyond it only input is recorded (a note says so), and
-the shell closes when input alone reaches the size again, so a shell cannot escape its recording by printing a lot.
-All recordings together hold at most SHELL_RECORDINGS_TOTAL_MB (the oldest are deleted first), and recordings and
-the list of past shells (storage collection "shell_sessions") are kept SHELL_RECORDING_DAYS.
+Size: one recording holds at most SHELL_RECORDING_MAX_MB; when it is full a note says so and the shell closes, so a
+shell cannot escape its recording by printing a lot. All recordings together hold at most SHELL_RECORDINGS_TOTAL_MB
+(the oldest are deleted first), and recordings and the list of past shells (storage collection "shell_sessions") are
+kept SHELL_RECORDING_DAYS.
 """
 
 from __future__ import annotations
@@ -55,7 +58,6 @@ class Recorder:
         self.started = time.monotonic()
         self._label = _label(session_id)
         self._output = codecs.getincrementaldecoder("utf-8")("replace")
-        self._input = codecs.getincrementaldecoder("utf-8")("replace")
         fd = os.open(_file(session_id), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         self._fh: TextIO | None = os.fdopen(fd, "w", buffering=64 * 1024)
         self._write(header)
@@ -70,24 +72,17 @@ class Recorder:
     def _event(self, kind: str, text: str) -> None:
         self._write([round(time.monotonic() - self.started, 3), kind, text])
 
-    def output(self, data: bytes) -> None:
+    def output(self, data: bytes) -> bool:
+        """Record what the terminal showed; False when the recording is full (the shell must then close)."""
         if self.output_full:
-            return
+            return False
         text = self._output.decode(data)
         if self.size + len(text.encode()) > self.limit:
             self.output_full = True
-            self._event("m", "The recording reached its size limit: from here on, only input is recorded.")
-            return
-        if text:
-            self._event("o", text)
-
-    def input(self, data: bytes) -> bool:
-        """Record typed input; False when even input no longer fits (the shell must then close)."""
-        text = self._input.decode(data)
-        if self.size + len(text.encode()) > 2 * self.limit:
+            self._event("m", "The recording reached its size limit: the shell closes.")
             return False
         if text:
-            self._event("i", text)
+            self._event("o", text)
         return True
 
     def resize(self, cols: int, rows: int) -> None:

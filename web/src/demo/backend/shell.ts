@@ -164,10 +164,8 @@ function seedPast(found: Instance) {
     },
     events: [
       [0.2, "o", `psql (16.4)\r\nType "help" for help.\r\n\r\n${prompt}`],
-      [3.1, "i", "select count(*) from sale_order where state = 'draft';\r"],
       [3.1, "o", "select count(*) from sale_order where state = 'draft';\r\n"],
       [3.4, "o", ` count \r\n-------\r\n    14\r\n(1 row)\r\n\r\n${prompt}`],
-      [12.8, "i", "\\q\r"],
       [12.8, "o", "\\q\r\n"],
       [12.9, "m", "closed: exit"],
     ],
@@ -415,8 +413,7 @@ export class DemoShellSocket extends EventTarget {
           : null;
     if (!bytes) return;
     const text = new TextDecoder().decode(bytes);
-    this.events?.push([this.at(), "i", text]);
-    this.typed(text);
+    this.typed(text); // never recorded: a recording holds what the terminal shows (webshell/recordings.py)
   }
 
   private typed(text: string) {

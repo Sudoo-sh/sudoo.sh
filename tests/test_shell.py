@@ -19,12 +19,14 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import enrol_totp, grant_fresh, unconfirmed
 
 from conftest import sign_in
-from sudoo import accounts, roles
-from sudoo.config import live, settings
+from sudoo import accounts, projects, roles
+from sudoo.config import Settings, live, settings
 from sudoo.core import audit
 from sudoo.instances import monitor, odoo, store
+from sudoo.projects import access
 from sudoo.storage import storage
 from sudoo.webshell import docker_exec, policy, recordings, sessions, tickets, welcome
 
@@ -47,6 +49,8 @@ def _instance(name: str, stage: str) -> None:
 def instances() -> Iterator[None]:
     _instance(DEV, "development")
     _instance(PROD, "production")
+    # these tests are about other rules; the second factor a shell asks for is tested on its own below
+    live.change({"shell_requires_2fa": False})
     yield
     for name in (DEV, PROD):
         shutil.rmtree(store.folder(name), ignore_errors=True)
@@ -117,6 +121,92 @@ def test_tickets_follow_the_permissions(admin: Client, plain_admin: Client, oper
     assert _ticket(viewer).status_code == 403
     assert _ticket(admin, target="bash").status_code == 400
     assert _ticket(admin, name="nothing-here").status_code == 404
+
+
+DEVELOPER, DEVELOPER_PASSWORD = "shelldev1", "copper-meadow-lantern-81"
+
+
+@pytest.fixture
+def developer_in_project(app: Flask) -> Iterator[tuple[Client, str]]:
+    """A panel Developer with the Developer role in a project (project roles), whose development instance is DEV."""
+    if accounts.get(DEVELOPER) is None:
+        accounts.create(DEVELOPER, "developer", DEVELOPER_PASSWORD, must_change=False, email="shelldev1@example.com")
+    made = projects.create(repository=f"Acme/shell-{time.time_ns()}", odoo_version="18.0", edition="community",
+                           origin="linked", user="admin1")  # fmt: skip
+    projects.change(made["id"], lambda p: {**p, "access": {**p["access"], "model": "project_roles", "grants": [
+        {"type": "user", "id": DEVELOPER, "level": "developer"}]}, "branches": {"main": {"stage": "development"}}})  # fmt: skip
+    access.forget_restrictions()
+    store.update_env(DEV, PROJECT=made["id"])
+    try:
+        yield sign_in(app, DEVELOPER, DEVELOPER_PASSWORD), made["id"]
+    finally:
+        accounts.update(DEVELOPER, second_factors=None)
+        projects.remove(made["id"])
+        access.forget_restrictions()
+
+
+def test_shell_roles_is_the_outer_limit_project_roles_never_widen_it(
+    developer_in_project: tuple[Client, str],
+) -> None:
+    """SHELL_ROLES "admins" (the default): a Developer gets neither the Odoo terminal nor psql, even where the
+    project's role matrix ticks them (development)."""
+    client, project_id = developer_in_project
+    live.change({"shell_requires_2fa": None})
+    user = {"name": DEVELOPER, "role": "developer"}
+    project = projects.get(project_id)
+    assert project_roles_tick_shells(project)
+    for permission in roles.SHELL_PERMISSIONS:
+        assert not access.allowed(user, permission, project, "main")
+        assert permission not in access.reach_permissions(user)
+    for target in ("shell", "odoo-shell", "psql"):
+        refused = _ticket(client, target=target)
+        assert refused.status_code == 403 and "Your role cannot" in refused.get_json()["detail"], refused.get_json()
+    options = client[0].get(f"/api/v1/instances/{DEV}/shell").get_json()["data"]
+    assert not any(target["allowed"] for target in options["targets"].values())
+
+
+def project_roles_tick_shells(project: Any) -> bool:
+    from sudoo.projects import project_roles
+
+    return project_roles.rights(project, "developer", "development") >= roles.SHELL_PERMISSIONS
+
+
+def test_a_developer_allowed_by_shell_roles_still_needs_a_fresh_second_factor(
+    developer_in_project: tuple[Client, str],
+) -> None:
+    client, project_id = developer_in_project
+    live.change({"shell_roles": "developers", "shell_requires_2fa": None})
+    no_factor = _ticket(client)
+    assert no_factor.status_code == 403 and no_factor.get_json()["code"] == "second_factor_required"
+    enrol_totp(DEVELOPER)
+    unconfirmed(client[0])
+    not_fresh = _ticket(client)
+    assert not_fresh.status_code == 403 and not_fresh.get_json()["code"] == "confirm_required"
+    grant_fresh(client[0], DEVELOPER)
+    assert _ticket(client).status_code == 201
+    assert _ticket(client, target="psql").status_code == 403  # psql stays with super admins and administrators
+    assert "instances.database_shell" not in access.permissions(
+        {"name": DEVELOPER, "role": "developer"}, projects.get(project_id), "main"
+    )
+
+
+def test_opening_a_shell_asks_for_a_fresh_second_factor_like_connect_as(plain_admin: Client) -> None:
+    assert Settings.model_fields["shell_requires_2fa"].default is True
+    live.change({"shell_requires_2fa": None})
+    for target in ("shell", "psql"):
+        refused = _ticket(plain_admin, target=target)
+        assert refused.status_code == 403 and refused.get_json()["code"] == "second_factor_required"
+    assert not tickets.waiting(user="shelladmin")
+    enrol_totp("shelladmin")
+    try:
+        grant_fresh(plain_admin[0], "shelladmin")
+        assert _ticket(plain_admin, target="psql").status_code == 201
+        grant_fresh(plain_admin[0], "shelladmin", age=24 * 3600)  # an old check does not count
+        assert _ticket(plain_admin).get_json()["code"] == "confirm_required"
+    finally:
+        accounts.update("shelladmin", second_factors=None)
+    live.change({"shell_requires_2fa": False})
+    assert _ticket(plain_admin).status_code == 201
 
 
 def test_a_ticket_needs_the_csrf_token_and_the_panels_origin(admin: Client) -> None:
@@ -273,7 +363,10 @@ def test_a_shell_reaches_only_the_instances_own_container(changes: dict[str, Any
 
 
 class FakeStream:
-    """A process that echoes what is typed."""
+    """A process that echoes what is typed (`echo` False: a hidden prompt, such as `read -s` or psql's \\password,
+    which shows nothing of what is typed)."""
+
+    echo = True
 
     def __init__(self) -> None:
         self.output: asyncio.Queue[bytes] = asyncio.Queue()
@@ -285,7 +378,7 @@ class FakeStream:
 
     async def write(self, data: bytes) -> None:
         self.typed.append(data)
-        await self.output.put(b"echo:" + data)
+        await self.output.put(b"echo:" + data if self.echo else b"\r\n")
 
     def close(self) -> None:
         self.closed = True
@@ -647,7 +740,7 @@ def test_production_shells_are_recorded_encrypted_and_played_by_super_admins_onl
     played = admin[0].get(f"/api/v1/shells/{session_id}/recording").get_json()["data"]
     assert played["header"]["version"] == 2 and played["header"]["sudoo"]["instance"] == PROD
     kinds = {kind: text for _, kind, text in played["events"] if kind in ("i", "o", "r")}
-    assert kinds == {"i": "secret-pässword\r", "o": "echo:secret-pässword\r", "r": "90x20"}
+    assert kinds == {"o": "echo:secret-pässword\r", "r": "90x20"}  # what was shown; what was typed never
     assert played["session"]["recording"] is True
     assert audit.latest(1)[0]["event"] == "shell recording played"
 
@@ -661,16 +754,42 @@ def test_other_shells_are_recorded_only_when_asked(admin: Client) -> None:
     assert _ticket(admin, name=PROD, confirm_production=True).get_json()["data"]["recorded"] is False
 
 
-def test_a_full_recording_keeps_input_then_closes_the_shell(tmp_path: Any) -> None:
+def test_a_full_recording_closes_the_shell(tmp_path: Any) -> None:
     recorder = recordings.Recorder("abc123full", {"version": 2}, limit_bytes=2048)
-    recorder.output(b"o" * 1500)
-    recorder.output(b"o" * 1500)  # beyond: no longer recorded
+    assert recorder.output(b"o" * 1500)
+    assert not recorder.output(b"o" * 1500)  # beyond the size: not recorded, and the shell must close
     assert recorder.output_full
-    assert recorder.input(b"i" * 1000)
-    assert not recorder.input(b"i" * 2000)  # input alone beyond twice the size: the shell must close
     recorder.close()
     _, events = recordings.read("abc123full")
-    assert [kind for _, kind, _ in events] == ["o", "m", "i"]
+    assert [kind for _, kind, _ in events] == ["o", "m"]
+
+
+def test_a_recorder_has_no_way_to_record_what_is_typed() -> None:
+    """Recordings hold what the terminal showed, never the keystrokes (as asciinema by default): a password typed
+    at a prompt that does not show it (read -s, psql's \\password, sudo) never reaches the file."""
+    assert not hasattr(recordings.Recorder, "input")
+
+
+def test_a_password_typed_at_a_hidden_prompt_is_not_in_the_recording(
+    app: Flask, admin: Client, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(FakeStream, "echo", False)
+    token = _ticket(admin, name=PROD, confirm_production=True).get_json()["data"]["ticket"]
+
+    async def scenario(server: TestClient) -> str:
+        ws = await _connect(server, admin, token, name=PROD)
+        ready = await _json(ws)
+        await ws.send_bytes(b"hunter2-hidden\r")
+        await _bytes(ws)
+        await ws.close()
+        await _until(lambda: not sessions.OPEN)
+        return str(ready["session"])
+
+    session_id = _run(app, scenario)
+    assert engine.streams[0].typed == [b"hunter2-hidden\r"]  # it reached the program
+    _, events = recordings.read(session_id)
+    assert not [event for event in events if event[1] == "i"]
+    assert not any("hunter2" in str(event[2]) for event in events)
 
 
 def test_old_recordings_are_deleted_and_their_total_size_is_limited(monkeypatch: pytest.MonkeyPatch) -> None:

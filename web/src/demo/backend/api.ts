@@ -168,6 +168,7 @@ import { DAY, hash, hex, HOUR, iso, MINUTE, OPENED, Problem, slug } from "./util
 import * as openOdoo from "./open-odoo";
 import * as deploy from "./deploy-windows";
 import * as backupSchedule from "./backup-schedule";
+import * as protection from "./backup-protection";
 import * as checks from "./checks";
 
 export interface Answer {
@@ -2380,6 +2381,7 @@ route("POST", "/instances/:name/shell/tickets", ({ params, body }) => {
     `/api/v1/instances/${instance.name}/shell/tickets`,
     false,
   );
+  if (setting("shell_requires_2fa") !== false) confirmed(); // as Connect as (SHELL_REQUIRES_2FA)
   try {
     return created(issueTicket(instance, body));
   } catch (error) {
@@ -3500,13 +3502,37 @@ route("GET", "/backups", ({ query }) => {
   // ?instance=<name>: those of one instance; ?project=<id>: those of the project's instances (as the server filters)
   const instance = query.get("instance");
   const project = query.get("project");
+  const newest = protection.newest(backups);
   return ok(
-    backups.filter(
-      (b: Backup) =>
-        (!instance || b.instance === instance) && (!project || instances.get(b.instance)?.project?.id === project),
-    ),
+    backups
+      .filter(
+        (b: Backup) =>
+          (!instance || b.instance === instance) && (!project || instances.get(b.instance)?.project?.id === project),
+      )
+      .map((b: Backup) => ({
+        ...b,
+        production: protection.production(b.instance),
+        delete_refusal: protection.refusal(b, newest),
+      })),
   );
 });
+/** The deletion rules of a backup or an off-site copy (web/v1/backups.py): 409 when it is kept, then for production
+ *  "confirm_production" and "Confirm it's you". */
+function deletable(backup: protection.Dated, all: protection.Dated[], body: Record<string, unknown>, what: string) {
+  const refused = protection.refusal(backup, protection.newest(all));
+  if (refused) {
+    const { detail, ...extra } = refused;
+    throw new ProblemWith(409, detail, extra);
+  }
+  if (protection.production(backup.instance)) {
+    if (body.confirm_production !== true)
+      throw new Problem(
+        400,
+        `${backup.instance} is a production instance: confirm that you want to ${what} ("confirm_production": true).`,
+      );
+    confirmed();
+  }
+}
 // ---------------------------------------------------------------- backup storage (web/v1/backup_storage.py)
 
 const storageEntitled = () => Boolean(ENTITLEMENTS[currentPlan()].features.offsite_backups);
@@ -3537,11 +3563,14 @@ route("POST", "/backup-storage/:name/copies/:file/verify", ({ params }) => {
   needStorage();
   return ok(backupSchedule.verifyCopy(name, params.file!));
 });
-route("DELETE", "/backup-storage/:name/copies/:file", ({ params }) => {
+route("DELETE", "/backup-storage/:name/copies/:file", ({ params, body }) => {
   need("backups.manage", "/api/v1/backup-storage/copies");
   need("offsite.delete", "/api/v1/backup-storage/copies");
   const name = backupSchedule.destinationOf(params.name!);
   needStorage();
+  const copies = backupSchedule.copiesOf(name).map(backupSchedule.dated);
+  const copy = copies.find((c) => c.file === params.file);
+  if (copy) deletable(copy, copies, body, "delete this copy");
   backupSchedule.deleteCopy(name, params.file!);
   record(ME, "backup copy deleted", { detail: `${name}: ${params.file}` });
   return none();
@@ -3554,10 +3583,11 @@ route("GET", "/backups/keep-policy", () => {
 route("GET", "/backups/:file", () => {
   throw offline("Downloading a backup");
 });
-route("DELETE", "/backups/:file", ({ params }) => {
+route("DELETE", "/backups/:file", ({ params, body }) => {
   need("backups.manage");
   const index = backups.findIndex((b: Backup) => b.file === params.file);
   if (index < 0) throw new Problem(404, "This backup does not exist.");
+  deletable(backups[index]!, backups, body, "delete this backup");
   backups.splice(index, 1);
   record(ME, "backup deleted", { detail: params.file });
   return none();

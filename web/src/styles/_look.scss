@@ -41,7 +41,7 @@
     color: var(--text);
   }
   &:focus-visible {
-    outline: 2px solid var(--brand);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
   &:disabled,
@@ -430,7 +430,7 @@
   }
   &:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px var(--brand-ring);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
   &:disabled {
     opacity: 0.45;
@@ -508,7 +508,7 @@
       color: var(--text);
     }
     &:focus-visible {
-      outline: 2px solid var(--brand);
+      outline: 2px solid var(--focus-ring);
       outline-offset: 2px;
       box-shadow: none;
     }
@@ -576,7 +576,7 @@
     color: var(--brand-ink);
   }
   &[data-tone="positive"] {
-    color: var(--positive);
+    color: var(--positive-ink);
     border-color: color-mix(in oklab, var(--positive) 30%, transparent);
   }
   &[data-tone="caution"] {
@@ -655,7 +655,7 @@
     text-decoration-thickness: 2px;
   }
   &:focus-visible {
-    outline: 2px solid var(--brand-ring);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
     border-radius: 2px;
   }
@@ -1094,7 +1094,7 @@
   &:focus-visible {
     outline: none;
     color: var(--text);
-    box-shadow: 0 0 0 3px var(--brand-ring);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
 }
 [data-slot="textarea"].mail-body {

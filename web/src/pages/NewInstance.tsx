@@ -46,6 +46,7 @@ import engineWords from "@/i18n/kubernetes";
 import { PremiumSlot } from "@/premium/components";
 import { ago, number } from "@/lib/format";
 import { NEW_INSTANCE_TOUR } from "@/lib/tour";
+import { radioGroupKeys, rovingTabIndex } from "@/lib/radio-group";
 import { LearnMore } from "@/components/app/effects";
 
 export function useDebounced<T>(value: T, delay = 450): T {
@@ -364,13 +365,13 @@ export function NewInstancePage() {
               <h2>{t.code}</h2>
             </div>
             <div className="card-body form-grid">
-              <div className="full grid-2" role="radiogroup" aria-label={t.code}>
+              <div className="full grid-2" role="radiogroup" aria-label={t.code} onKeyDown={radioGroupKeys}>
                 <button
                   type="button"
                   className="choice"
                   role="radio"
                   aria-checked={!plain}
-                  aria-pressed={!plain}
+                  tabIndex={plain ? -1 : 0}
                   onClick={() => setSource("repository")}
                 >
                   <FolderGit2 />
@@ -385,7 +386,7 @@ export function NewInstancePage() {
                   className="choice"
                   role="radio"
                   aria-checked={plain}
-                  aria-pressed={plain}
+                  tabIndex={plain ? 0 : -1}
                   onClick={() => setSource("plain")}
                 >
                   <Box />
@@ -548,12 +549,24 @@ export function NewInstancePage() {
             <div className="card-body stack">
               <Field label={t.version} hint={t.versionHint}>
                 {versions ? (
-                  <div className="segmented" style={{ alignSelf: "flex-start", flexWrap: "wrap" }}>
-                    {versions.map((v) => (
+                  <div
+                    className="segmented"
+                    style={{ alignSelf: "flex-start", flexWrap: "wrap" }}
+                    role="radiogroup"
+                    aria-label={t.version}
+                    onKeyDown={radioGroupKeys}
+                  >
+                    {versions.map((v, index) => (
                       <button
                         key={v.version}
                         type="button"
-                        aria-pressed={v.version === version}
+                        role="radio"
+                        aria-checked={v.version === version}
+                        tabIndex={rovingTabIndex(
+                          v.version === version,
+                          index,
+                          versions.some((other) => other.version === version),
+                        )}
                         onClick={() => setVersion(v.version)}
                         title={v.enterprise ? t.communityAndEnterprise : "Community"}
                       >
@@ -594,7 +607,7 @@ export function NewInstancePage() {
               <h2>{t.stage}</h2>
             </div>
             <div className="card-body stack">
-              <div className="grid-3" role="radiogroup" aria-label={t.stage}>
+              <div className="grid-3" role="radiogroup" aria-label={t.stage} onKeyDown={radioGroupKeys}>
                 {STAGES.map((st) => {
                   const Icon = STAGE_ICON[st.value];
                   return (
@@ -604,7 +617,7 @@ export function NewInstancePage() {
                       className="choice"
                       role="radio"
                       aria-checked={stage === st.value}
-                      aria-pressed={stage === st.value}
+                      tabIndex={stage === st.value ? 0 : -1}
                       onClick={() => chooseStage(st.value)}
                     >
                       <Icon />
@@ -641,13 +654,13 @@ export function NewInstancePage() {
                 </div>
               </div>
               <div className="card-body">
-                <div className="grid-2" role="radiogroup" aria-label={e.engine}>
+                <div className="grid-2" role="radiogroup" aria-label={e.engine} onKeyDown={radioGroupKeys}>
                   <button
                     type="button"
                     className="choice"
                     role="radio"
                     aria-checked={engine === "docker"}
-                    aria-pressed={engine === "docker"}
+                    tabIndex={engine === "docker" ? 0 : -1}
                     onClick={() => setEngine("docker")}
                   >
                     <Container />
@@ -662,7 +675,7 @@ export function NewInstancePage() {
                     className="choice"
                     role="radio"
                     aria-checked={engine === "kubernetes"}
-                    aria-pressed={engine === "kubernetes"}
+                    tabIndex={engine === "kubernetes" ? 0 : -1}
                     disabled={edition === "enterprise"}
                     onClick={() => setEngine("kubernetes")}
                   >

@@ -8,6 +8,9 @@ html {
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  // a control reached with the keyboard scrolls into view below the sticky top bar, not under it
+  // (--top-inset: a line above the top bar, the demo's)
+  scroll-padding-top: calc(var(--top-inset, 0px) + var(--topbar) + var(--s3));
 }
 
 body {
@@ -70,6 +73,12 @@ a {
     text-underline-offset: 3px;
   }
 }
+// a link inside running text is underlined, so it is told apart by more than its colour (buttons that are links stay
+// buttons)
+:is(p, .hint, .desc, .bo-choice-hint, [data-slot="field-description"]) a:not([data-slot="button"]) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 
 code,
 kbd,
@@ -97,7 +106,7 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: var(--radius-tag);
 }

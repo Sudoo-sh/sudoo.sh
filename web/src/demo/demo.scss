@@ -86,7 +86,7 @@
         background: var(--raised);
       }
       &:focus-visible {
-        outline: 2px solid var(--brand-ring);
+        outline: 2px solid var(--focus-ring);
         outline-offset: 1px;
       }
       svg {
@@ -185,7 +185,7 @@
   &:focus-visible {
     border-color: var(--hairline);
     box-shadow: none;
-    outline: 2px solid var(--brand-ring);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 1px;
   }
   > svg {
@@ -216,7 +216,7 @@
       border-color: var(--hairline-strong);
     }
     &:focus-visible {
-      outline: 2px solid var(--brand-ring);
+      outline: 2px solid var(--focus-ring);
       outline-offset: 1px;
     }
     b {

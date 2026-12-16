@@ -411,7 +411,7 @@
       color: var(--negative);
     }
     &.positive {
-      color: var(--positive);
+      color: var(--positive-ink);
     }
     &.caution {
       color: var(--caution);
@@ -625,7 +625,7 @@ main.page:focus {
     transition-duration: var(--press);
   }
   &:focus-visible {
-    outline: 2px solid var(--brand-ring);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
 }

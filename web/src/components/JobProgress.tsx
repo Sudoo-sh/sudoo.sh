@@ -72,7 +72,7 @@ export function JobHero({ job, compact }: { job: Shown; compact?: boolean }) {
       {share != null && !queued && <span className="job-hero-share mono">{asPercent(share)}</span>}
       {compact && <ChevronRight className="flip-rtl job-hero-open" aria-hidden="true" />}
       <div className="job-hero-bar">
-        <Progress value={queued ? null : share} status={job.status} />
+        <Progress value={queued ? null : share} status={job.status} label={jobTitle(job.action)} />
       </div>
     </div>
   );

@@ -330,6 +330,7 @@ const en = {
     suggestion: {
       title: "Suggested workers",
       text: "A suggestion only. It does not change the limits above and nothing is applied. Copy it into the fields, check the values, then apply them yourself.",
+      setting: "Setting",
       suggested: "Suggested",
       now: "Now",
       copy: "Copy into the fields",
@@ -765,6 +766,7 @@ const ar: typeof en = {
     suggestion: {
       title: "العمّال المقترحون",
       text: "اقتراح فقط. لا يغيّر الحدود أعلاه ولا يُطبَّق شيء. انسخه إلى الحقول، وراجع القيم، ثم طبّقها بنفسك.",
+      setting: "الإعداد",
       suggested: "المقترح",
       now: "الحالي",
       copy: "انسخ إلى الحقول",

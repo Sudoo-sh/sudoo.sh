@@ -99,6 +99,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Web tests run in UTC whatever the machine's time zone (set in `vite.config.ts` before any worker starts). The Instance page recordings set it inside the test, which a worker thread ignores, so `npm run mutation` (Stryker runs tests in threads) stopped at its first run on a machine outside UTC.
 - Web app (development only): `qs`, which Stryker brings in through `typed-rest-client`, is held at 6.16.1 or later (an `overrides` entry), closing two moderate advisories (crashes of `qs.stringify` in comma-format arrays). Nothing in the built web app uses it.
 - Arabic: the hint for choosing submodules no longer ends on the file name `.gitmodules` right before the full stop, which read oddly from right to left.
+- Web app, keyboard focus: every focused control now shows a ring in the brand colour at full strength (a new `--focus-ring` token), in light and dark; before, Overview tiles and lists, people pickers, sortable table headers and other places showed a faint ring that was hard to see. In the log viewer, which is dark in both themes, the ring is light plum. A control reached with the keyboard now scrolls into view below the sticky top bar instead of under it.
+- Web app, readable colours: green used for text (health scores, "Passed", positive badges) is a darker green (`--positive-ink`) so it reads on white and grey surfaces; dots and fills keep `--positive`. The faintest grey text (`--text-3`) is a little darker in light and a little lighter in dark, so it reads on raised surfaces too.
+- Web app, screen readers: the choices on New instance (code source, Odoo version, stage, engine) are announced as radio buttons that are checked or not, and the arrow keys (and Home, End) move between them; progress bars are named after their job; a branch's status dot without a build is no longer announced as an empty image; the reason list for reading the master password has a name; table columns of row buttons are called "Actions" (Arabic "الإجراءات"); the Not found page has a main heading.
+- Web app, reduced motion: the ring that breathes out of a running status dot stands still when the device asks for reduced motion and when the panel's extra effects are off.
+- Web app: links inside running text are underlined, so they are told apart by more than their colour.
+- Web app, Arabic: a size or a percentage keeps its unit beside its number ("1.7 GB من 6.0 GB" read as "GB 6.0 من GB 1.7" before).
+- Web app: the banner that asks to link the panel to a Sudoo.sh account reads "...account: 5 days left." (a colon instead of a dash), in English and Arabic.
+- Web app, log viewer: the level and logger buttons on each line are at least 24 pixels tall, easier to hit.
 
 ### Tests
 

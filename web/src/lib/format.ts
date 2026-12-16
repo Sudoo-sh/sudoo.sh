@@ -2,11 +2,14 @@
 // ("ar-u-nu-latn"), as on the other Sudoo.sh sites. Pages are drawn again when the language changes, so these read it
 // when called.
 
-import { getLocale, intlTag, words } from "@/i18n";
+import { getLocale, intlTag, ltr, words } from "@/i18n";
 import common from "@/i18n/common";
 
 const tag = () => intlTag(getLocale());
 const t = () => words(common);
+// a number with its Latin unit ("1.8 GB", "42%") stays in one piece, left to right, inside an Arabic sentence: without
+// it the text around it reorders the unit ("GB 6.0 من GB 1.8"). Unicode isolates, the plain-text form of <bdi dir="ltr">.
+const unitText = (text: string) => (getLocale() === "ar" ? ltr(text) : text);
 
 export function bytes(value: number | null | undefined, digits = 1): string {
   if (value == null) return "—";
@@ -18,13 +21,17 @@ export function bytes(value: number | null | undefined, digits = 1): string {
     unit++;
   }
   const shown = unit === 0 ? 0 : size < 10 ? digits : 0;
-  return `${new Intl.NumberFormat(tag(), { minimumFractionDigits: shown, maximumFractionDigits: shown }).format(size)} ${units[unit]}`;
+  return unitText(
+    `${new Intl.NumberFormat(tag(), { minimumFractionDigits: shown, maximumFractionDigits: shown }).format(size)} ${units[unit]}`,
+  );
 }
 
 export const percent = (value: number | null | undefined, digits = 0) =>
   value == null
     ? "—"
-    : `${new Intl.NumberFormat(tag(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }).format(value)}%`;
+    : unitText(
+        `${new Intl.NumberFormat(tag(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }).format(value)}%`,
+      );
 
 export const number = (value: number | null | undefined, digits = 0) =>
   value == null ? "—" : new Intl.NumberFormat(tag(), { maximumFractionDigits: digits }).format(value);

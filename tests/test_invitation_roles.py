@@ -16,9 +16,23 @@ from sudoo import access_requests, accounts, invitations, projects, roles
 from sudoo.core import audit
 from sudoo.projects import access, clients
 from sudoo.storage import storage
-from test_invitations import ORIGIN, PASSWORD, FakeMailer, _accept, _address, _invite, clean, mailbox  # noqa: F401
+from test_invitations import (  # noqa: F401
+    ORIGIN,
+    PASSWORD,
+    FakeMailer,
+    _accept,
+    _address,
+    _invite,
+    clean,
+    install_mailbox,
+)
 
 Client = tuple[FlaskClient, dict[str, str]]
+
+
+@pytest.fixture
+def mailbox(monkeypatch: pytest.MonkeyPatch) -> FakeMailer:
+    return install_mailbox(monkeypatch)
 
 
 @pytest.fixture

@@ -14,10 +14,15 @@ from flask.testing import FlaskClient
 
 from sudoo import accounts
 from sudoo.core import audit
-from test_invitations import FakeMailer, _address, clean, mailbox  # noqa: F401
+from test_invitations import FakeMailer, _address, clean, install_mailbox  # noqa: F401
 
 Client = tuple[FlaskClient, dict[str, str]]
 PASSWORD = "lagoon-thistle-beacon-63"
+
+
+@pytest.fixture
+def mailbox(monkeypatch: pytest.MonkeyPatch) -> FakeMailer:
+    return install_mailbox(monkeypatch)
 
 
 def _person(role: str = "viewer") -> str:

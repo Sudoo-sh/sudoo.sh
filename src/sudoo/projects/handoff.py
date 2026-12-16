@@ -90,19 +90,27 @@ def _offsite() -> dict[str, Any]:
     return {"enabled": True, "provider": settings.offsite_provider, "locations": locations}
 
 
-def manifest(project: Mapping[str, Any], now: float | None = None) -> dict[str, Any]:
-    """What the handoff pack says about `project`."""
+def manifest(
+    project: Mapping[str, Any], now: float | None = None, user: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """What the handoff pack says about `project` (to `user`: only the branches, instances and backups they may see;
+    everything when `user` is None)."""
     from sudoo import panel_updates, projects
     from sudoo.instances import stages, store
-    from sudoo.projects import people
+    from sudoo.projects import access, people
 
+    viewer = None if user is None or access.sees_everything(user) else user  # someone something may be hidden from
     names = [n for n in projects.instances(str(project["id"])) if store.exists(n)]
+    if viewer is not None:
+        names = [n for n in names if access.sees_instance(viewer, n)]
     grouped: dict[str, list[dict[str, Any]]] = {}
     for name in names:
         env = store.read_env(name)
         grouped.setdefault(env.get("GIT_BRANCH", ""), []).append({"name": name, "stage": stages.of(env),
                                                                    "odoo_version": env.get("ODOO_VERSION")})  # fmt: skip
     branch_names = sorted(set(project.get("branches") or {}) | set(grouped))
+    if viewer is not None:
+        branch_names = [b for b in branch_names if access.sees_branch(viewer, project, b)]
     return {
         "format": FORMAT,
         "generated_at": time.time() if now is None else now,
@@ -164,28 +172,29 @@ def _recovery_text(found: Mapping[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _write(archive: zipfile.ZipFile, folder: str, project: Mapping[str, Any]) -> None:
-    found = manifest(project)
+def _write(archive: zipfile.ZipFile, folder: str, project: Mapping[str, Any], user: Mapping[str, Any] | None) -> None:
+    found = manifest(project, user=user)
     data = json.dumps(found, indent=2, sort_keys=True).encode()
     archive.writestr(f"{folder}manifest.json", data)
     archive.writestr(f"{folder}signature.json", json.dumps(_sign(data), indent=2))
     archive.writestr(f"{folder}RECOVERY.md", _recovery_text(found))
 
 
-def pack(project: Mapping[str, Any]) -> bytes:
-    """The handoff pack of one project."""
+def pack(project: Mapping[str, Any], user: Mapping[str, Any] | None = None) -> bytes:
+    """The handoff pack of one project (as `user` may see it)."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
-        _write(archive, "", project)
+        _write(archive, "", project, user)
     return out.getvalue()
 
 
-def full_export(found: Sequence[Mapping[str, Any]]) -> bytes:
-    """One archive with the pack of each of these projects, each in a folder named by its id."""
+def full_export(found: Sequence[Mapping[str, Any]], user: Mapping[str, Any] | None = None) -> bytes:
+    """One archive with the pack of each of these projects (as `user` may see them), each in a folder named by its
+    id."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         for project in found:
-            _write(archive, f"{project['id']}/", project)
+            _write(archive, f"{project['id']}/", project, user)
         archive.writestr("README.md", "# Full export\n\nOne folder per project, each with its handoff pack "
                                       "(manifest.json, signature.json, RECOVERY.md).\n")  # fmt: skip
     return out.getvalue()

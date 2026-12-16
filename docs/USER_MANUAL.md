@@ -1417,7 +1417,9 @@ update when **Upgrade changed modules** is on. Otherwise use **Upgrade modules**
 names separated by commas, or `all`.
 
 **Switch branch.** Moves the instance to another branch of its repository (menu, **Switch branch**). Use it when the
-branch was merged and deleted on GitHub, or to show other work in the same database.
+branch was merged and deleted on GitHub, or to show other work in the same database. On a production instance the
+branch you choose becomes a production branch: as **Use this branch for production**, it needs the right to manage
+the project and asks you to **Confirm it's you**.
 
 **Settings tab** of an instance:
 
@@ -1880,6 +1882,9 @@ notification while the panel's tab is in the background:
   access) or **Everything I can see**. The bell itself always lists everything you may see.
 - **Quiet hours** play no sound between two times (for example 22:00 to 07:00, in your browser's time).
 - **Mute all sounds** silences them all; the same switch is in the bell's menu.
+- **How long toasts stay**: 4 seconds (7 for errors), the default, twice or three times as long, or until you close
+  them. A toast waits while the pointer is on it or the keyboard is in it, and a toast with a button (such as **Open
+  the log**) stays until you close it.
 - **Desktop notifications** must be allowed once with **Allow desktop notifications**: the browser asks you then,
   never when a page opens. When a desktop notification is shown, no sound plays for it.
 

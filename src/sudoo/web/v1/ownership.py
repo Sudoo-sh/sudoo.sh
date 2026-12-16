@@ -110,7 +110,7 @@ def handoff_pack(project_id: str) -> Response:
     found = _project(project_id, "projects.manage")
     if not settings.project_handoff_export:
         abort(409, "Handoff packs are switched off on this panel (PROJECT_HANDOFF_EXPORT).")
-    data = handoff.pack(found)
+    data = handoff.pack(found, g.user)
     log("project handoff pack downloaded", detail=project_id)
     return _download(data, f"handoff-{project_id}-{_stamp()}.zip")
 
@@ -171,7 +171,7 @@ def full_export() -> Response:
     found = [
         p for p in projects.all_projects() if access.sees_project(g.user, p) and not access.project_shut(g.user, p)
     ]
-    data = handoff.full_export(found)
+    data = handoff.full_export(found, g.user)
     log("full export downloaded", detail=f"{len(found)} projects")
     return _download(data, f"sudoo-export-{_stamp()}.zip")
 

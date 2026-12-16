@@ -755,4 +755,12 @@ export function InstanceView({
 
 // restart: only reached on production after its question (CONFIRM_PRODUCTION_RESTART), or with the setting off,
 // when the server does not ask for the flag
-const PRODUCTION_CONFIRMED = ["pause", "switch-off", "restart", "restore", "restore-from-storage", "rollback"];
+const PRODUCTION_CONFIRMED = [
+  "pause",
+  "switch-off",
+  "restart",
+  "restore",
+  "restore-from-storage",
+  "rollback",
+  "switch-branch",
+];

@@ -1820,7 +1820,7 @@ const ACTIONS: Record<string, [title: string, kind: string, permission: Permissi
   delete: ["Delete instance", "delete", "instances.delete"],
 };
 const REPOSITORY_ACTIONS = ["update", "update-submodules", "switch-branch", "add-submodule", "remove-submodule"];
-const PRODUCTION_CONFIRMED = ["pause", "switch-off", "restore", "restore-from-storage", "rollback"];
+const PRODUCTION_CONFIRMED = ["pause", "switch-off", "restore", "restore-from-storage", "rollback", "switch-branch"];
 
 function newCommit(instance: Instance) {
   const repo = findRepo(instance.git.repository);
@@ -1868,9 +1868,9 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
       `${instance.name} runs plain Odoo without a GitHub repository: it has no code to update, no branch and no submodules. Connect a repository to it first.`,
     );
   // CONFIRM_PRODUCTION_RESTART (on by default): restarting production needs the flag too
-  const confirmed =
+  const asksProduction =
     PRODUCTION_CONFIRMED.includes(action) || (action === "restart" && setting("confirm_production_restart") !== false);
-  if (instance.stage === "production" && confirmed && !body.confirm_production)
+  if (instance.stage === "production" && asksProduction && !body.confirm_production)
     throw new Problem(400, `${instance.name} is a production instance: confirm with "confirm_production": true.`);
   const was = ASLEEP.includes(instance.status) ? instance.status : "online";
   const base = { instance: instance.name, action: title, kind: kind! };
@@ -1943,6 +1943,11 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
     case "switch-branch": {
       const branch = String(body.branch ?? "").trim();
       if (!branch) throw new Problem(400, "Choose a branch.");
+      // production moved to another branch makes that branch production: as the production switch asks
+      if (instance.stage === "production" && branch !== instance.git.branch) {
+        if (instance.project) needInProject(projectOf(instance.project.id), "projects.manage", branch);
+        confirmed();
+      }
       return startJob({
         ...base,
         steps: [`Switching the code to branch ${branch}`, "Upgrading modules: changed modules", "Restarting Odoo"],

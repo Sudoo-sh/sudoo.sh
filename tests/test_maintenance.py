@@ -285,6 +285,31 @@ def test_the_list_names_only_the_instances_the_caller_may_see(
     assert all(step.get("instance") != "mw-prod" for step in seen[0]["steps"])
 
 
+def test_choosing_a_window_names_only_the_instances_the_caller_may_see(
+    app: Flask, project: tuple[str, str], passwords: dict[str, str]
+) -> None:
+    project_id, _ = project
+    both = _received(kind="restart", scope="instance", targets=["mw-prod", "mw-other"])
+    _account("mw-admin", "admin")
+    projects.change(project_id, lambda p: {**p, "access": {"mode": "restricted",
+                                                           "grants": [{"type": "user", "id": "admin1", "level": "admin"}]}})  # fmt: skip
+    access.forget_restrictions()
+    web, headers = sign_in(app, "mw-admin", PASSWORD.format("mw-admin"))
+    answer = web.put(f"/api/v1/maintenance/{both['id']}/window", json={"preset": "default"}, headers=headers)
+    assert answer.status_code == 200, answer.get_json()
+    found = answer.get_json()["data"]
+    assert [i["name"] for i in found["instances"]] == ["mw-other"]
+    assert all(step.get("instance") != "mw-prod" for step in found["steps"])
+    assert found["targets"] == []
+    hidden_only = _received(kind="restart", scope="instance", targets=["mw-prod"])
+    refused = web.put(f"/api/v1/maintenance/{hidden_only['id']}/window", json={"preset": "default"}, headers=headers)
+    assert refused.status_code == 404
+    super_admin, super_headers = sign_in(app, "admin1", passwords["admin"])
+    full = super_admin.put(f"/api/v1/maintenance/{both['id']}/window", json={"preset": "default"},
+                           headers=super_headers).get_json()["data"]  # fmt: skip
+    assert {i["name"] for i in full["instances"]} == {"mw-prod", "mw-other"}
+
+
 def test_a_client_is_mailed_the_instances_of_its_own_projects_only(project: tuple[str, str], inbox: list[Any]) -> None:
     live.change({"maintenance_remind_clients": True})
     found = _received(kind="restart", scope="instance", targets=["mw-prod", "mw-other"])

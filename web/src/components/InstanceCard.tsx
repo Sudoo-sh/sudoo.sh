@@ -32,7 +32,7 @@ export function JobLine({ job }: { job: Pick<Job, "action" | "status" | "progres
         <span className="spacer" />
         <span className="mono faint xsmall">{job.progress_percent != null ? percent(job.progress_percent) : ""}</span>
       </div>
-      <Progress value={job.progress_percent} status={job.status} />
+      <Progress value={job.progress_percent} status={job.status} label={jobTitle(job.action)} />
       {step && <span className="xsmall faint truncate">{stepTitle(step)}</span>}
     </div>
   );

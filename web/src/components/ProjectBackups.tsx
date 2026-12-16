@@ -15,7 +15,7 @@ import instanceWords from "@/i18n/instance";
 import operations from "@/i18n/operations";
 import words from "@/i18n/projects";
 import { ago, bytes, count, dateTime } from "@/lib/format";
-import { Button, Callout, Empty, Skeleton, Switch, Tag } from "./app/basics";
+import { ActionsHead, Button, Callout, Empty, Skeleton, Switch, Tag } from "./app/basics";
 import { useConfirm } from "./app/confirm";
 import { useTypedConfirm } from "./app/typed-confirm";
 import { Modal, useToast } from "./app/overlay";
@@ -185,7 +185,7 @@ function BranchBackups({
             {several && <TableHead>{t.instance}</TableHead>}
             <TableHead>{o.size}</TableHead>
             <TableHead>{o.details}</TableHead>
-            <TableHead />
+            <ActionsHead />
           </TableRow>
         </TableHeader>
         <TableBody>

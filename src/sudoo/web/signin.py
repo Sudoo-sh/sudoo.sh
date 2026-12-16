@@ -490,7 +490,7 @@ def github_finish(data: dict[str, Any]) -> dict[str, Any]:
             github_access.refresh(user["name"])
         return {"linked": person.login}
     try:
-        name, how = github.account_for(person, defer_address_link=True)
+        name, how = github.account_for(person, defer_link=True)
     except github.GitHubSignInError as error:
         accounts.THROTTLE.failed(ip, "github")
         audit.record(person.login[:64], ip, "GitHub sign-in refused", ok=False, detail=f"{who}: {error}")
@@ -499,7 +499,8 @@ def github_finish(data: dict[str, Any]) -> dict[str, Any]:
         abort(400, str(error))
     account = accounts.get(name) or {}
     held_link = None
-    if how == "matched" and github.link_of(account) is None:  # matched by address: linked after the whole sign-in
+    # matched (typed login or address): linked only after the whole sign-in, second factor included
+    if how == "matched" and github.link_of(account) is None:
         held_link = github._record(person)
     elif how != "linked":
         audit.record(name, ip, f"GitHub account linked ({how})", detail=who)

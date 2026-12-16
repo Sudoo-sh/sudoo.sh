@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { cn } from "cn";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
+import { useNamedBy } from "@/components/app/setting-row";
 
 const INPUT =
   "h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40";
@@ -43,6 +44,8 @@ function Input({
   ref,
   ...props
 }: React.ComponentProps<"input"> & { clearable?: boolean; onClear?: () => void }) {
+  // inside a settings row, the row's title names the field and its explanation describes it
+  props = { ...props, ...useNamedBy(props) };
   const own = React.useRef<HTMLInputElement | null>(null);
   const [typed, setTyped] = React.useState(String(props.defaultValue ?? ""));
   const setRef = React.useCallback(

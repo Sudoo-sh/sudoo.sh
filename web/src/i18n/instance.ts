@@ -332,6 +332,7 @@ const en = {
     suggestion: {
       title: "Suggested workers",
       text: "A suggestion only. It does not change the limits above and nothing is applied. Copy it into the fields, check the values, then apply them yourself.",
+      setting: "Setting",
       suggested: "Suggested",
       now: "Now",
       copy: "Copy into the fields",
@@ -371,6 +372,9 @@ const en = {
     branch: "Branch",
     choose: "Choose a branch",
     loading: "Loading branches…",
+    production:
+      "This is a production instance: the branch you choose becomes a production branch and its code goes live. " +
+      "It needs the right to manage the project, and you confirm it's you.",
   },
   connect: {
     title: "Connect a repository",
@@ -769,6 +773,7 @@ const ar: typeof en = {
     suggestion: {
       title: "العمّال المقترحون",
       text: "اقتراح فقط. لا يغيّر الحدود أعلاه ولا يُطبَّق شيء. انسخه إلى الحقول، وراجع القيم، ثم طبّقها بنفسك.",
+      setting: "الإعداد",
       suggested: "المقترح",
       now: "الحالي",
       copy: "انسخ إلى الحقول",
@@ -808,6 +813,9 @@ const ar: typeof en = {
     branch: "الفرع",
     choose: "اختر فرعًا",
     loading: "جارٍ تحميل الفروع…",
+    production:
+      "هذه بيئة إنتاج: يصبح الفرع الذي تختاره فرع إنتاج وتُنشر شيفرته مباشرة. " +
+      "ويتطلب ذلك صلاحية إدارة المشروع، وتأكيد هويتك.",
   },
   connect: {
     title: "اربط مستودعًا",

@@ -38,9 +38,11 @@ import common from "@/i18n/common";
 import { PHONE, useMedia } from "@/lib/media";
 import { DURATION, glide, measure } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { FieldNamesProvider } from "./setting-row";
 import { Button } from "./basics";
 import { SuccessCheck } from "./motion";
 import { effectsOn } from "@/lib/effects";
+import { DEFAULT_NOTIFY, toastShownFor, type ToastTime } from "@/lib/notify";
 
 const ModalDrawer = lazy(() => import("./modal-drawer").then((module) => ({ default: module.ModalDrawer })));
 
@@ -77,8 +79,18 @@ function focusFirst(event: Event) {
 const quiet = (description: ReactNode) => (description ? {} : { "aria-describedby": undefined });
 
 /** A dialog: shadcn's Dialog on a wider screen, its Drawer (from the bottom edge) on a phone. It is open while it is
- *  drawn; Escape, the close button or a click outside ask it to close, and onClose runs after it has gone. */
-export function Modal({
+ *  drawn; Escape, the close button or a click outside ask it to close, and onClose runs after it has gone. A dialog
+ *  opened from inside a settings row does not take the row's title as the name of its fields. */
+export function Modal(props: ComponentProps<typeof ModalFrame>) {
+  return (
+    <FieldNamesProvider value={NO_NAMES}>
+      <ModalFrame {...props} />
+    </FieldNamesProvider>
+  );
+}
+const NO_NAMES = {};
+
+function ModalFrame({
   title,
   description,
   onClose,
@@ -272,7 +284,7 @@ export { DropdownMenuLabel as MenuLabel, DropdownMenuSeparator as MenuSeparator 
 // ---------------------------------------------------------------- toasts
 
 type Tone = "success" | "error" | "info" | "warning";
-/** More for a toast: a button that does something (opens a build's log), staying until it is closed. */
+/** More for a toast: a button that does something (opens a build's log); a toast with one stays until it is closed. */
 export interface ToastOptions {
   action?: { label: string; run: () => void };
   /** stays until the person closes it (a failure they must see) */
@@ -287,14 +299,36 @@ interface Toast {
   text?: string;
   options?: ToastOptions;
   closing?: boolean;
+  /** stays until it is closed (sticky, with a button, or the person's choice): it has a close button */
+  stays?: boolean;
 }
 type Push = (tone: Tone, title: string, text?: string, options?: ToastOptions) => void;
 const ToastContext = createContext<Push>(() => {});
+const ToastTimeContext = createContext<(time: ToastTime) => void>(() => {});
+
+/** Sets how long toasts that close by themselves stay (the person's choice on My account > Notifications). */
+export const useSetToastTime = () => useContext(ToastTimeContext);
+
+interface Timer {
+  /** milliseconds left before the toast closes */
+  left: number;
+  /** when the timer last started */
+  since: number;
+  handle: ReturnType<typeof setTimeout> | null;
+}
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const closeLabel = useT(common).common.close;
   const stack = useRef<HTMLDivElement>(null);
+  const time = useRef<ToastTime>(DEFAULT_NOTIFY.toastTime);
+  const setTime = useCallback((next: ToastTime) => {
+    time.current = next;
+  }, []);
+  // the toasts that close by themselves: their time stops while the pointer is over the toasts or the keyboard focus
+  // is in them, and goes on from where it stopped afterwards
+  const timers = useRef(new Map<number, Timer>());
+  const held = useRef({ pointer: false, focus: false });
   // FLIP: where the toasts are just before a change, so the ones that stay glide to their new place (a new toast
   // pushes the others up smoothly instead of making them jump)
   const before = useRef<Map<string, DOMRect>>(new Map());
@@ -308,39 +342,90 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const piled = stack.current ? pile(stack.current, effectsOn()) : false;
     if (!piled && stack.current && before.current.size) glide(toastNodes(stack.current), before.current, toastKey);
     before.current = new Map();
+    // nothing left to point at or focus: the next toast's time runs
+    if (toasts.length === 0) held.current = { pointer: false, focus: false };
   }, [toasts]);
   const close = useCallback(
     (id: number) => {
+      const timer = timers.current.get(id);
+      if (timer?.handle) clearTimeout(timer.handle);
+      timers.current.delete(id);
       // it leaves the way it came (quicker than it arrived), then the space it took closes
       setToasts((list) => list.map((t) => (t.id === id ? { ...t, closing: true } : t)));
       setTimeout(() => change((list) => list.filter((t) => t.id !== id)), DURATION.ui);
     },
     [change],
   );
+  const start = useCallback(
+    (id: number) => {
+      const timer = timers.current.get(id);
+      if (!timer || timer.handle) return;
+      timer.since = Date.now();
+      timer.handle = setTimeout(() => close(id), timer.left);
+    },
+    [close],
+  );
+  const hold = useCallback(() => {
+    const now = Date.now();
+    for (const timer of timers.current.values()) {
+      if (!timer.handle) continue;
+      clearTimeout(timer.handle);
+      timer.handle = null;
+      timer.left = Math.max(0, timer.left - (now - timer.since));
+    }
+  }, []);
+  const release = useCallback(() => {
+    if (held.current.pointer || held.current.focus) return;
+    for (const id of timers.current.keys()) start(id);
+  }, [start]);
   const push = useCallback<Push>(
     (tone, title, text, options) => {
       const id = Date.now() + Math.random();
+      // a toast with a button stays until it is closed: its button may be the only way to what it is about
+      const shown = options?.sticky || options?.action ? null : toastShownFor(tone, time.current);
+      const stays = shown === null;
       // the oldest toast that closes by itself makes room first; those that stay until closed are kept
       change((list) => {
-        const next = [...list, { id, tone, title, text, options }];
+        const next = [...list, { id, tone, title, text, options, stays }];
         while (next.length > 4) {
-          const index = next.findIndex((t) => !t.options?.sticky);
+          const index = next.findIndex((t) => !t.stays);
           next.splice(index === -1 ? 0 : index, 1);
         }
         return next;
       });
-      if (options?.sticky) return;
-      const shown = tone === "error" ? 7000 : options?.action ? 6000 : 4000;
-      setTimeout(() => close(id), shown);
+      if (shown === null) return;
+      timers.current.set(id, { left: shown, since: 0, handle: null });
+      if (!held.current.pointer && !held.current.focus) start(id);
     },
-    [change, close],
+    [change, start],
   );
   const icon = { success: <SuccessCheck />, error: <CircleAlert />, info: <Info />, warning: <TriangleAlert /> };
   return (
     <ToastContext.Provider value={push}>
-      {children}
+      <ToastTimeContext.Provider value={setTime}>{children}</ToastTimeContext.Provider>
       {createPortal(
-        <div className="toasts" aria-live="polite" ref={stack}>
+        <div
+          className="toasts"
+          aria-live="polite"
+          ref={stack}
+          onPointerEnter={() => {
+            held.current.pointer = true;
+            hold();
+          }}
+          onPointerLeave={() => {
+            held.current.pointer = false;
+            release();
+          }}
+          onFocus={() => {
+            held.current.focus = true;
+            hold();
+          }}
+          onBlur={(event) => {
+            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+            held.current.focus = false;
+            release();
+          }}
+        >
           {toasts.map((toast) => (
             <div
               key={toast.id}
@@ -367,7 +452,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   </button>
                 )}
               </div>
-              {(toast.options?.sticky || toast.options?.action) && (
+              {toast.stays && (
                 <Button
                   variant="ghost"
                   size="sm"

@@ -112,7 +112,7 @@ export function JobDrawer({ id, onClose }: { id: string; onClose: () => void }) 
           {job.status === "running" || job.status === "queued" ? (
             <JobHero job={job} />
           ) : (
-            <Progress value={job.progress_percent} status={job.status} />
+            <Progress value={job.progress_percent} status={job.status} label={jobTitle(job.action)} />
           )}
           {job.status === "failed" && (
             <WhyItFailed

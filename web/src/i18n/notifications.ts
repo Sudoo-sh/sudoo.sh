@@ -85,6 +85,15 @@ const en = {
     to: "To",
     muteAll: "Mute all sounds",
     muteAllText: "No sound at all; toasts and the bell go on.",
+    toastTime: "How long toasts stay",
+    toastTimeText:
+      "A toast waits while the pointer is on it or the keyboard is in it. A toast with a button stays until you close it.",
+    toastTimes: {
+      standard: "4 seconds (7 for errors)",
+      longer: "8 seconds (14 for errors)",
+      longest: "12 seconds (21 for errors)",
+      until_closed: "Until I close them",
+    },
     desktopTitle: "Desktop notifications",
     desktopText: "Shown while the panel's tab is in the background, instead of a sound.",
     allow: "Allow desktop notifications",
@@ -204,6 +213,15 @@ const ar: typeof en = {
     to: "إلى",
     muteAll: "كتم كل الأصوات",
     muteAllText: "لا صوت إطلاقًا؛ وتبقى الرسائل المنبثقة والجرس.",
+    toastTime: "مدة بقاء الرسائل المنبثقة",
+    toastTimeText:
+      "تنتظر الرسالة المنبثقة ما دام المؤشر فوقها أو لوحة المفاتيح داخلها. والرسالة التي فيها زر تبقى حتى تغلقها.",
+    toastTimes: {
+      standard: "4 ثوانٍ (7 للأخطاء)",
+      longer: "8 ثوانٍ (14 للأخطاء)",
+      longest: "12 ثانية (21 للأخطاء)",
+      until_closed: "حتى أغلقها",
+    },
     desktopTitle: "إشعارات سطح المكتب",
     desktopText: "تظهر عندما يكون تبويب اللوحة في الخلفية، بدلًا من الصوت.",
     allow: "السماح بإشعارات سطح المكتب",

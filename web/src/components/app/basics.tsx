@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Progress as UIProgress } from "@/components/ui/progress";
 import { Skeleton as UISkeleton } from "@/components/ui/skeleton";
 import { Switch as UISwitch } from "@/components/ui/switch";
+import { TableHead } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,7 @@ import { onePress } from "@/lib/one-press";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import { statusLabel } from "@/lib/format";
+import { useNamedBy } from "./setting-row";
 import { MorphIcon } from "./motion";
 
 type Variant = "primary" | "danger" | "ghost" | "soft" | "default";
@@ -149,6 +151,8 @@ export function Switch({
   label,
   hint,
   disabled,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
@@ -156,16 +160,21 @@ export function Switch({
   /** One plain sentence under the words: what the switch does, and what changes on or off. */
   hint?: ReactNode;
   disabled?: boolean;
+  /** the id of the words that name the switch, when they are not its label (a settings row names it by itself) */
+  "aria-labelledby"?: string;
+  /** the ids of the words that describe the switch, besides its hint */
+  "aria-describedby"?: string;
 }) {
   const hintId = useId();
+  // its own words name it; without them, the settings row it sits in does (components/app/setting-row.tsx)
+  const named = useNamedBy({
+    "aria-label": label ? "own" : undefined,
+    "aria-labelledby": ariaLabelledBy,
+    "aria-describedby": [ariaDescribedBy, hint ? hintId : undefined].filter(Boolean).join(" ") || undefined,
+  });
   return (
     <label className="switch-field" data-disabled={disabled || undefined}>
-      <UISwitch
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
-        aria-describedby={hint ? hintId : undefined}
-      />
+      <UISwitch checked={checked} disabled={disabled} onCheckedChange={onChange} {...named} />
       {(label || hint) && (
         <span className="switch-text">
           {label && <span>{label}</span>}
@@ -261,12 +270,34 @@ export function Field({
   );
 }
 
-/** Progress of a job (shadcn's Progress): sweeping while the share is not known, red when it failed, green when done. */
-export function Progress({ value, status }: { value: number | null | undefined; status?: string }) {
+/** Progress of a job (shadcn's Progress): sweeping while the share is not known, red when it failed, green when done.
+ *  `label` names what is progressing (a job's title) for screen readers; without it the bar is read as "Progress". */
+export function Progress({
+  value,
+  status,
+  label,
+}: {
+  value: number | null | undefined;
+  status?: string;
+  label?: string;
+}) {
+  const t = useT(common).common;
   const unknown = value == null && status !== "success" && status !== "failed";
   const share = status === "success" ? 100 : status === "failed" ? Math.max(value ?? 100, 8) : (value ?? 0);
   const tone = status === "failed" ? "failed" : status === "success" ? "success" : undefined;
-  return <UIProgress value={unknown ? null : share} data-tone={tone} />;
+  return (
+    <UIProgress value={unknown ? null : share} data-tone={tone} aria-label={label ? t.progressOf(label) : t.progress} />
+  );
+}
+
+/** The header of a table's last column, where each row has its buttons: no visible title, "Actions" for screen readers. */
+export function ActionsHead() {
+  const t = useT(common).common;
+  return (
+    <TableHead>
+      <span className="sr-only">{t.actions}</span>
+    </TableHead>
+  );
 }
 
 export const Skeleton = ({ height = 16, width = "100%" }: { height?: number; width?: number | string }) => (
@@ -300,16 +331,20 @@ export function Empty({
   title,
   children,
   action,
+  level = 3,
 }: {
   icon: ReactNode;
   title: string;
   children?: ReactNode;
   action?: ReactNode;
+  /** the heading level of the title: 1 when the empty state is the whole page (Not found) */
+  level?: 1 | 2 | 3;
 }) {
+  const Heading = `h${level}` as const;
   return (
     <div className="empty">
       {icon}
-      <h3>{title}</h3>
+      <Heading>{title}</Heading>
       {children && <p>{children}</p>}
       {action}
     </div>

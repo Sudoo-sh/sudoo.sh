@@ -86,7 +86,7 @@ const en = {
   unlinkedBanner: (n: number) =>
     `This panel is not linked to a Sudoo.sh account, so it has the Free plan of the licence: ${countIn("en", n, BRANCHES_EN)} and the paid features off.`,
   unlinkedAction: "Link it in Settings, Marketplace",
-  linkTitle: (days: number) => `Link this panel to your Sudoo.sh account — ${countIn("en", days, DAYS_EN)} left.`,
+  linkTitle: (days: number) => `Link this panel to your Sudoo.sh account: ${countIn("en", days, DAYS_EN)} left.`,
   linkText: "Panels are linked within the first days after they start. Until then everything works.",
   linkOverdue: "Link this panel to your Sudoo.sh account.",
   linkOverdueText:
@@ -167,7 +167,7 @@ const ar: typeof en = {
   unlinkedBanner: (n: number) =>
     `هذه اللوحة غير مرتبطة بحساب Sudoo.sh، لذا لها خطة Free في الرخصة: ${countIn("ar", n, BRANCHES_AR)} والميزات المدفوعة متوقفة.`,
   unlinkedAction: "اربطها من الإعدادات، متجر الإضافات",
-  linkTitle: (days: number) => `اربط هذه اللوحة بحساب Sudoo.sh الخاص بك — بقي ${countIn("ar", days, DAYS_AR)}.`,
+  linkTitle: (days: number) => `اربط هذه اللوحة بحساب Sudoo.sh الخاص بك: بقي ${countIn("ar", days, DAYS_AR)}.`,
   linkText: "تُربط اللوحات خلال الأيام الأولى بعد تشغيلها. وحتى ذلك الحين يعمل كل شيء.",
   linkOverdue: "اربط هذه اللوحة بحساب Sudoo.sh الخاص بك.",
   linkOverdueText:

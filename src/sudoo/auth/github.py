@@ -20,8 +20,8 @@ App created before, it is added once on GitHub: docs/ADMIN_GUIDE.md).
 Who may sign in (account_for):
     (a) an account linked before (by the GitHub user id, which never changes; logins can be renamed);
     (b) an account or a pending invitation that names the GitHub login (typed by an administrator), or whose e-mail
-        address is the person's verified primary GitHub address: it is linked at this first sign-in. An address
-        GitHub has not verified never links anything;
+        address is the person's verified primary GitHub address: it is linked once this first sign-in succeeded
+        (second factor included). An address GitHub has not verified never links anything;
     (c) a member of one of GITHUB_SIGN_IN_ORGS: an account is created with GITHUB_SIGN_IN_ROLE;
     (d) nobody else.
 The account must allow the method "github" (methods.py). Project access can then follow the person's permissions on
@@ -327,7 +327,7 @@ def _same_address(account: dict[str, Any], person: GitHubUser) -> bool:
 
 
 def confirm_link(name: str, record: dict[str, Any]) -> None:
-    """Store the link that account_for(defer_address_link=True) held back, once the sign-in is complete (second factor
+    """Store the link that account_for(defer_link=True) held back, once the sign-in is complete (second factor
     included). Silent when another account has meanwhile taken this GitHub account or the account is linked."""
     with _LINK_LOCK:
         other = linked_account(int(record["id"]))
@@ -336,13 +336,13 @@ def confirm_link(name: str, record: dict[str, Any]) -> None:
         accounts.update(name, **{FIELD: record, LOGIN_FIELD: None})
 
 
-def account_for(person: GitHubUser, defer_address_link: bool = False) -> tuple[str, str]:
+def account_for(person: GitHubUser, defer_link: bool = False) -> tuple[str, str]:
     """(account name, how it was found: "linked", "matched", "invitation" or "organisation"); linking or creating it
     when needed. Raises GitHubSignInError when this GitHub account may not sign in.
 
-    A GitHub account that only matched the account's e-mail address is not linked here when defer_address_link is
-    set: its address proves one factor, so the link (and with it the right to skip the panel's second factor next time)
-    is stored by confirm_link after the whole sign-in succeeded."""
+    A GitHub account that matched an existing account (by the login an administrator typed or by its e-mail address)
+    is not linked here when defer_link is set: the match proves one factor only, so the link (and with it the right to
+    skip the panel's second factor next time) is stored by confirm_link after the whole sign-in succeeded."""
     deferred = False
     with _LINK_LOCK:
         users = accounts.all_users()
@@ -353,7 +353,7 @@ def account_for(person: GitHubUser, defer_address_link: bool = False) -> tuple[s
             found = next((n for n, u in unlinked.items() if _expects(u, person)), None)
             if found is None:
                 found = next((n for n, u in unlinked.items() if _same_address(u, person)), None)
-                deferred = defer_address_link and found is not None
+            deferred = defer_link and found is not None
             how = "matched"
         if found is None:
             found = _from_invitation(person)

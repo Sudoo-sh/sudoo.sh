@@ -415,6 +415,7 @@ def test_old_copies_go_after_the_days_kept_but_never_the_newest_of_an_instance(n
 
 
 def test_restoring_fetches_the_copy_then_runs_the_usual_restore(nas: Path, monkeypatch: Any) -> None:
+    _instance()
     source = _zip(settings.backups_dir)
     content = source.read_bytes()
     backup_storage.put("local", source)
@@ -431,6 +432,7 @@ def test_restoring_fetches_the_copy_then_runs_the_usual_restore(nas: Path, monke
 
 
 def test_a_backup_still_here_is_restored_without_fetching(nas: Path, monkeypatch: Any) -> None:
+    _instance()
     source = _zip(settings.backups_dir)
     monkeypatch.setattr(operations, "restore", lambda job, name, file_name=None: None)
     monkeypatch.setattr(backup_storage, "fetch", lambda *a: pytest.fail("fetched"))
@@ -503,6 +505,8 @@ def test_the_api_needs_the_plan_feature(admin: Client, nas: Path, monkeypatch: p
 def test_restore_from_storage_is_an_instance_action(admin: Client, nas: Path, monkeypatch: Any) -> None:
     client, headers = admin
     _instance()
+    backup_storage.put("local", _zip(settings.backups_dir))
+    (settings.backups_dir / FILE).unlink()
     started: list[tuple[Any, tuple[Any, ...]]] = []
 
     def fake_start(instance: str, action: str, kind: str, fn: Any, *args: Any, **_: Any) -> jobs.Job:
@@ -513,7 +517,7 @@ def test_restore_from_storage_is_an_instance_action(admin: Client, nas: Path, mo
     url = "/api/v1/instances/bst-shop/actions/restore-from-storage"
     answer = client.post(url, json={"destination": "local", "file": FILE}, headers=headers)
     assert answer.status_code == 202, answer.get_json()
-    assert started == [(backup_storage.restore_from, ("bst-shop", "local", FILE))]
+    assert started == [(backup_storage.restore_from, ("bst-shop", "local", FILE, False))]
     assert client.post(url, json={"destination": "other", "file": FILE}, headers=headers).status_code == 400
     assert client.post(url, json={"destination": "local", "file": "../x"}, headers=headers).status_code == 400
 
@@ -576,3 +580,93 @@ def test_a_copy_is_deleted_only_with_the_right_in_its_own_project(
     assert FILE in [c["file"] for c in backup_storage.copies("local", "bst-shop")]
     _grant(theirs, user["name"], "admin")
     assert client.delete(url, headers=headers).status_code == 204
+
+
+# ---------------------------------------------------------------- a deleted instance's copies
+
+
+OLD = "bst-shop__bst_shop__20260101-000000__daily.zip"
+
+
+@pytest.fixture
+def deleted_in_restricted_project() -> Iterator[tuple[dict[str, Any], dict[str, Any]]]:
+    """A copy taken from an instance of a project restricted to admin1 (its manifest records the instance id, the
+    project and the branch); that instance and its local backup are gone since, and a new instance of the same name
+    exists in another, open project."""
+    secret = projects.create(repository=f"Acme/Secret-{time.time_ns()}", odoo_version="18.0", edition="community",
+                             origin="linked", user="t")  # fmt: skip
+    open_ = projects.create(repository=f"Acme/Open-{time.time_ns()}", odoo_version="18.0", edition="community",
+                            origin="linked", user="t")  # fmt: skip
+    path = settings.backups_dir / OLD
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("dump.sql", "-- the restricted project's data\n")
+        archive.writestr("manifest.json", f'{{"version": "18.0", "instance": "bst-shop", "instance_id": "id-old", '
+                                          f'"project": "{secret["id"]}", "branch": "main"}}')  # fmt: skip
+    os.utime(path, (time.time() - 30 * 86400,) * 2)
+    backup_storage.put("local", path)
+    path.unlink()
+    projects.change(secret["id"], lambda p: {**p, "access": {"mode": "restricted",
+                    "grants": [{"type": "user", "id": "admin1", "level": "admin"}]}})  # fmt: skip
+    access.forget_restrictions()
+    _instance("bst-shop")
+    store.update_env("bst-shop", PROJECT=open_["id"], INSTANCE_ID="id-new")
+    yield secret, open_
+    for project in (secret, open_):
+        projects.remove(project["id"])
+    access.forget_restrictions()
+
+
+def _outsider(app: Flask) -> Client:
+    """An administrator shut out of the restricted project, who manages the open one."""
+    from conftest import sign_in
+
+    user = _person("admin")
+    return sign_in(app, user["name"], PASSWORD)
+
+
+def test_a_new_instance_of_the_same_name_does_not_show_a_deleted_instances_copies(
+    app: Flask, admin: Client, nas: Path, deleted_in_restricted_project: Any
+) -> None:
+    client, headers = _outsider(app)
+    listed = client.get("/api/v1/backup-storage/local/copies", headers=headers).get_json()["data"]
+    assert OLD not in [c["file"] for c in listed]
+    assert client.post(f"/api/v1/backup-storage/local/copies/{OLD}/verify", headers=headers).status_code == 404
+    # those the restricted project lets in still see it
+    client, headers = admin
+    listed = client.get("/api/v1/backup-storage/local/copies", headers=headers).get_json()["data"]
+    assert OLD in [c["file"] for c in listed]
+
+
+def test_a_new_instance_of_the_same_name_cannot_delete_a_deleted_instances_copies(
+    app: Flask, nas: Path, deleted_in_restricted_project: Any
+) -> None:
+    client, headers = _outsider(app)
+    assert client.delete(f"/api/v1/backup-storage/local/copies/{OLD}", headers=headers).status_code == 404
+    assert OLD in [c["file"] for c in backup_storage.copies("local")]
+
+
+def test_a_new_instance_of_the_same_name_cannot_restore_a_deleted_instances_copy(
+    app: Flask, nas: Path, deleted_in_restricted_project: Any, monkeypatch: Any
+) -> None:
+    client, headers = _outsider(app)
+    started: list[tuple[Any, tuple[Any, ...]]] = []
+
+    def fake_start(instance: str, action: str, kind: str, fn: Any, *args: Any, **_: Any) -> jobs.Job:
+        started.append((fn, args))
+        return jobs.Job(instance, action, kind, "t")
+
+    monkeypatch.setattr(jobs, "start", fake_start)
+    url = "/api/v1/instances/bst-shop/actions/restore-from-storage"
+    answer = client.post(url, json={"destination": "local", "file": OLD, "confirm": True}, headers=headers)
+    assert answer.status_code == 404, answer.get_json()
+    assert started == []
+
+
+def test_restoring_never_loads_another_instances_copy_unless_it_was_allowed_as_one(
+    nas: Path, deleted_in_restricted_project: Any, monkeypatch: Any
+) -> None:
+    monkeypatch.setattr(operations, "restore", lambda *a, **k: pytest.fail("restored"))
+    with pytest.raises(JobError, match="no such copy"):
+        backup_storage.restore_from(Job("bst-shop", "Restore", "restore", "t"), "bst-shop", "local", OLD)
+    assert not (settings.backups_dir / OLD).exists()

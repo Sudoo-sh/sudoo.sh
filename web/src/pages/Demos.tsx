@@ -28,7 +28,7 @@ import { DemoInstances } from "@/components/DemoInstances";
 import { demoInstanceRows } from "@/lib/demo-instances";
 import { demoTabForKey } from "@/lib/demo-tab-keys";
 import tabWords from "@/i18n/demo-instances";
-import { Button, Empty, Field, LoadFailed, Segmented, Skeleton, Tag } from "@/components/app/basics";
+import { ActionsHead, Button, Empty, Field, LoadFailed, Segmented, Skeleton, Tag } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -175,7 +175,7 @@ export function DemosPage() {
                     <TableHead>{t.columns.solution}</TableHead>
                     <TableHead>{group.id === "queue" ? t.columns.preferred : t.columns.when}</TableHead>
                     <TableHead className="hide-sm">{t.columns.with}</TableHead>
-                    <TableHead />
+                    <ActionsHead />
                   </TableRow>
                 </TableHeader>
                 <TableBody>

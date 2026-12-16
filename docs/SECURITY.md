@@ -300,7 +300,7 @@ for it (`SIGN_IN_METHODS`, [Admin guide](ADMIN_GUIDE.md#ways-to-sign-in)). Each 
 | A forged or replayed return from GitHub (login CSRF: signing someone into the attacker's account) | A random `state` (256 bits) bound to the browser's session cookie (`SameSite=Strict`, `HttpOnly`) and used once; the flow expires after 10 minutes. A return the browser did not start is refused. |
 | A code intercepted on its way back (a log, a referrer, a malicious extension) | PKCE (S256): exchanging the code also needs a 512-bit verifier that never leaves the server's memory, plus the app's client secret. |
 | A stolen user token | The token is used for the few calls sign-in needs and revoked at once (`DELETE /applications/<client id>/token`); it is never written anywhere. Repository permissions are read later with the app's own installation token. The app's client secret is stored encrypted with the vault key. |
-| Taking over an account by e-mail address | An account is linked by e-mail address only when it is the person's **verified primary** address on GitHub. Otherwise only a GitHub user name an administrator typed links an account, at the first sign-in. |
+| Taking over an account by e-mail address | An account is linked by e-mail address only when it is the person's **verified primary** address on GitHub. Otherwise only a GitHub user name an administrator typed links an account, at the first sign-in, once its second factor (if any) is passed too. |
 | A renamed or re-registered GitHub login | Once linked, the account is found by GitHub's numeric user id, which never changes; the stored login is only shown. A login an administrator typed is used once, for the first link: type it shortly before the person signs in. |
 | Strangers | Only linked accounts, accounts or invitations that name the person, and members of the organisations listed in `GITHUB_SIGN_IN_ORGS` get in; everyone else is refused and audited. |
 | GitHub unreachable, or the app deleted | Break glass: at least one super admin always keeps a password, and the panel refuses changes that would take the last one away. |
@@ -1183,8 +1183,9 @@ Each item names the rule that holds now. Sign-in and accounts:
 
 - **GitHub sign-in and the second factor.** `GITHUB_SIGN_IN_SKIPS_SECOND_FACTOR` lets GitHub's own two-factor sign-in
   stand in for the panel's only for a GitHub account that was linked to the account before this sign-in. A GitHub
-  account that matched the account only by its e-mail address is not linked at that point: the link is stored after
-  the whole sign-in succeeded, second factor included. A sign-in that stops at the second factor leaves no link.
+  account that matched the account by its e-mail address or by a GitHub user name an administrator typed is not linked
+  at that point: the link is stored after the whole sign-in succeeded, second factor included. A sign-in that stops at
+  the second factor leaves no link, and a typed user name stays unused until then.
 - **Changing an account a closure lets through.** Resetting the password or second factors, unlinking GitHub, changing
   or deleting an account is refused (409, audit-logged) while a client's closure or lock lets that account through (its
   allow list or an active pass) and shuts the person asking out. This is the same rule that already covered a client's

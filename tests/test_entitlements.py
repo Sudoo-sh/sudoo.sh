@@ -306,3 +306,26 @@ def test_selling_navigation_preserves_missing_claim_and_existing_gate(
     after = client_.get("/api/v1/sales").get_json()["data"]
     assert after["show_selling"] is False
     assert after["gate"] == before["gate"] and after["suggestions"] == before["suggestions"]
+
+
+def test_the_plan_names_only_the_production_branches_the_caller_sees(
+    world: str, admin: Client, plain_admin: Client
+) -> None:
+    from sudoo.projects import access
+
+    projects.record_branch(world, "eu", stage="production")
+    _instance("pl-second", world, "eu", "production")
+    restricted = {"branches": {"main": {"restricted": True, "grants": [{"type": "user", "id": "admin1",
+                                                                         "level": "admin"}]}}}  # fmt: skip
+    projects.change(world, lambda p: {**p, "access": restricted})
+    access.forget_restrictions()
+    try:
+        shown = plain_admin[0].get("/api/v1/plan").get_json()["data"]["usage"]
+        assert shown["production_branch_names"] == [f"{world}/eu"]
+        assert shown["production_branches"] == 2  # what the plan counts stays the same
+        everything = admin[0].get("/api/v1/plan").get_json()["data"]["usage"]
+        assert everything["production_branch_names"] == [f"{world}/eu", f"{world}/main"]
+        assert entitlements.usage()["production_branch_names"] == [f"{world}/eu", f"{world}/main"]
+    finally:
+        projects.change(world, lambda p: {**p, "access": {}})
+        access.forget_restrictions()

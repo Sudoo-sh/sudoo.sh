@@ -306,7 +306,7 @@ const en = {
     },
     confirmations: {
       title: "Confirmations",
-      text: "Which dangerous actions on an instance ask for its name before they run",
+      text: "Which dangerous actions on an instance ask for its name before they run, and whether restarting production asks first",
     },
     backupSchedule: {
       title: "Backup schedule",
@@ -762,6 +762,7 @@ const en = {
     deploy_window_check_seconds: "Look for waiting updates every (seconds)",
     confirm_by_typing: "Type the name to confirm",
     confirm_by_typing_actions: "Actions that ask for the name",
+    confirm_production_restart: "Ask before restarting production",
     restore_to_new_instance: "Offer Restore to a new instance",
     restore_to_new_stages: "Other branches it may go to, by stage",
     restore_to_new_name: "Name of a restored instance",
@@ -1903,6 +1904,8 @@ const en = {
       "Deleting, upgrading the database of, and restoring, rolling back, rebuilding or importing over an instance ask for its name, typed. Off: a plain confirmation.",
     confirm_by_typing_actions:
       "Which of them ask for the name, comma-separated: delete, upgrade, restore, rollback, rebuild, import.",
+    confirm_production_restart:
+      "Restart on a production instance asks first, since its users lose access for a minute. Off: one press restarts it.",
     restore_to_new_instance:
       "Offer Restore to a new instance next to Restore: the instance the backup comes from is not touched.",
     restore_to_new_stages:
@@ -2448,7 +2451,7 @@ const ar: typeof en = {
     },
     confirmations: {
       title: "التأكيدات",
-      text: "الإجراءات الخطرة على البيئة التي تطلب اسمها قبل أن تعمل",
+      text: "الإجراءات الخطرة على البيئة التي تطلب اسمها قبل أن تعمل، وهل تسأل إعادة تشغيل الإنتاج أولًا",
     },
     backupSchedule: {
       title: "جدول النسخ الاحتياطي",
@@ -2898,6 +2901,7 @@ const ar: typeof en = {
     deploy_window_check_seconds: "البحث عن التحديثات المنتظرة كل (ثانية)",
     confirm_by_typing: "اكتب الاسم للتأكيد",
     confirm_by_typing_actions: "الإجراءات التي تطلب الاسم",
+    confirm_production_restart: "اسأل قبل إعادة تشغيل الإنتاج",
     restore_to_new_instance: "إتاحة الاستعادة إلى بيئة جديدة",
     restore_to_new_stages: "الفروع الأخرى المسموح بها، حسب المرحلة",
     restore_to_new_name: "اسم البيئة المستعادة",
@@ -3976,6 +3980,8 @@ const ar: typeof en = {
     confirm_by_typing:
       "حذف البيئة وترقية قاعدة بياناتها والاستعادة أو التراجع أو إعادة البناء أو الاستيراد فوقها تطلب كتابة اسمها. عند الإيقاف: تأكيد عادي.",
     confirm_by_typing_actions: "أيها يطلب الاسم، مفصولة بفواصل: delete وupgrade وrestore وrollback وrebuild وimport.",
+    confirm_production_restart:
+      "تسأل «إعادة التشغيل» في بيئة الإنتاج أولًا، لأن مستخدميها يفقدون الوصول نحو دقيقة. عند الإيقاف: ضغطة واحدة تعيد تشغيلها.",
     restore_to_new_instance: "أتح «استعادة إلى بيئة جديدة» بجانب «استعادة»: لا تُمس البيئة التي أُخذت منها النسخة.",
     restore_to_new_stages:
       "مراحل فروع المشروع الأخرى التي يمكن أن تذهب إليها النسخة كبيئة جديدة، مفصولة بفواصل (development وstaging وproduction)؛ وفرعها نفسه متاح دائمًا.",

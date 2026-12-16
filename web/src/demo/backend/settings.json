@@ -8269,6 +8269,20 @@
     "description": "Which actions ask for the instance's name while CONFIRM_BY_TYPING is on, comma-separated: delete, upgrade (the database to a newer Odoo version, and cancelling it), restore, rollback, rebuild (staging from production), import (a database). The others ask a plain question."
   },
   {
+    "key": "confirm_production_restart",
+    "env": "CONFIRM_PRODUCTION_RESTART",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Restarting a production instance asks first, and the API needs \"confirm_production\": true. Its users lose access for the minute it takes. Off: one press restarts it, as for development and staging."
+  },
+  {
     "key": "project_delete_with_instances",
     "env": "PROJECT_DELETE_WITH_INSTANCES",
     "value": false,

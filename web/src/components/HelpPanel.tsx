@@ -64,6 +64,7 @@ const SHORTCUTS: { keys: string[]; what: keyof (typeof words)["en"]["keys"] }[] 
   { keys: ["Ctrl", "Shift", "C"], what: "copyShell" },
   { keys: ["←", "→"], what: "tabs" },
   { keys: ["Home", "End"], what: "firstLast" },
+  { keys: ["F6"], what: "tour" },
 ];
 
 function HelpPanel({ onClose }: { onClose: () => void }) {

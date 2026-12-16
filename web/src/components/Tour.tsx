@@ -42,7 +42,11 @@ export const runningTour = () => running;
 /**
  * The first-visit tour of the panel's frame: one popover at a time, no dimming, Skip and Esc always work. It looks at
  * the screen again when the window or the language changes or a dialog opens: a step whose item is gone moves on, a
- * dialog hides the tour until it closes, and focus returns to where it was when the tour ends.
+ * dialog hides the tour until it closes.
+ *
+ * It never takes the keyboard focus by itself (opening, or coming back after a dialog): it is announced politely, Tab
+ * reaches its buttons, and F6 moves focus into it and back. When it ends with focus inside it, focus goes back to where
+ * it came from; otherwise focus stays where the person left it.
  */
 export function Tour({ def = PANEL_TOUR_DEF }: { def?: TourDef }) {
   const me = useMe();
@@ -105,7 +109,7 @@ export function Tour({ def = PANEL_TOUR_DEF }: { def?: TourDef }) {
       if (!shouldStart(shown, false, overlayOpen())) return "retry";
       running = def.id;
       open.current = true;
-      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      opener.current = null;
       setStepId(shown[0]?.id ?? "");
       setAt(null);
       setActive(true);
@@ -120,6 +124,8 @@ export function Tour({ def = PANEL_TOUR_DEF }: { def?: TourDef }) {
         void saveTours({ mark: [def.id] }).then((saved) => {
           if (!saved) toast("error", tourWords[locale].notSaved, tourWords[locale].notSavedText);
         });
+      // focus goes back only from inside the tour (its own buttons, or reached with F6 or Tab)
+      const inside = !!box.current?.contains(document.activeElement);
       clearHighlight();
       if (running === def.id) running = null;
       open.current = false;
@@ -127,7 +133,7 @@ export function Tour({ def = PANEL_TOUR_DEF }: { def?: TourDef }) {
       setPaused(false);
       const back = opener.current;
       opener.current = null;
-      if (back?.isConnected) back.focus();
+      if (inside && back?.isConnected) back.focus();
     },
     [saveTours, toast, locale, def.id],
   );
@@ -144,7 +150,9 @@ export function Tour({ def = PANEL_TOUR_DEF }: { def?: TourDef }) {
         clearHighlight();
         const back = opener.current;
         opener.current = null;
-        if (back?.isConnected) back.focus();
+        // the tour held the focus as it went away: the browser dropped it on the page
+        const lost = !document.activeElement || document.activeElement === document.body;
+        if (lost && back?.isConnected) back.focus();
       }
     };
   }, [def.id, me.user]);
@@ -259,29 +267,56 @@ export function Tour({ def = PANEL_TOUR_DEF }: { def?: TourDef }) {
   const step = shownSteps.find((s) => s.id === stepId);
   const index = step ? shownSteps.indexOf(step) : -1;
 
+  // no focus taken here: Esc closes the tour, F6 moves into it and back to where focus was (WCAG 3.2.1)
   useEffect(() => {
     if (!active || paused || !step) return;
-    box.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") stop(true);
+      if (event.key !== "F6" || event.altKey || event.ctrlKey || event.metaKey) return;
+      const card = box.current;
+      if (!card) return;
+      event.preventDefault();
+      if (card.contains(document.activeElement)) {
+        const back = opener.current;
+        if (back?.isConnected) back.focus();
+      } else card.focus();
+    };
+    // where focus came from as it entered the tour (F6 or Tab): where it goes back to
+    const onFocusIn = (event: FocusEvent) => {
+      const card = box.current;
+      const from = event.relatedTarget;
+      if (card?.contains(event.target as Node) && from instanceof HTMLElement && !card.contains(from))
+        opener.current = from;
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocusIn);
+    };
   }, [active, paused, step, stop]);
 
-  if (!active || paused || !step) return null;
+  const shown = active && !paused && step;
   return (
-    <TourCard
-      ref={box}
-      step={step}
-      index={index}
-      total={shownSteps.length}
-      words={t}
-      at={at}
-      onBack={() => setStepId(shownSteps[index - 1]?.id ?? stepId)}
-      onNext={() => (index === shownSteps.length - 1 ? stop(true) : setStepId(shownSteps[index + 1]?.id ?? ""))}
-      onSkip={() => stop(true)}
-      onLearn={() => stop(true)}
-    />
+    <>
+      {/* said once as each step shows, without moving the focus; empty while no tour is shown */}
+      <div className="sr-only" role="status" aria-live="polite">
+        {shown ? t.announce(t.steps[step.id as keyof typeof t.steps].title) : ""}
+      </div>
+      {shown && (
+        <TourCard
+          ref={box}
+          step={step}
+          index={index}
+          total={shownSteps.length}
+          words={t}
+          at={at}
+          onBack={() => setStepId(shownSteps[index - 1]?.id ?? stepId)}
+          onNext={() => (index === shownSteps.length - 1 ? stop(true) : setStepId(shownSteps[index + 1]?.id ?? ""))}
+          onSkip={() => stop(true)}
+          onLearn={() => stop(true)}
+        />
+      )}
+    </>
   );
 }

@@ -1252,7 +1252,8 @@ Actions (`POST /instances/<name>/actions/<action>`); each needs its own permissi
 By role: a Developer may run the `instances.update` actions, a Maintainer every action except `delete`, a Super
 admin or Administrator all of them. On a production instance, `pause`, `switch-off`, `restore`, `restore-from-storage`,
 `rollback`, `change-engine` and `switch-branch` also need `"confirm_production": true` in the body, and `delete` needs `"confirm_stage": "production"` besides the name;
-without them the answer is 400 and nothing starts.
+without them the answer is 400 and nothing starts. `restart` needs `"confirm_production": true` too while
+`CONFIRM_PRODUCTION_RESTART` is on (the default). `GET /session` says which: `"confirm_production_restart"`.
 
 #### Choosing the modules
 

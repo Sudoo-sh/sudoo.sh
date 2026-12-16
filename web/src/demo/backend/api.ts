@@ -298,6 +298,7 @@ export function me(): Session {
     )
       .split(",")
       .filter(Boolean),
+    confirm_production_restart: setting("confirm_production_restart") !== false,
     restore_to_new_instance: setting("restore_to_new_instance") !== false,
     search_history: {
       enabled: setting("search_history_enabled") !== false,
@@ -1866,7 +1867,10 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
       409,
       `${instance.name} runs plain Odoo without a GitHub repository: it has no code to update, no branch and no submodules. Connect a repository to it first.`,
     );
-  if (instance.stage === "production" && PRODUCTION_CONFIRMED.includes(action) && !body.confirm_production)
+  // CONFIRM_PRODUCTION_RESTART (on by default): restarting production needs the flag too
+  const asksProduction =
+    PRODUCTION_CONFIRMED.includes(action) || (action === "restart" && setting("confirm_production_restart") !== false);
+  if (instance.stage === "production" && asksProduction && !body.confirm_production)
     throw new Problem(400, `${instance.name} is a production instance: confirm with "confirm_production": true.`);
   const was = ASLEEP.includes(instance.status) ? instance.status : "online";
   const base = { instance: instance.name, action: title, kind: kind! };

@@ -90,6 +90,8 @@ const en = {
     production: "This is a production instance",
     pauseText: "Its users lose access until the next visit starts it again, which takes a minute or two.",
     switchOffText: "Its users lose access until someone clicks Start: visits do not start it.",
+    restartTitle: (name: string) => `Restart ${ltr(name)}?`,
+    restartText: "Its users lose access for about a minute while Odoo stops and starts again.",
   },
   productionNote: {
     title: "What changes in production.",
@@ -539,6 +541,8 @@ const ar: typeof en = {
     production: "هذه بيئة إنتاج",
     pauseText: "يفقد مستخدموها الوصول حتى تشغّلها الزيارة التالية من جديد، وهذا يستغرق دقيقة أو دقيقتين.",
     switchOffText: "يفقد مستخدموها الوصول حتى يضغط أحدهم «شغّل»: الزيارات لا تشغّلها.",
+    restartTitle: (name) => `إعادة تشغيل ${ltr(name)}؟`,
+    restartText: "يفقد مستخدموها الوصول نحو دقيقة بينما يتوقف Odoo ثم يعمل من جديد.",
   },
   productionNote: {
     title: "ما الذي يتغيّر في الإنتاج.",

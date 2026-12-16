@@ -124,6 +124,8 @@ export interface Session extends Profile {
   confirm_by_typing?: boolean;
   /** CONFIRM_BY_TYPING_ACTIONS: which actions ask for it (delete, upgrade, restore, rollback, rebuild, import) */
   confirm_by_typing_actions?: string[];
+  /** CONFIRM_PRODUCTION_RESTART: restarting a production instance asks first (missing: on) */
+  confirm_production_restart?: boolean;
   /** RESTORE_TO_NEW_INSTANCE: "Restore to a new instance" is offered next to Restore (missing: off) */
   restore_to_new_instance?: boolean;
 }

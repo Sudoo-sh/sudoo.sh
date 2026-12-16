@@ -601,6 +601,7 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | `BACKUP_TIME_STAGING` | text | empty | **live** | The same for staging; empty: `DAILY_BACKUP_TIME`. |
 | `BACKUP_TIME_DEVELOPMENT` | text | empty | **live** | The same for development; empty: `DAILY_BACKUP_TIME`. |
 | `BACKUP_KEEP_HOURLY` | int | `24` | **live** | Hourly backups kept per instance: the newest this many (1 to 1000); older ones are deleted when a new one is taken. |
+| `BACKUP_DELETE_PROTECT_HOURS` | float | `24` | **live** | Backups (and off-site copies) younger than this many hours cannot be deleted by hand (0 to 8760; `0`: no age protection). The newest backup of each instance can never be deleted by hand, whatever this says. The panel's own retention is not concerned. |
 | `BACKUP_RETENTION` | bool | `false` | **live** | Delete local backups by the keep policy and by age (the next six settings). Off: nothing is deleted by them, and each instance keeps only its latest daily backup. The newest good backup of each instance is never deleted. |
 | `BACKUP_KEEP_DAILY` | int | `7` | **live** | Daily backups kept per instance: the newest of each of this many most recent days that have one (1 to 3650). When it is not set, an older `BACKUP_KEEP_DAYS_PRODUCTION` or `BACKUP_KEEP_DAYS_OTHER` that is set (in `.env` or the panel) gives the number for its stage; once `BACKUP_KEEP_DAILY` is set, it wins. |
 | `BACKUP_KEEP_WEEKLY` | int | `4` | **live** | Also kept: the newest daily backup of each of this many most recent weeks (starting on `BACKUP_KEEP_WEEK_START`, in `TIMEZONE`) that have one (0 to 520; 0: none). |
@@ -973,7 +974,8 @@ groups **Web shell** and **Shell recordings**. How it works and is protected: [A
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
 | `SHELL_ENABLED` | bool | `true` | **live** | Shells can be opened (by the roles allowed). `false`: nobody can, the Shell tab disappears, and open shells close within 15 seconds. |
-| `SHELL_ROLES` | text | `admins` | **live** | Who may open the Odoo container's terminal and `odoo shell`: `admins` (super admins and administrators), `maintainers` (and maintainers), `developers` (and maintainers and developers). Viewers never can; `psql` stays with super admins and administrators. |
+| `SHELL_ROLES` | text | `admins` | **live** | Who may open the Odoo container's terminal and `odoo shell`: `admins` (super admins and administrators), `maintainers` (and maintainers), `developers` (and maintainers and developers). Viewers never can; `psql` stays with super admins and administrators. It is the outer limit for projects that use project roles too: their role matrix can only narrow it (`maintainers` lets in a project's Maintainers and Admins, `developers` its Developers too). |
+| `SHELL_REQUIRES_2FA` | bool | `true` | **live** | Opening the Odoo terminal, `odoo shell` or `psql` needs an account with a second factor and a fresh "Confirm it's you" check of the session, as Connect as does. `false`: the role and the project decide alone. |
 | `SHELL_PRODUCTION` | text | `super_admins` | **live** | Shells in production instances: `off` (nobody), `super_admins`, or `allowed` (whoever may open shells in other instances). Every production shell is confirmed when it is opened. |
 | `SHELL_ROOT` | bool | `false` | **live** | Super admins may open the Odoo container's terminal as root (the container's capabilities stay dropped). |
 | `SHELL_IDLE_MINUTES` | float | `15` | **live** | A shell nobody types in for this long closes (1 to 1440). |
@@ -981,9 +983,9 @@ groups **Web shell** and **Shell recordings**. How it works and is protected: [A
 | `SHELL_MAX_PER_USER` | int | `2` | **live** | Shells one person may have open at once (1 to 20). |
 | `SHELL_MAX_PER_INSTANCE` | int | `3` | **live** | Shells open in one instance at once (1 to 50). |
 | `SHELL_TICKET_SECONDS` | int | `15` | **live** | Seconds the one-time ticket that connects a new shell stays valid (5 to 60). |
-| `SHELL_RECORDING` | text | `production` | **live** | Record what is typed and shown: `off`, `production` (production instances and root shells) or `all`. Encrypted; only super admins play recordings. |
+| `SHELL_RECORDING` | text | `production` | **live** | Record what shells show (their output; what is typed is never recorded): `off`, `production` (production instances and root shells) or `all`. Encrypted; only super admins play recordings. |
 | `SHELL_RECORDING_DAYS` | int | `30` | **live** | Days recordings and the list of past shells are kept (1 to 3650). |
-| `SHELL_RECORDING_MAX_MB` | float | `5` | **live** | Largest recording of one shell, in MB (0.1 to 50); beyond it only typing is recorded, and the shell closes when typing alone reaches the size again. |
+| `SHELL_RECORDING_MAX_MB` | float | `5` | **live** | Largest recording of one shell, in MB (0.1 to 50); the shell closes when its recording reaches this size. |
 | `SHELL_RECORDINGS_TOTAL_MB` | int | `500` | **live** | Space all recordings may take together, in MB (10 to 100000); the oldest are deleted first. |
 
 ---

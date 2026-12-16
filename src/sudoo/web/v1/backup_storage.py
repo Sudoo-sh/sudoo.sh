@@ -10,7 +10,13 @@ POST   /api/v1/backup-storage/<dest>/test                  write, list, read bac
 GET    /api/v1/backup-storage/<dest>/copies                the copies it holds, newest first; ?instance=<name>
 POST   /api/v1/backup-storage/<dest>/copies/<file>/verify  download it, check its SHA-256 and that it decrypts:
                                                            {"ok", "sha256", "size", "error", "reason"}
-DELETE /api/v1/backup-storage/<dest>/copies/<file>         delete the copy and its checksum -> 204
+DELETE /api/v1/backup-storage/<dest>/copies/<file>         delete the copy and its checksum -> 204, with the rules of
+                                                           DELETE /backups/<file> (web/v1/backups.py): the newest
+                                                           copy of each instance and database is kept (409
+                                                           "backup_newest"), one younger than
+                                                           BACKUP_DELETE_PROTECT_HOURS too (409 "backup_too_new"),
+                                                           and a production instance's copy needs
+                                                           "confirm_production": true and a fresh "Confirm it's you"
 
 Restoring a copy is the instance action "restore-from-storage" (web/v1/instances.py): {"destination", "file"}, with
 the rights and confirmation of any restore, plus offsite.restore.
@@ -31,12 +37,12 @@ from flask import Blueprint, Response, abort, g, request
 from sudoo import backup_storage
 from sudoo.backup_storage import DestinationError
 from sudoo.config import settings
-from sudoo.instances import backups
+from sudoo.instances import backup_protection, backups
 from sudoo.projects import access
 
 from .. import validation as check
 from ..security import log, refuse_unless, refuse_without_feature, require
-from .backups import refusal
+from .backups import confirm_production_deletion, refusal, refuse_protected
 from .responses import iso, no_content, ok
 
 blueprint = Blueprint("backup_storage", __name__)
@@ -123,8 +129,12 @@ def list_copies(name: str) -> Response:
     instance = check.instance_name(request.args["instance"]) if request.args.get("instance") else None
     try:
         found = backup_storage.copies(name, instance)
+        everything = found if instance is None else backup_storage.copies(name)
     except DestinationError as error:
         abort(502, str(error))
+    shown = _visible(name, found)
+    taken = _as_taken(name, everything)
+    newest = backup_protection.newest(taken.values())
     return ok(
         [
             {
@@ -136,10 +146,17 @@ def list_copies(name: str) -> Response:
                 "created_at": iso(c["created"]),
                 "encrypted": c["encrypted"],
                 "destination": name,
+                "production": backup_protection.production(c["instance"]),
+                "delete_refusal": backup_protection.refusal(taken[c["file"]], newest),
             }
-            for c in _visible(name, found)
+            for c in shown
         ]
     )
+
+
+def _as_taken(destination: str, found: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The copies as backups, dated when the backup was taken (not when it was copied): for the deletion rules."""
+    return {c["file"]: {**c, "created": backup_storage.origin(destination, c["file"])["created"]} for c in found}
 
 
 @blueprint.post("/backup-storage/<name>/copies/<file>/verify")
@@ -166,6 +183,15 @@ def delete(name: str, file: str) -> Response:
     # the right where the copy was taken (its instance, or the project and branch it recorded), not in any project
     refuse_unless("offsite.delete", f"delete the copy {file}")
     _refuse_unseen(name, file, "offsite.delete")
+    try:
+        taken = _as_taken(name, backup_storage.copies(name))
+    except DestinationError as error:
+        abort(502, str(error))
+    if file not in taken:
+        abort(404, "There is no such copy.")
+    refuse_protected(taken[file], backup_protection.newest(taken.values()), f"delete the copy in {name}")
+    if backup_protection.production(taken[file]["instance"]):
+        confirm_production_deletion(taken[file]["instance"], "delete this copy")
     try:
         removed = backup_storage.delete(name, file)
     except DestinationError as error:

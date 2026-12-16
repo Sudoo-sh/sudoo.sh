@@ -535,6 +535,7 @@ const en = {
     shell_roles: "Who may open a shell",
     shell_production: "Shells in production instances",
     shell_root: "Root shells for super admins",
+    shell_requires_2fa: "Shells need a second factor",
     shell_idle_minutes: "Close after minutes without typing",
     shell_max_minutes: "Longest shell, minutes",
     shell_max_per_user: "Open shells per person",
@@ -741,6 +742,7 @@ const en = {
     backup_time_staging: "Staging daily backup time",
     backup_time_development: "Development daily backup time",
     backup_keep_hourly: "Hourly backups kept",
+    backup_delete_protect_hours: "Protect new backups from deletion, hours",
     backup_storage: "Destinations",
     backup_storage_local_path: "Mounted folder",
     backup_storage_encrypt: "Encrypt copies",
@@ -1484,21 +1486,23 @@ const en = {
     audit_export_max_rows:
       "Most entries one export of the audit log (CSV or XLSX) contains; an export covers a year at most.",
     shell_roles:
-      'Who may open a shell in an instance\'s Odoo: "admins" (super admins and administrators), "maintainers" (and maintainers) or "developers" (and developers). Viewers never can; psql in the database stays with super admins and administrators.',
+      'Who may open a shell in an instance\'s Odoo: "admins" (super admins and administrators), "maintainers" (and maintainers) or "developers" (and developers). Viewers never can; psql in the database stays with super admins and administrators. A project\'s role matrix can only narrow this.',
     shell_production:
       'Shells in production instances: "off" (nobody), "super_admins" (super admins only) or "allowed" (whoever may open shells in other instances). Each one is confirmed when it is opened.',
     shell_root:
       "Super admins may open Odoo's shell as root (its extra system rights stay removed); off: every shell runs as Odoo's own user.",
+    shell_requires_2fa:
+      'Opening a shell needs an account with a second factor and a fresh "Confirm it\'s you" check, as Connect as does; off: the role and the project decide alone.',
     shell_idle_minutes: "A shell nobody types in for this long closes.",
     shell_max_minutes: "Longest a shell stays open; it then closes (a new one can be opened).",
     shell_max_per_user: "Shells one person may have open at the same time.",
     shell_max_per_instance: "Shells open in one instance at the same time.",
     shell_ticket_seconds: "Seconds the one-time ticket that connects a new shell stays valid.",
     shell_recording:
-      'Record what is typed and shown in shells: "off", "production" (shells in production instances and root shells) or "all". Recordings are encrypted; only super admins can play them.',
+      'Record what shells show (never what is typed): "off", "production" (shells in production instances and root shells) or "all". Recordings are encrypted; only super admins can play them.',
     shell_recording_days: "Days recordings, and the list of past shells, are kept.",
     shell_recording_max_mb:
-      "Largest recording of one shell, in MB; beyond it only what is typed is recorded, and the shell closes when that alone reaches the size again.",
+      "Largest recording of one shell, in MB; the shell closes when its recording reaches this size.",
     shell_recordings_total_mb: "Space all shell recordings may take together, in MB; the oldest go first.",
     mail_catcher_retention_days: "Days the e-mails caught from staging and development instances are kept.",
     mail_catcher_max_messages: "E-mails kept per instance in the mail catcher; the oldest go first.",
@@ -1884,6 +1888,8 @@ const en = {
     backup_time_staging: "HH:MM, 24 hours; empty: the daily backup time.",
     backup_time_development: "HH:MM, 24 hours; empty: the daily backup time.",
     backup_keep_hourly: "The newest this many hourly backups of each instance are kept.",
+    backup_delete_protect_hours:
+      "Backups and off-site copies younger than this cannot be deleted by hand; 0: no age protection. The newest backup of each instance can never be deleted by hand.",
     backup_storage:
       "Comma-separated: local (a mounted folder) or a destination plugin from the marketplace. Empty: nowhere.",
     backup_storage_local_path:
@@ -2674,6 +2680,7 @@ const ar: typeof en = {
     shell_roles: "من يمكنه فتح طرفية",
     shell_production: "الطرفيات في بيئات الإنتاج",
     shell_root: "طرفيات root للمسؤولين الأعلين",
+    shell_requires_2fa: "الطرفيات تتطلب عاملًا ثانيًا",
     shell_idle_minutes: "الإغلاق بعد دقائق دون كتابة",
     shell_max_minutes: "أطول مدة للطرفية، بالدقائق",
     shell_max_per_user: "الطرفيات المفتوحة لكل شخص",
@@ -2880,6 +2887,7 @@ const ar: typeof en = {
     backup_time_staging: "وقت النسخة اليومية للتجهيز",
     backup_time_development: "وقت النسخة اليومية للتطوير",
     backup_keep_hourly: "النسخ كل ساعة المحتفظ بها",
+    backup_delete_protect_hours: "حماية النسخ الجديدة من الحذف، بالساعات",
     backup_storage: "الوجهات",
     backup_storage_local_path: "المجلد المركّب",
     backup_storage_encrypt: "شفّر النسخ",
@@ -3577,21 +3585,22 @@ const ar: typeof en = {
       "حزمة فيها py-spy تسجّل تحليل الأداء، باسمها في السجل العام. إن تُركت فارغة تبني اللوحة حزمة من python:3.12-slim ونسخة مثبّتة من py-spy يُتحقق من بصمتها، عند أول حاجة إليها.",
     audit_export_max_rows: "أقصى عدد إدخالات في تصدير واحد لسجل التدقيق (CSV أو XLSX)؛ ويغطي التصدير سنة على الأكثر.",
     shell_roles:
-      'من يمكنه فتح طرفية في Odoo الخاص بالبيئة: "admins" (المسؤولون الأعلون والمسؤولون) أو "maintainers" (ومعهم مشرفو الصيانة) أو "developers" (ومعهم المطوّرون). لا يستطيع المشاهدون ذلك أبدًا، ويبقى psql في قاعدة البيانات للمسؤولين الأعلين والمسؤولين.',
+      'من يمكنه فتح طرفية في Odoo الخاص بالبيئة: "admins" (المسؤولون الأعلون والمسؤولون) أو "maintainers" (ومعهم مشرفو الصيانة) أو "developers" (ومعهم المطوّرون). لا يستطيع المشاهدون ذلك أبدًا، ويبقى psql في قاعدة البيانات للمسؤولين الأعلين والمسؤولين. ولا تستطيع مصفوفة أدوار المشروع إلا تضييق ذلك.',
     shell_production:
       'الطرفيات في بيئات الإنتاج: "off" (لا أحد) أو "super_admins" (المسؤولون الأعلون فقط) أو "allowed" (من يمكنه فتح الطرفيات في البيئات الأخرى). ويُطلب تأكيد كل طرفية عند فتحها.',
     shell_root:
       "يستطيع المسؤولون الأعلون فتح طرفية Odoo بصلاحيات root (وتبقى صلاحيات النظام الإضافية منزوعة)؛ عند الإيقاف تعمل كل طرفية باسم مستخدم Odoo نفسه.",
+    shell_requires_2fa:
+      "يتطلب فتح طرفية حسابًا فيه عامل ثانٍ وتأكيدًا حديثًا للهوية، كما في الدخول باسم مستخدم؛ عند الإيقاف يقرر الدور والمشروع وحدهما.",
     shell_idle_minutes: "تُغلق الطرفية إذا لم يكتب فيها أحد طوال هذه المدة.",
     shell_max_minutes: "أطول مدة تبقى فيها الطرفية مفتوحة، ثم تُغلق (ويمكن فتح طرفية جديدة).",
     shell_max_per_user: "عدد الطرفيات التي يمكن لشخص واحد فتحها في وقت واحد.",
     shell_max_per_instance: "عدد الطرفيات المفتوحة في بيئة واحدة في وقت واحد.",
     shell_ticket_seconds: "عدد الثواني التي تبقى فيها تذكرة الاتصال ذات الاستخدام الواحد صالحة لفتح طرفية جديدة.",
     shell_recording:
-      'تسجيل ما يُكتب ويظهر في الطرفيات: "off" أو "production" (طرفيات بيئات الإنتاج وطرفيات root) أو "all". التسجيلات مشفّرة، ولا يشغّلها إلا المسؤولون الأعلون.',
+      'تسجيل ما يظهر في الطرفيات (ولا يُسجَّل ما يُكتب أبدًا): "off" أو "production" (طرفيات بيئات الإنتاج وطرفيات root) أو "all". التسجيلات مشفّرة، ولا يشغّلها إلا المسؤولون الأعلون.',
     shell_recording_days: "عدد الأيام التي تُحفظ فيها التسجيلات وقائمة الطرفيات السابقة.",
-    shell_recording_max_mb:
-      "أكبر حجم لتسجيل طرفية واحدة بالميغابايت؛ بعده لا يُسجَّل إلا ما يُكتب، وتُغلق الطرفية حين يبلغ ذلك وحده الحجم مرة أخرى.",
+    shell_recording_max_mb: "أكبر حجم لتسجيل طرفية واحدة بالميغابايت؛ وتُغلق الطرفية حين يبلغ تسجيلها هذا الحجم.",
     shell_recordings_total_mb: "المساحة التي يمكن أن تشغلها كل تسجيلات الطرفيات معًا بالميغابايت؛ ويُحذف الأقدم أولًا.",
     mail_catcher_retention_days: "عدد الأيام التي يُحفظ فيها البريد الملتقط من بيئات التجهيز والتطوير.",
     mail_catcher_max_messages: "عدد الرسائل المحفوظة لكل بيئة في ملتقط البريد؛ ويُحذف الأقدم أولًا.",
@@ -3964,6 +3973,8 @@ const ar: typeof en = {
     backup_time_staging: "HH:MM بنظام 24 ساعة؛ فارغ: وقت النسخ اليومي.",
     backup_time_development: "HH:MM بنظام 24 ساعة؛ فارغ: وقت النسخ اليومي.",
     backup_keep_hourly: "يُحتفظ بأحدث هذا العدد من النسخ كل ساعة لكل بيئة.",
+    backup_delete_protect_hours:
+      "لا يمكن حذف النسخ الاحتياطية والنسخ الخارجية الأحدث من هذه المدة يدويًا؛ 0 يلغي هذه الحماية. ولا يمكن أبدًا حذف أحدث نسخة احتياطية لكل بيئة يدويًا.",
     backup_storage: "مفصولة بفواصل: local (مجلد مركّب) أو إضافة وجهة من السوق. فارغ: لا مكان.",
     backup_storage_local_path: "المجلد كما تراه حاوية اللوحة (مشاركة NAS أو قرص ثانٍ). يجب أن يكون موجودًا.",
     backup_storage_encrypt: "شفّر كل نسخة قبل أن تغادر هذا الخادم؛ ويبقى المفتاح في الخزنة.",

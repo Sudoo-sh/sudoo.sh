@@ -2141,6 +2141,14 @@ class Settings(BaseSettings):
         description="Hourly backups (BACKUP_SCHEDULE_* every N hours) kept per instance: the newest this many; the "
         "older ones are deleted when a new one is taken.",
     )
+    backup_delete_protect_hours: float = Field(
+        24,
+        ge=0,
+        le=8760,
+        description="Backups younger than this many hours cannot be deleted by hand (local backups and off-site "
+        "copies); 0: no age protection. The newest backup of each instance can never be deleted by hand, whatever "
+        "this says. The panel's own retention is not concerned.",
+    )
     rollback_hours: float = Field(
         24,
         gt=0,
@@ -3825,6 +3833,11 @@ class Settings(BaseSettings):
         description='Shells in production instances: "off" (nobody), "super_admins" (super admins only) or "allowed" '
         "(whoever may open shells in other instances). Each one is confirmed when it is opened.",
     )
+    shell_requires_2fa: bool = Field(
+        True,
+        description="Opening the Odoo terminal, odoo shell or psql needs an account with a second factor and a fresh "
+        '"Confirm it\'s you" check in this session, as Connect as does; off: the role and the project decide alone.',
+    )
     shell_root: bool = Field(
         False,
         description="Super admins may open Odoo's shell as root (its extra system rights stay removed); off: every "
@@ -3841,8 +3854,9 @@ class Settings(BaseSettings):
     )
     shell_recording: Literal["off", "production", "all"] = Field(
         "production",
-        description='Record what is typed and shown in shells: "off", "production" (shells in production instances '
-        'and root shells) or "all". Recordings are encrypted; only super admins can play them.',
+        description='Record what shells show (their output; what is typed is never recorded): "off", "production" '
+        '(shells in production instances and root shells) or "all". Recordings are encrypted; only super admins can '
+        "play them.",
     )
     shell_recording_days: int = Field(
         30, ge=1, le=3650, description="Days recordings, and the list of past shells, are kept."
@@ -3851,8 +3865,7 @@ class Settings(BaseSettings):
         5,
         ge=0.1,
         le=50,
-        description="Largest recording of one shell, in MB; beyond it only what is typed is recorded, and the shell "
-        "closes when that alone reaches the size again.",
+        description="Largest recording of one shell, in MB; the shell closes when its recording reaches this size.",
     )
     shell_recordings_total_mb: int = Field(
         500, ge=10, le=100000, description="Space all shell recordings may take together, in MB; the oldest go first."
@@ -4908,6 +4921,7 @@ EDITABLE = (
     "backup_time_staging",
     "backup_time_development",
     "backup_keep_hourly",
+    "backup_delete_protect_hours",
     "timezone",
     "rollback_hours",
     "safe_updates",

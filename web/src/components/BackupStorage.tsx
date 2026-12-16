@@ -7,15 +7,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HardDrive, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { api, errorText } from "@/api/client";
+import { deleteFailure, useBackupDeletion, type DeleteBody } from "@/components/BackupDelete";
 import type { BackupStorageOverview, Instance, StorageCheck, StorageCopy } from "@/api/types";
 import { useCan } from "@/components/Shell";
 import { ActionsHead, Button, Callout, Skeleton, Tag } from "@/components/app/basics";
-import { useConfirm } from "@/components/app/confirm";
 import { Modal, useToast } from "@/components/app/overlay";
 import { useTypedConfirm } from "@/components/app/typed-confirm";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/i18n";
 import words from "@/i18n/backup-schedule";
+import deleteWords from "@/i18n/backup-delete";
 import kindWords from "@/i18n/instance";
 import { storageProblem } from "@/lib/backup-schedule";
 import { ago, bytes, dateTime } from "@/lib/format";
@@ -119,7 +120,8 @@ function Copies({ destination }: { destination: string }) {
   const can = useCan();
   const toast = useToast();
   const client = useQueryClient();
-  const [confirm, askDialog] = useConfirm();
+  const kept = useT(deleteWords);
+  const [askDelete, askDialog] = useBackupDeletion();
   const { data, isPending, error } = useQuery({
     queryKey: copiesKey(destination),
     queryFn: () => api.get<StorageCopy[]>(copiesPath(destination)),
@@ -136,13 +138,13 @@ function Copies({ destination }: { destination: string }) {
     onError: (failure) => toast("error", t.failed, errorText(failure)),
   });
   const remove = useMutation({
-    mutationFn: (file: string) =>
-      api.del(`/backup-storage/${encodeURIComponent(destination)}/copies/${encodeURIComponent(file)}`),
+    mutationFn: ({ copy, body }: { copy: StorageCopy; body: DeleteBody }) =>
+      api.del(`/backup-storage/${encodeURIComponent(destination)}/copies/${encodeURIComponent(copy.file)}`, body),
     onSuccess: () => {
       toast("success", t.deleted);
       void client.invalidateQueries({ queryKey: ["backup-storage", destination] });
     },
-    onError: (failure) => toast("error", t.failed, errorText(failure)),
+    onError: (failure, { copy }) => toast("error", t.failed, deleteFailure(kept, failure, copy.instance, true)),
   });
   if (isPending) return <Skeleton height={80} />;
   if (error || !data) return <Callout tone="danger">{errorText(error)}</Callout>;
@@ -189,13 +191,12 @@ function Copies({ destination }: { destination: string }) {
                     variant="ghost"
                     aria-label={`${t.delete} ${copy.file}`}
                     onClick={async () => {
-                      const yes = await confirm({
+                      const answer = await askDelete(copy, true, {
                         title: t.deleteTitle,
                         text: t.deleteText(copy.file),
                         action: t.delete,
-                        danger: true,
                       });
-                      if (yes) remove.mutate(copy.file);
+                      if (answer) remove.mutate({ copy, body: answer.body });
                     }}
                   >
                     <Trash2 />

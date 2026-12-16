@@ -273,17 +273,15 @@ async def _bridge(
             if not data:
                 session.stop("exit")
                 return
-            if recorder is not None:
-                recorder.output(data)
+            if recorder is not None and not recorder.output(data):
+                session.stop("recording-full", "The recording of this shell is full.")
+                return
             await ws.send_bytes(data)
 
     async def typed() -> None:
         nonlocal last_input
         async for message in ws:
-            if message.type == WSMsgType.BINARY:
-                if recorder is not None and not recorder.input(message.data):
-                    session.stop("recording-full", "The recording of this shell is full.")
-                    return
+            if message.type == WSMsgType.BINARY:  # never recorded: only what the terminal shows is
                 last_input = loop.time()
                 await stream.write(message.data)
             elif message.type == WSMsgType.TEXT:

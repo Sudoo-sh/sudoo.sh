@@ -14,6 +14,7 @@ import type {
   StorageCopy,
 } from "@/api/types";
 import { schedulePermitted, SCHEDULES } from "@/lib/backup-schedule";
+import * as protection from "./backup-protection";
 import { backups, setting } from "./state";
 import { iso, Problem } from "./util";
 
@@ -175,8 +176,10 @@ export function destinationOf(name: string): string {
 }
 
 export function copiesOf(name: string, instance?: string): StorageCopy[] {
-  return backups
-    .filter((b) => copied(b) && !deleted.has(`${name}/${b.file}`) && (!instance || b.instance === instance))
+  const held = backups.filter((b) => copied(b) && !deleted.has(`${name}/${b.file}`));
+  const newest = protection.newest(held);
+  return held
+    .filter((b) => !instance || b.instance === instance)
     .map((b) => ({
       file: b.file,
       instance: b.instance,
@@ -186,8 +189,19 @@ export function copiesOf(name: string, instance?: string): StorageCopy[] {
       created_at: iso(b.created * 1000)!,
       encrypted: Boolean(setting("backup_storage_encrypt") ?? true),
       destination: name,
+      production: protection.production(b.instance),
+      delete_refusal: protection.refusal(b, newest),
     }));
 }
+
+/** A copy as the deletion rules read it (backup-protection.ts). */
+export const dated = (copy: StorageCopy): protection.Dated => ({
+  file: copy.file,
+  instance: copy.instance,
+  db: copy.database,
+  kind: copy.kind,
+  created: Date.parse(copy.created_at) / 1000,
+});
 
 export function testDestination(name: string): StorageCheck {
   if (name === "local" && !setting("backup_storage_local_path"))

@@ -5137,6 +5137,20 @@
     "description": "Hourly backups (BACKUP_SCHEDULE_* every N hours) kept per instance: the newest this many; the older ones are deleted when a new one is taken."
   },
   {
+    "key": "backup_delete_protect_hours",
+    "env": "BACKUP_DELETE_PROTECT_HOURS",
+    "value": 24,
+    "env_value": 24,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "number",
+    "minimum": 0,
+    "description": "Backups younger than this many hours cannot be deleted by hand (local backups and off-site copies); 0: no age protection. The newest backup of each instance can never be deleted by hand, whatever this says. The panel's own retention is not concerned."
+  },
+  {
     "key": "timezone",
     "env": "TIMEZONE",
     "value": "Africa/Cairo",
@@ -6565,6 +6579,20 @@
     "description": "Super admins may open Odoo's shell as root (its extra system rights stay removed); off: every shell runs as Odoo's own user."
   },
   {
+    "key": "shell_requires_2fa",
+    "env": "SHELL_REQUIRES_2FA",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Opening the Odoo terminal, odoo shell or psql needs an account with a second factor and a fresh \"Confirm it's you\" check in this session, as Connect as does; off: the role and the project decide alone."
+  },
+  {
     "key": "shell_idle_minutes",
     "env": "SHELL_IDLE_MINUTES",
     "value": 15.0,
@@ -6646,7 +6674,7 @@
     "secret": false,
     "type": "string",
     "minimum": null,
-    "description": "Record what is typed and shown in shells: \"off\", \"production\" (shells in production instances and root shells) or \"all\". Recordings are encrypted; only super admins can play them."
+    "description": "Record what shells show (their output; what is typed is never recorded): \"off\", \"production\" (shells in production instances and root shells) or \"all\". Recordings are encrypted; only super admins can play them."
   },
   {
     "key": "shell_recording_days",
@@ -6674,7 +6702,7 @@
     "secret": false,
     "type": "number",
     "minimum": 0.1,
-    "description": "Largest recording of one shell, in MB; beyond it only what is typed is recorded, and the shell closes when that alone reaches the size again."
+    "description": "Largest recording of one shell, in MB; the shell closes when its recording reaches this size."
   },
   {
     "key": "shell_recordings_total_mb",

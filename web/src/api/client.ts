@@ -118,6 +118,9 @@ async function send<T>(
       // a merge refused because the source moved since its review; an address whose checks failed
       ...(json.moved === true ? { moved: true } : {}),
       ...(Array.isArray(json.checks) ? { checks: json.checks } : {}),
+      // a backup kept from deletion by hand (409 "backup_too_new"): its age limit and when it can go
+      ...(typeof json.hours === "number" ? { hours: json.hours } : {}),
+      ...(typeof json.deletable_at === "string" ? { deletable_at: json.deletable_at } : {}),
     });
   }
   return json as Envelope<T>;

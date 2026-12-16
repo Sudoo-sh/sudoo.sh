@@ -9,7 +9,9 @@
     GET    /api/v1/shells/<id>/recording              a recording: header and events (asciicast v2) shells.supervise
 
 A ticket is only issued to a person in the panel (session cookie, Origin and X-CSRF-Token, like every change),
-never to an API token. It works once, within SHELL_TICKET_SECONDS, from the same session, for this instance.
+never to an API token. While SHELL_REQUIRES_2FA is on (the default) it also needs, as Connect as does, an account with a
+second factor and a fresh "Confirm it's you" check of this session: 403 "second_factor_required" or "confirm_required"
+(web/credential_gate.py) otherwise. It works once, within SHELL_TICKET_SECONDS, from the same session, for this instance.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from sudoo.instances import monitor, store
 from sudoo.webshell import policy, recordings, sessions, tickets
 from sudoo.webshell.policy import Refused
 
+from .. import credential_gate, grant_gate
 from .. import validation as check
 from ..security import client_ip, log, require
 from .responses import iso, no_content, ok
@@ -93,6 +96,10 @@ def ticket(name: str) -> Response:
         plan = policy.plan(g.user, name, target, as_root=as_root, confirmed=confirmed)
     except Refused as refused:
         _refuse(refused, name if refused.code != "missing" else None)
+    if settings.shell_requires_2fa:  # as Connect as: a second factor, and a fresh "Confirm it's you" in this session
+        credential_gate.confirmed(
+            f"open {target}", name, data, factor_required=True, key=grant_gate.CONFIRM, password_sign_in=False
+        )
     if monitor.status(name) in ASLEEP:
         abort(409, "The instance is not running: start it, then open the shell.")
     refusal = sessions.room_for(g.user["name"], name)

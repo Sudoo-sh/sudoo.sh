@@ -1154,6 +1154,13 @@ into the new Odoo's `filestore/<database>`). The files are listed (with their ki
 **Backups** in the panel; an instance's own backups are also on its **Overview** tab. Copy the ones you want to keep
 off the server.
 
+**Deleting a backup by hand.** The newest backup of each instance is never deleted by hand, also once the instance is
+deleted: it may be all that is left of its data, and it can be deleted once a newer backup exists. A backup younger
+than `BACKUP_DELETE_PROTECT_HOURS` (default `24`; `0` turns the age protection off; **Settings**, **Backups**) is
+refused too, with the time from which it can be deleted. Deleting a production instance's backup asks for the
+production confirmation and a fresh **Confirm it's you** check, as other production actions do. Off-site copies follow
+the same rules. The panel's own retention is not concerned by these rules, and it never deletes the newest backup either.
+
 **Daily backups.** Every minute the panel checks whether today's backup time has passed (`DAILY_BACKUP_TIME`,
 default `00:00`, in `TIMEZONE`, default `UTC`). When it has, it backs up each instance that was **used** since its
 last daily backup: opened through its link, or started or restarted. The panel records the first use after each
@@ -2619,7 +2626,8 @@ and administrators. How it is protected is in [Security](SECURITY.md#15-web-shel
 | Setting (**Settings, Sign-in and security, Web shell**) | Default | What it does |
 | :--- | :--- | :--- |
 | `SHELL_ENABLED` | `true` | Off: nobody can open a shell, the tab disappears and open shells close within 15 seconds. |
-| `SHELL_ROLES` | `admins` | Who may open the instance's terminal and `odoo shell`: `admins` (super admins and administrators), `maintainers` (and maintainers) or `developers` (and developers). Viewers never can. `psql` stays with super admins and administrators. |
+| `SHELL_ROLES` | `admins` | Who may open the instance's terminal and `odoo shell`: `admins` (super admins and administrators), `maintainers` (and maintainers) or `developers` (and developers). Viewers never can. `psql` stays with super admins and administrators. In a project that uses project roles this is still the limit: the project's role matrix can only narrow it, never give a shell to more people. |
+| `SHELL_REQUIRES_2FA` | `true` | Opening a shell needs an account with a second factor and a fresh **Confirm it's you** check, as **Connect as** does. Off: the role and the project decide alone. |
 | `SHELL_PRODUCTION` | `super_admins` | Shells in production instances: `off` (nobody), `super_admins` or `allowed` (whoever may open shells elsewhere). Each production shell is confirmed when it is opened. |
 | `SHELL_ROOT` | `false` | Super admins may choose **As root** for the instance's terminal. The instance keeps every limit (capabilities dropped, no new privileges, read-only system files): root there cannot reach the server. |
 
@@ -2660,10 +2668,14 @@ bash gets a plain `sh` as before.
 | :--- | :--- | :--- |
 | `SHELL_RECORDING` | `production` | What is recorded: `off`, `production` (shells in production instances and root shells) or `all`. |
 | `SHELL_RECORDING_DAYS` | `30` | Days recordings, and the list of past shells, are kept. |
-| `SHELL_RECORDING_MAX_MB` | `5` | Largest recording of one shell. Beyond it only typing is recorded, and the shell closes when typing alone reaches the size again, so nobody escapes the recording by printing a lot. |
+| `SHELL_RECORDING_MAX_MB` | `5` | Largest recording of one shell. The shell closes when its recording reaches this size, so nobody escapes the recording by printing a lot. |
 | `SHELL_RECORDINGS_TOTAL_MB` | `500` | Space all recordings may take together; the oldest are deleted first. |
 
-A recording holds what was shown and what was typed (passwords typed into programs included), in the asciicast v2
+A recording holds what the terminal showed, never what was typed (as `asciinema` records by default), so a password
+typed at a prompt that does not show it (`read -s`, `\password` in `psql`, `sudo`) is not in it. Recordings made by
+version 3.10.3 and earlier also held what was typed: if they may hold typed passwords, delete them (they are in the
+folder below, one `<id>.cast` file per shell; the panel does not delete them for you before `SHELL_RECORDING_DAYS`).
+A recording is in the asciicast v2
 format, each line encrypted with the vault key, in `/opt/odoo/manager/shell-recordings/` (mode 600). Only super
 admins see the list of shells (**Shells in this instance** on the Shell tab) and play recordings; each playing is
 in the audit log. **Download (.cast)** saves a recording for `asciinema play`.

@@ -269,9 +269,12 @@ the same name). The field says so while you type, and the panel checks again whe
 **Branches** is the project's workspace. On the left, every branch of the repository (read from GitHub at most every
 30 seconds; the refresh button next to **Search branches** reads them now), grouped under **Production**, **Staging**
 and **Development**. Each row shows the branch's name, its Odoo version (its instance's, else the branch's own, else
-the project's) and a dot for its instance: green online, red
-failing, amber working, a grey ring paused or switched off, a dashed ring no instance. **Search branches** narrows the
-list by name. On a phone the list folds into a button at the top that names the chosen branch.
+the project's) and a mark for its instance, each with its own shape and colour: a green disc running, a blue
+half-filled ring being created, starting or building, two amber bars paused (it starts when opened), a grey ring
+switched off or stopped, a crossed grey ring switched off and waiting for deletion, a small grey disc being checked, a
+red triangle when its last build failed or it cannot be reached, and a dash when the branch has no instance yet (a
+push to such a branch builds nothing until an instance is created). Hover a mark for its name, or open **What the dots
+mean** under the list. **Search branches** narrows the list by name. On a phone the list folds into a button at the top that names the chosen branch.
 
 Choose a branch (in the list, or after dragging one) and it opens at `/projects/<project>/branches/<branch>`. The
 chosen branch is part of the project's header, under the project's details: its name in a pill with a button that

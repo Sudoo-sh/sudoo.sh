@@ -355,6 +355,18 @@ def test_the_builds_and_history_endpoints(admin: Client) -> None:
     assert client.get(f"/api/v1/projects/{pid}/branches/feature/history").get_json()["data"] == []
 
 
+def test_the_history_of_a_branch_that_never_existed_is_not_found(admin: Client) -> None:
+    client, _ = admin
+    pid = _project()
+    missing = client.get(f"/api/v1/projects/{pid}/branches/no-such-branch/history")
+    assert missing.status_code == 404 and missing.mimetype == "application/problem+json"
+    assert missing.get_json()["detail"] == "There is no such branch."
+    # a branch deleted on GitHub keeps the history it had
+    builds.stage_changed(pid, "gone", "development", "staging", "admin1")
+    kept = client.get(f"/api/v1/projects/{pid}/branches/gone/history")
+    assert kept.status_code == 200 and [e["type"] for e in kept.get_json()["data"]] == ["stage"]
+
+
 def test_reading_builds_follows_project_access(app: Flask, admin: Client) -> None:
     pid = _project()
     _instance("bh-main", pid, "main")

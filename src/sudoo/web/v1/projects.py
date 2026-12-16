@@ -68,7 +68,7 @@
                                                      the branch's timeline, newest first: builds, stage changes
                                                      and restores (commits=1: also the commits a branch that builds
                                                      nothing on new commits recorded); meta.total, meta.limit,
-                                                     meta.offset
+                                                     meta.offset; 404 for a branch the project never had
     GET    /api/v1/projects/<id>/branches/<branch>/options
                                                      the branch's build options: what applies ("options"), where
                                                      each comes from ("sources"), its own values ("own")
@@ -707,7 +707,7 @@ def name_check() -> Response:
     """Whether a project could be called `name` now (the form asks while someone types; creating or renaming checks
     again, under the projects' lock). Only whether it is free: never which project has it."""
     _refuse_unless("projects.manage", None, request.path)
-    name = projects.clean_name(request.args.get("name", "")[:NAME_MAX])
+    name = projects.clean_name(check.visible(request.args.get("name", "")[:NAME_MAX], "name"))
     if not name:
         abort(400, "Give the name to check.")
     except_id = request.args.get("project") or None
@@ -1646,7 +1646,8 @@ def rebuild(project_id: str, branch: str) -> Response:
 
 
 # Keep the build and history routes on the project blueprint.
-project_build_history.register(blueprint, _project, _branch, _refuse_unless)
+# _known_branch is defined further down: looked up when a history is read
+project_build_history.register(blueprint, _project, _branch, _refuse_unless, lambda p, b: _known_branch(p, b))
 project_health.register(blueprint, _project)  # the project health score (projects/health.py)
 masking_api.register(blueprint, _project)  # personal data masked in copies (instances/masking.py)
 

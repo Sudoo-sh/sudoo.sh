@@ -4,7 +4,8 @@ Rules applied to all input (see docs/SECURITY.md):
     - a request that changes something must send a JSON object with Content-Type application/json
       (checked in security.py); a form posted from another site cannot do that
     - a value has the expected type: text is text, a switch is true or false, a number is a number
-    - text is trimmed, limited in length and may not contain control characters (no NUL bytes, no new lines)
+    - text is trimmed, limited in length and may not contain control characters (no NUL bytes, no new lines) nor
+      invisible or direction-changing ones such as U+202E (core/hidden_text.py), said in the caller's language
     - names, addresses and branches must match an allow-list pattern; nothing is "cleaned up" silently
 Values are then only ever passed to commands as separate arguments, never through a shell (shell.py), and only
 ever shown in the browser escaped (static/js/core.js, esc()).
@@ -19,10 +20,11 @@ from collections.abc import Container, Mapping
 from pathlib import Path
 from typing import Any
 
-from flask import abort, request
+from flask import abort, g, request
 
 from sudoo import accounts
 from sudoo.config import settings
+from sudoo.core.hidden_text import has_hidden
 from sudoo.instances import backups, store
 from sudoo.repos import github
 
@@ -53,9 +55,30 @@ def text(data: Mapping[str, Any], key: str, *, max_length: int = 200, default: s
     value = value.strip()
     if len(value) > max_length:
         abort(400, f"The field '{key}' is too long (at most {max_length} characters).")
-    if _CONTROL.search(value):
-        abort(400, f"The field '{key}' contains characters that are not allowed.")
+    visible(value, key)
     return value
+
+
+HIDDEN_REFUSED = {
+    "en": "The field '{key}' contains invisible or control characters (such as right-to-left marks). Remove them and "
+    "type it again.",
+    "ar": "يحتوي الحقل '{key}' على محارف غير مرئية أو محارف تحكم (مثل علامات الاتجاه من اليمين إلى اليسار). احذفها "
+    "واكتبه من جديد.",
+}
+
+
+def visible(value: str, key: str) -> str:
+    """`value` when it has no control characters and none that are invisible or turn the text around (U+202E, the
+    zero-width ones, direction marks); 400 in the caller's language otherwise."""
+    if _CONTROL.search(value) or has_hidden(value):
+        abort(400, HIDDEN_REFUSED.get(_language(), HIDDEN_REFUSED["en"]).format(key=key))
+    return value
+
+
+def _language() -> str:
+    user = g.get("user")
+    account = accounts.get(str(user.get("name") or "")) if isinstance(user, dict) else None
+    return accounts.language(account or {}) if account is not None else str(settings.default_language)
 
 
 def secret(data: Mapping[str, Any], key: str) -> str:

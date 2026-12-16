@@ -65,10 +65,11 @@ http://:{$PANEL_PORT} {
 		}
 	}
 
-	# the backend: API, webhooks, documentation pages and their files, health check. Its requests are small JSON
+	# the backend: API, webhooks, documentation pages and their files, health check. /api itself is the backend's too,
+	# so an unknown API address answers the API's 404, never the web app's page. Its requests are small JSON
 	# documents (the backend refuses more than 64 KB); a much larger body is refused here already. /premium/* are the
 	# web files of premium features, served by the backend only while their hash matches their signed manifest
-	@backend path /api/* /hooks/* /docs /docs/* /static/* /premium/* /healthz
+	@backend path /api /api/* /hooks/* /docs /docs/* /static/* /premium/* /healthz
 	handle @backend {
 		request_body {
 			max_size 1MB

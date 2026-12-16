@@ -15,9 +15,10 @@ DELETE /api/v1/backup-storage/<dest>/copies/<file>         delete the copy and i
 Restoring a copy is the instance action "restore-from-storage" (web/v1/instances.py): {"destination", "file"}, with
 the rights and confirmation of any restore, plus offsite.restore.
 
-Reading needs backups.manage, and only shows copies of instances the caller may manage backups of (a deleted
-instance's copies only to those from whom nothing is hidden); testing needs offsite.configure, deleting
-offsite.delete. Everything but the first call needs the plan's off-site backups (403 otherwise). Tests, failed
+Reading needs backups.manage, and only shows the copies the caller may manage as backups (web/v1/backups.py): an
+instance's own copies in that instance, any other copy (of a deleted instance, also once another instance has its
+name) in the project and branch it was taken in, recorded when it was copied; a copy that recorded none only to
+those from whom nothing is hidden. Testing needs offsite.configure, deleting offsite.delete in the same place. Everything but the first call needs the plan's off-site backups (403 otherwise). Tests, failed
 checks and deletions are audit-logged.
 """
 
@@ -30,11 +31,12 @@ from flask import Blueprint, Response, abort, g, request
 from sudoo import backup_storage
 from sudoo.backup_storage import DestinationError
 from sudoo.config import settings
-from sudoo.instances import backups, store
+from sudoo.instances import backups
 from sudoo.projects import access
 
 from .. import validation as check
 from ..security import log, refuse_unless, refuse_without_feature, require
+from .backups import refusal
 from .responses import iso, no_content, ok
 
 blueprint = Blueprint("backup_storage", __name__)
@@ -78,22 +80,25 @@ def overview() -> Response:
     )
 
 
-def _visible(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The copies of instances the caller may manage backups of; those of deleted instances only for those who see
-    everything."""
+def _copy_refusal(destination: str, file: str, permission: str = "backups.manage") -> tuple[int, str] | None:
+    """Why the caller may not use the copy with `permission`, or None: as a backup (web/v1/backups.refusal), never
+    by the instance name in its file name alone."""
+    found = refusal(backup_storage.origin(destination, file), permission)
+    return (404, "There is no such copy.") if found and found[0] == 404 else found
+
+
+def _visible(destination: str, found: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The copies the caller may manage backups of."""
     if access.sees_everything(g.user):
         return found
-    names = {c["instance"] for c in found}
-    existing = {name for name in names if store.exists(name)}
-    shown = set(access.visible_instances(g.user, existing))
-    shown = {name for name in shown if access.allowed_instance(g.user, "backups.manage", name)}
-    return [c for c in found if c["instance"] in shown]
+    return [c for c in found if _copy_refusal(destination, c["file"]) is None]
 
 
-def _refuse_unseen(file: str) -> None:
-    instance = file.split("__", 1)[0]
-    if not _visible([{"instance": instance}]):
-        abort(404, "There is no such copy.")
+def _refuse_unseen(destination: str, file: str, permission: str = "backups.manage") -> None:
+    found = _copy_refusal(destination, file, permission)
+    if found:
+        log(f"refused: {permission} on the copy {file}", ok=False, detail=destination)
+        abort(*found)
 
 
 @blueprint.post("/backup-storage/<name>/test")
@@ -132,7 +137,7 @@ def list_copies(name: str) -> Response:
                 "encrypted": c["encrypted"],
                 "destination": name,
             }
-            for c in _visible(found)
+            for c in _visible(name, found)
         ]
     )
 
@@ -142,7 +147,7 @@ def list_copies(name: str) -> Response:
 def verify(name: str, file: str) -> Response:
     name, file = _destination(name), _file(file)
     refuse_without_feature("offsite_backups", "verify a backup copy")
-    _refuse_unseen(file)
+    _refuse_unseen(name, file)
     try:
         found = backup_storage.verify(name, file)
     except DestinationError as error:
@@ -157,11 +162,10 @@ def verify(name: str, file: str) -> Response:
 def delete(name: str, file: str) -> Response:
     name, file = _destination(name), _file(file)
     refuse_without_feature("offsite_backups", "delete a backup copy")
-    _refuse_unseen(file)
-    instance = file.split("__", 1)[0]
-    # the right in the copy's own project, not in any project; a deleted instance's copies are only seen (above) by
-    # those who see everything, whose right is the panel's
-    refuse_unless("offsite.delete", f"delete the copy {file}", instance=instance if store.exists(instance) else None)
+    _refuse_unseen(name, file)
+    # the right where the copy was taken (its instance, or the project and branch it recorded), not in any project
+    refuse_unless("offsite.delete", f"delete the copy {file}")
+    _refuse_unseen(name, file, "offsite.delete")
     try:
         removed = backup_storage.delete(name, file)
     except DestinationError as error:

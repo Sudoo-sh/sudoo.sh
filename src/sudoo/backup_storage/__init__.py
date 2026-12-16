@@ -7,11 +7,14 @@ fetches and deletes files; the panel does the rest, the same way for every desti
 
     put(name, path)        encrypt the backup (sealed.py; while BACKUP_STORAGE_ENCRYPT is on, the key in the vault) and
                            upload it as "<file>.sealed" (or "<file>" unencrypted), then "<stored>.sha256" with the
-                           SHA-256 of what was uploaded
+                           SHA-256 of what was uploaded; where the backup was taken (its instance id, project and
+                           branch) is recorded in the panel, for deciding who may use the copy (origin)
     copies(name)           the copies a destination holds, as backups ({"file", "instance", "kind", ...})
     fetch(name, file, to)  download a copy, check it against its SHA-256 and decrypt it into `to`: a copy that does
                            not match is never written there
     verify(name, file)     the same into a temporary file, removed afterwards
+    origin(name, file)     the copy as a backup: who may see, delete or restore it is decided as for a backup still
+                           here (backups.belongs_to, else the project and branch it was taken in)
     delete(name, file)     remove a copy and its checksum
     test(name)             write, list, read back and delete a small file: the steps that worked
     expire(name)           remove copies older than BACKUP_STORAGE_KEEP_DAYS (0: never), never an instance's newest
@@ -27,7 +30,9 @@ not only in the web app.
 
 Restore from a destination (restore_from) is the usual restore: the copy is fetched and checked into BACKUPS_DIR
 under its own name, operations.restore runs unchanged (it backs up the current state first; the API asks for the
-same rights and confirmation as any restore), and the fetched file is removed afterwards.
+same rights and confirmation as any restore), and the fetched file is removed afterwards. A copy that is not the
+instance's own backup (another instance's, or an earlier deleted instance's of the same name) is only restored when
+the API allowed it as such.
 """
 
 from __future__ import annotations
@@ -68,6 +73,7 @@ __all__ = [
     "copy_now",
     "delete",
     "fetch",
+    "origin",
     "put",
     "restore_from",
     "test",
@@ -178,8 +184,39 @@ def put(name: str, path: Path) -> dict[str, Any]:
         _call(name, lambda d: d.upload(upload, stored))
         _call(name, lambda d: d.upload(checksum, stored + CHECKSUM))
         size = upload.stat().st_size
+    storage().put(COLLECTION, _origin_key(name, path.name), _recorded(path))
     return {"destination": name, "file": path.name, "stored": stored, "encrypted": encrypt, "sha256": digest,
             "size": size}  # fmt: skip
+
+
+def _origin_key(name: str, file: str) -> str:
+    return f"origin:{name}:{file}"
+
+
+def _recorded(path: Path) -> dict[str, Any]:
+    """Where the backup at `path` was taken, as backups decide who may use one: the instance id, the project and
+    branch (None when the backup does not say) and when it was taken."""
+    scope = backups.scope(path.name)
+    return {"instance_id": backups.instance_id(path.name), "scope": list(scope) if scope is not None else None,
+            "created": path.stat().st_mtime}  # fmt: skip
+
+
+def origin(name: str, file: str) -> dict[str, Any]:
+    """The copy of `file` in the destination `name` as a backup, for deciding who may use it as for a backup still
+    here (backups.belongs_to, else the project and branch it was taken in): {"file", "instance", "created",
+    "instance_id", "scope"}. For a copy made before put() recorded this: from the backup when it is still here,
+    else when it was taken (its file name) and no instance id, project or branch."""
+    match = backups.FILE_RE.match(file)
+    if not match:
+        raise DestinationError("That is not the name of a backup.")
+    found = {"file": file, "instance": match["instance"]}
+    record = storage().get(COLLECTION, _origin_key(name, file))
+    if record is not None:
+        scope = record.get("scope")
+        return found | {"created": float(record["created"]), "instance_id": record.get("instance_id") or None,
+                        "scope": (str(scope[0]), str(scope[1])) if scope else None}  # fmt: skip
+    taken = time.mktime(time.strptime(match["stamp"], "%Y%m%d-%H%M%S"))
+    return found | {"created": taken, "instance_id": backups.instance_id(file), "scope": backups.scope(file)}
 
 
 def copies(name: str, instance: str | None = None) -> list[dict[str, Any]]:
@@ -266,6 +303,7 @@ def delete(name: str, file: str) -> bool:
         if _call(name, lambda d, s=stored: d.delete(s)):  # type: ignore[misc]
             removed = True
         _call(name, lambda d, s=stored: d.delete(s + CHECKSUM))  # type: ignore[misc]
+    storage().delete(COLLECTION, _origin_key(name, file))
     return removed
 
 
@@ -379,10 +417,11 @@ def start() -> None:
 # ---------------------------------------------------------------- restoring
 
 
-def restore_from(job: Job, name: str, destination_name: str, file: str) -> None:
+def restore_from(job: Job, name: str, destination_name: str, file: str, foreign: bool = False) -> None:
     """Restore the copy of `file` kept in the destination into instance `name`: fetched and checked first, then the
     usual restore (operations.restore), the fetched file removed afterwards. A backup still in BACKUPS_DIR is used
-    as it is."""
+    as it is. Unless `foreign` (the API allowed it as another instance's copy), the backup must be the instance's own
+    (backups.belongs_to, judged by the fetched backup itself)."""
     from sudoo.instances import operations
 
     if not backups.FILE_RE.match(file):
@@ -396,6 +435,13 @@ def restore_from(job: Job, name: str, destination_name: str, file: str) -> None:
             raise JobError(str(error)) from error
         fetched = True
         job.write("The copy matches its checksum and was decrypted.\n")
+    if not foreign:
+        here = next((b for b in backups.all_backups() if b["file"] == file), None)
+        taken = {**here, "created": origin(destination_name, file)["created"]} if fetched and here else here
+        if taken is None or not backups.belongs_to(name, taken):
+            if fetched:
+                (settings.backups_dir / file).unlink(missing_ok=True)
+            raise JobError("There is no such copy.")
     try:
         operations.restore(job, name, file)
     finally:

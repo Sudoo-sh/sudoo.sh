@@ -114,6 +114,7 @@ from sudoo.repos.gitrepo import origin_url
 from .. import credential_gate, signin, step_up
 from .. import validation as check
 from ..security import client_ip, log, message_for_user, refuse_unless, refuse_without_feature, require
+from .backups import refusal as backup_refusal
 from .backups import refuse_unusable
 from .resources import instance_resource, job_resource
 from .responses import PREFIX, ok, page
@@ -1294,15 +1295,18 @@ def _restore_from_storage(name: str, data: Mapping[str, Any]) -> tuple[Callable[
     found = backups.FILE_RE.match(file_name)
     if not found:
         abort(400, "Choose a backup copy by its file name.")
-    source = found["instance"]
-    # another instance's copy: only one whose backups the caller manages (never a deleted instance's)
-    if (
-        source != name
-        and not access.sees_everything(g.user)
-        and (not store.exists(source) or not access.allowed_instance(g.user, "backups.manage", source))
-    ):
-        abort(404, "There is no such copy.")
-    return backup_storage.restore_from, (name, destination, file_name)
+    # a copy that is not the instance's own backup (another instance's, or an earlier deleted instance's of the same
+    # name): as for a backup still here, backups.manage, and where it was taken (its instance, or the project and
+    # branch it recorded); never decided by the name in the file name alone
+    copy = backup_storage.origin(destination, file_name)
+    foreign = not backups.belongs_to(name, copy)
+    if foreign:
+        refuse_unless("backups.manage", f"use backup copy {file_name[:80]} for {name}")
+        refused = backup_refusal(copy)
+        if refused:
+            log(f"refused: use backup copy {file_name[:80]} for {name}", instance=name, ok=False)
+            abort(*((404, "There is no such copy.") if refused[0] == 404 else refused))
+    return backup_storage.restore_from, (name, destination, file_name, foreign)
 
 
 def _check_production_branch_switch(

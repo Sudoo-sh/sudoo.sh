@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { answer } from "./api";
 import { seedTeams } from "./access";
 import { seedProjects } from "./projects";
-import { seedAll, session } from "./state";
+import { instances, seedAll, session } from "./state";
 
 vi.hoisted(() => {
   const g = globalThis as Record<string, unknown>;
@@ -65,5 +65,29 @@ describe("the demo's logs", () => {
     const refused = await call("/instances/acme-retail-main/logs/entries", `q=${encodeURIComponent("(a+)+$")}&regex=1`);
     expect(refused.status).toBe(400);
     expect((await call("/instances/acme-retail-main/logs/entries", "log=secrets.txt")).status).toBe(400);
+  });
+
+  test("a paused instance's log ends where Odoo stopped, and goes on from when it starts again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const name = "acme-retail-main";
+      const instance = instances.get(name)!;
+      instance.status = "paused";
+      const last = async () => (await call(`/instances/${name}/logs/entries`, "limit=1")).data.at(-1)!.id;
+      const stopped = await last();
+      vi.setSystemTime(Date.now() + 10 * 60_000);
+      expect(await last()).toBe(stopped); // nothing written while it is not running
+      const started = Date.now();
+      instance.status = "online";
+      await last(); // the log is read again as soon as it starts (the Logs tab follows it)
+      vi.setSystemTime(started + 60_000);
+      const after = await call(`/instances/${name}/logs/entries`, "limit=200");
+      const fresh = after.data.filter((e) => e.id > stopped);
+      expect(fresh.length).toBeGreaterThan(0);
+      // nothing for the time it was not running
+      for (const e of fresh) expect(Date.parse(e.id.slice(0, 23) + "Z")).toBeGreaterThanOrEqual(started - 1500);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

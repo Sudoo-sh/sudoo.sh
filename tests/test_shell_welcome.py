@@ -203,3 +203,62 @@ def test_the_terminal_carries_the_start_file_and_the_instances_details() -> None
         assert policy.plan(user, "welcomebox", "psql").env == ()
     finally:
         shutil.rmtree(store.folder("welcomebox"), ignore_errors=True)
+
+
+# ---------------------------------------------------------------- pip without flags
+
+
+def _fake_pip(folder: Path) -> Path:
+    """A pip that prints what it was asked and succeeds, except for `install nothing-such`."""
+    folder.mkdir(exist_ok=True)
+    script = folder / "pip"
+    script.write_text(
+        "#!/bin/sh\n"
+        'echo "pip args: $* user=${PIP_USER-} break=${PIP_BREAK_SYSTEM_PACKAGES-} constraint=${PIP_CONSTRAINT-none}"\n'
+        'case "$*" in *nothing-such*) exit 1 ;; esac\n'
+    )
+    script.chmod(0o755)
+    return folder
+
+
+def test_pip_works_without_flags_and_says_when_a_restart_is_needed(code: Path) -> None:
+    fake = _fake_pip(code.parent / "bin")
+    env = _environment("development", code)
+    env |= {"PATH": f"{fake}:{env['PATH']}", "TMPDIR": str(code.parent)}
+    shown = _terminal(env, code, ["pip install -r requirements.txt", "pip install nothing-such", "echo $PATH"])
+    plain = ESCAPES.sub("", shown)
+    assert "pip works here without flags" in plain and "Odoo's own libraries are protected" in plain
+    assert "pip install -r requirements.txt" in plain  # in the useful commands too
+    assert "pip args: install -r requirements.txt user=1 break=1" in plain
+    constraint = code.parent / "sudoo-image-libraries.txt"
+    assert f"constraint={constraint}" in plain and "==" in constraint.read_text()
+    assert shown.count("\x1b]7717;sudoo-pip\x07") == 1  # after the install that worked, not after the failed one
+    assert plain.count("needs a restart of the instance") == 1
+    assert f"{code.parent / 'home'}/.local/bin:" in plain
+
+
+def test_pip_protection_can_be_switched_off(code: Path) -> None:
+    fake = _fake_pip(code.parent / "bin")
+    env = _environment("development", code, SUDOO_PIP_PROTECT="0")
+    env |= {"PATH": f"{fake}:{env['PATH']}", "TMPDIR": str(code.parent)}
+    plain = ESCAPES.sub("", _terminal(env, code, ["pip install qrcode"]))
+    assert "pip works here without flags" in plain and "Odoo's own libraries are protected" not in plain
+    assert "constraint=none" in plain
+
+
+def test_the_terminal_gets_pips_own_settings_from_the_panel() -> None:
+    _instance("pipbox", "development")
+    try:
+        user: dict[str, Any] = {"name": "admin1", "role": "super_admin"}
+        env = dict(policy.plan(user, "pipbox", "shell").env)
+        assert env["PIP_USER"] == env["PIP_BREAK_SYSTEM_PACKAGES"] == env["PIP_NO_WARN_SCRIPT_LOCATION"] == "1"
+        assert env["SUDOO_PIP_PROTECT"] == "1"
+        from sudoo.config import live
+
+        live.change({"shell_pip_protect_system": False})
+        try:
+            assert dict(policy.plan(user, "pipbox", "shell").env)["SUDOO_PIP_PROTECT"] == "0"
+        finally:
+            live.change({"shell_pip_protect_system": None})
+    finally:
+        shutil.rmtree(store.folder("pipbox"), ignore_errors=True)

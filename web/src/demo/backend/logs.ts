@@ -49,6 +49,18 @@ export function stepLines(title: string, c: LogContext): string[] {
       "$ git submodule update --init --recursive --depth 1",
       "Submodule path 'oca/web': checked out 7d1c2e4",
     ];
+  if (t.startsWith("installing python requirements"))
+    return [
+      "Python requirements from: requirements.txt, sale_custom/requirements.txt",
+      `$ docker compose run --rm --no-deps -T --entrypoint sh odoo -c … sudoo-requirements both 3f9a1c… 1 500 0`,
+      "Collecting hijridate==2.5.0",
+      "  Downloading hijridate-2.5.0-py3-none-any.whl (14 kB)",
+      "Collecting qrcode==7.4.2",
+      "  Downloading qrcode-7.4.2-py3-none-any.whl (46 kB)",
+      "Installing collected packages: qrcode, hijridate",
+      "Successfully installed hijridate-2.5.0 qrcode-7.4.2",
+      "Python requirements installed (2 MB).",
+    ];
   if (t.startsWith("moving the submodules"))
     return ["$ git submodule update --remote --depth 1", "Submodule path 'oca/web': checked out 9a0b3f1"];
   if (t.startsWith("switching the code to branch"))

@@ -15,6 +15,7 @@ export const KEYS: (keyof BuildOptionValues)[] = [
   "demo_data",
   "submodule_modules",
   "submodule_paths",
+  "python_requirements",
 ];
 const CHOICES: Partial<Record<keyof BuildOptionValues, string[]>> = {
   on_new_commit: ["new_build", "update", "nothing"],
@@ -64,6 +65,7 @@ export function projectDefault(
     demo_data: o.development_demo_data,
     submodule_modules: o.submodule_modules,
     submodule_paths: o.submodule_paths,
+    python_requirements: o.python_requirements ?? true,
   };
   return map[key];
 }
@@ -169,7 +171,7 @@ export function clean(key: string, value: unknown): unknown {
       );
     return [...new Set(paths)].join(",");
   }
-  if (["demo_data", "staging_tests", "commit_statuses"].includes(key)) {
+  if (["demo_data", "staging_tests", "commit_statuses", "python_requirements"].includes(key)) {
     if (typeof value !== "boolean") throw new Problem(400, `${key}: true or false.`);
     return value;
   }

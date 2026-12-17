@@ -239,7 +239,7 @@ def test_connect_repository_moves_the_clone_into_the_same_folder(
 
     applied: list[str] = []
     monkeypatch.setattr(jobs.Job, "run", fake_run)
-    monkeypatch.setattr(operations, "_apply_code_change", lambda job, name: applied.append(name))
+    monkeypatch.setattr(operations, "_apply_code_change", lambda job, name, **_: applied.append(name))
     addons = store.addons_dir(PLAIN)
     inode = addons.stat().st_ino
     job = jobs.Job(PLAIN, "Connect a repository", "update", "admin1")

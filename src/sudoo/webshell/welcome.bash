@@ -9,6 +9,7 @@
 #
 #     SUDOO_INSTANCE  SUDOO_STAGE  SUDOO_ODOO_VERSION  SUDOO_EDITION  SUDOO_PROJECT  SUDOO_BRANCH
 #     SUDOO_DB  SUDOO_CODE (the repository's folder)  SUDOO_ODOO_CONF  PGHOST PGPORT PGUSER PGDATABASE
+#     SUDOO_PIP_PROTECT (1: the image's libraries are pip's constraints)  PIP_USER and pip's other settings
 #
 # Nothing here reaches the network and nothing waits: the welcome is printed at once. NO_COLOR (no-color.org) and
 # TERM=dumb turn every colour off.
@@ -22,6 +23,16 @@ unset SUDOO_RC
 [ -r /etc/bash.bashrc ] && . /etc/bash.bashrc
 # shellcheck disable=SC1091
 [ -r "$HOME/.bashrc" ] && . "$HOME/.bashrc"
+
+# pip without flags (PIP_USER and the others come from the panel): libraries go to ~/.local in the instance's own
+# volume, their commands to ~/.local/bin
+case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
+if [ "$(id -u)" = 0 ]; then
+    unset PIP_USER # root has no folder of its own to write to here; pip as root is not offered
+fi
 
 # the instance's name, never the container's: `echo $HOSTNAME` and `hostname` name the instance
 export HOSTNAME="${SUDOO_INSTANCE:-$HOSTNAME}"
@@ -133,6 +144,9 @@ sudoo-help() {
     if command -v psql >/dev/null 2>&1; then
         rows+=("psql" "SQL on this instance's database, signed in already")
     fi
+    if [ "$_sudoo_pip_ok" = 1 ]; then
+        rows+=("pip install -r requirements.txt" "Python libraries for this instance only")
+    fi
     rows+=("cd" "Back to the code (~)")
     rows+=("sudoo-help" "Show this list again")
     for ((i = 0; i < ${#rows[@]}; i += 2)); do
@@ -147,6 +161,51 @@ sudoo-help() {
     fi
     printf '  Logs, restarts and e-mail are in the panel, in this instance'"'"'s tabs.\n'
 }
+
+# ---------------------------------------------------------------- pip
+
+# @CONSTRAINTS@
+
+# SUDOO_PIP_PROTECT=1: the versions of the libraries in the Odoo image become pip's constraints (PIP_CONSTRAINT), so
+# pip adds libraries but never replaces one Odoo ships. Listed once per container, in its own /tmp (TMPDIR).
+_sudoo_pip_constraints() {
+    local file="${TMPDIR:-/tmp}/sudoo-image-libraries.txt"
+    if [ ! -s "$file" ]; then
+        python3 -c "$_sudoo_constraints_py" >"$file.$$" 2>/dev/null && mv -f "$file.$$" "$file" || rm -f "$file.$$"
+    fi
+    [ -s "$file" ] && printf '%s' "$file"
+}
+_sudoo_pip_ok=0
+if [ "$(id -u)" != 0 ] && command -v pip >/dev/null 2>&1; then
+    _sudoo_pip_ok=1
+    if [ "${SUDOO_PIP_PROTECT-}" = 1 ] && command -v python3 >/dev/null 2>&1; then
+        _sudoo_constraint=$(_sudoo_pip_constraints)
+        if [ -n "$_sudoo_constraint" ]; then export PIP_CONSTRAINT="$_sudoo_constraint"; fi
+    fi
+fi
+
+# after pip installed or removed something: a line that says what applies now, and a mark for the panel's Terminal
+# (an escape sequence that shows nothing: OSC 7717) so it can offer to restart the instance
+_sudoo_pip() {
+    local tool=$1 code
+    shift
+    command "$tool" "$@"
+    code=$?
+    case " $* " in
+        *" -h "* | *" --help "*) ;;
+        *" install "* | *" uninstall "*)
+            if [ "$code" = 0 ]; then
+                printf '\033]7717;sudoo-pip\007'
+                printf '%s\n' "Odoo can import new libraries now. A library it had loaded already (an upgrade) needs a restart of the instance."
+            fi
+            ;;
+    esac
+    return "$code"
+}
+if [ "$_sudoo_pip_ok" = 1 ]; then
+    pip() { _sudoo_pip pip "$@"; }
+    if command -v pip3 >/dev/null 2>&1; then pip3() { _sudoo_pip pip3 "$@"; }; fi
+fi
 
 # ---------------------------------------------------------------- the prompt
 
@@ -212,6 +271,12 @@ _sudoo_welcome() {
         production) printf '%s\n' "$(_sudoo_paint '1;31' "This is production: changes affect live users.")" ;;
         staging | development | '') printf 'E-mail sent from here goes to the mail catcher, not to real people.\n' ;;
     esac
+    if [ "$_sudoo_pip_ok" = 1 ]; then
+        printf '\n%s\n' "pip works here without flags: libraries are installed for this instance only and stay after restarts and updates."
+        if [ -n "${PIP_CONSTRAINT-}" ]; then
+            printf '%s\n' "Odoo's own libraries are protected: pip adds new ones but does not replace those in the image."
+        fi
+    fi
     printf '\n'
     sudoo-help
     printf '\n'

@@ -203,9 +203,13 @@ Each decision lists what was chosen, why, what it costs, and the alternatives th
 - **Chosen:** the official `odoo:<version>` and `postgres:16` images, unchanged.
 - **Why:** nothing to build or maintain; every version behaves exactly as Odoo publishes it; a new Odoo version is a
   new tag; instances cannot affect the server's own software.
-- **Cost:** Python libraries that custom modules need (`requirements.txt`) are not included.
-- **Considered:** a custom image per project (more to maintain, slower to start an instance); installing Odoo directly on
-  the server (versions would conflict with each other).
+- **Cost:** Python libraries that custom modules need (`requirements.txt`) are not included: builds install them
+  with `pip install --user` into the instance's own data volume (`instances/python_requirements.py`), one folder per
+  set of requirements and Odoo image, used by Odoo through one `.pth` line in Python's user folder.
+- **Considered:** a custom image per project (more to maintain, slower to start an instance); an image per instance
+  built `FROM` the official one (every image reference is pinned by digest and checked for drift, updated by "Update
+  Odoo", moved by upgrades and engine moves, and the Kubernetes engine would need a registry: a second image per
+  instance would touch all of it); installing Odoo directly on the server (versions would conflict with each other).
 
 ### One Docker Compose project per instance
 - **Chosen:** every instance has its own Odoo container, its own PostgreSQL container and its own volumes.

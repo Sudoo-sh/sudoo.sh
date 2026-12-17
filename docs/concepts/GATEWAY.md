@@ -14,6 +14,7 @@ Odoo, and because it sees every visit, it can notice when an instance is unused 
 5. [Where it runs: its own container](#5-where-it-runs-its-own-container)
 6. [Why Odoo needs proxy_mode](#6-why-odoo-needs-proxy_mode)
 7. [Why the panel has its own](#7-why-the-panel-has-its-own)
+8. [Seamless updates: switching to new code](#8-seamless-updates-switching-to-new-code)
 
 ---
 
@@ -133,3 +134,31 @@ over plain http. With `proxy_mode = True` in `odoo.conf`, Odoo reads the forward
 | Odoo directly behind the public link | Same problem: a stopped Odoo cannot wake itself. |
 
 Writing it with aiohttp keeps it small, streaming and able to hold many open WebSocket connections at once.
+
+---
+
+## 8. Seamless updates: switching to new code
+
+Because every visit passes through the gateway, the panel can change where visits go without anyone noticing. A
+[seamless update](../manual/16-seamless-updates.md) uses this to put new code live without a restart page:
+
+1. The panel starts the new code as a second Odoo (the **candidate**) beside the running one, on two ports of its
+   own (`ODOO_NEXT_PORT`, `ODOO_NEXT_GEVENT_PORT`), and checks it.
+2. It moves the instance's **pointer**: from then on the gateway sends new visits to the candidate. The pointer has
+   a **generation**, a number raised at every move. The panel writes it into `routes.json`, and the gateway service
+   reports the generation it read. The panel waits for that confirmation before it goes on; a gateway service of an
+   earlier version never confirms, so the panel moves the pointer back and restarts Odoo the usual way instead.
+3. Requests already running on the old Odoo finish there (the gateway counts them, and the panel waits up to
+   `SEAMLESS_DRAIN_SECONDS`). Open browser tabs keep a WebSocket to Odoo for live updates; the gateway closes the
+   ones to the old Odoo with code 1012 ("the server restarts"), and the browser reconnects at once, to the candidate.
+4. The instance's own Odoo restarts on the new code while the candidate serves, then the pointer moves back to it
+   and the candidate is removed.
+
+| What a visitor sees | |
+| :--- | :--- |
+| A page loading during the switch | It loads; from the old or the new code, whichever it reached. |
+| An open tab | Its live connection drops and comes back within a second; the tab keeps working. Its JavaScript stays the old version until the page is reloaded. |
+| Signing in | Sessions live in the shared files folder: nobody is signed out. |
+
+When the panel serves the instances itself (embedded mode, or while the gateway service is down) it reads the
+pointer at every visit, so the switch takes effect at once.

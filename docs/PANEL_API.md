@@ -279,6 +279,7 @@ role is missing. "public" means no sign-in; "signed in" means any account or tok
 | `POST /projects/<id>/odoosh-ssh/branches/<branch>/pull` | `instances.restore` in the branch | `{"instance": "<an instance of the branch>"}` | **202**, the pull started in the background: pg_dump and a tar of the filestore streamed over SSH, made into a backup zip (dump.sql, filestore/, manifest.json) and stored as an upload of that instance's imports. 409 while one runs, 429 inside the pause between pulls, 413 over the size limit |
 | `GET /projects/<id>/odoosh-ssh/branches/<branch>/pull` | `instances.restore` in the branch | | 200, `{state: running/done/failed, lines, upload, error}` |
 | `POST /instances/<name>/imports/<id>/restore` | `instances.restore` | `{"neutralize": true}` (default `true`, `false` in production); a production instance also `"confirm_production": true` and `"confirm_stage": "production"` | **202**, the job "Import a database"; 400 when the file is not a valid dump, unsafe (paths outside the archive), or of another major Odoo version |
+| `GET /instances/<name>/deploy` | `instances.view` | | 200, how code updates are applied ([Seamless updates](manual/16-seamless-updates.md)): `mode` (`seamless` or `restart`), `mode_source` (`branch`, `project` or `server`), `engine_supports`, `deploy` (`null`, or the seamless update under way: `phase`, `serving` (`normal` or `candidate`), `target`, `previous`, `started_at`, `job`, `switch`), `previous_code` (`null`, or `commit`, `kept_until`, `rollback_possible`: the code kept for **Roll back the code**) |
 | `GET /instances/<name>/resources` | `instances.view` | | 200, `stage`, `priority` (`rank` 1 production to 3 development, `cpu_weight`, `oom_score_adj`, `memory_reservation`, `db_memory_reservation`), `limits` (what applies), `own` (set for this instance), `stage_defaults`, `odoo_defaults`, `suggestion` (a suggested `odoo_workers` and limits, never applied: `{"suggestion": {...knobs}, "inputs": {...}}`, or `{"suggestion": null, "reason": "no_measurement"|"measurement_too_old"|"room_too_small", "inputs": {...}}`; [Workers suggestion](ADMIN_GUIDE.md#workers-suggestion)), `unlimited`, `pending` (the containers run with older values until a restart), `warnings` (each `code`, `text`, `values`; they never refuse anything), `server` (`cores`, `memory_bytes`, `usable_bytes`, `reserved_bytes`), `project` and `branch` (the values its project sets for its stage and its branch sets), `inherited` (what applies without its own), `sources` (each knob's layer: `stage`, `project`, `branch`, `instance`), `computed` (container limits computed from the workers), `maxima`, `storage` (`database_bytes`, `files_bytes`, `total_bytes`, `measured_at`, `quota_bytes`, `percent`, `level`: `none`, `ok`, `warning`, `over`) ([Resources and priority](ADMIN_GUIDE.md#resources-and-priority)) |
 | `PUT /instances/<name>/resources` | `instances.resources` | `{"limits": {"odoo_workers": 2, "odoo_memory_limit": "4g"}}`: the instance's own limits, each of `odoo_workers`, `odoo_cron_threads`, `odoo_limit_memory_soft_mb`, `odoo_limit_memory_hard_mb`, `odoo_limit_time_cpu`, `odoo_limit_time_real`, `odoo_limit_time_real_cron`, `odoo_memory_limit`, `odoo_cpu_limit`, `db_memory_limit`, `db_cpu_limit`, `db_max_connections` (a missing one or `null` follows the branch, the project and the stage); a production instance also `"confirm_production": true`; with `"preview": true` nothing is saved: **200** `{"plan", "limits", "warnings"}` (`plan.refusal`: why applying would be refused), for checking values as they are typed. Memory reads in `m`, `mb`, `mib`, `g`, `gb`, `gib`, any case | **202**, the job "Apply resources"; 400 for a value Docker or Odoo cannot use, or workers above `RESOURCES_MAX_ODOO_WORKERS`; **409** when the change raises the memory reserved by all instances above what the server can spare (`RESOURCES_RESERVATION_CHECK`) |
 | `GET /projects/<id>/resources` | `instances.view` in the project | | 200, `stages` (for each stage: `own`, `inherited`, `applies`, `computed`, `sources`, `quota_bytes`), `maxima`, `odoo_defaults`, `instances` (each `name`, `branch`, `stage`, `limits`, `pending`, `storage`), `storage` (`instances`, `by_stage`, `total_bytes`), `server`, `changed` |
@@ -1233,6 +1234,7 @@ Actions (`POST /instances/<name>/actions/<action>`); each needs its own permissi
 | :--- | :--- | :--- | :--- |
 | `update` | Get latest code | `instances.update` | `{}` |
 | `update-submodules` | Update submodules | `instances.update` | `{}` |
+| `rollback-code` | Roll back the code to the version a seamless update replaced, itself as a seamless update; 409 when none is kept (`SEAMLESS_KEEP_PREVIOUS_HOURS`) | `instances.update` | `{}` |
 | `restart` | Restart | `instances.update` | `{}` |
 | `start` | Start a paused or switched-off instance | `instances.update` | `{}` |
 | `add-submodule` | Add a submodule | `instances.update` | `{"url": "https://github.com/OCA/web", "path": "oca/web", "branch": "19.0"}` (`path` and `branch` optional) |
@@ -1399,6 +1401,17 @@ ends `failed` and its `error` reads "The update to `<sha>` failed at `<step>`; t
 shows the same, and the audit log has an entry. An automatic update does not try a commit whose update was put back
 again; `update` does. With `SAFE_UPDATES` off, updates run without the backup and the rollback, except on a
 production instance, which is always updated this way.
+
+Seamless updates. On the Docker engine, an `update` whose changes need no module upgrade, of a running instance whose
+mode is `seamless` (`SEAMLESS_UPDATES_PRODUCTION`, `_STAGING`, `_DEVELOPMENT`, or the branch's build option
+`update_mode`), starts the new code beside the running Odoo, checks it, switches visitors to it and then lets the
+instance's own Odoo take over the new code ([Seamless updates](manual/16-seamless-updates.md)). The job then has
+`switch`: `{"mode": "seamless", "phase", "phases": [{"id", "status", "started_at", "finished_at"}],
+"downtime_seconds", "fallback_reason"}`, with the phases `preparing`, `checking`, `switching`, `finishing` and
+`done`, each `pending`, `running`, `done`, `failed` or `skipped`; the build in the branch's history keeps the same
+`switch`. When the update cannot be seamless (it needs a module upgrade, a missing column, the engine, tests on each
+update), `switch.mode` is `restart` with `fallback_reason`, and the usual update runs. When the new code fails its
+checks the job fails before any visitor reaches it: `update_failure` says "visitors stayed on `<sha>`".
 
 `rollback` puts back the `before-restore` backup named in `rollback` of `GET /instances/<name>`; 409 when there is
 none (also once the instance was rolled back to it; restoring that file with `restore` still puts it back). It
@@ -1597,6 +1610,7 @@ data: {"key": "", "data": {"server": {"cpu": 12.5, ...}, "instances": {"sales-ma
 | `settings` | A setting was changed | `{"changed": ["idle_hours", ...]}` |
 | `alert` | An alert was raised, repeated, resolved or delivered; only for callers with `audit.view` | The alert, as `GET /alerts` |
 | `inbox` | A push or a build was added to the notification centre (key: its id); only for callers who may see its branch, never client accounts | The notification, as `GET /notifications` lists it (without `seen`), or `{"id", "project", "branch", "removed": true}` |
+| `deploy` | A seamless update moved to another phase (key: the instance); only for callers who may see the instance | `{"instance", "job", "mode", "phase", "phases", "downtime_seconds", "fallback_reason"}` |
 | `inbox.state` | The caller's own notification centre changed (seen, unseen, deleted), in another tab; only for that person | `{"changed": true}` |
 | `reset` | After a reconnection, when more was missed than the panel keeps | `{}`: reload everything |
 

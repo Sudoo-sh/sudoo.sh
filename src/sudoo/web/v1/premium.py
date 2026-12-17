@@ -101,9 +101,26 @@ def _refuse_server_join_over_the_limit() -> None:
             raise PremiumRequired(refused)
 
 
+def _refuse_reading_servers_without_the_right() -> None:
+    """GET /api/v1/servers and /api/v1/servers/<id>... (each server's processor, memory and disk, and how many instances
+    it runs, whichever project they belong to) need servers.manage, with or without the servers package: the core
+    checks it before the package (or its plan card) answers."""
+    from flask import request
+
+    path = request.path.rstrip("/")
+    if request.method not in ("GET", "HEAD") or not (
+        path == f"{PREFIX}/servers" or path.startswith(f"{PREFIX}/servers/")
+    ):
+        return
+    if g.get("user") and not can("servers.manage"):
+        abort(403, "Only those who manage servers can see them.")
+
+
 def limits() -> Blueprint:
-    """The plan's additional-server limit, checked before the request reaches the servers package."""
+    """The plan's additional-server limit and who may read the servers, checked before the request reaches the servers
+    package."""
     found = Blueprint("premium_limits", __name__)
+    found.before_app_request(_refuse_reading_servers_without_the_right)
     found.before_app_request(_refuse_server_join_over_the_limit)
     return found
 

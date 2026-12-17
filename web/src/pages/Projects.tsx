@@ -70,7 +70,7 @@ import { ProjectMove } from "@/components/ProjectMove";
 import { ProjectDangerZone } from "@/components/ProjectDelete";
 import { ProjectHandoff } from "@/components/ProjectHandoff";
 import { StagingRefresh } from "@/components/StagingRefresh";
-import { Page, PageHead, useCan, useMe, useSubCrumb } from "@/components/Shell";
+import { Page, PageHead, useCan, useMe, usePageTitleParts, useSubCrumb } from "@/components/Shell";
 import { Button, Callout, Empty, Field, LoadFailed, Segmented, Skeleton, Switch, Tag } from "@/components/app/basics";
 import {
   PRODUCTION_STATES,
@@ -786,6 +786,7 @@ export function ProjectPage() {
   const c = useT(clientWords).staff;
   const [refreshing, setRefreshing] = useState(false);
   useSubCrumb(data?.project.name ?? null);
+  usePageTitleParts(branch ? [branch] : null); // a branch's page: "main · Acme · Projects · Sudoo.sh"
   useLastTab(id, pageTab, branch, tab, data);
   if (isPending)
     return (

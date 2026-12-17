@@ -510,7 +510,12 @@ export const users: User[] = [
 
 // ---------------------------------------------------------------- settings
 
-export const settings: Setting[] = (seedSettings as Setting[]).map((s) => ({ ...s }));
+// the demo's .env has no wrong value: no setting has a problem (GET /api/v1/settings "problem", "invalid_value")
+export const settings: Setting[] = (seedSettings as Omit<Setting, "problem" | "invalid_value">[]).map((s) => ({
+  ...s,
+  problem: null,
+  invalid_value: null,
+}));
 export const setting = (key: string) => settings.find((s) => s.key === key)?.value;
 
 /** The demo's panel is a setup made by hand whose ODOO_ADMIN_PASSWORD is still the well-known "admin", so the

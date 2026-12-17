@@ -33,7 +33,7 @@ const loading = (
 );
 
 // every page that fails to load or draw shows the error screen (components/Problems.tsx), never a blank page
-const routes: RouteObject[] = [
+export const routes: RouteObject[] = [
   { path: "/login", element: <LoginPage /> },
   // where GitHub sends the browser back after "Continue with GitHub" or linking a GitHub account (auth/github.py)
   { path: "/login/github", element: <GitHubReturnPage /> },
@@ -329,7 +329,7 @@ const routes: RouteObject[] = [
             lazy: page(
               () => import("./premium/pages"),
               (m) => m.ServersRoute,
-              "settings.manage",
+              "servers.manage",
             ),
           },
           {
@@ -366,6 +366,14 @@ const routes: RouteObject[] = [
           },
           {
             path: "/account",
+            lazy: page(
+              () => import("./pages/Account"),
+              (m) => m.AccountPage,
+            ),
+          },
+          // the same page, opened at the preferences (its own name in the breadcrumb and the tab's title)
+          {
+            path: "/account/preferences",
             lazy: page(
               () => import("./pages/Account"),
               (m) => m.AccountPage,

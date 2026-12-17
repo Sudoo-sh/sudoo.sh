@@ -95,7 +95,7 @@ def test_filters_sorting_and_paging(admin: Client) -> None:
     assert _get(admin, "/audit?q=50%25").get_json()["meta"]["total"] == 0  # % is not a wildcard
     assert _get(admin, "/audit?sort=detail").status_code == 400
     assert _get(admin, "/audit?ok=maybe").status_code == 400
-    assert _get(admin, "/audit?since=2026-13-01").status_code == 400
+    assert _get(admin, "/audit?since=2026-13-01").status_code == 422
     assert _get(admin, "/audit?branch=main").status_code == 400  # a branch needs its project
 
 

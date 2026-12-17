@@ -1832,6 +1832,7 @@ def change_access(project_id: str) -> Response:
     with projects.LOCK:
         current = projects.get(project_id) or found
         _refuse_branch_rules(current, rules)
+        before_access = access.access_of(current)
         after = {**current, "access": {**access.access_of(current), "mode": mode, "grants": grants, "branches": rules}}
         if not access.allowed(g.user, "projects.access", after):  # nobody locks themselves out of a project
             abort(409, "After this change you could no longer manage this project's access. Grant yourself (or one of "
@@ -1844,11 +1845,48 @@ def change_access(project_id: str) -> Response:
     access.forget_restrictions()
     grant_gate.record("project access", before_open, [project_id])
     restricted_branches = sorted(b for b, v in rules.items() if v["restricted"])
-    log("project access changed", detail=f"{project_id}: mode {mode}, {len(grants)} grants, branch rules "
+    changes = grant_changes(project_id, before_access, {"grants": grants, "branches": rules})
+    counts = {kind: sum(1 for c in changes if c["kind"] == kind) for kind in ("added", "removed", "changed")}
+    log("project access changed", detail=f"{project_id}: mode {access.mode(current)} -> {mode}, "
+        f"{counts['added']} added, {counts['removed']} removed, {counts['changed']} changed, branch rules "
         f"{', '.join(sorted(rules)) or 'none'}" + (f", restricted {', '.join(restricted_branches)}" if restricted_branches
         else ""))  # fmt: skip
+    for change in changes:  # one entry per person or team, naming the account (audit "target") and both levels
+        log("project access grant changed", detail=change["detail"][:300],
+            target=change["id"] if change["type"] == "user" else None)  # fmt: skip
     events.publish("project", project_id)
     return ok(access_resource(projects.get(project_id) or found))
+
+
+def grant_changes(project_id: str, before: Mapping[str, Any], after: Mapping[str, Any]) -> list[dict[str, str]]:
+    """Who was added, removed or given another level, in the project's own grants and in each branch's: one item per
+    team or account, {"kind", "type", "id", "detail"}, the detail naming the old and the new level
+    ("acme: user rana developer -> maintainer", "acme branch main: team Support added as view")."""
+
+    def levels(items: Any) -> dict[tuple[str, str], str]:
+        return {(str(e.get("type")), str(e.get("id"))): str(e.get("level", "")) for e in items or ()}
+
+    scopes = [("", before.get("grants"), after.get("grants"))]
+    old_rules, new_rules = before.get("branches") or {}, after.get("branches") or {}
+    scopes += [(branch, (old_rules.get(branch) or {}).get("grants"), (new_rules.get(branch) or {}).get("grants"))
+               for branch in sorted(set(old_rules) | set(new_rules))]  # fmt: skip
+    found: list[dict[str, str]] = []
+    for branch, old_items, new_items in scopes:
+        old, new = levels(old_items), levels(new_items)
+        for kind, value in sorted(set(old) | set(new)):
+            was, now = old.get((kind, value)), new.get((kind, value))
+            if was == now:
+                continue
+            change = "added" if was is None else "removed" if now is None else "changed"
+            what = f"added as {now}" if was is None else f"{was} -> removed" if now is None else f"{was} -> {now}"
+            name = _subject_name(kind, value) or value
+            label = {"user": "user", "team": "team"}.get(kind, "")
+            subject = f"{label} {value}" if kind == "user" else f"{label} {name}".strip()
+            if kind == "user" and name != value:
+                subject += f" ({name})"
+            scope = f"{project_id} branch {branch}" if branch else project_id
+            found.append({"kind": change, "type": kind, "id": value, "detail": f"{scope}: {subject} {what}"})
+    return found
 
 
 def _refuse_branch_rules(project: Mapping[str, Any], rules: Mapping[str, Any]) -> None:

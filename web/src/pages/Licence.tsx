@@ -14,6 +14,7 @@ import { Button, Callout, Spinner } from "@/components/app/basics";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 import words from "@/i18n/licence";
+import { useDocumentTitle } from "@/lib/page-title";
 
 /** The licence agreement for a super admin: before anything else when acceptance is pending (an installation set up
  *  before 3.0, or a newer version required), or again from Settings, About. Instances keep serving meanwhile. */
@@ -27,6 +28,7 @@ export function LicencePage() {
   const [error, setError] = useState("");
   const t = useT(words);
   const signOutLabel = useT(common).nav.signOut;
+  useDocumentTitle([useT(common).pages.licence]);
   if (me.role !== "super_admin") return <Navigate to="/" replace />;
   const required = me.licence_required;
 

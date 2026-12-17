@@ -2111,6 +2111,16 @@ const en = {
     useEnv: "Use .env",
     backToEnv: (title: string) => `${title} is back to .env`,
   },
+  invalid: {
+    notice: (n: number) =>
+      n === 1
+        ? "One setting has a wrong value in .env, so its default is used. Other settings can still be saved. Fix it here or in .env:"
+        : `${n} settings have a wrong value in .env, so their defaults are used. Other settings can still be saved. Fix them here or in .env:`,
+    row: (value: ReactNode | null, why: string): ReactNode[] =>
+      value === null
+        ? [`The value in .env is wrong (${why}), so the default is used. Set a value here, or fix .env.`]
+        : ["The value in .env, ", value, `, is wrong (${why}), so the default is used. Set a value here, or fix .env.`],
+  },
   testEmail: {
     title: "Send a test e-mail",
     text: "Uses the saved mail settings",
@@ -4249,6 +4259,16 @@ const ar: typeof en = {
     empty: "فارغ",
     useEnv: "استخدم .env",
     backToEnv: (title) => `عاد «${title}» إلى قيمة .env`,
+  },
+  invalid: {
+    notice: (n) =>
+      n === 1
+        ? "لإعداد واحد قيمة خاطئة في .env، لذا تُستخدم قيمته الافتراضية. ما زال بالإمكان حفظ الإعدادات الأخرى. صحّحه هنا أو في .env:"
+        : `لـ ${n} إعدادات قيم خاطئة في .env، لذا تُستخدم قيمها الافتراضية. ما زال بالإمكان حفظ الإعدادات الأخرى. صحّحها هنا أو في .env:`,
+    row: (value, why) =>
+      value === null
+        ? [`القيمة في .env خاطئة (${why})، لذا تُستخدم القيمة الافتراضية. عيّن قيمة هنا، أو صحّح .env.`]
+        : ["القيمة في .env، ", value, `، خاطئة (${why})، لذا تُستخدم القيمة الافتراضية. عيّن قيمة هنا، أو صحّح .env.`],
   },
   testEmail: {
     title: "أرسل رسالة تجريبية",

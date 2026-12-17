@@ -235,6 +235,20 @@ const en = {
     text: "Ask a super admin for a role that includes it, or go back to the Overview.",
     home: "Go to the Overview",
   },
+  // the browser tab's names of the pages outside the panel's frame and of parts of pages (lib/page-title.ts)
+  pages: {
+    notFound: "Page not found",
+    licence: "Licence",
+    signIn: "Sign in",
+    signingIn: "Signing in",
+    requestAccess: "Request access",
+    invite: "Invitation",
+    status: "Status",
+    setup: "Set up the panel",
+    changePassword: "Choose your password",
+    secondFactor: "Set up a second factor",
+    preferences: "Preferences",
+  },
 };
 
 export type Common = typeof en;
@@ -399,6 +413,19 @@ const ar: Common = {
     title: "دورك لا يسمح بفتح هذه الصفحة",
     text: "اطلب من مسؤول أعلى دورًا يشملها، أو عُد إلى نظرة عامة.",
     home: "الانتقال إلى نظرة عامة",
+  },
+  pages: {
+    notFound: "الصفحة غير موجودة",
+    licence: "الترخيص",
+    signIn: "تسجيل الدخول",
+    signingIn: "جارٍ تسجيل الدخول",
+    requestAccess: "طلب الوصول",
+    invite: "الدعوة",
+    status: "الحالة",
+    setup: "إعداد اللوحة",
+    changePassword: "اختر كلمة مرورك",
+    secondFactor: "إعداد عامل تحقق ثانٍ",
+    preferences: "التفضيلات",
   },
 };
 

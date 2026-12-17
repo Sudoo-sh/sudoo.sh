@@ -52,7 +52,7 @@ import { JobBanner } from "@/components/JobProgress";
 import { CommitHash } from "@/components/CommitHash";
 import { ConnectButton } from "@/components/ConnectAs";
 import { EngineMoveDialog, otherEngine, useOfferedEngines } from "@/components/EngineMove";
-import { Page } from "@/components/Shell";
+import { Page, usePageTitleParts } from "@/components/Shell";
 import { Tour } from "@/components/Tour";
 import { useMe } from "@/components/Session";
 import { askTour, INSTANCE_TOUR } from "@/lib/tour";
@@ -204,6 +204,13 @@ function InstanceTourButton() {
 
 export function InstancePage() {
   const { name = "", tab = "" } = useParams();
+  const tabs = useT(words).tabs;
+  const layout = useLayout();
+  const locale = useLocale();
+  // the open tab names the browser tab's title before the instance ("Logs · acme-main · Sudoo.sh"), as the
+  // interface layout names it; the overview keeps the instance and its project
+  const known = TABS.find((item) => item.id === tab);
+  usePageTitleParts(tab && known ? [renamed(layout.rules, tabPart(tab), locale) ?? tabs[known.label]] : null);
   return <InstanceView name={name} tab={tab} />;
 }
 

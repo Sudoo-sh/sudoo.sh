@@ -1,6 +1,7 @@
 """The panel's settings (permission settings.manage).
 
-    GET    /api/v1/settings              every setting: value, .env value, changed here or not, when it applies
+    GET    /api/v1/settings              every setting: value, .env value, changed here or not, when it applies, and
+                                         for a wrong value in .env why it was not taken (problem, invalid_value)
     PATCH  /api/v1/settings              change settings: {"idle_hours": 4, "smtp_password": "..."}; null resets
     DELETE /api/v1/settings/<key>        bring back the .env value -> 204
     POST   /api/v1/settings/test-email   send the test e-mail to {"to"} with the current mail settings
@@ -14,11 +15,13 @@ POST /api/v1/server/restart) or "env" (only in .env: folders, ports, storage). E
 the panel takes only direct, proxy or tunnel, and only while the web service listens on 127.0.0.1 before and after. Changes are kept on top of
 .env (config.py, LiveSettings); secrets are stored encrypted and never shown, only whether they are set. The audit
 log names every changed setting with its new value, except secrets: "SMTP_PASSWORD=(set)". Changing an off-site
-setting (OFFSITE_*) also needs the permission offsite.configure.
+setting (OFFSITE_*) also needs the permission offsite.configure. A wrong value already in .env never blocks changing
+another setting: that setting keeps its default, and the page names it with the value .env holds (secrets excepted).
 """
 
 from __future__ import annotations
 
+import os
 import re
 from typing import Any
 
@@ -55,8 +58,17 @@ def _shown(key: str, value: Any) -> Any:
     return str(value) if not isinstance(value, bool | int | float | str) else value
 
 
+def _invalid_value(key: str) -> str | None:
+    """What .env holds for a setting whose value was not taken (never for a secret), so the page can say what to fix."""
+    if key in config.SECRET:
+        return None
+    raw = os.environ.get(key.upper())
+    return None if raw is None else raw[:200]
+
+
 def resource() -> list[dict[str, Any]]:
     overrides = live.overrides()
+    problems = live.problems()
     result = []
     for key, field in Settings.model_fields.items():
         if key in _FIXED or key in _HIDDEN:
@@ -76,6 +88,9 @@ def resource() -> list[dict[str, Any]]:
                 "type": _type(field.annotation),
                 "minimum": minimum,
                 "description": field.description,
+                # a wrong value in .env: why it was not taken (its default is used meanwhile) and what .env holds
+                "problem": problems.get(key),
+                "invalid_value": _invalid_value(key) if key in problems else None,
             }
         )
     return result

@@ -99,6 +99,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **New project name check:** after **Create project**, the name field no longer says for a moment that the new
+  project's own name is already taken. The check keeps its last answer from the moment the form is sent until the
+  page moves on, and checks again if creating fails.
+
 - **Before-update backups are kept:** an update no longer deletes the previous before-update backup. Each instance
   keeps the newest `BACKUPS_KEEP_BEFORE_UPDATE` (3; 0: no limit) of each database; an older one is deleted only once
   it is older than `BACKUP_DELETE_PROTECT_HOURS` and is not the instance's newest backup. Every backup the panel

@@ -972,7 +972,6 @@ export function NewProjectPage() {
     owners.data?.owners[0];
   const suggestedName = friendlyName(mode === "link" ? repository : `${chosenOwner?.account ?? "owner"}/${repoName}`);
   const shownName = nameEdited ? name : suggestedName;
-  const nameState = useProjectNameCheck(shownName);
   const create = useCall(
     () =>
       api.post<Project>("/projects", {
@@ -992,6 +991,8 @@ export function NewProjectPage() {
       }),
     [keys.projects],
   );
+  // held from "Create project" until the page moves on (or creating fails): the refreshed list has the new name
+  const nameState = useProjectNameCheck(shownName, undefined, undefined, create.isPending || create.isSuccess);
   const ready =
     !!chosenVersion &&
     nameState !== "taken" &&

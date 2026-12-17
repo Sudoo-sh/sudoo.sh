@@ -150,6 +150,56 @@ def compose_spec(
     return spec
 
 
+CANDIDATE_LABEL = "sh.sudoo.role"  # "candidate": the new code of a seamless update (instances/seamless.py)
+CANDIDATE_ROLE = "candidate"
+
+
+def candidate_project(name: str) -> str:
+    """The Compose project of the instance's candidate. An underscore never appears in an instance name
+    (store.NAME_RE), so no instance's own project can be called the same."""
+    return f"odoo-{name}_next"
+
+
+def candidate_spec(
+    name: str, spec: Mapping[str, Any], *, odoo_port: int | str, websocket_port: int | str | None
+) -> dict[str, Any]:
+    """The Compose document of a seamless update's candidate: the instance's Odoo service as the panel applied it
+    (`spec`, the instance's record), started as its own project beside it. It joins the instance's two networks and
+    its odoo-data volume (sessions and filestore are shared), reads the new code from addons.next/ and its
+    configuration (no cron threads) from config.next/, is published on the reserved ports ODOO_NEXT_PORT and
+    ODOO_NEXT_GEVENT_PORT, is never restarted by Docker and carries the label sh.sudoo.role=candidate. Checked as
+    strictly as the instance's own file (check_spec)."""
+    folder = store.folder(name)
+    service = json.loads(json.dumps(spec["services"]["odoo"]))
+    moves = {
+        f"{folder / 'config'}:/etc/odoo:ro": f"{folder / 'config.next'}:/etc/odoo:ro",
+        f"{folder / 'addons'}:{CUSTOM_ADDONS_MOUNT}:ro": f"{folder / 'addons.next'}:{CUSTOM_ADDONS_MOUNT}:ro",
+    }
+    service["volumes"] = [moves.get(volume, volume) for volume in service.get("volumes", [])]
+    if not set(moves.values()) <= set(service["volumes"]):
+        raise UnsafeCompose("the instance's Odoo does not mount its configuration and code as the panel does")
+    gevent = any(str(port).endswith(f":{ODOO_GEVENT_PORT}") for port in service.get("ports", []))
+    service["ports"] = [f"127.0.0.1:{odoo_port}:{ODOO_HTTP_PORT}"] + (
+        [f"127.0.0.1:{websocket_port}:{ODOO_GEVENT_PORT}"] if gevent and websocket_port else []
+    )
+    service["restart"] = "no"
+    service.pop("depends_on", None)
+    labels = {key: value for key, value in service.get("labels", {}).items() if key != LABEL_HASH}
+    service["labels"] = {**labels, CANDIDATE_LABEL: CANDIDATE_ROLE}
+    enterprise = next((Path(v.split(":")[0]) for v in service["volumes"] if f":{ENTERPRISE_ADDONS_MOUNT}:" in v), None)
+    check_spec({"name": f"odoo-{name}", "services": {"db": spec["services"]["db"], "odoo": service}}, enterprise)
+    project = candidate_project(name)
+    return {
+        "name": project,
+        "services": {"odoo": service},
+        "networks": {
+            "backend": {"external": True, "name": f"odoo-{name}_backend"},
+            "default": {"external": True, "name": f"odoo-{name}_default"},
+        },
+        "volumes": {"odoo-data": {"external": True, "name": f"odoo-{name}_odoo-data"}},
+    }
+
+
 def config_hash(spec: dict[str, Any]) -> str:
     """SHA-256 of a rendering (every value, the database password included), without the hash labels themselves."""
     plain = json.loads(json.dumps(spec))

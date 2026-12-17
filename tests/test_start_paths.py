@@ -34,6 +34,8 @@ EXPECTED: dict[tuple[str, str, str | None], tuple[int, str]] = {
     ("limits/queue.py", "wake", None): (1, HOLD),
     ("maintenance.py", "<dynamic>", "True"): (1, HOLD),
     ("instances/odoo_updates.py", "update", "True"): (1, HOLD),
+    # finishing a seamless update the panel was stopped in: the instance was running and stays so, never started
+    ("instances/seamless.py", "update", None): (1, NOT_STARTING),
     ("plugin_manager.py", "plugin-remove-paid", None): (1, NOT_STARTING),
     ("plugin_manager.py", "backup", None): (1, NOT_STARTING),
     ("premium/loader.py", "premium-sync", None): (1, NOT_STARTING),

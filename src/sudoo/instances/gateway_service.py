@@ -174,6 +174,9 @@ def parse_routes(data: Any) -> Routes:
             raise ValueError(f"gateway port {port} given twice")
         ports.add(port)
         websocket = entry.get("websocket_port")  # absent in files of earlier panels, and in threaded mode
+        generation = entry.get("generation", 0)  # a seamless update's pointer (absent: 0, earlier panels)
+        if not isinstance(generation, int) or isinstance(generation, bool) or generation < 0:
+            raise ValueError(f"not a generation: {generation!r}")
         instances[name] = (
             port,
             gateway.Route(
@@ -181,6 +184,7 @@ def parse_routes(data: Any) -> Routes:
                 entry.get("switched_off") is True,
                 None if websocket is None else _port(websocket),
                 _odoo_host(entry.get("odoo_host", "127.0.0.1")),
+                generation,
             ),
         )
     access = data.get("access")  # absent in files of earlier panels: no rules
@@ -464,6 +468,11 @@ class ServiceHost:
             "errors": dict(gateway.LISTENER_ERRORS),
             "connections": {name: count for name, count in gateway._OPEN.items() if count},
             "routes_problem": self.routes_problem or None,
+            # seamless updates (gateway_link.confirm, in_flight): the pointer read, the requests still running
+            "generations": {
+                name: route.generation for name, (_, route) in self.routes.instances.items() if route.generation
+            },
+            "in_flight": {name: ports for name in self.routes.instances if (ports := gateway.in_flight_ports(name))},
         }
         if drain:
             answer["requests"] = {
@@ -484,8 +493,16 @@ class Service:
         self._control: web.AppRunner | None = None
 
     async def refresh(self, force: bool = False) -> None:
+        before = self.host.routes.instances
         self.host.read_routes(force)
         await gateway.reconcile(self.host.routes.wanted(), self.host.routes.served_domains())
+        for name, (_, route) in self.host.routes.instances.items():
+            earlier = before.get(name)
+            if earlier is not None and (earlier[1].odoo_port, earlier[1].websocket_port) != (
+                route.odoo_port,
+                route.websocket_port,
+            ):  # a seamless switch: the old Odoo's WebSockets reconnect to the new one
+                await gateway.retire(name, {port for port in (route.odoo_port, route.websocket_port) if port})
 
     async def _sync(self, _: web.Request) -> web.Response:
         await self.refresh(force=True)

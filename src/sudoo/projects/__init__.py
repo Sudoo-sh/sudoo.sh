@@ -98,6 +98,7 @@ OPTIONS: dict[str, str] = {
     "test_tags": "project_test_tags",
     "submodule_modules": "project_submodule_modules",
     "submodule_paths": "project_submodule_paths",
+    "update_mode": "project_update_mode",  # seamless updates (instances/seamless.py): server, seamless, restart
     "staging_tests": "project_staging_tests",
     "commit_statuses": "project_commit_statuses",
     "email_pusher": "project_email_pusher",

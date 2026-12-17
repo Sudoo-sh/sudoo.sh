@@ -64,6 +64,9 @@ _PORTS: dict[str, tuple[str, int]] = {}  # instance name -> (address, port) it l
 _TLS: dict[str, bool] = {}  # instance name -> whether its gateway port speaks https (EXPOSURE=direct)
 LISTENER_ERRORS: dict[str, str] = {}
 _WAKE_REQUESTED: dict[str, float] = {}
+_IN_FLIGHT: dict[tuple[str, int], int] = {}  # (instance, Odoo port) -> requests being answered there now
+_SOCKETS: dict[str, set[tuple[int, web.WebSocketResponse]]] = {}  # instance -> (Odoo port, visitor's WebSocket)
+SERVICE_RESTART = 1012  # WebSocket close code: the server restarts, the browser reconnects (RFC 6455, IANA)
 _wake: Callable[[str], jobs.Job] | None = None  # callable(name) -> Job; set by start()
 
 # hop-by-hop headers (RFC 9110, 7.6.1) and those the gateway sets itself; any header named in Connection is one too
@@ -116,6 +119,7 @@ class Route:
     switched_off: bool = False
     websocket_port: int | None = None  # Odoo's gevent server, when it runs with workers (resources.py)
     odoo_host: str = "127.0.0.1"  # the Kubernetes engine: the instance's Service address in the cluster
+    generation: int = 0  # a seamless update's pointer: raised at every switch, confirmed by the gateway service
 
 
 class Edge(Protocol):
@@ -237,6 +241,20 @@ def websocket_port(env: Mapping[str, str]) -> int | None:
     return int(env["ODOO_GEVENT_PORT"])
 
 
+def served_ports(env: Mapping[str, str], deploy: Mapping[str, Any] | None) -> tuple[int, int | None, int]:
+    """(Odoo port, WebSocket port or None, generation) visitors are sent to now. While a seamless update serves its
+    candidate (instances/seamless.py: the instance's state "deploy" says "serving": "candidate"), the candidate's
+    ports ODOO_NEXT_PORT and ODOO_NEXT_GEVENT_PORT; otherwise the instance's own."""
+    deploy = deploy or {}
+    generation = deploy.get("generation")
+    generation = generation if isinstance(generation, int) and not isinstance(generation, bool) else 0
+    websocket = websocket_port(env)
+    if deploy.get("serving") == "candidate" and env.get("ODOO_NEXT_PORT", "").isdigit():
+        gevent = env.get("ODOO_NEXT_GEVENT_PORT", "")
+        return int(env["ODOO_NEXT_PORT"]), (int(gevent) if websocket and gevent.isdigit() else None), generation
+    return int(env["ODOO_PORT"]), websocket, generation
+
+
 class PanelHost:
     """The gateway inside the panel process: instances from their folders, state, jobs and metrics in memory."""
 
@@ -244,9 +262,9 @@ class PanelHost:
         if not store.exists(name):
             return None
         env = store.read_env(name)
-        return Route(
-            int(env["ODOO_PORT"]), bool(STATE.get(name).get("switched_off")), websocket_port(env), odoo_host(env)
-        )
+        state = STATE.get(name)
+        odoo_port, websocket, generation = served_ports(env, state.get("deploy"))
+        return Route(odoo_port, bool(state.get("switched_off")), websocket, odoo_host(env), generation)
 
     def edge(self) -> Edge:
         return exposure.provider()
@@ -559,7 +577,7 @@ async def _to_instance(request: web.Request, name: str, edge: Edge) -> web.Strea
         if request.headers.get("Upgrade", "").lower() == "websocket":
             if route.websocket_port:  # Odoo with workers serves WebSockets on its gevent port only
                 odoo_url = f"http://{host}:{route.websocket_port}"
-            return await _forward_websocket(request, odoo_url, edge)
+            return await _forward_websocket(request, odoo_url, edge, name=name)
         if route.websocket_port and request.path.startswith(LONGPOLLING_PATH):  # Odoo 15 and earlier, with workers
             odoo_url = f"http://{host}:{route.websocket_port}"
         return await _forward_http(request, odoo_url, name, edge)
@@ -950,6 +968,28 @@ async def _forward_http(
             headers["Content-Length"] = str(request.content_length)  # passed on as it came, not chunked
         body = _body(request, limit, settings.gateway_idle_timeout_seconds)
     began = time.perf_counter()
+    counted = None if panel else (name, URL(odoo_url).port or 0)
+    if counted is not None:
+        _IN_FLIGHT[counted] = _IN_FLIGHT.get(counted, 0) + 1
+    try:
+        return await _answer(request, odoo_url, name, headers, body, began, panel)
+    finally:
+        if counted is not None:
+            _IN_FLIGHT[counted] -= 1
+            if not _IN_FLIGHT[counted]:
+                del _IN_FLIGHT[counted]
+
+
+async def _answer(
+    request: web.Request,
+    odoo_url: str,
+    name: str,
+    headers: CIMultiDict[str],
+    body: AsyncIterator[bytes] | None,
+    began: float,
+    panel: bool,
+) -> web.StreamResponse:
+    assert _SESSION is not None
     try:
         upstream = await _SESSION.request(
             request.method,
@@ -988,7 +1028,7 @@ async def _forward_http(
 
 
 async def _forward_websocket(
-    request: web.Request, odoo_url: str, edge: Edge, panel: bool = False
+    request: web.Request, odoo_url: str, edge: Edge, panel: bool = False, name: str | None = None
 ) -> web.StreamResponse:
     assert _SESSION is not None  # created when the event loop starts
     headers = CIMultiDict(
@@ -1010,6 +1050,9 @@ async def _forward_websocket(
     # a message is held whole in memory before it is passed on: larger ones close the connection (code 1009)
     downstream = web.WebSocketResponse(autoping=False, max_msg_size=settings.gateway_websocket_max_message_mb * 2**20)
     await downstream.prepare(request)
+    entry = (URL(odoo_url).port or 0, downstream)
+    if name is not None:  # a seamless update closes the old Odoo's ones (retire)
+        _SOCKETS.setdefault(name, set()).add(entry)
 
     async def pump(
         source: web.WebSocketResponse | aiohttp.ClientWebSocketResponse,
@@ -1033,9 +1076,35 @@ async def _forward_websocket(
     finally:
         for task in tasks:
             task.cancel()
+        if name is not None:
+            _SOCKETS.get(name, set()).discard(entry)
         await upstream.close()
         await downstream.close()
     return downstream
+
+
+def in_flight(name: str, port: int | None = None) -> int:
+    """Requests of the instance being answered now by this process's gateway: those sent to `port`, or all."""
+    return sum(count for (instance, at), count in list(_IN_FLIGHT.items()) if instance == name and port in (None, at))
+
+
+def in_flight_ports(name: str) -> dict[str, int]:
+    """{Odoo port: requests being answered there now} of the instance (the gateway service's status)."""
+    return {str(at): count for (instance, at), count in list(_IN_FLIGHT.items()) if instance == name and count}
+
+
+async def retire(name: str, keep: set[int]) -> int:
+    """Close the visitors' WebSockets of the instance that go to another Odoo port than `keep` (the old Odoo after a
+    seamless switch), with code 1012 (the server restarts): the browser reconnects at once, through the new route.
+    Returns how many were closed."""
+    closed = 0
+    for port, socket in list(_SOCKETS.get(name, set())):
+        if port in keep or socket.closed:
+            continue
+        closed += 1
+        with contextlib.suppress(Exception):  # a visitor gone meanwhile
+            await socket.close(code=SERVICE_RESTART, message=b"Updated")
+    return closed
 
 
 def _locked(name: str) -> bool:

@@ -99,6 +99,7 @@ from sudoo.instances import (
     planning,
     resources,
     restore_preview,
+    seamless,
     stages,
     store,
 )
@@ -125,6 +126,7 @@ blueprint = Blueprint("instances", __name__)
 ACTIONS = {
     "update": ("Get latest code", "update", "instances.update"),
     "update-submodules": ("Update submodules", "update", "instances.update"),
+    "rollback-code": ("Roll back the code", "update", "instances.update"),  # instances/seamless.py
     "restart": ("Restart", "restart", "instances.update"),
     "start": ("Start", "wake", "instances.update"),
     "add-submodule": ("Add submodule", "submodule", "instances.update"),
@@ -151,10 +153,10 @@ STARTING_ACTIONS = frozenset(
 """Actions that always end with Odoo running (operations.wake, restart, _finish_restore, upgrade_modules): on an
 instance that is not running they count as one more running instance, like a start."""
 
-BUILD_ACTIONS = frozenset({"update", "update-submodules"})
+BUILD_ACTIONS = frozenset({"update", "update-submodules", "rollback-code"})
 """Actions that build the instance from its branch's latest code: each is a build of the branch (projects/builds.py)."""
 
-CODE_ACTIONS = BUILD_ACTIONS | {"add-submodule", "remove-submodule"}
+CODE_ACTIONS = (BUILD_ACTIONS - {"rollback-code"}) | {"add-submodule", "remove-submodule"}
 """Actions that change the instance's code: they wait for the deploy window like a push (_refuse_closed_window)."""
 
 CONNECTED_APP_ACTIONS = frozenset({"start", "pause", "restart", "backup", "delete"})
@@ -1240,6 +1242,14 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
         )
     if action in simple:
         return simple[action]
+    if action == "rollback-code":
+        if seamless.previous(name) is None:
+            abort(
+                409,
+                "There is no previous code to roll back to: it is kept for "
+                f"{settings.seamless_keep_previous_hours:g} hours after a seamless update.",
+            )
+        return seamless.rollback_code, (name,)
     if action == "delete":
         _check_delete_confirmed(name, data, production)
         if check.flag(data, "without_backup"):
@@ -1540,6 +1550,14 @@ def delete(name: str) -> Response:
 
 
 # ---------------------------------------------------------------- resources
+
+
+@blueprint.get("/instances/<name>/deploy")
+@require("instances.view")
+def read_deploy(name: str) -> Response:
+    """How the instance's code updates are applied (instances/seamless.py): the mode and where it comes from, the
+    seamless update under way with its phases, and the previous code kept for a rollback."""
+    return ok(seamless.status(existing(name)))
 
 
 @blueprint.get("/instances/<name>/resources")

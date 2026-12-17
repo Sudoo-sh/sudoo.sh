@@ -105,8 +105,8 @@ def failure_without_log(failure: Any) -> Any:
 
 
 def current_job(job: jobs.Job) -> dict[str, Any]:
-    """An instance's job in progress: its reference with the steps so far."""
-    return job_reference(job) | {"steps": job_steps(job)}
+    """An instance's job in progress: its reference with the steps so far, and a seamless update's phases."""
+    return job_reference(job) | {"steps": job_steps(job), "switch": _switch(job.details.get("switch"))}
 
 
 def job_resource(job: jobs.Job) -> dict[str, Any]:
@@ -127,11 +127,18 @@ def job_resource(job: jobs.Job) -> dict[str, Any]:
         "notes": job.notes,
         "error": job.hint if job.status == "failed" else None,
         "failure": failure_resource(job.failure) if job.status == "failed" else None,
+        "switch": _switch(job.details.get("switch")),  # a seamless update's phases (instances/seamless.py)
         "links": {
             "self": f"{PREFIX}/jobs/{job.id}",
             "instance": None if jobs.is_panel_job(job.instance) else f"{PREFIX}/instances/{job.instance}",
         },
     }
+
+
+def _switch(found: Any) -> dict[str, Any] | None:
+    from .project_build_history import switch_resource  # late: that module imports this one
+
+    return switch_resource(found)
 
 
 def _usage(name: str) -> dict[str, Any]:

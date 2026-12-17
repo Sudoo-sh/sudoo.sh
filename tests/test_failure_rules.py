@@ -45,6 +45,28 @@ CASES = [
         {},
     ),
     ("access_csv_error", "ParseError: file shop/security/ir.model.access.csv could not be processed", {}),
+    (
+        "git_branch_not_found",
+        "warning: Could not find remote branch v20_car_rent_demo to clone.\nfatal: Remote branch v20_car_rent_demo "
+        "not found in upstream origin",
+        {"branch": "v20_car_rent_demo"},
+    ),
+    ("git_branch_not_found", "fatal: couldn't find remote ref refs/heads/feature-x", {"branch": "feature-x"}),
+    ("git_unreachable", "fatal: unable to access 'https://github.com/a/b/': Could not resolve host: github.com", {}),
+    ("git_unreachable", "fatal: unable to access 'x': Failed to connect to github.com port 443: Network is "
+                        "unreachable", {}),  # fmt: skip
+    ("git_timeout", "fatal: unable to access 'x': Failed to connect to github.com port 443 after 130001 ms: "
+                    "Connection timed out", {}),  # fmt: skip
+    ("git_timeout", "error: RPC failed; curl 18 transfer closed with outstanding read data remaining\nfatal: early "
+                    "EOF", {}),  # fmt: skip
+    ("git_rate_limited", "fatal: unable to access 'x': The requested URL returned error: 429", {}),
+    ("git_rate_limited", "error: RPC failed; HTTP 502 curl 22 The requested URL returned error: 502", {}),
+    ("git_rate_limited", "remote: API rate limit exceeded for installation ID 1.", {}),
+    ("git_auth", "remote: Repository not found.\nfatal: repository 'https://github.com/a/b/' not found", {}),
+    ("git_auth", "fatal: Authentication failed for 'https://github.com/a/b/'", {}),
+    ("git_auth", "fatal: could not read Username for 'https://github.com': terminal prompts disabled", {}),
+    ("git_empty", "warning: You appear to have cloned an empty repository.", {}),
+    ("git_empty", "error: src refspec main does not match any", {}),
 ]
 
 
@@ -158,10 +180,18 @@ def test_a_reason_that_is_not_a_pattern_hint_is_kept_next_to_a_rule() -> None:
 def test_without_a_rule_the_older_hint_stays_exactly() -> None:
     from sudoo.core import hints
 
-    log = "something unrecognisable happened\n"
+    log = "No space left on device\n"
     old = hints.friendly_hint(log)
     d = failure.describe("Update", old, log)
     assert "rule" not in d and d["reason"] == old
+
+
+def test_without_a_rule_or_a_hint_the_last_line_is_the_reason() -> None:
+    from sudoo.core import hints
+
+    log = "something unrecognisable happened\n"
+    d = failure.describe("Update", hints.friendly_hint(log), log)
+    assert "rule" not in d and d["reason"] == 'The step "Update" stopped: something unrecognisable happened'
 
 
 def test_a_step_s_own_explanation_wins_over_a_rule() -> None:

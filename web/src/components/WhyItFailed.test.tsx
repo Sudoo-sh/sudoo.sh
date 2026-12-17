@@ -39,6 +39,40 @@ beforeEach(() => {
   lang.current = "en";
 });
 
+describe("WhyItFailed last lines", () => {
+  it("shows the kept lines folded away, in a monospace box read left to right", () => {
+    const html = renderToStaticMarkup(
+      <WhyItFailed failure={{ ...base, lines: ["$ git clone -b v20_x", "fatal: the last line"] }} />,
+    );
+    expect(html).toContain('<details class="why-last');
+    expect(html).toContain(words.en.lastLines(2));
+    expect(html).toContain('<pre class="why-lines" dir="ltr"');
+    expect(html).toContain("fatal: the last line");
+    expect(html).toContain(words.en.lastLinesHint);
+  });
+  it("shows nothing when the server sent no lines (someone who may not read the logs, or an older failure)", () => {
+    expect(renderToStaticMarkup(<WhyItFailed failure={{ ...base, lines: [] }} />)).not.toContain("why-last");
+    expect(renderToStaticMarkup(<WhyItFailed failure={base} />)).not.toContain("why-last");
+  });
+  it("says it in Arabic too, and never sends people to the server's log", () => {
+    lang.current = "ar";
+    const html = renderToStaticMarkup(<WhyItFailed failure={{ ...base, lines: ["fatal: x"] }} />);
+    expect(html).toContain(words.ar.lastLines(1));
+    for (const text of [words.en.detailsHint, words.en.noReason]) expect(text).not.toContain("server's log");
+  });
+  it("names the branch a git rule found", () => {
+    const failure: Failure = {
+      ...base,
+      kind: "git",
+      rule: { id: "git_branch_not_found", title: "t", explanation: "e", fix: "f", captured: { branch: "v20_x" } },
+    };
+    const html = renderToStaticMarkup(<WhyItFailed failure={failure} />);
+    expect(html).toContain(words.en.rules.git_branch_not_found.title);
+    expect(html).toContain(words.en.ruleLabels.branch);
+    expect(html).toContain("v20_x");
+  });
+});
+
 describe("WhyItFailed cause", () => {
   it("shows the recognised cause with what the log named", () => {
     const html = renderToStaticMarkup(<WhyItFailed failure={withRule} />);

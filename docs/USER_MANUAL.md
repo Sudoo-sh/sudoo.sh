@@ -321,7 +321,17 @@ the reason in plain words and **Error details**: only the lines that explain the
 log. These are, depending on what broke, the Odoo error and the end of its traceback while installing or upgrading
 modules, the git message (a submodule's repository not found, a missing access right), the failing tests with their
 messages, or the Python package that could not be installed. Server paths, addresses and secrets are removed; the copy
-button copies the lines. The full technical log stays on the server; your administrator can read it. When the panel
+button copies the lines. Below them, **Last lines of the step** (folded away; press it to open) shows the last lines
+the step wrote before it stopped, 40 by default (**Lines kept with a failure** in **Settings**). They are kept with the
+job and the build, so they are still there after the panel restarts or is upgraded, with server paths, addresses,
+passwords, tokens and `Authorization` headers hidden. Only people who may read the branch's logs see the error details
+and these lines; everyone else sees the step and the reason. When the panel does not recognise the error, the reason
+is its last error line, for example "The download from GitHub stopped: fatal: ...". Known git problems get their own
+cause and next step: the branch was not found on GitHub (or was created a moment ago), the server could not reach
+GitHub, the connection timed out, GitHub refused for now (too many requests, or a problem on GitHub's side), GitHub
+refused access to the repository, and the repository or branch has no commit yet. An instance created by itself for a
+new branch waits for a branch GitHub does not show yet and tries again (3 tries over about a minute by default), then
+says the branch was not available yet. When the panel
 cannot read a repository (a new private submodule, or the main repository), the fix is right there for those who
 manage the project: each repository with **Access OK** or **No access**, then the two ways to fix it, in this order:
 give the panel's GitHub App access to that repository (recommended; the button opens the App's installation on

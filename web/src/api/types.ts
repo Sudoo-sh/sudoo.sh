@@ -1804,6 +1804,10 @@ export interface Setting {
   type: "boolean" | "integer" | "number" | "string";
   minimum: number | null;
   description: string | null;
+  /** a wrong value in .env: why it was not taken (its default is used meanwhile); null when the value is fine */
+  problem: string | null;
+  /** what .env holds for that setting (never for a secret) */
+  invalid_value: string | null;
 }
 
 /** An alert (GET /api/v1/alerts, live event "alert"): something that needed attention, or the notice it is over. */

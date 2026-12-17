@@ -1,6 +1,7 @@
 """The server and the panel itself.
 
-GET /api/v1/server            resource use of the server, the panel's address, version and plugins in use
+GET /api/v1/server            resource use of the server, the panel's address, version and plugins in use (settings.manage
+                              or servers.manage)
 GET /api/v1/server/capacity   how many instances the server can run at once, the panel's own use, disk headroom
 GET /api/v1/server/managed-subdomains        managed names (instances/managed_names.py): the setting, whether
                                              Sudoo.sh offers them, its base domain, the company label, use and limit
@@ -25,7 +26,7 @@ from sudoo.instances import capacity, metrics, metrics_history, panel_address
 from sudoo.projects import access
 
 from .. import validation as check
-from ..security import log, require
+from ..security import can, log, require
 from .instances import existing
 from .responses import ok, ok_shared
 
@@ -37,9 +38,17 @@ def _version() -> str:
     return version("sudoo")  # reads the installed package's metadata files: once
 
 
+SERVER_READERS = ("settings.manage", "servers.manage")
+"""Who reads the server itself (its figures, the panel's addresses, version and plugins): those who manage the panel
+or its servers (super admins and administrators by default). Others get 403; what concerns their projects comes with
+the projects and instances."""
+
+
 @blueprint.get("/server")
 @require("instances.view")
 def server() -> Response:
+    if not any(can(permission) for permission in SERVER_READERS):
+        abort(403, "Only those who manage the panel or its servers can see the server's details.")
     return ok(
         {
             "version": _version(),

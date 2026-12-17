@@ -19,14 +19,15 @@ import {
 } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { api, call, errorText } from "@/api/client";
 import { keys, useAccount } from "@/api/queries";
 import type { Account, Factor } from "@/api/types";
 import { KnownDevices } from "@/components/KnownDevices";
 import { NotificationsCard, PreferencesCard } from "@/components/NotificationSettings";
 import { Passkeys } from "@/components/Passkeys";
-import { Page, PageHead, useMe } from "@/components/Shell";
+import { useDocumentTitle } from "@/lib/page-title";
+import { Page, PageHead, useMe, useSubCrumb } from "@/components/Shell";
 import { PasswordFields, passwordReady } from "@/components/PasswordFields";
 import { Brand } from "@/components/app/Brand";
 import { GitHubMark } from "@/components/app/GitHubMark";
@@ -811,6 +812,12 @@ export function AccountPage() {
   const all = useT(common);
   const t = useT(accountWords).factors;
   const pk = useT(passkeyWords).account;
+  // /account/preferences: the same page, opened at the preferences, named so in the breadcrumb and the tab's title
+  const preferences = useLocation().pathname.replace(/\/$/, "") === "/account/preferences";
+  useSubCrumb(preferences ? all.pages.preferences : null);
+  useEffect(() => {
+    if (preferences) document.getElementById("account-preferences")?.scrollIntoView({ block: "start" });
+  }, [preferences]);
   return (
     <Page>
       <PageHead title={<bdi>{me.display_name}</bdi>}>{all.roles[me.role] ?? me.role_label}</PageHead>
@@ -818,7 +825,9 @@ export function AccountPage() {
       <LanguageCard />
       <ToursCard />
       <NotificationsCard />
-      <PreferencesCard />
+      <div id="account-preferences">
+        <PreferencesCard />
+      </div>
       <SearchHistoryCard />
       <div className="grid-2 stagger" style={{ alignItems: "start" }}>
         <div className="stack">
@@ -862,6 +871,7 @@ export function SetupSecondFactorPage() {
   };
   const t = useT(accountWords).setupFactor;
   const pk = useT(passkeyWords).account;
+  useDocumentTitle([useT(common).pages.secondFactor]);
   const { data: account } = useAccount();
   // SUPER_ADMIN_REQUIRES_AUTHENTICATOR: a super admin without the app goes straight to setting it up
   const app = !!account?.authenticator_needed;

@@ -25,7 +25,6 @@ the person's own view.
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
 from typing import Any
 
 from flask import Blueprint, Response, abort, g, request
@@ -57,16 +56,7 @@ def _all_items() -> list[dict[str, Any]]:
 
 
 def _when(name: str) -> float | None:
-    raw = (request.args.get(name) or "").strip()
-    if not raw:
-        return None
-    if re.fullmatch(r"\d{1,12}(\.\d+)?", raw):
-        return float(raw)
-    try:
-        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError:
-        abort(400, f"{name} must be a date and time (ISO 8601) or a Unix time.")
-    return (parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)).timestamp()
+    return check.query_time(name)
 
 
 def _matches(item: dict[str, Any], words: str) -> bool:

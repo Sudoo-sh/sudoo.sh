@@ -50,6 +50,7 @@ import common from "@/i18n/common";
 import setupWords from "@/i18n/setup";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { TextReveal } from "@/components/app/effects";
+import { useDocumentTitle } from "@/lib/page-title";
 
 /** What this browser keeps of a setup in progress (sessionStorage): the setup code, the licence acceptance and the
  *  furthest step reached. The choices themselves are kept by the panel (GET/PUT /setup/draft); passwords never. */
@@ -89,6 +90,7 @@ function keep(kept: Kept | null) {
  *  confirm on the super admin step, which creates the account and applies the choices together (POST /setup). */
 export function SetupPage() {
   const { data: setup, isPending } = useSetup();
+  useDocumentTitle([useT(common).pages.setup]);
   if (isPending)
     return (
       <div style={{ display: "grid", placeItems: "center", height: "100vh" }}>
@@ -1128,6 +1130,7 @@ export function ChangePasswordPage() {
   const [error, setError] = useState("");
   const t = useT(auth).changePassword;
   const signOutLabel = useT(common).nav.signOut;
+  useDocumentTitle([useT(common).pages.changePassword]);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);

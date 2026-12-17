@@ -40,6 +40,7 @@ import {
   usePortal,
 } from "@/api/clients";
 import { keys } from "@/api/queries";
+import { useDocumentTitle } from "@/lib/page-title";
 import type {
   AccessRequest,
   ClientAccess,
@@ -86,8 +87,44 @@ function useSignOut() {
 }
 
 /** The portal's frame: its own header (the provider's name, the navigation, language, theme, the account). */
+/** The browser tab's names of a page of the client portal, the most specific first (the panel's name follows). */
+export function portalTitle(
+  pathname: string,
+  names: {
+    home: string;
+    activity: string;
+    confirm: string;
+    account: string;
+    help: string;
+    maintenance: string;
+    subscriptions: string;
+    demo: string;
+    project: (id: string) => string | null;
+  },
+): (string | null)[] {
+  const shell = matchPath("/p/:id/shell/:instance", pathname);
+  if (shell?.params.id && shell.params.instance) return [shell.params.instance, names.project(shell.params.id)];
+  const activity = matchPath("/p/:id/activity", pathname);
+  if (activity?.params.id) return [names.activity, names.project(activity.params.id)];
+  const project = matchPath("/p/:id/*", pathname);
+  if (project?.params.id) return [names.project(project.params.id) ?? names.home];
+  const fixed: Record<string, string> = {
+    "/": names.home,
+    "/p": names.home,
+    "/confirm": names.confirm,
+    "/account": names.account,
+    "/help": names.help,
+    "/maintenance": names.maintenance,
+    "/subscriptions": names.subscriptions,
+    "/demo": names.demo,
+  };
+  return [fixed[pathname] ?? names.home];
+}
+
 export function ClientPortal() {
-  const t = useT(words).portal;
+  const all = useT(words);
+  const t = all.portal;
+  const { data: listed } = useClientProjects();
   const me = useMe();
   const { data: portal } = usePortal();
   const { pathname } = useLocation();
@@ -115,6 +152,19 @@ export function ClientPortal() {
   else if (pathname === "/subscriptions") page = <PortalSubscriptionsPage />;
   else if (pathname === "/demo") page = <PortalDemoPage />;
   else page = <Navigate to="/" replace />;
+  useDocumentTitle(
+    portalTitle(pathname, {
+      home: all.home.title,
+      activity: all.activity.title,
+      confirm: all.confirm.title,
+      account: t.account,
+      help: t.help,
+      maintenance,
+      subscriptions: sales.subscriptions,
+      demo: sales.demo,
+      project: (projectId) => listed?.data?.find((p) => p.id === projectId)?.name ?? null,
+    }),
+  );
   return (
     // the interface layout's rules for clients: presentation of what the portal shows them, nothing more
     <LayoutProvider canEdit={false}>

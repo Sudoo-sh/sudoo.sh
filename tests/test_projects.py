@@ -1335,8 +1335,10 @@ def test_resource_figures_reach_administrators_only(
     _measured(monkeypatch, "erp-main")
     for who, may in ((admin, True), (role_admin, True), (developer, False), (viewer, False)):
         client, _ = who
-        server = client.get("/api/v1/server").get_json()["data"]
-        assert server["figures"] is may and (server["metrics"] is not None) is may
+        answer = client.get("/api/v1/server")  # the server itself: only those who manage it (403 for the others)
+        assert answer.status_code == (200 if may else 403)
+        if may:
+            assert answer.get_json()["data"]["figures"] is True and answer.get_json()["data"]["metrics"] is not None
         shown = client.get("/api/v1/metrics").get_json()["data"]
         assert shown["figures"] is may and (shown["server"] != {}) is may and (shown["instances"] != {}) is may
         assert client.get("/api/v1/metrics/history").status_code == (200 if may else 403)

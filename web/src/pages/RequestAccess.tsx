@@ -12,6 +12,8 @@ import { Button, Callout, Field } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import auth from "@/i18n/auth";
+import { useDocumentTitle } from "@/lib/page-title";
+import common from "@/i18n/common";
 
 const tokenOf = (hash: string) => decodeURIComponent(hash.replace(/^#/, "")).trim();
 
@@ -22,6 +24,7 @@ export function RequestAccessPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const t = useT(auth).requestAccess;
+  useDocumentTitle([useT(common).pages.requestAccess]);
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm({ ...form, [key]: e.target.value });
 

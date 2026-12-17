@@ -623,6 +623,17 @@ export function SettingsPage() {
     next.set("focus", "odoo_admin_password");
     setParams(next, { preventScrollReset: true });
   };
+  // settings whose value in .env is wrong: the panel uses their default and says which, so they can be fixed
+  const invalid = (settings ?? []).filter((s) => s.problem);
+  const goToSetting = (key: string) => {
+    setMoved(true);
+    const next = new URLSearchParams(params);
+    const owner = TABS.find((each) => keysOfTab(each, other).includes(key))?.id ?? "advanced";
+    if (owner === "general") next.delete("tab");
+    else next.set("tab", owner);
+    next.set("focus", key);
+    setParams(next, { preventScrollReset: true });
+  };
 
   const rows = (keysOf: string[]) =>
     keysOf.map((key) => {
@@ -650,31 +661,43 @@ export function SettingsPage() {
           }
           description={describe(t, locale, setting) ?? ""}
           more={
-            <div className="env">
-              <span dir="ltr">{setting.env}</span>
-              {setting.changed_in_panel && !setting.secret && (
-                <span>
-                  · <span dir="ltr">.env</span>{" "}
-                  {String(setting.env_value) ? <bdi>{String(setting.env_value)}</bdi> : t.env.empty}
-                </span>
+            <>
+              {setting.problem && (
+                <Callout tone="warning">
+                  {t.invalid.row(
+                    setting.invalid_value === null ? null : (
+                      <bdi key="value">{setting.invalid_value || t.env.empty}</bdi>
+                    ),
+                    setting.problem,
+                  )}
+                </Callout>
               )}
-              {setting.changed_in_panel && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={<RotateCcw />}
-                  style={{ height: 24 }}
-                  loading={reset.isPending && reset.variables === key}
-                  onClick={() =>
-                    reset.mutate(key, {
-                      onSuccess: (done) => done !== null && toast("success", t.env.backToEnv(t.titles[key] ?? key)),
-                    })
-                  }
-                >
-                  {t.env.useEnv}
-                </Button>
-              )}
-            </div>
+              <div className="env">
+                <span dir="ltr">{setting.env}</span>
+                {setting.changed_in_panel && !setting.secret && (
+                  <span>
+                    · <span dir="ltr">.env</span>{" "}
+                    {String(setting.env_value) ? <bdi>{String(setting.env_value)}</bdi> : t.env.empty}
+                  </span>
+                )}
+                {setting.changed_in_panel && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={<RotateCcw />}
+                    style={{ height: 24 }}
+                    loading={reset.isPending && reset.variables === key}
+                    onClick={() =>
+                      reset.mutate(key, {
+                        onSuccess: (done) => done !== null && toast("success", t.env.backToEnv(t.titles[key] ?? key)),
+                      })
+                    }
+                  >
+                    {t.env.useEnv}
+                  </Button>
+                )}
+              </div>
+            </>
           }
         >
           <Editor setting={setting} value={value} onChange={(v) => setDraft((d) => ({ ...d, [key]: v }))} />
@@ -700,6 +723,20 @@ export function SettingsPage() {
                 <Button size="sm" variant="primary" icon={<RefreshCcw />} loading={restarting} onClick={restart}>
                   {t.restart}
                 </Button>
+              </div>
+            </Callout>
+          )}
+          {invalid.length > 0 && (
+            <Callout tone="warning">
+              <div className="stack" style={{ gap: 6 }}>
+                <span>{t.invalid.notice(invalid.length)}</span>
+                <div className="row-wrap">
+                  {invalid.map((s) => (
+                    <Button key={s.key} size="sm" onClick={() => goToSetting(s.key)}>
+                      <span dir="ltr">{s.env}</span>
+                    </Button>
+                  ))}
+                </div>
               </div>
             </Callout>
           )}

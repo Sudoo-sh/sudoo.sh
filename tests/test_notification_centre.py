@@ -180,8 +180,9 @@ def test_search_filters_and_pages(admin: tuple[FlaskClient, dict[str, str]]) -> 
     assert len([i for i in _items(client, "?until=2999-01-01T00:00:00Z")[0] if i["source"] == "activity"]) == 2
     page, meta = _items(client, "?kind=build_failed,build_succeeded&limit=1&offset=1")
     assert len(page) == 1 and meta["total"] == 2 and meta["offset"] == 1
-    for wrong in ("?kind=deploy", "?since=yesterday", "?seen=maybe", "?limit=0", "?limit=500"):
+    for wrong in ("?kind=deploy", "?seen=maybe", "?limit=0", "?limit=500"):
         assert client.get(URL + wrong).status_code == 400, wrong
+    assert client.get(URL + "?since=yesterday").status_code == 422  # a time filter (validation.query_time)
 
 
 def test_seen_unseen_and_mark_all(admin: tuple[FlaskClient, dict[str, str]]) -> None:

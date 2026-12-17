@@ -2660,6 +2660,9 @@ route("POST", "/instances/:name/mail/:id/release", ({ params, body }) => {
 
 route("GET", "/server", () => {
   need("instances.view");
+  // the server itself: those who manage the panel or its servers (web/v1/server.py SERVER_READERS)
+  if (!can("settings.manage") && !can("servers.manage"))
+    throw new Problem(403, "Only those who manage the panel or its servers can see the server's details.");
   return ok({
     version: "1.0.0",
     panel_url: "https://panel.demo.sudoo.sh",
@@ -3464,14 +3467,26 @@ const scoped = (entry: (typeof audit)[number]) => {
   const instance = entry.instance ? instances.get(entry.instance) : undefined;
   return instance?.project ? { ...entry, project: instance.project.id, branch: instance.git.branch } : entry;
 };
+/** A time filter as the panel reads it (validation.query_time): ISO 8601 or a Unix time from 1970 to 9999, else 422. */
+function auditTime(query: URLSearchParams, name: string): number | null {
+  const raw = (query.get(name) ?? "").trim();
+  if (!raw) return null;
+  const moment = /^[0-9]{1,20}(\.[0-9]{1,6})?$/.test(raw) ? Number(raw) : Date.parse(raw) / 1000;
+  if (!Number.isFinite(moment) || moment < 0 || moment > 253402300799)
+    throw new Problem(
+      422,
+      `${name} must be a date and time (ISO 8601, such as 2026-12-01T10:00:00Z) or a Unix time in seconds, between 1970 and 9999.`,
+    );
+  return moment;
+}
 route("GET", "/audit", ({ query }) => {
   need("audit.view", "/api/v1/audit");
   const limit = Math.min(2000, Math.max(1, Number(query.get("limit") ?? 200)));
   const offset = Math.max(0, Number(query.get("offset") ?? 0));
   const sort = query.get("sort") ?? "-ts";
   const column = sort.replace("-", "") as "ts" | "user" | "event" | "instance" | "ip" | "ok";
-  const since = query.get("since") ? Date.parse(query.get("since")!) / 1000 : null;
-  const until = query.get("until") ? Date.parse(query.get("until")!) / 1000 : null;
+  const since = auditTime(query, "since");
+  const until = auditTime(query, "until");
   const text = (query.get("q") ?? "").toLowerCase();
   const found = audit.map(scoped).filter(
     (e) =>
@@ -6548,6 +6563,37 @@ function cleanSubjects<T extends boolean>(
   return [...found.values()] as never;
 }
 
+type GrantLike = { type: string; id: string; level?: string };
+/** Who was added, removed or given another level, in the project's grants and each branch's. */
+function grantChanges(project: string, before: DemoAccess, after: DemoAccess) {
+  const levels = (items: readonly GrantLike[] | undefined) =>
+    new Map((items ?? []).map((g) => [`${g.type}\u0000${g.id}`, g.level ?? ""]));
+  const scopes: [string, readonly GrantLike[] | undefined, readonly GrantLike[] | undefined][] = [
+    ["", before.grants, after.grants],
+  ];
+  for (const branch of [
+    ...new Set([...Object.keys(before.branches ?? {}), ...Object.keys(after.branches ?? {})]),
+  ].sort())
+    scopes.push([branch, before.branches?.[branch]?.grants, after.branches?.[branch]?.grants]);
+  const found: { kind: string; type: string; id: string; detail: string }[] = [];
+  for (const [branch, oldItems, newItems] of scopes) {
+    const was = levels(oldItems);
+    const now = levels(newItems);
+    for (const key of [...new Set([...was.keys(), ...now.keys()])].sort()) {
+      const [type = "", id = ""] = key.split("\u0000");
+      const a = was.get(key);
+      const b = now.get(key);
+      if (a === b) continue;
+      const kind = a === undefined ? "added" : b === undefined ? "removed" : "changed";
+      const what = a === undefined ? `added as ${b}` : b === undefined ? `${a} -> removed` : `${a} -> ${b}`;
+      const subject =
+        type === "user" ? `user ${id}` : type === "team" ? `team ${teams.get(id)?.name ?? id}` : `GitHub team ${id}`;
+      found.push({ kind, type, id, detail: `${branch ? `${project} branch ${branch}` : project}: ${subject} ${what}` });
+    }
+  }
+  return found;
+}
+
 route("GET", "/projects/:id/access", ({ params }) => {
   const project = projectOf(params.id!);
   needInProject(project, "projects.access");
@@ -6570,10 +6616,19 @@ route("PUT", "/projects/:id/access", ({ params, body }) => {
       409,
       "After this change you could no longer manage this project's access. Grant yourself (or one of your teams) the admin level first.",
     );
+  const changes = grantChanges(project.id, project.access, after);
+  const count = (kind: string) => changes.filter((c) => c.kind === kind).length;
+  const modeBefore = project.access.mode;
   project.access = after;
   record(ME, "project access changed", {
-    detail: `${project.id}: mode ${mode}, ${grants.length} grants, branch rules ${Object.keys(branches).join(", ") || "none"}`,
+    detail: `${project.id}: mode ${modeBefore} -> ${mode}, ${count("added")} added, ${count("removed")} removed, ${count("changed")} changed, branch rules ${Object.keys(branches).join(", ") || "none"}`,
   });
+  // one entry per person or team, naming the account and both levels (web/v1/projects.py grant_changes)
+  for (const change of changes)
+    record(ME, "project access grant changed", {
+      detail: change.detail,
+      ...(change.type === "user" ? { target: change.id } : {}),
+    });
   publishProject(project);
   return ok(accessResource(project));
 });
@@ -6658,12 +6713,12 @@ route("POST", "/support-access/end", () => {
 
 // servers (the premium "servers" package, servers.ts)
 route("GET", "/servers", () => {
-  need("instances.view", "/api/v1/servers");
+  need("servers.manage", "/api/v1/servers");
   const { data, meta } = fleet.listServers();
   return ok(data, meta);
 });
 route("GET", "/servers/:id", ({ params }) => {
-  need("instances.view", `/api/v1/servers/${params.id}`);
+  need("servers.manage", `/api/v1/servers/${params.id}`);
   return ok(fleet.getServer(params.id!));
 });
 route("POST", "/servers", ({ body }) => {

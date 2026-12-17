@@ -411,6 +411,9 @@ Every value received from a browser or API client goes through `sudoo/web/valida
 | Rule | Example of what is refused |
 | :--- | :--- |
 | The request body is a JSON object, at most 64 KB | A form post, a JSON list, a 1 MB body |
+| A body sent as JSON must be valid JSON (400), never read as an empty object | `{bad`, a body cut short, `{"a": 1} more` |
+| Text holds whole characters only (422) | Half of a character pair, such as `"Beta\ud800"` in a name or a key |
+| Dates and times in addresses are real times between 1970 and 9999 (422) | `?since=99999999999999999999`, `?until=2026-13-01` |
 | Every field has the expected type | `"instance": "yes"` instead of `true`; a number where text is expected |
 | Text is trimmed, limited in length, without control characters | A name of 500 characters; a NUL byte or a line break inside a branch name |
 | Names, addresses and branches match an allow-list pattern | `https://evil.example/x` as a GitHub address; `../../etc` as a folder |

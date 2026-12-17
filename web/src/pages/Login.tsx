@@ -27,6 +27,8 @@ import auth from "@/i18n/auth";
 import clientWords from "@/i18n/clients";
 import { redirectTarget, signInLookFor } from "@/lib/frame";
 import { TextReveal } from "@/components/app/effects";
+import { useDocumentTitle } from "@/lib/page-title";
+import common from "@/i18n/common";
 
 // the story beside the form: its own small file, loaded once the form is drawn (the form never waits for it); the
 // empty column it takes is there from the start, so nothing moves when it arrives
@@ -115,6 +117,7 @@ export function LoginPage() {
   const [resendIn, setResendIn] = useState(challenge?.sent_to ? 60 : 0);
   const [notice, setNotice] = useState(""); // why the start step is shown again: the sign-in waited too long
   const t = useT(auth).login;
+  useDocumentTitle([useT(common).pages.signIn]);
   const pk = useT(passkeyWords).signIn;
   const passkeyFailure = usePasskeyFailure();
   const p = useT(clientWords).portal;
@@ -697,6 +700,7 @@ export function GitHubReturnPage() {
   const [linking, setLinking] = useState(false);
   const toast = useToast();
   const t = useT(auth).github;
+  useDocumentTitle([useT(common).pages.signingIn]);
   const started = useRef(false);
 
   useEffect(() => {

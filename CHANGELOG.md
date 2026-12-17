@@ -149,6 +149,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - API: an address under `/api` that does not exist now answers 404 in the API's problem format. Before, `/api` itself was answered by the web app's page (200), and other unknown addresses outside `/api/v1` sent a signed-out visitor to the sign-in page or answered a plain error.
 - Project names (and the other text fields, such as people's names) refuse control characters and invisible or direction-changing ones, such as the right-to-left override (U+202E), zero-width spaces and direction marks, so a name cannot read differently from what it is. The reason is given in English or Arabic, and the name field says it while you type. Arabic letters are accepted as before.
 - A branch's history (`GET /projects/<id>/branches/<branch>/history`) answers 404 for a branch the project never had, instead of an empty list. A branch deleted since keeps the history it had.
+- **Settings with a wrong value in `.env`:** one wrong value in `.env` (such as `ODOO_IMAGE_CHECK_HOURS=0`) no longer
+  blocks saving every other setting. The Settings page now names each setting whose `.env` value was not taken, with
+  the value `.env` holds and why (secrets are named but never shown), and links to it. That setting keeps using its
+  default until it is fixed; the panel never rewrites `.env`. API: settings carry `problem` and `invalid_value`.
+- **Time filters out of range:** `GET /audit`, `GET /audit/export` and `GET /notifications` answered 500 for a huge
+  `since` or `until` (such as `99999999999999999999`). A time filter must now be a real date and time, or a Unix time,
+  between 1970 and 9999; anything else answers 422 with what to send (a wrong date was 400 before).
+- **Browser tab titles:** every page now names itself in the tab ("Page · Sudoo.sh", in Arabic when the panel is):
+  the licence, "Page not found", the sign-in, request access, invitation and public status pages, the setup steps,
+  every page of the client portal, each tab of an instance ("Logs · acme-main · Sudoo.sh"), a branch's page (with
+  the branch's name) and **My account > Preferences** (`/account/preferences`, which opens My account at its
+  preferences).
 
 ### Tests
 
@@ -157,6 +169,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- **Request bodies that are not JSON are refused:** a body sent as JSON that is not valid JSON (such as `{bad`) was
+  read as an empty object, so the action ran with its defaults (a backup started). It now answers 400 on every API
+  call. Text holding half of a character pair (a lone surrogate such as `\ud800`, in a name or anywhere in the body)
+  answers 422.
+- **The server's details are for those who manage it:** `GET /server` (the server's processor, memory and disk, the
+  panel's addresses and plugins) now needs `settings.manage` or `servers.manage`, and `GET /servers` and
+  `GET /servers/<id>` (every server's figures and how many instances it runs, across all projects) need
+  `servers.manage`; others get 403. Super admins and administrators keep both. The Servers menu item shows only to
+  those who may open it.
+- **Access changes name the people:** a change of a project's access was logged with counts only ("3 grants"). The
+  audit log now has one `project access grant changed` entry per account or team added, removed or given another
+  level, with the old and the new level, for the project and for each branch; for an account its `target` is that
+  account, so the audit log's filter by account finds it.
 - **No git fetch storm:** with a git server that does not support partial clones (filters switched off, or plain
   HTTP), the panel's copies of repositories could fetch every missing file with its own `git fetch`, many a second,
   until the server ran out of memory. The panel now asks the server first and makes a complete copy when it cannot

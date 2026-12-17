@@ -19,6 +19,7 @@ CSRF token. Values inside the request are checked by validation.py.
 from __future__ import annotations
 
 import hmac
+import json
 import re
 import secrets
 import time
@@ -273,6 +274,7 @@ def _check_request() -> ResponseReturnValue | None:
             _authenticate_api_call()
         else:
             _authenticate_browser_call()
+        _check_json_body()
         return None
     if is_api(request.path):  # /api itself, or another version than v1: there is nothing there
         abort(404)
@@ -414,6 +416,44 @@ def _upload_piece() -> bool:
             or ACCOUNT_PICTURE_RE.match(request.path) is not None
         )
     )
+
+
+BAD_JSON = "The request body is not valid JSON. Send a JSON object, for example {}."
+LONE_SURROGATE = (
+    "The request contains a broken character (half of a character pair, such as \\ud800). Type the text again."
+)
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def _has_surrogate(value: Any) -> bool:
+    """Whether a lone surrogate is anywhere in a JSON value, its keys included (json.loads keeps one as it is; a real
+    pair such as an emoji is joined into one character, so only broken halves are left in the range). Walked without
+    recursion, so a deeply nested body costs no stack."""
+    waiting = [value]
+    while waiting:
+        item = waiting.pop()
+        if isinstance(item, str):
+            if _SURROGATE.search(item):
+                return True
+        elif isinstance(item, dict):
+            waiting.extend(item.keys())
+            waiting.extend(item.values())
+        elif isinstance(item, list):
+            waiting.extend(item)
+    return False
+
+
+def _check_json_body() -> None:
+    """A JSON body is read once here, for every /api/v1 request: one that is not JSON is refused with 400 (never read
+    as {}, which would run the action with its defaults), text with a lone surrogate with 422."""
+    if request.mimetype != "application/json" or not request.content_length and not request.get_data(cache=True):
+        return
+    try:
+        data = json.loads(request.get_data(cache=True))
+    except (ValueError, RecursionError):  # UnicodeDecodeError and json.JSONDecodeError are ValueErrors
+        abort(400, BAD_JSON)
+    if _has_surrogate(data):
+        abort(422, LONE_SURROGATE)
 
 
 def _authenticate_support_call(user: Any) -> None:

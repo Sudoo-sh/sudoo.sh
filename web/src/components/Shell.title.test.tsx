@@ -20,7 +20,7 @@ import { setLocale } from "@/i18n";
 import { pageTitle } from "@/lib/page-title";
 import { startDemo } from "@/test/demo-page";
 import { RequireSession } from "./Session";
-import { Shell, useSubCrumb } from "./Shell";
+import { Shell, usePageTitleParts, useSubCrumb } from "./Shell";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,6 +42,12 @@ afterEach(() => {
 /** A page that names its own last crumb, as Settings names its tab. */
 function Tab({ name }: { name: string }) {
   useSubCrumb(name);
+  return null;
+}
+
+/** A page that adds its own names to the title (an instance's tab, a branch), or names it alone (`whole`). */
+function Part({ names, whole = false }: { names: string[]; whole?: boolean }) {
+  usePageTitleParts(names, whole);
   return null;
 }
 
@@ -87,6 +93,22 @@ describe("the browser tab's title", () => {
 
   it("names an instance and its project", async () => {
     expect(await titleAt("/i/acme-retail-main")).toBe("acme-retail-main · Acme Retail · Sudoo.sh");
+  });
+
+  it("names an instance's tab before the instance", async () => {
+    expect(await titleAt("/i/acme-retail-main/logs", <Part names={["Logs"]} />)).toBe(
+      "Logs · acme-retail-main · Sudoo.sh",
+    );
+  });
+
+  it("puts a page's own part before its names", async () => {
+    expect(await titleAt("/projects", <Part names={["main"]} />)).toBe("main · Projects · Sudoo.sh");
+  });
+
+  it("lets a page name the title alone", async () => {
+    expect(await titleAt("/account/nowhere", <Part names={["Page not found"]} whole />)).toBe(
+      "Page not found · Sudoo.sh",
+    );
   });
 
   it("is in Arabic when the panel is", async () => {

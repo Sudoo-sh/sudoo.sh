@@ -1,12 +1,14 @@
 import { Compass, Lock } from "lucide-react";
 import { Link } from "react-router";
-import { Page } from "@/components/Shell";
+import { Page, usePageTitleParts } from "@/components/Shell";
 import { Button, Empty } from "@/components/app/basics";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
 
 export function NotFoundPage() {
-  const t = useT(common).notFound;
+  const all = useT(common);
+  const t = all.notFound;
+  usePageTitleParts([all.pages.notFound], true);
   return (
     <Page>
       <div className="card">

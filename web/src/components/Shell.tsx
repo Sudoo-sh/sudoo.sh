@@ -91,7 +91,7 @@ import layoutWords from "@/i18n/ui-layout";
 import { isHidden, renamed } from "@/lib/ui-layout";
 import { AREAS, MENU_AREAS, type Area } from "@/lib/ui-layout-registry";
 import { useLocale } from "@/i18n";
-import { BRAND, pageTitle } from "@/lib/page-title";
+import { BRAND, useDocumentTitle } from "@/lib/page-title";
 
 export { RequirePermission, RequireSession, useCan, useMe } from "./Session";
 
@@ -437,7 +437,7 @@ function Sidebar() {
                   {t.supportAccess}
                 </NavItem>
               )}
-              {servers && (
+              {servers && can("servers.manage") && (
                 <NavItem to="/servers" icon={<ServerCog />}>
                   {t.servers}
                 </NavItem>
@@ -572,6 +572,55 @@ export function useSubCrumb(label: string | null) {
   }, [label]);
 }
 
+// What a page adds to the browser tab's title, before the names the breadcrumb gives (an instance's tab, a branch,
+// a part of My account), or in their place (`whole`: the page that says a link leads nowhere).
+type TitleParts = { names: readonly string[]; whole: boolean } | null;
+let titleParts: TitleParts = null;
+const titleListeners = new Set<() => void>();
+const followTitleParts = (listener: () => void) => {
+  titleListeners.add(listener);
+  return () => titleListeners.delete(listener);
+};
+
+/** Puts `names` (the most specific first) before the page's own names in the browser tab's title while the page is
+ *  open; with `whole`, they are the title's names on their own. Null or empty names add nothing. */
+export function usePageTitleParts(names: readonly (string | null | undefined)[] | null, whole = false) {
+  const key = JSON.stringify((names ?? []).map((name) => name?.trim()).filter(Boolean));
+  useEffect(() => {
+    const kept = JSON.parse(key) as string[];
+    titleParts = kept.length ? { names: kept, whole } : null;
+    titleListeners.forEach((listener) => listener());
+    return () => {
+      titleParts = null;
+      titleListeners.forEach((listener) => listener());
+    };
+  }, [key, whole]);
+}
+
+/** The names of the browser tab's title in the panel's frame, the most specific first (the panel's name follows). */
+export function shellTitleNames({
+  parts,
+  pageName,
+  sub,
+  own,
+  instanceProject,
+  projectsName,
+}: {
+  parts: readonly string[];
+  pageName: string | undefined;
+  sub: string | null;
+  own: TitleParts;
+  instanceProject: string | null;
+  projectsName: string;
+}): (string | undefined)[] {
+  if (own?.whole) return [...own.names];
+  const extra = own?.names ?? [];
+  // an instance: its tab and its name ("Logs · acme-main"), or on its overview its name and its project
+  if (parts[0] === "i" && parts[1])
+    return extra.length ? [...extra, parts[1]] : [parts[1], instanceProject ?? projectsName];
+  return [...extra, ...(pageName && sub ? [sub, pageName] : [pageName])];
+}
+
 function Topbar({ onMenu }: { onMenu: () => void }) {
   const location = useLocation();
   const { data: metrics } = useMetrics();
@@ -604,13 +653,17 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   const { data: projects } = useProjects();
   const reference = parts[0] === "i" ? instances?.find((i) => i.name === parts[1])?.project : null;
   const instanceProject = reference ? (projects?.projects.find((p) => p.id === reference.id) ?? reference) : null;
+  const own = useSyncExternalStore(followTitleParts, () => titleParts);
   // the tab's title follows the breadcrumb, the most specific name first
-  usePageTitle(
-    pageName && sub
-      ? [sub, pageName]
-      : parts[0] === "i" && parts[1]
-        ? [parts[1], instanceProject ? instanceProject.name : all.nav.projects]
-        : [pageName],
+  useDocumentTitle(
+    shellTitleNames({
+      parts,
+      pageName,
+      sub,
+      own,
+      instanceProject: instanceProject?.name ?? null,
+      projectsName: all.nav.projects,
+    }),
   );
   return (
     <header className="topbar">
@@ -713,20 +766,6 @@ export function Shell() {
       <ShellFrame />
     </LayoutProvider>
   );
-}
-
-/** The browser tab's title while the page is open: its names as the breadcrumb shows them (a page renamed in the
- *  interface layout by its new name), then the panel's name. The title the page had comes back when it closes. */
-function usePageTitle(names: readonly (string | null | undefined)[]) {
-  const title = names.some((name) => name?.trim()) ? pageTitle(names) : null;
-  useEffect(() => {
-    if (!title) return;
-    const before = document.title;
-    document.title = title;
-    return () => {
-      document.title = before;
-    };
-  }, [title]);
 }
 
 function ShellFrame() {

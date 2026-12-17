@@ -5380,6 +5380,26 @@ class LiveSettings:
         self._problems["settings"] = "The settings cannot be read together; every setting has its default."
         return Settings.model_construct(), set(Settings.model_fields)
 
+    def _validated(self, overrides: dict[str, Any], changed: Mapping[str, Any]) -> tuple[Settings, set[str]]:
+        """The settings with `overrides`, for a change of `changed`. A wrong value among the settings changed raises
+        ValueError naming that setting (pydantic's message names the rule, never the value). A wrong value that was
+        there already (in .env, which the panel never writes) does not block the change: that setting keeps its
+        default, as when the panel started, and stays listed in problems() until it is fixed."""
+        try:
+            return Settings(**overrides), set()
+        except ValidationError as error:
+            wrong = [item for item in error.errors() if item.get("loc")]
+            asked = {k for k, v in changed.items() if v is not None}
+            ours = [item for item in wrong if str(item["loc"][0]) in asked]
+            if ours or len(wrong) < len(error.errors()):  # one of ours, or a rule across several settings
+                first = (ours or error.errors())[0]
+                name = str(first["loc"][0]).upper() if first.get("loc") else "SETTINGS"
+                raise ValueError(f"{name}: {first.get('msg') or 'not valid'}.") from None
+            current, replaced = self._tolerant(overrides)
+            if replaced & asked:
+                raise ValueError("The settings cannot be read together; nothing was changed.") from None
+            return current, replaced
+
     def problems(self) -> dict[str, str]:
         """Settings whose value was not taken at start (a wrong value in .env or settings.json), with why."""
         return dict(self._problems)
@@ -5400,7 +5420,7 @@ class LiveSettings:
             plain = {k: vault.decrypt(v, f"setting:{k}") for k, v in self._encrypted.items()}
             self._encrypted = {}
             self._overrides.update(plain)
-            self._current = Settings(**self._overrides)
+            self._current, _ = self._tolerant(self._overrides)
 
     @property
     def _file(self) -> Path:
@@ -5437,8 +5457,8 @@ class LiveSettings:
             with self._lock:
                 overrides = {**self._overrides, **values}
                 overrides = {k: v for k, v in overrides.items() if v is not None}
-                current = Settings(**overrides)  # pydantic.ValidationError is a ValueError
-                self._overrides = {k: getattr(current, k) for k in overrides}
+                current, replaced = self._validated(overrides, values)
+                self._overrides = {k: getattr(current, k) for k in overrides if k not in replaced}
                 self._current = current
                 stored = {
                     k: {"encrypted": vault.encrypt(str(v), f"setting:{k}")} if k in SECRET else v

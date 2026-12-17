@@ -14,6 +14,8 @@ import { PublicMaintenanceNotice } from "@/components/Maintenance";
 import { useT } from "@/i18n";
 import words from "@/i18n/status";
 import { ago, day as dayText } from "@/lib/format";
+import { useDocumentTitle } from "@/lib/page-title";
+import common from "@/i18n/common";
 
 async function read(token: string): Promise<PublicStatus | null> {
   const answer = await fetch(`/api/v1/public-status/${encodeURIComponent(token)}`, {
@@ -30,12 +32,14 @@ export function PublicStatusPage() {
   const all = useT(words);
   const t = all.publicPage;
   const s = all.status;
+  const pages = useT(common).pages;
   const { data, isPending, error } = useQuery({
     queryKey: ["public-status", token],
     queryFn: () => read(token),
     refetchInterval: 60_000,
     retry: 1,
   });
+  useDocumentTitle([data?.name, pages.status]);
   const icon =
     data?.state === "operational" ? (
       <CircleCheck />

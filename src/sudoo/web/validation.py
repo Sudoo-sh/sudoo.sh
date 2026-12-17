@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Container, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -123,6 +124,34 @@ def whole_number(value: str, name: str, minimum: int = 0, maximum: int = 10**9) 
     if not minimum <= number <= maximum:
         abort(400, f"'{name}' must be between {minimum} and {maximum}.")
     return number
+
+
+LATEST_TIME = 253402300799
+"""The last second a time filter may name (9999-12-31T23:59:59Z): later ones fit no date, nor the storage's integers."""
+
+
+def query_time(name: str) -> float | None:
+    """A time filter of the query (`since`, `until`): an ISO 8601 date and time (a date alone is midnight UTC; no zone
+    is UTC) or a Unix time in seconds, from 1970 to 9999; None when absent. Anything else answers 422 with what to
+    send, never a 500."""
+    raw = (request.args.get(name) or "").strip()
+    if not raw:
+        return None
+    wrong = (
+        f"{name} must be a date and time (ISO 8601, such as 2026-12-01T10:00:00Z) or a Unix time in seconds, "
+        "between 1970 and 9999."
+    )
+    if re.fullmatch(r"[0-9]{1,20}(\.[0-9]{1,6})?", raw):
+        moment = float(raw)
+    else:
+        try:
+            parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            moment = (parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)).timestamp()
+        except (ValueError, OverflowError):
+            abort(422, wrong)
+    if not 0 <= moment <= LATEST_TIME:
+        abort(422, wrong)
+    return moment
 
 
 # --------------------------------------------------------------------------- domain values

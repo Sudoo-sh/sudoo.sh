@@ -41,7 +41,6 @@ invited by e-mail instead (invitations.py); POST /users is refused unless INVITA
 from __future__ import annotations
 
 import time
-from datetime import UTC, datetime
 from typing import Any
 
 from flask import Blueprint, Response, abort, g, request, session
@@ -480,17 +479,9 @@ def delete_user(name: str) -> Response:
 
 
 def _when(name: str) -> int | None:
-    """A time filter: ISO 8601 (a date alone is midnight UTC; no zone is UTC) or a Unix time; None when absent."""
-    raw = (request.args.get(name) or "").strip()
-    if not raw:
-        return None
-    if raw.isdigit():
-        return int(raw)
-    try:
-        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError:
-        abort(400, f"{name} must be a date and time (ISO 8601) or a Unix time.")
-    return int((parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)).timestamp())
+    """A time filter (validation.query_time) as a whole Unix time; None when absent."""
+    found = check.query_time(name)
+    return None if found is None else int(found)
 
 
 def _audit_filters() -> dict[str, Any]:

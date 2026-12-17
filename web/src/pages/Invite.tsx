@@ -20,6 +20,7 @@ import common from "@/i18n/common";
 import { dateTime } from "@/lib/format";
 import type { Person } from "@/lib/password";
 import { Factors } from "./Account";
+import { useDocumentTitle } from "@/lib/page-title";
 
 const tokenOf = (hash: string) => decodeURIComponent(hash.replace(/^#/, "")).trim();
 
@@ -36,6 +37,7 @@ export function InvitePage() {
   const navigate = useNavigate();
   const t = useT(auth).invite;
   const roles = useT(common).roles;
+  useDocumentTitle([useT(common).pages.invite]);
 
   useEffect(() => {
     if (!token) return;

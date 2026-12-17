@@ -533,6 +533,48 @@
       }
     },
     {
+      "key": "sub_address_flagged",
+      "name": "Sub-address flagged",
+      "description": "Tells super admins that an account was made with (or changed to) a sub-addressed e-mail address while SUB_ADDRESS_POLICY is flag.",
+      "recipients": "Super admins with an e-mail address",
+      "kicker": "Accounts",
+      "preheader": "{{ account }} shares an inbox with {{ base }}",
+      "default": {
+        "subject": "Sub-address flagged: {{ account }}",
+        "title": "An account uses a sub-address",
+        "body": "{{ account }} uses a sub-addressed e-mail address: its mail reaches the same inbox as **{{ base }}**.\n\nThe account works as usual. It is marked on the Accounts page, under Sub-addresses.\n\n[Review the accounts]({{ link }})"
+      },
+      "placeholders": [
+        {
+          "name": "account",
+          "description": "The account's name and address",
+          "kind": "text"
+        },
+        {
+          "name": "base",
+          "description": "The address whose inbox it shares",
+          "kind": "text"
+        },
+        {
+          "name": "link",
+          "description": "The Accounts page",
+          "kind": "link"
+        },
+        {
+          "name": "panel_link",
+          "description": "The address of the panel",
+          "kind": "link"
+        }
+      ],
+      "required": ["link"],
+      "samples": {
+        "account": "Huda Saleh (huda+test@example.com)",
+        "base": "huda@example.com",
+        "link": "https://panel.example.com/accounts",
+        "panel_link": "https://panel.example.com"
+      }
+    },
+    {
       "key": "alert",
       "name": "Alert",
       "description": "One alert as it happens: a failed job, an instance down, a full disk... and when it is over.",

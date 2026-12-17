@@ -41,14 +41,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { RoleSelect } from "@/components/RoleSelect";
-import {
-  ACCOUNT_TABS,
-  accountTab,
-  firstTab,
-  tabCounts,
-  withoutRequiredFactor,
-  type AccountTab,
-} from "@/lib/account-tabs";
+import { firstTab, shownTabs, tabCounts, tabOf, withoutRequiredFactor, type AccountTab } from "@/lib/account-tabs";
 import { useConfirm } from "@/components/app/confirm";
 import { Menu, MenuItem, MenuSeparator, Modal, useToast } from "@/components/app/overlay";
 import { ago, fullDateTime } from "@/lib/format";
@@ -799,6 +792,21 @@ function RequestsTable({
   );
 }
 
+/** The mark of an account whose address is a sub-address (sub_address.py): what it shares, on hover and for screen
+ *  readers. */
+function SubAddressMark({ text, label }: { text: string; label: string }) {
+  return (
+    <span
+      style={{ display: "inline-block", marginTop: 4, cursor: "help" }}
+      title={text}
+      aria-label={`${label}: ${text}`}
+      role="note"
+    >
+      <Tag tone="caution">{label}</Tag>
+    </span>
+  );
+}
+
 export function AccountsPage() {
   const me = useMe();
   const { data: users, isPending, isError, error, refetch } = useUsers();
@@ -873,7 +881,7 @@ export function AccountsPage() {
         <Segmented<AccountTab>
           value={current}
           onChange={setTab}
-          options={ACCOUNT_TABS.map((value) => ({
+          options={shownTabs(counts, current).map((value) => ({
             value,
             label: `${a.tabs[value]} (${counts[value]})`,
           }))}
@@ -901,6 +909,8 @@ export function AccountsPage() {
           <Empty icon={<MailPlus />} title={a.noneInvited} />
         ) : current === "disabled" && !counts.disabled ? (
           <Empty icon={<PowerOff />} title={a.noneDisabled} />
+        ) : current === "sub_addresses" && !counts.sub_addresses ? (
+          <Empty icon={<Users />} title={a.noneSubAddresses} />
         ) : !users?.length ? (
           <Empty icon={<Users />} title={t.none} />
         ) : (
@@ -915,7 +925,7 @@ export function AccountsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(current === "invited" ? [] : users.filter((u) => accountTab(u) === current)).map((u, index) => (
+              {(current === "invited" ? [] : users.filter((u) => tabOf(u, current))).map((u, index) => (
                 <TableRow
                   key={u.name}
                   className={u.disabled ? "disabled-account" : undefined}
@@ -932,6 +942,12 @@ export function AccountsPage() {
                         <div className="xsmall faint truncate">
                           {u.email ? <bdi dir="ltr">{u.email}</bdi> : <span className="mono">{u.name}</span>}
                         </div>
+                        {(u.sub_address_of || (current === "sub_addresses" && u.sub_address)) && (
+                          <SubAddressMark
+                            text={u.sub_address_of ? a.subAddressOf(u.sub_address_of) : a.subAddressLooks}
+                            label={a.subAddressTag}
+                          />
+                        )}
                       </div>
                     </div>
                   </TableCell>

@@ -62,7 +62,13 @@ const en = {
     } as Record<string, string>,
   },
   access: {
-    tabs: { pending: "Pending approval", active: "Active", invited: "Invited", disabled: "Disabled" },
+    tabs: {
+      pending: "Pending approval",
+      active: "Active",
+      invited: "Invited",
+      disabled: "Disabled",
+      sub_addresses: "Sub-addresses",
+    },
     tabsLabel: "Accounts by state",
     noSecondFactor: (n: number) =>
       `${n} ${n === 1 ? "account has" : "accounts have"} no second factor although the settings require one. Until it sets one up, it can only do that after signing in.`,
@@ -87,6 +93,11 @@ const en = {
     notDisabled: "Not disabled",
     notEnabled: "Not enabled",
     noneDisabled: "No disabled accounts",
+    noneSubAddresses: "No accounts with a sub-address",
+    subAddressTag: "Sub-address",
+    subAddressOf: (base: string) => `Sub-address of ${iso(base)}: its mail reaches the same inbox.`,
+    subAddressLooks:
+      "This address is a sub-address: its mail may reach the inbox of another address. It was made before the panel flagged sub-addresses.",
     noneInvited: "No invitations waiting",
     nonePending: "No requests waiting",
     off: "Access requests are off. Set ACCESS_REQUEST_DOMAINS in Settings, Invitations, to let people of your domains ask for an account.",
@@ -346,7 +357,13 @@ const ar: typeof en = {
     },
   },
   access: {
-    tabs: { pending: "بانتظار الموافقة", active: "النشطة", invited: "المدعوّون", disabled: "المعطّلة" },
+    tabs: {
+      pending: "بانتظار الموافقة",
+      active: "النشطة",
+      invited: "المدعوّون",
+      disabled: "المعطّلة",
+      sub_addresses: "العناوين الفرعية",
+    },
     tabsLabel: "الحسابات حسب الحالة",
     noSecondFactor: (n) =>
       `${n === 1 ? "حساب واحد بلا عامل تحقق ثانٍ" : `${n} حسابات بلا عامل تحقق ثانٍ`} مع أن الإعدادات تطلبه. حتى يُعدّه، لا يستطيع سوى إعداده بعد تسجيل الدخول.`,
@@ -369,6 +386,11 @@ const ar: typeof en = {
     notDisabled: "لم يُعطَّل",
     notEnabled: "لم يُفعَّل",
     noneDisabled: "لا توجد حسابات معطّلة",
+    noneSubAddresses: "لا توجد حسابات بعنوان فرعي",
+    subAddressTag: "عنوان فرعي",
+    subAddressOf: (base) => `عنوان فرعي من ${iso(base)}: يصل بريده إلى صندوق البريد نفسه.`,
+    subAddressLooks:
+      "هذا العنوان عنوان فرعي: قد يصل بريده إلى صندوق عنوان آخر. أُنشئ قبل أن تميّز اللوحة العناوين الفرعية.",
     noneInvited: "لا توجد دعوات منتظرة",
     nonePending: "لا توجد طلبات منتظرة",
     off: "طلبات الوصول متوقفة. حدّد ACCESS_REQUEST_DOMAINS في الإعدادات، الدعوات، ليطلب أصحاب نطاقاتك حسابًا.",

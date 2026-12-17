@@ -70,6 +70,7 @@ from sudoo.projects import access, branding, client_confirm, clients, images
 from sudoo.repos import github
 from sudoo.storage import Document
 
+from .. import sub_addresses
 from .. import validation as check
 from ..security import log, refuse_unless, refuse_without_feature, refuse_without_premium
 from .projects import odoo_update_summary
@@ -248,6 +249,7 @@ def add_client(project_id: str) -> Response:
     wait = invitations.SEND_LIMIT.seconds_to_wait(g.user["name"])
     if wait:
         abort(429, f"Too many invitations sent in the last hour. Try again in {max(1, wait // 60)} minutes.")
+    sub_addresses.screen(email, f"client invitation ({project_id})", target=email)
     try:
         invitation_id, link = invitations.create(
             email, roles.CLIENT, g.user["name"], names["first_name"], names["last_name"], projects=[entry]

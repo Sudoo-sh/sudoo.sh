@@ -52,7 +52,7 @@ from sudoo.config import settings
 from sudoo.instances import expiry
 from sudoo.mail import MailError
 
-from .. import credential_gate, signin
+from .. import credential_gate, signin, sub_addresses
 from .. import validation as check
 from ..security import log, own_session_version
 from .github import panel_address
@@ -171,7 +171,10 @@ def change_profile() -> Response:
         abort(400, problem)
     if values.get("email") and accounts.email_taken(values["email"], other_than=g.user["name"]):
         abort(400, EMAIL_TAKEN)
-    before = str(_account().get("email") or "").lower()
+    before_account = _account()
+    before = str(before_account.get("email") or "").lower()
+    if values.get("email") and str(values["email"]).lower() != before:
+        sub_addresses.screen(values["email"], "own e-mail change", other_than=g.user["name"], target=g.user["name"])
     if "email" in values and str(values["email"] or "").lower() != before:
         # the address receives sign-in and reset mail: changing it needs the password and, with a second factor, a
         # fresh check. An account without a password (GitHub or e-mail sign-in only) cannot give that proof: refused
@@ -182,6 +185,7 @@ def change_profile() -> Response:
         abort(400, str(error))
     if "email" in values and str(values["email"] or "").lower() != before:
         _end_other_sessions()  # people sign in with this address
+        sub_addresses.announce(g.user["name"], before_account)
     log("own profile changed", detail=", ".join(sorted(values)))
     return read()
 
@@ -288,6 +292,8 @@ def begin(name: str) -> Response:
     email = body.get("email")
     if isinstance(email, str) and accounts.email_taken(email, other_than=g.user["name"]):
         abort(400, EMAIL_TAKEN)
+    if isinstance(email, str) and email.strip().lower() != str(account.get("email") or "").lower():
+        sub_addresses.screen(email, "own e-mail change (e-mail code)", other_than=g.user["name"], target=g.user["name"])
     details = {key: value for key, value in body.items() if key != "password"}
     try:
         started = plugin.begin_setup(g.user["name"], account, details, signin.request_info())
@@ -315,6 +321,9 @@ def finish(name: str) -> Response:
     email_changed = "email" in fields and str(fields["email"] or "").lower() != str(account.get("email") or "").lower()
     if email_changed and accounts.email_taken(fields["email"], other_than=g.user["name"]):
         abort(400, EMAIL_TAKEN)
+    if email_changed:
+        sub_addresses.screen(fields["email"], "own e-mail change (e-mail code)", other_than=g.user["name"],
+                             target=g.user["name"])  # fmt: skip
     try:  # onto the factors stored now (a reset meanwhile stays); the address checked again inside the write
         accounts.update_factors(g.user["name"], account, fields)
     except ValueError as error:
@@ -322,6 +331,8 @@ def finish(name: str) -> Response:
     session.pop("replacing_factor", None)
     if replacing or email_changed:
         _end_other_sessions()
+    if email_changed:
+        sub_addresses.announce(g.user["name"], account)
     if session.get("restricted") == "second_factor":
         session["restricted"] = signin.restriction(
             accounts.get(g.user["name"]) or {}, session.get("first") or "password"

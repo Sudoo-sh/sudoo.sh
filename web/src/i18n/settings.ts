@@ -462,6 +462,9 @@ const en = {
     invitation_password_fallback: "Setting a password instead of inviting",
     invitations_per_hour: "Invitations per administrator per hour",
     access_request_domains: "Domains that may ask for an account",
+    sub_address_policy: "Sub-addressed e-mail addresses",
+    sub_address_domains: "Domains the sub-address rule applies to",
+    sub_address_separators: "Characters that start a tag",
     rate_limit_reads_per_minute: "Reading requests per minute",
     rate_limit_changes_per_minute: "Changing requests per minute",
     max_concurrent_requests: "Requests worked on at once",
@@ -1036,6 +1039,11 @@ const en = {
       "1h": "Every hour",
     },
     sign_in_email_when: { new_device: "Only from a device the account has not used", every: "At every sign-in" },
+    sub_address_policy: {
+      allow: "Allow, as any address",
+      flag: "Allow and mark the account",
+      refuse: "Refuse",
+    },
     open_production_confirmation: {
       any_second_factor: "Confirm it's you, any method",
       passkey_only: "Confirm it's you with a passkey",
@@ -1256,6 +1264,11 @@ const en = {
     invitations_per_hour: "Invitations one administrator may send (new or again) per hour.",
     access_request_domains:
       "E-mail domains, comma-separated (such as example.com), whose people may ask for an account at /request-access: they confirm their address, then an administrator approves or rejects. Empty: off.",
+    sub_address_policy:
+      "What happens when an account gets an address such as name+tag@example.com, which reaches the inbox of name@example.com: allow it, allow it and mark the account (audit-logged, super admins e-mailed), or refuse it (and any address that shares an inbox with an existing account). Existing accounts are not changed.",
+    sub_address_domains: "E-mail domains, comma-separated, the rule applies to. Empty: every domain.",
+    sub_address_separators:
+      'The characters a tag starts with: "+" by default. Add "-" for providers that use it (then jane-doe@ counts as jane@).',
     sign_in_email: "E-mail people each time their account signs in (when e-mail is set up).",
     sign_in_email_opt_out: "People may turn the sign-in e-mail off for their own account.",
     sign_in_email_when:
@@ -2615,6 +2628,9 @@ const ar: typeof en = {
     invitation_password_fallback: "تحديد كلمة مرور بدل الدعوة",
     invitations_per_hour: "الدعوات لكل مسؤول في الساعة",
     access_request_domains: "النطاقات التي يحق لها طلب حساب",
+    sub_address_policy: "العناوين الفرعية للبريد الإلكتروني",
+    sub_address_domains: "النطاقات التي تسري عليها قاعدة العناوين الفرعية",
+    sub_address_separators: "الأحرف التي يبدأ بها الوسم",
     rate_limit_reads_per_minute: "طلبات القراءة في الدقيقة",
     rate_limit_changes_per_minute: "طلبات التغيير في الدقيقة",
     max_concurrent_requests: "الطلبات التي تُعالَج في وقت واحد",
@@ -3177,6 +3193,11 @@ const ar: typeof en = {
       "1h": "كل ساعة",
     },
     sign_in_email_when: { new_device: "فقط من جهاز لم يستخدمه الحساب", every: "عند كل تسجيل دخول" },
+    sub_address_policy: {
+      allow: "السماح، كأي عنوان",
+      flag: "السماح مع تمييز الحساب",
+      refuse: "الرفض",
+    },
     open_production_confirmation: {
       any_second_factor: "تأكيد الهوية بأي طريقة",
       passkey_only: "تأكيد الهوية بمفتاح المرور",
@@ -3381,6 +3402,11 @@ const ar: typeof en = {
     invitations_per_hour: "الدعوات التي يمكن لمسؤول واحد إرسالها (جديدة أو مكررة) في الساعة.",
     access_request_domains:
       "نطاقات البريد، مفصولة بفواصل (مثل example.com)، التي يحق لأصحابها طلب حساب في /request-access: يؤكدون عنوانهم ثم يوافق مسؤول أو يرفض. فارغ: متوقف.",
+    sub_address_policy:
+      "ما يحدث حين يحصل حساب على عنوان مثل name+tag@example.com، الذي يصل إلى صندوق name@example.com: السماح به، أو السماح به مع تمييز الحساب (يُسجَّل في سجل التدقيق ويُراسَل المسؤولون الأعلى)، أو رفضه (مع أي عنوان يشارك صندوق بريد حسابٍ موجود). لا تتغير الحسابات الموجودة.",
+    sub_address_domains: "نطاقات البريد، مفصولة بفواصل، التي تسري عليها القاعدة. فارغ: كل النطاقات.",
+    sub_address_separators:
+      'الأحرف التي يبدأ بها الوسم: "+" افتراضيًا. أضف "-" لمزوّدي البريد الذين يستخدمونه (فيُعدّ jane-doe@ مثل jane@).',
     sign_in_email: "راسل الناس كلما سجّل أحد الدخول إلى حسابهم (حين يكون البريد معدًّا).",
     sign_in_email_opt_out: "يمكن للناس إيقاف بريد تسجيل الدخول لحساباتهم.",
     sign_in_email_when:

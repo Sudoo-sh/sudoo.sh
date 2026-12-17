@@ -533,7 +533,15 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
       },
       {
         id: "invitations",
-        keys: ["invitation_hours", "invitation_password_fallback", "invitations_per_hour", "access_request_domains"],
+        keys: [
+          "invitation_hours",
+          "invitation_password_fallback",
+          "invitations_per_hour",
+          "access_request_domains",
+          "sub_address_policy",
+          "sub_address_domains",
+          "sub_address_separators",
+        ],
       },
       {
         id: "requests",

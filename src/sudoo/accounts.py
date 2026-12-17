@@ -227,6 +227,19 @@ def _change(username: str, **values: Any) -> Document:
 EMAIL_TAKEN = "Another account already uses this e-mail address."
 
 
+def _marked(username: str, values: Mapping[str, Any], current: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """The sub-address mark (sub_address.py) of an account whose e-mail address `values` change: set under the "flag"
+    policy when the new address is a sub-address, removed otherwise (None). Nothing when the address does not
+    change."""
+    if "email" not in values:
+        return {}
+    if current is not None and str(values.get("email") or "").lower() == str(current.get("email") or "").lower():
+        return {}
+    from sudoo import sub_address
+
+    return {sub_address.FIELD: sub_address.mark(values.get("email"), username, all_users())}
+
+
 def update(username: str, **values: Any) -> Document:
     """Change fields of an account (email, second factors, ...); None removes a field. A new e-mail address another
     account uses is refused inside the write (ValueError), so two changes at once cannot share one."""
@@ -236,7 +249,7 @@ def update(username: str, **values: Any) -> Document:
             raise ValueError("No such account.")
         if values.get("email") and email_taken(values["email"], other_than=username):
             raise ValueError(EMAIL_TAKEN)
-        merged = {**user, **values}
+        merged = {**user, **values, **_marked(username, values, user)}
         return {key: value for key, value in merged.items() if value is not None}
 
     return storage().change(USERS, username, apply) or {}
@@ -269,7 +282,7 @@ def update_factors(
                     factors.pop(name, None)
                 elif old.get(name) != new[name]:
                     factors[name] = new[name]
-        merged = {**user, **others, "second_factors": factors}
+        merged = {**user, **others, **_marked(username, others, user), "second_factors": factors}
         changed = {key: value for key, value in merged.items() if value is not None}
         reason = refuse(changed) if refuse is not None else None
         if reason:
@@ -461,6 +474,9 @@ def create(
             "password_changed": time.time(),
             **{key: value for key, value in fields.items() if value not in (None, "")},
         }
+        marked = _marked(username, fields).get("sub_address_of")
+        if marked:
+            account["sub_address_of"] = marked
         if must_change and password:
             account["must_change_password"] = True
         if hashed:

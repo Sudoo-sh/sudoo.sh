@@ -170,6 +170,8 @@ import * as deploy from "./deploy-windows";
 import * as backupSchedule from "./backup-schedule";
 import * as protection from "./backup-protection";
 import * as checks from "./checks";
+import * as subAddress from "./sub-address";
+import { normalise } from "./sub-address";
 
 export interface Answer {
   status: number;
@@ -755,9 +757,13 @@ route("PATCH", "/account", ({ body }) => {
     if ("tips" in tours) tourTips = tours.tips as boolean;
     record(ME, "tours changed");
   }
+  const email = String(body.email ?? "").trim();
+  const newEmail = "email" in body && !!email && email.toLowerCase() !== (user.email ?? "").toLowerCase();
+  if (newEmail) subAddress.screen(email, "own e-mail change", user.name, user.name);
   for (const key of ["first_name", "last_name", "email", "phone"] as const) {
     if (key in body) user[key] = String(body[key] ?? "") || null;
   }
+  if (newEmail) subAddress.mark(user);
   user.display_name = [user.first_name, user.last_name].filter(Boolean).join(" ") || user.name;
   return ok(account());
 });
@@ -3041,7 +3047,15 @@ route("GET", "/users", () => {
   const fallback = Number(setting("max_running_non_production_per_user")) || null;
   const rule = String(setting("require_second_factor") ?? "admins");
   const required = (u: User) => rule === "everyone" || (rule === "admins" && ["super_admin", "admin"].includes(u.role));
-  return ok(users.map((u) => ({ ...u, running_limit_default: fallback, second_factor_required: required(u) })));
+  return ok(
+    users.map((u) => ({
+      ...u,
+      running_limit_default: fallback,
+      second_factor_required: required(u),
+      sub_address_of: u.sub_address_of ?? null,
+      sub_address: subAddress.looksLikeOne(u),
+    })),
+  );
 });
 const superAdmins = () => users.filter((u) => u.role === "super_admin");
 function userOf(name: string): User {
@@ -3066,6 +3080,7 @@ route("POST", "/users", ({ body }) => {
   if (!email) throw new Problem(400, "Enter the person's e-mail address: they sign in with it.");
   if (users.some((u) => u.email?.toLowerCase() === email))
     throw new Problem(400, "Another account already uses this e-mail address.");
+  subAddress.screen(email, "account creation");
   const role = String(body.role ?? "") as User["role"];
   if (!ROLES.some((r) => r.name === role)) throw new Problem(400, "Choose a role from the list.");
   if (role === "super_admin" && session.role !== "super_admin")
@@ -3095,12 +3110,18 @@ route("POST", "/users", ({ body }) => {
   };
   users.push(user);
   record(ME, "account created", { detail: `${name} (${roleInfo(role).label})`, target: name });
+  subAddress.mark(user);
   return created({ ...user, password: String(body.password ?? "") || generated() });
 });
 route("PATCH", "/users/:name", ({ params, body }) => {
   need("accounts.manage");
   const user = userOf(params.name!);
   const before = user.role;
+  const email = String(body.email ?? "").trim();
+  const newEmail = "email" in body && !!email && email.toLowerCase() !== (user.email ?? "").toLowerCase();
+  if (newEmail && users.some((u) => u !== user && u.email?.toLowerCase() === email.toLowerCase()))
+    throw new Problem(400, "Another account already uses this e-mail address.");
+  if (newEmail) subAddress.screen(email, "e-mail change", user.name, user.name);
   if (body.role && body.role !== user.role) {
     if (!ROLES.some((r) => r.name === body.role)) throw new Problem(400, "Choose a role from the list.");
     if (user.role === "client" || body.role === "client")
@@ -3145,6 +3166,7 @@ route("PATCH", "/users/:name", ({ params, body }) => {
   const changed = Object.keys(body).sort().join(", ");
   const moved = before !== user.role ? ` (${roleInfo(before).label} to ${roleInfo(user.role).label})` : "";
   record(ME, "account changed", { detail: `${user.name}: ${changed}${moved}`, target: user.name });
+  if (newEmail) subAddress.mark(user);
   return ok(user);
 });
 route("POST", "/users/:name/password", ({ params, body }) => {
@@ -3272,6 +3294,7 @@ route("POST", "/invitations", ({ body }) => {
     throw new Problem(400, "An account already uses this e-mail address.");
   if (invitations.some((v) => v.email.toLowerCase() === email.toLowerCase() && Date.parse(v.expires_at) > Date.now()))
     throw new Problem(400, "This address is already invited. Send the invitation again from the list instead.");
+  subAddress.screen(email, "invitation");
   const role = String(body.role ?? "") as User["role"];
   if (!ROLES.some((r) => r.name === role)) throw new Problem(400, "Choose a role from the list.");
   if (role === "super_admin" && session.role !== "super_admin")
@@ -3369,7 +3392,13 @@ const requests: AccountRequest[] = [
     decided_at: iso(Date.now() - 3 * DAY),
   },
 ];
-route("POST", "/access-requests", () => ok({ received: true }, undefined, 202)); // the same answer for every address
+route("POST", "/access-requests", ({ body }) => {
+  // the same answer for every address; a tagged one is refused openly under SUB_ADDRESS_POLICY=refuse (it says
+  // nothing about anyone else's account)
+  const email = String(body.email ?? "").trim();
+  if (email.includes("@") && normalise(email) !== email.toLowerCase()) subAddress.screen(email, "access request");
+  return ok({ received: true }, undefined, 202);
+});
 route("POST", "/access-requests/confirm", () => ok({ received: true }));
 route("GET", "/access-requests", () => {
   need("accounts.manage", "/api/v1/access-requests");
@@ -3388,6 +3417,7 @@ route("POST", "/access-requests/:id/approve", ({ params, body }) => {
   if (!ROLES.some((r) => r.name === role)) throw new Problem(400, "Choose a role from the list.");
   if (role === "super_admin" && session.role !== "super_admin")
     throw new Problem(403, "Only a super admin can invite super admins.");
+  subAddress.screen(found.email, "access request approval");
   invitations.unshift(makeInvitation(found.email, role, found.first_name, found.last_name));
   Object.assign(found, { status: "approved", role, decided_by: ME, decided_at: iso(Date.now()) });
   record(ME, "access request approved", { detail: `${found.email} (${roleInfo(role).label})`, target: found.email });
@@ -6796,7 +6826,11 @@ export async function answer(method: string, path: string, query: URLSearchParam
           error.status,
           error.detail,
           path,
-          error instanceof ConfirmRequired || error instanceof ProblemWith ? error.extra : undefined,
+          error instanceof ConfirmRequired ||
+            error instanceof ProblemWith ||
+            error instanceof subAddress.SubAddressRefused
+            ? error.extra
+            : undefined,
         );
       console.error(error);
       return problem(500, "The demo's in-browser server failed on this request. Reload the page to start again.", path);

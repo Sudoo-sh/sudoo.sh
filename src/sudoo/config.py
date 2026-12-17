@@ -463,6 +463,16 @@ class Settings(BaseSettings):
             raise ValueError("must be GitHub organisation names, comma-separated")
         return ",".join(dict.fromkeys(chosen))
 
+    @field_validator("sub_address_domains")
+    @classmethod
+    def _sub_address_domains(cls, value: str) -> str:
+        import re
+
+        chosen = [part.strip().lower().lstrip("@") for part in value.split(",") if part.strip()]
+        if any(not re.fullmatch(r"(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}", part) for part in chosen):
+            raise ValueError("must be e-mail domains such as example.com, comma-separated")
+        return ",".join(dict.fromkeys(chosen))
+
     @field_validator("panel_domain", "portal_domain")
     @classmethod
     def _panel_domain(cls, value: str) -> str:
@@ -593,6 +603,23 @@ class Settings(BaseSettings):
     )
     invitations_per_hour: int = Field(
         20, ge=1, description="Invitations one administrator may send (new or again) per hour."
+    )
+    sub_address_policy: Literal["allow", "flag", "refuse"] = Field(
+        "allow",
+        description="What the panel does with a sub-addressed e-mail address (name+tag@example.com, which reaches the "
+        'inbox of name@example.com) in invitations, access requests, e-mail changes and GitHub sign-ups: "allow" (as '
+        'any address), "flag" (accepted; the account is marked, audit-logged and the super admins are told) or '
+        '"refuse" (refused, as is an address that reaches the same inbox as an existing account).',
+    )
+    sub_address_domains: str = Field(
+        "",
+        description="E-mail domains (comma separated) SUB_ADDRESS_POLICY applies to. Empty: every domain.",
+    )
+    sub_address_separators: str = Field(
+        "+",
+        pattern=r"^[+\-_=]{1,4}$",
+        description='The characters that start the tag of a sub-address: "+" (default); add "-" for providers that '
+        "use it (then jane-doe@ counts as jane@). One to four of + - _ =.",
     )
     access_rule_wrong_codes: int = Field(
         5,
@@ -5081,6 +5108,9 @@ EDITABLE = (
     "invitation_password_fallback",
     "access_request_domains",
     "invitations_per_hour",
+    "sub_address_policy",
+    "sub_address_domains",
+    "sub_address_separators",
     "access_rule_wrong_codes",
     "access_rule_wrong_codes_minutes",
     "sign_in_email",

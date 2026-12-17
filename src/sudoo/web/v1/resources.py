@@ -64,8 +64,9 @@ def failure_resource(found: dict[str, Any] | None) -> dict[str, Any] | None:
     """ "Why it failed" (core/failure.py): {"step", "reason", "kind", "details": [lines], "repository"} and, when
     core/failure_rules.py recognised the cause, "rule" ({"id", "title", "explanation", "fix", "captured",
     "excerpt_line"?}); None when nothing failed. The details are the few lines that explain the failure, cleaned;
-    never the technical log. A submodule the panel did not download adds "submodule"
-    (repos/submodule_guard.SubmoduleRefused)."""
+    never the technical log. "lines": the last lines of the failed step the job kept (FAILURE_LOG_LINES, secrets
+    hidden; [] for older entries), only for people who may read the branch's logs (failure_without_log empties them).
+    A submodule the panel did not download adds "submodule" (repos/submodule_guard.SubmoduleRefused)."""
     if not found:
         return None
     shown: dict[str, Any] = {
@@ -74,6 +75,7 @@ def failure_resource(found: dict[str, Any] | None) -> dict[str, Any] | None:
         "kind": found.get("kind") or "other",
         "details": list(found.get("details") or []),
         "repository": found.get("repository"),
+        "lines": [str(line) for line in found.get("lines") or []],
     }
     submodule = found.get("submodule")
     if isinstance(submodule, dict):
@@ -97,11 +99,25 @@ def failure_without_log(failure: Any) -> Any:
     without the lines, the repository or what the cause captured from the log."""
     if not isinstance(failure, dict):
         return failure
-    hidden = {**failure, "details": [], "repository": None}
+    hidden = {**failure, "details": [], "repository": None, "lines": []}
     rule = failure.get("rule")
     if isinstance(rule, dict):
         hidden["rule"] = {k: v for k, v in rule.items() if k != "excerpt_line"} | {"captured": {}}
     return hidden
+
+
+def job_for(user: Any, resource: dict[str, Any]) -> dict[str, Any]:
+    """A job resource for `user`: without the failure's lines and details when they may not read the logs of its
+    instance (a panel job's, or another server's, is shown as it is: only people who see everything get those)."""
+    from sudoo.projects import access
+
+    instance = str(resource.get("instance") or "")
+    failure = resource.get("failure")
+    if not failure or not instance or jobs.is_panel_job(instance) or not isinstance(user, dict):
+        return resource
+    if access.allowed_instance(user, "instances.logs", instance):
+        return resource
+    return {**resource, "failure": failure_without_log(failure)}
 
 
 def current_job(job: jobs.Job) -> dict[str, Any]:

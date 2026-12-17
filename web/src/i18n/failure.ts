@@ -7,11 +7,13 @@ const en = {
   title: "Why it failed",
   step: "Failed at",
   details: "Error details",
-  detailsHint:
-    "Only the lines that explain the failure. The server's log has everything; your administrator can read it.",
+  detailsHint: "Only the lines that explain the failure.",
+  lastLines: (count: number) => `Last lines of the step (${count})`,
+  lastLinesHint:
+    "The last lines the step wrote before it stopped, kept with this failure. Server paths, addresses and secrets are hidden.",
   copy: "Copy the error details",
   copied: "Copied",
-  noReason: "This step failed without a message. The server's log has the details; your administrator can read it.",
+  noReason: "This step failed without a message.",
   kinds: {
     repository: "Repository access",
     git: "Git",
@@ -98,6 +100,40 @@ const en = {
       explanation: "Odoo could not load the access rights of a module (ir.model.access.csv).",
       fix: "Check the model names and the group ids in that file.",
     },
+    git_empty: {
+      title: "The repository or branch has no commit yet",
+      explanation: "The repository is empty, or the branch has no commit yet, so there is no code to download.",
+      fix: "Push a first commit to the branch on GitHub, then try again.",
+    },
+    git_branch_not_found: {
+      title: "The branch was not found on GitHub",
+      explanation:
+        "GitHub has no branch with this name. A branch created a moment ago may not be ready yet, and a branch deleted after its pull request was merged is gone.",
+      fix: "Check the branch name on GitHub. If the branch was just created, try again in a minute; if it was deleted, choose the branch the instance should follow now.",
+    },
+    git_auth: {
+      title: "GitHub refused access to the repository",
+      explanation:
+        "The repository does not exist, or the panel may not read it (a private repository without access for the panel's GitHub App or a deploy key).",
+      fix: "Check the repository address. For a private repository, give the panel's GitHub App access to it (the GitHub access page), or add a read-only deploy key on GitHub.",
+    },
+    git_rate_limited: {
+      title: "GitHub refused for now",
+      explanation:
+        "GitHub answered with a temporary error: too many requests in a short time (a rate limit), or a problem on GitHub's side.",
+      fix: "Wait a few minutes and try again. If it keeps happening, check githubstatus.com.",
+    },
+    git_timeout: {
+      title: "The connection to GitHub timed out",
+      explanation: "GitHub did not answer in time, or the download stopped half-way.",
+      fix: "Try again. If it keeps happening, ask your administrator to check the server's connection to GitHub.",
+    },
+    git_unreachable: {
+      title: "The server could not reach GitHub",
+      explanation:
+        "The server could not connect to GitHub: its address could not be looked up (DNS), or the network did not answer.",
+      fix: "Try again in a few minutes. If it keeps happening, ask your administrator to check the server's internet connection and DNS.",
+    },
   },
   submodule: {
     title: "A submodule was not downloaded",
@@ -143,6 +179,7 @@ const en = {
     showLine: "Show it",
     package: "Package",
     port: "Port",
+    branch: "Branch",
   },
 };
 
@@ -150,10 +187,12 @@ const ar: typeof en = {
   title: "سبب الفشل",
   step: "فشلت في",
   details: "تفاصيل الخطأ",
-  detailsHint: "الأسطر التي تشرح الفشل فقط. في سجل الخادم كل شيء؛ ويستطيع مسؤول اللوحة قراءته.",
+  detailsHint: "الأسطر التي تشرح الفشل فقط.",
+  lastLines: (count) => `آخر أسطر الخطوة (${count})`,
+  lastLinesHint: "آخر ما كتبته الخطوة قبل أن تتوقف، محفوظًا مع هذا الفشل. مسارات الخادم والعناوين والأسرار مخفية.",
   copy: "نسخ تفاصيل الخطأ",
   copied: "نُسخت",
-  noReason: "فشلت هذه الخطوة دون رسالة. في سجل الخادم التفاصيل؛ ويستطيع مسؤول اللوحة قراءته.",
+  noReason: "فشلت هذه الخطوة دون رسالة.",
   kinds: {
     repository: "الوصول إلى المستودع",
     git: "Git",
@@ -234,6 +273,38 @@ const ar: typeof en = {
       explanation: "تعذّر على Odoo تحميل صلاحيات الوصول في إحدى الوحدات (ir.model.access.csv).",
       fix: "تحقق من أسماء النماذج ومعرّفات المجموعات في ذلك الملف.",
     },
+    git_empty: {
+      title: "لا إيداع بعد في المستودع أو الفرع",
+      explanation: "المستودع فارغ، أو لا إيداع بعد في الفرع، فلا شيفرة لتنزيلها.",
+      fix: "ادفع أول إيداع إلى الفرع في GitHub، ثم أعد المحاولة.",
+    },
+    git_branch_not_found: {
+      title: "لم يُعثر على الفرع في GitHub",
+      explanation:
+        "لا يوجد في GitHub فرع بهذا الاسم. قد لا يكون الفرع الذي أُنشئ للتو جاهزًا بعد، والفرع الذي حُذف بعد دمج طلب السحب الخاص به لم يعد موجودًا.",
+      fix: "تحقق من اسم الفرع في GitHub. إن كان الفرع قد أُنشئ للتو فأعد المحاولة بعد دقيقة؛ وإن كان قد حُذف فاختر الفرع الذي يجب أن يتبعه المثيل الآن.",
+    },
+    git_auth: {
+      title: "رفض GitHub الوصول إلى المستودع",
+      explanation:
+        "المستودع غير موجود، أو لا يحق للوحة قراءته (مستودع خاص دون صلاحية لتطبيق GitHub الخاص باللوحة أو مفتاح نشر).",
+      fix: "تحقق من عنوان المستودع. وللمستودع الخاص، امنح تطبيق GitHub الخاص باللوحة صلاحية الوصول إليه (صفحة الوصول إلى GitHub)، أو أضف مفتاح نشر للقراءة فقط في GitHub.",
+    },
+    git_rate_limited: {
+      title: "رفض GitHub الطلب مؤقتًا",
+      explanation: "أجاب GitHub بخطأ مؤقت: طلبات كثيرة في وقت قصير (حد للمعدل)، أو مشكلة من جهة GitHub.",
+      fix: "انتظر بضع دقائق ثم أعد المحاولة. وإن تكرر ذلك فراجع githubstatus.com.",
+    },
+    git_timeout: {
+      title: "انتهت مهلة الاتصال بـ GitHub",
+      explanation: "لم يُجب GitHub في الوقت المحدد، أو توقف التنزيل في منتصفه.",
+      fix: "أعد المحاولة. وإن تكرر ذلك فاطلب من مسؤول الخادم فحص اتصال الخادم بـ GitHub.",
+    },
+    git_unreachable: {
+      title: "تعذّر على الخادم الوصول إلى GitHub",
+      explanation: "تعذّر على الخادم الاتصال بـ GitHub: لم يُعثر على عنوانه (DNS)، أو لم تُجب الشبكة.",
+      fix: "أعد المحاولة بعد بضع دقائق. وإن تكرر ذلك فاطلب من مسؤول الخادم فحص اتصال الخادم بالإنترنت وخدمة DNS.",
+    },
   },
   submodule: {
     title: "لم تُنزَّل وحدة فرعية",
@@ -276,6 +347,7 @@ const ar: typeof en = {
     showLine: "أظهره",
     package: "الحزمة",
     port: "المنفذ",
+    branch: "الفرع",
   },
 };
 

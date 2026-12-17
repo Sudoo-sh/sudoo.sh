@@ -18,7 +18,7 @@ from pydantic import ValidationError
 
 from sudoo import background, projects
 from sudoo.config import Settings, live
-from sudoo.core import failure, jobs
+from sudoo.core import failure, hints, jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.instances import integrity, operations
 from sudoo.projects import push_failed
@@ -79,11 +79,13 @@ def test_the_job_api_and_events_never_carry_the_log(admin: Client, monkeypatch: 
     assert not any(topic == "job.output" for topic, _, _ in published)
     found = client.get(f"/api/v1/jobs/{job.id}?include=log").get_json()["data"]
     text = str(found)
-    assert "log" not in found and "secret output" not in text and "docker" not in text and "ghs_" not in text
+    # never the log itself: only the failed step's last lines it kept, with secrets hidden (FAILURE_LOG_LINES)
+    assert "log" not in found and "ghs_" not in text
+    assert found["failure"]["lines"][-1] == "secret output"
     assert found["failure"]["step"] == "Downloading the code from GitHub"
     assert client.get(f"/api/v1/jobs/{job.id}/log").status_code == 404
     listed = client.get("/api/v1/jobs?instance=privacy-box").get_json()["data"]
-    assert "secret output" not in str(listed)
+    assert "ghs_" not in str(listed)
 
 
 def test_the_job_api_sends_the_recognised_cause(admin: Client) -> None:
@@ -140,15 +142,17 @@ def test_the_server_log_receives_every_line_with_the_job_and_instance() -> None:
     assert "".join(job.log).startswith("first line")  # kept in memory for the panel's own use
 
 
-def test_a_failure_without_a_known_cause_gets_the_general_hint() -> None:
+def test_a_failure_without_a_known_cause_is_summed_up_by_its_last_line() -> None:
     job = jobs.start("privacy-box", "Restart", "restart", lambda job: (job.step("Restarting Odoo"),
                      job.write("something odd\n"), (_ for _ in ()).throw(JobError("command failed: x"))))  # fmt: skip
     _wait(job)
-    assert (
-        job.hint
-        == "Something went wrong in this step. The server's log has the details; your administrator can read it."
-    )
+    assert job.hint == 'The step "Restarting Odoo" stopped: something odd'
     assert job.failure is not None and job.failure["kind"] == "other" and job.failure["details"] == []
+    assert job.failure["reason"] == job.hint and job.failure["lines"] == ["something odd"]
+    silent = jobs.start("privacy-box", "Restart", "restart", lambda job: (job.step("Restarting Odoo"),
+                        (_ for _ in ()).throw(JobError("command failed: x"))))  # fmt: skip
+    _wait(silent)
+    assert silent.hint == hints.GENERAL_HINT and "server's log" not in silent.hint
 
 
 # ---------------------------------------------------------------- progress

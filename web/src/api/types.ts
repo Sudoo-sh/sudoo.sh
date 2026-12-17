@@ -277,6 +277,9 @@ export interface Failure {
   details: string[];
   /** for kind "repository": the repository the panel could not read (owner/name) */
   repository: string | null;
+  /** the last lines of the failed step the job kept (FAILURE_LOG_LINES), secrets hidden, newest last; empty for
+   *  people who may not read the branch's logs and for older entries */
+  lines?: string[];
   /** the cause the panel recognised (core/failure_rules.py); missing for older entries and when nothing matched */
   rule?: FailureRule;
   /** a submodule the panel did not download (repos/submodule_guard.py), so the reason can be said in the reader's
@@ -307,7 +310,7 @@ export interface FailureRule {
   explanation: string;
   fix: string;
   /** what the rule found in the log, already cleaned: module, file, line, package, port */
-  captured: Partial<Record<"module" | "file" | "line" | "package" | "port", string>>;
+  captured: Partial<Record<"module" | "file" | "line" | "package" | "port" | "branch", string>>;
   /** 1-based line of the shown error details where the match is (the details only, never the technical log) */
   excerpt_line?: number;
 }

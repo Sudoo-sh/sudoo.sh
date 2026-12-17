@@ -388,6 +388,7 @@ const en = {
     cutover_checklist_steps: "Cutover checklist steps",
     cutover_checklist_valid_hours: "A saved checklist counts for (hours)",
     build_failed_modules_status: "A build whose modules failed to upgrade",
+    failure_log_lines: "Lines kept with a failure",
     build_preflight: "Check the repository before a build",
     build_preflight_pinned: "Also check pinned submodule commits",
     build_preflight_timeout_seconds: "Time for each check (seconds)",
@@ -657,6 +658,9 @@ const en = {
     project_auto_development: "New branches get a development instance",
     project_max_auto_development: "Development instances created this way, per project",
     project_new_branch_version: "Odoo version for new branches",
+    project_version_from_branch_name: "Use a version in the branch's name",
+    project_new_branch_commit_tries: "Tries while a new branch is not on GitHub yet",
+    project_new_branch_commit_wait_seconds: "First wait between those tries (seconds)",
     project_development_demo_data: "Development instances start with demo data",
     project_staging_on_push: "A push to a staging branch",
     project_odoo_auto_update: "New projects: keep Odoo up to date automatically",
@@ -1155,6 +1159,8 @@ const en = {
     cutover_checklist_valid_hours: "How long a saved checklist counts for the upgrade or move.",
     build_failed_modules_status:
       "The code was deployed but some modules failed to upgrade. Either way the build shows the module result next to the code.",
+    failure_log_lines:
+      "The last lines of the failed step kept with a failed job and its build (secrets hidden), shown under Why it failed to people who may read the branch's logs, also after a restart. 0: none kept.",
     build_preflight:
       "Before a build takes a place, check the repository can be read, the branch exists and every submodule's address is allowed; stop at once with the reason.",
     build_preflight_pinned:
@@ -1726,6 +1732,12 @@ const en = {
       "Development instances a project creates by itself for new branches, at most at the same time; 0: no limit.",
     project_new_branch_version:
       "The Odoo version of the instance a new branch gets by itself: the version all the branch's modules are written for (read from their __manifest__.py, 20.0.1.0.0 is Odoo 20.0) when the panel offers it, otherwise the project's; or always the project's. Each project can change it.",
+    project_version_from_branch_name:
+      "When the modules do not settle the version (or cannot be read yet), a version in the branch's name is used when the panel offers it: v20_car_rent, v20.0-x and 20.0-fix are Odoo 20.0. Off: the project's version.",
+    project_new_branch_commit_tries:
+      "An instance created by itself for a new branch downloads the branch this many times at most while GitHub does not show it yet, then fails saying so. 1: no second try.",
+    project_new_branch_commit_wait_seconds:
+      "Seconds before the second try; each later wait is twice as long (3 tries: 20 s, then 40 s).",
     project_development_demo_data:
       "Development instances of projects start with Odoo's demo data; staging and production never do.",
     project_staging_on_push:
@@ -2564,6 +2576,7 @@ const ar: typeof en = {
     cutover_checklist_steps: "خطوات قائمة الانتقال",
     cutover_checklist_valid_hours: "مدة صلاحية القائمة المحفوظة (ساعات)",
     build_failed_modules_status: "بناء فشلت ترقية بعض وحداته",
+    failure_log_lines: "الأسطر المحفوظة مع الفشل",
     build_preflight: "فحص المستودع قبل البناء",
     build_preflight_pinned: "فحص إيداعات الوحدات الفرعية المثبّتة أيضًا",
     build_preflight_timeout_seconds: "مهلة كل فحص (ثوانٍ)",
@@ -2833,6 +2846,9 @@ const ar: typeof en = {
     project_auto_development: "تحصل الفروع الجديدة على بيئة تطوير",
     project_max_auto_development: "بيئات التطوير المنشأة بهذه الطريقة، لكل مشروع",
     project_new_branch_version: "إصدار Odoo للفروع الجديدة",
+    project_version_from_branch_name: "استخدام الإصدار الوارد في اسم الفرع",
+    project_new_branch_commit_tries: "المحاولات ما دام الفرع الجديد غير ظاهر في GitHub",
+    project_new_branch_commit_wait_seconds: "أول انتظار بين هذه المحاولات (ثوانٍ)",
     project_development_demo_data: "تبدأ بيئات التطوير ببيانات تجريبية",
     project_staging_on_push: "الدفع إلى فرع تجهيز",
     project_odoo_auto_update: "المشاريع الجديدة: إبقاء Odoo محدّثًا تلقائيًا",
@@ -3310,6 +3326,8 @@ const ar: typeof en = {
     cutover_checklist_valid_hours: "مدة احتساب القائمة المحفوظة للترقية أو النقل.",
     build_failed_modules_status:
       "نُشرت الشيفرة لكن فشلت ترقية بعض الوحدات. وفي الحالتين يعرض البناء نتيجة الوحدات بجانب الشيفرة.",
+    failure_log_lines:
+      "آخر أسطر الخطوة الفاشلة تُحفظ مع المهمة الفاشلة وبنائها (مع إخفاء الأسرار)، وتظهر تحت «سبب الفشل» لمن يحق له قراءة سجلات الفرع، حتى بعد إعادة التشغيل. 0: لا يُحفظ شيء.",
     build_preflight:
       "قبل أن يأخذ البناء مكانًا، يُفحص أن المستودع مقروء وأن الفرع موجود وأن عنوان كل وحدة فرعية مسموح به؛ ويتوقف فورًا مع السبب.",
     build_preflight_pinned: "يُفحص أيضًا أن إيداع كل وحدة فرعية المثبّت يمكن جلبه (طلب إضافي لكل وحدة فرعية).",
@@ -3846,6 +3864,12 @@ const ar: typeof en = {
       "أقصى عدد لبيئات التطوير التي ينشئها المشروع بنفسه للفروع الجديدة في الوقت نفسه؛ 0: دون حد.",
     project_new_branch_version:
       "إصدار Odoo للبيئة التي يحصل عليها الفرع الجديد تلقائيًا: الإصدار الذي كُتبت له كل وحدات الفرع (يُقرأ من ‎__manifest__.py‎، و20.0.1.0.0 يعني Odoo 20.0) إن كانت اللوحة تقدّمه، وإلا فإصدار المشروع؛ أو إصدار المشروع دائمًا. ويمكن لكل مشروع تغييره.",
+    project_version_from_branch_name:
+      "إن لم تحسم الوحدات الإصدار (أو لم تُقرأ بعد)، يُستخدم الإصدار الوارد في اسم الفرع إن كانت اللوحة تقدّمه: ‎v20_car_rent‎ و‎v20.0-x‎ و‎20.0-fix‎ تعني Odoo 20.0. عند الإيقاف: إصدار المشروع.",
+    project_new_branch_commit_tries:
+      "البيئة التي تُنشأ تلقائيًا لفرع جديد تحاول تنزيل الفرع هذا العدد من المرات على الأكثر ما دام GitHub لا يُظهره بعد، ثم تفشل وتقول ذلك. 1: دون محاولة ثانية.",
+    project_new_branch_commit_wait_seconds:
+      "الثواني قبل المحاولة الثانية؛ وكل انتظار بعدها ضعف الذي قبله (3 محاولات: 20 ثانية ثم 40 ثانية).",
     project_development_demo_data:
       "تبدأ بيئات التطوير في المشاريع ببيانات Odoo التجريبية؛ ولا يحدث ذلك للتجهيز والإنتاج أبدًا.",
     project_staging_on_push:

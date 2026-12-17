@@ -185,6 +185,7 @@
     "Switching to Odoo {} and branch {}",
     "Telling Odoo its new address",
     "Testing the modules on the upgraded copy",
+    "The branch is not on GitHub yet: trying again in {} seconds ({} of {})",
     "The chosen modules are all installed already",
     "The repository's modules are all installed already",
     "Uninstalling the modules of the products removed ({#})",

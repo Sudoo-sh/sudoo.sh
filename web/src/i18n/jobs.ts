@@ -266,6 +266,11 @@ const AR_PATTERNS: Pattern[] = [
   ],
   [/^Setting up the module (\S+)$/, (module) => `تجهيز الوحدة ${ltr(module!)}`],
   [
+    /^The branch is not on GitHub yet: trying again in (.+) seconds \((.+) of (.+)\)$/,
+    (seconds, n, total) =>
+      `الفرع غير ظاهر في GitHub بعد: محاولة جديدة بعد ${ltr(seconds!)} ثانية (${ltr(n!)} من ${ltr(total!)})`,
+  ],
+  [
     /^Downloading the code of (.+) \((.+)\) from GitHub$/,
     (repo, branch) => `تنزيل شيفرة ${ltr(repo!)} (${ltr(branch!)}) من GitHub`,
   ],

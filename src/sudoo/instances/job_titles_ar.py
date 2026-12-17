@@ -317,6 +317,10 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     ),
     (re.compile(r"^Setting up the module (\S+)$"), lambda module: f"تجهيز الوحدة {ltr(module)}"),
     (
+        re.compile(r"^The branch is not on GitHub yet: trying again in (.+) seconds \((.+) of (.+)\)$"),
+        lambda seconds, n, total: f"الفرع غير ظاهر في GitHub بعد: محاولة جديدة بعد {ltr(seconds)} ثانية ({ltr(n)} من {ltr(total)})",
+    ),
+    (
         re.compile(r"^Downloading the code of (.+) \((.+)\) from GitHub$"),
         lambda repo, branch: f"تنزيل شيفرة {ltr(repo)} ({ltr(branch)}) من GitHub",
     ),

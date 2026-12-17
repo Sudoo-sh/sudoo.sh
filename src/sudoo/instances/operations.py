@@ -17,7 +17,7 @@ from typing import Any
 from sudoo import addons as addons_sources
 from sudoo import engines, exposure
 from sudoo.config import settings
-from sudoo.core import events, vault
+from sudoo.core import events, failure_rules, vault
 from sudoo.core.hints import panel_hint, specific_hint
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.odoo_args import demo_args
@@ -186,6 +186,40 @@ def planned_instance_id(plan: dict[str, Any]) -> str | None:
     return found if INSTANCE_ID_RE.match(found) else None
 
 
+def clone_branch(job: Job, plan: dict[str, Any], addons: Path) -> None:
+    """Clone the plan's branch into `addons`. An instance created by itself for a new branch (plan["new_branch"])
+    may start before GitHub shows the branch or its first commit: while git says so, it waits and tries again,
+    PROJECT_NEW_BRANCH_COMMIT_TRIES times at most (PROJECT_NEW_BRANCH_COMMIT_WAIT_SECONDS, then twice as long each
+    time), and then fails saying the branch was not available yet. Every other failure, and every other creation,
+    fails at once as before."""
+    tries = max(1, int(settings.project_new_branch_commit_tries)) if plan.get("new_branch") else 1
+    wait = float(settings.project_new_branch_commit_wait_seconds)
+    waited = 0.0
+    for attempt in range(1, tries + 1):
+        start = len(job.log)
+        try:
+            submodule_guard.clone(job, plan["repo"], plan["branch"], addons)
+            return
+        except JobError as error:
+            not_ready = bool(failure_rules.BRANCH_NOT_READY.search("".join(job.log[start:])))
+            if not not_ready or tries == 1:
+                raise
+            if attempt == tries:
+                raise JobError(
+                    str(error),
+                    hint=f"The branch {plan['branch']} was not available on GitHub yet after {tries} tries "
+                    f"over about {round(waited)} seconds. If the branch was just created, create the instance again "
+                    "from the branch page in a minute; otherwise check that the branch exists and has a commit.",
+                ) from error
+        shutil.rmtree(addons, ignore_errors=True)  # what the failed try left, so git can clone into it again
+        delay = wait * 2 ** (attempt - 1)
+        job.progress(f"The branch is not on GitHub yet: trying again in {round(delay)} seconds ({attempt + 1} of "
+                     f"{tries})")  # fmt: skip
+        job.write(f"The branch {plan['branch']} is not on GitHub yet; trying again in {round(delay)} seconds.\n")
+        time.sleep(delay)
+        waited += delay
+
+
 def _create(job: Job, plan: dict[str, Any]) -> None:
     name, db, version = plan["name"], plan["db_name"], plan["version"]
     enterprise = plan["edition"] == "enterprise"
@@ -225,7 +259,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     if plan["repo"]:
         job.step("Downloading the code from GitHub")
         try:
-            submodule_guard.clone(job, plan["repo"], plan["branch"], addons)
+            clone_branch(job, plan, addons)
         except JobError:
             found = github.diagnose(plan["repo"])  # the GitHub App says what keeps it from the repository
             if found:

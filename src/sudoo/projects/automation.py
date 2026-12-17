@@ -117,8 +117,9 @@ def _version_for(project: Mapping[str, Any], branch: str) -> dict[str, str]:
     if not projects.option(project, "auto_development") or branch in set(project.get("seen") or ()):
         return fallback
     found, _, error = branches.heads(project, refresh=True)
-    if error or branch not in found:
-        return fallback
+    if error or branch not in found:  # GitHub does not show the branch yet (its webhook came first): its name, or the
+        # project's version, and the build says which and why
+        return module_versions.choose(project, branch, None, module_versions.COMMIT_UNKNOWN)
     return module_versions.choose(project, branch, str(found[branch]))
 
 
@@ -162,11 +163,12 @@ def branch_created(repository: str, branch: str, user: str = "system", github_id
         )
         if version["reason"]:
             plan["version_note"] = version["reason"]
+        plan["new_branch"] = True  # its download waits for a branch GitHub does not show yet (operations.clone_branch)
         from sudoo.premium import servers
 
         servers.start_planned(plan, user, str(project.get("default_server") or ""))
         recorded: dict[str, Any] = {"stage": stage, "auto_created": plan["name"], "changed_by": user}
-        if version["from"] == "modules" and version["version"] != projects.branch_version(project, branch):
+        if version["from"] in ("modules", "name") and version["version"] != projects.branch_version(project, branch):
             recorded["odoo_version"] = version["version"]  # the branch keeps it: its next instances get it too
         projects.record_branch(project["id"], branch, **recorded)
     audit.record(

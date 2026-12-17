@@ -1458,6 +1458,32 @@ need an e-mail address that no other account uses; the password is generated or 
 (checked against the [password rules](USER_MANUAL.md#password-rules)); super admins, including your own account,
 can be edited; and the last super admin cannot be demoted or deleted.
 
+### Sub-addressed e-mail addresses
+
+Many mail providers deliver `name+anything@example.com` to the inbox of `name@example.com`. One person can then make
+several accounts with one mailbox, for example `mrash+admin2@`, `mrash+client@` and `mrash+dev@`. Choose what the
+panel does with such addresses in **Settings**, **Sign-in and security**, **Invitations** (`SUB_ADDRESS_POLICY`):
+
+| Value | What happens |
+| :--- | :--- |
+| `allow` (default) | Nothing changes: the address is accepted like any other. |
+| `flag` | The address is accepted, and the account is marked **Sub-address** on the Accounts page (point at the mark to see which inbox it shares). The mark is in the audit log, and the super admins get an e-mail (**Sub-address flagged**). |
+| `refuse` | The address is refused with a clear message, and the refusal is in the audit log. An address that reaches the same inbox as an existing account is refused too: `a+x@example.com` when `a@example.com` has an account, and `a@example.com` when `a+x@example.com` has one. |
+
+The policy applies wherever an account gets its address: invitations from the Accounts page and from a project's
+**Clients** tab, accepting an invitation, access requests and their approval, changing an e-mail address (yours or
+someone else's), sign-ups with GitHub, and the same calls through the API. On the public **Request access** form, an
+address that shares an inbox with an account gets the same answer as everyone else and no e-mail, so the form never
+tells anyone which addresses have an account.
+
+- `SUB_ADDRESS_DOMAINS`: limit the policy to some domains (comma separated). Empty means every domain.
+- `SUB_ADDRESS_SEPARATORS`: the characters a tag starts with. `+` by default; add `-` for providers that use it
+  (then `jane-doe@` counts as `jane@`).
+
+The panel only compares addresses without their tag. The address stays as it was typed, and the mail still goes to
+it. Accounts made before you change the policy are not changed: open the **Sub-addresses** tab of the Accounts page
+to review them.
+
 A person who forgot their password presses **the administrator** under the sign-in form ("Forgot your password?
 Contact the administrator."): a card shows how to reach you, from `ADMIN_CONTACT_NAME`, `ADMIN_CONTACT_EMAIL` and
 `ADMIN_CONTACT_PHONE` (only the ones you set; the sign-in page itself shows no address or number). Give them a new
@@ -2138,6 +2164,7 @@ overwrites a text you changed.
 | Passkey added, Passkey removed (and their Arabic versions) | A passkey was added to or removed from an account ([Passkeys](#passkeys)) | The account |
 | Access request: confirm your address | Someone asks for an account at `/request-access` (needs `ACCESS_REQUEST_DOMAINS`) | The person who asked |
 | Access request waiting | The person confirmed the address | Administrators with an e-mail address |
+| Sub-address flagged | An account was made with, or changed to, a sub-addressed e-mail address while `SUB_ADDRESS_POLICY` is `flag` ([Sub-addressed e-mail addresses](#sub-addressed-e-mail-addresses)) | Super admins with an e-mail address |
 | Invitation | **Invite** and **Send again** on the Accounts page: the link that accepts it (works once, `INVITATION_HOURS`) | The person invited |
 | Alert | An alert as it happens, and its recovery ([Alerts](#16-alerts)) | Alert recipients |
 | Daily summary of alerts | Once a day with `ALERT_DIGEST` | Alert recipients |

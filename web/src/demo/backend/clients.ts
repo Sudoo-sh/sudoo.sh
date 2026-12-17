@@ -33,6 +33,7 @@ import { announce } from "./jobs";
 import { branchNames, membersOf, projects, stageOf, type DemoProject } from "./projects";
 import { audit, backups, ME, record, roleInfo, session, setting, users } from "./state";
 import { DAY, hex, HOUR, iso, MINUTE, OPENED, Problem } from "./util";
+import { screen } from "./sub-address";
 
 interface DemoRequest {
   id: string;
@@ -654,6 +655,7 @@ route("POST", "/projects/:id/clients", ({ params, body }) => {
   const existing = users.find((u) => u.email === email);
   if (existing && existing.role !== "client")
     throw new Problem(409, "This address belongs to someone of your team, not to a client account.");
+  if (!existing) screen(email, `client invitation (${project.id})`);
   project.access.client ??= {
     clients: [],
     sw: { state: "open", until: null, by: ME, at: Date.now() },

@@ -1638,6 +1638,48 @@
     "description": "Invitations one administrator may send (new or again) per hour."
   },
   {
+    "key": "sub_address_policy",
+    "env": "SUB_ADDRESS_POLICY",
+    "value": "allow",
+    "env_value": "allow",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "What the panel does with a sub-addressed e-mail address (name+tag@example.com, which reaches the inbox of name@example.com) in invitations, access requests, e-mail changes and GitHub sign-ups: \"allow\" (as any address), \"flag\" (accepted; the account is marked, audit-logged and the super admins are told) or \"refuse\" (refused, as is an address that reaches the same inbox as an existing account)."
+  },
+  {
+    "key": "sub_address_domains",
+    "env": "SUB_ADDRESS_DOMAINS",
+    "value": "",
+    "env_value": "",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "E-mail domains (comma separated) SUB_ADDRESS_POLICY applies to. Empty: every domain."
+  },
+  {
+    "key": "sub_address_separators",
+    "env": "SUB_ADDRESS_SEPARATORS",
+    "value": "+",
+    "env_value": "+",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "The characters that start the tag of a sub-address: \"+\" (default); add \"-\" for providers that use it (then jane-doe@ counts as jane@). One to four of + - _ =."
+  },
+  {
     "key": "access_request_domains",
     "env": "ACCESS_REQUEST_DOMAINS",
     "value": "",

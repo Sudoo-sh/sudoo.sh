@@ -817,6 +817,8 @@ export interface ProjectOptions {
   submodule_modules: SubmoduleModules;
   /** comma-separated submodule paths, for submodule_modules "chosen" */
   submodule_paths: string;
+  /** builds install the code's requirements.txt (INSTALL_PYTHON_REQUIREMENTS; missing from older panels) */
+  python_requirements?: boolean;
   /** how a code-only update is applied: the server's setting, seamless or restart (missing from older panels) */
   update_mode?: UpdateMode;
   /** staging builds run the tests too, on a throw-away copy of the database */
@@ -880,6 +882,8 @@ export interface BuildOptionValues {
   demo_data: boolean;
   submodule_modules: SubmoduleModules;
   submodule_paths: string;
+  /** builds install the Python libraries of the code's requirements.txt files */
+  python_requirements: boolean;
   /** how a code-only update is applied (instances/seamless.py); "server" follows SEAMLESS_UPDATES_<STAGE> */
   update_mode: UpdateMode;
 }

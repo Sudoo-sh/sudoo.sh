@@ -58,6 +58,7 @@ const PROJECT_OPTION: Record<Key, keyof ProjectOptions> = {
   demo_data: "development_demo_data",
   submodule_modules: "submodule_modules",
   submodule_paths: "submodule_paths",
+  python_requirements: "python_requirements",
   update_mode: "update_mode",
 };
 const ADMIN_GUIDE = "/help/docs/ADMIN_GUIDE.md";
@@ -482,6 +483,33 @@ function DemoField({ c }: { c: Controls }) {
   );
 }
 
+function RequirementsField({ c }: { c: Controls }) {
+  const t = useT(words);
+  const id = useId();
+  return (
+    <div className="bo-field">
+      {c.head("python_requirements", t.requirements)}
+      <label className="bo-check" htmlFor={id} data-disabled={!c.editable || undefined}>
+        <Checkbox
+          id={id}
+          checked={c.values.python_requirements}
+          disabled={!c.editable}
+          onCheckedChange={(v) => c.save({ python_requirements: v === true })}
+        />
+        <span className="bo-choice-text">
+          <span className="bo-choice-label">{t.requirementsLabel}</span>
+          <span className="bo-choice-hint">{t.requirementsHint}</span>
+        </span>
+      </label>
+      {c.errors.python_requirements && (
+        <p className="bo-error" role="alert">
+          {c.errors.python_requirements}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- a branch's settings
 
 /** What a change does to the branch's options, before the server answers. */
@@ -645,6 +673,7 @@ export function BranchSettings({
         <div className="card-body stack">
           <p className="small muted">{t.behaviourText}</p>
           <BehaviourField c={controls} stage={stage} title="" />
+          <RequirementsField c={controls} />
           <UpdateModeField c={controls} />
         </div>
       </section>
@@ -749,6 +778,7 @@ export function ProjectBuildDefaults({
     demo_data: o.development_demo_data,
     submodule_modules: o.submodule_modules ?? "off",
     submodule_paths: o.submodule_paths ?? "",
+    python_requirements: o.python_requirements ?? true,
     update_mode: o.update_mode ?? "server",
   };
   const send = (options: Partial<Record<keyof ProjectOptions, unknown>>) => {
@@ -830,6 +860,7 @@ export function ProjectBuildDefaults({
         <SubmodulesField c={controls} />
         <TestsField c={controls} />
         <DemoField c={controls} />
+        <RequirementsField c={controls} />
         <UpdateModeField c={controls} />
         {flag("staging_tests", t.stagingTests, t.stagingTestsHint)}
         {flag(

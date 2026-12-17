@@ -184,6 +184,7 @@ const OPTION_SETTINGS: Record<keyof ProjectOptions, string> = {
   test_tags: "project_test_tags",
   submodule_modules: "project_submodule_modules",
   submodule_paths: "project_submodule_paths",
+  python_requirements: "install_python_requirements",
   update_mode: "project_update_mode",
   staging_tests: "project_staging_tests",
   commit_statuses: "project_commit_statuses",

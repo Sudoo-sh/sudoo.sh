@@ -1177,6 +1177,12 @@
   font-size: var(--text-13);
   animation: fade var(--quick) var(--ease) both;
 }
+.shell-pip {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  background: var(--brand-soft);
+}
 .shell-screen {
   position: relative;
   height: clamp(360px, 62vh, 760px);

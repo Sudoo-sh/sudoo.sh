@@ -392,6 +392,14 @@ const en = {
     cutover_checklist_steps: "Cutover checklist steps",
     cutover_checklist_valid_hours: "A saved checklist counts for (hours)",
     build_failed_modules_status: "A build whose modules failed to upgrade",
+    install_python_requirements: "Install Python requirements on builds",
+    install_python_requirements_timeout_seconds: "Time for installing them (seconds)",
+    install_python_requirements_max_mb: "Most space for one instance's libraries (MB)",
+    requirements_pinned_only: "Only exact versions",
+    requirements_require_hashes: "Require hashes",
+    requirements_allow: "Allowed packages",
+    requirements_deny: "Refused packages",
+    requirements_protect_system: "Protect Odoo's own libraries",
     build_preflight: "Check the repository before a build",
     build_preflight_pinned: "Also check pinned submodule commits",
     build_preflight_timeout_seconds: "Time for each check (seconds)",
@@ -543,6 +551,7 @@ const en = {
     shell_roles: "Who may open a shell",
     shell_production: "Shells in production instances",
     shell_root: "Root shells for super admins",
+    shell_pip_protect_system: "pip in the Terminal: protect Odoo's own libraries",
     shell_requires_2fa: "Shells need a second factor",
     shell_idle_minutes: "Close after minutes without typing",
     shell_max_minutes: "Longest shell, minutes",
@@ -1179,6 +1188,19 @@ const en = {
     cutover_checklist_valid_hours: "How long a saved checklist counts for the upgrade or move.",
     build_failed_modules_status:
       "The code was deployed but some modules failed to upgrade. Either way the build shows the module result next to the code.",
+    install_python_requirements:
+      "Builds and code updates install the Python libraries of the code's requirements.txt files (the repository's root, each module folder and submodules) for that instance, before Odoo starts. Each project and branch can change it.",
+    install_python_requirements_timeout_seconds:
+      "Longest the installation of an instance's Python requirements may take.",
+    install_python_requirements_max_mb: "More than this fails the build; the running instance is not changed.",
+    requirements_pinned_only: "A line without an exact version (such as hijridate==2.5.0) fails the build.",
+    requirements_require_hashes:
+      "Every requirement must carry its --hash=sha256:..., and pip checks each download against it.",
+    requirements_allow:
+      "When set, only these packages may be installed, comma-separated (their pip names); empty: any package.",
+    requirements_deny: "Packages that may never be installed, comma-separated (their pip names).",
+    requirements_protect_system:
+      "pip may add libraries but not replace one the Odoo image has already, so Odoo keeps the libraries it was tested with.",
     build_preflight:
       "Before a build takes a place, check the repository can be read, the branch exists and every submodule's address is allowed; stop at once with the reason.",
     build_preflight_pinned:
@@ -1534,6 +1556,8 @@ const en = {
       'Shells in production instances: "off" (nobody), "super_admins" (super admins only) or "allowed" (whoever may open shells in other instances). Each one is confirmed when it is opened.',
     shell_root:
       "Super admins may open Odoo's shell as root (its extra system rights stay removed); off: every shell runs as Odoo's own user.",
+    shell_pip_protect_system:
+      "In the Odoo Terminal, pip install works without flags and installs for that instance only. On: pip adds libraries but does not replace one the Odoo image has.",
     shell_requires_2fa:
       'Opening a shell needs an account with a second factor and a fresh "Confirm it\'s you" check, as Connect as does; off: the role and the project decide alone.',
     shell_idle_minutes: "A shell nobody types in for this long closes.",
@@ -2610,6 +2634,14 @@ const ar: typeof en = {
     cutover_checklist_steps: "خطوات قائمة الانتقال",
     cutover_checklist_valid_hours: "مدة صلاحية القائمة المحفوظة (ساعات)",
     build_failed_modules_status: "بناء فشلت ترقية بعض وحداته",
+    install_python_requirements: "تثبيت متطلبات Python عند البناء",
+    install_python_requirements_timeout_seconds: "مهلة تثبيتها (ثوانٍ)",
+    install_python_requirements_max_mb: "أقصى مساحة لمكتبات البيئة الواحدة (ميغابايت)",
+    requirements_pinned_only: "إصدارات محددة فقط",
+    requirements_require_hashes: "اشتراط البصمات",
+    requirements_allow: "الحزم المسموح بها",
+    requirements_deny: "الحزم المرفوضة",
+    requirements_protect_system: "حماية مكتبات Odoo نفسها",
     build_preflight: "فحص المستودع قبل البناء",
     build_preflight_pinned: "فحص إيداعات الوحدات الفرعية المثبّتة أيضًا",
     build_preflight_timeout_seconds: "مهلة كل فحص (ثوانٍ)",
@@ -2761,6 +2793,7 @@ const ar: typeof en = {
     shell_roles: "من يمكنه فتح طرفية",
     shell_production: "الطرفيات في بيئات الإنتاج",
     shell_root: "طرفيات root للمسؤولين الأعلين",
+    shell_pip_protect_system: "pip في الطرفية: حماية مكتبات Odoo نفسها",
     shell_requires_2fa: "الطرفيات تتطلب عاملًا ثانيًا",
     shell_idle_minutes: "الإغلاق بعد دقائق دون كتابة",
     shell_max_minutes: "أطول مدة للطرفية، بالدقائق",
@@ -3376,6 +3409,16 @@ const ar: typeof en = {
     cutover_checklist_valid_hours: "مدة احتساب القائمة المحفوظة للترقية أو النقل.",
     build_failed_modules_status:
       "نُشرت الشيفرة لكن فشلت ترقية بعض الوحدات. وفي الحالتين يعرض البناء نتيجة الوحدات بجانب الشيفرة.",
+    install_python_requirements:
+      "تثبّت البناءات وتحديثات الشيفرة مكتبات Python المذكورة في ملفات requirements.txt (جذر المستودع وكل مجلد وحدة والوحدات الفرعية) لتلك البيئة قبل تشغيل Odoo. ويمكن لكل مشروع وفرع تغيير ذلك.",
+    install_python_requirements_timeout_seconds: "أطول مدة قد يستغرقها تثبيت متطلبات Python لبيئة.",
+    install_python_requirements_max_mb: "ما يزيد على ذلك يُفشل البناء، ولا تتغير البيئة العاملة.",
+    requirements_pinned_only: "السطر الذي لا يحدد إصدارًا بعينه (مثل hijridate==2.5.0) يُفشل البناء.",
+    requirements_require_hashes: "يجب أن يحمل كل متطلب بصمته ‎--hash=sha256:...‎، ويتحقق pip من كل تنزيل بها.",
+    requirements_allow: "عند تحديدها لا تُثبَّت إلا هذه الحزم، مفصولة بفواصل (بأسمائها في pip)؛ فارغة: أي حزمة.",
+    requirements_deny: "حزم لا تُثبَّت أبدًا، مفصولة بفواصل (بأسمائها في pip).",
+    requirements_protect_system:
+      "يستطيع pip إضافة مكتبات لكنه لا يستبدل مكتبة موجودة في صورة Odoo، فيبقى Odoo على المكتبات التي اختُبر بها.",
     build_preflight:
       "قبل أن يأخذ البناء مكانًا، يُفحص أن المستودع مقروء وأن الفرع موجود وأن عنوان كل وحدة فرعية مسموح به؛ ويتوقف فورًا مع السبب.",
     build_preflight_pinned: "يُفحص أيضًا أن إيداع كل وحدة فرعية المثبّت يمكن جلبه (طلب إضافي لكل وحدة فرعية).",
@@ -3706,6 +3749,8 @@ const ar: typeof en = {
       'الطرفيات في بيئات الإنتاج: "off" (لا أحد) أو "super_admins" (المسؤولون الأعلون فقط) أو "allowed" (من يمكنه فتح الطرفيات في البيئات الأخرى). ويُطلب تأكيد كل طرفية عند فتحها.',
     shell_root:
       "يستطيع المسؤولون الأعلون فتح طرفية Odoo بصلاحيات root (وتبقى صلاحيات النظام الإضافية منزوعة)؛ عند الإيقاف تعمل كل طرفية باسم مستخدم Odoo نفسه.",
+    shell_pip_protect_system:
+      "في طرفية Odoo يعمل pip install دون خيارات ويثبّت لتلك البيئة وحدها. عند التشغيل: يضيف pip مكتبات لكنه لا يستبدل مكتبة موجودة في صورة Odoo.",
     shell_requires_2fa:
       "يتطلب فتح طرفية حسابًا فيه عامل ثانٍ وتأكيدًا حديثًا للهوية، كما في الدخول باسم مستخدم؛ عند الإيقاف يقرر الدور والمشروع وحدهما.",
     shell_idle_minutes: "تُغلق الطرفية إذا لم يكتب فيها أحد طوال هذه المدة.",

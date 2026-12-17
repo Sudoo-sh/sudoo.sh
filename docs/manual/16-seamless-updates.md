@@ -16,14 +16,14 @@ It runs on the Docker engine. The Kubernetes engine (beta) restarts Odoo, and th
 
 1. Push your commits, or click **Get latest code**, as usual ([Updating Odoo and your code](06-updating-odoo-and-code.md)).
 2. Watch the job in **Activity** or the branch's **History**. A seamless update shows five steps (Figure 1):
-   - **Preparing new version**: the panel copies the new code beside the running code and starts a second Odoo from it. The second Odoo runs no scheduled actions.
+   - **Preparing new version**: the panel copies the new code beside the running code and starts a second Odoo from it. The second Odoo runs no scheduled actions. When the code's `requirements.txt` files changed, the panel installs the new Python libraries first; only the second Odoo uses them until **Finishing**.
    - **Checking**: the second Odoo must open the login page of every database, answer its version, accept a live connection (with workers), start without errors, and find every stored field's column in the database. Its style sheets and scripts are built once.
    - **Switching**: visitors go to the new code. Pages that are loading finish on the old code. Open tabs reconnect at once.
    - **Finishing**: the instance's own Odoo restarts on the new code (with its scheduled actions) while the second one serves, then takes the visitors back. The second Odoo is removed.
    - **Done**.
 3. The build shows **No downtime** when it worked.
 
-**If the new code does not start or fails a check:** nothing changes for your users. They stayed on the previous code the whole time. The build fails with **Why it failed** and the lines of the log that explain it. Fix the code and push again.
+**If the new code does not start, fails a check, or its Python requirements cannot be installed:** nothing changes for your users. They stayed on the previous code the whole time. The build fails with **Why it failed** and the lines of the log that explain it. Fix the code and push again.
 
 **When the update cannot be seamless,** the build says why, and the usual update runs (a restart). For example: the update needs a module upgrade; a new field has no column in the database yet; the branch runs its tests on each update; the instance was not running.
 

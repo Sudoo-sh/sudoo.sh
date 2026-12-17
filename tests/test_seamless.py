@@ -51,6 +51,8 @@ class World:
         self.schema_missing: list[str] = []
         self.confirm = True
         self.start_fails = 0
+        self.environment: dict[str, str] = {}
+        self.pip_fails = False
 
     def push(self, relative: str = "shop/models/thing.py", text: str | None = None) -> str:
         path = self.work / relative
@@ -90,8 +92,11 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
          "ODOO_PORT": "28500", "GATEWAY_PORT": "8500", "CREATED_AT": int(time.time()) - 3600},
     )  # fmt: skip
 
-    def start_candidate(self: DockerEngine, job: jobs.Job, name: str, ports: dict[str, int]) -> None:
+    def start_candidate(
+        self: DockerEngine, job: jobs.Job, name: str, ports: dict[str, int], environment: Any = None
+    ) -> None:
         found.done.append(("candidate", _head(seamless.next_addons(name)), dict(ports)))
+        found.environment = dict(environment or {})
 
     def remove_candidate(self: DockerEngine, job: jobs.Job, name: str, checked: bool = False) -> None:
         found.done.append(("remove candidate",))
@@ -561,3 +566,182 @@ def test_a_candidate_that_stops_is_reported_with_its_log(world: World, monkeypat
     with pytest.raises(seamless.CandidateFailed, match="stopped while starting"):
         CHECK_CANDIDATE(job, NAME, {"ODOO_NEXT_PORT": 28600, "ODOO_NEXT_GEVENT_PORT": 28601})
     assert "Permission denied" in "".join(job.log)
+
+
+# ---------------------------------------------------------------- the new code's Python requirements
+
+
+@pytest.fixture
+def pip(world: World, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
+    """The one-off containers of instances/python_requirements.py, recorded (mode, key) in world.done; pip fails
+    while world.pip_fails is set. The Python user folder of the image is a fixed answer."""
+    from sudoo.instances import python_requirements
+
+    calls: list[tuple[str, str]] = []
+
+    def run(job: jobs.Job, name: str, mode: str, prepared: python_requirements.Prepared) -> None:
+        calls.append((mode, prepared.key))
+        world.done.append(("pip " + mode, prepared.key))
+        if mode == "install" and world.pip_fails:
+            job.write("ERROR: Could not find a version that satisfies the requirement nosuchlib==9.9\n")
+            job.write("ERROR: No matching distribution found for nosuchlib==9.9\n")
+            raise jobs.JobError("the command failed")
+
+    monkeypatch.setattr(python_requirements, "_run", run)
+    monkeypatch.setattr(seamless, "user_site", lambda job, name: "/var/lib/odoo/.local/lib/python3.12/site-packages")
+    return calls
+
+
+def _requirements_key(text: str) -> str:
+    """The key python_requirements gives a checkout whose only requirements.txt holds `text`."""
+    from sudoo.instances import python_requirements
+
+    folder = store.folder(NAME) / "keyed"
+    folder.mkdir(exist_ok=True)
+    (folder / "requirements.txt").write_text(text + "\n")
+    try:
+        found = python_requirements.check(folder, python_requirements.collect(folder))
+    finally:
+        shutil.rmtree(folder)
+    return python_requirements.key_of(found, python_requirements._image(NAME))
+
+
+def test_requirements_unchanged_change_nothing(world: World, pip: list[tuple[str, str]]) -> None:
+    world.push()  # no requirements.txt before or after
+    job = _job()
+    assert seamless.attempt(job, NAME) is True
+    assert pip == [] and world.environment == {}
+    assert "Installing Python requirements" not in [step["title"] for step in job.steps]
+
+
+def test_new_requirements_are_used_by_the_candidate_alone_until_finishing(
+    world: World, pip: list[tuple[str, str]]
+) -> None:
+    target = world.push("requirements.txt", "phonenumbers==8.13.0\n")
+    key = _requirements_key("phonenumbers==8.13.0")
+    job = _job()
+    assert seamless.attempt(job, NAME) is True
+    assert _head(world.addons) == target
+    # installed beside the running set before the candidate starts, made active only once the old Odoo stopped
+    kinds = world.kinds()
+    assert kinds.index("pip install") < kinds.index("candidate") < kinds.index("stop") < kinds.index("pip activate")
+    assert kinds.index("pip activate") < kinds.index("start")
+    assert pip == [("install", key), ("activate", key)]
+    assert world.environment == {
+        "PYTHONUSERBASE": f"/var/lib/odoo/.local/sudoo-requirements/{key}",
+        "PYTHONPATH": "/var/lib/odoo/.local/lib/python3.12/site-packages",
+    }
+    assert STATE.get(NAME)["python_requirements"] == {"key": key, "files": ["requirements.txt"]}
+    assert "Installing Python requirements" in [step["title"] for step in job.steps]
+    assert STATE.get(NAME).get("deploy") is None
+
+
+def test_the_same_requirements_are_not_switched(world: World, pip: list[tuple[str, str]]) -> None:
+    key = _requirements_key("phonenumbers==8.13.0")
+    (world.work / "requirements.txt").write_text("phonenumbers==8.13.0\n")
+    _git(world.work, "add", ".")
+    _git(world.work, "commit", "-qm", "requirements")
+    _git(world.work, "push", "-q", "origin", "main")
+    _git(world.addons, "pull", "-q")
+    STATE.update(NAME, python_requirements={"key": key, "files": ["requirements.txt"]})
+    world.push()
+    assert seamless.attempt(_job(), NAME) is True
+    assert pip == [("install", key)]  # found installed already; the running set stays active
+    assert world.environment == {}
+
+
+def test_requirements_removed_from_the_code_are_dropped_at_finishing(world: World, pip: list[tuple[str, str]]) -> None:
+    STATE.update(NAME, python_requirements={"key": "abc123", "files": ["requirements.txt"]})
+    world.push()
+    job = _job()
+    assert seamless.attempt(job, NAME) is True
+    assert pip == [("activate", "none")]
+    assert world.environment["PYTHONUSERBASE"] == "/var/lib/odoo/.local/sudoo-requirements/none"
+    assert "Removing Python requirements no longer in the code" in [step["title"] for step in job.steps]
+    assert STATE.get(NAME)["python_requirements"]["key"] == "none"
+
+
+def test_a_pip_failure_fails_before_the_switch(world: World, pip: list[tuple[str, str]]) -> None:
+    from sudoo.core import failure
+
+    world.pip_fails = True
+    before = _head(world.addons)
+    target = world.push("requirements.txt", "nosuchlib==9.9\n")
+    job = _job()
+    with pytest.raises(jobs.JobError, match="installing the Python requirements.*visitors stayed on"):
+        seamless.attempt(job, NAME)
+    assert _head(world.addons) == before and not seamless.next_addons(NAME).exists()
+    assert "candidate" not in world.kinds() and "confirm" not in world.kinds() and "stop" not in world.kinds()
+    assert pip == [("install", _requirements_key("nosuchlib==9.9"))]  # never made active
+    assert STATE.get(NAME)["update_failed"]["target"] == target
+    assert job.failed_step() == "Installing Python requirements"
+    assert failure.extract("".join(job.log))["kind"] == "requirements"
+    assert STATE.get(NAME).get("deploy") is None and STATE.get(NAME).get("python_requirements") is None
+
+
+def test_a_refused_requirement_fails_before_the_switch(world: World, pip: list[tuple[str, str]]) -> None:
+    before = _head(world.addons)
+    world.push("requirements.txt", "-e ./local\n")
+    with pytest.raises(jobs.JobError, match="installing the Python requirements"):
+        seamless.attempt(_job(), NAME)
+    assert _head(world.addons) == before and pip == [] and "candidate" not in world.kinds()
+
+
+def test_switched_off_requirements_are_not_installed(world: World, pip: list[tuple[str, str]]) -> None:
+    live.change({"install_python_requirements": False})
+    world.push("requirements.txt", "phonenumbers==8.13.0\n")
+    job = _job()
+    assert seamless.attempt(job, NAME) is True
+    assert pip == [] and world.environment == {}
+    assert any("requirements.txt was not installed" in note["text"] for note in job.notes)
+
+
+def test_putting_the_previous_code_back_makes_the_previous_set_active(world: World, pip: list[tuple[str, str]]) -> None:
+    world.start_fails = 1
+    STATE.update(NAME, python_requirements={"key": "old456", "files": ["requirements.txt"]})
+    before = _head(world.addons)
+    world.push("requirements.txt", "phonenumbers==8.13.0\n")
+    key = _requirements_key("phonenumbers==8.13.0")
+    with pytest.raises(jobs.JobError, match="visitors stayed on"):
+        seamless.attempt(_job(), NAME)
+    assert _head(world.addons) == before
+    assert pip == [("install", key), ("activate", key), ("activate", "old456")]
+    assert STATE.get(NAME)["python_requirements"] == {"key": "old456", "files": ["requirements.txt"]}
+
+
+def test_recovery_after_the_swap_makes_the_new_set_active(world: World, pip: list[tuple[str, str]]) -> None:
+    target = world.push()
+    _git(world.addons, "fetch", "-q", "origin")
+    seamless._clone_target(_job(), NAME, target)
+    seamless.swap_in(NAME)
+    STATE.update(NAME, deploy={"phase": "finishing", "serving": "candidate", "swapped": True, "generation": 3,
+                               "requirements": {"key": "new789", "files": ["requirements.txt"], "previous": "none",
+                                                "previous_files": []}})  # fmt: skip
+    seamless.resume(_job("system"), NAME)
+    assert pip == [("activate", "new789")]
+    assert world.kinds().index("pip activate") < world.kinds().index("start")
+
+
+def test_the_candidates_environment_is_added_to_its_own() -> None:
+    folder = store.folder(NAME)
+    spec = {
+        "name": f"odoo-{NAME}",
+        "services": {
+            "db": {"image": "postgres:16", "restart": "unless-stopped", "init": True, "read_only": True,
+                   "security_opt": ["no-new-privileges:true"], "cap_drop": ["ALL"], "cap_add": list(odoo.DB_CAPABILITIES),
+                   "volumes": ["db-data:/var/lib/postgresql/data"], "networks": ["backend"], "labels": {}},
+            "odoo": {"image": "odoo:18.0@sha256:abc", "restart": "unless-stopped", "init": True, "read_only": True,
+                     "security_opt": ["no-new-privileges:true"], "cap_drop": ["ALL"], "labels": {},
+                     "environment": {"HOST": "db", "USER": "odoo", "PASSWORD": "secret"},
+                     "volumes": ["odoo-data:/var/lib/odoo", f"{folder / 'config'}:/etc/odoo:ro",
+                                 f"{folder / 'addons'}:{odoo.CUSTOM_ADDONS_MOUNT}:ro"],
+                     "networks": ["backend", "default"], "ports": ["127.0.0.1:28500:8069"]},
+        },
+    }  # fmt: skip
+    found = odoo.candidate_spec(NAME, spec, odoo_port=28600, websocket_port=None, environment={"PYTHONUSERBASE": "/x"})
+    assert found["services"]["odoo"]["environment"] == {
+        "HOST": "db", "USER": "odoo", "PASSWORD": "secret", "PYTHONUSERBASE": "/x",
+    }  # fmt: skip
+    assert "PYTHONUSERBASE" not in spec["services"]["odoo"]["environment"]  # the instance's own is not changed
+    plain = odoo.candidate_spec(NAME, spec, odoo_port=28600, websocket_port=None)
+    assert plain["services"]["odoo"]["environment"] == spec["services"]["odoo"]["environment"]

@@ -233,8 +233,8 @@ def watched(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     seen: dict[str, Any] = {}
     start, finish, check = DockerEngine.start_candidate, operations._start_odoo, seamless.check_candidate
 
-    def start_candidate(self: DockerEngine, job: jobs.Job, name: str, ports: Any) -> None:
-        start(self, job, name, ports)
+    def start_candidate(self: DockerEngine, job: jobs.Job, name: str, ports: Any, environment: Any = None) -> None:
+        start(self, job, name, ports, environment)
         _limit_ours()
 
     def start_odoo(job: jobs.Job, name: str, restart: bool = False, strict: bool = False) -> None:

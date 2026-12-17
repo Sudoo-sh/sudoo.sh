@@ -109,6 +109,8 @@ AR_EXACT: dict[str, str] = {
     "Downloading the package": "تنزيل الحزمة",
     "Installing": "التثبيت",
     "Moving the submodules to their latest version": "نقل الوحدات الفرعية إلى أحدث إصدار",
+    "Installing Python requirements": "تثبيت متطلبات بايثون",
+    "Removing Python requirements no longer in the code": "إزالة متطلبات بايثون التي لم تعد في الشيفرة",
     "Neutralising the copied data": "تحييد البيانات المنسوخة",
     "Pausing to free server resources": "الإيقاف المؤقت لتحرير موارد الخادم",
     "Preparing the instance": "تجهيز البيئة",

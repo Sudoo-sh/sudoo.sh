@@ -663,6 +663,14 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | `CUTOVER_CHECKLIST_STEPS` | text | `downtime,freeze,final_backup,verify,backout` | **live** | The steps of the cutover checklist, comma-separated, in order: downtime, freeze, final_backup, notify, verify, backout. |
 | `CUTOVER_CHECKLIST_VALID_HOURS` | int | `24` | **live** | How long a saved cutover checklist counts for the upgrade or move, in hours. |
 | `BUILD_FAILED_MODULES_STATUS` | choice: `warning`, `failed` | `warning` | **live** | The result of a build whose code was deployed but some modules failed to upgrade: "warning" (as before) or "failed". Either way the build shows the module result next to the code. |
+| `INSTALL_PYTHON_REQUIREMENTS` | bool | `true` | **live** | Builds and code updates install the Python libraries listed in the code's `requirements.txt` files (the repository's root, each module folder and submodules) for that instance, before Odoo starts, with `pip install --user` into the instance's own volume. Each project and branch can change it (build option `python_requirements`). |
+| `INSTALL_PYTHON_REQUIREMENTS_TIMEOUT_SECONDS` | int | `600` | **live** | Longest the installation of an instance's Python requirements may take (30 to 7200 seconds); longer fails the build. |
+| `INSTALL_PYTHON_REQUIREMENTS_MAX_MB` | int | `500` | **live** | Most space one instance's installed Python requirements may take, in MB (10 to 20000); more fails the build. |
+| `REQUIREMENTS_PINNED_ONLY` | bool | `false` | **live** | Only exact versions are accepted in `requirements.txt` (such as `hijridate==2.5.0`); a line without one fails the build. |
+| `REQUIREMENTS_REQUIRE_HASHES` | bool | `false` | **live** | Every requirement must carry its `--hash=sha256:...`, and pip checks each download against it. |
+| `REQUIREMENTS_ALLOW` | text | empty | **live** | When set, only these Python packages may be installed from `requirements.txt`, comma-separated (pip names); empty: any package. |
+| `REQUIREMENTS_DENY` | text | empty | **live** | Python packages that may never be installed from `requirements.txt`, comma-separated (pip names). |
+| `REQUIREMENTS_PROTECT_SYSTEM` | bool | `true` | **live** | pip may not replace a library the Odoo image already has (in another version): the image's versions are pip's constraints. |
 | `BUILD_PREFLIGHT` | bool | `true` | **live** | Before a build of a project's branch takes a place in the queue, check the repository can be read, the branch exists and every submodule's address is allowed, and stop at once with the exact reason. Off: these problems show up later, during the build. |
 | `BUILD_PREFLIGHT_PINNED` | bool | `false` | **live** | The repository check before a build also checks that each submodule's pinned commit can be fetched (one more request per submodule). |
 | `BUILD_PREFLIGHT_TIMEOUT_SECONDS` | int | `20` | **live** | Seconds each check before a build may take. |
@@ -994,6 +1002,7 @@ groups **Web shell** and **Shell recordings**. How it works and is protected: [A
 | `SHELL_REQUIRES_2FA` | bool | `true` | **live** | Opening the Odoo terminal, `odoo shell` or `psql` needs an account with a second factor and a fresh "Confirm it's you" check of the session, as Connect as does. `false`: the role and the project decide alone. |
 | `SHELL_PRODUCTION` | text | `super_admins` | **live** | Shells in production instances: `off` (nobody), `super_admins`, or `allowed` (whoever may open shells in other instances). Every production shell is confirmed when it is opened. |
 | `SHELL_ROOT` | bool | `false` | **live** | Super admins may open the Odoo container's terminal as root (the container's capabilities stay dropped). |
+| `SHELL_PIP_PROTECT_SYSTEM` | bool | `true` | **live** | In the Odoo container's terminal, `pip install` works without flags (into the instance's volume, for that instance only). `true`: the image's library versions are given to pip as constraints, so it never replaces a library Odoo ships. |
 | `SHELL_IDLE_MINUTES` | float | `15` | **live** | A shell nobody types in for this long closes (1 to 1440). |
 | `SHELL_MAX_MINUTES` | float | `60` | **live** | Longest a shell stays open (1 to 1440). |
 | `SHELL_MAX_PER_USER` | int | `2` | **live** | Shells one person may have open at once (1 to 20). |

@@ -161,14 +161,20 @@ def candidate_project(name: str) -> str:
 
 
 def candidate_spec(
-    name: str, spec: Mapping[str, Any], *, odoo_port: int | str, websocket_port: int | str | None
+    name: str,
+    spec: Mapping[str, Any],
+    *,
+    odoo_port: int | str,
+    websocket_port: int | str | None,
+    environment: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """The Compose document of a seamless update's candidate: the instance's Odoo service as the panel applied it
     (`spec`, the instance's record), started as its own project beside it. It joins the instance's two networks and
     its odoo-data volume (sessions and filestore are shared), reads the new code from addons.next/ and its
     configuration (no cron threads) from config.next/, is published on the reserved ports ODOO_NEXT_PORT and
-    ODOO_NEXT_GEVENT_PORT, is never restarted by Docker and carries the label sh.sudoo.role=candidate. Checked as
-    strictly as the instance's own file (check_spec)."""
+    ODOO_NEXT_GEVENT_PORT, is never restarted by Docker and carries the label sh.sudoo.role=candidate; `environment`
+    is added to its variables (the new code's Python requirements, see seamless.requirements_environment). Checked
+    as strictly as the instance's own file (check_spec)."""
     folder = store.folder(name)
     service = json.loads(json.dumps(spec["services"]["odoo"]))
     moves = {
@@ -183,6 +189,8 @@ def candidate_spec(
         [f"127.0.0.1:{websocket_port}:{ODOO_GEVENT_PORT}"] if gevent and websocket_port else []
     )
     service["restart"] = "no"
+    if environment:
+        service["environment"] = {**service.get("environment", {}), **environment}
     service.pop("depends_on", None)
     labels = {key: value for key, value in service.get("labels", {}).items() if key != LABEL_HASH}
     service["labels"] = {**labels, CANDIDATE_LABEL: CANDIDATE_ROLE}

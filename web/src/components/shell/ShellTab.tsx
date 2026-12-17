@@ -88,6 +88,7 @@ export function ShellTab({ instance }: { instance: Instance }) {
         target={opened.target}
         asRoot={opened.asRoot}
         confirmed={opened.confirmed}
+        canRestart={can("instances.update")}
         onReconnect={() => open({ target: opened.target, asRoot: opened.asRoot })}
         onClose={() => setOpened(null)}
       />

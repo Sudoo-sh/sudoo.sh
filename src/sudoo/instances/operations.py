@@ -31,6 +31,7 @@ from sudoo.instances import (
     managed_names,
     monitor,
     odoo,
+    python_requirements,
     resources,
     restore_copy,
     stages,
@@ -99,6 +100,7 @@ def _start_odoo(job: Job, name: str, restart: bool = False, strict: bool = False
     resources.write_conf(name)  # workers and limits in odoo.conf, as the compose file gets them
     mail_catcher.prepare(name)  # staging and development: e-mail goes to the mail catcher
     engines.of(name).apply(job, name)  # current settings and hardening; Compose recreates what changed
+    python_requirements.ensure_site(job, name)  # libraries installed later import without a restart
     exposure.ensure(name)
     engines.of(name).up(job, name, timeout=900, orphans=True)
     if restart:
@@ -287,6 +289,10 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     STATE.update(name, last_visit=time.time(), paused=False, switched_off=False)
 
     engine.apply(job, name)  # the images just downloaded, pinned by digest; hardened compose file; protected files
+    # the code's requirements.txt, before any module is installed (Odoo refuses a module whose libraries are
+    # missing); Python's user site too, so libraries installed later from the Terminal import without a restart
+    if python_requirements.apply(job, name) is None:  # a step of its own when the code has requirements
+        python_requirements.ensure_site(job, name)
 
     job.step("Starting the database")
     engines.of(name).up(job, name, "db", timeout=300)
@@ -1103,6 +1109,8 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
         run.target = after["."] if after["."] != run.before["."] else run.target
         modules = changed_modules(addons, run.before, after)
         job.note(f"Changed modules: {', '.join(modules)}" if modules else "New code downloaded.")
+        run.stage = "installing the Python requirements"
+        python_requirements.apply(job, name)  # before the upgrade: Odoo refuses modules whose libraries are missing
         upgrading = bool(modules) and upgrade
         if safe and not run.backup and (upgrading or not paused):
             _back_up_before_update(job, name, run)
@@ -1165,6 +1173,7 @@ def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: 
     problem = ""
     try:
         _reset_code(job, store.addons_dir(name), run.before)
+        python_requirements.apply(job, name)  # the previous code's set, kept installed: only used again
         if run.database_touched and run.backup:
             engines.of(name).stop(job, name, "odoo")
             for path in run.backup:
@@ -1242,6 +1251,7 @@ def switch_branch(job: Job, name: str, branch: str) -> None:
     store.update_env(name, GIT_BRANCH=branch)
     STATE.update(name, branch_missing=False)
     managed_names.wake()  # its managed name follows the branch
+    python_requirements.apply(job, name)
     if not _paused(name):
         restart(job, name)
 
@@ -1293,6 +1303,7 @@ def connect_repository(job: Job, name: str, repo: str, branch: str, install_modu
     events.publish("instance", name)
     modules = own_modules(addons) if install_modules else []
     paused = _paused(name)
+    python_requirements.apply(job, name)  # before its modules: Odoo refuses those whose libraries are missing
     if modules:
         job.step(f"Installing the repository's modules ({len(modules)})")
         refresh_addons_path(job, name)
@@ -1312,11 +1323,14 @@ def connect_repository(job: Job, name: str, repo: str, branch: str, install_modu
     elif install_modules:
         job.note("The repository has no Odoo modules to install.")
     job.note(f"Connected to {repo}, branch {branch}. Get latest code and Switch branch work from now on.")
-    _apply_code_change(job, name)
+    _apply_code_change(job, name, requirements=False)  # installed above
 
 
-def _apply_code_change(job: Job, name: str) -> None:
-    """After the code changed: a paused instance only gets the new addons_path, a running one restarts."""
+def _apply_code_change(job: Job, name: str, requirements: bool = True) -> None:
+    """After the code changed: its Python requirements, then a paused instance only gets the new addons_path, a
+    running one restarts."""
+    if requirements:
+        python_requirements.apply(job, name)
     if _paused(name):
         refresh_addons_path(job, name)
     else:

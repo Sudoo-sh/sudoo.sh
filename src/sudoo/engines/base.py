@@ -177,9 +177,12 @@ class Engine(ABC):
 
     # ------------------------------------------------------------ seamless updates (supports_seamless)
 
-    def start_candidate(self, job: Job, name: str, ports: Mapping[str, int]) -> None:
+    def start_candidate(
+        self, job: Job, name: str, ports: Mapping[str, int], environment: Mapping[str, str] | None = None
+    ) -> None:
         """Start the instance's candidate: its Odoo with the code of addons.next/ and config.next/, on `ports`
-        ({"odoo": ..., "websocket": ...}), beside the running Odoo."""
+        ({"odoo": ..., "websocket": ...}), beside the running Odoo, with `environment` added to its variables (the
+        new code's Python requirements, used by the candidate only)."""
         raise NotImplementedError(f"the {self.kind} engine has no seamless updates")
 
     def remove_candidate(self, job: Job, name: str, checked: bool = False) -> None:

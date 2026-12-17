@@ -162,3 +162,8 @@ Because every visit passes through the gateway, the panel can change where visit
 
 When the panel serves the instances itself (embedded mode, or while the gateway service is down) it reads the
 pointer at every visit, so the switch takes effect at once.
+
+When the new code's `requirements.txt` files ask for other Python libraries, the panel installs them before it
+starts the candidate, beside the libraries the running Odoo uses. Only the candidate uses the new ones until the
+switch; the instance's own Odoo uses them from its restart in step 4. If pip fails, the update fails before the
+switch and visitors stay on the old code.

@@ -52,7 +52,7 @@ _GIT = re.compile(r"^(fatal|error|remote|hint): |Remote branch .* not found|coul
 _PIP = re.compile(
     r"ERROR: (Could not find a version|No matching distribution|Could not build wheels|Failed building|"
     r"Cannot install|ResolutionImpossible|Invalid requirement|pip's dependency resolver)|error: subprocess-exited-"
-    r"with-error|Failed building wheel|ModuleNotFoundError|No module named|× |╰─>|Collecting \S+",
+    r"with-error|Failed building wheel|ModuleNotFoundError|No module named|× |╰─>|Collecting \S+|Refused requirement: ",
 )
 _URL = re.compile(r"(?:https?://|ssh://|git@)[^\s'\"]+")
 _TOKENS = re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sudoo_[A-Za-z0-9_-]{16,})\b")

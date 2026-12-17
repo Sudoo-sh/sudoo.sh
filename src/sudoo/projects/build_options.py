@@ -22,6 +22,10 @@ whose defaults are panel settings) and lets each branch change them (project["br
     test_suite      "off" | "selection" (the tests of the repository's installed modules) | "custom" (`test_tags`, Odoo's
                     --test-tags syntax)
     demo_data       new development databases get Odoo's demo data
+    python_requirements
+                    the Python libraries of the code's requirements.txt files are installed for the branch's
+                    instance on each build and update (instances/python_requirements.py); the panel's
+                    INSTALL_PYTHON_REQUIREMENTS gives the default
     update_mode     how a code-only update is applied (instances/seamless.py): "server" (the stage's
                     SEAMLESS_UPDATES_* setting), "seamless" (the new code is checked beside the old one and visitors
                     switch over, no restart page) or "restart"; production too
@@ -56,7 +60,7 @@ CHOICES: dict[str, tuple[str, ...]] = {
 }
 KEYS = (
     "on_new_commit", "module_install", "modules", "test_suite", "test_tags", "demo_data", "submodule_modules",
-    "submodule_paths", "update_mode",
+    "submodule_paths", "python_requirements", "update_mode",
 )  # fmt: skip
 STAGING_ON_PUSH = {"rebuild": "new_build", "keep_data": "update"}
 
@@ -70,6 +74,7 @@ PROJECT_OPTION = {
     "demo_data": "development_demo_data",
     "submodule_modules": "submodule_modules",
     "submodule_paths": "submodule_paths",
+    "python_requirements": "python_requirements",
     "update_mode": "update_mode",
 }
 
@@ -94,7 +99,7 @@ def clean(key: str, value: Any) -> Any:
         if not isinstance(value, (str, list)):
             raise ValueError("submodule_paths: submodule paths, comma-separated or as a list.")
         return ",".join(parse_submodule_paths(value))
-    if key in ("demo_data", "staging_tests", "commit_statuses"):
+    if key in ("demo_data", "staging_tests", "commit_statuses", "python_requirements"):
         if not isinstance(value, bool):
             raise ValueError(f"{key}: true or false.")
         return value

@@ -154,6 +154,7 @@ def _welcome_environment(name: str, env: dict[str, str]) -> dict[str, str]:
         odoo_conf=ODOO_CONFIG,
         database=database,
         project=str(project.get("name", "")) if project else "",
+        pip_protect=settings.shell_pip_protect_system,
     )
 
 

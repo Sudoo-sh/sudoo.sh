@@ -19,13 +19,20 @@ that supports it (Docker), the panel does not restart Odoo with the new code. It
 
 At most two Odoo processes run at a time, and only one runs cron jobs. Sessions and the filestore are shared.
 
+Python requirements (instances/python_requirements.py). While preparing, the requirements.txt files of the new code
+are installed into the shared odoo-data volume beside the set the running Odoo uses, without changing it. When the
+set differs, the candidate alone uses the new one (PYTHONUSERBASE points at it; the user folder of the Terminal's
+own pip installs stays on PYTHONPATH), and the instance's own Odoo is made to use it while finishing, after the old
+Odoo stopped. A refused line or a pip failure fails the update before the switch; putting the previous code back
+makes the previous set active again.
+
 Failures. Before the switch, visitors never left the old code: the candidate is removed and the build fails with
 "Why it failed" (a candidate that does not start or answer), or the update falls back to the usual restart (it
 needs a module upgrade after all: a missing column; the gateway did not confirm the switch). After the switch, the
 candidate keeps serving while the panel puts the previous code back and starts it, then switches back.
 
 The instance's state "deploy" records where a relay is ({"phase", "serving", "generation", "target", "before",
-"swapped", "job"}), so recover() can finish or undo a relay the panel was stopped in the middle of. The previous
+"swapped", "job", "requirements"}), so recover() can finish or undo a relay the panel was stopped in the middle of. The previous
 code is kept SEAMLESS_KEEP_PREVIOUS_HOURS in addons.prev/ for a one-click rollback (rollback_code), itself a relay.
 
 Modes (mode()): the build option "update_mode" of the instance's branch or project (projects/build_options.py:
@@ -55,7 +62,7 @@ from sudoo.core import audit, events, jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
-from sudoo.instances import gateway, gateway_link, monitor, odoo, stages, store
+from sudoo.instances import gateway, gateway_link, monitor, odoo, python_requirements, stages, store
 from sudoo.repos import change_kind, submodule_guard
 from sudoo.repos.gitrepo import git, module_folders, snapshot
 
@@ -287,6 +294,69 @@ def attempt(job: Job, name: str) -> bool:
     return relay(job, name, lambda: _clone_target(job, name, target), target, before)
 
 
+# ---------------------------------------------------------------- the new code's Python requirements
+
+USER_SITE_SCRIPT = "import site; print(site.getusersitepackages())"
+
+
+def prepare_requirements(job: Job, name: str) -> dict[str, str]:
+    """Install the Python requirements of the new code (addons.next/) beside the set the running Odoo uses, without
+    changing what it uses (python_requirements.prepare). Returns the variables the candidate needs to use the new
+    set for itself only: none when the set is the same, or when requirements are not installed for this instance.
+    The deploy record keeps both sets, so finishing (or a recovery) makes the instance's own Odoo use the new one
+    and putting the previous code back the previous one (use_requirements). Raises JobError (pip's lines and the
+    reason in the log) when a rule refuses a line or pip fails."""
+    addons = next_addons(name)
+    files = python_requirements.collect(addons)
+    if not python_requirements.enabled(name):
+        if files:
+            job.note(
+                "The code's requirements.txt was not installed: installing Python requirements is switched off for "
+                "this instance (INSTALL_PYTHON_REQUIREMENTS, or its project's build options)."
+            )
+        return {}
+    active = STATE.get(name).get("python_requirements") or {}
+    active_key = str(active.get("key") or "none")
+    if not files and active_key == "none":
+        return {}
+    job.step("Installing Python requirements" if files else "Removing Python requirements no longer in the code")
+    prepared = python_requirements.prepare(job, name, addons)
+    if prepared.key == active_key:
+        job.write("The new code uses the same Python requirements as the running one.\n")
+        return {}
+    _set_deploy(name, requirements={"key": prepared.key, "files": list(prepared.files), "previous": active_key,
+                                    "previous_files": list(active.get("files") or [])})  # fmt: skip
+    return {
+        # the candidate's own user folder is the new set: Python adds it (and the .pth files in it) at start, and
+        # the instance's user folder, whose sudoo-requirements.pth names the previous set, is not read
+        "PYTHONUSERBASE": prepared.folder or f"{python_requirements.STORE}/none",
+        # libraries installed from the Terminal (`pip install` in the instance's user folder) are still found
+        "PYTHONPATH": user_site(job, name),
+    }
+
+
+def user_site(job: Job, name: str) -> str:
+    """Python's user folder of the instance's Odoo image (where the Terminal's pip installs go)."""
+    command = store.compose(name, "run", "--rm", "--no-deps", "-T", "--entrypoint", "python3", "odoo")
+    found = capture([*command, "-c", USER_SITE_SCRIPT], timeout=120).splitlines()
+    folder = found[-1].strip() if found else ""
+    if not folder.startswith("/"):
+        raise JobError("the Python user folder of the instance's Odoo image could not be read")
+    job.write(f"Python user folder of the instance: {folder}\n")
+    return folder
+
+
+def use_requirements(job: Job, name: str, which: str) -> None:
+    """Make the instance's own Odoo use the new code's Python requirements ("new") or the previous code's
+    ("previous") from its next start, when the relay changed the set (nothing otherwise)."""
+    found = deploy_state(name).get("requirements")
+    if not isinstance(found, dict):
+        return
+    key, files = (found["key"], found["files"]) if which == "new" else (found["previous"], found["previous_files"])
+    folder = f"{python_requirements.STORE}/{key}" if key != "none" else ""
+    python_requirements.activate(job, name, python_requirements.Prepared(str(key), tuple(files), "", folder))
+
+
 # ---------------------------------------------------------------- the relay
 
 
@@ -299,7 +369,8 @@ def relay(job: Job, name: str, prepare: Callable[[], None], target: str, before:
     websocket = gateway.websocket_port(old)
     old_ports = {int(old["ODOO_PORT"])} | ({websocket} if websocket else set())
     _set_deploy(name, phase="preparing", serving="normal", target=target, before=before["."], job=job.id,
-                swapped=False, started_at=time.time())  # fmt: skip
+                swapped=False, started_at=time.time(), requirements=None)  # fmt: skip
+    stage = "checking the new version"
     try:
         switch.enter("preparing")
         job.step("Preparing the new version beside the running one")
@@ -308,6 +379,9 @@ def relay(job: Job, name: str, prepare: Callable[[], None], target: str, before:
         verdict = _classify(name, before)
         if not verdict.code_only:
             raise Fallback(f"the update needs a module upgrade ({'; '.join(verdict.reasons)}).")
+        stage = "installing the Python requirements"
+        environment = prepare_requirements(job, name)
+        stage = "checking the new version"
         if settings.seamless_backup_code_only == "on" and stages.safe_updates(old):
             from sudoo.instances import backups
 
@@ -317,7 +391,7 @@ def relay(job: Job, name: str, prepare: Callable[[], None], target: str, before:
         ports = reserve_ports(name)
         _write_next_config(job, name)
         engine.start_candidate(
-            job, name, {"odoo": ports["ODOO_NEXT_PORT"], "websocket": ports["ODOO_NEXT_GEVENT_PORT"]}
+            job, name, {"odoo": ports["ODOO_NEXT_PORT"], "websocket": ports["ODOO_NEXT_GEVENT_PORT"]}, environment
         )
         switch.enter("checking")
         job.step("Checking the new version")
@@ -335,7 +409,7 @@ def relay(job: Job, name: str, prepare: Callable[[], None], target: str, before:
         switch.failed()
         _clean_up(job, name)
         STATE.update(name, deploy=None)
-        _record_failure(job, name, target, before["."], "checking the new version", str(error), put_back=True)
+        _record_failure(job, name, target, before["."], stage, str(error), put_back=True)
     started = time.time()
     try:
         switch.enter("finishing")
@@ -691,6 +765,7 @@ def _finish(job: Job, name: str) -> None:
     engine.stop(job, name, "odoo")
     swap_in(name)
     _set_deploy(name, swapped=True, phase="finishing")
+    use_requirements(job, name, "new")  # the old Odoo is stopped: nothing running loaded the previous set any more
     operations._start_odoo(job, name, strict=True)
     env = store.read_env(name)
     for db in odoo.databases(name) or [""]:
@@ -734,6 +809,7 @@ def _put_back_after_switch(job: Job, name: str) -> str:
         if deploy_state(name).get("swapped"):
             engines.of(name).stop(job, name, "odoo", checked=False)
             swap_back(name)
+            use_requirements(job, name, "previous")
             _set_deploy(name, swapped=False)
         operations._start_odoo(job, name, restart=True, strict=True)
         ports = reserve_ports(name)
@@ -863,6 +939,8 @@ def resume(job: Job, name: str) -> None:
         _finish(job, name)
         audit.record("system", None, "interrupted seamless update finished", name)
         return
+    if swapped:
+        use_requirements(job, name, "new")  # the stop may have come before the new set was made active
     operations._start_odoo(job, name, strict=True)  # the code in addons/: new when swapped, previous otherwise
     _switch(job, name, "normal", candidate_ports)
     _clean_up(job, name)

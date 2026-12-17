@@ -168,13 +168,17 @@ class DockerEngine(Engine):
 
     # ------------------------------------------------------------ seamless updates
 
-    def start_candidate(self, job: Job, name: str, ports: Mapping[str, int]) -> None:
+    def start_candidate(
+        self, job: Job, name: str, ports: Mapping[str, int], environment: Mapping[str, str] | None = None
+    ) -> None:
         from sudoo.instances import integrity, odoo, store
 
         kept = integrity.record(name)
         if kept is None:
             raise RuntimeError("the instance has no configuration applied by the panel yet")
-        spec = odoo.candidate_spec(name, kept["spec"], odoo_port=ports["odoo"], websocket_port=ports.get("websocket"))
+        spec = odoo.candidate_spec(
+            name, kept["spec"], odoo_port=ports["odoo"], websocket_port=ports.get("websocket"), environment=environment
+        )
         path = store.folder(name) / CANDIDATE_COMPOSE
         path.write_text(odoo.compose_text(spec))
         path.chmod(0o600)  # the database password, as in the instance's own file

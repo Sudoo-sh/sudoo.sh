@@ -49,7 +49,7 @@ WHAT_TO_DO = {
         "push again."
     ),
     "git": "Git could not bring the new code. The error details say why; fix it on GitHub and push again.",
-    "other": "Push a fix, or ask your administrator: the server's log has the full details.",
+    "other": "Read the reason and the last line above, push a fix, and the branch is built again.",
 }
 WHAT_TO_DO_AR = {
     "repository": (
@@ -64,8 +64,15 @@ WHAT_TO_DO_AR = {
     "tests": "أصلح الاختبارات الفاشلة وادفع من جديد: يُبنى الفرع مرة أخرى مع إيداعك التالي.",
     "odoo": "تعذّر على Odoo تثبيت الوحدات أو ترقيتها. تُظهر تفاصيل الخطأ الوحدة والملف؛ أصلحه وادفع من جديد.",
     "git": "تعذّر على Git جلب الشيفرة الجديدة. توضّح تفاصيل الخطأ السبب؛ أصلحه في GitHub وادفع من جديد.",
-    "other": "ادفع إصلاحًا، أو اسأل مسؤول اللوحة: في سجل الخادم التفاصيل كاملة.",
+    "other": "اقرأ السبب والسطر الأخير أعلاه، ثم ادفع إصلاحًا ليُبنى الفرع من جديد.",
 }
+
+
+def _last(failure: dict[str, Any]) -> list[str]:
+    from sudoo.alerts.watch import last_line
+
+    found = last_line(failure)
+    return [found] if found else []
 
 
 def usable(email: str) -> bool:
@@ -156,7 +163,8 @@ def notify(
         "step": step,
         "reason": str(failure.get("reason") or ""),
         "facts": details_block(list(zip(labels, (project_name, branch, shown_commit, step), strict=True))),
-        "details": lines_block([str(line) for line in failure.get("details") or []]),
+        # the error details; without them, the one last line the job kept (secrets hidden already)
+        "details": lines_block([str(line) for line in failure.get("details") or []] or _last(failure)),
         "what_to_do": todo.format(repository=failure.get("repository") or "?"),
         "link": branch_link(project_id, branch),
     }

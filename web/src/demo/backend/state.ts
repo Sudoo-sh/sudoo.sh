@@ -1133,6 +1133,15 @@ function seedFailure() {
       captured: { file: "nile_wms/views/picking_views.xml", line: "27" },
       excerpt_line: 2,
     },
+    // the last lines of the failed step the job kept (core/failure.kept_lines): secrets and server paths hidden
+    lines: [
+      "$ docker compose run --rm odoo odoo -d nile_logistics_upgrade_18 -u nile_wms --stop-after-init",
+      "INFO odoo.modules.loading: loading 112 modules...",
+      "INFO odoo.modules.loading: Loading module nile_wms (98/112)",
+      "ERROR odoo.tools.convert: ParseError",
+      "odoo.tools.convert.ParseError: while parsing nile_wms/views/picking_views.xml:27, somewhere",
+      'Field "batch_zone_id" does not exist in model "stock.picking"',
+    ],
   };
   const job = pastJob(
     instance,
@@ -1160,6 +1169,52 @@ function seedFailure() {
     rolled_back: true,
     job: `/api/v1/jobs/${job.id}`,
   };
+}
+
+// ---------------------------------------------------------------- a download that stopped for no known reason
+
+/** A download from GitHub that stopped with an error no rule knows: the reason is its last error line, and the last
+ *  lines of the step are kept with the failure (FAILURE_LOG_LINES), shown folded away under Why it failed. */
+function seedDownloadFailure() {
+  const instance = instances.get("nile-logistics-fleet-gps");
+  if (!instance) return;
+  const line = "fatal: loose object 4c1d9e27b0 (stored in .git/objects/4c/1d9e27b0) is corrupt";
+  const reason = `The download from GitHub stopped: ${line}`;
+  pastJob(
+    instance,
+    "Get latest code",
+    "update",
+    [
+      "Backing up the database and files before the update",
+      "Checking GitHub for new code",
+      "Downloading the latest code from GitHub",
+    ],
+    26 * HOUR,
+    9,
+    "GitHub push",
+    {
+      status: "failed",
+      error: reason,
+      failure: {
+        step: "Downloading the latest code from GitHub",
+        reason,
+        kind: "git",
+        details: ["error: object file .git/objects/4c/1d9e27b0 is empty", line],
+        repository: null,
+        lines: [
+          `$ git -C <server path> fetch --recurse-submodules=no -- https://***@github.com/${OWNER}/nile-logistics.git fleet-gps`,
+          "remote: Enumerating objects: 14, done.",
+          "remote: Counting objects: 100% (14/14), done.",
+          "remote: Compressing objects: 100% (6/6), done.",
+          "Unpacking objects: 100% (8/8), 2.41 KiB | 2.41 MiB/s, done.",
+          `From https://github.com/${OWNER}/nile-logistics`,
+          " * branch            fleet-gps  -> FETCH_HEAD",
+          "error: object file .git/objects/4c/1d9e27b0 is empty",
+          line,
+        ],
+      },
+    },
+  );
 }
 
 // ---------------------------------------------------------------- a submodule that is another project's repository
@@ -1515,6 +1570,7 @@ export function seedAll() {
   seedBackups();
   seedFailure();
   seedSubmoduleRefusal();
+  seedDownloadFailure();
   seedAudit();
   seedProfiles([...instances.values()]);
   seedAlerts();

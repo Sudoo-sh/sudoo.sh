@@ -1,5 +1,6 @@
 // "Why it failed": the step that failed, the plain reason and only the lines that explain it (the server picks and
-// cleans them, core/failure.py; a job's technical log is never sent). For a repository the panel cannot read (a new
+// cleans them, core/failure.py; a job's technical log is never sent), then the last lines of the step it kept, folded
+// away (only for people who may read the branch's logs). For a repository the panel cannot read (a new
 // private submodule, the main repository), the fix is right next to it: the GitHub App first, otherwise a read-only
 // deploy key, "Check again", and once every repository can be read, "Retry the update". Only people who manage the
 // project (or GitHub access) see those actions.
@@ -65,6 +66,22 @@ function Details({ lines, mark }: { lines: string[]; mark?: number }) {
       </pre>
       <p className="xsmall faint">{t.detailsHint}</p>
     </div>
+  );
+}
+
+/** The last lines of the failed step the job kept (secrets hidden), folded away: a monospace box, left to right
+ *  inside right-to-left pages. The server sends them only to people who may read the branch's logs. */
+function LastLines({ lines }: { lines: string[] }) {
+  const t = useT(words);
+  if (!lines.length) return null;
+  return (
+    <details className="why-last stack-sm">
+      <summary className="small">{t.lastLines(lines.length)}</summary>
+      <pre className="why-lines" dir="ltr" tabIndex={0}>
+        {lines.join("\n")}
+      </pre>
+      <p className="xsmall faint">{t.lastLinesHint}</p>
+    </details>
   );
 }
 
@@ -392,6 +409,7 @@ export function WhyItFailed({
         <BuildFix project={build.project} build={build.id} />
       )}
       {failure && <Details lines={failure.details} mark={failure.rule?.excerpt_line} />}
+      {failure?.lines && <LastLines lines={failure.lines} />}
       {failure?.kind === "repository" && instance && (
         <RepositoryFix instance={instance} repository={failure.repository} />
       )}

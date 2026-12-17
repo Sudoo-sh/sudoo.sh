@@ -8,7 +8,10 @@ panel shows those while it runs and afterwards (the last 300 jobs are kept in me
 The technical log of a job (the commands it runs and everything they print) is a server log: it is never sent to
 the panel's users, whatever their role. Every line goes to the panel's own process log (`docker logs sudoo-panel`),
 prefixed with the job id and the instance, with addresses' passwords and every masked secret replaced. The job also
-keeps it in memory for the panel's own use (the failure hint, a build's Odoo warnings, test results).
+keeps it in memory for the panel's own use (the failure hint, a build's Odoo warnings, test results). When a job fails,
+the last FAILURE_LOG_LINES lines of the failed step, cleaned and with secrets hidden (core/failure.kept_lines), are
+kept with its failure ("lines"), in its record and its build, so they outlive the process; the API shows them only to
+people who may read the instance's logs.
 
 Every change of a job is published as a live event (core/events.py), "job": when it starts, moves to another step,
 reports progress, adds a note or ends.
@@ -34,7 +37,7 @@ from typing import Any
 
 from sudoo.config import settings
 from sudoo.core import events, failure, shared, slots
-from sudoo.core.hints import friendly_hint, panel_hint
+from sudoo.core.hints import GENERAL_HINT, friendly_hint, panel_hint
 from sudoo.core.shell import redact
 from sudoo.storage import storage
 
@@ -462,16 +465,18 @@ def _run(job: Job, fn: Callable[..., object], args: tuple[Any, ...]) -> None:
             plain = (
                 isinstance(exc, JobError) and not isinstance(exc, CommandFailed) and is_panel_job(job.instance)
             ) and str(exc)
-            job.hint = plain or friendly_hint("".join(job.log))
+            hint = plain or friendly_hint("".join(job.log))
             try:
-                job.failure = failure.describe(job.failed_step(), job.hint, job.failure_log(), job.details.get("tests"))
+                found = failure.describe(job.failed_step(), hint, job.failure_log(), job.details.get("tests"))
             except Exception as error:  # noqa: BLE001 - the reason is shown anyway, without details
                 job.write(f"Could not pick the error details: {error!r}\n")
-                job.failure = {"step": job.failed_step(), "reason": job.hint, "kind": "other", "details": [],
-                               "repository": None}  # fmt: skip
+                found = {"step": job.failed_step(), "reason": hint, "kind": "other", "details": [],
+                         "repository": None}  # fmt: skip
             if isinstance(exc, JobError) and exc.info and isinstance(exc.info.get("key"), str):
                 extra = {k: v for k, v in exc.info.items() if k != "key"}
-                job.failure = {**(job.failure or {}), exc.info["key"]: extra}
+                found = {**found, exc.info["key"]: extra}
+            # set together, once complete: whoever sees the failure sees its reason and its lines
+            job.hint, job.failure = _with_evidence(job, hint, found, f"{job.failure_log()}\nERROR: {exc}\n")
         finally:
             job.finished = time.time()
             job.finished_mono = time.monotonic()
@@ -486,6 +491,26 @@ def _run(job: Job, fn: Callable[..., object], args: tuple[Any, ...]) -> None:
             elif not is_panel_job(job.instance):
                 events.publish("instance", job.instance)
             _tell(_END_LISTENERS, job)
+
+
+def _with_evidence(job: Job, hint: str, found: dict[str, Any], log: str) -> tuple[str, dict[str, Any]]:
+    """(hint, failure) with the last lines of the failed step (FAILURE_LOG_LINES; secrets hidden) kept in the failure,
+    so they outlive the process, and, when nothing explained the failure, the failure summed up by its last error line
+    (core/failure.py) rather than a general sentence. `log`: the failed step's part of the log and the error that
+    stopped it."""
+    try:
+        if hint == GENERAL_HINT:
+            if found.get("reason") in (None, "", GENERAL_HINT):
+                line = failure.last_error_line(log)
+                if line:
+                    found = {**found, "reason": failure.summary(job.failed_step(), line)}
+            hint = str(found.get("reason") or hint)  # the summary made from the error line, when there is one
+        lines = failure.kept_lines(log, int(settings.failure_log_lines))
+        if lines:
+            found = {**found, "lines": lines}
+    except Exception as error:  # noqa: BLE001 - the failure is shown anyway, without its lines
+        job.write(f"Could not keep the failed step's lines: {error!r}\n")
+    return hint, found
 
 
 def _tell(listeners: list[Callable[[Job], None]], job: Job) -> None:

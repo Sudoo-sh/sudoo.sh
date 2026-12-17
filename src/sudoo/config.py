@@ -1623,6 +1623,28 @@ class Settings(BaseSettings):
         "branch's modules are written for, read from their __manifest__.py, when the panel offers it; otherwise the "
         "project's) or \"project\" (always the project's version). Each project can change it.",
     )
+    project_version_from_branch_name: bool = Field(
+        True,
+        description="When the modules do not settle the Odoo version of a new branch's instance (or cannot be read "
+        "yet), a version in the branch's name is used when the panel offers it: v20, v20.0 or 20.0 at the start of "
+        "the name or after - _ / (v20_car_rent is Odoo 20.0). Off: the project's version. Has no effect when "
+        'PROJECT_NEW_BRANCH_VERSION is "project".',
+    )
+    project_new_branch_commit_tries: int = Field(
+        3,
+        ge=1,
+        le=10,
+        description="An instance created by itself for a new branch downloads the branch this many times at most "
+        "while GitHub does not show it yet (a branch created a moment ago), waiting longer each time "
+        "(PROJECT_NEW_BRANCH_COMMIT_WAIT_SECONDS, then twice as long); 1: no second try.",
+    )
+    project_new_branch_commit_wait_seconds: int = Field(
+        20,
+        ge=1,
+        le=600,
+        description="Seconds before the second try of PROJECT_NEW_BRANCH_COMMIT_TRIES; each later wait is twice "
+        "the one before (3 tries: 20 s, then 40 s, about a minute in all).",
+    )
     project_max_auto_development: int = Field(
         3,
         ge=0,
@@ -2403,6 +2425,14 @@ class Settings(BaseSettings):
 
     cutover_checklist_valid_hours: int = Field(
         24, ge=1, le=720, description="How long a saved cutover checklist counts for the upgrade or move, in hours."
+    )
+    failure_log_lines: int = Field(
+        40,
+        ge=0,
+        le=500,
+        description='Lines of the failed step kept with a failed job and its build, with secrets hidden, so "Why it '
+        "failed\" can show them after a restart to people who may read the branch's logs (the last lines, newest "
+        "last); 0: none kept.",
     )
     build_failed_modules_status: Literal["warning", "failed"] = Field(
         "warning",
@@ -5089,6 +5119,7 @@ EDITABLE = (
     "cutover_checklist_steps",
     "cutover_checklist_valid_hours",
     "build_failed_modules_status",
+    "failure_log_lines",
     "install_python_requirements",
     "install_python_requirements_timeout_seconds",
     "install_python_requirements_max_mb",

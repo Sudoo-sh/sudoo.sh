@@ -209,5 +209,7 @@
   "Update in the deploy window": "تحديث في نافذة النشر",
   "Scheduled update": "تحديث مجدول",
   "Update forced outside the deploy window": "تحديث مفروض خارج نافذة النشر",
-  "Apply now": "تطبيق الآن"
+  "Apply now": "تطبيق الآن",
+  "Installing Python requirements": "تثبيت متطلبات بايثون",
+  "Removing Python requirements no longer in the code": "إزالة متطلبات بايثون التي لم تعد في الشيفرة"
 }

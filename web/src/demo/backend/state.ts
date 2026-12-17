@@ -966,6 +966,7 @@ export const CREATE_STEPS = (i: Pick<Instance, "odoo" | "source" | "git">, withM
   "Preparing the instance",
   ...(i.source === "repository" ? ["Downloading the code from GitHub"] : []),
   ...(i.odoo.edition === "enterprise" ? [`Preparing the Odoo ${i.odoo.version} Enterprise add-ons`] : []),
+  ...(i.source === "repository" ? ["Installing Python requirements"] : []),
   "Starting the database",
   `Creating the Odoo ${i.odoo.edition === "enterprise" ? "Enterprise" : "Community"} database (about 1-2 minutes)`,
   ...(i.source === "repository" && withModules
@@ -979,6 +980,7 @@ export const UPDATE_STEPS = [
   "Backing up the database and files before the update",
   "Checking GitHub for new code",
   "Downloading the latest code from GitHub",
+  "Installing Python requirements",
   "Upgrading modules: changed modules",
   "Restarting Odoo",
 ];

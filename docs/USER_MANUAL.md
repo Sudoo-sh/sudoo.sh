@@ -474,6 +474,11 @@ commits through the safe update.
   **New build** (development: a new database built from scratch, the old data is gone; staging: a new copy of
   production) or **Do nothing** (the commit is only listed in the branch's history, as **Commit received**, until
   you click **Get latest code**).
+* **Python requirements:** **Install requirements.txt on each build** (on unless an administrator changed it): the
+  Python libraries of the code's `requirements.txt` files (the repository's root, each module and submodules) are
+  installed for the branch's instance before Odoo starts. If pip fails, the build fails with pip's lines under
+  **Why it failed** and the running instance keeps what it had
+  ([Python requirements](ADMIN_GUIDE.md#python-requirements)).
 * **Modules to install in new instances** (development databases): **the repository's modules**, **all modules**
   (every module Odoo has, with the repository's; no tests), **a list** of module names, or **base installation only**
   (no extra modules are installed automatically). The instances the panel
@@ -1218,6 +1223,7 @@ When the **Terminal** opens, it greets you before the prompt:
 | `odoo-update <modules>` | Updates the modules (commas or spaces between them) on the instance's database, then stops. |
 | `odoo-install <modules>` | Installs the modules, then stops. |
 | `psql` | SQL on the instance's database, already signed in. |
+| `pip install -r requirements.txt` | Installs the Python libraries of the code for this instance only (see below). |
 | `cd` | Back to the code (`~`) from anywhere. |
 | `sudoo-help` | Shows the list again. |
 
@@ -1226,6 +1232,23 @@ scheduled actions, and say whether it went well; the running Odoo picks the chan
 first ask you to type the instance's name. In a root terminal the Odoo commands are not offered (root cannot read the
 instance's configuration there): open the Terminal as `odoo` for them. Logs, restarts and caught e-mail stay in the
 panel's own tabs.
+
+#### Python libraries with pip
+
+`pip install <library>` and `pip install -r requirements.txt` work in the Terminal without any flag. The libraries
+go to Odoo's own folder in the instance's data (`/var/lib/odoo/.local`), so they are for **this instance only** and
+stay after restarts and updates. The Terminal opens in the code's folder, so `requirements.txt` there is found as it
+is; for a module's own file, give its path (`pip install -r sale_custom/requirements.txt`).
+
+- **Odoo's own libraries are protected** (unless an administrator switched it off): pip adds new libraries but does
+  not replace one the Odoo image already has. If pip says a version conflicts, the library Odoo ships is the one in
+  the way: use the version Odoo has.
+- **No restart for new libraries.** Odoo can import a library installed this way at once. A library Odoo had
+  already loaded (an upgrade) needs a restart: after a pip command the bar above the terminal offers
+  **Restart now** (if your role may restart the instance). The shell closes when the instance restarts.
+- Builds install the code's `requirements.txt` files by themselves
+  ([Python requirements](ADMIN_GUIDE.md#python-requirements)): pip in the Terminal is for trying a library, or for an
+  instance whose builds do not install them.
 
 The prompt is `<instance> [<stage>/<version>]:<folder>$`, in bold and in the stage's colour, for example
 `shop-prod [production/18.0]:~/sale_custom$`. The instance's code is `~`; the server's names,

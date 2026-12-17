@@ -14,7 +14,9 @@ the repository's files at the build's commit:
     xml_syntax           an XML file listed by a manifest has a bare "&" (lxml's "xmlParseEntityRef: no name"): it is
                          written "&amp;", and the file must then be valid XML, else no fix
     python_requirement   code imports a Python library that is not installed ("No module named 'yaml'") and is not
-                         in the repository's requirements.txt: it is added (the package's pip name)
+                         in the repository's requirements.txt: it is added (the package's pip name), and the next
+                         build installs it (instances/python_requirements.py); only offered where builds install
+                         requirements (INSTALL_PYTHON_REQUIREMENTS, or the branch's build options)
 
 Anything else, or a case where the repair is not certain (the module is listed already, the file exists, the XML is
 still broken after the change, several manifests could be meant), gets no fix: "Why it failed" keeps its explanation.
@@ -74,7 +76,8 @@ TEXT: dict[str, tuple[str, str]] = {
     ),
     "python_requirement": (
         "Add the Python library to requirements.txt",
-        "Code imports a Python library that is not installed and not in the repository's requirements.txt.",
+        "Code imports a Python library that is not installed. Once it is in requirements.txt, the next build installs "
+        "it for this instance.",
     ),
 }
 KINDS = tuple(TEXT)
@@ -393,12 +396,15 @@ def _python_requirement(text: str, source: Source, series: str) -> dict[str, Any
 DETECTORS = (_missing_dependency, _version_prefix, _missing_data_file, _xml_syntax, _python_requirement)
 
 
-def suggest(lines: list[str], source: Source, series: str) -> dict[str, Any] | None:
+def suggest(lines: list[str], source: Source, series: str, requirements: bool = True) -> dict[str, Any] | None:
     """The fix for a failure whose cleaned lines are `lines`, on the repository files of `source`, for Odoo `series`
     ("18.0"): {"id", "title", "explanation", "captured", "files": [{"path", "before", "after", "diff"}], "patch"},
-    or None when there is no certain fix."""
+    or None when there is no certain fix. `requirements`: builds install requirements.txt (else adding a library to
+    it would not help, and that fix is not offered)."""
     text = "\n".join(lines)
     for detect in DETECTORS:
+        if detect is _python_requirement and not requirements:
+            continue
         found = detect(text, source, series)
         if found is not None:
             return found
@@ -473,8 +479,16 @@ def offer(project: Mapping[str, Any], entry: Mapping[str, Any]) -> dict[str, Any
     source = LocalSource(store.addons_dir(instance), sha) if instance and re.fullmatch(r"[0-9a-f]{40}", sha) else None
     if source is None or not source.available():
         return found | {"reason": "code_gone"}
-    fix = suggest(_lines(entry), source, _series(project, entry))
+    fix = suggest(_lines(entry), source, _series(project, entry), _installs_requirements(project, entry))
     return found | {"fix": fix, "reason": None if fix else "none"}
+
+
+def _installs_requirements(project: Mapping[str, Any], entry: Mapping[str, Any]) -> bool:
+    """Whether builds of the entry's branch install requirements.txt (its build options, else the panel's
+    INSTALL_PYTHON_REQUIREMENTS)."""
+    from sudoo.projects import build_options
+
+    return bool(build_options.effective(project, str(entry.get("branch") or ""))["python_requirements"])
 
 
 def _body(entry: Mapping[str, Any], fix: Mapping[str, Any]) -> str:
@@ -515,7 +529,12 @@ def open_pull(project: Mapping[str, Any], entry: Mapping[str, Any]) -> dict[str,
         head = guard.branch_head(repository, branch, token)
         if head is None:
             raise FixError(f"The branch {branch} no longer exists on GitHub.")
-        fix = suggest(_lines(entry), GitHubSource(repository, head, token), _series(project, entry))
+        fix = suggest(
+            _lines(entry),
+            GitHubSource(repository, head, token),
+            _series(project, entry),
+            _installs_requirements(project, entry),
+        )
         if fix is None:
             raise FixError(
                 f"The newest commit of {branch} no longer needs this fix, or it no longer applies there: build it "

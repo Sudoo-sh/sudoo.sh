@@ -176,7 +176,9 @@ def test_the_general_hint_never_sends_people_to_the_servers_log() -> None:
 
 
 def test_an_unknown_error_is_summed_up_by_its_last_error_line() -> None:
-    log = "\n== Downloading the code from GitHub\n$ git clone x\nCloning into 'addons'...\nfatal: weird thing happened\n"
+    log = (
+        "\n== Downloading the code from GitHub\n$ git clone x\nCloning into 'addons'...\nfatal: weird thing happened\n"
+    )
     described = failure.describe("Downloading the code from GitHub", hints.GENERAL_HINT, log)
     assert described["reason"] == "The download from GitHub stopped: fatal: weird thing happened"
     other = failure.describe("Starting Odoo", hints.GENERAL_HINT, "\n== Starting Odoo\nsomething odd\nerror: boom\n")
@@ -278,7 +280,9 @@ def test_a_new_branch_that_never_appears_says_so(monkeypatch: pytest.MonkeyPatch
         operations.clone_branch(job, {"repo": "https://github.com/acme/erp", "branch": "v20_x", "new_branch": True},
                                 tmp_path / "addons")  # fmt: skip
     assert waits == [5]
-    assert raised.value.hint and "was not available on GitHub yet" in raised.value.hint and "2 tries" in raised.value.hint
+    assert (
+        raised.value.hint and "was not available on GitHub yet" in raised.value.hint and "2 tries" in raised.value.hint
+    )
 
 
 def test_other_failures_and_other_creations_are_not_tried_again(

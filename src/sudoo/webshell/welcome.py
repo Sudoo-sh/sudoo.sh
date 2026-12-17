@@ -5,7 +5,8 @@ offers, not only in the web app.
     welcome.bash   the start file bash reads instead of ~/.bashrc (it reads ~/.bashrc itself first)
     rc()           that file with the banner drawn in (truecolour, 256 colours and no colour)
     environment()  what the panel adds to the process's environment: the start file (SUDOO_RC), what it shows
-                   (SUDOO_*), the database for psql (PG*) and the instance's name as HOSTNAME
+                   (SUDOO_*), the database for psql (PG*), the instance's name as HOSTNAME and pip's own settings
+                   (PIP_*: pip installs for Odoo's user, in the instance's volume, without flags)
     START          the command that runs bash with the start file, or sh where there is no bash
 
 The start file travels in the environment of the process the panel starts (docker exec) and reaches bash on a file
@@ -98,8 +99,11 @@ def rc() -> str:
     drawn = [f"_sudoo_banner_width={len(banner_cells()[0])}"]
     for mode, name in (("24", "_sudoo_banner_24"), ("256", "_sudoo_banner_256"), ("plain", "_sudoo_banner_plain")):
         drawn.append(f"{name}=(\n" + "".join(f"    {_ansi_c(line)}\n" for line in banner(mode)) + ")")
+    from sudoo.instances.python_requirements import CONSTRAINTS_PY  # the same list the builds give pip
+
     template = (Path(__file__).resolve().parent / "welcome.bash").read_text()
-    return template.replace("# @BANNER@", "\n".join(drawn))
+    constraints = f"_sudoo_constraints_py={_ansi_c(CONSTRAINTS_PY)}"
+    return template.replace("# @BANNER@", "\n".join(drawn)).replace("# @CONSTRAINTS@", constraints)
 
 
 def _plain(value: str) -> str:
@@ -108,7 +112,14 @@ def _plain(value: str) -> str:
 
 
 def environment(
-    name: str, env: Mapping[str, str], *, code: str, odoo_conf: str, database: Mapping[str, str], project: str = ""
+    name: str,
+    env: Mapping[str, str],
+    *,
+    code: str,
+    odoo_conf: str,
+    database: Mapping[str, str],
+    project: str = "",
+    pip_protect: bool = True,
 ) -> dict[str, str]:
     """The variables a Terminal in the Odoo container of instance `name` (its .env: `env`) gets from the panel;
     `database`: the host, port and user of its database, as its odoo.conf names them."""
@@ -132,4 +143,13 @@ def environment(
         "PGPORT": database.get("port", ""),
         "PGUSER": database.get("user", ""),
         "PGDATABASE": env.get("DB_NAME", ""),
+        # pip without flags: `pip install x` and `pip install -r requirements.txt` install into Odoo's user folder
+        # in the instance's own volume (/var/lib/odoo/.local), for this instance only, kept across restarts and
+        # updates; welcome.bash adds ~/.local/bin to PATH and, with SUDOO_PIP_PROTECT, the image's libraries as
+        # constraints (PIP_CONSTRAINT), so pip never replaces one Odoo ships
+        "PIP_USER": "1",
+        "PIP_BREAK_SYSTEM_PACKAGES": "1",
+        "PIP_NO_WARN_SCRIPT_LOCATION": "1",
+        "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+        "SUDOO_PIP_PROTECT": "1" if pip_protect else "0",
     }

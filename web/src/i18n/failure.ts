@@ -88,7 +88,7 @@ const en = {
     python_module_missing: {
       title: "A Python library is missing",
       explanation: "Code imports a Python library that is not installed in this Odoo.",
-      fix: "Add the library to requirements.txt of the module's repository.",
+      fix: "Add the library to requirements.txt in the module's repository: the next build installs it for this instance. If builds do not install requirements here, install it from the instance's Terminal (pip install <library>).",
     },
     port_in_use: {
       title: "A port is already in use",
@@ -261,7 +261,7 @@ const ar: typeof en = {
     python_module_missing: {
       title: "مكتبة بايثون ناقصة",
       explanation: "تستورد الشيفرة مكتبة بايثون غير مثبّتة في Odoo.",
-      fix: "أضف المكتبة إلى requirements.txt في مستودع الوحدة.",
+      fix: "أضف المكتبة إلى requirements.txt في مستودع الوحدة: يثبّتها البناء التالي لهذه البيئة. وإن كانت البناءات لا تثبّت المتطلبات هنا فثبّتها من طرفية البيئة (pip install <المكتبة>).",
     },
     port_in_use: {
       title: "منفذ مستخدم بالفعل",

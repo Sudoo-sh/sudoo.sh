@@ -98,6 +98,8 @@ OPTIONS: dict[str, str] = {
     "test_tags": "project_test_tags",
     "submodule_modules": "project_submodule_modules",
     "submodule_paths": "project_submodule_paths",
+    # the code's requirements.txt installed on builds and updates (instances/python_requirements.py)
+    "python_requirements": "install_python_requirements",
     "staging_tests": "project_staging_tests",
     "commit_statuses": "project_commit_statuses",
     "email_pusher": "project_email_pusher",

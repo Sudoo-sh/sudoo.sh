@@ -2439,6 +2439,58 @@ class Settings(BaseSettings):
         description="The result of a build whose code was deployed but some modules failed to upgrade: "
         '"warning" (as before) or "failed". Either way the build shows the module result next to the code.',
     )
+    install_python_requirements: bool = Field(
+        True,
+        description="Builds and code updates install the Python libraries listed in the code's requirements.txt files "
+        "(the repository's root, each module folder and submodules) for that instance, before Odoo starts. Each "
+        "project and branch can change it.",
+    )
+    install_python_requirements_timeout_seconds: int = Field(
+        600, ge=30, le=7200, description="Longest the installation of an instance's Python requirements may take."
+    )
+    install_python_requirements_max_mb: int = Field(
+        500,
+        ge=10,
+        le=20000,
+        description="Most space one instance's installed Python requirements may take, in MB; more fails the build.",
+    )
+    requirements_pinned_only: bool = Field(
+        False,
+        description="Only exact versions are accepted in requirements.txt (such as hijridate==2.5.0); a line "
+        "without one fails the build.",
+    )
+    requirements_require_hashes: bool = Field(
+        False,
+        description="Every requirement must carry its --hash=sha256:..., and pip checks each download against it.",
+    )
+    requirements_allow: str = Field(
+        "",
+        max_length=4000,
+        description="When set, only these Python packages may be installed from requirements.txt, comma-separated "
+        "(their pip names); empty: any package.",
+    )
+    requirements_deny: str = Field(
+        "",
+        max_length=4000,
+        description="Python packages that may never be installed from requirements.txt, comma-separated (their pip "
+        "names).",
+    )
+    requirements_protect_system: bool = Field(
+        True,
+        description="pip may not replace a library that the Odoo image already has (in another version): the "
+        "versions in the image are given to pip as constraints, so Odoo keeps the libraries it was tested with.",
+    )
+
+    @field_validator("requirements_allow", "requirements_deny")
+    @classmethod
+    def _requirement_names(cls, value: str) -> str:
+        import re
+
+        chosen = [part.strip() for part in value.split(",") if part.strip()]
+        if any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}", part) for part in chosen):
+            raise ValueError("must be Python package names such as hijridate, comma-separated")
+        return ",".join(dict.fromkeys(chosen))
+
     build_preflight: bool = Field(
         True,
         description="Before a build of a project's branch takes a place in the queue, check the repository can be "
@@ -3923,6 +3975,11 @@ class Settings(BaseSettings):
         description="Super admins may open Odoo's shell as root (its extra system rights stay removed); off: every "
         "shell runs as Odoo's own user.",
     )
+    shell_pip_protect_system: bool = Field(
+        True,
+        description="In the Odoo terminal, pip may not replace a library that the Odoo image already has: the "
+        "versions in the image are given to pip as constraints (pip install still adds new libraries).",
+    )
     shell_idle_minutes: float = Field(15, ge=1, le=1440, description="A shell nobody types in for this long closes.")
     shell_max_minutes: float = Field(
         60, ge=1, le=1440, description="Longest a shell stays open; it then closes (a new one can be opened)."
@@ -5063,6 +5120,14 @@ EDITABLE = (
     "cutover_checklist_valid_hours",
     "build_failed_modules_status",
     "failure_log_lines",
+    "install_python_requirements",
+    "install_python_requirements_timeout_seconds",
+    "install_python_requirements_max_mb",
+    "requirements_pinned_only",
+    "requirements_require_hashes",
+    "requirements_allow",
+    "requirements_deny",
+    "requirements_protect_system",
     "build_preflight",
     "git_max_parallel",
     "build_preflight_pinned",

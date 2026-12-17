@@ -93,6 +93,7 @@ export function ShellTerminal({
   target,
   asRoot,
   confirmed,
+  canRestart = false,
   onReconnect,
   onClose,
 }: {
@@ -105,6 +106,8 @@ export function ShellTerminal({
   asRoot: boolean;
   /** the person confirmed opening it in production, this time */
   confirmed: boolean;
+  /** the person may restart the instance: after pip changed its libraries, the bar offers Restart now */
+  canRestart?: boolean;
   onReconnect: () => void;
   onClose: () => void;
 }) {
@@ -117,6 +120,9 @@ export function ShellTerminal({
   const socket = useRef<WebSocket | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "connecting" });
   const [notice, setNotice] = useState<Notice>(null);
+  // the Terminal's pip (webshell/welcome.bash) marks a change of the instance's libraries with OSC 7717
+  const [pipped, setPipped] = useState(false);
+  const [confirmRestart, setConfirmRestart] = useState(false);
   const [copied, setCopied] = useState(false);
   const [full, toggleFull] = useFullScreen(frame);
 
@@ -139,6 +145,10 @@ export function ShellTerminal({
       opened = openTerminal(host.current);
       screen.current = opened;
       const { term } = opened;
+      term.parser.registerOscHandler(7717, (data) => {
+        if (data === "sudoo-pip") setPipped(true);
+        return true;
+      });
       // copy and paste as in terminals: Ctrl+Shift+C copies the selection, Ctrl+Shift+V lets the browser paste
       // (⌘C and ⌘V work as everywhere on a Mac); plain Ctrl+C stays an interrupt for the shell
       term.attachCustomKeyEventHandler((event) => {
@@ -235,6 +245,22 @@ export function ShellTerminal({
     }
   };
 
+  const restart = async () => {
+    const production = (phase.kind === "open" ? phase.ready.stage : stage) === "production";
+    if (production && !confirmRestart) {
+      setConfirmRestart(true);
+      return;
+    }
+    try {
+      await api.post(`/instances/${instance}/actions/restart`, production ? { confirm_production: true } : {});
+      toast("info", t.restarting);
+      setPipped(false);
+      setConfirmRestart(false);
+    } catch (error) {
+      toast("error", errorText(error));
+    }
+  };
+
   const ready = phase.kind === "open" ? phase.ready : null;
   const closed = phase.kind === "closed" ? phase : null;
   return (
@@ -326,6 +352,30 @@ export function ShellTerminal({
       {notice && (
         <div className="shell-notice" role="status">
           {notice.code === "idle" ? t.idleSoon(notice.seconds) : t.endingSoon(notice.seconds)}
+        </div>
+      )}
+      {pipped && ready && (
+        <div className="shell-notice shell-pip" role="status">
+          <span className="spacer">
+            {t.pipDone}
+            {canRestart && <span className="muted"> {t.restartCloses}</span>}
+          </span>
+          {canRestart && (
+            <Button size="sm" icon={<RotateCw />} onClick={() => void restart()}>
+              {confirmRestart ? t.restartProduction : t.restartNow}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<X />}
+            onClick={() => {
+              setPipped(false);
+              setConfirmRestart(false);
+            }}
+            aria-label={t.dismiss}
+            title={t.dismiss}
+          />
         </div>
       )}
       <div className="shell-screen" dir="ltr">

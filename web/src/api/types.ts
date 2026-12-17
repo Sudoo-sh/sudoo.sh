@@ -784,6 +784,8 @@ export interface ProjectOptions {
   submodule_modules: SubmoduleModules;
   /** comma-separated submodule paths, for submodule_modules "chosen" */
   submodule_paths: string;
+  /** builds install the code's requirements.txt (INSTALL_PYTHON_REQUIREMENTS; missing from older panels) */
+  python_requirements?: boolean;
   /** staging builds run the tests too, on a throw-away copy of the database */
   staging_tests: boolean;
   /** builds are reported on GitHub as commit statuses (when the GitHub App may write them) */
@@ -845,6 +847,8 @@ export interface BuildOptionValues {
   demo_data: boolean;
   submodule_modules: SubmoduleModules;
   submodule_paths: string;
+  /** builds install the Python libraries of the code's requirements.txt files */
+  python_requirements: boolean;
 }
 
 /** Where a branch's option comes from: its own value, the project's, or why it is forced */

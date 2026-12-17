@@ -40,8 +40,8 @@ WHAT_TO_DO = {
         "Why it failed). Then retry the update from the branch page."
     ),
     "requirements": (
-        "A Python requirement of the modules could not be installed. Check the package name and version in "
-        "requirements.txt, push a fix, and the branch is deployed again."
+        "A Python requirement of the code could not be installed, so the running instance was left as it was. Check "
+        "the package name and version in requirements.txt, push a fix, and the branch is deployed again."
     ),
     "tests": "Fix the failing tests and push again: the branch is built again with your next commit.",
     "odoo": (
@@ -58,8 +58,8 @@ WHAT_TO_DO_AR = {
         "الفرع، سبب الفشل). ثم أعد محاولة التحديث من صفحة الفرع."
     ),
     "requirements": (
-        "تعذّر تثبيت أحد متطلبات Python للوحدات. تحقّق من اسم الحزمة وإصدارها في requirements.txt، وادفع إصلاحًا "
-        "ليُنشر الفرع من جديد."
+        "تعذّر تثبيت أحد متطلبات Python للشيفرة، فبقيت البيئة العاملة كما كانت. تحقّق من اسم الحزمة وإصدارها في "
+        "requirements.txt، وادفع إصلاحًا ليُنشر الفرع من جديد."
     ),
     "tests": "أصلح الاختبارات الفاشلة وادفع من جديد: يُبنى الفرع مرة أخرى مع إيداعك التالي.",
     "odoo": "تعذّر على Odoo تثبيت الوحدات أو ترقيتها. تُظهر تفاصيل الخطأ الوحدة والملف؛ أصلحه وادفع من جديد.",

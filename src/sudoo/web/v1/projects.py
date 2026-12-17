@@ -75,7 +75,8 @@
     PUT    /api/v1/projects/<id>/branches/<branch>/options
                                                      {"on_new_commit", "module_install", "modules", "test_suite",
                                                      "test_tags", "demo_data", "submodule_modules",
-                                                     "submodule_paths"}: a value sets it, null follows the project
+                                                     "submodule_paths", "python_requirements"}: a value sets it,
+                                                     null follows the project
                                                      again (projects/build_options.py)
     POST   /api/v1/projects/<id>/github/check        check the link to GitHub (repos/github_check.py): the repository
                                                      can be read, the GitHub App covers it with the permissions and
@@ -192,7 +193,7 @@ OPTION_CHOICES = {
 }
 OPTION_FLAGS = (
     "auto_development", "development_demo_data", "upgrade_test_on_push", "staging_tests", "commit_statuses",
-    "pr_previews", "pr_previews_forks", "email_pusher", "mask_personal_data",
+    "pr_previews", "pr_previews_forks", "email_pusher", "mask_personal_data", "python_requirements",
 )  # fmt: skip
 OPTION_TEXTS = ("modules", "test_tags", "submodule_paths")  # checked by projects/build_options.clean
 OPTION_NUMBERS = {

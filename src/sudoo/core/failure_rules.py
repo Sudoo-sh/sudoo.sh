@@ -89,7 +89,9 @@ RULES: tuple[Rule, ...] = (
         r"ModuleNotFoundError: No module named '(?P<package>[\w.]+)'",
         "A Python library is missing",
         "Code imports a Python library that is not installed in this Odoo.",
-        "Add the library to requirements.txt of the module's repository.",
+        "Add the library to requirements.txt in the module's repository: the next build installs it for this "
+        "instance. If builds do not install requirements here, install it from the instance's Terminal "
+        "(pip install <library>).",
         "package",
     ),
     _rule(

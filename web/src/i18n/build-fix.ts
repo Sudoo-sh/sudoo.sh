@@ -21,7 +21,8 @@ const en = {
     },
     python_requirement: {
       title: "Add the Python library to requirements.txt",
-      explanation: "Code imports a Python library that is not installed and not in the repository's requirements.txt.",
+      explanation:
+        "Code imports a Python library that is not installed. Once it is in requirements.txt, the next build installs it for this instance.",
     },
   },
   captured: {
@@ -66,7 +67,8 @@ const ar: typeof en = {
     },
     python_requirement: {
       title: "إضافة مكتبة Python إلى requirements.txt",
-      explanation: "تستورد الشيفرة مكتبة Python غير مثبتة وغير مذكورة في ملف requirements.txt في المستودع.",
+      explanation:
+        "تستورد الشيفرة مكتبة Python غير مثبتة. بعد إضافتها إلى requirements.txt يثبّتها البناء التالي لهذه البيئة.",
     },
   },
   captured: {

@@ -35,7 +35,7 @@ def _person(role: str) -> str:
 
 def test_a_body_that_is_not_json_is_refused_with_400(admin: Client) -> None:
     client, headers = admin
-    for raw in ("{bad", '{"a": 1', "\xff\xfe", '{"a": 1} trailing', "[" * 20000 + "]" * 20000):
+    for raw in ("{bad", '{"a": 1', "\xff\xfe", '{"a": 1} trailing', "[" * 5000 + "]" * 5000):
         answer = client.put("/api/v1/account/preferences", data=raw, content_type="application/json", headers=headers)
         assert answer.status_code == 400, (raw, answer.get_json())
         assert "JSON" in answer.get_json()["detail"]

@@ -833,7 +833,7 @@ Enterprise instance.
 | `before-restore` | At the start of a `restore` action | Only the latest per instance, for `ROLLBACK_HOURS`; removed with the instance |
 | `before-rollback` | At the start of a `rollback` action | Only the latest per instance, for `ROLLBACK_HOURS`; removed with the instance |
 | `before-repair` | Before the panel recreates a database container that was changed outside the panel (`repair`) | Only the latest per instance; removed with the instance |
-| `before-update` | Before an `update` or `update-submodules` job (also an automatic one) changes the code, when `SAFE_UPDATES` is on; for a paused instance only when modules will be upgraded | Only the latest per instance (one kept for a restore by hand when an automatic rollback failed); removed with the instance |
+| `before-update` | Before an `update` or `update-submodules` job (also an automatic one) changes the code, when `SAFE_UPDATES` is on; for a paused instance only when modules will be upgraded | The newest `BACKUPS_KEEP_BEFORE_UPDATE` (3) per instance and database, older ones only after `BACKUP_DELETE_PROTECT_HOURS` (audit-logged; one kept for a restore by hand when an automatic rollback failed); removed with the instance |
 
 To restore a backup into an instance (its own, or another instance's), use the `restore` action; to start a new
 instance from one, `from_backup` of `POST /instances` ([below](#instances-jobs-and-actions-in-detail)).

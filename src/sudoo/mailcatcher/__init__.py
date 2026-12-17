@@ -14,6 +14,10 @@ writes only MAIL_CATCHER_DIR (<ODOO_ROOT>/mail), which it shares with the panel:
 
 How e-mail reaches it (panel.py):
 
+    container  sudoo-mail on a server with one panel. Each panel of a server running several has its own (its .env
+               sets COMPOSE_PROJECT_NAME and MAIL_CONTAINER, which compose.yaml reads too): MAIL_CONTAINER, else the
+               "mail" service of the panel's Compose project, found by its labels (panel.container). A catcher of
+               another Compose project is never touched.
     network    the panel connects the container to the Compose network of each staging and development instance
                (odoo-<name>_default, the Odoo container's own; the database is not on it), and disconnects it from
                production instances. The catcher answers on port 2525 as "sudoo-mail" there; it is on no other
@@ -35,7 +39,8 @@ address, to one address an administrator types; it is audit-logged and can be sw
 from __future__ import annotations
 
 HOST = "sudoo-mail"
-"""The catcher's container name, and the name Odoo reaches it by on the instances' networks."""
+"""The name Odoo reaches the catcher by on the instances' networks (an alias there), and the catcher's container name
+on a server with one panel. Several panels on one server each have their own container (panel.container)."""
 
 PORT = 2525
 SETTINGS_FILE = "catcher.json"

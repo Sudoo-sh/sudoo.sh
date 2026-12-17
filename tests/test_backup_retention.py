@@ -236,7 +236,8 @@ def test_older_day_settings_give_the_daily_number_until_the_new_one_is_set(polic
 
 
 def test_daily_backups_replace_the_previous_one_only_while_retention_is_off() -> None:
-    assert not backups.keeps_one("daily") and backups.keeps_one("before-update")
+    assert not backups.keeps_one("daily") and backups.keeps_one("before-repair")
+    assert not backups.keeps_one("before-update")  # kept by BACKUPS_KEEP_BEFORE_UPDATE (prune_before_update)
     live.change({"backup_retention": False})
     assert backups.keeps_one("daily") and not backups.keeps_one("manual")
 

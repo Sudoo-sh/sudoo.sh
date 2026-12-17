@@ -1,5 +1,5 @@
 // A job under way, at a glance: the step it is on (highlighted, with a calm breathing mark), which step of how many,
-// its progress in words and as a bar, and how long it has run. Used at the top of the job drawer and in an instance's
+// its progress in words and as a bar, how long it has run and, for a seamless update, its five steps. Used at the top of the job drawer and in an instance's
 // header while a job runs on it. The steps themselves are JobSteps (JobDrawer.tsx); "Why it failed" stays below.
 
 import { ChevronRight } from "lucide-react";
@@ -11,8 +11,9 @@ import { jobTitle, progressText, stepTitle } from "@/i18n/jobs";
 import { elapsed, percent as asPercent } from "@/lib/format";
 import { Progress } from "./app/basics";
 import { ShimmerText } from "./app/effects";
+import { SwitchSteps } from "./SwitchSteps";
 
-type Shown = Pick<Job, "action" | "status" | "progress_percent" | "steps" | "expected_steps"> & {
+type Shown = Pick<Job, "action" | "status" | "progress_percent" | "steps" | "expected_steps" | "switch"> & {
   started_at?: string | null;
 };
 
@@ -68,6 +69,7 @@ export function JobHero({ job, compact }: { job: Shown; compact?: boolean }) {
           )}
         </div>
         {!queued && step?.progress && <div className="job-hero-progress small">{progressText(step.progress)}</div>}
+        {!queued && job.switch?.mode === "seamless" && <SwitchSteps record={job.switch} compact={compact} />}
       </div>
       {share != null && !queued && <span className="job-hero-share mono">{asPercent(share)}</span>}
       {compact && <ChevronRight className="flip-rtl job-hero-open" aria-hidden="true" />}

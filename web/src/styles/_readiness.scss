@@ -89,3 +89,100 @@
     color: var(--caution);
   }
 }
+
+// a seamless update's steps (SwitchSteps.tsx): five marks joined by a line, the running one breathing in the accent
+.switch-steps {
+  display: grid;
+  gap: var(--s1);
+
+  ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-3);
+    font-size: 0.8125rem;
+
+    &:not(:last-child)::after {
+      content: "";
+      inline-size: 16px;
+      block-size: 1px;
+      margin-inline-start: var(--s1);
+      background: var(--hairline-strong);
+    }
+
+    &[data-status="done"] {
+      color: var(--text-2);
+
+      .switch-mark {
+        background: var(--positive-ink);
+        color: var(--surface);
+      }
+    }
+
+    &[data-status="running"] {
+      color: var(--text);
+      font-weight: 600;
+
+      .switch-mark {
+        background: var(--brand-soft);
+        color: var(--brand);
+        box-shadow: 0 0 0 3px var(--brand-ring);
+      }
+    }
+
+    &[data-status="failed"] {
+      color: var(--negative);
+
+      .switch-mark {
+        background: var(--negative);
+        color: var(--surface);
+      }
+    }
+  }
+
+  .switch-mark {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 18px;
+    block-size: 18px;
+    border-radius: 999px;
+    background: var(--raised);
+    transition:
+      background-color 200ms ease,
+      box-shadow 200ms ease;
+
+    svg {
+      inline-size: 11px;
+      block-size: 11px;
+    }
+  }
+
+  .switch-result {
+    margin: 0;
+    color: var(--positive-ink);
+  }
+
+  &[data-compact] li {
+    font-size: 0.75rem;
+  }
+}
+
+.switch-why {
+  margin: 0;
+  color: var(--text-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-steps .switch-mark {
+    transition: none;
+  }
+}

@@ -308,6 +308,10 @@ const en = {
       title: "Confirmations",
       text: "Which dangerous actions on an instance ask for its name before they run, and whether restarting production asks first",
     },
+    seamless: {
+      title: "Seamless updates",
+      text: "Code-only updates on the Docker engine: the new code starts beside the old one and visitors switch over without a restart page",
+    },
     backupSchedule: {
       title: "Backup schedule",
       text: "How often each stage is backed up automatically, and when its daily backup runs. Projects and branches can back up more often in their settings",
@@ -785,6 +789,16 @@ const en = {
     backup_keep_manual_days: "Manual and final backups kept, days",
     backup_keep_before_upgrade_days: "Backups before an Odoo upgrade kept, days",
     safe_updates: "Back up before updates, put back failed ones",
+    seamless_updates_production: "Code-only updates, production",
+    seamless_updates_staging: "Code-only updates, staging",
+    seamless_updates_development: "Code-only updates, development",
+    seamless_health_timeout_seconds: "Time for the new code to start, in seconds",
+    seamless_drain_seconds: "Time for running requests to finish, in seconds",
+    seamless_schema_check: "Check the database columns before switching",
+    seamless_upgrade_detection: "How changes are judged",
+    seamless_backup_code_only: "Back up before seamless updates",
+    seamless_keep_previous_hours: "Keep the previous code for a rollback, in hours",
+    project_update_mode: "New projects: apply code updates",
     poll_minutes: "Check GitHub every, minutes",
     branch_merge_review: "Merge review",
     branch_merge_pr_by_panel: "The panel opens pull requests",
@@ -1059,6 +1073,16 @@ const en = {
       project: "The project's version",
     },
     project_odoo_auto_update: { server: "Use the server's setting", on: "On", off: "Off" },
+    seamless_updates_production: { seamless: "Seamless: no restart page", restart: "Restart" },
+    seamless_updates_staging: { seamless: "Seamless: no restart page", restart: "Restart" },
+    seamless_updates_development: { seamless: "Seamless: no restart page", restart: "Restart" },
+    seamless_schema_check: { on: "On", off: "Off" },
+    seamless_upgrade_detection: {
+      safe: "Safe: only changes to models and fields need an upgrade",
+      strict: "Strict: every Python change needs an upgrade",
+    },
+    seamless_backup_code_only: { on: "On", off: "Off" },
+    project_update_mode: { server: "Use the server's setting", seamless: "Seamless", restart: "Restart" },
     odoo_auto_update: {
       off: "Off: update by hand",
       automatic: "Automatic: every instance",
@@ -1954,6 +1978,24 @@ const en = {
       "Days the backups taken before an Odoo upgrade are kept. 0: the days of production or the other stages, as before.",
     safe_updates:
       "Back up an instance before an update changes its code, and put it back (code, and the database when it may have changed) when the update fails.",
+    seamless_updates_production:
+      "How a code-only update of a production instance is applied on the Docker engine. Seamless: the new code starts beside the old one, is checked, and visitors switch over without a restart page. Updates that upgrade modules always restart.",
+    seamless_updates_staging: "The same for staging instances.",
+    seamless_updates_development: "The same for development instances.",
+    seamless_health_timeout_seconds:
+      "How long the new code may take to start and pass its checks (30 to 3600). Visitors stay on the old code meanwhile.",
+    seamless_drain_seconds:
+      "After the switch, how long requests still running on the old code may take to finish before it stops (0 to 900).",
+    seamless_schema_check:
+      "Before switching, check that every stored field of the new code has its column. A missing column means a module upgrade is needed: the update restarts instead.",
+    seamless_upgrade_detection:
+      "Safe: a change to a manifest, a data, security or migration file, or to models and fields needs an upgrade; static files, tests, translations and documentation never do. Strict: every Python change needs one too.",
+    seamless_backup_code_only:
+      "Take the before-update backup for seamless updates too. Off: the database does not change, and the previous code is kept for a rollback.",
+    seamless_keep_previous_hours:
+      "How long the previous code is kept so Roll back the code can switch back to it seamlessly (0 to 720; 0: removed at once).",
+    project_update_mode:
+      "What new projects choose for code-only updates: the server's setting for the stage, seamless or restart. Each project and branch can change it.",
     alerts:
       "Tell people when something needs attention (a failed job, an instance down, a full disk), by e-mail and webhooks; off: no alert is sent or listed.",
     alert_super_admins: "Send alert e-mails to every super admin with an address.",
@@ -2480,6 +2522,10 @@ const ar: typeof en = {
       title: "التأكيدات",
       text: "الإجراءات الخطرة على البيئة التي تطلب اسمها قبل أن تعمل، وهل تسأل إعادة تشغيل الإنتاج أولًا",
     },
+    seamless: {
+      title: "التحديثات السلسة",
+      text: "تحديثات الشيفرة فقط على محرك Docker: تبدأ الشيفرة الجديدة بجانب القديمة ويُنقل الزوار إليها دون صفحة إعادة تشغيل",
+    },
     backupSchedule: {
       title: "جدول النسخ الاحتياطي",
       text: "عدد مرات النسخ الاحتياطي التلقائي لكل مرحلة، ووقت نسختها اليومية. يمكن للمشاريع والفروع النسخ أكثر من إعداداتها",
@@ -2951,6 +2997,16 @@ const ar: typeof en = {
     backup_keep_manual_days: "مدة حفظ النسخ اليدوية والأخيرة، بالأيام",
     backup_keep_before_upgrade_days: "مدة حفظ النسخ قبل ترقية Odoo، بالأيام",
     safe_updates: "نسخ احتياطي قبل التحديثات، وإرجاع الفاشلة منها",
+    seamless_updates_production: "تحديثات الشيفرة فقط، الإنتاج",
+    seamless_updates_staging: "تحديثات الشيفرة فقط، التجهيز",
+    seamless_updates_development: "تحديثات الشيفرة فقط، التطوير",
+    seamless_health_timeout_seconds: "مهلة بدء الشيفرة الجديدة، بالثواني",
+    seamless_drain_seconds: "مهلة إكمال الطلبات الجارية، بالثواني",
+    seamless_schema_check: "فحص أعمدة قاعدة البيانات قبل التبديل",
+    seamless_upgrade_detection: "طريقة الحكم على التغييرات",
+    seamless_backup_code_only: "نسخ احتياطي قبل التحديثات السلسة",
+    seamless_keep_previous_hours: "حفظ الشيفرة السابقة للإرجاع، بالساعات",
+    project_update_mode: "المشاريع الجديدة: تطبيق تحديثات الشيفرة",
     poll_minutes: "فحص GitHub كل، بالدقائق",
     branch_merge_review: "مراجعة الدمج",
     branch_merge_pr_by_panel: "اللوحة تفتح طلبات الدمج",
@@ -3210,6 +3266,16 @@ const ar: typeof en = {
     project_staging_on_push: { rebuild: "إعادة بنائه من الإنتاج", keep_data: "إبقاء بياناته وأخذ الشيفرة الجديدة" },
     project_new_branch_version: { modules: "الإصدار الذي كُتبت له وحدات الفرع", project: "إصدار المشروع" },
     project_odoo_auto_update: { server: "استخدم إعداد الخادم", on: "تشغيل", off: "إيقاف" },
+    seamless_updates_production: { seamless: "سلس: دون صفحة إعادة تشغيل", restart: "إعادة تشغيل" },
+    seamless_updates_staging: { seamless: "سلس: دون صفحة إعادة تشغيل", restart: "إعادة تشغيل" },
+    seamless_updates_development: { seamless: "سلس: دون صفحة إعادة تشغيل", restart: "إعادة تشغيل" },
+    seamless_schema_check: { on: "تشغيل", off: "إيقاف" },
+    seamless_upgrade_detection: {
+      safe: "آمن: تغييرات النماذج والحقول فقط تحتاج إلى ترقية",
+      strict: "صارم: كل تغيير في Python يحتاج إلى ترقية",
+    },
+    seamless_backup_code_only: { on: "تشغيل", off: "إيقاف" },
+    project_update_mode: { server: "استخدم إعداد الخادم", seamless: "سلس", restart: "إعادة تشغيل" },
     odoo_auto_update: { off: "إيقاف: التحديث يدويًا", automatic: "تلقائي: كل البيئات", per_project: "يختار كل مشروع" },
     project_branch_deleted: {
       keep: "إبقاء البيئة",
@@ -4054,6 +4120,24 @@ const ar: typeof en = {
       "أيام حفظ النسخ المأخوذة قبل ترقية Odoo. 0: أيام الإنتاج أو المراحل الأخرى كما كان.",
     safe_updates:
       "انسخ البيئة احتياطيًا قبل أن يغيّر التحديث شيفرتها، وأرجعها (الشيفرة، وقاعدة البيانات إن احتمل تغيّرها) إن فشل التحديث.",
+    seamless_updates_production:
+      "كيف يُطبّق تحديث الشيفرة فقط لبيئة إنتاج على محرك Docker. سلس: تبدأ الشيفرة الجديدة بجانب القديمة، وتُفحص، ويُنقل الزوار إليها دون صفحة إعادة تشغيل. التحديثات التي ترقّي الوحدات تعيد التشغيل دائمًا.",
+    seamless_updates_staging: "الأمر نفسه لبيئات التجهيز.",
+    seamless_updates_development: "الأمر نفسه لبيئات التطوير.",
+    seamless_health_timeout_seconds:
+      "المدة المسموحة لبدء الشيفرة الجديدة واجتياز فحوصها (30 إلى 3600). يبقى الزوار على الشيفرة القديمة أثناءها.",
+    seamless_drain_seconds:
+      "بعد التبديل، المدة المسموحة للطلبات الجارية على الشيفرة القديمة لتكتمل قبل إيقافها (0 إلى 900).",
+    seamless_schema_check:
+      "قبل التبديل، تحقق من أن لكل حقل مخزّن في الشيفرة الجديدة عمودًا. العمود المفقود يعني أن ترقية وحدات مطلوبة: فيعيد التحديث التشغيل بدلًا من ذلك.",
+    seamless_upgrade_detection:
+      "آمن: تغيير ملف التعريف أو ملف بيانات أو أمان أو ترحيل، أو النماذج والحقول، يحتاج إلى ترقية؛ والملفات الثابتة والاختبارات والترجمات والتوثيق لا تحتاج أبدًا. صارم: كل تغيير في Python يحتاج إليها أيضًا.",
+    seamless_backup_code_only:
+      "خذ النسخة الاحتياطية قبل التحديث للتحديثات السلسة أيضًا. إيقاف: قاعدة البيانات لا تتغير، والشيفرة السابقة محفوظة للإرجاع.",
+    seamless_keep_previous_hours:
+      "مدة حفظ الشيفرة السابقة ليتمكن إرجاع الشيفرة من العودة إليها بسلاسة (0 إلى 720؛ 0: تُزال فورًا).",
+    project_update_mode:
+      "ما تختاره المشاريع الجديدة لتحديثات الشيفرة فقط: إعداد الخادم للمرحلة، أو سلس، أو إعادة تشغيل. ويمكن لكل مشروع وفرع تغييره.",
     alerts:
       "أبلغ الناس حين يحتاج شيء إلى انتباه (مهمة فاشلة، بيئة متوقفة، قرص ممتلئ)، بالبريد وwebhooks؛ متوقف: لا يُرسل أي تنبيه ولا يُعرض.",
     alert_super_admins: "أرسل رسائل التنبيه إلى كل مسؤول أعلى له عنوان بريد.",

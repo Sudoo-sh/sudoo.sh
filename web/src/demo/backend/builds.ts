@@ -241,6 +241,8 @@ function instanceEntries(projectId: string, name: string): HistoryEntry[] {
                 ? `${DONE[why]}. ${testResult}`
                 : DONE[why],
       tests,
+      // how the new code was switched in (instances/seamless.py)
+      switch: job.switch ?? null,
       // the code checks of a finished, successful job (checks/): the same results on every visit
       checks: buildSummary(`b${job.id}`, !running && job.status === "success"),
       messages,

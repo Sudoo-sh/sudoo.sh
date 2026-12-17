@@ -397,6 +397,8 @@ export interface BuildFixOffer {
 /** An instance's job in progress: the reference with its steps so far */
 export interface CurrentJob extends JobRef {
   steps: JobStep[];
+  /** a seamless update's phases (missing from older panels) */
+  switch?: SwitchRecord | null;
 }
 
 export interface Job extends JobRef {
@@ -410,6 +412,40 @@ export interface Job extends JobRef {
   error: string | null;
   /** when it failed (missing from panels older than this web app) */
   failure?: Failure | null;
+  /** a seamless update's phases (instances/seamless.py); null for other jobs, missing from older panels */
+  switch?: SwitchRecord | null;
+}
+
+/** The phases of a seamless update, in order */
+export const SWITCH_PHASES = ["preparing", "checking", "switching", "finishing", "done"] as const;
+export type SwitchPhase = (typeof SWITCH_PHASES)[number];
+export type SwitchPhaseStatus = "pending" | "running" | "done" | "failed" | "skipped";
+
+/** How an update's new code was switched in (instances/seamless.py): seamless (the relay, no restart page) or a
+ *  restart, with why it was not seamless */
+export interface SwitchRecord {
+  mode: "seamless" | "restart";
+  phase: SwitchPhase | null;
+  phases: { id: SwitchPhase; status: SwitchPhaseStatus; started_at: string | null; finished_at: string | null }[];
+  downtime_seconds: number | null;
+  fallback_reason: string | null;
+}
+
+/** GET /instances/<name>/deploy */
+export interface InstanceDeploy {
+  mode: "seamless" | "restart";
+  mode_source: "branch" | "project" | "server";
+  engine_supports: boolean;
+  deploy: {
+    phase: string | null;
+    serving: "normal" | "candidate" | null;
+    target: string | null;
+    previous: string | null;
+    started_at: number | null;
+    job: string | null;
+    switch: SwitchRecord | null;
+  } | null;
+  previous_code: { commit: string; kept_until: number; rollback_possible: boolean } | null;
 }
 
 export interface Usage {
@@ -781,6 +817,8 @@ export interface ProjectOptions {
   submodule_modules: SubmoduleModules;
   /** comma-separated submodule paths, for submodule_modules "chosen" */
   submodule_paths: string;
+  /** how a code-only update is applied: the server's setting, seamless or restart (missing from older panels) */
+  update_mode?: UpdateMode;
   /** staging builds run the tests too, on a throw-away copy of the database */
   staging_tests: boolean;
   /** builds are reported on GitHub as commit statuses (when the GitHub App may write them) */
@@ -842,7 +880,11 @@ export interface BuildOptionValues {
   demo_data: boolean;
   submodule_modules: SubmoduleModules;
   submodule_paths: string;
+  /** how a code-only update is applied (instances/seamless.py); "server" follows SEAMLESS_UPDATES_<STAGE> */
+  update_mode: UpdateMode;
 }
+
+export type UpdateMode = "server" | "seamless" | "restart";
 
 /** Where a branch's option comes from: its own value, the project's, or why it is forced */
 export type BuildOptionSource =
@@ -1481,6 +1523,8 @@ export interface Build extends HistoryEntryBase {
   deploy?: { kind: DeployKind; by: string; reason: string } | null;
   /** the summary of its code checks (checks/results.py); null when none ran */
   checks?: CodeChecksSummary | null;
+  /** how the new code was switched in (instances/seamless.py); null when the build did not try a seamless update */
+  switch?: SwitchRecord | null;
 }
 
 /** The code checks of a build as lists show them (checks/results.py) */

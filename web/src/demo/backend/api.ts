@@ -32,6 +32,7 @@ import { publish } from "./bus";
 import { docPage, DOCS } from "./docs";
 import { addDomain, checkName, checkNow, domainsOf, findDomain, makePrimary, removeDomain } from "./domains";
 import { announce, full, reference, startJob } from "./jobs";
+import { deployStatus, restartReason, SEAMLESS_SECONDS, SEAMLESS_STEPS, seamlessFor, seamlessHooks } from "./seamless";
 import { NEWER } from "./odoo-updates";
 import {
   capacity,
@@ -955,6 +956,16 @@ route("POST", "/instances/:name/master-password/reveal", ({ params }) => {
   const instance = instanceOf(params.name!);
   record(ME, "master password revealed", { instance: instance.name });
   return ok({ master_password: `demo-master-${(hash(instance.name) >>> 7).toString(36)}` });
+});
+route("GET", "/instances/:name/deploy", ({ params }) => {
+  need("instances.view");
+  const instance = instanceOf(params.name!);
+  return ok(
+    deployStatus(
+      instance,
+      jobs.find((j) => j.instance === instance.name && j.status === "running"),
+    ),
+  );
 });
 route("GET", "/instances/:name/resources", ({ params }) => {
   need("instances.view");
@@ -1900,6 +1911,20 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
     throw new Problem(400, `${instance.name} is a production instance: confirm with "confirm_production": true.`);
   const was = ASLEEP.includes(instance.status) ? instance.status : "online";
   const base = { instance: instance.name, action: title, kind: kind! };
+  // Get latest code on an instance whose mode is seamless: the five phases instead of a restart
+  if (action === "update" && seamlessFor(instance))
+    return startJob({
+      ...base,
+      steps: SEAMLESS_STEPS,
+      seconds: SEAMLESS_SECONDS,
+      status: "online",
+      ...seamlessHooks,
+      onDone: () => {
+        newCommit(instance);
+        instance.update_failure = null;
+        wake(instance);
+      },
+    });
   switch (action) {
     case "restart":
       return startJob({
@@ -1938,6 +1963,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
     case "update-submodules":
       return startJob({
         ...base,
+        switch: action === "update" ? restartReason(instance) : null,
         steps:
           action === "update"
             ? UPDATE_STEPS
@@ -4812,6 +4838,7 @@ const BUILD_OPTIONS = [
   "test_tags",
   "submodule_modules",
   "submodule_paths",
+  "update_mode",
   "staging_tests",
   "commit_statuses",
 ];

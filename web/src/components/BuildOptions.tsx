@@ -24,6 +24,7 @@ import type {
   Stage,
   SubmoduleModules,
   TestSuite,
+  UpdateMode,
 } from "@/api/types";
 import { Button, Callout, Skeleton, Switch } from "@/components/app/basics";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -57,6 +58,7 @@ const PROJECT_OPTION: Record<Key, keyof ProjectOptions> = {
   demo_data: "development_demo_data",
   submodule_modules: "submodule_modules",
   submodule_paths: "submodule_paths",
+  update_mode: "update_mode",
 };
 const ADMIN_GUIDE = "/help/docs/ADMIN_GUIDE.md";
 
@@ -268,6 +270,33 @@ function BehaviourField({ c, stage, title }: { c: Controls; stage: "development"
       {c.errors.on_new_commit && (
         <p className="bo-error" role="alert">
           {c.errors.on_new_commit}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** How a code-only update reaches the instance: the server's setting for the stage, seamless or a restart. */
+function UpdateModeField({ c }: { c: Controls }) {
+  const t = useT(words);
+  return (
+    <div className="bo-field" data-field="update-mode">
+      {c.head("update_mode", t.updateMode)}
+      <p className="small muted">{t.updateModeText}</p>
+      <Choices<UpdateMode>
+        label={t.updateMode}
+        value={c.values.update_mode}
+        disabled={!c.editable}
+        onChange={(value) => c.save({ update_mode: value })}
+        options={(["server", "seamless", "restart"] as UpdateMode[]).map((value) => ({
+          value,
+          label: t.updateModes[value],
+          hint: t.updateModeHint[value],
+        }))}
+      />
+      {c.errors.update_mode && (
+        <p className="bo-error" role="alert">
+          {c.errors.update_mode}
         </p>
       )}
     </div>
@@ -616,6 +645,7 @@ export function BranchSettings({
         <div className="card-body stack">
           <p className="small muted">{t.behaviourText}</p>
           <BehaviourField c={controls} stage={stage} title="" />
+          <UpdateModeField c={controls} />
         </div>
       </section>
       <section className="card">
@@ -719,6 +749,7 @@ export function ProjectBuildDefaults({
     demo_data: o.development_demo_data,
     submodule_modules: o.submodule_modules ?? "off",
     submodule_paths: o.submodule_paths ?? "",
+    update_mode: o.update_mode ?? "server",
   };
   const send = (options: Partial<Record<keyof ProjectOptions, unknown>>) => {
     setErrors({});
@@ -799,6 +830,7 @@ export function ProjectBuildDefaults({
         <SubmodulesField c={controls} />
         <TestsField c={controls} />
         <DemoField c={controls} />
+        <UpdateModeField c={controls} />
         {flag("staging_tests", t.stagingTests, t.stagingTestsHint)}
         {flag(
           "commit_statuses",

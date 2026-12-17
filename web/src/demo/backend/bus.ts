@@ -8,6 +8,7 @@ export type Topic =
   | "build"
   | "domains"
   | "job"
+  | "deploy"
   | "metrics"
   | "settings"
   | "plugins"

@@ -64,7 +64,13 @@ export interface Plan {
   status?: Instance["status"];
   notes?: Job["notes"];
   onStart?: () => void;
+  /** as step `index` starts (a seamless update enters its phases) */
+  onStep?: (job: Job, index: number) => void;
+  /** after the last step, before the job ends */
+  onFinish?: (job: Job) => void;
   onDone?: (job: Job) => void;
+  /** how the new code was switched in, from the start (a restart that would have been seamless says why) */
+  switch?: Job["switch"];
   /** the plugin jobs have no instance */
   panel?: boolean;
 }
@@ -89,6 +95,7 @@ export function startJob(plan: Plan): Job {
     steps: [],
     notes: [],
     error: null,
+    switch: plan.switch ?? null,
   };
   addJob(job, "");
   const instance = plan.panel ? null : instances.get(plan.instance);
@@ -104,7 +111,11 @@ export function startJob(plan: Plan): Job {
       instance.current_job =
         job.status === "success" || job.status === "failed"
           ? null
-          : { ...reference(job), steps: job.steps.map((s) => ({ ...s })) };
+          : {
+              ...reference(job),
+              steps: job.steps.map((s) => ({ ...s })),
+              switch: job.switch ? structuredClone(job.switch) : null,
+            };
       announce(instance);
     }
   };
@@ -132,6 +143,7 @@ export function startJob(plan: Plan): Job {
       for (const step of job.steps) if (step.status === "running") step.status = "done";
       job.steps.push({ title, status: "running", started_at: iso(Date.now()), progress: null, progress_percent: null });
       job.progress_percent = progress(job, plan.steps.length);
+      plan.onStep?.(job, i);
       write(`\n== ${title}\n`);
       sync();
       const output = stepLines(title, context);
@@ -152,6 +164,7 @@ export function startJob(plan: Plan): Job {
       await pause(each);
     }
     for (const step of job.steps) step.status = "done";
+    plan.onFinish?.(job);
     for (const note of plan.notes ?? []) {
       job.notes.push(note);
       write(`[${note.level}] ${note.text}\n`);

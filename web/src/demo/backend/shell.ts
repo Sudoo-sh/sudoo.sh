@@ -207,7 +207,7 @@ function answers(
 ): { banner: string; prompt: () => string; run: (line: string) => string | null } {
   const db = instance.odoo.database;
   const version = instance.odoo.version;
-  const note = `${DIM}This is the demo: a simulated shell with a few answers. Try ls, odoo --version, psql -c "select 1", exit.${RESET}\r\n`;
+  const note = `${DIM}This is the demo: a simulated shell with a few answers. Try ls, odoo --version, pip install -r requirements.txt, psql -c "select 1", exit.${RESET}\r\n`;
   if (target === "psql") {
     return {
       banner: `psql (16.4)\r\nType "help" for help.\r\n\r\n`,
@@ -249,6 +249,12 @@ function answers(
     `You are connected to the ${colour}${instance.stage}${RESET} instance ${colour}${instance.name}${RESET}\r\n` +
     `running Odoo ${version}\r\n` +
     (instance.stage === "production" ? `\x1b[1;31mThis is production: changes affect live users.${RESET}\r\n` : "") +
+    (user === "root"
+      ? ""
+      : "\r\npip works here without flags: libraries are installed for this instance only and stay after restarts and updates.\r\n" +
+        (setting("shell_pip_protect_system") === false
+          ? ""
+          : "Odoo's own libraries are protected: pip adds new ones but does not replace those in the image.\r\n")) +
     "\r\n";
   return {
     banner: welcome + note,
@@ -257,7 +263,7 @@ function answers(
       const command = line.trim();
       if (command === "exit" || command === "logout") return null;
       if (command === "ls" || command === "ls -l")
-        return `${BLUE}sale_custom${RESET}  ${BLUE}stock_extra${RESET}  ${BLUE}website_theme${RESET}  README.md\r\n`;
+        return `${BLUE}sale_custom${RESET}  ${BLUE}stock_extra${RESET}  ${BLUE}website_theme${RESET}  README.md  requirements.txt\r\n`;
       if (command === "pwd") return `${home}\r\n`;
       if (command === "whoami") return `${user}\r\n`;
       if (command === "id")
@@ -271,6 +277,28 @@ function answers(
       if (command === "date") return `${new Date().toUTCString()}\r\n`;
       if (command === "uname -a") return "Linux odoo 6.8.0 #1 SMP x86_64 GNU/Linux\r\n";
       if (command.startsWith("echo ")) return `${command.slice(5).replace(/^["']|["']$/g, "")}\r\n`;
+      if (/^pip3? (install|uninstall)\b/.test(command) && user !== "root") {
+        const fromFile = /-r\s+requirements\.txt/.test(command);
+        const names = fromFile
+          ? ["hijridate==2.5.0"]
+          : command
+              .split(/\s+/)
+              .slice(2)
+              .filter((w) => !w.startsWith("-"));
+        if (!names.length)
+          return 'ERROR: You must give at least one requirement to install (see "pip help install")\r\n';
+        const lines = command.includes("uninstall")
+          ? names.map((n) => `Found existing installation: ${n}\r\nSuccessfully uninstalled ${n}\r\n`).join("")
+          : names
+              .map((n) => `Collecting ${n}\r\n  Downloading ${n.split("==")[0]}-2.5.0-py3-none-any.whl (42 kB)\r\n`)
+              .join("") +
+            `Installing collected packages: ${names.map((n) => n.split("==")[0]).join(", ")}\r\n` +
+            `Successfully installed ${names.map((n) => n.replace("==", "-")).join(" ")}\r\n`;
+        return (
+          lines +
+          "\x1b]7717;sudoo-pip\x07Odoo can import new libraries now. A library it had loaded already (an upgrade) needs a restart of the instance.\r\n"
+        );
+      }
       if (command === "help") return note;
       if (!command) return "";
       return `bash: ${command.split(/\s+/)[0]}: not in the demo. ${DIM}Try ls, odoo --version, psql -c "select 1".${RESET}\r\n`;

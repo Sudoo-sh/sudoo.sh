@@ -2657,6 +2657,7 @@ and administrators. How it is protected is in [Security](SECURITY.md#15-web-shel
 | `SHELL_REQUIRES_2FA` | `true` | Opening a shell needs an account with a second factor and a fresh **Confirm it's you** check, as **Connect as** does. Off: the role and the project decide alone. |
 | `SHELL_PRODUCTION` | `super_admins` | Shells in production instances: `off` (nobody), `super_admins` or `allowed` (whoever may open shells elsewhere). Each production shell is confirmed when it is opened. |
 | `SHELL_ROOT` | `false` | Super admins may choose **As root** for the instance's terminal. The instance keeps every limit (capabilities dropped, no new privileges, read-only system files): root there cannot reach the server. |
+| `SHELL_PIP_PROTECT_SYSTEM` | `true` | In the instance's terminal, `pip install` works without flags and installs into the instance's own volume (for that instance only, kept across restarts and updates). On: the image's library versions are pip's constraints, so pip never replaces a library Odoo ships. |
 
 No API token can open a shell, whatever its scope: a shell is opened by a person in the panel.
 
@@ -2688,6 +2689,13 @@ mounted in the instance and nothing in its Odoo is changed, so every instance ha
 being recreated. The person's own `~/.bashrc` in the instance is read first. Only commands that work there
 are listed (an Odoo without `psql` does not show it; root terminals do not show the Odoo commands). An Odoo without
 bash gets a plain `sh` as before.
+
+pip needs no flags there: the terminal's environment sets pip's own variables (`PIP_USER=1`,
+`PIP_BREAK_SYSTEM_PACKAGES=1`, `PIP_NO_WARN_SCRIPT_LOCATION=1`) and puts `~/.local/bin` on `PATH`, and with
+`SHELL_PIP_PROTECT_SYSTEM` it lists the image's libraries once per container as `PIP_CONSTRAINT`. Before Odoo starts,
+the panel makes Python's user folder in the instance's volume, so Odoo can import a library installed later without a
+restart; after a pip command the terminal offers **Restart now** for a library Odoo had already loaded. Shells keep
+their rules: the `instances.shell` permission, `SHELL_PRODUCTION` and its confirmation, and the recordings.
 
 ### Recordings
 
@@ -4574,6 +4582,41 @@ Every rule below is a setting (docs/CONFIGURATION.md); the defaults keep the pan
 * **Builds.** `BUILD_PREFLIGHT` checks the repository, the branch and the submodules' addresses before an automatic
   build takes a running slot; a problem becomes a failed build with the reason. `BUILD_FAILED_MODULES_STATUS` makes a
   build whose modules failed a warning or a failure.
+
+### Python requirements
+
+Builds install the Python libraries a code asks for, as Odoo.sh does: creating an instance, **Get latest code**, an
+automatic update, a branch switch, a new submodule. They read every `requirements.txt` of the code: the repository's
+root, each folder of modules (a submodule's root too) and each module folder. The libraries are installed for that
+instance only, before Odoo starts and before any module is installed or upgraded (Odoo refuses a module whose
+`external_dependencies` are missing).
+
+How it works: a short-lived container of the instance runs `pip install --user` into Odoo's folder in the instance's
+own data volume (`/var/lib/odoo/.local/sudoo-requirements/<key>`), and one line in Python's user folder points Odoo
+at it from its next start. `<key>` follows the files and the Odoo image, so a build whose files did not change
+downloads nothing. The newest set and the one before stay (an update that is put back uses the one before again);
+older ones are deleted. Libraries installed by hand from the Terminal (`pip install`, into the same user folder) keep
+working alongside and come first.
+
+| Setting (**Settings, Deploys**) | Default | What it does |
+| :--- | :--- | :--- |
+| `INSTALL_PYTHON_REQUIREMENTS` | `true` | Builds install `requirements.txt`. Each project and branch can change it (**Build options**, **Python requirements**). |
+| `INSTALL_PYTHON_REQUIREMENTS_TIMEOUT_SECONDS` | `600` | Longest the installation may take; longer fails the build. |
+| `INSTALL_PYTHON_REQUIREMENTS_MAX_MB` | `500` | Most space one instance's installed libraries may take; more fails the build. |
+| `REQUIREMENTS_PINNED_ONLY` | `false` | Only exact versions (`hijridate==2.5.0`); another line fails the build. |
+| `REQUIREMENTS_REQUIRE_HASHES` | `false` | Every requirement carries `--hash=sha256:...`; pip checks each download against it. |
+| `REQUIREMENTS_ALLOW` | empty | When set, only these packages (pip names, comma-separated). |
+| `REQUIREMENTS_DENY` | empty | Packages that are never installed. |
+| `REQUIREMENTS_PROTECT_SYSTEM` | `true` | The versions of the libraries in the Odoo image are pip's constraints: pip adds libraries, never replaces one Odoo ships. |
+
+A requirements file may name packages (with versions, extras and markers), include another file of the repository
+(`-r`) and choose where packages come from (`--index-url`, `--extra-index-url`, `--find-links`, `--trusted-host`).
+Editable installs (`-e`), constraints files (`-c`) and local paths are refused with the file and line. A password in
+an index address stays out of the command line and of the build's log.
+
+When the installation fails (pip's error, the time or the size limit, a refused line), the build fails with pip's
+lines under **Why it failed** (kind "requirements"); the running instance keeps the libraries it had. With the
+Kubernetes engine, requirements are not installed yet: the build carries a note.
 * **Owners.** `INSTANCE_OWNER_CHANGE` says who may change the owner of a staging or development instance.
 * **Handoff and export.** `PROJECT_HANDOFF_EXPORT`, `PROJECT_TRANSFER` and `FULL_EXPORT`. A pack is signed with the
   panel's installation key (Ed25519; `signature.json` holds the public key) and never holds passwords, keys, tokens,
@@ -4596,7 +4639,9 @@ Every rule below is a setting (docs/CONFIGURATION.md); the defaults keep the pan
   certificate, which browsers warn about once.
 * **Memory**: about 1 to 1.5 GB per running instance. On a 3 GB server, keep one or two instances running; the
   others pause by themselves.
-* **Python libraries** listed in a module's `requirements.txt` are not in the official Odoo image.
+* **Python libraries** a module needs are installed for its instance from the code's `requirements.txt` files
+  ([Python requirements](#python-requirements)), not added to the Odoo image. On the Kubernetes engine they are not
+  installed yet: the build says so.
 * **An instance's major version cannot be changed**; create a new instance for another version.
 * **Without the GitHub App or a webhook, updates start up to 2 minutes after a push** (GitHub is polled).
 * **The vault key is on the same server** as the secrets it protects: it protects copies and backups of the data,

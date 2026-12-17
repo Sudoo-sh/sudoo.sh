@@ -117,6 +117,10 @@ const en = {
   demo: "Demo data",
   demoLabel: "Load Odoo's demo data",
   demoHint: "New development databases get Odoo's sample customers, products and orders.",
+  requirements: "Python requirements",
+  requirementsLabel: "Install requirements.txt on each build",
+  requirementsHint:
+    "The Python libraries of the code's requirements.txt files (the repository's root, each module and submodules) are installed for this instance before Odoo starts.",
   // the project's card
   projectCard: "Development branches defaults",
   stagingTests: "Run the tests on staging too",
@@ -241,6 +245,10 @@ const ar: typeof en = {
   demo: "البيانات التجريبية",
   demoLabel: "تحميل بيانات Odoo التجريبية",
   demoHint: "تحصل قواعد بيانات التطوير الجديدة على عملاء ومنتجات وطلبات Odoo النموذجية.",
+  requirements: "متطلبات Python",
+  requirementsLabel: "تثبيت requirements.txt مع كل بناء",
+  requirementsHint:
+    "تُثبَّت مكتبات Python المذكورة في ملفات requirements.txt (جذر المستودع وكل وحدة والوحدات الفرعية) لهذه البيئة قبل تشغيل Odoo.",
   projectCard: "القيم الافتراضية لفروع التطوير",
   stagingTests: "تشغيل الاختبارات على التجهيز أيضًا",
   stagingTestsHint: "على نسخة مؤقتة من قاعدة بيانات التجهيز، فلا تُمسّ البيانات التي يعمل عليها المختبرون أبدًا.",

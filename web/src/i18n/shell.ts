@@ -83,6 +83,13 @@ const en = {
   replay: "Replay",
   download: "Download (.cast)",
   recordingCut: "The recording reached its size limit: after that point only typing was recorded.",
+  pipDone:
+    "pip changed the instance's Python libraries. Odoo can import new ones now; a library it had loaded already needs a restart.",
+  restartNow: "Restart now",
+  restartProduction: "Restart production now",
+  restartCloses: "The instance restarts and this shell closes.",
+  restarting: "The instance is restarting. Open the shell again in a moment.",
+  dismiss: "Dismiss",
 };
 
 const ar: typeof en = {
@@ -164,6 +171,13 @@ const ar: typeof en = {
   replay: "أعد التشغيل",
   download: "نزّل (‎.cast)",
   recordingCut: "بلغ التسجيل حده الأقصى للحجم: بعد تلك النقطة سُجّلت الكتابة فقط.",
+  pipDone:
+    "غيّر pip مكتبات Python في البيئة. يستطيع Odoo استيراد المكتبات الجديدة الآن، أما المكتبة التي حمّلها من قبل فتحتاج إلى إعادة تشغيل.",
+  restartNow: "أعد التشغيل الآن",
+  restartProduction: "أعد تشغيل الإنتاج الآن",
+  restartCloses: "يُعاد تشغيل البيئة وتُغلق هذه الطرفية.",
+  restarting: "يُعاد تشغيل البيئة. افتح الطرفية مرة أخرى بعد قليل.",
+  dismiss: "إخفاء",
 };
 
 export default { en, ar };

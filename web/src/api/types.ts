@@ -2026,6 +2026,10 @@ export interface User extends Profile {
   disabled_reason?: string | null;
   disabled_at?: string | null;
   disabled_by?: string | null;
+  /** marked under SUB_ADDRESS_POLICY=flag: the address whose inbox this account's address reaches */
+  sub_address_of?: string | null;
+  /** marked, or its address is a sub-address (whatever the policy): listed under Accounts, Sub-addresses */
+  sub_address?: boolean;
 }
 
 /** A person who asked for an account from the sign-in page and confirmed their address: GET /access-requests. */

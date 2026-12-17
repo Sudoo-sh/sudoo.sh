@@ -515,3 +515,75 @@ def test_a_link_or_a_fifo_the_catcher_plants_at_its_settings_is_replaced_never_f
     worker.start()
     assert done.wait(5), "write_settings waited on the FIFO"
     assert path.is_file() and not path.is_symlink()
+
+
+# ---------------------------------------------------------------- one catcher per panel
+
+
+_ATTACH, _DETACH = catcher.attach, catcher.detach  # the autouse fixture replaces them
+
+
+class Docker:
+    """Docker commands of the catcher's panel side, recorded; `docker inspect` and `docker ps` answer from
+    `containers` ({name: inspect data})."""
+
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+        self.containers: dict[str, dict[str, Any]] = {}
+
+    def add(self, name: str, project: str | None) -> None:
+        labels = (
+            {} if project is None else {"com.docker.compose.project": project, "com.docker.compose.service": "mail"}
+        )
+        self.containers[name] = {"Name": f"/{name}", "Config": {"Labels": labels}, "State": {"Running": True}}
+
+    def capture(self, cmd: list[str], timeout: float | None = None) -> str:
+        self.calls.append(cmd)
+        if cmd[:2] == ["docker", "inspect"]:
+            return json.dumps(self.containers[cmd[-1]]) if cmd[-1] in self.containers else ""
+        if cmd[:2] == ["docker", "ps"]:
+            wanted = dict(f.split("=", 2)[1:] for f in cmd if f.startswith("label="))
+            return "\n".join(name for name, c in self.containers.items()
+                             if all(c["Config"]["Labels"].get(k) == v for k, v in wanted.items()))  # fmt: skip
+        return ""
+
+
+@pytest.fixture
+def docker(monkeypatch: pytest.MonkeyPatch) -> Iterator[Docker]:
+    found = Docker()
+    monkeypatch.setattr(catcher, "attach", _ATTACH)
+    monkeypatch.setattr(catcher, "detach", _DETACH)
+    monkeypatch.setattr(catcher, "capture", found.capture)
+    monkeypatch.setattr(catcher, "succeeds", lambda cmd, timeout=None: found.calls.append(cmd) or True)
+    catcher.forget_container()
+    yield found
+    catcher.forget_container()
+
+
+def test_a_single_panel_keeps_its_catcher_sudoo_mail(docker: Docker) -> None:
+    assert settings.mail_container == "" and settings.compose_project_name == ""
+    docker.add("sudoo-mail", "sudoo-panel")
+    assert catcher.container() == "sudoo-mail"
+    catcher.attach("mc-dev")
+    assert docker.calls[-1] == ["docker", "network", "connect", "--alias", HOST, "odoo-mc-dev_default", "sudoo-mail"]
+    assert not any(call[:2] == ["docker", "ps"] for call in docker.calls)  # nothing to look for
+
+
+def test_two_panels_on_one_server_each_use_their_own_catcher(docker: Docker, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The QA case: another panel's backend connected this panel's sudoo-mail to its instances' networks."""
+    docker.add("sudoo-mail", "sudoo-panel")  # the first panel's
+    docker.add("panel-b-mail", "panel-b")
+    monkeypatch.setattr(settings, "compose_project_name", "panel-b")
+    assert catcher.container() == "panel-b-mail"
+    catcher.attach("mc-dev")
+    catcher.detach("mc-prod")
+    assert docker.calls[-2][-1] == "panel-b-mail" and docker.calls[-1][-1] == "panel-b-mail"
+    assert docker.calls[-2][4] == HOST == "sudoo-mail"  # Odoo still reaches it by the same name on its network
+    del docker.containers["panel-b-mail"]
+    catcher.forget_container()
+    assert catcher.container() == "panel-b-mail"  # without its own catcher yet, never the other panel's
+    docker.containers["sudoo-mail"]["Config"]["Labels"]["com.docker.compose.project"] = "panel-b"
+    catcher.forget_container()
+    assert catcher.container() == "sudoo-mail"  # its own, made under the name it had before
+    monkeypatch.setattr(settings, "mail_container", "acme-catcher")
+    assert catcher.container() == "acme-catcher"  # MAIL_CONTAINER, when set, wins

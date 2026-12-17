@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Sub-addressed e-mail addresses:** `SUB_ADDRESS_POLICY` decides what happens when an account gets an address such as `name+tag@example.com`, which reaches the inbox of `name@example.com`: `allow` (the default, as before), `flag` (accepted; the account is marked on the Accounts page, audit-logged and the super admins are e-mailed) or `refuse` (refused with a clear message, as is an address that shares an inbox with an existing account; audit-logged). It covers invitations, the Clients tab, access requests, e-mail changes and GitHub sign-ups. `SUB_ADDRESS_DOMAINS` limits it to some domains, `SUB_ADDRESS_SEPARATORS` adds other tag characters such as `-`. Existing accounts are not changed; the Accounts page has a **Sub-addresses** tab to review them. API: accounts carry `sub_address_of` and `sub_address`; refusals are 422 with `code` `sub_address_tag` or `sub_address_shared`.
 - **Verified recovery:** production's latest backup (and its latest off-site copy, when the off-site package can fetch it) can be restored into a temporary instance on a schedule, checked (the database opens, the administrator can sign in, the number of installed modules matches the backup) and deleted again. **Last verified restore** and the latest results are on a production instance's Backups tab, with **Test a restore now**. Off by default: `RESTORE_TEST_EVERY_DAYS=0`, and each project can change it (project Settings > Lifetimes). Also `RESTORE_TEST_OFFSITE`, `RESTORE_TEST_RESULTS_KEPT`. Backups now record their installed modules in `manifest.json`. API: `GET`/`POST /instances/<name>/restore-tests`.
 - **Restore preview and capacity check:** before a restore, the dialog shows what the backup holds and what it replaces (when it was taken, the Odoo version then and now, database and file sizes, installed modules then and now, modules that come back or go). The panel checks free disk (the state saved first plus the backup's data and `RESTORE_SPACE_MARGIN_PERCENT`, default 10) and free memory (`RESTORE_MIN_FREE_MEMORY_MB`, default 256) and refuses the restore with the reason when there is not enough (`RESTORE_PREFLIGHT`, default on). API: `GET /instances/<name>/restore-preview?file=`.
 - **Cutover checklist:** a production instance's Upgrade tab has a checklist for an upgrade or a move (downtime estimate, freezing writes, final backup, checks afterwards, the way back), ticked and saved in the activity log. `CUTOVER_CHECKLIST` `offer` (the default) holds nothing back, `require` makes the production upgrade, the engine move and a project move wait for a complete checklist saved within `CUTOVER_CHECKLIST_VALID_HOURS`; the steps are `CUTOVER_CHECKLIST_STEPS`. API: `GET`/`PUT /instances/<name>/cutover`.
@@ -96,6 +97,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Before-update backups are kept:** an update no longer deletes the previous before-update backup. Each instance
+  keeps the newest `BACKUPS_KEEP_BEFORE_UPDATE` (3; 0: no limit) of each database; an older one is deleted only once
+  it is older than `BACKUP_DELETE_PROTECT_HOURS` and is not the instance's newest backup. Every backup the panel
+  deletes on its own (before-update, hourly, and the kinds of which only the latest is kept) is now in the audit log
+  with the reason.
+- **Production switch checks the branch first:** switching production to a branch (the production switch, or
+  switching a production instance's branch) checks before anything changes that the branch exists on GitHub, the
+  repository can be read, its submodules are allowed and its modules are for production's Odoo version. Otherwise it
+  is refused with 422: no backup, no maintenance, no stop.
+- **A build whose modules failed blocks promotion:** a build that "succeeded with warnings" because modules could not
+  be installed or upgraded (a module with a syntax error, say) is now a red item of the pre-promotion checklist, so the
+  move to production needs "promote anyway", which is audit-logged.
+- **Drift restore one instance at a time:** after a change made outside the panel to many instances, the panel puts
+  them back one at a time (`DRIFT_RESTORE_PARALLEL`, 1), within the running limits, and waits while the server's
+  memory is at or above `CAPACITY_WARNING_PERCENT`.
+- **One mail catcher per panel:** a second panel on the same server no longer connects the first panel's `sudoo-mail`
+  container to its instances. A panel with its own `COMPOSE_PROJECT_NAME` uses the catcher of its own Compose
+  project (`MAIL_CONTAINER` names it); a single panel keeps `sudoo-mail`.
 - **Security:** approving an access request no longer invites the person as a **Viewer** whatever role was chosen. The role list of the approval dialog showed no roles, so every approval, also one meant for a client, made an account that saw every project. The list now shows every role, **Client** included, and nothing is chosen until the administrator picks a role. An invitation that names a client's projects with any role other than **Client**, or no known role, is now refused when it is opened or accepted, with the link or with GitHub (it never becomes an account; revoke it and invite again), and an account whose stored role is unknown is treated as a **Member** (no rights by itself) instead of a **Viewer**. Check the accounts made from approved access requests and change the role of any that should have been a client (or delete it and invite it again as a client).
 - The audit log names the account each account change was made to (**Account:** under the action, `target` in the API, a last **account** column in exports): new and changed accounts (a role change shows the old and new role), disabling, enabling, new passwords, removed second factors, unlinked GitHub accounts, deletions, invitations, access requests and clients added to or removed from projects. Click the account to see only its entries, or filter by **Account**. Never a password, link or code.
 - Inviting from the Accounts page keeps the GitHub user name typed in the invitation; it was dropped, so the person could not accept by signing in with that GitHub account.
@@ -138,6 +157,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- **No git fetch storm:** with a git server that does not support partial clones (filters switched off, or plain
+  HTTP), the panel's copies of repositories could fetch every missing file with its own `git fetch`, many a second,
+  until the server ran out of memory. The panel now asks the server first and makes a complete copy when it cannot
+  filter (a light copy of such a server is made complete once), reads module manifests in one request, never lets
+  git fetch a missing file on its own, and runs at most `GIT_MAX_PARALLEL` (4) git processes at once to read
+  repositories.
 - **Shell recordings no longer hold what is typed.** A recording now keeps only what the terminal showed (as asciinema
   does by default), so a password typed at a prompt that hides it (`read -s`, `\password` in `psql`, `sudo`) is never
   recorded. Recordings made by 3.10.3 and earlier also held the keystrokes: if any may hold a typed password, delete

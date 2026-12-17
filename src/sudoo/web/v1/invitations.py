@@ -36,7 +36,7 @@ from sudoo.mail import MailError, mailer, send
 from sudoo.mail.render import panel_url
 from sudoo.storage import Document
 
-from .. import signin
+from .. import signin, sub_addresses
 from .. import validation as check
 from ..security import client_ip, log, require, start_session
 from . import users as users_module
@@ -136,6 +136,7 @@ def invite() -> Response:
         if not github_app_login(login):
             abort(400, "github_login: a GitHub user name (letters, digits and single dashes, at most 39).")
         names["github_login"] = login
+    sub_addresses.screen(email, "invitation", target=email)
     _may_send()
     try:
         invitation_id, link = invitations.create(
@@ -286,6 +287,7 @@ def accept() -> Response:
         abort(400, problem)
     if accounts.email_taken(profile["email"]):
         abort(409, "An account already uses this e-mail address. Sign in instead.")
+    sub_addresses.screen(profile["email"], "invitation accepted")
     username = accounts.username_for(profile["email"])
     password = check.secret(data, "password")
     names = (profile["first_name"], profile["last_name"])
@@ -312,6 +314,7 @@ def accept() -> Response:
             invitations.give_back(_invitation_id, used)  # its link works again: nothing was made
             abort(400, str(error))
     _join_projects(username, used)
+    sub_addresses.announce(username, None, by=username)
     account = accounts.get(username) or {}
     accounts.record_sign_in(username)
     start_session(username, account["session_version"], restricted=signin.restriction(account))

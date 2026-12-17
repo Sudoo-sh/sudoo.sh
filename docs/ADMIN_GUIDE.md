@@ -1146,7 +1146,7 @@ part and count as `manual`.
 | `before-restore` | At the start of every restore: the state just before it, offered as **Rollback**. | Only the latest per instance, for `ROLLBACK_HOURS` (24 by default). Removed when the instance is deleted. |
 | `before-rollback` | At the start of every rollback: the state just before it. | Only the latest per instance, for `ROLLBACK_HOURS`. Removed when the instance is deleted. |
 | `before-repair` | Before the panel recreates a database server that was changed outside the panel ([drift](#hardened-instances-and-changes-made-by-hand)). | Only the latest per instance. Removed when the instance is deleted. |
-| `before-update` | Before an update changes an instance's code (a push, **Get latest code**, **Update submodules**), when `SAFE_UPDATES` is on; for a paused instance only when modules will be upgraded. Put back automatically when the update fails (below). | Only the latest per instance; one is kept for a restore by hand when the automatic rollback failed. Removed when the instance is deleted. |
+| `before-update` | Before an update changes an instance's code (a push, **Get latest code**, **Update submodules**), when `SAFE_UPDATES` is on; for a paused instance only when modules will be upgraded. Put back automatically when the update fails (below). | The newest `BACKUPS_KEEP_BEFORE_UPDATE` (3) per instance and database; an older one is deleted only once it is older than `BACKUP_DELETE_PROTECT_HOURS` and is not the instance's newest backup, and each such deletion is in the audit log. One is kept for a restore by hand when the automatic rollback failed. Removed when the instance is deleted. |
 
 This is Odoo's own backup format, with both the database and the filestore: restore it with **Restore Database**
 in any Odoo's database manager of the same version, or by hand (`createdb`, `psql -f dump.sql`, copy `filestore/`
@@ -1457,6 +1457,32 @@ Every other account task is done in the panel ([User manual](USER_MANUAL.md#9-ac
 need an e-mail address that no other account uses; the password is generated or typed by the administrator
 (checked against the [password rules](USER_MANUAL.md#password-rules)); super admins, including your own account,
 can be edited; and the last super admin cannot be demoted or deleted.
+
+### Sub-addressed e-mail addresses
+
+Many mail providers deliver `name+anything@example.com` to the inbox of `name@example.com`. One person can then make
+several accounts with one mailbox, for example `mrash+admin2@`, `mrash+client@` and `mrash+dev@`. Choose what the
+panel does with such addresses in **Settings**, **Sign-in and security**, **Invitations** (`SUB_ADDRESS_POLICY`):
+
+| Value | What happens |
+| :--- | :--- |
+| `allow` (default) | Nothing changes: the address is accepted like any other. |
+| `flag` | The address is accepted, and the account is marked **Sub-address** on the Accounts page (point at the mark to see which inbox it shares). The mark is in the audit log, and the super admins get an e-mail (**Sub-address flagged**). |
+| `refuse` | The address is refused with a clear message, and the refusal is in the audit log. An address that reaches the same inbox as an existing account is refused too: `a+x@example.com` when `a@example.com` has an account, and `a@example.com` when `a+x@example.com` has one. |
+
+The policy applies wherever an account gets its address: invitations from the Accounts page and from a project's
+**Clients** tab, accepting an invitation, access requests and their approval, changing an e-mail address (yours or
+someone else's), sign-ups with GitHub, and the same calls through the API. On the public **Request access** form, an
+address that shares an inbox with an account gets the same answer as everyone else and no e-mail, so the form never
+tells anyone which addresses have an account.
+
+- `SUB_ADDRESS_DOMAINS`: limit the policy to some domains (comma separated). Empty means every domain.
+- `SUB_ADDRESS_SEPARATORS`: the characters a tag starts with. `+` by default; add `-` for providers that use it
+  (then `jane-doe@` counts as `jane@`).
+
+The panel only compares addresses without their tag. The address stays as it was typed, and the mail still goes to
+it. Accounts made before you change the policy are not changed: open the **Sub-addresses** tab of the Accounts page
+to review them.
 
 A person who forgot their password presses **the administrator** under the sign-in form ("Forgot your password?
 Contact the administrator."): a card shows how to reach you, from `ADMIN_CONTACT_NAME`, `ADMIN_CONTACT_EMAIL` and
@@ -2138,6 +2164,7 @@ overwrites a text you changed.
 | Passkey added, Passkey removed (and their Arabic versions) | A passkey was added to or removed from an account ([Passkeys](#passkeys)) | The account |
 | Access request: confirm your address | Someone asks for an account at `/request-access` (needs `ACCESS_REQUEST_DOMAINS`) | The person who asked |
 | Access request waiting | The person confirmed the address | Administrators with an e-mail address |
+| Sub-address flagged | An account was made with, or changed to, a sub-addressed e-mail address while `SUB_ADDRESS_POLICY` is `flag` ([Sub-addressed e-mail addresses](#sub-addressed-e-mail-addresses)) | Super admins with an e-mail address |
 | Invitation | **Invite** and **Send again** on the Accounts page: the link that accepts it (works once, `INVITATION_HOURS`) | The person invited |
 | Alert | An alert as it happens, and its recovery ([Alerts](#16-alerts)) | Alert recipients |
 | Daily summary of alerts | Once a day with `ALERT_DIGEST` | Alert recipients |
@@ -2796,6 +2823,9 @@ touched. How it is protected: [Security](SECURITY.md#16-mail-catcher).
 * **The network.** The panel connects `sudoo-mail` to the network of each staging and development instance's Odoo
   (`odoo-<name>_default`; the database is on another network) and disconnects it from production
   instances, within 30 seconds of a change and at once when an instance starts.
+* **Several panels on one server.** Each panel needs its own catcher: in the second panel's `.env` set its own
+  `COMPOSE_PROJECT_NAME` and `MAIL_CONTAINER` (for example `panel-b` and `panel-b-mail`). Each panel then connects
+  only its own catcher; one that belongs to another Compose project is never touched.
 * **odoo.conf.** For staging and development the panel writes `smtp_server = sudoo-mail`, `smtp_port = 2525`,
   `smtp_user = <instance>` and a password of the instance's own (`.env`, `MAIL_CATCHER_PASSWORD`); production's
   `odoo.conf` has none of these.
@@ -3168,7 +3198,7 @@ into the production branch on GitHub. Each item is green, amber or red, with the
 
 | Item | Green | Amber | Red |
 | :--- | :--- | :--- | :--- |
-| Build | the branch's latest build succeeded (and its tests passed) | warnings, still building, or never built | the build failed or its tests failed |
+| Build | the branch's latest build succeeded (and its tests passed) | warnings, still building, or never built | the build failed or its tests failed, or modules failed to install or upgrade (a module with a syntax error: Odoo runs, the module does not) |
 | Backup | production's newest backup is younger than `PROJECT_PROMOTION_BACKUP_HOURS` (or there is no production yet) | older, or none: **Back up now** starts one | |
 | Modules | the modules added and with a new version, read from each `__manifest__.py` at both commits | a module removed, or a version going down | |
 | Migrations | no migration scripts to run | scripts in `<module>/migrations/<new version>/` will run on production's next upgrade: run them on staging first | |

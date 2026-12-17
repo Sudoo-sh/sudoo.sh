@@ -1350,6 +1350,12 @@ def _check_production_branch_switch(
                 log(f"refused: {what}", instance=name, ok=False, detail=refused[1])
                 abort(*refused)
     credential_gate.confirmed(what, name, dict(data), password_sign_in=False)
+    from sudoo.projects import production_switch
+
+    invalid = production_switch.branch_refusal(name, branch)  # before any job, backup or stop
+    if invalid:
+        log(f"refused: {what} (branch check)", instance=name, ok=False, detail=invalid[:300])
+        abort(422, invalid)
 
 
 def _move_production_branch(name: str, branch: str) -> Callable[[], None] | None:

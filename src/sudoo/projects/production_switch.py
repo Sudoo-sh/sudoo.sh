@@ -18,6 +18,12 @@ an upgrade ran (a schema change is undone only by that restore, which loses what
 so), and Odoo started again. The production branch record is not touched. The GitHub default branch is never changed
 by the panel: the job ends with a reminder and the exact steps (default_branch_steps).
 
+Before anything changes (no backup, no maintenance, no stop), branch_refusal checks the branch the way a build's
+preflight does (repos/preflight.py: the repository can be read, the branch exists on GitHub, every submodule's
+address is allowed) and that none of its modules is written for another Odoo version than production's; the route
+answers 422 otherwise. A production instance switched to another branch (POST .../actions/switch-branch) is checked
+the same way.
+
 The route (web/v1/branch_flows.py) checks first: projects.manage in both branches, instances.update on production,
 the pre-promotion checklist (red items block unless "promote_anyway", audit-logged), "confirm_production", the
 project's name typed, and the "Confirm it's you" window.
@@ -36,8 +42,9 @@ from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.instances import backups, managed_names, operations, stages, store
 from sudoo.projects import builds, promotion, staging
-from sudoo.repos import submodule_guard
-from sudoo.repos.gitrepo import changed_modules, git, snapshot
+from sudoo.repos import mirror, preflight, submodule_guard
+from sudoo.repos import modules as repository_modules
+from sudoo.repos.gitrepo import changed_modules, git, origin_url, snapshot
 
 KIND = "production-switch"
 MAINTENANCE: set[str] = set()
@@ -102,6 +109,46 @@ def offer(project: Mapping[str, Any], branch: str, user: Mapping[str, Any] | Non
         "warning": WARNING,
         "default_branch": default_branch_steps(project, branch),
     }
+
+
+def foreign_modules(address: str, branch: str, series: str) -> list[str]:
+    """The modules of `branch` whose version names another Odoo series than `series` (read from the panel's own copy
+    of the repository, repos/mirror.py); [] when the copy cannot be read (the switch itself then says why)."""
+    try:
+        path = mirror.refresh(address)
+        found = mirror.manifests(path, repository_modules.branch_commit(path, branch))
+    except mirror.GitError:
+        return []
+    return sorted(
+        name
+        for name, module in found.items()
+        if str(module.get("version") or "").count(".") >= 3 and backups.series(module["version"]) not in (None, series)
+    )
+
+
+def branch_refusal(name: str, branch: str) -> str | None:
+    """Why production instance `name` cannot take the code of `branch`, found before anything changes, or None: the
+    repository cannot be read, the branch is not on GitHub, a submodule's address is not allowed (repos/preflight.py),
+    or its modules are written for another Odoo version than the instance runs."""
+    env = store.read_env(name)
+    project = projects.get(str(env.get("PROJECT") or "")) if env.get("PROJECT") else None
+    if project and project.get("repository"):
+        address, home = f"https://github.com/{project['repository']}", str(project["id"])
+    else:
+        address, home = origin_url(store.addons_dir(name)), None
+    if not address:
+        return None
+    problems = preflight.check(address, branch, home)
+    if problems:
+        return f"{problems[0]['message']} Nothing was changed."
+    series = backups.series(env.get("ODOO_VERSION", "")) or ""
+    foreign = foreign_modules(address, branch, series) if series else []
+    if foreign:
+        return (
+            f"Modules of {branch} are written for another Odoo version than {series} ({', '.join(foreign[:8])}): "
+            "production cannot run them. Nothing was changed."
+        )
+    return None
 
 
 def run(job: Job, project_id: str, name: str, branch: str, user: str, maintenance: bool) -> None:

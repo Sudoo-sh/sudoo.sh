@@ -214,8 +214,10 @@ def panel_footprint(usage: dict[str, tuple[float, int, int]], cores: int) -> dic
     """What the panel itself uses, by part: its backend, web service and gateway containers, and the Cloudflare
     connectors (one for the panel and one per instance; they run whether the instances run or not). Each part:
     {"cpu_percent" (of the whole server), "memory_bytes", "containers"}."""
+    from sudoo.mailcatcher import panel as mail_catcher
+
     parts: dict[str, dict[str, Any]] = {}
-    for part, container in PANEL_CONTAINERS.items():
+    for part, container in {**PANEL_CONTAINERS, "mail": mail_catcher.container()}.items():  # this panel's catcher
         if container in usage:
             cpu, memory, _ = usage[container]
             parts[part] = {"cpu_percent": round(cpu / cores, 2), "memory_bytes": memory, "containers": 1}

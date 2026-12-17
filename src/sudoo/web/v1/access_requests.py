@@ -18,11 +18,12 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g
 
-from sudoo import access_requests, accounts, invitations, roles
+from sudoo import access_requests, accounts, invitations, roles, sub_address
 from sudoo.core import audit
 from sudoo.mail import MailError, mailer, send
 from sudoo.mail.render import panel_url
 
+from .. import sub_addresses
 from .. import validation as check
 from ..security import client_ip, log, require
 from . import invitations as invitation_api
@@ -57,6 +58,14 @@ def ask() -> Response:
     email = check.text(data, "email", max_length=254)
     first = check.text(data, "first_name", max_length=60)
     last = check.text(data, "last_name", max_length=60)
+    verdict = sub_address.judge(email)
+    if verdict is not None and verdict.action == "refuse":
+        if verdict.code == sub_address.TAG:  # says nothing about anyone else's account: refused openly
+            sub_addresses.screen(email, "access request")
+        # an inbox shared with an account: the same answer as for everyone, and no mail (the form tells no one
+        # which addresses have an account)
+        sub_address.record_refusal("access request", client_ip(), email, verdict, "access request", email)
+        return ok(ANSWER, status=202)
     made = access_requests.submit(email, first, last, client_ip())
     if made is not None and mailer().ready:
         request_id, secret = made
@@ -156,6 +165,7 @@ def approve(request_id: str) -> Response:
     invitation_api._may_send()
     if accounts.email_taken(item["email"]) or invitations.pending_for(item["email"]):
         abort(409, "This address has an account or an invitation already.")
+    sub_addresses.screen(item["email"], "access request approval", target=item["email"])
     try:
         invitation_id, link = invitations.create(
             item["email"], role, g.user["name"], item.get("first_name", ""), item.get("last_name", "")

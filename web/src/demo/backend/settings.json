@@ -1162,6 +1162,20 @@
     "description": "What happens when an instance's Odoo, database server or files were changed outside the panel: \"warn\" (report it) or \"restore\" (report it, then recreate Odoo and its database from the panel's own configuration). Connectors are only ever reported."
   },
   {
+    "key": "drift_restore_parallel",
+    "env": "DRIFT_RESTORE_PARALLEL",
+    "value": 1,
+    "env_value": 1,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "How many instances DRIFT_ACTION=restore recreates at the same time; the others wait their turn (also while the server's memory is at or above CAPACITY_WARNING_PERCENT)."
+  },
+  {
     "key": "enterprise_source",
     "env": "ENTERPRISE_SOURCE",
     "value": "folder",
@@ -1636,6 +1650,48 @@
     "type": "integer",
     "minimum": 1,
     "description": "Invitations one administrator may send (new or again) per hour."
+  },
+  {
+    "key": "sub_address_policy",
+    "env": "SUB_ADDRESS_POLICY",
+    "value": "allow",
+    "env_value": "allow",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "What the panel does with a sub-addressed e-mail address (name+tag@example.com, which reaches the inbox of name@example.com) in invitations, access requests, e-mail changes and GitHub sign-ups: \"allow\" (as any address), \"flag\" (accepted; the account is marked, audit-logged and the super admins are told) or \"refuse\" (refused, as is an address that reaches the same inbox as an existing account)."
+  },
+  {
+    "key": "sub_address_domains",
+    "env": "SUB_ADDRESS_DOMAINS",
+    "value": "",
+    "env_value": "",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "E-mail domains (comma separated) SUB_ADDRESS_POLICY applies to. Empty: every domain."
+  },
+  {
+    "key": "sub_address_separators",
+    "env": "SUB_ADDRESS_SEPARATORS",
+    "value": "+",
+    "env_value": "+",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "The characters that start the tag of a sub-address: \"+\" (default); add \"-\" for providers that use it (then jane-doe@ counts as jane@). One to four of + - _ =."
   },
   {
     "key": "access_request_domains",
@@ -5148,7 +5204,21 @@
     "secret": false,
     "type": "number",
     "minimum": 0,
-    "description": "Backups younger than this many hours cannot be deleted by hand (local backups and off-site copies); 0: no age protection. The newest backup of each instance can never be deleted by hand, whatever this says. The panel's own retention is not concerned."
+    "description": "Backups younger than this many hours cannot be deleted by hand (local backups and off-site copies); 0: no age protection. The newest backup of each instance can never be deleted by hand, whatever this says. The panel's own retention is not concerned, except the before-update backups beyond BACKUPS_KEEP_BEFORE_UPDATE, which wait for it too."
+  },
+  {
+    "key": "backups_keep_before_update",
+    "env": "BACKUPS_KEEP_BEFORE_UPDATE",
+    "value": 3,
+    "env_value": 3,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Before-update backups kept per instance and database: the newest this many (0: no limit). An older one is deleted only once it is older than BACKUP_DELETE_PROTECT_HOURS and is not the instance's newest backup; each deletion is audit-logged."
   },
   {
     "key": "timezone",
@@ -8575,6 +8645,20 @@
     "type": "integer",
     "minimum": 1,
     "description": "Seconds each check before a build may take."
+  },
+  {
+    "key": "git_max_parallel",
+    "env": "GIT_MAX_PARALLEL",
+    "value": 4,
+    "env_value": 4,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "Most git processes the panel runs at once to read repositories (its own copies of them, the module lists, the checks before a build); the others wait their turn."
   },
   {
     "key": "instance_owner_change",

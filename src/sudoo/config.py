@@ -325,6 +325,13 @@ class Settings(BaseSettings):
     container_log_max_files: int = Field(
         3, ge=1, le=20, description="Rotated log files kept for Odoo and for the database of each instance."
     )
+    drift_restore_parallel: int = Field(
+        1,
+        ge=1,
+        le=50,
+        description="How many instances DRIFT_ACTION=restore recreates at the same time; the others wait their turn "
+        "(also while the server's memory is at or above CAPACITY_WARNING_PERCENT).",
+    )
     drift_action: Literal["warn", "restore"] = Field(
         "restore",
         description="What happens when an instance's Odoo, database server or files were changed outside the panel: "
@@ -454,6 +461,16 @@ class Settings(BaseSettings):
         chosen = [part.strip() for part in value.split(",") if part.strip()]
         if any(not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})", part) for part in chosen):
             raise ValueError("must be GitHub organisation names, comma-separated")
+        return ",".join(dict.fromkeys(chosen))
+
+    @field_validator("sub_address_domains")
+    @classmethod
+    def _sub_address_domains(cls, value: str) -> str:
+        import re
+
+        chosen = [part.strip().lower().lstrip("@") for part in value.split(",") if part.strip()]
+        if any(not re.fullmatch(r"(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}", part) for part in chosen):
+            raise ValueError("must be e-mail domains such as example.com, comma-separated")
         return ",".join(dict.fromkeys(chosen))
 
     @field_validator("panel_domain", "portal_domain")
@@ -586,6 +603,23 @@ class Settings(BaseSettings):
     )
     invitations_per_hour: int = Field(
         20, ge=1, description="Invitations one administrator may send (new or again) per hour."
+    )
+    sub_address_policy: Literal["allow", "flag", "refuse"] = Field(
+        "allow",
+        description="What the panel does with a sub-addressed e-mail address (name+tag@example.com, which reaches the "
+        'inbox of name@example.com) in invitations, access requests, e-mail changes and GitHub sign-ups: "allow" (as '
+        'any address), "flag" (accepted; the account is marked, audit-logged and the super admins are told) or '
+        '"refuse" (refused, as is an address that reaches the same inbox as an existing account).',
+    )
+    sub_address_domains: str = Field(
+        "",
+        description="E-mail domains (comma separated) SUB_ADDRESS_POLICY applies to. Empty: every domain.",
+    )
+    sub_address_separators: str = Field(
+        "+",
+        pattern=r"^[+\-_=]{1,4}$",
+        description='The characters that start the tag of a sub-address: "+" (default); add "-" for providers that '
+        "use it (then jane-doe@ counts as jane@). One to four of + - _ =.",
     )
     access_rule_wrong_codes: int = Field(
         5,
@@ -2141,13 +2175,22 @@ class Settings(BaseSettings):
         description="Hourly backups (BACKUP_SCHEDULE_* every N hours) kept per instance: the newest this many; the "
         "older ones are deleted when a new one is taken.",
     )
+    backups_keep_before_update: int = Field(
+        3,
+        ge=0,
+        le=1000,
+        description="Before-update backups kept per instance and database: the newest this many (0: no limit). An "
+        "older one is deleted only once it is older than BACKUP_DELETE_PROTECT_HOURS and is not the instance's newest "
+        "backup; each deletion is audit-logged.",
+    )
     backup_delete_protect_hours: float = Field(
         24,
         ge=0,
         le=8760,
         description="Backups younger than this many hours cannot be deleted by hand (local backups and off-site "
         "copies); 0: no age protection. The newest backup of each instance can never be deleted by hand, whatever "
-        "this says. The panel's own retention is not concerned.",
+        "this says. The panel's own retention is not concerned, except the before-update backups beyond "
+        "BACKUPS_KEEP_BEFORE_UPDATE, which wait for it too.",
     )
     rollback_hours: float = Field(
         24,
@@ -2379,6 +2422,13 @@ class Settings(BaseSettings):
     )
     build_preflight_timeout_seconds: int = Field(
         20, ge=1, le=300, description="Seconds each check before a build may take."
+    )
+    git_max_parallel: int = Field(
+        4,
+        ge=1,
+        le=64,
+        description="Most git processes the panel runs at once to read repositories (its own copies of them, the "
+        "module lists, the checks before a build); the others wait their turn.",
     )
     instance_owner_change: Literal["off", "owner_and_admins", "admins"] = Field(
         "owner_and_admins",
@@ -4139,6 +4189,19 @@ class Settings(BaseSettings):
         return _plain_https(value, required=False)
 
     # ------------------------------------------------------------------ mail catcher (mailcatcher/, docs/ADMIN_GUIDE.md "Mail catcher")
+    compose_project_name: str = Field(
+        "",
+        pattern=r"^([a-z0-9][a-z0-9_-]{0,62})?$",
+        description="The panel's Compose project, set in .env to run several panels on one server (each its own); "
+        "empty: sudoo-panel. The panel finds its own mail catcher by it.",
+    )
+    mail_container: str = Field(
+        "",
+        pattern=r"^([a-zA-Z0-9][a-zA-Z0-9_.-]{0,62})?$",
+        description="The mail catcher's container name (compose.yaml reads the same .env value; default sudoo-mail); "
+        "empty: the mail service of the panel's Compose project, else sudoo-mail. A second panel on the same server "
+        "sets its own.",
+    )
     mail_catcher_retention_days: int = Field(
         7, ge=1, le=365, description="Days the e-mails caught from staging and development instances are kept."
     )
@@ -4922,6 +4985,7 @@ EDITABLE = (
     "backup_time_development",
     "backup_keep_hourly",
     "backup_delete_protect_hours",
+    "backups_keep_before_update",
     "timezone",
     "rollback_hours",
     "safe_updates",
@@ -4969,6 +5033,7 @@ EDITABLE = (
     "cutover_checklist_valid_hours",
     "build_failed_modules_status",
     "build_preflight",
+    "git_max_parallel",
     "build_preflight_pinned",
     "build_preflight_timeout_seconds",
     "instance_owner_change",
@@ -5020,6 +5085,7 @@ EDITABLE = (
     "container_log_max_size",
     "container_log_max_files",
     "drift_action",
+    "drift_restore_parallel",
     "enterprise_path",
     "enterprise_git_url",
     "enterprise_git_branch",
@@ -5042,6 +5108,9 @@ EDITABLE = (
     "invitation_password_fallback",
     "access_request_domains",
     "invitations_per_hour",
+    "sub_address_policy",
+    "sub_address_domains",
+    "sub_address_separators",
     "access_rule_wrong_codes",
     "access_rule_wrong_codes_minutes",
     "sign_in_email",

@@ -42,7 +42,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 from urllib.parse import urlencode
 
-from sudoo import accounts, invitations
+from sudoo import accounts, invitations, sub_address
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.core.shared import SharedLock, SharedMap
@@ -409,11 +409,13 @@ def _from_invitation(person: GitHubUser) -> str | None:
             names = {k: str(taken[k]) for k in ("first_name", "last_name") if taken.get(k)} or _profile(person)
             profile: dict[str, Any] = {**names, "email": email if not accounts.email_taken(email) else None}
             try:
+                _screen(profile["email"], "GitHub sign-up (invitation)")
                 accounts.create(name, role, "", None, **profile)
-            except ValueError:
+            except (ValueError, GitHubSignInError):
                 invitations.give_back(invitation_id, taken)  # its link works again: nothing was made
                 raise
         accounts.update(name, invited_by=taken.get("invited_by"))
+        sub_address.announce(name, None, name, None)
         return name
     return None
 
@@ -423,6 +425,16 @@ def _from_organisation(person: GitHubUser) -> str:
     email = person.email if person.email and not accounts.email_taken(person.email) else None
     name = accounts.username_for(email or f"{person.login.lower()}@github")
     profile: dict[str, Any] = {**_profile(person), "email": email}
+    _screen(email, "GitHub sign-up (organisation)")
     accounts.create(name, settings.github_sign_in_role, "", None, **profile)
     accounts.update(name, **{methods.FIELD: ["github"], "github_orgs": list(person.orgs)})
+    sub_address.announce(name, None, name, None)
     return name
+
+
+def _screen(email: str | None, where: str) -> None:
+    """SUB_ADDRESS_POLICY=refuse: no account is made for a sub-addressed address (sub_address.py), 422."""
+    verdict = sub_address.judge(email)
+    if verdict is not None and verdict.action == "refuse" and email:
+        sub_address.record_refusal("-", None, email, verdict, where, email)
+        raise GitHubSignInError(verdict.message, 422)

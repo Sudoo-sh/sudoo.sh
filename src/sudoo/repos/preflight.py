@@ -25,11 +25,13 @@ from sudoo.config import settings
 
 def _git(args: list[str], cwd: Path | None = None) -> tuple[bool, str, str]:
     """(succeeded, standard output, standard error) of a git command, within the timeout."""
+    from sudoo.repos.mirror import run_git
     from sudoo.repos.submodule_guard import PROTOCOLS
 
+    where = ["-C", str(cwd)] if cwd is not None else []
     try:
-        done = subprocess.run(["git", *PROTOCOLS, *args], capture_output=True, text=True, cwd=cwd,
-                              timeout=settings.build_preflight_timeout_seconds)  # fmt: skip
+        done = run_git(["git", *PROTOCOLS, *where, *args], timeout=settings.build_preflight_timeout_seconds,
+                       lazy=True)  # fmt: skip
     except subprocess.TimeoutExpired:
         return False, "", "GitHub did not answer in time."
     except OSError as error:
@@ -67,6 +69,12 @@ def parse_pinned(out: str) -> dict[str, str]:
 
 def check(address: str, branch: str, home: str | None = None) -> list[dict[str, str]]:
     """The problems a build of `branch` of the repository at `address` would meet at once (none: [])."""
+    from sudoo.repos import mirror
+
+    try:
+        address, branch = mirror.safe_address(address), mirror.safe_ref(branch)
+    except mirror.GitError as refused:
+        return [problem("access", str(refused))]
     ok, out, err = _git(["ls-remote", "--heads", "--", address, f"refs/heads/{branch}"])
     if not ok:
         from sudoo.core.hints import friendly_hint
@@ -112,6 +120,12 @@ def _submodules(address: str, head: str, home: str | None) -> list[dict[str, str
 
 
 def _fetchable(url: str, commit: str) -> bool:
+    from sudoo.repos import mirror
+
+    try:
+        url, commit = mirror.safe_address(url), mirror.safe_ref(commit)
+    except mirror.GitError:
+        return False
     with tempfile.TemporaryDirectory(prefix="sudoo-preflight-") as tmp:
         ok, _, _ = _git(["init", "-q", "--bare", tmp])
         if not ok:

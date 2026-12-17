@@ -656,7 +656,7 @@ the web app. `resolved_at` is set when the problem is over. Webhooks are named b
 | Method and path | Permission | Body | Answer |
 | :--- | :--- | :--- | :--- |
 | `GET /roles` | signed in | | 200, `{"roles": [{"name", "label", "description", "permissions"}], "permissions": {"<name>": "<what it allows>"}}` |
-| `GET /users` | `accounts.manage` | | 200, accounts (below), each with `second_factor_required` (`REQUIRE_SECOND_FACTOR` applies to it) |
+| `GET /users` | `accounts.manage` | | 200, accounts (below), each with `second_factor_required` (`REQUIRE_SECOND_FACTOR` applies to it), `sub_address_of` (the address whose inbox it shares, when it was marked under `SUB_ADDRESS_POLICY=flag`; else `null`) and `sub_address` (`true` when it is marked or its address is a sub-address in `SUB_ADDRESS_DOMAINS`, whatever the policy: the Accounts page's **Sub-addresses** tab) |
 | `POST /users` | `accounts.manage` | Only when `INVITATION_PASSWORD_FALLBACK` allows it (by default while e-mail is not set up; otherwise invite). `{"email", "role"}` required; optional `first_name`, `last_name`, `phone`, `name` (made from the e-mail address when absent), `password` (generated when absent), `must_change_password` (default `true`) | **201**, the account with its `password`, shown once |
 | `GET /invitations` | `accounts.manage` | | 200, invitations (`id`, `email`, `first_name`, `last_name`, `role`, `invited_by`, `sent_count`, `expired`, `invited_at`, `sent_at`, `expires_at`); `meta`: `mail_ready`, `password_allowed` (`POST /users` is allowed: `INVITATION_PASSWORD_FALLBACK`), `invitation_hours` |
 | `POST /invitations` | `accounts.manage` | `{"email", "role"}` required; optional `first_name`, `last_name`, `github_login` | **201**, the invitation; the link is e-mailed (never returned). The account gets exactly this role when it accepts (`client` makes a client account, which reaches only the projects it is made a client of). 400 when e-mail is not set up, 429 beyond `INVITATIONS_PER_HOUR` |
@@ -686,6 +686,7 @@ resets or deletes super admins (403 otherwise).
 | :--- | :--- |
 | `email` is required for a new account | 400 "Enter the person's e-mail address: they sign in with it." |
 | No two accounts share an e-mail address (compared without case) | 400 "Another account already uses this e-mail address." |
+| With `SUB_ADDRESS_POLICY=refuse`, no sub-addressed address (`name+tag@`), and no address that reaches the same inbox as an existing account | **422**, `code` `sub_address_tag` (with `base`: the address without the tag) or `sub_address_shared`. The same for `POST /invitations`, `POST /invitation/accept`, `POST /projects/<id>/clients`, `POST /access-requests/<id>/approve`, `PATCH /account` and the e-mail code set-up. `POST /access-requests` answers 422 `sub_address_tag` for a tagged address, and its usual 202 (no e-mail) for one that shares an inbox. Every refusal is audit-logged (`refused: sub-addressed e-mail`) |
 | A typed `password` follows the [password rules](USER_MANUAL.md#password-rules) | 400, `detail` names the rule, for example "The password contains a sequence such as 12345 or qwerty. Choose another one." |
 | The last super admin stays a super admin and cannot be deleted | 400 "The last super admin must stay a super admin." or "The last super admin cannot be deleted." |
 | Nobody deletes their own account or sets their own password here | 400; use `PUT /session/password` for your own password |
@@ -833,7 +834,7 @@ Enterprise instance.
 | `before-restore` | At the start of a `restore` action | Only the latest per instance, for `ROLLBACK_HOURS`; removed with the instance |
 | `before-rollback` | At the start of a `rollback` action | Only the latest per instance, for `ROLLBACK_HOURS`; removed with the instance |
 | `before-repair` | Before the panel recreates a database container that was changed outside the panel (`repair`) | Only the latest per instance; removed with the instance |
-| `before-update` | Before an `update` or `update-submodules` job (also an automatic one) changes the code, when `SAFE_UPDATES` is on; for a paused instance only when modules will be upgraded | Only the latest per instance (one kept for a restore by hand when an automatic rollback failed); removed with the instance |
+| `before-update` | Before an `update` or `update-submodules` job (also an automatic one) changes the code, when `SAFE_UPDATES` is on; for a paused instance only when modules will be upgraded | The newest `BACKUPS_KEEP_BEFORE_UPDATE` (3) per instance and database, older ones only after `BACKUP_DELETE_PROTECT_HOURS` (audit-logged; one kept for a restore by hand when an automatic rollback failed); removed with the instance |
 
 To restore a backup into an instance (its own, or another instance's), use the `restore` action; to start a new
 instance from one, `from_backup` of `POST /instances` ([below](#instances-jobs-and-actions-in-detail)).

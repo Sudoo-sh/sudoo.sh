@@ -10,6 +10,8 @@ below stay as they are, so "Reset to default" only forgets the change. Texts are
     email_confirmation   the code that confirms an address for e-mail codes
     sign_in_notice       "new sign-in to your account", after each sign-in (SIGN_IN_EMAIL)
     invitation           an invitation to the panel, with a link to choose a password (invitations.py)
+    sub_address_flagged  an account uses a sub-addressed e-mail address (SUB_ADDRESS_POLICY=flag): to the super
+                         admins (sub_address.py)
     alert                one alert: a failed job, an instance down, a full disk, ... or that it is over
     alert_digest         the daily summary of alerts (ALERT_DIGEST)
     certificate_failed   a custom domain's certificate could not be issued or renewed (an alert of type certificate)
@@ -796,6 +798,29 @@ MESSAGES: dict[str, Message] = {
             placeholders=(
                 Placeholder("requester", "The person's name and address", "Huda Saleh (huda@example.com)"),
                 Placeholder("link", "The Accounts page, Pending approval", "https://panel.example.com/accounts", LINK),
+            ),
+            required=("link",),
+        ),
+        Message(
+            key="sub_address_flagged",
+            name="Sub-address flagged",
+            description="Tells super admins that an account was made with (or changed to) a sub-addressed e-mail "
+            "address while SUB_ADDRESS_POLICY is flag.",
+            recipients="Super admins with an e-mail address",
+            kicker="Accounts",
+            preheader="{{ account }} shares an inbox with {{ base }}",
+            subject="Sub-address flagged: {{ account }}",
+            title="An account uses a sub-address",
+            body=(
+                "{{ account }} uses a sub-addressed e-mail address: its mail reaches the same inbox as "
+                "**{{ base }}**.\n\n"
+                "The account works as usual. It is marked on the Accounts page, under Sub-addresses.\n\n"
+                "[Review the accounts]({{ link }})"
+            ),
+            placeholders=(
+                Placeholder("account", "The account's name and address", "Huda Saleh (huda+test@example.com)"),
+                Placeholder("base", "The address whose inbox it shares", "huda@example.com"),
+                Placeholder("link", "The Accounts page", "https://panel.example.com/accounts", LINK),
             ),
             required=("link",),
         ),

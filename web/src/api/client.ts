@@ -3,6 +3,7 @@
 
 import { words } from "@/i18n";
 import common from "@/i18n/common";
+import subAddress from "@/i18n/sub-address";
 import { noteError } from "@/lib/diagnostics";
 import { isActivity } from "@/lib/presence";
 import type { Envelope } from "./types";
@@ -115,6 +116,8 @@ async function send<T>(
       ...(json.created === true ? { created: true } : {}),
       ...(json.resume === true ? { resume: true } : {}),
       ...(typeof json.login === "string" ? { login: json.login } : {}),
+      // a refused sub-addressed e-mail address: the address without its tag
+      ...(typeof json.base === "string" ? { base: json.base } : {}),
       // a merge refused because the source moved since its review; an address whose checks failed
       ...(json.moved === true ? { moved: true } : {}),
       ...(Array.isArray(json.checks) ? { checks: json.checks } : {}),
@@ -136,5 +139,18 @@ export const api = {
   del: <T = void>(path: string, body?: unknown) => call<T>("DELETE", path, body).then((r) => r.data),
 };
 
+/** A refusal the web app words itself, in the reader's language (the server's text is English): a sub-addressed
+ *  e-mail address refused by SUB_ADDRESS_POLICY. */
+function ownWords(error: ApiError): string | null {
+  const t = words(subAddress);
+  if (error.code === "sub_address_tag") return t.sub_address_tag(String(error.extra.base ?? ""));
+  if (error.code === "sub_address_shared") return t.sub_address_shared;
+  return null;
+}
+
 export const errorText = (error: unknown) =>
-  error instanceof ApiError ? error.detail : error instanceof Error ? error.message : words(common).common.error;
+  error instanceof ApiError
+    ? (ownWords(error) ?? error.detail)
+    : error instanceof Error
+      ? error.message
+      : words(common).common.error;

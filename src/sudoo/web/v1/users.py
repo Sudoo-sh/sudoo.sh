@@ -46,14 +46,14 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g, request, session
 
-from sudoo import account_pictures, accounts, auth, invitations, roles, teams
+from sudoo import account_pictures, accounts, auth, invitations, roles, sub_address, teams
 from sudoo.auth import devices, github, github_access, methods, passkeys
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.mail import mailer
 from sudoo.projects import access
 
-from .. import credential_gate
+from .. import credential_gate, sub_addresses
 from .. import validation as check
 from ..security import log, require
 from .account import factors_of, github_resource
@@ -62,7 +62,8 @@ from .responses import PREFIX, created, iso, no_content, ok
 blueprint = Blueprint("users", __name__)
 
 
-def user_resource(name: str, user: dict[str, Any]) -> dict[str, Any]:
+def user_resource(name: str, user: dict[str, Any], everyone: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
+    """An account as the API shows it; `everyone`: all accounts, when a list is made (read once for all)."""
     role = roles.normalize(str(user.get("role")))
     return {
         "name": name,
@@ -88,6 +89,8 @@ def user_resource(name: str, user: dict[str, Any]) -> dict[str, Any]:
         "github": github_resource(user),
         "github_login": user.get(github.LOGIN_FIELD),
         "has_password": bool(user.get("hash")),
+        "sub_address_of": user.get(sub_address.FIELD),  # marked under SUB_ADDRESS_POLICY=flag (sub_address.py)
+        "sub_address": sub_address.looks_like_one(name, user, accounts.all_users() if everyone is None else everyone),
         "links": {"self": f"{PREFIX}/users/{name}"},
     }
 
@@ -196,7 +199,8 @@ def list_roles() -> Response:
 @blueprint.get("/users")
 @require("accounts.manage")
 def list_users() -> Response:
-    return ok([user_resource(name, user) for name, user in sorted(accounts.all_users().items())])
+    everyone = accounts.all_users()
+    return ok([user_resource(name, user, everyone) for name, user in sorted(everyone.items())])
 
 
 def _password(data: dict[str, Any], name: str, profile: dict[str, Any]) -> tuple[str | None, bool]:
@@ -236,12 +240,14 @@ def create_user() -> Response:
         abort(400, problem)
     chosen = check.text(data, "name", max_length=32).lower()
     name = check.username(chosen) if chosen else accounts.username_for(profile["email"])
+    sub_addresses.screen(profile["email"], "account creation", target=profile["email"])
     typed, must_change = _password(data, name, profile)
     try:
         password = accounts.create(name, role, typed, must_change=must_change, **profile)
     except ValueError as error:
         abort(400, str(error))
     log("account created", detail=f"{name} ({accounts.ROLES[role]})", target=name)
+    sub_addresses.announce(name)
     return created(user_resource(name, accounts.get(name) or {}) | {"password": password}, f"{PREFIX}/users/{name}")
 
 
@@ -257,6 +263,8 @@ def change_user(name: str) -> Response:
         abort(400, problem)
     if "email" in values and accounts.email_taken(values["email"], other_than=name):
         abort(400, "Another account already uses this e-mail address.")
+    if values.get("email") and str(values["email"]).lower() != str(account.get("email") or "").lower():
+        sub_addresses.screen(values["email"], "e-mail change", other_than=name, target=name)
     if name != g.user["name"]:
         _client_guard(name)
     if "role" in data:
@@ -316,6 +324,7 @@ def change_user(name: str) -> Response:
     before, after = roles.normalize(str(account["role"])), roles.normalize(str(values.get("role", account["role"])))
     moved = f" ({accounts.ROLES[before]} to {accounts.ROLES[after]})" if before != after else ""
     log("account changed", detail=f"{name}: {', '.join(changed)}{moved}", target=name)
+    sub_addresses.announce(name, account)
     if "role" in values and roles.normalize(values["role"]) != roles.normalize(account["role"]):
         from sudoo import role_notices  # ROLE_CHANGE_EMAILS: tell the person, in the background
 

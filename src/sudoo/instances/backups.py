@@ -28,8 +28,10 @@ Kinds (files of earlier versions have no kind and count as "manual"):
                     (integrity.py); each instance keeps only its latest one
     before-update   taken before an update that changes the instance's code (operations.update_code, when
                     SAFE_UPDATES is on); put back automatically when the update fails after it may have changed the
-                    database. Each instance keeps only its latest one, except one kept for a manual restore after
-                    an automatic rollback failed (STATE "keep_backups")
+                    database. Each instance keeps its newest BACKUPS_KEEP_BEFORE_UPDATE (3; 0: no limit) of each
+                    database (prune_before_update); an older one goes only once it is older than
+                    BACKUP_DELETE_PROTECT_HOURS and is not the instance's newest backup, and one kept for a manual
+                    restore after an automatic rollback failed (STATE "keep_backups") stays
     staging-copy    taken from a production instance to build (or rebuild) a staging instance of its project from
                     its data (projects/staging.py); each production instance keeps only its latest one
     before-upgrade  taken before production is upgraded to a newer Odoo version (upgrades/), with Odoo stopped;
@@ -130,12 +132,13 @@ def create(job: Job, name: str, kind: str = "manual", comment: str = "") -> list
         "comment": comment.strip()[:COMMENT_MAX],
     }
     saved = [_backup_database(job, name, db, facts, stamp, kind) for db in odoo.databases(name)]
-    if keeps_one(kind):
+    if kind == "before-update":
+        prune_before_update(job, name, {path.name for path in saved})
+    elif keeps_one(kind):
         kept = {path.name for path in saved} | set(STATE.get(name).get("keep_backups") or ())
         for older in of_instance(name, (kind,)):
             if older["file"] not in kept:
-                (settings.backups_dir / older["file"]).unlink(missing_ok=True)
-                job.write(f"Removed the previous {kind} backup {older['file']}\n")
+                _delete_automatically(job, name, older, f"replaced by the newer {kind} backup")
     for listener in list(_CREATED):
         try:
             listener(name, kind, saved)
@@ -144,10 +147,51 @@ def create(job: Job, name: str, kind: str = "manual", comment: str = "") -> list
     return saved
 
 
+def _delete_automatically(job: Job | None, name: str, backup: dict[str, Any], reason: str) -> None:
+    """Delete a backup the panel no longer keeps, saying why in the job's log and the audit log."""
+    (settings.backups_dir / backup["file"]).unlink(missing_ok=True)
+    if job is not None:
+        job.write(f"Removed the {backup['kind']} backup {backup['file']}: {reason}\n")
+    from sudoo.core import audit
+
+    audit.record("panel", None, "backup deleted automatically", name, detail=f"{backup['file']}: {reason}")
+
+
+def prune_before_update(job: Job | None, name: str, kept: set[str] | None = None) -> list[str]:
+    """Delete the instance's before-update backups beyond its newest BACKUPS_KEEP_BEFORE_UPDATE of each database (0:
+    no limit), except those younger than BACKUP_DELETE_PROTECT_HOURS, the newest backup of the instance and database
+    (backup_protection.newest), `kept` and those kept for a restore by hand (STATE "keep_backups"). Returns the
+    deleted file names; each deletion is audit-logged with the reason."""
+    limit = int(settings.backups_keep_before_update)
+    if limit <= 0:
+        return []
+    from sudoo.instances import backup_protection
+
+    keep = set(kept or ()) | set(STATE.get(name).get("keep_backups") or ())
+    newest = backup_protection.newest(of_instance(name))
+    protected_since = time.time() - float(settings.backup_delete_protect_hours) * 3600
+    seen: dict[str, int] = {}
+    removed = []
+    for backup in of_instance(name, ("before-update",)):  # newest first
+        seen[backup["db"]] = seen.get(backup["db"], 0) + 1
+        if seen[backup["db"]] <= limit or backup["file"] in keep or backup["file"] in newest:
+            continue
+        if float(backup["created"]) > protected_since:
+            continue
+        reason = (
+            f"more than {limit} before-update backups of {backup['db']} (BACKUPS_KEEP_BEFORE_UPDATE), and older than "
+            f"{float(settings.backup_delete_protect_hours):g} hours (BACKUP_DELETE_PROTECT_HOURS)"
+        )
+        _delete_automatically(job, name, backup, reason)
+        removed.append(backup["file"])
+    return removed
+
+
 def keeps_one(kind: str) -> bool:
     """Whether a new backup of this kind replaces the instance's earlier one. Daily backups do while BACKUP_RETENTION
-    is off; while it is on, its keep policy decides which of them stay (backup_retention.py)."""
-    return kind in _KEEP_ONE and not (kind == "daily" and settings.backup_retention)
+    is off; while it is on, its keep policy decides which of them stay (backup_retention.py). Before-update backups
+    are kept by their own rule (prune_before_update)."""
+    return kind in _KEEP_ONE and kind != "before-update" and not (kind == "daily" and settings.backup_retention)
 
 
 def _revision(name: str) -> str:
@@ -330,7 +374,8 @@ def prune_hourly(name: str) -> list[str]:
     """Delete the instance's hourly backups beyond its newest BACKUP_KEEP_HOURLY; return the removed file names."""
     removed = []
     for older in of_instance(name, ("hourly",))[settings.backup_keep_hourly :]:
-        (settings.backups_dir / older["file"]).unlink(missing_ok=True)
+        _delete_automatically(None, name, older, f"more than {settings.backup_keep_hourly} hourly backups "
+                              "(BACKUP_KEEP_HOURLY)")  # fmt: skip
         removed.append(older["file"])
     return removed
 

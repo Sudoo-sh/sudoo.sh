@@ -167,7 +167,7 @@ def test_no_backup_when_already_up_to_date(world: World) -> None:
     assert world.done == [] and "Already up to date" in job.notes[0]["text"]
 
 
-def test_the_backup_kind_is_listed_and_kept_once_per_instance(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_backup_kind_is_listed_and_kept_by_its_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "before-update" in backups.KINDS and backups.FILE_RE.match("upd__upd__20261117-000000__before-update.zip")
     settings.backups_dir.mkdir(parents=True, exist_ok=True)
     store.folder(NAME).mkdir(parents=True, exist_ok=True)
@@ -183,9 +183,11 @@ def test_the_backup_kind_is_listed_and_kept_once_per_instance(monkeypatch: pytes
     monkeypatch.setattr(backups, "_backup_database", write)
     monkeypatch.setattr(operations.odoo, "databases", lambda name: ["upd"])
     job = jobs.Job(NAME, "Get latest code", "update", "admin1")
+    monkeypatch.setattr(settings, "backups_keep_before_update", 1)
+    monkeypatch.setattr(settings, "backup_delete_protect_hours", 0)
     (first,) = backups.create(job, NAME, "before-update")
     (second,) = backups.create(job, NAME, "before-update")
-    assert not first.exists() and second.exists()  # only the latest is kept
+    assert not first.exists() and second.exists()  # BACKUPS_KEEP_BEFORE_UPDATE=1: only the latest is kept
     STATE.update(NAME, keep_backups=[second.name])  # an automatic rollback failed: kept for a restore by hand
     (third,) = backups.create(job, NAME, "before-update")
     assert second.exists() and third.exists()

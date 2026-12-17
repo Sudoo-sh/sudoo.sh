@@ -739,3 +739,32 @@ def test_a_preview_is_deleted_without_a_backup(monkeypatch: pytest.MonkeyPatch) 
     operations.delete(job, "pm-dev", False, True)
     assert backed_up == [] and not store.exists("pm-dev")
     assert any("throw-away" in note["text"] for note in job.notes)
+
+
+def test_a_build_whose_modules_failed_blocks_the_promotion() -> None:
+    """AD1-7: a build that "succeeded with warnings" because modules could not be installed or upgraded (a module
+    with a syntax error, say) is red, not amber: the move to production is refused unless promoted anyway."""
+    pid = projects.create(repository="Acme/ad17", odoo_version="18.0", edition="community", origin="linked",
+                          user="t")["id"]  # fmt: skip
+    base = {
+        "type": "build",
+        "project": pid,
+        "branch": "qa",
+        "instance": "ad-qa",
+        "trigger": "push",
+        "status": "warning",
+    }
+    try:
+        builds._add({**base, "result": "Some modules could not be installed. Odoo works; the server's log says why.",
+                     "modules": {"state": "not_run", "failed": [], "skipped": []}})  # fmt: skip
+        item = promotion.build_item(pid, "qa")
+        assert item["status"] == "blocked" and "could not be installed" in item["text"]
+        builds._add({**base, "result": "2 errors in Odoo's log while loading the modules",
+                     "modules": {"state": "failed", "failed": ["acme_broken"], "skipped": ["acme_dep"]}})  # fmt: skip
+        item = promotion.build_item(pid, "qa")
+        assert item["status"] == "blocked" and "acme_broken" in item["text"] and "acme_dep" in item["text"]
+        builds._add({**base, "result": "1 warning in Odoo's log while loading the modules",
+                     "modules": {"state": "upgraded", "failed": [], "skipped": []}})  # fmt: skip
+        assert promotion.build_item(pid, "qa")["status"] == "warning"  # Odoo's warnings alone stay amber
+    finally:
+        projects.remove(pid)

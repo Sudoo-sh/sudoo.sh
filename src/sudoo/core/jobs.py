@@ -517,6 +517,11 @@ def _live_jobs() -> list[Job]:
     return [*local, *(j for j in _others_live() if j.id not in seen)]
 
 
+def live() -> list[Job]:
+    """The queued and running jobs, in every worker process."""
+    return _live_jobs()
+
+
 def creating(instance: str) -> Job | None:
     """The job creating `instance` while it is queued or running (in any worker process); None otherwise."""
     found = [j for j in _live_jobs() if j.instance == instance and j.kind == "create"]

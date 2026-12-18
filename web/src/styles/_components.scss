@@ -505,12 +505,8 @@
 }
 
 // ---------------------------------------------------------------- tabs
-.tabs {
-  display: flex;
-  gap: var(--s1);
-  border-bottom: 1px solid var(--hairline);
-  overflow-x: auto;
-  scrollbar-width: none;
+// one tab (a link or a button): its height, colours and its own underline (TabInk draws it in a row that has one)
+@mixin tab-item {
   a,
   button {
     position: relative;
@@ -553,6 +549,14 @@
     }
   }
 }
+.tabs {
+  display: flex;
+  gap: var(--s1);
+  border-bottom: 1px solid var(--hairline);
+  overflow-x: auto;
+  scrollbar-width: none;
+  @include tab-item;
+}
 
 // a row of tab links that scrolls, with More after it listing the tabs out of sight (components/app/OverflowLinks.tsx)
 .overflow-links {
@@ -570,12 +574,37 @@
   > :not(.tab-ink) {
     flex: 0 0 auto;
   }
+  // a tab More lists (out of sight, or cut by an edge) is not drawn: it fades back as it is scrolled fully in
+  > [data-out] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  // only once the row has been drawn: its first frame is final, nothing fades into it
+  [data-drawn] > & > :not(.tab-ink) {
+    transition:
+      color var(--quick) var(--ease),
+      opacity var(--dur-micro) var(--ease);
+  }
+  &:has(> [data-out][aria-current="page"]) > .tab-ink {
+    opacity: 0;
+  }
 }
+// More is not a row of tabs (no hairline, no scrolling, no TabInk): only its button is drawn as a tab, and as the
+// selected one only while the open tab is one it lists (.active)
 .overflow-links-more {
+  display: flex;
   flex: 0 0 auto;
-  overflow: visible;
   padding-inline-start: var(--s1);
   border-inline-start: 1px solid var(--hairline);
+  @include tab-item;
+  &[data-enter] {
+    animation: fade var(--dur-ui) var(--ease) backwards;
+  }
+}
+// before the row is measured (whether More is needed, where the open tab is) it keeps its room but draws nothing, so
+// no tab is ever drawn cut that More then covers
+.overflow-links:not([data-measured]) > .overflow-links-row {
+  visibility: hidden;
 }
 
 // ---------------------------------------------------------------- tables

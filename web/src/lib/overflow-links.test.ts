@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hiddenLinks } from "./overflow-links";
+import { hiddenLinks, moreIsSelected } from "./overflow-links";
 
 // the row is the scrolling area (its left and right edges on screen); each link is where it is drawn now
 const row = { left: 100, right: 400 };
@@ -21,5 +21,22 @@ describe("which tabs are out of sight", () => {
 
   it("forgives a pixel of rounding at either edge", () => {
     expect(hiddenLinks(row, [at(99.5, 180), at(306, 400.6)])).toEqual([]);
+  });
+});
+
+describe("whether More is drawn as the selected tab", () => {
+  const tabs = [{ current: false }, { current: true }, { current: false }];
+
+  it("is when the open tab is one of the tabs More lists", () => {
+    expect(moreIsSelected(tabs, [1, 2])).toBe(true);
+  });
+
+  it("is not when the open tab is in sight in the row", () => {
+    expect(moreIsSelected(tabs, [2])).toBe(false);
+    expect(moreIsSelected(tabs, [])).toBe(false);
+  });
+
+  it("is not for an index past the tabs (a tab just removed)", () => {
+    expect(moreIsSelected(tabs, [7])).toBe(false);
   });
 });

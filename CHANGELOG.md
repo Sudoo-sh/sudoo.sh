@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **More after a row of tabs:** an instance's tabs (and a project's) no longer show More underlined as if it were the
+  open tab while that tab is in the row, and the row no longer moves after the page opens. More's room is taken
+  before the open tab is scrolled into sight and before the tabs out of sight are listed, all before the row is
+  first drawn; a tab More lists is not drawn cut at the row's edge. Resizing the window keeps the open tab in sight
+  and fades More in when it appears.
+
 ## [3.11.1] - 2026-12-18
 
 ### Fixed

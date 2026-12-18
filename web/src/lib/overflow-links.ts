@@ -14,3 +14,14 @@ export function hiddenLinks(row: Edges, links: Edges[]): number[] {
     link.left < row.left - ROUNDING || link.right > row.right + ROUNDING ? [index] : [],
   );
 }
+
+/** More is drawn as the selected tab only while the open tab is one of the tabs it lists (out of sight in the row). */
+export function moreIsSelected(links: { current: boolean }[], hidden: number[]): boolean {
+  return hidden.some((index) => links[index]?.current === true);
+}
+
+/** Whether the tabs need More at all: their whole length is longer than the control (the row and More together), so
+ *  More's own room is not counted against them. */
+export function needsMore(content: number, control: number): boolean {
+  return content > control + ROUNDING;
+}

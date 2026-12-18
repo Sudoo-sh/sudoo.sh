@@ -197,7 +197,7 @@
   color: var(--text-2);
 }
 
-// a rehearsed upgrade waiting for Apply now or Apply at (ReadyToApply.tsx)
+// a rehearsed upgrade waiting for Apply now or Apply at (ReadyToApply.tsx; its padding is .card.pad, like .deploy-queued)
 .ready-to-apply {
   display: grid;
   gap: var(--s2);

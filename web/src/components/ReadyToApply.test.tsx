@@ -54,6 +54,12 @@ describe("ReadyToApply", () => {
     expect(out).not.toContain("Cancel the time");
   });
 
+  it("has the cards' inner padding, like the deploy queue's waiting card", () => {
+    state.data = { pending_upgrade: pending };
+    const classes = (/^<section class="([^"]*)"/.exec(card())?.[1] ?? "").split(" ");
+    expect(classes).toEqual(expect.arrayContaining(["card", "pad", "ready-to-apply"]));
+  });
+
   it("shows the chosen time with a way to cancel it", () => {
     state.data = { pending_upgrade: { ...pending, apply_at: 1_800_000_000, scheduled_by: "admin" } };
     const out = card();

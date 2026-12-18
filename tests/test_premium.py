@@ -43,8 +43,20 @@ def _forget_modules() -> None:
     sys.path[:] = [p for p in sys.path if "/premium/" not in p]
 
 
+def _premium_job_ended(seconds: float = 20) -> None:
+    """Wait until no premium job (panel:premium) is queued or running. A job counts as running until its thread lets
+    go of the instance lock, after its end listeners, a moment after job.finished is set; and a sync started through
+    the API (POST /premium/sync answers 202) runs on after the request. A job left running by one test made the next
+    one's start_sync() answer None ("one runs"), or changed its records under it."""
+    deadline = time.time() + seconds
+    while jobs.unfinished(loader.JOB_INSTANCE) and time.time() < deadline:
+        time.sleep(0.02)
+    assert not jobs.unfinished(loader.JOB_INSTANCE), "a premium job is still running"
+
+
 @pytest.fixture
 def hub(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeHub]:
+    _premium_job_ended()  # one an earlier test started must not change the records cleared below
     fake = FakeHub().start()
     monkeypatch.setattr(client, "hub_url", lambda: fake.url)
     monkeypatch.setattr(keys, "SHIPPED_PREMIUM_KEYS", (fake.premium_key.public,))
@@ -58,6 +70,7 @@ def hub(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeHub]:
     fake.entitlements = dict(PLAN)
     fake.premium["teams"] = PremiumBuild("teams", "1.0.0", make_premium_package("teams", "1.0.0"), features=["teams"])
     yield fake
+    _premium_job_ended()
     live.change({"marketplace": None})
     fake.stop()
     loader.LOADED = set()
@@ -66,11 +79,10 @@ def hub(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeHub]:
 
 
 def _sync() -> jobs.Job:
+    _premium_job_ended()
     job = loader.start_sync("test")
     assert job is not None
-    deadline = time.time() + 20
-    while job.finished is None and time.time() < deadline:
-        time.sleep(0.05)
+    _premium_job_ended()
     assert job.finished is not None
     return job
 
@@ -327,6 +339,7 @@ def test_absent_packages_answer_402_with_the_plans(admin: Client) -> None:
     shown = web.get("/api/v1/premium").get_json()["data"]
     assert {p["status"] for p in shown["packages"]} == {"not_included"}
     assert web.post("/api/v1/premium/sync", headers=headers).status_code == 202
+    _premium_job_ended()  # the sync it started runs on after the answer: it never reaches into the next test
 
 
 def test_the_lease_lists_the_premium_packages() -> None:

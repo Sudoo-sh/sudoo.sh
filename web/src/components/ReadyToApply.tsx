@@ -61,7 +61,7 @@ export function ReadyToApply({
   if (!pending) return null;
   const minutes = Math.max(1, pending.estimate_minutes);
   return (
-    <section className="card ready-to-apply" data-testid="ready-to-apply" aria-labelledby={`${name}-ready`}>
+    <section className="card pad ready-to-apply" data-testid="ready-to-apply" aria-labelledby={`${name}-ready`}>
       <h2 className="ready-head" id={`${name}-ready`}>
         <PackageCheck aria-hidden="true" />
         {t.title(minutes)}

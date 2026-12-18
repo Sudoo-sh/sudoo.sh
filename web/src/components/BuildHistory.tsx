@@ -301,7 +301,8 @@ function TestsLine({ tests }: { tests: NonNullable<Build["tests"]> }) {
   );
 }
 
-/** A commit the branch did not build (Behaviour upon new commits: Do nothing). */
+/** A commit the branch did not build (Behaviour upon new commits: Do nothing), or one a later update built with it
+ *  (several pushes coalesced in the deploy queue). */
 function CommitCard({ entry, ctx, settings }: { entry: CommitEntry; ctx: Context; settings: string }) {
   const t = useT(words).history;
   return (
@@ -313,7 +314,7 @@ function CommitCard({ entry, ctx, settings }: { entry: CommitEntry; ctx: Context
     >
       <div className="bh-note-head">
         <span className="bh-kind">{t.commitReceived}</span>
-        <span className="bh-skip">{t.notBuiltTag}</span>
+        <span className="bh-skip">{entry.status === "included" ? t.includedTag : t.notBuiltTag}</span>
         <span className="spacer" />
         <span className="bh-meta">
           <When at={entry.at} />
@@ -325,12 +326,16 @@ function CommitCard({ entry, ctx, settings }: { entry: CommitEntry; ctx: Context
         )}
         {entry.commit && <CommitHash sha={entry.commit.full_sha || entry.commit.sha} repository={ctx.repository} />}
       </div>
-      <p className="small muted">
-        {t.notBuilt}{" "}
-        <Link to={settings} viewTransition>
-          {t.branchSettings}
-        </Link>
-      </p>
+      {entry.status === "included" ? (
+        <p className="small muted">{t.included}</p>
+      ) : (
+        <p className="small muted">
+          {t.notBuilt}{" "}
+          <Link to={settings} viewTransition>
+            {t.branchSettings}
+          </Link>
+        </p>
+      )}
     </article>
   );
 }

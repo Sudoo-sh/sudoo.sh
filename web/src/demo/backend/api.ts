@@ -181,6 +181,7 @@ import {
 import { DAY, hash, hex, HOUR, iso, MINUTE, OPENED, Problem, slug } from "./util";
 import * as openOdoo from "./open-odoo";
 import * as deploy from "./deploy-windows";
+import * as deployQueue from "./deploy-queue";
 import * as backupSchedule from "./backup-schedule";
 import * as protection from "./backup-protection";
 import * as checks from "./checks";
@@ -973,7 +974,10 @@ route("POST", "/instances/:name/master-password/reveal", ({ params }) => {
 route("GET", "/instances/:name/deploy", ({ params }) => {
   need("instances.view");
   const instance = instanceOf(params.name!);
+  dispatchQueue();
+  const waiting = deployQueue.itemOf(instance.name);
   return ok({
+    queue: waiting ? deployQueue.view(waiting, instance) : null,
     ...deployStatus(
       instance,
       jobs.find((j) => j.instance === instance.name && j.status === "running"),
@@ -2343,11 +2347,113 @@ function deleteInstance(instance: Instance, body: Record<string, unknown>): Job 
 
 route("POST", "/instances/:name/actions/:action", ({ params, body }) => {
   const instance = instanceOf(params.name!);
+  if (params.action === "update") {
+    // a seamless update waits in the deploy queue while another one runs or the instance is busy
+    const why = deployWait(instance);
+    if (why) {
+      needOn(instance.name, "instances.update", `/api/v1/instances/${instance.name}/actions/update`);
+      const item = deployQueue.enqueue(instance, why, ME);
+      record(ME, "update waiting in the deploy queue (Get latest code)", { instance: instance.name });
+      return {
+        status: 202,
+        body: { data: deployQueue.view(item, instance) },
+        headers: { Location: `/api/v1/instances/${instance.name}/deploy` },
+      };
+    }
+  }
   if (params.action === "start" && ASLEEP.includes(instance.status) && queueOn() && capacity().blocked) {
     needOn(instance.name, "instances.update", `/api/v1/instances/${instance.name}/actions/start`);
     return queued("start", instance.name, instance.stage);
   }
   return accepted(runAction(instance, params.action!, body));
+});
+
+// ---------------------------------------------------------------- deploy queue (instances/deploy_queue.py)
+
+const SEAMLESS_TITLES = ["Get latest code"];
+const seamlessRunning = () =>
+  jobs.some(
+    (j) =>
+      (j.status === "running" || j.status === "queued") &&
+      SEAMLESS_TITLES.includes(j.action) &&
+      (j.switch?.mode === "seamless" || j.switch?.mode === "rehearse_then_hold"),
+  );
+/** Why Get latest code on this instance waits (null: it starts now). */
+function deployWait(instance: Instance): "busy" | "parallel" | "turn" | null {
+  if (!seamlessFor(instance) && !upgradeFor(instance)) return null;
+  if (instance.current_job) return "busy";
+  if (seamlessRunning()) return "parallel";
+  const mine = deployQueue.itemOf(instance.name);
+  return deployQueue.all().some((i) => i !== mine && i.reason !== "busy") ? "turn" : null;
+}
+/** The demo's dispatcher: a waiting update whose blocker ended starts (the seeded room-waiters stay). */
+function dispatchQueue() {
+  deployQueue.seed((name) => instances.get(name));
+  for (const item of deployQueue.all()) {
+    const instance = instances.get(item.instance);
+    if (!instance) {
+      deployQueue.take(item.instance);
+      continue;
+    }
+    if (item.id.startsWith(`dq-${item.instance}-`) && !instance.current_job && !seamlessRunning()) {
+      deployQueue.take(item.instance);
+      runAction(instance, "update", instance.stage === "production" ? { confirm_production: true } : {});
+      return;
+    }
+  }
+}
+route("GET", "/deploy-queue", () => {
+  need("instances.view");
+  dispatchQueue();
+  return ok(deployQueue.all().map((item) => deployQueue.view(item, instances.get(item.instance))));
+});
+route("POST", "/instances/:name/deploy/restart-now", ({ params, body }) => {
+  const instance = instanceOf(params.name!);
+  needOn(instance.name, "instances.update", `/api/v1/instances/${instance.name}/deploy/restart-now`);
+  if (instance.stage === "production" && !body.confirm_production)
+    throw new Problem(400, `${instance.name} is a production instance: confirm with "confirm_production": true.`);
+  const item = deployQueue.itemOf(instance.name);
+  if (!item) throw new Problem(409, `No update of ${instance.name} is waiting in the deploy queue.`);
+  record(ME, "update now with a restart", { instance: instance.name });
+  if (instance.current_job) {
+    item.restart_now = true;
+    return {
+      status: 202,
+      body: { data: deployQueue.view(item, instance) },
+      headers: { Location: `/api/v1/instances/${instance.name}/deploy` },
+    };
+  }
+  deployQueue.take(instance.name);
+  return accepted(
+    startJob({
+      instance: instance.name,
+      action: "Update now with a restart",
+      kind: "update",
+      switch: {
+        mode: "restart",
+        phase: null,
+        phases: [],
+        downtime_seconds: null,
+        fallback_reason: `${ME} chose Update now with a restart.`,
+      },
+      steps: UPDATE_STEPS,
+      status: "busy",
+      onStart: () => addBackup(instance, "before-update", Date.now()),
+      onDone: () => {
+        newCommit(instance);
+        instance.update_failure = null;
+        wake(instance);
+      },
+    }),
+  );
+});
+route("DELETE", "/instances/:name/deploy/queue", ({ params }) => {
+  const instance = instanceOf(params.name!);
+  needOn(instance.name, "instances.update", `/api/v1/instances/${instance.name}/deploy/queue`);
+  if (!deployQueue.take(instance.name))
+    throw new Problem(404, `No update of ${instance.name} is waiting in the deploy queue.`);
+  record(ME, "deploy queue: update cancelled", { instance: instance.name });
+  return none();
 });
 
 // ---------------------------------------------------------------- capacity queue (CAPACITY_QUEUE)
@@ -4927,6 +5033,7 @@ const BUILD_OPTIONS = [
   "update_mode",
   "upgrade_mode",
   "long_upgrade_action",
+  "when_full",
   "staging_tests",
   "commit_statuses",
 ];

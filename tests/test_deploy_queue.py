@@ -418,4 +418,3 @@ def test_the_build_lists_the_commits_it_included_before_itself(tmp_path: Any) ->
     assert len(included) == len(found) and all(e["status"] == "included" for e in included)
     assert included[0]["result"] == builds.INCLUDED
     builds.forget_project(project)
-

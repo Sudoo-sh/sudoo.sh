@@ -80,7 +80,7 @@ STATUS = {
 }
 
 
-def later(fn: Callable[[], None]) -> None:
+def later(fn: Callable[[], object]) -> None:
     """Run `fn` in the background (a job's end never waits for the queue); tests run it at once."""
     threading.Thread(target=fn, daemon=True, name="deploy-queue").start()
 
@@ -381,7 +381,9 @@ def cancel(name: str, user: str) -> bool:
     found = take(name)
     if found is None:
         return False
-    audit.record(user, None, "deploy queue: update cancelled", name, detail=f"{len(found.get('pushes') or [])} push(es)")
+    audit.record(
+        user, None, "deploy queue: update cancelled", name, detail=f"{len(found.get('pushes') or [])} push(es)"
+    )
     return True
 
 
@@ -395,9 +397,7 @@ def resource(item: Mapping[str, Any]) -> dict[str, Any]:
     except OSError:
         choice, source, stage = "wait", "server", str(item.get("stage") or "")
     since = float(item.get("since") or time.time())
-    restart_at = (
-        since + float(settings.seamless_queue_max_wait_minutes) * 60 if choice == "wait_then_restart" else None
-    )
+    restart_at = since + float(settings.seamless_queue_max_wait_minutes) * 60 if choice == "wait_then_restart" else None
     why = str(item.get("reason") or "room")
     return {
         "id": item.get("id"),

@@ -7,6 +7,7 @@ import type {
   BranchCreateAccess,
   PanelHealth,
   WaitingRequest,
+  QueuedDeploy,
   DeletedInstance,
   AuditFacets,
   ProfileDetail,
@@ -362,6 +363,14 @@ export const useCapacityQueue = () =>
     queryKey: ["capacity-queue"],
     queryFn: () => api.get<WaitingRequest[]>("/capacity-queue"),
     refetchInterval: 5000,
+  });
+/** The updates waiting for room on the server (GET /deploy-queue), for the Maintenance page. */
+export const useDeployQueue = (enabled = true) =>
+  useQuery({
+    queryKey: ["deploy-queue"],
+    queryFn: () => api.get<QueuedDeploy[]>("/deploy-queue"),
+    refetchInterval: 5000,
+    enabled,
   });
 export const useQuota = () => useQuery({ queryKey: ["quota"], queryFn: () => api.get<Quota>("/instance-quota") });
 export const useAccount = () => useQuery({ queryKey: keys.account, queryFn: () => api.get<Account>("/account") });

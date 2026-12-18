@@ -476,6 +476,37 @@ export interface InstanceDeploy {
   long_upgrade_action?: "ask" | "proceed";
   long_upgrade_action_source?: "branch" | "project" | "server";
   pending_upgrade?: PendingUpgrade | null;
+  /** the update waiting in the deploy queue (missing from older panels) */
+  queue?: QueuedDeploy | null;
+}
+
+/** Why an update waits in the deploy queue (instances/deploy_queue.py) */
+export type QueueReason = "room" | "parallel" | "turn" | "busy" | "window" | "locked";
+
+/** An update waiting in the deploy queue: GET /deploy-queue, and `queue` of GET /instances/<name>/deploy */
+export interface QueuedDeploy {
+  id: string;
+  kind: "deploy";
+  instance: string;
+  stage: Stage;
+  user: string;
+  /** 1 first */
+  position: number | null;
+  created_at: number;
+  since: string;
+  updated_at: string | null;
+  reason: QueueReason;
+  needed_bytes: number | null;
+  /** null before the server's first measurement */
+  free_bytes: number | null;
+  /** pushes (or requests) it coalesced */
+  pushes: number;
+  when_full: "wait" | "wait_then_restart" | "restart";
+  when_full_source: "branch" | "project" | "server";
+  /** wait_then_restart: when it falls back to a restart */
+  restart_at: string | null;
+  restart_now: boolean;
+  status: string;
 }
 
 export interface Usage {
@@ -855,6 +886,8 @@ export interface ProjectOptions {
   upgrade_mode?: UpgradeMode;
   /** what a long upgrade does after its rehearsal (missing from older panels) */
   long_upgrade_action?: LongUpgradeAction;
+  /** what a seamless update does while the server has no room for it (missing from older panels) */
+  when_full?: WhenFull;
   /** staging builds run the tests too, on a throw-away copy of the database */
   staging_tests: boolean;
   /** builds are reported on GitHub as commit statuses (when the GitHub App may write them) */
@@ -924,11 +957,14 @@ export interface BuildOptionValues {
   upgrade_mode: UpgradeMode;
   /** what a long upgrade does after its rehearsal */
   long_upgrade_action: LongUpgradeAction;
+  /** what a seamless update does while the server has no room for its second copy (instances/deploy_queue.py) */
+  when_full: WhenFull;
 }
 
 export type UpdateMode = "server" | "seamless" | "restart";
 export type UpgradeMode = "server" | "rehearse_then_hold" | "restart";
 export type LongUpgradeAction = "server" | "ask" | "proceed";
+export type WhenFull = "server" | "wait" | "wait_then_restart" | "restart";
 
 /** Where a branch's option comes from: its own value, the project's, or why it is forced */
 export type BuildOptionSource =
@@ -1687,7 +1723,8 @@ export interface RestoreEntry extends HistoryEntryBase {
 export interface CommitEntry extends HistoryEntryBase {
   type: "commit";
   instance: string | null;
-  status: "skipped";
+  /** skipped: the branch builds nothing on new commits; included: a later update that coalesced it built it */
+  status: "skipped" | "included";
   commit: { sha: string; full_sha: string; subject: string; author: string; when: string } | null;
   result: string;
 }
@@ -3330,10 +3367,10 @@ export interface DeletedInstance {
  *  a start or a creation that has to wait is this, not a job. */
 export interface WaitingRequest {
   id: string;
-  kind: "create" | "start";
+  kind: "create" | "start" | "deploy";
   instance: string;
   user: string;
-  charged: string | null;
+  charged?: string | null;
   stage: string | null;
   position: number | null;
   created_at: number;

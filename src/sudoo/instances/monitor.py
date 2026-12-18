@@ -349,9 +349,7 @@ def _candidate_containers(containers: dict[str, dict[str, Any]]) -> dict[str, li
     for container, entry in containers.items():
         if entry.get("State") != "running":
             continue
-        labels = dict(
-            part.split("=", 1) for part in str(entry.get("Labels") or "").split(",") if "=" in part
-        )
+        labels = dict(part.split("=", 1) for part in str(entry.get("Labels") or "").split(",") if "=" in part)
         project = labels.get("com.docker.compose.project", "")
         if project.startswith("odoo-") and project.endswith("_next"):
             found.setdefault(project[len("odoo-") : -len("_next")], []).append(container)

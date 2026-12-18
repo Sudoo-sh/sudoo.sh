@@ -1128,11 +1128,31 @@ const en = {
       restart: "Restart",
     },
     project_long_upgrade_action: { server: "Use the server's setting", ask: "Ask", proceed: "Proceed" },
-    seamless_when_full_production: { wait: "Wait for room", wait_then_restart: "Wait, then restart", restart: "Restart at once" },
-    seamless_when_full_staging: { wait: "Wait for room", wait_then_restart: "Wait, then restart", restart: "Restart at once" },
-    seamless_when_full_development: { wait: "Wait for room", wait_then_restart: "Wait, then restart", restart: "Restart at once" },
-    project_when_full: { server: "Use the server's setting", wait: "Wait for room", wait_then_restart: "Wait, then restart", restart: "Restart at once" },
-    deploy_windows_apply_to: { all: "Wait for the deploy window: every stage", production: "Wait for the deploy window: production only" },
+    seamless_when_full_production: {
+      wait: "Wait for room",
+      wait_then_restart: "Wait, then restart",
+      restart: "Restart at once",
+    },
+    seamless_when_full_staging: {
+      wait: "Wait for room",
+      wait_then_restart: "Wait, then restart",
+      restart: "Restart at once",
+    },
+    seamless_when_full_development: {
+      wait: "Wait for room",
+      wait_then_restart: "Wait, then restart",
+      restart: "Restart at once",
+    },
+    project_when_full: {
+      server: "Use the server's setting",
+      wait: "Wait for room",
+      wait_then_restart: "Wait, then restart",
+      restart: "Restart at once",
+    },
+    deploy_windows_apply_to: {
+      all: "Wait for the deploy window: every stage",
+      production: "Wait for the deploy window: production only",
+    },
     odoo_auto_update: {
       off: "Off: update by hand",
       automatic: "Automatic: every instance",
@@ -3436,10 +3456,27 @@ const ar: typeof en = {
       restart: "إعادة تشغيل",
     },
     project_long_upgrade_action: { server: "استخدم إعداد الخادم", ask: "اسأل", proceed: "تابِع" },
-    seamless_when_full_production: { wait: "انتظر المتّسع", wait_then_restart: "انتظر ثم أعد التشغيل", restart: "أعد التشغيل فورًا" },
-    seamless_when_full_staging: { wait: "انتظر المتّسع", wait_then_restart: "انتظر ثم أعد التشغيل", restart: "أعد التشغيل فورًا" },
-    seamless_when_full_development: { wait: "انتظر المتّسع", wait_then_restart: "انتظر ثم أعد التشغيل", restart: "أعد التشغيل فورًا" },
-    project_when_full: { server: "استخدم إعداد الخادم", wait: "انتظر المتّسع", wait_then_restart: "انتظر ثم أعد التشغيل", restart: "أعد التشغيل فورًا" },
+    seamless_when_full_production: {
+      wait: "انتظر المتّسع",
+      wait_then_restart: "انتظر ثم أعد التشغيل",
+      restart: "أعد التشغيل فورًا",
+    },
+    seamless_when_full_staging: {
+      wait: "انتظر المتّسع",
+      wait_then_restart: "انتظر ثم أعد التشغيل",
+      restart: "أعد التشغيل فورًا",
+    },
+    seamless_when_full_development: {
+      wait: "انتظر المتّسع",
+      wait_then_restart: "انتظر ثم أعد التشغيل",
+      restart: "أعد التشغيل فورًا",
+    },
+    project_when_full: {
+      server: "استخدم إعداد الخادم",
+      wait: "انتظر المتّسع",
+      wait_then_restart: "انتظر ثم أعد التشغيل",
+      restart: "أعد التشغيل فورًا",
+    },
     deploy_windows_apply_to: { all: "تنتظر نافذة النشر: كل المراحل", production: "تنتظر نافذة النشر: الإنتاج فقط" },
     odoo_auto_update: { off: "إيقاف: التحديث يدويًا", automatic: "تلقائي: كل البيئات", per_project: "يختار كل مشروع" },
     project_branch_deleted: {

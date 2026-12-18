@@ -12,6 +12,7 @@ import { useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
 import words from "@/i18n/instance";
 import queueWords from "@/i18n/capacity-queue";
+import deployQueueWords from "@/i18n/deploy-queue";
 
 type Action = { action: string; body?: Record<string, unknown>; title: string };
 
@@ -19,6 +20,7 @@ export function useRun(name: string, openJob: (id: string) => void) {
   const toast = useToast();
   const t = useT(words).run;
   const q = useT(queueWords);
+  const d = useT(deployQueueWords);
   // the job of the action started here, followed until it ends; for a quiet action (lib/quiet-actions.ts) the drawer
   // opens only if it fails
   const [watched, setWatched] = useState<{ id: string; action: string } | null>(null);
@@ -41,6 +43,11 @@ export function useRun(name: string, openJob: (id: string) => void) {
     async ({ action, body, title }: Action) => {
       try {
         const job = await api.post<Job | WaitingRequest>(`/instances/${name}/actions/${action}`, body ?? {});
+        if (isWaiting(job) && job.kind === "deploy") {
+          // a seamless update with no room on the server for its second copy: it waits in the deploy queue
+          toast("success", d.queued(name, job.position), d.queuedText);
+          return job;
+        }
         if (isWaiting(job)) {
           // over a running limit with CAPACITY_QUEUE on: the request waits in line instead of being refused
           toast("success", q.queued(name, job.position), q.queuedText);
@@ -55,7 +62,7 @@ export function useRun(name: string, openJob: (id: string) => void) {
         throw error;
       }
     },
-    [keys.instance(name), keys.jobs(name), ["capacity-queue"]],
+    [keys.instance(name), keys.jobs(name), ["capacity-queue"], ["deploy-queue"]],
   );
   return { ...call, finished };
 }

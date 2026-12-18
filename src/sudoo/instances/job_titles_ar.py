@@ -167,6 +167,7 @@ AR_EXACT: dict[str, str] = {
     "Scheduled update": "تحديث مجدول",
     "Update forced outside the deploy window": "تحديث مفروض خارج نافذة النشر",
     "Apply now": "تطبيق الآن",
+    "Update now with a restart": "التحديث الآن بإعادة تشغيل",
     "Change the admin password": "تغيير كلمة مرور المدير",
     "Maintenance: Update Odoo": "صيانة: تحديث Odoo",
     "Maintenance: Restart": "صيانة: إعادة التشغيل",

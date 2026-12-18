@@ -136,6 +136,21 @@ const en = {
     ask: "It waits as Ready to apply, with Apply now and Apply at.",
     proceed: "It is applied at once after the rehearsal.",
   },
+  whenFull: "When the server is full",
+  whenFullText:
+    "What a seamless update does while the server has no memory for its second copy of Odoo. It waits in the deploy queue meanwhile.",
+  whenFulls: {
+    server: "Use the server's setting",
+    wait: "Wait for room",
+    wait_then_restart: "Wait, then restart",
+    restart: "Restart at once",
+  },
+  whenFullHint: {
+    server: "What the administrator chose for this stage in Settings.",
+    wait: "It waits until there is room. An admin can still choose Update now with a restart.",
+    wait_then_restart: "It waits up to the server's limit, then updates with a short restart.",
+    restart: "It updates with a short restart at once, without a second copy.",
+  },
   tests: "Test suite",
   testSuite: {
     off: "No tests",
@@ -300,6 +315,21 @@ const ar: typeof en = {
     server: "ما اختاره المسؤول لهذه المرحلة في الإعدادات.",
     ask: "تنتظر بحالة جاهز للتطبيق، مع طبّق الآن وطبّق في.",
     proceed: "تُطبَّق فورًا بعد التجربة.",
+  },
+  whenFull: "حين يمتلئ الخادم",
+  whenFullText:
+    "ما يفعله التحديث السلس حين لا تكفي ذاكرة الخادم لنسخته الثانية من Odoo. وينتظر في طابور النشر أثناء ذلك.",
+  whenFulls: {
+    server: "استخدم إعداد الخادم",
+    wait: "انتظر المتّسع",
+    wait_then_restart: "انتظر ثم أعد التشغيل",
+    restart: "أعد التشغيل فورًا",
+  },
+  whenFullHint: {
+    server: "ما اختاره المسؤول لهذه المرحلة في الإعدادات.",
+    wait: "ينتظر حتى يتوفر المتّسع. ويبقى للمسؤول أن يختار حدّث الآن بإعادة تشغيل.",
+    wait_then_restart: "ينتظر حتى حد الخادم، ثم يُحدَّث بإعادة تشغيل قصيرة.",
+    restart: "يُحدَّث فورًا بإعادة تشغيل قصيرة، دون نسخة ثانية.",
   },
   tests: "مجموعة الاختبارات",
   testSuite: {

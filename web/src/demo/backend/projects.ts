@@ -188,6 +188,7 @@ const OPTION_SETTINGS: Record<keyof ProjectOptions, string> = {
   update_mode: "project_update_mode",
   upgrade_mode: "project_upgrade_mode",
   long_upgrade_action: "project_long_upgrade_action",
+  when_full: "project_when_full",
   staging_tests: "project_staging_tests",
   commit_statuses: "project_commit_statuses",
   email_pusher: "project_email_pusher",

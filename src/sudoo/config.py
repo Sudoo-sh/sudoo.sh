@@ -2225,6 +2225,59 @@ class Settings(BaseSettings):
         description="Back up an instance before an update changes its code, and put it back (code, and the database "
         "when it may have changed) when the update fails.",
     )
+    seamless_updates_production: Literal["seamless", "restart"] = Field(
+        "seamless",
+        description="How a code-only update of a production instance (Docker) is applied: seamless (the new code "
+        "starts beside the old one, is checked, and visitors switch over without a restart page) or restart (Odoo "
+        "restarts with the new code, as before). Updates that upgrade modules always restart.",
+    )
+    seamless_updates_staging: Literal["seamless", "restart"] = Field(
+        "seamless", description="The same for staging instances: seamless or restart."
+    )
+    seamless_updates_development: Literal["seamless", "restart"] = Field(
+        "restart", description="The same for development instances: seamless or restart."
+    )
+    seamless_health_timeout_seconds: int = Field(
+        300,
+        ge=30,
+        le=3600,
+        description="How long the new code of a seamless update may take to start and pass its checks (seconds); "
+        "after that the update falls back to a restart.",
+    )
+    seamless_drain_seconds: int = Field(
+        60,
+        ge=0,
+        le=900,
+        description="After visitors switch to the new code, how long requests still running on the old code may "
+        "take to finish before it stops (seconds).",
+    )
+    seamless_schema_check: Literal["on", "off"] = Field(
+        "on",
+        description="Before switching, check that every stored field of the new code has its column in the "
+        "database (on), and fall back to a restart with an upgrade when one is missing.",
+    )
+    seamless_upgrade_detection: Literal["safe", "strict"] = Field(
+        "safe",
+        description="How the panel decides that an update needs no module upgrade: safe (manifests, data, security, "
+        "migrations and model fields count; other Python changes do not) or strict (every Python change counts too).",
+    )
+    seamless_backup_code_only: Literal["on", "off"] = Field(
+        "off",
+        description="Take the before-update backup for seamless code-only updates too (on). Off: no backup, as the "
+        "database is not changed and the previous code is kept for a rollback.",
+    )
+    seamless_keep_previous_hours: float = Field(
+        24,
+        ge=0,
+        le=720,
+        description="How long the previous code of a seamless update is kept for a one-click rollback (hours); 0: "
+        "removed at once.",
+    )
+    project_update_mode: Literal["server", "seamless", "restart"] = Field(
+        "server",
+        description="What new projects choose for applying code-only updates: server (follow the SEAMLESS_UPDATES_* "
+        "setting of the instance's stage), seamless or restart. Each project and branch can change it.",
+    )
     odoosh_ssh_enabled: bool = Field(
         False,
         description="Offer the move from Odoo.sh over SSH: a person gives the panel a key and a branch's SSH address, "
@@ -5076,6 +5129,16 @@ EDITABLE = (
     "timezone",
     "rollback_hours",
     "safe_updates",
+    "seamless_updates_production",
+    "seamless_updates_staging",
+    "seamless_updates_development",
+    "seamless_health_timeout_seconds",
+    "seamless_drain_seconds",
+    "seamless_schema_check",
+    "seamless_upgrade_detection",
+    "seamless_backup_code_only",
+    "seamless_keep_previous_hours",
+    "project_update_mode",
     "import_max_gb",
     "projects_move_for_maintainers",
     "odoosh_missing_modules_policy",

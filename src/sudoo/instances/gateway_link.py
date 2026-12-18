@@ -73,6 +73,7 @@ class _Link:
         self.written: str | None = None  # routes.json as last written
         self.visits_seen: tuple[int, int] | None = None
         self.serving_reported = False
+        self.answer: dict[str, Any] | None = None  # the gateway service's last answer (None: it did not answer)
 
 
 LINK = _Link()
@@ -106,11 +107,14 @@ def build_routes(mode: str) -> str:
             ports = int(env["GATEWAY_PORT"]), int(env["ODOO_PORT"])
         except (KeyError, ValueError):
             continue  # still being created
-        switched_off = bool(STATE.get(name).get("switched_off"))
-        instances[name] = {"gateway_port": ports[0], "odoo_port": ports[1], "switched_off": switched_off}
-        websocket = gateway.websocket_port(env)
+        state = STATE.get(name)
+        odoo_port, websocket, generation = gateway.served_ports(env, state.get("deploy"))
+        switched_off = bool(state.get("switched_off"))
+        instances[name] = {"gateway_port": ports[0], "odoo_port": odoo_port, "switched_off": switched_off}
         if websocket:
             instances[name]["websocket_port"] = websocket
+        if generation:  # absent unless a seamless update moved the pointer (files of earlier panels have none)
+            instances[name]["generation"] = generation
         host = gateway.odoo_host(env)
         if host != "127.0.0.1":  # absent for Docker instances, as in files of earlier panels
             instances[name]["odoo_host"] = host
@@ -251,6 +255,7 @@ def sync() -> None:
         text = build_routes("service")
         write_routes(text)
         answer = ask_gateway()
+        LINK.answer = answer
         now = time.time()
         known = set(store.names())
         if answer is not None:
@@ -290,6 +295,47 @@ def sync() -> None:
                         detail="The panel serves the instances itself until the gateway service is back.",
                     )  # fmt: skip
         merge_visits(known)
+
+
+def confirm(name: str, generation: int, timeout: float, every: float = 0.5) -> bool:
+    """A seamless update moved the instance's pointer (its state "deploy"): True once every gateway that serves the
+    instance uses `generation` or a later one. The panel's own gateway reads the state at every request, so
+    embedded mode, and the panel serving the instances itself, confirm at once; the gateway service confirms by
+    reporting the generation it read from routes.json. False after `timeout` seconds (a gateway service of an
+    earlier version never reports one: the update then switches back, nothing is lost)."""
+    if settings.gateway_mode != "service":
+        return True
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            sync()
+        except OSError as error:  # routes.json could not be written: not confirmed (yet); the update falls back
+            print(f"Gateway link while confirming {name}: {error!r}", flush=True)
+        answer = LINK.answer
+        if answer is None:
+            if gateway.listening().get(name):  # the service is down and the panel serves the instance itself
+                return True
+        else:
+            generations = answer.get("generations")
+            found = generations.get(name) if isinstance(generations, dict) else None
+            if isinstance(found, int) and not isinstance(found, bool) and found >= generation:
+                return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(every)
+
+
+def in_flight(name: str, port: int) -> int:
+    """Requests of the instance still being answered by the Odoo on `port`: by the gateway service (its last answer)
+    and by the panel's own gateway."""
+    found = gateway.in_flight(name, port)
+    answer = LINK.answer if settings.gateway_mode == "service" else None
+    counts = (answer or {}).get("in_flight")
+    ports = counts.get(name) if isinstance(counts, dict) else None
+    value = ports.get(str(port)) if isinstance(ports, dict) else None
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        found += value
+    return found
 
 
 def merge_visits(known: set[str]) -> None:

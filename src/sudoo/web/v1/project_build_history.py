@@ -94,11 +94,39 @@ def history_resource(entry: Mapping[str, Any]) -> dict[str, Any]:
             "modules": dict(entry["modules"]) if isinstance(entry.get("modules"), Mapping) else None,
             # the summary of its code checks (checks/results.py): None when none ran
             "checks": checks_summary(entry.get("checks")),
+            # how the new code was switched in (instances/seamless.py): None for builds that did not try
+            "switch": switch_resource(entry.get("switch")),
         }
         links["checks"] = f"{base}/builds/{entry['id']}/checks"
     links["job"] = f"{PREFIX}/jobs/{job_id}" if job_id else None
     resource["links"] = links
     return resource
+
+
+def switch_resource(found: Any) -> dict[str, Any] | None:
+    """How a build's new code was switched in (instances/seamless.py): {"mode": "seamless" or "restart", "phases":
+    [{"id", "status", "started_at", "finished_at"}], "downtime_seconds", "fallback_reason"}; None when the build
+    did not try a seamless update."""
+    if not isinstance(found, Mapping):
+        return None
+    phases = [
+        {
+            "id": str(phase.get("id")),
+            "status": str(phase.get("status")),
+            "started_at": iso(phase.get("started_at")),
+            "finished_at": iso(phase.get("finished_at")),
+        }
+        for phase in found.get("phases") or []
+        if isinstance(phase, Mapping)
+    ]
+    downtime = found.get("downtime_seconds")
+    return {
+        "mode": found.get("mode") if found.get("mode") in ("seamless", "restart") else "restart",
+        "phase": found.get("phase") or None,
+        "phases": phases,
+        "downtime_seconds": float(downtime) if isinstance(downtime, int | float) else None,
+        "fallback_reason": found.get("fallback_reason") or None,
+    }
 
 
 def _tests(found: Any) -> dict[str, Any] | None:

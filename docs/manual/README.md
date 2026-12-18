@@ -21,5 +21,6 @@ from the demo, with invented sample data.
 | 13 | [Troubleshooting builds](13-troubleshooting-builds.md) | [العربية](13-troubleshooting-builds.ar.md) |
 | 14 | [Security checklist for admins](14-security-checklist.md) | [العربية](14-security-checklist.ar.md) |
 | 15 | [Selling: orders, demos, subscriptions, suggestions](15-selling.md) | [العربية](15-selling.ar.md) |
+| 16 | [Seamless updates](16-seamless-updates.md) | [العربية](16-seamless-updates.ar.md) |
 
 The [User manual](../USER_MANUAL.md) and the [Administrator guide](../ADMIN_GUIDE.md) remain the full reference.

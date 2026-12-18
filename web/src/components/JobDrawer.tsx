@@ -10,6 +10,7 @@ import { ago, elapsed } from "@/lib/format";
 import { Callout, Empty, MarkSpinner, Progress, Spinner, Status } from "./app/basics";
 import { Drawer } from "./app/overlay";
 import { JobHero } from "./JobProgress";
+import { SwitchSteps } from "./SwitchSteps";
 import { WhyItFailed } from "./WhyItFailed";
 import progressWords from "@/i18n/job-progress";
 
@@ -114,6 +115,8 @@ export function JobDrawer({ id, onClose }: { id: string; onClose: () => void }) 
           ) : (
             <Progress value={job.progress_percent} status={job.status} label={jobTitle(job.action)} />
           )}
+          {/* while it runs, JobHero shows the steps of a seamless update */}
+          {job.status !== "running" && job.status !== "queued" && <SwitchSteps record={job.switch} />}
           {job.status === "failed" && (
             <WhyItFailed
               failure={job.failure}

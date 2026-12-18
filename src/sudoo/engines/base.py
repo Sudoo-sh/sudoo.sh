@@ -93,6 +93,9 @@ class Engine(ABC):
     platform underneath differs."""
 
     kind: ClassVar[str]
+    supports_seamless: ClassVar[bool] = False
+    """Whether code-only updates can switch visitors to a candidate beside the running Odoo (instances/seamless.py);
+    False: they restart Odoo, as every update did before."""
 
     # ------------------------------------------------------------ definition
 
@@ -171,3 +174,29 @@ class Engine(ABC):
     @abstractmethod
     def observe(self, names: list[str]) -> dict[str, Observation]:
         """Figures of these instances of this engine, measured now ({} when the monitor measures them itself)."""
+
+    # ------------------------------------------------------------ seamless updates (supports_seamless)
+
+    def start_candidate(
+        self, job: Job, name: str, ports: Mapping[str, int], environment: Mapping[str, str] | None = None
+    ) -> None:
+        """Start the instance's candidate: its Odoo with the code of addons.next/ and config.next/, on `ports`
+        ({"odoo": ..., "websocket": ...}), beside the running Odoo, with `environment` added to its variables (the
+        new code's Python requirements, used by the candidate only)."""
+        raise NotImplementedError(f"the {self.kind} engine has no seamless updates")
+
+    def remove_candidate(self, job: Job, name: str, checked: bool = False) -> None:
+        """Stop and remove the candidate (nothing when there is none)."""
+        raise NotImplementedError(f"the {self.kind} engine has no seamless updates")
+
+    def candidate_exec_cmd(self, name: str, *args: str, stdin: bool = False) -> list[str]:
+        """Command that runs `args` inside the running candidate."""
+        raise NotImplementedError(f"the {self.kind} engine has no seamless updates")
+
+    def candidate_logs_cmd(self, name: str) -> list[str]:
+        """Command that prints the candidate's whole log."""
+        raise NotImplementedError(f"the {self.kind} engine has no seamless updates")
+
+    def candidate_running(self, name: str) -> bool:
+        """Whether the candidate's container runs now."""
+        return False

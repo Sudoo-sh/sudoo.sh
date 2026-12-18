@@ -80,6 +80,7 @@ TOPICS = frozenset(
         "client",
         "inbox",
         "inbox.state",
+        "deploy",
     }
 )
 CLIENT_TOPICS = frozenset({"instance", "instance.deleted", "project", "build", "job", "client"})
@@ -226,7 +227,7 @@ def for_caller(user: dict[str, str], event: Event, data: Any) -> Any:
     if access.sees_everything(user):
         return data
     topic, key = event.topic, event.key
-    if topic in ("instance", "instance.deleted", "domains"):
+    if topic in ("instance", "instance.deleted", "domains", "deploy"):
         return data if access.sees_instance(user, key) else None
     if topic == "job":
         job = jobs.find(key)

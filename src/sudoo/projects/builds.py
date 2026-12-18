@@ -518,6 +518,8 @@ def _finish(job: Job, project_id: str, branch: str, build_id: str, code_before: 
         modules=modules_summary(job),
         **({"commit": commit} if commit else {}),
         **({"tests": tests_summary(job.details["tests"])} if job.details.get("tests") else {}),
+        # how the new code was switched in (instances/seamless.py)
+        **({"switch": dict(job.details["switch"])} if isinstance(job.details.get("switch"), dict) else {}),
     )
     if found_failure and trigger == "push":  # tell who pushed (projects/push_failed.py)
         from sudoo.projects import push_failed

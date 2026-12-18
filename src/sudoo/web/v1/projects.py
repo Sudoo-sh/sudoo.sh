@@ -188,6 +188,7 @@ OPTION_CHOICES = {
     "module_install": build_options.MODULE_INSTALL,
     "test_suite": build_options.TEST_SUITE,
     "submodule_modules": build_options.SUBMODULE_MODULES,
+    "update_mode": build_options.UPDATE_MODE,  # instances/seamless.py
     "odoo_auto_update": ("server", "on", "off"),  # instances/odoo_updates.py
     "branch_create_start_instance": ("true", "development_only", "false"),
 }

@@ -147,6 +147,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "project_development_demo_data",
           "project_staging_on_push",
           "project_odoo_auto_update",
+          "project_update_mode",
           "project_branch_deleted",
           "project_upgrade_test_on_push",
           "project_builds_kept",
@@ -363,6 +364,20 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "rollback_hours",
           "safe_updates",
           "import_max_gb",
+        ],
+      },
+      {
+        id: "seamless",
+        keys: [
+          "seamless_updates_production",
+          "seamless_updates_staging",
+          "seamless_updates_development",
+          "seamless_health_timeout_seconds",
+          "seamless_drain_seconds",
+          "seamless_schema_check",
+          "seamless_upgrade_detection",
+          "seamless_backup_code_only",
+          "seamless_keep_previous_hours",
         ],
       },
       {

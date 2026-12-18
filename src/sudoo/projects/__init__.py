@@ -100,6 +100,7 @@ OPTIONS: dict[str, str] = {
     "submodule_paths": "project_submodule_paths",
     # the code's requirements.txt installed on builds and updates (instances/python_requirements.py)
     "python_requirements": "install_python_requirements",
+    "update_mode": "project_update_mode",  # seamless updates (instances/seamless.py): server, seamless, restart
     "staging_tests": "project_staging_tests",
     "commit_statuses": "project_commit_statuses",
     "email_pusher": "project_email_pusher",

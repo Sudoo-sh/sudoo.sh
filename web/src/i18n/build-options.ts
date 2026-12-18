@@ -98,6 +98,19 @@ const en = {
   submodulePathsLabel: "Submodule folders",
   submodulePathsPlaceholder: "car_rent, oca/web",
   submodulePathsRequired: "Name at least one submodule folder.",
+  updateMode: "Apply code updates",
+  updateModeText:
+    "How a new commit that needs no module upgrade reaches the instance. Changes that need an upgrade always restart Odoo.",
+  updateModes: {
+    server: "Use the server's setting",
+    seamless: "Seamless",
+    restart: "Restart",
+  },
+  updateModeHint: {
+    server: "What the administrator chose for this stage in Settings.",
+    seamless: "The new code starts beside the running one and visitors are switched over: no restart page.",
+    restart: "Odoo restarts on the new code; visitors see a short update page.",
+  },
   tests: "Test suite",
   testSuite: {
     off: "No tests",
@@ -226,6 +239,19 @@ const ar: typeof en = {
   submodulePathsLabel: "مجلدات الوحدات الفرعية",
   submodulePathsPlaceholder: "car_rent, oca/web",
   submodulePathsRequired: "اذكر مجلد وحدة فرعية واحدًا على الأقل.",
+  updateMode: "تطبيق تحديثات الشيفرة",
+  updateModeText:
+    "كيف يصل إيداع جديد لا يحتاج إلى ترقية وحدات إلى البيئة. التغييرات التي تحتاج إلى ترقية تعيد تشغيل Odoo دائمًا.",
+  updateModes: {
+    server: "استخدم إعداد الخادم",
+    seamless: "سلس",
+    restart: "إعادة تشغيل",
+  },
+  updateModeHint: {
+    server: "ما اختاره المسؤول لهذه المرحلة في الإعدادات.",
+    seamless: "تبدأ الشيفرة الجديدة بجانب الشيفرة العاملة ويُنقل الزوار إليها: دون صفحة إعادة تشغيل.",
+    restart: "يُعاد تشغيل Odoo على الشيفرة الجديدة؛ ويرى الزوار صفحة تحديث قصيرة.",
+  },
   tests: "مجموعة الاختبارات",
   testSuite: {
     off: "دون اختبارات",

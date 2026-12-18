@@ -526,6 +526,30 @@ def instance_page():
     c.save("instance-page")
 
 
+def seamless_relay():
+    c = Canvas(820, 560, "Seamless update (code only)")
+    c.box(250, 20, 320, 50, "New code to apply", ["a push, or Get latest code"], "outside")
+    c.arrow((410, 70), (410, 96))
+    c.box(230, 96, 360, 46, None, ["Code only? (no manifest, data, fields...)"], "decision")
+    c.box(620, 96, 180, 46, None, ["Usual update: restart"], "default")
+    c.arrow((590, 119), (620, 119), label="no", at=(605, 111))
+    c.arrow((410, 142), (410, 168), label="yes", at=(427, 160), anchor="start")
+    c.box(230, 168, 360, 50, "1. Preparing", ["new code beside the old, second Odoo"], "default")
+    c.arrow((410, 218), (410, 244))
+    c.box(230, 244, 360, 50, "2. Checking", ["login, version, WebSocket, log, columns"], "decision")
+    c.box(620, 236, 180, 66, "Build fails", ["visitors stayed", "on the old code"], "danger")
+    c.arrow((590, 269), (620, 269), label="fails", at=(605, 261))
+    c.box(20, 236, 180, 66, "Column missing", ["usual update:", "restart, upgrade"], "default")
+    c.arrow((230, 269), (200, 269))
+    c.arrow((410, 294), (410, 320))
+    c.box(230, 320, 360, 50, "3. Switching", ["gateway confirms, old tabs reconnect"], "ok")
+    c.arrow((410, 370), (410, 396))
+    c.box(230, 396, 360, 50, "4. Finishing", ["own Odoo restarts on the new code"], "ok")
+    c.arrow((410, 446), (410, 472))
+    c.box(230, 472, 360, 50, "5. Done", ["no downtime; previous code kept 24 h"], "ok")
+    c.save("seamless-relay")
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     for build in (
@@ -541,6 +565,7 @@ if __name__ == "__main__":
         reverse_proxy,
         password_hash,
         instance_page,
+        seamless_relay,
     ):
         build()
     if PROBLEMS:

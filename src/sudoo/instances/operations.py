@@ -1087,7 +1087,11 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
     update changes the code (for a paused instance: only when an upgrade will run), and a failure at any later step
     puts the instance back: the previous code (repository and submodules), the backup when an upgrade may have
     changed the database, and Odoo started again on that version. The job then fails with a plain sentence saying
-    so. An automatic update does not try again a commit whose update was rolled back; Get latest code does."""
+    so. An automatic update does not try again a commit whose update was rolled back; Get latest code does.
+
+    A code-only update of a running instance whose mode is seamless (instances/seamless.py) switches visitors to the
+    new code without a restart; when it cannot (it needs an upgrade, the engine has no seamless updates), the build
+    says why and the update below runs as usual."""
     addons = store.addons_dir(name)
     if not capture(git(addons, "remote", "get-url", "origin")):
         raise JobError("This instance has no GitHub repository.")
@@ -1095,6 +1099,12 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
     safe = stages.safe_updates(store.read_env(name))  # always in production
     run = _Update(snapshot(addons))
     upgrade = store.read_env(name)["AUTO_UPGRADE"] == "true"
+    if not submodules_only and not paused:
+        from sudoo.instances import seamless  # late: seamless uses this module
+
+        if seamless.attempt(job, name):  # code only: the new code switched in without a restart (or nothing new)
+            STATE.update(name, update_failed=None)
+            return
     try:
         if submodules_only:
             run.stage = "moving the submodules"
@@ -1112,6 +1122,13 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
                     job.note(
                         f"The update to {run.target[:7]} failed before and the instance was put back, so it is not "
                         "tried again automatically. Push a fix, or use Get latest code to try it again."
+                    )
+                    return
+                rolled = STATE.get(name).get("code_rolled_back") or {}
+                if job.user == "system" and run.target and rolled.get("target") == run.target:
+                    job.note(
+                        f"The code was rolled back from {run.target[:7]}, so it is not taken again automatically. "
+                        "Push a newer commit, or use Get latest code to take it again."
                     )
                     return
                 if run.target != run.before["."] and not paused:

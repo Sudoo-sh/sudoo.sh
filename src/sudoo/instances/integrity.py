@@ -14,7 +14,8 @@ Every INTEGRITY_CHECK_INTERVAL seconds (from the monitor) the panel compares, fo
     containers  `docker inspect` of odoo and db against the rendering: image, capabilities, read-only system files,
                 privileges, user, mounts, networks, published ports, environment, labels, limits, restart policy,
                 log rotation, init process
-    strangers   containers that carry the instance's label or Compose project but are not the panel's
+    strangers   containers that carry the instance's label or Compose project but are not the panel's (a seamless
+                update's candidate is the panel's while the instance's state "deploy" names one)
     connector   the instance's connector (when the exposure plugin has one): no privileges, mounts or added
                 capabilities; reported only, never recreated (its public address would change)
 
@@ -829,6 +830,8 @@ def handle(name: str, found: list[Finding]) -> None:
 def _maybe_repair(name: str, found: list[Finding], signature: tuple[str, ...]) -> None:
     if settings.drift_action != "restore" or not any(f.restorable for f in found) or jobs.busy(name):
         return
+    if STATE.get(name).get("deploy"):  # a seamless update is being finished (seamless.recover): never in between
+        return
     attempted = _ATTEMPTED.get(name)
     if attempted and attempted[0] == signature and time.time() - attempted[1] < _REPAIR_RETRY_SECONDS:
         return  # tried already for these very differences; again after a while, or when they change
@@ -905,6 +908,8 @@ def _strangers(name: str, containers: dict[str, dict[str, Any]], connector: str 
     """Running containers that carry the instance's label or Compose project but are neither its odoo and db nor its
     connector (a stopped one can do nothing; the panel stops them and keeps them for whoever looks into it)."""
     own = {store.container(name, service) for service in ("odoo", "db")} | ({connector} if connector else set())
+    if STATE.get(name).get("deploy"):  # a seamless update's candidate (instances/seamless.py) is the panel's own
+        own.add(f"{odoo.candidate_project(name)}-odoo-1")
     found = []
     for container, c in sorted(containers.items()):
         labels = (c.get("Config") or {}).get("Labels") or {}

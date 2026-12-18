@@ -135,6 +135,7 @@ def start() -> None:
     resilience.start_thread("project-health", health.record_forever)  # the health score's history
     resilience.attempt("premium background work", _start_premium_jobs)
     resilience.attempt("gateway", gateway.start, start_wake_job)
+    resilience.attempt("seamless updates", _recover_seamless)  # finish or undo a relay a stop cut off
     live.on_change(_domain_settings_changed)
     resilience.attempt("access rules", _start_access_rules)
     resilience.start_thread("connectors", exposure.ensure_all)
@@ -182,9 +183,16 @@ def start_agent() -> None:
     ):
         resilience.start_thread(loop.__name__, loop)
     resilience.attempt("gateway", gateway.start, start_wake_job)
+    resilience.attempt("seamless updates", _recover_seamless)  # finish or undo a relay a stop cut off
     live.on_change(_domain_settings_changed)
     resilience.attempt("access rules", _start_access_rules)
     resilience.start_thread("connectors", exposure.ensure_all)
+
+
+def _recover_seamless() -> None:
+    from sudoo.instances import seamless  # late: it imports the operations
+
+    seamless.recover()
 
 
 def _start_premium_jobs() -> None:
@@ -496,9 +504,12 @@ def _remove_expired_snapshots() -> None:
     """Every five minutes: remove the before-restore and before-rollback backups older than ROLLBACK_HOURS, which
     ends the instance's Rollback offer. Nothing is removed while any job runs: a restore, rollback or creation may be
     about to read a snapshot (of its own instance or of another one); they are removed in a later round."""
+    from sudoo.instances import seamless
+
     while True:
         time.sleep(SNAPSHOT_CHECK_SECONDS)
         remove_expired_snapshots()
+        seamless.prune()  # the previous code of seamless updates, after SEAMLESS_KEEP_PREVIOUS_HOURS
 
 
 def remove_expired_snapshots(now: float | None = None) -> list[str]:

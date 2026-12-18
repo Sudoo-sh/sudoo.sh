@@ -68,6 +68,7 @@ class DockerTerminal:
 
 class DockerEngine(Engine):
     kind = "docker"
+    supports_seamless = True
 
     # ------------------------------------------------------------ definition
 
@@ -164,3 +165,63 @@ class DockerEngine(Engine):
         """{}: the monitor measures Docker instances itself, from one continuous `docker stats` stream that also
         gives the panel's own containers (instances/monitor.py)."""
         return {}
+
+    # ------------------------------------------------------------ seamless updates
+
+    def start_candidate(
+        self, job: Job, name: str, ports: Mapping[str, int], environment: Mapping[str, str] | None = None
+    ) -> None:
+        from sudoo.instances import integrity, odoo, store
+
+        kept = integrity.record(name)
+        if kept is None:
+            raise RuntimeError("the instance has no configuration applied by the panel yet")
+        spec = odoo.candidate_spec(
+            name, kept["spec"], odoo_port=ports["odoo"], websocket_port=ports.get("websocket"), environment=environment
+        )
+        path = store.folder(name) / CANDIDATE_COMPOSE
+        path.write_text(odoo.compose_text(spec))
+        path.chmod(0o600)  # the database password, as in the instance's own file
+        job.run(_candidate_compose(name, "up", "-d"), timeout=900)
+
+    def remove_candidate(self, job: Job, name: str, checked: bool = False) -> None:
+        from sudoo.instances import odoo, store
+
+        path = store.folder(name) / CANDIDATE_COMPOSE
+        label = f"label=com.docker.compose.project={odoo.candidate_project(name)}"
+        containers = capture(["docker", "ps", "-aq", "--filter", label]).split()
+        if containers:  # never `compose down`: the networks and the volume are the instance's own
+            command = ["docker", "rm", "-f", *containers]
+            if checked:
+                job.run(command, timeout=300)
+            else:
+                job.run_unchecked(command, timeout=300)
+        path.unlink(missing_ok=True)
+
+    def candidate_exec_cmd(self, name: str, *args: str, stdin: bool = False) -> list[str]:
+        return ["docker", "exec", *(("-i",) if stdin else ()), _candidate_container(name), *args]
+
+    def candidate_logs_cmd(self, name: str) -> list[str]:
+        return ["docker", "logs", _candidate_container(name)]
+
+    def candidate_running(self, name: str) -> bool:
+        return capture(["docker", "inspect", "-f", "{{.State.Running}}", _candidate_container(name)]) == "true"
+
+
+CANDIDATE_COMPOSE = "docker-compose.next.yml"
+
+
+def _candidate_container(name: str) -> str:
+    from sudoo.instances import odoo
+
+    return f"{odoo.candidate_project(name)}-odoo-1"
+
+
+def _candidate_compose(name: str, *args: str) -> list[str]:
+    from sudoo.instances import odoo, store
+
+    path = store.folder(name)
+    return [
+        "docker", "compose", "--project-directory", str(path), "-f", str(path / CANDIDATE_COMPOSE),
+        "-p", odoo.candidate_project(name), "--env-file", "/dev/null", *args,
+    ]  # fmt: skip

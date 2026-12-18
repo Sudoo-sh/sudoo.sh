@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Release files:** the release check of `compose.yaml` accepts the mail catcher's container name written as a
+  setting (`${MAIL_CONTAINER:-sudoo-mail}`), so the 3.11.0 release files are made again in 3.11.1.
+
 ## [3.11.0] - 2026-12-18
 
 ### Added

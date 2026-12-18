@@ -137,7 +137,7 @@ jobs:
           [ "$(grep -c '^    image: ghcr.io/sudoo-sh/sudoo-[a-z]*@sha256:[0-9a-f]\{64\}$' dist/compose.yaml)" = 4 ]
           [ "$(grep -cxF "    image: $PANEL" dist/compose.yaml)" = 3 ]
           [ "$(grep -cxF "    image: $WEB" dist/compose.yaml)" = 1 ]
-          grep -qx '    container_name: sudoo-mail' dist/compose.yaml
+          grep -qxE '    container_name: (sudoo-mail|\$\{MAIL_CONTAINER:-sudoo-mail\})' dist/compose.yaml
           if grep -q '^    build:' dist/compose.yaml; then exit 1; fi
           cp .env.example dist/env.example
           (cd dist && cp env.example .env && docker compose config --quiet && rm .env)
@@ -185,7 +185,7 @@ jobs:
           grep -qF "$PANEL" dry-run.log
           grep -qF "$WEB" dry-run.log
           grep -qF "image: $PANEL" "$root/opt/odoo/manager/compose.yaml"
-          grep -qx '    container_name: sudoo-mail' "$root/opt/odoo/manager/compose.yaml"
+          grep -qxE '    container_name: (sudoo-mail|\$\{MAIL_CONTAINER:-sudoo-mail\})' "$root/opt/odoo/manager/compose.yaml"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-files

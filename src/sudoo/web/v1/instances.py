@@ -1560,6 +1560,72 @@ def read_deploy(name: str) -> Response:
     return ok(seamless.status(existing(name)))
 
 
+@blueprint.post("/instances/<name>/deploy/apply")
+def apply_upgrade(name: str) -> Response:
+    """Apply the upgrade that was rehearsed and waits for approval (instances/seamless_upgrade.py): {} applies it now
+    (202, the job), {"at": ISO time} at that time (200, the deploy status), {"at": null} cancels the time. Needs
+    instances.update; production needs "confirm_production": true. The deploy window of the instance's branch is
+    respected: now while it is closed, or a time outside it, is refused (409, deploy_window_closed)."""
+    from datetime import UTC, datetime, timedelta
+
+    from sudoo.instances import seamless_upgrade
+    from sudoo.projects import deploy_policy, deploy_windows
+
+    existing(name)
+    what = f"apply the upgrade of {name}"
+    refuse_unless("instances.update", what)
+    refuse_unlinked("updating and deploying instances", f"{what} refused (panel not linked)")
+    data = check.body()
+    if stages.is_production(store.read_env(name)) and check.flag(data, "confirm_production") is not True:
+        abort(400, f'{name} is a production instance: confirm the upgrade ("confirm_production": true).')
+    found = seamless_upgrade.pending(name)
+    if found is None:
+        abort(409, "There is no upgrade waiting to be applied: it was applied, or the code changed since.")
+    if "at" in data:
+        if data["at"] is None:
+            seamless_upgrade.schedule(name, None, g.user["name"])
+            log("upgrade schedule cancelled", instance=name)
+            return ok(seamless.status(name))
+        if not isinstance(data["at"], str):
+            abort(400, "at: a date and time such as 2026-12-15T22:00:00Z, or null.")
+        try:
+            at = datetime.fromisoformat(data["at"].replace("Z", "+00:00"))
+        except ValueError:
+            abort(400, "at: a date and time such as 2026-12-15T22:00:00Z.")
+        if at.tzinfo is None:
+            abort(400, "at: give the time zone (Z for UTC, or an offset such as +02:00).")
+        at = at.astimezone(UTC).replace(second=0, microsecond=0)
+        current = deploy_windows.now()
+        if at <= current or at > current + timedelta(days=deploy_policy.HORIZON_DAYS):
+            abort(400, f"at: a time in the future, within {deploy_policy.HORIZON_DAYS} days.")
+        project, branch = access.scope_of_instance(name)
+        if settings.deploy_windows_enabled and project is not None and branch:
+            policy = deploy_windows.resolved(project, branch).policy
+            if deploy_policy.restricted(policy):
+                state = deploy_policy.state_at(policy, deploy_windows.zone_for(policy), at)
+                if not state["open"]:
+                    log("upgrade schedule refused (outside the deploy window)", instance=name, ok=False)
+                    raise _WindowClosed(
+                        f"{deploy_windows.iso(at)} is outside the deploy window of {name}: choose a time inside it.",
+                        {"code": DEPLOY_WINDOW_CLOSED, "next_opening": None, "window_status": state.get("status")},
+                    )
+        seamless_upgrade.schedule(name, at.timestamp(), g.user["name"])
+        log("upgrade scheduled", instance=name, detail=deploy_windows.iso(at) or "")
+        events.publish("deploy", name, {"instance": name})
+        return ok(seamless.status(name))
+    _refuse_closed_window(name, "apply the upgrade")
+    with quotas.LOCK:
+        if jobs.busy(name):
+            abort(409, f"{name} is busy with another job. Try again when it has finished.")
+        job = seamless_upgrade.start(name, g.user["name"])
+    log(
+        "upgrade applied now",
+        instance=name,
+        detail=f"about {seamless_upgrade.minutes_of(found['estimate_seconds'])} min",
+    )
+    return _accepted(job)
+
+
 @blueprint.get("/instances/<name>/resources")
 @require("instances.view")
 def read_resources(name: str) -> Response:

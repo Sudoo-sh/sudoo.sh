@@ -126,6 +126,11 @@ AR_EXACT: dict[str, str] = {
     "Switching visitors to the new version": "نقل الزوار إلى الإصدار الجديد",
     "Finishing: the instance's own Odoo takes over": "الإنهاء: يتولى Odoo الخاص بالبيئة الخدمة",
     "Putting the previous version back": "إرجاع الإصدار السابق",
+    "Apply the upgrade": "تطبيق الترقية",
+    "Rehearsing the upgrade on a copy of the database": "تجربة الترقية على نسخة من قاعدة البيانات",
+    "Holding visitors while the upgrade is applied": "إمهال الزوار أثناء تطبيق الترقية",
+    "Taking a fast snapshot of the database and its files": "أخذ لقطة سريعة لقاعدة البيانات وملفاتها",
+    "Settling an upgrade the panel was stopped in the middle of": "تسوية ترقية توقفت اللوحة في منتصفها",
     "Finishing an update the panel was stopped in the middle of": "إكمال تحديث توقفت اللوحة في منتصفه",
     "Restarting the panel": "إعادة تشغيل اللوحة",
     "Restarting the backend": "إعادة تشغيل الخادم الخلفي",
@@ -233,6 +238,11 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     (re.compile(r"^Automatic upgrade test: (.+)$"), lambda reason: f"اختبار ترقية تلقائي: {reason}"),
     (re.compile(r"^Backing up (\S+)$"), lambda name: f"نسخ {ltr(name)} احتياطيًا"),
     (re.compile(r"^Opening the login page of (.+)$"), lambda db: f"فتح صفحة الدخول لـ {ltr(db)}"),
+    (re.compile(r"^Copying (\S+) while Odoo keeps serving$"), lambda db: f"نسخ {ltr(db)} بينما يواصل Odoo الخدمة"),
+    (
+        re.compile(r"^Upgrading (\S+) on the copy of (\S+)$"),
+        lambda modules, db: f"ترقية {ltr(modules)} على نسخة {ltr(db)}",
+    ),
     (
         re.compile(r"^Waiting for (\S+) request\(s\) still running on the previous version$"),
         lambda n: f"انتظار {ltr(n)} من الطلبات الجارية على الإصدار السابق",

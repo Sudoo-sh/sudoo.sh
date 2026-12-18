@@ -171,6 +171,12 @@ class DockerEngine(Engine):
     def start_candidate(
         self, job: Job, name: str, ports: Mapping[str, int], environment: Mapping[str, str] | None = None
     ) -> None:
+        self.write_candidate(name, ports, environment)
+        job.run(_candidate_compose(name, "up", "-d"), timeout=900)
+
+    def write_candidate(
+        self, name: str, ports: Mapping[str, int], environment: Mapping[str, str] | None = None
+    ) -> None:
         from sudoo.instances import integrity, odoo, store
 
         kept = integrity.record(name)
@@ -182,7 +188,9 @@ class DockerEngine(Engine):
         path = store.folder(name) / CANDIDATE_COMPOSE
         path.write_text(odoo.compose_text(spec))
         path.chmod(0o600)  # the database password, as in the instance's own file
-        job.run(_candidate_compose(name, "up", "-d"), timeout=900)
+
+    def candidate_odoo_cmd(self, name: str, *args: str) -> list[str]:
+        return _candidate_compose(name, "run", "--rm", "--no-deps", "-T", "odoo", "odoo", *args)
 
     def remove_candidate(self, job: Job, name: str, checked: bool = False) -> None:
         from sudoo.instances import odoo, store

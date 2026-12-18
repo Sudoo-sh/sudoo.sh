@@ -100,7 +100,7 @@ const en = {
   submodulePathsRequired: "Name at least one submodule folder.",
   updateMode: "Apply code updates",
   updateModeText:
-    "How a new commit that needs no module upgrade reaches the instance. Changes that need an upgrade always restart Odoo.",
+    "How a new commit that needs no module upgrade reaches the instance. Changes that need an upgrade follow Apply upgrades below.",
   updateModes: {
     server: "Use the server's setting",
     seamless: "Seamless",
@@ -110,6 +110,31 @@ const en = {
     server: "What the administrator chose for this stage in Settings.",
     seamless: "The new code starts beside the running one and visitors are switched over: no restart page.",
     restart: "Odoo restarts on the new code; visitors see a short update page.",
+  },
+  upgradeMode: "Apply upgrades",
+  upgradeModeText: "How a new commit that needs a module upgrade reaches the instance.",
+  upgradeModes: {
+    server: "Use the server's setting",
+    rehearse_then_hold: "Rehearse, then hold visitors",
+    restart: "Restart",
+  },
+  upgradeModeHint: {
+    server: "What the administrator chose for this stage in Settings.",
+    rehearse_then_hold:
+      "The upgrade is tried on a copy of the data first; then visitors wait a moment while it is applied.",
+    restart: "Odoo stops, upgrades and starts; visitors see an update page meanwhile.",
+  },
+  longUpgrade: "Long upgrades",
+  longUpgradeText: "What an upgrade does when its rehearsal took longer than the server's limit.",
+  longUpgrades: {
+    server: "Use the server's setting",
+    ask: "Ask",
+    proceed: "Proceed",
+  },
+  longUpgradeHint: {
+    server: "What the administrator chose for this stage in Settings.",
+    ask: "It waits as Ready to apply, with Apply now and Apply at.",
+    proceed: "It is applied at once after the rehearsal.",
   },
   tests: "Test suite",
   testSuite: {
@@ -241,7 +266,7 @@ const ar: typeof en = {
   submodulePathsRequired: "اذكر مجلد وحدة فرعية واحدًا على الأقل.",
   updateMode: "تطبيق تحديثات الشيفرة",
   updateModeText:
-    "كيف يصل إيداع جديد لا يحتاج إلى ترقية وحدات إلى البيئة. التغييرات التي تحتاج إلى ترقية تعيد تشغيل Odoo دائمًا.",
+    "كيف يصل إيداع جديد لا يحتاج إلى ترقية وحدات إلى البيئة. التغييرات التي تحتاج إلى ترقية تتبع تطبيق الترقيات أدناه.",
   updateModes: {
     server: "استخدم إعداد الخادم",
     seamless: "سلس",
@@ -251,6 +276,30 @@ const ar: typeof en = {
     server: "ما اختاره المسؤول لهذه المرحلة في الإعدادات.",
     seamless: "تبدأ الشيفرة الجديدة بجانب الشيفرة العاملة ويُنقل الزوار إليها: دون صفحة إعادة تشغيل.",
     restart: "يُعاد تشغيل Odoo على الشيفرة الجديدة؛ ويرى الزوار صفحة تحديث قصيرة.",
+  },
+  upgradeMode: "تطبيق الترقيات",
+  upgradeModeText: "كيف يصل إيداع جديد يحتاج إلى ترقية وحدات إلى البيئة.",
+  upgradeModes: {
+    server: "استخدم إعداد الخادم",
+    rehearse_then_hold: "جرّب ثم أمهِل الزوار",
+    restart: "إعادة تشغيل",
+  },
+  upgradeModeHint: {
+    server: "ما اختاره المسؤول لهذه المرحلة في الإعدادات.",
+    rehearse_then_hold: "تُجرَّب الترقية أولًا على نسخة من البيانات، ثم ينتظر الزوار لحظة أثناء تطبيقها.",
+    restart: "يتوقف Odoo ويترقّى ويبدأ، ويرى الزوار صفحة تحديث أثناء ذلك.",
+  },
+  longUpgrade: "الترقيات الطويلة",
+  longUpgradeText: "ما تفعله الترقية حين تستغرق تجربتها أكثر من حد الخادم.",
+  longUpgrades: {
+    server: "استخدم إعداد الخادم",
+    ask: "اسأل",
+    proceed: "تابِع",
+  },
+  longUpgradeHint: {
+    server: "ما اختاره المسؤول لهذه المرحلة في الإعدادات.",
+    ask: "تنتظر بحالة جاهز للتطبيق، مع طبّق الآن وطبّق في.",
+    proceed: "تُطبَّق فورًا بعد التجربة.",
   },
   tests: "مجموعة الاختبارات",
   testSuite: {

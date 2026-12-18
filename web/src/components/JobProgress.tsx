@@ -69,7 +69,9 @@ export function JobHero({ job, compact }: { job: Shown; compact?: boolean }) {
           )}
         </div>
         {!queued && step?.progress && <div className="job-hero-progress small">{progressText(step.progress)}</div>}
-        {!queued && job.switch?.mode === "seamless" && <SwitchSteps record={job.switch} compact={compact} />}
+        {!queued && job.switch && job.switch.mode !== "restart" && (
+          <SwitchSteps record={job.switch} compact={compact} />
+        )}
       </div>
       {share != null && !queued && <span className="job-hero-share mono">{asPercent(share)}</span>}
       {compact && <ChevronRight className="flip-rtl job-hero-open" aria-hidden="true" />}

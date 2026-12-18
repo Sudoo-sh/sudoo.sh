@@ -5,10 +5,15 @@ panel's gateway, and updated with Get latest code (operations.update_code) while
 - a code-only commit switches without one failed request, the visitor stays signed in, the candidate runs no
   scheduled actions, and the instance ends on the new commit with its own Odoo and no candidate left;
 - a commit whose code does not load fails before anyone is switched: the instance keeps serving the old code;
-- a commit with a new stored field falls back to the usual update, and says why.
+- a commit with a new stored field falls back to the usual update, and says why, when upgrades restart;
+- with upgrades rehearsed then held (instances/seamless_upgrade.py), a new stored field is rehearsed on a copy, then
+  applied while the gateway holds visitors: they get a held request or the Updating page, never a 502, and the
+  column exists afterwards;
+- an upgrade that fails is caught by its rehearsal (nothing changes), and one that fails on the live database is
+  put back from the fast snapshot: the old code runs again on the old data.
 
 Skipped unless SUDOO_DOCKER_TESTS=1 (it needs a Docker daemon and the images odoo:17.0 and the panel's PostgreSQL).
-One instance at a time; every container gets --memory 1g --memory-swap 1500m and no restart policy, and all of
+One instance at a time (the rehearsal adds the candidate's one-off Odoo for a short time); every container gets --memory 1g --memory-swap 1500m and no restart policy, and all of
 them, their networks and their volume are removed afterwards.
 
     SUDOO_DOCKER_TESTS=1 uv run pytest tests/test_seamless_docker.py
@@ -37,7 +42,17 @@ from sudoo.core import jobs
 from sudoo.core.jobs import JobError
 from sudoo.core.state import STATE
 from sudoo.engines.docker import DockerEngine
-from sudoo.instances import gateway, gateway_link, integrity, odoo, operations, resources, seamless, store
+from sudoo.instances import (
+    gateway,
+    gateway_link,
+    integrity,
+    odoo,
+    operations,
+    resources,
+    seamless,
+    seamless_upgrade,
+    store,
+)
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("SUDOO_DOCKER_TESTS") != "1", reason="needs Docker (SUDOO_DOCKER_TESTS=1)"
@@ -325,9 +340,99 @@ def test_a_new_stored_field_falls_back_to_the_usual_update(instance: dict[str, A
         f"{MODULE}/__init__.py": "from . import models\n",
         f"{MODULE}/models/seam.py": MODEL.format(greeting="v3").replace("name = fields.Char()", "name = fields.Char()\n    colour = fields.Char()"),
     })  # fmt: skip
+    live.change({"seamless_upgrade_mode_production": "restart"})
     job = jobs.Job(NAME, "Get latest code", "update", "admin1")
     assert seamless.attempt(job, NAME) is False
+    live.change({"seamless_upgrade_mode_production": None})
     record = job.details["switch"]
     assert record["mode"] == "restart" and "module upgrade" in record["fallback_reason"], record
     assert STATE.get(NAME).get("deploy") is None
     assert "conf" not in watched  # the candidate never started
+
+
+def _columns() -> set[str]:
+    command = ["docker", "exec", f"{PROJECT}-db-1", "psql", "-U", "odoo", "-d", DB, "-Atc",
+               "SELECT column_name FROM information_schema.columns WHERE table_name = 'seam_thing'"]  # fmt: skip
+    return set(subprocess.run(command, capture_output=True, text=True, check=True).stdout.split())
+
+
+def _databases() -> set[str]:
+    command = ["docker", "exec", f"{PROJECT}-db-1", "psql", "-U", "odoo", "-d", "postgres", "-Atc",
+               "SELECT datname FROM pg_database"]  # fmt: skip
+    return set(subprocess.run(command, capture_output=True, text=True, check=True).stdout.split())
+
+
+def _only_held(visitor: Visitor) -> list[str]:
+    """What the visitor got that was neither a page nor the Updating page (503): must be nothing, never a 502."""
+    return [entry for entry in visitor.bad if not entry.endswith(": 503")]
+
+
+def test_a_new_stored_field_is_rehearsed_then_applied_with_a_hold(
+    instance: dict[str, Any], watched: dict[str, Any]
+) -> None:
+    live.change({"seamless_long_upgrade_action_production": "proceed", "seamless_hold_seconds": 20})
+    # the previous test left the field's commit in the clone's remote: update to it now
+    target = _commit(instance["work"], "a stored field and a greeting", {
+        f"{MODULE}/models/seam.py": MODEL.format(greeting="v4").replace("name = fields.Char()", "name = fields.Char()\n    colour = fields.Char()"),
+    })  # fmt: skip
+    assert "colour" not in _columns()
+    job = jobs.Job(NAME, "Get latest code", "update", "admin1")
+    visitor = Visitor(instance["gateway_port"])
+    visitor.sign_in()
+    with visitor:
+        time.sleep(2)
+        operations.update_code(job, NAME)
+        time.sleep(3)
+    record = job.details["switch"]
+    assert record["mode"] == "rehearse_then_hold", record
+    statuses = {p["id"]: p["status"] for p in record["phases"]}
+    assert statuses["rehearsing"] == "done" and statuses["approval"] == "skipped", statuses
+    assert statuses["holding"] == "done" and statuses["upgrading"] == "done" and statuses["done"] == "done"
+    assert record["estimate_seconds"] is not None and record["downtime_seconds"] is not None
+    assert not [entry for entry in visitor.bad if "502" in entry], visitor.bad[:10]
+    assert not _only_held(visitor), visitor.bad[:10]
+    assert visitor.answers > 20 and visitor.uids <= {2, None}
+    assert "colour" in _columns()
+    assert _git(store.addons_dir(NAME), "rev-parse", "HEAD") == target and _greeting() == "v4"
+    assert STATE.get(NAME).get("deploy") is None and STATE.get(NAME).get("pending_upgrade") is None
+    assert not {seamless_upgrade.rehearsal_name(DB), seamless_upgrade.snapshot_name(DB)} & _databases()
+    live.change({"seamless_long_upgrade_action_production": None, "seamless_hold_seconds": None})
+
+
+def test_a_failing_upgrade_changes_nothing_or_is_put_back(
+    instance: dict[str, Any], watched: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live.change({"seamless_long_upgrade_action_production": "proceed"})
+    before = _git(store.addons_dir(NAME), "rev-parse", "HEAD")
+    broken = dict(MANIFEST, data=[*MANIFEST["data"], "data/broken.xml"])
+    _commit(instance["work"], "a field and a broken data file", {
+        f"{MODULE}/__manifest__.py": repr(broken) + "\n",
+        f"{MODULE}/data/broken.xml": '<odoo><record id="x" model="seam.nothing"><field name="name">x</field></record></odoo>\n',
+        f"{MODULE}/models/seam.py": MODEL.format(greeting="v5").replace("name = fields.Char()", "name = fields.Char()\n    shade = fields.Char()"),
+    })  # fmt: skip
+    # 1. the rehearsal catches it: nothing changes, visitors never notice
+    job = jobs.Job(NAME, "Get latest code", "update", "admin1")
+    visitor = Visitor(instance["gateway_port"])
+    visitor.sign_in()
+    with visitor, pytest.raises(JobError, match="nothing was changed"):
+        operations.update_code(job, NAME)
+    assert not visitor.bad, visitor.bad[:10]
+    assert job.failure_log(), "the failed rehearsal keeps its log lines"
+    assert _git(store.addons_dir(NAME), "rev-parse", "HEAD") == before and "shade" not in _columns()
+    assert seamless_upgrade.rehearsal_name(DB) not in _databases()
+    # 2. a rehearsal that passed (as if the live data differed): the live upgrade fails and is put back
+    monkeypatch.setattr(seamless_upgrade, "rehearse", lambda job, name, modules: 1.0)
+    STATE.update(NAME, update_failed=None)
+    job = jobs.Job(NAME, "Get latest code", "update", "admin1")
+    visitor = Visitor(instance["gateway_port"])
+    visitor.sign_in()
+    with visitor, pytest.raises(JobError, match="put back"):
+        operations.update_code(job, NAME)
+        time.sleep(1)
+    assert not [entry for entry in visitor.bad if "502" in entry], visitor.bad[:10]
+    assert _git(store.addons_dir(NAME), "rev-parse", "HEAD") == before
+    assert "shade" not in _columns() and "colour" in _columns()
+    assert STATE.get(NAME)["update_failed"]["rolled_back"] is True and STATE.get(NAME).get("deploy") is None
+    assert seamless_upgrade.snapshot_name(DB) not in _databases()
+    assert _greeting() == "v4"
+    live.change({"seamless_long_upgrade_action_production": None})

@@ -49,6 +49,7 @@ import { ClosedNotice } from "@/components/ClientAccess";
 import { OdooUpdateFailure, OdooUpdateNotice } from "@/components/OdooUpdates";
 import { JobDrawer } from "@/components/JobDrawer";
 import { JobBanner } from "@/components/JobProgress";
+import { ReadyToApply } from "@/components/ReadyToApply";
 import { CommitHash } from "@/components/CommitHash";
 import { ConnectButton } from "@/components/ConnectAs";
 import { EngineMoveDialog, otherEngine, useOfferedEngines } from "@/components/EngineMove";
@@ -598,6 +599,15 @@ export function InstanceView({
             </div>
           )}
         </Callout>
+      )}
+      {!plain && (
+        <ReadyToApply
+          name={instance.name}
+          production={production}
+          canApply={can("instances.update")}
+          busy={busy}
+          repository={instance.git.repository}
+        />
       )}
       {instance.odoo_updates?.failure && (
         <OdooUpdateFailure

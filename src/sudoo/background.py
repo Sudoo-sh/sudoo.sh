@@ -136,6 +136,7 @@ def start() -> None:
     resilience.attempt("premium background work", _start_premium_jobs)
     resilience.attempt("gateway", gateway.start, start_wake_job)
     resilience.attempt("seamless updates", _recover_seamless)  # finish or undo a relay a stop cut off
+    resilience.start_thread("scheduled-upgrades", _apply_scheduled_upgrades)  # Apply at of rehearsed upgrades
     live.on_change(_domain_settings_changed)
     resilience.attempt("access rules", _start_access_rules)
     resilience.start_thread("connectors", exposure.ensure_all)
@@ -187,6 +188,13 @@ def start_agent() -> None:
     live.on_change(_domain_settings_changed)
     resilience.attempt("access rules", _start_access_rules)
     resilience.start_thread("connectors", exposure.ensure_all)
+
+
+def _apply_scheduled_upgrades() -> None:
+    """Rehearsed upgrades whose Apply at time came (instances/seamless_upgrade.py)."""
+    from sudoo.instances import seamless_upgrade  # late: it imports the operations
+
+    seamless_upgrade.watch_forever()
 
 
 def _recover_seamless() -> None:

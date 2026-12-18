@@ -177,6 +177,9 @@ def parse_routes(data: Any) -> Routes:
         generation = entry.get("generation", 0)  # a seamless update's pointer (absent: 0, earlier panels)
         if not isinstance(generation, int) or isinstance(generation, bool) or generation < 0:
             raise ValueError(f"not a generation: {generation!r}")
+        hold = entry.get("hold")  # an upgrade being applied (absent: none, and in files of earlier panels)
+        if hold is not None and not isinstance(hold, dict):
+            raise ValueError(f"not a hold: {hold!r}")
         instances[name] = (
             port,
             gateway.Route(
@@ -185,6 +188,7 @@ def parse_routes(data: Any) -> Routes:
                 None if websocket is None else _port(websocket),
                 _odoo_host(entry.get("odoo_host", "127.0.0.1")),
                 generation,
+                None if hold is None else gateway.clean_hold(hold),
             ),
         )
     access = data.get("access")  # absent in files of earlier panels: no rules
@@ -503,6 +507,8 @@ class Service:
                 route.websocket_port,
             ):  # a seamless switch: the old Odoo's WebSockets reconnect to the new one
                 await gateway.retire(name, {port for port in (route.odoo_port, route.websocket_port) if port})
+            elif earlier is not None and route.hold is not None and earlier[1].hold is None:
+                await gateway.retire(name, set())  # an upgrade holds visits: open WebSockets reconnect and wait
 
     async def _sync(self, _: web.Request) -> web.Response:
         await self.refresh(force=True)

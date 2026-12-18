@@ -115,6 +115,9 @@ def build_routes(mode: str) -> str:
             instances[name]["websocket_port"] = websocket
         if generation:  # absent unless a seamless update moved the pointer (files of earlier panels have none)
             instances[name]["generation"] = generation
+        hold = gateway.hold_of(state.get("deploy"))
+        if hold is not None:  # an upgrade being applied: the gateway holds visits (instances/seamless_upgrade.py)
+            instances[name]["hold"] = {"since": hold.since, "seconds": hold.seconds, "minutes": hold.minutes}
         host = gateway.odoo_host(env)
         if host != "127.0.0.1":  # absent for Docker instances, as in files of earlier panels
             instances[name]["odoo_host"] = host

@@ -310,7 +310,7 @@ const en = {
     },
     seamless: {
       title: "Seamless updates",
-      text: "Code-only updates on the Docker engine: the new code starts beside the old one and visitors switch over without a restart page",
+      text: "Updates on the Docker engine: code-only ones switch visitors over without a restart page; upgrades are rehearsed on a copy, then applied while visitors are held for a moment",
     },
     backupSchedule: {
       title: "Backup schedule",
@@ -808,6 +808,17 @@ const en = {
     seamless_backup_code_only: "Back up before seamless updates",
     seamless_keep_previous_hours: "Keep the previous code for a rollback, in hours",
     project_update_mode: "New projects: apply code updates",
+    seamless_upgrade_mode_production: "Upgrades, production",
+    seamless_upgrade_mode_staging: "Upgrades, staging",
+    seamless_upgrade_mode_development: "Upgrades, development",
+    seamless_hold_seconds: "Hold visitors for up to, in seconds",
+    seamless_long_upgrade_minutes: "Long upgrade after, in minutes",
+    seamless_long_upgrade_action_production: "Long upgrades, production",
+    seamless_long_upgrade_action_staging: "Long upgrades, staging",
+    seamless_long_upgrade_action_development: "Long upgrades, development",
+    seamless_fast_snapshot: "Fast snapshot before an upgrade",
+    project_upgrade_mode: "New projects: apply upgrades",
+    project_long_upgrade_action: "New projects: long upgrades",
     poll_minutes: "Check GitHub every, minutes",
     branch_merge_review: "Merge review",
     branch_merge_pr_by_panel: "The panel opens pull requests",
@@ -1092,6 +1103,19 @@ const en = {
     },
     seamless_backup_code_only: { on: "On", off: "Off" },
     project_update_mode: { server: "Use the server's setting", seamless: "Seamless", restart: "Restart" },
+    seamless_upgrade_mode_production: { rehearse_then_hold: "Rehearse, then hold visitors", restart: "Restart" },
+    seamless_upgrade_mode_staging: { rehearse_then_hold: "Rehearse, then hold visitors", restart: "Restart" },
+    seamless_upgrade_mode_development: { rehearse_then_hold: "Rehearse, then hold visitors", restart: "Restart" },
+    seamless_long_upgrade_action_production: { ask: "Ask: Ready to apply", proceed: "Proceed" },
+    seamless_long_upgrade_action_staging: { ask: "Ask: Ready to apply", proceed: "Proceed" },
+    seamless_long_upgrade_action_development: { ask: "Ask: Ready to apply", proceed: "Proceed" },
+    seamless_fast_snapshot: { on: "On", off: "Off: the usual backup" },
+    project_upgrade_mode: {
+      server: "Use the server's setting",
+      rehearse_then_hold: "Rehearse, then hold visitors",
+      restart: "Restart",
+    },
+    project_long_upgrade_action: { server: "Use the server's setting", ask: "Ask", proceed: "Proceed" },
     odoo_auto_update: {
       off: "Off: update by hand",
       automatic: "Automatic: every instance",
@@ -2020,6 +2044,24 @@ const en = {
       "How long the previous code is kept so Roll back the code can switch back to it seamlessly (0 to 720; 0: removed at once).",
     project_update_mode:
       "What new projects choose for code-only updates: the server's setting for the stage, seamless or restart. Each project and branch can change it.",
+    seamless_upgrade_mode_production:
+      "How an update that upgrades modules reaches a production instance on the Docker engine. Rehearse, then hold: the upgrade is tried on an online copy first (a failure changes nothing), then applied while the gateway holds visitors for a moment. Restart: Odoo stops, upgrades and starts, as before.",
+    seamless_upgrade_mode_staging: "The same for staging instances.",
+    seamless_upgrade_mode_development: "The same for development instances.",
+    seamless_hold_seconds:
+      "While an upgrade is applied, how long new visits wait for it (0 to 300). After that visitors see the Updating page, which opens Odoo by itself when it is back.",
+    seamless_long_upgrade_minutes:
+      "An upgrade whose rehearsal took longer than this is a long one: it waits for approval where the stage says Ask (0 to 1440).",
+    seamless_long_upgrade_action_production:
+      "What a long upgrade of production does after its rehearsal. Ask: the instance shows Ready to apply with Apply now and Apply at. Proceed: applied at once.",
+    seamless_long_upgrade_action_staging: "The same for staging instances.",
+    seamless_long_upgrade_action_development: "The same for development instances.",
+    seamless_fast_snapshot:
+      "Before an upgrade, copy each database inside PostgreSQL and link its files, to put back at once when the upgrade fails. Off, or when it cannot be taken: the usual before-update backup.",
+    project_upgrade_mode:
+      "What new projects choose for upgrades: the server's setting for the stage, rehearse then hold, or restart. Each project and branch can change it.",
+    project_long_upgrade_action:
+      "What new projects choose for long upgrades: the server's setting for the stage, ask or proceed. Each project and branch can change it.",
     alerts:
       "Tell people when something needs attention (a failed job, an instance down, a full disk), by e-mail and webhooks; off: no alert is sent or listed.",
     alert_super_admins: "Send alert e-mails to every super admin with an address.",
@@ -2558,7 +2600,7 @@ const ar: typeof en = {
     },
     seamless: {
       title: "التحديثات السلسة",
-      text: "تحديثات الشيفرة فقط على محرك Docker: تبدأ الشيفرة الجديدة بجانب القديمة ويُنقل الزوار إليها دون صفحة إعادة تشغيل",
+      text: "التحديثات على محرك Docker: تحديثات الشيفرة فقط تنقل الزوار دون صفحة إعادة تشغيل، والترقيات تُجرَّب على نسخة ثم تُطبَّق بينما يُمهل الزوار لحظة",
     },
     backupSchedule: {
       title: "جدول النسخ الاحتياطي",
@@ -3050,6 +3092,17 @@ const ar: typeof en = {
     seamless_backup_code_only: "نسخ احتياطي قبل التحديثات السلسة",
     seamless_keep_previous_hours: "حفظ الشيفرة السابقة للإرجاع، بالساعات",
     project_update_mode: "المشاريع الجديدة: تطبيق تحديثات الشيفرة",
+    seamless_upgrade_mode_production: "الترقيات، الإنتاج",
+    seamless_upgrade_mode_staging: "الترقيات، التجهيز",
+    seamless_upgrade_mode_development: "الترقيات، التطوير",
+    seamless_hold_seconds: "إمهال الزوار حتى، بالثواني",
+    seamless_long_upgrade_minutes: "الترقية طويلة بعد، بالدقائق",
+    seamless_long_upgrade_action_production: "الترقيات الطويلة، الإنتاج",
+    seamless_long_upgrade_action_staging: "الترقيات الطويلة، التجهيز",
+    seamless_long_upgrade_action_development: "الترقيات الطويلة، التطوير",
+    seamless_fast_snapshot: "لقطة سريعة قبل الترقية",
+    project_upgrade_mode: "المشاريع الجديدة: تطبيق الترقيات",
+    project_long_upgrade_action: "المشاريع الجديدة: الترقيات الطويلة",
     poll_minutes: "فحص GitHub كل، بالدقائق",
     branch_merge_review: "مراجعة الدمج",
     branch_merge_pr_by_panel: "اللوحة تفتح طلبات الدمج",
@@ -3319,6 +3372,19 @@ const ar: typeof en = {
     },
     seamless_backup_code_only: { on: "تشغيل", off: "إيقاف" },
     project_update_mode: { server: "استخدم إعداد الخادم", seamless: "سلس", restart: "إعادة تشغيل" },
+    seamless_upgrade_mode_production: { rehearse_then_hold: "جرّب ثم أمهِل الزوار", restart: "إعادة تشغيل" },
+    seamless_upgrade_mode_staging: { rehearse_then_hold: "جرّب ثم أمهِل الزوار", restart: "إعادة تشغيل" },
+    seamless_upgrade_mode_development: { rehearse_then_hold: "جرّب ثم أمهِل الزوار", restart: "إعادة تشغيل" },
+    seamless_long_upgrade_action_production: { ask: "اسأل: جاهز للتطبيق", proceed: "تابِع" },
+    seamless_long_upgrade_action_staging: { ask: "اسأل: جاهز للتطبيق", proceed: "تابِع" },
+    seamless_long_upgrade_action_development: { ask: "اسأل: جاهز للتطبيق", proceed: "تابِع" },
+    seamless_fast_snapshot: { on: "تشغيل", off: "إيقاف: النسخة الاحتياطية المعتادة" },
+    project_upgrade_mode: {
+      server: "استخدم إعداد الخادم",
+      rehearse_then_hold: "جرّب ثم أمهِل الزوار",
+      restart: "إعادة تشغيل",
+    },
+    project_long_upgrade_action: { server: "استخدم إعداد الخادم", ask: "اسأل", proceed: "تابِع" },
     odoo_auto_update: { off: "إيقاف: التحديث يدويًا", automatic: "تلقائي: كل البيئات", per_project: "يختار كل مشروع" },
     project_branch_deleted: {
       keep: "إبقاء البيئة",
@@ -4193,6 +4259,24 @@ const ar: typeof en = {
       "مدة حفظ الشيفرة السابقة ليتمكن إرجاع الشيفرة من العودة إليها بسلاسة (0 إلى 720؛ 0: تُزال فورًا).",
     project_update_mode:
       "ما تختاره المشاريع الجديدة لتحديثات الشيفرة فقط: إعداد الخادم للمرحلة، أو سلس، أو إعادة تشغيل. ويمكن لكل مشروع وفرع تغييره.",
+    seamless_upgrade_mode_production:
+      "كيف يصل تحديث يرقّي الوحدات إلى بيئة إنتاج على محرك Docker. جرّب ثم أمهِل: تُجرَّب الترقية أولًا على نسخة مباشرة (والفشل لا يغيّر شيئًا)، ثم تُطبَّق بينما تُمهل البوابة الزوار لحظة. إعادة تشغيل: يتوقف Odoo ويترقّى ويبدأ كما كان.",
+    seamless_upgrade_mode_staging: "الأمر نفسه لبيئات التجهيز.",
+    seamless_upgrade_mode_development: "الأمر نفسه لبيئات التطوير.",
+    seamless_hold_seconds:
+      "أثناء تطبيق الترقية، المدة التي تنتظر فيها الزيارات الجديدة (0 إلى 300). بعدها يرى الزوار صفحة جارٍ التحديث، وهي تفتح Odoo وحدها حين يعود.",
+    seamless_long_upgrade_minutes:
+      "الترقية التي استغرقت تجربتها أكثر من هذا طويلة: تنتظر الموافقة حيث تقول المرحلة اسأل (0 إلى 1440).",
+    seamless_long_upgrade_action_production:
+      "ما تفعله ترقية طويلة للإنتاج بعد تجربتها. اسأل: تعرض البيئة جاهز للتطبيق مع طبّق الآن وطبّق في. تابِع: تُطبَّق فورًا.",
+    seamless_long_upgrade_action_staging: "الأمر نفسه لبيئات التجهيز.",
+    seamless_long_upgrade_action_development: "الأمر نفسه لبيئات التطوير.",
+    seamless_fast_snapshot:
+      "قبل الترقية، انسخ كل قاعدة بيانات داخل PostgreSQL واربط ملفاتها، لإعادتها فورًا إن فشلت الترقية. إيقاف، أو حين يتعذّر أخذها: النسخة الاحتياطية المعتادة قبل التحديث.",
+    project_upgrade_mode:
+      "ما تختاره المشاريع الجديدة للترقيات: إعداد الخادم للمرحلة، أو جرّب ثم أمهِل، أو إعادة تشغيل. ويمكن لكل مشروع وفرع تغييره.",
+    project_long_upgrade_action:
+      "ما تختاره المشاريع الجديدة للترقيات الطويلة: إعداد الخادم للمرحلة، أو اسأل، أو تابِع. ويمكن لكل مشروع وفرع تغييره.",
     alerts:
       "أبلغ الناس حين يحتاج شيء إلى انتباه (مهمة فاشلة، بيئة متوقفة، قرص ممتلئ)، بالبريد وwebhooks؛ متوقف: لا يُرسل أي تنبيه ولا يُعرض.",
     alert_super_admins: "أرسل رسائل التنبيه إلى كل مسؤول أعلى له عنوان بريد.",

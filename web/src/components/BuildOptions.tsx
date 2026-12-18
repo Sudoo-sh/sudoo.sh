@@ -25,6 +25,8 @@ import type {
   SubmoduleModules,
   TestSuite,
   UpdateMode,
+  UpgradeMode,
+  LongUpgradeAction,
 } from "@/api/types";
 import { Button, Callout, Skeleton, Switch } from "@/components/app/basics";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -60,6 +62,8 @@ const PROJECT_OPTION: Record<Key, keyof ProjectOptions> = {
   submodule_paths: "submodule_paths",
   python_requirements: "python_requirements",
   update_mode: "update_mode",
+  upgrade_mode: "upgrade_mode",
+  long_upgrade_action: "long_upgrade_action",
 };
 const ADMIN_GUIDE = "/help/docs/ADMIN_GUIDE.md";
 
@@ -301,6 +305,55 @@ function UpdateModeField({ c }: { c: Controls }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** How an update that upgrades modules reaches the instance, and what a long upgrade does after its rehearsal. */
+function UpgradeModeField({ c }: { c: Controls }) {
+  const t = useT(words);
+  return (
+    <>
+      <div className="bo-field" data-field="upgrade-mode">
+        {c.head("upgrade_mode", t.upgradeMode)}
+        <p className="small muted">{t.upgradeModeText}</p>
+        <Choices<UpgradeMode>
+          label={t.upgradeMode}
+          value={c.values.upgrade_mode}
+          disabled={!c.editable}
+          onChange={(value) => c.save({ upgrade_mode: value })}
+          options={(["server", "rehearse_then_hold", "restart"] as UpgradeMode[]).map((value) => ({
+            value,
+            label: t.upgradeModes[value],
+            hint: t.upgradeModeHint[value],
+          }))}
+        />
+        {c.errors.upgrade_mode && (
+          <p className="bo-error" role="alert">
+            {c.errors.upgrade_mode}
+          </p>
+        )}
+      </div>
+      <div className="bo-field" data-field="long-upgrade-action">
+        {c.head("long_upgrade_action", t.longUpgrade)}
+        <p className="small muted">{t.longUpgradeText}</p>
+        <Choices<LongUpgradeAction>
+          label={t.longUpgrade}
+          value={c.values.long_upgrade_action}
+          disabled={!c.editable}
+          onChange={(value) => c.save({ long_upgrade_action: value })}
+          options={(["server", "ask", "proceed"] as LongUpgradeAction[]).map((value) => ({
+            value,
+            label: t.longUpgrades[value],
+            hint: t.longUpgradeHint[value],
+          }))}
+        />
+        {c.errors.long_upgrade_action && (
+          <p className="bo-error" role="alert">
+            {c.errors.long_upgrade_action}
+          </p>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -675,6 +728,7 @@ export function BranchSettings({
           <BehaviourField c={controls} stage={stage} title="" />
           <RequirementsField c={controls} />
           <UpdateModeField c={controls} />
+          <UpgradeModeField c={controls} />
         </div>
       </section>
       <section className="card">
@@ -780,6 +834,8 @@ export function ProjectBuildDefaults({
     submodule_paths: o.submodule_paths ?? "",
     python_requirements: o.python_requirements ?? true,
     update_mode: o.update_mode ?? "server",
+    upgrade_mode: o.upgrade_mode ?? "server",
+    long_upgrade_action: o.long_upgrade_action ?? "server",
   };
   const send = (options: Partial<Record<keyof ProjectOptions, unknown>>) => {
     setErrors({});
@@ -862,6 +918,7 @@ export function ProjectBuildDefaults({
         <DemoField c={controls} />
         <RequirementsField c={controls} />
         <UpdateModeField c={controls} />
+        <UpgradeModeField c={controls} />
         {flag("staging_tests", t.stagingTests, t.stagingTestsHint)}
         {flag(
           "commit_statuses",

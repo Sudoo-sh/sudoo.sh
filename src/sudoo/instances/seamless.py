@@ -37,6 +37,10 @@ code is kept SEAMLESS_KEEP_PREVIOUS_HOURS in addons.prev/ for a one-click rollba
 
 Modes (mode()): the build option "update_mode" of the instance's branch or project (projects/build_options.py:
 server, seamless, restart), else SEAMLESS_UPDATES_<STAGE>. The Kubernetes engine restarts (supports_seamless).
+
+Updates that need a module upgrade go on in instances/seamless_upgrade.py when the instance's upgrade mode is
+rehearse_then_hold (rehearsed on an online copy, then applied while the gateway holds visitors); otherwise they fall
+back to the usual restart.
 """
 
 from __future__ import annotations
@@ -67,6 +71,7 @@ from sudoo.repos import change_kind, submodule_guard
 from sudoo.repos.gitrepo import git, module_folders, snapshot
 
 PHASES = ("preparing", "checking", "switching", "finishing", "done")
+UPGRADE_PHASES = ("preparing", "rehearsing", "approval", "holding", "upgrading", "done")  # seamless_upgrade.py
 NEXT_ADDONS, PREVIOUS_ADDONS, NEXT_CONFIG = "addons.next", "addons.prev", "config.next"
 MODES = ("seamless", "restart")
 UPDATE_MODES = ("server", *MODES)  # the build option update_mode
@@ -103,6 +108,11 @@ class Fallback(Exception):
 
 class CandidateFailed(Exception):
     """The new code did not start or answer as it must: the update fails, visitors stayed on the old code."""
+
+
+class NeedsUpgrade(Exception):  # noqa: N818 - a turn of the relay, not an error
+    """The new code needs a module upgrade and the instance's upgrade mode is rehearse_then_hold: the relay hands over
+    to instances/seamless_upgrade.py. The text gives the reasons."""
 
 
 # ---------------------------------------------------------------- folders, ports and state
@@ -168,7 +178,11 @@ def mode(name: str) -> tuple[str, str]:
     return (value if value in MODES else "restart"), source
 
 
-def _build_option(env: dict[str, str]) -> tuple[str, str] | None:
+def _build_option(
+    env: dict[str, str], key: str = "update_mode", allowed: tuple[str, ...] = MODES
+) -> tuple[str, str] | None:
+    """The value of build option `key` for the instance's branch and where it comes from ("branch" or "project"),
+    when it is one of `allowed` (None: "server", or the instance has no project)."""
     from sudoo import projects
     from sudoo.projects import build_options
 
@@ -177,10 +191,10 @@ def _build_option(env: dict[str, str]) -> tuple[str, str] | None:
     if project is None or not branch:
         return None
     found = build_options.effective(project, branch)
-    value = str(found.get("update_mode") or "server")
-    if value not in MODES:
+    value = str(found.get(key) or "server")
+    if value not in allowed:
         return None
-    return value, str(found.get("sources", {}).get("update_mode", "project"))
+    return value, str(found.get("sources", {}).get(key, "project"))
 
 
 def refusal(job: Job, name: str) -> str | None:
@@ -239,6 +253,30 @@ class Switch:
         self.record["phase"] = phase
         self._publish()
 
+    def upgrade(self) -> None:
+        """The update needs a module upgrade (seamless_upgrade.py): its phases instead of the relay's, the ones done
+        so far kept."""
+        done = {entry["id"]: entry for entry in self.record["phases"]}
+        self.record["mode"] = "rehearse_then_hold"
+        self.record["phases"] = [
+            done.get(phase) or {"id": phase, "status": "pending", "started_at": None, "finished_at": None}
+            for phase in UPGRADE_PHASES
+        ]
+        self.record["estimate_seconds"] = None
+        self._publish()
+
+    def set_phase(self, phase: str, status: str) -> None:
+        """One phase's status without entering it ("skipped" approval, "waiting" for approval, "done" earlier)."""
+        now = time.time()
+        for entry in self.record["phases"]:
+            if entry["id"] == phase:
+                entry["status"] = status
+                entry["started_at"] = entry["started_at"] or now
+                entry["finished_at"] = now if status in ("done", "skipped") else None
+        if status == "waiting":
+            self.record["phase"] = phase
+        self._publish()
+
     def failed(self) -> None:
         for entry in self.record["phases"]:
             if entry["status"] == "running":
@@ -270,8 +308,10 @@ def attempt(job: Job, name: str) -> bool:
     """Run a code update of `name` as a seamless update when it can be one. True: done (applied, or nothing new: the
     caller ends); False: the caller runs the usual update (a restart), the reason noted on the build. Raises
     JobError when the new code failed its checks (visitors stayed on the old code) or after a put-back."""
+    from sudoo.instances import seamless_upgrade
+
     chosen, _ = mode(name)
-    if chosen != "seamless":
+    if chosen != "seamless" and seamless_upgrade.mode(name)[0] != "rehearse_then_hold":
         return False
     refused = refusal(job, name)
     if refused:
@@ -291,6 +331,8 @@ def attempt(job: Job, name: str) -> bool:
     rolled = STATE.get(name).get("code_rolled_back") or {}
     if job.user == "system" and target in (failed.get("target"), rolled.get("target")):
         return False  # the usual update says why it does not try this commit again
+    if seamless_upgrade.waiting_for(job, name, target):
+        return True  # rehearsed already: it waits for Apply now or Apply at
     return relay(job, name, lambda: _clone_target(job, name, target), target, before)
 
 
@@ -378,7 +420,14 @@ def relay(job: Job, name: str, prepare: Callable[[], None], target: str, before:
         prepare()
         verdict = _classify(name, before)
         if not verdict.code_only:
-            raise Fallback(f"the update needs a module upgrade ({'; '.join(verdict.reasons)}).")
+            from sudoo.instances import seamless_upgrade
+
+            reasons = f"the update needs a module upgrade ({'; '.join(verdict.reasons)})."
+            if seamless_upgrade.mode(name)[0] == "rehearse_then_hold":
+                raise NeedsUpgrade(reasons)
+            raise Fallback(reasons)
+        if mode(name)[0] != "seamless":
+            raise Fallback("code-only updates of this instance restart Odoo (its update mode is restart).")
         stage = "installing the Python requirements"
         environment = prepare_requirements(job, name)
         stage = "checking the new version"
@@ -404,6 +453,10 @@ def relay(job: Job, name: str, prepare: Callable[[], None], target: str, before:
         STATE.update(name, deploy=None)
         switch.fall_back(str(reason))
         return False
+    except NeedsUpgrade as reason:
+        from sudoo.instances import seamless_upgrade
+
+        return seamless_upgrade.run(job, name, switch, target, before, str(reason))
     except Exception as error:
         job.mark_failure()
         switch.failed()
@@ -929,6 +982,11 @@ def resume(job: Job, name: str) -> None:
     from sudoo.instances import operations
 
     found = deploy_state(name)
+    if found.get("kind") == "upgrade":
+        from sudoo.instances import seamless_upgrade
+
+        seamless_upgrade.resume(job, name, found)
+        return
     phase, serving, swapped = found.get("phase"), found.get("serving"), bool(found.get("swapped"))
     job.step("Finishing an update the panel was stopped in the middle of")
     job.write(f"Interrupted relay: phase {phase}, serving {serving}, folders swapped: {swapped}.\n")
@@ -955,11 +1013,13 @@ def resume(job: Job, name: str) -> None:
 
 def status(name: str) -> dict[str, Any]:
     """GET /api/v1/instances/<name>/deploy: the mode, the relay under way, the previous code."""
+    from sudoo.instances import seamless_upgrade
+
     chosen, source = mode(name)
     found = deploy_state(name)
     job = jobs.find(str(found.get("job") or "")) if found.get("job") else None
     kept = previous(name)
-    return {
+    return seamless_upgrade.status(name) | {
         "mode": chosen,
         "mode_source": source,
         "engine_supports": engines.of(name).supports_seamless,
@@ -972,6 +1032,8 @@ def status(name: str) -> dict[str, Any]:
                 "started_at": found.get("started_at"),
                 "switch": (job.details.get("switch") if job is not None else None),
                 "job": found.get("job"),
+                "kind": found.get("kind") or "relay",
+                "hold": found.get("hold"),
             }
             if found
             else None

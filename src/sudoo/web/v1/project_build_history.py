@@ -104,9 +104,10 @@ def history_resource(entry: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def switch_resource(found: Any) -> dict[str, Any] | None:
-    """How a build's new code was switched in (instances/seamless.py): {"mode": "seamless" or "restart", "phases":
-    [{"id", "status", "started_at", "finished_at"}], "downtime_seconds", "fallback_reason"}; None when the build
-    did not try a seamless update."""
+    """How a build's new code was switched in (instances/seamless.py): {"mode": "seamless", "rehearse_then_hold" (an
+    upgrade, instances/seamless_upgrade.py) or "restart", "phases": [{"id", "status", "started_at", "finished_at"}],
+    "downtime_seconds" (an upgrade: how long visitors were held), "fallback_reason", "estimate_seconds" (an upgrade's
+    rehearsal)}; None when the build did not try a seamless update."""
     if not isinstance(found, Mapping):
         return None
     phases = [
@@ -120,12 +121,14 @@ def switch_resource(found: Any) -> dict[str, Any] | None:
         if isinstance(phase, Mapping)
     ]
     downtime = found.get("downtime_seconds")
+    estimate = found.get("estimate_seconds")
     return {
-        "mode": found.get("mode") if found.get("mode") in ("seamless", "restart") else "restart",
+        "mode": found.get("mode") if found.get("mode") in ("seamless", "rehearse_then_hold", "restart") else "restart",
         "phase": found.get("phase") or None,
         "phases": phases,
         "downtime_seconds": float(downtime) if isinstance(downtime, int | float) else None,
         "fallback_reason": found.get("fallback_reason") or None,
+        "estimate_seconds": estimate if isinstance(estimate, int) and not isinstance(estimate, bool) else None,
     }
 
 

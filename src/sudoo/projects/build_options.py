@@ -29,6 +29,12 @@ whose defaults are panel settings) and lets each branch change them (project["br
     update_mode     how a code-only update is applied (instances/seamless.py): "server" (the stage's
                     SEAMLESS_UPDATES_* setting), "seamless" (the new code is checked beside the old one and visitors
                     switch over, no restart page) or "restart"; production too
+    upgrade_mode    how an update that upgrades modules is applied (instances/seamless_upgrade.py): "server" (the
+                    stage's SEAMLESS_UPGRADE_MODE_* setting), "rehearse_then_hold" (rehearsed on an online copy,
+                    then applied while the gateway holds visitors) or "restart"
+    long_upgrade_action
+                    what a long upgrade does after its rehearsal: "server" (SEAMLESS_LONG_UPGRADE_ACTION_<STAGE>),
+                    "ask" (Ready to apply, with Apply now and Apply at) or "proceed"
 
 A branch's value comes from its own options, else the project's, else the panel's setting. on_new_commit of a staging
 branch follows the project's staging_on_push ("rebuild": new_build, "keep_data": update) until the branch has its own;
@@ -51,16 +57,20 @@ MODULE_INSTALL = ("repository", "all", "list", "none")
 TEST_SUITE = ("off", "selection", "custom")
 SUBMODULE_MODULES = ("off", "all", "chosen")
 UPDATE_MODE = ("server", "seamless", "restart")
+UPGRADE_MODE = ("server", "rehearse_then_hold", "restart")
+LONG_UPGRADE_ACTION = ("server", "ask", "proceed")
 CHOICES: dict[str, tuple[str, ...]] = {
     "on_new_commit": ON_NEW_COMMIT,
     "module_install": MODULE_INSTALL,
     "test_suite": TEST_SUITE,
     "submodule_modules": SUBMODULE_MODULES,
     "update_mode": UPDATE_MODE,
+    "upgrade_mode": UPGRADE_MODE,
+    "long_upgrade_action": LONG_UPGRADE_ACTION,
 }
 KEYS = (
     "on_new_commit", "module_install", "modules", "test_suite", "test_tags", "demo_data", "submodule_modules",
-    "submodule_paths", "python_requirements", "update_mode",
+    "submodule_paths", "python_requirements", "update_mode", "upgrade_mode", "long_upgrade_action",
 )  # fmt: skip
 STAGING_ON_PUSH = {"rebuild": "new_build", "keep_data": "update"}
 
@@ -76,6 +86,8 @@ PROJECT_OPTION = {
     "submodule_paths": "submodule_paths",
     "python_requirements": "python_requirements",
     "update_mode": "update_mode",
+    "upgrade_mode": "upgrade_mode",
+    "long_upgrade_action": "long_upgrade_action",
 }
 
 

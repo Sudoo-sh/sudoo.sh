@@ -418,17 +418,36 @@ export interface Job extends JobRef {
 
 /** The phases of a seamless update, in order */
 export const SWITCH_PHASES = ["preparing", "checking", "switching", "finishing", "done"] as const;
-export type SwitchPhase = (typeof SWITCH_PHASES)[number];
-export type SwitchPhaseStatus = "pending" | "running" | "done" | "failed" | "skipped";
+/** The phases of an upgrade applied with a hold (instances/seamless_upgrade.py), in order */
+export const UPGRADE_PHASES = ["preparing", "rehearsing", "approval", "holding", "upgrading", "done"] as const;
+export type SwitchPhase = (typeof SWITCH_PHASES)[number] | (typeof UPGRADE_PHASES)[number];
+export type SwitchPhaseStatus = "pending" | "running" | "done" | "failed" | "skipped" | "waiting";
 
-/** How an update's new code was switched in (instances/seamless.py): seamless (the relay, no restart page) or a
- *  restart, with why it was not seamless */
+/** How an update's new code was switched in (instances/seamless.py): seamless (the relay, no restart page), an
+ *  upgrade rehearsed and applied with a hold (rehearse_then_hold), or a restart, with why it was not seamless */
 export interface SwitchRecord {
-  mode: "seamless" | "restart";
+  mode: "seamless" | "rehearse_then_hold" | "restart";
   phase: SwitchPhase | null;
   phases: { id: SwitchPhase; status: SwitchPhaseStatus; started_at: string | null; finished_at: string | null }[];
+  /** an upgrade: how long visitors were held */
   downtime_seconds: number | null;
   fallback_reason: string | null;
+  /** an upgrade: how long its rehearsal took (missing from older panels) */
+  estimate_seconds?: number | null;
+}
+
+/** The upgrade rehearsed and waiting for Apply now or Apply at */
+export interface PendingUpgrade {
+  target: string;
+  previous: string;
+  modules: string[];
+  estimate_seconds: number;
+  estimate_minutes: number;
+  rehearsed_at: number | null;
+  /** Unix time of Apply at; null: not scheduled */
+  apply_at: number | null;
+  scheduled_by: string | null;
+  job: string | null;
 }
 
 /** GET /instances/<name>/deploy */
@@ -444,8 +463,16 @@ export interface InstanceDeploy {
     started_at: number | null;
     job: string | null;
     switch: SwitchRecord | null;
+    kind?: "relay" | "upgrade";
+    hold?: { since: number; seconds: number; minutes: number } | null;
   } | null;
   previous_code: { commit: string; kept_until: number; rollback_possible: boolean } | null;
+  /** updates that upgrade modules (missing from older panels) */
+  upgrade_mode?: "rehearse_then_hold" | "restart";
+  upgrade_mode_source?: "branch" | "project" | "server";
+  long_upgrade_action?: "ask" | "proceed";
+  long_upgrade_action_source?: "branch" | "project" | "server";
+  pending_upgrade?: PendingUpgrade | null;
 }
 
 export interface Usage {
@@ -821,6 +848,10 @@ export interface ProjectOptions {
   python_requirements?: boolean;
   /** how a code-only update is applied: the server's setting, seamless or restart (missing from older panels) */
   update_mode?: UpdateMode;
+  /** how an update that upgrades modules is applied (missing from older panels) */
+  upgrade_mode?: UpgradeMode;
+  /** what a long upgrade does after its rehearsal (missing from older panels) */
+  long_upgrade_action?: LongUpgradeAction;
   /** staging builds run the tests too, on a throw-away copy of the database */
   staging_tests: boolean;
   /** builds are reported on GitHub as commit statuses (when the GitHub App may write them) */
@@ -886,9 +917,15 @@ export interface BuildOptionValues {
   python_requirements: boolean;
   /** how a code-only update is applied (instances/seamless.py); "server" follows SEAMLESS_UPDATES_<STAGE> */
   update_mode: UpdateMode;
+  /** how an update that upgrades modules is applied (instances/seamless_upgrade.py) */
+  upgrade_mode: UpgradeMode;
+  /** what a long upgrade does after its rehearsal */
+  long_upgrade_action: LongUpgradeAction;
 }
 
 export type UpdateMode = "server" | "seamless" | "restart";
+export type UpgradeMode = "server" | "rehearse_then_hold" | "restart";
+export type LongUpgradeAction = "server" | "ask" | "proceed";
 
 /** Where a branch's option comes from: its own value, the project's, or why it is forced */
 export type BuildOptionSource =

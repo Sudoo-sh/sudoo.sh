@@ -74,7 +74,6 @@ export function seed(find: (name: string) => Instance | undefined) {
       ...extra,
     });
   };
-  add("acme-retail-main", {}, 6 * MINUTE);
   add("zahra-clinic-appointments", { reason: "turn", needed_bytes: 1.6 * GB, pushes: 3 }, 4 * MINUTE);
 }
 

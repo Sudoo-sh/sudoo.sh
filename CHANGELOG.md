@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.11.0] - 2026-12-18
+
 ### Added
 
 - **Python requirements installed on builds:** creating an instance, Get latest code, automatic updates, branch switches and new submodules install the Python libraries of the code's `requirements.txt` files (the repository's root, each module folder and submodules) for that instance, before Odoo starts and before modules are installed or upgraded, as Odoo.sh does. They go into the instance's own volume with `pip install --user`; a build whose files and Odoo image did not change downloads nothing. A failure fails the build with pip's lines under **Why it failed** and the running instance keeps what it had. `INSTALL_PYTHON_REQUIREMENTS` (on; each project and branch can change it in **Build options**), `INSTALL_PYTHON_REQUIREMENTS_TIMEOUT_SECONDS` (600), `INSTALL_PYTHON_REQUIREMENTS_MAX_MB` (500), `REQUIREMENTS_PINNED_ONLY`, `REQUIREMENTS_REQUIRE_HASHES`, `REQUIREMENTS_ALLOW`, `REQUIREMENTS_DENY` and `REQUIREMENTS_PROTECT_SYSTEM` (on: pip never replaces a library the Odoo image has). Not on the Kubernetes engine yet (the build says so). The build fix "Add the Python library to requirements.txt" is only offered where builds install requirements. API: the build option `python_requirements`.
@@ -2759,7 +2761,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.3...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.0...HEAD
+[3.11.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.3...v3.11.0
 [3.10.3]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.2...v3.10.3
 [3.10.2]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.1...v3.10.2
 [3.10.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.0...v3.10.1

@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **More after a row of tabs:** an instance's tabs (and a project's) no longer show More underlined as if it were the
+  open tab while that tab is in the row, and the row no longer moves after the page opens. More's room is taken
+  before the open tab is scrolled into sight and before the tabs out of sight are listed, all before the row is
+  first drawn; a tab More lists is not drawn cut at the row's edge. Resizing the window keeps the open tab in sight
+  and fades More in when it appears.
+
 ### Tests
 
 - The temporary panel folder of a test run (`/tmp/sudoo-test-*`) is also removed when the run's processes leave without their exit handlers: mutation testing's forked workers end with `os._exit` or are stopped, and each left a folder behind. A small watcher removes the folder once the process that made it and every process forked from it have ended, and never touches another run's folder. `SUDOO_KEEP_TEST_ROOT=1` still keeps it.

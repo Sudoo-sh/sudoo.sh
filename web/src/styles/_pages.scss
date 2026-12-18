@@ -4197,6 +4197,22 @@ tr.invited {
   overflow-wrap: anywhere;
   unicode-bidi: isolate;
 }
+// the last lines of the failed step, folded away under "Why it failed"
+.why-last {
+  summary {
+    cursor: pointer;
+    width: fit-content;
+    font-weight: 600;
+    border-radius: var(--radius-control);
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+  }
+  &[open] summary {
+    margin-block-end: var(--s2);
+  }
+}
 .why-lines .why-mark {
   display: block;
   margin-inline: calc(var(--s3) * -1);

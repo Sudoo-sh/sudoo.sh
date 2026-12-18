@@ -197,6 +197,7 @@
   "Taking a fast snapshot of the database and its files": "أخذ لقطة سريعة لقاعدة البيانات وملفاتها",
   "Telling Odoo its new address": "إبلاغ Odoo بعنوانه الجديد",
   "Testing the modules on the upgraded copy": "اختبار الوحدات على النسخة المرقّاة",
+  "The branch is not on GitHub yet: trying again in my-value_1.2 seconds (my-value_1.2 of my-value_1.2)": "الفرع غير ظاهر في GitHub بعد: محاولة جديدة بعد ⁦my-value_1.2⁩ ثانية (⁦my-value_1.2⁩ من ⁦my-value_1.2⁩)",
   "The chosen modules are all installed already": "كل الوحدات المختارة مثبّتة بالفعل",
   "The repository's modules are all installed already": "كل وحدات المستودع مثبّتة بالفعل",
   "Uninstall my-value_1.2": "إلغاء تثبيت ⁦my-value_1.2⁩",

@@ -20,7 +20,7 @@ class Rule:
     title: str
     explanation: str
     fix: str
-    # names of the groups of `pattern` to report: module, file, line, package, port
+    # names of the groups of `pattern` to report: module, file, line, package, port, branch
     captures: tuple[str, ...] = ()
 
 
@@ -109,13 +109,77 @@ RULES: tuple[Rule, ...] = (
         "Odoo could not load the access rights of a module (ir.model.access.csv).",
         "Check the model names and the group ids in that file.",
     ),
+    # git, while the code is downloaded from GitHub (after the rules of Odoo and pip: their lines never look like these)
+    _rule(
+        "git_empty",
+        r"You appear to have cloned an empty repository|does not have any commits yet|src refspec \S+ does not match "
+        r"any|Remote HEAD refers to nonexistent ref",
+        "The repository or branch has no commit yet",
+        "The repository is empty, or the branch has no commit yet, so there is no code to download.",
+        "Push a first commit to the branch on GitHub, then try again.",
+    ),
+    _rule(
+        "git_branch_not_found",
+        r"Remote branch (?P<branch>\S+) not found|couldn't find remote ref (?:refs/heads/)?(?P<branch2>\S+)"
+        r"|no longer exists on GitHub",
+        "The branch was not found on GitHub",
+        "GitHub has no branch with this name. A branch created a moment ago may not be ready yet, and a branch "
+        "deleted after its pull request was merged is gone.",
+        "Check the branch name on GitHub. If the branch was just created, try again in a minute; if it was "
+        "deleted, choose the branch the instance should follow now.",
+        "branch",
+    ),
+    _rule(
+        "git_auth",
+        r"Repository not found|Authentication failed|could not read Username|terminal prompts disabled"
+        r"|Permission denied \(publickey\)|Write access to repository not granted|returned error: 40[134]\b",
+        "GitHub refused access to the repository",
+        "The repository does not exist, or the panel may not read it (a private repository without access for the "
+        "panel's GitHub App or a deploy key).",
+        "Check the repository address. For a private repository, give the panel's GitHub App access to it (the "
+        "GitHub access page), or add a read-only deploy key on GitHub.",
+    ),
+    _rule(
+        "git_rate_limited",
+        r"API rate limit exceeded|secondary rate limit|(?:returned error|RPC failed; HTTP)[: ]+(?:429|5\d\d)\b",
+        "GitHub refused for now",
+        "GitHub answered with a temporary error: too many requests in a short time (a rate limit), or a problem on "
+        "GitHub's side.",
+        "Wait a few minutes and try again. If it keeps happening, check githubstatus.com.",
+    ),
+    _rule(
+        "git_timeout",
+        r"port \d+ after \d+ ms: (?:Connection|Operation) timed out|Operation timed out after|RPC failed; curl \d+"
+        r"|early EOF|unexpected disconnect while reading sideband packet|SSL connection timeout",
+        "The connection to GitHub timed out",
+        "GitHub did not answer in time, or the download stopped half-way.",
+        "Try again. If it keeps happening, ask your administrator to check the server's connection to GitHub.",
+    ),
+    _rule(
+        "git_unreachable",
+        r"Could not resolve host|Temporary failure in name resolution|Name or service not known|Network is "
+        r"unreachable|Failed to connect to \S+ port \d+",
+        "The server could not reach GitHub",
+        "The server could not connect to GitHub: its address could not be looked up (DNS), or the network did not "
+        "answer.",
+        "Try again in a few minutes. If it keeps happening, ask your administrator to check the server's internet "
+        "connection and DNS.",
+    ),
 )
 
-_GROUP_ALIASES = {"package2": "package", "port2": "port"}
+BRANCH_NOT_READY = re.compile(
+    r"Remote branch \S+ not found|couldn't find remote ref|You appear to have cloned an empty repository"
+    r"|does not have any commits yet|Remote HEAD refers to nonexistent ref",
+    re.I,
+)
+"""What git says when a branch is not on GitHub yet (or has no commit yet): a new branch's creation waits and tries
+again (instances/operations.clone_branch)."""
+
+_GROUP_ALIASES = {"package2": "package", "port2": "port", "branch2": "branch"}
 
 
 def match(lines: list[str]) -> dict[str, object] | None:
-    """{"id", "title", "explanation", "fix", "captured": {module/file/line/package/port}} of the
+    """{"id", "title", "explanation", "fix", "captured": {module/file/line/package/port/branch}} of the
     first rule that matches the lines of the failed step (already cleaned), else None. Rules see the lines joined,
     so one may span a few of them (a Python traceback). The panel never sends the whole log, so there is no line
     number to jump to: the file and line a rule captured are the ones named in the log itself."""

@@ -355,3 +355,39 @@ def test_operations_install_before_modules_and_upgrades() -> None:
     start = inspect.getsource(operations._start_odoo)
     assert start.index("ensure_site") < start.index(".up(")
     assert source.count("python_requirements.") >= 6
+
+
+def _ended(job: jobs.Job) -> None:
+    import time
+
+    deadline = time.time() + 5
+    while job.status in ("queued", "running") or (job.status == "failed" and job.failure is None):
+        assert time.time() < deadline, job.status
+        time.sleep(0.01)
+
+
+def test_a_failed_requirements_step_keeps_its_last_lines(instance: Ran) -> None:
+    """The failed job keeps pip's lines and the panel's explanation (FAILURE_LOG_LINES), also when an update puts the
+    instance back afterwards: what the rollback writes is not the failure."""
+    _write(store.addons_dir(NAME), {"requirements.txt": "hijridatex==9\n"})
+    instance.fail_with = (
+        "Collecting hijridatex==9\nERROR: No matching distribution found for hijridatex==9\n"
+        "Looking in indexes: https://user:s3cret-pass@pypi.example.com/simple\n"
+    )
+
+    def update(job: jobs.Job) -> None:
+        try:
+            python_requirements.apply(job, NAME)
+        except jobs.JobError:
+            job.mark_failure()  # as operations.update_code does before its rollback
+            job.step("Putting the instance back")
+            job.write("rollback output\n")
+            raise
+
+    job = jobs.start(NAME, "Get latest code", "update", update, user="admin1")
+    _ended(job)
+    assert job.failure is not None and job.failure["step"] == "Installing Python requirements"
+    lines = job.failure["lines"]
+    assert any("No matching distribution found for hijridatex==9" in line for line in lines)
+    assert any("running instance was not changed" in line for line in lines)  # the panel's own explanation
+    assert "s3cret-pass" not in "\n".join(lines) and not any("rollback output" in line for line in lines)

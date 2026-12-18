@@ -4,8 +4,11 @@ server, and the panel's background work (Docker, monitor, connectors) is never s
 from __future__ import annotations
 
 import atexit
+import contextlib
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -14,10 +17,39 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 ROOT = Path(tempfile.mkdtemp(prefix="sudoo-test-"))
-# removed when the process ends (not at session end: mutmut runs several sessions in one process on this folder);
-# SUDOO_KEEP_TEST_ROOT=1 keeps it to look at after a run
+
+# A small watcher removes ROOT once this process and every process forked from it have ended, however they end:
+# mutmut's workers import this file in forked children that leave with os._exit (no atexit) or are killed, and
+# mutmut runs several sessions on the folder in one process, so it cannot go at session end. The watcher waits for
+# the end of a pipe that only this process and its forks hold (os.pipe ends are not passed to started programs), and
+# removes this ROOT only. SUDOO_KEEP_TEST_ROOT=1 keeps it to look at after a run.
+_REMOVE_WHEN_DONE = "import shutil, sys\nsys.stdin.buffer.read()\nshutil.rmtree(sys.argv[1], ignore_errors=True)\n"
+
+
+def _remove_root_when_done(root: Path) -> None:
+    held, release = os.pipe()
+    watcher = subprocess.Popen(  # noqa: S603 - this interpreter, a fixed script, the folder made above
+        [sys.executable, "-I", "-c", _REMOVE_WHEN_DONE, str(root)],
+        stdin=held,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,  # a Ctrl-C of the run does not stop it before it has removed the folder
+    )
+    os.close(held)
+    creator = os.getpid()
+
+    def at_exit() -> None:
+        if os.getpid() != creator:  # a forked child leaving normally: the folder is still its parent's
+            return
+        os.close(release)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            watcher.wait(10)  # gone when the run ends, unless a forked child still holds the pipe
+
+    atexit.register(at_exit)
+
+
 if not os.environ.get("SUDOO_KEEP_TEST_ROOT"):
-    atexit.register(shutil.rmtree, ROOT, ignore_errors=True)
+    _remove_root_when_done(ROOT)
 (ROOT / "manager").mkdir()
 DOCS = ROOT / "documentation"
 DOCS.mkdir()

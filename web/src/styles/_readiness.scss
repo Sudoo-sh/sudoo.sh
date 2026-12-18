@@ -231,6 +231,45 @@
   }
 }
 
+// a seamless update waiting in the deploy queue for room on the server (DeployQueue.tsx)
+.deploy-queued {
+  display: grid;
+  gap: var(--s2);
+
+  .deploy-queued-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+
+    svg {
+      inline-size: 18px;
+      block-size: 18px;
+      color: var(--warning-ink, var(--brand));
+    }
+  }
+
+  .deploy-queued-steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      padding-inline-start: var(--s3);
+      border-inline-start: 2px solid var(--warning-ink, var(--brand));
+      color: var(--text);
+    }
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .switch-steps .switch-mark {
     transition: none;

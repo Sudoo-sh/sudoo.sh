@@ -91,6 +91,7 @@ from sudoo.instances import (
     backups,
     capacity,
     cutover,
+    deploy_queue,
     naming,
     odoo,
     odoo_apps,
@@ -118,7 +119,7 @@ from ..security import client_ip, log, message_for_user, refuse_unless, refuse_w
 from .backups import refusal as backup_refusal
 from .backups import refuse_unusable
 from .resources import instance_resource, job_for, job_resource
-from .responses import PREFIX, ok, page
+from .responses import PREFIX, no_content, ok, page
 
 blueprint = Blueprint("instances", __name__)
 
@@ -1463,6 +1464,13 @@ def _queued(item: Mapping[str, Any]) -> Response:
     return response
 
 
+def _queued_deploy(item: Mapping[str, Any]) -> Response:
+    """202 for an update that waits in the deploy queue: the item (position, reason), and where to follow it."""
+    response = ok(deploy_queue.resource(item), status=202)
+    response.headers["Location"] = f"{PREFIX}/instances/{item['instance']}/deploy"
+    return response
+
+
 DEPLOY_WINDOW_CLOSED = "deploy_window_closed"
 
 
@@ -1533,6 +1541,14 @@ def run(name: str, action: str) -> Response:
                 )
                 log("Start (waiting for capacity)", instance=name)
                 return _queued(waiting)
+        if action == "update":  # a seamless update waits for room on the server like a push (deploy_queue.py)
+            decision = deploy_queue.decide(name, build or {})
+            if decision.action == "wait":
+                waiting = deploy_queue.enqueue(name, title, build or {}, str(decision.reason), decision.room,
+                                               user=g.user["name"], action=title)  # fmt: skip
+                log(f"{title} (waiting for room on the server)", instance=name)
+                return _queued_deploy(waiting)
+            build = {**(build or {}), **decision.extra}
         job = jobs.start(name, title, kind, fn, *args, user=g.user["name"], details=build,
                          holds_slot=True if action in STARTING_ACTIONS else None, request_key=key)  # fmt: skip
     log(title, instance=name)
@@ -1557,7 +1573,49 @@ def delete(name: str) -> Response:
 def read_deploy(name: str) -> Response:
     """How the instance's code updates are applied (instances/seamless.py): the mode and where it comes from, the
     seamless update under way with its phases, and the previous code kept for a rollback."""
-    return ok(seamless.status(existing(name)))
+    return ok(seamless.status(existing(name)) | {"queue": deploy_queue.queue_status(name)})
+
+
+@blueprint.get("/deploy-queue")
+@require("instances.view")
+def read_deploy_queue() -> Response:
+    """The deploys waiting in the deploy queue (instances/deploy_queue.py), in their order: those of the instances
+    the caller sees."""
+    seen = set(access.visible_instances(g.user, [str(item["instance"]) for item in deploy_queue.items()]))
+    return ok([deploy_queue.resource(item) for item in deploy_queue.items() if item["instance"] in seen])
+
+
+@blueprint.post("/instances/<name>/deploy/restart-now")
+def restart_queued_deploy(name: str) -> Response:
+    """Update now with a restart: the deploy of the instance that waits in the deploy queue runs as the usual restart
+    update (no second copy of Odoo): 202 with the job, or with the queue item when the instance is busy (it runs as
+    soon as its job ends). Needs instances.update; production needs "confirm_production": true. Audited."""
+    existing(name)
+    what = f"update {name} now with a restart"
+    refuse_unless("instances.update", what)
+    refuse_unlinked("updating and deploying instances", f"{what} refused (panel not linked)")
+    data = check.body()
+    if stages.is_production(store.read_env(name)) and check.flag(data, "confirm_production") is not True:
+        abort(400, f'{name} is a production instance: confirm the restart ("confirm_production": true).')
+    if deploy_queue.item_of(name) is None:
+        abort(409, "No update of this instance waits in the deploy queue: it started, or was cancelled.")
+    _refuse_closed_window(name, "update now with a restart")
+    job, _ = deploy_queue.restart_now(name, g.user["name"])
+    log("update now with a restart", instance=name)
+    if job is None:
+        return _queued_deploy(deploy_queue.item_of(name) or {"instance": name})
+    return _accepted(job)
+
+
+@blueprint.delete("/instances/<name>/deploy/queue")
+def cancel_queued_deploy(name: str) -> Response:
+    """Take the instance's deploy out of the deploy queue (instances.update): 204, 404 when nothing waits."""
+    existing(name)
+    refuse_unless("instances.update", f"cancel the waiting update of {name}")
+    if not deploy_queue.cancel(name, g.user["name"]):
+        abort(404, "No update of this instance waits in the deploy queue.")
+    log("waiting update cancelled", instance=name)
+    return no_content()
 
 
 @blueprint.post("/instances/<name>/deploy/apply")

@@ -65,6 +65,7 @@
     "Update Odoo (automatic)",
     "Update forced outside the deploy window",
     "Update in the deploy window",
+    "Update now with a restart",
     "Update submodules",
     "Update the public address",
     "Update {}",

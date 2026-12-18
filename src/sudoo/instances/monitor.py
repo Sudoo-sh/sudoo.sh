@@ -251,6 +251,8 @@ def collect() -> None:
         _STARTED[containers[container]["ID"]] = when
     started = {c: _STARTED[cid] for cid, c in running_now.items() if cid in _STARTED}
     measured_instances: dict[str, metrics.Usage] = {}
+    candidates = _candidate_containers(containers)  # seamless updates' second copies, by instance
+    candidate_total = 0
     names = store.names()
     observed = _observed_elsewhere(names)  # instances of other engines than Docker (Kubernetes)
     for name in names:
@@ -277,8 +279,15 @@ def collect() -> None:
         _WAS_BUSY.discard(name)
         if busy:
             _WAS_BUSY.add(name)
+        odoo_memory = usage.get(store.container(name, "odoo"), (0, 0, 0))[1] if running else 0
+        candidate_memory = sum(usage.get(c, (0, 0, 0))[1] for c in candidates.get(name, ()))
+        candidate_total += candidate_memory
+        if engines.kind_of(env) != engines.DOCKER:
+            odoo_memory, candidate_memory = 0, 0  # measured by its engine as a whole; no seamless copy there
         STATUS[name] = {
             "running": running,
+            "odoo_memory": odoo_memory,  # Odoo's own container: what a second copy of it is expected to use
+            "candidate_memory": candidate_memory,  # a seamless update's second copy, while it runs (deploy_queue.py)
             "db_running": db_running,
             "healthy": running and odoo.answers(env),
             "uptime": uptime,
@@ -326,10 +335,25 @@ def collect() -> None:
             "instances_total": len(measured_instances),
             "panel_cpu_percent": round(sum(p["cpu_percent"] for p in panel.values()), 2),
             "panel_memory_bytes": sum(p["memory_bytes"] for p in panel.values()),
+            "candidate_memory_bytes": candidate_total,
         },
         measured_instances,
         panel,
     )
+
+
+def _candidate_containers(containers: dict[str, dict[str, Any]]) -> dict[str, list[str]]:
+    """{instance: names of its seamless update's containers}: the candidate's and the one-off containers of an
+    upgrade rehearsal, all in the Compose project odoo-<name>_next (odoo.candidate_project)."""
+    found: dict[str, list[str]] = {}
+    for container, entry in containers.items():
+        if entry.get("State") != "running":
+            continue
+        labels = dict(part.split("=", 1) for part in str(entry.get("Labels") or "").split(",") if "=" in part)
+        project = labels.get("com.docker.compose.project", "")
+        if project.startswith("odoo-") and project.endswith("_next"):
+            found.setdefault(project[len("odoo-") : -len("_next")], []).append(container)
+    return found
 
 
 def _observed_elsewhere(names: list[str]) -> dict[str, engines.Observation]:

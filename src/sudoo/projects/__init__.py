@@ -103,6 +103,7 @@ OPTIONS: dict[str, str] = {
     "update_mode": "project_update_mode",  # seamless updates (instances/seamless.py): server, seamless, restart
     "upgrade_mode": "project_upgrade_mode",  # upgrades (instances/seamless_upgrade.py): server, rehearse_then_hold, restart
     "long_upgrade_action": "project_long_upgrade_action",  # a long upgrade: server, ask, proceed
+    "when_full": "project_when_full",  # no room for a seamless update (instances/deploy_queue.py)
     "staging_tests": "project_staging_tests",
     "commit_statuses": "project_commit_statuses",
     "email_pusher": "project_email_pusher",

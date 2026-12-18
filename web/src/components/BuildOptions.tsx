@@ -27,6 +27,7 @@ import type {
   UpdateMode,
   UpgradeMode,
   LongUpgradeAction,
+  WhenFull,
 } from "@/api/types";
 import { Button, Callout, Skeleton, Switch } from "@/components/app/basics";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -64,6 +65,7 @@ const PROJECT_OPTION: Record<Key, keyof ProjectOptions> = {
   update_mode: "update_mode",
   upgrade_mode: "upgrade_mode",
   long_upgrade_action: "long_upgrade_action",
+  when_full: "when_full",
 };
 const ADMIN_GUIDE = "/help/docs/ADMIN_GUIDE.md";
 
@@ -354,6 +356,33 @@ function UpgradeModeField({ c }: { c: Controls }) {
         )}
       </div>
     </>
+  );
+}
+
+/** What a seamless update does while the server has no room for its second copy (instances/deploy_queue.py). */
+function WhenFullField({ c }: { c: Controls }) {
+  const t = useT(words);
+  return (
+    <div className="bo-field" data-field="when-full">
+      {c.head("when_full", t.whenFull)}
+      <p className="small muted">{t.whenFullText}</p>
+      <Choices<WhenFull>
+        label={t.whenFull}
+        value={c.values.when_full}
+        disabled={!c.editable}
+        onChange={(value) => c.save({ when_full: value })}
+        options={(["server", "wait", "wait_then_restart", "restart"] as WhenFull[]).map((value) => ({
+          value,
+          label: t.whenFulls[value],
+          hint: t.whenFullHint[value],
+        }))}
+      />
+      {c.errors.when_full && (
+        <p className="bo-error" role="alert">
+          {c.errors.when_full}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -729,6 +758,7 @@ export function BranchSettings({
           <RequirementsField c={controls} />
           <UpdateModeField c={controls} />
           <UpgradeModeField c={controls} />
+          <WhenFullField c={controls} />
         </div>
       </section>
       <section className="card">
@@ -836,6 +866,7 @@ export function ProjectBuildDefaults({
     update_mode: o.update_mode ?? "server",
     upgrade_mode: o.upgrade_mode ?? "server",
     long_upgrade_action: o.long_upgrade_action ?? "server",
+    when_full: o.when_full ?? "server",
   };
   const send = (options: Partial<Record<keyof ProjectOptions, unknown>>) => {
     setErrors({});
@@ -919,6 +950,7 @@ export function ProjectBuildDefaults({
         <RequirementsField c={controls} />
         <UpdateModeField c={controls} />
         <UpgradeModeField c={controls} />
+        <WhenFullField c={controls} />
         {flag("staging_tests", t.stagingTests, t.stagingTestsHint)}
         {flag(
           "commit_statuses",

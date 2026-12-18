@@ -77,7 +77,9 @@ def _tell_centre(name: str, reason: str) -> None:
 
 
 def request_update(name: str, reason: str) -> None:
-    """Update instance `name` now, if it takes automatic updates and is not busy with something else. A staging
+    """Update instance `name` now, if it takes automatic updates. While the instance is busy with another job, or
+    while the server has no room for a seamless update's second copy, the push waits in the deploy queue
+    (instances/deploy_queue.py) and is applied when it can be: it is never dropped. A staging
     instance of a project that rebuilds staging on push is rebuilt from production instead (projects/automation.py).
     An instance of a locked branch is never updated automatically (projects/access.py), nor any instance once the days
     to link the panel to a Sudoo.sh account have passed while it is unlinked (link_deadline.py): the skip is
@@ -88,7 +90,7 @@ def request_update(name: str, reason: str) -> None:
 
         servers.request_update(name, reason)  # an instance of another server: its agent gets the new code
         return
-    if store.read_env(name)["AUTO_UPDATE"] != "true" or jobs.busy(name):
+    if store.read_env(name)["AUTO_UPDATE"] != "true":
         return
     from sudoo.projects import access, automation  # late: projects/ imports the instances package, as this does
 
@@ -130,14 +132,28 @@ def _push_update(name: str, reason: str, details: dict[str, Any]) -> None:
 
 
 def start_update(
-    name: str, reason: str, details: dict[str, Any], user: str = "system", action: str | None = None
+    name: str,
+    reason: str,
+    details: dict[str, Any],
+    user: str = "system",
+    action: str | None = None,
+    queue: bool = True,
+    from_queue: bool = False,
 ) -> tuple[jobs.Job | None, str | None]:
     """Start the update a push asks for (a staging rebuild or a new build where the branch says so,
-    projects/automation.py; otherwise operations.update_code), under the running limits. Returns (the job, None), or
-    (None, why it was refused: None when another job of the instance is unfinished). Also used by the deploy windows
-    (projects/deploy_windows.py) to apply a waiting update, with `user` (who applies it) and `action` (the job's whole title).
-    """
+    projects/automation.py; otherwise operations.update_code), under the running limits and, for a seamless update,
+    the memory gate (instances/deploy_queue.py). Returns (the job, None), or (None, why it was refused: None when it
+    waits in the deploy queue, or when another job of the instance is unfinished and `queue` is off). Also used by
+    the deploy windows (projects/deploy_windows.py) to apply a waiting update, with `user` (who applies it) and
+    `action` (the job's whole title), and by the deploy queue (`from_queue`: its document goes when the job starts).
+
+    While another job of the instance is queued or running, the update waits in the deploy queue (`queue`; the
+    deploy windows keep their own waiting document instead): before, such a push was dropped."""
+    from sudoo.instances import deploy_queue
     from sudoo.projects import automation
+
+    def waiting(why: str, found: deploy_queue.Room | None = None) -> None:
+        deploy_queue.enqueue(name, reason, details, why, found, user=user, action=action, push=not from_queue)
 
     special = automation.update_for(name)
     if special is not None:
@@ -145,7 +161,11 @@ def start_update(
 
         def begin() -> jobs.Job | None:
             if jobs.unfinished(name):  # checked again where the start happens (quotas.LOCK): see below
+                if queue:
+                    waiting("busy")
                 return None
+            if from_queue:
+                deploy_queue.take(name)
             return jobs.start(name, action or f"{special_title}: {reason}", kind, fn, *args, user=user,
                               details=details, holds_slot=True)  # fmt: skip
 
@@ -155,10 +175,18 @@ def start_update(
             # a job registered a moment ago by another report of the same commit (a webhook and polling, a second
             # delivery) is not busy() yet: it is queued, not running; under quotas.LOCK the second start sees it
             if jobs.unfinished(name):
+                if queue:
+                    waiting("busy")
                 return None
+            decision = deploy_queue.decide(name, details)  # the memory gate, under quotas.LOCK with the start
+            if decision.action == "wait":
+                waiting(str(decision.reason), decision.room)
+                return None
+            if from_queue:
+                deploy_queue.take(name)
             return jobs.start(
                 name, action if action else f"Automatic update: {reason}", "update", operations.update_code, name,
-                user=user, details=details, holds_slot=True,
+                user=user, details={**details, **decision.extra}, holds_slot=True,
             )  # fmt: skip
 
     return _admit(name, begin)
@@ -188,7 +216,10 @@ def _after_preflight(name: str, reason: str, details: dict[str, Any]) -> None:
         _push_update(name, reason, details)
         return
     with quotas.LOCK:
-        if jobs.unfinished(name):
+        if jobs.unfinished(name):  # the update waits for the instance's job and checks the repository again
+            from sudoo.instances import deploy_queue
+
+            deploy_queue.enqueue(name, reason, details, "busy")
             return
         jobs.start(name, f"Automatic update: {reason}", "update", preflight.fail_fast, name, problems[0],
                    details=details)  # fmt: skip

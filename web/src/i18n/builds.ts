@@ -32,6 +32,8 @@ const en = {
     commitReceived: "Commit received",
     notBuilt: "No build: this branch does nothing on new commits.",
     notBuiltTag: "Do nothing",
+    included: "Included in the later update",
+    includedTag: "Included",
     branchSettings: "Branch settings",
     testsPassed: (n: number) => (n === 1 ? "Tests: 1 passed" : `Tests: ${n} passed`),
     testsFailed: (bad: number, total: number) => `Tests: ${bad} of ${total} failed`,
@@ -114,6 +116,8 @@ const ar: typeof en = {
     commitReceived: "وصل إيداع",
     notBuilt: "لا بناء: هذا الفرع لا يفعل شيئًا عند الإيداعات الجديدة.",
     notBuiltTag: "لا شيء",
+    included: "مُضمَّن في التحديث اللاحق",
+    includedTag: "مُضمَّن",
     branchSettings: "إعدادات الفرع",
     testsPassed: (n) =>
       n === 1

@@ -19,6 +19,7 @@ export const KEYS: (keyof BuildOptionValues)[] = [
   "update_mode",
   "upgrade_mode",
   "long_upgrade_action",
+  "when_full",
 ];
 const CHOICES: Partial<Record<keyof BuildOptionValues, string[]>> = {
   on_new_commit: ["new_build", "update", "nothing"],
@@ -28,6 +29,7 @@ const CHOICES: Partial<Record<keyof BuildOptionValues, string[]>> = {
   update_mode: ["server", "seamless", "restart"],
   upgrade_mode: ["server", "rehearse_then_hold", "restart"],
   long_upgrade_action: ["server", "ask", "proceed"],
+  when_full: ["server", "wait", "wait_then_restart", "restart"],
 };
 const SUBMODULE_PATH = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}(\/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}){0,7}$/;
 const MODULE = /^[a-z0-9_]{1,100}$/;
@@ -75,6 +77,7 @@ export function projectDefault(
     update_mode: o.update_mode ?? "server",
     upgrade_mode: o.upgrade_mode ?? "server",
     long_upgrade_action: o.long_upgrade_action ?? "server",
+    when_full: o.when_full ?? "server",
   };
   return map[key];
 }

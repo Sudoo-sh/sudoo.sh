@@ -1774,6 +1774,12 @@ class Settings(BaseSettings):
         '"admins" (super admins, administrators and each project\'s Admins) or "maintainers" (maintainers too). A '
         "project can also give it to other levels in its roles.",
     )
+    deploy_windows_apply_to: Literal["all", "production"] = Field(
+        "all",
+        description="Which deploys that waited in the deploy queue (for room on the server, or for a busy instance) "
+        "wait for their branch's deploy window again before they start: all, or production only (the others start "
+        "as soon as there is room).",
+    )
     deploy_window_check_seconds: int = Field(
         60,
         ge=15,
@@ -2326,6 +2332,46 @@ class Settings(BaseSettings):
         "server",
         description="What new projects choose for long upgrades: server (follow the SEAMLESS_LONG_UPGRADE_ACTION_* "
         "setting of the instance's stage), ask or proceed. Each project and branch can change it.",
+    )
+    seamless_max_parallel: int = Field(
+        1,
+        ge=1,
+        le=20,
+        description="How many seamless updates (a code-only relay or an upgrade rehearsal, each a second copy of Odoo) "
+        "may run at the same time on this server; more wait in the deploy queue.",
+    )
+    seamless_memory_headroom_percent: float = Field(
+        20,
+        ge=0,
+        le=90,
+        description="Memory of the server kept free when a seamless update starts its second copy of Odoo (percent of "
+        "the server's memory): the update starts only when the copy's expected memory fits in what is free beyond it.",
+    )
+    seamless_when_full_production: Literal["wait", "wait_then_restart", "restart"] = Field(
+        "wait",
+        description="What a seamless update of a production instance does while the server has no room for its "
+        "second copy: wait (in the deploy queue, until there is room or an admin chooses Update now with a restart), "
+        "wait_then_restart (wait up to SEAMLESS_QUEUE_MAX_WAIT_MINUTES, then the usual restart update) or restart "
+        "(the usual restart update at once).",
+    )
+    seamless_when_full_staging: Literal["wait", "wait_then_restart", "restart"] = Field(
+        "wait_then_restart", description="The same for staging instances: wait, wait_then_restart or restart."
+    )
+    seamless_when_full_development: Literal["wait", "wait_then_restart", "restart"] = Field(
+        "restart", description="The same for development instances: wait, wait_then_restart or restart."
+    )
+    seamless_queue_max_wait_minutes: float = Field(
+        60,
+        ge=1,
+        le=10080,
+        description="How long a seamless update whose stage says wait_then_restart waits for room before it falls "
+        "back to the usual restart update (minutes).",
+    )
+    project_when_full: Literal["server", "wait", "wait_then_restart", "restart"] = Field(
+        "server",
+        description="What new projects choose for seamless updates while the server is full: server (follow the "
+        "SEAMLESS_WHEN_FULL_* setting of the instance's stage), wait, wait_then_restart or restart. Each project and "
+        "branch can change it.",
     )
     project_update_mode: Literal["server", "seamless", "restart"] = Field(
         "server",
@@ -5204,6 +5250,13 @@ EDITABLE = (
     "seamless_fast_snapshot",
     "project_upgrade_mode",
     "project_long_upgrade_action",
+    "seamless_max_parallel",
+    "seamless_memory_headroom_percent",
+    "seamless_when_full_production",
+    "seamless_when_full_staging",
+    "seamless_when_full_development",
+    "seamless_queue_max_wait_minutes",
+    "project_when_full",
     "import_max_gb",
     "projects_move_for_maintainers",
     "odoosh_missing_modules_policy",
@@ -5231,6 +5284,7 @@ EDITABLE = (
     "deploy_force_requires_reason",
     "deploy_force_roles",
     "deploy_window_check_seconds",
+    "deploy_windows_apply_to",
     "confirm_by_typing_actions",
     "confirm_production_restart",
     "restore_to_new_instance",

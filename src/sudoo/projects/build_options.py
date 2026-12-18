@@ -35,6 +35,9 @@ whose defaults are panel settings) and lets each branch change them (project["br
     long_upgrade_action
                     what a long upgrade does after its rehearsal: "server" (SEAMLESS_LONG_UPGRADE_ACTION_<STAGE>),
                     "ask" (Ready to apply, with Apply now and Apply at) or "proceed"
+    when_full       what a seamless update does while the server has no room for its second copy
+                    (instances/deploy_queue.py): "server" (SEAMLESS_WHEN_FULL_<STAGE>), "wait",
+                    "wait_then_restart" or "restart"
 
 A branch's value comes from its own options, else the project's, else the panel's setting. on_new_commit of a staging
 branch follows the project's staging_on_push ("rebuild": new_build, "keep_data": update) until the branch has its own;
@@ -59,6 +62,7 @@ SUBMODULE_MODULES = ("off", "all", "chosen")
 UPDATE_MODE = ("server", "seamless", "restart")
 UPGRADE_MODE = ("server", "rehearse_then_hold", "restart")
 LONG_UPGRADE_ACTION = ("server", "ask", "proceed")
+WHEN_FULL = ("server", "wait", "wait_then_restart", "restart")
 CHOICES: dict[str, tuple[str, ...]] = {
     "on_new_commit": ON_NEW_COMMIT,
     "module_install": MODULE_INSTALL,
@@ -67,10 +71,12 @@ CHOICES: dict[str, tuple[str, ...]] = {
     "update_mode": UPDATE_MODE,
     "upgrade_mode": UPGRADE_MODE,
     "long_upgrade_action": LONG_UPGRADE_ACTION,
+    "when_full": WHEN_FULL,
 }
 KEYS = (
     "on_new_commit", "module_install", "modules", "test_suite", "test_tags", "demo_data", "submodule_modules",
     "submodule_paths", "python_requirements", "update_mode", "upgrade_mode", "long_upgrade_action",
+    "when_full",
 )  # fmt: skip
 STAGING_ON_PUSH = {"rebuild": "new_build", "keep_data": "update"}
 
@@ -88,6 +94,7 @@ PROJECT_OPTION = {
     "update_mode": "update_mode",
     "upgrade_mode": "upgrade_mode",
     "long_upgrade_action": "long_upgrade_action",
+    "when_full": "when_full",
 }
 
 

@@ -50,6 +50,7 @@ import { OdooUpdateFailure, OdooUpdateNotice } from "@/components/OdooUpdates";
 import { JobDrawer } from "@/components/JobDrawer";
 import { JobBanner } from "@/components/JobProgress";
 import { ReadyToApply } from "@/components/ReadyToApply";
+import { DeployQueued } from "@/components/DeployQueue";
 import { CommitHash } from "@/components/CommitHash";
 import { ConnectButton } from "@/components/ConnectAs";
 import { EngineMoveDialog, otherEngine, useOfferedEngines } from "@/components/EngineMove";
@@ -599,6 +600,9 @@ export function InstanceView({
             </div>
           )}
         </Callout>
+      )}
+      {!plain && (
+        <DeployQueued name={instance.name} production={production} canUpdate={can("instances.update")} busy={busy} />
       )}
       {!plain && (
         <ReadyToApply

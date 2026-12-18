@@ -33,6 +33,8 @@ BY_HAND_JOBS = {
         '"forced": "Update forced outside the deploy window"',
     ),
     "Apply now": ("projects/deploy_windows.py", '"now": "Apply now"'),
+    # instances/deploy_queue.py: a queued deploy an admin started as a restart
+    "Update now with a restart": ("instances/deploy_queue.py", 'action = "Update now with a restart"'),
     # web/v1/instances.py ACTIONS, web/v1/plugins.py (Install / Update with a name), the maintenance window's own
     # titles (maintenance.py TITLES), plugin_manager.py (Back up before ...)
     "Install {}": ("web/v1/plugins.py", 'f"Install {plugin_id}"'),

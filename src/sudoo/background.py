@@ -95,6 +95,10 @@ def start() -> None:
 
     resilience.attempt("deploy windows", deploy_windows.listen)  # the result of scheduled updates
     resilience.start_thread("deploy-windows", deploy_windows.watch_forever)  # waiting pushes, scheduled updates
+    from sudoo.instances import deploy_queue
+
+    resilience.attempt("deploy queue", deploy_queue.listen)  # a job's end starts what waits for its instance
+    resilience.start_thread("deploy-queue", deploy_queue.run_forever)  # deploys waiting for room or a busy instance
     from sudoo.projects import previews, refresh
 
     resilience.attempt("pull request previews", previews.listen)

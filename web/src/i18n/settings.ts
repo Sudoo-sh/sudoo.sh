@@ -785,6 +785,7 @@ const en = {
     deploy_force_requires_reason: "A reason to apply while the window is closed",
     deploy_force_roles: "Who may apply while the window is closed",
     deploy_window_check_seconds: "Look for waiting updates every (seconds)",
+    deploy_windows_apply_to: "Updates that waited in the deploy queue",
     confirm_by_typing: "Type the name to confirm",
     confirm_by_typing_actions: "Actions that ask for the name",
     confirm_production_restart: "Ask before restarting production",
@@ -823,6 +824,13 @@ const en = {
     seamless_fast_snapshot: "Fast snapshot before an upgrade",
     project_upgrade_mode: "New projects: apply upgrades",
     project_long_upgrade_action: "New projects: long upgrades",
+    seamless_max_parallel: "Seamless updates at the same time",
+    seamless_memory_headroom_percent: "Memory kept free, in percent",
+    seamless_when_full_production: "When the server is full, production",
+    seamless_when_full_staging: "When the server is full, staging",
+    seamless_when_full_development: "When the server is full, development",
+    seamless_queue_max_wait_minutes: "Wait for room at most, in minutes",
+    project_when_full: "New projects: when the server is full",
     poll_minutes: "Check GitHub every, minutes",
     branch_merge_review: "Merge review",
     branch_merge_pr_by_panel: "The panel opens pull requests",
@@ -1120,6 +1128,31 @@ const en = {
       restart: "Restart",
     },
     project_long_upgrade_action: { server: "Use the server's setting", ask: "Ask", proceed: "Proceed" },
+    seamless_when_full_production: {
+      wait: "Wait for room",
+      wait_then_restart: "Wait, then restart",
+      restart: "Restart at once",
+    },
+    seamless_when_full_staging: {
+      wait: "Wait for room",
+      wait_then_restart: "Wait, then restart",
+      restart: "Restart at once",
+    },
+    seamless_when_full_development: {
+      wait: "Wait for room",
+      wait_then_restart: "Wait, then restart",
+      restart: "Restart at once",
+    },
+    project_when_full: {
+      server: "Use the server's setting",
+      wait: "Wait for room",
+      wait_then_restart: "Wait, then restart",
+      restart: "Restart at once",
+    },
+    deploy_windows_apply_to: {
+      all: "Wait for the deploy window: every stage",
+      production: "Wait for the deploy window: production only",
+    },
     odoo_auto_update: {
       off: "Off: update by hand",
       automatic: "Automatic: every instance",
@@ -1378,6 +1411,8 @@ const en = {
       "Who has the right deploys.force: administrators, super admins and each project's Admins, or maintainers too. A project's roles can give it to other levels.",
     deploy_window_check_seconds:
       "How often the panel looks for windows that opened and scheduled times that came. 15 to 600.",
+    deploy_windows_apply_to:
+      "Whether updates that waited in the deploy queue (for room on the server, or for a busy instance) wait for their branch's deploy window again before they start: every stage, or production only.",
     github_sign_in_role:
       "The panel role of an account created for a member of GITHUB_SIGN_IN_ORGS. Member: no rights by itself; each project's role comes from GitHub or from its Access tab.",
     github_sign_in_skips_second_factor:
@@ -2074,6 +2109,18 @@ const en = {
       "What new projects choose for upgrades: the server's setting for the stage, rehearse then hold, or restart. Each project and branch can change it.",
     project_long_upgrade_action:
       "What new projects choose for long upgrades: the server's setting for the stage, ask or proceed. Each project and branch can change it.",
+    seamless_max_parallel:
+      "How many seamless updates may run at once on this server, each with a second copy of Odoo (1 to 20). More wait in the deploy queue.",
+    seamless_memory_headroom_percent:
+      "Memory kept free when a seamless update starts its second copy of Odoo (0 to 90 percent of the server's memory). The update starts only when the copy fits in what is free beyond it; otherwise it waits in the deploy queue.",
+    seamless_when_full_production:
+      "What a seamless update of production does while the server has no room for its second copy. Wait: it waits in the deploy queue (production never restarts by itself; an admin can choose Update now with a restart). Wait, then restart: it waits up to the time below, then updates with a restart. Restart at once: it updates with a restart now.",
+    seamless_when_full_staging: "The same for staging instances.",
+    seamless_when_full_development: "The same for development instances.",
+    seamless_queue_max_wait_minutes:
+      "How long an update whose stage says Wait, then restart waits for room before it updates with a restart (1 to 10080).",
+    project_when_full:
+      "What new projects choose when the server is full: the server's setting for the stage, wait, wait then restart, or restart. Each project and branch can change it.",
     alerts:
       "Tell people when something needs attention (a failed job, an instance down, a full disk), by e-mail and webhooks; off: no alert is sent or listed.",
     alert_super_admins: "Send alert e-mails to every super admin with an address.",
@@ -3081,6 +3128,7 @@ const ar: typeof en = {
     deploy_force_requires_reason: "سبب للتطبيق والنافذة مغلقة",
     deploy_force_roles: "من يستطيع التطبيق والنافذة مغلقة",
     deploy_window_check_seconds: "البحث عن التحديثات المنتظرة كل (ثانية)",
+    deploy_windows_apply_to: "التحديثات التي انتظرت في طابور النشر",
     confirm_by_typing: "اكتب الاسم للتأكيد",
     confirm_by_typing_actions: "الإجراءات التي تطلب الاسم",
     confirm_production_restart: "اسأل قبل إعادة تشغيل الإنتاج",
@@ -3119,6 +3167,13 @@ const ar: typeof en = {
     seamless_fast_snapshot: "لقطة سريعة قبل الترقية",
     project_upgrade_mode: "المشاريع الجديدة: تطبيق الترقيات",
     project_long_upgrade_action: "المشاريع الجديدة: الترقيات الطويلة",
+    seamless_max_parallel: "التحديثات السلسة في الوقت نفسه",
+    seamless_memory_headroom_percent: "الذاكرة التي تبقى حرة، بالنسبة المئوية",
+    seamless_when_full_production: "حين يمتلئ الخادم، الإنتاج",
+    seamless_when_full_staging: "حين يمتلئ الخادم، التجهيز",
+    seamless_when_full_development: "حين يمتلئ الخادم، التطوير",
+    seamless_queue_max_wait_minutes: "انتظار المتّسع حتى، بالدقائق",
+    project_when_full: "المشاريع الجديدة: حين يمتلئ الخادم",
     poll_minutes: "فحص GitHub كل، بالدقائق",
     branch_merge_review: "مراجعة الدمج",
     branch_merge_pr_by_panel: "اللوحة تفتح طلبات الدمج",
@@ -3401,6 +3456,28 @@ const ar: typeof en = {
       restart: "إعادة تشغيل",
     },
     project_long_upgrade_action: { server: "استخدم إعداد الخادم", ask: "اسأل", proceed: "تابِع" },
+    seamless_when_full_production: {
+      wait: "انتظر المتّسع",
+      wait_then_restart: "انتظر ثم أعد التشغيل",
+      restart: "أعد التشغيل فورًا",
+    },
+    seamless_when_full_staging: {
+      wait: "انتظر المتّسع",
+      wait_then_restart: "انتظر ثم أعد التشغيل",
+      restart: "أعد التشغيل فورًا",
+    },
+    seamless_when_full_development: {
+      wait: "انتظر المتّسع",
+      wait_then_restart: "انتظر ثم أعد التشغيل",
+      restart: "أعد التشغيل فورًا",
+    },
+    project_when_full: {
+      server: "استخدم إعداد الخادم",
+      wait: "انتظر المتّسع",
+      wait_then_restart: "انتظر ثم أعد التشغيل",
+      restart: "أعد التشغيل فورًا",
+    },
+    deploy_windows_apply_to: { all: "تنتظر نافذة النشر: كل المراحل", production: "تنتظر نافذة النشر: الإنتاج فقط" },
     odoo_auto_update: { off: "إيقاف: التحديث يدويًا", automatic: "تلقائي: كل البيئات", per_project: "يختار كل مشروع" },
     project_branch_deleted: {
       keep: "إبقاء البيئة",
@@ -3642,6 +3719,8 @@ const ar: typeof en = {
     deploy_force_roles:
       "من يملك صلاحية deploys.force: المسؤولون والمسؤولون الأعلى ومدير كل مشروع، أو مشرفو الصيانة أيضًا. ويمكن لأدوار المشروع منحها لمستويات أخرى.",
     deploy_window_check_seconds: "كم مرة تبحث اللوحة عن نوافذ فُتحت وأوقات مجدولة حانت. من 15 إلى 600.",
+    deploy_windows_apply_to:
+      "هل تنتظر التحديثات التي انتظرت في طابور النشر (متّسعًا على الخادم، أو بيئة مشغولة) نافذة النشر لفرعها من جديد قبل أن تبدأ: كل المراحل، أو الإنتاج فقط.",
     github_sign_in_role:
       "دور اللوحة للحساب الذي يُنشأ لعضو في GITHUB_SIGN_IN_ORGS. العضو: بلا صلاحيات بذاته؛ يأتي دوره في كل مشروع من GitHub أو من تبويب الوصول.",
     github_sign_in_skips_second_factor:
@@ -4301,6 +4380,18 @@ const ar: typeof en = {
       "ما تختاره المشاريع الجديدة للترقيات: إعداد الخادم للمرحلة، أو جرّب ثم أمهِل، أو إعادة تشغيل. ويمكن لكل مشروع وفرع تغييره.",
     project_long_upgrade_action:
       "ما تختاره المشاريع الجديدة للترقيات الطويلة: إعداد الخادم للمرحلة، أو اسأل، أو تابِع. ويمكن لكل مشروع وفرع تغييره.",
+    seamless_max_parallel:
+      "كم تحديثًا سلسًا يعمل في الوقت نفسه على هذا الخادم، لكل منها نسخة ثانية من Odoo (من 1 إلى 20). وما زاد ينتظر في طابور النشر.",
+    seamless_memory_headroom_percent:
+      "الذاكرة التي تبقى حرة حين يبدأ تحديث سلس نسخته الثانية من Odoo (من 0 إلى 90 بالمئة من ذاكرة الخادم). لا يبدأ التحديث إلا إذا اتسعت النسخة فيما يتبقى بعدها، وإلا انتظر في طابور النشر.",
+    seamless_when_full_production:
+      "ما يفعله التحديث السلس للإنتاج حين لا يتسع الخادم لنسخته الثانية. انتظر المتّسع: ينتظر في طابور النشر (لا يعيد الإنتاج التشغيل من تلقاء نفسه أبدًا، ويمكن للمسؤول اختيار حدّث الآن بإعادة تشغيل). انتظر ثم أعد التشغيل: ينتظر حتى المدة أدناه ثم يُحدَّث بإعادة تشغيل. أعد التشغيل فورًا: يُحدَّث بإعادة تشغيل الآن.",
+    seamless_when_full_staging: "الأمر نفسه لبيئات التجهيز.",
+    seamless_when_full_development: "الأمر نفسه لبيئات التطوير.",
+    seamless_queue_max_wait_minutes:
+      "كم ينتظر التحديث الذي تقول مرحلته انتظر ثم أعد التشغيل قبل أن يُحدَّث بإعادة تشغيل (من 1 إلى 10080).",
+    project_when_full:
+      "ما تختاره المشاريع الجديدة حين يمتلئ الخادم: إعداد الخادم للمرحلة، أو الانتظار، أو الانتظار ثم إعادة التشغيل، أو إعادة التشغيل. ويمكن لكل مشروع وفرع تغييره.",
     alerts:
       "أبلغ الناس حين يحتاج شيء إلى انتباه (مهمة فاشلة، بيئة متوقفة، قرص ممتلئ)، بالبريد وwebhooks؛ متوقف: لا يُرسل أي تنبيه ولا يُعرض.",
     alert_super_admins: "أرسل رسائل التنبيه إلى كل مسؤول أعلى له عنوان بريد.",

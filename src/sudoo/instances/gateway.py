@@ -112,6 +112,19 @@ class _BadBody(Exception):
 
 
 @dataclass(frozen=True, slots=True)
+class Hold:
+    """An upgrade being applied (instances/seamless_upgrade.py): new visits wait until `since` + `seconds` for the
+    hold to end, then get the "Updating, back in about `minutes` minutes" page."""
+
+    since: float
+    seconds: int
+    minutes: int
+
+    def until(self) -> float:
+        return self.since + self.seconds
+
+
+@dataclass(frozen=True, slots=True)
 class Route:
     """Where an instance's Odoo is, and whether visitors may reach it."""
 
@@ -120,6 +133,7 @@ class Route:
     websocket_port: int | None = None  # Odoo's gevent server, when it runs with workers (resources.py)
     odoo_host: str = "127.0.0.1"  # the Kubernetes engine: the instance's Service address in the cluster
     generation: int = 0  # a seamless update's pointer: raised at every switch, confirmed by the gateway service
+    hold: Hold | None = None  # an upgrade being applied: visits wait, then see the "Updating" page
 
 
 class Edge(Protocol):
@@ -255,6 +269,28 @@ def served_ports(env: Mapping[str, str], deploy: Mapping[str, Any] | None) -> tu
     return int(env["ODOO_PORT"]), websocket, generation
 
 
+def hold_of(deploy: Mapping[str, Any] | None) -> Hold | None:
+    """The hold of the instance's state "deploy" (instances/seamless_upgrade.py), or None (no hold, or a broken one)."""
+    found = (deploy or {}).get("hold")
+    if not isinstance(found, Mapping):
+        return None
+    try:
+        return clean_hold(found)
+    except ValueError:
+        return None
+
+
+def clean_hold(found: Mapping[str, Any]) -> Hold:
+    """A hold as routes.json and the state carry it ({"since", "seconds", "minutes"}), checked. Raises ValueError."""
+    since, seconds, minutes = found.get("since"), found.get("seconds"), found.get("minutes")
+    if not isinstance(since, int | float) or isinstance(since, bool) or since < 0:
+        raise ValueError(f"not a hold start: {since!r}")
+    for value in (seconds, minutes):
+        if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 7 * 24 * 60:
+            raise ValueError(f"not a hold length: {value!r}")
+    return Hold(float(since), int(seconds), int(minutes))  # type: ignore[arg-type]
+
+
 class PanelHost:
     """The gateway inside the panel process: instances from their folders, state, jobs and metrics in memory."""
 
@@ -264,7 +300,8 @@ class PanelHost:
         env = store.read_env(name)
         state = STATE.get(name)
         odoo_port, websocket, generation = served_ports(env, state.get("deploy"))
-        return Route(odoo_port, bool(state.get("switched_off")), websocket, odoo_host(env), generation)
+        hold = hold_of(state.get("deploy"))
+        return Route(odoo_port, bool(state.get("switched_off")), websocket, odoo_host(env), generation, hold)
 
     def edge(self) -> Edge:
         return exposure.provider()
@@ -569,6 +606,12 @@ async def _to_instance(request: web.Request, name: str, edge: Edge) -> web.Strea
         HOST.visited(name)
     if route.switched_off:
         return status_pages.render(request, name, "off")
+    if route.hold is not None:  # an upgrade is being applied: wait for it, then the "Updating" page
+        route = await _held(name, route)
+        if route is None:
+            return status_pages.render(request, name, "gone")
+        if route.hold is not None:
+            return status_pages.render_updating(request, name, route.hold)
     if request.path == CONNECT_PATH:
         return await _connect(request, name, edge)
     host = f"[{route.odoo_host}]" if ":" in route.odoo_host else route.odoo_host
@@ -583,6 +626,20 @@ async def _to_instance(request: web.Request, name: str, edge: Edge) -> web.Strea
         return await _forward_http(request, odoo_url, name, edge)
     except _OdooDown:
         return await HOST.not_ready(request, name)
+
+
+HOLD_POLL_SECONDS = 0.2
+
+
+async def _held(name: str, route: Route) -> Route | None:
+    """Wait while the instance's upgrade holds visits, at most until the hold's time ends (counted from the start of
+    the hold, so that after it every visit gets the page at once). Returns the route then: without a hold when it
+    ended (the visit goes on to Odoo), None when the instance is gone."""
+    found: Route | None = route
+    while found is not None and found.hold is not None and time.time() < found.hold.until():
+        await asyncio.sleep(HOLD_POLL_SECONDS)
+        found = HOST.route(name)
+    return found
 
 
 _STATUS_ASKS: dict[str, tuple[float, int]] = {}  # visitor's address -> (minute, asks)
@@ -606,6 +663,9 @@ async def _status(request: web.Request, name: str, route: Route, edge: Edge) -> 
         return web.json_response({"error": "Too many requests."}, status=429, headers={**headers, "Retry-After": "30"})
     if route.switched_off:
         return web.json_response({"state": "off"}, headers=headers)
+    if route.hold is not None:
+        return web.json_response(status_pages.status_json(status_pages.Situation("updating", route.hold.since)),
+                                 headers=headers)  # fmt: skip
     if await _odoo_answers(route):
         return web.json_response(status_pages.status_json(None), headers=headers)
     lang = status_pages.language(request.headers.get("Accept-Language", ""))

@@ -225,6 +225,7 @@ def test_the_new_code_clone_is_standalone_and_follows_the_branch(world: World) -
 
 
 def test_an_update_that_needs_an_upgrade_falls_back(world: World) -> None:
+    live.change({"seamless_upgrade_mode_staging": "restart"})  # rehearse_then_hold: test_seamless_upgrade.py
     before = _head(world.addons)
     world.push("shop/views/view.xml", "<odoo/>")
     job = _job()
@@ -532,6 +533,7 @@ def test_jobs_and_builds_show_the_switch(world: World) -> None:
         "phases": [],
         "downtime_seconds": None,
         "fallback_reason": None,
+        "estimate_seconds": None,
     }
 
 

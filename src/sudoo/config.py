@@ -2273,6 +2273,60 @@ class Settings(BaseSettings):
         description="How long the previous code of a seamless update is kept for a one-click rollback (hours); 0: "
         "removed at once.",
     )
+    seamless_upgrade_mode_production: Literal["rehearse_then_hold", "restart"] = Field(
+        "rehearse_then_hold",
+        description="How an update that upgrades modules reaches a production instance (Docker): rehearse_then_hold "
+        "(the upgrade is first rehearsed on an online copy of the database while visitors keep working, then applied "
+        "while the gateway holds visitors for a moment) or restart (Odoo stops, upgrades and starts, as before).",
+    )
+    seamless_upgrade_mode_staging: Literal["rehearse_then_hold", "restart"] = Field(
+        "rehearse_then_hold", description="The same for staging instances: rehearse_then_hold or restart."
+    )
+    seamless_upgrade_mode_development: Literal["rehearse_then_hold", "restart"] = Field(
+        "restart", description="The same for development instances: rehearse_then_hold or restart."
+    )
+    seamless_hold_seconds: int = Field(
+        20,
+        ge=0,
+        le=300,
+        description="While an upgrade is applied, how long the gateway holds new visits before it shows the "
+        '"Updating" page instead (seconds); a short upgrade ends within it and visitors only wait.',
+    )
+    seamless_long_upgrade_minutes: float = Field(
+        5,
+        ge=0,
+        le=1440,
+        description="An upgrade whose rehearsal took longer than this (minutes) is a long one: it waits for approval "
+        "where SEAMLESS_LONG_UPGRADE_ACTION_<STAGE> says ask.",
+    )
+    seamless_long_upgrade_action_production: Literal["ask", "proceed"] = Field(
+        "ask",
+        description='What a long upgrade of a production instance does after its rehearsal: ask ("Ready to apply" '
+        "with Apply now and Apply at) or proceed (applied at once).",
+    )
+    seamless_long_upgrade_action_staging: Literal["ask", "proceed"] = Field(
+        "proceed", description="The same for staging instances: ask or proceed."
+    )
+    seamless_long_upgrade_action_development: Literal["ask", "proceed"] = Field(
+        "proceed", description="The same for development instances: ask or proceed."
+    )
+    seamless_fast_snapshot: Literal["on", "off"] = Field(
+        "on",
+        description="Before an upgrade is applied, take a fast snapshot (a PostgreSQL template copy of each database "
+        "and a hard-linked copy of its files) to put back when the upgrade fails (on); the usual before-update "
+        "backup when it cannot be taken. Off: always the usual backup.",
+    )
+    project_upgrade_mode: Literal["server", "rehearse_then_hold", "restart"] = Field(
+        "server",
+        description="What new projects choose for updates that upgrade modules: server (follow the "
+        "SEAMLESS_UPGRADE_MODE_* setting of the instance's stage), rehearse_then_hold or restart. Each project and "
+        "branch can change it.",
+    )
+    project_long_upgrade_action: Literal["server", "ask", "proceed"] = Field(
+        "server",
+        description="What new projects choose for long upgrades: server (follow the SEAMLESS_LONG_UPGRADE_ACTION_* "
+        "setting of the instance's stage), ask or proceed. Each project and branch can change it.",
+    )
     project_update_mode: Literal["server", "seamless", "restart"] = Field(
         "server",
         description="What new projects choose for applying code-only updates: server (follow the SEAMLESS_UPDATES_* "
@@ -5139,6 +5193,17 @@ EDITABLE = (
     "seamless_backup_code_only",
     "seamless_keep_previous_hours",
     "project_update_mode",
+    "seamless_upgrade_mode_production",
+    "seamless_upgrade_mode_staging",
+    "seamless_upgrade_mode_development",
+    "seamless_hold_seconds",
+    "seamless_long_upgrade_minutes",
+    "seamless_long_upgrade_action_production",
+    "seamless_long_upgrade_action_staging",
+    "seamless_long_upgrade_action_development",
+    "seamless_fast_snapshot",
+    "project_upgrade_mode",
+    "project_long_upgrade_action",
     "import_max_gb",
     "projects_move_for_maintainers",
     "odoosh_missing_modules_policy",

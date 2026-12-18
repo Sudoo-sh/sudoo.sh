@@ -33,6 +33,19 @@ import { docPage, DOCS } from "./docs";
 import { addDomain, checkName, checkNow, domainsOf, findDomain, makePrimary, removeDomain } from "./domains";
 import { announce, full, reference, startJob } from "./jobs";
 import { deployStatus, restartReason, SEAMLESS_SECONDS, SEAMLESS_STEPS, seamlessFor, seamlessHooks } from "./seamless";
+import {
+  APPLY_SECONDS,
+  APPLY_STEPS,
+  applyHooks,
+  forget,
+  pendingOf,
+  REHEARSAL_SECONDS,
+  REHEARSAL_STEPS,
+  rehearsalHooks,
+  schedule,
+  upgradeFor,
+  upgradeStatus,
+} from "./seamless-upgrade";
 import { NEWER } from "./odoo-updates";
 import {
   capacity,
@@ -960,12 +973,43 @@ route("POST", "/instances/:name/master-password/reveal", ({ params }) => {
 route("GET", "/instances/:name/deploy", ({ params }) => {
   need("instances.view");
   const instance = instanceOf(params.name!);
-  return ok(
-    deployStatus(
+  return ok({
+    ...deployStatus(
       instance,
       jobs.find((j) => j.instance === instance.name && j.status === "running"),
     ),
-  );
+    ...upgradeStatus(instance),
+  });
+});
+// POST /instances/<name>/deploy/apply: Apply now (no "at"), Apply at ({at}) or cancel the time ({at: null})
+route("POST", "/instances/:name/deploy/apply", ({ params, body }) => {
+  const instance = instanceOf(params.name!);
+  needOn(instance.name, "instances.update", `/api/v1/instances/${instance.name}/deploy/apply`);
+  if (instance.stage === "production" && !body.confirm_production)
+    throw new Problem(400, `${instance.name} is a production instance: confirm with "confirm_production": true.`);
+  const found = pendingOf(instance.name);
+  if (!found) throw new Problem(409, `${instance.name} has no rehearsed upgrade waiting for approval.`);
+  if ("at" in body) {
+    if (body.at === null) {
+      schedule(instance.name, null, ME);
+      return ok(upgradeStatus(instance));
+    }
+    const at = Date.parse(String(body.at));
+    if (!Number.isFinite(at) || at <= Date.now())
+      throw new Problem(400, "Give a time in the future, with its time zone (ISO 8601).");
+    schedule(instance.name, at / 1000, ME);
+    record(ME, "upgrade scheduled", { instance: instance.name });
+    return ok(upgradeStatus(instance));
+  }
+  if (instance.current_job)
+    throw new Problem(
+      409,
+      `${instance.name} is busy with "${instance.current_job.action}". Try again when it has finished.`,
+    );
+  const rehearsal = jobs.find((j) => j.id === found.job);
+  forget(instance.name);
+  record(ME, "upgrade approved", { instance: instance.name });
+  return accepted(applyUpgrade(instance, rehearsal));
 });
 route("GET", "/instances/:name/resources", ({ params }) => {
   need("instances.view");
@@ -1859,6 +1903,24 @@ const ACTIONS: Record<string, [title: string, kind: string, permission: Permissi
 const REPOSITORY_ACTIONS = ["update", "update-submodules", "switch-branch", "add-submodule", "remove-submodule"];
 const PRODUCTION_CONFIRMED = ["pause", "switch-off", "restore", "restore-from-storage", "rollback", "switch-branch"];
 
+/** Apply now: the hold, the snapshot, the upgrade and the start; the instance then runs the new code. */
+function applyUpgrade(instance: Instance, rehearsal: Job | undefined): Job {
+  return startJob({
+    instance: instance.name,
+    action: "Apply the upgrade",
+    kind: "update",
+    steps: APPLY_STEPS,
+    seconds: APPLY_SECONDS,
+    status: "busy",
+    ...applyHooks(rehearsal),
+    onDone: () => {
+      newCommit(instance);
+      instance.update_failure = null;
+      wake(instance);
+    },
+  });
+}
+
 function newCommit(instance: Instance) {
   const repo = findRepo(instance.git.repository);
   const pool = repo?.commits ?? [["Small fixes", "Karim"]];
@@ -1911,6 +1973,15 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
     throw new Problem(400, `${instance.name} is a production instance: confirm with "confirm_production": true.`);
   const was = ASLEEP.includes(instance.status) ? instance.status : "online";
   const base = { instance: instance.name, action: title, kind: kind! };
+  // Get latest code on a production instance whose upgrades rehearse: the rehearsal, then Ready to apply
+  if (action === "update" && upgradeFor(instance))
+    return startJob({
+      ...base,
+      steps: REHEARSAL_STEPS,
+      seconds: REHEARSAL_SECONDS,
+      status: "online",
+      ...rehearsalHooks(instance, () => applyUpgrade(instance, undefined)),
+    });
   // Get latest code on an instance whose mode is seamless: the five phases instead of a restart
   if (action === "update" && seamlessFor(instance))
     return startJob({
@@ -4854,6 +4925,8 @@ const BUILD_OPTIONS = [
   "submodule_modules",
   "submodule_paths",
   "update_mode",
+  "upgrade_mode",
+  "long_upgrade_action",
   "staging_tests",
   "commit_statuses",
 ];

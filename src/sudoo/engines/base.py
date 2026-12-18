@@ -185,6 +185,18 @@ class Engine(ABC):
         new code's Python requirements, used by the candidate only)."""
         raise NotImplementedError(f"the {self.kind} engine has no seamless updates")
 
+    def write_candidate(
+        self, name: str, ports: Mapping[str, int], environment: Mapping[str, str] | None = None
+    ) -> None:
+        """Write the candidate's definition without starting it (an upgrade's rehearsal runs one-off commands of it,
+        candidate_odoo_cmd)."""
+        raise NotImplementedError(f"the {self.kind} engine has no seamless updates")
+
+    def candidate_odoo_cmd(self, name: str, *args: str) -> list[str]:
+        """Command that runs `odoo <args>` once with the candidate's code, configuration and Python requirements
+        (write_candidate first), beside the running Odoo."""
+        raise NotImplementedError(f"the {self.kind} engine has no seamless updates")
+
     def remove_candidate(self, job: Job, name: str, checked: bool = False) -> None:
         """Stop and remove the candidate (nothing when there is none)."""
         raise NotImplementedError(f"the {self.kind} engine has no seamless updates")

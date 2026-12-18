@@ -38,7 +38,7 @@ _MARK = (Path(__file__).resolve().parent / "mark.svg").read_text().strip()  # th
 _ICON = "data:image/svg+xml," + quote(_MARK)  # the Sudoo.sh mark
 
 STATUS_PATH = "/__sudoo/status"
-WAITING_KINDS = ("waking", "waiting", "busy", "upgrading", "maintenance", "full")
+WAITING_KINDS = ("waking", "waiting", "busy", "upgrading", "maintenance", "full", "updating")
 STATES = (*WAITING_KINDS, "off", "locked", "gone", "ready")
 
 # the English texts, as API clients get them ("<title>. <text>"): unchanged
@@ -75,6 +75,11 @@ _PAGES = {
         "administrator allows, so a visit cannot start it yet. It starts when there is room, or the administrator can "
         "start it. This page refreshes automatically.",
     ),
+    "updating": (
+        "Updating",
+        "This Odoo is being updated and is back in about {minutes}. Nothing you saved is lost. This page opens Odoo "
+        "automatically when it is ready.",
+    ),
     "off": ("Switched off", "This Odoo has been switched off by the administrator."),
     "locked": (
         "Locked",
@@ -109,6 +114,11 @@ _PAGES_AR = {
         "لا يبدأ الآن",
         "أُوقف Odoo هذا مؤقتًا لتوفير موارد الخادم، والخادم يشغّل حاليًا أكبر عدد من البيئات يسمح به المسؤول، فلا "
         "تستطيع الزيارة تشغيله بعد. يبدأ عندما يتوفر مكان، أو يستطيع المسؤول تشغيله. تتحدّث هذه الصفحة تلقائيًا.",
+    ),
+    "updating": (
+        "جارٍ التحديث",
+        "يجري تحديث Odoo هذا، وسيعود خلال {minutes} تقريبًا. لن يضيع شيء مما حفظته. تفتح هذه الصفحة Odoo تلقائيًا "
+        "عندما يصبح جاهزًا.",
     ),
     "off": ("متوقف", "أوقف المسؤول Odoo هذا."),
     "locked": (
@@ -515,24 +525,47 @@ def status_json(situation: Situation | None, lang: str = "en") -> dict[str, Any]
 # --------------------------------------------------------------------------- the pages
 
 
+def minutes_text(lang: str, minutes: int) -> str:
+    """ "about N minutes" as the "Updating" page says it."""
+    n = max(1, int(minutes))
+    if lang == "ar":
+        return "دقيقة" if n == 1 else "دقيقتين" if n == 2 else f"{n} دقائق" if n <= 10 else f"{n} دقيقة"
+    return "1 minute" if n == 1 else f"{n} minutes"
+
+
+def render_updating(request: web.Request, name: str, hold: Any) -> web.Response:
+    """The answer for a visitor of an instance whose upgrade is being applied, once the gateway held the visit as long
+    as it may (instances/gateway.py Hold): "Updating, back in about N minutes", 503 with Retry-After the time the
+    upgrade is expected to take still (5 seconds to an hour). The page asks the status address and opens Odoo when
+    it answers again."""
+    left = int(float(hold.since) + int(hold.minutes) * 60 - time.time())
+    retry = str(min(3600, max(5, left)))
+    return render(request, name, "updating", since=float(hold.since), minutes=int(hold.minutes), retry_after=retry)
+
+
 def render(
     request: web.Request,
     name: str,
     kind: str,
     since: float | None = None,
     progress: Mapping[str, Any] | None = None,
+    *,
+    minutes: int = 1,
+    retry_after: str = "4",
 ) -> web.Response:
     """The response for a visitor of instance `name` while it is in situation `kind` (see _PAGES)."""
     title_en, text_en = _PAGES[kind]
+    text_en = text_en.replace("{minutes}", minutes_text("en", minutes))
     if not _wants_html(request):
-        return web.Response(status=503, text=f"{title_en}. {text_en}", headers={"Retry-After": "4"})
+        return web.Response(status=503, text=f"{title_en}. {text_en}", headers={"Retry-After": retry_after})
     lang = language(request.headers.get("Accept-Language", ""))
     words = _WORDS[lang]
     title, text = (_PAGES_AR if lang == "ar" else _PAGES)[kind]
+    text = text.replace("{minutes}", minutes_text(lang, minutes))
     waiting = kind in WAITING_KINDS
     elapsed = max(0, int(time.time() - since)) if since else 0
     contact = ""
-    if kind in ("off", "gone", "locked") or (elapsed > 180 and kind != "upgrading"):
+    if kind in ("off", "gone", "locked") or (elapsed > 180 and kind not in ("upgrading", "updating")):
         lead = words["longer"] if waiting else ""
         contact = f'<p class="contact">{html.escape(lead + _contact(lang))}</p>'
     parts = [
@@ -560,7 +593,7 @@ def render(
             f'<p class="meta"><span id="elapsed">{html.escape(_elapsed_text(lang, elapsed))}</span>'
             f'<span class="sep">·</span><span id="eta"{"" if eta else " hidden"}>{html.escape(eta)}</span>'
             f'{"<span class=sep>·</span>" if eta else ""}'
-            f'{html.escape(words["opens"] if kind in ("waking", "waiting") else words["refreshes"])}</p>'
+            f'{html.escape(words["opens"] if kind in ("waking", "waiting", "updating") else words["refreshes"])}</p>'
         )
         values = {
             "kind": kind, "elapsed": str(elapsed), "status": STATUS_PATH, "sec": words["waiting"],
@@ -573,7 +606,7 @@ def render(
         status=503,
         text=page,
         content_type="text/html",
-        headers={**_security_headers(nonce), "Retry-After": "4"},
+        headers={**_security_headers(nonce), "Retry-After": retry_after},
     )
 
 
@@ -621,4 +654,7 @@ def render_blocked(
     )
 
 
-_ART["maintenance"] = _ART["busy"]  # planned maintenance (maintenance.py): the same layers and gear as an update
+_ART["maintenance"] = _ART["busy"]
+_ART["updating"] = _ART[
+    "busy"
+]  # an upgrade applied while the gateway holds visits: the same layers and gear  # planned maintenance (maintenance.py): the same layers and gear as an update

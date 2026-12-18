@@ -15,6 +15,7 @@ Odoo, and because it sees every visit, it can notice when an instance is unused 
 6. [Why Odoo needs proxy_mode](#6-why-odoo-needs-proxy_mode)
 7. [Why the panel has its own](#7-why-the-panel-has-its-own)
 8. [Seamless updates: switching to new code](#8-seamless-updates-switching-to-new-code)
+9. [Upgrades: holding visitors for a moment](#9-upgrades-holding-visitors-for-a-moment)
 
 ---
 
@@ -167,3 +168,33 @@ When the new code's `requirements.txt` files ask for other Python libraries, the
 starts the candidate, beside the libraries the running Odoo uses. Only the candidate uses the new ones until the
 switch; the instance's own Odoo uses them from its restart in step 4. If pip fails, the update fails before the
 switch and visitors stay on the old code.
+
+---
+
+## 9. Upgrades: holding visitors for a moment
+
+An update that upgrades modules changes the database, so Odoo must stop while the upgrade runs on it. With the
+upgrade mode `rehearse_then_hold` ([Seamless updates, Part 4](../manual/16-seamless-updates.md#part-4-updates-that-upgrade-modules))
+the panel first rehearses the upgrade on a copy, and then asks the gateway to **hold** the instance while it applies
+it for real:
+
+1. The panel puts a **hold** on the instance's pointer (`"hold": {"since", "seconds", "minutes"}` in `routes.json`,
+   with a new generation the gateway service confirms, as for a switch). Open WebSockets are closed with code 1012;
+   the browser reconnects and waits like any visit.
+2. A new visit does not go to Odoo: the gateway keeps it waiting and checks the pointer several times a second.
+3. As soon as the panel releases the hold (the upgraded Odoo answers and passed its checks), every waiting visit goes
+   on to Odoo as if nothing happened.
+4. The hold lasts `SEAMLESS_HOLD_SECONDS` (20 by default), counted from its start. After that, the gateway answers at
+   once with the **Updating, back in about N minutes** page (N is the rehearsal's time), in English or Arabic as the
+   browser prefers, with HTTP status **503** and a `Retry-After` header (the time the upgrade is expected to take
+   still, 5 seconds to an hour). API clients get the same as plain text. The page asks the status address every few
+   seconds and opens Odoo by itself when it answers again.
+
+| What a visitor sees | |
+| :--- | :--- |
+| A short upgrade (within the hold) | A page that takes a few seconds longer to load. |
+| A longer upgrade | The **Updating** page, never a 502 or a connection error; then Odoo, by itself. |
+| A page that was loading when the hold started | It finishes on the old Odoo before it stops (`SEAMLESS_DRAIN_SECONDS`). |
+
+A gateway service of an earlier version does not know holds: visitors then get the usual "Update in progress" page
+while Odoo is stopped, and the build notes that the hold was not confirmed.

@@ -139,6 +139,17 @@
       }
     }
 
+    &[data-status="waiting"] {
+      color: var(--text);
+      font-weight: 600;
+
+      .switch-mark {
+        background: var(--warning-soft, var(--brand-soft));
+        color: var(--warning-ink, var(--brand));
+        box-shadow: 0 0 0 3px var(--brand-ring);
+      }
+    }
+
     &[data-status="failed"] {
       color: var(--negative);
 
@@ -171,6 +182,11 @@
     color: var(--positive-ink);
   }
 
+  .switch-note {
+    margin: 0;
+    color: var(--text-2);
+  }
+
   &[data-compact] li {
     font-size: 0.75rem;
   }
@@ -179,6 +195,40 @@
 .switch-why {
   margin: 0;
   color: var(--text-2);
+}
+
+// a rehearsed upgrade waiting for Apply now or Apply at (ReadyToApply.tsx)
+.ready-to-apply {
+  display: grid;
+  gap: var(--s2);
+
+  .ready-head {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+
+    svg {
+      inline-size: 18px;
+      block-size: 18px;
+      color: var(--brand);
+    }
+  }
+
+  .ready-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s3);
+    margin: 0;
+    color: var(--text-2);
+  }
+
+  p {
+    margin: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

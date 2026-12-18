@@ -198,4 +198,3 @@ it for real:
 
 A gateway service of an earlier version does not know holds: visitors then get the usual "Update in progress" page
 while Odoo is stopped, and the build notes that the hold was not confirmed.
-

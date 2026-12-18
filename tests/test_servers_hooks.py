@@ -146,7 +146,18 @@ def hub(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeHub]:
     _clean()
 
 
+def _premium_job_ended() -> None:
+    """Wait until no premium job is queued or running (it holds panel:premium until after its end listeners)."""
+    import time
+
+    deadline = time.time() + 20
+    while jobs.unfinished(loader.JOB_INSTANCE) and time.time() < deadline:
+        time.sleep(0.02)
+    assert not jobs.unfinished(loader.JOB_INSTANCE), "a premium job is still running"
+
+
 def _clean() -> None:
+    _premium_job_ended()
     for collection in (loader.COLLECTION, loader.STATE_COLLECTION, client.COLLECTION):
         for key in storage().all(collection):
             storage().delete(collection, key)
@@ -159,13 +170,11 @@ def _clean() -> None:
 
 
 def _panel_runs_servers() -> None:
-    import time
-
     marketplace.heartbeat()
+    _premium_job_ended()
     job = loader.start_sync("test")
     assert job is not None
-    while job.finished is None:
-        time.sleep(0.05)
+    _premium_job_ended()
     assert job.status == "success", "".join(job.log)
     loader.LOADED = None
     assert loader.activate() == {"servers"}

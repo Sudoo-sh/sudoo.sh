@@ -145,7 +145,8 @@ def start_update(
     the memory gate (instances/deploy_queue.py). Returns (the job, None), or (None, why it was refused: None when it
     waits in the deploy queue, or when another job of the instance is unfinished and `queue` is off). Also used by
     the deploy windows (projects/deploy_windows.py) to apply a waiting update, with `user` (who applies it) and
-    `action` (the job's whole title), and by the deploy queue (`from_queue`: its document goes when the job starts).
+    `action` (the job's whole title), and by the deploy queue (`from_queue`: its document goes when the job starts,
+    and the job checks the repository first, _checked_first).
 
     While another job of the instance is queued or running, the update waits in the deploy queue (`queue`; the
     deploy windows keep their own waiting document instead): before, such a push was dropped."""
@@ -166,7 +167,8 @@ def start_update(
                 return None
             if from_queue:
                 deploy_queue.take(name)
-            return jobs.start(name, action or f"{special_title}: {reason}", kind, fn, *args, user=user,
+            run, run_args = _checked_first(from_queue, name, fn, args)
+            return jobs.start(name, action or f"{special_title}: {reason}", kind, run, *run_args, user=user,
                               details=details, holds_slot=True)  # fmt: skip
 
     else:
@@ -184,12 +186,38 @@ def start_update(
                 return None
             if from_queue:
                 deploy_queue.take(name)
+            run, run_args = _checked_first(from_queue, name, operations.update_code, (name,))
             return jobs.start(
-                name, action if action else f"Automatic update: {reason}", "update", operations.update_code, name,
+                name, action if action else f"Automatic update: {reason}", "update", run, *run_args,
                 user=user, details={**details, **decision.extra}, holds_slot=True,
             )  # fmt: skip
 
     return _admit(name, begin)
+
+
+def _checked_first(from_queue: bool, name: str, fn: Any, args: tuple[Any, ...]) -> tuple[Any, tuple[Any, ...]]:
+    """(the job's function, its arguments): for an update that waited in the deploy queue, with BUILD_PREFLIGHT on,
+    the repository check a fresh push goes through (_after_preflight) runs first, inside the job (_check_then)."""
+    if from_queue and settings.build_preflight:
+        return _check_then, (name, fn, *args)
+    return fn, args
+
+
+def _check_then(job: jobs.Job, name: str, fn: Any, *args: Any) -> None:
+    """The job of an update that waited in the deploy queue: check the repository again now, against the branch's
+    newest head, which is the one the update takes (the push it waited with may be long past, and several pushes may
+    have become this one update). A problem fails the job with its reason ("Why it failed", the step's lines kept
+    like any failure's); otherwise the update runs. The check runs in the job, not where the queue starts it, so
+    GitHub is never asked while the admission lock (quotas.LOCK) is held."""
+    from sudoo.core import audit
+    from sudoo.repos import preflight
+
+    problems = preflight.project_check(name)
+    if problems:
+        audit.record("system", None, "automatic update stopped (repository check)", name, ok=False,
+                     detail=problems[0]["message"][:200])  # fmt: skip
+        preflight.fail_fast(job, name, problems[0])
+    fn(job, *args)
 
 
 def _admit(name: str, begin: Any) -> tuple[jobs.Job | None, str | None]:
@@ -216,7 +244,7 @@ def _after_preflight(name: str, reason: str, details: dict[str, Any]) -> None:
         _push_update(name, reason, details)
         return
     with quotas.LOCK:
-        if jobs.unfinished(name):  # the update waits for the instance's job and checks the repository again
+        if jobs.unfinished(name):  # the update waits for the instance's job and checks the repository again then
             from sudoo.instances import deploy_queue
 
             deploy_queue.enqueue(name, reason, details, "busy")

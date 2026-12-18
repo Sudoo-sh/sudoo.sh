@@ -78,6 +78,8 @@ Administrators see every waiting update on the **Maintenance** page (Figure 6).
 
 **A push while the instance is busy.** A push that arrives while another job runs on the instance (a backup, a restart, an earlier update) also waits in the deploy queue and is applied when that job ends. Before, such a push was lost until the next one.
 
+**Checked again when it starts.** When a waiting update starts, it checks the repository first, the same check a new push goes through (BUILD_PREFLIGHT), against the branch's newest commit, the one it deploys. If the repository cannot be read, the branch is gone or a submodule is not allowed, the update fails with the reason under **Why it failed** and nothing is deployed.
+
 **Deploy windows.** A branch with deploy windows keeps waiting updates for its window too: an update that waited for room starts only inside a window (DEPLOY_WINDOWS_APPLY_TO; `production` keeps the other stages from waiting for their window again).
 
 **Several servers.** Each server checks its own memory: an instance on another server is updated by that server's agent, which runs the same check and keeps its own queue. The Maintenance page lists the queue of the main server. (For the operator: a servers package can answer `memory_of(name)` with the memory of an instance's server; see `src/sudoo/instances/deploy_queue.py`.)

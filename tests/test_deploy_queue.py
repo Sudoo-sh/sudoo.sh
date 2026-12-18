@@ -65,6 +65,7 @@ def started(monkeypatch: pytest.MonkeyPatch) -> Iterator[Started]:
         job.details = dict(details or {})
         job.status = "running"
         job.fn = fn  # type: ignore[attr-defined]
+        job.args = args  # type: ignore[attr-defined]
         calls.append(job)
         unfinished.add(instance)
         return job
@@ -265,6 +266,59 @@ def test_a_push_while_the_instance_is_busy_is_queued_not_dropped(started: Starte
     assert deploy_queue.dispatch() == ["dq-stage"]
     assert started.names() == ["dq-stage", "dq-stage"]
     assert deploy_queue.item_of("dq-stage") is None
+
+
+def _queued_behind_a_job(monkeypatch: pytest.MonkeyPatch, started: Started, answers: list[list[Any]]) -> Job:
+    """A push waits in the queue for dq-stage's job; then BUILD_PREFLIGHT is on and the job ends: the queued update
+    starts. The repository check answers `answers` in turn and counts its calls; updating the code is recorded."""
+    from sudoo.repos import preflight
+
+    triggers.start_update("dq-stage", "first push", {"build": "push"})
+    triggers.start_update("dq-stage", "second push, while the first update runs", {"build": "push"})
+    assert deploy_queue.item_of("dq-stage")["reason"] == "busy"  # type: ignore[index]
+    live.change({"build_preflight": True})
+    checked: list[str] = []
+
+    def check(name: str) -> list[Any]:
+        checked.append(name)
+        return answers[len(checked) - 1]
+
+    monkeypatch.setattr(preflight, "project_check", check)
+    monkeypatch.setattr(operations, "update_code", lambda job, name: job.write(f"updated {name}\n"))
+    started.end("dq-stage")  # type: ignore[attr-defined]
+    assert deploy_queue.dispatch() == ["dq-stage"]
+    assert checked == []  # checked when the job runs, off the admission lock, against the head it deploys
+    job = started[-1]
+    job.status = "queued"
+    jobs._run(job, job.fn, job.args)  # type: ignore[attr-defined]
+    assert checked == ["dq-stage"]
+    return job
+
+
+def test_a_queued_update_runs_the_repository_check_again_when_it_starts(
+    started: Started, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Phase 3 left it out: an update that waited in the deploy queue started without the pre-deploy checks a fresh
+    push goes through (BUILD_PREFLIGHT, triggers._after_preflight)."""
+    from sudoo.repos import preflight
+
+    gone = preflight.problem("branch", "The branch main does not exist on GitHub any more.",
+                             "Push the branch main again, or delete its instance.")  # fmt: skip
+    job = _queued_behind_a_job(monkeypatch, started, [[gone]])
+    assert job.status == "failed"
+    assert "updated dq-stage" not in "".join(job.log)  # nothing was deployed
+    assert job.failure is not None and job.failure["step"] == "Checking the repository before the build"
+    assert job.hint == gone["hint"]
+    assert any("does not exist on GitHub" in line for line in job.failure.get("lines") or [])  # FAILURE_LOG_LINES
+    assert deploy_queue.item_of("dq-stage") is None  # it failed: it does not wait again
+    stopped = [entry for entry in audit.latest(limit=20, instance="dq-stage") if not entry["ok"]]
+    assert any(entry["event"] == "automatic update stopped (repository check)" for entry in stopped)
+
+
+def test_a_queued_update_that_passes_the_check_deploys(started: Started, monkeypatch: pytest.MonkeyPatch) -> None:
+    job = _queued_behind_a_job(monkeypatch, started, [[]])
+    assert job.status == "success"
+    assert "updated dq-stage" in "".join(job.log)
 
 
 def test_a_busy_instance_that_never_takes_seamless_updates_is_queued_too(started: Started) -> None:

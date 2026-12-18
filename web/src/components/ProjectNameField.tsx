@@ -18,8 +18,25 @@ export type NameState = "empty" | "hidden" | "unchanged" | "checking" | "free" |
 /** How long typing must pause before the server is asked. */
 export const NAME_CHECK_DELAY_MS = 350;
 
-/** Whether `name` is free for a project (`projectId`: the one being renamed, whose own name stays free for it). */
-export function useProjectNameCheck(name: string, projectId?: string, current?: string): NameState {
+/**
+ * Whether `name` is free for a project (`projectId`: the one being renamed, whose own name stays free for it).
+ * `held`: true from the moment the form is sent until the page moves on or the request fails. Saving refreshes the
+ * list of projects before the page moves on, and that list then has the saved name, so the check would say for a
+ * moment that the project's own name is taken: while held, nothing is asked and the last answer stays.
+ */
+export function useProjectNameCheck(name: string, projectId?: string, current?: string, held = false): NameState {
+  const live = useLiveNameCheck(name, projectId, current, held);
+  const [kept, setKept] = useState(live);
+  if (!held && kept !== live) setKept(live);
+  return held ? kept : live;
+}
+
+function useLiveNameCheck(
+  name: string,
+  projectId: string | undefined,
+  current: string | undefined,
+  held: boolean,
+): NameState {
   const { data } = useProjects();
   const cleaned = cleanName(name);
   const wanted = normalName(cleaned);
@@ -30,7 +47,7 @@ export function useProjectNameCheck(name: string, projectId?: string, current?: 
   const [asked, setAsked] = useState<{ name: string; free: boolean } | null>(null);
   const known = !wanted || hidden || unchanged || seenTaken;
   useEffect(() => {
-    if (known) return;
+    if (known || held) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       const query = new URLSearchParams({ name: cleaned, ...(projectId ? { project: projectId } : {}) });
@@ -43,7 +60,7 @@ export function useProjectNameCheck(name: string, projectId?: string, current?: 
       controller.abort();
       clearTimeout(timer);
     };
-  }, [cleaned, wanted, projectId, known]);
+  }, [cleaned, wanted, projectId, known, held]);
   if (hidden) return "hidden";
   if (!wanted) return "empty";
   if (unchanged) return "unchanged";

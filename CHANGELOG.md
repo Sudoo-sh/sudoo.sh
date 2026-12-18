@@ -14,6 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   first drawn; a tab More lists is not drawn cut at the row's edge. Resizing the window keeps the open tab in sight
   and fades More in when it appears.
 
+### Tests
+
+- The temporary panel folder of a test run (`/tmp/sudoo-test-*`) is also removed when the run's processes leave without their exit handlers: mutation testing's forked workers end with `os._exit` or are stopped, and each left a folder behind. A small watcher removes the folder once the process that made it and every process forked from it have ended, and never touches another run's folder. `SUDOO_KEEP_TEST_ROOT=1` still keeps it.
+
 ## [3.11.1] - 2026-12-18
 
 ### Fixed

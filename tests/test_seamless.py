@@ -745,3 +745,34 @@ def test_the_candidates_environment_is_added_to_its_own() -> None:
     assert "PYTHONUSERBASE" not in spec["services"]["odoo"]["environment"]  # the instance's own is not changed
     plain = odoo.candidate_spec(NAME, spec, odoo_port=28600, websocket_port=None)
     assert plain["services"]["odoo"]["environment"] == spec["services"]["odoo"]["environment"]
+
+
+# ---------------------------------------------------------------- the failure keeps its lines (FAILURE_LOG_LINES)
+
+
+def _ended(job: jobs.Job) -> None:
+    deadline = time.time() + 10
+    while job.status in ("queued", "running") or (job.status == "failed" and job.failure is None):
+        assert time.time() < deadline, job.status
+        time.sleep(0.02)
+
+
+def test_a_failed_candidate_keeps_its_log_lines(world: World) -> None:
+    world.candidate_fails = True
+    world.push()
+    job = jobs.start(NAME, "Get latest code", "update", lambda job: seamless.attempt(job, NAME), user="admin1")
+    _ended(job)
+    assert job.status == "failed" and job.failure["step"] == "Checking the new version"
+    assert any("Failed to load registry" in line for line in job.failure["lines"])
+    assert "visitors stayed on" in job.hint
+
+
+def test_a_requirements_failure_keeps_pips_lines(world: World, pip: list[tuple[str, str]]) -> None:
+    world.pip_fails = True
+    world.push("requirements.txt", "nosuchlib==9.9\n")
+    job = jobs.start(NAME, "Get latest code", "update", lambda job: seamless.attempt(job, NAME), user="admin1")
+    _ended(job)
+    assert job.status == "failed" and job.failure["step"] == "Installing Python requirements"
+    assert job.failure["kind"] == "requirements"
+    assert any("No matching distribution found for nosuchlib" in line for line in job.failure["lines"])
+    assert "candidate" not in world.kinds()

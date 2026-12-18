@@ -565,11 +565,13 @@ def check_candidate(job: Job, name: str, ports: dict[str, int]) -> None:
             raise CandidateFailed(f"the login page of {db or 'the database'} answered {status} instead of 200")
     version = _version_info(port)
     if not version:
+        _log_tail(job, name)
         raise CandidateFailed("the new version did not answer version_info")
     job.write(f"The new version answers: Odoo {version}.\n")
     if gateway.websocket_port(env) and _major(env.get("ODOO_VERSION", "")) >= 16:
         job.progress("Opening a WebSocket")
         if not websocket_answers(gevent):
+            _log_tail(job, name)
             raise CandidateFailed("the new version's WebSocket server did not accept a connection")
     problems = log_problems(candidate_log(name))
     if problems:

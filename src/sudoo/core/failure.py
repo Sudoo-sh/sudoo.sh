@@ -14,6 +14,14 @@ written by the failed step and keeps what a developer needs, by kind of failure,
                    follows them (the tail of it: the module, the file inside the repository, the exception)
     other          nothing recognisable: no details, only the step and the reason
 
+When no rule and no hint explains the failure, the reason is the last error line of the step ("The download from
+GitHub stopped: fatal: ..."), never a pointer to a log nobody may be able to read (summary()).
+
+kept_lines() is the evidence a failed job keeps (FAILURE_LOG_LINES, core/jobs.py): the last lines of the failed step,
+infrastructure noise left out, cleaned and then scrubbed (explain/scrub.py: Authorization headers, passwords, tokens,
+keys). They are stored with the ended job and its build, so they survive a restart; the API shows them only to people
+who may read the branch's logs (web/v1/resources.failure_without_log).
+
 Every line kept goes through clean(): addresses' passwords and tokens masked (redact() and GitHub token patterns),
 the server's own paths shortened to the path inside the repository or replaced by "<server path>", IP addresses
 and the panel's container names and ids replaced; at most MAX_LINES lines, each at most MAX_LINE characters.
@@ -111,13 +119,13 @@ def _odoo_errors(lines: list[str]) -> list[str]:
     return kept
 
 
-def _tail(lines: list[str]) -> list[str]:
+def _tail(lines: list[str], limit: int = MAX_LINES) -> list[str]:
     found = [clean(line) for line in lines if line.strip()]
     deduped: list[str] = []
     for line in found:
         if not deduped or deduped[-1] != line:
             deduped.append(line)
-    return deduped[-MAX_LINES:]
+    return deduped[-limit:]
 
 
 def extract(log: str, tests: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -153,6 +161,68 @@ def extract(log: str, tests: dict[str, Any] | None = None) -> dict[str, Any]:
     return {"kind": "other", "details": [], "repository": None}
 
 
+# a line that says something went wrong (git, curl, Python, Odoo): the summary prefers the last of these
+_ERRORISH = re.compile(
+    r"\b(fatal|error|errors|failed|failure|denied|refused|not found|timed out|unable|cannot|can't|could not|"
+    r"couldn't|exception|invalid|no such|traceback)\b",
+    re.I,
+)
+SUMMARY_LINE = 300  # characters of the error line in a summary
+
+
+def _scrubbed(lines: list[str]) -> list[str]:
+    from sudoo.explain.scrub import scrub  # late: explain/scrub.py imports this module
+
+    if not lines:
+        return []
+    text, _count = scrub("\n".join(lines))
+    return [line for line in text.splitlines() if line.strip()]
+
+
+def _evidence(log: str) -> list[str]:
+    """The lines of the failed step worth keeping: every line but the step marker and infrastructure noise; the
+    commands the panel ran stay (what it tried), with their secrets masked by clean() and scrub()."""
+    found = []
+    for line in failed_step_text(log).splitlines():
+        bare = line.strip()
+        if not bare or bare.startswith("== "):
+            continue
+        if _NOISE.match(bare) and not bare.startswith(("$ ", "Sudoo.sh: ")):
+            continue
+        found.append(line)
+    return found
+
+
+def kept_lines(log: str, limit: int) -> list[str]:
+    """The last `limit` lines of the failed step (newest last), cleaned and with secrets hidden; [] for 0."""
+    if limit <= 0:
+        return []
+    return _scrubbed(_tail(_evidence(log), limit))[-limit:]
+
+
+def last_error_line(log: str) -> str | None:
+    """The last line of the failed step that says what went wrong (else its last line), cleaned and scrubbed; None
+    when the step wrote nothing but noise. The panel's own command lines ("$ ...") are not an error."""
+    lines = [line for line in _evidence(log) if not line.strip().startswith(("$ ", "Sudoo.sh: "))]
+    if not lines:
+        return None
+    errors = [line for line in lines if _ERRORISH.search(line)]
+    shown = _scrubbed([clean((errors or lines)[-1])])
+    return shown[-1].strip()[:SUMMARY_LINE] if shown else None
+
+
+def summary(step: str | None, line: str) -> str:
+    """The reason of a failure no rule recognised: what stopped, and the error line itself."""
+    lowered = (step or "").lower()
+    if "github" in lowered and ("download" in lowered or "code" in lowered):
+        what = "The download from GitHub stopped"
+    elif step:
+        what = f'The step "{step}" stopped'
+    else:
+        what = "The job stopped"
+    return f"{what}: {line}"
+
+
 def describe(step: str | None, reason: str, log: str, tests: dict[str, Any] | None = None) -> dict[str, Any]:
     """The "Why it failed" of a job: {"step", "reason", "kind", "details", "repository"} and, when a rule of
     core/failure_rules.py recognised the cause, "rule"."""
@@ -162,7 +232,11 @@ def describe(step: str | None, reason: str, log: str, tests: dict[str, Any] | No
     ]
     # a step's own explanation ("Sudoo.sh: ..." in the log) wins over every pattern, as it always has: no rule then
     rule = None if hints.has_panel_hint(log) else failure_rules.match(lines)
-    if rule is None:  # an older entry, or nothing recognisable: no rule, everything else as before
+    if rule is None:  # an older entry, or nothing recognisable: no rule; the general hint gives way to the error line
+        if reason == hints.GENERAL_HINT:
+            line = last_error_line(log)
+            if line:
+                reason = summary(step, line)
         return {"step": step, "reason": reason} | found
     # where the matched line is within the error details shown (1-based; the first one), so the card can point at it.
     # It counts lines of the excerpt, never lines of the technical log, which the panel does not send.

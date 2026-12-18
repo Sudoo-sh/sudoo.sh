@@ -117,7 +117,7 @@ from .. import validation as check
 from ..security import client_ip, log, message_for_user, refuse_unless, refuse_without_feature, require
 from .backups import refusal as backup_refusal
 from .backups import refuse_unusable
-from .resources import instance_resource, job_resource
+from .resources import instance_resource, job_for, job_resource
 from .responses import PREFIX, ok, page
 
 blueprint = Blueprint("instances", __name__)
@@ -1663,7 +1663,7 @@ def list_jobs() -> Response:
         access.visible_instances(g.user, {instance_of(j) for j in found if not jobs.is_panel_job(instance_of(j))})
     )
     found = [j for j in found if jobs.is_panel_job(instance_of(j)) or instance_of(j) in shown]
-    return page(found, limit, offset, lambda j: j if isinstance(j, dict) else job_resource(j))
+    return page(found, limit, offset, lambda j: job_for(g.user, j if isinstance(j, dict) else job_resource(j)))
 
 
 def _job(job_id: str, permission: str = "instances.view") -> jobs.Job:
@@ -1682,7 +1682,8 @@ def _job(job_id: str, permission: str = "instances.view") -> jobs.Job:
 @blueprint.get("/jobs/<job_id>")
 @require("instances.view")
 def job(job_id: str) -> Response:
-    found = job_resource(_job(job_id))  # never its technical log: that stays in the server's log
+    # never its technical log: only the failed step's last lines it kept, for people who may read the logs
+    found = job_for(g.user, job_resource(_job(job_id)))
     if found["error"]:
         found["error"] = message_for_user(found["error"])
     return ok(found)

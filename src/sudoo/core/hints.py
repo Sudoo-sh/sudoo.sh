@@ -42,7 +42,7 @@ _HINTS: list[tuple[str, str]] = [
     (
         r"ParseError|odoo\.tools\.convert",
         "One of the modules has an error in its XML files (views or data). A developer needs to fix the module; the "
-        "server's log shows which file (your administrator can read it).",
+        "error details show which file.",
     ),
     (
         r"ModuleNotFoundError|No module named",
@@ -53,9 +53,24 @@ _HINTS: list[tuple[str, str]] = [
         "The server could not reach the internet (GitHub or the site Odoo is downloaded from).",
     ),
     (
+        r"You appear to have cloned an empty repository|does not have any commits yet|src refspec \S+ does not match any",
+        "The repository or the branch has no commit yet, so there is no code to download. Push a first commit, then "
+        "try again.",
+    ),
+    (
+        r"API rate limit exceeded|secondary rate limit|(?:returned error|RPC failed; HTTP)[: ]+(?:429|5\d\d)\b",
+        "GitHub refused for now: too many requests in a short time, or a problem on GitHub's side. Wait a few minutes "
+        "and try again.",
+    ),
+    (
+        r"port \d+ after \d+ ms: (?:Connection|Operation) timed out|Operation timed out after|RPC failed; curl \d+"
+        r"|early EOF",
+        "The connection to GitHub timed out, or the download stopped half-way. Try again.",
+    ),
+    (
         r"took too long",
-        "This step took much longer than expected and was stopped. Try again; if it keeps happening, ask your "
-        "administrator to look at the server's log.",
+        "This step took much longer than expected and was stopped. Try again; if it keeps happening, the last lines "
+        "kept with this failure show where it stopped.",
     ),
 ]
 
@@ -86,7 +101,10 @@ def friendly_hint(log: str) -> str:
     return specific_hint(log) or GENERAL_HINT
 
 
-GENERAL_HINT = "Something went wrong in this step. The server's log has the details; your administrator can read it."
+GENERAL_HINT = (
+    "Something went wrong in this step, and the panel did not recognise the error. Try again; if it fails again, "
+    "someone who may read this branch's logs can see the last lines kept with this failure."
+)
 
 
 def specific_hint(log: str) -> str | None:

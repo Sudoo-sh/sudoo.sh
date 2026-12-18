@@ -3793,6 +3793,48 @@
     "description": "The Odoo version of the instance a new branch gets by itself: \"modules\" (the version all the branch's modules are written for, read from their __manifest__.py, when the panel offers it; otherwise the project's) or \"project\" (always the project's version). Each project can change it."
   },
   {
+    "key": "project_version_from_branch_name",
+    "env": "PROJECT_VERSION_FROM_BRANCH_NAME",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "When the modules do not settle the Odoo version of a new branch's instance (or cannot be read yet), a version in the branch's name is used when the panel offers it: v20, v20.0 or 20.0 at the start of the name or after - _ / (v20_car_rent is Odoo 20.0). Off: the project's version. Has no effect when PROJECT_NEW_BRANCH_VERSION is \"project\"."
+  },
+  {
+    "key": "project_new_branch_commit_tries",
+    "env": "PROJECT_NEW_BRANCH_COMMIT_TRIES",
+    "value": 3,
+    "env_value": 3,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "An instance created by itself for a new branch downloads the branch this many times at most while GitHub does not show it yet (a branch created a moment ago), waiting longer each time (PROJECT_NEW_BRANCH_COMMIT_WAIT_SECONDS, then twice as long); 1: no second try."
+  },
+  {
+    "key": "project_new_branch_commit_wait_seconds",
+    "env": "PROJECT_NEW_BRANCH_COMMIT_WAIT_SECONDS",
+    "value": 20,
+    "env_value": 20,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "Seconds before the second try of PROJECT_NEW_BRANCH_COMMIT_TRIES; each later wait is twice the one before (3 tries: 20 s, then 40 s, about a minute in all)."
+  },
+  {
     "key": "project_development_demo_data",
     "env": "PROJECT_DEVELOPMENT_DEMO_DATA",
     "value": true,
@@ -8757,6 +8799,20 @@
     "type": "string",
     "minimum": null,
     "description": "The result of a build whose code was deployed but some modules failed to upgrade: \"warning\" (as before) or \"failed\". Either way the build shows the module result next to the code."
+  },
+  {
+    "key": "failure_log_lines",
+    "env": "FAILURE_LOG_LINES",
+    "value": 40,
+    "env_value": 40,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Lines of the failed step kept with a failed job and its build, with secrets hidden, so \"Why it failed\" can show them after a restart to people who may read the branch's logs (the last lines, newest last); 0: none kept."
   },
   {
     "key": "install_python_requirements",

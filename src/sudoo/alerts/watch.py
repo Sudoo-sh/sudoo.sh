@@ -17,6 +17,7 @@ Drift (changes made outside the panel) is reported by instances/integrity.py thr
 from __future__ import annotations
 
 import time
+from typing import Any
 from urllib.parse import quote
 
 from sudoo.config import settings
@@ -39,6 +40,19 @@ def _instance_path(name: str, job_id: str | None = None) -> str:
 def _failed_step(job: jobs.Job) -> str | None:
     failed = [step["title"] for step in job.steps if step.get("status") == "failed"]
     return failed[-1] if failed else None
+
+
+LAST_LINE = 200  # characters of the failed step's last line in an alert or e-mail
+
+
+def last_line(found: dict[str, Any] | None) -> str | None:
+    """The last line the failed job kept (core/failure.kept_lines: secrets hidden already), shortened, for an alert
+    or an e-mail; None when it kept none."""
+    lines = (found or {}).get("lines") or []
+    if not lines:
+        return None
+    text = str(lines[-1]).strip()
+    return text if len(text) <= LAST_LINE else text[: LAST_LINE - 1] + "…"
 
 
 def on_job_end(job: jobs.Job) -> None:
@@ -67,6 +81,9 @@ def on_job_end(job: jobs.Job) -> None:
             return
     step = _failed_step(job)
     details = [f"Failed at: {step}"] if step else []
+    last = last_line(job.failure)
+    if last:
+        details.append(f"Last line: {last}")
     if job.kind == "backup":
         send(Alert("backup_failed", f"Backup of {name} failed", job.hint or GENERAL_HINT, instance=name, path=path,
                    details=details))  # fmt: skip

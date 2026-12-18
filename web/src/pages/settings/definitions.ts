@@ -150,6 +150,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "project_update_mode",
           "project_upgrade_mode",
           "project_long_upgrade_action",
+          "project_when_full",
           "project_branch_deleted",
           "project_upgrade_test_on_push",
           "project_builds_kept",
@@ -219,6 +220,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "deploy_force_requires_reason",
           "deploy_force_roles",
           "deploy_window_check_seconds",
+          "deploy_windows_apply_to",
         ],
       },
       {
@@ -389,6 +391,12 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "seamless_long_upgrade_action_staging",
           "seamless_long_upgrade_action_development",
           "seamless_fast_snapshot",
+          "seamless_max_parallel",
+          "seamless_memory_headroom_percent",
+          "seamless_when_full_production",
+          "seamless_when_full_staging",
+          "seamless_when_full_development",
+          "seamless_queue_max_wait_minutes",
         ],
       },
       {

@@ -476,6 +476,20 @@ def _amount(knob: str, value: Any) -> float:
     return float(memory_bytes(str(value or "0"))) if knob in _MEMORY else float(value or 0)
 
 
+def odoo_reserved_bytes(stage: str, limits: Mapping[str, Any]) -> int:
+    """The memory the Odoo container alone counts with (its limit, else its reservation, else its workers at their
+    hard limit), without the overcommit of reserved_bytes: what a second copy of it is expected to need when it was
+    never measured (instances/deploy_queue.py)."""
+    reservation = memory_bytes(priority(stage)["memory_reservation"])
+    limit = memory_bytes(str(limits.get("odoo_memory_limit") or "0"))
+    counted = limit or reservation
+    if not limit and workers(limits):
+        hard = int(limits.get("odoo_limit_memory_hard_mb") or ODOO_DEFAULTS["odoo_limit_memory_hard_mb"])
+        counted = max(counted, (settings.resources_base_memory_mb + (workers(limits) + cron_workers(limits)) * hard)
+                      * 1024**2)  # fmt: skip
+    return counted
+
+
 def reserved_bytes(stage: str, limits: Mapping[str, Any]) -> int:
     """The memory one instance counts with on the server: for each container its memory limit, else its reservation
     under load (0 for none); staging and development count CAPACITY_OVERCOMMIT of it (they pause when unused),

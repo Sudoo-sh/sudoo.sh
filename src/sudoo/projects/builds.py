@@ -49,7 +49,7 @@ from sudoo.repos import gitrepo
 from sudoo.storage import Document, storage
 
 COLLECTION = "build_history"
-STATUSES = ("building", "success", "warning", "failed", "dropped")
+STATUSES = ("building", "success", "warning", "failed", "dropped")  # builds; commit entries: skipped, included
 LIVE = ("success", "warning")  # what a newer build of the instance drops
 TRIGGERS = ("create", "push", "manual", "rebuild")
 MESSAGES_KEPT = 10  # warning and error lines of Odoo's log kept with a build
@@ -234,6 +234,47 @@ def stage_changed(project_id: str, branch: str, before: str, after: str, user: s
 
 
 NOT_BUILT = "New commit; this branch builds nothing on new commits (its Behaviour upon new commits)."
+INCLUDED = "Included in the later update"
+INCLUDED_SHOWN = 20  # commits a coalesced deploy lists before its build
+
+
+def included_commits(addons: Any, before: str, after: str) -> list[dict[str, str]]:
+    """The commits between `before` and `after` (both excluded: `after` is the build's own), oldest first: those a
+    deploy that waited in the deploy queue (instances/deploy_queue.py) included for the pushes it coalesced."""
+    from sudoo.core.shell import capture
+
+    if not before or not after or before == after:
+        return []
+    output = capture(gitrepo.git(addons, "log", f"-{INCLUDED_SHOWN + 1}", "--format=%H%x1f%s%x1f%an%x1f%cI",
+                                 f"{before}..{after}", "--"))  # fmt: skip
+    found = []
+    for line in output.splitlines():
+        sha, subject, author, when = (line.split("\x1f") + ["", "", "", ""])[:4]
+        if sha and sha != after:
+            found.append({"sha": sha[:7], "full_sha": sha, "subject": subject[:200], "author": author[:100],
+                          "when": when})  # fmt: skip
+    return list(reversed(found[:INCLUDED_SHOWN]))
+
+
+def record_included(project_id: str, branch: str, build_id: str, instance: str, commits: list[dict[str, str]]) -> None:
+    """Show `commits` in the branch's history, just before build `build_id`, as "included in the later update" (the
+    pushes a waiting deploy coalesced: one build of the newest head)."""
+    if not commits:
+        return
+
+    def apply(entries: list[Document]) -> list[Document]:
+        index = next((i for i, e in enumerate(entries) if e["id"] == build_id), len(entries))
+        known = {(e.get("commit") or {}).get("full_sha") for e in entries if e["type"] == "commit"}
+        added = [
+            {"id": uuid.uuid4().hex[:12], "at": entries[index]["at"] if index < len(entries) else time.time(),
+             "type": "commit", "project": project_id, "branch": branch, "instance": instance, "by": "system",
+             "commit": dict(commit), "status": "included", "result": INCLUDED, "build": build_id}
+            for commit in commits
+            if commit["full_sha"] not in known
+        ]  # fmt: skip
+        return [*entries[:index], *added, *entries[index:]]
+
+    _change_branch(project_id, branch, apply)
 
 
 def commit_recorded(project_id: str, branch: str, instance: str, sha: str) -> bool:
@@ -521,6 +562,14 @@ def _finish(job: Job, project_id: str, branch: str, build_id: str, code_before: 
         # how the new code was switched in (instances/seamless.py)
         **({"switch": dict(job.details["switch"])} if isinstance(job.details.get("switch"), dict) else {}),
     )
+    queued = job.details.get("queued") or {}
+    if int(queued.get("pushes") or 0) > 1 and commit and code_before and store.exists(job.instance):
+        try:  # several pushes waited in the deploy queue and became this one build: the commits it included
+            found_commits = included_commits(store.addons_dir(job.instance), str(code_before.get(".") or ""),
+                                             str(commit.get("full_sha") or ""))  # fmt: skip
+            record_included(project_id, branch, build_id, job.instance, found_commits)
+        except Exception as error:  # noqa: BLE001 - the build's result stands whatever happens to this list
+            job.write(f"Could not list the commits the update included: {error!r}\n")
     if found_failure and trigger == "push":  # tell who pushed (projects/push_failed.py)
         from sudoo.projects import push_failed
 

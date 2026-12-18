@@ -6,7 +6,8 @@ swapping, or the kernel stops processes), while a busy processor only makes them
     reserve       = CAPACITY_RESERVE_MB plus CAPACITY_RESERVE_PERCENT of the server's memory (added together)
                     (the operating system, Docker, the page cache)
     panel         = the panel's own memory at its highest over the last hour (backend, web service, connectors)
-    usable        = server memory - reserve - panel
+    candidates    = the memory of the second copies of Odoo that seamless updates run now (deploy_queue.py)
+    usable        = server memory - reserve - panel - candidates
     per instance  = the memory of a running instance at its highest over the last hour, averaged over the
                     instances that ran (at least 3 measurements each); CAPACITY_INSTANCE_MEMORY_MB until one has
     comfortable   = floor(usable / per instance), and no more than the processor allows:
@@ -94,7 +95,8 @@ def estimate(
     reserve = int(rules.reserve_mb * MB + total * rules.reserve_percent / 100)
     panel_now = int(server.get("panel_memory_bytes") or 0)
     panel = int(max(server.get("panel_memory_peak_bytes") or 0, panel_now))
-    usable = max(0, total - reserve - panel)
+    candidates = int(server.get("candidate_memory_bytes") or 0)  # seamless updates' second copies (deploy_queue.py)
+    usable = max(0, total - reserve - panel - candidates)
 
     counted = [m for m in measured if m.samples >= MIN_SAMPLES and m.peak_bytes > 0]
     average: float | None
@@ -165,6 +167,7 @@ def estimate(
             "total_bytes": total,
             "reserve_bytes": reserve,
             "panel_bytes": panel,
+            "candidate_bytes": candidates,
             "usable_bytes": usable,
             "per_instance_bytes": int(per_instance),
             "per_instance_source": source,

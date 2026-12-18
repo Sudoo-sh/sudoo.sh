@@ -191,6 +191,7 @@ OPTION_CHOICES = {
     "update_mode": build_options.UPDATE_MODE,  # instances/seamless.py
     "upgrade_mode": build_options.UPGRADE_MODE,  # instances/seamless_upgrade.py
     "long_upgrade_action": build_options.LONG_UPGRADE_ACTION,
+    "when_full": build_options.WHEN_FULL,  # instances/deploy_queue.py
     "odoo_auto_update": ("server", "on", "off"),  # instances/odoo_updates.py
     "branch_create_start_instance": ("true", "development_only", "false"),
 }

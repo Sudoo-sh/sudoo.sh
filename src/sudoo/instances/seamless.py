@@ -310,6 +310,9 @@ def attempt(job: Job, name: str) -> bool:
     JobError when the new code failed its checks (visitors stayed on the old code) or after a put-back."""
     from sudoo.instances import seamless_upgrade
 
+    if job.details.get("update_mode") == "restart":  # the deploy queue chose the usual update (deploy_queue.py)
+        note_restart(job, str(job.details.get("restart_reason") or "the server had no room for a second copy."))
+        return False
     chosen, _ = mode(name)
     if chosen != "seamless" and seamless_upgrade.mode(name)[0] != "rehearse_then_hold":
         return False

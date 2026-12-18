@@ -440,8 +440,13 @@ def apply(name: str, kind: str, by: str = "system", reason: str = "") -> tuple[J
         details["pusher"] = doc["pusher"]
     pushes = len(doc.get("pushes") or [])
     why = f"{pushes} push(es) waited" if pushes else "no push waited"
-    job, refused = triggers.start_update(name, why, details, user=by, action=TITLES[kind])
+    job, refused = triggers.start_update(name, why, details, user=by, action=TITLES[kind], queue=False)
     if job is None:
+        from sudoo.instances import deploy_queue
+
+        if refused is None and deploy_queue.item_of(name) is not None:  # it waits for room on the server now
+            forget(name)
+            return None, "waiting for room on the server"
         return None, refused
     forget(name)
     project_id = str(store.read_env(name).get("PROJECT", ""))

@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **No grey bar at the top of a page while it loads:** the banners a premium feature adds (support access, for one)
+  no longer show a placeholder bar while their file loads; usually there is no banner, and the bar showed and went.
+
 ## [3.11.3] - 2026-12-20
 
 ### Changed

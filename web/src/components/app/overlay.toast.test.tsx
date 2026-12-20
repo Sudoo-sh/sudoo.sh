@@ -4,6 +4,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Drawer, ToastProvider, useToast, type ToastOptions } from "./overlay";
@@ -88,8 +89,9 @@ function closeOfToast() {
 describe("the toasts' pointer area", () => {
   // jsdom applies no style sheets: the rules themselves. An open drawer puts pointer-events: none on <body>; each
   // toast takes the pointer back, while the column around and between them lets it through to the page.
-  const css = readFileSync(new URL("../../styles/_components.scss", import.meta.url), "utf8");
-  const rule = (selector: string) => css.match(new RegExp(`^${selector.replace(".", "\\.")} \\{([^}]*)`, "m"))?.[1] ?? "";
+  const css = readFileSync(join(__dirname, "../../styles/_components.scss"), "utf8");
+  const rule = (selector: string) =>
+    css.match(new RegExp(`^${selector.replace(".", "\\.")} \\{([^}]*)`, "m"))?.[1] ?? "";
 
   it("lets the pointer through around the toasts", () => {
     expect(rule(".toasts")).toMatch(/pointer-events: none;/);

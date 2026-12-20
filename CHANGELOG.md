@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.11.3] - 2026-12-20
+
 ### Changed
 
 - **The "+" to create something:** a round "+" at the bottom of the page's end side (the left in Arabic) opens into
@@ -2799,7 +2801,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.2...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.3...HEAD
+[3.11.3]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.2...v3.11.3
 [3.11.2]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.1...v3.11.2
 [3.11.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.0...v3.11.1
 [3.11.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.3...v3.11.0

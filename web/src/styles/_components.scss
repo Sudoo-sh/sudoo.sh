@@ -724,9 +724,13 @@
   }
 }
 
+// the column of toasts lets the pointer through to the page around and between them; each toast takes it. A dialog or
+// a drawer that is open sets pointer-events: none on <body> (Radix), which the toasts (in <body>) would otherwise
+// inherit: they showed over the drawer but their close button and their action did nothing.
 .toasts {
   position: fixed;
   z-index: 60;
+  pointer-events: none;
   inset-inline-end: var(--s5);
   bottom: var(--s5);
   display: flex;
@@ -735,6 +739,7 @@
   width: min(360px, calc(100vw - 40px));
 }
 .toast {
+  pointer-events: auto;
   display: flex;
   gap: var(--s3);
   padding: var(--s3) var(--s4);

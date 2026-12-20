@@ -75,6 +75,12 @@ function focusFirst(event: Event) {
   (first ?? content).focus({ preventScroll: true });
 }
 
+/** A press on a toast is not a press outside the dialog or drawer under it: the toast shows above it, and closing the
+ *  toast or using its button leaves the dialog open. */
+function keepOpenForToasts(event: Event) {
+  if (event.target instanceof Element && event.target.closest(".toasts")) event.preventDefault();
+}
+
 /** Without a description, the dialog says so (Radix otherwise warns that it has none). */
 const quiet = (description: ReactNode) => (description ? {} : { "aria-describedby": undefined });
 
@@ -122,7 +128,7 @@ function ModalFrame({
           description={description}
           footer={footer}
           close={close}
-          contentProps={{ onOpenAutoFocus: focusFirst, ...quiet(description) }}
+          contentProps={{ onOpenAutoFocus: focusFirst, onInteractOutside: keepOpenForToasts, ...quiet(description) }}
         >
           {children}
         </ModalDrawer>
@@ -134,6 +140,7 @@ function ModalFrame({
         showCloseButton={false}
         data-wide={wide || undefined}
         onOpenAutoFocus={focusFirst}
+        onInteractOutside={keepOpenForToasts}
         {...quiet(description)}
       >
         <DialogHeader className="modal-head">
@@ -178,6 +185,7 @@ export function Drawer({
         className={cn("drawer", className)}
         aria-label={label}
         aria-describedby={undefined}
+        onInteractOutside={keepOpenForToasts}
         onOpenAutoFocus={(event) => {
           // focus goes to the panel itself, not its first button
           event.preventDefault();

@@ -181,7 +181,9 @@
     );
     background-size: 250% 100%;
     background-position: var(--shine) 0;
-    background-repeat: no-repeat;
+    // repeated along the line: the sweep moves the gradient past the words' edges, and without a copy beside it the
+    // words outside it had no colour at all (transparent letters: the start or the end of a step's title went missing)
+    background-repeat: repeat-x;
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -757,6 +759,7 @@ input[data-dissolving]::placeholder {
       grid-area: 1 / 1;
       align-self: end;
       height: calc(var(--pile-height, 0) * 1px);
+      pointer-events: auto; // the column itself lets the pointer through
     }
   }
 }

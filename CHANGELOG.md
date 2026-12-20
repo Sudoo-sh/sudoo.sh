@@ -6,8 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **The "+" to create something:** a round "+" at the bottom of the page's end side (the left in Arabic) opens into
+  New project and New instance on the Overview and on a project's pages. It opens under the mouse after a short pause
+  and closes a moment after the mouse leaves it (a press, a tap or the keyboard open and close it too), its choices
+  open upwards and the space between them is part of the menu, so the page under it never reacts. The page keeps room
+  for it at its end, Back to top and the toasts stand above it, and the Overview's header keeps only its tour button.
+
 ### Fixed
 
+- **Job progress and toasts:** the running step's title on a job's progress card is always shown whole (its moving
+  shine had left the start or the end of the words without colour), and a toast over an open drawer or dialog can be
+  closed and its button (Open the log) used again, without closing the drawer.
 - **Tabs with a sliding highlight** (Accounts and others): the highlight follows the chosen tab when the tabs change
   size after the page shows (a reload without the cache, counts filled in later); it was left behind, half over the
   next tab.

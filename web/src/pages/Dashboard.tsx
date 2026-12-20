@@ -12,7 +12,6 @@ import {
   CalendarClock,
   FolderGit2,
   FolderPlus,
-  Plus,
   Search,
   TriangleAlert,
   Unplug,
@@ -32,8 +31,8 @@ import { Page, PageHead, useCan } from "@/components/Shell";
 import { Parts } from "@/components/Customise";
 import { AREAS } from "@/lib/ui-layout-registry";
 import { StatCard } from "@/components/StatCard";
-import { LearnMore, PlusMenu, RollingNumber, SkeletonReveal } from "@/components/app/effects";
-import { useEffectsOn } from "@/lib/effects";
+import { LearnMore, RollingNumber, SkeletonReveal } from "@/components/app/effects";
+import { CreateMenu } from "@/components/CreateMenu";
 import { Button, Callout, Empty, LoadFailed, Segmented, Skeleton } from "@/components/app/basics";
 import { useT } from "@/i18n";
 import dashboard from "@/i18n/dashboard";
@@ -265,7 +264,6 @@ export function DashboardPage() {
 
 function Overview() {
   const can = useCan();
-  const effects = useEffectsOn();
   const { overview: t, howMany } = useT(dashboard);
   const searchWords = useT(projectWords).browse;
   // the figures arrive several times a minute: drawn at low priority, so a click never waits for them
@@ -292,42 +290,10 @@ function Overview() {
 
   return (
     <Page>
-      <PageHead
-        title={t.title}
-        tour={OVERVIEW_TOUR}
-        actions={
-          effects && can("instances.create") && can("projects.manage") ? (
-            // both ways to start something new, from one "+" that opens into them
-            <PlusMenu
-              label={t.create}
-              tour="overview-new"
-              items={[
-                { key: "project", label: t.newProject, to: "/projects/new", icon: <FolderPlus /> },
-                { key: "instance", label: t.newInstance, to: "/new", icon: <Plus /> },
-              ]}
-            />
-          ) : (
-            <>
-              {can("instances.create") && (
-                <Button asChild variant="ghost">
-                  <Link to="/new" viewTransition>
-                    <Plus /> {t.newInstance}
-                  </Link>
-                </Button>
-              )}
-              {can("projects.manage") && (
-                <Button asChild variant="primary" data-tour="overview-new">
-                  <Link to="/projects/new" viewTransition>
-                    <FolderPlus /> {t.newProject}
-                  </Link>
-                </Button>
-              )}
-            </>
-          )
-        }
-      >
+      <PageHead title={t.title} tour={OVERVIEW_TOUR}>
         {t.text}
       </PageHead>
+      <CreateMenu />
 
       {capacity?.overloaded && capacity.alert && (
         <Callout tone="warning">

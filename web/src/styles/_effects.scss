@@ -181,7 +181,9 @@
     );
     background-size: 250% 100%;
     background-position: var(--shine) 0;
-    background-repeat: no-repeat;
+    // repeated along the line: the sweep moves the gradient past the words' edges, and without a copy beside it the
+    // words outside it had no colour at all (transparent letters: the start or the end of a step's title went missing)
+    background-repeat: repeat-x;
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -339,10 +341,12 @@ input[data-dissolving]::placeholder {
 // ---------------------------------------------------------------- the "+" that opens (PlusMenu)
 // the shapes (circles behind the "+" and each choice) flow out of the "+" together under a gooey filter, so they look
 // like one soft shape stretching; the choices' words and icons are drawn above them, sharp. The choices open
-// downwards, their words at the inline start of their circle.
+// upwards, their words at the inline start of their circle. The open list is one box (the choices, the gaps between
+// them and the column of words): the pointer over any of it is over the menu, never over the page under it.
 .plus-menu {
   --plus-size: 36px;
   --plus-gap: 8px;
+  --plus-step: calc(var(--plus-size) + var(--plus-gap));
   position: relative;
   display: inline-flex;
   width: var(--plus-size);
@@ -371,7 +375,7 @@ input[data-dissolving]::placeholder {
   }
 }
 .plus-menu[data-open] .plus-menu-shape {
-  transform: translateY(calc(var(--i, 0) * (var(--plus-size) + var(--plus-gap)))) scale(1);
+  transform: translateY(calc(var(--i, 0) * var(--plus-step) * -1)) scale(1);
   transition-delay: calc(var(--i, 0) * 40ms);
 }
 .plus-menu-trigger {
@@ -404,23 +408,32 @@ input[data-dissolving]::placeholder {
 .plus-menu[data-open] .plus-menu-trigger svg {
   transform: rotate(135deg);
 }
+// above the "+", from its top edge (the gap under the first choice is the list's own padding): one box
 .plus-menu-list {
   position: absolute;
   z-index: 3;
-  inset: 0;
+  bottom: 100%;
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: var(--plus-gap);
+  width: max-content;
   margin: 0;
-  padding: 0;
+  padding: 0 0 var(--plus-gap);
   list-style: none;
   pointer-events: none;
   > li {
-    position: absolute;
-    inset-inline-end: 0;
-    top: calc(var(--i) * (var(--plus-size) + var(--plus-gap)));
+    display: flex;
     opacity: 0;
-    transform: translateY(calc(var(--i) * (var(--plus-size) + var(--plus-gap)) * -1)) scale(0.7);
+    transform: translateY(calc(var(--i) * var(--plus-step))) scale(0.7);
+    transform-origin: 100% 50%;
     transition:
       opacity var(--dur-exit) var(--ease),
       transform var(--dur-surface) var(--spring);
+  }
+  [dir="rtl"] & > li {
+    transform-origin: 0 50%;
   }
 }
 .plus-menu[data-open] .plus-menu-list {
@@ -478,6 +491,51 @@ input[data-dissolving]::placeholder {
 }
 :root[data-effects="off"] .plus-menu * {
   transition-duration: 0ms !important;
+}
+
+// ---------------------------------------------------------------- the floating "+" (components/CreateMenu.tsx)
+// at the bottom of the inline-end side of the page (the left in Arabic), over the page, under the sidebar drawer,
+// dialogs and drawers; while it is open it is over the toasts too. The page keeps room for it at its end, so nothing
+// of the page ever stays under it, and Back to top and the toasts stand above it.
+:root {
+  --create-menu-size: 48px;
+  --create-menu-bottom: max(var(--s5), env(safe-area-inset-bottom, 0px));
+  --create-menu-room: calc(var(--create-menu-bottom) + var(--create-menu-size) + var(--s3));
+}
+.create-menu {
+  --plus-size: var(--create-menu-size);
+  position: fixed;
+  z-index: 26; // over the page and Back to top (25), under the sidebar drawer (30), dialogs and drawers (50)
+  inset-inline-end: max(var(--s5), env(safe-area-inset-right, 0px));
+  bottom: var(--create-menu-bottom);
+  > .plus-menu-trigger {
+    box-shadow: var(--shadow-float);
+    svg {
+      width: 22px;
+      height: 22px;
+    }
+  }
+  &[data-open] {
+    z-index: 61; // over the toasts (60) while its choices are shown
+  }
+}
+[dir="rtl"] .create-menu {
+  inset-inline-end: max(var(--s5), env(safe-area-inset-left, 0px));
+}
+.page:has(.create-menu) {
+  padding-bottom: calc(var(--create-menu-room) + var(--s5));
+}
+body:has(.create-menu) {
+  .back-to-top {
+    bottom: var(--create-menu-room);
+    inset-inline-end: calc(max(var(--s5), env(safe-area-inset-right, 0px)) + (var(--create-menu-size) - 40px) / 2);
+  }
+  .toasts {
+    bottom: var(--create-menu-room);
+  }
+}
+body:has(.customise-bar) .create-menu {
+  display: none;
 }
 
 // ---------------------------------------------------------------- a stack of cards (CardStack)
@@ -757,6 +815,7 @@ input[data-dissolving]::placeholder {
       grid-area: 1 / 1;
       align-self: end;
       height: calc(var(--pile-height, 0) * 1px);
+      pointer-events: auto; // the column itself lets the pointer through
     }
   }
 }

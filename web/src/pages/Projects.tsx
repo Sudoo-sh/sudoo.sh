@@ -61,6 +61,7 @@ import { ProjectBuilds } from "@/components/ProjectBuilds";
 import { ProjectNotifications } from "@/components/ProjectNotifications";
 import { ProjectStatus } from "@/components/ProjectStatus";
 import { ProjectWorkspace, type ProjectHeadBranch } from "@/components/ProjectWorkspace";
+import { CreateMenu } from "@/components/CreateMenu";
 import { PullRequestPreviews } from "@/components/PullRequestPreviews";
 import { RepoGuard } from "@/components/RepoGuard";
 import { PlainInstances, ProjectConnect } from "@/components/ProjectConnect";
@@ -909,6 +910,7 @@ export function ProjectPage() {
   );
   return (
     <Page wide>
+      <CreateMenu />
       {tab !== "" && head()}
       {tab === "access" ? (
         <AccessTab key={project.id} project={project} permitted={mayManageAccess} />

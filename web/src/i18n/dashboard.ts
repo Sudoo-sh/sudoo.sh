@@ -55,7 +55,7 @@ const en = {
     text: "Your projects at a glance, and anything that needs you.",
     newProject: "New project",
     newInstance: "New instance",
-    /** the "+" of the Overview that opens into New project and New instance (with the interface effects on) */
+    /** the floating "+" (on the Overview and a project's pages) that opens into New project and New instance */
     create: "Create",
     tiles: {
       projects: "Projects",

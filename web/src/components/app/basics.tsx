@@ -208,11 +208,30 @@ export function Segmented<T extends string>({
 }) {
   const group = useRef<HTMLDivElement>(null);
   const [thumb, setThumb] = useState<{ x: number; width: number } | null>(null);
+  // the labels' text, so a label that changes (a count that arrives later) measures the thumb again
+  const labels = options.map((option) => (typeof option.label === "string" ? option.label : option.value)).join("\n");
   useLayoutEffect(() => {
-    const chosen = group.current?.querySelector<HTMLElement>('[data-slot="toggle-group-item"][data-state="on"]');
-    // no option chosen (a value that is none of them): no thumb
-    setThumb(chosen ? { x: chosen.offsetLeft, width: chosen.offsetWidth } : null);
-  }, [value, options.length]);
+    const box = group.current;
+    if (!box) return;
+    const measure = () => {
+      const chosen = box.querySelector<HTMLElement>('[data-slot="toggle-group-item"][data-state="on"]');
+      // no option chosen (a value that is none of them): no thumb
+      const next = chosen ? { x: chosen.offsetLeft, width: chosen.offsetWidth } : null;
+      setThumb((old) => (old && next && old.x === next.x && old.width === next.width ? old : next));
+    };
+    measure();
+    // the options change size after the first paint: the web font arrives (a reload without the cache), a label's
+    // count is filled in, the window narrows. Measured once, the thumb stayed where the chosen option had been.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(box);
+    box.querySelectorAll('[data-slot="toggle-group-item"]').forEach((item) => observer?.observe(item));
+    let live = true;
+    void document.fonts?.ready.then(() => live && measure());
+    return () => {
+      live = false;
+      observer?.disconnect();
+    };
+  }, [value, labels]);
   return (
     <ToggleGroup
       type="single"

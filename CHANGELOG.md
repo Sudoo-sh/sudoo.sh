@@ -19,6 +19,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Job progress and toasts:** the running step's title on a job's progress card is always shown whole (its moving
   shine had left the start or the end of the words without colour), and a toast over an open drawer or dialog can be
   closed and its button (Open the log) used again, without closing the drawer.
+- **Tabs with a sliding highlight** (Accounts and others): the highlight follows the chosen tab when the tabs change
+  size after the page shows (a reload without the cache, counts filled in later); it was left behind, half over the
+  next tab.
 
 ## [3.11.2] - 2026-12-18
 

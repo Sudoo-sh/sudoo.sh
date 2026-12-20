@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Plan page:** a panel on an extended trial of a higher plan (a privilege from Sudoo.sh) is shown under that plan's
+  name, the one whose limits apply (Partner plan, say), instead of its own plan underneath; the trial line names the
+  plan with its capital (Partner, not partner).
+
 ## [3.11.3] - 2026-12-20
 
 ### Changed

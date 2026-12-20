@@ -142,6 +142,9 @@ export function PlanSettings() {
   if (isPending || !plan) return <Skeleton height={300} />;
   const e = plan.entitlements;
   const limit = (n: number | null) => (n === null ? t.unlimited : String(n));
+  const named = (code: string) => code.charAt(0).toUpperCase() + code.slice(1);
+  // an extended trial of a higher plan (a privilege from Sudoo.sh) is the plan in effect: its limits apply
+  const inEffect = e.trial_plan || plan.plan;
   const tone = plan.source === "hub" ? "positive" : plan.source === "expired" ? "negative" : "caution";
   return (
     <div className="stack">
@@ -149,7 +152,7 @@ export function PlanSettings() {
         <div className="card-head">
           <BadgeCheck />
           <div className="spacer">
-            <h2>{t.plan(plan.plan.charAt(0).toUpperCase() + plan.plan.slice(1))}</h2>
+            <h2>{t.plan(named(inEffect))}</h2>
             <div className="sub">{t.text}</div>
           </div>
           <div className="row-wrap">
@@ -216,7 +219,7 @@ export function PlanSettings() {
               {e.trial_plan && (
                 <>
                   <dt>{t.trialLabel}</dt>
-                  <dd>{e.trial_plan}</dd>
+                  <dd>{named(e.trial_plan)}</dd>
                 </>
               )}
               {Object.keys(e.addons).length > 0 && (

@@ -801,7 +801,8 @@ function ShellFrame() {
         <PanelProblems />
         <PluginNotices />
         <RecoveryCodesNotice />
-        <PremiumSlot name="shell.banner" />
+        {/* no placeholder while it loads: the banner is usually empty, and a bar that shows and goes is noise */}
+        <PremiumSlot name="shell.banner" loading={null} />
         <PlanBanner />
         {pathname !== "/maintenance" && <MaintenanceBanner />}
         <Outlet />

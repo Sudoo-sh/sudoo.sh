@@ -1,4 +1,6 @@
-import { act, render } from "@testing-library/react";
+// The segmented control's thumb (components/app/basics.tsx) follows the chosen option. Run with `npm test`.
+// @vitest-environment jsdom
+import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Segmented } from "@/components/app/basics";
 
@@ -24,6 +26,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   resized = null;

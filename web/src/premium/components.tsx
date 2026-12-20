@@ -43,6 +43,7 @@ function Loaded<P extends object>({
   props,
   onError,
   place,
+  loading = <Skeleton height={48} />,
 }: {
   pkg: PremiumPackage;
   module: string;
@@ -50,6 +51,8 @@ function Loaded<P extends object>({
   props: P;
   onError?: ReactNode;
   place: Omit<PremiumPlace, "pkg">;
+  /** shown while the file loads; null for a place that is often empty (a banner): nothing to take back then */
+  loading?: ReactNode;
 }) {
   const t = useT(words);
   const [found, setFound] = useState<{ C: ComponentType<P> } | null>(null);
@@ -65,7 +68,7 @@ function Loaded<P extends object>({
     };
   }, [pkg, module, name]);
   if (failed) return <>{onError ?? <Callout tone="warning">{t.loadFailed}</Callout>}</>;
-  if (!found) return <Skeleton height={48} />;
+  if (!found) return <>{loading}</>;
   return (
     <Guard fallback={onError ?? <Callout tone="warning">{t.loadFailed}</Callout>}>
       {frame(<found.C {...props} />, { pkg, ...place })}
@@ -107,10 +110,13 @@ export function PremiumSlot<P extends object>({
   name,
   props,
   fallback = null,
+  loading,
 }: {
   name: string;
   props?: P;
   fallback?: ReactNode;
+  /** shown while a section's file loads (default: a placeholder bar); null where the section often draws nothing */
+  loading?: ReactNode;
 }) {
   const { isPending } = usePremium();
   const found = usePremiumSections(name);
@@ -127,6 +133,7 @@ export function PremiumSlot<P extends object>({
           props={(props ?? {}) as P}
           onError={fallback}
           place={{ slot: name }}
+          {...(loading === undefined ? {} : { loading })}
         />
       ))}
     </>

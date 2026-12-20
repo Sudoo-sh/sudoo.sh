@@ -12,6 +12,7 @@ import {
   useState,
   type CSSProperties,
   type ElementType,
+  type PointerEvent as ReactPointerEvent,
   type RefObject,
   type ReactNode,
 } from "react";
@@ -360,18 +361,55 @@ export function useTilt<T extends HTMLElement>(max = 6) {
 
 export type PlusMenuItem = { key: string; label: string; to: string; icon: ReactNode };
 
-/** A round "+" that opens into its choices: they flow out of it as one soft shape (a gooey blur on the shapes only,
- *  never on the words) while the "+" turns into a "×". Escape or a press outside closes it; closed, its choices are
- *  out of the keyboard's way. */
-export function PlusMenu({ label, items, tour }: { label: string; items: PlusMenuItem[]; tour?: string }) {
+/** How long the pointer rests on the "+" before it opens, and how long it may be away before the menu closes: short
+ *  enough to feel immediate, long enough that passing over it, or slipping off the edge for a moment, does nothing. */
+export const PLUS_OPEN_DELAY = 120;
+export const PLUS_CLOSE_DELAY = 300;
+
+/** A round "+" that opens upwards into its choices: they flow out of it as one soft shape (a gooey blur on the shapes
+ *  only, never on the words) while the "+" turns into a "×". It opens under a mouse that rests on it and closes when
+ *  the mouse has left it and its choices for a moment; a press (or a tap, or Enter) opens and closes it too. Escape,
+ *  a press outside or the keyboard focus leaving it close it; closed, its choices are out of the keyboard's way. The
+ *  open choices, the gaps between them and their words are one area: the pointer never reaches the page under them. */
+export function PlusMenu({
+  label,
+  items,
+  tour,
+  className,
+}: {
+  label: string;
+  items: PlusMenuItem[];
+  tour?: string;
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const id = useId().replace(/:/g, "");
-  const close = useCallback((focus: boolean) => {
-    setOpen(false);
-    if (focus) trigger.current?.focus();
+  const wait = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
   }, []);
+  const later = useCallback(
+    (next: boolean, ms: number) => {
+      wait();
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        setOpen(next);
+      }, ms);
+    },
+    [wait],
+  );
+  const close = useCallback(
+    (focus: boolean) => {
+      wait();
+      setOpen(false);
+      if (focus) trigger.current?.focus();
+    },
+    [wait],
+  );
+  useEffect(() => wait, [wait]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
@@ -380,17 +418,33 @@ export function PlusMenu({ label, items, tour }: { label: string; items: PlusMen
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [open, close]);
+  // only a mouse (or a pen) hovers: a finger's tap is a press, and a press toggles
+  const hovering = (event: ReactPointerEvent) => event.pointerType === "mouse" || event.pointerType === "pen";
   return (
     <div
-      className="plus-menu"
+      className={cn("plus-menu", className)}
       ref={box}
       data-open={open || undefined}
       style={{ "--count": items.length } as CSSProperties}
+      onPointerEnter={(event) => {
+        if (!hovering(event)) return;
+        if (open) wait();
+        else later(true, PLUS_OPEN_DELAY);
+      }}
+      onPointerLeave={(event) => {
+        if (!hovering(event)) return;
+        if (open) later(false, PLUS_CLOSE_DELAY);
+        else wait();
+      }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           event.stopPropagation();
           close(true);
         }
+      }}
+      onBlur={(event) => {
+        if (open && !event.currentTarget.contains(event.relatedTarget as Node | null) && event.relatedTarget)
+          close(false);
       }}
     >
       <svg className="plus-menu-defs" width="0" height="0" aria-hidden="true" focusable="false">
@@ -415,7 +469,10 @@ export function PlusMenu({ label, items, tour }: { label: string; items: PlusMen
         aria-expanded={open}
         aria-controls={`plus-${id}`}
         data-tour={tour}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          wait();
+          setOpen(!open);
+        }}
       >
         <Plus aria-hidden="true" />
       </button>
@@ -427,7 +484,7 @@ export function PlusMenu({ label, items, tour }: { label: string; items: PlusMen
               viewTransition
               className="plus-menu-item"
               tabIndex={open ? 0 : -1}
-              onClick={() => setOpen(false)}
+              onClick={() => close(false)}
             >
               <span className="plus-menu-label">{item.label}</span>
               <span className="plus-menu-icon" aria-hidden="true">

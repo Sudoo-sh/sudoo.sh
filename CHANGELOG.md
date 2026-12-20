@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **The "+" to create something:** a round "+" at the bottom of the page's end side (the left in Arabic) opens into
+  New project and New instance on the Overview and on a project's pages. It opens under the mouse after a short pause
+  and closes a moment after the mouse leaves it (a press, a tap or the keyboard open and close it too), its choices
+  open upwards and the space between them is part of the menu, so the page under it never reacts. The page keeps room
+  for it at its end, Back to top and the toasts stand above it, and the Overview's header keeps only its tour button.
+
 ## [3.11.2] - 2026-12-18
 
 ### Fixed

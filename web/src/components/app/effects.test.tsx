@@ -11,6 +11,8 @@ import {
   CardStack,
   LearnMore,
   PlusMenu,
+  PLUS_CLOSE_DELAY,
+  PLUS_OPEN_DELAY,
   RollingNumber,
   SkeletonReveal,
   TextReveal,
@@ -276,6 +278,79 @@ describe("PlusMenu", () => {
   it("keeps closed choices out of the keyboard's way", () => {
     draw(menu);
     expect([...host.querySelectorAll<HTMLAnchorElement>(".plus-menu-item")].map((a) => a.tabIndex)).toEqual([-1, -1]);
+  });
+
+  /** The pointer moving from `from` onto `to`, as the browser tells it (React's enter and leave come from these). */
+  function move(from: Element, to: Element, pointerType = "mouse") {
+    const send = (type: string, target: Element, related: Element) => {
+      const event = new MouseEvent(type, { bubbles: true, relatedTarget: related });
+      Object.defineProperty(event, "pointerType", { value: pointerType });
+      target.dispatchEvent(event);
+    };
+    act(() => {
+      send("pointerout", from, to);
+      send("pointerover", to, from);
+    });
+  }
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  const expanded = () => host.querySelector("button.plus-menu-trigger")!.getAttribute("aria-expanded");
+
+  it("opens when the mouse rests on it, and shows its choices", () => {
+    vi.useFakeTimers();
+    draw(menu);
+    const button = host.querySelector<HTMLButtonElement>("button.plus-menu-trigger")!;
+    move(document.body, button);
+    wait(PLUS_OPEN_DELAY - 10);
+    expect(expanded()).toBe("false"); // passing over it does nothing
+    wait(10);
+    expect(expanded()).toBe("true");
+    expect(
+      [...host.querySelectorAll<HTMLAnchorElement>(".plus-menu-item")].map((a) => [a.textContent, a.tabIndex]),
+    ).toEqual([
+      ["New instance", 0],
+      ["New project", 0],
+    ]);
+  });
+
+  it("stays open while the mouse moves over its choices, and closes a moment after it leaves them", () => {
+    vi.useFakeTimers();
+    draw(menu);
+    const button = host.querySelector<HTMLButtonElement>("button.plus-menu-trigger")!;
+    const [first, second] = [...host.querySelectorAll<HTMLElement>(".plus-menu-list > li")];
+    move(document.body, button);
+    wait(PLUS_OPEN_DELAY);
+    // from the "+" up to its choices, and from one to the next through the gap (the list itself)
+    move(button, first!);
+    move(first!, host.querySelector(".plus-menu-list")!);
+    move(host.querySelector(".plus-menu-list")!, second!);
+    wait(PLUS_CLOSE_DELAY * 3);
+    expect(expanded()).toBe("true");
+    // off the menu for a moment and back: still open
+    move(second!, document.body);
+    wait(PLUS_CLOSE_DELAY - 50);
+    move(document.body, second!);
+    wait(PLUS_CLOSE_DELAY * 3);
+    expect(expanded()).toBe("true");
+    // off the menu: it closes
+    move(second!, document.body);
+    wait(PLUS_CLOSE_DELAY);
+    expect(expanded()).toBe("false");
+  });
+
+  it("does not open under a finger that only touches it, but a tap opens and closes it", () => {
+    vi.useFakeTimers();
+    draw(menu);
+    const button = host.querySelector<HTMLButtonElement>("button.plus-menu-trigger")!;
+    move(document.body, button, "touch");
+    wait(PLUS_OPEN_DELAY * 3);
+    expect(expanded()).toBe("false");
+    act(() => button.click());
+    expect(expanded()).toBe("true");
+    move(button, document.body, "touch");
+    wait(PLUS_CLOSE_DELAY * 3);
+    expect(expanded()).toBe("true");
+    act(() => button.click());
+    expect(expanded()).toBe("false");
   });
 });
 

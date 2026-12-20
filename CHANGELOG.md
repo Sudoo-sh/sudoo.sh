@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Tabs with a sliding highlight** (Accounts and others): the highlight follows the chosen tab when the tabs change
+  size after the page shows (a reload without the cache, counts filled in later); it was left behind, half over the
+  next tab.
+
 ## [3.11.2] - 2026-12-18
 
 ### Fixed

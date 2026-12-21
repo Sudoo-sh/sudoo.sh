@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.11.5] - 2026-12-21
+
 ### Added
 
 - **Docker network checks:** setup and Settings › Servers warn about built-in Docker address pools and disabled
@@ -2830,7 +2832,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.4...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.5...HEAD
+[3.11.5]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.4...v3.11.5
 [3.11.4]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.3...v3.11.4
 [3.11.3]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.2...v3.11.3
 [3.11.2]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.1...v3.11.2

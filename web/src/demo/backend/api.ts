@@ -486,6 +486,7 @@ route("GET", "/setup/server-check", ({ query }) => {
           : "one server run by one person is well served by Docker, which is simpler to run";
   return ok({
     memory_mb: 16012,
+    docker_networking: { live_restore: false, address_pools: "built_in" },
     processors: 4,
     disk_free_gb: 142,
     system: { name: "Ubuntu 24.04.3 LTS", id: "ubuntu", version: "24.04" },

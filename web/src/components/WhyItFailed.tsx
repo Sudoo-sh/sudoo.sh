@@ -18,6 +18,7 @@ import {
   RotateCw,
 } from "lucide-react";
 import { useState } from "react";
+import { DOCKER_DEFAULTS_COMMAND } from "@/lib/docker-defaults";
 import { api, errorText } from "@/api/client";
 import { useCall, useInstance } from "@/api/queries";
 import { Link } from "react-router";
@@ -91,6 +92,7 @@ function Cause({ rule }: { rule: FailureRule }) {
   const t = useT(words);
   const own = (t.rules as Record<string, { title: string; explanation: string; fix: string } | undefined>)[rule.id];
   const text = own ?? rule;
+  const fix = rule.id === "docker_network_pool_exhausted" ? text.fix.split(DOCKER_DEFAULTS_COMMAND) : [];
   const found = (Object.entries(rule.captured) as [keyof FailureRule["captured"], string][]).filter(([, v]) => v);
   return (
     <section className="why-cause stack-sm" aria-label={text.title} data-rule={rule.id}>
@@ -126,7 +128,18 @@ function Cause({ rule }: { rule: FailureRule }) {
       )}
       <p className="small">{text.explanation}</p>
       <p className="small">
-        <b>{t.ruleLabels.whatToDo}:</b> {text.fix}
+        <b>{t.ruleLabels.whatToDo}:</b>{" "}
+        {fix.length === 2 ? (
+          <>
+            {fix[0]}
+            <bdi dir="ltr">
+              <code>{DOCKER_DEFAULTS_COMMAND}</code>
+            </bdi>
+            {fix[1]}
+          </>
+        ) : (
+          text.fix
+        )}
       </p>
     </section>
   );

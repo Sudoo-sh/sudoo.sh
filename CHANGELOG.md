@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Docker network checks:** setup and Settings › Servers warn about built-in Docker address pools and disabled
+  live restore when Docker reports them. Docker reporting no pools counts as its built-in ones; a Docker that does not
+  report the field at all is shown as unconfirmed. Instance jobs now explain address-pool exhaustion and point to
+  the installer command.
+
 ## [3.11.4] - 2026-12-20
 
 ### Fixed

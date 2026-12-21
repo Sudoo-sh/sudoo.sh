@@ -128,10 +128,22 @@ def _tail(lines: list[str], limit: int = MAX_LINES) -> list[str]:
     return deduped[-limit:]
 
 
+def _relevant_line(line: str) -> bool:
+    bare = line.strip()
+    # Compose progress lines usually are noise, but can also carry the allocator's failure.
+    return bool(
+        bare
+        and (
+            not _NOISE.match(bare)
+            or (bare.startswith("Network ") and re.search(failure_rules.DOCKER_POOL_EXHAUSTION, bare, re.I))
+        )
+    )
+
+
 def extract(log: str, tests: dict[str, Any] | None = None) -> dict[str, Any]:
     """{"kind", "details", "repository"} of a failure from the technical log of its job (the failed step is read)."""
     text = failed_step_text(log)
-    lines = [line for line in text.splitlines() if line.strip() and not _NOISE.match(line.strip())]
+    lines = [line for line in text.splitlines() if _relevant_line(line)]
     access = [line for line in lines if _REPOSITORY.search(line)]
     if access:
         repository = None
@@ -187,7 +199,7 @@ def _evidence(log: str) -> list[str]:
         bare = line.strip()
         if not bare or bare.startswith("== "):
             continue
-        if _NOISE.match(bare) and not bare.startswith(("$ ", "Sudoo.sh: ")):
+        if not _relevant_line(bare) and not bare.startswith(("$ ", "Sudoo.sh: ")):
             continue
         found.append(line)
     return found
@@ -227,9 +239,7 @@ def describe(step: str | None, reason: str, log: str, tests: dict[str, Any] | No
     """The "Why it failed" of a job: {"step", "reason", "kind", "details", "repository"} and, when a rule of
     core/failure_rules.py recognised the cause, "rule"."""
     found = extract(log, tests)
-    lines = [
-        clean(line) for line in failed_step_text(log).splitlines() if line.strip() and not _NOISE.match(line.strip())
-    ]
+    lines = [clean(line) for line in failed_step_text(log).splitlines() if _relevant_line(line)]
     # a step's own explanation ("Sudoo.sh: ..." in the log) wins over every pattern, as it always has: no rule then
     rule = None if hints.has_panel_hint(log) else failure_rules.match(lines)
     if rule is None:  # an older entry, or nothing recognisable: no rule; the general hint gives way to the error line

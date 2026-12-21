@@ -4,8 +4,10 @@ and Arabic, the same 503 + Retry-After for API clients as before, live progress 
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 import shutil
+import subprocess
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -291,18 +293,71 @@ def test_the_starting_page_polls_in_the_page_and_reloads_only_to_open_odoo() -> 
     assert '<noscript><meta http-equiv="refresh" content="4"></noscript>' in page
 
 
-def test_the_sun_rises_when_the_page_is_opened_and_not_on_its_own_reloads() -> None:
+def test_the_sun_rises_from_behind_the_horizon_when_the_page_is_opened() -> None:
     page = status_pages.render(_request(), "acme", "waking", since=time.time()).text or ""
-    rules = dict(re.findall(r"(?<![ \w])(\.rise|\.rays)\{([^}]*)\}", page))  # the rules themselves, not .still's
-    assert "infinite" not in rules[".rise"] and "infinite" not in rules[".rays"]
-    assert "animation:rise" in rules[".rise"] and "animation:fade" in rules[".rays"]
-    assert ".still main,.still .rise,.still .rays{animation:none}" in page
-    # only a reload made by the page's own script (it sets the flag just before) comes back still; the flag is read in
-    # the head before the first paint and removed at once, so opening the page or refreshing it plays the sunrise
+    css = dict(re.findall(r"(?<![ \w,])(\.rise|\.rays|\.sun)\{([^}]*)\}", page))  # the rules themselves, not .still's
+    assert "animation:rise 2s" in css[".rise"] and "infinite" not in css[".rise"]
+    # the sun starts low enough to be hidden behind the ground (drawn after it), and fades in as it comes up
+    rise = re.search(r"@keyframes rise\{from\{([^}]*)\}", page)
+    assert rise and "translateY(44px)" in rise.group(1) and "opacity:0" in rise.group(1)
+    svg = re.search(r'<g class="rise">.*?</svg>', page, re.S)
+    assert svg and svg.group(0).index('class="sun"') < svg.group(0).index('class="ground"')
+    # the rays appear once the sun is up; afterwards the sun and the rays glow gently while the page waits
+    assert "animation:fade .8s ease-out 1.5s both" in css[".rays"] and "shine" in css[".rays"]
+    assert "glow" in css[".sun"]
+    # a still page does not rise again, and reduced motion stops everything
+    assert ".still main,.still .rise{animation:none}" in page
+    assert "@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important" in page
+
+
+def test_the_page_remembers_its_picture_before_reloading_itself() -> None:
+    page = status_pages.render(_request(), "acme", "waking", since=time.time()).text or ""
     head, body = page.split("</head>")
-    assert 'classList.add("still")' in head and "sessionStorage.removeItem(k)" in head and "catch(e)" in _script(head)
-    assert 'sessionStorage.setItem("sudoo-auto:"+location.host,"1")' in _script(body)
+    # the flag is read in the head before the first paint, removed at once, and compared with this page's own kind
+    assert 'v==="waking"' in _script(head) and "sessionStorage.removeItem(k)" in head and "catch(e)" in _script(head)
+    # the page's own script stores the kind it showed, just before it reloads
+    assert 'sessionStorage.setItem("sudoo-auto:"+location.host,k)' in _script(body)
     assert _script(body).index("sudoo-auto:") < _script(body).index("location.reload()")
+    assert 'data-kind="waking"' in body
+
+
+def _run_head(page: str, stored: str | None) -> dict[str, Any]:
+    """Runs the head script of `page` in Node with a stand-in sessionStorage holding `stored`."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is not installed")
+    head = _script(page.split("</head>")[0])
+    setup = (
+        "var store={};"
+        + (f'store["sudoo-auto:acme.example"]={json.dumps(stored)};' if stored is not None else "")
+        + 'var classes=[];globalThis.location={host:"acme.example"};'
+        "globalThis.sessionStorage={getItem:function(k){return k in store?store[k]:null},"
+        "removeItem:function(k){delete store[k]},setItem:function(k,v){store[k]=String(v)}};"
+        "globalThis.document={documentElement:{classList:{add:function(c){classes.push(c)}}}};"
+    )
+    done = "console.log(JSON.stringify({classes:classes,store:store}));"
+    out = subprocess.run([node, "-e", setup + head + done], capture_output=True, text=True, timeout=30, check=True)
+    result: dict[str, Any] = json.loads(out.stdout)
+    return result
+
+
+@pytest.mark.parametrize(
+    ("before", "kind", "still"),
+    [
+        (None, "waking", False),  # opened, or refreshed by the person: the sun rises
+        ("full", "waking", False),  # paused and waiting for room, now waking: the sun rises
+        ("waiting", "waking", False),  # the panel came back, now waking: the sun rises
+        ("waking", "waking", True),  # the same picture again after its own reload: still
+        ("busy", "busy", True),
+        ("waking", "busy", False),
+        ("1", "waking", False),  # a flag left by an older page does not freeze the sun
+    ],
+)
+def test_only_a_reload_into_the_same_picture_comes_back_still(before: str | None, kind: str, still: bool) -> None:
+    page = status_pages.render(_request(), "acme", kind, since=time.time()).text or ""
+    result = _run_head(page, before)
+    assert result["classes"] == (["still"] if still else [])
+    assert result["store"] == {}  # the flag lives for one load only
 
 
 @pytest.mark.parametrize("language", ["en", "ar"])

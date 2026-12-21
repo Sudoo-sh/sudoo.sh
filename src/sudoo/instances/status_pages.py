@@ -11,8 +11,9 @@ English or Arabic (right to left) as the browser's Accept-Language prefers, and 
 reduced motion. While something is under way the page shows the job's current step and progress, and asks the
 gateway's public status address (STATUS_PATH, status_json) every few seconds with fetch, keeping the page as it is; it
 opens Odoo by itself when it is ready (when Odoo answers HTTP, not merely when its port accepts a connection). The
-entrance plays and the sun rises when someone opens the page; when the page reloads itself (its state changed), it
-comes back still, so the sun does not rise again under the person's eyes. That address tells only the state, the current step's title, its progress text and percentages, and an
+entrance plays and the sun rises from behind the horizon when someone opens the page, and when the page reloads itself
+into a different picture (a paused instance that starts waking, say); only when its own reload shows the same picture
+again does it come back still, so the sun does not rise again under the person's eyes. That address tells only the state, the current step's title, its progress text and percentages, and an
 estimate of the time left: never logs, names of people, or anything else of the job. Without JavaScript the page
 refreshes itself every 4 seconds, as before.
 """
@@ -184,7 +185,7 @@ _ART = {
 <ellipse class="mer m3" cx="66" cy="62" rx="42" ry="42"/></g><circle cx="66" cy="62" r="42" class="ln"/>
 <circle cx="112" cy="86" r="22" class="pulse"/><path class="shield" d="M112 64l18 7v12c0 11-8 19-18 23-10-4-18-12-18-23V71z"/>
 <rect x="104" y="83" width="16" height="12" rx="3" class="lock"/><path d="M107 83v-4a5 5 0 0 1 10 0v4" class="shackle"/></svg>""",
-    # a sun rising softly over a horizon
+    # a sun rising from behind the horizon (the ground is drawn after it and hides it), its rays appearing once it is up
     "waking": """<svg viewBox="0 0 160 128" aria-hidden="true"><g class="rise"><circle cx="80" cy="74" r="24" class="sun"/>
 <g class="rays ln"><path d="M80 34v-10M52 46l-7-7M108 46l7-7M40 74H30M120 74h10"/></g></g>
 <rect x="18" y="76" width="124" height="40" class="ground"/><path d="M24 76h112" class="ln"/>
@@ -279,8 +280,9 @@ animation:turn 9s linear infinite}
 .lock{fill:var(--accent)}.shackle{fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linecap:round}
 .wide{stroke-width:6}.hole{fill:var(--card)}.hole-line{stroke:var(--card);stroke-width:4;stroke-linecap:round}
 .pulse{fill:var(--tint2);transform-box:fill-box;transform-origin:center;animation:pulse 3.2s ease-out infinite}
-.sun{fill:var(--accent);opacity:.9}.rise{animation:rise 1.6s cubic-bezier(.2,.8,.2,1) both}
-.rays{opacity:.9;animation:fade .9s ease-out .7s both}
+.sun{fill:var(--accent);opacity:.9;animation:glow 5s ease-in-out 2.2s infinite}
+.rise{animation:rise 2s cubic-bezier(.22,.7,.25,1) both}
+.rays{opacity:.9;animation:fade .8s ease-out 1.5s both,shine 5s ease-in-out 2.3s infinite}
 .ground{fill:var(--bg)}
 .hand{stroke:var(--accent);stroke-width:3;stroke-linecap:round;transform-origin:80px 64px}
 .minute{animation:spin 6s linear infinite}.hour{animation:spin 48s linear infinite}.dotc{fill:var(--accent)}
@@ -298,7 +300,9 @@ animation:turn 9s linear infinite}
 @keyframes in{from{opacity:0;transform:translateY(6px)}}
 @keyframes turn{0%{transform:scaleX(1)}50%{transform:scaleX(.04)}100%{transform:scaleX(1)}}
 @keyframes pulse{0%{transform:scale(.82);opacity:.9}70%{opacity:0}100%{transform:scale(1.35);opacity:0}}
-@keyframes rise{from{transform:translateY(16px)}}
+@keyframes rise{from{transform:translateY(44px);opacity:0}45%{opacity:1}to{transform:none;opacity:1}}
+@keyframes glow{0%,100%{opacity:.9}50%{opacity:.72}}
+@keyframes shine{0%,100%{opacity:.9}50%{opacity:.4}}
 @keyframes fade{from{opacity:0}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes lift{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
@@ -308,15 +312,17 @@ animation:turn 9s linear infinite}
 @keyframes mkr{0%{stroke-dashoffset:100}30%{stroke-dashoffset:0}85%,100%{stroke-dashoffset:-100}}
 @keyframes mkd{0%,28%{transform:scale(0)}38%{transform:scale(1.35)}44%,82%{transform:scale(1)}92%,100%{transform:scale(0)}}
 @keyframes mkb{0%,40%{transform:scaleY(0)}62%,82%{transform:scaleY(1)}95%,100%{transform:scaleY(0)}}
-.still main,.still .rise,.still .rays{animation:none}
+.still main,.still .rise{animation:none}.still .rays{animation:shine 5s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}
 .z{opacity:.7}.mk .r{stroke-dashoffset:0}.mk .d,.mk .b{transform:none}}
 """
 
-# in the head, before the first paint: a page the script itself reloaded (its state changed) shows the entrance and the
-# sun still; any other load (opening it, the person's own refresh) plays them. The flag lives for one load only.
-_AUTO = """(function(){var k="sudoo-auto:"+location.host;try{if(sessionStorage.getItem(k)){
-document.documentElement.classList.add("still");sessionStorage.removeItem(k)}}catch(e){}})();"""
+# in the head, before the first paint: the page's own script stores the kind of picture it showed just before it
+# reloads itself; when the new page shows the same picture again, the entrance and the sun stay still. A different
+# picture (paused, then waking) and any other load (opening it, the person's own refresh) play them. The flag lives for
+# one load only. "__KIND__" is replaced with this page's kind (_auto()).
+_AUTO = """(function(){var k="sudoo-auto:"+location.host;try{var v=sessionStorage.getItem(k);if(v!==null){
+sessionStorage.removeItem(k);if(v===__KIND__)document.documentElement.classList.add("still")}}catch(e){}})();"""
 
 _SCRIPT = """(function(){var d=document,b=d.body,s=+b.dataset.elapsed||0,k=b.dataset.kind,f=0,el=d.getElementById("elapsed");
 function t(n){return n<90?b.dataset.sec.replace("{n}",n):b.dataset.min.replace("{n}",Math.round(n/60))}
@@ -324,7 +330,7 @@ setInterval(function(){s++;if(el)el.textContent=t(s)},1000);
 function set(id,v){var e=d.getElementById(id);if(e){e.textContent=v||"";e.hidden=!v}}
 function poll(){fetch(b.dataset.status,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}})
 .then(function(r){return r.status==200?r.json():null}).then(function(j){if(!j)return;f=0;
-if(j.state=="ready"||j.state!=k){try{sessionStorage.setItem("sudoo-auto:"+location.host,"1")}catch(e){}location.reload();return}
+if(j.state=="ready"||j.state!=k){try{sessionStorage.setItem("sudoo-auto:"+location.host,k)}catch(e){}location.reload();return}
 var p=d.getElementById("progress");if(p&&j.step){p.hidden=false;set("step",j.step);set("ptext",j.progress);
 var w=j.overall!=null?j.overall:j.percent;set("pct",w!=null?w+"%":"");
 set("count",j.steps?b.dataset.stepof.replace("{n}",j.steps.current).replace("{t}",j.steps.total):"")}
@@ -389,12 +395,27 @@ def _eta_text(lang: str, eta: int | None) -> str:
     return words["left_soon"] if eta < 60 else words["left"].format(n=round(eta / 60))
 
 
+def _auto(kind: str) -> str:
+    """The head script for a page of `kind`: the kind written in as a JavaScript string (a known name, made safe
+    inside a <script> all the same)."""
+    return _AUTO.replace("__KIND__", json.dumps(kind).replace("<", "\\u003c"))
+
+
 def _document(
-    lang: str, title: str, name: str, body: str, *, nonce: str, data: str = "", script: bool = False, css: str = ""
+    lang: str,
+    title: str,
+    name: str,
+    body: str,
+    *,
+    nonce: str,
+    data: str = "",
+    script: bool = False,
+    css: str = "",
+    kind: str = "",
 ) -> str:
     direction = "rtl" if lang == "ar" else "ltr"
     refresh = '<noscript><meta http-equiv="refresh" content="4"></noscript>' if script else ""
-    auto = f'<script nonce="{nonce}">{_AUTO}</script>' if script else ""
+    auto = f'<script nonce="{nonce}">{_auto(kind)}</script>' if script else ""
     code = f'<script nonce="{nonce}">{_SCRIPT}</script>' if script else ""
     return (
         f'<!doctype html><html lang="{lang}" dir="{direction}"><head><meta charset="utf-8">'
@@ -601,7 +622,7 @@ def render(
         }  # fmt: skip
         data = "".join(f' data-{key}="{html.escape(value)}"' for key, value in values.items())
     parts.append(contact)
-    page = _document(lang, title, name, "".join(parts), nonce=nonce, data=data, script=waiting, css=css)
+    page = _document(lang, title, name, "".join(parts), nonce=nonce, data=data, script=waiting, css=css, kind=kind)
     return web.Response(
         status=503,
         text=page,

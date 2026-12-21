@@ -5,14 +5,17 @@
 // in production (the shared dialog of api/client.ts opens on 403 "confirm_required"). When the default user is not
 // there, the user picker opens instead. Its menu keeps "Connect as another user…" (a dialog to choose the user;
 // production asks for "production" to be typed) and "Open without signing in". Every link is in the audit log.
+// An instance asleep that a visit wakes (paused or stopped, not switched off, not on a locked branch) opens in a new tab
+// at once, which wakes it and shows the "Starting up" page; once the panel says it runs, that same tab is sent on to
+// the sign-in link, so it ends signed in rather than on Odoo's login page.
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Check, ChevronDown, ExternalLink, KeyRound, LogIn, Search, UserRound } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, errorText } from "@/api/client";
 import { openThroughPass } from "@/api/access-rules";
-import { useCall } from "@/api/queries";
+import { keys, useCall } from "@/api/queries";
 import type { Instance } from "@/api/types";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
@@ -34,12 +37,18 @@ interface ConnectLink {
 }
 
 const ASLEEP = ["paused", "switched_off", "stopped"];
+/** How long Open Odoo waits for an instance it woke to run, and how often it asks the panel meanwhile. */
+export const WAKE_LIMIT_MS = 10 * 60_000;
+export const WAKE_ASK_MS = 2_000;
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The one way to open an instance, everywhere: "Open Odoo", joined to a narrow menu. With `connectAs` (those who may
  *  connect: instances.connect) "Open Odoo" signs in as the default user, and the menu offers "Connect as another
  *  user…" and "Open without signing in"; a page may add a link to the instance's access details (`access`). Without
  *  it, "Open Odoo" opens the instance's address. An instance that is asleep opens by its address (the gateway starts
- *  it; signing in needs Odoo running). `size` "sm" in lists. */
+ *  it; signing in needs Odoo running); with `connectAs`, when a visit wakes it, the new tab is signed in once it runs.
+ *  `size` "sm" in lists. */
 export function ConnectButton({
   instance,
   connectAs = true,
@@ -57,8 +66,19 @@ export function ConnectButton({
   const [missing, setMissing] = useState<string | null>(null);
   const [ready, setReady] = useState<ConnectLink | null>(null);
   const signIn = useCall(() => api.post<ConnectLink>(`/instances/${instance.name}/connect`, { default: true }), []);
+  const client = useQueryClient();
+  const [waking, setWaking] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   if (!instance.url) return null;
   const asleep = ASLEEP.includes(instance.status);
+  // a visit wakes it: the gateway refuses a switched-off instance, and a paused one on a locked branch
+  const wakes = connectAs && asleep && instance.status !== "switched_off" && !instance.lock;
   const url = instance.url;
   // production: through the panel's pass, which its access rules (beta) accept from anywhere (api/access-rules.ts)
   const viaPass = (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -74,9 +94,14 @@ export function ConnectButton({
       </a>
     </Button>
   );
-  const openDefault = () =>
+  // `woken`: the tab already opened on the instance (it woke it); it is sent on to the link instead of a new one
+  const openDefault = (woken?: Window | null) =>
     signIn.mutate(undefined, {
       onSuccess: (link) => {
+        if (woken && !woken.closed) {
+          woken.location.href = link.url;
+          return;
+        }
         const tab = window.open(link.url, "_blank");
         if (tab) tab.opener = null;
         else setReady(link); // the browser held the new tab back: the person opens the link from a dialog
@@ -89,20 +114,75 @@ export function ConnectButton({
         } else toast("error", t.notConnected, errorText(error));
       },
     });
+  // the instance as the panel reads it (the same query as its page, so every view sees it wake), until it runs; false
+  // when the tab was closed, it was switched off, the page went away or WAKE_LIMIT_MS passed
+  const untilRunning = async (tab: Window | null) => {
+    const ends = Date.now() + WAKE_LIMIT_MS;
+    while (mounted.current && Date.now() < ends) {
+      await pause(WAKE_ASK_MS);
+      if (tab?.closed || !mounted.current) return false;
+      try {
+        const now = await client.fetchQuery({
+          queryKey: keys.instance(instance.name),
+          queryFn: () => api.get<Instance>(`/instances/${instance.name}`),
+          staleTime: 0,
+        });
+        if (now.status === "online") return true;
+        if (now.status === "switched_off") return false;
+      } catch {
+        // a missed answer (the panel restarting, the network): ask again
+      }
+    }
+    return false;
+  };
+  const wake = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return; // a plain tab, as asked
+    let tab: Window | null;
+    if (instance.stage === "production") {
+      event.preventDefault();
+      tab = openThroughPass(instance.name, url);
+    } else {
+      tab = window.open(url, "_blank");
+      // opened: the link itself does nothing more; held back: the link opens the address as before
+      if (tab) {
+        event.preventDefault();
+        tab.opener = null;
+      }
+    }
+    setWaking(true);
+    void untilRunning(tab).then((running) => {
+      if (!mounted.current) return;
+      setWaking(false);
+      if (running) openDefault(tab);
+      else if (!tab?.closed) toast("error", t.wakeSlow, t.wakeSlowText);
+    });
+  };
   const signing = connectAs && !asleep;
-  const main = signing ? (
-    <Button
-      variant="primary"
-      size={size}
-      loading={signIn.isPending}
-      aria-label={signIn.isPending ? t.opening : undefined}
-      onClick={openDefault}
-    >
-      {t.open} <ArrowUpRight className="flip-rtl" />
-    </Button>
-  ) : (
-    plain
-  );
+  // waiting for it to run (its status moves on to "starting" meanwhile), then for the sign-in link
+  const main =
+    waking || (wakes && signIn.isPending) ? (
+      <Button variant="primary" size={size} loading aria-live="polite">
+        {waking ? t.waking : t.opening}
+      </Button>
+    ) : wakes ? (
+      <Button asChild variant="primary" size={size}>
+        <a href={url} target="_blank" rel="noreferrer" onClick={wake}>
+          {t.open} <ArrowUpRight className="flip-rtl" />
+        </a>
+      </Button>
+    ) : signing ? (
+      <Button
+        variant="primary"
+        size={size}
+        loading={signIn.isPending}
+        aria-label={signIn.isPending ? t.opening : undefined}
+        onClick={() => openDefault()}
+      >
+        {t.open} <ArrowUpRight className="flip-rtl" />
+      </Button>
+    ) : (
+      plain
+    );
   if (!connectAs && !access) return main;
   return (
     <>

@@ -37,7 +37,7 @@ export function ProductionMailCard({ instance }: { instance: Instance }) {
     ? [t.servers(data.active_servers ?? 0), t.waiting(data.waiting ?? 0), t.failed(data.failed_24h ?? 0)]
     : [];
   const openFailed = () => {
-    if (instance.url) void openThroughPass(instance.name, instance.url, data.failed_path ?? "/odoo");
+    if (instance.url) openThroughPass(instance.name, instance.url, data.failed_path ?? "/odoo");
   };
   return (
     <section className="card production-mail">

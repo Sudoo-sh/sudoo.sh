@@ -13,6 +13,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   report the field at all is shown as unconfirmed. Instance jobs now explain address-pool exhaustion and point to
   the installer command.
 
+### Fixed
+
+- **The sun rises again on the "Starting up" page:** it now comes up from behind the horizon and fades in, its rays
+  appear once it is up, and it then glows gently while the page waits. Before, a paused instance that started waking
+  showed the sun already in place, without any movement, because the page's own reload kept it still; now it stays
+  still only when a reload shows the same picture again.
+- **"Open Odoo" signs in after waking an instance:** on a paused or stopped instance it now ends signed in as the
+  default user instead of on Odoo's login page. The new tab opens at once and wakes the instance; once the panel sees
+  it running, the same tab is sent on to the sign-in link (with the same confirmation as usual for production). The
+  button says "Waking up…" meanwhile. If the browser holds the tab back, the address opens as before and the sign-in
+  link is offered once the instance runs.
+
 ## [3.11.4] - 2026-12-20
 
 ### Fixed

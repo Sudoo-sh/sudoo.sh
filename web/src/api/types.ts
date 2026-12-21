@@ -3218,8 +3218,14 @@ export interface SetupNeeds {
 }
 export type SetupStep = "welcome" | "server" | "address" | "email" | "github" | "account" | "admin" | "done";
 
+export interface DockerNetworking {
+  live_restore: boolean | null;
+  address_pools: "built_in" | "custom" | "not_reported" | "unknown";
+}
+
 /** GET /setup/server-check: what this server has and the engine recommended for it (read only). */
 export interface ServerCheck {
+  docker_networking?: DockerNetworking;
   memory_mb: number;
   processors: number;
   disk_free_gb: number;

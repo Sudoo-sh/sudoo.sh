@@ -33,6 +33,7 @@ import shutil
 import threading
 import time
 from importlib.metadata import entry_points
+from ipaddress import IPv4Network, ip_network
 from pathlib import Path
 from typing import Any
 
@@ -114,13 +115,55 @@ def free_disk_gb() -> int:
         return 0
 
 
-def _docker_system() -> str:
+# The IPv4 defaults documented by Docker, not a capacity estimate for this server.
+_DOCKER_BUILTIN_POOLS = frozenset(
+    {
+        ("172.17.0.0/16", 16),
+        ("172.18.0.0/16", 16),
+        ("172.19.0.0/16", 16),
+        ("172.20.0.0/14", 16),
+        ("172.24.0.0/14", 16),
+        ("172.28.0.0/14", 16),
+        ("192.168.0.0/16", 20),
+    }
+)
+
+
+def _docker_info() -> dict[str, Any]:
     from sudoo.core.shell import capture
 
     try:
-        return capture(["docker", "info", "--format", "{{json .OperatingSystem}}"], timeout=10).strip().strip('"')
+        info = json.loads(capture(["docker", "info", "--format", "{{json .}}"], timeout=10))
+        return info if isinstance(info, dict) else {}
     except Exception:  # noqa: BLE001 - Docker unreachable: the installer's record answers
-        return ""
+        return {}
+
+
+def _docker_networking(info: dict[str, Any]) -> dict[str, Any]:
+    """Report settings without returning host network ranges. Missing fields are not proof of default settings."""
+    live_restore = info.get("LiveRestoreEnabled")
+    pools = info.get("DefaultAddressPools")
+    address_pools = "not_reported" if info else "unknown"
+    if "DefaultAddressPools" in info and pools in (None, []):
+        # Docker reports the field as null (or empty) when no pools are configured: it uses its built-in ones.
+        address_pools = "built_in"
+    elif isinstance(pools, list) and pools:
+        address_pools = "unknown"
+        ipv4: set[tuple[str, int]] = set()
+        try:
+            for pool in pools:
+                base = ip_network(pool["Base"])
+                size = pool["Size"]
+                if type(size) is not int or not base.prefixlen <= size <= base.max_prefixlen:
+                    raise ValueError("invalid Docker pool size")
+                if isinstance(base, IPv4Network):
+                    ipv4.add((str(base), size))
+        except (KeyError, TypeError, ValueError):
+            pass
+        else:
+            # IPv6-only configuration does not replace Docker's built-in IPv4 pools.
+            address_pools = "built_in" if not ipv4 or ipv4 == _DOCKER_BUILTIN_POOLS else "custom"
+    return {"live_restore": live_restore if isinstance(live_restore, bool) else None, "address_pools": address_pools}
 
 
 def parse_system(name: str) -> tuple[str, str]:
@@ -231,7 +274,9 @@ def recommend(facts: dict[str, Any], needs: dict[str, bool | None], k8s_default:
 
 def facts() -> dict[str, Any]:
     record = installer_record()
-    system = _docker_system() or record.get("OS_NAME", "")
+    docker_info = _docker_info()
+    reported_system = docker_info.get("OperatingSystem")
+    system = reported_system if isinstance(reported_system, str) and reported_system else record.get("OS_NAME", "")
     os_id, version = parse_system(system)
     if not os_id and record.get("OS_ID"):
         os_id, version = record.get("OS_ID", ""), record.get("OS_VERSION", "")
@@ -245,6 +290,7 @@ def facts() -> dict[str, Any]:
     ours = config.exposure_mode(settings.exposure) == "direct"  # with direct, Sudoo.sh's gateway answers on 80 and 443
     return {
         "memory_mb": memory_mb(),
+        "docker_networking": _docker_networking(docker_info),
         "processors": processors(),
         "disk_free_gb": free_disk_gb(),
         "system": {"name": system, "id": os_id, "version": version},

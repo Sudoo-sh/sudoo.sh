@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Docker network checks:** setup and Settings › Servers warn about built-in Docker address pools and disabled
+  live restore when Docker reports them. A missing address-pool field is shown as unconfirmed, not as proof of
+  defaults. Instance jobs now explain address-pool exhaustion and point to the installer command.
+
 ### Changed
 
 - **The "+" to create something:** a round "+" at the bottom of the page's end side (the left in Arabic) opens into

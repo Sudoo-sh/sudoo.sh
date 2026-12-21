@@ -358,6 +358,17 @@ server measurement and shows its inputs and the age of the measurement.
   are not applied. **Copy into the fields** only fills the form: nothing is sent, applied or restarted until an admin applies the form. The button shows only when applying the values would raise no warning.
 - **No suggestion** when there is no measurement, when it is older than 15 minutes, or when the room is too small. A measurement dated in the future counts as no measurement.
 
+### Docker network defaults
+
+The setup server check and **Settings > Servers** show whether Docker reports the built-in address pools or has
+live restore turned off. Some Docker versions omit the address pools; the check then cannot tell whether they are
+custom. It does not estimate a server's capacity or expose its address ranges.
+
+When a job says the server has no room for more instance networks, use an installer that supports
+`sudo sudoo-install docker defaults`. Run it on the Docker host and follow its maintenance instructions before
+retrying. Changing the default pools does not resize existing networks. Plan a maintenance window for a Docker
+restart; live restore does not guarantee uninterrupted operation under all configuration changes.
+
 ### The engine
 
 The engine runs the instances: **Docker**, or **Kubernetes** (k3s, beta). Kubernetes makes it easier to grow to more

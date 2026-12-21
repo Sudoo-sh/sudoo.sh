@@ -203,3 +203,12 @@ describe("WhyItFailed for a submodule that was not downloaded", () => {
     expect(submoduleSettingsLink("a b")).toBe("/projects/a%20b/settings#submodule-projects");
   });
 });
+
+it("shows the Docker network fix in Arabic with a left-to-right command", () => {
+  lang.current = "ar";
+  const html = renderToStaticMarkup(
+    <WhyItFailed failure={{ ...withRule, rule: { ...withRule.rule!, id: "docker_network_pool_exhausted" } }} />,
+  );
+  expect(html).toContain(words.ar.rules.docker_network_pool_exhausted.title);
+  expect(html).toContain('<bdi dir="ltr"><code>sudo sudoo-install docker defaults</code></bdi>');
+});

@@ -90,6 +90,11 @@ const en = {
       explanation: "Code imports a Python library that is not installed in this Odoo.",
       fix: "Add the library to requirements.txt in the module's repository: the next build installs it for this instance. If builds do not install requirements here, install it from the instance's Terminal (pip install <library>).",
     },
+    docker_network_pool_exhausted: {
+      title: "This server has no room for more instance networks",
+      explanation: "Docker could not find a free subnet for this instance's network.",
+      fix: "Ask the server administrator to run sudo sudoo-install docker defaults with an installer that supports it, then follow its maintenance instructions and retry.",
+    },
     port_in_use: {
       title: "A port is already in use",
       explanation: "Another program on the server already uses a port this step needs.",
@@ -262,6 +267,11 @@ const ar: typeof en = {
       title: "مكتبة بايثون ناقصة",
       explanation: "تستورد الشيفرة مكتبة بايثون غير مثبّتة في Odoo.",
       fix: "أضف المكتبة إلى requirements.txt في مستودع الوحدة: يثبّتها البناء التالي لهذه البيئة. وإن كانت البناءات لا تثبّت المتطلبات هنا فثبّتها من طرفية البيئة (pip install <المكتبة>).",
+    },
+    docker_network_pool_exhausted: {
+      title: "لا توجد مساحة على هذا الخادم لإنشاء شبكات نسخ إضافية",
+      explanation: "لم يجد Docker نطاق عناوين فرعيًا متاحًا لشبكة هذه النسخة.",
+      fix: "اطلب من مسؤول الخادم تنفيذ الأمر sudo sudoo-install docker defaults باستخدام إصدار من المثبّت يدعمه، ثم اتّباع تعليمات الصيانة وإعادة المحاولة.",
     },
     port_in_use: {
       title: "منفذ مستخدم بالفعل",

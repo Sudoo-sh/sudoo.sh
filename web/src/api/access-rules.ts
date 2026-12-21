@@ -81,18 +81,22 @@ export function useAccessRules(name: string, enabled = true) {
 }
 
 /** Opens a production instance in a new tab through the panel's pass when its access rules apply (the pass works from
- *  anywhere); the tab is opened at once, so the browser does not take it for a pop-up, and gets its address after. */
-export async function openThroughPass(name: string, fallback: string, target = "/odoo") {
+ *  anywhere); the tab is opened at once, so the browser does not take it for a pop-up, and gets its address after.
+ *  Returns the tab (null when the browser held it back). */
+export function openThroughPass(name: string, fallback: string, target = "/odoo"): Window | null {
   const tab = window.open("", "_blank");
-  try {
-    const { url } = await api.post<{ url: string; pass: boolean }>(`/instances/${name}/open-link`, { target });
-    if (tab) {
-      tab.opener = null;
-      tab.location.href = url;
-    } else window.location.href = url;
-  } catch {
-    if (tab) tab.location.href = fallback;
-  }
+  void (async () => {
+    try {
+      const { url } = await api.post<{ url: string; pass: boolean }>(`/instances/${name}/open-link`, { target });
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = url;
+      } else window.location.href = url;
+    } catch {
+      if (tab) tab.location.href = fallback;
+    }
+  })();
+  return tab;
 }
 
 /** ISO 3166-1 alpha-2 codes of the countries and territories the country database knows. */

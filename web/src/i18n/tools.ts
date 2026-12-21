@@ -32,6 +32,9 @@ const en = {
     connectAsOther: "Connect as another user…",
     openWithout: "Open without signing in",
     opening: "Signing in…",
+    waking: "Waking up…",
+    wakeSlow: "Odoo is not running yet",
+    wakeSlowText: "It may still be starting. Open it again in a moment.",
     defaultMissing: (login: string) =>
       `The Odoo user ${ltr(login)} does not exist here or is not an active internal user. Choose the user to sign in as.`,
     linkReady: "Your sign-in link is ready",
@@ -105,6 +108,9 @@ const ar: typeof en = {
     connectAsOther: "ادخل باسم مستخدم آخر…",
     openWithout: "افتح دون تسجيل الدخول",
     opening: "جارٍ تسجيل الدخول…",
+    waking: "جارٍ التشغيل…",
+    wakeSlow: "لم يبدأ أودو بعد",
+    wakeSlowText: "قد يكون ما زال يبدأ. افتحه مرة أخرى بعد قليل.",
     defaultMissing: (login) =>
       `المستخدم ${ltr(login)} غير موجود في أودو هنا أو ليس مستخدمًا داخليًا نشطًا. اختر المستخدم الذي تدخل باسمه.`,
     linkReady: "رابط الدخول جاهز",

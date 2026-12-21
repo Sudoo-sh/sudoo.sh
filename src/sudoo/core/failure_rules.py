@@ -28,7 +28,22 @@ def _rule(id: str, pattern: str, title: str, explanation: str, fix: str, *captur
     return Rule(id, re.compile(pattern, re.I), title, explanation, fix, captures)
 
 
+DOCKER_POOL_EXHAUSTION = (
+    r"\b(?:all predefined address pools have been fully subnetted|"
+    r"all predefined address pools have been exhausted|"
+    r"could not find an available, non-overlapping IPv4 address pool among the defaults to assign to the network)\b"
+)
+
+
 RULES: tuple[Rule, ...] = (
+    _rule(
+        "docker_network_pool_exhausted",
+        DOCKER_POOL_EXHAUSTION,
+        "This server has no room for more instance networks",
+        "Docker could not find a free subnet for this instance's network.",
+        "Ask the server administrator to run sudo sudoo-install docker defaults with an installer that supports it, "
+        "then follow its maintenance instructions and retry.",
+    ),
     _rule(
         "odoo_unmet_dependency",
         r"module (?P<module>[\w.]+): Unmet dependencies?: (?P<package>[\w., ]+)",

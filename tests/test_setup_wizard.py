@@ -29,7 +29,9 @@ def first_run(app: Flask, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Fla
     monkeypatch.setattr(accounts, "setup_needed", lambda: True)
     monkeypatch.setattr(accounts, "_setup_file", lambda: settings.manager_dir / "setup_code_wizard")
     monkeypatch.setattr(licence, "COLLECTION", f"licence_wizard_{time.monotonic_ns()}")
-    monkeypatch.setattr(server_check, "_docker_system", lambda: "Ubuntu 24.04.3 LTS")
+    monkeypatch.setattr(
+        server_check, "_docker_info", lambda: {"OperatingSystem": "Ubuntu 24.04.3 LTS", "LiveRestoreEnabled": False}
+    )
     monkeypatch.setattr(server_check, "_cache", None)
     accounts.THROTTLE.clear()
     endpoints.TEST_EMAILS.clear()
@@ -141,6 +143,7 @@ def test_the_server_check_needs_the_setup_code(first_run: tuple[FlaskClient, str
     data = answer.get_json()["data"]
     assert data["memory_mb"] > 0 and data["processors"] >= 1 and data["disk_free_gb"] >= 0
     assert data["system"] == {"name": "Ubuntu 24.04.3 LTS", "id": "ubuntu", "version": "24.04"}
+    assert data["docker_networking"] == {"live_restore": False, "address_pools": "not_reported"}
     assert data["virtualisation"] == {"name": "unknown", "kind": "unknown", "from_installer": False}
     assert set(data["ports"]) == {"80", "443"} and "free" in data["ports"]["80"]
     assert data["recommendation"]["recommended"] == "docker" and data["needs"] == NO_ANSWER
@@ -220,8 +223,15 @@ def test_the_draft_is_saved_validated_and_resumable(first_run: tuple[FlaskClient
             "step": "email",
             "exposure": "proxy",
             "name": {"kind": "domain", "domain": "Panel.Example.com."},
-            "mail": {"enabled": True, "host": "smtp.example.com", "port": 465, "security": "ssl",
-                     "username": "no-reply@example.com", "sender": "", "password": "app-password-1"},
+            "mail": {
+                "enabled": True,
+                "host": "smtp.example.com",
+                "port": 465,
+                "security": "ssl",
+                "username": "no-reply@example.com",
+                "sender": "",
+                "password": "app-password-1",
+            },
         },  # fmt: skip
         headers=headers,
     )
@@ -272,8 +282,16 @@ def test_the_test_email_uses_the_draft_mail_server(
     headers = code_headers(code)
     client.put(
         "/api/v1/setup/draft",
-        json={"mail": {"enabled": True, "host": "smtp.example.com", "port": 587, "security": "starttls",
-                       "username": "no-reply@example.com", "sender": "Sudoo.sh <no-reply@example.com>"}},  # fmt: skip
+        json={
+            "mail": {
+                "enabled": True,
+                "host": "smtp.example.com",
+                "port": 587,
+                "security": "starttls",
+                "username": "no-reply@example.com",
+                "sender": "Sudoo.sh <no-reply@example.com>",
+            }
+        },  # fmt: skip
         headers=headers,
     )
     assert client.post("/api/v1/setup/test-email", json={"to": "nope"}, headers=headers).status_code == 400
@@ -300,8 +318,15 @@ def test_the_final_confirm_creates_the_super_admin_then_applies_the_draft(
             "language": "ar",
             "engine": "kubernetes",
             "name": {"kind": "domain", "domain": "panel.example.com"},
-            "mail": {"enabled": True, "host": "smtp.example.com", "port": 587, "security": "starttls",
-                     "username": "no-reply@example.com", "sender": "", "password": "app-password-2"},
+            "mail": {
+                "enabled": True,
+                "host": "smtp.example.com",
+                "port": 587,
+                "security": "starttls",
+                "username": "no-reply@example.com",
+                "sender": "",
+                "password": "app-password-2",
+            },
             "github": {"connect": True},
         },  # fmt: skip
         headers=headers,
@@ -329,7 +354,18 @@ def test_the_final_confirm_creates_the_super_admin_then_applies_the_draft(
         assert not (settings.manager_dir / "setup-draft.json").exists()  # the draft is gone
     finally:
         live.change(
-            dict.fromkeys(("default_language", "panel_domain", "smtp_host", "smtp_port", "smtp_security", "smtp_username", "smtp_password", "mail_from"))  # fmt: skip
+            dict.fromkeys(
+                (
+                    "default_language",
+                    "panel_domain",
+                    "smtp_host",
+                    "smtp_port",
+                    "smtp_security",
+                    "smtp_username",
+                    "smtp_password",
+                    "mail_from",
+                )
+            )  # fmt: skip
         )
         storage().delete(accounts.USERS, "noor")
 
@@ -399,3 +435,28 @@ def test_the_setup_page_is_served(app: Flask, tmp_path: Path) -> None:
 
     for route in ("/api/v1/setup/server-check", "/api/v1/setup/draft", "/api/v1/setup/test-email"):
         assert any(path == route for _, path in security.PUBLIC_API)
+
+
+@pytest.mark.parametrize(
+    ("info", "live_restore", "address_pools"),
+    [
+        ({}, None, "unknown"),
+        ({"OperatingSystem": "Ubuntu"}, None, "not_reported"),
+        ({"LiveRestoreEnabled": False, "DefaultAddressPools": []}, False, "built_in"),
+        ({"LiveRestoreEnabled": False, "DefaultAddressPools": None}, False, "built_in"),
+        ({"LiveRestoreEnabled": True, "DefaultAddressPools": [{"Base": "10.64.0.0/10", "Size": 28}]}, True, "custom"),
+        ({"DefaultAddressPools": [{"Base": "fd00::/8", "Size": 64}]}, None, "built_in"),
+        (
+            {"LiveRestoreEnabled": "false", "DefaultAddressPools": [{"Base": "10.0.0.0/8", "Size": "28"}]},
+            None,
+            "unknown",
+        ),
+    ],
+)
+def test_docker_network_diagnostics_distinguish_missing_data(info, live_restore, address_pools) -> None:
+    assert server_check._docker_networking(info) == {"live_restore": live_restore, "address_pools": address_pools}
+
+
+def test_docker_network_diagnostics_recognize_explicit_defaults() -> None:
+    pools = [{"Base": base, "Size": size} for base, size in server_check._DOCKER_BUILTIN_POOLS]
+    assert server_check._docker_networking({"DefaultAddressPools": pools})["address_pools"] == "built_in"

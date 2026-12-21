@@ -34,6 +34,7 @@ import type {
   SetupResult,
   SetupStep,
 } from "@/api/types";
+import { DockerNetworkingNotice } from "@/components/DockerNetworkingNotice";
 import { LicenceAcceptance } from "@/components/LicenceAcceptance";
 import licenceWords from "@/i18n/licence";
 import { useSignOut } from "@/components/Shell";
@@ -573,6 +574,7 @@ function ServerStep({
     <>
       <StepHead heading={heading} title={t.title} text={t.text} />
       {failed && <Callout tone="warning">{t.failed}</Callout>}
+      {prepared === "docker" && <DockerNetworkingNotice networking={check?.docker_networking} />}
       <div className="setup-facts" aria-busy={checking}>
         <Fact
           icon={<MemoryStick />}

@@ -53,12 +53,21 @@ CASES = [
     ),
     ("git_branch_not_found", "fatal: couldn't find remote ref refs/heads/feature-x", {"branch": "feature-x"}),
     ("git_unreachable", "fatal: unable to access 'https://github.com/a/b/': Could not resolve host: github.com", {}),
-    ("git_unreachable", "fatal: unable to access 'x': Failed to connect to github.com port 443: Network is "
-                        "unreachable", {}),  # fmt: skip
-    ("git_timeout", "fatal: unable to access 'x': Failed to connect to github.com port 443 after 130001 ms: "
-                    "Connection timed out", {}),  # fmt: skip
-    ("git_timeout", "error: RPC failed; curl 18 transfer closed with outstanding read data remaining\nfatal: early "
-                    "EOF", {}),  # fmt: skip
+    (
+        "git_unreachable",
+        "fatal: unable to access 'x': Failed to connect to github.com port 443: Network is unreachable",
+        {},
+    ),  # fmt: skip
+    (
+        "git_timeout",
+        "fatal: unable to access 'x': Failed to connect to github.com port 443 after 130001 ms: Connection timed out",
+        {},
+    ),  # fmt: skip
+    (
+        "git_timeout",
+        "error: RPC failed; curl 18 transfer closed with outstanding read data remaining\nfatal: early EOF",
+        {},
+    ),  # fmt: skip
     ("git_rate_limited", "fatal: unable to access 'x': The requested URL returned error: 429", {}),
     ("git_rate_limited", "error: RPC failed; HTTP 502 curl 22 The requested URL returned error: 502", {}),
     ("git_rate_limited", "remote: API rate limit exceeded for installation ID 1.", {}),
@@ -215,3 +224,22 @@ def test_without_the_log_the_cause_keeps_its_text_but_not_what_it_captured() -> 
     assert hidden["rule"]["captured"] == {} and "excerpt_line" not in hidden["rule"]
     assert "secret_pkg" not in str({k: v for k, v in hidden.items() if k != "reason"})
     assert failure_without_log(None) is None
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Error response from daemon: all predefined address pools have been fully subnetted",
+        "Network odoo-example_default Error all predefined address pools have been fully subnetted",
+        "Error response from daemon: could not find an available, non-overlapping IPv4 address pool among the defaults "
+        "to assign to the network",
+    ],
+)
+def test_instance_creation_explains_docker_pool_exhaustion(line: str) -> None:
+    from sudoo.core import hints
+
+    found = failure.describe("Starting Odoo", hints.GENERAL_HINT, f"\n== Starting Odoo\n{line}\n")
+    assert found["reason"].startswith("This server has no room for more instance networks")
+    assert found["rule"]["id"] == "docker_network_pool_exhausted"
+    assert "sudo sudoo-install docker defaults" in found["rule"]["fix"]
+    assert failure.kept_lines(f"\n== Starting Odoo\n{line}\n", 5)

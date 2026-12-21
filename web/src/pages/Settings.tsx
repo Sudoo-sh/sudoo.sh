@@ -23,6 +23,7 @@ import { LicenceSettings } from "@/components/LicenceSettings";
 import { MarketplaceSettings } from "@/components/Marketplace";
 import { PlanSettings } from "@/components/PlanSettings";
 import { PlanReadinessCard, ServerCostCard } from "@/components/PlanReadiness";
+import { DockerNetworkingCheck } from "@/components/DockerNetworkingNotice";
 import { KubernetesCard } from "@/components/KubernetesCard";
 import { ManagedSubdomainsCard } from "@/components/ManagedSubdomainsCard";
 import { TunnelSwitch } from "@/components/TunnelSwitch";
@@ -841,6 +842,7 @@ export function SettingsPage() {
             {tab === "backups" && <PremiumSlot name="settings.offsite" props={{ dirty }} />}
             {tab === "domains" && <TunnelSwitch />}
             {tab === "domains" && <ManagedSubdomainsCard />}
+            {tab === "servers" && can("settings.manage") && <DockerNetworkingCheck />}
             {tab === "servers" && <KubernetesCard />}
             {tab === "marketplace" && (
               <Section

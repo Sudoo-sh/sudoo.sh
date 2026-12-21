@@ -9,8 +9,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - **Docker network checks:** setup and Settings › Servers warn about built-in Docker address pools and disabled
-  live restore when Docker reports them. A missing address-pool field is shown as unconfirmed, not as proof of
-  defaults. Instance jobs now explain address-pool exhaustion and point to the installer command.
+  live restore when Docker reports them. Docker reporting no pools counts as its built-in ones; a Docker that does not
+  report the field at all is shown as unconfirmed. Instance jobs now explain address-pool exhaustion and point to
+  the installer command.
+
+## [3.11.4] - 2026-12-20
+
+### Fixed
+
+- **No grey bar at the top of a page while it loads:** the banners a premium feature adds (support access, for one)
+  no longer show a placeholder bar while their file loads; usually there is no banner, and the bar showed and went.
+- **Plan page:** a panel on an extended trial of a higher plan (a privilege from Sudoo.sh) is shown under that plan's
+  name, the one whose limits apply (Partner plan, say), instead of its own plan underneath; the trial line names the
+  plan with its capital (Partner, not partner).
+
+## [3.11.3] - 2026-12-20
 
 ### Changed
 
@@ -2805,7 +2818,9 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.2...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.4...HEAD
+[3.11.4]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.3...v3.11.4
+[3.11.3]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.2...v3.11.3
 [3.11.2]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.1...v3.11.2
 [3.11.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.0...v3.11.1
 [3.11.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.10.3...v3.11.0

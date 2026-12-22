@@ -1065,6 +1065,7 @@ An instance:
       "repository": "https://github.com/acme-co/sales",
       "branch": "main",
       "branch_deleted_on_github": false,
+      "branch_archived": null,
       "commit": {"sha": "4f2a9c1", "subject": "Add delivery report", "author": "Sam", "age": "2 hours ago"}
     },
     "settings": {"auto_update": true, "auto_upgrade": true, "auto_pause": true, "delete_after_days": 30},

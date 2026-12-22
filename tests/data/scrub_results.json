@@ -1,0 +1,246 @@
+[
+ [
+  "git clone with token ******** failed",
+  0
+ ],
+ [
+  "using ********",
+  0
+ ],
+ [
+  "psycopg2 error: password=<hidden>",
+  1
+ ],
+ [
+  "config {\"db_password\": <hidden>, \"port\": 5432}",
+  1
+ ],
+ [
+  "request header token: <hidden>",
+  1
+ ],
+ [
+  "Authorization: <hidden>",
+  2
+ ],
+ [
+  "Authorization: <hidden>",
+  2
+ ],
+ [
+  "run: odoo --db_password <hidden> -d prod",
+  1
+ ],
+ [
+  "postgres://<hidden>@db.internal:5432/prod",
+  1
+ ],
+ [
+  "mongodb+srv://<hidden>@cluster0.example.net/x",
+  1
+ ],
+ [
+  "key <hidden> found",
+  1
+ ],
+ [
+  "aws_secret_access_key = <hidden>",
+  1
+ ],
+ [
+  "jwt <hidden> end",
+  1
+ ],
+ [
+  "OPENAI key <hidden> invalid",
+  1
+ ],
+ [
+  "slack <hidden>",
+  1
+ ],
+ [
+  "<hidden>",
+  1
+ ],
+ [
+  "digest <hidden>",
+  1
+ ],
+ [
+  "blob <hidden>",
+  1
+ ],
+ [
+  "owner <email> not found",
+  1
+ ],
+ [
+  "connect to <address> refused",
+  1
+ ],
+ [
+  "connect to <address> refused",
+  0
+ ],
+ [
+  "فشل الاتصال: password=<hidden>",
+  1
+ ],
+ [
+  "خطأ في الإعداد، client_secret: <hidden>",
+  1
+ ],
+ [
+  "panel token ********",
+  0
+ ],
+ [
+  "reading <server path> failed",
+  0
+ ],
+ [
+  "password=<hidden>",
+  1
+ ],
+ [
+  "Authorization: <hidden>",
+  2
+ ],
+ [
+  "api_key: <hidden>\nnext message",
+  1
+ ],
+ [
+  "key blob <hidden>",
+  1
+ ],
+ [
+  "2026-11-26 01:00:00 <hidden>",
+  1
+ ],
+ [
+  "<hidden>",
+  1
+ ],
+ [
+  "ENCRYPTION_KEY=<hidden>",
+  1
+ ],
+ [
+  "LICENSE_KEY=<hidden>",
+  1
+ ],
+ [
+  "master_key: <hidden>",
+  1
+ ],
+ [
+  "signing_key = <hidden>",
+  1
+ ],
+ [
+  "docker build --build-arg SIGNING_KEY=<hidden>",
+  1
+ ],
+ [
+  "key=<hidden>",
+  1
+ ],
+ [
+  "curl -u <hidden> https://x.example/api",
+  1
+ ],
+ [
+  "mysql -u root -p<hidden> shop",
+  1
+ ],
+ [
+  "token <hidden> rejected",
+  1
+ ],
+ [
+  "the password for the admin user is <hidden>",
+  1
+ ],
+ [
+  "secret was <hidden>",
+  1
+ ],
+ [
+  "psql --user=<hidden> db",
+  1
+ ],
+ [
+  "git clone https://<hidden>@host.example/repo.git",
+  1
+ ],
+ [
+  "git clone https://<hidden>@host.example/repo.git",
+  1
+ ],
+ [
+  "git clone https://<hidden>@host.example/repo.git",
+  1
+ ],
+ [
+  "git clone https://<hidden>@host.example/repo.git",
+  1
+ ],
+ [
+  "fetch https://<hidden>@host.example/repo.git",
+  1
+ ],
+ [
+  "psql postgresql://<hidden>@db/odoo?sslmode=require",
+  1
+ ],
+ [
+  "fetch https://<hidden>@host.example/repo.git",
+  1
+ ],
+ [
+  "redis://<hidden>@cache:6379/0",
+  1
+ ],
+ [
+  "git+https://<hidden>@host.example/r.git and more text",
+  1
+ ],
+ [
+  "proxy=http://<hidden>@proxy:3128, retrying",
+  1
+ ],
+ [
+  "odoo.tools.convert.ParseError: while parsing views/menu.xml:42, somewhere",
+  0
+ ],
+ [
+  "ModuleNotFoundError: No module named 'barcode'",
+  0
+ ],
+ [
+  "ERROR: No matching distribution found for fancy-lib",
+  0
+ ],
+ [
+  "2026-11-26 01:02:03,456 7 ERROR acme odoo.modules.loading: Failed to load module nile_wms",
+  0
+ ],
+ [
+  "Field \"batch_zone_id\" does not exist in model \"stock.picking\"",
+  0
+ ],
+ [
+  "OperationalError: could not connect to server: Connection refused",
+  0
+ ],
+ [
+  "فشل تحميل الوحدة nile_wms بسبب خطأ في ملف XML",
+  0
+ ],
+ [
+  "Step 3/7 : RUN pip install -r requirements.txt",
+  0
+ ]
+]

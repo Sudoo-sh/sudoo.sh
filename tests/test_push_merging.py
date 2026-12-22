@@ -25,6 +25,7 @@ from sudoo.instances import deploy_queue, operations, store
 from sudoo.projects import builds, deploy_windows, testing
 from sudoo.repos import preflight
 from sudoo.storage import storage
+from sudoo.triggers import polling
 
 Client = tuple[FlaskClient, dict[str, str]]
 NAMES = ("pm-dev", "pm-stage", "pm-prod", "pm-dev2", "pm-dev3")
@@ -198,6 +199,40 @@ def test_get_latest_code_never_waits_and_takes_the_waiting_pushes(world: World, 
     assert deploy_queue.item_of("pm-dev") is None
     world.end(world.started[0])
     assert world.after(600) == [] and len(world.started) == 1
+
+
+def _regular_check(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    """One round of the regular check for new commits, which finds new code for `name`."""
+    rounds = iter([None])
+
+    def sleep(seconds: float) -> None:
+        if next(rounds, "over") == "over":
+            raise EOFError
+
+    monkeypatch.setattr(polling.time, "sleep", sleep)
+    monkeypatch.setattr(polling.Polling, "poll_products", staticmethod(lambda: None))
+    monkeypatch.setattr(polling.Polling, "idle_and_new", lambda self, found: found == name)
+    with pytest.raises(EOFError):
+        polling.Polling(settings)._run(triggers.request_update)
+
+
+def test_a_regular_check_never_adds_to_an_update_that_waits(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    triggers.request_update("pm-dev", "push 1")
+    before = deploy_queue.item_of("pm-dev")
+    world.clock.at += 10
+    _regular_check(monkeypatch, "pm-dev")
+    assert deploy_queue.item_of("pm-dev") == before  # not one more push, and no longer wait
+    deploy_queue.enqueue("pm-dev", deploy_queue.FOUND, {}, "settling")  # one that passed a moment before the push
+    after = _item("pm-dev")
+    assert before is not None and after["settle_until"] == before["settle_until"]
+    assert after["count"] == 1 and len(after["pushes"]) == 1
+    assert world.after(10) == ["pm-dev"] and world.started[0].details["queued"]["pushes"] == 1
+
+
+def test_a_regular_check_alone_still_starts_one_update(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    _regular_check(monkeypatch, "pm-dev")
+    assert deploy_queue.pushes_of(_item("pm-dev")) == 1
+    assert world.after(20) == ["pm-dev"] and len(world.started) == 1
 
 
 def test_a_start_that_fails_leaves_the_pushes_waiting(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

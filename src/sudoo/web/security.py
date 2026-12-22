@@ -3,6 +3,7 @@
 The backend answers:
     /api/v1/*   the API: an API token and signature (other systems), or the web app's session (the browser)
     /hooks/*    webhooks of update triggers, each checking its sender's own signature
+    /mcp        assistant programs, through an MCP plugin, with an API token (mcp.py); 404 unless it was turned on
     /docs/*     the documentation's images, for signed-in people
 Requests of Sudoo.sh support come from inside the process (support/channel.py), with their user in the WSGI
 environment (SUPPORT_ENVIRON) and checked against an active grant.
@@ -204,6 +205,7 @@ def is_api(path: str) -> bool:
     return path == "/api" or path.startswith("/api/")
 
 
+MCP_PATH = "/mcp"
 HOOKS_PREFIX = "/hooks/"  # webhooks of update triggers: each checks its sender's own signature
 PUBLIC_API = {
     ("GET", "/api/v1/setup"),
@@ -286,6 +288,8 @@ def _check_request() -> ResponseReturnValue | None:
         else:
             _authenticate_browser_call()
         _check_json_body()
+        return None
+    if request.path == MCP_PATH:  # its view checks the token, the origin and the limits itself (web/mcp.py)
         return None
     if is_api(request.path):  # /api itself, or another version than v1: there is nothing there
         abort(404)

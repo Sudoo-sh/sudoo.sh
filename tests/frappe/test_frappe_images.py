@@ -36,6 +36,8 @@ class Server:
         self.images: set[str] = set()
         self.apps = "frappe\nshop\n"
         self.fails = False
+        self.fetches_that_fail = 0
+        monkeypatch.setattr(images, "RETRY_SECONDS", 0)
         monkeypatch.setattr(Job, "run", lambda job, cmd, timeout=None, input=None: self.run(cmd, input))
         monkeypatch.setattr(Job, "run_unchecked", lambda job, cmd, timeout=None, input=None: self.run(cmd, input))
         monkeypatch.setattr(docker_build, "docker", self.docker)
@@ -48,6 +50,9 @@ class Server:
             for path, content in CODE.get(folder.name, {}).items():
                 (folder / path).parent.mkdir(exist_ok=True)
                 (folder / path).write_text(content)
+        if "fetch" in cmd and self.fetches_that_fail:
+            self.fetches_that_fail -= 1
+            return 128
         if "bake" in cmd:
             if self.fails:
                 raise JobError("command failed: docker buildx bake")
@@ -125,6 +130,22 @@ def test_the_builder_is_removed_also_when_a_build_fails(server: Server) -> None:
     assert server.commands[-1][:3] == ["docker", "buildx", "rm"] and "--keep-state" in server.commands[-1]
     assert server.did("prune", "10gb") == 1
     assert server.images == set()
+
+
+def test_a_download_that_breaks_off_is_tried_again(server: Server) -> None:
+    server.fetches_that_fail = 2
+    ensure(FRAPPE, SHOP, frappe_download_timeout_seconds=30, frappe_download_retries=2)
+    assert server.did("fetch", FRAPPE.url, "http.lowSpeedTime=30") == 3
+    server.images.clear()
+    server.fetches_that_fail = 3
+    with pytest.raises(JobError, match="the code of frappe could not be downloaded"):
+        ensure(FRAPPE, SHOP, frappe_download_retries=2)
+
+
+def test_the_tools_in_the_build_give_up_on_a_download_that_stands_still(server: Server) -> None:
+    ensure(FRAPPE, SHOP, frappe_download_timeout_seconds=30, frappe_download_retries=7)
+    stage = server.definition["target"]["sources"]["dockerfile-inline"]
+    assert "UV_HTTP_TIMEOUT=30 UV_HTTP_RETRIES=7 " in stage and "YARN_NETWORK_TIMEOUT=30000" in stage
 
 
 @pytest.mark.parametrize("name", ["frappe", "erpnext"])

@@ -32,12 +32,27 @@ if TYPE_CHECKING:
     from sudoo.core.jobs import Job
 
 SOURCES = "/opt/sudoo-apps"  # where the copies are during the build; no part of the image
+RETRY_SECONDS = 5.0
 OFFICIAL = ("frappe", "erpnext")
 
 _STAGE = """\
 FROM {base}
+ENV {limits}
 COPY --chown=frappe:frappe . {folder}
 """
+
+
+def download_limits(settings: Settings) -> dict[str, str]:
+    """How long uv, pip and yarn wait for a download that does not move, and how often they try again. The first stage
+    sets them, so the recipe's build stage has them and the image does not."""
+    seconds, again = settings.frappe_download_timeout_seconds, str(settings.frappe_download_retries)
+    return {
+        "UV_HTTP_TIMEOUT": str(seconds),
+        "UV_HTTP_RETRIES": again,
+        "PIP_DEFAULT_TIMEOUT": str(seconds),
+        "PIP_RETRIES": again,
+        "YARN_NETWORK_TIMEOUT": str(seconds * 1000),
+    }
 
 
 def check_refs(apps: Iterable[App], settings: Settings) -> None:
@@ -54,12 +69,24 @@ def check_refs(apps: Iterable[App], settings: Settings) -> None:
 # ------------------------------------------------------------------ fetching
 
 
-def fetch(job: Job, url: str, commit: str, folder: Path, branch: str) -> None:
-    """One commit of a repository in `folder`, on a local branch called `branch`."""
+def fetch(job: Job, url: str, commit: str, folder: Path, branch: str, settings: Settings) -> None:
+    """One commit of a repository in `folder`, on a local branch called `branch`. A download that stops moving is ended
+    and tried again (FRAPPE_DOWNLOAD_TIMEOUT_SECONDS, FRAPPE_DOWNLOAD_RETRIES)."""
+    seconds = settings.frappe_download_timeout_seconds
     git = ["git", "-C", str(folder), *PROTOCOLS]
     folder.mkdir(parents=True)
     job.run([*git, "init", "--quiet"], timeout=60)
-    job.run([*git, "fetch", "--quiet", "--depth", "1", "--no-tags", "--", url, commit], timeout=1800)
+    slow = ["-c", "http.lowSpeedLimit=1", "-c", f"http.lowSpeedTime={seconds}"]
+    command = [*git, *slow, "fetch", "--quiet", "--depth", "1", "--no-tags", "--", url, commit]
+    for left in range(settings.frappe_download_retries, -1, -1):
+        if job.run_unchecked(command, timeout=settings.frappe_build_timeout_minutes * 60) == 0:
+            break
+        if not left:
+            raise JobError(
+                f"the code of {folder.name} could not be downloaded",
+                hint="The log says why. Check the server's internet connection and its access to the repository.",
+            )
+        time.sleep(RETRY_SECONDS)
     job.run([*git, "checkout", "--quiet", "-B", branch, "FETCH_HEAD"], timeout=600)
 
 
@@ -114,11 +141,14 @@ def check_sources(apps: Iterable[App], sources: Path) -> None:
 # ------------------------------------------------------------------ building
 
 
-def definition(recipe: Recipe, apps: Iterable[App], recipe_folder: Path, sources: Path, secret: Path) -> dict[str, Any]:
+def definition(
+    recipe: Recipe, apps: Iterable[App], recipe_folder: Path, sources: Path, secret: Path, settings: Settings
+) -> dict[str, Any]:
     """What to build, for engines/docker_build.py."""
     apps = app_list(apps)
     args = build_args(recipe, apps) | {"FRAPPE_PATH": f"{SOURCES}/frappe"}
     base = f"frappe/build:{args['FRAPPE_BRANCH']}"  # the first stage of the recipe starts from it
+    limits = " ".join(f"{key}={value}" for key, value in download_limits(settings).items())
     labels = {
         docker_build.LABEL_FRAMEWORK: ID,
         "sh.sudoo.frappe.apps": json.dumps({app.name: app.commit for app in apps}, sort_keys=True),
@@ -128,7 +158,7 @@ def definition(recipe: Recipe, apps: Iterable[App], recipe_folder: Path, sources
         "target": {
             "sources": {
                 "context": str(sources),
-                "dockerfile-inline": _STAGE.format(base=base, folder=SOURCES),
+                "dockerfile-inline": _STAGE.format(base=base, folder=SOURCES, limits=limits),
             },
             "image": {
                 "context": str(recipe_folder),
@@ -156,18 +186,19 @@ def ensure(job: Job, recipe: Recipe, apps: Iterable[App], settings: Settings) ->
         sources, recipe_folder, secret = work / "apps", work / "recipe", work / "apps.json"
         sources.mkdir()
         for app in apps:
-            fetch(job, app.url, app.commit, sources / app.name, app.ref)
+            fetch(job, app.url, app.commit, sources / app.name, app.ref, settings)
         check_sources(apps, sources)
-        fetch(job, settings.frappe_recipe_repository, recipe.version, recipe_folder, "recipe")
+        fetch(job, settings.frappe_recipe_repository, recipe.version, recipe_folder, "recipe", settings)
         shutil.rmtree(recipe_folder / ".git")
         secret.write_text(apps_json(apps, SOURCES))
         docker_build.build(
             job,
-            definition(recipe, apps, recipe_folder, sources, secret),
+            definition(recipe, apps, recipe_folder, sources, secret, settings),
             [work],
             memory=settings.frappe_build_memory,
             cache_gb=settings.frappe_build_cache_gb,
             timeout=settings.frappe_build_timeout_minutes * 60,
+            stall=settings.frappe_build_stall_minutes * 60,
         )
     _check_image(reference, [app.name for app in apps])
     return reference

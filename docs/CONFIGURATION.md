@@ -1216,6 +1216,9 @@ off. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
 | `FRAPPE_RELEASES_ONLY` | bool | `true` | `.env` only | Build Frappe and ERPNext from releases only (v16.68.0), never from a branch. |
 | `FRAPPE_BUILD_MEMORY` | text | `3g` | `.env` only | Most memory building a Frappe image may take; the build fails when it needs more. |
 | `FRAPPE_BUILD_TIMEOUT_MINUTES` | int | `60` | `.env` only | Minutes building a Frappe image may take. |
+| `FRAPPE_BUILD_STALL_MINUTES` | int | `10` | `.env` only | Minutes without any work after which building a Frappe image is stopped; 0: never. |
+| `FRAPPE_DOWNLOAD_TIMEOUT_SECONDS` | int | `60` | `.env` only | Seconds a download for a Frappe image may stand still before it is tried again. |
+| `FRAPPE_DOWNLOAD_RETRIES` | int | `5` | `.env` only | How often a download for a Frappe image is tried again. |
 | `FRAPPE_BUILD_CACHE_GB` | int | `10` | `.env` only | Disk space, in GB, kept to make the next build of a Frappe image faster. |
 | `FRAPPE_IMAGES_KEEP_UNUSED` | int | `2` | `.env` only | Newest Frappe images without an instance that are kept, to go back to. |
 | `FRAPPE_IMAGES_KEEP_HOURS` | int | `24` | `.env` only | Hours a Frappe image without an instance is kept at least. |

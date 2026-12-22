@@ -5113,6 +5113,18 @@ class Settings(BaseSettings):
     frappe_build_timeout_minutes: int = Field(
         60, ge=5, le=1440, description="Minutes building a Frappe image may take."
     )
+    frappe_build_stall_minutes: int = Field(
+        10,
+        ge=0,
+        le=1440,
+        description="Minutes without any work after which building a Frappe image is stopped; 0: never.",
+    )
+    frappe_download_timeout_seconds: int = Field(
+        60, ge=5, le=3600, description="Seconds a download for a Frappe image may stand still before it is tried again."
+    )
+    frappe_download_retries: int = Field(
+        5, ge=0, le=50, description="How often a download for a Frappe image is tried again."
+    )
     frappe_build_cache_gb: int = Field(
         10, ge=0, le=1000, description="Disk space, in GB, kept to make the next build of a Frappe image faster."
     )

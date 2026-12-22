@@ -3106,7 +3106,8 @@ pushes before its update starts. Each further push restarts the wait, up to `PUS
 first one, and then **one** update takes the newest code; its build says "3 pushes in one run" and lists the commits.
 However many pushes arrive, an instance has at most one update running and one waiting. While it waits, the branch's
 history shows **Waiting for more pushes**; **Update now** there, or **Get latest code**, starts at once and takes the
-waiting pushes with it. The wait survives a restart of the panel. `PUSH_SETTLE_STAGES` chooses the stages that wait.
+waiting pushes with it. The regular check for new commits (`POLL_MINUTES`) is not counted as a push and never makes
+the wait longer. The wait survives a restart of the panel. `PUSH_SETTLE_STAGES` chooses the stages that wait.
 
 A push that arrives while an update runs waits for it, and one update follows. On the stages of
 `PUSH_SUPERSEDE_RUNNING` (development by default) the newer push replaces the running update instead, but only while

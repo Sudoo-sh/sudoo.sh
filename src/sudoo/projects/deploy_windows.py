@@ -359,6 +359,7 @@ def hold(name: str, reason: str, pusher: Mapping[str, str] | None = None) -> boo
     (nothing is started now), False when it may be applied now."""
     if not settings.deploy_windows_enabled:
         return False
+    from sudoo.instances import deploy_queue
     from sudoo.projects import access
 
     project, branch = access.scope_of_instance(name)
@@ -375,8 +376,9 @@ def hold(name: str, reason: str, pusher: Mapping[str, str] | None = None) -> boo
                              "commits": [], "head": None, "scheduled": None})  # fmt: skip
         if found is None:
             started.append(at)
-        doc["pushes"] = [*doc.get("pushes", []), {"at": at, "reason": reason[:200]}][-PUSHES_KEPT:]
-        doc["count"] = _held(found) + 1
+        if reason != deploy_queue.FOUND or not doc.get("pushes"):  # a regular check is not one more push
+            doc["pushes"] = [*doc.get("pushes", []), {"at": at, "reason": reason[:200]}][-PUSHES_KEPT:]
+            doc["count"] = _held(found) + 1
         if pusher:
             doc["pusher"] = dict(pusher)
         return doc

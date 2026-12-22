@@ -99,6 +99,10 @@ def request_update(name: str, reason: str) -> None:
     An instance of a locked branch is never updated automatically (projects/access.py), nor any instance once the days
     to link the panel to a Sudoo.sh account have passed while it is unlinked (link_deadline.py): the skip is
     audit-logged. Every call tells the notification centre that new code arrived (notifications/centre.py)."""
+    from sudoo.instances import deploy_queue  # late: it imports the jobs' side of this package
+
+    if reason == deploy_queue.FOUND and deploy_queue.item_of(name) is not None:
+        return  # the regular check found what already waits: the waiting update takes the newest code anyway
     _tell_centre(name, reason)
     if not store.exists(name):
         from sudoo.premium import servers
@@ -125,7 +129,6 @@ def request_update(name: str, reason: str) -> None:
     if automation.builds_nothing(name):  # on new commits: the commit is recorded (GitHub is asked which one)
         _RECORDING.ask(name, lambda: automation.skips_update(name))
         return
-    from sudoo.instances import deploy_queue
     from sudoo.projects import deploy_windows
 
     pusher = _take_pusher(name)

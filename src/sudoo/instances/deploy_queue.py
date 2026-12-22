@@ -79,6 +79,7 @@ APPLY_TO = ("all", "production")
 REASONS = ("room", "parallel", "turn", "busy", "window", "locked", "settling", "limit")
 CHECK_SECONDS = 10
 PUSHES_KEPT = 50
+FOUND = "new code on GitHub"  # why the regular check (triggers/polling.py) asks: it looked, nobody pushed
 MB = 1024 * 1024
 RANK = {stages.PRODUCTION: 0, stages.STAGING: 1, stages.DEVELOPMENT: 2}
 _INTERNAL = (
@@ -394,7 +395,7 @@ def enqueue(
                        "settle_until": None, "details": {}, "user": user, "action": action,
                        "restart_now": None}  # fmt: skip
             doc = dict(doc)
-            if push:
+            if push and (reason != FOUND or not doc["pushes"]):  # a check never adds to what waits, nor makes it longer
                 doc["count"] = pushes_of(doc) + 1
                 doc["pushes"] = [*doc.get("pushes", []), {"at": at, "reason": reason[:200], "user": user}][
                     -PUSHES_KEPT:

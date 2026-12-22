@@ -26,7 +26,9 @@ from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from sudoo.config import Settings
     from sudoo.core.jobs import Job
+    from sudoo.topology.engines import Contributor
 
 SERVICES = ("odoo", "db")
 
@@ -96,6 +98,10 @@ class Engine(ABC):
     supports_seamless: ClassVar[bool] = False
     """Whether code-only updates can switch visitors to a candidate beside the running Odoo (instances/seamless.py);
     False: they restart Odoo, as every update did before."""
+
+    def __init__(self, config: Settings | None = None) -> None:  # noqa: B027 - nothing to keep
+        """An engine is a plugin (the entry points of sudoo.engines), so it is given the settings; the built-in ones
+        read the live settings where they need them."""
 
     # ------------------------------------------------------------ definition
 
@@ -174,6 +180,10 @@ class Engine(ABC):
     @abstractmethod
     def observe(self, names: list[str]) -> dict[str, Observation]:
         """Figures of these instances of this engine, measured now ({} when the monitor measures them itself)."""
+
+    def topology(self) -> Contributor | None:
+        """What the engine adds to the topology of its instances (topology/engines.py); None: nothing."""
+        return None
 
     # ------------------------------------------------------------ seamless updates (supports_seamless)
 

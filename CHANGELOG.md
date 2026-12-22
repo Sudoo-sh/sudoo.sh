@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **Groundwork for other application frameworks:** what an instance runs is now a plugin of its own (entry-point group
+  `sudoo.frameworks`), next to the engine that runs it, and engines are loaded from their entry points too. Odoo is the
+  only framework, built in, and an instance without a `FRAMEWORK` key in its `.env` is Odoo: no existing instance is
+  changed or restarted, and nothing looks different. An engine or framework that cannot be loaded is shown to the
+  administrators like any other plugin that fails.
+
 ## [3.11.5] - 2026-12-21
 
 ### Added

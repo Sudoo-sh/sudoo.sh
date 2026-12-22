@@ -1,8 +1,8 @@
 """What the Kubernetes engine adds to the topology shared with Sudoo.sh (sudoo/topology/engines.py, a contributor):
 the cluster's nodes, and for each instance its namespace, the node of its Odoo pod and its replicas.
 
-Registered when the engine is first built (engines.named). Called from the topology loop's thread at most every
-10 seconds; an instance it cannot describe gives None, never an error.
+Registered when the engine is first built (engines.named, KubernetesEngine.topology). Called from the topology loop's
+thread at most every 10 seconds; an instance it cannot describe gives None, never an error.
 """
 
 from __future__ import annotations

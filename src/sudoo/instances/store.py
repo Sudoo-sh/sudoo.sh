@@ -2,7 +2,8 @@
 
 An instance lives in INSTANCES_DIR/<name>/:
     .env                  its settings (version, edition, ports, database, automation switches); mode 600,
-                          the Odoo master password in it is encrypted (vault.py)
+                          the Odoo master password in it is encrypted (vault.py). A FRAMEWORK key names what the
+                          instance runs (frameworks/); without one it is Odoo
     docker-compose.yml    its two containers: odoo and db (PostgreSQL); kubernetes.json instead for an instance of
                           the Kubernetes engine (ENGINE=kubernetes in .env, engines/kubernetes/)
     config/odoo.conf      Odoo configuration

@@ -13,14 +13,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from sudoo import plugins
+from sudoo.registry import Registry
+
 from .base import SERVICES, Engine, Observation
-from .docker import DockerEngine
 
 DOCKER = "docker"
 KUBERNETES = "kubernetes"
 ENV_KEY = "ENGINE"  # in an instance's .env
-
-_ENGINES: dict[str, Engine] = {DOCKER: DockerEngine()}
 
 __all__ = [
     "DOCKER",
@@ -41,9 +41,20 @@ class UnknownEngine(LookupError):
     """An instance names an engine this panel does not have."""
 
 
+def _created(kind: str, engine: Engine) -> None:
+    contributor = engine.topology()
+    if contributor is not None:  # nodes, namespaces and replicas (topology/engines.py)
+        from sudoo.topology import engines as topology
+
+        topology.contribute(kind, contributor)
+
+
+_REGISTRY: Registry[Engine] = Registry(plugins.ENGINE_GROUP, DOCKER, UnknownEngine, _created)
+
+
 def kinds() -> list[str]:
-    """The engines this panel has, the default first."""
-    return [DOCKER, KUBERNETES]
+    """The engines this panel has (the entry points of sudoo.engines), the default first."""
+    return _REGISTRY.names()
 
 
 def offered() -> list[str]:
@@ -58,18 +69,8 @@ def kind_of(env: Mapping[str, str]) -> str:
 
 
 def named(kind: str) -> Engine:
-    if kind == KUBERNETES and kind not in _ENGINES:  # loaded on first use: Docker-only panels never import it
-        from sudoo.topology import engines as topology
-
-        from .kubernetes import KubernetesEngine
-        from .kubernetes.topology import KubernetesTopology
-
-        _ENGINES[kind] = KubernetesEngine()
-        topology.contribute(KUBERNETES, KubernetesTopology())  # nodes, namespaces and replicas (topology/engines.py)
-    try:
-        return _ENGINES[kind]
-    except KeyError:
-        raise UnknownEngine(f"unknown engine {kind[:40]!r}") from None
+    """The engine of that kind, created at its first use: a Docker-only panel never imports the Kubernetes one."""
+    return _REGISTRY.get(kind)
 
 
 def of(name: str) -> Engine:

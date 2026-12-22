@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from sudoo.core.jobs import Job
 
     from .terminal import KubernetesTerminal
+    from .topology import KubernetesTopology
 
 KIND = "kubernetes"
 RECORD = "kubernetes.json"
@@ -359,6 +360,11 @@ class KubernetesEngine(Engine):
 
     def odoo_host(self, env: Mapping[str, str]) -> str:
         return env.get("ODOO_HOST") or "127.0.0.1"
+
+    def topology(self) -> KubernetesTopology:
+        from .topology import KubernetesTopology
+
+        return KubernetesTopology()
 
     def observe(self, names: list[str]) -> dict[str, Observation]:
         client = api()

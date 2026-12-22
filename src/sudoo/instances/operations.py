@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from sudoo import addons as addons_sources
-from sudoo import engines, exposure
+from sudoo import engines, exposure, frameworks
 from sudoo.config import settings
 from sudoo.core import events, failure_rules, vault
 from sudoo.core.hints import panel_hint, specific_hint
@@ -226,6 +226,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     name, db, version = plan["name"], plan["db_name"], plan["version"]
     enterprise = plan["edition"] == "enterprise"
     engine = engines.named(plan.get("engine") or engines.DOCKER)
+    framework = frameworks.named(plan.get("framework") or frameworks.DEFAULT).manifest.id
     addons = store.addons_dir(name)
     # read once: the step count and the work below must agree even if a setting changes while the job runs
     own_admin_wanted = _own_admin_password(plan)
@@ -303,6 +304,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
             "ENTERPRISE_FOLDER": str(enterprise_folder or ""),
             "STAGE": plan.get("stage") or stages.DEFAULT,
             **({engines.ENV_KEY: engine.kind} if engine.kind != engines.DOCKER else {}),
+            **({frameworks.ENV_KEY: framework} if framework != frameworks.DEFAULT else {}),
             **({"PROJECT": plan["project"]} if plan.get("project") else {}),  # projects/: its repository's project
             # the backup it was started from, shown on its page (instances/restore_copy.py)
             # (not a move to another server: that is the same instance)

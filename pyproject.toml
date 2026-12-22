@@ -69,6 +69,10 @@ memory = "sudoo.limits.memory:MemoryRateLimiter"
 docker = "sudoo.engines.docker:DockerEngine"
 kubernetes = "sudoo.engines.kubernetes:KubernetesEngine"
 
+[project.entry-points."sudoo.frameworks"]
+# what instances run (src/sudoo/frameworks/, docs/FRAMEWORKS.md)
+odoo = "sudoo.frameworks.odoo:OdooFramework"
+
 [project.entry-points."sudoo.update_triggers"]
 polling = "sudoo.triggers.polling:Polling"
 github-webhook = "sudoo.triggers.github_webhook:GitHubWebhook"

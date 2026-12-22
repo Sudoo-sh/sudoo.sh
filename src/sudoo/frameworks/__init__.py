@@ -1,0 +1,51 @@
+"""Frameworks: what an instance runs (frameworks/base.py says what a framework is).
+
+    of(name)        the framework of an instance (the FRAMEWORK key of its .env; absent: odoo)
+    named(id)       the framework with that id ("odoo", ...)
+    id_of(env)      the id an instance's .env names
+    installed()     the ids of the installed frameworks, the default first
+
+Where an instance runs is its engine (engines/). Odoo is the only framework and every existing instance's: none has a
+FRAMEWORK key, and none is ever given one. Design: docs/FRAMEWORKS.md.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+from sudoo import plugins
+from sudoo.registry import Registry
+
+from .base import Framework, Manifest
+
+DEFAULT = "odoo"
+ENV_KEY = "FRAMEWORK"  # in an instance's .env; written only for another framework than the default
+
+__all__ = ["DEFAULT", "ENV_KEY", "Framework", "Manifest", "UnknownFramework", "id_of", "installed", "named", "of"]
+
+
+class UnknownFramework(LookupError):
+    """An instance names a framework this panel does not have."""
+
+
+_REGISTRY: Registry[Framework] = Registry(plugins.FRAMEWORK_GROUP, DEFAULT, UnknownFramework)
+
+
+def installed() -> list[str]:
+    """The frameworks this panel has, the default first."""
+    return _REGISTRY.names()
+
+
+def id_of(env: Mapping[str, str]) -> str:
+    return env.get(ENV_KEY) or DEFAULT
+
+
+def named(framework_id: str) -> Framework:
+    return _REGISTRY.get(framework_id)
+
+
+def of(name: str) -> Framework:
+    """The framework instance `name` runs."""
+    from sudoo.instances import store
+
+    return named(id_of(store.read_env(name)))

@@ -6,9 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Deleted branches are visible, with a way to keep a backup:** a branch deleted from the repository is marked
+  "Deleted" in the project's branch list (with its icon, its name muted, last in its stage) and shows "Deleted from
+  the repository" on its instance's page, with Back up and download, Switch off and Delete instance (production is
+  never offered Delete). An instance the project archived says "Backed up and switched off" and links the backup it
+  made, or its Backups tab when it is not certain which backup that was.
+
 ### Fixed
 
-- **GitHub access problems show in the create form, before Create:** the New instance page and a branch's Create
+- **A deleted branch without an instance leaves the branch list:** a branch deleted from the repository is listed
+  only while an instance still follows it. A look at the repository that cannot read it, or that lists no branch at
+  all where branches were seen before, never archives or deletes anything.
+- **Code access problems show in the create form, before Create:** the New instance page and a branch's Create
   instance dialog now check, as soon as a repository and branch are chosen, that the panel can read the repository,
   that the branch exists and that every submodule's repository (private ones included) can be read with the access the
   panel has. A problem is shown in the form with a link to the Code access page and **Check again**, and Create stays

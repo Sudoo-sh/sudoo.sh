@@ -715,7 +715,8 @@ def expire(job: Job, name: str) -> None:
         raise
 
 
-def backup(job: Job, name: str, kind: str = "manual", comment: str = "") -> None:
+def backup(job: Job, name: str, kind: str = "manual", comment: str = "") -> list[Path]:
+    """Back up the instance; returns the backup files made."""
     job.step("Backing up the database and files")
     paused = _paused(name)
     if kind == "daily":
@@ -724,6 +725,7 @@ def backup(job: Job, name: str, kind: str = "manual", comment: str = "") -> None
     if paused:
         engines.of(name).stop(job, name)  # leave a paused instance paused
     job.note(f"Backup saved: {', '.join(path.name for path in saved)}")
+    return list(saved)
 
 
 def daily_backup(job: Job, name: str) -> None:

@@ -23,10 +23,11 @@ from sudoo.engines.compose import (
     LABEL_MANAGED,
     LABEL_SERVICE,
     UnsafeCompose,
+    check,
     compose_text,
     config_hash,
 )
-from sudoo.frameworks.base import Mount, Network, Port, Service, ServiceSet
+from sudoo.frameworks.base import Mount, Network, Port, Service, ServiceRules, ServiceSet
 from sudoo.instances import store
 
 __all__ = [  # the Compose names are used under this module's name too
@@ -46,15 +47,14 @@ FILESTORE_CAPABILITIES = ("CHOWN", "DAC_OVERRIDE", "FOWNER")  # the short-lived 
 ODOO_HTTP_PORT = 8069
 ODOO_GEVENT_PORT = 8072  # Odoo's WebSocket server, when it runs with workers
 
-SERVICE_KEYS = frozenset(
-    {
-        "image", "restart", "init", "read_only", "security_opt", "cap_drop", "cap_add", "pids_limit", "mem_limit",
-        "cpus", "cpu_shares", "mem_reservation", "oom_score_adj", "command", "tmpfs", "logging", "labels", "environment", "volumes", "networks", "ports", "depends_on",
-    }
+RULES = (
+    ServiceRules("odoo", "Odoo", "ODOO_IMAGE_REF", capabilities=ODOO_CAPABILITIES, published=True),
+    ServiceRules(
+        "db", "the database server", "DB_IMAGE_REF", capabilities=DB_CAPABILITIES,
+        command=("postgres", "-c", "max_connections=[1-9][0-9]{0,4}"),
+    ),
 )  # fmt: skip
-"""The only keys a service of an instance may have; anything else is refused (check_spec)."""
-
-_FORBIDDEN_SOURCES = ("/", "/etc", "/proc", "/sys", "/dev", "/run", "/var/run", "/boot", "/root", "/var/lib/docker")
+"""The most the two services may be given, whatever `services` asks for."""
 
 
 def services(
@@ -117,10 +117,7 @@ CANDIDATE_LABEL = "sh.sudoo.role"  # "candidate": the new code of a seamless upd
 CANDIDATE_ROLE = "candidate"
 
 
-def candidate_project(name: str) -> str:
-    """The Compose project of the instance's candidate. An underscore never appears in an instance name
-    (store.NAME_RE), so no instance's own project can be called the same."""
-    return f"{store.project(name)}_next"
+candidate_project = store.candidate_project
 
 
 def candidate_spec(
@@ -171,69 +168,44 @@ def candidate_spec(
     }
 
 
-def _mount_allowed(name: str, source: str, target: str, recorded: Path | None) -> bool:
-    """Whether host folder `source` may be mounted at `target` into instance `name`: a folder inside the instance's
-    own folder (its configuration and its code), or at the Enterprise mount point the folder the panel recorded for
-    the instance when it was created, or a folder of Enterprise add-ons of this server (addons.owns)."""
+def enterprise_allowed(source: str, target: str, recorded: Path | None) -> bool:
+    """Whether host folder `source` may be mounted at `target` as Enterprise add-ons: only at their mount point, and
+    only the folder the panel recorded for the instance when it was created or a folder of Enterprise add-ons of this
+    server (addons.owns)."""
     from sudoo import addons
 
-    own, path = store.folder(name).resolve(), Path(source).resolve()
-    if own in path.parents:
-        return True
     if target != ENTERPRISE_ADDONS_MOUNT:
         return False
     return (recorded is not None and Path(source) == recorded) or addons.owns(Path(source))
 
 
 def check_spec(spec: dict[str, Any], recorded_enterprise: Path | None = None) -> None:
-    """Refuse a rendering that gives an instance more than running Odoo and PostgreSQL needs: unknown keys (no
-    plugin or person can add any), more capabilities, ports on another address, the Docker socket or a system
-    folder, writable folders from the server, and any folder from the server other than the instance's own and its
-    Enterprise add-ons (`recorded_enterprise`: the folder the panel recorded for it, see _mount_allowed)."""
+    """Refuse a rendering that gives an instance more than running Odoo and PostgreSQL needs (engines/compose.py
+    check). `recorded_enterprise`: the Enterprise folder the panel recorded for it."""
     name = str(spec.get("name", "")).removeprefix("odoo-")
-    services = spec.get("services", {})
-    if set(services) != {"db", "odoo"}:
-        raise UnsafeCompose(f"an instance has exactly the services db and odoo, not {sorted(services)}")
-    if set(spec) - {"name", "services", "networks", "volumes"}:
-        raise UnsafeCompose(
-            f"unexpected top-level keys: {sorted(set(spec) - {'name', 'services', 'networks', 'volumes'})}"
-        )
-    allowed_caps = {"db": set(DB_CAPABILITIES), "odoo": set(ODOO_CAPABILITIES)}
-    for service_name, service in services.items():
-        extra = set(service) - SERVICE_KEYS
-        if extra:
-            raise UnsafeCompose(f"{service_name}: keys that are not allowed: {sorted(extra)}")
-        if service.get("cap_drop") != ["ALL"] or not set(service.get("cap_add", [])) <= allowed_caps[service_name]:
-            raise UnsafeCompose(f"{service_name}: capabilities beyond what the image needs")
-        command = service.get("command")
-        if command is not None and (
-            service_name != "db"
-            or not isinstance(command, list)
-            or len(command) != 3
-            or command[:2] != ["postgres", "-c"]
-            or not re.fullmatch(r"max_connections=[1-9][0-9]{0,4}", str(command[2]))
-        ):
-            raise UnsafeCompose(f"{service_name}: only the database's max_connections may be set as a command")
-        if int(service.get("oom_score_adj", 0)) <= -1000:
-            raise UnsafeCompose(f"{service_name}: the out-of-memory killer cannot be switched off (oom_score_adj)")
-        if service.get("security_opt") != ["no-new-privileges:true"] or service.get("read_only") is not True:
-            raise UnsafeCompose(f"{service_name}: must be read-only and without new privileges")
-        for port in service.get("ports", []):
-            if service_name != "odoo" or not str(port).startswith("127.0.0.1:"):
-                raise UnsafeCompose(f"{service_name}: only Odoo is published, and only on 127.0.0.1 ({port})")
-        for volume in service.get("volumes", []):
-            source, _, rest = str(volume).partition(":")
-            if not source.startswith("/"):
-                continue  # a named volume of the instance
-            path = Path(source).resolve()
-            if "docker.sock" in source or str(path) in _FORBIDDEN_SOURCES or path == Path("/"):
-                raise UnsafeCompose(f"{service_name}: {source} cannot be mounted into an instance")
-            if not rest.endswith(":ro"):
-                raise UnsafeCompose(f"{service_name}: {source} must be mounted read-only")
-            if not store.NAME_RE.match(name) or not _mount_allowed(
-                name, source, rest.partition(":")[0], recorded_enterprise
-            ):
-                raise UnsafeCompose(f"{service_name}: {source} is not a folder of this instance or of Enterprise")
+    check(name, spec, RULES, lambda source, target: enterprise_allowed(source, target, recorded_enterprise))
+
+
+def _composed(name: str) -> str:
+    path = store.folder(name) / "docker-compose.yml"
+    return path.read_text() if path.exists() else ""
+
+
+def composed_image(name: str) -> str | None:
+    """The database image in the compose file of an instance made before images were pinned."""
+    match = re.search(r"^\s+image:\s*(\S+)\s*$", _composed(name), re.M)
+    return match[1].strip("\"'") if match and "$" not in match[1] else None
+
+
+def enterprise_folder(name: str, env: Mapping[str, str]) -> str:
+    """The Enterprise folder mounted into the instance ("" for Community), also for instances made before it was
+    kept in .env (read from their compose file)."""
+    if env.get("EDITION") != "enterprise":
+        return ""
+    if env.get("ENTERPRISE_FOLDER"):
+        return env["ENTERPRISE_FOLDER"]
+    match = re.search(rf"^\s+-\s*\"?([^\":\s]+):{re.escape(ENTERPRISE_ADDONS_MOUNT)}:ro", _composed(name), re.M)
+    return match[1] if match else ""
 
 
 def hash_master_password(password: str, rounds: int = 600_000) -> str:

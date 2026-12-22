@@ -273,6 +273,7 @@ def creating_resource(job: jobs.Job, full: bool = False) -> dict[str, Any]:
             "repository": repo,
             "branch": plan.get("branch") or None,
             "branch_deleted_on_github": False,
+            "branch_archived": None,
             "commit": None,
         },
         "settings": {
@@ -310,6 +311,15 @@ def creating_resource(job: jobs.Job, full: bool = False) -> dict[str, Any]:
     return resource
 
 
+def _archived(state: dict[str, Any]) -> dict[str, Any] | None:
+    """{"at", "backup"} of an instance backed up and switched off because its branch was deleted, while the branch is
+    still gone; "backup" is the file name (downloaded through /api/v1/backups/<file>) or None."""
+    found = state.get("archived")
+    if not state.get("branch_missing") or not isinstance(found, dict):
+        return None
+    return {"at": found.get("at"), "backup": found.get("backup") or None}
+
+
 def _from_backup(env: dict[str, str]) -> dict[str, Any] | None:
     """{"file", "instance", "taken_at"} of the backup the instance was started from (instances/restore_copy.py)."""
     found = restore_copy.from_backup(env)
@@ -345,6 +355,8 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
             "repository": measured.get("repo") or None,
             "branch": env["GIT_BRANCH"] or None,
             "branch_deleted_on_github": bool(state.get("branch_missing")),
+            # backed up and switched off by the project's branch_deleted option (projects/automation.archive)
+            "branch_archived": _archived(state),
             "commit": (
                 dict(zip(("sha", "subject", "age", "author"), commit, strict=True)) if len(commit) == 4 else None
             ),

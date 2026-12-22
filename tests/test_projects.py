@@ -1006,11 +1006,83 @@ def test_a_deleted_branch_archives_or_deletes_by_the_projects_option(webhook: An
 
 
 def test_archiving_backs_up_and_switches_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pathlib import Path
+
+    from sudoo.web.v1 import resources
+
     done: list[str] = []
-    monkeypatch.setattr(operations, "backup", lambda job, name: done.append(f"backup {name}"))
+
+    def backup(job: Job, name: str) -> list[Path]:
+        done.append(f"backup {name}")
+        return [Path(f"/backups/{name}__erp_dev__20261221__manual.zip")]
+
+    monkeypatch.setattr(operations, "backup", backup)
     monkeypatch.setattr(operations, "switch_off", lambda job, name: done.append(f"off {name}"))
     automation.archive(Job("erp-dev", "Archive", "stop", "t"), "erp-dev", "feature")
-    assert done == ["backup erp-dev", "off erp-dev"] and STATE.get("erp-dev")["archived"]["branch"] == "feature"
+    archived = STATE.get("erp-dev")["archived"]
+    assert done == ["backup erp-dev", "off erp-dev"] and archived["branch"] == "feature"
+    assert archived["backup"] == "erp-dev__erp_dev__20261221__manual.zip"
+    # the instance's page shows it (with the backup to download) only while the branch is gone
+    assert resources._archived(STATE.get("erp-dev")) is None
+    STATE.update("erp-dev", branch_missing=True)
+    assert resources._archived(STATE.get("erp-dev")) == {"at": archived["at"], "backup": archived["backup"]}
+
+
+def test_a_listing_that_could_not_be_read_never_archives_or_deletes(started: list[Any]) -> None:
+    pid = _linked(["main", "feature"], branch_deleted="delete")
+    _instance("erp-main", "production", "Acme/ERP", "main", PROJECT=pid)
+    _instance("erp-dev", "development", "Acme/ERP", "feature", PROJECT=pid)
+    # GitHub cannot be read by any way (HEADS knows no address): nothing is done, the known branches stay
+    for _ in range(2):
+        assert automation.sync(projects.get(pid) or {}) == {"created": [], "deleted": []}
+    project = projects.get(pid) or {}
+    assert started == [] and project["seen"] == ["main", "feature"] and project["branches_unread"]
+    assert not STATE.get("erp-dev").get("branch_missing") and not STATE.get("erp-main").get("branch_missing")
+    listed, facts = branches.listing(project, refresh=True)
+    assert facts["error"] == "not found" and facts["hint"] is None
+    assert {b["name"]: b["on_github"] for b in listed} == {"main": None, "feature": None}
+    # an answer with no branches at all, where branches were seen: not taken as "every branch deleted" either
+    HEADS["https://github.com/Acme/ERP"] = {}
+    assert automation.sync(projects.get(pid) or {}) == {"created": [], "deleted": []} and started == []
+
+
+def test_branches_are_read_the_way_the_builds_read_them_when_the_app_cannot(
+    started: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # the project's own address cannot be read (the GitHub App is not installed on it), but its instance's clone
+    # fetches from an address that can (here: spelled as its deploy key was recorded)
+    pid = _linked(["main", "old-1"], branch_deleted="archive")
+    _instance("erp-main", "production", "Acme/ERP", "main", PROJECT=pid)
+    _instance("erp-dev", "development", "acme/erp", "feature", PROJECT=pid)
+    _instance("shop-main", "development", "Acme/Shop", "feature", PROJECT=pid)  # another repository: never read
+    HEADS["https://github.com/acme/erp"] = {"main": "a" * 40, "new-1": "b" * 40}
+    HEADS["https://github.com/Acme/Shop"] = {"main": "a" * 40, "feature": "c" * 40}
+    listed, facts = branches.listing(projects.get(pid) or {}, refresh=True)
+    assert facts["error"] is None and facts["hint"] == "not found"  # the App's message, only as a quiet hint
+    assert {b["name"]: b["on_github"] for b in listed} == {"main": True, "new-1": True, "feature": False}
+    # the branch check sees the same: "feature" (followed by an instance, never seen before) is gone and is archived
+    report = automation.sync(projects.get(pid) or {})
+    assert report["deleted"] == ["feature", "old-1"] and ("erp-dev", automation.archive) in [c[:2] for c in started]
+    assert "new-1" in (projects.get(pid) or {})["seen"]
+    count = len(started)
+    assert automation.sync(projects.get(pid) or {})["deleted"] == [] and len(started) == count  # handled once
+    # the deploy key's own address is tried too
+    HEADS.clear()
+    HEADS["git@github.com:acme/ERP"] = {"main": "a" * 40}
+    monkeypatch.setattr(github, "key_address", lambda rid: "git@github.com:acme/ERP" if rid == "acme/erp" else None)
+    branches.forget(pid)
+    assert branches.heads(projects.get(pid) or {}, refresh=True) == ({"main": "a" * 40}, "main", None)
+
+
+def test_branches_found_after_the_repository_could_not_be_read_are_only_recorded(started: list[Any]) -> None:
+    pid = _linked(["main"])
+    assert automation.sync(projects.get(pid) or {}) == {"created": [], "deleted": []}  # cannot be read
+    HEADS["https://github.com/Acme/ERP"] = {"main": "a" * 40, "made-meanwhile": "b" * 40}
+    assert automation.sync(projects.get(pid) or {}) == {"created": [], "deleted": []}
+    project = projects.get(pid) or {}
+    assert project["seen"] == ["made-meanwhile", "main"] and "branches_unread" not in project and started == []
+    HEADS["https://github.com/Acme/ERP"]["next"] = "c" * 40  # from now on, as usual
+    assert automation.sync(projects.get(pid) or {})["created"] == ["next"]
 
 
 def test_a_push_to_staging_rebuilds_it_from_production(webhook: Any, started: list[Any]) -> None:

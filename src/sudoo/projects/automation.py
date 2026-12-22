@@ -20,7 +20,9 @@
 
 Where the news comes from: the GitHub App's webhook (create, delete and push events) and the github-webhook trigger
 (push events, which say when a branch was created or deleted) within seconds; and, as a safety net that needs nothing
-from GitHub, a look at every project's branches every POLL_MINUTES (sync_forever). A project remembers the branches
+from GitHub, a look at every project's branches every POLL_MINUTES (sync_forever), through the same access the
+builds use when the GitHub App cannot read the repository (projects/branches.py). A look that could not read the
+repository changes nothing: "could not read" is never taken as "deleted". A project remembers the branches
 it last saw ("seen"), so each new or deleted branch is handled once, whichever source tells first. A project that has
 never been looked at (one made from existing instances) records its branches at the first look without creating
 anything, so turning projects on never creates an instance for every existing branch.
@@ -188,9 +190,10 @@ def archive(job: Job, name: str, branch: str) -> None:
     """Back up an instance whose branch was deleted on GitHub, then switch it off; it stays until it is deleted or
     its lifetime ends, and can be started again."""
     job.expect(2)
-    operations.backup(job, name)
+    saved = operations.backup(job, name) or []
     operations.switch_off(job, name)
-    STATE.update(name, archived={"branch": branch, "at": time.time()})
+    # the instance's page links the backup made here ("Backed up and switched off")
+    STATE.update(name, archived={"branch": branch, "at": time.time(), "backup": saved[0].name if saved else None})
     job.note(f"The branch {branch} was deleted on GitHub: the instance was backed up and switched off.")
 
 
@@ -208,7 +211,7 @@ def branch_deleted(repository: str, branch: str, user: str = "system") -> list[s
         members = [name for name in projects.by_branch(project["id"]).get(branch, []) if store.exists(name)]
         wanted = str(projects.option(project, "branch_deleted"))
         for name in members:
-            STATE.update(name, branch_missing=True)
+            STATE.update(name, branch_missing=True, branch_gone_handled=branch)
             stage = stages.of(store.read_env(name))
             action = "keep" if stage == stages.PRODUCTION else wanted
             if stage == stages.STAGING and action == "delete":
@@ -307,19 +310,45 @@ def update_for(name: str) -> tuple[str, str, Any, tuple[Any, ...]] | None:
 
 
 def sync(project: Mapping[str, Any]) -> dict[str, list[str]]:
-    """Compare the project's branches on GitHub with those it saw last; handle new and deleted ones."""
+    """Compare the project's branches on GitHub with those it saw last; handle new and deleted ones.
+
+    Only a listing that was read counts: when neither the project's address nor the builds' access could read the
+    repository (branches.heads gives an error), nothing is created, archived or deleted and the branches it knows stay
+    as they are; an empty listing where branches were seen before is not taken as "every branch deleted" either."""
     found, _, error = branches.heads(project, refresh=True)
     report: dict[str, list[str]] = {"created": [], "deleted": []}
     if error:
+        if not project.get("branches_unread"):
+            projects.change(project["id"], lambda p: {**p, "branches_unread": time.time()})
         return report
+    unread = bool(project.get("branches_unread"))
+    if unread:
+        projects.change(project["id"], lambda p: {k: v for k, v in p.items() if k != "branches_unread"})
     if project.get("seen") is None:  # the first look: everything there now is known, nothing is new
         _remember(project["id"], base=set(found))
         return report
     known = set(project["seen"])
-    for branch in sorted(set(found) - known):
-        if branch_created(str(project["repository_id"]), branch):
-            report["created"].append(branch)
-    for branch in sorted(known - set(found)):
+    if not found and known:
+        print(f"projects: {project['id']} listed no branches at all; nothing is treated as deleted", flush=True)
+        return report
+    if unread:  # the first look after the repository could not be read: like a first look, the branches made
+        # meanwhile are recorded without creating anything (old news by now)
+        _remember(project["id"], add=set(found) - known)
+    else:
+        for branch in sorted(set(found) - known):
+            if branch_created(str(project["repository_id"]), branch):
+                report["created"].append(branch)
+    # branches an instance still follows count as known too, so a branch deleted while the project's list of known
+    # branches could not be kept up to date is still noticed (once: its instances are marked when it is handled)
+    followed: set[str] = set()
+    for branch, names in projects.by_branch(project["id"]).items():
+        for name in (n for n in names if branch and store.exists(n)):
+            handled = STATE.get(name).get("branch_gone_handled")
+            if branch in found and handled:
+                STATE.update(name, branch_gone_handled=None)  # the branch is back: a later deletion counts again
+            elif branch not in found and handled != branch:
+                followed.add(branch)
+    for branch in sorted((known | followed) - set(found)):
         branch_deleted(str(project["repository_id"]), branch)
         report["deleted"].append(branch)
     return report

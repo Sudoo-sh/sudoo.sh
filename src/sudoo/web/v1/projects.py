@@ -436,6 +436,8 @@ def full_resource(
     meta = {
         "default_branch": facts["default"],
         "branches_error": facts["error"],
+        # the project's own address could not be read but the builds' access could: said quietly, not an error
+        "branches_hint": facts.get("hint"),
         "branches_read_at": iso(facts["read_at"]),
         "capacity": _capacity(),
         "production_limit": projects.production_limit() or None,

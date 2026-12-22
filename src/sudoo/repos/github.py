@@ -103,6 +103,17 @@ def create_key(address: str) -> tuple[str, str]:
     return rid, public_key(rid)
 
 
+def key_address(rid: str | None) -> str | None:
+    """The SSH address of a repository with a deploy key, spelled as the key was recorded (git's address mapping is
+    case-sensitive, so it always reaches the key: configure_git), else None."""
+    if not has_key(rid):
+        return None
+    assert rid is not None
+    spelling = key_file(rid, ".name")
+    name = spelling.read_text().strip() if spelling.exists() else rid
+    return f"git@github.com:{name}"
+
+
 def delete_key(rid: str) -> None:
     for extension in (".key", ".pub", ".name"):
         key_file(rid, extension).unlink(missing_ok=True)

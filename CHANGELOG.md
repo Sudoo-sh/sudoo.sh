@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Every connected repository when choosing one:** New project, New instance, and connecting a project or an instance to a
+  repository list the repositories connected with a deploy key too, also without a GitHub App. Each says how it is
+  connected and which project uses it. One that is not finished opens **Finish setup**, and **Connect another repository**
+  connects one without leaving the form and chooses it.
+- The list does not wait for a slow GitHub longer than `REPOSITORY_LIST_WAIT_SECONDS` (2).
+
+### Changed
+
+- **One status for each repository on Code access:** Connected, Not finished, or Needs attention with the reason, also when
+  GitHub no longer lets the panel read the code. The last push and the check interval are smaller, below it.
+- The list for choosing a repository no longer has the repositories of projects the person cannot see.
+
 ## [3.12.0] - 2026-12-22
 
 ### Added

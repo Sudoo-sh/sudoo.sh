@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import {
   Archive,
   ArrowUpRight,
@@ -13,7 +12,6 @@ import {
   FolderGit2,
   GitBranch,
   Layers,
-  Lock,
   Package,
   SlidersHorizontal,
 } from "lucide-react";
@@ -21,18 +19,11 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, errorText } from "@/api/client";
 import { keys, useCall, useCapacity, usePlan, useProjects, useQuota, useSettings, useVersions } from "@/api/queries";
-import {
-  isWaiting,
-  type Engine,
-  type GitHubRepository,
-  type Job,
-  type RepoAccess,
-  type Stage,
-  type WaitingRequest,
-} from "@/api/types";
+import { isWaiting, type Engine, type Job, type RepoAccess, type Stage, type WaitingRequest } from "@/api/types";
 import queueWords from "@/i18n/capacity-queue";
 import { BackupPicker } from "@/components/BackupPicker";
 import { ConnectRepositoryButton } from "@/components/ConnectRepository";
+import { RepositoryInput } from "@/components/RepositoryInput";
 import { CodeAccessNotice, useCodeAccessCheck } from "@/components/CodeAccessCheck";
 import { ModulePicker, useModuleChoice } from "@/components/ModulePicker";
 import { Page, PageHead, useCan } from "@/components/Shell";
@@ -53,72 +44,6 @@ import { radioGroupKeys, rovingTabIndex } from "@/lib/radio-group";
 import { LearnMore } from "@/components/app/effects";
 
 const LIFETIMES = [7, 14, 30, 60, 90];
-const ADDRESS = /^(https:\/\/|git@)/;
-
-/** Repositories the GitHub App can read, searched by what is typed in the repository field. */
-function useRepositoryPicker(typed: string) {
-  const search = useDebounced(ADDRESS.test(typed) ? "" : typed, 250);
-  const { data } = useQuery({
-    queryKey: ["github-repositories", search],
-    queryFn: () => api.page<GitHubRepository[]>(`/github/repositories?q=${encodeURIComponent(search)}`),
-    staleTime: 60_000,
-    retry: false,
-  });
-  const installations = (data?.meta?.installations ?? []) as { account: string; settings_url: string }[];
-  return { connected: data?.meta?.connected === true, repositories: data?.data ?? [], installations };
-}
-
-/** Where to choose on GitHub which repositories the app may read: one link per account it is installed on. */
-function RepositoryAccessLinks({ installations }: { installations: { account: string; settings_url: string }[] }) {
-  const t = useT(words).picker;
-  if (!installations.length) return null;
-  return (
-    <p className="xsmall faint row-wrap" style={{ gap: 8 }}>
-      {t.notListed}
-      {installations.map((i) => (
-        <a
-          key={i.account}
-          href={i.settings_url}
-          target="_blank"
-          rel="noreferrer"
-          onMouseDown={(e) => e.preventDefault()}
-          className="row"
-          style={{ gap: 2 }}
-        >
-          <bdi>{i.account}</bdi> <ArrowUpRight size={12} className="flip-rtl" />
-        </a>
-      ))}
-    </p>
-  );
-}
-
-export function RepositoryPicker({ typed, onPick }: { typed: string; onPick: (repository: GitHubRepository) => void }) {
-  const { connected, repositories, installations } = useRepositoryPicker(typed);
-  const t = useT(words).picker;
-  if (!connected || ADDRESS.test(typed)) return null;
-  return (
-    <>
-      {repositories.length ? (
-        <ul className="repo-picker" role="listbox" aria-label={t.label}>
-          {repositories.slice(0, 8).map((r) => (
-            <li key={r.full_name} role="option" aria-selected={false}>
-              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(r)}>
-                <FolderGit2 />
-                <bdi className="name truncate">{r.full_name}</bdi>
-                {r.private && <Lock size={12} aria-label={t.private} />}
-                {r.description && <span className="desc truncate">{r.description}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : typed ? (
-        <p className="xsmall faint">{t.noMatch(typed)}</p>
-      ) : null}
-      <RepositoryAccessLinks installations={installations} />
-    </>
-  );
-}
-
 export function NewInstancePage() {
   const navigate = useNavigate();
   const toast = useToast();
@@ -164,7 +89,6 @@ export function NewInstancePage() {
   const [connected, setConnected] = useState(0); // the repository was connected meanwhile: it is read again
   const [repoError, setRepoError] = useState("");
   const [checking, setChecking] = useState(false);
-  const [picking, setPicking] = useState(false);
   const debouncedRepo = useDebounced(repo.trim());
 
   useEffect(() => {
@@ -424,28 +348,16 @@ export function NewInstancePage() {
                     error={repoError}
                     hint={checking ? t.checking : branches ? t.branchesFound(branches.length) : t.repositoryHint}
                   >
-                    <div className="stack-sm">
-                      <Input
-                        dir="ltr"
-                        autoFocus
-                        placeholder="https://github.com/acme/odoo-addons"
-                        value={repo}
-                        aria-invalid={!!repoError}
-                        onChange={(e) => setRepo(e.target.value)}
-                        onFocus={() => setPicking(true)}
-                        onBlur={() => setPicking(false)}
-                      />
-                      {picking && (
-                        <RepositoryPicker
-                          typed={repo.trim()}
-                          onPick={(r) => {
-                            setRepo(r.url);
-                            setBranch(r.default_branch);
-                            setPicking(false);
-                          }}
-                        />
-                      )}
-                    </div>
+                    <RepositoryInput
+                      value={repo}
+                      invalid={!!repoError}
+                      onChange={setRepo}
+                      onPick={(r) => {
+                        setRepo(r.url);
+                        setBranch(r.default_branch ?? "");
+                      }}
+                      onConnected={() => setConnected((n) => n + 1)}
+                    />
                   </Field>
                   <Field label={t.branch} hint={t.branchHint}>
                     {branches ? (

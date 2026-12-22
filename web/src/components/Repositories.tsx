@@ -17,46 +17,50 @@ import pushWords from "@/i18n/instant-updates";
 import { ago } from "@/lib/format";
 
 const LISTS = [["push-messages"], ["deploy-keys"]] as const;
-const TONE = {
-  off: undefined,
-  waiting: "accent",
-  ready: "accent",
-  working: "positive",
-  missed: "caution",
-  failing: "negative",
-} as const;
+const TONE = { connected: "positive", unfinished: "caution", attention: "negative" } as const;
 
 export type Opened = Pick<ConnectRepositoryProps, "repository" | "change" | "renew" | "asked">;
 
+/** Why it needs attention; then, smaller, how it is connected and what is known about its pushes. */
 function Details({ entry }: { entry: PushRepository }) {
   const t = useT(pushWords);
   const l = useT(words).list;
   const via = entry.via === "app" ? t.viaApp : entry.via === "shared" ? t.viaShared : "";
   const refused = entry.last_refused;
+  const atOnce = entry.app_tells || entry.state === "working" || entry.state === "ready";
+  const how = entry.connected_by !== "public" || entry.status !== "connected" ? l.by[entry.connected_by] : l.public;
   return (
-    <div className="stack-xs small muted">
-      <span>{l.by[entry.connected_by]}</span>
-      {(entry.set_up || entry.last_push) && (
-        <span>
-          {entry.last_push ? t.lastPush(ago(entry.last_push.at), entry.last_push.branch) : t.noPush}
-          {via && ` · ${via}`}
-        </span>
-      )}
-      {entry.missed && <span>{t.missed(ago(entry.missed.at), entry.missed.branch)}</span>}
+    <div className="stack-xs small">
+      {entry.problem === "unread" && <span>{l.unread}</span>}
+      {entry.problem === "missed" && entry.missed && <span>{t.missed(ago(entry.missed.at), entry.missed.branch)}</span>}
       {refused && <span>{t.lastRefused(ago(refused.at), t.reasons[refused.reason] ?? refused.reason)}</span>}
       {entry.address_changed && <span>{t.addressChanged}</span>}
-      <span className="xsmall faint">{t.everyMinutes(String(entry.check_minutes))}</span>
+      <span className="muted">
+        {how}
+        {atOnce && entry.status === "connected" && ` · ${l.atOnce}`}
+      </span>
+      <span className="xsmall faint">
+        {entry.last_push
+          ? `${t.lastPush(ago(entry.last_push.at), entry.last_push.branch)}${via && ` · ${via}`} · `
+          : entry.set_up || entry.app_tells
+            ? `${t.noPush} · `
+            : ""}
+        {t.everyMinutes(String(entry.check_minutes))}
+      </span>
     </div>
   );
 }
 
-/** Where the repository is: a setup that is not finished, else whether its pushes arrive. */
-function State({ entry }: { entry: PushRepository }) {
-  const t = useT(pushWords).states;
-  const l = useT(words).list;
-  if (entry.setup) return <Tag tone="caution">{l.unfinished}</Tag>;
-  if (entry.state === "off") return entry.app_tells ? <Tag tone="positive">{l.atOnce}</Tag> : null;
-  return <Tag tone={TONE[entry.state]}>{t[entry.state]}</Tag>;
+/** The one thing to do next about a connection, if anything. */
+function nextStep(entry: PushRepository, all: (typeof words)["en"]): [string, Partial<Opened>] | null {
+  const t = all.list;
+  if (entry.setup === "github" || entry.setup === "key") return [t.finish, {}];
+  if (entry.problem === "unread") return [t.again, { change: entry.connected_by !== "public" }];
+  if (entry.problem === "refused" || entry.problem === "address") return [t.newSecret, { renew: true }];
+  if (entry.status === "unfinished") return [all.connectThis, {}];
+  return (entry.state === "off" || entry.setup === "messages") && !entry.app_tells && !entry.problem
+    ? [t.getPushes, {}]
+    : null;
 }
 
 export function Repositories({ opened, onOpen }: { opened: Opened | null; onOpen: (opened: Opened | null) => void }) {
@@ -79,13 +83,7 @@ export function Repositories({ opened, onOpen }: { opened: Opened | null; onOpen
 
   const line = (entry: PushRepository) => {
     const key = keys?.find((found) => found.repo === entry.repo);
-    const next = entry.setup
-      ? t.finish
-      : entry.connected_by === "public"
-        ? all.connectThis
-        : entry.state === "off" && !entry.app_tells
-          ? t.getPushes
-          : "";
+    const next = nextStep(entry, all);
     return (
       <li key={entry.repo}>
         <div className="stack-xs">
@@ -93,7 +91,7 @@ export function Repositories({ opened, onOpen }: { opened: Opened | null; onOpen
             <span className="mono" dir="ltr">
               {entry.name}
             </span>
-            <State entry={entry} />
+            <Tag tone={TONE[entry.status]}>{t.status[entry.status]}</Tag>
           </span>
           <Details entry={entry} />
         </div>
@@ -101,11 +99,11 @@ export function Repositories({ opened, onOpen }: { opened: Opened | null; onOpen
           {next && (
             <Button
               size="sm"
-              variant={entry.setup ? "primary" : "default"}
-              icon={next === t.getPushes ? <Zap /> : <Plug />}
-              onClick={() => onOpen({ repository: entry.name })}
+              variant={entry.status === "connected" ? "default" : "primary"}
+              icon={next[0] === t.getPushes ? <Zap /> : <Plug />}
+              onClick={() => onOpen({ repository: entry.name, ...next[1] })}
             >
-              {next}
+              {next[0]}
             </Button>
           )}
           <Menu

@@ -43,11 +43,13 @@ export interface ConnectRepositoryProps {
   /** a form behind this dialog must stay: GitHub opens in another tab */
   keepPage?: boolean;
   onReady?: (repository: string) => void;
+  /** the code can be read (its pushes may still not arrive at once) */
+  onReadable?: (repository: string) => void;
   onClose: () => void;
 }
 
 export function ConnectRepository(props: ConnectRepositoryProps) {
-  const { repository, renew, asked, keepPage, onReady, onClose } = props;
+  const { repository, renew, asked, keepPage, onReady, onReadable, onClose } = props;
   const t = useT(words);
   const toast = useToast();
   const client = useQueryClient();
@@ -65,6 +67,8 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
   const looked = useRef(""); // the address `setup` is about
   const ready = useRef(onReady);
   ready.current = onReady;
+  const readable = useRef(onReadable);
+  readable.current = onReadable;
 
   const take = useCallback(
     (answer: Answer) => {
@@ -72,7 +76,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
       setSetup(found);
       if (answer.meta) setMeta(answer.meta as unknown as RepositorySetupMeta);
       if (found.messages.secret) setSecret(found.messages.secret);
-      for (const key of ["push-messages", "deploy-keys", "github-app"])
+      for (const key of ["push-messages", "deploy-keys", "github-app", "github-repositories"])
         void client.invalidateQueries({ queryKey: [key] });
       return found;
     },
@@ -132,7 +136,8 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
   const done = step === "done";
   useEffect(() => {
     if (done && setup) ready.current?.(setup.name);
-  }, [done, setup?.name]);
+    if ((done || step === "messages") && setup) readable.current?.(setup.name);
+  }, [done, step, setup?.name]);
 
   // a new step is read out and has the focus
   const heading = useRef<HTMLHeadingElement>(null);

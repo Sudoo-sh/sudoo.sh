@@ -3,14 +3,6 @@ import { ltr } from "./plural.ts";
 
 const en = {
   remove: "Remove",
-  states: {
-    off: "Off",
-    waiting: "Waiting for the first message",
-    ready: "Connected, no push yet",
-    working: "Working",
-    missed: "A push was missed",
-    failing: "Failing",
-  },
   viaApp: "through the GitHub App",
   viaShared: "through the shared webhook",
   lastPush: (when: string, branch: string) => `Last push received ${when} (${ltr(branch)})`,
@@ -40,14 +32,6 @@ const en = {
 
 const ar: typeof en = {
   remove: "أزل",
-  states: {
-    off: "متوقفة",
-    waiting: "بانتظار أول رسالة",
-    ready: "متصلة، ولم يصل دفع بعد",
-    working: "تعمل",
-    missed: "فاتت رسالة دفع",
-    failing: "تتعثّر",
-  },
   viaApp: "عبر تطبيق GitHub",
   viaShared: "عبر الـwebhook المشترك",
   lastPush: (when, branch) => `آخر دفع وصل ${when} (${ltr(branch)})`,

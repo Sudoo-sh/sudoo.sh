@@ -3107,6 +3107,8 @@ app belongs to the account of the person who creates it and can be added to any 
 [only what was connected here counts](#whose-installations-count).
 
 * A new key waits in `keys/setup` until GitHub accepts it, so it never takes the place of access that works.
+* The list of repositories in the forms waits for GitHub at most `REPOSITORY_LIST_WAIT_SECONDS` (2). Repositories with a
+  deploy key are there at once; those GitHub tells about later are added when it answers.
 * While the dialog waits for a step on GitHub it looks every `REPOSITORY_SETUP_CHECK_SECONDS` (5; 0: only **Check now**),
   for at most `REPOSITORY_SETUP_CHECK_MINUTES` (15), and never while the page is hidden.
 * A private app cannot be added to other accounts than its owner's: for their repositories the dialog offers the deploy
@@ -3130,9 +3132,9 @@ messages are proven to arrive, through Instant updates, the App or the shared we
 
 * A repository counts as proven after its first accepted push. A new secret starts this again.
 * When a check finds a new commit, or a new or deleted branch, that no message announced, the repository is checked
-  every `POLL_MINUTES` again until the next message arrives, and its line says **A push was missed**. The longer you
+  every `POLL_MINUTES` again until the next message arrives, and its line says **Needs attention** and why. The longer you
   set the interval, the longer such a missed push can wait.
-* The same happens at once when messages are refused (**Failing**, for example a wrong secret).
+* The same happens at once when messages are refused (for example a wrong secret).
 * An update that could not start (a busy instance, a limit) is still tried again every `POLL_MINUTES`.
 * After the panel starts, every repository is checked once. A check that fails changes nothing.
 * Open pull requests (previews) are still looked at every `POLL_MINUTES`.

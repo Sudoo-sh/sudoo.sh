@@ -153,6 +153,7 @@ def test_each_role_sees_only_what_it_may(app: Flask, app_lists: FakeApp, reposit
         projects_shown = {str(p["repository"]).lower() for p in client[0].get("/api/v1/projects").get_json()["data"]}
         assert seen[role] & SECRET == projects_shown & SECRET, role  # exactly those whose project the page shows
         assert {"rp/by-app", "rp/by-key", "rp/half", "rp/of-open-project"} <= seen[role], role
+    assert picker(as_role(app, "maintainer"))["mine"]["rp/half"]["can_connect"] is True
     assert not seen["maintainer"] & SECRET  # neither with a key nor through the app
 
 
@@ -265,7 +266,7 @@ def test_the_status_of_a_connection(admin: Client, repositories: None) -> None:
     assert status(admin, key) == ("connected", None)  # set up before the steps existed: no push yet
     connecting.choose(key, "RP/By-Key", "key", "admin1")
     connecting._change(key, read_at=time.time())
-    assert status(admin, key) == ("unfinished", None)  # its second step was begun
+    assert status(admin, key) == ("connected", None)  # its second step waits
     push_messages._record(key, refused={"at": time.time(), "reason": "signature"})
     assert status(admin, key) == ("attention", "refused")
     push_messages._record(key, refused=None, ok_at=time.time())

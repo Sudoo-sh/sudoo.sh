@@ -225,7 +225,8 @@ def repositories() -> Response:
     listed, complete = app.repositories(settings.repository_list_wait_seconds) if app.connected() else ([], True)
     projects_of = {str(p["repository_id"]): p for p in projects.all_projects() if _has_repository(p)}
     channels, known = push_messages.everything(), _Known.read()
-    keys = {key["repo"]: key for key in gh.keys()}
+    deploy_keys = gh.keys()
+    keys = {key["repo"]: key for key in deploy_keys}
     from_app = {str(r["full_name"]).lower(): r for r in listed}
     names = _names(projects_of, keys, channels, known) | {rid: r["full_name"] for rid, r in from_app.items()}
     manages, public = can("github.manage"), _own_address()
@@ -250,6 +251,7 @@ def repositories() -> Response:
             "account": names[rid].split("/")[0],
             "connected_by": "github-app" if there and rid not in keys else state["connected_by"],
             "status": state["status"],
+            "can_connect": manages and (not project or project_access.allowed(g.user, "projects.manage", project)),
             "project": {"id": project["id"], "name": project["name"]} if project else None,
         }
 
@@ -392,8 +394,8 @@ def _setup_step(
 
 
 def _status(entry: dict[str, Any], reading: dict[str, Any] | None) -> tuple[str, str | None]:
-    """The one word for a connection, and what is wrong with it: "connected" (the code can be read, and nothing that
-    was begun is left; pushes that arrive at once are an extra), "unfinished", or "attention" with a problem: unread
+    """The one word for a connection, and what is wrong with it: "connected" (the code can be read; pushes that
+    arrive at once are an extra), "unfinished" (it cannot be read yet), or "attention" with a problem: unread
     (GitHub refuses the code), refused, missed or address (the panel's changed: messages go to the old one)."""
     if entry["setup"] in connecting.WAYS:
         return "unfinished", None
@@ -405,8 +407,7 @@ def _status(entry: dict[str, Any], reading: dict[str, Any] | None) -> tuple[str,
         return "attention", "missed"
     if entry["address_changed"] and entry["state"] != "working":
         return "attention", "address"
-    never_read = entry["connected_by"] == "public" and reading is None
-    return "unfinished" if never_read or (entry["setup"] and entry["set_up"]) else "connected", None
+    return "unfinished" if entry["connected_by"] == "public" and reading is None else "connected", None
 
 
 def _push_repository(

@@ -122,7 +122,7 @@ def send(plugin_id: str, name: str, request: HttpRequest, timeout: float) -> Htt
         raise _refused("The request could not be made with this key.", 409) from None
     if 300 <= status < 400:
         raise OSError("answered with a redirect, which is not followed")
-    return HttpResponse(status, data, {key: value[:500] for key, value in answered.items()})
+    return HttpResponse(status, data, {key: answered[key][:500] for key in ANSWER_HEADERS if key in answered})
 
 
 def _checked(found: Mapping[str, Any], path: str) -> guard.Target:

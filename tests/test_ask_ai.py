@@ -110,7 +110,7 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> list[tuple[guard.Target, dict[str, 
     found: list[tuple[guard.Target, dict[str, str], bytes]] = []
 
     def fetch(target: guard.Target, method: str, body: bytes, headers: dict[str, str], timeout: float,
-              max_answer: int, strict_size: bool = False) -> tuple[int, bytes, dict[str, str]]:  # fmt: skip
+              max_answer: int, strict_size: bool = False, wanted: tuple[str, ...] = ()) -> tuple[int, bytes, dict[str, str]]:  # fmt: skip
         found.append((target, headers, body))
         return 200, json.dumps({"usage": {"input_tokens": 40, "output_tokens": 10}}).encode(), {"x-secret": "1"}
 

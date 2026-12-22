@@ -100,6 +100,7 @@ def rebuild(job: Job, name: str) -> None:
     database = env["DB_NAME"]
     addons = store.addons_dir(name)
     job.expect(8)
+    job.safe_point(last=True)  # a newer push may stop it until here: the copy of production is a backup
     source = copy_of_production(job, production)
     job.step(f"Downloading the latest code of {env['GIT_BRANCH']}")
     operations._require_branch(job, name, addons)

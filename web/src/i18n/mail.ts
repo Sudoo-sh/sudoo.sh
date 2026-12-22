@@ -24,7 +24,7 @@ const en = {
   catcherStopped:
     "The mail catcher is not running, so Odoo cannot send e-mail now (nothing goes out either). An administrator can start it: see the administrator's guide, Mail catcher.",
   catcherMissing:
-    "This server has no mail catcher yet (an older compose.yaml). Odoo cannot send e-mail from this instance, and nothing goes out. An administrator can add it: see the administrator's guide, Mail catcher.",
+    "This server has no mail catcher yet (it was installed with an older version). Odoo cannot send e-mail from this instance, and nothing goes out. An administrator can add it: see the administrator's guide, Mail catcher.",
   emptyTitle: "No e-mail caught",
   empty:
     "When Odoo sends an e-mail from this instance (a quotation, an invoice, a password reset), it appears here instead of reaching anyone.",
@@ -81,7 +81,7 @@ const ar: typeof en = {
   catcherStopped:
     "ملتقط البريد لا يعمل، لذا لا يستطيع Odoo إرسال البريد الآن (ولا يخرج أي شيء أيضًا). يمكن للمسؤول تشغيله: راجع دليل المسؤول، ملتقط البريد.",
   catcherMissing:
-    "لا يوجد ملتقط بريد على هذا الخادم بعد (ملف compose.yaml قديم). لا يستطيع Odoo إرسال البريد من هذه البيئة ولا يخرج أي شيء. يمكن للمسؤول إضافته: راجع دليل المسؤول، ملتقط البريد.",
+    "لا يوجد ملتقط بريد على هذا الخادم بعد (ثُبّت بإصدار أقدم). لا يستطيع Odoo إرسال البريد من هذه البيئة ولا يخرج أي شيء. يمكن للمسؤول إضافته: راجع دليل المسؤول، ملتقط البريد.",
   emptyTitle: "لم يُلتقط أي بريد",
   empty:
     "عندما يرسل Odoo رسالة من هذه البيئة (عرض سعر أو فاتورة أو إعادة تعيين كلمة مرور) تظهر هنا بدلًا من أن تصل إلى أحد.",

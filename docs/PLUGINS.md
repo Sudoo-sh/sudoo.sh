@@ -206,7 +206,7 @@ Enterprise instance of that version is created (latest commit only) and refreshe
 | `ENTERPRISE_GIT_URL` | `git@github.com:my-company/odoo-enterprise.git` | The repository |
 | `ENTERPRISE_GIT_BRANCH` | `{version}` or `enterprise-{major}` | Branch name of a version |
 
-Use a private repository you control, and give the server read-only access with a deploy key (**GitHub access** in
+Use a private repository you control, and give the server read-only access with a deploy key (**Code access** in
 the panel). An address with a user name or password in it (`https://user:token@...`) is refused. Downloads are kept in `<ODOO_ROOT>/enterprise-git/<version>`.
 
 ---
@@ -234,7 +234,7 @@ installations. While no app is connected, `/hooks/github-app` answers 404. When 
 
 ### Instant updates (no plugin)
 
-Repositories set up under **Instant updates** on the GitHub access page have their own address
+Repositories set up under **Instant updates** on the Code access page have their own address
 (`/hooks/push/<id>`) and secret, whatever `UPDATE_TRIGGERS` says ([Administrator
 guide](ADMIN_GUIDE.md#instant-updates-and-how-often-repositories-are-checked)). Prefer it to `github-webhook`, which
 shares one secret between all repositories and keeps working for those that use it.

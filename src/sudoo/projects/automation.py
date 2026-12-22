@@ -244,15 +244,21 @@ def _behaviour(project: Mapping[str, Any], name: str, stage: str) -> str:
     return str(build_options.effective(project, projects.branch_of(name), stage)["on_new_commit"])
 
 
-def skips_update(name: str) -> bool:
-    """A new commit for an instance whose branch builds nothing on new commits (on_new_commit "nothing"): the
-    commit is recorded in the branch's history (once) and True is returned; False otherwise."""
+def builds_nothing(name: str) -> bool:
+    """Whether the branch of instance `name` builds nothing on new commits (on_new_commit "nothing")."""
     env = store.read_env(name)
     project = projects.get(env.get("PROJECT", ""))
     stage = stages.of(env)
     if project is None or stage == stages.PRODUCTION or upgrades.source_of(name) is not None:
         return False
-    if _behaviour(project, name, stage) != "nothing":
+    return bool(_behaviour(project, name, stage) == "nothing")
+
+
+def skips_update(name: str) -> bool:
+    """A new commit for an instance whose branch builds nothing on new commits (on_new_commit "nothing"): the
+    commit is recorded in the branch's history (once) and True is returned; False otherwise."""
+    project = projects.get(store.read_env(name).get("PROJECT", ""))
+    if project is None or not builds_nothing(name):
         return False
     branch = projects.branch_of(name)
     found, _, error = branches.heads(project, refresh=True)

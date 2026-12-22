@@ -4,7 +4,10 @@ import type { DockerNetworking, ServerCheck } from "@/api/types";
 import { Callout } from "@/components/app/basics";
 import { useT } from "@/i18n";
 import words from "@/i18n/setup";
-import { DOCKER_DEFAULTS_COMMAND } from "@/lib/docker-defaults";
+import { LearnMore } from "@/components/app/effects";
+
+/** Where the administrator's guide explains the server's network defaults (the command itself is not shown here). */
+export const NETWORK_GUIDE = "/help/docs/ADMIN_GUIDE.md#docker-network-defaults";
 
 export function DockerNetworkingNotice({ networking }: { networking?: DockerNetworking }) {
   const t = useT(words).server.dockerNetworking;
@@ -18,9 +21,8 @@ export function DockerNetworkingNotice({ networking }: { networking?: DockerNetw
         {pools === "built_in" && <p>{t.builtIn}</p>}
         {pools === "not_reported" && <p>{t.notReported}</p>}
         {restoreOff && <p>{t.liveRestoreOff}</p>}
-        <p>
-          {t.fixBefore} <code dir="ltr">{DOCKER_DEFAULTS_COMMAND}</code> {t.fixAfter}
-        </p>
+        <p>{t.fix}</p>
+        <LearnMore to={NETWORK_GUIDE}>{t.guide}</LearnMore>
       </div>
     </Callout>
   );

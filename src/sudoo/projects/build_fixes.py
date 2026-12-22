@@ -514,13 +514,13 @@ def open_pull(project: Mapping[str, Any], entry: Mapping[str, Any]) -> dict[str,
     if not settings.build_fix_suggestions or not settings.build_fix_pull_requests:
         raise FixError("Opening fixes as pull requests is off on this panel (Settings, Projects): copy the patch.")
     if projects.no_repository(project) or not github_app.connected():
-        raise FixError("This project's repository is not reached through the panel's GitHub App: copy the patch.")
+        raise FixError("This project's repository is not reached through the panel's app: copy the patch.")
     if entry.get("status") != "failed":
         raise FixError("This build did not fail: there is nothing to fix.")
     missing = missing_permissions(project)
     if missing:
         names = ", ".join(f"{k.replace('_', ' ').capitalize()}: write" for k in missing)
-        raise FixError(f"The GitHub App lacks {names} on this repository: copy the patch, or add the permissions.")
+        raise FixError(f"The panel's app lacks {names} on this repository: copy the patch, or add the permissions.")
     repository, branch = str(project["repository"]), str(entry["branch"])
     owner = repository.partition("/")[0]
     head_branch = f"{BRANCH_PREFIX}{entry['id']}"
@@ -528,7 +528,7 @@ def open_pull(project: Mapping[str, Any], entry: Mapping[str, Any]) -> dict[str,
         token = guard.token(owner, PULL_PERMISSIONS, repository)
         head = guard.branch_head(repository, branch, token)
         if head is None:
-            raise FixError(f"The branch {branch} no longer exists on GitHub.")
+            raise FixError(f"The branch {branch} no longer exists in the code repository.")
         fix = suggest(
             _lines(entry),
             GitHubSource(repository, head, token),
@@ -569,7 +569,7 @@ def open_pull(project: Mapping[str, Any], entry: Mapping[str, Any]) -> dict[str,
                 raise
             found = listed[0]
     except GitHubError as error:
-        raise FixError(f"GitHub refused the pull request: {error}", 502) from error
+        raise FixError(f"The code host refused the pull request: {error}", 502) from error
     pull = {"number": int(found["number"]), "url": str(found.get("html_url") or ""), "branch": head_branch}
     from sudoo.projects import builds
 

@@ -7,7 +7,7 @@
 **Who can do it:** a **super admin** connects GitHub (once). Maintainers and up create projects.
 
 ## Steps
-1. Open **GitHub access** in the sidebar (Operations) and click **Connect GitHub**. (Figure 1)
+1. Open **Code access** in the sidebar (Operations) and click **Connect GitHub**. (Figure 1)
 2. Answer **Whose repositories will the instances use?** For a company's code choose **An organisation** and type its name (you must be an owner of that organisation on GitHub). Choose **My personal account** only when the code is in your own account. Click **Continue on GitHub**.
 3. GitHub shows the new app already filled in. Press **Create GitHub App**. GitHub brings you back and the panel says "GitHub App created".
 4. Click **Install on GitHub**, choose **All repositories** or **Only select repositories**, and press **Install**.
@@ -25,25 +25,25 @@ repository that another project has is refused, and the message names that proje
 converted.
 
 ## If a repository is read with a deploy key
-The GitHub App does not hear about its pushes. Open **GitHub access**, and under **Instant updates** click **Set up** next to the repository. Enter the address and the secret on the GitHub page that the button opens (content type `application/json`), and click **Add webhook**. The line then says **Connected**, and **Working** after the first push. The secret is shown only once.
+The GitHub App does not hear about its pushes. Open **Code access**, and under **Instant updates** click **Set up** next to the repository. Enter the address and the secret on the GitHub page that the button opens (content type `application/json`), and click **Add webhook**. The line then says **Connected**, and **Working** after the first push. The secret is shown only once.
 
 ## Screenshots
 From the demo with invented sample data. Nothing shown is a real account.
 
-![GitHub access, with the connected GitHub App](../images/manual/github-1-access-en.png)
+![Code access, with the connected GitHub App](../images/manual/github-1-access-en.png)
 
-*Figure 1. GitHub access, with the connected GitHub App. Shown in step 1.*
+*Figure 1. Code access, with the connected GitHub App. Shown in step 1.*
 
 ![New project: link or create a repository](../images/manual/github-2-new-project-en.png)
 
 *Figure 2. New project: link or create a repository. Shown in step 6.*
 
 ## What you see when it worked
-GitHub access lists the account under **Installed on**. The new project appears on **Projects**. A linked repository's branches are listed at once. A new repository has none until you push a first branch.
+Code access lists the account under **Installed on**. The new project appears on **Projects**. A linked repository's branches are listed at once. A new repository has none until you push a first branch.
 
 ## Common problems
 - **Create a new repository is refused:** the app lacks the **Administration: write** permission. The page says what to do on GitHub (an owner of the organisation accepts the change), then click **Check again**.
 - **A personal account cannot get repositories created by an app.** Create an empty repository on GitHub and link it.
-- **The installation does not show:** if you installed on GitHub directly or GitHub did not bring you back, it appears within a minute when you open GitHub access. **Refresh** reads it at once.
+- **The installation does not show:** if you installed on GitHub directly or GitHub did not bring you back, it appears within a minute when you open Code access. **Refresh** reads it at once.
 - **Repositories of another account than the app's owner** need deploy keys instead (see the Administrator guide, "Which account should own the app").
 - You cannot create projects with a role below maintainer.

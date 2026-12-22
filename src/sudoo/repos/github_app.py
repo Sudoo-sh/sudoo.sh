@@ -576,23 +576,24 @@ def explain(full_name: str) -> dict[str, str] | None:
         if app_owner.lower() != owner.lower():
             return {
                 "reason": "app_owned_elsewhere",
-                "message": f"The panel's GitHub App belongs to {app_owner}. A private GitHub App can only be installed "
-                f"on the account that owns it, so it can never read the repositories of {owner}. To use them, "
-                f"disconnect it on the GitHub access page and connect GitHub again for {owner} (an owner of "
-                f"{owner} on GitHub has to create the app).",
+                "message": f"The panel's app belongs to the account {app_owner}. A private app can only be added to "
+                f"the account that owns it, so it can never read the repositories of {owner}. To use them, "
+                f"disconnect it on the Code access page and connect again for {owner} (an owner of {owner} has to "
+                "set it up).",
                 "url": "/github",
-                "label": "Open GitHub access",
+                "label": "Open code access",
             }
         return {
             "reason": "not_installed",
-            "message": f"The GitHub App is not installed on {owner}. Install it there and give it this repository.",
+            "message": f"The panel's app is not added to the account {owner}. Add it there and give it this "
+            "repository.",
             "url": install_url(data),
-            "label": f"Install on {owner}",
+            "label": f"Add to {owner}",
         }
     if found.get("suspended"):
         return {
             "reason": "suspended",
-            "message": f"The GitHub App's installation on {owner} is suspended. Unsuspend it on GitHub.",
+            "message": f"The panel's access to the account {owner} is suspended. Turn it back on.",
             "url": str(found.get("settings_url", "")),
             "label": "Open the installation",
         }
@@ -604,15 +605,15 @@ def explain(full_name: str) -> dict[str, str] | None:
         if names is not None and full_name.lower() not in names:
             return {
                 "reason": "not_selected",
-                "message": f"The GitHub App is installed on {owner}, but {full_name} is not among the repositories it "
-                "may read. Add it to the installation's selected repositories.",
+                "message": f"The panel's app is added to {owner}, but {full_name} is not among the repositories it "
+                "may read. Add it to the repositories the app may read.",
                 "url": str(found.get("settings_url", "")),
                 "label": "Choose repositories",
             }
     return {
         "reason": "not_found",
-        "message": f"The GitHub App can read the repositories of {owner}, but GitHub does not know {full_name}. "
-        "Check the address.",
+        "message": f"The panel can read the repositories of {owner}, but {full_name} was not found. Check the "
+        "address.",
         "url": "",
         "label": "",
     }
@@ -643,9 +644,9 @@ def repository_creation(owner: str) -> dict[str, Any]:
         return {
             "possible": False,
             "reason": "no_app",
-            "message": "Connect the GitHub App first (GitHub access), on the organisation the repository goes to.",
+            "message": "Connect the panel's app first on the Code access page, on the organisation the repository goes to.",
             "url": "/github",
-            "label": "Open GitHub access",
+            "label": "Open code access",
         }
     found = next((i for i in installations() if str(i["account"]).lower() == owner.lower()), None)
     if found is None:
@@ -660,7 +661,7 @@ def repository_creation(owner: str) -> dict[str, Any]:
         return {
             "possible": False,
             "reason": "suspended",
-            "message": f"The GitHub App's installation on {owner} is suspended. Unsuspend it on GitHub.",
+            "message": f"The panel's access to the account {owner} is suspended. Turn it back on.",
             "url": str(found.get("settings_url", "")),
             "label": "Open the installation",
         }
@@ -692,7 +693,7 @@ def create_repository(owner: str, name: str, private: bool = True, description: 
     """Create a new, empty repository (no README, no branch) in the organisation `owner`; returns
     {"full_name", "url", "private", "default_branch"}. Raises GitHubError with a sentence for people."""
     if not ORG_RE.match(owner) or not REPOSITORY_NAME_RE.match(name) or name in (".", ".."):
-        raise GitHubError("This is not a repository name GitHub accepts (letters, digits, '.', '-', '_').", 400)
+        raise GitHubError("This is not a repository name the code host accepts (letters, digits, '.', '-', '_').", 400)
     check = repository_creation(owner)
     if not check["possible"]:
         raise GitHubError(str(check["message"]), 409)
@@ -779,12 +780,12 @@ def post_status(full_name: str, sha: str, state: str, context: str, description:
     (callers never let it fail a build)."""
     owner, _, repository = full_name.partition("/")
     if not ORG_RE.match(owner) or not REPOSITORY_NAME_RE.match(repository) or not SHA_RE.match(sha):
-        raise GitHubError("Not a repository and commit GitHub knows.", 400)
+        raise GitHubError("The code host does not know this repository and commit.", 400)
     if state not in STATUS_STATES:
         raise GitHubError(f"Not a commit status: {state[:20]!r}.", 400)
     installation = installation_for(owner)
     if installation is None:
-        raise GitHubError(f"The GitHub App is not installed on {owner}.", 409)
+        raise GitHubError(f"The panel's app is not added to the account {owner}.", 409)
     body: dict[str, Any] = {"state": state, "context": context[:100], "description": description[:140]}
     if target_url:
         body["target_url"] = target_url
@@ -841,7 +842,7 @@ def _comment_token(installation_id: int, now: float | None = None) -> str:
 def _repository_parts(full_name: str) -> tuple[str, str]:
     owner, _, repository = full_name.partition("/")
     if not ORG_RE.match(owner) or not REPOSITORY_NAME_RE.match(repository):
-        raise GitHubError("Not a repository GitHub knows.", 400)
+        raise GitHubError("The code host does not know this repository.", 400)
     return owner, repository
 
 
@@ -851,9 +852,9 @@ def comment(full_name: str, number: int, body: str, comment_id: int | None = Non
     owner, repository = _repository_parts(full_name)
     installation = installation_for(owner)
     if installation is None:
-        raise GitHubError(f"The GitHub App is not installed on {owner}.", 409)
+        raise GitHubError(f"The panel's app is not added to the account {owner}.", 409)
     if not can_comment(owner):
-        raise GitHubError("The GitHub App may not comment on pull requests (Pull requests: Read and write).", 403)
+        raise GitHubError("The panel's app may not comment on pull requests (Pull requests: Read and write).", 403)
     token = _comment_token(installation)
     text = body[:60000]
     try:
@@ -881,10 +882,10 @@ def open_pulls(full_name: str) -> list[dict[str, Any]]:
     owner, repository = _repository_parts(full_name)
     installation = installation_for(owner)
     if installation is None:
-        raise GitHubError(f"The GitHub App is not installed on {owner}.", 409)
+        raise GitHubError(f"The panel's app is not added to the account {owner}.", 409)
     found = next((i for i in installations() if int(i["id"]) == installation), {})
     if (found.get("permissions") or {}).get("pull_requests") not in ("read", "write"):
-        raise GitHubError("The GitHub App may not read pull requests (Pull requests: Read and write).", 403)
+        raise GitHubError("The panel's app may not read pull requests (Pull requests: Read and write).", 403)
     answer = request("GET", f"/repos/{owner}/{repository}/pulls?state=open&per_page=100",
                      bearer=_comment_token(installation))  # fmt: skip
     return [found for found in answer or [] if isinstance(found, dict)]

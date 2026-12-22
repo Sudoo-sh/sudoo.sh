@@ -1,4 +1,4 @@
-"""Instant updates: a repository's own webhook tells the panel about its pushes, set up on the GitHub access page.
+"""Instant updates: a repository's own webhook tells the panel about its pushes, set up on the Code access page.
 
 Each repository gets its own address (<panel address>/hooks/push/<random id>) and its own random secret. The secret is
 shown once and kept encrypted; it can be replaced or removed. It works as soon as it is set up, whatever

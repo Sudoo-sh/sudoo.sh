@@ -180,14 +180,14 @@ def repo_address(value: str, required: bool = True) -> str:
     if not value and not required:
         return value
     if not github.ADDRESS_RE.match(value) or not github.repo_name(value):
-        abort(400, "This is not a GitHub repository address. Example: https://github.com/company/repository")
+        abort(400, "This is not a repository address the panel can use. Example: https://github.com/company/repository")
     return value
 
 
 def repo_reference(value: str) -> str:
     """A repository given as a GitHub address or as owner/repository."""
     if not github.repo_name(value):
-        abort(400, "Enter the repository as owner/repository or as its GitHub address.")
+        abort(400, "Enter the repository as owner/repository or as its full address.")
     return value
 
 

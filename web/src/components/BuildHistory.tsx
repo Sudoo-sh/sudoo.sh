@@ -16,6 +16,7 @@ import {
   CircleDot,
   ExternalLink,
   FlaskConical,
+  GitMerge,
   History as HistoryIcon,
   Milestone,
   ScrollText,
@@ -38,6 +39,7 @@ import type {
 import { STAGE_LABEL } from "@/components/StageTag";
 import { Button, Empty, MarkSpinner, Skeleton } from "@/components/app/basics";
 import { CommitHash } from "@/components/CommitHash";
+import { WaitingUpdates } from "@/components/DeployQueue";
 import { DeployMark } from "@/components/DeployWindows";
 import { ConnectButton } from "@/components/ConnectAs";
 import { ChecksBadge } from "@/components/RepoGuard";
@@ -242,6 +244,7 @@ function BuildCard({ build, ctx, branch }: { build: Build; ctx: Context; branch:
           <span className="faint">{t.history.unknownCommit}</span>
         )}
       </div>
+      <MergedPushes merged={build.merged} repository={ctx.repository} />
       {build.status === "failed" && build.failure ? (
         <WhyItFailed
           failure={build.failure}
@@ -274,6 +277,51 @@ function BuildCard({ build, ctx, branch }: { build: Build; ctx: Context; branch:
         </div>
       )}
     </article>
+  );
+}
+
+/** "3 pushes in one run" (instances/deploy_queue.py), with the commits the run covers to unfold, newest first. */
+export function MergedPushes({ merged, repository }: { merged: Build["merged"]; repository: string }) {
+  const t = useT(words).history;
+  const [open, setOpen] = useState(false);
+  if (!merged || merged.pushes < 2) return null;
+  const more = merged.total - merged.commits.length;
+  return (
+    <div className="bh-messages bh-merged">
+      <p className="bh-merged-head">
+        <GitMerge aria-hidden />
+        <span>{t.merged(merged.pushes)}</span>
+        {merged.commits.length > 0 && (
+          <button type="button" className="bh-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <ChevronRight className="bh-chevron flip-rtl" />
+            {open ? t.hideCommits : t.showCommits(merged.total)}
+          </button>
+        )}
+      </p>
+      {open && (
+        <ol className="bh-merged-list">
+          {[...merged.commits].reverse().map((commit) => (
+            <li key={commit.full_sha || commit.sha}>
+              <bdi className="truncate" dir="auto" title={commit.subject}>
+                {commit.subject}
+              </bdi>
+              <CommitHash sha={commit.full_sha || commit.sha} repository={repository} />
+            </li>
+          ))}
+          {more > 0 && <li className="faint">{t.moreCommits(more)}</li>}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/** The entries to draw: a commit that a shown build already lists as part of its run has no card of its own. */
+export function withoutMerged(entries: HistoryEntry[]): HistoryEntry[] {
+  const listed = new Set(
+    entries.flatMap((e) => (e.type === "build" ? (e.merged?.commits ?? []).map((c) => c.full_sha) : [])),
+  );
+  return entries.filter(
+    (e) => !(e.type === "commit" && e.status === "included" && listed.has(e.commit?.full_sha ?? "")),
   );
 }
 
@@ -466,16 +514,19 @@ export function BranchHistory({
     );
   if (!entries.length)
     return (
-      <div className="card">
-        <Empty icon={<HistoryIcon />} title={t.empty}>
-          {branch.instances.length ? t.emptyText : t.noInstanceText}
-        </Empty>
+      <div className="bh">
+        <WaitingUpdates instances={branch.instances} />
+        <div className="card">
+          <Empty icon={<HistoryIcon />} title={t.empty}>
+            {branch.instances.length ? t.emptyText : t.noInstanceText}
+          </Empty>
+        </div>
       </div>
     );
 
   const tag = intlTag(locale);
   const days: { day: string; entries: HistoryEntry[] }[] = [];
-  for (const entry of entries) {
+  for (const entry of withoutMerged(entries)) {
     const day = dayOf(entry.at, tag);
     const last = days.at(-1);
     if (last && last.day === day) last.entries.push(entry);
@@ -483,6 +534,7 @@ export function BranchHistory({
   }
   return (
     <div className="bh">
+      <WaitingUpdates instances={branch.instances} />
       {days.map(({ day, entries: list }) => (
         <section key={day} className="bh-day" aria-label={day}>
           <h3 className="bh-day-title">{day}</h3>

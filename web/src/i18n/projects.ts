@@ -36,7 +36,7 @@ const en = {
     openOnGitHub: "Open on GitHub",
     refresh: "Read the branches again",
     readAt: (when: string) => `Branches read from GitHub ${when}`,
-    cannotRead: "GitHub could not be read, so the list shows only the branches the panel knows.",
+    cannotRead: "The code repository could not be read, so the list shows only the branches the panel knows.",
     notFound: "This project does not exist",
     notFoundText: "It may have been deleted. The list of projects shows the others.",
     allProjects: "All projects",
@@ -130,13 +130,13 @@ const en = {
       `The branch exists, but its instance did not start. ${why} Try again starts it without creating the branch twice.`,
     createFailed: "The branch was not created",
     readOnlyNote:
-      "The panel's GitHub App can read this repository but not write to it, so the branch cannot be created here. Give the App Contents: write on GitHub, or use git.",
+      "The panel's app can read this repository but not write to it, so the branch cannot be created here. Give the app write access to the repository's contents, or create the branch from your computer with the commands below.",
     notInstalledNote:
-      "The panel's GitHub App is installed on this account but does not include this repository. Add the repository to the installation on GitHub, or use git.",
+      "The panel's app is added to this account but does not include this repository. Add the repository to the ones the app may use, or create the branch from your computer with the commands below.",
     accessLost:
-      "The panel's GitHub App no longer has write access to this repository, so the branch was not created. Use git below, or give the App Contents: write on GitHub.",
+      "The panel's app no longer has write access to this repository, so the branch was not created. Use the commands below, or give the app write access to the repository's contents.",
     halfDone: (name: string) =>
-      `${name} exists on GitHub, but a step after creating it did not finish. Try again finishes it without creating the branch twice.`,
+      `${name} exists in the code repository, but a step after creating it did not finish. Try again finishes it without creating the branch twice.`,
     tryAgain: "Try again",
     fromBranch: "From branch",
     newName: "New branch name",
@@ -407,7 +407,7 @@ const ar: typeof en = {
     openOnGitHub: "فتح في GitHub",
     refresh: "قراءة الفروع من جديد",
     readAt: (when) => `قُرئت الفروع من GitHub ${when}`,
-    cannotRead: "تعذّرت قراءة GitHub، فالقائمة لا تعرض إلا الفروع التي تعرفها اللوحة.",
+    cannotRead: "تعذّرت قراءة مستودع الشيفرة، فالقائمة لا تعرض إلا الفروع التي تعرفها اللوحة.",
     notFound: "هذا المشروع غير موجود",
     notFoundText: "ربما حُذف. تعرض قائمة المشاريع البقية.",
     allProjects: "كل المشاريع",
@@ -498,13 +498,13 @@ const ar: typeof en = {
       `الفرع موجود لكن بيئته لم تبدأ. ${why} تبدأ المحاولة الجديدة البيئة دون إنشاء الفرع مرتين.`,
     createFailed: "لم يُنشأ الفرع",
     readOnlyNote:
-      "يستطيع تطبيق GitHub الخاص باللوحة قراءة هذا المستودع لكنه لا يكتب فيه، فلا يمكن إنشاء الفرع من هنا. امنح التطبيق صلاحية Contents: write في GitHub، أو استخدم git.",
+      "يستطيع تطبيق اللوحة قراءة هذا المستودع لكنه لا يكتب فيه، فلا يمكن إنشاء الفرع من هنا. امنح التطبيق صلاحية الكتابة في محتوى المستودع، أو أنشئ الفرع من جهازك بالأوامر أدناه.",
     notInstalledNote:
-      "تطبيق GitHub الخاص باللوحة مثبّت على هذا الحساب لكنه لا يشمل هذا المستودع. أضف المستودع إلى التثبيت في GitHub، أو استخدم git.",
+      "تطبيق اللوحة مضاف إلى هذا الحساب لكنه لا يشمل هذا المستودع. أضف المستودع إلى المستودعات التي يستخدمها التطبيق، أو أنشئ الفرع من جهازك بالأوامر أدناه.",
     accessLost:
-      "لم يعد لتطبيق GitHub الخاص باللوحة صلاحية الكتابة في هذا المستودع، فلم يُنشأ الفرع. استخدم git أدناه، أو امنح التطبيق صلاحية Contents: write في GitHub.",
+      "لم يعد لتطبيق اللوحة صلاحية الكتابة في هذا المستودع، فلم يُنشأ الفرع. استخدم الأوامر أدناه، أو امنح التطبيق صلاحية الكتابة في محتوى المستودع.",
     halfDone: (name) =>
-      `الفرع ${name} موجود في GitHub، لكن خطوة بعد إنشائه لم تكتمل. تُكمله «حاول مرة أخرى» دون إنشاء الفرع مرتين.`,
+      `الفرع ${name} موجود في مستودع الشيفرة، لكن خطوة بعد إنشائه لم تكتمل. تُكمله «حاول مرة أخرى» دون إنشاء الفرع مرتين.`,
     tryAgain: "حاول مرة أخرى",
     fromBranch: "من الفرع",
     newName: "اسم الفرع الجديد",

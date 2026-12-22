@@ -583,6 +583,8 @@ leaves); `height`, 1 to 12 pixels; `colours`, from the top of a layer to its foo
 are mirrored on right-to-left pages); `extent`, the share of the card's width it reaches, 0.1 to 0.6; `density` of its
 marks, 0.1 to 1.5; and its four parts, each optional: `sheen` (a soft light on the card), `rim` (the card's edge
 catching light), `cracks` (short grainy lines from the edges) and `crystals` (fine grains).
+Marks are never drawn behind words, and the sheen is held back there so that small text keeps a contrast of 4.5:1,
+whatever strength the description asks for.
 
 `shadow` and each part of `growth` are given for `light` and `dark` as
 `{"colour": "#rrggbb", "strength": 0 to 1}`.

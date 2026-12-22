@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { placed, stubCanvas } from "@/test/canvas";
-import { falloff, sheenPixels, turn } from "./frost";
+import { falloff, sheenBehindWords, sheenLimits, sheenPixels, turn } from "./frost";
 import { drop, fill, findRoom, lieDown, makeLedge, mostPieces } from "./ledge";
 import { mapQuietPlaces } from "./quiet";
 import { seeded } from "./random";
@@ -37,6 +37,26 @@ describe("the sheen", () => {
     const column = Array.from({ length: 40 }, (_, y) => image.data[(y * 300 + 180) * 4 + 3]!);
     expect(new Set(column).size).toBeGreaterThan(1);
     expect(Math.max(...column) - Math.min(...column)).toBeLessThan(12);
+  });
+});
+
+describe("the sheen behind words", () => {
+  it("is limited more for a colour far from the card's, and not at all for the card's own", () => {
+    expect(sheenBehindWords("#19191b", "dark")).toBe(1);
+    expect(sheenBehindWords("#ffffff", "dark")).toBeLessThan(sheenBehindWords("#5c7094", "dark"));
+    expect(sheenBehindWords("#5c7094", "dark")).toBeGreaterThan(0.1);
+    expect(sheenBehindWords("#000000", "light")).toBeLessThan(0.1);
+  });
+
+  it("holds behind the words at any strength, and eases back around them", () => {
+    stubCanvas();
+    const limits = sheenLimits(200, 60, [{ x: 90, y: 20, w: 40, h: 16 }], 0.15);
+    const strongest = { colour: "#ffffff", strength: 1 };
+    const { data } = sheenPixels(200, 60, ["top-end"], false, 400, strongest, seeded(1), limits);
+    const strength = (x: number, y: number) => data[(y * 200 + x) * 4 + 3]! / 255;
+    for (let x = 90; x < 130; x++) expect(strength(x, 28)).toBeLessThanOrEqual(0.155);
+    expect(strength(140, 28)).toBeLessThan(strength(150, 28));
+    expect(strength(190, 5)).toBeGreaterThan(0.8);
   });
 });
 

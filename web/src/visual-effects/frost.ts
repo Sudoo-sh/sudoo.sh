@@ -16,6 +16,14 @@ export interface Box {
 
 /** Room kept around words and controls, in pixels: no crack or crystal is drawn there. */
 export const CLEAR = 4;
+/** How far from words the sheen has its full strength again, in pixels. */
+const EASE = 36;
+/** The card behind the words, and how much of their contrast the sheen may take: the panel's faintest small text has
+ *  5.4:1 on a dark card and its status colours 5:1 on a light one, and 4.5:1 must be left (WCAG 1.4.3). */
+const PLAIN = {
+  dark: { card: [25, 25, 27], share: 1.18 },
+  light: { card: [255, 255, 255], share: 1.1 },
+} as const;
 /** The second corner is a little quieter than the first. */
 const SECOND = 0.72;
 
@@ -88,7 +96,9 @@ export function drawFrost(
 
   if (sheen) {
     // under the marks: the soft light itself, computed per pixel
-    const image = sheenPixels(Math.round(w), Math.round(h), corners, card.rtl, reachX, sheen, seeded(card.seed + 31));
+    const most = sheenLimits(Math.round(w), Math.round(h), clear, sheenBehindWords(sheen.colour, theme));
+    const random = seeded(card.seed + 31);
+    const image = sheenPixels(Math.round(w), Math.round(h), corners, card.rtl, reachX, sheen, random, most);
     const layer = document.createElement("canvas");
     layer.width = image.width;
     layer.height = image.height;
@@ -112,6 +122,44 @@ export function falloff(share: number): number {
   return left * left * (1 + share * 0.35);
 }
 
+function luminance(colour: readonly number[]): number {
+  const [red, green, blue] = colour.map((value) => {
+    const share = value / 255;
+    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+}
+
+/** The strongest a sheen of `colour` may be behind words (0 to 1) for them to stay readable. */
+export function sheenBehindWords(colour: string, theme: Theme): number {
+  const { card, share } = PLAIN[theme];
+  const over = channels(colour);
+  const plain = luminance(card) + 0.05;
+  for (let percent = 1; percent <= 100; percent++) {
+    const mixed = luminance(card.map((value, i) => value + ((over[i]! - value) * percent) / 100)) + 0.05;
+    if (Math.max(mixed / plain, plain / mixed) > share) return (percent - 1) / 100;
+  }
+  return 1;
+}
+
+/** The strongest the sheen may be at each pixel: `most` behind words, easing back to no limit around them. */
+export function sheenLimits(w: number, h: number, words: Box[], most: number): Float32Array {
+  const limits = new Float32Array(Math.max(1, w) * Math.max(1, h)).fill(1);
+  for (const box of words) {
+    const left = box.x - CLEAR;
+    const right = box.x + box.w + CLEAR;
+    const top = box.y - CLEAR;
+    const bottom = box.y + box.h + CLEAR;
+    for (let y = Math.max(0, Math.floor(top - EASE)); y < Math.min(h, bottom + EASE); y++)
+      for (let x = Math.max(0, Math.floor(left - EASE)); x < Math.min(w, right + EASE); x++) {
+        const far = Math.min(1, Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom)) / EASE);
+        const limit = most + (1 - most) * far * far * (3 - 2 * far);
+        if (limit < limits[y * w + x]!) limits[y * w + x] = limit;
+      }
+  }
+  return limits;
+}
+
 /** The sheen, pixel by pixel. The strength of so faint a light has only a few dozen steps, which show as rings in a
  *  plain gradient; a little noise before rounding hides the steps. */
 export function sheenPixels(
@@ -122,6 +170,7 @@ export function sheenPixels(
   reach: number,
   sheen: Mark,
   random: Random,
+  limits?: Float32Array,
 ): ImageData {
   const image = new ImageData(Math.max(1, w), Math.max(1, h));
   const [red, green, blue] = channels(sheen.colour);
@@ -134,7 +183,7 @@ export function sheenPixels(
     for (let x = 0; x < image.width; x++, at += 4) {
       let light = 0.1; // the whole card is a little cold
       for (const place of places) light += place.amp * falloff(Math.hypot(place.x - x, place.y - y) / reach);
-      const alpha = Math.min(1, light) * sheen.strength * 255;
+      const alpha = Math.min(Math.min(1, light) * sheen.strength, limits?.[at / 4] ?? 1) * 255;
       data[at] = red;
       data[at + 1] = green;
       data[at + 2] = blue;

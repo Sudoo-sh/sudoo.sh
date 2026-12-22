@@ -5205,6 +5205,8 @@ tr.invited {
   }
   // the key and the address are long: one line each, the copy button always in sight
   .copy.block .value {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

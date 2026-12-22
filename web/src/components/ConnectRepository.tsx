@@ -693,13 +693,26 @@ export function ConnectRepositoryButton({ repository, onReady }: { repository: s
   const t = useT(words);
   const can = useCan();
   const [open, setOpen] = useState(false);
+  // told when the dialog closes: the page behind then hides this button, and would take "Everything is ready" with it
+  const connected = useRef(false);
   if (!can("github.manage") || !looksLikeRepository(repository)) return null;
   return (
     <>
       <Button size="sm" variant="primary" icon={<Plug />} onClick={() => setOpen(true)}>
         {t.connectThis}
       </Button>
-      {open && <ConnectRepository repository={repository} keepPage onReady={onReady} onClose={() => setOpen(false)} />}
+      {open && (
+        <ConnectRepository
+          repository={repository}
+          keepPage
+          onReady={() => (connected.current = true)}
+          onClose={() => {
+            setOpen(false);
+            if (connected.current) onReady?.();
+            connected.current = false;
+          }}
+        />
+      )}
     </>
   );
 }

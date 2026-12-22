@@ -45,7 +45,7 @@ vi.mock("@/i18n", async (original) => ({
 }));
 
 import { away } from "@/lib/connect-repository";
-import { ConnectRepository, type ConnectRepositoryProps } from "./ConnectRepository";
+import { ConnectRepository, ConnectRepositoryButton, type ConnectRepositoryProps } from "./ConnectRepository";
 
 const NAME = "Acme/Shop";
 const HOME = "/repository-setup/acme/shop";
@@ -296,4 +296,22 @@ it("a new secret is made at once, and is ready only when GitHub used it", async 
   await screen.findByText("renewed");
   expect(posts().at(-1)).toBe(`POST ${HOME}/messages {"new_secret":true}`);
   expect(screen.getByText("Update webhook")).toBeTruthy();
+});
+
+it("from another page: ready stays on the screen, and the page is told when the dialog closes", async () => {
+  start({ way: "github", step: "github", started: true });
+  const onReady = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ConnectRepositoryButton repository={NAME} onReady={onReady} />
+    </QueryClientProvider>,
+  );
+  await press("Connect it");
+  server.answers[`GET ${HOME}?check=true`] = () => ({ step: "done", instant: true });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Check now" })).toBeTruthy());
+  await press("Check now");
+  expect(screen.getByText("Everything is ready")).toBeTruthy();
+  expect(onReady).not.toHaveBeenCalled();
+  await press("Done");
+  expect(onReady).toHaveBeenCalledTimes(1);
 });

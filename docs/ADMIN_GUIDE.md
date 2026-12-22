@@ -50,6 +50,8 @@ domains and certificates, off-site copies of backups.
 38. [Code checks](#38-code-checks)
 39. [Customise the interface](#39-customise-the-interface)
 40. [Recovery checks, handoff and costs](#40-recovery-checks-handoff-and-costs)
+41. [Plugin settings and MCP](#41-plugin-settings-and-mcp)
+42. [Ask AI](#42-ask-ai)
 
 ---
 
@@ -4640,6 +4642,52 @@ Kubernetes engine, requirements are not installed yet: the build carries a note.
 * **Costs.** `SERVER_MONTHLY_COST` (0: hidden), `COST_CURRENCY` and `COST_PER_ENVIRONMENT`.
 
 ---
+
+## 41. Plugin settings and MCP
+
+**A plugin's settings.** Open **Plugins, Installed**, then **Manage, Settings** next to the plugin (needs
+`settings.manage`). The page has three parts:
+
+1. **Settings:** what the plugin needs. A secret is saved encrypted and never shown again; type a new one to replace it.
+2. **Addresses it may reach:** the plugin reaches none until you approve it. After an update, a new or changed address
+   asks again.
+3. **Projects:** the plugin is off until you turn it on for a project, or for every project.
+
+**MCP** lets a person's own assistant program use the panel with that person's rights.
+
+1. Install an MCP plugin, and turn it on for the projects it may be used in.
+2. Turn on **Settings, Marketplace, Allow MCP** (`MCP_ENABLED`).
+3. Create an API token with **Allow it for MCP**. Choose the smallest scope that is enough: **Read only** cannot change
+   anything.
+4. Give the program the panel's address followed by `/mcp`, and the token.
+
+Anyone who has such a token can use it without a signature, so revoke it when it is no longer needed. Every request is
+in the audit log, marked `MCP`. Changes to production that ask a person to confirm are refused; make them in the panel.
+
+## 42. Ask AI
+
+**Ask AI** is a button where a build, a check or an instance failed. An installed plugin explains what went wrong. It is
+off by default.
+
+**Before you turn it on:** each question sends the failure, excerpts of its log and excerpts of the branch's code to the
+provider the plugin uses, under your own contract with that provider. The panel hides what it recognises as a secret
+first, but **it cannot guarantee that none is left**.
+
+1. Install the plugin. On its settings page, enter the provider's key, approve the provider's address and turn the plugin
+   on for the projects that may use it.
+2. Turn on **Settings, Marketplace, Offer Ask AI** (`ASK_AI_ENABLED`).
+3. Set the monthly budget (`ASK_AI_TOKENS_PER_MONTH`) and who may ask (`ASK_AI_WHO`: developers and above, by default).
+
+The plugin's settings page shows the month's questions and tokens. The panel counts them from the provider's answers;
+the provider's own bill is what counts for payment. When the budget is used up, running questions stop and new ones wait
+until the next month (UTC).
+
+An answer is written by AI and can be wrong. It is shown as plain text and nothing is changed because of it. Questions
+and answers are kept for `ASK_AI_KEEP_DAYS` (30) and are visible to people who may ask about the same branch. The
+audit log records who asked about what, each request's size and status, and the tokens, never the text or the key.
+
+This is separate from [AI explanation of failed builds](#34-ai-explanation-of-failed-builds-optional), which needs no
+plugin.
 
 ## Known limitations
 

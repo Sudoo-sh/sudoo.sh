@@ -4,9 +4,11 @@ ordinary error lines must stay readable. The scrubber cannot guarantee that no s
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
-from sudoo.explain.scrub import HIDDEN, scrub
+from sudoo.explain.scrub import _FLAG, HIDDEN, bounded, scrub
 
 # the words are joined here so that the repository's private-key check does not take this test data for a real key
 KEY = "PRIVATE" + " KEY"
@@ -226,3 +228,15 @@ def test_url_and_pair_limits_that_remain_are_real() -> None:
     # a password with a space in it, and an all-digit password with a "/" (it reads as a port): not hidden
     assert "pa ss" in scrub("amqp://user:pa ss@host")[0]
     assert "123/45" in scrub("https://u:123/45@h/x")[0]
+
+
+def test_a_text_the_patterns_cannot_finish_in_time_is_hidden_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("sudoo.explain.scrub.SECONDS", 0)
+    assert scrub("step 1\npassword=hunter22") == (HIDDEN, 1)
+
+
+def test_a_crafted_line_does_not_hold_the_patterns() -> None:
+    started = time.monotonic()
+    with pytest.raises(TimeoutError), bounded(0.2):
+        _FLAG.sub("", "--pass" * 3000)
+    assert time.monotonic() - started < 2

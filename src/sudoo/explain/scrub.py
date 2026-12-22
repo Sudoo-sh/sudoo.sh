@@ -17,56 +17,107 @@ from __future__ import annotations
 
 import ipaddress
 import re
-from collections.abc import Callable
+import threading
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from typing import Any
+
+import regex
 
 from sudoo.core.failure import clean
 
 HIDDEN = "<hidden>"
+SECONDS = 1.0
+"""Longest time the patterns may take on one text. A crafted line can make a pattern take minutes, and the text comes
+from a repository or a log: past the limit nothing of the text is shown, never the text as it was."""
+_until = threading.local()
 
-_PEM = re.compile(
-    r"-----BEGIN [A-Z0-9 ]*(?:PRIVATE KEY|CERTIFICATE|PGP[A-Z ]*BLOCK)-----.*?(?:-----END [A-Z0-9 ]*-----|\Z)", re.S
+
+@contextmanager
+def bounded(seconds: float) -> Iterator[None]:
+    """Everything the patterns of this module do inside ends with TimeoutError after `seconds` in all."""
+    before = getattr(_until, "at", None)
+    ends = time.monotonic() + seconds
+    _until.at = ends if before is None else min(before, ends)
+    try:
+        yield
+    finally:
+        _until.at = before
+
+
+class _Bounded:
+    """A pattern that stops at the time limit in force (bounded), and lets other threads work meanwhile."""
+
+    def __init__(self, pattern: str, flags: int = 0) -> None:
+        self._pattern = regex.compile(pattern, flags | regex.V0)
+
+    @staticmethod
+    def _limits() -> dict[str, Any]:
+        at = getattr(_until, "at", None)
+        left = SECONDS if at is None else at - time.monotonic()
+        if left <= 0:
+            raise TimeoutError
+        return {"timeout": left, "concurrent": True}
+
+    def sub(self, repl: str | Callable[[Any], str], text: str) -> str:
+        return self.subn(repl, text)[0]
+
+    def subn(self, repl: str | Callable[[Any], str], text: str) -> tuple[str, int]:
+        found: tuple[str, int] = self._pattern.subn(repl, text, **self._limits())
+        return found
+
+    def search(self, text: str) -> Any:
+        return self._pattern.search(text, **self._limits())
+
+    def match(self, text: str) -> Any:
+        return self._pattern.match(text, **self._limits())
+
+
+_PEM = _Bounded(
+    r"-----BEGIN [A-Z0-9 ]*(?:PRIVATE KEY|CERTIFICATE|PGP[A-Z ]*BLOCK)-----.*?(?:-----END [A-Z0-9 ]*-----|\Z)", regex.S
 )
-_AUTH = re.compile(
+_AUTH = _Bounded(
     r"(?i)\b(authorization|proxy-authorization)(\"?\s*[:=]\s*\"?)(?:(bearer|basic|token|digest)\s+)?[^\s\"',;]+"
 )
-_BEARER = re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}")
+_BEARER = _Bounded(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}")
 _NAME = (
     r"[\w.-]*(?:pass(?:word|wd|phrase)?|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|"
     r"credential|auth|signature|cookie|session[_-]?id|dsn|connection[_-]?string|(?<![a-z])key(?![a-z]))[\w.-]*"
 )
-_PAIR = re.compile(
+_PAIR = _Bounded(
     rf"(?i)(?<![\w-])((?:--)?{_NAME})([\"']?\s*[:=]\s*)(\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|[^\n]+)"
 )  # a quoted value may hold a backslash-escaped quote; an unclosed quote falls back to the rest of the line
-_FLAG = re.compile(
+_FLAG = _Bounded(
     r"(?i)(--[\w-]*(?:pass(?:word|wd)?|token|secret|api[_-]?key|access[_-]?key|auth)[\w-]*\s+)(\"[^\"]*\"|'[^']*'|\S+)"
 )
-_USERINFO = re.compile(
+_USERINFO = _Bounded(
     r"\b([a-zA-Z][a-zA-Z0-9+.-]*://)"
     r"(?:[^\s/]*@"  # everything up to the last "@" before the first "/" (a password may hold ":", "@", "?", "#")
     r"|[^\s/@:]*:(?!\d{1,5}(?:/|\s|$))[^\s]*@)"  # a password with a "/" in it: up to the last "@" of the word, unless
 )  # what follows the first ":" is a port (host:8080/path?x=a@b is an address, not a credential)
-_CLI_USER = re.compile(r"(?i)(\s(?:-u|--user)(?:\s+|=))[^\s:]+:\S+")  # curl -u user:pass
-_CLI_P = re.compile(r"(?<=\s)-p\S+")  # mysql -pPASSWORD (the value is stuck to the flag)
-_IS = re.compile(r"(?i)\b(pass(?:word|wd|phrase)|secret|token|api key|private key)\b([^\n]{0,60}?\b(?:is|was)\s+)(\S+)")
-_WORD_DIGIT = re.compile(r"(?i)\b(token|secret|password|passwd)(\s+)(?=\S*\d)\S+")  # "token hunter2"
-_JWT = re.compile(r"\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{3,}")
-_KNOWN = re.compile(
+_CLI_USER = _Bounded(r"(?i)(\s(?:-u|--user)(?:\s+|=))[^\s:]+:\S+")  # curl -u user:pass
+_CLI_P = _Bounded(r"(?<=\s)-p\S+")  # mysql -pPASSWORD (the value is stuck to the flag)
+_IS = _Bounded(r"(?i)\b(pass(?:word|wd|phrase)|secret|token|api key|private key)\b([^\n]{0,60}?\b(?:is|was)\s+)(\S+)")
+_WORD_DIGIT = _Bounded(r"(?i)\b(token|secret|password|passwd)(\s+)(?=\S*\d)\S+")  # "token hunter2"
+_JWT = _Bounded(r"\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{3,}")
+_KNOWN = _Bounded(
     r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sudoo_[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9_-]{20,}|"
     r"xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}|(?:AKIA|ASIA)[0-9A-Z]{16}|glpat-[A-Za-z0-9_-]{20,}|"
     r"npm_[A-Za-z0-9]{30,}|pypi-[A-Za-z0-9_-]{30,})\b"
 )
-_HEX = re.compile(r"(?<![\w/.-])[0-9a-fA-F]{32,}(?![\w/.-])")
-_RANDOM = re.compile(r"(?<![\w/.+-])[A-Za-z0-9+/_-]{40,}={0,2}(?![\w/.+-])")
-_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
-_V6 = re.compile(r"(?<![\w:])[0-9A-Fa-f:]{3,45}(?![\w:])")
-_V4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+_HEX = _Bounded(r"(?<![\w/.-])[0-9a-fA-F]{32,}(?![\w/.-])")
+_RANDOM = _Bounded(r"(?<![\w/.+-])[A-Za-z0-9+/_-]{40,}={0,2}(?![\w/.+-])")
+_EMAIL = _Bounded(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+_V6 = _Bounded(r"(?<![\w:])[0-9A-Fa-f:]{3,45}(?![\w:])")
+_V4 = _Bounded(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 
 
-_TOKEN_LINE = re.compile(r"^\s*[A-Za-z0-9+/_=.-]{8,}\s*$")
-_LONG_TOKEN_LINE = re.compile(r"^\s*[A-Za-z0-9+/_=-]{20,}\s*$")
-_ENDS_WITH_SECRET = re.compile(rf"(?i)(?<![\w-])(?:--)?{_NAME}[\"']?\s*[:=]\s*\S+$")
-_ENDS_WITH_LONG_TOKEN = re.compile(r"(?:^|\s)[A-Za-z0-9+/_=-]{20,}\s*$")
-_ENDS_WITH_BEARER = re.compile(r"(?i)\b(?:bearer|basic)\s*$")
+_TOKEN_LINE = _Bounded(r"^\s*[A-Za-z0-9+/_=.-]{8,}\s*$")
+_LONG_TOKEN_LINE = _Bounded(r"^\s*[A-Za-z0-9+/_=-]{20,}\s*$")
+_ENDS_WITH_SECRET = _Bounded(rf"(?i)(?<![\w-])(?:--)?{_NAME}[\"']?\s*[:=]\s*\S+$")
+_ENDS_WITH_LONG_TOKEN = _Bounded(r"(?:^|\s)[A-Za-z0-9+/_=-]{20,}\s*$")
+_ENDS_WITH_BEARER = _Bounded(r"(?i)\b(?:bearer|basic)\s*$")
 
 
 def _join_wrapped(text: str) -> str:
@@ -110,11 +161,20 @@ def _v6(match: re.Match[str]) -> str:
 
 
 def scrub(text: str) -> tuple[str, int]:
-    """(`text` with likely secrets hidden, how many places were changed). `text` is lines of a failed step."""
+    """(`text` with likely secrets hidden, how many places were changed). `text` is lines of a failed step. A text the
+    patterns cannot finish in time (SECONDS) is hidden whole."""
+    try:
+        with bounded(SECONDS):
+            return _scrub(text)
+    except TimeoutError:
+        return HIDDEN, 1
+
+
+def _scrub(text: str) -> tuple[str, int]:
     cleaned = "\n".join(clean(line) for line in text.splitlines())
     count = 0
 
-    def sub(pattern: re.Pattern[str], repl: str | Callable[[re.Match[str]], str], value: str) -> str:
+    def sub(pattern: _Bounded, repl: str | Callable[[re.Match[str]], str], value: str) -> str:
         nonlocal count
         value, n = pattern.subn(repl, value)
         count += n

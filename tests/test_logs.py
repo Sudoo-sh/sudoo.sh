@@ -295,6 +295,21 @@ def test_catastrophic_patterns_are_refused(pattern: str) -> None:
     assert time.monotonic() - started < 1
 
 
+@pytest.mark.parametrize("pattern", ["((a{999}){999}){999}", "(?:(?:(?:a{99}){99}){99}){99}", "(a{1000}){1,1000}"])
+def test_patterns_that_would_fill_the_memory_are_refused_before_they_are_compiled(
+    monkeypatch: pytest.MonkeyPatch, pattern: str
+) -> None:
+    monkeypatch.setattr(logs.regex, "compile", lambda *args: pytest.fail("compiled"))
+    with pytest.raises(ValueError, match="repeats too much"):
+        logs.compile_pattern(pattern)
+
+
+def test_ordinary_counts_are_accepted() -> None:
+    uuid = logs.compile_pattern(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    assert uuid.search("id 123e4567-e89b-12d3-a456-426614174000")
+    assert logs.compile_pattern(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}").search("2026-12-22 10:00:00,123")
+
+
 def test_a_pattern_slow_on_the_log_itself_stops(monkeypatch: pytest.MonkeyPatch) -> None:
     filters = logs.filters_from({"q": "shop", "regex": "1"})
     monkeypatch.setattr(logs, "PATTERN_REQUEST_SECONDS", -1)

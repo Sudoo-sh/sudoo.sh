@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from collections.abc import Iterator
 from dataclasses import replace
@@ -437,6 +438,68 @@ def test_secrets_inside_other_files_are_hidden(shop: dict[str, str]) -> None:
         found.read("sale/data.bin")
     with pytest.raises(files.ServiceError):
         found.search("(a+)+$", regex=True)
+
+
+@pytest.mark.parametrize("pattern", ["((a{999}){999}){999}", "(?:(?:a{99}){99}){99,}", "(a+)+$", "(" * 201])
+def test_a_harmful_expression_is_refused_before_any_file_is_read(
+    shop: dict[str, str], monkeypatch: pytest.MonkeyPatch, pattern: str
+) -> None:
+    monkeypatch.setattr("sudoo.repos.mirror.contents", lambda copy, oids: pytest.fail("read"))
+    started = time.monotonic()
+    with pytest.raises(files.ServiceError) as refused:
+        files.Files(Path("/nowhere"), SHA).search(pattern, regex=True)
+    assert refused.value.status == 400 and time.monotonic() - started < 1
+
+
+def test_an_expression_slow_only_on_a_line_of_a_file_is_stopped(shop: dict[str, str]) -> None:
+    TREE["sale/slow.py"] = "~" * 480 + "\n"
+    try:
+        started = time.monotonic()
+        with pytest.raises(files.ServiceError) as refused:
+            files.Files(Path("/nowhere"), SHA).search("~+~+~+~+y", regex=True)
+        assert "too long" in str(refused.value.detail) and time.monotonic() - started < 1
+    finally:
+        del TREE["sale/slow.py"]
+
+
+def test_a_whole_search_has_a_time_limit_and_other_threads_go_on(
+    shop: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every line stays under the limit of one line; together they would take minutes."""
+    monkeypatch.setitem(TREE, "sale/many.py", ("~" * 60 + "\n") * 16_000)
+    monkeypatch.setattr("sudoo.instances.logs.PATTERN_ENTRY_SECONDS", 5.0)
+    monkeypatch.setattr("sudoo.instances.logs.PATTERN_REQUEST_SECONDS", 0.5)
+    ticks: list[float] = []
+    ended = threading.Event()
+
+    def tick() -> None:
+        while not ended.wait(0.01):
+            ticks.append(time.monotonic())
+
+    other = threading.Thread(target=tick)
+    other.start()
+    started = time.monotonic()
+    try:
+        with pytest.raises(files.ServiceError) as refused:
+            files.Files(Path("/nowhere"), SHA).search("~+~+~+y", regex=True)
+    finally:
+        ended.set()
+        other.join()
+    assert refused.value.status == 400 and "too long" in str(refused.value.detail)
+    assert time.monotonic() - started < 5 and len(ticks) > 10
+
+
+def test_a_file_whose_secrets_cannot_be_hidden_in_time_is_not_shown(
+    shop: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("sudoo.explain.scrub.SECONDS", 0.2)
+    monkeypatch.setitem(TREE, "sale/crafted.py", "password" * 60_000 + "\nkept = 1\n")
+    found = files.Files(Path("/nowhere"), SHA)
+    started = time.monotonic()
+    with pytest.raises(files.ServiceError):
+        found.read("sale/crafted.py")
+    assert not found.search("kept = 1") and found.search("NAME")
+    assert time.monotonic() - started < 3
 
 
 def test_files_need_the_permission(admin: Client, shop: dict[str, str]) -> None:

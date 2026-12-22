@@ -18,7 +18,7 @@ const en = {
   page: {
     text: "Seasonal decoration for the whole panel. An effect only draws over empty space, never over text or buttons, and everyone can pause it or turn it off for themselves.",
     notAllowed: "Visual effects are not allowed on this panel. Turn on “Visual effects” in Settings, General, first.",
-    unreachable: "The marketplace could not be reached, so only installed effects are listed.",
+    unreachable: "The marketplace is off or could not be reached, so only installed effects are listed.",
     none: "No visual effects yet",
     noneText: "Effects appear here when the marketplace has them.",
     turnOn: "Turn on",
@@ -71,7 +71,7 @@ const ar: typeof en = {
   page: {
     text: "زينة موسمية للوحة كلها. يُرسم المؤثر فوق المساحات الفارغة فقط، لا فوق النصوص أو الأزرار، ويستطيع كل شخص إيقافه مؤقتًا أو نهائيًا لنفسه.",
     notAllowed: "المؤثرات المرئية غير مسموحة في هذه اللوحة. شغّل «المؤثرات المرئية» من الإعدادات، عام، أولًا.",
-    unreachable: "تعذر الوصول إلى المتجر، لذلك تظهر المؤثرات المثبّتة فقط.",
+    unreachable: "المتجر متوقف أو تعذر الوصول إليه، لذلك تظهر المؤثرات المثبّتة فقط.",
     none: "لا توجد مؤثرات مرئية بعد",
     noneText: "تظهر المؤثرات هنا عندما تتوفر في المتجر.",
     turnOn: "تشغيل",

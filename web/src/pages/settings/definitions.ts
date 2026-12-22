@@ -1010,6 +1010,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
         id: "monitoring",
         keys: [
           "metrics_interval_seconds",
+          "container_list_seconds",
           "metrics_history_days",
           "metrics_raw_hours",
           "metrics_five_minute_hours",

@@ -5375,6 +5375,20 @@
     "description": "Seconds between two measurements of the server and the instances."
   },
   {
+    "key": "container_list_seconds",
+    "env": "CONTAINER_LIST_SECONDS",
+    "value": 60,
+    "env_value": 60,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "How often every container on the server is listed, in seconds, to find ones the panel does not know. The instances' own are read at every measurement (METRICS_INTERVAL_SECONDS) in any case, and new ones are noticed at once; 0: list at every measurement, which costs far more processor time."
+  },
+  {
     "key": "metrics_history_days",
     "env": "METRICS_HISTORY_DAYS",
     "value": 7,

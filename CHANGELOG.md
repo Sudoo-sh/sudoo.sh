@@ -24,6 +24,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   panel at `/mcp`, with an API token that was allowed for it and only with that person's rights. Off by default, with a
   rate limit, and every request is in the audit log. Changes to production that need a confirmation are refused there.
 
+### Changed
+
+- **Much less processor time while nothing happens:** the panel reads the containers it knows by name instead of
+  listing every container on the server every 5 seconds. Stops, crashes and starts are noticed as fast as before, new
+  containers at once. `CONTAINER_LIST_SECONDS` (60; 0: as before) sets how often everything is still listed.
+
 ## [3.11.7] - 2026-12-22
 
 ### Added

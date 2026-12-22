@@ -2204,6 +2204,14 @@ class Settings(BaseSettings):
     metrics_interval_seconds: float = Field(
         5, ge=2, le=60, description="Seconds between two measurements of the server and the instances."
     )
+    container_list_seconds: int = Field(
+        60,
+        ge=0,
+        le=3600,
+        description="How often every container on the server is listed, in seconds, to find ones the panel does not "
+        "know. The instances' own are read at every measurement (METRICS_INTERVAL_SECONDS) in any case, and new ones "
+        "are noticed at once; 0: list at every measurement, which costs far more processor time.",
+    )
     metrics_history_days: int = Field(
         7,
         ge=1,
@@ -5503,6 +5511,7 @@ EDITABLE = (
     "push_look_again_seconds",
     "push_look_again_ceiling",
     "metrics_interval_seconds",
+    "container_list_seconds",
     "metrics_history_days",
     "metrics_raw_hours",
     "metrics_five_minute_hours",

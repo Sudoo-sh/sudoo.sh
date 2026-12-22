@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from sudoo.frameworks.base import Image
 
 RUN = ("run", "--rm", "--no-deps", "-T")  # `docker compose` command of a container that runs once
-LOCAL = "127.0.0.1"  # Odoo is published on the server's 127.0.0.1 only (instances/odoo.py compose_spec)
+LOCAL = "127.0.0.1"  # Odoo is published on the server's 127.0.0.1 only (engines/compose.py)
 
 
 def _compose(name: str, *args: str) -> list[str]:
@@ -85,7 +85,9 @@ class DockerEngine(Engine):
         integrity.apply(job, name, pull=pull) if pull else integrity.apply(job, name)
 
     def remove_leftovers(self, job: Job, name: str) -> None:
-        label = f"label=com.docker.compose.project=odoo-{name}"
+        from sudoo.instances import store
+
+        label = f"label=com.docker.compose.project={store.project(name)}"
         containers = capture(["docker", "ps", "-aq", "--filter", label]).split()
         volumes = capture(["docker", "volume", "ls", "-q", "--filter", label]).split()
         if containers:

@@ -4,8 +4,9 @@ framework's hooks step by step (docs/FRAMEWORKS.md, section 11); every name an i
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 
-from ..base import CAPABILITIES, Framework, Image, Manifest
+from ..base import CAPABILITIES, Framework, Image, Manifest, ServiceSet
 
 
 class OdooFramework(Framework):
@@ -42,6 +43,24 @@ class OdooFramework(Framework):
         return (
             Image(f"{self.settings.odoo_image}:{version}", "Odoo", version),
             Image(self.settings.postgres_image, "the database server"),
+        )
+
+    def services(self, name: str, values: Mapping[str, str]) -> ServiceSet:
+        from sudoo.instances import odoo, resources
+
+        enterprise = values.get("ENTERPRISE_FOLDER")
+        stage = resources.stage_of(name)
+        limits = resources.effective(name, stage)
+        gevent = values.get("ODOO_GEVENT_PORT") if resources.workers(limits) else None
+        return odoo.services(
+            name,
+            odoo_image=values["ODOO_IMAGE_REF"],
+            db_image=values["DB_IMAGE_REF"],
+            odoo_port=values["ODOO_PORT"],
+            db_password=values["DB_PASSWORD"],
+            enterprise_folder=Path(enterprise) if enterprise else None,
+            resources=resources.compose_keys(stage, limits),
+            websocket_port=gevent or None,
         )
 
     def version_of(self, env: Mapping[str, str]) -> str:

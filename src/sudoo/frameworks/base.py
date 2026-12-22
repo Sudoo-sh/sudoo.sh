@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import ClassVar
+from dataclasses import dataclass, field
+from typing import Any, ClassVar
 
 from sudoo.config import Settings
 
@@ -35,6 +35,65 @@ class Image:
 
     def __str__(self) -> str:
         return f"{self.name} {self.version}".rstrip()
+
+
+@dataclass(frozen=True, slots=True)
+class Mount:
+    """Something a service sees at `target`: a folder of the server (`source` is its path) or a volume that keeps the
+    instance's data (`source` is its name)."""
+
+    source: str
+    target: str
+    read_only: bool = False
+
+    @property
+    def is_folder(self) -> bool:
+        return self.source.startswith("/")
+
+
+@dataclass(frozen=True, slots=True)
+class Port:
+    """A port the panel's gateway reaches: `inside` the service, `published` on the server itself, never beyond it."""
+
+    published: int | str
+    inside: int
+
+
+@dataclass(frozen=True, slots=True)
+class Network:
+    name: str
+    internal: bool = False  # no way out of it, and no way in
+
+
+@dataclass(frozen=True, slots=True)
+class Service:
+    """One service of an instance. What every service gets whatever it runs (no privileges, read-only system files, a
+    process limit, rotated logs) is the engine's and cannot be asked for here."""
+
+    name: str
+    image: str  # pinned
+    networks: tuple[str, ...]
+    environment: Mapping[str, str] = field(default_factory=dict)
+    mounts: tuple[Mount, ...] = ()
+    ports: tuple[Port, ...] = ()
+    capabilities: tuple[str, ...] = ()  # Linux capabilities it keeps; every other one is dropped
+    memory_folders: tuple[str, ...] = ()  # folders it may write to that are forgotten when it stops
+    after: tuple[str, ...] = ()  # started once these have been started
+    limits: Mapping[str, Any] = field(default_factory=dict)  # as instances/resources.py compose_keys gives them
+
+
+@dataclass(frozen=True, slots=True)
+class ServiceSet:
+    """What an instance runs, as data: an engine turns it into what its platform needs. The order is kept in what the
+    engine writes."""
+
+    services: tuple[Service, ...]
+    networks: tuple[Network, ...]
+
+    @property
+    def volumes(self) -> tuple[str, ...]:
+        mounts = (mount for service in self.services for mount in service.mounts)
+        return tuple(dict.fromkeys(mount.source for mount in mounts if not mount.is_folder))
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +133,11 @@ class Framework(ABC):
     def images(self, version: str) -> tuple[Image, ...]:
         """The images a new instance of `version` needs, the application's own first. The engine makes them available
         before anything of the instance is made (Engine.prepare_images)."""
+
+    def services(self, name: str, values: Mapping[str, str]) -> ServiceSet:
+        """What instance `name` runs, with the settings and limits of now. `values`: what shapes its containers, from
+        the panel's record of the instance and not from its .env (instances/integrity.py inputs)."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not describe its services yet")
 
     @abstractmethod
     def version_of(self, env: Mapping[str, str]) -> str:

@@ -1,4 +1,4 @@
-"""Everything specific to Odoo: compose file, odoo.conf, database parameters, readiness and versions."""
+"""Everything specific to Odoo: its services, odoo.conf, database parameters, readiness and versions."""
 
 from __future__ import annotations
 
@@ -17,7 +17,21 @@ from typing import Any
 
 from sudoo.config import settings
 from sudoo.core.shell import capture, succeeds
+from sudoo.engines.compose import (
+    LABEL_HASH,
+    LABEL_INSTANCE,
+    LABEL_MANAGED,
+    LABEL_SERVICE,
+    UnsafeCompose,
+    compose_text,
+    config_hash,
+)
+from sudoo.frameworks.base import Mount, Network, Port, Service, ServiceSet
 from sudoo.instances import store
+
+__all__ = [  # the Compose names are used under this module's name too
+    "LABEL_HASH", "LABEL_INSTANCE", "LABEL_MANAGED", "LABEL_SERVICE", "UnsafeCompose", "compose_text", "config_hash",
+]  # fmt: skip
 
 CUSTOM_ADDONS_MOUNT = "/mnt/extra-addons"  # the instance's repository, inside the Odoo container, read-only
 ENTERPRISE_ADDONS_MOUNT = "/mnt/enterprise-addons"  # the Enterprise add-ons, read-only
@@ -32,27 +46,18 @@ FILESTORE_CAPABILITIES = ("CHOWN", "DAC_OVERRIDE", "FOWNER")  # the short-lived 
 ODOO_HTTP_PORT = 8069
 ODOO_GEVENT_PORT = 8072  # Odoo's WebSocket server, when it runs with workers
 
-LABEL_MANAGED = "sh.sudoo.managed"
-LABEL_INSTANCE = "sh.sudoo.instance"
-LABEL_SERVICE = "sh.sudoo.service"
-LABEL_HASH = "sh.sudoo.config-hash"
-
 SERVICE_KEYS = frozenset(
     {
         "image", "restart", "init", "read_only", "security_opt", "cap_drop", "cap_add", "pids_limit", "mem_limit",
         "cpus", "cpu_shares", "mem_reservation", "oom_score_adj", "command", "tmpfs", "logging", "labels", "environment", "volumes", "networks", "ports", "depends_on",
     }
 )  # fmt: skip
-"""The only keys a service of an instance may have; anything else is refused (render_spec)."""
+"""The only keys a service of an instance may have; anything else is refused (check_spec)."""
 
 _FORBIDDEN_SOURCES = ("/", "/etc", "/proc", "/sys", "/dev", "/run", "/var/run", "/boot", "/root", "/var/lib/docker")
 
 
-class UnsafeCompose(ValueError):
-    """The compose file about to be written contains something an instance must never have."""
-
-
-def compose_spec(
+def services(
     name: str,
     *,
     odoo_image: str,
@@ -60,94 +65,52 @@ def compose_spec(
     odoo_port: int | str,
     db_password: str,
     enterprise_folder: Path | None,
-    isolated_network: bool,
-    enterprise_recorded: bool = False,
     resources: Mapping[str, Mapping[str, Any]] | None = None,
     websocket_port: int | str | None = None,
-) -> dict[str, Any]:
-    """The instance's two containers as a Compose document (a dict), hardened:
+) -> ServiceSet:
+    """The instance's two services:
 
-    - no extra privileges (no-new-privileges), every capability dropped except the few the image needs;
-    - read-only system files: only the data volumes and small in-memory /tmp folders can be written;
     - the database is only on the instance's internal network: no published port, no way out, no other instance;
-    - Odoo is published on 127.0.0.1 only and reaches the database over that internal network;
-    - a process limit, the stage's priority under load and any memory and processor limits an admin set
-      (`resources`: the keys of each service, resources.compose_keys), rotated logs, an init process, a restart
-      policy the panel sets;
-    - with Odoo workers, Odoo's WebSocket server published on 127.0.0.1 too (`websocket_port`);
-    - images pinned by digest, labels that say which instance and which rendering a container belongs to.
-    Values are written literally: the file does not depend on the .env next to it.
-
-    `enterprise_recorded`: the Enterprise folder is the one the panel recorded when it created the instance (see
-    check_spec).
+    - Odoo reaches the database over that network, and is published for the gateway; with workers, its WebSocket
+      server too (`websocket_port`);
+    - only the data volumes and small in-memory folders can be written: the configuration, the code and the
+      Enterprise add-ons are mounted read-only;
+    - `resources`: the stage's priority and the limits an admin set, the keys of each service (resources.compose_keys).
     """
-    folder = store.folder(name)
-    logging = {
-        "driver": "json-file",
-        "options": {"max-size": settings.container_log_max_size, "max-file": str(settings.container_log_max_files)},
-    }
-    common: dict[str, Any] = {
-        "restart": "unless-stopped",
-        "init": True,
-        "read_only": True,
-        "security_opt": ["no-new-privileges:true"],
-        "cap_drop": ["ALL"],
-        "pids_limit": settings.container_pids_limit,
-    }
-
-    def limits(service: str) -> dict[str, Any]:
-        return dict((resources or {}).get(service, {}))
-
-    def labels(service: str) -> dict[str, str]:
-        return {LABEL_MANAGED: "true", LABEL_INSTANCE: name, LABEL_SERVICE: service}
-
-    odoo_volumes = [
-        "odoo-data:/var/lib/odoo",
-        f"{folder / 'config'}:/etc/odoo:ro",
-        f"{folder / 'addons'}:{CUSTOM_ADDONS_MOUNT}:ro",
+    folder, limits = store.folder(name), resources or {}
+    mounts = [
+        Mount("odoo-data", "/var/lib/odoo"),
+        Mount(str(folder / "config"), "/etc/odoo", read_only=True),
+        Mount(str(folder / "addons"), CUSTOM_ADDONS_MOUNT, read_only=True),
     ]
     if enterprise_folder:
-        odoo_volumes.append(f"{enterprise_folder}:{ENTERPRISE_ADDONS_MOUNT}:ro")
-    backend: dict[str, Any] = {"internal": True}
-    if isolated_network:  # the server itself gets no address on it either (Docker 28 and later)
-        backend["driver_opts"] = {"com.docker.network.bridge.gateway_mode_ipv4": "isolated"}
-    spec: dict[str, Any] = {
-        "name": f"odoo-{name}",
-        "services": {
-            "db": {
-                "image": db_image,
-                **common,
-                "cap_add": list(DB_CAPABILITIES),
-                **limits("db"),
-                "tmpfs": ["/var/run/postgresql", "/tmp"],
-                "labels": labels("db"),
-                "environment": {"POSTGRES_USER": "odoo", "POSTGRES_PASSWORD": db_password, "POSTGRES_DB": "postgres"},
-                "volumes": ["db-data:/var/lib/postgresql/data"],
-                "networks": ["backend"],
-                "logging": logging,
-            },
-            "odoo": {
-                "image": odoo_image,
-                **common,
-                **limits("odoo"),
-                "tmpfs": ["/tmp"],
-                "labels": labels("odoo"),
-                "environment": {"HOST": "db", "USER": "odoo", "PASSWORD": db_password},
-                "volumes": odoo_volumes,
-                "networks": ["backend", "default"],
-                "ports": [f"127.0.0.1:{odoo_port}:{ODOO_HTTP_PORT}"]
-                + ([f"127.0.0.1:{websocket_port}:{ODOO_GEVENT_PORT}"] if websocket_port else []),
-                "depends_on": ["db"],
-                "logging": logging,
-            },
-        },
-        "networks": {"backend": backend, "default": {}},
-        "volumes": {"db-data": {}, "odoo-data": {}},
-    }
-    check_spec(spec, enterprise_folder if enterprise_recorded else None)
-    for service in spec["services"].values():
-        service["labels"][LABEL_HASH] = config_hash(spec)
-    return spec
+        mounts.append(Mount(str(enterprise_folder), ENTERPRISE_ADDONS_MOUNT, read_only=True))
+    ports = [Port(odoo_port, ODOO_HTTP_PORT)]
+    if websocket_port:
+        ports.append(Port(websocket_port, ODOO_GEVENT_PORT))
+    database = Service(
+        "db",
+        db_image,
+        networks=("backend",),
+        environment={"POSTGRES_USER": "odoo", "POSTGRES_PASSWORD": db_password, "POSTGRES_DB": "postgres"},
+        mounts=(Mount("db-data", "/var/lib/postgresql/data"),),
+        capabilities=DB_CAPABILITIES,
+        memory_folders=("/var/run/postgresql", "/tmp"),
+        limits=limits.get("db", {}),
+    )
+    application = Service(
+        "odoo",
+        odoo_image,
+        networks=("backend", "default"),
+        environment={"HOST": "db", "USER": "odoo", "PASSWORD": db_password},
+        mounts=tuple(mounts),
+        ports=tuple(ports),
+        capabilities=ODOO_CAPABILITIES,
+        memory_folders=("/tmp",),
+        after=("db",),
+        limits=limits.get("odoo", {}),
+    )
+    return ServiceSet((database, application), (Network("backend", internal=True), Network("default")))
 
 
 CANDIDATE_LABEL = "sh.sudoo.role"  # "candidate": the new code of a seamless update (instances/seamless.py)
@@ -157,7 +120,7 @@ CANDIDATE_ROLE = "candidate"
 def candidate_project(name: str) -> str:
     """The Compose project of the instance's candidate. An underscore never appears in an instance name
     (store.NAME_RE), so no instance's own project can be called the same."""
-    return f"odoo-{name}_next"
+    return f"{store.project(name)}_next"
 
 
 def candidate_spec(
@@ -195,25 +158,17 @@ def candidate_spec(
     labels = {key: value for key, value in service.get("labels", {}).items() if key != LABEL_HASH}
     service["labels"] = {**labels, CANDIDATE_LABEL: CANDIDATE_ROLE}
     enterprise = next((Path(v.split(":")[0]) for v in service["volumes"] if f":{ENTERPRISE_ADDONS_MOUNT}:" in v), None)
-    check_spec({"name": f"odoo-{name}", "services": {"db": spec["services"]["db"], "odoo": service}}, enterprise)
+    check_spec({"name": store.project(name), "services": {"db": spec["services"]["db"], "odoo": service}}, enterprise)
     project = candidate_project(name)
     return {
         "name": project,
         "services": {"odoo": service},
         "networks": {
-            "backend": {"external": True, "name": f"odoo-{name}_backend"},
-            "default": {"external": True, "name": f"odoo-{name}_default"},
+            "backend": {"external": True, "name": f"{store.project(name)}_backend"},
+            "default": {"external": True, "name": f"{store.project(name)}_default"},
         },
-        "volumes": {"odoo-data": {"external": True, "name": f"odoo-{name}_odoo-data"}},
+        "volumes": {"odoo-data": {"external": True, "name": f"{store.project(name)}_odoo-data"}},
     }
-
-
-def config_hash(spec: dict[str, Any]) -> str:
-    """SHA-256 of a rendering (every value, the database password included), without the hash labels themselves."""
-    plain = json.loads(json.dumps(spec))
-    for service in plain.get("services", {}).values():
-        service.get("labels", {}).pop(LABEL_HASH, None)
-    return hashlib.sha256(json.dumps(plain, sort_keys=True).encode()).hexdigest()
 
 
 def _mount_allowed(name: str, source: str, target: str, recorded: Path | None) -> bool:
@@ -279,43 +234,6 @@ def check_spec(spec: dict[str, Any], recorded_enterprise: Path | None = None) ->
                 name, source, rest.partition(":")[0], recorded_enterprise
             ):
                 raise UnsafeCompose(f"{service_name}: {source} is not a folder of this instance or of Enterprise")
-
-
-def to_yaml(value: Any, indent: int = 0) -> str:
-    """A Compose file from a dict: block style, every string quoted, "$" escaped (Compose would expand it)."""
-    pad = "  " * indent
-
-    def scalar(item: Any) -> str:
-        if isinstance(item, bool):
-            return "true" if item else "false"
-        if isinstance(item, int | float):
-            return json.dumps(item)
-        return json.dumps(str(item)).replace("$", "$$")
-
-    lines: list[str] = []
-    if isinstance(value, dict):
-        for key, item in value.items():
-            if isinstance(item, dict | list) and item:
-                lines.append(f"{pad}{key}:\n{to_yaml(item, indent + 1)}")
-            else:
-                lines.append(f"{pad}{key}: {'{}' if item == {} else '[]' if item == [] else scalar(item)}\n")
-    else:
-        for item in value:
-            if isinstance(item, dict | list) and item:
-                lines.append(f"{pad}-\n{to_yaml(item, indent + 1)}")
-            else:
-                lines.append(f"{pad}- {scalar(item)}\n")
-    return "".join(lines)
-
-
-COMPOSE_HEADER = """\
-# Generated by Sudoo.sh from its own settings. Do not edit: the panel checks this file and the containers made from
-# it, reports any change, and (DRIFT_ACTION=restore) puts its own version back. See docs/SECURITY.md.
-"""
-
-
-def compose_text(spec: dict[str, Any]) -> str:
-    return COMPOSE_HEADER + to_yaml(spec)
 
 
 def hash_master_password(password: str, rounds: int = 600_000) -> str:

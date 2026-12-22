@@ -219,7 +219,11 @@ The engine receives the service set and speaks of services by name. No method na
 
 `up`, `stop`, `restart`, `remove`, `exec_cmd` and `copy_out_cmd` take service names already and stay as they are.
 
-All of these are done except `apply`, which still renders Odoo's two services itself. The images come from
+All of these are done, and `apply` keeps its form: the images are pinned inside it, and the service set needs the pinned
+ones, so it asks the instance's framework (`Framework.services(name, values)`) instead of being given the set. The set is
+data (`Service`, `Mount`, `Port`, `Network` in `frameworks/base.py`); `engines/compose.py` turns it into the Compose file and
+adds what no framework can ask for or leave out: no privileges, dropped capabilities, read-only system files, a process
+limit, rotated logs and `127.0.0.1`. The images come from
 `Framework.images(version)`, the application's own first. The first service of a manifest is the one visitors reach, and
 the monitor shows an instance as running when that one runs.
 

@@ -21,7 +21,6 @@ import subprocess
 import threading
 import time
 from collections import defaultdict, deque
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +29,7 @@ from sudoo.config import settings
 from sudoo.core import events, jobs, slots
 from sudoo.core.shell import capture, succeeds
 from sudoo.core.state import STATE
-from sudoo.instances import capacity, disk_use, integrity, metrics, odoo, store
+from sudoo.instances import capacity, containers, disk_use, integrity, metrics, odoo, store
 from sudoo.repos.gitrepo import git, origin_url
 
 STATUS: dict[str, dict[str, Any]] = {}  # instance name -> latest measurements
@@ -40,7 +39,6 @@ HISTORY: defaultdict[str, deque[tuple[int, float, int]]] = defaultdict(
 )  # name -> [(time, cpu %, memory bytes)]
 _KNOWN_ADDRESSES: dict[str, str] = {}
 _LAST_SEEN: dict[str, tuple[Any, ...]] = {}  # name -> what clients last heard about it
-_STARTED: dict[str, float] = {}  # container id -> Unix time it started
 _GIT: dict[str, tuple[float, str, str]] = {}  # instance -> (read at, commit line, repository)
 _WAS_BUSY: set[str] = set()
 _GIT_SECONDS = 60
@@ -235,38 +233,29 @@ def panel_footprint(usage: dict[str, tuple[float, int, int]], cores: int) -> dic
 
 def collect() -> None:
     """Measure the server and every instance once."""
-    containers: dict[str, dict[str, Any]] = {}
-    read_seq = slots.try_seq()  # before `docker ps` and the other engines: what they show is from this number or later
-    for line in capture(["docker", "ps", "-a", "--format", "{{json .}}"]).splitlines():
-        entry = json.loads(line)
-        containers[entry["Names"]] = entry
+    read_seq = slots.try_seq()  # before the containers and the other engines: what they show is from then or later
+    present = containers.look()
     usage = _container_figures()  # container -> (cpu % of one core, memory, memory limit)
 
     cores = os.cpu_count() or 1  # None only when the count cannot be determined
     memory_total, memory_used = _host_memory()
     now = time.time()
-    running_now = {entry["ID"]: c for c, entry in containers.items() if entry["State"] == "running"}
-    unknown = [c for cid, c in running_now.items() if cid not in _STARTED]
-    for container, when in _started_at(unknown).items():
-        _STARTED[containers[container]["ID"]] = when
-    started = {c: _STARTED[cid] for cid, c in running_now.items() if cid in _STARTED}
     measured_instances: dict[str, metrics.Usage] = {}
-    candidates = _candidate_containers(containers)  # seamless updates' second copies, by instance
+    candidates = _candidate_containers(present)  # seamless updates' second copies, by instance
     candidate_total = 0
     names = store.names()
     observed = _observed_elsewhere(names)  # instances of other engines than Docker (Kubernetes)
     for name in names:
         env = store.read_env(name)
-        odoo_container = containers.get(store.container(name, "odoo"))
-        db_container = containers.get(store.container(name, "db"))
-        running = bool(odoo_container and odoo_container["State"] == "running")
+        odoo_container = present.get(store.container(name, "odoo"))
+        running = containers.status(odoo_container) == "running"
         own = (store.container(name, "odoo"), store.container(name, "db"))
         cpu = sum(usage.get(c, (0, 0, 0))[0] for c in own) / cores
         memory = sum(usage.get(c, (0, 0, 0))[1] for c in own)
         limit = min(sum(usage.get(c, (0, 0, 0))[2] for c in own) or memory_total, memory_total)
-        db_running = bool(db_container and db_container["State"] == "running")
-        uptime = odoo_container["Status"] if odoo_container else ""
-        odoo_started = started.get(store.container(name, "odoo"))
+        db_running = containers.status(present.get(store.container(name, "db"))) == "running"
+        uptime = containers.uptime(odoo_container, now)
+        odoo_started = containers.started_at(odoo_container) if odoo_container and running else None
         other = observed.get(name)
         if engines.kind_of(env) != engines.DOCKER:
             running, db_running = bool(other and other.running), bool(other and other.db_running)
@@ -342,15 +331,14 @@ def collect() -> None:
     )
 
 
-def _candidate_containers(containers: dict[str, dict[str, Any]]) -> dict[str, list[str]]:
+def _candidate_containers(present: dict[str, containers.Container]) -> dict[str, list[str]]:
     """{instance: names of its seamless update's containers}: the candidate's and the one-off containers of an
     upgrade rehearsal, all in the Compose project odoo-<name>_next (odoo.candidate_project)."""
     found: dict[str, list[str]] = {}
-    for container, entry in containers.items():
-        if entry.get("State") != "running":
+    for container, entry in present.items():
+        if containers.status(entry) != "running":
             continue
-        labels = dict(part.split("=", 1) for part in str(entry.get("Labels") or "").split(",") if "=" in part)
-        project = labels.get("com.docker.compose.project", "")
+        project = containers.project(entry)
         if project.startswith("odoo-") and project.endswith("_next"):
             found.setdefault(project[len("odoo-") : -len("_next")], []).append(container)
     return found
@@ -370,20 +358,6 @@ def _observed_elsewhere(names: list[str]) -> dict[str, engines.Observation]:
             found.update(engines.named(kind).observe(members))
         except Exception as exc:  # noqa: BLE001 - the monitor keeps measuring the others
             print(f"monitor: {kind} instances not measured: {exc!r}", flush=True)
-    return found
-
-
-def _started_at(names: list[str]) -> dict[str, float]:
-    """When each running container started, as Unix time."""
-    if not names:
-        return {}
-    found: dict[str, float] = {}
-    for line in capture(["docker", "inspect", "-f", "{{.Name}} {{.State.StartedAt}}", *names]).splitlines():
-        name, _, when = line.strip().lstrip("/").partition(" ")
-        try:
-            found[name] = datetime.fromisoformat(when[:26].rstrip("Z") + "+00:00").timestamp()
-        except ValueError:
-            continue
     return found
 
 
@@ -442,6 +416,7 @@ def publish_changes() -> None:
 def run_forever() -> None:
     """Background loop: measure every MONITOR_INTERVAL_SECONDS (first, the last hour back from the history file)."""
     metrics.restore(store.names())
+    containers.WATCH.start()
     while True:
         try:
             collect()

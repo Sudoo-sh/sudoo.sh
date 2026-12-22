@@ -13,6 +13,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `PUSH_LOOK_AGAIN_SECONDS` (60) later. `PUSH_LOOK_AGAIN_CEILING` (10 times the limit) bounds what is examined in a
   flood.
 
+### Changed
+
+- **Much less processor time while nothing happens:** the panel reads the containers it knows by name instead of
+  listing every container on the server every 5 seconds. Stops, crashes and starts are noticed as fast as before, new
+  containers at once. `CONTAINER_LIST_SECONDS` (60; 0: as before) sets how often everything is still listed.
+
 ## [3.11.6] - 2026-12-22
 
 ### Added

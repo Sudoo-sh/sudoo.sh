@@ -263,29 +263,25 @@ def test_import_into_a_stopped_instance_respects_the_limit_and_holds_the_slot(
 
 def _collect_with_stubs(monkeypatch: pytest.MonkeyPatch, kinds: dict[str, str], answers: dict, state: str = "running"):
     """Run the real monitor.collect with every outside read replaced; return (times, what metrics.sample got)."""
-    import json as _json
-
     from sudoo import engines
     from sudoo.instances import monitor
 
     times: dict[str, float] = {}
     got: dict[str, metrics.Usage] = {}
 
-    def fake_capture(cmd, *a, **k):
+    def look(full: bool = False):
         times["ps"] = slots.next_seq()
-        rows = [{"Names": store.container(n, "odoo"), "ID": f"id-{n}", "State": state, "Status": "Up"} for n in kinds]
-        return "\n".join(_json.dumps(r) for r in rows)
+        return {store.container(n, "odoo"): {"State": {"Status": state}} for n in kinds}
 
     def fake_elsewhere(names):
         times["elsewhere"] = slots.next_seq()
         return answers
 
-    monkeypatch.setattr(monitor, "capture", fake_capture)
+    monkeypatch.setattr(monitor.containers, "look", look)
     monkeypatch.setattr(monitor, "_container_figures", lambda: {})
     monkeypatch.setattr(monitor, "_host_memory", lambda: (1000, 100))
     monkeypatch.setattr(monitor, "_host_cpu_percent", lambda: 0.0)
     monkeypatch.setattr(monitor, "_host_uptime", lambda: 1)
-    monkeypatch.setattr(monitor, "_started_at", lambda unknown: {})
     monkeypatch.setattr(monitor, "_git_details", lambda *a, **k: ("", ""))
     monkeypatch.setattr(monitor, "disk_usage", lambda name: {})
     monkeypatch.setattr(monitor, "panel_footprint", lambda usage, cores: {})
@@ -304,7 +300,6 @@ def _collect_with_stubs(monkeypatch: pytest.MonkeyPatch, kinds: dict[str, str], 
 
 def test_collect_stamps_the_read_time_of_the_state_it_reports(monkeypatch: pytest.MonkeyPatch) -> None:
     from sudoo import engines
-    from sudoo.instances import monitor
 
     answer = engines.Observation(running=True, db_running=True, cpu=0.0, memory=0, limit=0, uptime="", started=None)
     times, got = _collect_with_stubs(
@@ -312,22 +307,20 @@ def test_collect_stamps_the_read_time_of_the_state_it_reports(monkeypatch: pytes
         {"col-d": engines.DOCKER, "col-k": engines.KUBERNETES, "col-x": engines.KUBERNETES},
         {"col-k": answer},
     )
-    # Docker: the number was taken before `docker ps` ran, so a state shown is from then or later
+    # Docker: the number was taken before the containers were read, so a state shown is from then or later
     assert times["before"] < got["col-d"].observed_seq < times["ps"] < times["after"]
     # another engine with an answer: the same number, taken before that read
     assert times["before"] < got["col-k"].observed_seq < times["elsewhere"] < times["after"]
     assert got["col-k"].running is True
     # another engine without an answer: no time (stays held), reported as stopped for lack of an answer
     assert got["col-x"].observed_seq is None and got["col-x"].running is False
-    # the cached figures only give start times; `running` comes from the `docker ps` read of this pass
-    assert monitor._STARTED is not None
 
 
 def test_collect_that_fails_before_reading_leaves_the_observations_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     from sudoo.instances import monitor
 
     observe("col-f", True, 1.0)
-    monkeypatch.setattr(monitor, "capture", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("docker down")))
+    monkeypatch.setattr(monitor.containers, "look", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("docker down")))
     with pytest.raises(RuntimeError):
         monitor.collect()
     assert metrics.OBSERVED == {"col-f": 1.0}  # no read finished: nothing was stamped

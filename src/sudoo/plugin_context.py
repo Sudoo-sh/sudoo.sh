@@ -5,11 +5,11 @@ the panel's earlier plugins (built in, or added to the panel's own environment) 
 object, the contract `plugins.py` documents and `tests/test_plugins.py` pins. The context is built from the
 plugin's install record and its verified manifest:
 
-settings    the values of the settings the manifest declares. Their defaults, until the panel grows a settings
-            page for plugins; no administrator-set values exist yet.
-services    the core service layer (SDK ROADMAP section 11) does not exist in this panel version, so every
-            access answers a typed ServiceError 501 instead of crashing on a missing attribute. Plugins that
-            only need their settings, logger, storage, secrets or mail work today.
+settings    the values of the settings the manifest declares, read live: what an administrator saved on the plugin's
+            settings page, else the default (plugin_settings.py). A secret that an outbound destination uses is not
+            among them.
+services    the panel's own operations, for the person or token a request came from (plugin_services.py). What this
+            version does not offer answers a typed ServiceError 501.
 storage     the plugin's own records in the panel's storage, one collection prefix per plugin (storage.read;
             changing them also needs storage.write).
 secrets     the panel's vault, one encrypted namespace per plugin (secrets).
@@ -19,27 +19,16 @@ data_dir    a folder only this plugin writes to, kept across updates and removed
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Callable
 from importlib.metadata import EntryPoint, PackageNotFoundError
 from importlib.metadata import version as package_version
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any
 
-from sudoo_plugin_sdk import PluginContext, PluginSettings, ServiceError
-from sudoo_plugin_sdk.context import (
-    BackupService,
-    DocsService,
-    EventService,
-    InstanceService,
-    JobService,
-    RouteService,
-    ServerService,
-    VersionService,
-)
+from sudoo_plugin_sdk import PluginContext
 
-from sudoo import plugin_manager
+from sudoo import plugin_manager, plugin_services, plugin_settings
 from sudoo.core import vault
 from sudoo.mail.base import Mailer
 from sudoo.storage import storage
@@ -51,50 +40,6 @@ Document = dict[str, Any]
 # colon (plugin_manager.PLUGIN_ID_RE), so no pair of ids can share or overlap a dotted prefix.
 STORAGE_PREFIX = "plugin-data"
 SECRETS_PREFIX = "plugin-secrets"
-
-
-class _NoServices:
-    """`context.services` while the panel has no core service layer: a typed 501, never an AttributeError."""
-
-    def _unavailable(self, name: str) -> NoReturn:
-        raise ServiceError(
-            501,
-            "Not available",
-            f"The panel's core service layer (context.services.{name}) is planned for the plugin manager of "
-            f"Sudoo.sh 2.0; this panel offers plugin SDK {plugin_manager.SDK_VERSION} without it.",
-        )
-
-    @property
-    def instances(self) -> InstanceService:
-        return self._unavailable("instances")
-
-    @property
-    def jobs(self) -> JobService:
-        return self._unavailable("jobs")
-
-    @property
-    def backups(self) -> BackupService:
-        return self._unavailable("backups")
-
-    @property
-    def versions(self) -> VersionService:
-        return self._unavailable("versions")
-
-    @property
-    def docs(self) -> DocsService:
-        return self._unavailable("docs")
-
-    @property
-    def server(self) -> ServerService:
-        return self._unavailable("server")
-
-    @property
-    def events(self) -> EventService:
-        return self._unavailable("events")
-
-    @property
-    def routes(self) -> RouteService:
-        return self._unavailable("routes")
 
 
 class _PluginStorage:
@@ -182,24 +127,6 @@ class _PluginMail:
         self._mailer().send(to, subject, text, html)
 
 
-def _declared_settings(rec: dict[str, Any]) -> dict[str, Any]:
-    """Each setting the plugin's verified manifest declares, at its default (no settings page for plugins yet).
-    A manifest that cannot be read or parsed means changed files, so the plugin is refused, not defaulted."""
-    from sudoo.plugins import PluginError
-
-    try:
-        manifest = json.loads((plugin_manager.folder(rec) / "package" / "manifest.json").read_text())
-    except (OSError, ValueError) as error:
-        raise PluginError(
-            f"The manifest of the plugin {rec['id']} cannot be read; its files may have changed."
-        ) from error
-    values: dict[str, Any] = {}
-    for item in manifest.get("settings") or []:
-        if isinstance(item, dict) and isinstance(item.get("key"), str):
-            values[item["key"]] = item.get("default")
-    return values
-
-
 def _data_dir(rec: dict[str, Any]) -> Path:
     data_dir = plugin_manager.plugins_dir() / str(rec["id"]) / "data"
     data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -224,12 +151,13 @@ def build(entry: EntryPoint) -> PluginContext:
             "A plugin built with the plugin SDK must be installed from the marketplace; "
             "the panel's own environment has no plugin record for it."
         )
+    plugin_settings.manifest(rec)  # a manifest that cannot be read means changed files: refused, not defaulted
     permissions = frozenset(str(permission) for permission in rec.get("permissions") or [])
     return PluginContext(
         plugin_id=plugin_id,
         version=str(rec["version"]),
-        settings=PluginSettings(_declared_settings(rec)),
-        services=_NoServices(),
+        settings=plugin_settings.LiveSettings(plugin_id),
+        services=plugin_services.PanelServices(plugin_id),
         logger=logging.getLogger(f"sudoo.plugins.{plugin_id}"),
         data_dir=_data_dir(rec),
         permissions=permissions,

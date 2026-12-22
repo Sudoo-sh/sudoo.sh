@@ -28,7 +28,13 @@ _WAITING = [0]  # requests waiting for their turn now
 
 
 def _exempt() -> bool:
-    return request.path == "/healthz" or request.path.endswith("/logs/stream")
+    from .security import PLUGIN_ENVIRON
+
+    return (
+        request.path == "/healthz"
+        or request.path.endswith("/logs/stream")
+        or PLUGIN_ENVIRON in request.environ  # part of a request that has its turn already: waiting could be forever
+    )
 
 
 def _enter() -> None:

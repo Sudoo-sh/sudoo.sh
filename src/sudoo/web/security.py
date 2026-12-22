@@ -244,6 +244,10 @@ SUPPORT_ENVIRON = "sudoo.support"
 """The WSGI environment key that carries Sudoo.sh support's user for a request the support channel runs in this
 process (support/channel.py). Keys from the network never look like this (HTTP headers become HTTP_*)."""
 
+PLUGIN_ENVIRON = "sudoo.plugin_caller"
+"""The same for a service call of a plugin (plugin_services.py): the person or token it acts for, already checked, with
+the plugin's ceiling (projects/access.py CEILING)."""
+
 
 def _check_request() -> ResponseReturnValue | None:
     from sudoo.premium import servers
@@ -259,6 +263,13 @@ def _check_request() -> ResponseReturnValue | None:
     support_user = request.environ.get(SUPPORT_ENVIRON)
     if support_user is not None:
         _authenticate_support_call(support_user)
+        return None
+    plugin_user = request.environ.get(PLUGIN_ENVIRON)
+    if plugin_user is not None:
+        if not isinstance(plugin_user, dict) or access.CEILING not in plugin_user:
+            abort(404)
+        g.user = plugin_user
+        _check_json_body()
         return None
     if request.path.startswith(HOOKS_PREFIX) or request.path in PUBLIC_PATHS:
         return None
@@ -653,33 +664,8 @@ def acting_for(headers: Headers) -> str | None:
     return value
 
 
-def api_caller(headers: Headers, method: str, path_with_query: str, body: bytes, ip: str) -> dict[str, str]:
-    """The user an API-token call acts as: {"name": "api:<token name>", "role", "token_id"}; "api:<token name> for
-    <person>" when the call says on whose behalf it is made (X-Sudoo-Acting-For, signed). Raises PermissionError
-    with the HTTP status as its second argument when the call is refused; refusals are counted and audit-logged."""
-    if accounts.THROTTLE.seconds_to_wait(ip, "api-token"):
-        raise PermissionError("Too many refused API calls from this address. Try again in 15 minutes.", 429)
-    person = acting_for(headers)
-    try:
-        token = api_tokens.verify(
-            headers.get("Authorization", ""),
-            headers.get("X-Sudoo-Timestamp", ""),
-            headers.get("X-Sudoo-Nonce", ""),
-            headers.get("X-Sudoo-Signature", ""),
-            method,
-            path_with_query,
-            body,
-            person,
-        )
-    except PermissionError as error:
-        accounts.THROTTLE.failed(ip, "api-token")
-        audit.record("api", ip, "API call refused", ok=False, detail=str(error))
-        raise PermissionError(str(error), 401) from error
-    name = f"api:{token['name']}" + (f" for {person}" if person else "")
-    if accounts.is_disabled(accounts.get(str(token.get("created_by") or ""))):  # its owner was disabled
-        audit.record(name, ip, "API call refused (the token's owner is disabled)", ok=False)
-        raise PermissionError("The account that owns this API token is disabled.", 403)
-    scope = token["scope"]
+def refuse_outside_scope(scope: str, name: str, ip: str | None, method: str, path_with_query: str) -> None:
+    """PermissionError(message, 403), audit-logged, when a token of `scope` may not make this call at all."""
     if scope == "read" and method not in SAFE_METHODS:
         audit.record(name, ip, "API change refused (read-only token)", ok=False)
         raise PermissionError("This API token can only read. Create a token with the write scope to make changes.", 403)
@@ -709,12 +695,46 @@ def api_caller(headers: Headers, method: str, path_with_query: str, body: bytes,
             "nothing else.",
             403,
         )
+
+
+def user_of_token(token: Mapping[str, Any], name: str) -> dict[str, str]:
+    """The user a verified token acts as."""
     return {
         "name": name,
-        "role": SCOPE_ROLES.get(scope, "viewer"),
+        "role": SCOPE_ROLES.get(str(token["scope"]), "viewer"),
         "token_id": str(token["id"]),
         "owner": str(token.get("created_by") or ""),  # whose teams and grants apply (projects/access.py)
     }
+
+
+def api_caller(headers: Headers, method: str, path_with_query: str, body: bytes, ip: str) -> dict[str, str]:
+    """The user an API-token call acts as: {"name": "api:<token name>", "role", "token_id"}; "api:<token name> for
+    <person>" when the call says on whose behalf it is made (X-Sudoo-Acting-For, signed). Raises PermissionError
+    with the HTTP status as its second argument when the call is refused; refusals are counted and audit-logged."""
+    if accounts.THROTTLE.seconds_to_wait(ip, "api-token"):
+        raise PermissionError("Too many refused API calls from this address. Try again in 15 minutes.", 429)
+    person = acting_for(headers)
+    try:
+        token = api_tokens.verify(
+            headers.get("Authorization", ""),
+            headers.get("X-Sudoo-Timestamp", ""),
+            headers.get("X-Sudoo-Nonce", ""),
+            headers.get("X-Sudoo-Signature", ""),
+            method,
+            path_with_query,
+            body,
+            person,
+        )
+    except PermissionError as error:
+        accounts.THROTTLE.failed(ip, "api-token")
+        audit.record("api", ip, "API call refused", ok=False, detail=str(error))
+        raise PermissionError(str(error), 401) from error
+    name = f"api:{token['name']}" + (f" for {person}" if person else "")
+    if accounts.is_disabled(accounts.get(str(token.get("created_by") or ""))):  # its owner was disabled
+        audit.record(name, ip, "API call refused (the token's owner is disabled)", ok=False)
+        raise PermissionError("The account that owns this API token is disabled.", 403)
+    refuse_outside_scope(str(token["scope"]), name, ip, method, path_with_query)
+    return user_of_token(token, name)
 
 
 def _path_with_query() -> str:

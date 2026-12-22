@@ -5,6 +5,12 @@
     POST   /api/v1/plugins                         install {"id", "version"?} -> 202 job (then the backend restarts)
     POST   /api/v1/plugins/<id>/update             install the newest version -> 202 job
     POST   /api/v1/plugins/<id>/disable|enable     switch off or on (the backend restarts) -> the plugin
+    GET    /api/v1/plugins/<id>/settings           its settings, projects and addresses (never a secret's value)
+    PATCH  /api/v1/plugins/<id>/settings           {"settings": {key: value or null}}: null is the default, or removes
+                                                   a secret; "Confirm it's you" when a secret is among them
+    PUT    /api/v1/plugins/<id>/projects           {"all": bool, "projects": [ids]}: where it is on
+    PUT    /api/v1/plugins/<id>/hosts/<name>       {"approved": bool, "fingerprint"}: may it reach this address;
+                                                   approving asks "Confirm it's you"
     DELETE /api/v1/plugins/<id>                    uninstall {"confirm": "<id>"} after a backup -> 202 job
     GET    /api/v1/marketplace                     the connection to the hub: registered, linked, lease, errors
     POST   /api/v1/marketplace/link                {"code"}: link this panel to an app.sudoo.sh account
@@ -39,14 +45,15 @@ from urllib.parse import parse_qs, urlsplit
 
 from flask import Blueprint, Response, abort, g, request
 
-from sudoo import accounts, plugin_manager
+from sudoo import accounts, plugin_manager, plugin_settings
 from sudoo.core import jobs
 from sudoo.hub import HubRefused, HubUnavailable, marketplace
 
 from .. import validation as check
-from ..security import log, require
+from ..security import client_ip, log, require
 from .resources import job_resource
 from .responses import PREFIX, iso, ok
+from .tokens import confirmed
 
 blueprint = Blueprint("plugins", __name__)
 
@@ -239,6 +246,70 @@ def disable(plugin_id: str) -> Response:
 @require("settings.manage")
 def enable(plugin_id: str) -> Response:
     return _switch(plugin_id, True)
+
+
+def _settings_answer(rec: dict[str, Any]) -> Response:
+    from sudoo.plugins import PluginError
+
+    try:
+        return ok({"id": rec["id"], "name": rec.get("name", rec["id"]), **plugin_settings.describe(rec)})
+    except PluginError as error:
+        abort(409, str(error))
+
+
+@blueprint.get("/plugins/<plugin_id>/settings")
+@require("settings.manage")
+def read_settings(plugin_id: str) -> Response:
+    return _settings_answer(_installed(plugin_id))
+
+
+@blueprint.patch("/plugins/<plugin_id>/settings")
+@require("settings.manage")
+def change_settings(plugin_id: str) -> Response:
+    rec = _installed(plugin_id)
+    data = check.body()
+    changes = data.get("settings")
+    if not isinstance(changes, dict) or not changes or len(changes) > 200:
+        abort(400, 'Send the changes as {"settings": {"key": value}}.')
+    secrets = {item["key"] for item in plugin_settings.declared(rec) if item.get("type") == "secret"}
+    if secrets & set(changes):
+        confirmed("a plugin's key change")
+    try:
+        plugin_settings.save(rec, changes, g.user["name"], client_ip())
+    except plugin_settings.SettingRefused as error:
+        abort(400, str(error))
+    return _settings_answer(rec)
+
+
+@blueprint.put("/plugins/<plugin_id>/projects")
+@require("settings.manage")
+def change_projects(plugin_id: str) -> Response:
+    rec = _installed(plugin_id)
+    data = check.body()
+    chosen = data.get("projects", [])
+    if not isinstance(chosen, list) or len(chosen) > 5000 or not all(isinstance(p, str) for p in chosen):
+        abort(400, "Send the projects as a list of their ids.")
+    try:
+        plugin_settings.set_projects(rec["id"], check.flag(data, "all"), chosen, g.user["name"], client_ip())
+    except plugin_settings.SettingRefused as error:
+        abort(400, str(error))
+    return _settings_answer(rec)
+
+
+@blueprint.put("/plugins/<plugin_id>/hosts/<host_name>")
+@require("settings.manage")
+def approve_host(plugin_id: str, host_name: str) -> Response:
+    rec = _installed(plugin_id)
+    data = check.body()
+    value = check.flag(data, "approved")
+    if value:
+        confirmed("a plugin's address approval")
+    seen = check.text(data, "fingerprint", max_length=64)
+    try:
+        plugin_settings.approve(rec, host_name, seen, value, g.user["name"], client_ip())
+    except plugin_settings.SettingRefused as error:
+        abort(409, str(error))
+    return _settings_answer(rec)
 
 
 @blueprint.delete("/plugins/<plugin_id>")

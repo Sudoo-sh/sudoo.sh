@@ -44,6 +44,7 @@ import { OVERVIEW_TOUR } from "@/lib/tour";
 import { ProjectCard, ProjectCardSkeleton, sortRows, useListSettings, useProjectRows } from "@/components/ProjectList";
 import { Input } from "@/components/ui/input";
 import projectWords from "@/i18n/projects";
+import { useEffectSurface } from "@/visual-effects/surfaces";
 
 /** One series over every instance, sample by sample (the samples of all instances share their times). */
 function combine(instances: Record<string, Columns> | undefined, key: string, how: "sum" | "max" | "average") {
@@ -125,10 +126,12 @@ function Charts({ instances }: { instances: Instance[] | undefined }) {
     [instances, chosen],
   );
   const totalRequests = traffic.requests.at(-1);
+  const frost = useEffectSurface("frost");
+  const ledge = useEffectSurface("ledge");
 
   return (
     <div className="dash-grid rise">
-      <section className="card chart-card span-2">
+      <section className="card chart-card span-2" {...frost}>
         <div className="chart-head">
           <div>
             <h2>{t.requests}</h2>
@@ -159,7 +162,7 @@ function Charts({ instances }: { instances: Instance[] | undefined }) {
           />
         </div>
       </section>
-      <section className="card chart-card">
+      <section className="card chart-card" {...ledge}>
         <div className="chart-head">
           <div>
             <h2>{t.instances}</h2>
@@ -287,6 +290,7 @@ function Overview() {
     return { running: count(RUNNING), paused: count(ASLEEP) };
   }, [instances]);
   const attention = items.length + expiring;
+  const frost = useEffectSurface("frost");
 
   return (
     <Page>
@@ -306,7 +310,7 @@ function Overview() {
         area={AREAS.overview}
         parts={{
           "overview:summary": (
-            <section className="card ov-summary stagger" data-tour="overview-summary" aria-label={t.title}>
+            <section className="card ov-summary stagger" {...frost} data-tour="overview-summary" aria-label={t.title}>
               <SummaryTile
                 to="/projects"
                 label={t.tiles.projects}
@@ -563,6 +567,7 @@ export function useAttention(instances: Instance[] | undefined, projects: Projec
 
 function Attention({ items, quiet }: { items: Item[]; quiet: boolean }) {
   const t = useT(dashboard).overview.attention;
+  const ledge = useEffectSurface("ledge");
   if (!items.length)
     return quiet ? null : (
       <div className="card ov-clear" role="status">
@@ -570,7 +575,7 @@ function Attention({ items, quiet }: { items: Item[]; quiet: boolean }) {
       </div>
     );
   return (
-    <ul className="card ov-attention" aria-label={t.title}>
+    <ul className="card ov-attention" {...ledge} aria-label={t.title}>
       {items.map((item) => (
         <li key={item.key} data-tone={item.tone}>
           <Link to={item.to} viewTransition className="ov-item">

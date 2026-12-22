@@ -793,6 +793,54 @@ class Settings(BaseSettings):
         "rolling to their new state, menus growing out of their button, a burst on a star). Off: the plain motion "
         "only. People who ask their device for reduced motion never get them.",
     )
+    visual_effects: bool = Field(
+        True,
+        description="Allow visual effects (snow, leaves) on this panel. Nothing shows until a super admin installs an "
+        "effect on the Plugins page and turns it on, and each person can turn it off for themselves. Off: no effect "
+        "shows for anyone.",
+    )
+    visual_effects_default: bool = Field(
+        True,
+        description="Show the effect that is turned on to people who have not chosen in My account. Off: only those "
+        "who turn effects on for themselves see it.",
+    )
+    visual_effects_strength: int = Field(
+        100,
+        ge=10,
+        le=150,
+        description="How strong an effect is when its administrator has not chosen, in percent of what its author "
+        "made. Each effect has its own strength on the Plugins page.",
+    )
+    visual_effects_max_particles: int = Field(
+        220,
+        ge=10,
+        le=600,
+        description="Most particles an effect draws at once in one browser window, however large the window is. "
+        "Phones and small windows get fewer.",
+    )
+    visual_effects_frame_ms: int = Field(
+        4,
+        ge=1,
+        le=12,
+        description="How long an effect may take to draw one frame, in milliseconds. When a browser needs longer, the "
+        "effect draws fewer particles, then stops moving.",
+    )
+    visual_effects_max_density: int = Field(
+        160,
+        ge=10,
+        le=400,
+        description="Most particles per million pixels an effect may ask for. The panel refuses an effect that asks "
+        "for more.",
+    )
+    visual_effects_max_images: int = Field(
+        4, ge=0, le=16, description="Most pictures an effect may use. 0: only effects without pictures."
+    )
+    visual_effects_max_image_kb: int = Field(
+        64, ge=4, le=512, description="Largest picture an effect may use, in KB. Only still PNG pictures are accepted."
+    )
+    visual_effects_max_image_px: int = Field(
+        256, ge=16, le=1024, description="Widest and tallest a picture of an effect may be, in pixels."
+    )
     overview_recent_activity: bool = Field(
         False,
         description="Show the last audit events on the Overview. Off (the default): the Overview shows none and the "
@@ -5455,6 +5503,15 @@ EDITABLE = (
     "ui_customisation_import_confirm",
     "panel_text_selection",
     "panel_effects",
+    "visual_effects",
+    "visual_effects_default",
+    "visual_effects_strength",
+    "visual_effects_max_particles",
+    "visual_effects_frame_ms",
+    "visual_effects_max_density",
+    "visual_effects_max_images",
+    "visual_effects_max_image_kb",
+    "visual_effects_max_image_px",
     "overview_recent_activity",
     "account_pictures",
     "account_picture_max_kb",

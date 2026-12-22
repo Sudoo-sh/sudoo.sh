@@ -182,7 +182,7 @@ def test_a_strangers_installation_is_never_kept(admin: Client, hub: FakeGitHub) 
     hub.install(666, "evil", "evil/shop")
     assert github_app.sync_installations() == []
     assert admin[0].get("/api/v1/github/app").get_json()["data"]["app"]["installations"] == []
-    assert github_app.repositories() == [] and github_app.token_for("evil") is None
+    assert github_app.repositories(5) == ([], True) and github_app.token_for("evil") is None
     assert not github_app.covers("evil/shop")
     assert not [path for _, path in hub.calls if "access_tokens" in path or path.startswith("/installation/")]
 
@@ -305,11 +305,11 @@ def test_repositories_added_later_follow_and_only_there(admin: Client, hub: Fake
     mine = hub.install(7, "Acme", NAME)
     hub.install(666, "evil", "evil/shop")
     start(admin)
-    assert [r["full_name"] for r in github_app.repositories()] == [NAME]
+    assert [r["full_name"] for r in github_app.repositories(5)[0]] == [NAME]
     mine["repos"].append("Acme/Second")
     hook = Hook()
     assert hook.send("installation_repositories", {"action": "added", "installation": {"id": 7}}).status_code == 200
-    assert sorted(r["full_name"] for r in github_app.repositories()) == ["Acme/Second", NAME]
+    assert sorted(r["full_name"] for r in github_app.repositories(5)[0]) == ["Acme/Second", NAME]
     mine["repos"].remove("Acme/Second")
     hook.send("installation_repositories", {"action": "removed", "installation": {"id": 7}})
     assert not github_app.covers("Acme/Second")

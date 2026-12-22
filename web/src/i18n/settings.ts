@@ -900,6 +900,7 @@ const en = {
     push_look_again_ceiling: "Pushes over the limit: examine at most (times the limit)",
     repository_setup_check_seconds: "Connecting a repository: look at GitHub every (seconds)",
     repository_setup_check_minutes: "Connecting a repository: stop looking after (minutes)",
+    repository_list_wait_seconds: "Choosing a repository: wait for GitHub at most (seconds)",
     branch_merge_review: "Merge review",
     branch_merge_pr_by_panel: "The panel opens pull requests",
     branch_merge_by_panel: "The panel merges",
@@ -2126,6 +2127,8 @@ const en = {
     repository_setup_check_seconds:
       "While the dialog waits for a step on GitHub it looks this often by itself, at least 3 seconds apart and never while the page is hidden. 0: only when Check now is pressed.",
     repository_setup_check_minutes: "Check now starts it again.",
+    repository_list_wait_seconds:
+      "Repositories with a deploy key are in the list at once; those GitHub tells about later are added when it answers.",
     push_messages_per_minute:
       "Instant updates: messages a minute accepted from one sender for one repository. 0: no limit.",
     branch_merge_review:
@@ -3431,6 +3434,7 @@ const ar: typeof en = {
     push_look_again_ceiling: "الدفعات فوق الحد: يُفحص منها بحد أقصى (أضعاف الحد)",
     repository_setup_check_seconds: "عند ربط مستودع: انظر في GitHub كل (ثانية)",
     repository_setup_check_minutes: "عند ربط مستودع: توقّف عن النظر بعد (دقيقة)",
+    repository_list_wait_seconds: "عند اختيار مستودع: انتظر GitHub حتى (ثانية)",
     branch_merge_review: "مراجعة الدمج",
     branch_merge_pr_by_panel: "اللوحة تفتح طلبات الدمج",
     branch_merge_by_panel: "اللوحة تدمج",
@@ -4587,6 +4591,8 @@ const ar: typeof en = {
     repository_setup_check_seconds:
       "بينما تنتظر النافذة خطوة على GitHub تنظر وحدها بهذه الوتيرة، بفاصل 3 ثوانٍ على الأقل، ولا تنظر والصفحة مخفية. 0: عند الضغط على «تحقّق الآن» فقط.",
     repository_setup_check_minutes: "يبدؤه «تحقّق الآن» من جديد.",
+    repository_list_wait_seconds:
+      "تظهر المستودعات ذات مفتاح النشر في القائمة فورًا، وتُضاف التي يتأخر GitHub في ذكرها حين يجيب.",
     push_messages_per_minute:
       "التحديثات الفورية: عدد الرسائل المقبولة في الدقيقة من مرسل واحد لمستودع واحد. 0: بلا حد.",
     branch_merge_review:

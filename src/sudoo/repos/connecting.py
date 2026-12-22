@@ -265,6 +265,8 @@ def look(rid: str, name: str, fresh: bool = False) -> dict[str, Any]:
                 del _last[old]
                 if old in _locks and not _locks[old].locked():
                     del _locks[old]
+    if answer["ok"]:
+        github.note_reading(rid, True)
     if answer["ok"] and not (get(rid) or {}).get("read_at"):
         _change(rid, read_at=time.time())
         access_check.forget()  # the create forms ask anew

@@ -3975,6 +3975,20 @@
     "description": "Connect a repository: the dialog stops checking by itself after this many minutes; Check now starts it again."
   },
   {
+    "key": "repository_list_wait_seconds",
+    "env": "REPOSITORY_LIST_WAIT_SECONDS",
+    "value": 2,
+    "env_value": 2,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Choosing a repository: the list waits this many seconds at most for GitHub. What GitHub has not answered by then is added when it does; repositories with a deploy key are there at once."
+  },
+  {
     "key": "project_production_branches",
     "env": "PROJECT_PRODUCTION_BRANCHES",
     "value": 1,

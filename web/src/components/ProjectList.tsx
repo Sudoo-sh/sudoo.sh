@@ -36,6 +36,7 @@ import { LikeBurst } from "@/components/app/effects";
 import { RequestDialog } from "@/components/ClientAccess";
 import { healthOf } from "@/lib/project-health";
 import { matches, matchRanges } from "@/lib/search";
+import { useEffectSurface } from "@/visual-effects/surfaces";
 
 const ALL_ON: ProjectListSettings = {
   pins: true,
@@ -517,6 +518,7 @@ export function ProjectCard({
   onTags?: (project: Project) => void;
 }) {
   const b = useT(words).browse;
+  const frost = useEffectSurface("frost");
   const t = useT(cardWords);
   const shown = useListSettings();
   const { project } = row;
@@ -559,7 +561,13 @@ export function ProjectCard({
     );
   }
   return (
-    <article className="card pl-card" data-state={row.state} data-pinned={row.pinned || undefined} data-tour={tour}>
+    <article
+      className="card pl-card"
+      data-state={row.state}
+      data-pinned={row.pinned || undefined}
+      data-tour={tour}
+      {...frost}
+    >
       <div className="pl-banner" aria-hidden>
         <ProjectBanner project={project} />
       </div>

@@ -8,9 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- **Plugins that are coming soon:** the Marketplace page shows a plugin the marketplace has announced with a "Coming
-  soon" badge and a sentence saying it is not available yet, without a price or an install button. Panels before this
-  version are not shown those plugins.
+- **Visual effects:** a super admin can turn on seasonal decoration for the whole panel from **Plugins**, **Visual
+  effects**, such as snow that settles on the cards and leaves frost in their corners. Effects come from the marketplace
+  as signed packages that hold only a description, never code, and need no panel update or restart. Nothing shows until
+  one is turned on. Everyone can pause it or turn it off for themselves in the account menu and in **My account**; with
+  reduced motion it stays still. It never covers text, buttons, logs or dialogs, stops in a hidden tab, and slows down by
+  itself on a slow computer. New settings: `VISUAL_EFFECTS` and `VISUAL_EFFECTS_*`.
 - **Plugins can use the panel's own operations:** a marketplace plugin can list, read and change instances, jobs and
   backups for the person or API token a request came from, never with more rights than theirs or than the permissions
   the plugin was installed with. Each call is in the audit log with the plugin's name. A plugin cannot confirm a change to
@@ -18,6 +21,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Settings for plugins:** the panel keeps the settings a plugin declares, stores its secrets encrypted and write-only,
   turns it on for chosen projects (it is off everywhere at first), and asks an administrator to approve each address the
   plugin may reach. Each installed plugin has its settings page on the Plugins page, in English and Arabic.
+- **Plugins that are coming soon:** the Marketplace page shows a plugin the marketplace has announced with a "Coming
+  soon" badge and a sentence saying it is not available yet, without a price or an install button. Panels before this
+  version are not shown those plugins.
 - **Ask AI:** where a build, a check or an instance failed, people can ask an installed AI plugin what went wrong. The
   answer names the cause, a suggested fix, and the files and log lines it is about; the panel changes nothing by itself.
   Off by default: an administrator turns it on, after being told that log and code excerpts are sent to the plugin's

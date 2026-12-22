@@ -141,6 +141,10 @@ function handle(client: QueryClient, topic: string, key: string, data: unknown) 
       client.invalidateQueries({ queryKey: ["account"] });
       client.invalidateQueries({ queryKey: ["quota"] });
       client.invalidateQueries({ queryKey: ["offsite"] });
+      if ((data as { changed?: string[] } | null)?.changed?.some((name) => name.startsWith("visual_effects"))) {
+        client.invalidateQueries({ queryKey: keys.session });
+        client.invalidateQueries({ queryKey: ["visual-effects"] });
+      }
       break;
     case "offsite": // an off-site copy changed (a restore also adds its files to the local backups)
       client.invalidateQueries({ queryKey: ["offsite"] });
@@ -148,6 +152,8 @@ function handle(client: QueryClient, topic: string, key: string, data: unknown) 
       break;
     case "plugins":
       client.invalidateQueries({ queryKey: keys.plugins });
+      client.invalidateQueries({ queryKey: keys.session }); // it names the visual effect that shows
+      client.invalidateQueries({ queryKey: ["visual-effects"] });
       break;
     case "marketplace":
       client.invalidateQueries({ queryKey: keys.marketplace });

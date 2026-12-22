@@ -3,6 +3,7 @@
 
 import type { CatalogPlugin, MarketplaceStatus, PricePlan, Recommendation } from "@/api/types";
 import { plugins } from "./state";
+import { EFFECTS } from "./visual-effects";
 import { DAY, iso, OPENED } from "./util";
 
 const OFFICIAL = { name: "Sudoo.sh", slug: "sudoo", verified: true, official: true };
@@ -133,6 +134,21 @@ const ENTRIES: Entry[] = [
     plans: [],
     latest_version: version("0.4.1", 80),
   },
+  ...Object.entries(EFFECTS).map(([id, effect]): Entry => ({
+    id,
+    name: effect.name.en,
+    description: effect.description?.en ?? "",
+    type: "effect",
+    tier: "free",
+    tags: ["season"],
+    avg_rating: 0,
+    rating_count: 0,
+    install_count: 0,
+    publisher: OFFICIAL,
+    requires: [],
+    plans: [],
+    latest_version: version("1.0.0", 3),
+  })),
 ];
 
 export function catalog(): (CatalogPlugin & Entry)[] {

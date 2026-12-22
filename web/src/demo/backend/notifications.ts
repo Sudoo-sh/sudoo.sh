@@ -27,6 +27,7 @@ const KEYS = new Set([
   "columns",
   "notifications",
   "search_history",
+  "visual_effects",
 ]);
 const MAX_BYTES = 16 * 1024;
 let saved: Record<string, unknown> = {};

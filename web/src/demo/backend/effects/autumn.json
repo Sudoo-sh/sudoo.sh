@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "name": { "en": "Autumn leaves", "ar": "أوراق الخريف" },
+  "description": {
+    "en": "A few leaves drift down in warm colours and come to rest on the cards.",
+    "ar": "أوراق قليلة بألوان دافئة تتهادى وتستقر على البطاقات."
+  },
+  "dates": { "from": "09-22", "to": "11-30" },
+  "particles": [
+    {
+      "shape": "leaf",
+      "size": [9, 17],
+      "speed": [22, 48],
+      "density": 14,
+      "opacity": [0.7, 0.95],
+      "sway": 26,
+      "wind": [-14, 22],
+      "spin": [-70, 70],
+      "colours": {
+        "light": ["#c8742e", "#d99a3d", "#a9502f", "#8f7a35"],
+        "dark": ["#d98a45", "#e2b25c", "#bf6644", "#a5944f"]
+      }
+    }
+  ],
+  "settle": { "on": true, "look": "pieces", "height": 7 },
+  "growth": { "on": false }
+}

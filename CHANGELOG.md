@@ -14,6 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   one is turned on. Everyone can pause it or turn it off for themselves in the account menu and in **My account**; with
   reduced motion it stays still. It never covers text, buttons, logs or dialogs, stops in a hidden tab, and slows down by
   itself on a slow computer. New settings: `VISUAL_EFFECTS` and `VISUAL_EFFECTS_*`.
+- **Plugins that are coming soon:** the Marketplace page shows a plugin the marketplace has announced with a "Coming
+  soon" badge and a sentence saying it is not available yet, without a price or an install button. Panels before this
+  version are not shown those plugins.
 - **Plugins can use the panel's own operations:** a marketplace plugin can list, read and change instances, jobs and
   backups for the person or API token a request came from, never with more rights than theirs or than the permissions
   the plugin was installed with. Each call is in the audit log with the plugin's name. A plugin cannot confirm a change to

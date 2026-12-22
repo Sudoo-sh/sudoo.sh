@@ -2533,15 +2533,19 @@ export interface PluginVersionInfo {
   published_at?: string | null;
 }
 
-export type CatalogAction = "install" | "update" | "installed" | "buy" | "renew" | "incompatible";
+export type CatalogAction = "install" | "update" | "installed" | "buy" | "renew" | "incompatible" | "coming_soon";
 
 /** One plugin of GET /marketplace/catalog: the hub's catalogue for this panel. */
 export interface CatalogPlugin {
   id: string;
   name: string;
   description: string;
+  /** The Arabic name and text, when the publisher gave them. */
+  name_ar?: string | null;
+  description_ar?: string | null;
   type: string;
-  tier: "free" | "paid";
+  /** null while the plugin is announced only (action "coming_soon"): it has no price yet. */
+  tier: "free" | "paid" | null;
   tags: string[];
   icon_url?: string | null;
   avg_rating: number;

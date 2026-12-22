@@ -472,7 +472,8 @@ def list_push_messages() -> Response:
     channels = push_messages.everything()
     known = _Known.read()
     projects_of = {str(p["repository_id"]): p for p in projects.all_projects() if _has_repository(p)}
-    names = _names(projects_of, {key["repo"]: key for key in gh.keys()}, channels, known)
+    deploy_keys = gh.keys()
+    names = _names(projects_of, {key["repo"]: key for key in deploy_keys}, channels, known)
     public = _own_address()
     return ok(
         [_push_repository(rid, names[rid], channels.get(rid), public, known) for rid in sorted(names) if _manages(rid)],

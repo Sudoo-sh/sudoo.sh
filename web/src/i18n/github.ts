@@ -4,7 +4,7 @@ import { ltr } from "./plural.ts";
 
 const en = {
   title: "Code access",
-  lead: "Public repositories need nothing. For private ones, connect the GitHub App; deploy keys (one per repository) remain for servers without it.",
+  lead: "How the panel reads your code and hears about new pushes. Connect each private repository once.",
   connect: {
     title: "Connect GitHub",
     text: "GitHub creates a private app for this panel that can only read code. You then choose which repositories it may read.",
@@ -82,27 +82,8 @@ const en = {
     where: "On the app's page: Advanced, Delete GitHub App.",
   },
   keys: {
-    title: "Deploy keys",
-    fallback: "fallback",
-    perRepository: "one per repository",
-    switch:
-      "Switch to the GitHub App: once it is installed on a repository's owner, delete that repository's deploy key here and on GitHub. A repository with a deploy key keeps using the key; instances go on working either way.",
-    none: "No deploy keys",
-    notNeeded: "Not needed while the GitHub App covers your repositories.",
-    addOne: "Add one for every private repository the instances use, or connect the GitHub App.",
-    columns: { repository: "Repository", key: "Key", created: "Created" },
     confirmDelete: (repo: string) => `Delete the key of ${ltr(repo)}? Remove it on GitHub too.`,
     deleted: "Key deleted",
-    addTitle: "Add a private repository",
-    notCreated: "No key created",
-    create: "Create key",
-    repository: "Repository",
-    repositoryHint: "https://github.com/owner/repository, or owner/repository",
-    addOnGitHub: "Add this key on GitHub",
-    addOnGitHubText: (repo: string) =>
-      `In ${ltr(repo)}: Settings, Deploy keys, Add deploy key. Leave "Allow write access" off.`,
-    openGitHub: "Open GitHub",
-    privateStays: "Only the public part leaves the server; the private key is stored encrypted.",
   },
   return: {
     created: "GitHub App created",
@@ -111,6 +92,7 @@ const en = {
     requestedText: "An owner of the organisation must approve it on GitHub; then press Refresh.",
     nothing: "Nothing to record",
     installed: "Installed",
+    oneMore: "One more step on GitHub: choose the repository.",
     installedText: "The panel can now read the repositories you allowed.",
     back: "Back to Code access",
     finishing: "Finishing with GitHub…",
@@ -119,7 +101,7 @@ const en = {
 
 const ar: typeof en = {
   title: "الوصول إلى الشيفرة",
-  lead: "المستودعات العامة لا تحتاج إلى شيء. أما الخاصة فاربط تطبيق GitHub؛ وتبقى مفاتيح النشر (مفتاح لكل مستودع) للخوادم التي لا تستخدمه.",
+  lead: "كيف تقرأ اللوحة شيفرتك وتعلم بالدفعات الجديدة. اربط كل مستودع خاص مرة واحدة.",
   connect: {
     title: "اربط GitHub",
     text: "ينشئ GitHub تطبيقًا خاصًا لهذه اللوحة لا يستطيع إلا قراءة الشيفرة. ثم تختار المستودعات التي يمكنه قراءتها.",
@@ -195,27 +177,8 @@ const ar: typeof en = {
     where: "في صفحة التطبيق: Advanced، ثم Delete GitHub App.",
   },
   keys: {
-    title: "مفاتيح النشر",
-    fallback: "بديل احتياطي",
-    perRepository: "مفتاح لكل مستودع",
-    switch:
-      "انتقل إلى تطبيق GitHub: بعد تثبيته على مالك مستودع، احذف مفتاح نشر ذلك المستودع هنا وعلى GitHub. المستودع الذي له مفتاح نشر يبقى يستخدم المفتاح؛ وتستمر البيئات في العمل في الحالتين.",
-    none: "لا توجد مفاتيح نشر",
-    notNeeded: "لا حاجة إليها ما دام تطبيق GitHub يغطي مستودعاتك.",
-    addOne: "أضف مفتاحًا لكل مستودع خاص تستخدمه البيئات، أو اربط تطبيق GitHub.",
-    columns: { repository: "المستودع", key: "المفتاح", created: "أُنشئ" },
     confirmDelete: (repo) => `حذف مفتاح ${ltr(repo)}؟ أزله على GitHub أيضًا.`,
     deleted: "حُذف المفتاح",
-    addTitle: "أضف مستودعًا خاصًا",
-    notCreated: "لم يُنشأ مفتاح",
-    create: "أنشئ المفتاح",
-    repository: "المستودع",
-    repositoryHint: "https://github.com/owner/repository، أو owner/repository",
-    addOnGitHub: "أضف هذا المفتاح على GitHub",
-    addOnGitHubText: (repo) =>
-      `في ${ltr(repo)}: ‏Settings، ثم Deploy keys، ثم Add deploy key. اترك «Allow write access» متوقفًا.`,
-    openGitHub: "افتح GitHub",
-    privateStays: "لا يغادر الخادم إلا الجزء العام؛ ويُخزَّن المفتاح الخاص مشفّرًا.",
   },
   return: {
     created: "أُنشئ تطبيق GitHub",
@@ -224,6 +187,7 @@ const ar: typeof en = {
     requestedText: "يجب أن يوافق عليه أحد مالكي المؤسسة على GitHub؛ ثم اضغط «تحديث».",
     nothing: "لا شيء لتسجيله",
     installed: "ثُبّت",
+    oneMore: "بقيت خطوة واحدة على GitHub: اختر المستودع.",
     installedText: "تستطيع اللوحة الآن قراءة المستودعات التي سمحت بها.",
     back: "العودة إلى الوصول إلى الشيفرة",
     finishing: "جارٍ الإنهاء مع GitHub…",

@@ -683,7 +683,7 @@ sudoo.sh/
     │   ├── backups.py             #   Odoo-format backups, kinds, daily schedule, restore
     │   ├── gateway.py, status_pages.py, monitor.py
     ├── mailcatcher/               # the mail catcher (container sudoo-mail): SMTP server, mailboxes, panel side
-    ├── repos/                     # git and GitHub: the GitHub App, deploy keys, access checks, git helpers
+    ├── repos/                     # git and GitHub: the GitHub App, deploy keys, access checks, connecting a repository step by step (connecting.py), git helpers
     ├── exposure/                  # PLUGIN TYPE: how instances are reached
     │   ├── base.py                #   the interface
     │   ├── direct.py              #   direct (ports 80 and 443, the default of new installations)

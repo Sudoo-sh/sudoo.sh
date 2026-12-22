@@ -22,7 +22,7 @@ from sudoo import background, projects
 from sudoo.config import Settings, settings
 from sudoo.core import jobs, vault
 from sudoo.core.state import STATE
-from sudoo.instances import integrity, monitor, odoo, store
+from sudoo.instances import monitor, store
 from sudoo.projects import automation, branches, previews
 from sudoo.repos import git_ssh, github, readings
 from sudoo.triggers import polling
@@ -334,29 +334,6 @@ def test_what_starts_all_the_time_loads_no_settings(module: str) -> None:
 
 def test_the_mail_catchers_container_uses_the_light_check() -> None:
     assert '["CMD", "python", "-m", "sudoo.mailcatcher.health"]' in (REPO / "compose.yaml").read_text()
-
-
-# ---------------------------------------------------------------- the containers
-
-
-def test_the_containers_are_listed_once_and_chosen_by_label_or_name(monkeypatch: pytest.MonkeyPatch) -> None:
-    rows = [
-        ("1", "odoo-shop-odoo-1", f"a=b,com.docker.compose.project=odoo-shop,{odoo.LABEL_INSTANCE}=shop"),
-        ("2", "someones-database", "maintainer=com.docker.compose.project"),
-        ("3", f"{settings.connector_prefix}shop", ""),
-        ("4", "pretender", f"{odoo.LABEL_MANAGED}="),
-    ]
-    calls: list[list[str]] = []
-
-    def capture(cmd: list[str], timeout: float = 30) -> str:
-        calls.append(cmd)
-        if cmd[1] == "ps":
-            return "\n".join("\t".join(row) for row in rows)
-        return json.dumps([{"Name": f"/{row[1]}"} for row in rows if row[0] in cmd[2:]])
-
-    monkeypatch.setattr(integrity, "capture", capture)
-    assert set(integrity._inspect_all()) == {"odoo-shop-odoo-1", f"{settings.connector_prefix}shop", "pretender"}
-    assert [cmd[1] for cmd in calls] == ["ps", "inspect"]
 
 
 # ---------------------------------------------------------------- databases left running

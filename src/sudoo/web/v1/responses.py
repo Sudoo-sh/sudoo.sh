@@ -82,9 +82,9 @@ def ok_shared(key: Any, version: Any, build: Callable[[], tuple[Any, dict[str, A
     return response
 
 
-def created(data: Any, location: str) -> Response:
+def created(data: Any, location: str, meta: dict[str, Any] | None = None) -> Response:
     """201 Created; Location is where the new resource can be read."""
-    response = ok(data, status=201)
+    response = ok(data, meta=meta, status=201)
     response.headers["Location"] = location
     return response
 

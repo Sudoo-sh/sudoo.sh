@@ -894,6 +894,8 @@ const en = {
     push_messages_per_minute: "Push messages a minute, per repository",
     push_look_again_seconds: "After too many pushes, look again after (seconds)",
     push_look_again_ceiling: "Pushes over the limit: examine at most (times the limit)",
+    repository_setup_check_seconds: "Connecting a repository: look at GitHub every (seconds)",
+    repository_setup_check_minutes: "Connecting a repository: stop looking after (minutes)",
     branch_merge_review: "Merge review",
     branch_merge_pr_by_panel: "The panel opens pull requests",
     branch_merge_by_panel: "The panel merges",
@@ -906,6 +908,7 @@ const en = {
     address_check_timeout_seconds: "Each address check may take, seconds",
     github_webhook_secret: "GitHub webhook secret",
     metrics_interval_seconds: "Measure every, seconds",
+    container_list_seconds: "Look for unknown containers every, seconds",
     metrics_history_days: "Keep instance figures, days",
     metrics_raw_hours: "Keep every measurement, hours",
     metrics_five_minute_hours: "Keep 5-minute points, hours",
@@ -2093,6 +2096,9 @@ const en = {
       "A push over the limit makes the panel look at its repository once, this long after, so the last push of a burst is not missed. 10 to 3600.",
     push_look_again_ceiling:
       "How many times the limit is examined a minute to find such a push, and never more than 5000 messages. 1 to 20; 1: none, so the push waits for the regular check.",
+    repository_setup_check_seconds:
+      "While the dialog waits for a step on GitHub it looks this often by itself, at least 3 seconds apart and never while the page is hidden. 0: only when Check now is pressed.",
+    repository_setup_check_minutes: "Check now starts it again.",
     push_messages_per_minute:
       "Instant updates: messages a minute accepted from one sender for one repository. 0: no limit.",
     branch_merge_review:
@@ -2141,6 +2147,8 @@ const en = {
     admin_contact_phone: "Phone number of the contact.",
     admin_contact_email: "E-mail address of the contact.",
     metrics_interval_seconds: "Seconds between two measurements of the server and the instances.",
+    container_list_seconds:
+      "How often every container on the server is listed, in seconds, to find ones the panel does not know. The instances' own are read at every measurement (METRICS_INTERVAL_SECONDS) in any case, and new ones are noticed at once; 0: list at every measurement, which costs far more processor time.",
     metrics_history_days:
       "Days of instance figures kept on disk for the longer chart ranges; a range longer than this is shown as unavailable.",
     metrics_raw_hours: "Hours every measurement is kept on disk; older figures are kept as 5-minute points.",
@@ -3390,6 +3398,8 @@ const ar: typeof en = {
     push_messages_per_minute: "رسائل الدفع في الدقيقة، لكل مستودع",
     push_look_again_seconds: "بعد دفعات كثيرة، انظر من جديد بعد (ثانية)",
     push_look_again_ceiling: "الدفعات فوق الحد: يُفحص منها بحد أقصى (أضعاف الحد)",
+    repository_setup_check_seconds: "عند ربط مستودع: انظر في GitHub كل (ثانية)",
+    repository_setup_check_minutes: "عند ربط مستودع: توقّف عن النظر بعد (دقيقة)",
     branch_merge_review: "مراجعة الدمج",
     branch_merge_pr_by_panel: "اللوحة تفتح طلبات الدمج",
     branch_merge_by_panel: "اللوحة تدمج",
@@ -3402,6 +3412,7 @@ const ar: typeof en = {
     address_check_timeout_seconds: "أقصى مدة لكل فحص للعنوان، بالثواني",
     github_webhook_secret: "سرّ webhook في GitHub",
     metrics_interval_seconds: "القياس كل، بالثواني",
+    container_list_seconds: "البحث عن حاويات غير معروفة كل، بالثواني",
     metrics_history_days: "حفظ أرقام البيئات، بالأيام",
     metrics_raw_hours: "حفظ كل قياس، بالساعات",
     metrics_five_minute_hours: "حفظ نقاط الدقائق الخمس، بالساعات",
@@ -4522,6 +4533,9 @@ const ar: typeof en = {
       "الدفعة التي تتجاوز الحد تجعل اللوحة تنظر في مستودعها مرة واحدة بعد هذه المدة، فلا تفوت آخر دفعة من دفعات متلاحقة. من 10 إلى 3600.",
     push_look_again_ceiling:
       "كم ضعفًا من الحد يُفحص في الدقيقة للعثور على دفعة كهذه، وبما لا يزيد أبدًا على 5000 رسالة. من 1 إلى 20، و1: لا شيء، فتنتظر الدفعة الفحص المعتاد.",
+    repository_setup_check_seconds:
+      "بينما تنتظر النافذة خطوة على GitHub تنظر وحدها بهذه الوتيرة، بفاصل 3 ثوانٍ على الأقل، ولا تنظر والصفحة مخفية. 0: عند الضغط على «تحقّق الآن» فقط.",
+    repository_setup_check_minutes: "يبدؤه «تحقّق الآن» من جديد.",
     push_messages_per_minute:
       "التحديثات الفورية: عدد الرسائل المقبولة في الدقيقة من مرسل واحد لمستودع واحد. 0: بلا حد.",
     branch_merge_review:
@@ -4569,6 +4583,8 @@ const ar: typeof en = {
     admin_contact_phone: "هاتف جهة التواصل.",
     admin_contact_email: "بريد جهة التواصل.",
     metrics_interval_seconds: "الثواني بين قياسين للخادم والبيئات.",
+    container_list_seconds:
+      "كل كم ثانية تُسرد كل الحاويات على الخادم للعثور على ما لا تعرفه اللوحة. حاويات البيئات نفسها تُقرأ عند كل قياس (METRICS_INTERVAL_SECONDS) في كل الأحوال، والجديدة تُلاحظ فورًا؛ 0: السرد عند كل قياس، وهو يستهلك وقت معالج أكثر بكثير.",
     metrics_history_days:
       "الأيام التي تُحفظ فيها أرقام البيئات على القرص لمدد الرسم الأطول؛ وتظهر المدة الأطول من ذلك غير متاحة.",
     metrics_raw_hours: "الساعات التي يُحفظ فيها كل قياس على القرص؛ وتُحفظ الأرقام الأقدم نقاطاً لكل 5 دقائق.",

@@ -42,6 +42,7 @@ vi.mock("@/api/client", async (original) => {
     },
   };
 });
+vi.mock("@/components/Session", () => ({ useCan: () => () => false }));
 vi.mock("@/components/Shell", () => ({
   Page: ({ children }: { children: ReactNode }) => <main>{children}</main>,
   PageHead: ({ title }: { title: string }) => <h1>{title}</h1>,

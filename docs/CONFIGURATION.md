@@ -342,6 +342,8 @@ reached.
 | `PUSH_MESSAGES_PER_MINUTE` | int | `120` | **live** | Instant updates: messages a minute accepted from one sender for one repository (0: no limit). |
 | `PUSH_LOOK_AGAIN_SECONDS` | int | `60` | **live** | Instant updates: a signed push refused only by PUSH_MESSAGES_PER_MINUTE makes the panel read its repository once, this many seconds later, so the last push of a burst is not missed. 10 to 3600. |
 | `PUSH_LOOK_AGAIN_CEILING` | int | `10` | **live** | Instant updates: over the limit, messages are still examined for a signed push up to this many times PUSH_MESSAGES_PER_MINUTE a minute for one repository, and never more than 5000. 1: none, so such a push waits for the regular check. 1 to 20. |
+| `REPOSITORY_SETUP_CHECK_SECONDS` | int | `5` | **live** | Connect a repository: while the dialog waits for a step on GitHub, it checks this often by itself (at least 3 seconds apart; never while the page is hidden). 0: only when Check now is pressed. 0 to 300. |
+| `REPOSITORY_SETUP_CHECK_MINUTES` | int | `15` | **live** | Connect a repository: the dialog stops checking by itself after this many minutes; Check now starts it again. 1 to 240. |
 
 ---
 
@@ -597,6 +599,7 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | `AUTO_UPGRADE` | bool | `true` | **live** | New instances upgrade changed modules after an update. |
 | `DELETE_AFTER_DAYS` | int | `30` | **live** | Default lifetime of a new instance, in days; 0: keep. The end date counts from creation, and each person can choose another lifetime when creating. |
 | `METRICS_INTERVAL_SECONDS` | float | `5` | **live** | Seconds between two measurements of the server and the instances (2 to 60). One hour of figures is kept in memory; instance figures are also kept on disk (the next four settings). |
+| `CONTAINER_LIST_SECONDS` | int | `60` | **live** | How often every container on the server is listed, in seconds, to find ones the panel does not know. The instances' own are read at every measurement (`METRICS_INTERVAL_SECONDS`) in any case, and new ones are noticed at once; 0: list at every measurement, which costs far more processor time. 0 to 3600. |
 | `METRICS_HISTORY_DAYS` | int | `7` | **live** | Days of instance figures kept on disk for the chart's longer ranges (1 to 90). They are in their own file, `<ODOO_ROOT>/manager/metrics.db`, apart from the panel's data; deleting it loses only older chart figures. A chart range longer than this is shown as unavailable. |
 | `METRICS_RAW_HOURS` | int | `2` | **live** | Hours every measurement is kept on disk (1 to 24). |
 | `METRICS_FIVE_MINUTE_HOURS` | int | `48` | **live** | Hours 5-minute points (the average of each 5 minutes) are kept on disk (1 to 2160). Older figures are kept as hourly points, up to `METRICS_HISTORY_DAYS`. A chart range uses the finest points kept for all of it: with the defaults, 1 hour every measurement, 6 hours to 2 days 5-minute points, 7 and 30 days hourly points. |

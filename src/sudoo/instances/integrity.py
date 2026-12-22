@@ -708,29 +708,12 @@ def _connector_findings(c: dict[str, Any]) -> list[str]:
     return problems
 
 
-LISTING = "{{.ID}}\t{{.Names}}\t{{.Labels}}"
+def _inspect_all(full: bool = True) -> dict[str, dict[str, Any]]:
+    """The containers the checks look at, by name: those of the instances' Compose projects, those labelled as
+    Sudoo's, and the connectors (containers.py). `full`: list them first, to be certain of unknown ones."""
+    from sudoo.instances import containers  # late: it asks this module for the connectors' names
 
-
-def _inspect_all() -> dict[str, dict[str, Any]]:
-    """docker inspect of every container the checks look at, by name: those of the instances' Compose projects,
-    those labelled as Sudoo's, and the connectors."""
-    ids: set[str] = set()
-    ours = {odoo.LABEL_MANAGED, odoo.LABEL_INSTANCE, "com.docker.compose.project"}
-    prefix = getattr(settings, "connector_prefix", "")
-    # one listing, chosen from here: a `--filter` for each label and for the name would be four
-    for line in capture(["docker", "ps", "-a", "--format", LISTING]).splitlines():
-        found_id, _, rest = line.partition("\t")
-        names, _, labels = rest.partition("\t")
-        labelled = not ours.isdisjoint(label.partition("=")[0] for label in labels.split(","))
-        if labelled or (prefix and any(name.startswith(prefix) for name in names.split(","))):
-            ids.add(found_id)
-    if not ids:
-        return {}
-    found = capture(["docker", "inspect", *sorted(ids)], timeout=60)
-    try:
-        return {c["Name"].lstrip("/"): c for c in json.loads(found)} if found else {}
-    except (ValueError, KeyError, TypeError):
-        return {}
+    return containers.look(full)
 
 
 def findings(name: str, containers: dict[str, dict[str, Any]] | None = None) -> list[Finding]:
@@ -794,7 +777,7 @@ def check_all(force: bool = False) -> None:
     if not force and time.time() - _last_check < settings.integrity_check_interval_seconds:
         return
     _last_check = time.time()
-    containers = _inspect_all()
+    containers = _inspect_all(full=False)  # an unknown one is there too: told by the stream, or listed
     for name in store.names():
         if jobs.busy(name):
             _SEEN.pop(name, None)

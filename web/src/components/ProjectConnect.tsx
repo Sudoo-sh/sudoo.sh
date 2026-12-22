@@ -8,6 +8,7 @@ import { Link } from "react-router";
 import { api, errorText } from "@/api/client";
 import { keys, useCall } from "@/api/queries";
 import type { Project } from "@/api/types";
+import { RepositoryStatus } from "@/components/ConnectRepository";
 import { Tour } from "@/components/Tour";
 import { Button, Callout, Field } from "@/components/app/basics";
 import { Modal, useToast } from "@/components/app/overlay";
@@ -87,6 +88,7 @@ export function ProjectConnect({ project }: { project: Pick<Project, "id" | "nam
                 }}
               />
             </Field>
+            <RepositoryStatus address={repository} />
             <Callout tone="info">{t.keeps}</Callout>
           </div>
         </Modal>

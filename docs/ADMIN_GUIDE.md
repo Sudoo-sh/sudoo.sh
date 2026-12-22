@@ -869,6 +869,7 @@ Do not restart or recreate the connectors by hand: their links would change.
 │   ├── keys/github-app.json                 the GitHub App: id, slug, installations; its private key,
 │   │                                        webhook secret and client secret ENCRYPTED (mode 600)
 │   ├── keys/deploy/<owner>__<repo>.key      deploy key, ENCRYPTED (mode 600)
+│   ├── keys/setup/deploy/                   a new key GitHub has not accepted yet, ENCRYPTED (mode 600)
 │   ├── keys/deploy/<owner>__<repo>.pub      its public part (what is added on GitHub)
 │   ├── keys/deploy/<owner>__<repo>.name     the repository name as written on GitHub
 │   └── documentation, code                  none: they ship inside the release (the documentation of the running
@@ -1779,7 +1780,8 @@ is not downloaded, and the message says what to change in `.gitmodules` ([Securi
   memory only. Without these permissions previews still work from the webhook, without the comment
   ([Pull-request previews](#pull-request-previews)).
 
-A repository that still has a deploy key keeps using it. Delete the key to switch that repository to the app.
+A repository that still has a deploy key keeps using it. **Change how it's connected** in the menu of its line on **Code
+access** switches it to the app, and removes the key once the app can read the repository.
 
 ### Creating repositories for new projects
 
@@ -3035,6 +3037,24 @@ On a rebuild the branch's latest code is downloaded first, then the repository's
 copy are upgraded, so staging shows production's data with the branch's code. A rebuild replaces the staging
 instance's database and files without a backup of them: staging data is meant to be thrown away. Use
 `PROJECT_STAGING_ON_PUSH=keep_data` (or a project's own option) when testers keep work in staging.
+
+### Connect a repository
+
+One dialog connects a repository, from **Code access** and wherever the panel says that it cannot read one
+([User manual](USER_MANUAL.md#connect-a-repository)). It offers two ways, one at a time for a repository: with the GitHub App,
+or with a deploy key and then the repository's own webhook. Who may do it: `github.manage`, and for a project's
+repository also `projects.manage` in that project. Creating the GitHub App, which the first use of **Connect with GitHub** on a
+panel does, stays with super admins (`settings.manage`); others are told to ask one, and can use a deploy key. The
+panel works out from the public profile of the repository's owner whether the app belongs on a personal account or an
+organisation, and asks only when GitHub does not say.
+
+* A new key waits in `keys/setup` until GitHub accepts it, so it never takes the place of access that works.
+* While the dialog waits for a step on GitHub it looks every `REPOSITORY_SETUP_CHECK_SECONDS` (5; 0: only **Check now**),
+  for at most `REPOSITORY_SETUP_CHECK_MINUTES` (15), and never while the page is hidden.
+* The app of a panel belongs to one account and cannot be added to others: for their repositories the dialog offers the
+  deploy key.
+* The app tells about pushes only while `UPDATE_TRIGGERS` names `github-app` (the default). Without it the dialog says that
+  pushes are found by the regular check.
 
 ### Instant updates and how often repositories are checked
 

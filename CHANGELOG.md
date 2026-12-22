@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Plugins that are coming soon:** the Marketplace page shows a plugin the marketplace has announced with a "Coming
+  soon" badge and a sentence saying it is not available yet, without a price or an install button. Panels before this
+  version are not shown those plugins.
 - **Plugins can use the panel's own operations:** a marketplace plugin can list, read and change instances, jobs and
   backups for the person or API token a request came from, never with more rights than theirs or than the permissions
   the plugin was installed with. Each call is in the audit log with the plugin's name. A plugin cannot confirm a change to
@@ -23,9 +26,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **MCP:** with an MCP plugin installed and MCP turned on in the settings, a person's own assistant program can use the
   panel at `/mcp`, with an API token that was allowed for it and only with that person's rights. Off by default, with a
   rate limit, and every request is in the audit log. Changes to production that need a confirmation are refused there.
-- **Plugins that are coming soon:** the Marketplace page shows a plugin the marketplace has announced with a "Coming
-  soon" badge and a sentence saying it is not available yet, without a price or an install button. Panels before this
-  version are not shown those plugins.
+- **Connect a repository, step by step:** one dialog on Code access, and wherever the panel says that it cannot read a
+  repository. Paste the address and choose one way. **Connect with GitHub** opens GitHub, and you come back to
+  "Everything is ready": code and instant pushes, with nothing to copy. **Use a deploy key** is two short steps, each with
+  copy buttons and the page of GitHub to open, and the panel notices by itself when a step is done
+  (`REPOSITORY_SETUP_CHECK_SECONDS`, `REPOSITORY_SETUP_CHECK_MINUTES`). A closed page is resumed with **Finish setup**, and
+  the steps can be sent to a colleague (without the secret).
+- **Change how it's connected**, in the menu of each repository on Code access: the present way keeps working until
+  the new one does. Repositories connected earlier go on as they are.
+
+### Changed
+
+- Code access lists every repository once, with how it is connected and whether its pushes arrive, instead of separate
+  lists of deploy keys and instant updates.
+
+### Changed
+
+- **Much less processor time while nothing happens:** the panel reads the containers it knows by name instead of
+  listing every container on the server every 5 seconds. Stops, crashes and starts are noticed as fast as before, new
+  containers at once. `CONTAINER_LIST_SECONDS` (60; 0: as before) sets how often everything is still listed.
 
 ## [3.11.7] - 2026-12-22
 

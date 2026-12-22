@@ -5145,15 +5145,118 @@ tr.invited {
     overflow-wrap: anywhere;
   }
 }
-.instant-steps {
-  display: grid;
-  gap: var(--s2);
-  margin: 0;
-  padding-inline-start: var(--s5);
-  list-style: decimal;
-}
 @media (max-width: 767px) {
   .instant-list > li {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Connect a repository: the two ways, GitHub's form as a small picture, and the line that waits
+.connect-repository h3 {
+  outline: none;
+}
+.connect-ways {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  legend {
+    margin-bottom: var(--s2);
+    font-weight: 500;
+  }
+  label {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s3);
+    padding: var(--s3) var(--s4);
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-control);
+    cursor: pointer;
+    &:has(input:checked) {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px var(--brand-ring);
+    }
+    &:has(input:focus-visible) {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+    &[data-off] {
+      cursor: default;
+      b {
+        color: var(--text-3);
+      }
+    }
+  }
+  input {
+    flex: none;
+    margin-top: 3px;
+    accent-color: var(--brand);
+  }
+}
+.connect-fields {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  > div {
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    gap: var(--s3);
+    align-items: center;
+    padding: var(--s2) var(--s3);
+    + div {
+      border-top: 1px solid var(--hairline);
+    }
+  }
+  dt {
+    font-weight: 500;
+    font-size: var(--text-13);
+    text-align: start;
+    // the names of GitHub's fields are English, on the page's own side
+    [dir="rtl"] & {
+      text-align: right;
+    }
+  }
+  dd {
+    min-width: 0;
+    margin: 0;
+    font-size: var(--text-13);
+  }
+  // the key and the address are long: one line each, the copy button always in sight
+  .copy.block .value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.connect-box {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--text-3);
+  border-radius: 3px;
+}
+.connect-waiting {
+  padding-block: var(--s2);
+  border-top: 1px solid var(--hairline);
+}
+.connect-repository details dl {
+  display: grid;
+  gap: var(--s2);
+  margin: var(--s2) 0;
+  dt {
+    font-weight: 500;
+  }
+  dd {
+    margin: 0;
+    color: var(--text-2);
+  }
+}
+@media (max-width: 520px) {
+  .connect-fields > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s1);
   }
 }

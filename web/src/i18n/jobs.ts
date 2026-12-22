@@ -70,16 +70,19 @@ const AR_EXACT: Record<string, string> = {
   "Backing up the instances the plugins can change": "نسخ البيئات التي قد تغيّرها الإضافات احتياطيًا",
   "Backing up the panel's data": "نسخ بيانات اللوحة احتياطيًا",
   "Checking GitHub for new code": "البحث في GitHub عن شيفرة جديدة",
+  "Checking for new code": "البحث عن شيفرة جديدة",
   "Checking that it suits this panel": "التحقق من ملاءمتها لهذه اللوحة",
   "Checking the signature": "التحقق من التوقيع",
   "Checking its signature": "التحقق من توقيعها",
   "Comparing the instance with the panel's configuration": "مقارنة البيئة بإعدادات اللوحة",
   "Creating the public link": "إنشاء الرابط العام",
   "Downloading the code from GitHub": "تنزيل الشيفرة من GitHub",
+  "Downloading the code": "تنزيل الشيفرة",
   "Downloading the database server": "تنزيل خادم قاعدة البيانات",
   "Preparing the new Odoo": "تجهيز Odoo الجديد",
   "Putting the previous Odoo back": "إعادة Odoo السابق",
   "Downloading the latest code from GitHub": "تنزيل أحدث شيفرة من GitHub",
+  "Downloading the latest code": "تنزيل أحدث شيفرة",
   "Downloading the package": "تنزيل الحزمة",
   Installing: "التثبيت",
   "Moving the submodules to their latest version": "نقل الوحدات الفرعية إلى أحدث إصدار",
@@ -110,6 +113,7 @@ const AR_EXACT: Record<string, string> = {
   "Restarting the backend": "إعادة تشغيل الخادم الخلفي",
   "Restarting the panel to load it": "إعادة تشغيل اللوحة لتحميلها",
   "Saving the change to GitHub": "حفظ التغيير في GitHub",
+  "Saving the change to the repository": "حفظ التغيير في المستودع",
   "Saving the current state first": "حفظ الحالة الحالية أولًا",
   "Setting the admin password": "تعيين كلمة مرور المسؤول",
   "Starting Odoo": "تشغيل Odoo",
@@ -126,6 +130,8 @@ const AR_EXACT: Record<string, string> = {
   // more job titles (projects/, web/v1/imports.py, premium/loader.py, instances/ACTIONS)
   "Archive (branch deleted on GitHub)": "الأرشفة (حُذف الفرع على GitHub)",
   "Delete (branch deleted on GitHub)": "الحذف (حُذف الفرع على GitHub)",
+  "Archive (branch deleted)": "الأرشفة (حُذف الفرع)",
+  "Delete (branch deleted)": "الحذف (حُذف الفرع)",
   "Delete (pull request closed)": "الحذف (أُغلق طلب الدمج)",
   "Import a database": "استيراد قاعدة بيانات",
   "Install premium features": "تثبيت الميزات المتقدمة",
@@ -202,6 +208,7 @@ const AR_PATTERNS: Pattern[] = [
   [/^Uninstalling the modules of the products removed \((\d+)\)$/, (n) => `إلغاء تثبيت وحدات المنتجات المُزالة (${n})`],
   [/^Loading the starter data (.+)$/, (name) => `تحميل البيانات الأولية ${ltr(name!)}`],
   [/^Fetching (\S+) from (.+)$/, (file, from) => `جلب ${ltr(file!)} من ${ltr(from!)}`],
+  [/^Downloading the code of (.+) \((.+)\)$/, (repo, branch) => `تنزيل شيفرة ${ltr(repo!)} (${ltr(branch!)})`],
   [/^Downloading (.+) \(([^()]+)\)$/, (name, branch) => `تنزيل ${ltr(name!)} (${ltr(branch!)})`],
   [/^Upgrade to Odoo (\S+)$/, (version) => `الترقية إلى Odoo ${ltr(version!)}`],
   [/^Run the Odoo (\S+) upgrade test again$/, (version) => `إعادة اختبار الترقية إلى Odoo ${ltr(version!)}`],
@@ -230,6 +237,7 @@ const AR_PATTERNS: Pattern[] = [
   [/^Switching to Odoo (\S+) and branch (\S+)$/, (v, b) => `التحويل إلى Odoo ${ltr(v!)} والفرع ${ltr(b!)}`],
   [/^Switching to Odoo (\S+)$/, (v) => `التحويل إلى Odoo ${ltr(v!)}`],
   [/^Automatic update: new code on GitHub$/, () => "تحديث تلقائي: شيفرة جديدة على GitHub"],
+  [/^Automatic update: new code$/, () => "تحديث تلقائي: شيفرة جديدة"],
   [/^Switch off (.+) \(licence ended\)$/, (name) => `إطفاء ${ltr(name!)} (انتهى الترخيص)`],
   [/^Maintenance: Update the panel to version (\S+)$/, (version) => `صيانة: تحديث اللوحة إلى الإصدار ${ltr(version!)}`],
   [/^Automatic new build: (.+)$/, (reason) => `بناء جديد تلقائي: ${reason}`],
@@ -298,6 +306,11 @@ const AR_PATTERNS: Pattern[] = [
     (repo, branch) => `تنزيل شيفرة ${ltr(repo!)} (${ltr(branch!)}) من GitHub`,
   ],
   [
+    /^The branch is not in the repository yet: trying again in (.+) seconds \((.+) of (.+)\)$/,
+    (seconds, n, total) =>
+      `الفرع غير ظاهر في المستودع بعد: محاولة جديدة بعد ${ltr(seconds!)} ثانية (${ltr(n!)} من ${ltr(total!)})`,
+  ],
+  [
     /^Loading the backup of (.+) of (.+) into database (.+)$/,
     (instance, taken, db) => `تحميل نسخة ${ltr(instance!)} الاحتياطية من ${taken} في قاعدة البيانات ${ltr(db!)}`,
   ],
@@ -328,7 +341,37 @@ const AR_PATTERNS: Pattern[] = [
   [/^Recreating (.+) from the panel's configuration$/, (services) => `إعادة إنشاء ${ltr(services!)} من إعدادات اللوحة`],
 ];
 
-function translate(text: string): string {
+/** Older titles that named the tools behind the work (GitHub), reworded in plain words: the server writes the new
+ *  ones (src/sudoo/core/plain_titles.py has the same table); jobs kept from before still show the old ones. */
+const RENAMED: Record<string, string> = {
+  "Checking GitHub for new code": "Checking for new code",
+  "Downloading the code from GitHub": "Downloading the code",
+  "Downloading the latest code from GitHub": "Downloading the latest code",
+  "Saving the change to GitHub": "Saving the change to the repository",
+  "Archive (branch deleted on GitHub)": "Archive (branch deleted)",
+  "Delete (branch deleted on GitHub)": "Delete (branch deleted)",
+  "Automatic update: new code on GitHub": "Automatic update: new code",
+};
+const RENAMED_PATTERNS: [RegExp, string][] = [
+  [/^Downloading the code of (.+) \((.+)\) from GitHub$/, "Downloading the code of $1 ($2)"],
+  [
+    /^The branch is not on GitHub yet: trying again in (.+) seconds \((.+) of (.+)\)$/,
+    "The branch is not in the repository yet: trying again in $1 seconds ($2 of $3)",
+  ],
+];
+
+/** A title in plain words: an older one that named a tool is reworded, any other is kept. */
+export function plainTitle(text: string): string {
+  if (!text) return text;
+  const renamed = RENAMED[text];
+  if (renamed) return renamed;
+  for (const [pattern, replacement] of RENAMED_PATTERNS)
+    if (pattern.test(text)) return text.replace(pattern, replacement);
+  return text;
+}
+
+function translate(original: string): string {
+  const text = plainTitle(original);
   // the language shown is the page's (i18n/locale.ts sets <html lang> first); read when called, so this module
   // has no browser state of its own and the dictionary check (scripts/check-i18n.mjs) can load it
   if (document.documentElement.lang !== "ar" || !text) return text;

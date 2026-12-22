@@ -2497,6 +2497,28 @@ tr.invited {
     font-size: var(--text-12);
     color: var(--text-3);
   }
+  // a branch deleted from the repository: its name muted and struck, "Deleted" with its icon (never colour alone)
+  &[data-deleted] .ws-name {
+    color: var(--text-3);
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in srgb, var(--text-3) 60%, transparent);
+  }
+  .ws-deleted {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: var(--text-12);
+    font-weight: 500;
+    color: var(--negative);
+    background: color-mix(in srgb, var(--negative) 10%, transparent);
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+  }
 }
 .ws-overlay {
   cursor: grabbing;
@@ -3452,6 +3474,59 @@ tr.invited {
 }
 [dir="rtl"] .bh-toggle[aria-expanded="true"] .bh-chevron {
   rotate: -90deg;
+}
+.bh-waiting {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+  p {
+    margin: 0;
+  }
+}
+.bh-waiting-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--text-3);
+}
+.bh-merged-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-13);
+  color: var(--text-2);
+  > svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+  .bh-toggle {
+    margin-inline-start: var(--s2);
+  }
+}
+.bh-merged-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  display: grid;
+  gap: 6px;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  font-size: var(--text-13);
+  animation: rise var(--enter) var(--ease) both;
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    min-width: 0;
+  }
 }
 .bh-lines {
   list-style: none;
@@ -5034,4 +5109,35 @@ tr.invited {
 .dw-waiting + .dw-waiting {
   border-top: 1px solid var(--hairline);
   padding-top: var(--s2);
+}
+
+// ---------------------------------------------------------------- Instant updates (GitHub access)
+
+.instant-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s3);
+    align-items: start;
+    padding-block: var(--s3);
+    border-top: 1px solid var(--hairline);
+  }
+  .mono {
+    overflow-wrap: anywhere;
+  }
+}
+.instant-steps {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding-inline-start: var(--s5);
+  list-style: decimal;
+}
+@media (max-width: 767px) {
+  .instant-list > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

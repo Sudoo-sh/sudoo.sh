@@ -15,7 +15,7 @@ type Source = "branch" | "project" | "server";
 
 /** The rehearsal: the job's steps, as the real panel writes them, and how long each takes */
 export const REHEARSAL_STEPS = [
-  "Checking GitHub for new code",
+  "Checking for new code",
   "Preparing the new version beside the running one",
   "Rehearsing the upgrade on a copy of the database",
 ];

@@ -73,6 +73,7 @@ _ODOO_LINE = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ \d+ (WARNING|ERROR
 _lock = threading.Lock()
 _started: dict[str, dict[str, Any]] = {}  # job id -> what the job started with (project, branch, build, code)
 _pending: dict[str, list[str]] = {}  # job id -> commits marked "pending" on GitHub (projects/commit_status.py)
+_carried: dict[str, list[str]] = {}  # instance -> those of updates a newer push replaced: its next build reports them
 
 
 # ---------------------------------------------------------------- the documents
@@ -235,17 +236,31 @@ def stage_changed(project_id: str, branch: str, before: str, after: str, user: s
 
 NOT_BUILT = "New commit; this branch builds nothing on new commits (its Behaviour upon new commits)."
 INCLUDED = "Included in the later update"
-INCLUDED_SHOWN = 20  # commits a coalesced deploy lists before its build
+
+
+def pushes_covered(job: Job) -> int:
+    """How many pushes the job's update covers (instances/deploy_queue.py; projects/deploy_windows.py)."""
+    queued = job.details.get("queued") or {}
+    return max(int(queued.get("pushes") or 0), int(job.details.get("held_pushes") or 0))
+
+
+def included_total(addons: Any, before: str, after: str) -> int:
+    """How many commits an update from `before` to `after` brought, `after` included."""
+    from sudoo.core.shell import capture
+
+    found = capture(gitrepo.git(addons, "rev-list", "--count", f"{before}..{after}", "--")).strip()
+    return int(found) if found.isdigit() else 0
 
 
 def included_commits(addons: Any, before: str, after: str) -> list[dict[str, str]]:
-    """The commits between `before` and `after` (both excluded: `after` is the build's own), oldest first: those a
-    deploy that waited in the deploy queue (instances/deploy_queue.py) included for the pushes it coalesced."""
+    """The commits between `before` and `after` (both excluded: `after` is the build's own), oldest first, the newest
+    PUSH_COMMITS_SHOWN of them: those an update included for the pushes that became one (deploy_queue.py)."""
     from sudoo.core.shell import capture
 
     if not before or not after or before == after:
         return []
-    output = capture(gitrepo.git(addons, "log", f"-{INCLUDED_SHOWN + 1}", "--format=%H%x1f%s%x1f%an%x1f%cI",
+    shown = int(settings.push_commits_shown)
+    output = capture(gitrepo.git(addons, "log", f"-{shown + 1}", "--format=%H%x1f%s%x1f%an%x1f%cI",
                                  f"{before}..{after}", "--"))  # fmt: skip
     found = []
     for line in output.splitlines():
@@ -253,7 +268,7 @@ def included_commits(addons: Any, before: str, after: str) -> list[dict[str, str
         if sha and sha != after:
             found.append({"sha": sha[:7], "full_sha": sha, "subject": subject[:200], "author": author[:100],
                           "when": when})  # fmt: skip
-    return list(reversed(found[:INCLUDED_SHOWN]))
+    return list(reversed(found[:shown]))
 
 
 def record_included(project_id: str, branch: str, build_id: str, instance: str, commits: list[dict[str, str]]) -> None:
@@ -354,8 +369,11 @@ def job_started(job: Job) -> None:
                 "messages": [],
                 # how a deploy window applied it (projects/deploy_windows.py): {"kind", "by", "reason"}
                 **({"deploy": dict(job.details["deploy"])} if job.details.get("deploy") else {}),
+                # several pushes in one run: how many, and at its end the commits it covers
+                **({"merged": {"pushes": pushes_covered(job), "commits": [], "total": 0}}
+                   if pushes_covered(job) > 1 else {}),
             }
-        )
+        )  # fmt: skip
         found |= {"build": entry["id"], "code": _code(job.instance)}
         _report_start(job, project_id, branch, str(trigger), (found["code"] or {}).get("."))
     with _lock:
@@ -377,7 +395,10 @@ def _report_start(job: Job, project_id: str, branch: str, trigger: str, before: 
         if not sha or (trigger in ("push", "manual") and sha == before):
             return None
         with _lock:
-            _pending.setdefault(job.id, []).append(sha)
+            if job.superseded:  # replaced while GitHub was asked: the next build reports it
+                _carried.setdefault(job.instance, []).append(sha)
+            else:
+                _pending.setdefault(job.id, []).append(sha)
         return sha
 
     commit_status.started(project_id, branch, _stage(project_id, branch, job.instance), sha_of)
@@ -529,13 +550,23 @@ def job_ended(job: Job) -> None:
         _drop(project_id, job.instance, keep=None, branch=store.read_env(job.instance).get("GIT_BRANCH", ""))
 
 
+def _take_pending(job: Job) -> list[str]:
+    """The commits marked "pending" on GitHub for this build, and for those of the instance it replaced."""
+    with _lock:
+        return [*_carried.pop(job.instance, []), *_pending.pop(job.id, [])]
+
+
 def _finish(job: Job, project_id: str, branch: str, build_id: str, code_before: dict[str, str] | None) -> None:
     trigger = str(job.details.get("build"))
+    if job.superseded:  # a newer push replaced it before anything changed: the update that follows is the build
+        _remove(project_id, branch, build_id)
+        with _lock:
+            _carried.setdefault(job.instance, []).extend(_pending.pop(job.id, []))
+        return
     code_after = _code(job.instance)
     if job.status == "success" and job.kind == "update" and code_before is not None and code_after == code_before:
         _remove(project_id, branch, build_id)  # nothing new on GitHub: no build
-        with _lock:
-            pending = _pending.pop(job.id, [])
+        pending = _take_pending(job)
         if pending:  # never left "pending" on GitHub
             from sudoo.projects import commit_status
 
@@ -562,11 +593,15 @@ def _finish(job: Job, project_id: str, branch: str, build_id: str, code_before: 
         # how the new code was switched in (instances/seamless.py)
         **({"switch": dict(job.details["switch"])} if isinstance(job.details.get("switch"), dict) else {}),
     )
-    queued = job.details.get("queued") or {}
-    if int(queued.get("pushes") or 0) > 1 and commit and code_before and store.exists(job.instance):
-        try:  # several pushes waited in the deploy queue and became this one build: the commits it included
-            found_commits = included_commits(store.addons_dir(job.instance), str(code_before.get(".") or ""),
-                                             str(commit.get("full_sha") or ""))  # fmt: skip
+    pushes = pushes_covered(job)
+    if pushes > 1 and commit and code_before and store.exists(job.instance):
+        try:  # several pushes became this one build: the commits it included
+            addons, sha = store.addons_dir(job.instance), str(commit.get("full_sha") or "")
+            before = str(code_before.get(".") or "")
+            found_commits = included_commits(addons, before, sha)
+            total = max(included_total(addons, before, sha), len(found_commits) + 1) if before else 1
+            _update(project_id, branch, build_id,
+                    merged={"pushes": pushes, "commits": [*found_commits, dict(commit)], "total": total})  # fmt: skip
             record_included(project_id, branch, build_id, job.instance, found_commits)
         except Exception as error:  # noqa: BLE001 - the build's result stands whatever happens to this list
             job.write(f"Could not list the commits the update included: {error!r}\n")
@@ -590,8 +625,7 @@ def _finish(job: Job, project_id: str, branch: str, build_id: str, code_before: 
             job.write(f"The code checks could not start: {error!r}\n")
     from sudoo.projects import commit_status
 
-    with _lock:
-        pending = _pending.pop(job.id, [])
+    pending = _take_pending(job)
     shas = [sha for sha in [str((commit or {}).get("full_sha") or ""), *pending] if sha]
     commit_status.finished(
         project_id, branch, _stage(project_id, branch, job.instance), status, result, shas,

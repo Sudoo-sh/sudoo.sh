@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -1006,11 +1007,82 @@ def test_a_deleted_branch_archives_or_deletes_by_the_projects_option(webhook: An
 
 
 def test_archiving_backs_up_and_switches_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pathlib import Path
+
+    from sudoo.web.v1 import resources
+
     done: list[str] = []
-    monkeypatch.setattr(operations, "backup", lambda job, name: done.append(f"backup {name}"))
+
+    def backup(job: Job, name: str) -> list[Path]:
+        done.append(f"backup {name}")
+        return [Path(f"/backups/{name}__erp_dev__20261221__manual.zip")]
+
+    monkeypatch.setattr(operations, "backup", backup)
     monkeypatch.setattr(operations, "switch_off", lambda job, name: done.append(f"off {name}"))
     automation.archive(Job("erp-dev", "Archive", "stop", "t"), "erp-dev", "feature")
-    assert done == ["backup erp-dev", "off erp-dev"] and STATE.get("erp-dev")["archived"]["branch"] == "feature"
+    archived = STATE.get("erp-dev")["archived"]
+    assert done == ["backup erp-dev", "off erp-dev"] and archived["branch"] == "feature"
+    assert archived["backup"] == "erp-dev__erp_dev__20261221__manual.zip"
+    # the instance's page shows it (with the backup to download) only while the branch is gone
+    assert resources._archived("erp-dev", STATE.get("erp-dev")) is None
+    STATE.update("erp-dev", branch_missing=True)
+    assert resources._archived("erp-dev", STATE.get("erp-dev")) == {"at": archived["at"], "backup": archived["backup"]}
+
+
+def test_a_listing_that_could_not_be_read_never_archives_or_deletes(started: list[Any]) -> None:
+    pid = _linked(["main", "feature"], branch_deleted="delete")
+    _instance("erp-main", "production", "Acme/ERP", "main", PROJECT=pid)
+    _instance("erp-dev", "development", "Acme/ERP", "feature", PROJECT=pid)
+    # GitHub cannot be read by any way (HEADS knows no address): nothing is done, the known branches stay
+    for _ in range(2):
+        assert automation.sync(projects.get(pid) or {}) == {"created": [], "deleted": []}
+    project = projects.get(pid) or {}
+    assert started == [] and project["seen"] == ["main", "feature"]
+    assert not STATE.get("erp-dev").get("branch_missing") and not STATE.get("erp-main").get("branch_missing")
+    listed, facts = branches.listing(project, refresh=True)
+    assert facts["error"] == "not found"
+    assert {b["name"]: b["on_github"] for b in listed} == {"main": None, "feature": None}
+    # an answer with no branches at all, where branches were seen: not taken as "every branch deleted" either
+    HEADS["https://github.com/Acme/ERP"] = {}
+    assert automation.sync(projects.get(pid) or {}) == {"created": [], "deleted": []} and started == []
+
+
+def test_a_deleted_branch_leaves_the_list_with_its_last_instance() -> None:
+    pid = _linked(["main", "feature"])
+    projects.record_branch(pid, "feature", stage="staging")
+    _instance("erp-dev", "development", "Acme/ERP", "feature", PROJECT=pid)
+    HEADS["https://github.com/Acme/ERP"] = {"main": "a" * 40}
+    listed, _ = branches.listing(projects.get(pid) or {}, refresh=True)
+    assert {b["name"]: b["on_github"] for b in listed} == {"main": True, "feature": False}  # its instance is there
+    shutil.rmtree(store.folder("erp-dev"))  # the instance is deleted: the branch goes (its record stays, harmless)
+    listed, _ = branches.listing(projects.get(pid) or {}, refresh=True)
+    assert [b["name"] for b in listed] == ["main"]
+    HEADS.clear()  # while the repository cannot be read, every branch with a recorded stage is shown
+    listed, _ = branches.listing(projects.get(pid) or {}, refresh=True)
+    assert {b["name"]: b["on_github"] for b in listed} == {"feature": None}
+
+
+def test_an_archive_made_before_its_backup_was_recorded_finds_it_when_certain() -> None:
+    from sudoo.web.v1 import resources
+
+    _instance("erp-dev", "development", "Acme/ERP", "feature")
+    folder = settings.backups_dir
+    folder.mkdir(parents=True, exist_ok=True)
+    at = time.time()
+
+    def made(stamp: str, kind: str, ago: float) -> str:
+        file = folder / f"erp-dev__erp_dev__{stamp}__{kind}.zip"
+        file.write_bytes(b"zip")
+        os.utime(file, (at - ago, at - ago))
+        return file.name
+
+    STATE.update("erp-dev", branch_missing=True, archived={"branch": "feature", "at": at})
+    assert resources._archived("erp-dev", STATE.get("erp-dev")) == {"at": at, "backup": None}  # none: the Backups tab
+    made("20261201-010000", "manual", 5 * 86400)  # days before: not the archive's
+    made("20261221-020000", "daily", 120)  # not a manual backup
+    assert resources._archived("erp-dev", STATE.get("erp-dev"))["backup"] is None
+    found = made("20261221-030000", "manual", 300)
+    assert resources._archived("erp-dev", STATE.get("erp-dev"))["backup"] == found
 
 
 def test_a_push_to_staging_rebuilds_it_from_production(webhook: Any, started: list[Any]) -> None:
@@ -1218,7 +1290,7 @@ def test_a_plain_project_has_no_repository_and_no_github_operation_reaches_it(ad
         == 400
     )
     refused = client.post(f"/api/v1/projects/{data['id']}/github/check", headers=headers)
-    assert refused.status_code == 409 and "no GitHub repository" in refused.get_data(as_text=True)
+    assert refused.status_code == 409 and "no code repository" in refused.get_data(as_text=True)
 
 
 def test_a_new_plain_instance_asks_for_a_project_or_makes_one(admin: Client, started: list[Any]) -> None:

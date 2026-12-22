@@ -96,6 +96,7 @@ def started(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, Any, tuple[Any, 
         return Job(instance, action, kind, user)
 
     monkeypatch.setattr(jobs, "start", fake_start)
+    monkeypatch.setattr(triggers, "later", lambda fn: fn())
     return calls
 
 

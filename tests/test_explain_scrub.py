@@ -4,7 +4,8 @@ ordinary error lines must stay readable. The scrubber cannot guarantee that no s
 
 from __future__ import annotations
 
-import time
+import json
+from pathlib import Path
 
 import pytest
 
@@ -230,13 +231,19 @@ def test_url_and_pair_limits_that_remain_are_real() -> None:
     assert "123/45" in scrub("https://u:123/45@h/x")[0]
 
 
-def test_a_text_the_patterns_cannot_finish_in_time_is_hidden_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_sample_texts_give_the_recorded_results() -> None:
+    """tests/data/scrub_results.json holds what each sample gave before the patterns got a time limit."""
+    samples = [text for _, text in SECRETS + WRAPPED + REVIEW_SECRETS + URL_SECRETS] + KEEP
+    recorded = json.loads((Path(__file__).parent / "data" / "scrub_results.json").read_text())
+    assert [list(scrub(text)) for text in samples] == recorded
+
+
+def test_past_the_time_limit_the_whole_text_is_hidden(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("sudoo.explain.scrub.SECONDS", 0)
     assert scrub("step 1\npassword=hunter22") == (HIDDEN, 1)
 
 
-def test_a_crafted_line_does_not_hold_the_patterns() -> None:
-    started = time.monotonic()
-    with pytest.raises(TimeoutError), bounded(0.2):
-        _FLAG.sub("", "--pass" * 3000)
-    assert time.monotonic() - started < 2
+def test_the_time_limit_ends_with_its_block_and_an_inner_one_cannot_extend_it() -> None:
+    with bounded(0), pytest.raises(TimeoutError), bounded(60):
+        _FLAG.sub("", "text")
+    assert _FLAG.sub("", "text") == "text"

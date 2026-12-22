@@ -27,7 +27,7 @@ from sudoo.config import settings
 from sudoo.core import jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
-from sudoo.instances import backups, odoo, operations, stages, store
+from sudoo.instances import backups, odoo, operations, sleeping, stages, store
 from sudoo.instances.store import compose
 from sudoo.repos.gitrepo import own_modules
 
@@ -73,7 +73,8 @@ def copy_of_production(job: Job, production: str) -> dict[str, Any]:
     try:
         if not store.exists(production):
             raise JobError(f"The production instance {production} no longer exists.")
-        saved = backups.create(job, production, "staging-copy")
+        with sleeping.after_work(job, production, operations._paused(production)):
+            saved = backups.create(job, production, "staging-copy")
     finally:
         lock.release()
     database = store.read_env(production)["DB_NAME"]

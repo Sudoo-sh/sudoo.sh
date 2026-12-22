@@ -29,8 +29,7 @@ from sudoo.core.failure import clean
 
 HIDDEN = "<hidden>"
 SECONDS = 1.0
-"""Longest time the patterns may take on one text. A crafted line can make a pattern take minutes, and the text comes
-from a repository or a log: past the limit nothing of the text is shown, never the text as it was."""
+"""Longest time the patterns may take on one text. Past it the whole text is hidden, never shown as it was."""
 _until = threading.local()
 
 

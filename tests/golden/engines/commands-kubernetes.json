@@ -1,0 +1,116 @@
+{
+ "one-off Odoo": [
+  "<python>",
+  "-m",
+  "sudoo.engines.kubernetes",
+  "run",
+  "goldie",
+  "--",
+  "odoo",
+  "-d",
+  "goldie",
+  "-u",
+  "sale",
+  "--stop-after-init"
+ ],
+ "one-off shell": [
+  "<python>",
+  "-m",
+  "sudoo.engines.kubernetes",
+  "run",
+  "goldie",
+  "--",
+  "odoo",
+  "shell",
+  "-d",
+  "goldie"
+ ],
+ "recent log": [
+  "<python>",
+  "-m",
+  "sudoo.engines.kubernetes",
+  "logs",
+  "goldie",
+  "--tail",
+  "40"
+ ],
+ "restore the files": [
+  "<python>",
+  "-m",
+  "sudoo.engines.kubernetes",
+  "run",
+  "goldie",
+  "--",
+  "sh",
+  "-c",
+  "rm -rf \"$1\" && mkdir -p \"$1\" && tar -x -C \"$1\" && chown -R odoo: \"$1\"",
+  "sh",
+  "/var/lib/odoo/filestore/goldie"
+ ],
+ "log": [
+  "<python>",
+  "-m",
+  "sudoo.engines.kubernetes",
+  "logs",
+  "goldie",
+  "--tail",
+  "50"
+ ],
+ "log, followed": [
+  "<python>",
+  "-m",
+  "sudoo.engines.kubernetes",
+  "logs",
+  "goldie",
+  "--tail",
+  "50",
+  "--follow"
+ ],
+ "log, between": [
+  "<python>",
+  "-m",
+  "sudoo.engines.kubernetes",
+  "logs",
+  "goldie",
+  "--since",
+  "2026-01-01T00:00:00Z",
+  "--until",
+  "2026-01-02T00:00:00Z"
+ ],
+ "in the database": [
+  "<python>",
+  "-m",
+  "sudoo.engines.kubernetes",
+  "exec",
+  "goldie",
+  "db",
+  "--",
+  "psql",
+  "-U",
+  "odoo",
+  "-c",
+  "SELECT 1"
+ ],
+ "into the database": [
+  "<python>",
+  "-m",
+  "sudoo.engines.kubernetes",
+  "exec",
+  "--stdin",
+  "goldie",
+  "db",
+  "--",
+  "psql",
+  "-U",
+  "odoo"
+ ],
+ "copy the files out": [
+  "<python>",
+  "-m",
+  "sudoo.engines.kubernetes",
+  "copy-out",
+  "goldie",
+  "odoo",
+  "/var/lib/odoo/filestore/goldie"
+ ]
+}

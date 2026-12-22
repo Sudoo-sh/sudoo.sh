@@ -32,6 +32,7 @@ import {
 } from "@/api/types";
 import queueWords from "@/i18n/capacity-queue";
 import { BackupPicker } from "@/components/BackupPicker";
+import { ConnectRepositoryButton } from "@/components/ConnectRepository";
 import { CodeAccessNotice, useCodeAccessCheck } from "@/components/CodeAccessCheck";
 import { ModulePicker, useModuleChoice } from "@/components/ModulePicker";
 import { Page, PageHead, useCan } from "@/components/Shell";
@@ -46,18 +47,10 @@ import moduleWords from "@/i18n/modules";
 import engineWords from "@/i18n/kubernetes";
 import { PremiumSlot } from "@/premium/components";
 import { ago, number } from "@/lib/format";
+import { useDebounced } from "@/lib/debounced";
 import { NEW_INSTANCE_TOUR } from "@/lib/tour";
 import { radioGroupKeys, rovingTabIndex } from "@/lib/radio-group";
 import { LearnMore } from "@/components/app/effects";
-
-export function useDebounced<T>(value: T, delay = 450): T {
-  const [shown, setShown] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setShown(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return shown;
-}
 
 const LIFETIMES = [7, 14, 30, 60, 90];
 const ADDRESS = /^(https:\/\/|git@)/;
@@ -168,6 +161,7 @@ export function NewInstancePage() {
 
   const [branches, setBranches] = useState<string[] | null>(null);
   const [access, setAccess] = useState<RepoAccess | null>(null);
+  const [connected, setConnected] = useState(0); // the repository was connected meanwhile: it is read again
   const [repoError, setRepoError] = useState("");
   const [checking, setChecking] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -211,7 +205,7 @@ export function NewInstancePage() {
     return () => {
       current = false;
     };
-  }, [debouncedRepo]);
+  }, [debouncedRepo, connected]);
 
   // the repository, the branch and every submodule's repository can be read: checked before Create, which waits
   // while the first answer is on its way or something is wrong (CREATE_ACCESS_CHECK; components/CodeAccessCheck.tsx)
@@ -499,7 +493,11 @@ export function NewInstancePage() {
                           {!r.ok && r.problem !== repoError && (
                             <span style={{ color: "var(--negative)" }}>{r.problem}</span>
                           )}
+                          {!r.ok && r.repo && can("github.manage") && (
+                            <ConnectRepositoryButton repository={r.repo} onReady={() => setConnected((n) => n + 1)} />
+                          )}
                           {!r.ok &&
+                            !(r.repo && can("github.manage")) &&
                             r.fix?.url &&
                             (r.fix.url.startsWith("/") ? (
                               <Button asChild size="sm">
@@ -516,7 +514,7 @@ export function NewInstancePage() {
                             ))}
                         </div>
                       ))}
-                      {!access.all_ok && !access.repositories.some((r) => r.fix) && (
+                      {!access.all_ok && !can("github.manage") && !access.repositories.some((r) => r.fix) && (
                         <Callout tone="warning">
                           {t.cannotRead(
                             <Link key="l" to="/github" viewTransition>

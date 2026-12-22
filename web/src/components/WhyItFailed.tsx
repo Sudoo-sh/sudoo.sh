@@ -1,8 +1,8 @@
 // "Why it failed": the step that failed, the plain reason and only the lines that explain it (the server picks and
 // cleans them, core/failure.py; a job's technical log is never sent), then the last lines of the step it kept, folded
 // away (only for people who may read the branch's logs). For a repository the panel cannot read (a new
-// private submodule, the main repository), the fix is right next to it: the panel's app first, otherwise a read-only
-// access key, "Check again", and once every repository can be read, "Retry the update". Only people who manage the
+// private submodule, the main repository), the fix is right next to it: connecting the repository
+// (ConnectRepository.tsx), "Check again", and once every repository can be read, "Retry the update". Only people who manage the
 // project (or code access) see those actions. Every message is in plain words, without tool names; administrators
 // see the original technical reason folded under it when ERRORS_TECHNICAL_DETAILS is on (the server sends it then).
 
@@ -14,7 +14,6 @@ import {
   CircleX,
   Copy,
   FolderGit2,
-  KeyRound,
   RefreshCw,
   RotateCw,
 } from "lucide-react";
@@ -23,13 +22,14 @@ import { LearnMore } from "@/components/app/effects";
 import { api, errorText } from "@/api/client";
 import { useCall, useInstance } from "@/api/queries";
 import { Link } from "react-router";
-import type { Failure, FailureRule, GitHubAppState, RepoAccess, SubmoduleFailure } from "@/api/types";
+import type { Failure, FailureRule, RepoAccess, SubmoduleFailure } from "@/api/types";
 import { useT } from "@/i18n";
 import words from "@/i18n/failure";
 import { stepTitle } from "@/i18n/jobs";
 import { BuildFix } from "./BuildFix";
+import { ConnectRepositoryButton } from "./ConnectRepository";
 import { useCan } from "./Session";
-import { Button, Callout, CopyField, Tag } from "./app/basics";
+import { Button, Callout, Tag } from "./app/basics";
 import { MorphIcon } from "./app/motion";
 
 /** The error details: a monospace box, left to right inside right-to-left pages, with a copy button. */
@@ -255,28 +255,9 @@ function RepositoryFix({ instance, repository }: { instance: string; repository:
     enabled: !!url,
     staleTime: 0,
   });
-  // where the GitHub App's installation is (reading it needs github.manage; the access report's own fix link
-  // serves the others)
-  const app = useQuery({
-    queryKey: ["github-app"],
-    queryFn: async () => {
-      const answer = await api.page<GitHubAppState>("/github/app");
-      return { ...answer.data, can_manage: Boolean(answer.meta?.can_manage) };
-    },
-    enabled: can("github.manage"),
-    retry: false,
-  });
-  const [keys, setKeys] = useState<Record<string, { public_key: string; github_url: string }>>({});
-  const createKey = useCall(
-    (repo: string) => api.post<{ repo: string; public_key: string; github_url: string }>("/deploy-keys", { repo }),
-    [["deploy-keys"]],
-  );
   const retry = useCall(() => api.post(`/instances/${encodeURIComponent(instance)}/actions/update`, {}), [["jobs"]]);
   if (!can("projects.manage") && !can("github.manage")) return null;
   const report = access.data;
-  const owner = (repository ?? "").split("/")[0]?.toLowerCase();
-  const installation = app.data?.app?.installations.find((i) => i.account.toLowerCase() === owner);
-  const appLink = installation?.settings_url ?? app.data?.app?.install_url ?? null;
   const missing = report?.repositories.filter((r) => !r.ok) ?? [];
   return (
     <section className="why-fix stack-sm" aria-label={t.title}>
@@ -306,66 +287,21 @@ function RepositoryFix({ instance, repository }: { instance: string; repository:
           ))}
         </ul>
       )}
-      {missing.length > 0 && (
-        <ol className="why-ways stack-sm">
-          <li>
-            <b>{t.appTitle}</b>
-            <p className="xsmall muted">{t.appText}</p>
-            {missing.map((r) =>
-              r.fix?.url ? (
-                <Button key={r.url} asChild size="sm">
-                  <a href={r.fix.url} target="_blank" rel="noreferrer">
-                    {r.fix.label} <ArrowUpRight className="flip-rtl" />
-                  </a>
-                </Button>
-              ) : null,
-            )}
-            {!missing.some((r) => r.fix?.url) && appLink && (
-              <Button asChild size="sm">
-                <a href={appLink} target="_blank" rel="noreferrer">
-                  {t.openInstallation} <ArrowUpRight className="flip-rtl" />
-                </a>
-              </Button>
-            )}
-          </li>
-          <li>
-            <b>{t.keyTitle}</b>
-            <p className="xsmall muted">{t.keyText}</p>
-            {missing.map((r) => {
-              const repo = r.repo ?? "";
-              const made = keys[repo];
-              return (
-                <div key={r.url} className="stack-sm">
-                  {made ? (
-                    <>
-                      <CopyField value={made.public_key} block />
-                      <Button asChild size="sm">
-                        <a href={made.github_url} target="_blank" rel="noreferrer">
-                          {t.addOnGitHub} <ArrowUpRight className="flip-rtl" />
-                        </a>
-                      </Button>
-                    </>
-                  ) : (
-                    can("github.manage") &&
-                    repo && (
-                      <Button
-                        size="sm"
-                        icon={<KeyRound />}
-                        disabled={createKey.isPending}
-                        onClick={() =>
-                          createKey.mutate(repo, { onSuccess: (key) => setKeys((all) => ({ ...all, [repo]: key })) })
-                        }
-                      >
-                        {t.createKey} <bdi dir="ltr">{repo}</bdi>
-                      </Button>
-                    )
-                  )}
-                </div>
-              );
-            })}
-            {createKey.error && <Callout tone="danger">{errorText(createKey.error)}</Callout>}
-          </li>
-        </ol>
+      {missing.map((r) =>
+        r.repo && can("github.manage") ? (
+          <div key={r.url} className="row-wrap small">
+            <bdi dir="ltr">{r.repo}</bdi>
+            <ConnectRepositoryButton repository={r.repo} onReady={() => void access.refetch()} />
+          </div>
+        ) : r.fix?.url ? (
+          <div key={r.url}>
+            <Button asChild size="sm">
+              <a href={r.fix.url} target="_blank" rel="noreferrer">
+                {r.fix.label} <ArrowUpRight className="flip-rtl" />
+              </a>
+            </Button>
+          </div>
+        ) : null,
       )}
       <div className="row-wrap">
         <Button size="sm" icon={<RefreshCw />} disabled={access.isFetching || !url} onClick={() => access.refetch()}>

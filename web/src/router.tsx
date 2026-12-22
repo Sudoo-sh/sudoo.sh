@@ -353,7 +353,7 @@ export const routes: RouteObject[] = [
             lazy: page(
               () => import("./pages/GitHub"),
               (m) => m.GitHubReturnPage,
-              "settings.manage",
+              "github.manage",
             ),
           },
           {

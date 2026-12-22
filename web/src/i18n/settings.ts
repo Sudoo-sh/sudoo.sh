@@ -856,6 +856,8 @@ const en = {
     push_messages_per_minute: "Push messages a minute, per repository",
     push_look_again_seconds: "After too many pushes, look again after (seconds)",
     push_look_again_ceiling: "Pushes over the limit: examine at most (times the limit)",
+    repository_setup_check_seconds: "Connecting a repository: look at GitHub every (seconds)",
+    repository_setup_check_minutes: "Connecting a repository: stop looking after (minutes)",
     branch_merge_review: "Merge review",
     branch_merge_pr_by_panel: "The panel opens pull requests",
     branch_merge_by_panel: "The panel merges",
@@ -2023,6 +2025,9 @@ const en = {
       "A push over the limit makes the panel look at its repository once, this long after, so the last push of a burst is not missed. 10 to 3600.",
     push_look_again_ceiling:
       "How many times the limit is examined a minute to find such a push, and never more than 5000 messages. 1 to 20; 1: none, so the push waits for the regular check.",
+    repository_setup_check_seconds:
+      "While the dialog waits for a step on GitHub it looks this often by itself, at least 3 seconds apart and never while the page is hidden. 0: only when Check now is pressed.",
+    repository_setup_check_minutes: "Check now starts it again.",
     push_messages_per_minute:
       "Instant updates: messages a minute accepted from one sender for one repository. 0: no limit.",
     branch_merge_review:
@@ -3285,6 +3290,8 @@ const ar: typeof en = {
     push_messages_per_minute: "رسائل الدفع في الدقيقة، لكل مستودع",
     push_look_again_seconds: "بعد دفعات كثيرة، انظر من جديد بعد (ثانية)",
     push_look_again_ceiling: "الدفعات فوق الحد: يُفحص منها بحد أقصى (أضعاف الحد)",
+    repository_setup_check_seconds: "عند ربط مستودع: انظر في GitHub كل (ثانية)",
+    repository_setup_check_minutes: "عند ربط مستودع: توقّف عن النظر بعد (دقيقة)",
     branch_merge_review: "مراجعة الدمج",
     branch_merge_pr_by_panel: "اللوحة تفتح طلبات الدمج",
     branch_merge_by_panel: "اللوحة تدمج",
@@ -4387,6 +4394,9 @@ const ar: typeof en = {
       "الدفعة التي تتجاوز الحد تجعل اللوحة تنظر في مستودعها مرة واحدة بعد هذه المدة، فلا تفوت آخر دفعة من دفعات متلاحقة. من 10 إلى 3600.",
     push_look_again_ceiling:
       "كم ضعفًا من الحد يُفحص في الدقيقة للعثور على دفعة كهذه، وبما لا يزيد أبدًا على 5000 رسالة. من 1 إلى 20، و1: لا شيء، فتنتظر الدفعة الفحص المعتاد.",
+    repository_setup_check_seconds:
+      "بينما تنتظر النافذة خطوة على GitHub تنظر وحدها بهذه الوتيرة، بفاصل 3 ثوانٍ على الأقل، ولا تنظر والصفحة مخفية. 0: عند الضغط على «تحقّق الآن» فقط.",
+    repository_setup_check_minutes: "يبدؤه «تحقّق الآن» من جديد.",
     push_messages_per_minute:
       "التحديثات الفورية: عدد الرسائل المقبولة في الدقيقة من مرسل واحد لمستودع واحد. 0: بلا حد.",
     branch_merge_review:

@@ -553,7 +553,7 @@ _owner_types: dict[str, str] = {}
 
 
 def owner_type(owner: str) -> str | None:
-    """ "Organization" or "User": what the GitHub account `owner` is, from its public profile. None when GitHub does
+    """What the GitHub account `owner` is, "Organization" or "User", from its public profile. None when GitHub does
     not say (no such account, a hidden one, or GitHub cannot be reached)."""
     known = _owner_types.get(owner.lower())
     if known is None:
@@ -651,7 +651,8 @@ def explain(full_name: str) -> dict[str, str] | None:
             }
     return {
         "reason": "not_found",
-        "message": f"The panel can read the repositories of {owner}, but {full_name} was not found. Check the address.",
+        "message": f"The panel can read the repositories of {owner}, but {full_name} was not found. Check the "
+        "address.",
         "url": "",
         "label": "",
     }

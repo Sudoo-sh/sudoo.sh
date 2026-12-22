@@ -2369,8 +2369,41 @@ export interface PushRepository {
   last_push: { at: number; branch: string } | null;
   last_refused: { at: number; reason: string } | null;
   missed: { at: number; branch: string } | null;
+  /** what is left of a guided setup that was begun (Connect a repository); null: nothing */
+  setup: "github" | "key" | "messages" | null;
+  connected_by: "github-app" | "deploy-key" | "public";
+  /** the GitHub App tells the panel about this repository's pushes: it needs no webhook of its own */
+  app_tells: boolean;
   check_minutes: number;
   page_url: string;
+}
+
+/** Connecting one repository, step by step (POST and GET /repository-setup). */
+export interface RepositorySetup {
+  repo: string;
+  name: string;
+  way: "github" | "key" | null;
+  /** choose a way; github, key: the panel cannot read the code that way yet; messages: pushes do not arrive at once */
+  step: "choose" | "github" | "key" | "messages" | "done";
+  started: boolean;
+  /** what GitHub said when it was asked just now */
+  reading: { ok: boolean; reason: string | null } | null;
+  github: {
+    action: "ready" | "choose" | "install" | "resume" | "create" | "ask" | "elsewhere" | "missing" | "unknown";
+    url: string;
+    possible: boolean;
+    app_owner: string | null;
+    owner_type: "Organization" | "User" | null;
+  } | null;
+  /** pushes arrive at once */
+  instant: boolean;
+  key: { public_key: string; page_url: string } | null;
+  messages: PushRepository & { new_page_url: string; address_public: boolean; secret?: string };
+}
+export interface RepositorySetupMeta {
+  /** how often an open page asks by itself (0: never), and for how long */
+  check_seconds: number;
+  check_minutes: number;
 }
 
 /** The answer that shows a repository's secret, once: setting it up, or a new secret. */

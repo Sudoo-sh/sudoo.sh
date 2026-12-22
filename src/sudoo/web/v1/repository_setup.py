@@ -52,7 +52,7 @@ def _begun(owner: str, repo: str) -> tuple[str, str, dict[str, Any]]:
     return rid, name, doc
 
 
-def _state(rid: str, name: str, reading: dict[str, Any] | None = None) -> dict[str, Any]:
+def _state(rid: str, name: str, reading: dict[str, Any] | None = None, ways: bool = False) -> dict[str, Any]:
     """step: choose (a way), github or key (the panel cannot read the code that way yet), messages (it can, pushes do
     not arrive at once yet) or done."""
     doc = connecting.get(rid)
@@ -66,7 +66,7 @@ def _state(rid: str, name: str, reading: dict[str, Any] | None = None) -> dict[s
         way = "key" if gh.has_key(rid) else "github" if github["action"] == "ready" else None
     else:
         way, step = doc["way"], messages["setup"] or "done"
-        if step == "github":
+        if ways or step == "github":
             github = connecting.through_github(name, can("settings.manage"))
     return {
         "repo": rid,
@@ -101,7 +101,7 @@ def look() -> Response:
         abort(400, "Paste the address of a repository on GitHub, for example https://github.com/company/repository.")
     rid = name.lower()
     pages._refuse_unless_managed(rid)
-    return ok(_state(rid, name, connecting.look(rid, name)), meta=_meta())
+    return ok(_state(rid, name, _look(rid, name), ways=True), meta=_meta())
 
 
 @blueprint.get("/repository-setup/<owner>/<repo>")

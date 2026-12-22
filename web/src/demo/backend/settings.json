@@ -3807,6 +3807,34 @@
     "description": "Instant updates: over the limit, messages are still examined for a signed push up to this many times push_messages_per_minute a minute for one repository, and never more than 5000. 1: none, so such a push waits for the regular check."
   },
   {
+    "key": "repository_setup_check_seconds",
+    "env": "REPOSITORY_SETUP_CHECK_SECONDS",
+    "value": 5,
+    "env_value": 5,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Connect a repository: while the dialog waits for a step on GitHub, it checks this often by itself (at least 3 seconds apart; never while the page is hidden). 0: only when Check now is pressed."
+  },
+  {
+    "key": "repository_setup_check_minutes",
+    "env": "REPOSITORY_SETUP_CHECK_MINUTES",
+    "value": 15,
+    "env_value": 15,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "Connect a repository: the dialog stops checking by itself after this many minutes; Check now starts it again."
+  },
+  {
     "key": "project_production_branches",
     "env": "PROJECT_PRODUCTION_BRANCHES",
     "value": 1,

@@ -380,6 +380,13 @@ def pin_images(job: Job, name: str, pull: bool) -> dict[str, str]:
     images = framework.images(framework.version_of(env))
     found = record(name)
     values: dict[str, str] = {}
+    if framework.built_image:
+        services.pop(framework.built_image)
+        kept = (found or {}).get("inputs", {})  # a new image is recorded by who built it (put_back_images)
+        built = kept.get(framework.built_image) or env.get(framework.built_image) or ""
+        if not built or not present(built):
+            raise JobError("the image of this instance's code is not on this server", hint="Deploy the instance again.")
+        values[framework.built_image] = built
     for (key, service), offered in zip(services.items(), images, strict=True):
         configured = offered.reference
         current = (found or {}).get("inputs", {}).get(key) or env.get(key)

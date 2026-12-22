@@ -11,7 +11,17 @@ from pydantic import ValidationError
 from sudoo.config import STAGES, Settings, memory_bytes
 from sudoo.engines import compose
 from sudoo.frameworks.base import Service, ServiceSet
-from sudoo.frameworks.frappe.layout import CACHE_IMAGE, DB_IMAGE, IMAGE, PORT, SECRETS, layout, write_secrets
+from sudoo.frameworks.frappe.layout import (
+    CACHE_IMAGE,
+    DB_IMAGE,
+    IMAGE,
+    PORT,
+    RULES,
+    SECRETS,
+    layout,
+    write_secrets,
+)  # fmt: skip
+from sudoo.instances import store
 
 VALUES = {IMAGE: "sudoo-frappe-apps:0123", DB_IMAGE: "mariadb@sha256:1", CACHE_IMAGE: "valkey@sha256:2", PORT: "20017"}
 CONFIG = Path("/srv/instances/shop/config")
@@ -150,3 +160,20 @@ def test_a_running_job_gets_time_to_end() -> None:
 def test_an_unknown_stage_is_refused() -> None:
     with pytest.raises(ValueError):
         made("test")
+
+
+@pytest.mark.parametrize("workers", ["one", "split"])
+@pytest.mark.parametrize("scheduler", [True, False])
+@pytest.mark.parametrize("stage", STAGES)
+def test_the_engine_accepts_every_form_and_nothing_beside_it(stage: str, workers: str, scheduler: bool) -> None:
+    settings = Settings(**{f"frappe_workers_{stage}": workers, f"frappe_scheduler_{stage}": scheduler})
+    found = layout(settings, stage, VALUES, store.folder("shop") / "config")
+    spec = compose.document("shop", found, isolated_network=True)
+    compose.check("shop", spec, RULES, lambda source, target: False)
+    for service, key, value in (
+        ("web", "command", ["bash", "-c", "true"]), ("web", "ports", ["127.0.0.1:1:8000"]),
+        ("proxy", "entrypoint", ["bash"]), ("setup", "command", ["-ec", "true"]), ("live", "cap_add", ["CHOWN"]),
+    ):  # fmt: skip
+        with pytest.raises(compose.UnsafeCompose):
+            changed = {**spec, "services": {**spec["services"], service: {**spec["services"][service], key: value}}}
+            compose.check("shop", changed, RULES, lambda source, target: False)

@@ -157,6 +157,9 @@ class Framework(ABC):
     editing .env by hand changes none of them (instances/integrity.py)."""
     late_inputs: ClassVar[tuple[str, ...]] = ()
     """Those of `inputs` that may get their value after the instance was made."""
+    built_image: ClassVar[str] = ""
+    """Which of `inputs` names an image built on this server, for this instance's code: no registry has it, so it is
+    neither downloaded nor among `images`."""
     config_file: ClassVar[str] = ""
     """The application's configuration file in the instance's folder, protected and put back like the Compose file."""
     owner_input: ClassVar[str] = ""

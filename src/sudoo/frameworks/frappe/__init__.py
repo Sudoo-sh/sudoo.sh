@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ..base import Framework, Image, Manifest, ServiceSet
-from .layout import layout
+from ..base import Framework, Image, Manifest, ServiceRules, ServiceSet
+from .layout import CACHE_IMAGE, DB_IMAGE, IMAGE, PORT, RULES, layout
 from .manifest import CAPABILITIES, ID, NAME, VERSIONS
 
 CREATABLE = False
@@ -23,6 +23,13 @@ class FrappeFramework(Framework):
         services=("proxy", "web", "live", "cache", "queue", "db"),
         capabilities=CAPABILITIES,
     )
+
+    inputs = (IMAGE, DB_IMAGE, CACHE_IMAGE, PORT)
+    built_image = IMAGE
+
+    @property
+    def rules(self) -> tuple[ServiceRules, ...]:
+        return RULES
 
     def offered(self) -> bool:
         return CREATABLE and self.settings.frappe_enabled

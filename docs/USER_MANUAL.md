@@ -679,7 +679,7 @@ needs you; instances are reached inside their project and branch. The sidebar on
 | :--- | :--- | :--- |
 | **Workspace** | **Overview** (this page), **Projects**, **Products**, **Starter data**, **New instance**, **Maintenance**, **Updates**, **Suggestions**, **Help** | everyone (New instance: roles that may create instances; Updates: super admins; Suggestions: when the board is on) |
 | **Selling** | **Orders**, **Demos**, **Subscriptions** | those who manage them, the members of an approval layer (Orders) and the demo specialists (Demos) |
-| **Operations** | **Backups**, **GitHub access**, **Audit log** | administrators and super admins; GitHub access also to maintainers |
+| **Operations** | **Backups**, **Code access**, **Audit log** | administrators and super admins; Code access also to maintainers |
 | **Administration** | **Settings**, **E-mail templates**, **Plugins**, **Accounts**, **Teams**, **API tokens**, **Support access**, **Servers** | each page to the roles allowed to use it, mostly super admins and administrators |
 | Bottom | your name and role (opens **My account**), the theme button | everyone |
 
@@ -1197,8 +1197,8 @@ shell of Odoo.sh. It is for people who know the command line: what you type runs
      the instance's code (read-only), shown as `~`. `odoo --version`, `ls`, `python3` and the like work, and so do
      the [useful commands](#the-terminals-welcome-and-useful-commands) below.
    - **odoo shell**: Odoo's Python shell, already connected to the instance's database (`env`, `self`).
-   - **psql**: SQL on the instance's database, on its database server. Only super admins and administrators
-     see it.
+   - **psql**: SQL on the instance's database, on its database server. Super admins and
+     administrators see it, and maintainers or developers when a super admin allows it.
    - **As root** (super admins, only when an administrator switched root shells on): the terminal runs as root
      inside the instance. The instance keeps its limits: root there is not root on the server.
 2. Click **Open shell**. On a **production** instance, the panel asks you to confirm every time.
@@ -1571,7 +1571,7 @@ read access, which it gets in one of two ways:
 A super admin connects GitHub once; the administrator's guide has the screens in detail
 ([The GitHub App](ADMIN_GUIDE.md#15-the-github-app)).
 
-1. Open **GitHub access** (sidebar, Operations) and click **Connect GitHub**.
+1. Open **Code access** (sidebar, Operations) and click **Connect GitHub**.
 2. Answer **Whose repositories will the instances use?** A private GitHub App works only on the account that owns
    it, so for a company's repositories choose **An organisation** and type its name, as in `github.com/acme`:
    `acme` (you must be an owner of the organisation on GitHub). Choose **My personal account** only when the code
@@ -1583,7 +1583,7 @@ A super admin connects GitHub once; the administrator's guide has the screens in
 
 **Choose repositories** next to the installation opens GitHub's page where you change its repositories later. If you
 installed the app on GitHub directly, or GitHub's page did not bring you back, the installation appears by itself
-within a minute when you open **GitHub access** or check a repository (**Refresh** reads it at once).
+within a minute when you open **Code access** or check a repository (**Refresh** reads it at once).
 
 Repositories of other accounts (for example your personal ones when the app belongs to the company) need deploy
 keys; the administrator's guide explains the choice
@@ -1600,7 +1600,7 @@ that one repository and nothing else. See [Deploy keys](concepts/DEPLOY_KEYS.md)
 You need **admin rights on the repository on GitHub** to add a key. If you do not have them, send the key to
 someone who does.
 
-1. Under **Deploy keys** on the **GitHub access** page, click **Add**.
+1. Under **Deploy keys** on the **Code access** page, click **Add**.
 2. Enter the repository (`https://github.com/owner/repository` or `owner/repository`) and click **Create key**.
 3. The panel shows the public key. Copy it, then click **Open GitHub** (the repository's **Settings, Deploy keys,
    Add deploy key** page).
@@ -1617,6 +1617,38 @@ Only the public part of the key leaves the server; the private key is stored enc
 The list shows all keys with their repository and creation date. **Delete** removes the server's key; also remove
 it on GitHub (repository Settings, Deploy keys). One key per repository is shared by every instance that uses that
 repository.
+
+### Instant updates
+
+Without the GitHub App, the panel looks for new commits every few minutes. **Instant updates**, on the same **GitHub
+access** page, lets GitHub tell the panel about each push at once. It needs no GitHub App and works with deploy keys. It is
+set up once per repository, and anyone with **admin rights on that one repository** on GitHub can enter it there: being
+an owner of the organisation is not needed. It works at once: nothing restarts. In the panel, a project's repository
+is shown here only to the people who may manage the project.
+
+1. Under **Instant updates** click **Set up** next to the repository (**Another repository** adds one that is not
+   listed).
+2. The panel shows an **Address** and a **Secret**. The secret is shown only now; if you lose it, make a new one.
+3. Click **Open the page on GitHub** (the repository's **Settings, Webhooks, Add webhook**) and fill in:
+   * **Payload URL**: the address.
+   * **Content type**: `application/json`.
+   * **Secret**: the secret.
+   * Leave **Just the push event** chosen (it also tells about new and deleted branches), and click **Add webhook**.
+
+   If someone else has the rights on GitHub, **Copy the steps to send** copies them as text. The secret is not in it:
+   send it separately, in a private way.
+4. The repository's line in the panel changes from **Waiting for the first message** to **Connected, no push yet**,
+   and to **Working** with the first push.
+
+| The line says | Meaning |
+| :--- | :--- |
+| **Working** | Pushes arrive; the line shows when the last one came. |
+| **A push was missed** | The regular check found a change that GitHub did not announce. Nothing is lost, and the repository is checked as often as before. Look at the webhook's **Recent Deliveries** on GitHub. |
+| **Failing** | The panel refused the last message; the line says why, for example because the secret does not match. The repository is checked as often as before until a message is accepted. |
+| The panel's address has changed | Click **New secret** and enter the new address and secret on GitHub. |
+
+**New secret** replaces the secret at once (enter the new one on GitHub right after). The bin removes Instant updates
+for the repository; delete the webhook on GitHub too.
 
 ### Switching from deploy keys to the GitHub App
 
@@ -1665,7 +1697,7 @@ Every account has one role. The role decides which pages, buttons and menu items
 | Shell tab: a terminal next to Odoo, `odoo shell` ([The Shell tab](#the-shell-tab)) | yes | yes | if allowed | if allowed | no |
 | Mail tab: read the e-mails caught from staging and development instances ([The Mail tab](#the-mail-tab)) | yes | yes | yes | yes | no |
 | Delete and release caught e-mails | yes | yes | no | no | no |
-| Shell tab: `psql` on the database server | yes | yes | no | no | no |
+| Shell tab: `psql` on the database server | yes | yes | if allowed | if allowed | no |
 | Shells in production instances; root shells (when switched on) | yes | if allowed | if allowed | if allowed | no |
 | See open and past shells, end them, play recordings | yes | no | no | no | no |
 
@@ -2194,7 +2226,7 @@ as in the repository.
 
 ### Page tours
 
-A short tour starts by itself the first time you open the **Overview**, **Projects**, **Backups**, the **Audit log**, **Settings**, **Plugins**, **Accounts**, **API tokens**, **E-mail templates**, **GitHub access**, **Maintenance**, **New instance** or an **instance's own page**, once you have seen the first-visit
+A short tour starts by itself the first time you open the **Overview**, **Projects**, **Backups**, the **Audit log**, **Settings**, **Plugins**, **Accounts**, **API tokens**, **E-mail templates**, **Code access**, **Maintenance**, **New instance** or an **instance's own page**, once you have seen the first-visit
 tour. It outlines one item at a time in plum and never clicks anything for you; the **bin** on a backup is only
 pointed at, and deleting still asks you first. The tour does not take the keyboard focus: a screen reader announces
 it, **Tab** reaches its buttons, and **F6** moves into it and back to where you were. **Next**, **Back** and **Skip**

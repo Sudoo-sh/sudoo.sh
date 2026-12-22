@@ -15,6 +15,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, errorText } from "@/api/client";
 import { useCall, useDeployKeys, useGitHubApp } from "@/api/queries";
 import type { GitHubApp, GitHubInstallation } from "@/api/types";
+import { InstantUpdates } from "@/components/InstantUpdates";
 import { Page, PageHead } from "@/components/Shell";
 import {
   ActionsHead,
@@ -476,6 +477,7 @@ export function GitHubPage() {
           </Table>
         )}
       </section>
+      <InstantUpdates />
       {adding && (
         <Modal
           title={t.addTitle}

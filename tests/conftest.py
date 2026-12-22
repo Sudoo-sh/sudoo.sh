@@ -73,6 +73,8 @@ os.environ.update(
     PROJECT_ACCESS_MODEL="legacy",
     # the repository check before a build asks GitHub; test_preflight.py tests it with git answers given
     BUILD_PREFLIGHT="false",
+    # a push starts its update at once in the other tests; test_push_merging.py tests the wait for more pushes
+    PUSH_SETTLE_SECONDS="0",
 )
 
 from flask import Flask  # noqa: E402

@@ -643,7 +643,9 @@ class Settings(BaseSettings):
         10, ge=1, le=10, description="Passkeys one account may have at most (1 to 10)."
     )
     sign_in_email: bool = Field(
-        True, description="E-mail people each time their account signs in (when e-mail is set up)."
+        True,
+        description="E-mail people each time their account signs in (when e-mail is set up). This is a security notice: "
+        "off, nobody is told of a sign-in they did not make.",
     )
     sign_in_email_opt_out: bool = Field(
         True, description="People may turn the sign-in e-mail off for their own account."
@@ -1590,6 +1592,41 @@ class Settings(BaseSettings):
         True, description="Staging instances get the daily backup too (when daily_backups is on)."
     )
     poll_minutes: float = Field(2, gt=0, description="polling: check GitHub for new commits this often.")
+    poll_with_pushes_minutes: float = Field(
+        0,
+        ge=0,
+        le=1440,
+        description="A repository whose push messages are proven to arrive (Instant updates, or the GitHub App) is "
+        "checked only this often, as a safety net. When a check finds a commit no message announced, the repository "
+        "goes back to POLL_MINUTES until a message arrives again. 0, or less than POLL_MINUTES: as POLL_MINUTES.",
+    )
+    push_message_max_kb: int = Field(
+        1024,
+        ge=16,
+        le=25600,
+        description="Instant updates: the largest push message accepted, in kilobytes (a push of many commits makes a "
+        "large one).",
+    )
+    push_messages_per_minute: int = Field(
+        120,
+        ge=0,
+        description="Instant updates: messages a minute accepted from one sender for one repository (0: no limit).",
+    )
+    push_look_again_seconds: int = Field(
+        60,
+        ge=10,
+        le=3600,
+        description="Instant updates: a signed push refused only by push_messages_per_minute makes the panel read "
+        "its repository once, this many seconds later, so the last push of a burst is not missed.",
+    )
+    push_look_again_ceiling: int = Field(
+        10,
+        ge=1,
+        le=20,
+        description="Instant updates: over the limit, messages are still examined for a signed push up to this "
+        "many times push_messages_per_minute a minute for one repository, and never more than 5000. "
+        "1: none, so such a push waits for the regular check.",
+    )
 
     # ------------------------------------------------------------------ projects (projects/)
     project_production_branches: int = Field(
@@ -1779,6 +1816,34 @@ class Settings(BaseSettings):
         description="Which deploys that waited in the deploy queue (for room on the server, or for a busy instance) "
         "wait for their branch's deploy window again before they start: all, or production only (the others start "
         "as soon as there is room).",
+    )
+    push_settle_seconds: int = Field(
+        20,
+        ge=0,
+        le=3600,
+        description="How long a push waits for more pushes before its update starts, in seconds: pushes that arrive "
+        "meanwhile restart the wait and become one update of the newest code. 0: an update starts at once. An update "
+        "asked for by a person never waits.",
+    )
+    push_settle_max_seconds: int = Field(
+        120,
+        ge=0,
+        le=86400,
+        description="The longest a push waits for more pushes in total, in seconds, so a constant stream of pushes is "
+        "still built. A run whose first push is older than this is not replaced by a newer push either.",
+    )
+    push_settle_stages: str = Field(
+        "development,staging,production",
+        description="The stages whose pushes wait PUSH_SETTLE_SECONDS for more pushes; the others start at once.",
+    )
+    push_supersede_running: str = Field(
+        "development",
+        description="The stages where a newer push replaces an update that already runs, while nothing has been changed "
+        "yet (it is still checking the repository and looking up the new code). Later than that, and on the other "
+        "stages, the running update finishes and one more follows. Empty: never.",
+    )
+    push_commits_shown: int = Field(
+        50, ge=1, le=500, description="The most commits listed for one update that covers several pushes."
     )
     deploy_window_check_seconds: int = Field(
         60,
@@ -2658,6 +2723,27 @@ class Settings(BaseSettings):
     build_preflight_timeout_seconds: int = Field(
         20, ge=1, le=300, description="Seconds each check before a build may take."
     )
+    create_access_check: bool = Field(
+        True,
+        description="The New instance form and a branch's Create instance dialog check, before Create, that the "
+        "panel can read the repository, the branch exists and every submodule's repository can be read; while "
+        "something is wrong the problem and its fix are shown and Create waits. Off: the forms do not check (the "
+        "creation itself still checks first while BUILD_PREFLIGHT is on).",
+    )
+    create_access_check_cache_seconds: int = Field(
+        60,
+        ge=0,
+        le=3600,
+        description="Seconds the result of the code access check before creating is reused for the same repository "
+        "and branch, so filling in the form does not ask again and again (Check again always asks anew; 0: never "
+        "reused).",
+    )
+    errors_technical_details: bool = Field(
+        False,
+        description="Failure and problem messages are written in plain words, without the names of the tools "
+        "behind them. On: administrators (settings.manage) also see a folded Technical details line with the "
+        "original technical reason under the message.",
+    )
     git_max_parallel: int = Field(
         4,
         ge=1,
@@ -3188,6 +3274,45 @@ class Settings(BaseSettings):
         "e-mail and webhooks; off: no alert is sent or listed.",
     )
     alert_super_admins: bool = Field(True, description="Send alert e-mails to every super admin with an address.")
+    super_admin_mail_updates: bool = Field(
+        True, description="E-mail super admins when a newer version of the panel is available (once per version)."
+    )
+    super_admin_mail_plugins: bool = Field(
+        True,
+        description="E-mail super admins about plugins and premium features: a licence that ends, one switched off, "
+        "back on or removed. This includes the security warning that a plugin's files were changed: off, that "
+        "warning is only in the audit log.",
+    )
+    super_admin_mail_account_requests: bool = Field(
+        True,
+        description="E-mail super admins when someone asks for an account (Request access). Administrators are still "
+        "e-mailed; off, the request waits on the Accounts page.",
+    )
+    super_admin_mail_sub_addresses: bool = Field(
+        True,
+        description="E-mail super admins when an account gets an address that shares its inbox with another one "
+        "(SUB_ADDRESS_POLICY flag). This is a security notice: off, it is only in the audit log.",
+    )
+    super_admin_mail_access_rules: bool = Field(
+        True,
+        description="E-mail super admins when someone changes who may reach an instance (its access rules). This is a "
+        "security notice: off, a super admin finds the change only in the audit log. The project's admins and clients "
+        "are still e-mailed.",
+    )
+    super_admin_mail_maintenance: bool = Field(
+        True,
+        description="E-mail super admins about planned maintenance: planned, reminders and the result. "
+        "Administrators and clients are not affected.",
+    )
+    super_admin_mail_projects: bool = Field(
+        True,
+        description="E-mail super admins what a project's admins get: requests for temporary access, access reviews, "
+        "and forced or scheduled updates. Off: only the project's other admins are e-mailed, so a request in a "
+        "project without one waits until someone opens the project.",
+    )
+    super_admin_mail_demo_requests: bool = Field(
+        True, description="E-mail super admins when someone asks for a demo. Others who manage demos still are."
+    )
     alert_emails: str = Field(
         "", description="More addresses that receive alert e-mails, comma-separated (an on-call mailbox, say)."
     )
@@ -4119,7 +4244,19 @@ class Settings(BaseSettings):
         "admins",
         description='Who may open a shell in an instance\'s Odoo: "admins" (super admins and '
         'administrators), "maintainers" (and maintainers) or "developers" (and developers). Viewers never can; psql '
-        "in the database stays with super admins and administrators.",
+        "in the database has its own setting (SHELL_PSQL_ROLES).",
+    )
+    shell_psql_roles: Literal["admins", "maintainers", "developers"] = Field(
+        "admins",
+        description="Who may open psql (SQL on the whole database) in staging and development instances: "
+        '"admins" (super admins and administrators), "maintainers" (and maintainers) or "developers" (and developers). '
+        "Never more people than SHELL_ROLES lets in, and never viewers.",
+    )
+    shell_psql_production_roles: Literal["admins", "maintainers", "developers"] = Field(
+        "admins",
+        description='Who may open psql in production instances: "admins", "maintainers" or "developers", as in '
+        "SHELL_PSQL_ROLES. Never more people than SHELL_PRODUCTION, SHELL_ROLES and SHELL_PSQL_ROLES let in: while "
+        "SHELL_PRODUCTION is super_admins, only super admins.",
     )
     shell_production: Literal["off", "super_admins", "allowed"] = Field(
         "super_admins",
@@ -4271,6 +4408,11 @@ class Settings(BaseSettings):
     )
     checks_output_kb: int = Field(64, ge=4, le=1024, description="Output kept from one check, in KB; the rest is cut.")
     checks_parallel: int = Field(1, ge=1, le=16, description="Builds whose checks run at the same time on this server.")
+    checks_replace_older: bool = Field(
+        True,
+        description="A newer build of an instance replaces the checks of its older builds: those that wait are dropped "
+        "and one that runs is stopped. Off: every build is checked, one after another.",
+    )
     checks_fetch_network: bool = Field(
         False,
         description="The repository's own checks may download their hooks in a separate step with network access "
@@ -4297,7 +4439,7 @@ class Settings(BaseSettings):
             raise ValueError(f"unknown check: {bad[0][:40]}")
         return ",".join(dict.fromkeys(chosen))
 
-    @field_validator("checks_stages")
+    @field_validator("checks_stages", "push_settle_stages", "push_supersede_running")
     @classmethod
     def _checks_stages(cls, value: str) -> str:
         chosen = [part.strip() for part in value.split(",") if part.strip()]
@@ -4783,7 +4925,7 @@ class Settings(BaseSettings):
             if parts.password is not None or (parts.username and parts.scheme not in ("ssh", "git+ssh")):
                 raise ValueError(
                     "must not contain a user name or password (they would end up in job logs and in the add-ons' "
-                    ".git/config); use an SSH address and give the server a deploy key under GitHub access"
+                    ".git/config); use an SSH address and give the server a deploy key on the Code access page"
                 )
         return value
 
@@ -5009,6 +5151,7 @@ class Settings(BaseSettings):
 
 # ---------------------------------------------------------------------- changes made in the panel
 
+SUPER_ADMIN_MAIL_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("super_admin_mail_"))
 ALERT_SETTINGS = tuple(name for name in Settings.model_fields if name == "alerts" or name.startswith("alert_"))
 """Every alert setting (alerts/); all of them can be changed in the panel."""
 
@@ -5145,6 +5288,7 @@ EDITABLE = (
     "checks_tests_timeout_minutes",
     "checks_output_kb",
     "checks_parallel",
+    "checks_replace_older",
     "checks_fetch_network",
     "brand_color",
     "default_language",
@@ -5220,6 +5364,11 @@ EDITABLE = (
     "build_fix_suggestions",
     "build_fix_pull_requests",
     "poll_minutes",
+    "poll_with_pushes_minutes",
+    "push_message_max_kb",
+    "push_messages_per_minute",
+    "push_look_again_seconds",
+    "push_look_again_ceiling",
     "metrics_interval_seconds",
     "metrics_history_days",
     "metrics_raw_hours",
@@ -5295,6 +5444,11 @@ EDITABLE = (
     "deploy_force_roles",
     "deploy_window_check_seconds",
     "deploy_windows_apply_to",
+    "push_settle_seconds",
+    "push_settle_max_seconds",
+    "push_settle_stages",
+    "push_supersede_running",
+    "push_commits_shown",
     "confirm_by_typing_actions",
     "confirm_production_restart",
     "restore_to_new_instance",
@@ -5324,6 +5478,9 @@ EDITABLE = (
     "git_max_parallel",
     "build_preflight_pinned",
     "build_preflight_timeout_seconds",
+    "create_access_check",
+    "create_access_check_cache_seconds",
+    "errors_technical_details",
     "instance_owner_change",
     "project_handoff_export",
     "project_transfer",
@@ -5469,6 +5626,7 @@ EDITABLE = (
     "kubernetes_mail_egress",
     *OFFSITE_SETTINGS,
     *ALERT_SETTINGS,
+    *SUPER_ADMIN_MAIL_SETTINGS,
     "notifications_keep_days",
     "notifications_keep_items",
     "preferences_max_kb",

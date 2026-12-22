@@ -11,6 +11,8 @@ Storage: collection "build_checks", one document per build (key: the build's id)
     not_run           nothing to check (no static/ folder, no .pre-commit-config.yaml, no module to test), or the
                       repository's hooks need a network checks do not get
     unavailable       the check could not run (no image, its container could not start, the panel restarted)
+    replaced          a newer build of the instance exists, so it was not finished (CHECKS_REPLACE_OLDER): neither a
+                      failure nor a warning
 
 Output is plain text, cut to CHECKS_OUTPUT_KB and passed through the secret scrubber before it is stored. The build
 keeps a summary of the checks (builds.set_checks) for its card and the branch list's badge; the results of builds
@@ -28,8 +30,9 @@ from sudoo.projects import builds
 from sudoo.storage import Document, storage
 
 COLLECTION = "build_checks"
-FINISHED = ("pass", "warning", "timed_out", "not_run", "unavailable")
+FINISHED = ("pass", "warning", "timed_out", "not_run", "unavailable", "replaced")
 CUT_OFF = "The panel restarted before this check finished."
+REPLACED = "Replaced by a newer push"
 _lock = threading.Lock()
 
 
@@ -39,11 +42,14 @@ def read(build_id: str) -> Document | None:
 
 
 def summary(doc: Mapping[str, Any]) -> dict[str, Any]:
-    """What a build shows of its checks: the overall status (running, pass, warning, unavailable) and the counts."""
+    """What a build shows of its checks: the overall status (running, pass, warning, unavailable, or replaced when a
+    newer build came before they ended) and the counts."""
     found = list(doc.get("results") or [])
     count = {s: sum(1 for r in found if r.get("status") == s) for s in FINISHED}
     if doc.get("status") == "running":
         status = "running"
+    elif count["replaced"]:
+        status = "replaced"
     elif count["warning"] or count["timed_out"]:
         status = "warning"
     elif count["unavailable"]:
@@ -52,7 +58,7 @@ def summary(doc: Mapping[str, Any]) -> dict[str, Any]:
         status = "pass"
     return {
         "status": status,
-        "total": len(found) - count["not_run"],
+        "total": len(found) - count["not_run"] - count["replaced"],
         "passed": count["pass"],
         "warnings": count["warning"] + count["timed_out"],
         "not_run": count["not_run"],
@@ -109,10 +115,35 @@ def record(build_id: str, check_id: str, **values: Any) -> None:
     """Set a check's result (status, seconds, summary, output, cut)."""
 
     def apply(doc: Document) -> Document:
-        doc["results"] = [{**r, **values} if r["id"] == check_id else r for r in doc["results"]]
+        doc["results"] = [
+            {**r, **values} if r["id"] == check_id and r["status"] != "replaced" else r for r in doc["results"]
+        ]
         return doc
 
     _change(build_id, apply)
+
+
+def replaced(build_id: str) -> bool:
+    """Whether a newer build replaced the checks of this one (or its results are gone)."""
+    found = read(build_id)
+    return found is None or any(r.get("status") == "replaced" for r in found.get("results") or [])
+
+
+def replace_older(instance: str, build_id: str) -> list[str]:
+    """Build `build_id` of `instance` is newer: the checks of its other builds that did not finish are "replaced".
+    Returns those builds."""
+
+    def apply(doc: Document) -> Document:
+        doc["results"] = [
+            r if r["status"] in FINISHED else {**r, "status": "replaced", "summary": REPLACED} for r in doc["results"]
+        ]
+        return {**doc, "status": "done", "finished_at": time.time()}
+
+    older = [key for key, doc in storage().all(COLLECTION).items()
+             if key != build_id and doc.get("instance") == instance and doc.get("status") == "running"]  # fmt: skip
+    for key in older:
+        _change(key, apply)
+    return older
 
 
 def finish(build_id: str) -> None:

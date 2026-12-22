@@ -505,11 +505,11 @@ def forget(name: str) -> None:
 def recipients(name: str, by: str) -> list[str]:
     """Who is told about a change: the other people who may change the rules (super admins, the project's
     administrators) and the project's clients, except the person who made it."""
-    from sudoo import accounts, roles
+    from sudoo import accounts, roles, super_admin_mail
 
     found: list[str] = []
     for username, account in accounts.all_users().items():
-        if username == by or not account.get("email"):
+        if username == by or not account.get("email") or super_admin_mail.skips(account, "access_rules"):
             continue
         user = {"name": username, "role": roles.normalize(str(account.get("role")))}
         try:

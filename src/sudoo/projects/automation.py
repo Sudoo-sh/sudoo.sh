@@ -42,6 +42,7 @@ from sudoo.instances import capacity, operations, planning, stages, store
 from sudoo.limits import quotas
 from sudoo.projects import access, branches, build_options, module_versions, previews, staging
 from sudoo.projects import charged as charge
+from sudoo.repos import readings
 
 SYNC_MINIMUM_SECONDS = 60
 
@@ -243,15 +244,21 @@ def _behaviour(project: Mapping[str, Any], name: str, stage: str) -> str:
     return str(build_options.effective(project, projects.branch_of(name), stage)["on_new_commit"])
 
 
-def skips_update(name: str) -> bool:
-    """A new commit for an instance whose branch builds nothing on new commits (on_new_commit "nothing"): the
-    commit is recorded in the branch's history (once) and True is returned; False otherwise."""
+def builds_nothing(name: str) -> bool:
+    """Whether the branch of instance `name` builds nothing on new commits (on_new_commit "nothing")."""
     env = store.read_env(name)
     project = projects.get(env.get("PROJECT", ""))
     stage = stages.of(env)
     if project is None or stage == stages.PRODUCTION or upgrades.source_of(name) is not None:
         return False
-    if _behaviour(project, name, stage) != "nothing":
+    return bool(_behaviour(project, name, stage) == "nothing")
+
+
+def skips_update(name: str) -> bool:
+    """A new commit for an instance whose branch builds nothing on new commits (on_new_commit "nothing"): the
+    commit is recorded in the branch's history (once) and True is returned; False otherwise."""
+    project = projects.get(store.read_env(name).get("PROJECT", ""))
+    if project is None or not builds_nothing(name):
         return False
     branch = projects.branch_of(name)
     found, _, error = branches.heads(project, refresh=True)
@@ -318,6 +325,9 @@ def sync(project: Mapping[str, Any]) -> dict[str, list[str]]:
     report: dict[str, list[str]] = {"created": [], "deleted": []}
     if error:
         return report
+    from sudoo.triggers import arrivals  # late: triggers/ imports the instances package
+
+    arrivals.seen(str(project["repository_id"]), found)
     if project.get("seen") is None:  # the first look: everything there now is known, nothing is new
         _remember(project["id"], base=set(found))
         return report
@@ -336,12 +346,23 @@ def sync(project: Mapping[str, Any]) -> dict[str, list[str]]:
 
 def sync_forever() -> None:
     """Background loop: look at every project's branches (and open pull requests, projects/previews.py) every
-    POLL_MINUTES (at least a minute apart)."""
+    POLL_MINUTES (at least a minute apart), together with the check for new commits (triggers/polling.py): each
+    repository is read once for both."""
     while True:
-        time.sleep(max(SYNC_MINIMUM_SECONDS, settings.poll_minutes * 60))
-        for project in projects.all_projects():
-            try:
+        interval = max(SYNC_MINIMUM_SECONDS, settings.poll_minutes * 60)
+        time.sleep(readings.pause(interval))
+        with readings.since(readings.began(interval)):
+            sync_all()
+
+
+def sync_all() -> None:
+    from sudoo.triggers import arrivals  # late: triggers/ imports the instances package
+
+    for project in projects.all_projects():
+        try:
+            # a repository whose push messages arrive told about its branches already, and is read less often
+            if project.get("seen") is None or not arrivals.resting(str(project.get("repository_id") or "")):
                 sync(project)
-                previews.poll(project)  # pull requests whose webhook did not arrive
-            except Exception as error:  # noqa: BLE001 - one project's trouble never stops the others
-                print(f"projects: branches of {project['id']} not checked: {error!r}", flush=True)
+            previews.poll(project)  # pull requests whose webhook did not arrive
+        except Exception as error:  # noqa: BLE001 - one project's trouble never stops the others
+            print(f"projects: branches of {project['id']} not checked: {error!r}", flush=True)

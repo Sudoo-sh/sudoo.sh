@@ -27,9 +27,11 @@ from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from sudoo.config import settings
+from sudoo.core import sealed
 
-PREFIX = "enc:v1:"
-_NONCE_BYTES = 12
+PREFIX = sealed.PREFIX
+VaultError = sealed.VaultError
+_NONCE_BYTES = sealed.NONCE_BYTES
 _KEY: bytes | None = None
 
 
@@ -161,10 +163,6 @@ def chmod_private(path: Path, mode: int = 0o600) -> None:
         os.close(fd)
 
 
-class VaultError(Exception):
-    """The value cannot be decrypted: it was changed, or belongs to another label or another vault key."""
-
-
 def key() -> bytes:
     """The 32-byte vault key, created on first use."""
     global _KEY
@@ -174,7 +172,7 @@ def key() -> bytes:
             with os.fdopen(fd, "wb") as fh:
                 fh.write(secrets.token_bytes(32))
         _KEY = settings.vault_key_file.read_bytes()
-        if len(_KEY) != 32:
+        if len(_KEY) != sealed.KEY_BYTES:
             raise VaultError(f"{settings.vault_key_file} is not a valid vault key.")
     return _KEY
 
@@ -189,13 +187,7 @@ def encrypt(plain: str | bytes, label: str) -> str:
 
 def decrypt_bytes(token: str, label: str) -> bytes:
     """The bytes encrypted in `token` for `label`; raises VaultError when it was changed or has another label."""
-    if not token.startswith(PREFIX):
-        raise VaultError("The value is not encrypted.")
-    raw = base64.b64decode(token[len(PREFIX) :])
-    try:
-        return AESGCM(key()).decrypt(raw[:_NONCE_BYTES], raw[_NONCE_BYTES:], label.encode())
-    except Exception as error:  # cryptography raises InvalidTag without a message
-        raise VaultError(f"Cannot decrypt the value for {label}.") from error
+    return sealed.open_sealed(key(), token, label)
 
 
 def decrypt(token: str, label: str) -> str:

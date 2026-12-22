@@ -25,10 +25,11 @@ from typing import Any
 from flask import Blueprint, Response, abort, jsonify, request
 
 from sudoo.config import Settings
+from sudoo.core.state import STATE
 from sudoo.instances import store
 from sudoo.repos import github
 from sudoo.repos.gitrepo import origin_url
-from sudoo.triggers import deliveries
+from sudoo.triggers import arrivals, deliveries
 from sudoo.triggers.base import RequestUpdate
 
 
@@ -37,6 +38,7 @@ class GitHubWebhook:
 
     path = "/hooks/github"
     endpoint = "github_webhook"
+    via = arrivals.SHARED
 
     def __init__(self, settings: Settings) -> None:
         if len(settings.github_webhook_secret) < 20:
@@ -84,6 +86,7 @@ class GitHubWebhook:
         branch = ref.removeprefix("refs/heads/")
         if not ref.startswith("refs/heads/"):
             return jsonify(ok=True, instances=[])  # a tag
+        arrivals.note(repository, branch, "" if payload.get("deleted") else str(payload.get("after") or ""), self.via)
         if payload.get("deleted"):
             return jsonify(ok=True, instances=[], branch_deleted=automation.branch_deleted(repository, branch))
         from sudoo.products import watch  # late: products/ imports the instances package
@@ -101,6 +104,24 @@ class GitHubWebhook:
                 triggers.note_pusher(name, pusher)
                 self._request_update(name, f"push to {repository} {branch}")
         return jsonify(ok=True, instances=updated, created=created)
+
+    def branch_event(self, event: str, payload: dict[str, Any]) -> Response:
+        """A branch was created or deleted (the events "create" and "delete"): the instances following it show or
+        clear the "branch deleted" warning, and the repository's project does what its options say."""
+        from sudoo.projects import automation, charged  # late: projects/ imports the instances package
+
+        repository = str((payload.get("repository") or {}).get("full_name", "")).lower()
+        branch = str(payload.get("ref", ""))
+        following = self.instances_following(repository, branch)
+        for name in following:
+            STATE.update(name, branch_missing=event == "delete")
+        if event == "create":
+            return jsonify(
+                ok=True,
+                instances=following,
+                created=automation.branch_created(repository, branch, github_id=charged.sender_id(payload)),
+            )
+        return jsonify(ok=True, instances=following, branch_deleted=automation.branch_deleted(repository, branch))
 
     @staticmethod
     def instances_following(repository: str, branch: str) -> list[str]:

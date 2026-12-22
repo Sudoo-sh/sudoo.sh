@@ -1,6 +1,6 @@
 /** A branch's history (its builds, stage changes and restores, as on Odoo.sh) and a project's Builds tab. A build is
  *  "بناء", a commit "إيداع", a stage change "تغيير المرحلة". */
-import { ltr } from "./plural.ts";
+import { countIn, ltr } from "./plural.ts";
 
 const en = {
   history: {
@@ -32,6 +32,10 @@ const en = {
     commitReceived: "Commit received",
     notBuilt: "No build: this branch does nothing on new commits.",
     notBuiltTag: "Do nothing",
+    merged: (n: number) => `${n} pushes in one run`,
+    showCommits: (n: number) => (n === 1 ? "Show the commit" : `Show the ${n} commits`),
+    hideCommits: "Hide the commits",
+    moreCommits: (n: number) => (n === 1 ? "and 1 earlier commit" : `and ${n} earlier commits`),
     included: "Included in the later update",
     includedTag: "Included",
     branchSettings: "Branch settings",
@@ -116,6 +120,31 @@ const ar: typeof en = {
     commitReceived: "وصل إيداع",
     notBuilt: "لا بناء: هذا الفرع لا يفعل شيئًا عند الإيداعات الجديدة.",
     notBuiltTag: "لا شيء",
+    merged: (n) =>
+      countIn("ar", n, {
+        one: "دفعة واحدة في تشغيل واحد",
+        two: "دفعتان في تشغيل واحد",
+        few: "# دفعات في تشغيل واحد",
+        many: "# دفعة في تشغيل واحد",
+        other: "# دفعة في تشغيل واحد",
+      }),
+    showCommits: (n) =>
+      countIn("ar", n, {
+        one: "عرض الإيداع",
+        two: "عرض الإيداعين",
+        few: "عرض الإيداعات (#)",
+        many: "عرض الإيداعات (#)",
+        other: "عرض الإيداعات (#)",
+      }),
+    hideCommits: "إخفاء الإيداعات",
+    moreCommits: (n) =>
+      countIn("ar", n, {
+        one: "وإيداع واحد أقدم",
+        two: "وإيداعان أقدم",
+        few: "و# إيداعات أقدم",
+        many: "و# إيداعًا أقدم",
+        other: "و# إيداع أقدم",
+      }),
     included: "مُضمَّن في التحديث اللاحق",
     includedTag: "مُضمَّن",
     branchSettings: "إعدادات الفرع",

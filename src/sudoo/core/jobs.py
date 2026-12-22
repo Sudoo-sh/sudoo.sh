@@ -87,6 +87,14 @@ class JobError(Exception):
         self.info = info
 
 
+class Superseded(Exception):
+    """The job was asked to stop (Job.ask_to_stop) and reached a safe point (Job.safe_point) before it changed
+    anything: it ends there, without a failure, and a newer request does its work."""
+
+
+REPLACED = "Replaced by a newer push: it stopped before anything was changed, and the next update includes it."
+
+
 class CommandFailed(JobError):
     """A command run by Job.run ended with an error: its message is technical, for the server's log only."""
 
@@ -119,6 +127,9 @@ class Job:
         self.remote = False  # a job of another worker process, read from the shared record (_from_record)
         self.shared = False  # registered by start(): its record is kept for every worker process
         self._share_lock = threading.Lock()  # its record is written one change at a time, each with its latest state
+        self._stop_lock = threading.Lock()
+        self._stop_asked = False  # a newer request asked it to stop at its next safe point (ask_to_stop)
+        self._stop_closed = False  # its last safe point has passed: it always runs to its end
 
     @property
     def request_key(self) -> str | None:
@@ -131,6 +142,30 @@ class Job:
         if key and self.shared and not self.remote:
             _claim_request(key, self)
         _share(self)
+
+    def ask_to_stop(self) -> bool:
+        """Ask the job to stop at its next safe point. False when its last safe point has passed (or it ended): it
+        runs to its end. Nothing is ever interrupted: a command that runs now finishes first."""
+        with self._stop_lock:
+            if self._stop_closed or self.remote or self.status not in ("queued", "running"):
+                return False
+            self._stop_asked = True
+            return True
+
+    def safe_point(self, last: bool = False) -> None:
+        """Called by an operation where ending is safe: nothing of the instance has changed yet. Raises Superseded
+        when the job was asked to stop. `last`: what follows changes the instance (its code, its database, a backup, a
+        second copy of Odoo), so from here on the job can no longer be stopped."""
+        with self._stop_lock:
+            if self._stop_asked and not self._stop_closed:
+                raise Superseded
+            if last:
+                self._stop_closed = True
+
+    @property
+    def superseded(self) -> bool:
+        """Whether it stopped at a safe point for a newer request."""
+        return bool(self.details.get("superseded"))
 
     def expect(self, steps: int) -> None:
         """Announce how many steps this job will take, so its progress can be shown as a percentage."""
@@ -450,6 +485,12 @@ def _run(job: Job, fn: Callable[..., object], args: tuple[Any, ...]) -> None:
             fn(job, *args)
             for step in job.steps:
                 step["status"] = "done"
+            job.status = "success"
+        except Superseded:  # nothing was changed: no failure (the newer request does the work)
+            for step in job.steps:
+                step["status"] = "done"
+            job.details["superseded"] = True
+            job.note(REPLACED)
             job.status = "success"
         except Exception as exc:  # noqa: BLE001 - every failure is reported to the user in the job
             job.mark_failure()

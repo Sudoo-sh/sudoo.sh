@@ -1091,7 +1091,11 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
 
     A code-only update of a running instance whose mode is seamless (instances/seamless.py) switches visitors to the
     new code without a restart; when it cannot (it needs an upgrade, the engine has no seamless updates), the build
-    says why and the update below runs as usual."""
+    says why and the update below runs as usual.
+
+    A newer push may stop it (Job.safe_point, PUSH_SUPERSEDE_RUNNING) until the new code has been looked up, and no
+    later: the backup, the code folder, the Python requirements and the database come after the last safe point."""
+    job.safe_point()
     addons = store.addons_dir(name)
     if not capture(git(addons, "remote", "get-url", "origin")):
         raise JobError("This instance has no GitHub repository.")
@@ -1131,9 +1135,11 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
                         "Push a newer commit, or use Get latest code to take it again."
                     )
                     return
+                job.safe_point(last=True)
                 if run.target != run.before["."] and not paused:
                     _back_up_before_update(job, name, run)
                 job.step("Downloading the latest code from GitHub")
+            job.safe_point(last=True)
             _pull(job, addons)
         after = snapshot(addons)
         if run.before == after:

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
 from functools import cache
 from typing import Any
 
@@ -16,6 +17,7 @@ from flask import Blueprint
 from sudoo import plugin_guard, plugins
 from sudoo.config import settings
 from sudoo.core import jobs, resilience
+from sudoo.core.coalesce import Coalesced
 from sudoo.instances import operations, store
 from sudoo.triggers.base import RequestUpdate, UpdateTrigger
 
@@ -26,6 +28,16 @@ __all__ = ["RequestUpdate", "UpdateTrigger", "blueprints", "enabled", "note_push
 _PUSHERS: dict[str, tuple[float, dict[str, str]]] = {}  # instance -> (when, who pushed) for its next update
 _PUSHERS_LOCK = threading.Lock()
 _PUSHER_SECONDS = 600
+_CHECKING: set[str] = set()  # instances whose repository is being checked for a push now (_check_and_update)
+_CHECKING_LOCK = threading.Lock()
+
+
+def later(fn: Callable[[], object]) -> None:
+    """Run `fn` in the background; tests run it at once."""
+    threading.Thread(target=fn, daemon=True, name="push").start()
+
+
+_RECORDING = Coalesced(lambda fn: later(fn))  # commits of branches that build nothing on new commits
 
 
 def pusher_of(payload: dict[str, Any]) -> dict[str, str]:
@@ -77,7 +89,10 @@ def _tell_centre(name: str, reason: str) -> None:
 
 
 def request_update(name: str, reason: str) -> None:
-    """Update instance `name` now, if it takes automatic updates. While the instance is busy with another job, or
+    """Update instance `name` to its branch's newest code, if it takes automatic updates. The push waits
+    PUSH_SETTLE_SECONDS for more pushes first (kept in the deploy queue's document of the instance), so pushes that
+    arrive together become one update; 0: it starts at once. Whatever the number of pushes, the caller only writes that
+    document, and each instance has at most one background thread (core/coalesce.py). While the instance is busy with another job, or
     while the server has no room for a seamless update's second copy, the push waits in the deploy queue
     (instances/deploy_queue.py) and is applied when it can be: it is never dropped. A staging
     instance of a project that rebuilds staging on push is rebuilt from production instead (projects/automation.py).
@@ -107,8 +122,10 @@ def request_update(name: str, reason: str) -> None:
         audit.record("system", None, "automatic update skipped (panel not linked)", name, detail=reason[:200])
         return
 
-    if automation.skips_update(name):  # its branch builds nothing on new commits: the commit is recorded
+    if automation.builds_nothing(name):  # on new commits: the commit is recorded (GitHub is asked which one)
+        _RECORDING.ask(name, lambda: automation.skips_update(name))
         return
+    from sudoo.instances import deploy_queue
     from sudoo.projects import deploy_windows
 
     pusher = _take_pusher(name)
@@ -117,10 +134,27 @@ def request_update(name: str, reason: str) -> None:
     details: dict[str, Any] = {"build": "push"}
     if pusher:  # who to tell if it fails (projects/push_failed.py); polling: the commit's author, read then
         details["pusher"] = pusher
+    if deploy_queue.settle_seconds(name):  # the queue's dispatcher starts it when no more pushes come
+        deploy_queue.enqueue(name, reason, details, "busy" if jobs.unfinished(name) else "settling")
+        return
     if settings.build_preflight:  # the repository is checked first, off the caller's thread (a webhook answers now)
-        threading.Thread(target=_after_preflight, args=(name, reason, details), daemon=True).start()
+        with _CHECKING_LOCK:
+            checking = name in _CHECKING
+            _CHECKING.add(name)
+        if checking:  # one thread per instance: this push joins the one that is being checked
+            deploy_queue.enqueue(name, reason, details, "busy")
+            return
+        threading.Thread(target=_check_and_update, args=(name, reason, details), daemon=True).start()
         return
     _push_update(name, reason, details)
+
+
+def _check_and_update(name: str, reason: str, details: dict[str, Any]) -> None:
+    try:
+        _after_preflight(name, reason, details)
+    finally:
+        with _CHECKING_LOCK:
+            _CHECKING.discard(name)
 
 
 def _push_update(name: str, reason: str, details: dict[str, Any]) -> None:
@@ -165,11 +199,10 @@ def start_update(
                 if queue:
                     waiting("busy")
                 return None
-            if from_queue:
-                deploy_queue.take(name)
             run, run_args = _checked_first(from_queue, name, fn, args)
-            return jobs.start(name, action or f"{special_title}: {reason}", kind, run, *run_args, user=user,
-                              details=details, holds_slot=True)  # fmt: skip
+            with deploy_queue.taken(name, details) as merged:
+                return jobs.start(name, action or f"{special_title}: {reason}", kind, run, *run_args, user=user,
+                                  details=merged, holds_slot=True)  # fmt: skip
 
     else:
 
@@ -184,15 +217,16 @@ def start_update(
             if decision.action == "wait":
                 waiting(str(decision.reason), decision.room)
                 return None
-            if from_queue:
-                deploy_queue.take(name)
             run, run_args = _checked_first(from_queue, name, operations.update_code, (name,))
-            return jobs.start(
-                name, action if action else f"Automatic update: {reason}", "update", run, *run_args,
-                user=user, details={**details, **decision.extra}, holds_slot=True,
-            )  # fmt: skip
+            with deploy_queue.taken(name, details) as merged:
+                return jobs.start(
+                    name, action if action else f"Automatic update: {reason}", "update", run, *run_args,
+                    user=user, details={**merged, **decision.extra}, holds_slot=True,
+                )  # fmt: skip
 
-    return _admit(name, begin)
+    # one that waits because of a running limit is tried again and again: said once
+    said = from_queue and (deploy_queue.item_of(name) or {}).get("reason") == "limit"
+    return _admit(name, begin, audited=not said)
 
 
 def _checked_first(from_queue: bool, name: str, fn: Any, args: tuple[Any, ...]) -> tuple[Any, tuple[Any, ...]]:
@@ -212,7 +246,9 @@ def _check_then(job: jobs.Job, name: str, fn: Any, *args: Any) -> None:
     from sudoo.core import audit
     from sudoo.repos import preflight
 
+    job.safe_point()  # a newer push may stop it here, and again once the check is done
     problems = preflight.project_check(name)
+    job.safe_point()
     if problems:
         audit.record("system", None, "automatic update stopped (repository check)", name, ok=False,
                      detail=problems[0]["message"][:200])  # fmt: skip
@@ -220,13 +256,13 @@ def _check_then(job: jobs.Job, name: str, fn: Any, *args: Any) -> None:
     fn(job, *args)
 
 
-def _admit(name: str, begin: Any) -> tuple[jobs.Job | None, str | None]:
+def _admit(name: str, begin: Any, audited: bool = True) -> tuple[jobs.Job | None, str | None]:
     from sudoo.core import audit
     from sudoo.instances import capacity
 
     job, why = capacity.start_admitted(name, begin)
     if (
-        job is None and why is not None
+        job is None and why is not None and audited
     ):  # a running limit (or the slot record) refuses it: said so; the next push or poll tries again
         audit.record("system", None, "automatic update skipped (running limit)", name, ok=False, detail=str(why)[:200])
     return job, (str(why) if why is not None else None)

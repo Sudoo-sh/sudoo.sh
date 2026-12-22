@@ -5,6 +5,8 @@ stand in for jobs."""
 from __future__ import annotations
 
 import shutil
+import sys
+import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -32,7 +34,8 @@ class Docker:
         self.stdin: list[bytes | None] = []
         self.answer: Answer = lambda args: (0, b"")
 
-    def __call__(self, args: list[str], timeout: float, stdin: bytes | None = None) -> tuple[int, bytes]:
+    def __call__(self, args: list[str], timeout: float, stdin: bytes | None = None,
+                 stop: threading.Event | None = None) -> tuple[int, bytes]:  # fmt: skip
         self.commands.append(args)
         self.stdin.append(stdin)
         return self.answer(args)
@@ -401,3 +404,111 @@ def test_a_finished_build_job_schedules_its_checks(project: dict[str, Any], monk
         job.status, job.finished = status, time.time()
         builds.job_ended(job)
     assert len(scheduled) == 1 and scheduled[0][:3] == (NAME, project["id"], "dev")
+
+
+# ---------------------------------------------------------------- a newer build replaces the checks of the older ones
+
+
+@pytest.fixture()
+def threads(monkeypatch: pytest.MonkeyPatch, docker: Docker) -> list[Callable[[], None]]:
+    """The threads the runner would start, for the test to run when it wants."""
+    asked: list[Callable[[], None]] = []
+    monkeypatch.setattr(runner, "_spawn", asked.append)
+    return asked
+
+
+def _statuses(build: str) -> list[str]:
+    return [r["status"] for r in (results.read(build) or {})["results"]]
+
+
+def test_five_quick_builds_leave_one_waiting_run(
+    docker: Docker, threads: list[Callable[[], None]], project: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _only(monkeypatch, "lint,module")
+    _instance(project["id"])
+    made = [_build(project["id"]) for _ in range(5)]
+    for build in made:
+        runner.schedule(NAME, project["id"], "dev", build)
+    assert len(threads) == 1 and [run.build_id for run in runner._waiting] == [made[-1]]
+    assert len(list((settings.odoo_root / "checks").glob("*/code"))) == 1  # the dropped runs' copies are gone
+    threads[0]()
+    assert [_statuses(build) for build in made] == [["replaced"] * 2] * 4 + [["pass"] * 2]
+    assert len(docker.runs("lint-ruff")) == 1
+    old = _entry(project["id"], made[0])["checks"]
+    assert old["status"] == "replaced" and old["warnings"] == old["unavailable"] == old["total"] == 0
+    first = (results.read(made[0]) or {})["results"][0]
+    assert first["summary"] == "Replaced by a newer push"
+    assert runner._workers == 0 and not runner._waiting and not runner._running
+
+
+def test_a_running_check_is_stopped_and_its_container_removed(
+    docker: Docker, threads: list[Callable[[], None]], project: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _only(monkeypatch, "formatting,tests,security")
+    _instance(project["id"])
+    old, new = _build(project["id"]), _build(project["id"])
+
+    def answer(args: list[str]) -> tuple[int, bytes]:
+        if any(a.endswith("-odoo") for a in args) and args[1] == "run" and not runner._waiting:
+            runner.schedule(NAME, project["id"], "dev", new)  # the newer build ends while the old one's tests run
+            return runner.STOPPED, b""
+        return 0, b""
+
+    docker.answer = answer
+    runner.schedule(NAME, project["id"], "dev", old)
+    monkeypatch.setattr(runner, "execute", _only_first(runner.execute))
+    threads[0]()
+    assert _statuses(old) == ["pass", "replaced", "replaced"]
+    text = [" ".join(c) for c in docker.commands]
+    assert any(c.startswith("docker rm --force") and "-odoo" in c for c in text)
+    assert any(c.startswith("docker network rm") for c in text)
+    assert not docker.runs("security-secrets")  # nothing more of it ran
+    assert len(threads) == 1  # the same thread went on with the newer build
+
+
+def _only_first(execute: Callable[[Any], None]) -> Callable[[Any], None]:
+    ran: list[Any] = []
+
+    def once(run: Any) -> None:
+        ran.append(run)
+        if len(ran) == 1:
+            execute(run)
+
+    return once
+
+
+def test_with_the_setting_off_every_build_is_checked(
+    docker: Docker, threads: list[Callable[[], None]], project: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _only(monkeypatch, "module")
+    monkeypatch.setattr(settings, "checks_replace_older", False)
+    _instance(project["id"])
+    made = [_build(project["id"]) for _ in range(3)]
+    for build in made:
+        runner.schedule(NAME, project["id"], "dev", build)
+    assert len(threads) == 1
+    threads[0]()
+    assert [_statuses(build) for build in made] == [["pass"]] * 3
+
+
+def test_a_result_that_arrives_late_does_not_undo_replaced(project: dict[str, Any]) -> None:
+    build = _build(project["id"])
+    where = {"project": project["id"], "branch": "dev", "instance": NAME, "stage": "development"}
+    results.start(build, where, [{"id": "lint", "name": "lint", "kind": "builtin"}])
+    assert results.replace_older(NAME, "newer") == [build] and results.replaced(build)
+    results.record(build, "lint", status="warning", summary="late")
+    results.finish(build)
+    assert _statuses(build) == ["replaced"]
+
+
+def test_a_command_is_ended_when_the_run_is_replaced_or_too_slow(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(runner, "STOP_LOOK_SECONDS", 0.05)
+    stop = threading.Event()
+    threading.Timer(0.2, stop.set).start()
+    begun = time.monotonic()
+    assert runner._run([sys.executable, "-c", "import time; time.sleep(30)"], 60, stop=stop) == (runner.STOPPED, b"")
+    assert runner._run([sys.executable, "-c", "import time; time.sleep(30)"], 0.2) == (runner.TIMED_OUT, b"")
+    assert time.monotonic() - begun < 10
+    echo = "import sys; sys.stdout.write(sys.stdin.read()); sys.stderr.write('!'); sys.exit(3)"
+    big = b"x" * 300_000
+    assert runner._run([sys.executable, "-c", echo], 30, big, threading.Event()) == (3, big + b"!")

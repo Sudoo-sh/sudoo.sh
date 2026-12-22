@@ -1549,8 +1549,11 @@ def run(name: str, action: str) -> Response:
                 log(f"{title} (waiting for room on the server)", instance=name)
                 return _queued_deploy(waiting)
             build = {**(build or {}), **decision.extra}
-        job = jobs.start(name, title, kind, fn, *args, user=g.user["name"], details=build,
-                         holds_slot=True if action in STARTING_ACTIONS else None, request_key=key)  # fmt: skip
+        # Get latest code takes the pushes that wait with it: it never waits for more, and nothing runs after it
+        waiting_pushes = deploy_queue.taken(name, build or {}) if action == "update" else contextlib.nullcontext(build)
+        with waiting_pushes as details:
+            job = jobs.start(name, title, kind, fn, *args, user=g.user["name"], details=details,
+                             holds_slot=True if action in STARTING_ACTIONS else None, request_key=key)  # fmt: skip
     log(title, instance=name)
     return _accepted(job)
 

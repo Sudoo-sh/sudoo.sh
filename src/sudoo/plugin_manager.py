@@ -231,6 +231,18 @@ def allowed_ids() -> set[str]:
     return {pid for pid, rec in records().items() if allowed(rec, now, lease_valid)[0]}
 
 
+def providers(group: str) -> list[tuple[str, str]]:
+    """(plugin id, entry point) of every installed plugin of `group` that runs in this process, by name."""
+    loaded = LOADED or set()
+    found = [
+        (str(rec.get("name", plugin_id)).lower(), plugin_id, str(entry))
+        for plugin_id, rec in records().items()
+        if plugin_id in loaded and allowed(rec)[0]
+        for entry in (rec.get("entry_points") or {}).get(group) or {}
+    ]
+    return [(plugin_id, entry) for _name, plugin_id, entry in sorted(found)]
+
+
 # ---------------------------------------------------------------- loading
 
 

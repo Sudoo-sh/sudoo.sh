@@ -5018,7 +5018,7 @@ class Settings(BaseSettings):
         2, ge=0.1, le=256, description="Processor limit of each service of a Frappe production instance, in cores."
     )
     frappe_memory_development: str = Field(
-        "proxy=48m,web=448m,live=128m,worker=320m,worker-short=320m,worker-long=320m,"
+        "proxy=48m,web=448m,live=160m,worker=288m,worker-short=320m,worker-long=320m,"
         "scheduler=128m,cache=64m,queue=64m,db=464m,setup=512m",
         description="Most memory each service of a Frappe development instance may use (service=quantity). A service left "
         "out keeps its default.",

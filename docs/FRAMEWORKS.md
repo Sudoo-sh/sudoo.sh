@@ -71,7 +71,7 @@ and comments, but do not depend on it.
 
 | Part | What is Odoo's in it |
 | :--- | :--- |
-| Engines (`engines/base.py`, `docker.py`, `kubernetes/`) | `SERVICES = ("odoo", "db")`, `prepare_images(version)`, `odoo_cmd`, `filestore_cmd`, `candidate_odoo_cmd`, `odoo_host`; `logs_cmd` and `Observation` mean the service `odoo` without saying so |
+| Engines (`engines/base.py`, `docker.py`, `kubernetes/`), before [section 7](#7-the-engine-after-the-change) | `SERVICES = ("odoo", "db")`, `prepare_images(version)`, `odoo_cmd`, `filestore_cmd`, `candidate_odoo_cmd`, `odoo_host`; `logs_cmd` and `Observation` mean the service `odoo` without saying so |
 | Compose rendering (`instances/integrity.py`, `resources.py`) | the record of what was applied is written for exactly the services `odoo` and `db`, and `.env` keys such as `ODOO_IMAGE_REF` |
 | Operations (`instances/operations.py`) | `-i base`, the administrator (user 2), `-u <modules>`, `addons_path`, the database a restore goes into |
 | Backups (`instances/backups.py`) | the zip (`dump.sql`, `filestore/`, `manifest.json`), `res_users`, neutralising |
@@ -219,8 +219,13 @@ The engine receives the service set and speaks of services by name. No method na
 
 `up`, `stop`, `restart`, `remove`, `exec_cmd` and `copy_out_cmd` take service names already and stay as they are.
 
+All of these are done except `apply`, which still renders Odoo's two services itself. The images come from
+`Framework.images(version)`, the application's own first. The first service of a manifest is the one visitors reach, and
+the monitor shows an instance as running when that one runs.
+
 For Odoo on Docker, every command the new methods build must be **the same argument list** as before, and the Compose
 file the same text: a different text changes the configuration hash, which would recreate running containers.
+`tests/test_engine_golden.py` compares them with golden files made with release 3.11.5.
 
 ---
 

@@ -16,7 +16,7 @@ import pytest
 from flask.testing import FlaskClient
 from pydantic import ValidationError
 
-from sudoo import background, projects
+from sudoo import background, frameworks, projects
 from sudoo.config import Settings, live
 from sudoo.core import failure, hints, jobs
 from sudoo.core.jobs import Job, JobError
@@ -252,7 +252,7 @@ def test_creation_uses_an_image_already_on_the_server(monkeypatch: pytest.Monkey
     monkeypatch.setattr(integrity, "present", lambda image: True)
     monkeypatch.setattr(integrity, "pull_image", lambda job, image, timeout=1800: pulled.append(image))
     job = Job("img-box", "Create instance", "create", "admin1")
-    operations._download_images(job, "19.0")
+    operations._download_images(job, frameworks.named("odoo").images("19.0"))
     assert pulled == [] and job.steps[-1]["title"] == "Using Odoo 19.0 already on this server"
 
 
@@ -261,7 +261,7 @@ def test_creation_downloads_a_missing_image(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(integrity, "present", lambda image: image != "odoo:19.0")
     monkeypatch.setattr(integrity, "pull_image", lambda job, image, timeout=1800: pulled.append(image))
     job = Job("img-box", "Create instance", "create", "admin1")
-    operations._download_images(job, "19.0")
+    operations._download_images(job, frameworks.named("odoo").images("19.0"))
     assert pulled == ["odoo:19.0"] and job.steps[-1]["title"] == "Downloading Odoo 19.0, first time on this server"
 
 

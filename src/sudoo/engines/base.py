@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 
     from sudoo.config import Settings
     from sudoo.core.jobs import Job
+    from sudoo.frameworks.base import Image
     from sudoo.topology.engines import Contributor
 
 
@@ -104,8 +105,8 @@ class Engine(ABC):
     # ------------------------------------------------------------ definition
 
     @abstractmethod
-    def prepare_images(self, job: Job, version: str) -> None:
-        """Before a new instance of Odoo `version`: make its images available (a step of the job)."""
+    def prepare_images(self, job: Job, images: tuple[Image, ...]) -> None:
+        """Before a new instance: make its images available, the application's own first (a step of the job)."""
 
     @abstractmethod
     def apply(self, job: Job, name: str, pull: bool = False) -> None:

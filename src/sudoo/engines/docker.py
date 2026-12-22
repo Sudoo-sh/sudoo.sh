@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from sudoo.core.jobs import Job
+    from sudoo.frameworks.base import Image
 
 RUN = ("run", "--rm", "--no-deps", "-T")  # `docker compose` command of a container that runs once
 LOCAL = "127.0.0.1"  # Odoo is published on the server's 127.0.0.1 only (instances/odoo.py compose_spec)
@@ -73,10 +74,10 @@ class DockerEngine(Engine):
 
     # ------------------------------------------------------------ definition
 
-    def prepare_images(self, job: Job, version: str) -> None:
+    def prepare_images(self, job: Job, images: tuple[Image, ...]) -> None:
         from sudoo.instances import operations
 
-        operations._download_images(job, version)
+        operations._download_images(job, images)
 
     def apply(self, job: Job, name: str, pull: bool = False) -> None:
         from sudoo.instances import integrity

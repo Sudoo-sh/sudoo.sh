@@ -36,6 +36,7 @@ from .api import Access, Api, ApiError
 
 if TYPE_CHECKING:
     from sudoo.core.jobs import Job
+    from sudoo.frameworks.base import Image
 
     from .terminal import KubernetesTerminal
     from .topology import KubernetesTopology
@@ -165,8 +166,8 @@ class KubernetesEngine(Engine):
 
     # ------------------------------------------------------------ definition
 
-    def prepare_images(self, job: Job, version: str) -> None:
-        job.step(f"Using Odoo {version} (each node of the cluster downloads it the first time it runs it)")
+    def prepare_images(self, job: Job, images: tuple[Image, ...]) -> None:
+        job.step(f"Using {images[0]} (each node of the cluster downloads it the first time it runs it)")
 
     def apply(self, job: Job, name: str, pull: bool = False) -> None:
         from sudoo.instances import resources, store

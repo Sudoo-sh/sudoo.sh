@@ -14,6 +14,7 @@ vi.mock("@/api/queries", () => ({
   usePushMessages: () => ({ data: state, isPending: false }),
 }));
 
+import words from "@/i18n/instant-updates";
 import { InstantUpdates } from "./InstantUpdates";
 
 const entry = (more: Partial<PushRepository>): PushRepository => ({
@@ -60,10 +61,18 @@ describe("InstantUpdates", () => {
     expect(html).toContain("Checked every 30 min");
   });
 
-  it("says why the last message was refused, until a push arrives after it", () => {
-    const last_refused = { at: 20, reason: "signature" };
-    expect(shown({ last_refused })).toContain("its signature did not match");
-    expect(shown({ last_refused, last_push: { at: 30, branch: "main" } })).not.toContain("signature");
+  it("says that messages fail, and why", () => {
+    const html = shown({ state: "failing", last_refused: { at: 20, reason: "signature" } });
+    expect(html).toContain("Failing");
+    expect(html).toContain("its signature did not match");
+  });
+
+  it("gives steps for somebody else that need no owner of the organisation and hold no secret", () => {
+    const plain = (step: unknown[]) => step.join("");
+    const steps = words.en.steps((text) => text).map(plain);
+    expect(steps.join(" ")).toContain("Just the push event");
+    expect([...steps, words.en.sendSecret].join(" ")).toContain("comes to you separately");
+    expect(words.en.stepsText).toContain("Being an owner of the organisation is not needed");
   });
 
   it("says that a push was missed, and that the address changed or may change", () => {

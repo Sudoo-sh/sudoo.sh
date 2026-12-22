@@ -1501,7 +1501,7 @@ export const pushRepositories: PushRepository[] = [
   pushRepository(`${OWNER}/payroll-addons`, {
     set_up: true,
     address: pushAddress("3"),
-    state: "waiting",
+    state: "failing",
     last_refused: { at: (OPENED - 12 * 60 * SECOND) / 1000, reason: "signature" },
   }),
   pushRepository(`${OWNER}/retail`, {

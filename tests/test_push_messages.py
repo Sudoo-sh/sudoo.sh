@@ -115,19 +115,35 @@ def test_each_repository_gets_its_own_secret_shown_once_and_kept_encrypted(admin
     assert again.status_code == 409 and "github" not in again.get_data(as_text=True).lower()
 
 
-def test_only_people_who_manage_repository_access_see_it(
-    admin: Client, operator: Client, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_only_people_who_manage_repository_access_see_it(admin: Client, operator: Client) -> None:
     set_up(admin)
-    from sudoo import roles
-
-    allowed = roles.permissions
-    monkeypatch.setattr(roles, "permissions", lambda role: allowed(role) - {"github.manage"})
     client, headers = operator
     assert client.get("/api/v1/push-messages").status_code == 403
     assert client.post("/api/v1/push-messages", json={"repo": OTHER}, headers=headers).status_code == 403
     assert client.post(f"/api/v1/push-messages/{SHOP}/secret", headers=headers).status_code == 403
     assert client.delete(f"/api/v1/push-messages/{SHOP}", headers=headers).status_code == 403
+
+
+def test_a_projects_repository_is_for_the_people_who_manage_the_project(
+    admin: Client, operator: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    set_up(admin)
+    from sudoo import roles
+    from sudoo.projects import access
+
+    role = roles.permissions
+    monkeypatch.setattr(roles, "permissions", lambda name: role(name) | {"github.manage"})
+    monkeypatch.setattr(projects, "by_repository", lambda rid: {"id": "push-shop"} if rid == SHOP else None)
+    allowed = access.allowed
+    monkeypatch.setattr(access, "allowed", lambda user, permission, project=None, *more: (
+        False if project == {"id": "push-shop"} else allowed(user, permission, project, *more)))  # fmt: skip
+    client, headers = operator
+    assert client.get("/api/v1/push-messages").status_code == 200
+    assert SHOP not in client.get("/api/v1/push-messages").get_data(as_text=True)
+    assert client.post("/api/v1/push-messages", json={"repo": SHOP}, headers=headers).status_code == 403
+    assert client.post(f"/api/v1/push-messages/{SHOP}/secret", headers=headers).status_code == 403
+    assert client.delete(f"/api/v1/push-messages/{SHOP}", headers=headers).status_code == 403
+    assert client.post("/api/v1/push-messages", json={"repo": OTHER}, headers=headers).status_code == 201
 
 
 def test_a_new_secret_ends_the_old_one_and_removing_ends_the_address(
@@ -190,7 +206,23 @@ def test_a_wrong_or_missing_signature_is_refused(admin: Client, asked: list[tupl
     assert odd.status_code == 401
     sender.path = f"{push_messages.PATH}{'0' * 32}"  # an address nobody has
     assert sender.send(push()).status_code == 401
-    assert not asked and shown(admin)["state"] == "waiting"
+    assert not asked and shown(admin)["state"] == "failing"
+
+
+def test_refused_messages_show_as_failing_until_one_is_accepted(
+    admin: Client, asked: list[tuple[str, str]], checks: Checks
+) -> None:
+    sender = set_up(admin)
+    sender.send(push(checks.branches["main"]))
+    assert [checks.round(), checks.round()] == [1, 0]
+    sender.send(push(), secret="x" * 64)
+    entry = shown(admin)
+    assert entry["state"] == "failing" and entry["last_push"] and entry["check_minutes"] == settings.poll_minutes
+    assert checks.round() == 1  # read as often as the others again
+    checks.branches["main"] = commit()
+    sender.send(push(checks.branches["main"]))
+    entry = shown(admin)
+    assert entry["state"] == "working" and entry["last_refused"] is None and entry["check_minutes"] == 60
 
 
 def test_a_secret_never_triggers_another_repository(admin: Client, asked: list[tuple[str, str]]) -> None:

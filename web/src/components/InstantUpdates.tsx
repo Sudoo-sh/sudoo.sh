@@ -1,7 +1,7 @@
 // "Instant updates" on the GitHub access page: each repository's own webhook. Setting one up shows its address and
 // its secret once, with the steps on GitHub; the list says whether its messages arrive (GET /push-messages).
 
-import { ArrowUpRight, FolderGit2, KeyRound, Plus, Trash2, Zap } from "lucide-react";
+import { ArrowUpRight, Copy, FolderGit2, KeyRound, Plus, Trash2, Zap } from "lucide-react";
 import { useState } from "react";
 import { api, errorText } from "@/api/client";
 import { useCall, usePushMessages } from "@/api/queries";
@@ -16,11 +16,33 @@ import words from "@/i18n/instant-updates";
 import { ago } from "@/lib/format";
 
 const KEY = [["push-messages"]] as const;
-const TONE = { off: undefined, waiting: "accent", ready: "accent", working: "positive", missed: "caution" } as const;
+const TONE = {
+  off: undefined,
+  waiting: "accent",
+  ready: "accent",
+  working: "positive",
+  missed: "caution",
+  failing: "negative",
+} as const;
 
 function Steps({ made, onClose }: { made: PushSecret & { changed: boolean }; onClose: () => void }) {
   const t = useT(words);
-  const done = useT(common).common.done;
+  const c = useT(common).common;
+  const toast = useToast();
+  const url = made.changed ? made.page_url : made.new_page_url;
+  const list = made.changed ? t.changeSteps : t.steps;
+  // for somebody else with admin rights on the repository: the steps as text, never the secret
+  const send = async () => {
+    const lines = [
+      t.sendOpen(url),
+      ...list((text) => text)
+        .slice(1)
+        .map((step) => step.join("")),
+    ];
+    const text = [t.sendTitle(made.name), t.sendAddress(made.address), ...lines.map((line, n) => `${n + 1}. ${line}`)];
+    await navigator.clipboard.writeText([...text, t.sendSecret].join("\n"));
+    toast("success", t.stepsCopied, t.stepsCopiedText);
+  };
   const word = (text: string) => (
     <b key={text} dir="ltr">
       {text}
@@ -33,9 +55,9 @@ function Steps({ made, onClose }: { made: PushSecret & { changed: boolean }; onC
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>{done}</Button>
+          <Button onClick={onClose}>{c.done}</Button>
           <Button asChild variant="primary">
-            <a href={made.changed ? made.page_url : made.new_page_url} target="_blank" rel="noreferrer">
+            <a href={url} target="_blank" rel="noreferrer">
               {t.open} <ArrowUpRight className="flip-rtl" />
             </a>
           </Button>
@@ -51,11 +73,19 @@ function Steps({ made, onClose }: { made: PushSecret & { changed: boolean }; onC
         </Field>
         <Callout tone="warning">{t.once}</Callout>
         <ol className="instant-steps small">
-          {(made.changed ? t.changeSteps : t.steps)(word).map((step, n) => (
+          {list(word).map((step, n) => (
             <li key={n}>{step}</li>
           ))}
         </ol>
         <p className="small muted">{t.after}</p>
+        <div className="stack-xs">
+          <p className="small muted">{t.someoneElse}</p>
+          <div>
+            <Button size="sm" icon={<Copy />} onClick={() => void send()}>
+              {t.copySteps}
+            </Button>
+          </div>
+        </div>
       </div>
     </Modal>
   );
@@ -65,8 +95,6 @@ function Details({ entry }: { entry: PushRepository }) {
   const t = useT(words);
   const via = entry.via === "app" ? t.viaApp : entry.via === "shared" ? t.viaShared : "";
   const refused = entry.last_refused;
-  // a refusal older than the last push received is over
-  const showRefused = refused && refused.at > (entry.last_push?.at ?? 0);
   return (
     <div className="stack-xs small muted">
       {(entry.set_up || entry.last_push) && (
@@ -76,7 +104,7 @@ function Details({ entry }: { entry: PushRepository }) {
         </span>
       )}
       {entry.missed && <span>{t.missed(ago(entry.missed.at), entry.missed.branch)}</span>}
-      {showRefused && <span>{t.lastRefused(ago(refused.at), t.reasons[refused.reason] ?? refused.reason)}</span>}
+      {refused && <span>{t.lastRefused(ago(refused.at), t.reasons[refused.reason] ?? refused.reason)}</span>}
       {entry.address_changed && <span>{t.addressChanged}</span>}
       <span className="xsmall faint">{t.everyMinutes(String(entry.check_minutes))}</span>
     </div>

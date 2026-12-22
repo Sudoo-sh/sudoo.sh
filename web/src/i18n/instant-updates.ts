@@ -19,6 +19,7 @@ const en = {
     ready: "Connected, no push yet",
     working: "Working",
     missed: "A push was missed",
+    failing: "Failing",
   },
   viaApp: "through the GitHub App",
   viaShared: "through the shared webhook",
@@ -51,7 +52,8 @@ const en = {
   confirmSecret: (repo: string) =>
     `Make a new secret for ${ltr(repo)}? The present one stops working at once: enter the new one on GitHub right after.`,
   stepsTitle: (repo: string) => `Tell GitHub about this panel: ${ltr(repo)}`,
-  stepsText: "You need admin rights on the repository on GitHub.",
+  stepsText:
+    "Anyone with admin rights on this one repository on GitHub can do this. Being an owner of the organisation is not needed.",
   once: "The secret is shown only now. If it is lost, make a new one.",
   address: "Address",
   secret: "Secret",
@@ -61,14 +63,25 @@ const en = {
     ["Paste the address into ", word("Payload URL"), "."],
     ["Under ", word("Content type"), " choose ", word("application/json"), "."],
     ["Paste the secret into ", word("Secret"), "."],
-    ["Leave ", word("Just the push event"), " chosen and press ", word("Add webhook"), "."],
+    ["Leave ", word("Just the push event"), " chosen: it also tells about new and deleted branches."],
+    ["Press ", word("Add webhook"), "."],
   ],
   changeSteps: (word: (text: string) => ReactNode): ReactNode[][] => [
     ["Open the repository's webhooks on GitHub with the button below, and press ", word("Edit"), " next to this one."],
-    ["Check that ", word("Payload URL"), " is the address shown here."],
+    ["Check that ", word("Payload URL"), " is the address above."],
     ["Paste the new secret into ", word("Secret"), " and press ", word("Update webhook"), "."],
   ],
   after: "GitHub sends a first message at once, and the repository's line here then says that it is connected.",
+  someoneElse:
+    "Does someone else have these rights? Copy the steps and send them. The secret is not in the text: send it to them separately, in a private way.",
+  copySteps: "Copy the steps to send",
+  stepsCopied: "Steps copied",
+  stepsCopiedText: "They do not contain the secret.",
+  sendTitle: (repo: string) =>
+    `Tell our Sudoo.sh panel about pushes to ${repo} (needs admin rights on this repository)`,
+  sendAddress: (address: string) => `Address: ${address}`,
+  sendOpen: (url: string) => `Open ${url}`,
+  sendSecret: "The secret comes to you separately.",
 };
 
 const ar: typeof en = {
@@ -88,6 +101,7 @@ const ar: typeof en = {
     ready: "متصلة، ولم يصل دفع بعد",
     working: "تعمل",
     missed: "فاتت رسالة دفع",
+    failing: "تتعثّر",
   },
   viaApp: "عبر تطبيق GitHub",
   viaShared: "عبر الـwebhook المشترك",
@@ -120,7 +134,7 @@ const ar: typeof en = {
   confirmSecret: (repo) =>
     `إنشاء سرّ جديد لـ${ltr(repo)}؟ يتوقف السرّ الحالي عن العمل فورًا: أدخل الجديد على GitHub بعد ذلك مباشرة.`,
   stepsTitle: (repo) => `أخبر GitHub بهذه اللوحة: ${ltr(repo)}`,
-  stepsText: "تحتاج إلى صلاحيات الإدارة على المستودع في GitHub.",
+  stepsText: "يستطيع ذلك كل من له صلاحيات الإدارة على هذا المستودع وحده في GitHub، ولا يلزم أن يكون من مالكي المؤسسة.",
   once: "لا يُعرض السرّ إلا الآن. إذا ضاع فأنشئ سرًّا جديدًا.",
   address: "العنوان",
   secret: "السرّ",
@@ -130,14 +144,24 @@ const ar: typeof en = {
     ["ألصق العنوان في ", word("Payload URL"), "."],
     ["في ", word("Content type"), " اختر ", word("application/json"), "."],
     ["ألصق السرّ في ", word("Secret"), "."],
-    ["اترك ", word("Just the push event"), " محددًا واضغط ", word("Add webhook"), "."],
+    ["اترك ", word("Just the push event"), " محددًا: فهو يخبر أيضًا بالفروع الجديدة والمحذوفة."],
+    ["اضغط ", word("Add webhook"), "."],
   ],
   changeSteps: (word) => [
     ["افتح صفحة Webhooks للمستودع على GitHub بالزر أدناه، واضغط ", word("Edit"), " بجانب هذا الـwebhook."],
-    ["تأكد أن ", word("Payload URL"), " هو العنوان المعروض هنا."],
+    ["تأكد أن ", word("Payload URL"), " هو العنوان المذكور أعلاه."],
     ["ألصق السرّ الجديد في ", word("Secret"), " واضغط ", word("Update webhook"), "."],
   ],
   after: "يرسل GitHub رسالة أولى فورًا، ثم يذكر سطر المستودع هنا أنه متصل.",
+  someoneElse:
+    "هل يملك شخص آخر هذه الصلاحيات؟ انسخ الخطوات وأرسلها إليه. لا يتضمن النص السرّ: أرسله إليه على حدة بطريقة خاصة.",
+  copySteps: "انسخ الخطوات لإرسالها",
+  stepsCopied: "نُسخت الخطوات",
+  stepsCopiedText: "لا تتضمن السرّ.",
+  sendTitle: (repo) => `إخبار لوحة Sudoo.sh بعمليات الدفع إلى ${repo} (يلزم صلاحيات الإدارة على هذا المستودع)`,
+  sendAddress: (address) => `العنوان: ${address}`,
+  sendOpen: (url) => `افتح ${url}`,
+  sendSecret: "يصلك السرّ على حدة.",
 };
 
 export default { en, ar };

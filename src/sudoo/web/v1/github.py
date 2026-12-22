@@ -247,16 +247,37 @@ def _hook_page(rid: str) -> str:
     return f"https://github.com/{rid}/settings/hooks"
 
 
+def _refused(channel: dict[str, Any]) -> dict[str, Any] | None:
+    """The last refusal, while no message was accepted after it."""
+    found: dict[str, Any] | None = channel.get("refused")
+    return found if found and found["at"] >= float(channel.get("ok_at") or 0) else None
+
+
+def _manages(rid: str) -> bool:
+    """Whether the caller may manage the project of repository `rid` (one no project has: whoever may manage
+    repository access)."""
+    project = projects.by_repository(rid)
+    return project is None or project_access.allowed(g.user, "projects.manage", project)
+
+
+def _refuse_unless_managed(rid: str) -> None:
+    if not _manages(rid):
+        log("refused: instant updates", detail=rid, ok=False)
+        abort(403, "Only people who may manage this repository's project can do this.")
+
+
 def _push_state(channel: dict[str, Any] | None, arrived: dict[str, Any] | None, works: bool) -> str:
-    """working: messages arrive; missed: a commit came that none announced; waiting: none came yet; ready: the first
-    message came, no push yet; off: not set up."""
+    """failing: the last message was refused; working: messages arrive; missed: a commit came that none announced;
+    waiting: none came yet; ready: the first message came, no push yet; off: not set up."""
+    if channel is not None and (_refused(channel) or {}).get("reason") in push_messages.FAILING:
+        return "failing"
     if works:
         return "working"
     if arrived and arrived.get("missed"):
         return "missed"
     if channel is None:
         return "off"
-    return "ready" if channel.get("first_at") else "waiting"
+    return "ready" if channel.get("ok_at") else "waiting"
 
 
 def _push_repository(rid: str, name: str, channel: dict[str, Any] | None, public: str) -> dict[str, Any]:
@@ -274,7 +295,7 @@ def _push_repository(rid: str, name: str, channel: dict[str, Any] | None, public
         "state": _push_state(channel, arrived, works),
         "via": arrived.get("via") if arrived and works else None,
         "last_push": last,
-        "last_refused": (channel or {}).get("refused"),
+        "last_refused": _refused(channel) if channel else None,
         "missed": arrived.get("missed") if arrived and not works else None,
         "check_minutes": arrivals.check_minutes(rid, arrived),
         "page_url": _hook_page(rid),
@@ -287,6 +308,8 @@ def _own_address() -> str:
 
 def _repository_of(owner: str, repo: str) -> str:
     rid = gh.repo_id(f"https://github.com/{owner}/{repo}")
+    if rid is not None:
+        _refuse_unless_managed(rid)
     if rid is None or push_messages.get(rid) is None:
         abort(404, "Instant updates are not set up for this repository.")
     return rid
@@ -304,17 +327,18 @@ def _with_secret(rid: str, secret: str) -> dict[str, Any]:
 @blueprint.get("/push-messages")
 @require("github.manage")
 def list_push_messages() -> Response:
-    """The repositories with a deploy key, with Instant updates, or of a project the user sees."""
+    """The repositories with a deploy key, with Instant updates, or of a project; those of a project only for the
+    people who may manage it."""
     channels = push_messages.everything()
     names = {str(p["repository_id"]): str(p["repository"])
-             for p in project_access.visible(g.user, projects.all_projects())
+             for p in projects.all_projects()
              if not projects.no_repository(p) and p.get("repository_id")}  # fmt: skip
     deploy_keys = gh.keys()
     names |= {key["repo"]: key["spelling"] or key["repo"] for key in deploy_keys}
     names |= {rid: str(channel["repository"]) for rid, channel in channels.items()}
     public = _own_address()
     return ok(
-        [_push_repository(rid, names[rid], channels.get(rid), public) for rid in sorted(names)],
+        [_push_repository(rid, names[rid], channels.get(rid), public) for rid in sorted(names) if _manages(rid)],
         meta={"address_may_change": public.endswith(".trycloudflare.com")},  # a tunnel without an account
     )
 
@@ -325,6 +349,7 @@ def set_up_push_messages() -> Response:
     reference = check.repo_reference(check.text(check.body(), "repo"))
     rid, name = gh.repo_id(reference), gh.repo_name(reference)
     assert rid is not None and name is not None  # repo_reference refused anything else
+    _refuse_unless_managed(rid)
     secret = push_messages.create(rid, name, panel_address_for_messages(), g.user["name"])
     if secret is None:
         abort(409, "Instant updates are set up for this repository already. Make a new secret instead.")

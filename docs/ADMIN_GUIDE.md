@@ -3005,7 +3005,8 @@ On **GitHub access**, **Instant updates** gives a repository its own webhook add
 ([User manual](USER_MANUAL.md#instant-updates)). It is meant for repositories read with deploy keys, which the GitHub
 App does not hear about. It needs no change of `UPDATE_TRIGGERS` and no restart, and works next to the App and the
 older shared `/hooks/github` with `GITHUB_WEBHOOK_SECRET`: a push told twice is handled once. Whoever has
-`github.manage` can set it up. The panel must be reachable from the internet at an address that does not change; with a
+`github.manage` can set it up, for a project's repository only with `projects.manage` in that project. On GitHub, admin
+rights on that one repository are enough: nobody has to own the organisation. The panel must be reachable from the internet at an address that does not change; with a
 quick tunnel the page warns about this.
 
 The regular check stays as a safety net. By default every repository is still checked every `POLL_MINUTES`. Set
@@ -3016,6 +3017,7 @@ messages are proven to arrive, through Instant updates, the App or the shared we
 * When a check finds a new commit, or a new or deleted branch, that no message announced, the repository is checked
   every `POLL_MINUTES` again until the next message arrives, and its line says **A push was missed**. The longer you
   set the interval, the longer such a missed push can wait.
+* The same happens at once when messages are refused (**Failing**, for example a wrong secret).
 * An update that could not start (a busy instance, a limit) is still tried again every `POLL_MINUTES`.
 * After the panel starts, every repository is checked once. A check that fails changes nothing.
 * Open pull requests (previews) are still looked at every `POLL_MINUTES`.

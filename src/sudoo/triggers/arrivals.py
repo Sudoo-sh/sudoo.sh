@@ -63,6 +63,15 @@ def note(rid: str, branch: str, commit: str, via: str) -> None:
     storage().change(COLLECTION, rid, apply)
 
 
+def doubt(rid: str, via: str) -> None:
+    """Messages that come `via` this way are refused now: `rid` is read every POLL_MINUTES until one is accepted."""
+
+    def apply(doc: Document | None) -> Document | None:
+        return {**doc, "working": False} if doc and doc.get("via") == via else doc
+
+    storage().change(COLLECTION, rid, apply)
+
+
 def working(rid: str, doc: Document | None) -> bool:
     """Whether the messages of `rid` arrive: the latest news is a message, and its way in still exists."""
     if not doc or not doc.get("working"):

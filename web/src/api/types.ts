@@ -2328,7 +2328,7 @@ export interface PushRepository {
   set_up: boolean;
   address: string | null;
   address_changed: boolean;
-  state: "off" | "waiting" | "ready" | "working" | "missed";
+  state: "off" | "waiting" | "ready" | "working" | "missed" | "failing";
   via: "repository" | "app" | "shared" | null;
   last_push: { at: number; branch: string } | null;
   last_refused: { at: number; reason: string } | null;

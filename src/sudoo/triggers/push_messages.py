@@ -38,6 +38,7 @@ from sudoo.triggers.github_webhook import GitHubWebhook
 COLLECTION = "push_channels"
 PATH = "/hooks/push/"
 REFUSALS = ("signature", "repository", "too_large", "too_old", "unreadable", "too_many", "branch_exists")
+FAILING = ("signature", "repository", "too_large", "unreadable")  # the webhook is set up wrongly: every message fails
 _SAME_REFUSAL_SECONDS = 60  # the same refusal is written again after this long at the earliest
 _NOBODY = secrets.token_bytes(32)  # checked against for an unknown address, so it answers as slowly as a known one
 
@@ -148,8 +149,7 @@ class RepositoryMessages(GitHubWebhook):
             self._refuse(rid, "repository", 403, "This secret belongs to another repository.")
         event = request.headers.get("X-GitHub-Event", "")
         now = time.time()
-        if not (doc or {}).get("first_at"):
-            _record(rid, first_at=now)
+        _record(rid, ok_at=now)
         if event == "ping":
             return jsonify(ok=True, message="Message received. Pushes will update the matching instances.")
         if event != "push" and not (event in ("create", "delete") and payload.get("ref_type") == "branch"):
@@ -231,6 +231,8 @@ class RepositoryMessages(GitHubWebhook):
         before = (get(rid) or {}).get("refused") or {} if rid else {}
         if rid and (before.get("reason") != reason or time.time() - before.get("at", 0) > _SAME_REFUSAL_SECONDS):
             _record(rid, refused={"at": time.time(), "reason": reason})
+            if reason in FAILING:
+                arrivals.doubt(rid, arrivals.REPOSITORY)
         abort(status, message)
 
 

@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Instant updates for each repository:** on the GitHub access page, a repository gets its own webhook address and
   its own secret (shown once, kept encrypted, with a new one or removal at any time), with the steps to enter them on
-  GitHub. It works at once, without a restart, also for repositories read with deploy keys. The page says whether
+  GitHub, which can be copied and sent to whoever has admin rights on that one repository. It works at once, without a restart, also for repositories read with deploy keys. The page says whether
   messages arrive, when the last push came, and why the last message was refused. The shared `/hooks/github` keeps
   working.
 - **Fewer checks for repositories whose pushes arrive:** `POLL_WITH_PUSHES_MINUTES` checks a repository less often

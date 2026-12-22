@@ -1621,8 +1621,10 @@ repository.
 ### Instant updates
 
 Without the GitHub App, the panel looks for new commits every few minutes. **Instant updates**, on the same **GitHub
-access** page, lets GitHub tell the panel about each push at once. It is set up once per repository, by someone with
-admin rights on the repository on GitHub, and works at once: nothing restarts.
+access** page, lets GitHub tell the panel about each push at once. It needs no GitHub App and works with deploy keys. It is
+set up once per repository, and anyone with **admin rights on that one repository** on GitHub can enter it there: being
+an owner of the organisation is not needed. It works at once: nothing restarts. In the panel, a project's repository
+is shown here only to the people who may manage the project.
 
 1. Under **Instant updates** click **Set up** next to the repository (**Another repository** adds one that is not
    listed).
@@ -1631,7 +1633,10 @@ admin rights on the repository on GitHub, and works at once: nothing restarts.
    * **Payload URL**: the address.
    * **Content type**: `application/json`.
    * **Secret**: the secret.
-   * Leave **Just the push event** chosen, and click **Add webhook**.
+   * Leave **Just the push event** chosen (it also tells about new and deleted branches), and click **Add webhook**.
+
+   If someone else has the rights on GitHub, **Copy the steps to send** copies them as text. The secret is not in it:
+   send it separately, in a private way.
 4. The repository's line in the panel changes from **Waiting for the first message** to **Connected, no push yet**,
    and to **Working** with the first push.
 
@@ -1639,7 +1644,7 @@ admin rights on the repository on GitHub, and works at once: nothing restarts.
 | :--- | :--- |
 | **Working** | Pushes arrive; the line shows when the last one came. |
 | **A push was missed** | The regular check found a change that GitHub did not announce. Nothing is lost, and the repository is checked as often as before. Look at the webhook's **Recent Deliveries** on GitHub. |
-| **Last message refused** | Why the panel did not accept a message, for example because the secret does not match. |
+| **Failing** | The panel refused the last message; the line says why, for example because the secret does not match. The repository is checked as often as before until a message is accepted. |
 | The panel's address has changed | Click **New secret** and enter the new address and secret on GitHub. |
 
 **New secret** replaces the secret at once (enter the new one on GitHub right after). The bin removes Instant updates

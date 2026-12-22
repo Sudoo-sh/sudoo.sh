@@ -36,13 +36,12 @@ if TYPE_CHECKING:
 class Observation:
     """What an engine measured of one instance (instances/monitor.py)."""
 
-    running: bool  # Odoo runs
-    db_running: bool
-    uptime: str = ""  # a few words for people ("Up 3 hours"), "" when stopped
-    cpu: float = 0.0  # percent of one core, both services together (as docker stats counts it)
-    memory: int = 0  # bytes used by both services
+    services: frozenset[str] = frozenset()  # those that run
+    uptime: str = ""  # of the service visitors reach: a few words for people ("Up 3 hours"), "" when stopped
+    cpu: float = 0.0  # percent of one core, all services together (as docker stats counts it)
+    memory: int = 0  # bytes used by all services
     limit: int = 0  # bytes they may use together (0: unknown)
-    started: float | None = None  # when Odoo started (Unix time)
+    started: float | None = None  # when the service visitors reach started (Unix time)
 
 
 class TerminalError(Exception):

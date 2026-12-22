@@ -292,7 +292,7 @@ def test_apply_writes_every_object_and_the_service_address(fake: FakeApi, instan
     kube.apply(Job(), instance)  # type: ignore[arg-type]
     assert fake.objects[("StatefulSet", NS, "db")]["spec"]["replicas"] == 1  # applying keeps what runs
     seen = kube.observe([instance])[instance]
-    assert seen.running and seen.db_running and seen.uptime.startswith("Up ")
+    assert seen.services == {"odoo", "db"} and seen.uptime.startswith("Up ")
     assert seen.cpu == 25.0 and seen.memory == 300 * 1024**2
 
     kube.stop(Job(), instance, "odoo", checked=False)  # type: ignore[arg-type]

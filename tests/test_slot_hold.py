@@ -306,7 +306,7 @@ def test_collect_stamps_the_read_time_of_the_state_it_reports(monkeypatch: pytes
     from sudoo import engines
     from sudoo.instances import monitor
 
-    answer = engines.Observation(running=True, db_running=True, cpu=0.0, memory=0, limit=0, uptime="", started=None)
+    answer = engines.Observation(services=frozenset({"odoo", "db"}))
     times, got = _collect_with_stubs(
         monkeypatch,
         {"col-d": engines.DOCKER, "col-k": engines.KUBERNETES, "col-x": engines.KUBERNETES},

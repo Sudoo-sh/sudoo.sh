@@ -133,10 +133,7 @@ class FakeEngine(Engine):
         return "127.0.0.1"
 
     def observe(self, names: list[str]) -> dict[str, Observation]:
-        return {
-            name: Observation(running=self._services(name)[0] in self.running.get(name, ()), db_running=False)
-            for name in names
-        }
+        return {name: Observation(services=frozenset(self.running.get(name, ()))) for name in names}
 
 
 class FakeExposure:

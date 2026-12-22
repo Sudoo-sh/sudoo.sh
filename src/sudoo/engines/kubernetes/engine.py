@@ -418,9 +418,9 @@ class KubernetesEngine(Engine):
                     limit += quantity_bytes(
                         str(((container.get("resources") or {}).get("limits") or {}).get("memory") or "0")
                     )
+            services = {APPLICATION: running, "db": bool(db_pod and ready(db_pod))}
             found[name] = Observation(
-                running=running,
-                db_running=bool(db_pod and ready(db_pod)),
+                services=frozenset(service for service, runs in services.items() if runs),
                 uptime=_uptime(started) if running else "",
                 cpu=round(cpu * 100, 2),
                 memory=int(memory),

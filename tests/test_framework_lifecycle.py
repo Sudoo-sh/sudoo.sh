@@ -119,9 +119,14 @@ def test_commands_and_the_log(world: World) -> None:
 
 
 def test_the_monitor_sees_it(world: World) -> None:
-    assert monitor._observed_elsewhere([NAME])[NAME].running
+    assert monitor._observed_elsewhere([NAME])[NAME].services == {"web"} == {monitor._main_service(NAME)}
     operations.pause(world.job(), NAME)
-    assert not monitor._observed_elsewhere([NAME])[NAME].running
+    assert not monitor._observed_elsewhere([NAME])[NAME].services
+
+
+def test_the_monitor_shows_an_instance_of_a_missing_framework_as_stopped(world: World) -> None:
+    store.update_env(NAME, FRAMEWORK="not-installed")
+    assert monitor._main_service(NAME) == ""  # and goes on with the others
 
 
 def test_deleting_without_a_backup(world: World) -> None:

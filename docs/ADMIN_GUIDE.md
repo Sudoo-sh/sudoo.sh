@@ -325,7 +325,7 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 
 | Option | Meaning |
 | :--- | :--- |
-| `--version 3.11.6` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
+| `--version 3.11.7` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
 | `--yes`, `--allow-all` | Answer yes to every question (for scripts). |
 | `--accept-licence` | Accept the licence agreement without the prompt (for scripts). `--yes` does not accept it. |
 | `--dry-run` | Show what would be done; change nothing. |
@@ -3058,6 +3058,9 @@ messages are proven to arrive, through Instant updates, the App or the shared we
 * Open pull requests (previews) are still looked at every `POLL_MINUTES`.
 
 `PUSH_MESSAGE_MAX_KB` and `PUSH_MESSAGES_PER_MINUTE` limit the messages; a push over a limit is found by the check.
+A signed push refused only by `PUSH_MESSAGES_PER_MINUTE` also makes the panel look at the repository once,
+`PUSH_LOOK_AGAIN_SECONDS` (60) later, so the last push of a burst is not missed. To stay cheap in a flood, at most
+`PUSH_LOOK_AGAIN_CEILING` (10) times the limit is examined per minute, and never more than 5,000 messages.
 
 ### New and deleted branches
 

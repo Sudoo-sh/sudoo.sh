@@ -35,6 +35,7 @@ from sudoo.instances import (
     python_requirements,
     resources,
     restore_copy,
+    sleeping,
     stages,
     store,
 )
@@ -95,7 +96,8 @@ def _start_odoo(job: Job, name: str, restart: bool = False, strict: bool = False
     """Start the instance (database and Odoo), restart Odoo if asked, and wait until Odoo answers (with `strict`,
     the step fails when it does not in time).
 
-    Its connector is started too, in case it was stopped, so the instance keeps its public link.
+    Its connector is started too, in case it was stopped, so the instance keeps its public link. A sleeping instance
+    started only for the job's work (sleeping.after_work) keeps its mark, and that is no visit.
     """
     refresh_addons_path(job, name)
     resources.write_conf(name)  # workers and limits in odoo.conf, as the compose file gets them
@@ -107,8 +109,9 @@ def _start_odoo(job: Job, name: str, restart: bool = False, strict: bool = False
     if restart:
         engines.of(name).restart(job, name, "odoo")
     _catch_mail(job, name)
-    STATE.update(name, paused=False, switched_off=False)
-    STATE.record_visit(name)
+    if not sleeping.at_work(job, name):
+        STATE.update(name, paused=False, switched_off=False, **{sleeping.WOKEN: None})
+        STATE.record_visit(name)
     job.step("Waiting for Odoo to be ready")
     _wait_until_ready(job, name, strict)
 
@@ -723,12 +726,10 @@ def expire(job: Job, name: str) -> None:
 def backup(job: Job, name: str, kind: str = "manual", comment: str = "") -> list[Path]:
     """Back up the instance; returns the backup files made."""
     job.step("Backing up the database and files")
-    paused = _paused(name)
     if kind == "daily":
         STATE.update(name, used_since=None)  # visits from now on count for the next one
-    saved = backups.create(job, name, kind, comment)
-    if paused:
-        engines.of(name).stop(job, name)  # leave a paused instance paused
+    with sleeping.after_work(job, name, _paused(name)):
+        saved = backups.create(job, name, kind, comment)
     job.note(f"Backup saved: {', '.join(path.name for path in saved)}")
     return list(saved)
 
@@ -914,8 +915,7 @@ def _arrive_on_engine(job: Job, name: str, kind: str, taken: list[dict[str, Any]
     job.step("Restoring the backup")
     for backup in taken:
         backups.restore(job, name, backup, backup["db"])
-    STATE.update(name, switched_off=False)
-    _finish_restore(job, name)
+    _finish_restore(job, name)  # its start takes the switched-off mark away, not earlier: the move may still fail
 
 
 def expires_at(env: dict[str, str]) -> int | None:
@@ -1076,9 +1076,10 @@ def _pull(job: Job, addons: Path) -> None:
 
 def upgrade_modules(job: Job, name: str, modules: list[str], stay_paused: bool = False) -> None:
     """Run `odoo -u <modules>` on every database of the instance, with Odoo stopped meanwhile."""
-    _upgrade(job, name, modules)
+    with sleeping.after_work(job, name, stay_paused):
+        _upgrade(job, name, modules)
     if stay_paused:
-        _stay_paused(job, name)
+        job.note(STAYS_PAUSED)
     else:
         job.step("Starting Odoo")
         _start_odoo(job, name)
@@ -1094,9 +1095,7 @@ def _upgrade(job: Job, name: str, modules: list[str]) -> None:
         job.run(odoo.run_cmd(name, "-d", db, "-u", ",".join(modules), "--stop-after-init", "--no-http"), timeout=3600)
 
 
-def _stay_paused(job: Job, name: str) -> None:
-    engines.of(name).stop(job, name)
-    job.note("The instance stays paused and uses the new code when someone opens it.")
+STAYS_PAUSED = "The instance stays paused and uses the new code when someone opens it."
 
 
 class _Update:
@@ -1182,22 +1181,24 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
         run.stage = "installing the Python requirements"
         python_requirements.apply(job, name)  # before the upgrade: Odoo refuses modules whose libraries are missing
         upgrading = bool(modules) and upgrade
-        if safe and not run.backup and (upgrading or not paused):
-            _back_up_before_update(job, name, run)
+        with sleeping.after_work(job, name, paused and upgrading):
+            if safe and not run.backup and (upgrading or not paused):
+                _back_up_before_update(job, name, run)
+            if upgrading:
+                run.stage, run.database_touched = "upgrading modules", True
+                _upgrade(job, name, modules)
+                run.stage = "running the tests"
+                _before_serving(job, name)
         if upgrading:
-            run.stage, run.database_touched = "upgrading modules", True
-            _upgrade(job, name, modules)
-            run.stage = "running the tests"
-            _before_serving(job, name)
             if paused:
-                _stay_paused(job, name)
+                job.note(STAYS_PAUSED)
             else:
                 run.stage = "starting Odoo"
                 job.step("Starting Odoo")
                 _start_odoo(job, name, strict=safe)
         elif paused:
             refresh_addons_path(job, name)
-            job.note("The instance stays paused and uses the new code when someone opens it.")
+            job.note(STAYS_PAUSED)
         else:
             run.stage = "running the tests"
             _before_serving(job, name)  # stops Odoo when tests run; the restart below starts it again
@@ -1245,14 +1246,13 @@ def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: 
         _reset_code(job, store.addons_dir(name), run.before)
         python_requirements.apply(job, name)  # the previous code's set, kept installed: only used again
         if run.database_touched and run.backup:
-            engines.of(name).stop(job, name, "odoo")
-            for path in run.backup:
-                found = backups.FILE_RE.match(path.name)
-                backups.restore(job, name, {"file": path.name, "db": found["db"] if found else ""})
+            with sleeping.after_work(job, name, paused):
+                engines.of(name).stop(job, name, "odoo")
+                for path in run.backup:
+                    found = backups.FILE_RE.match(path.name)
+                    backups.restore(job, name, {"file": path.name, "db": found["db"] if found else ""})
         if paused:
             refresh_addons_path(job, name)
-            if run.database_touched:
-                engines.of(name).stop(job, name)
         else:
             _start_odoo(job, name, restart=True, strict=True)
     except Exception as undo_error:  # noqa: BLE001 - said in the job's message, which ends it
@@ -1377,19 +1377,17 @@ def connect_repository(job: Job, name: str, repo: str, branch: str, install_modu
     if modules:
         job.step(f"Installing the repository's modules ({len(modules)})")
         refresh_addons_path(job, name)
-        engines.of(name).up(job, name, "db", timeout=300)
-        engines.of(name).stop(job, name, "odoo")
-        for db in odoo.databases(name):
-            if job.run_unchecked(
-                odoo.run_cmd(name, "-d", db, "-i", ",".join(modules), "--stop-after-init", "--no-http"), timeout=3600
-            ):
-                job.note(
-                    "Some of the repository's modules could not be installed. Odoo works; install them from Apps "
-                    "after your administrator has read the server's log.",
-                    "warning",
-                )
-        if paused:
-            engines.of(name).stop(job, name)
+        with sleeping.after_work(job, name, paused):
+            engines.of(name).up(job, name, "db", timeout=300)
+            engines.of(name).stop(job, name, "odoo")
+            for db in odoo.databases(name):
+                command = odoo.run_cmd(name, "-d", db, "-i", ",".join(modules), "--stop-after-init", "--no-http")
+                if job.run_unchecked(command, timeout=3600):
+                    job.note(
+                        "Some of the repository's modules could not be installed. Odoo works; install them from Apps "
+                        "after your administrator has read the server's log.",
+                        "warning",
+                    )
     elif install_modules:
         job.note("The repository has no Odoo modules to install.")
     job.note(f"Connected to {repo}, branch {branch}. Get latest code and Switch branch work from now on.")

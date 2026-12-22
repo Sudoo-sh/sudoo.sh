@@ -4,9 +4,12 @@ ordinary error lines must stay readable. The scrubber cannot guarantee that no s
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
-from sudoo.explain.scrub import HIDDEN, scrub
+from sudoo.explain.scrub import _FLAG, HIDDEN, bounded, scrub
 
 # the words are joined here so that the repository's private-key check does not take this test data for a real key
 KEY = "PRIVATE" + " KEY"
@@ -226,3 +229,21 @@ def test_url_and_pair_limits_that_remain_are_real() -> None:
     # a password with a space in it, and an all-digit password with a "/" (it reads as a port): not hidden
     assert "pa ss" in scrub("amqp://user:pa ss@host")[0]
     assert "123/45" in scrub("https://u:123/45@h/x")[0]
+
+
+def test_the_sample_texts_give_the_recorded_results() -> None:
+    """tests/data/scrub_results.json holds what each sample gave before the patterns got a time limit."""
+    samples = [text for _, text in SECRETS + WRAPPED + REVIEW_SECRETS + URL_SECRETS] + KEEP
+    recorded = json.loads((Path(__file__).parent / "data" / "scrub_results.json").read_text())
+    assert [list(scrub(text)) for text in samples] == recorded
+
+
+def test_past_the_time_limit_the_whole_text_is_hidden(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("sudoo.explain.scrub.SECONDS", 0)
+    assert scrub("step 1\npassword=hunter22") == (HIDDEN, 1)
+
+
+def test_the_time_limit_ends_with_its_block_and_an_inner_one_cannot_extend_it() -> None:
+    with bounded(0), pytest.raises(TimeoutError), bounded(60):
+        _FLAG.sub("", "text")
+    assert _FLAG.sub("", "text") == "text"

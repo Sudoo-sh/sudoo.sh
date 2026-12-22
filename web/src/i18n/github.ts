@@ -4,7 +4,7 @@ import { ltr } from "./plural.ts";
 
 const en = {
   title: "Code access",
-  lead: "Public repositories need nothing. For private ones, connect the GitHub App; deploy keys (one per repository) remain for servers without it.",
+  lead: "How the panel reads your code and hears about new pushes. Connect each private repository once.",
   connect: {
     title: "Connect GitHub",
     text: "GitHub creates a private app for this panel that can only read code. You then choose which repositories it may read.",
@@ -42,6 +42,7 @@ const en = {
       button,
       " and choose the repositories (all, or selected ones). Installations made on GitHub show up here within a minute.",
     ],
+    nonePublic: "Not used yet. Connect a repository above: GitHub then adds the app to its account.",
     columns: { account: "Account", repositories: "Repositories", since: "Since" },
     suspended: "suspended",
     all: "All",
@@ -59,8 +60,23 @@ const en = {
       "Connect your GitHub account or your company's organisation once, and the panel reads every repository you allow, submodules included: no key per repository. Access is read-only and can be limited to selected repositories.",
     connect: "Connect GitHub",
     superAdmin: "A super admin connects the GitHub App.",
-    owned: (owner: string, organisation: boolean) =>
-      ` · owned by ${ltr(owner)} (${organisation ? "organisation" : "personal account"}); it can be installed only there`,
+    owned: (owner: string, organisation: boolean, everywhere: boolean) =>
+      ` · owned by ${ltr(owner)} (${organisation ? "organisation" : "personal account"}); ${everywhere ? "it can be added to any repository, and the panel uses only those connected here" : "it can be installed only there"}`,
+    others: {
+      title: "Use it for repositories of other accounts",
+      works:
+        "Everything connected now works as it is. This is needed only for repositories of other accounts, or when people who manage a repository, but not the organisation, should connect it themselves.",
+      private:
+        "In the app's settings on GitHub: Advanced, Make public. The panel still ignores everybody it did not accept.",
+      members:
+        "Permissions and events, Organization permissions: set Members to No access. Signing in by membership of an organisation, and access by GitHub team, stop working then.",
+      administration:
+        "Permissions and events, Repository permissions: set Administration to No access. Creating repositories from the panel, and the repository guard, stop working then.",
+      other: (name: string) => `Permissions and events, Organization permissions: set ${ltr(name)} to No access.`,
+      after:
+        "The panel notices within ten minutes. While Members or Administration has access, only an owner of an organisation can add the app to it.",
+      open: "Open the app's settings",
+    },
     settings: "App settings",
     confirmDisconnect:
       "Disconnect the GitHub App? The panel forgets its keys; instances of private repositories cannot get new code until it is connected again.",
@@ -82,27 +98,8 @@ const en = {
     where: "On the app's page: Advanced, Delete GitHub App.",
   },
   keys: {
-    title: "Deploy keys",
-    fallback: "fallback",
-    perRepository: "one per repository",
-    switch:
-      "Switch to the GitHub App: once it is installed on a repository's owner, delete that repository's deploy key here and on GitHub. A repository with a deploy key keeps using the key; instances go on working either way.",
-    none: "No deploy keys",
-    notNeeded: "Not needed while the GitHub App covers your repositories.",
-    addOne: "Add one for every private repository the instances use, or connect the GitHub App.",
-    columns: { repository: "Repository", key: "Key", created: "Created" },
     confirmDelete: (repo: string) => `Delete the key of ${ltr(repo)}? Remove it on GitHub too.`,
     deleted: "Key deleted",
-    addTitle: "Add a private repository",
-    notCreated: "No key created",
-    create: "Create key",
-    repository: "Repository",
-    repositoryHint: "https://github.com/owner/repository, or owner/repository",
-    addOnGitHub: "Add this key on GitHub",
-    addOnGitHubText: (repo: string) =>
-      `In ${ltr(repo)}: Settings, Deploy keys, Add deploy key. Leave "Allow write access" off.`,
-    openGitHub: "Open GitHub",
-    privateStays: "Only the public part leaves the server; the private key is stored encrypted.",
   },
   return: {
     created: "GitHub App created",
@@ -111,6 +108,7 @@ const en = {
     requestedText: "An owner of the organisation must approve it on GitHub; then press Refresh.",
     nothing: "Nothing to record",
     installed: "Installed",
+    oneMore: "One more step on GitHub: choose the repository.",
     installedText: "The panel can now read the repositories you allowed.",
     back: "Back to Code access",
     finishing: "Finishing with GitHub…",
@@ -119,7 +117,7 @@ const en = {
 
 const ar: typeof en = {
   title: "الوصول إلى الشيفرة",
-  lead: "المستودعات العامة لا تحتاج إلى شيء. أما الخاصة فاربط تطبيق GitHub؛ وتبقى مفاتيح النشر (مفتاح لكل مستودع) للخوادم التي لا تستخدمه.",
+  lead: "كيف تقرأ اللوحة شيفرتك وتعلم بالدفعات الجديدة. اربط كل مستودع خاص مرة واحدة.",
   connect: {
     title: "اربط GitHub",
     text: "ينشئ GitHub تطبيقًا خاصًا لهذه اللوحة لا يستطيع إلا قراءة الشيفرة. ثم تختار المستودعات التي يمكنه قراءتها.",
@@ -157,6 +155,7 @@ const ar: typeof en = {
       button,
       " واختر المستودعات (كلها، أو مستودعات محددة). تظهر هنا عمليات التثبيت التي تتم على GitHub خلال دقيقة.",
     ],
+    nonePublic: "لم يُستخدم بعد. اربط مستودعًا من الأعلى: عندها يضيف GitHub التطبيق إلى حسابه.",
     columns: { account: "الحساب", repositories: "المستودعات", since: "منذ" },
     suspended: "معلّق",
     all: "الكل",
@@ -173,8 +172,22 @@ const ar: typeof en = {
       "اربط حسابك على GitHub أو مؤسسة شركتك مرة واحدة، فتقرأ اللوحة كل مستودع تسمح به، مع الوحدات الفرعية: دون مفتاح لكل مستودع. الوصول للقراءة فقط ويمكن قصره على مستودعات محددة.",
     connect: "اربط GitHub",
     superAdmin: "يربط المسؤول الأعلى تطبيق GitHub.",
-    owned: (owner, organisation) =>
-      ` · يملكه ${ltr(owner)} (${organisation ? "مؤسسة" : "حساب شخصي"})؛ ولا يمكن تثبيته إلا هناك`,
+    owned: (owner, organisation, everywhere) =>
+      ` · يملكه ${ltr(owner)} (${organisation ? "مؤسسة" : "حساب شخصي"})؛ ${everywhere ? "يمكن إضافته إلى أي مستودع، ولا تستخدم اللوحة إلا ما رُبط هنا" : "ولا يمكن تثبيته إلا هناك"}`,
+    others: {
+      title: "استخدامه لمستودعات حسابات أخرى",
+      works:
+        "كل ما رُبط حتى الآن يعمل كما هو. لا يلزم هذا إلا لمستودعات حسابات أخرى، أو ليربط من يدير مستودعًا دون المؤسسة مستودعه بنفسه.",
+      private: "في إعدادات التطبيق على GitHub: ‏Advanced ثم Make public. وتظل اللوحة تتجاهل كل من لم تقبله.",
+      members:
+        "في Permissions and events ثم Organization permissions اجعل Members على No access. عندها يتوقف تسجيل الدخول بعضوية المؤسسة والوصول بحسب فريق GitHub.",
+      administration:
+        "في Permissions and events ثم Repository permissions اجعل Administration على No access. عندها يتوقف إنشاء المستودعات من اللوحة وحارس المستودع.",
+      other: (name) => `في Permissions and events ثم Organization permissions اجعل ${ltr(name)} على No access.`,
+      after:
+        "تلاحظ اللوحة ذلك خلال عشر دقائق. وما دامت لـ‏Members أو Administration صلاحية فلا يضيف التطبيقَ إلى مؤسسة إلا أحدُ مالكيها.",
+      open: "افتح إعدادات التطبيق",
+    },
     settings: "إعدادات التطبيق",
     confirmDisconnect:
       "فصل تطبيق GitHub؟ تنسى اللوحة مفاتيحه؛ ولا تستطيع بيئات المستودعات الخاصة جلب شيفرة جديدة حتى يُربط مجددًا.",
@@ -195,27 +208,8 @@ const ar: typeof en = {
     where: "في صفحة التطبيق: Advanced، ثم Delete GitHub App.",
   },
   keys: {
-    title: "مفاتيح النشر",
-    fallback: "بديل احتياطي",
-    perRepository: "مفتاح لكل مستودع",
-    switch:
-      "انتقل إلى تطبيق GitHub: بعد تثبيته على مالك مستودع، احذف مفتاح نشر ذلك المستودع هنا وعلى GitHub. المستودع الذي له مفتاح نشر يبقى يستخدم المفتاح؛ وتستمر البيئات في العمل في الحالتين.",
-    none: "لا توجد مفاتيح نشر",
-    notNeeded: "لا حاجة إليها ما دام تطبيق GitHub يغطي مستودعاتك.",
-    addOne: "أضف مفتاحًا لكل مستودع خاص تستخدمه البيئات، أو اربط تطبيق GitHub.",
-    columns: { repository: "المستودع", key: "المفتاح", created: "أُنشئ" },
     confirmDelete: (repo) => `حذف مفتاح ${ltr(repo)}؟ أزله على GitHub أيضًا.`,
     deleted: "حُذف المفتاح",
-    addTitle: "أضف مستودعًا خاصًا",
-    notCreated: "لم يُنشأ مفتاح",
-    create: "أنشئ المفتاح",
-    repository: "المستودع",
-    repositoryHint: "https://github.com/owner/repository، أو owner/repository",
-    addOnGitHub: "أضف هذا المفتاح على GitHub",
-    addOnGitHubText: (repo) =>
-      `في ${ltr(repo)}: ‏Settings، ثم Deploy keys، ثم Add deploy key. اترك «Allow write access» متوقفًا.`,
-    openGitHub: "افتح GitHub",
-    privateStays: "لا يغادر الخادم إلا الجزء العام؛ ويُخزَّن المفتاح الخاص مشفّرًا.",
   },
   return: {
     created: "أُنشئ تطبيق GitHub",
@@ -224,6 +218,7 @@ const ar: typeof en = {
     requestedText: "يجب أن يوافق عليه أحد مالكي المؤسسة على GitHub؛ ثم اضغط «تحديث».",
     nothing: "لا شيء لتسجيله",
     installed: "ثُبّت",
+    oneMore: "بقيت خطوة واحدة على GitHub: اختر المستودع.",
     installedText: "تستطيع اللوحة الآن قراءة المستودعات التي سمحت بها.",
     back: "العودة إلى الوصول إلى الشيفرة",
     finishing: "جارٍ الإنهاء مع GitHub…",

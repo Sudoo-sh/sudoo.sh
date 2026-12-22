@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,10 @@ from sudoo.repos.gitrepo import git
 REPO_ID_RE = re.compile(r"^[a-z0-9_.-]+/[a-z0-9_.-]+$")
 ADDRESS_RE = re.compile(r"^(https://github\.com/|git@github\.com:)[\w.-]+/[\w.-]+/?$")
 BRANCH_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/-]{0,99}$")  # never starts with "-", so never read as an option
+
+
+SPELLINGS_KEPT = 10  # ways of writing one repository's name that git knows its deploy key for
+_spelling_lock = threading.RLock()
 
 
 def valid_branch(name: str) -> bool:
@@ -61,11 +66,18 @@ def repo_id(address: str) -> str | None:
     return name.lower() if name else None
 
 
+def best_spelling(*names: str | None) -> str:
+    """The name to show for one repository written in several ways: the first with a capital letter (a name in lower
+    case may only be our id of it), else the first."""
+    written = [name for name in names if name]
+    return next((name for name in written if name != name.lower()), written[0] if written else "")
+
+
 # --------------------------------------------------------------------------- deploy keys
 
 
 def key_file(rid: str, extension: str = ".key") -> Path:
-    """Key files of a repository <owner>__<repo>: .key (private key, encrypted), .pub (public key), .name (spelling)."""
+    """Key files of a repository <owner>__<repo>: .key (private key, encrypted), .pub (public key), .name (its spellings)."""
     return settings.deploy_keys_dir / key_files.name(rid, extension)
 
 
@@ -83,12 +95,21 @@ def create_key(address: str) -> tuple[str, str]:
 
     ssh-keygen writes the pair into a memory-backed temporary folder; the private key is stored encrypted with the
     vault key and the temporary copy is deleted, so it is never on disk in readable form. The spelling of the
-    repository name is kept next to the key, because git's address mapping is case-sensitive.
+    repository name is kept next to the key, because git's address mapping is case-sensitive (learn_spelling).
     """
     rid, spelling = repo_id(address), repo_name(address)
-    settings.deploy_keys_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     assert rid is not None and spelling is not None  # callers pass a validated repository address
-    if not has_key(rid):
+    write_key(rid, spelling, settings.deploy_keys_dir)
+    learn_spelling(spelling)
+    configure_git()
+    return rid, public_key(rid)
+
+
+def write_key(rid: str, spelling: str, folder: Path) -> None:
+    """The files of a repository's key pair in `folder`, unless it has them (connecting.py keeps a key in another
+    folder until GitHub accepts it)."""
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not (folder / key_files.name(rid, ".key")).exists():
         with tempfile.TemporaryDirectory(dir=settings.memory_dir) as tmp:
             plain = Path(tmp) / "key"
             subprocess.run(
@@ -96,11 +117,38 @@ def create_key(address: str) -> tuple[str, str]:
                 check=True,
                 timeout=60,
             )
-            vault.write_private(key_file(rid, ".key"), vault.encrypt(plain.read_bytes(), key_label(rid)))
-            key_file(rid, ".pub").write_text(plain.with_suffix(".pub").read_text())
-    key_file(rid, ".name").write_text(spelling)
-    configure_git()
-    return rid, public_key(rid)
+            private = folder / key_files.name(rid, ".key")
+            vault.write_private(private, vault.encrypt(plain.read_bytes(), key_label(rid)))
+            private.with_suffix(".pub").write_text(plain.with_suffix(".pub").read_text())
+    named = folder / key_files.name(rid, ".name")
+    if not named.exists():
+        named.write_text(spelling)
+
+
+def spellings(rid: str) -> list[str]:
+    """The ways the name of a repository with a deploy key was written, the oldest first."""
+    named = key_file(rid, ".name")
+    return named.read_text().split() if named.exists() else []
+
+
+def spelling_of(rid: str) -> str | None:
+    """The name to show for a repository with a deploy key, None without one."""
+    return (best_spelling(*spellings(rid)) or rid) if has_key(rid) else None
+
+
+def learn_spelling(address: str) -> None:
+    """Make git use the deploy key also for the repository name as `address` writes it: its rules are case-sensitive,
+    and a project, an instance or a .gitmodules may write the name otherwise than the key does."""
+    name = repo_name(address)
+    if name is None or name == name.lower() or not has_key(name.lower()):
+        return  # configure_git always covers the name in lower case
+    with _spelling_lock:
+        known = spellings(name.lower())
+        if name in known:
+            return
+        kept = [*known[:1], *known[1:][-(SPELLINGS_KEPT - 2) :], name]
+        key_file(name.lower(), ".name").write_text("\n".join(kept))
+        configure_git()
 
 
 def delete_key(rid: str) -> None:
@@ -113,9 +161,9 @@ def public_key(rid: str) -> str:
     return key_file(rid, ".pub").read_text().strip()
 
 
-def add_key_url(rid: str) -> str:
-    """GitHub page where the key is added."""
-    return f"https://github.com/{rid}/settings/keys/new"
+def add_key_url(name: str) -> str:
+    """GitHub page where the key of the repository `name` is added."""
+    return f"https://github.com/{name}/settings/keys/new"
 
 
 def keys() -> list[dict[str, Any]]:
@@ -125,14 +173,13 @@ def keys() -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     for pub in sorted(settings.deploy_keys_dir.glob("*.pub")):
         rid = pub.name[: -len(".pub")].replace("__", "/")
-        spelling = key_file(rid, ".name").read_text().strip()
         result.append(
             {
                 "repo": rid,
-                "spelling": spelling,
+                "spelling": best_spelling(*spellings(rid)) or rid,
                 "public_key": pub.read_text().strip(),
                 "created": pub.stat().st_mtime,
-                "github_url": add_key_url(rid),
+                "github_url": add_key_url(spelling_of(rid) or rid),
             }
         )
     return result
@@ -167,8 +214,10 @@ def configure_git() -> None:
         ("credential.https://github.com.useHttpPath", "true"),
     ]
     key: Any  # a key record in the first loop, a config key name in the last one
-    for key in keys():
-        for name in {key["repo"], key["spelling"]}:
+    in_use = _project_spellings() if (known := keys()) else {}
+    for key in known:
+        rid = key["repo"]
+        for name in sorted({rid, *spellings(rid), in_use.get(rid, rid)}):
             ssh = f"git@github.com:{name}"
             rules += [(f"url.{ssh}.insteadOf", f"https://github.com/{name}"), (f"url.{ssh}.insteadOf", ssh)]
     for name in [k for k in os.environ if k.startswith("GIT_CONFIG_")]:
@@ -177,6 +226,12 @@ def configure_git() -> None:
     for i, (key, value) in enumerate(rules):
         os.environ[f"GIT_CONFIG_KEY_{i}"] = key
         os.environ[f"GIT_CONFIG_VALUE_{i}"] = value
+
+
+def _project_spellings() -> dict[str, str]:
+    from sudoo import projects  # projects read their repositories with this module
+
+    return {str(p["repository_id"]): str(p["repository"]) for p in projects.all_projects() if p.get("repository_id")}
 
 
 # --------------------------------------------------------------------------- repository checks
@@ -220,6 +275,7 @@ def branches(address: str) -> tuple[list[str], str | None, str | None]:
             found = None  # not among the installation's repositories, or GitHub not reachable: ask git
         if found:
             return found[0], found[1], None
+    learn_spelling(address)
     result = subprocess.run(["git", "ls-remote", "--symref", "--", address], capture_output=True, text=True, timeout=40)
     if result.returncode != 0:
         return [], None, _problem(address, result.stderr)
@@ -242,6 +298,7 @@ def heads(address: str) -> tuple[dict[str, str], str | None, str | None]:
 
 def _read_heads(address: str) -> tuple[dict[str, str], str | None, str | None]:
     github_app.sync_if_stale()
+    learn_spelling(address)
     try:
         result = subprocess.run(
             ["git", "ls-remote", "--symref", "--", address, "HEAD", "refs/heads/*"],
@@ -265,6 +322,7 @@ def _read_heads(address: str) -> tuple[dict[str, str], str | None, str | None]:
 
 
 def _readable(address: str) -> tuple[bool, str]:
+    learn_spelling(address)
     result = subprocess.run(["git", "ls-remote", "--heads", "--", address], capture_output=True, text=True, timeout=40)
     return result.returncode == 0, ("" if result.returncode == 0 else _problem(address, result.stderr))
 
@@ -319,7 +377,7 @@ def access_report(address: str, branch: str = "") -> list[dict[str, Any]]:
             repo=rid,
             has_key=has_key(rid),
             via=access_via(rid),
-            github_url=add_key_url(rid) if rid else None,
+            github_url=add_key_url(repo_name(entry["url"]) or rid) if rid else None,
             fix={k: found[k] for k in ("reason", "url", "label")} if found else None,
         )
     return report

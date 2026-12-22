@@ -13,6 +13,7 @@ import {
   Field,
   Segmented,
   Skeleton,
+  Switch,
 } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
@@ -45,9 +46,11 @@ export function TokensPage() {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [scope, setScope] = useState<Scope>("read");
+  const [mcp, setMcp] = useState(false);
   const [made, setMade] = useState<{ name: string; token: string; signing_secret: string } | null>(null);
   const create = useCall(
-    () => api.post<{ name: string; token: string; signing_secret: string }>("/tokens", { name: name.trim(), scope }),
+    () =>
+      api.post<{ name: string; token: string; signing_secret: string }>("/tokens", { name: name.trim(), scope, mcp }),
     [["tokens"]],
   );
   const revoke = useCall((id: string) => api.del(`/tokens/${id}`), [["tokens"]]);
@@ -113,7 +116,10 @@ export function TokensPage() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Tag>{scopeLabel(token.scope)}</Tag>
+                    <div className="row-wrap">
+                      <Tag>{scopeLabel(token.scope)}</Tag>
+                      {token.mcp && <Tag tone="caution">{t.mcpTag}</Tag>}
+                    </div>
                   </TableCell>
                   <TableCell className="small muted">
                     {ago(token.created)} · <bdi>{token.created_by}</bdi>
@@ -201,6 +207,7 @@ export function TokensPage() {
                     onSuccess: (m) => {
                       setCreating(false);
                       setName("");
+                      setMcp(false);
                       setMade(m);
                     },
                     onError: (e) => toast("error", t.notCreated, errorText(e)),
@@ -223,6 +230,7 @@ export function TokensPage() {
                 options={SCOPES.map((value) => ({ value, label: t.scopes[value].label }))}
               />
             </Field>
+            <Switch checked={mcp} onChange={setMcp} label={t.mcp} hint={t.mcpHint} />
           </div>
         </Modal>
       )}

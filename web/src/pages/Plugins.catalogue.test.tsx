@@ -126,6 +126,30 @@ describe("the marketplace tab", () => {
     expect(html).not.toContain(dict.ar.catalogue.noneFound);
   });
 
+  it("shows an announced plugin without a price, installs or a rating, in the reader's language", () => {
+    reset();
+    const announced = plugin("com.sample.helper", "Sample helper", "free", {
+      tier: null,
+      action: "coming_soon",
+      install_count: 0,
+      rating_count: 0,
+      name_ar: "مساعد تجريبي",
+      description_ar: "نص تجريبي بالعربية.",
+    });
+    feed.plugins = [announced];
+    const html = render();
+    expect(html).toContain("Sample helper");
+    expect(html).toContain(dict.en.actionTags.coming_soon);
+    const card = html.slice(html.indexOf("pc-foot"));
+    expect(card).not.toContain(dict.en.price.free);
+    expect(card).not.toContain(dict.en.price.paid);
+    expect(card).not.toContain("installs");
+    const arabic = render("ar");
+    expect(arabic).toContain("مساعد تجريبي");
+    expect(arabic).toContain("نص تجريبي بالعربية.");
+    expect(arabic).toContain(dict.ar.actionTags.coming_soon!);
+  });
+
   it("asks for another word only when a search or a filter found nothing", () => {
     expect(catalogueEmpty(dict.en.catalogue, true).title).toBe("No plugins in the marketplace yet");
     expect(catalogueEmpty(dict.en.catalogue, false)).toEqual({

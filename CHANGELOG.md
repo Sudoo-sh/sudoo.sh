@@ -14,6 +14,78 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   changed or restarted, and nothing looks different. An engine or framework that cannot be loaded is shown to the
   administrators like any other plugin that fails.
 
+## [3.12.1] - 2026-12-22
+
+### Fixed
+
+- **Deploy keys of repositories with capital letters in their name:** a key made in "Connect a repository" was kept under
+  the name in lower case, so git did not use it for a project that writes the name with capitals: the dialog said that
+  the code can be read, and the project could not read it. The key now works however an address or a submodule writes the
+  name, and keys made by 3.12.0 repair themselves when the panel starts or reads the repository.
+- **The repository's name stays as you wrote it:** Code access, the dialog and the pages it opens on GitHub showed
+  "company/repository" in lower case as soon as the setup had begun.
+
+## [3.12.0] - 2026-12-22
+
+### Added
+
+- **Visual effects:** a super admin can turn on seasonal decoration for the whole panel from **Plugins**, **Visual
+  effects**, such as snow that settles on the cards and leaves frost in their corners. Effects come from the marketplace
+  as signed packages that hold only a description, never code, and need no panel update or restart. Nothing shows until
+  one is turned on. Everyone can pause it or turn it off for themselves in the account menu and in **My account**; with
+  reduced motion it stays still. It never covers text, buttons, logs or dialogs, stops in a hidden tab, and slows down by
+  itself on a slow computer. New settings: `VISUAL_EFFECTS` and `VISUAL_EFFECTS_*`.
+- **Plugins that are coming soon:** the Marketplace page shows a plugin the marketplace has announced with a "Coming
+  soon" badge and a sentence saying it is not available yet, without a price or an install button. Panels before this
+  version are not shown those plugins.
+- **Plugins can use the panel's own operations:** a marketplace plugin can list, read and change instances, jobs and
+  backups for the person or API token a request came from, never with more rights than theirs or than the permissions
+  the plugin was installed with. Each call is in the audit log with the plugin's name. A plugin cannot confirm a change to
+  production, read passwords or open a shell.
+- **Settings for plugins:** the panel keeps the settings a plugin declares, stores its secrets encrypted and write-only,
+  turns it on for chosen projects (it is off everywhere at first), and asks an administrator to approve each address the
+  plugin may reach. Each installed plugin has its settings page on the Plugins page, in English and Arabic.
+- **Ask AI:** where a build, a check or an instance failed, people can ask an installed AI plugin what went wrong. The
+  answer names the cause, a suggested fix, and the files and log lines it is about; the panel changes nothing by itself.
+  Off by default: an administrator turns it on, after being told that log and code excerpts are sent to the plugin's
+  provider, and approves the provider's address. There are limits for each question and person, and a monthly budget at
+  which it stops.
+- **MCP:** with an MCP plugin installed and MCP turned on in the settings, a person's own assistant program can use the
+  panel at `/mcp`, with an API token that was allowed for it and only with that person's rights. Off by default, with a
+  rate limit, and every request is in the audit log. Changes to production that need a confirmation are refused there.
+- **Connect a repository, step by step:** one dialog on Code access, and wherever the panel says that it cannot read a
+  repository. Paste the address and choose one way. **Connect with GitHub** opens GitHub, and you come back to
+  "Everything is ready": code and instant pushes, with nothing to copy. **Use a deploy key** is two short steps, each with
+  copy buttons and the page of GitHub to open, and the panel notices by itself when a step is done
+  (`REPOSITORY_SETUP_CHECK_SECONDS`, `REPOSITORY_SETUP_CHECK_MINUTES`). A closed page is resumed with **Finish setup**, and
+  the steps can be sent to a colleague (without the secret).
+- **Change how it's connected**, in the menu of each repository on Code access: the present way keeps working until
+  the new one does. Repositories connected earlier go on as they are.
+- **Connect with GitHub for whoever manages a repository:** a GitHub App created by **Connect a repository** can be added
+  to any repository by its admin on GitHub, without owning the organisation (unless the organisation does not allow it). It
+  belongs to the account of the person who creates it. The panel uses only what was connected here: others who add the app
+  to their own repositories are ignored, with their events.
+- When the browser blocks the new tab for GitHub, the dialog shows a link to the page.
+
+**If a GitHub App is connected already, there is nothing to do:** it keeps working, with its repositories. An app from
+before is private, so it can be added only to the account that owns it. To use it for repositories of other accounts too,
+change it on GitHub: **Advanced**, **Make public**; and, so that people who manage only a repository can add it, set
+**Members** and **Administration** to **No access** under **Permissions and events**. Without Members, sign-in by
+organisation membership and access by GitHub team stop working; without Administration, creating repositories and the
+repository guard do. Code access shows these steps under **GitHub App**.
+
+### Changed
+
+- Code access lists every repository once, with how it is connected and whether its pushes arrive, instead of separate
+  lists of deploy keys and instant updates.
+- **Much less processor time while nothing happens:** the panel reads the containers it knows by name instead of
+  listing every container on the server every 5 seconds. Stops, crashes and starts are noticed as fast as before, new
+  containers at once. `CONTAINER_LIST_SECONDS` (60; 0: as before) sets how often everything is still listed.
+
+### Fixed
+
+- Error details of a failed job are prepared quickly also when a log line is very long.
+
 ## [3.11.7] - 2026-12-22
 
 ### Added
@@ -2947,7 +3019,9 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.7...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.1...HEAD
+[3.12.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.0...v3.12.1
+[3.12.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.7...v3.12.0
 [3.11.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.6...v3.11.7
 [3.11.6]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.5...v3.11.6
 [3.11.5]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.4...v3.11.5

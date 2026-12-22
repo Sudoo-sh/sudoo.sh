@@ -91,9 +91,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   works on the instance.
 - A check for new commits that fails for one instance no longer keeps the others from being checked, and a repository
   that answers without any branch no longer marks its instances' branches as deleted.
-- **A deleted branch without an instance leaves the branch list:** a branch deleted from the repository is listed
-  only while an instance still follows it. A look at the repository that cannot read it, or that lists no branch at
-  all where branches were seen before, never archives or deletes anything.
 
 ## [3.11.5] - 2026-12-21
 

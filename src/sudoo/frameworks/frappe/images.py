@@ -1,0 +1,241 @@
+"""Building the image of an instance's apps (apps.py says which apps and what the image is called).
+
+The panel fetches the exact commit of every app itself, with the access it has to the repository, and gives the build
+these local copies. So no token or key gets into the build. That matters: `bench` writes the address of every app it
+clones into a log file of the image, and with it a token that is part of the address.
+
+The official recipe is used as it is. It clones what it is told to; here that is a folder which one more stage, before
+its first, puts beside the tools it starts from.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import shutil
+import tempfile
+import time
+from collections.abc import Collection, Iterable, Mapping
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from sudoo.config import Settings
+from sudoo.core.jobs import JobError
+from sudoo.engines import docker_build
+from sudoo.engines.docker_build import BuiltImage
+from sudoo.repos.submodule_guard import PROTOCOLS
+
+from .apps import RECIPE, RELEASE, SECRET, App, Recipe, app_list, apps_json, build_args, image_ref
+from .manifest import ID, app_info, problems
+
+if TYPE_CHECKING:
+    from sudoo.core.jobs import Job
+
+SOURCES = "/opt/sudoo-apps"  # where the copies are during the build; no part of the image
+RETRY_SECONDS = 5.0
+OFFICIAL = ("frappe", "erpnext")
+
+_STAGE = """\
+FROM {base}
+ENV {limits}
+COPY --chown=frappe:frappe . {folder}
+"""
+
+
+def download_limits(settings: Settings) -> dict[str, str]:
+    """How long uv, pip and yarn wait for a download that does not move, and how often they try again. The first stage
+    sets them, so the recipe's build stage has them and the image does not."""
+    seconds, again = settings.frappe_download_timeout_seconds, str(settings.frappe_download_retries)
+    return {
+        "UV_HTTP_TIMEOUT": str(seconds),
+        "UV_HTTP_RETRIES": again,
+        "PIP_DEFAULT_TIMEOUT": str(seconds),
+        "PIP_RETRIES": again,
+        "YARN_NETWORK_TIMEOUT": str(seconds * 1000),
+    }
+
+
+def check_refs(apps: Iterable[App], settings: Settings) -> None:
+    """Frappe and ERPNext from a release only (FRAPPE_RELEASES_ONLY): between releases their version branches hold
+    commits that cannot be built, some with merge conflicts in them. Raises JobError."""
+    for app in app_list(apps):
+        if settings.frappe_releases_only and app.name in OFFICIAL and not RELEASE.fullmatch(app.ref):
+            raise JobError(
+                f"{app.name}: {app.ref} is not a release",
+                hint=f"Choose a release of {app.name}, for example v16.68.0, and not a branch.",
+            )
+
+
+# ------------------------------------------------------------------ fetching
+
+
+def fetch(job: Job, url: str, commit: str, folder: Path, branch: str, settings: Settings) -> None:
+    """One commit of a repository in `folder`, on a local branch called `branch`. A download that stops moving is ended
+    and tried again (FRAPPE_DOWNLOAD_TIMEOUT_SECONDS, FRAPPE_DOWNLOAD_RETRIES)."""
+    seconds = settings.frappe_download_timeout_seconds
+    git = ["git", "-C", str(folder), *PROTOCOLS]
+    folder.mkdir(parents=True)
+    job.run([*git, "init", "--quiet"], timeout=60)
+    slow = ["-c", "http.lowSpeedLimit=1", "-c", f"http.lowSpeedTime={seconds}"]
+    command = [*git, *slow, "fetch", "--quiet", "--depth", "1", "--no-tags", "--", url, commit]
+    for left in range(settings.frappe_download_retries, -1, -1):
+        if job.run_unchecked(command, timeout=settings.frappe_build_timeout_minutes * 60) == 0:
+            break
+        if not left:
+            raise JobError(
+                f"the code of {folder.name} could not be downloaded",
+                hint="The log says why. Check the server's internet connection and its access to the repository.",
+            )
+        time.sleep(RETRY_SECONDS)
+    job.run([*git, "checkout", "--quiet", "-B", branch, "FETCH_HEAD"], timeout=600)
+
+
+def read_file(folder: Path, path: str) -> str | None:
+    """A text file of a fetched repository, never one outside it that a link in the repository points at."""
+    file = folder / path
+    try:
+        if not file.resolve().is_relative_to(folder.resolve()):
+            return None
+        return file.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return None
+
+
+def required_apps(hooks: str) -> tuple[str, ...]:
+    """The apps an app's hooks.py asks for (`required_apps`), by name: "frappe/erpnext" is erpnext."""
+    try:
+        tree = ast.parse(hooks)
+    except (SyntaxError, ValueError):
+        return ()
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id == "required_apps" for t in node.targets
+        ):
+            names = [n.value for n in ast.walk(node.value) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+            return tuple(name.split("@")[0].rstrip("/").rsplit("/", 1)[-1].removesuffix(".git") for name in names)
+    return ()
+
+
+def check_sources(apps: Iterable[App], sources: Path) -> None:
+    """Refuse a set of apps that cannot work together, before a long build. Raises JobError with every reason."""
+    names = [app.name for app in app_list(apps)]
+    found, wrong = {}, []
+    for name in names:
+        folder = sources / name
+        hooks = read_file(folder, f"{name}/hooks.py")
+        if hooks is None:
+            wrong.append(f"{name} is not a Frappe app: it has no {name}/hooks.py.")
+            continue
+        # bench would download a missing one by itself, in a version nobody chose
+        wrong += [
+            f"{name} needs the app {other}, which is not in the list."
+            for other in required_apps(hooks) if other not in names
+        ]  # fmt: skip
+        found[name] = app_info(name, read_file(folder, f"{name}/__init__.py"), read_file(folder, "pyproject.toml"))
+    if "frappe" in found:
+        wrong += problems(found)
+    if wrong:
+        raise JobError("the apps do not fit together", hint=" ".join(dict.fromkeys(wrong)))
+
+
+# ------------------------------------------------------------------ building
+
+
+def definition(
+    recipe: Recipe, apps: Iterable[App], recipe_folder: Path, sources: Path, secret: Path, settings: Settings
+) -> dict[str, Any]:
+    """What to build, for engines/docker_build.py."""
+    apps = app_list(apps)
+    args = build_args(recipe, apps) | {"FRAPPE_PATH": f"{SOURCES}/frappe"}
+    base = f"frappe/build:{args['FRAPPE_BRANCH']}"  # the first stage of the recipe starts from it
+    limits = " ".join(f"{key}={value}" for key, value in download_limits(settings).items())
+    labels = {
+        docker_build.LABEL_FRAMEWORK: ID,
+        "sh.sudoo.frappe.apps": json.dumps({app.name: app.commit for app in apps}, sort_keys=True),
+    }
+    return {
+        "group": {"default": {"targets": ["image"]}},
+        "target": {
+            "sources": {
+                "context": str(sources),
+                "dockerfile-inline": _STAGE.format(base=base, folder=SOURCES, limits=limits),
+            },
+            "image": {
+                "context": str(recipe_folder),
+                "dockerfile": RECIPE,
+                "contexts": {base: "target:sources"},
+                "args": args,
+                "labels": labels,
+                "secret": [f"type=file,id={SECRET},src={secret}"],
+                "tags": [image_ref(recipe, apps)],
+            },
+        },
+    }
+
+
+def ensure(job: Job, recipe: Recipe, apps: Iterable[App], settings: Settings) -> str:
+    """The reference of the image with these apps, built first when this server does not have it."""
+    apps = app_list(apps)
+    check_refs(apps, settings)
+    reference = image_ref(recipe, apps)
+    if docker_build.present(reference):
+        job.write(f"The image with these apps is on this server already: {reference}\n")
+        return reference
+    with tempfile.TemporaryDirectory(prefix="sudoo-frappe-") as temporary:
+        work = Path(temporary)
+        sources, recipe_folder, secret = work / "apps", work / "recipe", work / "apps.json"
+        sources.mkdir()
+        for app in apps:
+            fetch(job, app.url, app.commit, sources / app.name, app.ref, settings)
+        check_sources(apps, sources)
+        fetch(job, settings.frappe_recipe_repository, recipe.version, recipe_folder, "recipe", settings)
+        shutil.rmtree(recipe_folder / ".git")
+        secret.write_text(apps_json(apps, SOURCES))
+        docker_build.build(
+            job,
+            definition(recipe, apps, recipe_folder, sources, secret, settings),
+            [work],
+            memory=settings.frappe_build_memory,
+            cache_gb=settings.frappe_build_cache_gb,
+            timeout=settings.frappe_build_timeout_minutes * 60,
+            stall=settings.frappe_build_stall_minutes * 60,
+        )
+    _check_image(reference, [app.name for app in apps])
+    return reference
+
+
+def _check_image(reference: str, wanted: list[str]) -> None:
+    """An image with other apps than asked for is removed: bench resolves what apps require on its own."""
+    listed = docker_build.docker(
+        "run", "--rm", "--network", "none", "--memory", "256m", "--entrypoint", "cat", reference,
+        "/home/frappe/frappe-bench/sites/apps.txt",
+    )  # fmt: skip
+    if listed.returncode != 0 or sorted(listed.stdout.split()) != sorted(wanted):
+        docker_build.remove(reference)
+        raise JobError(
+            "the image does not have the apps it was built for",
+            hint=f"Expected {', '.join(wanted)}; found {', '.join(listed.stdout.split()) or 'none'}.",
+        )
+
+
+# ------------------------------------------------------------------ cleaning up
+
+
+def removable(images: Iterable[BuiltImage], used: Collection[str], settings: Settings, now: float) -> list[str]:
+    """The images to remove: no instance uses them, they are older than FRAPPE_IMAGES_KEEP_HOURS, and they are not
+    among the newest FRAPPE_IMAGES_KEEP_UNUSED of the unused ones, which are kept to go back to."""
+    unused = sorted((one for one in images if one.reference not in used), key=lambda one: one.created, reverse=True)
+    oldest = now - settings.frappe_images_keep_hours * 3600
+    return [one.reference for one in unused[settings.frappe_images_keep_unused :] if one.created < oldest]
+
+
+def clean_up(envs: Iterable[Mapping[str, str]], settings: Settings) -> list[str]:
+    """Remove the images that are not needed any more; those that were. `envs`: the .env of every instance of the
+    server, stopped ones included."""
+    used = {env[IMAGE_KEY] for env in envs if env.get(IMAGE_KEY)}
+    wanted = removable(docker_build.built(ID), used, settings, time.time())
+    return [reference for reference in wanted if docker_build.remove(reference)]
+
+
+IMAGE_KEY = "FRAPPE_IMAGE"
+"""The key of an instance's .env with the image it runs."""

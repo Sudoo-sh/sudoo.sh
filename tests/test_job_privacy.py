@@ -82,7 +82,7 @@ def test_the_job_api_and_events_never_carry_the_log(admin: Client, monkeypatch: 
     # never the log itself: only the failed step's last lines it kept, with secrets hidden (FAILURE_LOG_LINES)
     assert "log" not in found and "ghs_" not in text
     assert found["failure"]["lines"][-1] == "secret output"
-    assert found["failure"]["step"] == "Downloading the code from GitHub"
+    assert found["failure"]["step"] == "Downloading the code"  # an older title, in plain words
     assert client.get(f"/api/v1/jobs/{job.id}/log").status_code == 404
     listed = client.get("/api/v1/jobs?instance=privacy-box").get_json()["data"]
     assert "ghs_" not in str(listed)

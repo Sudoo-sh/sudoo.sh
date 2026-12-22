@@ -4661,6 +4661,9 @@ Kubernetes engine, requirements are not installed yet: the build carries a note.
    anything.
 4. Give the program the panel's address followed by `/mcp`, and the token.
 
+An assistant that runs on the internet (not on your own computer) can use the panel only when the panel's address can be
+reached from the internet.
+
 Anyone who has such a token can use it without a signature, so revoke it when it is no longer needed. Every request is
 in the audit log, marked `MCP`. Changes to production that ask a person to confirm are refused; make them in the panel.
 

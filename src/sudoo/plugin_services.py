@@ -44,7 +44,7 @@ ACTION_FIELDS: dict[str, frozenset[str]] = {
     "pause": frozenset(),
     "update": frozenset(),
     "update-submodules": frozenset(),
-    "upgrade": frozenset(),
+    "upgrade": frozenset({"modules"}),
     "backup": frozenset({"comment"}),
 }
 """The actions a plugin may run, and the fields it may send with each."""
@@ -330,6 +330,10 @@ class _Instances:
             if action not in ACTION_FIELDS:
                 _unsupported("This action")
             data = _fields(fields or {}, ACTION_FIELDS[action])
+            if isinstance(
+                names := data.get("modules"), list | tuple
+            ):  # the route takes them as one text, and checks it
+                data["modules"] = ",".join(str(name) for name in names)
             instance = call.check_instance(name)
             if action not in PRODUCTION_ACTIONS:
                 call.refuse_production(instance)

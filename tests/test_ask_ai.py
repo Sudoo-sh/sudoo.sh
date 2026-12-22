@@ -55,6 +55,9 @@ class Plugin(SudooPlugin):
             raise RuntimeError("private-detail")
         if asked == "auth":
             raise FailureHelperError("provider_auth", "private-detail")
+        if asked == "charged":
+            run.transport("model")(request())
+            raise FailureHelperError("provider_refused", usage=TokenUsage(90, 30))
         if asked == "wrong":
             return {"summary": "x"}
         if asked == "wait":
@@ -388,6 +391,12 @@ def test_a_failing_plugin_shows_no_detail(admin: Client, shop: dict[str, str]) -
         assert "private-detail" not in json.dumps(found)
 
 
+def test_a_failed_question_is_charged_what_it_used(admin: Client, shop: dict[str, str], sent: list[Any]) -> None:
+    found = _end(admin, _ask(admin, _path(shop), "charged"))
+    assert (found["status"], found["reason"]) == ("failed", "provider_refused")
+    assert found["usage"] == {"input_tokens": 90, "output_tokens": 30}  # the plugin's count, not added to the panel's
+
+
 def test_the_audit_log_has_no_body_and_no_key(admin: Client, shop: dict[str, str]) -> None:
     _end(admin, _ask(admin, _path(shop), "why is private-question failing"))
     _settle()
@@ -524,6 +533,14 @@ def test_nothing_works_after_the_answer(admin: Client, shop: dict[str, str], sen
 def test_tokens_as_providers_count_them() -> None:
     assert run.tokens_in(b'{"usage": {"input_tokens": 5, "cache_read_input_tokens": 7, "output_tokens": 2}}') == (12, 2)
     assert run.tokens_in(b'{"usage": {"prompt_tokens": 5, "completion_tokens": 2}}') == (5, 2)
+    several = {"input_tokens": 5, "output_tokens": 2, "iterations": [
+        {"input_tokens": 50, "cache_read_input_tokens": 1, "output_tokens": 20}, {"input_tokens": 5, "output_tokens": 2}, 7,
+    ]}  # fmt: skip
+    assert run.tokens_in(json.dumps({"usage": several}).encode()) == (56, 22)
+    assert run.tokens_in(json.dumps({"usage": {**several, "input_tokens": 56, "output_tokens": 22}}).encode()) == (
+        56,
+        22,
+    )
     assert run.tokens_in(b"not json") is None and run.tokens_in(b'{"usage": {"input_tokens": -5}}') is None
     assert run.estimate(b'{"max_tokens": 100}') == 104
 

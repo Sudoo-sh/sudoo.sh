@@ -1,6 +1,7 @@
-# The panel image: Python with the dependencies locked in uv.lock, plus the Docker CLI and Compose plugin (to manage
-# instances on the host's Docker), git and SSH (to fetch code with deploy keys), and the documentation shown in the
-# panel (README.md and docs/). Released as ghcr.io/sudoo-sh/sudoo-panel for linux/amd64 and linux/arm64.
+# The panel image: Python with the dependencies locked in uv.lock, plus the Docker CLI with its Compose and Buildx
+# plugins (to manage instances on the host's Docker, and to build images for them), git and SSH (to fetch code with
+# deploy keys), and the documentation shown in the panel (README.md and docs/). Released as
+# ghcr.io/sudoo-sh/sudoo-panel for linux/amd64 and linux/arm64.
 FROM python:3.15-alpine
 
 LABEL org.opencontainers.image.title="Sudoo" \
@@ -10,6 +11,7 @@ LABEL org.opencontainers.image.title="Sudoo" \
 
 COPY --from=docker:29-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker:29-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+COPY --from=docker:29-cli /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/docker-buildx
 COPY --from=ghcr.io/astral-sh/uv:0.12 /uv /usr/local/bin/uv
 
 RUN apk add --no-cache git openssh-client openssh-keygen tzdata \

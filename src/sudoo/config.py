@@ -5082,6 +5082,24 @@ class Settings(BaseSettings):
         min_length=1,
         description="The tag or commit of that recipe; {version} stands for the Frappe version (16).",
     )
+    frappe_releases_only: bool = Field(
+        True, description="Build Frappe and ERPNext from releases only (v16.68.0), never from a branch."
+    )
+    frappe_build_memory: str = Field(
+        "3g", description="Most memory building a Frappe image may take; the build fails when it needs more."
+    )
+    frappe_build_timeout_minutes: int = Field(
+        60, ge=5, le=1440, description="Minutes building a Frappe image may take."
+    )
+    frappe_build_cache_gb: int = Field(
+        10, ge=0, le=1000, description="Disk space, in GB, kept to make the next build of a Frappe image faster."
+    )
+    frappe_images_keep_unused: int = Field(
+        2, ge=0, le=100, description="Newest Frappe images without an instance that are kept, to go back to."
+    )
+    frappe_images_keep_hours: int = Field(
+        24, ge=1, le=8760, description="Hours a Frappe image without an instance is kept at least."
+    )
     frappe_database_image: str = Field("mariadb:11.8", min_length=1, description="Database image of a Frappe instance.")
     frappe_cache_image: str = Field(
         "valkey/valkey:8.1-alpine",
@@ -5203,6 +5221,14 @@ class Settings(BaseSettings):
                 )
             pairs[name] = memory
         return ",".join(f"{name}={memory}" for name, memory in pairs.items())
+
+    @field_validator("frappe_build_memory")
+    @classmethod
+    def _frappe_build_memory(cls, value: str) -> str:
+        memory = memory_text(value)
+        if not memory or memory_bytes(memory) < 1024**3:
+            raise ValueError("must be an amount of memory of at least 1g, for example 3g")
+        return memory
 
     @field_validator("frappe_staging_keep")
     @classmethod

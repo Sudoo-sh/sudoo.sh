@@ -732,7 +732,7 @@ An account:
 | Method and path | Permission | Body | Answer |
 | :--- | :--- | :--- | :--- |
 | `GET /tokens` | `tokens.manage` | | 200, API tokens (never their secrets) |
-| `POST /tokens` | `tokens.manage` | `{"name", "scope"}` (`read`, `instances`, `developer`, `write`, `orders.write`, `support.ask` or `support.read`) | **201**, with `token` and `signing_secret`, shown once. Created by a token, the new token acts for the same account (403 when that account no longer exists) |
+| `POST /tokens` | `tokens.manage` | `{"name", "scope", "mcp"?}` (`read`, `instances`, `developer`, `write`, `orders.write`, `support.ask` or `support.read`) | **201**, with `token` and `signing_secret`, shown once. `"mcp": true` also lets it in at `/mcp`, there without a signature (default `false`). Created by a token, the new token acts for the same account (403 when that account no longer exists) |
 | `DELETE /tokens/<id>` | `tokens.manage` | | **204**, revoked |
 | `GET /backups` | `backups.manage` | `?instance=<name>`, `?project=<id>` optional | 200, backups, newest first (below); `instance` keeps those taken from that instance, `project` those of the project's instances (the ones it has now). The project's access applies either way: those of a hidden project or branch are not listed |
 | `GET /backups/<file>` | `backups.manage` | | the zip (`dump.sql`, the filestore, `manifest.json`) |
@@ -868,6 +868,14 @@ installing answer **409**.
 | `POST /plugins/<id>/disable` | `settings.manage` | `{}` | 200, the plugin; the backend restarts without it. **409** when another installed plugin needs it |
 | `POST /plugins/<id>/enable` | `settings.manage` | `{}` | 200, the plugin; the backend restarts with it. **409** when its files were changed |
 | `DELETE /plugins/<id>` | `settings.manage` | `{"confirm": "<id>"}` | **202**, the job: backs up the panel's data, removes the plugin, restarts |
+| `GET /plugins/<id>/settings` | `settings.manage` | | 200, the settings the plugin declares with their values (a secret says only `is_set`), `projects`, `hosts`, `missing` and `ready` |
+| `PATCH /plugins/<id>/settings` | `settings.manage` | `{"settings": {"model": "x", "api_key": null}}` | 200, the same. `null` is the default, or removes a secret. A secret asks for "Confirm it's you" |
+| `PUT /plugins/<id>/projects` | `settings.manage` | `{"all": false, "projects": ["<id>"]}` | 200, the same: where the plugin is on |
+| `PUT /plugins/<id>/hosts/<name>` | `settings.manage` | `{"approved": true, "fingerprint": "<from GET>"}` | 200, the same. Approving asks for "Confirm it's you" |
+| `GET /projects/<id>/ask-ai/<kind>/<target>` | `instances.view` in the branch | | 200, `available`, `reason`, `helper`, `sent_to` and the `latest` question. `kind`: `build` (its id), `check` (`<build>.<check>`) or `instance` (its name) |
+| `POST /projects/<id>/ask-ai/<kind>/<target>` | a signed-in person with `instances.logs` and the level of `ASK_AI_WHO` in the branch; no API token | `{"question"?, "language"?}` | **202**, the question. A refusal has a `code`: `role`, `off`, `no_plugin`, `project_off`, `not_ready`, `not_failed`, `busy`, `person`, `questions`, `budget` |
+| `GET /ask-ai/questions/<id>`, `POST /ask-ai/questions/<id>/cancel` | as asking | | 200, the question: `status`, `reason`, `step`, `answer`, `usage` |
+| `GET /ask-ai/usage` | `settings.manage` | | 200, this month's questions and tokens of each plugin, with the limits |
 | `GET /visual-effects` | `plugins.view` | | 200, the visual effects ([PLUGINS](PLUGINS.md#10-visual-effects)), installed ones first, then those the marketplace offers: `id`, `name` (`en`, `ar`), `version`, `publisher`, `tier`, `installed`, `on`, `status` (`showing`, `off`, `not_allowed`, `refused`, `out_of_season`, `behind`: another effect shows; `available`: `POST /plugins` turns it on; `marketplace`: buy or update it there first), `show` (`dates` or `always`), `strength`, `effect` (its description, or null when it is not known before installing) and `images`; `meta`: `allowed` (`VISUAL_EFFECTS`), `marketplace` (whether it was reached) |
 | `GET /visual-effects/current` | anyone signed in, except clients | | 200, the effect that shows now: `id`, `revision`, `effect`, `images` (name to address), `strength`, `limits` (`particles`, `frame_ms`); **404** when none shows |
 | `PATCH /visual-effects/<id>` | `settings.manage` | `{"show": "dates" or "always", "strength": 10 to 150}`, either or both | 200, the effect; audit-logged. **404** when it is not installed |

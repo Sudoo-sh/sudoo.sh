@@ -223,7 +223,7 @@ export const routes: RouteObject[] = [
             ),
           },
           {
-            path: "/plugins/:tab?",
+            path: "/plugins/:tab?/:plugin?",
             lazy: page(
               () => import("./pages/Plugins"),
               (m) => m.PluginsPage,

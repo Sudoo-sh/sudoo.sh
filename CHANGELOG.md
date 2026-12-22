@@ -20,7 +20,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   production, read passwords or open a shell.
 - **Settings for plugins:** the panel keeps the settings a plugin declares, stores its secrets encrypted and write-only,
   turns it on for chosen projects (it is off everywhere at first), and asks an administrator to approve each address the
-  plugin may reach. Available in the API.
+  plugin may reach. Each installed plugin has its settings page on the Plugins page, in English and Arabic.
+- **Ask AI:** where a build, a check or an instance failed, people can ask an installed AI plugin what went wrong. The
+  answer names the cause, a suggested fix, and the files and log lines it is about; the panel changes nothing by itself.
+  Off by default: an administrator turns it on, after being told that log and code excerpts are sent to the plugin's
+  provider, and approves the provider's address. There are limits for each question and person, and a monthly budget at
+  which it stops.
+- **MCP:** with an MCP plugin installed and MCP turned on in the settings, a person's own assistant program can use the
+  panel at `/mcp`, with an API token that was allowed for it and only with that person's rights. Off by default, with a
+  rate limit, and every request is in the audit log. Changes to production that need a confirmation are refused there.
 
 ## [3.11.7] - 2026-12-22
 

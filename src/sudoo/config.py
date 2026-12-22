@@ -3579,6 +3579,112 @@ class Settings(BaseSettings):
     plugin_wait_seconds: int = Field(
         25, ge=1, le=120, description="The longest a plugin's call may wait for a job to finish, in seconds."
     )
+    mcp_enabled: bool = Field(
+        False,
+        description="Answer assistant programs at /mcp, through an installed MCP plugin, with an API token that was "
+        "allowed for MCP. Off: /mcp does not exist.",
+    )
+    mcp_requests_per_minute: int = Field(
+        60, ge=1, le=10_000, description="MCP requests one API token may send per minute."
+    )
+    mcp_stream_seconds: int = Field(
+        60, ge=1, le=600, description="How long one streamed MCP answer may stay open, in seconds."
+    )
+    mcp_max_streams: int = Field(
+        4, ge=1, le=64, description="Streamed MCP answers open at once, in each of the panel's processes."
+    )
+
+    # ------------------------------------------------------------------ Ask AI (ask_ai/) and plugins' outbound requests
+    ask_ai_enabled: bool = Field(
+        False,
+        description="Offer 'Ask AI' where a build, check or instance failed, through an installed plugin that is set "
+        "up and on for the project. Turning it on sends the failure's text, log excerpts and code "
+        "excerpts to the plugin's provider.",
+    )
+    ask_ai_who: Literal["developers", "maintainers", "admins"] = Field(
+        "developers",
+        description='Who may ask, by their level in the project: "developers" (who may update an instance), '
+        '"maintainers" or "admins", and those above. They must also be allowed to read the branch\'s logs.',
+    )
+    ask_ai_questions_per_month: int = Field(
+        200,
+        ge=0,
+        le=1_000_000,
+        description="Questions one plugin may answer in a calendar month (UTC). 0: none.",
+    )
+    ask_ai_tokens_per_month: int = Field(
+        1_000_000,
+        ge=0,
+        le=10**12,
+        description="The monthly budget: tokens (input and output) one plugin may use in a calendar month (UTC). 0: "
+        "none.",
+    )
+    ask_ai_tokens_per_question: int = Field(
+        60_000,
+        ge=1000,
+        le=10_000_000,
+        description="Tokens (input and output) one question may use.",
+    )
+    ask_ai_seconds: int = Field(
+        180,
+        ge=10,
+        le=1800,
+        description="How long one question may take, in seconds.",
+    )
+    ask_ai_requests: int = Field(
+        15,
+        ge=1,
+        le=200,
+        description="Requests to the provider one question may make.",
+    )
+    ask_ai_file_calls: int = Field(
+        60,
+        ge=0,
+        le=1000,
+        description="Times one question may list, read or search the branch's files.",
+    )
+    ask_ai_per_person_hour: int = Field(
+        10,
+        ge=1,
+        le=1000,
+        description="Questions one person may ask per hour.",
+    )
+    ask_ai_running: int = Field(
+        2,
+        ge=1,
+        le=20,
+        description="Questions answered at once on the whole panel.",
+    )
+    ask_ai_log_lines: int = Field(
+        150,
+        ge=1,
+        le=2000,
+        description="The most log lines the plugin is told about a failure, secrets hidden.",
+    )
+    ask_ai_keep_days: int = Field(
+        30,
+        ge=1,
+        le=3650,
+        description="Days a question and its answer are kept.",
+    )
+    plugin_http_timeout_seconds: int = Field(
+        90,
+        ge=1,
+        le=600,
+        description="How long one outbound request of a plugin may take, in seconds.",
+    )
+    plugin_http_request_kb: int = Field(
+        512,
+        ge=1,
+        le=16_384,
+        description="The largest outbound request of a plugin, in KB.",
+    )
+    plugin_http_answer_kb: int = Field(
+        256,
+        ge=1,
+        le=16_384,
+        description="The largest answer to a plugin's outbound request, in KB.",
+    )
 
     # ------------------------------------------------------------------ support access (support/, docs/ADMIN_GUIDE.md)
     support_access: bool = Field(
@@ -5325,6 +5431,25 @@ EDITABLE = (
     # take effect at once
     "plugin_log_lines",
     "plugin_wait_seconds",
+    "mcp_enabled",
+    "ask_ai_enabled",
+    "ask_ai_who",
+    "ask_ai_questions_per_month",
+    "ask_ai_tokens_per_month",
+    "ask_ai_tokens_per_question",
+    "ask_ai_seconds",
+    "ask_ai_requests",
+    "ask_ai_file_calls",
+    "ask_ai_per_person_hour",
+    "ask_ai_running",
+    "ask_ai_log_lines",
+    "ask_ai_keep_days",
+    "plugin_http_timeout_seconds",
+    "plugin_http_request_kb",
+    "plugin_http_answer_kb",
+    "mcp_requests_per_minute",
+    "mcp_stream_seconds",
+    "mcp_max_streams",
     "checks_enabled",
     "checks_default",
     "checks_locked",

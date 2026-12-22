@@ -2240,6 +2240,8 @@ export interface Token {
   id: string;
   name: string;
   scope: "read" | "instances" | "developer" | "write" | "orders.write";
+  /** it also works at /mcp, by itself, without a signature */
+  mcp?: boolean;
   created: number;
   created_by: string;
   last_used: number | null;
@@ -2600,6 +2602,95 @@ export interface VisualEffectItem {
   /** its description, checked by the panel; null when it is not known before installing */
   effect: Effect | null;
   images: Record<string, string>;
+}
+
+/** One setting of a plugin, as its manifest declares it; a secret says only whether it is saved. */
+export interface PluginSetting {
+  key: string;
+  type: "string" | "integer" | "number" | "boolean" | "secret" | "choice";
+  label: string;
+  label_ar: string | null;
+  description: string;
+  description_ar: string | null;
+  choices: string[];
+  minimum: number | null;
+  maximum: number | null;
+  max_length: number;
+  required: boolean;
+  editable: boolean;
+  default: string | number | boolean | null;
+  value: string | number | boolean | null;
+  is_set: boolean | null;
+}
+
+/** GET /plugins/<id>/settings: everything an administrator decides about an installed plugin. */
+export interface PluginSettingsPage {
+  id: string;
+  name: string;
+  settings: PluginSetting[];
+  projects: { all: boolean; projects: string[] };
+  hosts: {
+    name: string;
+    host: string;
+    port: number;
+    paths: string[];
+    secret: string | null;
+    purpose: string;
+    purpose_ar: string;
+    approved: boolean;
+    fingerprint: string;
+  }[];
+  missing: string[];
+  ready: boolean;
+}
+
+/** One question to "Ask AI" (core: ask_ai/service.py). */
+export interface AskAiQuestion {
+  id: string;
+  project: string;
+  branch: string;
+  kind: "build" | "check" | "instance";
+  target: string;
+  user: string;
+  question: string;
+  language: "en" | "ar";
+  status: "running" | "done" | "stopped" | "failed";
+  /** why it stopped or failed, a code; null when it is done or stopped by itself with an answer */
+  reason: string | null;
+  step: string;
+  started_at: string;
+  finished_at: string | null;
+  answer?: {
+    outcome: "found" | "not_found" | "stopped";
+    summary: string;
+    cause: string;
+    fix: string;
+    patch: string;
+    confidence: "low" | "medium" | "high" | "";
+    files: { path: string; line: number | null; note: string }[];
+    lines: { number: number; note: string }[];
+  } | null;
+  usage?: { input_tokens: number; output_tokens: number } | null;
+}
+
+export interface AskAiState {
+  available: boolean;
+  reason: string | null;
+  helper: string | null;
+  sent_to: string[];
+  latest: AskAiQuestion | null;
+}
+
+export interface AskAiUsage {
+  plugin: string;
+  name: string;
+  month: string;
+  questions: number;
+  questions_limit: number;
+  tokens: number;
+  input_tokens: number;
+  output_tokens: number;
+  tokens_limit: number;
 }
 
 export interface PluginNotice {

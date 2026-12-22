@@ -29,6 +29,7 @@ role (roles.py), and the same permission checks apply.
     project_status.py  a project's Status tab (uptime, incidents) and its public status page
     repo_guard.py  a project's repository guard: CI checks through a pull request, their results, branch rules
     explain.py         optional "Explain with AI" for a failed build (off by default, preview then confirm)
+    ask_ai.py          ask an AI plugin about a failed build, check or instance (off by default)
     notifications.py   a project's notification channels (Slack, Discord, Telegram, Teams, webhooks, e-mail)
     upgrades.py    database upgrades of instances to a newer Odoo version: pre-check, test, production, rollback
     support_ai.py  AI support tickets (ai_support/): asking, the timeline, the report, cancelling
@@ -84,6 +85,7 @@ from . import (  # selling (sales/)
     account,
     account_pictures,
     alerts,
+    ask_ai,
     backup_schedule,
     backup_storage,
     backups,
@@ -206,6 +208,7 @@ def register(app: Flask) -> None:
         repo_guard,
         notifications,
         explain,
+        ask_ai,
         domains,
         caught_mail,
         settings,

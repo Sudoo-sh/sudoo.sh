@@ -318,6 +318,25 @@ def test_unknown_fields_are_not_passed_on(tools: PanelServices, started: list[tu
     assert not started
 
 
+def test_modules_are_upgraded_by_checked_names(tools: PanelServices, started: list[tuple[str, str]]) -> None:
+    with _as(SUPER) as caller:
+        for names in (
+            "",
+            "sale;rm",
+            "../x",
+            ["sale", "a b!"],
+            ",".join(f"m{i}" for i in range(101)),
+            [f"m{i}" for i in range(101)],
+        ):
+            _refused(400, tools.instances.run, caller, "shop-dev", "upgrade", {"modules": names})
+        _refused(400, tools.instances.run, caller, "shop-dev", "restart", {"modules": "sale"})
+        _refused(403, tools.instances.run, caller, "shop-live", "upgrade", {"modules": "sale"})
+        assert not started
+        for names in ("sale,stock", ["sale", "stock"]):
+            assert tools.instances.run(caller, "shop-dev", "upgrade", {"modules": names})["kind"] == "upgrade"
+    assert [name for name, _ in started] == ["shop-dev", "shop-dev"]
+
+
 # ---------------------------------------------------------------- jobs
 
 

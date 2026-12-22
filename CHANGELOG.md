@@ -22,12 +22,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   turns it on for chosen projects (it is off everywhere at first), and asks an administrator to approve each address the
   plugin may reach. Available in the API.
 
+## [3.11.7] - 2026-12-22
+
+### Added
+
+- `FORGOTTEN_PAUSE_MINUTES` (60; 0: never), in Settings › Instances: an instance whose Odoo was stopped without an error
+  while only its database keeps running is marked as paused after this time, and its database is stopped. Never
+  production, a crashed Odoo, an instance a job works on, or one that was stopped a moment ago.
+
 ### Fixed
 
+- **A paused or switched-off instance keeps its state after work on it:** an Odoo update started a paused instance to
+  check it and stopped it again, but left it shown as "Stopped", so its database could keep running for days. Every
+  such work (Odoo and code updates, backups, products, a new address, copies for staging and upgrade tests) now puts
+  the instance back exactly as it was, also when the work fails or the panel is restarted in the middle.
+- **Limits on log search patterns and on hiding secrets:** a search pattern has a limit on its repetitions, and hiding
+  secrets in the lines of a failed step has a time limit; past it the whole text is hidden.
 - **The last push of a large burst is not missed:** when a repository sends more push messages than
   `PUSH_MESSAGES_PER_MINUTE` accepts, a signed push over the limit makes the panel look at that repository once,
   `PUSH_LOOK_AGAIN_SECONDS` (60) later. `PUSH_LOOK_AGAIN_CEILING` (10 times the limit) bounds what is examined in a
   flood.
+- Error details of a failed job are prepared quickly also when a log line is very long.
 
 ## [3.11.6] - 2026-12-22
 
@@ -2941,7 +2956,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.6...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.7...HEAD
+[3.11.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.6...v3.11.7
 [3.11.6]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.5...v3.11.6
 [3.11.5]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.4...v3.11.5
 [3.11.4]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.3...v3.11.4

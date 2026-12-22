@@ -179,11 +179,19 @@ def _refs(name: str) -> dict[str, str]:
 
 def update(job: Job, name: str, automatic: bool = False) -> None:
     """Update Odoo (and the database server) to the copies on this server: a backup first, the update, Odoo must
-    answer; the previous Odoo is put back when a step fails."""
-    from sudoo import engines
-    from sudoo.instances import backups, monitor, operations
+    answer; the previous Odoo is put back when a step fails. A sleeping instance is started for the check only."""
+    from sudoo.instances import operations, sleeping
 
     paused = operations._paused(name)
+    with sleeping.after_work(job, name, paused):
+        _update(job, name, paused, automatic)
+    if paused:
+        job.note("The instance is paused again: it uses the new Odoo when someone opens it.")
+
+
+def _update(job: Job, name: str, paused: bool, automatic: bool) -> None:
+    from sudoo.instances import backups, operations
+
     before = _refs(name)
     target = newer_ref(name) or ""
     job.expect(4)
@@ -198,11 +206,7 @@ def update(job: Job, name: str, automatic: bool = False) -> None:
         else:
             operations._wait_until_ready(job, name, strict=True)
     except Exception as error:  # noqa: BLE001 - every failure puts the previous Odoo back
-        _put_back(job, name, before, target, paused, automatic, error)
-    if paused:
-        engines.of(name).stop(job, name)
-        monitor.mark_stopped(name)
-        job.note("The instance is paused again: it uses the new Odoo when someone opens it.")
+        _put_back(job, name, before, target, automatic, error)
     STATE.update(name, odoo_update_failed=None)
     after = _refs(name).get("ODOO_IMAGE_REF", "")
     audit.record(
@@ -221,11 +225,8 @@ def _release(reference: str) -> str:
     return f"Odoo {tag} ({digest})" if digest else f"Odoo {tag}".strip()
 
 
-def _put_back(
-    job: Job, name: str, before: dict[str, str], target: str, paused: bool, automatic: bool, error: Exception
-) -> None:
-    from sudoo import engines
-    from sudoo.instances import integrity, monitor, operations
+def _put_back(job: Job, name: str, before: dict[str, str], target: str, automatic: bool, error: Exception) -> None:
+    from sudoo.instances import integrity, operations
 
     reason = str(error) or "the update failed"
     problem = None
@@ -233,9 +234,6 @@ def _put_back(
         job.step("Putting the previous Odoo back")
         integrity.put_back_images(job, name, before)
         operations._start_odoo(job, name, strict=True)
-        if paused:
-            engines.of(name).stop(job, name)
-            monitor.mark_stopped(name)
     except Exception as again:  # noqa: BLE001 - said in the message below
         problem = again
     if problem is None:

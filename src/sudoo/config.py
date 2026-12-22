@@ -1558,6 +1558,13 @@ class Settings(BaseSettings):
 
     # ------------------------------------------------------------------ behaviour
     idle_hours: float = Field(6, ge=0, description="Pause an instance after this many hours without visits; 0: never.")
+    forgotten_pause_minutes: int = Field(
+        60,
+        ge=0,
+        le=43200,
+        description="Pause an instance (never production) whose Odoo was stopped without an error while only its "
+        "database keeps running, once both have been so for this many minutes; 0: never.",
+    )
     auto_pause: bool = Field(True, description="New instances pause when idle (each instance can change it).")
     auto_update: bool = Field(True, description="New instances get new code automatically.")
     auto_upgrade: bool = Field(True, description="New instances upgrade changed modules after an update.")
@@ -5399,6 +5406,7 @@ EDITABLE = (
     "gateway_websocket_max_message_mb",
     *ACCESS_RULES_SETTINGS,
     "idle_hours",
+    "forgotten_pause_minutes",
     "auto_pause",
     "auto_update",
     "auto_upgrade",

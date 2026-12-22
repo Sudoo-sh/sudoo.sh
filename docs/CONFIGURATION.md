@@ -600,6 +600,7 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
 | `IDLE_HOURS` | float | `6` | **live** | Pause an instance after this many hours without visits; 0: never. |
+| `FORGOTTEN_PAUSE_MINUTES` | int | `60` | **live** | Pause an instance (never production) whose Odoo was stopped without an error while only its database keeps running, once both have been so for this many minutes; 0: never. |
 | `AUTO_PAUSE` | bool | `true` | **live** | New instances pause when idle (each instance can change it). |
 | `AUTO_UPDATE` | bool | `true` | **live** | New instances get new code from their branch automatically. |
 | `AUTO_UPGRADE` | bool | `true` | **live** | New instances upgrade changed modules after an update. |

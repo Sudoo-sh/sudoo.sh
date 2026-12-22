@@ -14,7 +14,7 @@ from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
-from sudoo.instances import backups, integrity, odoo, operations, stages, store
+from sudoo.instances import backups, integrity, odoo, operations, sleeping, stages, store
 from sudoo.instances.store import compose
 from sudoo.repos.gitrepo import git
 from sudoo.upgrades import Secret, get, method_for, methods, remember, rollback_open, test_identity, update
@@ -37,7 +37,8 @@ def fresh_copy(job: Job, source: str) -> dict[str, Any]:
     try:
         if not store.exists(source):
             raise JobError(f"{source} no longer exists.")
-        saved = backups.create(job, source, "staging-copy")
+        with sleeping.after_work(job, source, operations._paused(source)):
+            saved = backups.create(job, source, "staging-copy")
     finally:
         lock.release()
     database = store.read_env(source)["DB_NAME"].split(",")[0]

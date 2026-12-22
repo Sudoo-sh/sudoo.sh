@@ -570,7 +570,7 @@ def _recipients(project: Mapping[str, Any], also: str | None = None) -> list[tup
     from sudoo import accounts
     from sudoo.projects import notices
 
-    found = dict(notices.admins(project))
+    found = dict(notices.mailed_admins(project))
     if also and also not in found:
         account = accounts.get(also) or {}
         if account.get("email"):

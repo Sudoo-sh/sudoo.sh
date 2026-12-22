@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Who may open psql:** two new settings in Settings › Sign-in and security › Web shell. `SHELL_PSQL_ROLES` can let
+  maintainers, or maintainers and developers, open `psql` in staging and development instances, and
+  `SHELL_PSQL_PRODUCTION_ROLES` does the same for production. Both are administrators only by default, as before, and
+  never let in more people than the shell settings do. The second factor is still asked for.
+- **Which e-mails super admins get:** a switch for each kind of notice (`SUPER_ADMIN_MAIL_*`) in Settings › Alerts:
+  new versions, plugins, account requests, shared inboxes, access rules, maintenance, project notices and demo
+  requests. All are on by default, as before.
 - **Deleted branches are visible, with a way to keep a backup:** a branch deleted from the repository is marked
   "Deleted" in the project's branch list (with its icon, its name muted, last in its stage) and shows "Deleted from
   the repository" on its instance's page, with Back up and download, Switch off and Delete instance (production is

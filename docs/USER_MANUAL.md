@@ -1197,8 +1197,8 @@ shell of Odoo.sh. It is for people who know the command line: what you type runs
      the instance's code (read-only), shown as `~`. `odoo --version`, `ls`, `python3` and the like work, and so do
      the [useful commands](#the-terminals-welcome-and-useful-commands) below.
    - **odoo shell**: Odoo's Python shell, already connected to the instance's database (`env`, `self`).
-   - **psql**: SQL on the instance's database, on its database server. Only super admins and administrators
-     see it.
+   - **psql**: SQL on the instance's database, on its database server. Super admins and
+     administrators see it, and maintainers or developers when a super admin allows it.
    - **As root** (super admins, only when an administrator switched root shells on): the terminal runs as root
      inside the instance. The instance keeps its limits: root there is not root on the server.
 2. Click **Open shell**. On a **production** instance, the panel asks you to confirm every time.
@@ -1665,7 +1665,7 @@ Every account has one role. The role decides which pages, buttons and menu items
 | Shell tab: a terminal next to Odoo, `odoo shell` ([The Shell tab](#the-shell-tab)) | yes | yes | if allowed | if allowed | no |
 | Mail tab: read the e-mails caught from staging and development instances ([The Mail tab](#the-mail-tab)) | yes | yes | yes | yes | no |
 | Delete and release caught e-mails | yes | yes | no | no | no |
-| Shell tab: `psql` on the database server | yes | yes | no | no | no |
+| Shell tab: `psql` on the database server | yes | yes | if allowed | if allowed | no |
 | Shells in production instances; root shells (when switched on) | yes | if allowed | if allowed | if allowed | no |
 | See open and past shells, end them, play recordings | yes | no | no | no | no |
 

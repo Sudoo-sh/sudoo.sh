@@ -276,6 +276,10 @@ const en = {
       title: "Who receives alerts",
       text: "Alerts by e-mail, through the mail settings of the E-mail tab. The bell at the top lists them for everyone who may read the audit log",
     },
+    superAdminMail: {
+      title: "Other e-mails to super admins",
+      text: "Notices super admins get besides alerts, one switch per kind. Only super admins are concerned: others who get the same e-mail still do. E-mails about a person's own sign-in, second factor or password are not here and always go to that person as set in Sign-in and security",
+    },
     jobs: {
       title: "Jobs and backups",
       text: "Alerted as soon as they happen, with the plain explanation and a link to the job",
@@ -554,6 +558,8 @@ const en = {
     audit_export_max_rows: "Most entries in an audit export",
     shell_roles: "Who may open a shell",
     shell_production: "Shells in production instances",
+    shell_psql_roles: "Who may open psql",
+    shell_psql_production_roles: "Who may open psql in production",
     shell_root: "Root shells for super admins",
     shell_pip_protect_system: "pip in the Terminal: protect Odoo's own libraries",
     shell_requires_2fa: "Shells need a second factor",
@@ -915,6 +921,14 @@ const en = {
     rate_limiter: "Rate limiter",
     alerts: "Send alerts",
     alert_super_admins: "E-mail every super admin",
+    super_admin_mail_updates: "A new version of the panel",
+    super_admin_mail_plugins: "Plugins and premium features",
+    super_admin_mail_account_requests: "Someone asks for an account",
+    super_admin_mail_sub_addresses: "Two accounts share an inbox (security)",
+    super_admin_mail_access_rules: "Access rules changed (security)",
+    super_admin_mail_maintenance: "Planned maintenance",
+    super_admin_mail_projects: "What project admins get",
+    super_admin_mail_demo_requests: "Someone asks for a demo",
     alert_emails: "Also e-mail these addresses",
     alert_job_failed: "A job failed",
     alert_update_failed: "An update failed and was rolled back",
@@ -1205,6 +1219,16 @@ const en = {
       maintainers: "And maintainers",
       developers: "And maintainers and developers",
     },
+    shell_psql_roles: {
+      admins: "Super admins and administrators",
+      maintainers: "And maintainers",
+      developers: "And maintainers and developers",
+    },
+    shell_psql_production_roles: {
+      admins: "Super admins and administrators",
+      maintainers: "And maintainers",
+      developers: "And maintainers and developers",
+    },
     project_delete_with_instances_role: {
       admins: "Administrators and super admins",
       super_admins: "Super admins only",
@@ -1387,7 +1411,8 @@ const en = {
     sub_address_domains: "E-mail domains, comma-separated, the rule applies to. Empty: every domain.",
     sub_address_separators:
       'The characters a tag starts with: "+" by default. Add "-" for providers that use it (then jane-doe@ counts as jane@).',
-    sign_in_email: "E-mail people each time their account signs in (when e-mail is set up).",
+    sign_in_email:
+      "E-mail people each time their account signs in (when e-mail is set up). A security notice, best left on: off, nobody is told of a sign-in they did not make.",
     sign_in_email_opt_out: "People may turn the sign-in e-mail off for their own account.",
     sign_in_email_when:
       'When the sign-in e-mail goes: "new_device" (only from a browser the account has not signed in from before; the first device of an account is recorded without an e-mail) or "every" (at each sign-in).',
@@ -1625,9 +1650,13 @@ const en = {
     audit_export_max_rows:
       "Most entries one export of the audit log (CSV or XLSX) contains; an export covers a year at most.",
     shell_roles:
-      'Who may open a shell in an instance\'s Odoo: "admins" (super admins and administrators), "maintainers" (and maintainers) or "developers" (and developers). Viewers never can; psql in the database stays with super admins and administrators. A project\'s role matrix can only narrow this.',
+      'Who may open a shell in an instance\'s Odoo: "admins" (super admins and administrators), "maintainers" (and maintainers) or "developers" (and developers). Viewers never can; psql has its own setting below. A project\'s role matrix can only narrow this.',
     shell_production:
       'Shells in production instances: "off" (nobody), "super_admins" (super admins only) or "allowed" (whoever may open shells in other instances). Each one is confirmed when it is opened.',
+    shell_psql_roles:
+      "Who may open psql (SQL on the whole database) in staging and development instances. Never more people than Who may open a shell lets in: to give it to developers, choose developers in both. Never viewers.",
+    shell_psql_production_roles:
+      "Who may open psql in production instances. Never more people than the three settings above let in: while production shells are for super admins only, so is psql.",
     shell_root:
       "Super admins may open Odoo's shell as root (its extra system rights stay removed); off: every shell runs as Odoo's own user.",
     shell_pip_protect_system:
@@ -2133,6 +2162,20 @@ const en = {
     alerts:
       "Tell people when something needs attention (a failed job, an instance down, a full disk), by e-mail and webhooks; off: no alert is sent or listed.",
     alert_super_admins: "Send alert e-mails to every super admin with an address.",
+    super_admin_mail_updates: "Once per version, when a newer version of the panel is available.",
+    super_admin_mail_plugins:
+      "A licence that ends, a plugin or premium feature switched off, back on or removed. Careful: this includes the security warning that a plugin's files were changed. Off, that warning is only in the audit log.",
+    super_admin_mail_account_requests:
+      "Administrators are still e-mailed. Off, a super admin finds the request on the Accounts page.",
+    super_admin_mail_sub_addresses:
+      "An account got an address that shares its inbox with another one (when the rule for such addresses is to mark the account). A security notice, best left on. Off, it is only in the audit log.",
+    super_admin_mail_access_rules:
+      "Someone changed who may reach an instance. A security notice, best left on. Off, a super admin finds the change only in the audit log; the project's admins and clients are still e-mailed.",
+    super_admin_mail_maintenance:
+      "Maintenance planned, its reminders and its result. Administrators and clients are not affected.",
+    super_admin_mail_projects:
+      "Requests for temporary access, access reviews, and forced or scheduled updates. Off, only the project's other admins are e-mailed: in a project without one, a request waits until someone opens the project.",
+    super_admin_mail_demo_requests: "Others who manage demos are still e-mailed.",
     alert_emails: "More addresses that receive alert e-mails, comma-separated (an on-call mailbox, say).",
     alert_job_failed: "Alert when a job fails (with its plain hint and a link).",
     alert_update_failed: "Alert when an update failed and was rolled back, or its rollback failed too.",
@@ -2640,6 +2683,10 @@ const ar: typeof en = {
       title: "من يستقبل التنبيهات",
       text: "التنبيهات بالبريد الإلكتروني، عبر إعدادات البريد في تبويب البريد الإلكتروني. ويعرضها الجرس في الأعلى لكل من يُسمح له بقراءة سجل التدقيق",
     },
+    superAdminMail: {
+      title: "رسائل أخرى للمسؤولين الأعلين",
+      text: "إشعارات تصل المسؤولين الأعلين غير التنبيهات، ومفتاح لكل نوع. تخص المسؤولين الأعلين وحدهم: من يستقبل الرسالة نفسها من غيرهم تبقى تصله. أما رسائل تسجيل دخول الشخص نفسه أو عامله الثاني أو كلمة مروره فليست هنا، وتصل صاحبها كما ضُبط في تسجيل الدخول والأمان",
+    },
     jobs: { title: "المهام والنسخ الاحتياطية", text: "يُنبَّه بها فور حدوثها، مع الشرح المبسّط ورابط إلى المهمة" },
     instancesServer: {
       title: "البيئات والخادم",
@@ -2906,6 +2953,8 @@ const ar: typeof en = {
     audit_export_max_rows: "أقصى عدد إدخالات في تصدير السجل",
     shell_roles: "من يمكنه فتح طرفية",
     shell_production: "الطرفيات في بيئات الإنتاج",
+    shell_psql_roles: "من يمكنه فتح psql",
+    shell_psql_production_roles: "من يمكنه فتح psql في الإنتاج",
     shell_root: "طرفيات root للمسؤولين الأعلين",
     shell_pip_protect_system: "pip في الطرفية: حماية مكتبات Odoo نفسها",
     shell_requires_2fa: "الطرفيات تتطلب عاملًا ثانيًا",
@@ -3267,6 +3316,14 @@ const ar: typeof en = {
     rate_limiter: "محدّد معدل الطلبات",
     alerts: "إرسال التنبيهات",
     alert_super_admins: "راسل كل مسؤول أعلى",
+    super_admin_mail_updates: "إصدار جديد من اللوحة",
+    super_admin_mail_plugins: "الإضافات والميزات المدفوعة",
+    super_admin_mail_account_requests: "طلب أحدهم حسابًا",
+    super_admin_mail_sub_addresses: "حسابان يتشاركان صندوق بريد (أمان)",
+    super_admin_mail_access_rules: "تغيّرت قواعد الوصول (أمان)",
+    super_admin_mail_maintenance: "الصيانة المخططة",
+    super_admin_mail_projects: "ما يصل مسؤولي المشاريع",
+    super_admin_mail_demo_requests: "طلب أحدهم عرضًا تجريبيًا",
     alert_emails: "راسل هذه العناوين أيضًا",
     alert_job_failed: "فشلت مهمة",
     alert_update_failed: "فشل تحديث وأُرجع",
@@ -3531,6 +3588,16 @@ const ar: typeof en = {
       maintainers: "ومعهم مشرفو الصيانة",
       developers: "ومعهم مشرفو الصيانة والمطوّرون",
     },
+    shell_psql_roles: {
+      admins: "المسؤولون الأعلون والمسؤولون",
+      maintainers: "ومعهم مشرفو الصيانة",
+      developers: "ومعهم مشرفو الصيانة والمطوّرون",
+    },
+    shell_psql_production_roles: {
+      admins: "المسؤولون الأعلون والمسؤولون",
+      maintainers: "ومعهم مشرفو الصيانة",
+      developers: "ومعهم مشرفو الصيانة والمطوّرون",
+    },
     project_delete_with_instances_role: {
       admins: "المسؤولون والمسؤولون الأعلى",
       super_admins: "المسؤولون الأعلى فقط",
@@ -3705,7 +3772,8 @@ const ar: typeof en = {
     sub_address_domains: "نطاقات البريد، مفصولة بفواصل، التي تسري عليها القاعدة. فارغ: كل النطاقات.",
     sub_address_separators:
       'الأحرف التي يبدأ بها الوسم: "+" افتراضيًا. أضف "-" لمزوّدي البريد الذين يستخدمونه (فيُعدّ jane-doe@ مثل jane@).',
-    sign_in_email: "راسل الناس كلما سجّل أحد الدخول إلى حسابهم (حين يكون البريد معدًّا).",
+    sign_in_email:
+      "راسل الناس كلما سجّل أحد الدخول إلى حسابهم (حين يكون البريد معدًّا). إشعار أمني يُفضَّل إبقاؤه: عند الإيقاف لا يعلم أحد بتسجيل دخول لم يقم به.",
     sign_in_email_opt_out: "يمكن للناس إيقاف بريد تسجيل الدخول لحساباتهم.",
     sign_in_email_when:
       'متى يُرسل بريد تسجيل الدخول: "new_device" (فقط من متصفح لم يسجّل منه الحساب الدخول من قبل؛ ويُسجَّل أول جهاز للحساب دون بريد) أو "every" (عند كل تسجيل دخول).',
@@ -3925,9 +3993,13 @@ const ar: typeof en = {
       "حزمة فيها py-spy تسجّل تحليل الأداء، باسمها في السجل العام. إن تُركت فارغة تبني اللوحة حزمة من python:3.12-slim ونسخة مثبّتة من py-spy يُتحقق من بصمتها، عند أول حاجة إليها.",
     audit_export_max_rows: "أقصى عدد إدخالات في تصدير واحد لسجل التدقيق (CSV أو XLSX)؛ ويغطي التصدير سنة على الأكثر.",
     shell_roles:
-      'من يمكنه فتح طرفية في Odoo الخاص بالبيئة: "admins" (المسؤولون الأعلون والمسؤولون) أو "maintainers" (ومعهم مشرفو الصيانة) أو "developers" (ومعهم المطوّرون). لا يستطيع المشاهدون ذلك أبدًا، ويبقى psql في قاعدة البيانات للمسؤولين الأعلين والمسؤولين. ولا تستطيع مصفوفة أدوار المشروع إلا تضييق ذلك.',
+      'من يمكنه فتح طرفية في Odoo الخاص بالبيئة: "admins" (المسؤولون الأعلون والمسؤولون) أو "maintainers" (ومعهم مشرفو الصيانة) أو "developers" (ومعهم المطوّرون). لا يستطيع المشاهدون ذلك أبدًا، ولـ psql إعداده الخاص أدناه. ولا تستطيع مصفوفة أدوار المشروع إلا تضييق ذلك.',
     shell_production:
       'الطرفيات في بيئات الإنتاج: "off" (لا أحد) أو "super_admins" (المسؤولون الأعلون فقط) أو "allowed" (من يمكنه فتح الطرفيات في البيئات الأخرى). ويُطلب تأكيد كل طرفية عند فتحها.',
+    shell_psql_roles:
+      "من يمكنه فتح psql (أوامر SQL على قاعدة البيانات كلها) في بيئات التجهيز والتطوير. لا يشمل أبدًا أحدًا لا يسمح له «من يمكنه فتح طرفية»: لإعطائه للمطوّرين اختر المطوّرين في الإعدادين. ولا يشمل المشاهدين أبدًا.",
+    shell_psql_production_roles:
+      "من يمكنه فتح psql في بيئات الإنتاج. لا يشمل أبدًا أحدًا لا تسمح له الإعدادات الثلاثة أعلاه: ما دامت طرفيات الإنتاج للمسؤولين الأعلين فقط فكذلك psql.",
     shell_root:
       "يستطيع المسؤولون الأعلون فتح طرفية Odoo بصلاحيات root (وتبقى صلاحيات النظام الإضافية منزوعة)؛ عند الإيقاف تعمل كل طرفية باسم مستخدم Odoo نفسه.",
     shell_pip_protect_system:
@@ -4413,6 +4485,19 @@ const ar: typeof en = {
     alerts:
       "أبلغ الناس حين يحتاج شيء إلى انتباه (مهمة فاشلة، بيئة متوقفة، قرص ممتلئ)، بالبريد وwebhooks؛ متوقف: لا يُرسل أي تنبيه ولا يُعرض.",
     alert_super_admins: "أرسل رسائل التنبيه إلى كل مسؤول أعلى له عنوان بريد.",
+    super_admin_mail_updates: "مرة واحدة لكل إصدار، حين يتوفر إصدار أحدث من اللوحة.",
+    super_admin_mail_plugins:
+      "ترخيص يوشك على الانتهاء، أو إضافة أو ميزة مدفوعة أُوقفت أو عادت أو أُزيلت. انتبه: يشمل هذا التحذير الأمني من أن ملفات إضافة قد تغيّرت. عند الإيقاف يبقى ذلك التحذير في سجل التدقيق فقط.",
+    super_admin_mail_account_requests:
+      "تبقى الرسالة تصل المسؤولين. عند الإيقاف يجد المسؤول الأعلى الطلب في صفحة الحسابات.",
+    super_admin_mail_sub_addresses:
+      "حصل حساب على عنوان يشارك صندوق بريده مع حساب آخر (حين تكون قاعدة هذه العناوين تمييز الحساب). إشعار أمني يُفضَّل إبقاؤه. عند الإيقاف يبقى في سجل التدقيق فقط.",
+    super_admin_mail_access_rules:
+      "غيّر أحدهم من يمكنه الوصول إلى بيئة. إشعار أمني يُفضَّل إبقاؤه. عند الإيقاف لا يجد المسؤول الأعلى التغيير إلا في سجل التدقيق، وتبقى الرسالة تصل مسؤولي المشروع وعملاءه.",
+    super_admin_mail_maintenance: "الصيانة حين تُخطَّط، وتذكيراتها، ونتيجتها. لا يتأثر المسؤولون ولا العملاء.",
+    super_admin_mail_projects:
+      "طلبات الوصول المؤقت، ومراجعات الوصول، والتحديثات المفروضة أو المجدولة. عند الإيقاف تصل الرسالة مسؤولي المشروع الآخرين فقط: وفي مشروع بلا مسؤول آخر ينتظر الطلب حتى يفتح أحدهم المشروع.",
+    super_admin_mail_demo_requests: "تبقى الرسالة تصل غيرهم ممن يديرون العروض التجريبية.",
     alert_emails: "عناوين إضافية تستقبل رسائل التنبيه، مفصولة بفواصل (صندوق المناوبة مثلًا).",
     alert_job_failed: "نبّه حين تفشل مهمة (مع الشرح المبسّط ورابط).",
     alert_update_failed: "نبّه حين يفشل تحديث ويُرجع، أو يفشل إرجاعه أيضًا.",

@@ -5,12 +5,16 @@ it fail at once, and fail fast with the exact reason instead (BUILD_PREFLIGHT, o
     branch     the branch exists on GitHub
     submodule  every submodule's address in the branch's .gitmodules passes the same checks as the clone does
                (repos/submodule_guard.py: https or ssh, a public host, not another project's repository unless allowed)
+    readable   with readable_submodules (the check before an instance is created, repos/access_check.py), every
+               submodule's repository can be read with the access the panel has (private ones included)
     pinned     with BUILD_PREFLIGHT_PINNED (off by default: one more request per submodule), each submodule's pinned
                commit can be fetched from its repository
 
 Each check may take BUILD_PREFLIGHT_TIMEOUT_SECONDS. The .gitmodules is read from the panel's own copy of the repository
 (repos/mirror.py), never from an instance; nothing is checked out or run. A problem is a dict {"code", "message",
-"hint"}; triggers/__init__.py turns the first one into a build that failed with that reason, without a running slot.
+"hint", "technical", "fix"}: the message and hint in plain words (no tool names), the technical reason kept apart
+(shown only to administrators with ERRORS_TECHNICAL_DETAILS), and the panel page or outside page that fixes it;
+triggers/__init__.py turns the first one into a build that failed with that reason, without a running slot.
 """
 
 from __future__ import annotations
@@ -33,14 +37,43 @@ def _git(args: list[str], cwd: Path | None = None) -> tuple[bool, str, str]:
         done = run_git(["git", *PROTOCOLS, *where, *args], timeout=settings.build_preflight_timeout_seconds,
                        lazy=True)  # fmt: skip
     except subprocess.TimeoutExpired:
-        return False, "", "GitHub did not answer in time."
+        return False, "", "git ls-remote timed out."
     except OSError as error:
         return False, "", f"git could not run ({error.__class__.__name__})."
     return done.returncode == 0, done.stdout, done.stderr
 
 
-def problem(code: str, message: str, hint: str = "") -> dict[str, str]:
-    return {"code": code, "message": message, "hint": hint or message}
+CODE_ACCESS = {"url": "/github", "label": "Open code access"}
+
+
+def problem(
+    code: str, message: str, hint: str = "", technical: str = "", fix: dict[str, str] | None = None
+) -> dict[str, Any]:
+    found: dict[str, Any] = {"code": code, "message": message, "hint": hint or message}
+    if technical:
+        found["technical"] = technical.strip()[:400]
+    if fix:
+        found["fix"] = fix
+    return found
+
+
+def _fix_for(address: str) -> dict[str, str]:
+    """The page that gives the panel access to a repository: the one the panel's app names, else Code access."""
+    from sudoo.repos import github
+
+    try:
+        found = github.diagnose(address)
+    except Exception:  # noqa: BLE001 - the general page is always right
+        found = None
+    if found and found.get("url"):
+        return {"url": str(found["url"]), "label": str(found["label"])}
+    return dict(CODE_ACCESS)
+
+
+def _name(address: str) -> str:
+    from sudoo.core.failure import repository_name
+
+    return repository_name(address)
 
 
 def parse_gitmodules(out: str) -> list[tuple[str, str]]:
@@ -67,29 +100,32 @@ def parse_pinned(out: str) -> dict[str, str]:
     return found
 
 
-def check(address: str, branch: str, home: str | None = None) -> list[dict[str, str]]:
+def check(
+    address: str, branch: str, home: str | None = None, readable_submodules: bool = False
+) -> list[dict[str, Any]]:
     """The problems a build of `branch` of the repository at `address` would meet at once (none: [])."""
     from sudoo.repos import mirror
 
     try:
         address, branch = mirror.safe_address(address), mirror.safe_ref(branch)
     except mirror.GitError as refused:
-        return [problem("access", str(refused))]
+        return [problem("access", "This repository address cannot be used. Check it and try again.",
+                        technical=str(refused))]  # fmt: skip
     ok, out, err = _git(["ls-remote", "--heads", "--", address, f"refs/heads/{branch}"])
     if not ok:
-        from sudoo.core.hints import friendly_hint
-
-        return [problem("access", f"The panel cannot read the repository {address}.",
-                        friendly_hint(err) or "Check the deploy key or the GitHub App's access to the repository, "
-                        "then push again.")]  # fmt: skip
+        return [problem("access", f"The panel cannot read the code repository {_name(address)}.",
+                        "Give the panel access to it on the Code access page, then try again.",
+                        technical=err, fix=_fix_for(address)) | {"repository": _name(address)}]  # fmt: skip
     head = out.split()[0] if out.split() else ""
     if not head:
-        return [problem("branch", f"The branch {branch} does not exist on GitHub any more.",
-                        f"Push the branch {branch} again, or delete its instance.")]  # fmt: skip
-    return _submodules(address, head, home)
+        return [problem("branch", f"The branch {branch} does not exist in the code repository {_name(address)}.",
+                        f"Check the branch name, or push the branch {branch} again.",
+                        technical=f"refs/heads/{branch} not found") | {"repository": _name(address),
+                                                                       "branch": branch}]  # fmt: skip
+    return _submodules(address, head, home, readable_submodules)
 
 
-def _submodules(address: str, head: str, home: str | None) -> list[dict[str, str]]:
+def _submodules(address: str, head: str, home: str | None, readable: bool = False) -> list[dict[str, Any]]:
     from sudoo.repos import mirror, submodule_guard
 
     try:
@@ -106,16 +142,40 @@ def _submodules(address: str, head: str, home: str | None) -> list[dict[str, str
             submodule_guard.check_scope(url, home, sub_path)
         except submodule_guard.SubmoduleRefused as refused:
             found.append(problem("submodule", str(refused), refused.hint or str(refused)))
-    if found or not subs or not settings.build_preflight_pinned:
+    if found or not subs:
+        return found
+    if readable:
+        found = _unreadable_submodules(address, subs)
+        if found:
+            return found
+    if not settings.build_preflight_pinned:
         return found
     ok, out, _ = _git(["ls-tree", head, "--", *(p for p, _ in subs)], cwd=path)
     pinned = parse_pinned(out) if ok else {}
     for sub_path, url in subs:
         commit = pinned.get(sub_path)
         if commit and not _fetchable(url, commit):
-            found.append(problem("pinned", f"The submodule {sub_path} points to commit {commit[:12]}, which its "
-                                 f"repository {url} does not have.", f"Push that commit to {url}, or point the "
-                                 "submodule at a commit it has, then push again."))  # fmt: skip
+            found.append(problem("pinned", f"The submodule {sub_path} points to a version ({commit[:12]}) that its "
+                                 f"repository {_name(url)} does not have.", f"Push that version to {_name(url)}, or "
+                                 "point the submodule at a version it has, then try again.",
+                                 technical=f"git fetch {url} {commit} failed"))  # fmt: skip
+    return found
+
+
+def _unreadable_submodules(address: str, subs: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    """A problem for each submodule whose repository the panel cannot read with the access it has."""
+    from sudoo.repos import github
+
+    found = []
+    for sub_path, url in subs:
+        whole = github._absolute(address, url)
+        ok, _, err = _git(["ls-remote", "--heads", "--", whole])
+        if ok:
+            continue
+        name = _name(whole)
+        found.append(problem("submodule_access", f"The panel cannot read the repository of the submodule {sub_path} "
+                             f"({name}).", f"Give the panel access to {name} on the Code access page, then check "
+                             "again.", technical=err, fix=_fix_for(whole)) | {"repository": name, "path": sub_path})  # fmt: skip
     return found
 
 
@@ -134,7 +194,7 @@ def _fetchable(url: str, commit: str) -> bool:
         return ok
 
 
-def project_check(name: str) -> list[dict[str, str]]:
+def project_check(name: str) -> list[dict[str, Any]]:
     """check() for instance `name` when it follows a project's repository (BUILD_PREFLIGHT on); [] otherwise."""
     if not settings.build_preflight:
         return []
@@ -149,9 +209,25 @@ def project_check(name: str) -> list[dict[str, str]]:
     return check(address, env["GIT_BRANCH"], str(project["id"]))
 
 
-def fail_fast(job: Any, name: str, found: dict[str, str]) -> None:
+def fail_fast(job: Any, name: str, found: dict[str, Any]) -> None:
     """The job of a build stopped by the preflight: it fails with the reason, without starting anything."""
-    from sudoo.core.jobs import JobError
 
     job.step("Checking the repository before the build")
-    raise JobError(found["message"], hint=found["hint"])
+    stop(job, found)
+
+
+def plain_reason(found: dict[str, Any]) -> str:
+    """The message and what to do, as one plain sentence pair."""
+    message, hint = str(found["message"]), str(found.get("hint") or "")
+    return message if not hint or hint == message else f"{message} {hint}"
+
+
+def stop(job: Any, found: dict[str, Any]) -> None:
+    """Fail the job with the problem: the plain reason as its hint, the technical one in its log only, and the page
+    that fixes it with the failure ("fix")."""
+    from sudoo.core.jobs import JobError
+
+    if found.get("technical"):
+        job.write(f"{found['technical']}\n")
+    info = {"key": "fix", **found["fix"]} if isinstance(found.get("fix"), dict) else None
+    raise JobError(str(found["message"]), hint=plain_reason(found), info=info)

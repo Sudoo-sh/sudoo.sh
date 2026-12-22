@@ -1,9 +1,10 @@
 // "Why it failed": the step that failed, the plain reason and only the lines that explain it (the server picks and
 // cleans them, core/failure.py; a job's technical log is never sent), then the last lines of the step it kept, folded
 // away (only for people who may read the branch's logs). For a repository the panel cannot read (a new
-// private submodule, the main repository), the fix is right next to it: the GitHub App first, otherwise a read-only
-// deploy key, "Check again", and once every repository can be read, "Retry the update". Only people who manage the
-// project (or GitHub access) see those actions.
+// private submodule, the main repository), the fix is right next to it: the panel's app first, otherwise a read-only
+// access key, "Check again", and once every repository can be read, "Retry the update". Only people who manage the
+// project (or code access) see those actions. Every message is in plain words, without tool names; administrators
+// see the original technical reason folded under it when ERRORS_TECHNICAL_DETAILS is on (the server sends it then).
 
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -18,7 +19,7 @@ import {
   RotateCw,
 } from "lucide-react";
 import { useState } from "react";
-import { DOCKER_DEFAULTS_COMMAND } from "@/lib/docker-defaults";
+import { LearnMore } from "@/components/app/effects";
 import { api, errorText } from "@/api/client";
 import { useCall, useInstance } from "@/api/queries";
 import { Link } from "react-router";
@@ -92,7 +93,7 @@ function Cause({ rule }: { rule: FailureRule }) {
   const t = useT(words);
   const own = (t.rules as Record<string, { title: string; explanation: string; fix: string } | undefined>)[rule.id];
   const text = own ?? rule;
-  const fix = rule.id === "docker_network_pool_exhausted" ? text.fix.split(DOCKER_DEFAULTS_COMMAND) : [];
+  const guide = rule.id === "docker_network_pool_exhausted" ? ADMIN_GUIDE_NETWORKS : null;
   const found = (Object.entries(rule.captured) as [keyof FailureRule["captured"], string][]).filter(([, v]) => v);
   return (
     <section className="why-cause stack-sm" aria-label={text.title} data-rule={rule.id}>
@@ -128,20 +129,27 @@ function Cause({ rule }: { rule: FailureRule }) {
       )}
       <p className="small">{text.explanation}</p>
       <p className="small">
-        <b>{t.ruleLabels.whatToDo}:</b>{" "}
-        {fix.length === 2 ? (
-          <>
-            {fix[0]}
-            <bdi dir="ltr">
-              <code>{DOCKER_DEFAULTS_COMMAND}</code>
-            </bdi>
-            {fix[1]}
-          </>
-        ) : (
-          text.fix
-        )}
+        <b>{t.ruleLabels.whatToDo}:</b> {text.fix}
       </p>
+      {guide && <LearnMore to={guide}>{t.adminGuide}</LearnMore>}
     </section>
+  );
+}
+
+/** Where the administrator's guide explains widening the server's network address ranges. */
+const ADMIN_GUIDE_NETWORKS = "/help/docs/ADMIN_GUIDE.md#docker-network-defaults";
+
+/** The original technical reason, folded away: sent only to administrators with ERRORS_TECHNICAL_DETAILS on. */
+export function TechnicalDetails({ text }: { text?: string | null }) {
+  const t = useT(words);
+  if (!text) return null;
+  return (
+    <details className="why-technical small">
+      <summary>{t.technical}</summary>
+      <code dir="ltr" className="xsmall">
+        {text}
+      </code>
+    </details>
   );
 }
 
@@ -415,6 +423,20 @@ export function WhyItFailed({
           </div>
         )}
         {submodule ? <div>{submoduleText(t, submodule).reason}</div> : !reasonIsTheRule && <div>{reason}</div>}
+        {failure?.fix?.url && (
+          <div>
+            {failure.fix.url.startsWith("/") ? (
+              <Link to={failure.fix.url} viewTransition>
+                {failure.fix.url === "/github" ? t.openCodeAccess : failure.fix.label}
+              </Link>
+            ) : (
+              <a href={failure.fix.url} target="_blank" rel="noreferrer">
+                {failure.fix.label} <ArrowUpRight size={12} className="flip-rtl" />
+              </a>
+            )}
+          </div>
+        )}
+        <TechnicalDetails text={failure?.technical} />
       </Callout>
       {submodule && <SubmoduleCause found={submodule} />}
       {failure?.rule && !submodule && <Cause rule={failure.rule} />}

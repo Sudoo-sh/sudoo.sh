@@ -17,8 +17,15 @@ GET    /api/v1/github/repositories?q=              repositories readable through
 GET    /api/v1/deploy-keys                         deploy keys
 POST   /api/v1/deploy-keys                         create for {"repo"}; the public key to add on GitHub -> 201
 DELETE /api/v1/deploy-keys/<owner>/<repo>          delete -> 204
+GET    /api/v1/push-messages                       Instant updates: each repository's state, never a secret
+POST   /api/v1/push-messages                       set up for {"repo"}: the address and the secret, shown once -> 201
+POST   /api/v1/push-messages/<owner>/<repo>/secret a new secret, shown once
+DELETE /api/v1/push-messages/<owner>/<repo>        remove -> 204
 GET    /api/v1/repositories/branches?url=          branches of a repository and its default branch
 GET    /api/v1/repositories/access?url=&branch=    can the server read the repository and its submodules
+GET    /api/v1/repositories/access-check?url=&branch=&refresh=
+                                                   the check before creating (repos/access_check.py): the repository,
+                                                   the branch and every submodule's repository, in plain words
 
 Connecting, installing and disconnecting the app are for super admins (settings.manage); everyone who manages
 GitHub access sees its state.
@@ -33,14 +40,17 @@ from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
 
-from flask import Blueprint, Response, abort, request, session
+from flask import Blueprint, Response, abort, g, request, session
 
-from sudoo import exposure, triggers
+from sudoo import exposure, projects, triggers
+from sudoo.projects import access as project_access
+from sudoo.repos import access_check
 from sudoo.repos import github as gh
 from sudoo.repos import github_app as app
+from sudoo.triggers import arrivals, push_messages
 
 from .. import validation as check
-from ..security import can, log, require
+from ..security import can, log, require, shows_technical_details
 from .responses import PREFIX, created, no_content, ok
 
 blueprint = Blueprint("github", __name__)
@@ -218,6 +228,7 @@ def list_keys() -> Response:
 def create_key() -> Response:
     rid, public_key = gh.create_key(check.repo_reference(check.text(check.body(), "repo")))
     log("deploy key created", detail=rid)
+    access_check.forget()
     return created(
         {"repo": rid, "public_key": public_key, "github_url": gh.add_key_url(rid)}, f"{PREFIX}/deploy-keys/{rid}"
     )
@@ -231,7 +242,150 @@ def delete_key(owner: str, repo: str) -> Response:
         abort(404, "There is no deploy key for this repository.")
     gh.delete_key(rid)
     log("deploy key deleted", detail=rid)
+    access_check.forget()
     return no_content()
+
+
+# --------------------------------------------------------------------------- Instant updates
+
+
+def _hook_page(rid: str) -> str:
+    return f"https://github.com/{rid}/settings/hooks"
+
+
+def _refused(channel: dict[str, Any]) -> dict[str, Any] | None:
+    """The last refusal, while no message was accepted after it."""
+    found: dict[str, Any] | None = channel.get("refused")
+    return found if found and found["at"] >= float(channel.get("ok_at") or 0) else None
+
+
+def _manages(rid: str) -> bool:
+    """Whether the caller may manage the project of repository `rid` (one no project has: whoever may manage
+    repository access)."""
+    project = projects.by_repository(rid)
+    return project is None or project_access.allowed(g.user, "projects.manage", project)
+
+
+def _refuse_unless_managed(rid: str) -> None:
+    if not _manages(rid):
+        log("refused: instant updates", detail=rid, ok=False)
+        abort(403, "Only people who may manage this repository's project can do this.")
+
+
+def _push_state(channel: dict[str, Any] | None, arrived: dict[str, Any] | None, works: bool) -> str:
+    """failing: the last message was refused; working: messages arrive; missed: a commit came that none announced;
+    waiting: none came yet; ready: the first message came, no push yet; off: not set up."""
+    if channel is not None and (_refused(channel) or {}).get("reason") in push_messages.FAILING:
+        return "failing"
+    if works:
+        return "working"
+    if arrived and arrived.get("missed"):
+        return "missed"
+    if channel is None:
+        return "off"
+    return "ready" if channel.get("ok_at") else "waiting"
+
+
+def _push_repository(rid: str, name: str, channel: dict[str, Any] | None, public: str) -> dict[str, Any]:
+    arrived = arrivals.get(rid)
+    works = arrivals.working(rid, arrived)
+    last = (channel or {}).get("last_push") or (
+        {"at": arrived["at"], "branch": arrived["branch"]} if arrived and arrived.get("at") else None
+    )
+    return {
+        "repo": rid,
+        "name": name,
+        "set_up": channel is not None,
+        "address": f"{channel['base']}{push_messages.PATH}{channel['id']}" if channel else None,
+        "address_changed": bool(channel and public and channel["base"] != public),
+        "state": _push_state(channel, arrived, works),
+        "via": arrived.get("via") if arrived and works else None,
+        "last_push": last,
+        "last_refused": _refused(channel) if channel else None,
+        "missed": arrived.get("missed") if arrived and not works else None,
+        "check_minutes": arrivals.check_minutes(rid, arrived),
+        "page_url": _hook_page(rid),
+    }
+
+
+def _own_address() -> str:
+    return (exposure.address(exposure.PANEL) or "").rstrip("/")
+
+
+def _repository_of(owner: str, repo: str) -> str:
+    rid = gh.repo_id(f"https://github.com/{owner}/{repo}")
+    if rid is not None:
+        _refuse_unless_managed(rid)
+    if rid is None or push_messages.get(rid) is None:
+        abort(404, "Instant updates are not set up for this repository.")
+    return rid
+
+
+def _with_secret(rid: str, secret: str) -> dict[str, Any]:
+    channel = push_messages.get(rid) or {}
+    return {
+        **_push_repository(rid, str(channel.get("repository") or rid), channel, _own_address()),
+        "secret": secret,
+        "new_page_url": f"{_hook_page(rid)}/new",
+    }
+
+
+@blueprint.get("/push-messages")
+@require("github.manage")
+def list_push_messages() -> Response:
+    """The repositories with a deploy key, with Instant updates, or of a project; those of a project only for the
+    people who may manage it."""
+    channels = push_messages.everything()
+    names = {str(p["repository_id"]): str(p["repository"])
+             for p in projects.all_projects()
+             if not projects.no_repository(p) and p.get("repository_id")}  # fmt: skip
+    deploy_keys = gh.keys()
+    names |= {key["repo"]: key["spelling"] or key["repo"] for key in deploy_keys}
+    names |= {rid: str(channel["repository"]) for rid, channel in channels.items()}
+    public = _own_address()
+    return ok(
+        [_push_repository(rid, names[rid], channels.get(rid), public) for rid in sorted(names) if _manages(rid)],
+        meta={"address_may_change": public.endswith(".trycloudflare.com")},  # a tunnel without an account
+    )
+
+
+@blueprint.post("/push-messages")
+@require("github.manage")
+def set_up_push_messages() -> Response:
+    reference = check.repo_reference(check.text(check.body(), "repo"))
+    rid, name = gh.repo_id(reference), gh.repo_name(reference)
+    assert rid is not None and name is not None  # repo_reference refused anything else
+    _refuse_unless_managed(rid)
+    secret = push_messages.create(rid, name, panel_address_for_messages(), g.user["name"])
+    if secret is None:
+        abort(409, "Instant updates are set up for this repository already. Make a new secret instead.")
+    log("instant updates set up", detail=rid)
+    return created(_with_secret(rid, secret), f"{PREFIX}/push-messages/{rid}")
+
+
+@blueprint.post("/push-messages/<owner>/<repo>/secret")
+@require("github.manage")
+def rotate_push_secret(owner: str, repo: str) -> Response:
+    rid = _repository_of(owner, repo)
+    secret = push_messages.rotate(rid, panel_address_for_messages())
+    if secret is None:
+        abort(404, "Instant updates are not set up for this repository.")
+    log("instant updates: new secret", detail=rid)
+    return ok(_with_secret(rid, secret))
+
+
+@blueprint.delete("/push-messages/<owner>/<repo>")
+@require("github.manage")
+def remove_push_messages(owner: str, repo: str) -> Response:
+    rid = _repository_of(owner, repo)
+    push_messages.remove(rid)
+    log("instant updates removed", detail=rid)
+    return no_content()
+
+
+def panel_address_for_messages() -> str:
+    """The panel's public address, which the messages are sent to; the one the browser uses when it has none."""
+    return _own_address() or panel_address()
 
 
 @blueprint.get("/repositories/branches")
@@ -252,3 +406,35 @@ def access() -> Response:
         {"repositories": report, "all_ok": all(entry["ok"] for entry in report)},
         meta={"can_manage_keys": can("github.manage"), "github_app": app.connected()},
     )
+
+
+@blueprint.get("/repositories/access-check")
+@require("instances.create")
+def access_before_create() -> Response:
+    """{"enabled", "ok", "problems": [{"code", "message", "hint", "fix"?, "technical"?}], "checked_at"}: what would
+    stop an instance of this branch from being created, in plain words, with the page that fixes it. "technical"
+    only for administrators with ERRORS_TECHNICAL_DETAILS. CREATE_ACCESS_CHECK off: {"enabled": false, "ok": true}.
+
+    The same access as creating an instance of that branch (and as GET /repositories/modules): a GitHub address only
+    (never a local, private-network or file address), and for a project's repository the caller must be able to
+    create in that branch; otherwise the same 404 whether the repository or branch exists or not, before anything is
+    read, so the answer tells nothing about a project the caller cannot see."""
+    from sudoo import projects
+    from sudoo.config import settings
+    from sudoo.projects import access as project_access
+
+    address = check.repo_address(check.text(request.args, "url"))
+    branch = check.branch(check.text(request.args, "branch"))
+    home = projects.by_repository(gh.repo_name(address) or "")
+    refused = project_access.refusal(g.user, "instances.create", home, branch if home is not None else None)
+    if refused is not None:
+        log("refused: check the code access of a repository", ok=False, detail=refused[1])
+        abort(*refused)
+    if not settings.create_access_check:
+        return ok({"enabled": False, "ok": True, "problems": [], "checked_at": None})
+    found = access_check.check(address, branch, refresh=request.args.get("refresh") == "true")
+    technical = shows_technical_details()
+    problems = [
+        {key: value for key, value in each.items() if technical or key != "technical"} for each in found["problems"]
+    ]
+    return ok({"enabled": True, "ok": found["ok"], "problems": problems, "checked_at": found["checked_at"]})

@@ -7,22 +7,23 @@ import re
 _HINTS: list[tuple[str, str]] = [
     (
         r"Permission denied \(publickey\)|no deploy key for",
-        "The server cannot read this GitHub repository. Create a deploy key for it (GitHub access, or the "
-        "Repository access list when creating an instance) and add the key on GitHub.",
+        "The panel cannot read this code repository. Give it access on the Code access page (an access key for the "
+        "repository, or the panel's app on the repository's account), then try again.",
     ),
     (
         r"could not read Username|terminal prompts disabled|Repository not found|does not appear to be a git repository",
-        "GitHub says this repository does not exist, or it is private and has no deploy key yet. Check the address, "
-        "and for a private repository create a deploy key and add it on GitHub.",
+        "This code repository was not found, or it is private and the panel has no access to it yet. Check the "
+        "address, and for a private repository give the panel access on the Code access page.",
     ),
     (
         r"no longer exists on GitHub|no such ref was fetched",
-        "The branch this instance follows was deleted on GitHub, often after its pull request was merged. Open the "
+        "The branch this instance follows was deleted from the code repository, often after its pull request was "
+        "merged. Open the "
         "instance, then Actions, Switch branch, and choose the branch it should follow now (for example main).",
     ),
     (
         r"Remote branch .* not found|couldn't find remote ref",
-        "That branch does not exist on GitHub. Pick another branch.",
+        "That branch does not exist in the code repository. Pick another branch.",
     ),
     (
         r"manifest unknown|manifest for odoo:.* not found|pull access denied for odoo"
@@ -31,8 +32,8 @@ _HINTS: list[tuple[str, str]] = [
     ),
     (
         r"Not possible to fast-forward|diverging branches|have diverged|would be overwritten by merge",
-        "The code on the server and the code on GitHub went in different directions (something was changed directly "
-        "on the server). A developer needs to sort this out before updates can continue.",
+        "The code on the server and the code in the repository went in different directions (something was changed "
+        "directly on the server). A developer needs to sort this out before updates can continue.",
     ),
     (r"No space left on device", "The server's disk is full. Delete instances that are no longer needed."),
     (
@@ -50,7 +51,7 @@ _HINTS: list[tuple[str, str]] = [
     ),
     (
         r"Could not resolve host|Temporary failure in name resolution|Network is unreachable",
-        "The server could not reach the internet (GitHub or the site Odoo is downloaded from).",
+        "The server could not reach the internet (the code repository or the site Odoo is downloaded from).",
     ),
     (
         r"You appear to have cloned an empty repository|does not have any commits yet|src refspec \S+ does not match any",
@@ -59,13 +60,13 @@ _HINTS: list[tuple[str, str]] = [
     ),
     (
         r"API rate limit exceeded|secondary rate limit|(?:returned error|RPC failed; HTTP)[: ]+(?:429|5\d\d)\b",
-        "GitHub refused for now: too many requests in a short time, or a problem on GitHub's side. Wait a few minutes "
-        "and try again.",
+        "The code host refused for now: too many requests in a short time, or a problem on its side. Wait a few "
+        "minutes and try again.",
     ),
     (
         r"port \d+ after \d+ ms: (?:Connection|Operation) timed out|Operation timed out after|RPC failed; curl \d+"
         r"|early EOF",
-        "The connection to GitHub timed out, or the download stopped half-way. Try again.",
+        "The connection to the code repository timed out, or the download stopped half-way. Try again.",
     ),
     (
         r"took too long",
@@ -78,8 +79,8 @@ _HINTS: list[tuple[str, str]] = [
 PANEL_HINT = "Sudoo.sh: "  # a step that knows better writes "Sudoo.sh: <explanation>" into the log (panel_hint)
 _PANEL_HINT_RE = re.compile(r"^Sudoo\.sh: (.+)$", re.MULTILINE)
 _APP_NOT_FOUND = (
-    "GitHub says this repository does not exist, or the panel's GitHub App cannot read it. Check the address, and on "
-    "the GitHub access page which accounts the app is installed on and which repositories it may read."
+    "This code repository was not found, or the panel may not read it. Check the address, and on the Code access "
+    "page which accounts and repositories the panel may read."
 )
 
 

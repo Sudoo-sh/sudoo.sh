@@ -84,10 +84,10 @@ LABELS = {"contents": "Contents", "pull_requests": "Pull requests"}
 def _read_access(repository: str, permission: str = "contents") -> dict[str, str]:
     owner = repository.partition("/")[0]
     if not github_app.connected():
-        return {"state": UNKNOWN, "message": "No GitHub App is connected."}
+        return {"state": UNKNOWN, "message": "The panel's app is not connected on the Code access page."}
     number = github_app.installation_for(owner)
     if number is None:
-        return {"state": UNKNOWN, "message": f"The GitHub App is not installed on {owner}."}
+        return {"state": UNKNOWN, "message": f"The panel's app is not added to the account {owner}."}
     try:
         found = github_app.request("GET", f"/app/installations/{number}", bearer=github_app.app_jwt(), timeout=10)
         granted = str((found.get("permissions") or {}).get(permission) or "")
@@ -100,17 +100,20 @@ def _read_access(repository: str, permission: str = "contents") -> dict[str, str
             if repository.lower() not in names:
                 return {
                     "state": NOT_IN_INSTALLATION,
-                    "message": f"The GitHub App is installed on {owner}, but {repository} is not among the "
+                    "message": f"The panel's app is added to the account {owner}, but {repository} is not among the "
                     "repositories it may use.",
                 }
     except (GitHubError, KeyError, AttributeError, TypeError, ValueError):
-        return {"state": UNKNOWN, "message": "GitHub did not say what the App may do on this repository."}
+        return {
+            "state": UNKNOWN,
+            "message": "The code host did not say what the panel's app may do on this repository.",
+        }
     if granted != "write":
         if permission == "contents":
-            text = "The GitHub App can read this repository but not write to it (Contents: read)."
+            text = "The panel's app can read this repository but not write to it (Contents: read)."
         else:
             label = LABELS.get(permission, permission)
-            text = f"The GitHub App may not do this on the repository ({label}: {granted or 'none'}; it needs write)."
+            text = f"The panel's app may not do this on the repository ({label}: {granted or 'none'}; it needs write)."
         return {"state": READ_ONLY, "message": text}
     return {"state": WRITE, "message": ""}
 
@@ -121,7 +124,7 @@ def access(
     """{"state": "write" | "read_only" | "repo_not_in_installation" | "unknown", "message"} for the project's repository:
     whether the installation grants `permission` ("contents", "pull_requests") with write access."""
     if projects.no_repository(project):
-        return {"state": UNKNOWN, "message": "A Workspace has no GitHub repository of its own."}
+        return {"state": UNKNOWN, "message": "A Workspace has no code repository of its own."}
     repository = str(project["repository"])
     key = repository.lower() if permission == "contents" else f"{repository.lower()}#{permission}"
     moment = time.time() if now is None else now
@@ -203,18 +206,18 @@ def _refuse_for_access(found: Mapping[str, str]) -> None:
         return
     if found["state"] == UNKNOWN:
         raise BranchCreateError(
-            "The panel could not check what the GitHub App may do on this repository, so it did not create the "
-            "branch. Use the git commands, or try again in a moment.",
+            "The panel could not check what its app may do on this repository, so it did not create the "
+            "branch. Use the commands shown, or try again in a moment.",
             409,
             state=UNKNOWN,
         )
     raise BranchCreateError(
         (
-            "The GitHub App no longer has write access to this repository, so the panel cannot create the branch. Use "
-            "the git commands, or give the App Contents: write on GitHub."
+            "The panel's app no longer has write access to this repository, so the panel cannot create the branch. "
+            "Use the commands shown, or give the app Contents: write on the Code access page."
             if found["state"] == READ_ONLY
             else str(found["message"])
-            + " Use the git commands, or add the repository to the App's installation on GitHub."
+            + " Use the commands shown, or add the repository to the app on the Code access page."
         ),
         409,
         state=found["state"],
@@ -238,12 +241,12 @@ def _github_refusal(error: GitHubError) -> BranchCreateError:
     if error.status in (401, 403, 404):
         forget()
         return BranchCreateError(
-            "GitHub refused to create the branch: the App may no longer have write access to this repository. Use "
-            "the git commands, or give the App Contents: write on GitHub.",
+            "The code host refused to create the branch: the panel's app may no longer have write access to this "
+            "repository. Use the commands shown, or give the app Contents: write on the Code access page.",
             409,
             state=READ_ONLY,
         )
-    return BranchCreateError(f"GitHub could not create the branch ({error}). Nothing was changed.", 502)
+    return BranchCreateError(f"The code host could not create the branch ({error}). Nothing was changed.", 502)
 
 
 def create(
@@ -264,7 +267,7 @@ def create(
         raise BranchCreateError("Branches are created for staging or development only, never for production.", 409)
     name = check_name(name)
     if projects.no_repository(project):
-        raise BranchCreateError("A Workspace has no GitHub repository of its own.", 409)
+        raise BranchCreateError("A Workspace has no code repository of its own.", 409)
     repository, project_id = str(project["repository"]), str(project["id"])
     key = (project_id, name)
     with _lock:
@@ -320,14 +323,14 @@ def _create(
     _refuse_for_access(access(project, refresh=True))  # uncached: the dialog may be minutes old
     heads, _, error = branches.heads(project, refresh=True)
     if error:
-        raise BranchCreateError(f"GitHub's branches could not be read ({error}). Nothing was changed.", 502)
+        raise BranchCreateError(f"The repository's branches could not be read ({error}). Nothing was changed.", 502)
     before = ((projects.get(project_id) or project).get("branches") or {}).get(name) or {}
     pending = before.get("panel_created") if isinstance(before.get("panel_created"), dict) else None
     exists = name in heads
     if exists and not (resume and pending and pending.get("sha") == heads[name] and pending.get("by") == user):
         raise BranchCreateError("A branch with that name exists already. Choose another name.", 409)
     if not exists and resume and pending and pending.get("state") == "done":
-        raise BranchCreateError("That branch was created and then deleted on GitHub. Start again.", 409)
+        raise BranchCreateError("That branch was created and then deleted in the repository. Start again.", 409)
     owner = repository.partition("/")[0]
     if exists:  # resuming: the ref is there already, it is not made twice
         sha = str(heads[name])
@@ -352,7 +355,7 @@ def _create(
     steps = ["ref"]
     if not _wait_for(project, name):
         raise BranchCreateError(
-            f"The branch {name} was created on GitHub but did not show up in the branch list yet. Press Try again.",
+            f"The branch {name} was created in the repository but did not show up in the branch list yet. Press Try again.",
             502,
             created=True,
             resume=True,
@@ -368,7 +371,7 @@ def _create(
         steps.append("instance")
     except Exception as failed:  # the ref exists: say so, and let the person press Try again
         raise BranchCreateError(
-            f"The branch {name} exists on GitHub, but a later step failed ({type(failed).__name__}). Press Try again; "
+            f"The branch {name} exists in the repository, but a later step failed ({type(failed).__name__}). Press Try again; "
             "the branch is not created twice.",
             500,
             created=True,

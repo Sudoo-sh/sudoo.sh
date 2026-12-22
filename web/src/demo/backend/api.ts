@@ -150,6 +150,8 @@ import {
   ageText,
   CREATE_STEPS,
   deployKeys,
+  pushAddress,
+  pushRepositories,
   findRepo,
   github,
   PROJECT_NAMES,
@@ -2099,7 +2101,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
       return startJob({
         ...base,
         steps: [
-          `Downloading the code of ${repo.replace(/^https:\/\/github\.com\//, "")} (${branch}) from GitHub`,
+          `Downloading the code of ${repo.replace(/^https:\/\/github\.com\//, "")} (${branch})`,
           "Putting the code into the instance",
           ...(body.install_modules ? ["Installing the repository's modules (2)"] : []),
           "Restarting Odoo",
@@ -2121,7 +2123,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
     case "add-submodule": {
       const url = String(body.url ?? "").trim();
       if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+/.test(url))
-        throw new Problem(400, "Enter a GitHub address, for example https://github.com/OCA/web.");
+        throw new Problem(400, "Enter a repository address, for example https://github.com/OCA/web.");
       const path =
         String(body.path ?? "").trim() ||
         `oca/${url
@@ -2131,7 +2133,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
           .toLowerCase()}`;
       return startJob({
         ...base,
-        steps: [`Adding submodule ${path}`, "Saving the change to GitHub", "Restarting Odoo"],
+        steps: [`Adding submodule ${path}`, "Saving the change to the repository", "Restarting Odoo"],
         status: "busy",
         onDone: () => {
           instance.submodules = [
@@ -2146,7 +2148,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
       const path = String(body.path ?? "");
       return startJob({
         ...base,
-        steps: [`Removing submodule ${path}`, "Saving the change to GitHub", "Restarting Odoo"],
+        steps: [`Removing submodule ${path}`, "Saving the change to the repository", "Restarting Odoo"],
         status: "busy",
         onDone: () => {
           instance.submodules = (instance.submodules ?? []).filter((s) => s.path !== path);
@@ -2350,6 +2352,7 @@ function deleteInstance(instance: Instance, body: Record<string, unknown>): Job 
 route("POST", "/instances/:name/actions/:action", ({ params, body }) => {
   const instance = instanceOf(params.name!);
   if (params.action === "update") {
+    if (deployQueue.itemOf(instance.name)?.reason === "settling") deployQueue.take(instance.name); // it takes the pushes
     // a seamless update waits in the deploy queue while another one runs or the instance is busy
     const why = deployWait(instance);
     if (why) {
@@ -2386,7 +2389,7 @@ function deployWait(instance: Instance): "busy" | "parallel" | "turn" | null {
   if (instance.current_job) return "busy";
   if (seamlessRunning()) return "parallel";
   const mine = deployQueue.itemOf(instance.name);
-  return deployQueue.all().some((i) => i !== mine && i.reason !== "busy") ? "turn" : null;
+  return deployQueue.all().some((i) => i !== mine && i.reason !== "busy" && i.reason !== "settling") ? "turn" : null;
 }
 /** The demo's dispatcher: a waiting update whose blocker ended starts (the seeded room-waiters stay). */
 function dispatchQueue() {
@@ -4022,7 +4025,7 @@ route("POST", "/deploy-keys", ({ body }) => {
     .replace(/\.git$/, "")
     .trim();
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo))
-    throw new Problem(400, "Enter the repository as owner/name or its GitHub address.");
+    throw new Problem(400, "Enter the repository as owner/name or its full address.");
   const key = {
     repo,
     spelling: repo,
@@ -4039,6 +4042,53 @@ route("DELETE", "/deploy-keys/:*repo", ({ params }) => {
   const index = deployKeys.findIndex((k) => k.repo === params.repo);
   if (index >= 0) deployKeys.splice(index, 1);
   github.deploy_keys = deployKeys.length;
+  return none();
+});
+const pushRepositoryOf = (repo: string | undefined) => {
+  const found = pushRepositories.find((entry) => entry.repo === repo && entry.set_up);
+  if (!found) throw new Problem(404, "Instant updates are not set up for this repository.");
+  return found;
+};
+const withSecret = (entry: (typeof pushRepositories)[number]) => ({
+  ...entry,
+  secret: hex(64),
+  new_page_url: `${entry.page_url}/new`,
+});
+route("GET", "/push-messages", () => {
+  need("github.manage", "/api/v1/push-messages");
+  return ok(pushRepositories, { address_may_change: false });
+});
+route("POST", "/push-messages", ({ body }) => {
+  need("github.manage");
+  const name = String(body.repo ?? "")
+    .replace(/^https:\/\/github\.com\//, "")
+    .replace(/\.git$/, "")
+    .trim();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(name))
+    throw new Problem(400, "Enter the repository as owner/repository or as its GitHub address.");
+  let entry = pushRepositories.find((found) => found.repo === name.toLowerCase());
+  if (entry?.set_up)
+    throw new Problem(409, "Instant updates are set up for this repository already. Make a new secret instead.");
+  if (!entry) {
+    entry = { ...pushRepositories[0]!, repo: name.toLowerCase(), name, last_push: null, via: null };
+    entry.page_url = `https://github.com/${name}/settings/hooks`;
+    pushRepositories.push(entry);
+  }
+  Object.assign(entry, { set_up: true, address: pushAddress(hex(1)), missed: null, last_refused: null });
+  if (entry.state !== "working") entry.state = "waiting";
+  return created(withSecret(entry));
+});
+route("POST", "/push-messages/:owner/:repo/secret", ({ params }) => {
+  need("github.manage");
+  const entry = pushRepositoryOf(`${params.owner}/${params.repo}`);
+  Object.assign(entry, { state: "waiting", via: null, last_push: null, last_refused: null, missed: null });
+  return ok(withSecret(entry));
+});
+route("DELETE", "/push-messages/:owner/:repo", ({ params }) => {
+  need("github.manage");
+  const entry = pushRepositoryOf(`${params.owner}/${params.repo}`);
+  Object.assign(entry, { set_up: false, address: null, state: "off", via: null, last_push: null, missed: null });
+  entry.last_refused = null;
   return none();
 });
 route("GET", "/github/app", () => {
@@ -4099,7 +4149,7 @@ route("GET", "/repositories/branches", ({ query }) => {
   const repo = findRepo(url);
   if (repo) return ok({ branches: repo.branches, default: repo.defaultBranch });
   if (/github\.com[/:][\w.-]+\/[\w.-]+/.test(url)) return ok({ branches: ["main", "develop"], default: "main" });
-  throw new Problem(400, "Enter a GitHub repository address, for example https://github.com/your-company/odoo-addons.");
+  throw new Problem(400, "Enter a repository address, for example https://github.com/your-company/odoo-addons.");
 });
 route("GET", "/repositories/access", ({ query }) => {
   need("instances.view");
@@ -4126,6 +4176,29 @@ route("GET", "/repositories/access", ({ query }) => {
     },
     { can_manage_keys: can("github.manage"), github_app: true },
   );
+});
+
+// the check before creating (repos/access_check.py): every repository reads, except the demo's "private" one, whose
+// private submodule the panel was never given access to (so the form shows how the problem looks)
+route("GET", "/repositories/access-check", ({ query }) => {
+  need("instances.view");
+  const url = query.get("url") ?? "";
+  const branch = query.get("branch") ?? "";
+  if (!branch) throw new Problem(400, "The field 'branch' is required.");
+  const name = /github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(url)?.[1] ?? url;
+  const problems = /private/i.test(name)
+    ? [
+        {
+          code: "submodule_access" as const,
+          message: `The panel cannot read the repository of the submodule vendor/payroll (${name.split("/")[0]}/payroll-private).`,
+          hint: `Give the panel access to ${name.split("/")[0]}/payroll-private on the Code access page, then check again.`,
+          fix: { url: "/github", label: "Open code access" },
+          repository: `${name.split("/")[0]}/payroll-private`,
+          path: "vendor/payroll",
+        },
+      ]
+    : [];
+  return ok({ enabled: true, ok: problems.length === 0, problems, checked_at: Date.now() / 1000 });
 });
 
 // ---------------------------------------------------------------- documentation
@@ -4516,13 +4589,13 @@ route("POST", "/projects/:id/github/check", ({ params }) => {
       {
         id: "repository",
         status: "ok",
-        message: `The server can read ${project.repository} through the GitHub App.`,
+        message: `The server can read ${project.repository} through the panel's app.`,
         fix: null,
       },
       {
         id: "installation",
         status: "ok",
-        message: `The GitHub App is installed on ${owner} (selected repositories) and covers ${project.repository}.`,
+        message: `The panel's app is added to ${owner} (selected repositories) and covers ${project.repository}.`,
         fix: {
           url: `https://github.com/organizations/${owner}/settings/installations`,
           label: "Open the installation",
@@ -4532,17 +4605,17 @@ route("POST", "/projects/:id/github/check", ({ params }) => {
         id: "permissions",
         status: "warning",
         message:
-          "Contents and Metadata can be read; Commit statuses: write is not granted, so builds are not shown on GitHub's commits.",
+          "Contents and Metadata can be read; Commit statuses: write is not granted, so builds are not shown on the repository's commits.",
         fix: { url: `https://github.com/organizations/${owner}/settings/installations`, label: "Review permissions" },
       },
       {
         id: "webhook",
         status: "ok",
         message:
-          "The webhook goes to this panel and the latest of this repository's deliveries (push, 2026-11-22T08:41:12Z) arrived.",
+          "The notifications go to this panel and the latest of this repository's deliveries (push, 2026-11-22T08:41:12Z) arrived.",
         fix: null,
       },
-      { id: "submodules", status: "ok", message: "All 2 submodules can be read (1 with a deploy key).", fix: null },
+      { id: "submodules", status: "ok", message: "All 2 submodules can be read (1 with an access key).", fix: null },
     ],
   });
 });
@@ -4599,7 +4672,7 @@ route("POST", "/projects", ({ body }) => {
     need("github.manage");
     const name = String(create.name ?? "").trim();
     if (!/^[A-Za-z0-9._-]{1,100}$/.test(name) || name === "." || name === "..")
-      throw new Problem(400, "This is not a repository name GitHub accepts (letters, digits, '.', '-', '_').");
+      throw new Problem(400, "This is not a repository name the code host accepts (letters, digits, '.', '-', '_').");
     if (REPOS.some((r) => r.name === name))
       throw new Problem(409, `${OWNER} has a repository named ${name} already. Choose another name.`);
     repository = `${String(create.owner ?? OWNER)}/${name}`;
@@ -5416,7 +5489,7 @@ route("POST", "/projects/:id/branches", ({ params, body }) => {
   if (demoAccess(project) !== "write")
     throw new Problem(
       409,
-      "The GitHub App no longer has write access to this repository, so the panel cannot create the branch. Use the git commands, or give the App Contents: write on GitHub.",
+      "The panel's app no longer has write access to this repository, so the panel cannot create the branch. Use the commands shown, or give the app Contents: write on the Code access page.",
     );
   const name = String(body.name ?? "").trim();
   if (!/^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]{1,200}$/.test(name) || name.endsWith("/") || name.endsWith(".lock"))
@@ -5534,7 +5607,7 @@ route("POST", "/projects/:id/branches/:*branch/instances", ({ params, body }) =>
   const branch = params.branch!.replace(/\/instances$/, "");
   needInProject(project, "instances.create", branch);
   if (!branchList(project).some((b) => b.name === branch && b.on_github !== false))
-    throw new Problem(404, `${project.repository} has no branch ${branch} on GitHub.`);
+    throw new Problem(404, `${project.repository} has no branch ${branch}.`);
   const stage = stageOf(project, branch);
   const members = membersOf(project.id).filter((i) => i.git.branch === branch);
   if (members.length && body.another !== true)

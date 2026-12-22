@@ -30,7 +30,13 @@ import { ago } from "@/lib/format";
 
 const STAGES: Stage[] = ["development", "staging", "production"];
 const INHERIT = "inherit";
-const TONE = { pass: "positive", warning: "caution", unavailable: "negative", running: undefined } as const;
+const TONE = {
+  pass: "positive",
+  warning: "caution",
+  unavailable: "negative",
+  running: undefined,
+  replaced: undefined,
+} as const;
 
 const projectPath = (project: string) => `/projects/${encodeURIComponent(project)}/checks`;
 export const codeChecksKey = (project: string) => ["project", project, "code-checks"] as const;
@@ -135,7 +141,7 @@ function CheckResult({ result, project, build }: { result: CodeCheckResult; proj
         <span className={`cc-status ${result.status}`}>{t.status[result.status] ?? result.status}</span>
         {result.seconds != null && <span className="faint xsmall">{t.line.seconds(result.seconds)}</span>}
       </div>
-      {result.summary && (
+      {result.summary && result.status !== "replaced" && (
         <p className="xsmall cc-summary" dir="auto">
           {result.summary}
         </p>

@@ -118,6 +118,9 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "build_preflight",
           "build_preflight_pinned",
           "build_preflight_timeout_seconds",
+          "create_access_check",
+          "create_access_check_cache_seconds",
+          "errors_technical_details",
           "git_max_parallel",
           "build_failed_modules_status",
           "failure_log_lines",
@@ -213,6 +216,16 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
         ],
       },
       {
+        id: "pushes",
+        keys: [
+          "push_settle_seconds",
+          "push_settle_max_seconds",
+          "push_settle_stages",
+          "push_supersede_running",
+          "push_commits_shown",
+        ],
+      },
+      {
         id: "deployWindows",
         keys: [
           "deploy_windows_enabled",
@@ -244,6 +257,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "checks_tests_timeout_minutes",
           "checks_output_kb",
           "checks_parallel",
+          "checks_replace_older",
           "checks_fetch_network",
         ],
       },
@@ -605,6 +619,8 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "shell_enabled",
           "shell_roles",
           "shell_production",
+          "shell_psql_roles",
+          "shell_psql_production_roles",
           "shell_root",
           "shell_pip_protect_system",
           "shell_requires_2fa",
@@ -739,6 +755,19 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
     id: "alerts",
     groups: [
       { id: "recipients", keys: ["alerts", "alert_super_admins", "alert_emails"], test: "email" },
+      {
+        id: "superAdminMail",
+        keys: [
+          "super_admin_mail_updates",
+          "super_admin_mail_plugins",
+          "super_admin_mail_account_requests",
+          "super_admin_mail_sub_addresses",
+          "super_admin_mail_access_rules",
+          "super_admin_mail_maintenance",
+          "super_admin_mail_projects",
+          "super_admin_mail_demo_requests",
+        ],
+      },
       { id: "jobs", keys: ["alert_job_failed", "alert_update_failed", "alert_backup_failed", "alert_drift"] },
       {
         id: "instancesServer",
@@ -784,7 +813,19 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
   {
     id: "github",
     groups: [
-      { id: "codeUpdates", keys: ["poll_minutes", "update_triggers", "github_webhook_secret"] },
+      {
+        id: "codeUpdates",
+        keys: [
+          "poll_minutes",
+          "poll_with_pushes_minutes",
+          "push_message_max_kb",
+          "push_messages_per_minute",
+          "push_look_again_seconds",
+          "push_look_again_ceiling",
+          "update_triggers",
+          "github_webhook_secret",
+        ],
+      },
       {
         id: "branchFlows",
         keys: [

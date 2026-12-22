@@ -24,7 +24,7 @@ from sudoo.config import live
 from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job
 from sudoo.core.state import STATE
-from sudoo.instances import operations, store
+from sudoo.instances import deploy_queue, operations, store
 from sudoo.notifications import centre
 from sudoo.projects import access, builds, deploy_windows, project_roles
 from sudoo.repos import github
@@ -256,6 +256,14 @@ def test_several_pushes_apply_the_newest_once_when_the_window_opens(
     assert deploy_windows.tick() == []  # nothing left
     log = deploy_windows.log_of(project["id"])
     assert log[0]["kind"] == "window" and log[0]["branch"] == "main" and log[0]["commits"] == 2
+
+
+def test_a_regular_check_is_not_one_more_push(project: dict[str, Any], started: list[Job]) -> None:
+    _nightly(project)
+    for reason in ("push 1", deploy_queue.FOUND, "push 2", deploy_queue.FOUND):
+        triggers.request_update("dw-main", reason)
+    doc = storage().get(deploy_windows.WAITING, "dw-main") or {}
+    assert started == [] and doc["count"] == 2 and [p["reason"] for p in doc["pushes"]] == ["push 1", "push 2"]
 
 
 def test_inside_the_window_a_push_is_applied_at_once(project: dict[str, Any], started: list[Job], clock: Clock) -> None:

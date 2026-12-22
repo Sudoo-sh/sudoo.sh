@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.12.0] - 2026-12-22
+
 ### Added
 
 - **Visual effects:** a super admin can turn on seasonal decoration for the whole panel from **Plugins**, **Visual
@@ -14,6 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   one is turned on. Everyone can pause it or turn it off for themselves in the account menu and in **My account**; with
   reduced motion it stays still. It never covers text, buttons, logs or dialogs, stops in a hidden tab, and slows down by
   itself on a slow computer. New settings: `VISUAL_EFFECTS` and `VISUAL_EFFECTS_*`.
+- **Plugins that are coming soon:** the Marketplace page shows a plugin the marketplace has announced with a "Coming
+  soon" badge and a sentence saying it is not available yet, without a price or an install button. Panels before this
+  version are not shown those plugins.
 - **Plugins can use the panel's own operations:** a marketplace plugin can list, read and change instances, jobs and
   backups for the person or API token a request came from, never with more rights than theirs or than the permissions
   the plugin was installed with. Each call is in the audit log with the plugin's name. A plugin cannot confirm a change to
@@ -37,17 +42,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   the steps can be sent to a colleague (without the secret).
 - **Change how it's connected**, in the menu of each repository on Code access: the present way keeps working until
   the new one does. Repositories connected earlier go on as they are.
+- **Connect with GitHub for whoever manages a repository:** a GitHub App created by **Connect a repository** can be added
+  to any repository by its admin on GitHub, without owning the organisation (unless the organisation does not allow it). It
+  belongs to the account of the person who creates it. The panel uses only what was connected here: others who add the app
+  to their own repositories are ignored, with their events.
+- When the browser blocks the new tab for GitHub, the dialog shows a link to the page.
+
+**If a GitHub App is connected already, there is nothing to do:** it keeps working, with its repositories. An app from
+before is private, so it can be added only to the account that owns it. To use it for repositories of other accounts too,
+change it on GitHub: **Advanced**, **Make public**; and, so that people who manage only a repository can add it, set
+**Members** and **Administration** to **No access** under **Permissions and events**. Without Members, sign-in by
+organisation membership and access by GitHub team stop working; without Administration, creating repositories and the
+repository guard do. Code access shows these steps under **GitHub App**.
 
 ### Changed
 
 - Code access lists every repository once, with how it is connected and whether its pushes arrive, instead of separate
   lists of deploy keys and instant updates.
-
-### Changed
-
 - **Much less processor time while nothing happens:** the panel reads the containers it knows by name instead of
   listing every container on the server every 5 seconds. Stops, crashes and starts are noticed as fast as before, new
   containers at once. `CONTAINER_LIST_SECONDS` (60; 0: as before) sets how often everything is still listed.
+
+### Fixed
+
+- Error details of a failed job are prepared quickly also when a log line is very long.
 
 ## [3.11.7] - 2026-12-22
 
@@ -69,7 +87,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `PUSH_MESSAGES_PER_MINUTE` accepts, a signed push over the limit makes the panel look at that repository once,
   `PUSH_LOOK_AGAIN_SECONDS` (60) later. `PUSH_LOOK_AGAIN_CEILING` (10 times the limit) bounds what is examined in a
   flood.
-- Error details of a failed job are prepared quickly also when a log line is very long.
 
 ## [3.11.6] - 2026-12-22
 
@@ -2983,7 +3000,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.7...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.0...HEAD
+[3.12.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.7...v3.12.0
 [3.11.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.6...v3.11.7
 [3.11.6]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.5...v3.11.6
 [3.11.5]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.4...v3.11.5

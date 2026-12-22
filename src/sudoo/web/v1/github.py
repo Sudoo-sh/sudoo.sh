@@ -111,14 +111,18 @@ def start_connect() -> Response:
         abort(409, "A GitHub App is already connected. Disconnect it first.")
     data = check.body()
     organization = check.text(data, "organization", max_length=39)
+    public = check.flag(data, "public")
     panel = panel_address()
     hook_base = (exposure.address(exposure.PANEL) or panel).rstrip("/")
-    manifest = app.manifest(
-        panel,
-        hook_base,
-        urlsplit(panel).hostname or "",
-        create_repositories=check.flag(data, "create_repositories"),
-        repository_guard=check.flag(data, "repository_guard"),
+    manifest = _github(
+        lambda: app.manifest(
+            panel,
+            hook_base,
+            urlsplit(panel).hostname or "",
+            create_repositories=check.flag(data, "create_repositories"),
+            repository_guard=check.flag(data, "repository_guard"),
+            public=public,
+        )
     )
     state = secrets.token_urlsafe(32)
     action = _github(lambda: app.new_app_url(organization or None, state))
@@ -126,6 +130,7 @@ def start_connect() -> Response:
         "state": state,
         "expires": time.time() + STATE_SECONDS,
         "hook_url": manifest["hook_attributes"]["url"],
+        "public": public,
     }
     log("GitHub App connection started", detail=f"organization {organization}" if organization else "personal")
     return ok({"action": action, "manifest": manifest, "state": state})
@@ -147,7 +152,7 @@ def finish_connect() -> Response:
         abort(
             400, "This answer from GitHub does not belong to a connection started here, or it is too old. Start again."
         )
-    described = _github(lambda: app.convert(code))
+    described = _github(lambda: app.convert(code, bool(started.get("public"))))
     app.set_hook_url(str(started.get("hook_url", "")))
     log("GitHub App connected", detail=f"{described.get('slug')} ({described.get('owner', {}).get('login')})")
     return created(app.describe(), f"{PREFIX}/github/app")
@@ -173,11 +178,17 @@ def disconnect() -> Response:
 @blueprint.post("/github/app/installations")
 @require("settings.manage")
 def add_installation() -> Response:
-    raw = check.body().get("installation_id")
-    if isinstance(raw, bool) or not isinstance(raw, int | str):
-        abort(400, "installation_id must be a number.")
-    number = check.whole_number(str(raw), "installation_id", minimum=1, maximum=10**12)
-    record = _github(lambda: app.add_installation(number))
+    """{"installation_id"}: the one GitHub's redirect brought, on the account that owns the app. {"account"}: the app's
+    installation on an account a super admin accepts by its name."""
+    data = check.body()
+    if account := check.text(data, "account", max_length=39):
+        record = _github(lambda: app.accept_account(account, g.user["name"]))
+    else:
+        raw = data.get("installation_id")
+        if isinstance(raw, bool) or not isinstance(raw, int | str):
+            abort(400, "installation_id must be a number.")
+        number = check.whole_number(str(raw), "installation_id", minimum=1, maximum=10**12)
+        record = _github(lambda: app.add_installation(number, g.user["name"]))
     log("GitHub App installed", detail=f"{record['account']} ({record['repository_selection']} repositories)")
     return created(record, f"{PREFIX}/github/app")
 

@@ -89,6 +89,7 @@ const en = {
     installed: "Installed",
     renew: "Licence ended",
     incompatible: "Needs a newer Sudoo.sh",
+    coming_soon: "Coming soon",
   } as Record<string, string>,
   installs: (n: number, shown: string) => `${shown} ${n === 1 ? "install" : "installs"}`,
   sheet: {
@@ -105,6 +106,7 @@ const en = {
     notBought: "Not bought",
     installedVersion: (version: string) => `Installed · v${version}`,
     needsNewer: "Needs a newer Sudoo.sh",
+    comingSoon: "This plugin is announced but not available yet, so it cannot be installed now.",
     installAgain: "Install again",
     updateTo: (version: string) => `Update to v${version}`,
     install: "Install",
@@ -373,6 +375,7 @@ const ar: typeof en = {
     installed: "مثبّتة",
     renew: "انتهى الترخيص",
     incompatible: "تحتاج إلى إصدار أحدث من Sudoo.sh",
+    coming_soon: "قريبًا",
   },
   installs: (n, shown) =>
     n === 1
@@ -394,6 +397,7 @@ const ar: typeof en = {
     notBought: "لم يتم الشراء",
     installedVersion: (version) => `مثبّتة · ${ltr(`v${version}`)}`,
     needsNewer: "تحتاج إلى إصدار أحدث من Sudoo.sh",
+    comingSoon: "أُعلن عن هذه الإضافة لكنها غير متاحة بعد، ولا يمكن تثبيتها الآن.",
     installAgain: "ثبّتها مجددًا",
     updateTo: (version) => `حدّث إلى ${ltr(`v${version}`)}`,
     install: "ثبّت",

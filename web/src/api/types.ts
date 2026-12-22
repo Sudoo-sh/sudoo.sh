@@ -2401,6 +2401,7 @@ export interface RepositorySetup {
     possible: boolean;
     app_owner: string | null;
     owner_type: "Organization" | "User" | null;
+    public: boolean;
   } | null;
   /** pushes arrive at once */
   instant: boolean;
@@ -2469,6 +2470,10 @@ export interface GitHubApp {
   hook_url: string | null;
   settings_url: string;
   install_url: string;
+  /** anybody can install it (only installations the panel accepted count); else only the account that owns it */
+  public: boolean;
+  /** why somebody who only manages a repository cannot install it: "private", or a permission only an owner may give */
+  only_owners: string[];
   installations: GitHubInstallation[];
 }
 
@@ -2533,15 +2538,19 @@ export interface PluginVersionInfo {
   published_at?: string | null;
 }
 
-export type CatalogAction = "install" | "update" | "installed" | "buy" | "renew" | "incompatible";
+export type CatalogAction = "install" | "update" | "installed" | "buy" | "renew" | "incompatible" | "coming_soon";
 
 /** One plugin of GET /marketplace/catalog: the hub's catalogue for this panel. */
 export interface CatalogPlugin {
   id: string;
   name: string;
   description: string;
+  /** The Arabic name and text, when the publisher gave them. */
+  name_ar?: string | null;
+  description_ar?: string | null;
   type: string;
-  tier: "free" | "paid";
+  /** null while the plugin is announced only (action "coming_soon"): it has no price yet. */
+  tier: "free" | "paid" | null;
   tags: string[];
   icon_url?: string | null;
   avg_rating: number;

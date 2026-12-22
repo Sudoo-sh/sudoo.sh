@@ -160,7 +160,7 @@ function Installations({ app, canManage }: { app: GitHubApp; canManage: boolean 
             {refresh}
           </Button>
         )}
-        {canManage && (
+        {canManage && !app.public && (
           <Button asChild variant="primary" size="sm">
             <a href={app.install_url} target="_blank" rel="noreferrer">
               <Plus /> {t.install}
@@ -169,7 +169,11 @@ function Installations({ app, canManage }: { app: GitHubApp; canManage: boolean 
         )}
       </div>
       {!app.installations.length ? (
-        <Callout tone="warning">{t.notInstalled(<b key="b">{t.install}</b>)}</Callout>
+        app.public ? (
+          <Callout>{t.nonePublic}</Callout>
+        ) : (
+          <Callout tone="warning">{t.notInstalled(<b key="b">{t.install}</b>)}</Callout>
+        )
       ) : (
         <Table>
           <TableHeader>
@@ -227,6 +231,30 @@ function Installations({ app, canManage }: { app: GitHubApp; canManage: boolean 
   );
 }
 
+/** An app made before it could be added to any repository, or with more rights: what to change on GitHub. */
+function OtherAccounts({ app }: { app: GitHubApp }) {
+  const t = useT(words).app.others;
+  const step = (name: string) =>
+    name === "private" || name === "members" || name === "administration" ? t[name] : t.other(name);
+  return (
+    <details className="small" data-testid="other-accounts">
+      <summary>{t.title}</summary>
+      <div className="stack-sm">
+        <p>{t.works}</p>
+        <ol>
+          {app.only_owners.map((name) => (
+            <li key={name}>{step(name)}</li>
+          ))}
+        </ol>
+        <p>{t.after}</p>
+        <a className="row" href={app.settings_url} target="_blank" rel="noreferrer">
+          {t.open} <ArrowUpRight size={14} className="flip-rtl" />
+        </a>
+      </div>
+    </details>
+  );
+}
+
 function AppCard() {
   const { data: state, isPending } = useGitHubApp();
   const toast = useToast();
@@ -280,7 +308,7 @@ function AppCard() {
                 <b>
                   <bdi>{app.name}</bdi>
                 </b>{" "}
-                <span className="muted">{t.owned(app.owner.login, app.owner.type === "Organization")}</span>
+                <span className="muted">{t.owned(app.owner.login, app.owner.type === "Organization", app.public)}</span>
               </span>
               <Button asChild variant="ghost" size="sm">
                 <a href={app.settings_url} target="_blank" rel="noreferrer">
@@ -308,6 +336,7 @@ function AppCard() {
               )}
             </div>
             <Installations app={app} canManage={state.can_manage} />
+            {state.can_manage && app.only_owners.length > 0 && <OtherAccounts app={app} />}
             {!state.trigger_running && (
               <Callout>
                 {t.polling(
@@ -408,8 +437,9 @@ export function GitHubReturnPage() {
     }
     const id = params.get("installation_id");
     const asked = !id && params.get("setup_action") === "request";
-    // who may not manage the app has it read from GitHub by the repository's own check
-    if (id && can("settings.manage")) await api.post("/github/app/installations", { installation_id: id });
+    // a repository being connected is checked with GitHub itself; else only who manages the app may add an account
+    if (id && !connecting && can("settings.manage"))
+      await api.post("/github/app/installations", { installation_id: id });
     if (connecting) {
       forgetAway();
       if (connecting.tab) setBack(true);

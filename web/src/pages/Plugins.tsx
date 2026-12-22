@@ -59,7 +59,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/app/select";
 import { Menu, MenuItem, MenuSeparator, Modal, useToast } from "@/components/app/overlay";
-import { useT, words } from "@/i18n";
+import { getLocale, useT, words } from "@/i18n";
 import common from "@/i18n/common";
 import settingsWords from "@/i18n/plugin-settings";
 import dict from "@/i18n/plugins";
@@ -241,7 +241,18 @@ const ACTION_TONE: Partial<Record<CatalogPlugin["action"], "positive" | "accent"
   installed: "positive",
   renew: "caution",
   incompatible: "caution",
+  coming_soon: "accent",
 };
+
+/** An announced plugin in the reader's language: the marketplace gives those an Arabic name and text. */
+function announcedText(plugin: CatalogPlugin): CatalogPlugin {
+  if (plugin.action !== "coming_soon" || getLocale() !== "ar") return plugin;
+  return {
+    ...plugin,
+    name: plugin.name_ar || plugin.name,
+    description: plugin.description_ar || plugin.description,
+  };
+}
 
 /** A plugin card that leans a little towards the pointer while the catalogue is browsed (useTilt). */
 function TiltCard(props: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type">) {
@@ -272,11 +283,15 @@ function PluginCard({ plugin, onOpen, first }: { plugin: CatalogPlugin; onOpen: 
       </div>
       <p className="pc-text">{plugin.description}</p>
       <div className="pc-foot">
-        <Tag tone={plugin.tier === "free" ? "positive" : undefined}>{priceOf(plugin)}</Tag>
-        <span className="row xsmall faint">
-          <Star /> {plugin.rating_count ? number(plugin.avg_rating, 1) : "—"}
-        </span>
-        <span className="xsmall faint">{t.installs(plugin.install_count, number(plugin.install_count))}</span>
+        {plugin.action !== "coming_soon" && (
+          <>
+            <Tag tone={plugin.tier === "free" ? "positive" : undefined}>{priceOf(plugin)}</Tag>
+            <span className="row xsmall faint">
+              <Star /> {plugin.rating_count ? number(plugin.avg_rating, 1) : "—"}
+            </span>
+            <span className="xsmall faint">{t.installs(plugin.install_count, number(plugin.install_count))}</span>
+          </>
+        )}
         <span className="spacer" />
         {label ? <Tag tone={tone}>{label}</Tag> : <Countries plugin={plugin} />}
       </div>
@@ -421,7 +436,7 @@ function PluginSheet({
   };
 
   const button = () => {
-    if (!manage) return null;
+    if (!manage || action === "coming_soon") return null;
     if (action === "installed")
       return <Tag tone="positive">{t.installedVersion(installed?.version ?? plugin.installed_version ?? "")}</Tag>;
     if (action === "incompatible") return <Button disabled>{t.needsNewer}</Button>;
@@ -487,10 +502,15 @@ function PluginSheet({
               <span dir="ltr">Sudoo.sh {version.min_sudoo_version}+</span>
             </Tag>
           )}
-          <Tag tone={plugin.tier === "free" ? "positive" : undefined}>{priceOf({ ...plugin, plans })}</Tag>
+          {action === "coming_soon" ? (
+            <Tag tone="accent">{all.actionTags.coming_soon}</Tag>
+          ) : (
+            <Tag tone={plugin.tier === "free" ? "positive" : undefined}>{priceOf({ ...plugin, plans })}</Tag>
+          )}
           <Countries plugin={plugin} />
         </div>
-        {(detail?.permissions?.length ?? 0) > 0 && (
+        {action === "coming_soon" && <Callout tone="info">{t.comingSoon}</Callout>}
+        {action !== "coming_soon" && (detail?.permissions?.length ?? 0) > 0 && (
           <Field label={t.asksTo}>
             <div className="row-wrap">
               {detail!.permissions.map((p) => (
@@ -599,8 +619,12 @@ function PluginSheet({
             )}
           </>
         )}
-        {!manage && <p className="small muted">{t.superAdminOnly}</p>}
-        <p className="xsmall faint">{t.signed}</p>
+        {action !== "coming_soon" && (
+          <>
+            {!manage && <p className="small muted">{t.superAdminOnly}</p>}
+            <p className="xsmall faint">{t.signed}</p>
+          </>
+        )}
       </div>
     </Modal>
   );
@@ -764,7 +788,7 @@ export function Catalogue({
         </div>
       ) : (
         <div className="plugin-grid rise">
-          {plugins.map((plugin, index) => (
+          {plugins.map(announcedText).map((plugin, index) => (
             <PluginCard key={plugin.id} plugin={plugin} onOpen={() => setOpen(plugin)} first={index === 0} />
           ))}
         </div>

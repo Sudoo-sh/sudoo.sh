@@ -56,10 +56,10 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
   const [meta, setMeta] = useState<RepositorySetupMeta>({ check_seconds: 5, check_minutes: 15 });
   const [choosing, setChoosing] = useState(!!props.change); // the ways are shown whatever the step
   const [chosen, setChosen] = useState<Way | null>(null);
-  const [whose, setWhose] = useState<"Organization" | "User" | null>(null);
   const [looking, setLooking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const [blocked, setBlocked] = useState<GitHubPage | null>(null); // the browser opened no tab: a link takes its place
   const [secret, setSecret] = useState("");
   const [before, setBefore] = useState<Way | null>(null); // how it was connected when the dialog opened
   const looked = useRef(""); // the address `setup` is about
@@ -156,7 +156,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
   };
 
   /** Opens GitHub for what is missing: in this tab, or in another one when the page behind must stay. */
-  const goToGitHub = (found: RepositorySetup, tab: Window | null, kind: "Organization" | "User" | null) => {
+  const goToGitHub = (found: RepositorySetup, tab: Window | null) => {
     const needs = found.github;
     if (!needs || needs.action === "ready") {
       tab?.close();
@@ -166,17 +166,21 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
     if (needs.action !== "create") {
       if (tab) tab.location.href = needs.url;
       else if (!keepPage) window.location.assign(needs.url);
+      else setBlocked({ step: "github", url: needs.url });
       return Promise.resolve();
     }
-    return api
-      .post<{ action: string; manifest: unknown }>("/github/app/manifest", {
-        organization: kind === "Organization" ? found.name.split("/")[0] : "",
-      })
-      .then((made) => {
-        if (tab || !keepPage) postToGitHub(made.action, made.manifest, tab ? TAB : undefined);
-      });
+    return (
+      api
+        // on the person's own account, for everybody: whoever manages a repository can then add it
+        .post<{ action: string; manifest: unknown }>("/github/app/manifest", { public: true })
+        .then((made) => {
+          if (tab || !keepPage) postToGitHub(made.action, made.manifest, tab ? TAB : undefined);
+          else setBlocked({ step: "github", url: made.action, manifest: made.manifest });
+        })
+    );
   };
   const openTab = () => {
+    setBlocked(null);
     if (!keepPage) return null;
     const tab = window.open("about:blank", TAB); // now, while the click counts: later it would be blocked
     if (tab) tab.opener = null;
@@ -184,15 +188,12 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
   };
 
   const go = (way: Way) => {
-    // the first time, GitHub must be told whose account it is; asked only when its public profile does not say
-    const kind = github?.owner_type ?? whose;
-    if (way === "github" && github?.action === "create" && !kind) return setChosen("github");
     const tab = way === "github" && github?.action !== "ready" ? openTab() : null;
     void attempt(async () => {
       try {
         const found = take(await send(`${pathOf(setup!.repo)}/way`, { way }));
         setChoosing(false);
-        if (way === "github") await goToGitHub(found, tab, kind);
+        if (way === "github") await goToGitHub(found, tab);
       } catch (error) {
         tab?.close();
         throw error;
@@ -226,9 +227,9 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
     await copy(text, title);
     const tab = window.open(url, "_blank");
     if (tab) tab.opener = null;
+    setBlocked(tab ? null : { step, url });
   };
 
-  const needsWhose = offered === "github" && github?.action === "create" && !github.owner_type;
   const wayBack = (step === "github" || step === "key") && (
     <Button
       variant="ghost"
@@ -248,7 +249,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
           variant="primary"
           icon={offered === "github" ? <Plug /> : <KeyRound />}
           loading={busy || (looking && !setup)}
-          disabled={!setup || (offered === "github" && !github?.possible) || (needsWhose && !whose)}
+          disabled={!setup || (offered === "github" && !github?.possible)}
           onClick={() => go(offered)}
         >
           {offered === "github" ? t.github.title : t.continue}
@@ -295,17 +296,6 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
             {(setup || !repository) && (
               <Ways setup={setup} offered={offered} current={choosing ? before : null} onChoose={setChosen} />
             )}
-            {needsWhose && (
-              <Choices
-                label={t.whose}
-                value={whose}
-                onChange={setWhose}
-                options={[
-                  { id: "Organization", title: t.organisation },
-                  { id: "User", title: t.personal },
-                ]}
-              />
-            )}
             {choosing && before && <p className="small muted">{t.keepsWorking}</p>}
           </>
         )}
@@ -321,7 +311,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
                 disabled={!github?.possible}
                 onClick={() => {
                   const tab = openTab();
-                  void attempt(() => goToGitHub(setup, tab, github?.owner_type ?? whose));
+                  void attempt(() => goToGitHub(setup, tab));
                 }}
               >
                 {t.onGitHub.open}
@@ -332,6 +322,12 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
             )}
             <Refusal reason={setup.reading?.reason} />
             <Waiting waiting={waiting} manual={!meta.check_seconds} />
+            {(github?.action === "install" || github?.action === "create") && (
+              <details className="small">
+                <summary>{t.code.help}</summary>
+                <Helps helps={t.onGitHub.helps} />
+              </details>
+            )}
             {github?.url && (
               <Colleague
                 text={[
@@ -373,14 +369,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
             <Waiting waiting={waiting} manual={!meta.check_seconds} />
             <details className="small">
               <summary>{t.code.help}</summary>
-              <dl>
-                {t.code.helps.map(([what, next]) => (
-                  <div key={what}>
-                    <dt>{what}</dt>
-                    <dd>{next}</dd>
-                  </div>
-                ))}
-              </dl>
+              <Helps helps={t.code.helps} />
               <Button
                 size="sm"
                 icon={<RefreshCw />}
@@ -476,6 +465,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
             {before === "key" && setup.way === "github" && <p className="small muted">{t.ready.tidy}</p>}
           </div>
         )}
+        {blocked?.step === step && <Blocked page={blocked} />}
         {problem && <Callout tone="danger">{problem}</Callout>}
       </div>
     </Modal>
@@ -501,6 +491,52 @@ function Heading({ over, children, ref }: { over?: string; children: ReactNode; 
         {children}
       </h3>
     </div>
+  );
+}
+
+/** What GitHub may show instead of what the steps say, and what to do then. */
+function Helps({ helps }: { helps: [string, string][] }) {
+  return (
+    <dl>
+      {helps.map(([what, next]) => (
+        <div key={what}>
+          <dt>{what}</dt>
+          <dd>{next}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A page of GitHub for one step; one that starts a new app is sent the app's description. */
+type GitHubPage = { step: string; url: string; manifest?: unknown };
+
+/** The browser blocked the new tab: a link the person presses is never blocked. */
+function Blocked({ page }: { page: GitHubPage }) {
+  const t = useT(words).blocked;
+  const label = (
+    <>
+      {t.open} <ArrowUpRight className="flip-rtl" />
+    </>
+  );
+  return (
+    <Callout tone="warning">
+      <div className="stack-xs" role="alert">
+        <span>{t.text}</span>
+        {page.manifest === undefined ? (
+          <a className="row" href={page.url} target="_blank" rel="noreferrer">
+            {label}
+          </a>
+        ) : (
+          <form method="post" action={page.url} target="_blank">
+            <input type="hidden" name="manifest" value={JSON.stringify(page.manifest)} />
+            <Button type="submit" size="sm">
+              {label}
+            </Button>
+          </form>
+        )}
+      </div>
+    </Callout>
   );
 }
 

@@ -61,6 +61,7 @@ role (roles.py), and the same permission checks apply.
     docs.py        the documentation, for the web app's Help pages
     plan.py        the panel's Sudoo.sh plan: entitlements, usage, where to manage it
     plugins.py     installed plugins and the marketplace (catalogue, purchases, linking)
+    visual_effects.py  snow and leaves: the effect that shows, and what an administrator chooses
     health.py      what is wrong with the panel right now, for the administrators; switching failed plugins on
     shell.py       the web shell: tickets, open and past shells, recordings
     events.py      the live event stream (Server-Sent Events), served on the asyncio loop
@@ -149,6 +150,7 @@ from . import (  # selling (sales/)
     updates,
     upgrades,
     users,
+    visual_effects,
 )
 from . import events as stream
 from . import masking as masking_api
@@ -242,6 +244,7 @@ def register(app: Flask) -> None:
         subscriptions,
         suggestions,
         support_ai,
+        visual_effects,
         premium,
     ):
         api.register_blueprint(module.blueprint)

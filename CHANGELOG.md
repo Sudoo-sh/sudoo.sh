@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Visual effects:** a super admin can turn on seasonal decoration for the whole panel from **Plugins**, **Visual
+  effects**, such as snow that settles on the cards and leaves frost in their corners. Effects come from the marketplace
+  as signed packages that hold only a description, never code, and need no panel update or restart. Nothing shows until
+  one is turned on. Everyone can pause it or turn it off for themselves in the account menu and in **My account**; with
+  reduced motion it stays still. It never covers text, buttons, logs or dialogs, stops in a hidden tab, and slows down by
+  itself on a slow computer. New settings: `VISUAL_EFFECTS` and `VISUAL_EFFECTS_*`.
+
 ## [3.11.5] - 2026-12-21
 
 ### Added

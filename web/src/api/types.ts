@@ -1,5 +1,7 @@
 // The documents of /api/v1, as docs/PANEL_API.md describes them. Times are ISO 8601 strings in UTC.
 
+import type { Effect } from "@/visual-effects/types";
+
 export type Role = "super_admin" | "admin" | "maintainer" | "developer" | "viewer" | "member" | "client";
 export type Permission =
   | "instances.view"
@@ -104,6 +106,9 @@ export interface Session extends Profile {
   text_selection: boolean;
   /** PANEL_EFFECTS: the web app's extra effects (missing from older panels: on) */
   effects?: { on: boolean };
+  /** the visual effect that shows on the panel now (docs/PLUGINS.md section 10), and whether people who never chose
+   *  see it (VISUAL_EFFECTS_DEFAULT); null for clients, missing from older panels */
+  visual_effects?: { showing: { id: string; revision: string } | null; default: boolean } | null;
   /** ACCOUNT_PICTURES: this person may set a profile picture (the "Change picture" item of the account menu) */
   account_pictures?: boolean;
   /** the web app's language: the account's own choice, or the server's DEFAULT_LANGUAGE */
@@ -2519,6 +2524,23 @@ export interface InstalledPlugin {
   update_available: boolean;
   installed_at: string | null;
   installed_by: string | null;
+}
+
+/** One effect of GET /visual-effects: installed, or offered by the marketplace. */
+export interface VisualEffectItem {
+  id: string;
+  name: { en: string; ar: string };
+  version: string | null;
+  publisher: Publisher | null;
+  tier: "free" | "paid";
+  installed: boolean;
+  on: boolean;
+  status: "showing" | "off" | "not_allowed" | "refused" | "out_of_season" | "behind" | "available" | "marketplace";
+  show: "dates" | "always";
+  strength: number;
+  /** its description, checked by the panel; null when it is not known before installing */
+  effect: Effect | null;
+  images: Record<string, string>;
 }
 
 export interface PluginNotice {

@@ -40,6 +40,7 @@ import { JobDrawer } from "@/components/JobDrawer";
 import { LinkForm, marketplaceProblem, PublisherBadge } from "@/components/Marketplace";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { PLUGINS_TOUR } from "@/lib/tour";
+import { EffectsTab } from "./Effects";
 import {
   ActionsHead,
   Button,
@@ -153,18 +154,28 @@ interface Work {
   jobId: string;
   name: string;
   verb: Verb;
+  /** a visual effect: data only, so the panel does not restart for it */
+  still: boolean;
 }
+type Started = (job: Job, name: string, verb?: Verb, type?: string | null) => void;
 
 function useInstaller() {
   const client = useQueryClient();
   const toast = useToast();
   const [work, setWork] = useState<Work | null>(null);
   const t = useT(dict).work;
-  const start = (job: Job, name: string, verb: Verb = "installed") => setWork({ jobId: job.id, name, verb });
+  const start: Started = (job, name, verb = "installed", type) =>
+    setWork({ jobId: job.id, name, verb, still: type === "effect" });
   const finish = async (job: Job) => {
     if (!work) return;
     if (job.status === "failed") {
       toast("error", t.notDone[work.verb](work.name), job.error ?? t.openDetails);
+      return;
+    }
+    if (work.still) {
+      await client.invalidateQueries();
+      setWork(null);
+      toast("success", t.done[work.verb](work.name));
       return;
     }
     toast("info", t.restarting, t.restartingText);
@@ -205,7 +216,7 @@ function WorkCard({ work, onFinished, onClear }: { work: Work; onFinished: (job:
         )}
       </div>
       {job ? (
-        job.status === "success" ? (
+        job.status === "success" && !work.still ? (
           <div className="row small muted">
             <MarkSpinner /> {t.loading}
           </div>
@@ -282,7 +293,7 @@ function PluginSheet({
   installed?: InstalledPlugin;
   busy: boolean;
   onClose: () => void;
-  onStarted: (job: Job, name: string, verb?: Verb) => void;
+  onStarted: Started;
 }) {
   const { data: detail } = useCatalogPlugin(plugin.id);
   const all = useT(dict);
@@ -305,7 +316,7 @@ function PluginSheet({
 
   const install = async (verb: Verb = "installed") => {
     const job = await api.post<Job>("/plugins", { id: plugin.id });
-    onStarted(job, plugin.name, verb);
+    onStarted(job, plugin.name, verb, plugin.type);
     onClose();
   };
 
@@ -620,7 +631,7 @@ export function Catalogue({
 }: {
   installed: InstalledPlugin[];
   busy: boolean;
-  onStarted: (job: Job, name: string, verb?: Verb) => void;
+  onStarted: Started;
 }) {
   const { data: status } = useMarketplace();
   const all = useT(dict);
@@ -791,15 +802,7 @@ const PHASE: Record<string, "positive" | "caution" | "negative"> = {
   unlicensed: "negative",
 };
 
-function Installed({
-  plugins,
-  busy,
-  onStarted,
-}: {
-  plugins: InstalledPlugin[];
-  busy: boolean;
-  onStarted: (job: Job, name: string, verb?: Verb) => void;
-}) {
+function Installed({ plugins, busy, onStarted }: { plugins: InstalledPlugin[]; busy: boolean; onStarted: Started }) {
   const can = useCan();
   const t = useT(dict).installed;
   const c = useT(common).common;
@@ -812,8 +815,9 @@ function Installed({
   const switchTo = async (plugin: InstalledPlugin, on: boolean) => {
     try {
       await api.post(`/plugins/${plugin.id}/${on ? "enable" : "disable"}`);
-      toast("info", t.switched(plugin.name, on), t.restartsToApply);
-      await waitForBackend();
+      const restarts = plugin.type !== "effect";
+      toast("info", t.switched(plugin.name, on), restarts ? t.restartsToApply : undefined);
+      if (restarts) await waitForBackend();
       await client.invalidateQueries();
     } catch (error) {
       toast("error", t.notChanged, errorText(error));
@@ -821,7 +825,7 @@ function Installed({
   };
   const update = async (plugin: InstalledPlugin) => {
     try {
-      onStarted(await api.post<Job>(`/plugins/${plugin.id}/update`), plugin.name, "updated");
+      onStarted(await api.post<Job>(`/plugins/${plugin.id}/update`), plugin.name, "updated", plugin.type);
     } catch (error) {
       toast("error", t.notUpdated, errorText(error));
     }
@@ -829,7 +833,12 @@ function Installed({
   const uninstall = async () => {
     if (!removing) return;
     try {
-      onStarted(await api.del<Job>(`/plugins/${removing.id}`, { confirm }), removing.name, "uninstalled");
+      onStarted(
+        await api.del<Job>(`/plugins/${removing.id}`, { confirm }),
+        removing.name,
+        "uninstalled",
+        removing.type,
+      );
       setRemoving(null);
       setConfirm("");
     } catch (error) {
@@ -1168,7 +1177,7 @@ function Purchases() {
 
 // ---------------------------------------------------------------- the page
 
-const TABS = ["", "installed", "purchases"];
+const TABS = ["", "effects", "installed", "purchases"];
 
 export function PluginsPage() {
   const { tab = "" } = useParams();
@@ -1179,8 +1188,8 @@ export function PluginsPage() {
   const t = useT(dict).page;
   const problem = marketplaceProblem(status);
   const updates = installed?.filter((p) => p.update_available).length ?? 0;
-  const started = (job: Job, name: string, verb?: Verb) => {
-    installer.start(job, name, verb);
+  const started: Started = (job, name, verb, type) => {
+    installer.start(job, name, verb, type);
     if (tab !== "installed") navigate("/plugins/installed", { viewTransition: true });
   };
   return (
@@ -1214,6 +1223,8 @@ export function PluginsPage() {
           ) : (
             <Installed plugins={installed ?? []} busy={!!installer.work} onStarted={started} />
           )
+        ) : tab === "effects" ? (
+          <EffectsTab />
         ) : tab === "purchases" ? (
           <Purchases />
         ) : (

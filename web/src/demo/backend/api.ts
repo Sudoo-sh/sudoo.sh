@@ -125,6 +125,7 @@ import {
   type Scope,
 } from "./access";
 import { acceptLicence, LICENCE, licencePending, licenceStatus } from "./licence";
+import { configureEffect, currentEffect, effectItems, EFFECTS, effectSummary, turnedOn } from "./visual-effects";
 import { catalog, categories, marketplace, recommendations } from "./marketplace";
 import { currentPlan, ENTITLEMENTS, gatedBy, needPremium, premiumOverview } from "./premium";
 import * as fleet from "./servers";
@@ -307,6 +308,7 @@ export function me(): Session {
     brand_color: String(setting("brand_color") ?? "#714B67"),
     text_selection: setting("panel_text_selection") === true,
     effects: { on: setting("panel_effects") !== false },
+    visual_effects: role.name === "client" ? null : effectSummary(setting),
     account_pictures: setting("account_pictures") !== false,
     project_list: {
       pins: setting("project_pins") !== false,
@@ -4178,7 +4180,7 @@ route("POST", "/plugins", ({ body }) => {
       "Checking its signature",
       "Backing up the panel's data",
       "Installing",
-      "Restarting the backend",
+      ...(EFFECTS[entry.id] ? [] : ["Restarting the backend"]), // an effect is data only: nothing restarts
     ],
     () => {
       const existing = plugins.findIndex((p) => p.id === entry.id);
@@ -4190,9 +4192,9 @@ route("POST", "/plugins", ({ body }) => {
         tier: entry.tier,
         description: entry.description,
         publisher: entry.publisher,
-        permissions: ["alerts.read"],
-        enabled: true,
-        status: "active" as const,
+        permissions: EFFECTS[entry.id] ? [] : ["alerts.read"],
+        enabled: !EFFECTS[entry.id] || body.turn_on === true,
+        status: !EFFECTS[entry.id] || body.turn_on === true ? ("active" as const) : ("disabled" as const),
         loaded: true,
         restart_pending: false,
         licence: null,
@@ -4203,6 +4205,7 @@ route("POST", "/plugins", ({ body }) => {
       };
       if (existing >= 0) plugins[existing] = plugin;
       else plugins.push(plugin);
+      if (plugin.enabled) turnedOn(entry.id);
       record(ME, "plugin installed", { detail: `${entry.id} ${plugin.version}` });
     },
   );
@@ -4226,6 +4229,7 @@ route("POST", "/plugins/:id/:verb", ({ params }) => {
   if (!plugin) throw new Problem(404, "This plugin is not installed.");
   plugin.enabled = params.verb === "enable";
   plugin.status = plugin.enabled ? "active" : "disabled";
+  if (plugin.enabled) turnedOn(plugin.id);
   publish("plugins", "", {});
   return ok(plugin);
 });
@@ -4240,6 +4244,22 @@ route("DELETE", "/plugins/:id", ({ params }) => {
       plugins.splice(plugins.indexOf(plugin), 1);
     },
   );
+});
+route("GET", "/visual-effects", () => {
+  need("plugins.view");
+  return ok(effectItems(setting), { allowed: setting("visual_effects") !== false, marketplace: true });
+});
+route("GET", "/visual-effects/current", () => {
+  const current = currentEffect(setting);
+  if (!current) throw new Problem(404, "No visual effect shows now.");
+  return ok(current);
+});
+route("PATCH", "/visual-effects/:id", ({ params, body }) => {
+  need("settings.manage");
+  const item = configureEffect(params.id!, body, setting);
+  if (!item) throw new Problem(404, "This effect is not installed.");
+  publish("plugins", "", {});
+  return ok(item);
 });
 route("GET", "/marketplace", () => ok(marketplace));
 route("POST", "/marketplace/heartbeat", () => {

@@ -10,7 +10,10 @@ const en = {
   page: {
     title: "Plugins",
     text: "Add features from the Sudoo.sh marketplace. Every package is signed by the marketplace and checked here before it is installed.",
-    tabs: { "": "Marketplace", installed: "Installed", purchases: "Purchases" } as Record<string, string>,
+    tabs: { "": "Marketplace", effects: "Visual effects", installed: "Installed", purchases: "Purchases" } as Record<
+      string,
+      string
+    >,
     updates: (n: number) => (n === 1 ? "1 update" : `${n} updates`),
   },
   types: {
@@ -29,6 +32,7 @@ const en = {
     web_page: "Pages",
     background_task: "Background work",
     theme: "Themes",
+    effect: "Visual effects",
     api: "API",
     mcp: "MCP",
     extension: "Extensions",
@@ -295,7 +299,7 @@ const ar: typeof en = {
   page: {
     title: "الإضافات",
     text: "أضف ميزات من متجر إضافات Sudoo.sh. يوقّع المتجر كل حزمة، وتتحقق منها اللوحة هنا قبل تثبيتها.",
-    tabs: { "": "متجر الإضافات", installed: "المثبّتة", purchases: "المشتريات" },
+    tabs: { "": "متجر الإضافات", effects: "المؤثرات المرئية", installed: "المثبّتة", purchases: "المشتريات" },
     updates: (n) => (n === 1 ? "تحديث واحد" : n === 2 ? "تحديثان" : n <= 10 ? `${n} تحديثات` : `${n} تحديثًا`),
   },
   types: {
@@ -314,6 +318,7 @@ const ar: typeof en = {
     web_page: "الصفحات",
     background_task: "أعمال في الخلفية",
     theme: "المظاهر",
+    effect: "المؤثرات المرئية",
     api: "API",
     mcp: "MCP",
     extension: "الامتدادات",

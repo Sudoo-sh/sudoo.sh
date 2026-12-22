@@ -2,7 +2,8 @@
 
     GET    /api/v1/plugins                         installed plugins: status, licence, update available
     GET    /api/v1/plugins/notices                 banners: licences ending or ended, modified plugins
-    POST   /api/v1/plugins                         install {"id", "version"?} -> 202 job (then the backend restarts)
+    POST   /api/v1/plugins                         install {"id", "version"?, "turn_on"?} -> 202 job (then the backend restarts;
+                                                   an effect needs no restart, and "turn_on" shows it at once)
     POST   /api/v1/plugins/<id>/update             install the newest version -> 202 job
     POST   /api/v1/plugins/<id>/disable|enable     switch off or on (the backend restarts) -> the plugin
     DELETE /api/v1/plugins/<id>                    uninstall {"confirm": "<id>"} after a backup -> 202 job
@@ -108,6 +109,8 @@ def plugin_resource(
         update = False
     loaded = rec["id"] in (plugin_manager.LOADED or set())
     running = plugin_manager.allowed(rec, now, lease_valid)[0]
+    if plugin_manager.is_effect(rec):  # nothing to load: what the web app draws follows the record at once
+        loaded = running
     return {
         "id": rec["id"],
         "name": rec.get("name", rec["id"]),
@@ -170,9 +173,10 @@ def notices() -> Response:
     return ok([{**notice, "date": iso(notice.get("date"))} for notice in plugin_manager.notices()])
 
 
-def _install_blocked() -> str | None:
-    """Why a plugin cannot be installed right now (jobs running, a restart coming), or None."""
-    if jobs.any_unfinished():  # in every worker process
+def _install_blocked(restarts: bool = True) -> str | None:
+    """Why a plugin cannot be installed right now (jobs running, a restart coming), or None. A visual effect
+    (`restarts` False) needs no restart, so running jobs do not matter to it."""
+    if restarts and jobs.any_unfinished():  # in every worker process
         running = ", ".join(sorted({j.instance for j in jobs.all_jobs() if j.status in ("queued", "running")}))
         return f"Jobs are running ({running}). Install when they have finished: the panel restarts afterwards."
     if plugin_manager.restart_pending():
@@ -180,12 +184,12 @@ def _install_blocked() -> str | None:
     return None
 
 
-def _start_install(plugin_id: str, version: str | None, title: str) -> jobs.Job:
-    if blocked := _install_blocked():
+def _start_install(plugin_id: str, version: str | None, title: str, turn_on: bool = False) -> jobs.Job:
+    if blocked := _install_blocked(restarts=not turn_on):
         abort(409, blocked)
     return jobs.start(
         plugin_manager.JOB_INSTANCE, title, "plugin-install", plugin_manager.install, plugin_id, version,
-        g.user["name"], user=g.user["name"],
+        g.user["name"], turn_on, user=g.user["name"],
     )  # fmt: skip
 
 
@@ -207,8 +211,10 @@ def install() -> Response:
     current = plugin_manager.record(plugin_id)
     if current and current["version"] == version and not current.get("tampered"):
         abort(409, f"{plugin_id} {version} is already installed.")
+    # a visual effect only: show it as soon as it is installed ("Turn on" on the Plugins page)
+    turn_on = check.flag(data, "turn_on") if "turn_on" in data else False
     log("plugin install requested", detail=f"{plugin_id} {version or 'latest'}")
-    return _accepted(_start_install(plugin_id, version, f"Install {plugin_id}"))
+    return _accepted(_start_install(plugin_id, version, f"Install {plugin_id}", turn_on))
 
 
 @blueprint.post("/plugins/<plugin_id>/update")

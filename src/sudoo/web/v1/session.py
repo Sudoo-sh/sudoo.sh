@@ -51,7 +51,7 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g, request, session
 
-from sudoo import account_pictures, accounts, auth, licence, preferences, roles, setup_wizard
+from sudoo import account_pictures, accounts, auth, licence, preferences, roles, setup_wizard, visual_effects
 from sudoo.auth import methods, passkeys, recovery
 from sudoo.config import settings
 from sudoo.core import audit
@@ -86,6 +86,8 @@ def me() -> dict[str, Any]:
         "brand_color": settings.brand_color,
         "text_selection": settings.panel_text_selection,  # PANEL_TEXT_SELECTION: the web app marks its page text
         "effects": {"on": settings.panel_effects},  # PANEL_EFFECTS: the web app's extra effects
+        # VISUAL_EFFECTS: the effect that shows now (a plugin), or null; it says nothing to a client account
+        "visual_effects": visual_effects.summary() if g.user["role"] != roles.CLIENT else None,
         # ACCOUNT_PICTURES: whether this person may set a picture (a client account has none)
         "account_pictures": settings.account_pictures and g.user["role"] != roles.CLIENT,
         "language": accounts.language(account),

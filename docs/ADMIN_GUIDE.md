@@ -644,8 +644,31 @@ A few settings in **Settings, General** change what people see (all apply at onc
 | `OVERVIEW_RECENT_ACTIVITY` | off | The last audit events at the bottom of the Overview, for those who may read the audit log. The Audit log page is not affected. |
 | `ACCOUNT_PICTURES`, `ACCOUNT_PICTURE_MAX_KB`, `ACCOUNT_PICTURE_MIN_PX`, `ACCOUNT_PICTURE_MAX_PX` | on, 512, 64, 1024 | Profile pictures: each person sets their own (PNG, JPEG, WebP or an SVG without scripts or outside links; square, the size in KB and the pixels on a side as set here). Off: the panel shows, sends and accepts none, and the stored pictures stay. Administrators can remove someone's picture (`DELETE /api/v1/accounts/<name>/picture`, audit-logged) but never set it. |
 | `PANEL_EFFECTS` | on | The extra interface effects (cards tilting, figures rolling, labels changing state, menus growing out of their button, a burst on a star). Off: the plain motion only. Reduced motion on a person's device always turns them off for that person. |
+| `VISUAL_EFFECTS`, `VISUAL_EFFECTS_DEFAULT`, `VISUAL_EFFECTS_STRENGTH` | on, on, 100 | Visual effects such as snow or leaves: whether they are allowed, whether people who have not chosen see them, and their usual strength ([Visual effects](#visual-effects)). |
 | `PANEL_TEXT_SELECTION` | off | Off: the page's text cannot be selected, except code, addresses, tokens, form fields, logs and tables of names. It is a display choice only, not a protection. |
 | `PROJECT_PINS`, `PROJECT_TAGS_MAX`, `PROJECT_CARD_PEOPLE`, `PROJECT_HEALTH_DOT`, `PROJECT_QUICK_ACTIONS` | on, 8, 4, on, on | The star, the tags, the people, the health dot and the quick actions on project cards ([User manual, The Projects page](USER_MANUAL.md#the-projects-page)). |
+
+### Visual effects
+
+A visual effect decorates the whole panel for a season: snow that falls and settles on the cards, or autumn leaves. It
+is a marketplace plugin that holds only a description (numbers and colours); the panel draws it. No effect is installed
+or turned on by itself.
+
+1. Open **Plugins**, **Visual effects**. Each effect has a small preview.
+2. Press **Turn on**. The panel installs the effect and shows it at once, to everyone; nothing restarts.
+3. Under **Options**, choose whether it shows on its own dates or all year, and its strength in percent.
+
+**Turn off** hides it at once. When several effects are on, the one turned on last shows. Only a super admin can turn
+effects on or off; clients never see them.
+
+Each person decides for themselves, too: the account menu has **Pause the visual effect** and **Turn off visual
+effects**, and **My account**, **Visual effects** has the same choice (moving, still or off). A person whose device asks
+for reduced motion gets the still version: settled snow and frost, nothing falling.
+
+An effect never covers text, fields, buttons, charts, logs, menus or dialogs. It stops while the browser tab is hidden
+or a dialog is open, and draws less, then stops moving, on a computer that is too slow for it. To allow no effects at
+all, turn off **Visual effects** in **Settings**, **General**. All the limits are in
+[CONFIGURATION](CONFIGURATION.md) (`VISUAL_EFFECTS_*`).
 
 ### Instance passwords
 

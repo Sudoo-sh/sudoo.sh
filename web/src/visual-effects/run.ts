@@ -1,0 +1,45 @@
+// What the page's effect and its small pictures share: the pictures of a package loaded, and the theme followed.
+
+import type { Theme } from "./types";
+
+export function pageTheme(): Theme {
+  const chosen = document.documentElement.dataset.theme;
+  if (chosen === "light" || chosen === "dark") return chosen;
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+/** Calls `change` when the page turns light or dark; gives back how to stop. */
+export function followTheme(change: () => void): () => void {
+  let theme = pageTheme();
+  const look = () => {
+    if (pageTheme() === theme) return;
+    theme = pageTheme();
+    change();
+  };
+  const root = new MutationObserver(look);
+  root.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  const system = window.matchMedia?.("(prefers-color-scheme: dark)");
+  system?.addEventListener("change", look);
+  return () => {
+    root.disconnect();
+    system?.removeEventListener("change", look);
+  };
+}
+
+/** The package's pictures; one that cannot be loaded is left out. */
+export async function loadImages(addresses: Record<string, string>): Promise<Map<string, HTMLImageElement>> {
+  const found = new Map<string, HTMLImageElement>();
+  await Promise.all(
+    Object.entries(addresses).map(async ([name, address]) => {
+      const image = new Image();
+      image.src = address;
+      try {
+        await image.decode();
+        found.set(name, image);
+      } catch {
+        /* the rest of the effect shows without it */
+      }
+    }),
+  );
+  return found;
+}

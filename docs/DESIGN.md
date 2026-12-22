@@ -272,6 +272,14 @@ Don't:
 - Stagger more than eight steps, or animate an item again because the list re-rendered.
 - Add an animation library: CSS first, then the Web Animations API.
 
+### Visual effects
+
+Seasonal decoration from the marketplace ([PLUGINS](PLUGINS.md#10-visual-effects)) is separate from the effects above. A
+card carries it only when it offers itself: spread `useEffectSurface("frost")` (snow on its edge, frost in its corners)
+or `useEffectSurface("ledge")` (edge only) on its element. Offer it for a few large, calm cards, never for dialogs,
+menus, logs, terminals or tables. Mark a part of a page that must stay free of it with `data-effect-quiet`. People pause
+it or turn it off in the account menu and in **My account**; add no other control to the pages.
+
 ---
 
 ## 7. Charts

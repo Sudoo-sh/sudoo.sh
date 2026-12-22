@@ -53,6 +53,10 @@ const en = {
     about: "About",
   },
   groups: {
+    visualEffects: {
+      title: "Visual effects",
+      text: "Seasonal decoration such as snow or leaves over the panel's pages: whether it is allowed, and how much it may draw",
+    },
     supportBundle: {
       title: "Support ownership",
       text: "Who supports this panel's users, and where Send to support sends an instance's support bundle",
@@ -867,6 +871,15 @@ const en = {
     ui_customisation_name_max: "Longest new name, characters",
     ui_customisation_import_confirm: "Confirm it's you before an import",
     panel_text_selection: "Selecting and copying page text",
+    visual_effects: "Visual effects",
+    visual_effects_default: "On for people who have not chosen",
+    visual_effects_strength: "Usual strength, percent",
+    visual_effects_max_particles: "Most particles in one window",
+    visual_effects_frame_ms: "Time for one frame, milliseconds",
+    visual_effects_max_density: "Most particles an effect may ask for",
+    visual_effects_max_images: "Most pictures in an effect",
+    visual_effects_max_image_kb: "Largest picture, KB",
+    visual_effects_max_image_px: "Largest picture side, px",
     panel_effects: "Interface effects",
     account_pictures: "Profile pictures",
     account_picture_max_kb: "Profile picture size (KB)",
@@ -1434,6 +1447,20 @@ const en = {
     brand_color: "Accent colour of e-mails, as #RRGGBB.",
     default_language: 'Language of the web app for accounts that have not chosen one: "en" or "ar".',
     tours_enabled: "Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
+    visual_effects:
+      "Allow visual effects (snow, leaves) on this panel. Nothing shows until a super admin installs an effect on the Plugins page and turns it on, and each person can turn it off for themselves. Off: no effect shows for anyone.",
+    visual_effects_default:
+      "Show the effect that is turned on to people who have not chosen in My account. Off: only those who turn effects on for themselves see it.",
+    visual_effects_strength:
+      "How strong an effect is until its own strength is set on the Plugins page. 100: as its author made it.",
+    visual_effects_max_particles:
+      "Most particles an effect draws at once in one browser window, however large. Small windows get fewer.",
+    visual_effects_frame_ms:
+      "When a browser needs longer than this to draw a frame, the effect draws fewer particles, then stops moving.",
+    visual_effects_max_density: "Particles per million pixels. An effect that asks for more is refused.",
+    visual_effects_max_images: "0: only effects without pictures.",
+    visual_effects_max_image_kb: "Only still PNG pictures are accepted.",
+    visual_effects_max_image_px: "Widest and tallest a picture of an effect may be.",
     panel_effects:
       "On: small extra effects (cards tilting, figures rolling, labels changing state, menus growing out of their button, a burst on a star). Off: the plain motion only. Reduced motion on a device always turns them off.",
     ui_customisation:
@@ -2426,6 +2453,10 @@ const ar: typeof en = {
     about: "حول",
   },
   groups: {
+    visualEffects: {
+      title: "المؤثرات المرئية",
+      text: "زينة موسمية مثل الثلج أو أوراق الشجر فوق صفحات اللوحة: هل يُسمح بها، وكم يمكن أن ترسم",
+    },
     supportBundle: {
       title: "مسؤولية الدعم",
       text: "من يدعم مستخدمي هذه اللوحة، وإلى أين يُرسل زر الإرسال إلى الدعم حزمة دعم النسخة",
@@ -3210,6 +3241,15 @@ const ar: typeof en = {
     ui_customisation_name_max: "أطول اسم جديد، بالأحرف",
     ui_customisation_import_confirm: "تأكيد الهوية قبل الاستيراد",
     panel_text_selection: "تحديد نص الصفحات ونسخه",
+    visual_effects: "المؤثرات المرئية",
+    visual_effects_default: "تعمل لمن لم يختر",
+    visual_effects_strength: "القوة المعتادة بالنسبة المئوية",
+    visual_effects_max_particles: "أكثر عدد للجسيمات في النافذة",
+    visual_effects_frame_ms: "وقت رسم الإطار الواحد بالمللي ثانية",
+    visual_effects_max_density: "أكثر عدد جسيمات يطلبه المؤثر",
+    visual_effects_max_images: "أكثر عدد صور في المؤثر",
+    visual_effects_max_image_kb: "أكبر حجم للصورة (كيلوبايت)",
+    visual_effects_max_image_px: "أكبر ضلع للصورة (بكسل)",
     panel_effects: "مؤثرات الواجهة",
     account_pictures: "صور الملفات الشخصية",
     account_picture_max_kb: "حجم صورة الملف الشخصي (كيلوبايت)",
@@ -3743,6 +3783,17 @@ const ar: typeof en = {
     default_language: 'لغة اللوحة للحسابات التي لم تختر لغة: "en" أو "ar".',
     tours_enabled:
       "إظهار الجولات الإرشادية في اللوحة. عند الإيقاف لا تبدأ أي جولة، لا من تلقاء نفسها ولا من المساعدة، لأي شخص.",
+    visual_effects:
+      "السماح بالمؤثرات المرئية (الثلج وأوراق الشجر) في هذه اللوحة. لا يظهر شيء حتى يثبّت مسؤول أعلى مؤثرًا من صفحة الإضافات ويشغّله، ويستطيع كل شخص إيقافه لنفسه. عند الإيقاف لا يظهر أي مؤثر لأحد.",
+    visual_effects_default: "يظهر المؤثر المشغّل لمن لم يختر في صفحة حسابي. عند الإيقاف يراه فقط من شغّل المؤثرات لنفسه.",
+    visual_effects_strength: "قوة المؤثر حتى تُحدَّد قوته الخاصة في صفحة الإضافات. 100: كما صممه صاحبه.",
+    visual_effects_max_particles:
+      "أكثر عدد من الجسيمات يرسمه المؤثر معًا في نافذة متصفح واحدة مهما كبرت. النوافذ الصغيرة تحصل على عدد أقل.",
+    visual_effects_frame_ms: "إذا احتاج المتصفح إلى وقت أطول لرسم الإطار، يرسم المؤثر جسيمات أقل، ثم يتوقف عن الحركة.",
+    visual_effects_max_density: "عدد الجسيمات لكل مليون بكسل. يُرفض المؤثر الذي يطلب أكثر.",
+    visual_effects_max_images: "0: المؤثرات التي لا تستخدم صورًا فقط.",
+    visual_effects_max_image_kb: "تُقبل صور PNG الثابتة فقط.",
+    visual_effects_max_image_px: "أكبر عرض وارتفاع لصورة المؤثر.",
     panel_effects:
       "عند التشغيل: مؤثرات إضافية صغيرة (بطاقات تميل، وأرقام تتدحرج، وتسميات تتغير مع الحالة، وقوائم تنمو من زرها، وانفجار صغير عند النجمة). عند الإيقاف: الحركة الأساسية فقط. تقليل الحركة على الجهاز يوقفها دائمًا.",
     ui_customisation:

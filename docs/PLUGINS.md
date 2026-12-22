@@ -16,6 +16,7 @@
 7. [Rules for plugins](#7-rules-for-plugins)
 8. [More plugin types](#8-more-plugin-types)
 9. [Plugins from the marketplace](#9-plugins-from-the-marketplace)
+10. [Visual effects](#10-visual-effects)
 
 ---
 
@@ -469,3 +470,97 @@ It is published on PyPI as [`sudoo-plugin-sdk`](https://pypi.org/project/sudoo-p
 ```bash
 pip install sudoo-plugin-sdk
 ```
+
+## 10. Visual effects
+
+An effect plugin (manifest type `effect`) decorates the panel's pages: falling particles, what settles on the edges of
+cards, and frost in their corners. **It is data only.** The package holds one JSON description and, when wanted, a few
+small PNG pictures. It has no Python, JavaScript or CSS; the drawing engine is part of the panel, so a new effect needs
+no panel update. The page's content policy stays as it is.
+
+### The package
+
+```text
+manifest.json          type "effect"; no entry points, permissions, settings, outbound hosts or requirements
+assets/effect.json     the description, at most 16 KB
+assets/<name>.png      pictures the description names (optional)
+README.md, CHANGELOG.md, LICENSE, icon.png or icon.svg (optional)
+```
+
+Any other file, a file the description does not name, or anything in the manifest that code would need is refused. The
+package is signed and verified like every marketplace plugin; its files are checked again every 10 minutes. Installing,
+turning on or off and uninstalling do not restart the panel.
+
+### The description (format 1)
+
+```json
+{
+  "format": 1,
+  "name": { "en": "First snow", "ar": "أول الثلج" },
+  "dates": { "from": "12-01", "to": "02-28" },
+  "particles": [
+    {
+      "shape": "dot",
+      "size": [2, 9],
+      "speed": [18, 64],
+      "density": 60,
+      "sway": 9,
+      "colours": { "light": ["#a8bed9"], "dark": ["#eef5ff"] }
+    }
+  ],
+  "settle": {
+    "on": true,
+    "height": 5,
+    "colours": { "light": ["#ffffff", "#eef4fb"], "dark": ["#fafdff", "#a9bdd6"] }
+  }
+}
+```
+
+| Field | Value |
+| :--- | :--- |
+| `format` | `1`. A panel refuses a format it does not know |
+| `name`, `description` | Texts in `en` and `ar`: at most 60 and 200 characters. `description` is optional |
+| `dates` | Optional. `from` and `to` as `MM-DD`, both included; the range may pass the new year. Without it the effect shows all year |
+| `particles` | 1 to 4 kinds of particle (below) |
+| `settle` | Optional. What comes to rest on the top edge of cards |
+| `growth` | Optional. Frost that grows from the corners of cards |
+
+Each kind of particle:
+
+| Field | Value |
+| :--- | :--- |
+| `shape` | `dot`, `flake`, `leaf`, `petal`, `streak` (rain), `star` or `image` |
+| `image` | The name of a PNG in `assets/`, only with the shape `image` |
+| `colours` | 1 to 6 colours (`#rrggbb`) for `light` and for `dark`; every shape but `image` needs them |
+| `size` | `[smallest, largest]` in pixels, 0.5 to 48. Small ones are far away: slower and fainter |
+| `speed` | `[slowest, fastest]` in pixels a second, 2 to 1200 |
+| `density` | Particles per million square pixels of the window, 1 to 400; all kinds together at most `VISUAL_EFFECTS_MAX_DENSITY` |
+| `opacity` | Optional `[faintest, clearest]`, 0.05 to 1 |
+| `sway` | Optional. Pixels a second from side to side, 0 to 80 |
+| `wind` | Optional `[lowest, highest]`, -200 to 200 pixels a second; the wind changes slowly between the two |
+| `spin` | Optional `[lowest, highest]`, -360 to 360 degrees a second |
+
+`settle`: `on`; `look`, `layer` (a thin, soft, uneven layer: snow) or `pieces` (the fallen particles themselves:
+leaves); `height`, 1 to 12 pixels; `colours`, from the top of a layer to its foot; and `shadow` under it.
+
+`growth`: `on`; `corners`, one or two of `top-start`, `top-end`, `bottom-start`, `bottom-end`, the main one first (they
+are mirrored on right-to-left pages); `extent`, the share of the card's width it reaches, 0.1 to 0.6; `density` of its
+marks, 0.1 to 1.5; and its four parts, each optional: `sheen` (a soft light on the card), `rim` (the card's edge
+catching light), `cracks` (short grainy lines from the edges) and `crystals` (fine grains).
+
+`shadow` and each part of `growth` are given for `light` and `dark` as
+`{"colour": "#rrggbb", "strength": 0 to 1}`.
+
+A field the format does not know, a number out of its range, a field named twice, too many particles or pictures, and a
+picture that is not one small still PNG are refused, with a sentence that names the field. The limits an administrator
+may change are the `VISUAL_EFFECTS_*` settings ([CONFIGURATION](CONFIGURATION.md)).
+
+### How it is drawn
+
+The engine (`web/src/visual-effects/`) is a file of its own that browsers fetch only while an effect shows. It draws on
+one canvas under the top bar, menus and dialogs, which takes no clicks and is hidden from screen readers; frost is drawn
+once per card, behind the card's content. Nothing is drawn over words, fields, buttons, pictures, charts, logs or status
+marks. Only the cards that offer themselves in the code (`useEffectSurface`) carry snow or frost.
+
+It draws at most 60 times a second and at most 2 pixels per pixel, stops while the tab is hidden or a dialog is open,
+and draws fewer particles, then none that move, when a frame takes longer than `VISUAL_EFFECTS_FRAME_MS`.

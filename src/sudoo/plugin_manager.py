@@ -15,6 +15,12 @@ Install (a job, docs/MARKETPLACE.md)
        written as a small dist-info so `plugins.load` finds them, and a hash of every unpacked file is recorded.
     6. The backend restarts (once no job runs) and loads the plugin.
 
+Effects
+    A package of type "effect" (docs/PLUGINS.md section 10) is data only: a description and small pictures, checked by
+    visual_effects/format.py. It has no entry points, is never put on sys.path and is not part of what the backend
+    loads, so installing, switching and removing one needs no restart. It starts switched off unless the person who
+    installs it asks to turn it on.
+
 Integrity
     At start, and every few minutes, the files of each installed plugin are hashed again. A plugin whose files
     changed is not loaded, is marked "modified" and the super admins are told. No API returns a plugin's files.
@@ -78,6 +84,8 @@ WATCH_SECONDS = 600
 REFUSED_SUFFIXES = (".so", ".pyd", ".dll", ".dylib", ".exe", ".pyc", ".pyo")
 # metadata that would register entry points or run code when its folder is on the path: refused anywhere in a package
 METADATA_SUFFIXES = (".dist-info", ".egg-info", ".egg-link", ".pth")
+EFFECT_TYPE = "effect"  # the manifest type of a visual effect: a package of data, without entry points
+EFFECT_FILES = re.compile(r"(?:manifest\.json|(?:README|CHANGELOG|LICENSE|NOTICE)(?:\.md|\.txt)?|assets/effect\.json)")
 RESERVED_GROUPS = ("sudoo.storage",)  # installed plugins are recorded in storage: it must be built in
 PLUGIN_ID_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*){2,6}$")
 SEMVER_RE = re.compile(
@@ -161,6 +169,13 @@ def _update(plugin_id: str, **values: Any) -> dict[str, Any] | None:
     return storage().change(COLLECTION, plugin_id, change)
 
 
+def change_record(
+    plugin_id: str, change: Callable[[dict[str, Any] | None], dict[str, Any] | None]
+) -> dict[str, Any] | None:
+    """One stored change of a plugin's record (visual_effects keeps an administrator's choices in it)."""
+    return storage().change(COLLECTION, plugin_id, change)
+
+
 def folder(rec: dict[str, Any]) -> Path:
     return plugins_dir() / rec["id"] / rec["version"]
 
@@ -226,9 +241,15 @@ def allowed(rec: dict[str, Any], now: float | None = None, lease_valid: bool | N
     return (True, "ok") if lease_valid else (False, "no_lease")
 
 
+def is_effect(rec: dict[str, Any]) -> bool:
+    """A visual effect: data the web app draws, never loaded by the backend."""
+    return rec.get("type") == EFFECT_TYPE
+
+
 def allowed_ids() -> set[str]:
+    """The plugins with code that should run now (an effect has none)."""
     now, lease_valid = marketplace.trusted_now(), marketplace.lease() is not None
-    return {pid for pid, rec in records().items() if allowed(rec, now, lease_valid)[0]}
+    return {pid for pid, rec in records().items() if not is_effect(rec) and allowed(rec, now, lease_valid)[0]}
 
 
 # ---------------------------------------------------------------- loading
@@ -266,6 +287,8 @@ def activate() -> set[str]:
             return LOADED
         for plugin_id, rec in installed.items():
             if not verify_files(rec):
+                continue
+            if is_effect(rec):
                 continue
             rec = _renew_meta(rec)
             if not allowed(rec)[0]:
@@ -526,6 +549,9 @@ def check_package(archive: zipfile.ZipFile, plugin_id: str, version: str) -> dic
             ok = False
         if not ok:
             raise PluginRefused(f"This plugin needs {required} {specifier}; {other['version']} is installed.")
+    if manifest.get("type") == EFFECT_TYPE:
+        _check_effect(archive, infos, manifest)
+        return manifest
     if _has_dependencies(archive):
         raise PluginRefused(
             "This plugin needs other Python packages. Plugins with dependencies are not supported yet; ask its "
@@ -560,6 +586,41 @@ def check_package(archive: zipfile.ZipFile, plugin_id: str, version: str) -> dic
         ):
             raise PluginRefused(f"The package's module {top!r} would clash with one the panel already has.")
     return manifest
+
+
+def _check_effect(archive: zipfile.ZipFile, infos: list[zipfile.ZipInfo], manifest: dict[str, Any]) -> None:
+    """A visual effect holds its description, the pictures it names and the texts about it, and nothing else: no
+    code, no styles, no page. It asks for no permission and declares nothing that runs."""
+    from sudoo import visual_effects
+    from sudoo.visual_effects.format import EffectRefused, check_png, image_names, parse
+
+    for field in ("entry_points", "permissions", "settings", "outbound", "requires"):
+        if manifest.get(field):
+            raise PluginRefused(f"A visual effect is data only: its manifest must not have {field}.")
+    sizes = {info.filename: info.file_size for info in infos if not info.is_dir()}
+    if len(sizes) != sum(not info.is_dir() for info in infos):
+        raise PluginRefused("The package contains a file twice.")
+    limits = visual_effects.limits()
+    try:
+        if sizes.get(visual_effects.DESCRIPTION, 0) > 1024 * 1024:
+            raise EffectRefused("The description is too large.")
+        effect = parse(archive.read(visual_effects.DESCRIPTION), limits)
+        pictures = {f"assets/{name}" for name in image_names(effect)}
+        for name in sorted(pictures):
+            if sizes.get(name, 0) > limits.image_kb * 1024:  # before reading it
+                raise EffectRefused(f"{name} is larger than {limits.image_kb} KB.")
+            if name not in sizes:
+                raise EffectRefused(f"{name} is not in the package.")
+            check_png(name, archive.read(name), limits)
+    except KeyError:
+        raise PluginRefused(f"The package has no {visual_effects.DESCRIPTION}.") from None
+    except EffectRefused as error:
+        raise PluginRefused(f"This visual effect cannot be used: {error}") from None
+    about = {str(manifest.get("icon") or ""), *map(str, manifest.get("screenshots") or [])}
+    about = {name for name in about if name.lower().endswith((".png", ".webp", ".jpg", ".jpeg", ".svg"))}
+    for name in sorted(set(sizes) - pictures - about):
+        if not EFFECT_FILES.fullmatch(name):
+            raise PluginRefused(f"A visual effect is data only; the package also contains {name[:80]!r}.")
 
 
 def plugin_id_of(entry: Any) -> str | None:
@@ -619,7 +680,7 @@ def _write_meta(meta: Path, manifest: dict[str, Any]) -> None:
     info = meta / _meta_folder(manifest["id"], manifest["version"])
     info.mkdir(parents=True, mode=0o700)
     lines = []
-    for group, entries in manifest["entry_points"].items():
+    for group, entries in (manifest.get("entry_points") or {}).items():
         lines.append(f"[{group}]")
         lines.extend(f"{key} = {value}" for key, value in entries.items())
         lines.append("")
@@ -676,8 +737,9 @@ def _hub_message(error: HubRefused) -> str:
     }.get(error.code or "", error.detail)
 
 
-def install(job: Job, plugin_id: str, version: str | None, user: str) -> None:
-    """Ask the hub for the package, download, verify, check and unpack it, then restart the backend (a job)."""
+def install(job: Job, plugin_id: str, version: str | None, user: str, turn_on: bool = False) -> None:
+    """Ask the hub for the package, download, verify, check and unpack it, then restart the backend (a job). A visual
+    effect needs no restart; `turn_on` shows it at once (it is installed switched off otherwise)."""
     job.expect(6)
     job.step("Asking the marketplace about the plugin")
     try:
@@ -704,8 +766,12 @@ def install(job: Job, plugin_id: str, version: str | None, user: str) -> None:
             job.step("Checking that it suits this panel")
             with zipfile.ZipFile(package) as archive:
                 manifest = check_package(archive, plugin_id, version)
+                if turn_on and manifest.get("type") != EFFECT_TYPE:
+                    raise PluginRefused("This plugin is not a visual effect. Install it from the Marketplace tab.")
                 job.step("Installing")
-                _unpack(job, archive, manifest, {**detail, "tier": info.get("tier") or detail.get("tier")}, user)
+                _unpack(
+                    job, archive, manifest, {**detail, "tier": info.get("tier") or detail.get("tier")}, user, turn_on
+                )
         finally:
             package.unlink(missing_ok=True)  # the package itself is never kept
     except PluginRefused as error:
@@ -721,6 +787,9 @@ def install(job: Job, plugin_id: str, version: str | None, user: str) -> None:
             marketplace.heartbeat()
         except (HubRefused, HubUnavailable) as error:
             job.note(f"The licence could not be confirmed yet ({error}); the panel retries on its own.", "warning")
+    if manifest.get("type") == EFFECT_TYPE:
+        marketplace.wake()
+        return
     job.step("Restarting the panel to load it")
     job.note("The panel restarts in a few seconds; instances keep running.")
     marketplace.wake()
@@ -755,7 +824,14 @@ def _verify_download(
     job.write(f"SHA-256 {actual}\nSignature verified with hub key {key_id}\n")
 
 
-def _unpack(job: Job, archive: zipfile.ZipFile, manifest: dict[str, Any], detail: dict[str, Any], user: str) -> None:
+def _unpack(
+    job: Job,
+    archive: zipfile.ZipFile,
+    manifest: dict[str, Any],
+    detail: dict[str, Any],
+    user: str,
+    turn_on: bool = False,
+) -> None:
     plugin_id, version = manifest["id"], manifest["version"]
     base = plugins_dir() / plugin_id
     base.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -782,19 +858,27 @@ def _unpack(job: Job, archive: zipfile.ZipFile, manifest: dict[str, Any], detail
         "publisher": detail.get("publisher"),
         "permissions": list(manifest.get("permissions") or []),
         "requires": [{"id": i, "version": v} for i, v in _requirements(manifest)],
-        "entry_points": manifest["entry_points"],
+        "entry_points": manifest.get("entry_points") or {},
         "modules": sorted(_top_level_modules(archive.infolist())),
         "tampered": False,
         "tree_hash": hashed,
         "updated_at": now,
     }
 
+    effect = manifest.get("type") == EFFECT_TYPE
+
     def install(current: dict[str, Any] | None) -> dict[str, Any]:
         # what the administrators and the marketplace decided is taken from the record as it is now, in the same
         # write: a disable (or a heartbeat's licence) made while the files were unpacked is kept
+        kept = {}
+        if effect:
+            from sudoo import visual_effects
+
+            kept = {"effect": visual_effects.turned_on(current or {}, turn_on)}
         return {
             **new,
-            "enabled": (current or {}).get("enabled", True),
+            **kept,
+            "enabled": (effect and turn_on) or (current or {}).get("enabled", not effect),
             "standing": (current or {}).get("standing"),
             "licence": (current or {}).get("licence"),
             "switched_off": (current or {}).get("switched_off"),
@@ -825,8 +909,10 @@ def uninstall(job: Job, plugin_id: str, user: str) -> None:
     storage().delete(COLLECTION, plugin_id)
     audit.record(user, None, "plugin uninstalled", detail=f"{plugin_id} {rec['version']}")
     events.publish("plugins", plugin_id, {"changed": True})
-    job.step("Restarting the panel")
     marketplace.wake()
+    if is_effect(rec):
+        return
+    job.step("Restarting the panel")
     schedule_restart(f"plugin {plugin_id} uninstalled")
 
 
@@ -842,7 +928,12 @@ def set_enabled(plugin_id: str, value: bool, user: str) -> dict[str, Any]:
         raise PluginRefused(f"Disable {', '.join(needed_by)} first: it needs this plugin.")
     if value and rec.get("tampered"):
         raise PluginRefused("Its files were changed. Install it again to repair it.")
-    updated = _update(plugin_id, enabled=value) or rec
+    extra: dict[str, Any] = {}
+    if is_effect(rec):
+        from sudoo import visual_effects
+
+        extra["effect"] = visual_effects.turned_on(rec, value)
+    updated = _update(plugin_id, enabled=value, **extra) or rec
     audit.record(user, None, "plugin enabled" if value else "plugin disabled", detail=plugin_id)
     events.publish("plugins", plugin_id, {"changed": True})
     apply_changes(f"plugin {plugin_id} {'enabled' if value else 'disabled'}")
@@ -970,7 +1061,9 @@ def watch(start_job: Callable[..., Job] = jobs.start) -> None:
     lease_valid = marketplace.lease() is not None
     ending = False
     for plugin_id, rec in records().items():
-        if plugin_id in (LOADED or set()) and not _verified_now(plugin_id):
+        if (is_effect(rec) or plugin_id in (LOADED or set())) and not _verified_now(plugin_id):
+            continue
+        if is_effect(rec):  # its licence is asked each time it is shown: nothing to back up or restart
             continue
         ok, reason = allowed(rec, now, lease_valid)
         if not _paid(rec):
@@ -997,6 +1090,9 @@ def watch(start_job: Callable[..., Job] = jobs.start) -> None:
                       _licence_ended, plugin_id)  # fmt: skip
     if not ending and allowed_ids() != (LOADED or set()):
         schedule_restart("plugins changed (licences or marketplace)")
+    from sudoo import visual_effects
+
+    visual_effects.follow_the_day()
 
 
 def _verified_now(plugin_id: str) -> bool:

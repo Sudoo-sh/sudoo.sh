@@ -32,7 +32,9 @@ const yearly = (id: string, cents: number, month: number): PricePlan => ({
   savings_percent: Math.round(100 - (100 * cents) / (month * 12)),
 });
 
-type Entry = Omit<CatalogPlugin, "installed_version" | "license" | "action" | "compatible_version">;
+type Entry = Omit<CatalogPlugin, "tier" | "installed_version" | "license" | "action" | "compatible_version"> & {
+  tier: "free" | "paid";
+};
 const version = (v: string, ago: number) => ({
   version: v,
   min_sudoo_version: "1.0.0",
@@ -133,7 +135,7 @@ const ENTRIES: Entry[] = [
   },
 ];
 
-export function catalog(): CatalogPlugin[] {
+export function catalog(): (CatalogPlugin & Entry)[] {
   return ENTRIES.map((entry) => {
     const installed = plugins.find((p) => p.id === entry.id);
     const action = installed

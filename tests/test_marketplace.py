@@ -1056,6 +1056,17 @@ def test_a_revoked_key_makes_a_new_identity(hub: FakeHub, admin: Client) -> None
 # ---------------------------------------------------------------- catalogue: views, recommendations, icons
 
 
+def test_an_announced_plugin_is_shown_as_coming_soon(hub: FakeHub, admin: Client) -> None:
+    """The panel asks for announced plugins (the hub leaves them out for panels that do not), and shows no price."""
+    hub.listings["com.sample.helper"] = Listing(id="com.sample.helper", name="Sample helper", announced=True)
+    web, _ = admin
+    item = web.get("/api/v1/marketplace/catalog").get_json()["data"][0]
+    assert (item["action"], item["availability"], item["tier"]) == ("coming_soon", "coming_soon", None)
+    assert item["plans"] == [] and item["latest_version"] is None
+    detail = web.get("/api/v1/marketplace/catalog/com.sample.helper").get_json()["data"]
+    assert detail["availability"] == "coming_soon" and detail["plans"] == []
+
+
 def test_catalogue_marks_installed_plugins(hub: FakeHub, admin: Client) -> None:
     free_listing(hub, module="hello_catalogue", entry="hello-catalogue")
     paid_listing(hub)

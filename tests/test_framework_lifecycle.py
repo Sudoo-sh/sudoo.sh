@@ -25,7 +25,7 @@ from flask import Flask
 from tests.sample_framework import DATA, FakeEngine, FakeExposure, make_sample, sample
 
 from sudoo import engines, exposure, frameworks
-from sudoo.config import settings
+from sudoo.config import live, settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.engines.base import Engine
@@ -74,6 +74,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
     before = set(settings.backups_dir.glob("*")) if settings.backups_dir.exists() else set()
     make_sample(NAME, found.engine, 39700)
     yield found
+    live.change(dict.fromkeys(live.overrides()))
     for name in (NAME, OTHER):
         shutil.rmtree(store.folder(name), ignore_errors=True)
         STATE.remove(name)
@@ -212,8 +213,9 @@ def _repository(root: Path, name: str) -> Callable[[str], None]:
     return push
 
 
-@coupled(6, "after the new code arrived, starting writes Odoo's addons_path", JobError)
+@coupled(6, "after the new code arrived, starting writes Odoo's addons_path", KeyError)
 def test_updating_the_code(world: World, tmp_path: Path) -> None:
+    live.change({"safe_updates": False})  # else it stops earlier, at the backup before the update (phase 5)
     push = _repository(tmp_path, NAME)
     push("two")
     operations.update_code(world.job(), NAME)

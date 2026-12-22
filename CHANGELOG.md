@@ -40,14 +40,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   the steps can be sent to a colleague (without the secret).
 - **Change how it's connected**, in the menu of each repository on Code access: the present way keeps working until
   the new one does. Repositories connected earlier go on as they are.
+- **Connect with GitHub for whoever manages a repository:** a GitHub App created by **Connect a repository** can be added
+  to any repository by its admin on GitHub, without owning the organisation (unless the organisation does not allow it). It
+  belongs to the account of the person who creates it. The panel uses only what was connected here: others who add the app
+  to their own repositories are ignored, with their events.
+- When the browser blocks the new tab for GitHub, the dialog shows a link to the page.
+
+**If a GitHub App is connected already, there is nothing to do:** it keeps working, with its repositories. An app from
+before is private, so it can be added only to the account that owns it. To use it for repositories of other accounts too,
+change it on GitHub: **Advanced**, **Make public**; and, so that people who manage only a repository can add it, set
+**Members** and **Administration** to **No access** under **Permissions and events**. Without Members, sign-in by
+organisation membership and access by GitHub team stop working; without Administration, creating repositories and the
+repository guard do. Code access shows these steps under **GitHub App**.
 
 ### Changed
 
 - Code access lists every repository once, with how it is connected and whether its pushes arrive, instead of separate
   lists of deploy keys and instant updates.
-
-### Changed
-
 - **Much less processor time while nothing happens:** the panel reads the containers it knows by name instead of
   listing every container on the server every 5 seconds. Stops, crashes and starts are noticed as fast as before, new
   containers at once. `CONTAINER_LIST_SECONDS` (60; 0: as before) sets how often everything is still listed.

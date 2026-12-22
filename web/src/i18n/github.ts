@@ -42,6 +42,7 @@ const en = {
       button,
       " and choose the repositories (all, or selected ones). Installations made on GitHub show up here within a minute.",
     ],
+    nonePublic: "Not used yet. Connect a repository above: GitHub then adds the app to its account.",
     columns: { account: "Account", repositories: "Repositories", since: "Since" },
     suspended: "suspended",
     all: "All",
@@ -59,8 +60,23 @@ const en = {
       "Connect your GitHub account or your company's organisation once, and the panel reads every repository you allow, submodules included: no key per repository. Access is read-only and can be limited to selected repositories.",
     connect: "Connect GitHub",
     superAdmin: "A super admin connects the GitHub App.",
-    owned: (owner: string, organisation: boolean) =>
-      ` · owned by ${ltr(owner)} (${organisation ? "organisation" : "personal account"}); it can be installed only there`,
+    owned: (owner: string, organisation: boolean, everywhere: boolean) =>
+      ` · owned by ${ltr(owner)} (${organisation ? "organisation" : "personal account"}); ${everywhere ? "it can be added to any repository, and the panel uses only those connected here" : "it can be installed only there"}`,
+    others: {
+      title: "Use it for repositories of other accounts",
+      works:
+        "Everything connected now works as it is. This is needed only for repositories of other accounts, or when people who manage a repository, but not the organisation, should connect it themselves.",
+      private:
+        "In the app's settings on GitHub: Advanced, Make public. The panel still ignores everybody it did not accept.",
+      members:
+        "Permissions and events, Organization permissions: set Members to No access. Signing in by membership of an organisation, and access by GitHub team, stop working then.",
+      administration:
+        "Permissions and events, Repository permissions: set Administration to No access. Creating repositories from the panel, and the repository guard, stop working then.",
+      other: (name: string) => `Permissions and events, Organization permissions: set ${ltr(name)} to No access.`,
+      after:
+        "The panel notices within ten minutes. While Members or Administration has access, only an owner of an organisation can add the app to it.",
+      open: "Open the app's settings",
+    },
     settings: "App settings",
     confirmDisconnect:
       "Disconnect the GitHub App? The panel forgets its keys; instances of private repositories cannot get new code until it is connected again.",
@@ -139,6 +155,7 @@ const ar: typeof en = {
       button,
       " واختر المستودعات (كلها، أو مستودعات محددة). تظهر هنا عمليات التثبيت التي تتم على GitHub خلال دقيقة.",
     ],
+    nonePublic: "لم يُستخدم بعد. اربط مستودعًا من الأعلى: عندها يضيف GitHub التطبيق إلى حسابه.",
     columns: { account: "الحساب", repositories: "المستودعات", since: "منذ" },
     suspended: "معلّق",
     all: "الكل",
@@ -155,8 +172,22 @@ const ar: typeof en = {
       "اربط حسابك على GitHub أو مؤسسة شركتك مرة واحدة، فتقرأ اللوحة كل مستودع تسمح به، مع الوحدات الفرعية: دون مفتاح لكل مستودع. الوصول للقراءة فقط ويمكن قصره على مستودعات محددة.",
     connect: "اربط GitHub",
     superAdmin: "يربط المسؤول الأعلى تطبيق GitHub.",
-    owned: (owner, organisation) =>
-      ` · يملكه ${ltr(owner)} (${organisation ? "مؤسسة" : "حساب شخصي"})؛ ولا يمكن تثبيته إلا هناك`,
+    owned: (owner, organisation, everywhere) =>
+      ` · يملكه ${ltr(owner)} (${organisation ? "مؤسسة" : "حساب شخصي"})؛ ${everywhere ? "يمكن إضافته إلى أي مستودع، ولا تستخدم اللوحة إلا ما رُبط هنا" : "ولا يمكن تثبيته إلا هناك"}`,
+    others: {
+      title: "استخدامه لمستودعات حسابات أخرى",
+      works:
+        "كل ما رُبط حتى الآن يعمل كما هو. لا يلزم هذا إلا لمستودعات حسابات أخرى، أو ليربط من يدير مستودعًا دون المؤسسة مستودعه بنفسه.",
+      private: "في إعدادات التطبيق على GitHub: ‏Advanced ثم Make public. وتظل اللوحة تتجاهل كل من لم تقبله.",
+      members:
+        "في Permissions and events ثم Organization permissions اجعل Members على No access. عندها يتوقف تسجيل الدخول بعضوية المؤسسة والوصول بحسب فريق GitHub.",
+      administration:
+        "في Permissions and events ثم Repository permissions اجعل Administration على No access. عندها يتوقف إنشاء المستودعات من اللوحة وحارس المستودع.",
+      other: (name) => `في Permissions and events ثم Organization permissions اجعل ${ltr(name)} على No access.`,
+      after:
+        "تلاحظ اللوحة ذلك خلال عشر دقائق. وما دامت لـ‏Members أو Administration صلاحية فلا يضيف التطبيقَ إلى مؤسسة إلا أحدُ مالكيها.",
+      open: "افتح إعدادات التطبيق",
+    },
     settings: "إعدادات التطبيق",
     confirmDisconnect:
       "فصل تطبيق GitHub؟ تنسى اللوحة مفاتيحه؛ ولا تستطيع بيئات المستودعات الخاصة جلب شيفرة جديدة حتى يُربط مجددًا.",

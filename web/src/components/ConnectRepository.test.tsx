@@ -74,6 +74,7 @@ const app = (action: string, more = {}) => ({
   possible: ["ready", "choose", "install", "resume", "create"].includes(action),
   app_owner: "Acme",
   owner_type: null,
+  public: true,
   ...more,
 });
 const start = (more: Partial<Record<keyof RepositorySetup, unknown>> = {}) => {
@@ -192,26 +193,48 @@ describe("with GitHub", () => {
     expect(onReady).toHaveBeenCalledTimes(1);
   });
 
-  it("the first time creates the app for the account the address names, without asking whose it is", async () => {
+  it("the first time creates an app everybody can add, and asks nothing about accounts", async () => {
     start({ github: app("create", { owner_type: "Organization" }) });
-    server.answers[`POST ${HOME}/way`] = () => ({ way: "github", step: "github", started: true });
+    through();
     show();
     expect(await screen.findByText(/press Create, then Install/)).toBeTruthy();
-    expect(screen.queryByText("Whose account is it on GitHub?")).toBeNull();
     await press("Connect with GitHub");
-    expect(posts().at(-1)).toBe('POST /github/app/manifest {"organization":"Acme"}');
+    expect(posts().at(-1)).toBe('POST /github/app/manifest {"public":true}');
     expect(gone.posted).toEqual([["https://github.com/x", { name: "panel" }, undefined]]);
   });
 
-  it("asks whose account it is only when GitHub does not say", async () => {
-    start({ github: app("create") });
-    server.answers[`POST ${HOME}/way`] = () => ({ way: "github", step: "github", started: true });
-    show();
-    await screen.findByText("Whose account is it on GitHub?");
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Connect with GitHub" }).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("radio", { name: "My own account" }));
+  it("shows a link when the browser blocks the new tab", async () => {
+    start({ github: app("install", { url: "https://github.com/apps/panel/installations/new" }) });
+    through();
+    window.open = (() => null) as never;
+    show({ keepPage: true });
+    await screen.findByText("recommended");
     await press("Connect with GitHub");
-    expect(posts().at(-1)).toBe('POST /github/app/manifest {"organization":""}');
+    const link = screen.getByRole("link", { name: "Open the page on GitHub" });
+    expect(link.getAttribute("href")).toBe("https://github.com/apps/panel/installations/new");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(screen.getByText("Your browser did not open the new tab.")).toBeTruthy();
+  });
+
+  it("also when GitHub is to create the app first: the button sends its description", async () => {
+    start({ github: app("create") });
+    through();
+    window.open = (() => null) as never;
+    show({ keepPage: true });
+    await screen.findByText("recommended");
+    await press("Connect with GitHub");
+    const form = screen.getByRole("button", { name: "Open the page on GitHub" }).closest("form")!;
+    expect([form.method, form.action, form.target]).toEqual(["post", "https://github.com/x", "_blank"]);
+    expect(new FormData(form).get("manifest")).toBe('{"name":"panel"}');
+    expect(gone.posted).toEqual([]);
+  });
+
+  it("says what to do when GitHub offers only a request, or nothing", async () => {
+    start({ way: "github", step: "github", started: true, github: app("install") });
+    show();
+    fireEvent.click(await screen.findByText("Something else on GitHub?"));
+    expect(screen.getByText("The button says Request instead of Install.")).toBeTruthy();
+    expect(screen.getByText(/does not allow apps/)).toBeTruthy();
   });
 
   it("says when an owner of the organisation must approve", async () => {
@@ -242,6 +265,16 @@ describe("with a deploy key", () => {
     server.answers[`GET ${HOME}`] = () => ({ step: "done", instant: true, messages: { ...made, state: "ready" } });
     await press("Check now");
     expect(screen.getByText("Everything is ready")).toBeTruthy();
+  });
+
+  it("shows a link when the browser blocks GitHub's page", async () => {
+    start({ way: "key", step: "key", started: true, key: KEY });
+    window.open = (() => null) as never;
+    show();
+    await screen.findByText("Step 1 of 2");
+    await press("Copy the key and open GitHub");
+    expect(copied).toEqual([KEY.public_key]);
+    expect(screen.getByRole("link", { name: "Open the page on GitHub" }).getAttribute("href")).toBe(KEY.page_url);
   });
 
   it("never puts the secret in the steps for a colleague", async () => {

@@ -1689,10 +1689,45 @@ What the app may do, and nothing more:
 | Optional: Contents: write | Grant **Contents: write** on a repository in GitHub (the app's page, Permissions, accept the change) to let "New branch" in the panel create the branch there. Without it the dialog shows the git commands instead. The panel only creates a branch reference with it; setting `BRANCH_CREATE_FROM_PANEL` turns it off. With `BRANCH_MERGE_BY_PANEL` on (off by default), the merge review's **Merge** uses it too, for one call: `POST /repos/{owner}/{repo}/merges` of the reviewed commit (GitHub's REST reference lists Contents: write for it); never into a production branch unless `BRANCH_MERGE_PRODUCTION_ALLOWED`. |
 | Optional: Pull requests: write for the merge review | With `BRANCH_MERGE_PR_BY_PANEL` on (off by default), the merge review's **Open a pull request** calls `POST /repos/{owner}/{repo}/pulls` (Pull requests: write) with a token limited to that one repository and permission. Without it, or with the setting off, the review links to GitHub's own pre-filled pull request page, where people merge with their own rights. Each button appears only where GitHub reports the permission, read again before each call. The panel never changes the repository's default branch: after **Use this branch for production** it shows the steps. |
 | Events | **Push**, **Create**, **Delete** (branches), **Pull request**, plus the installation events GitHub always sends |
-| Visibility | Private: only the account that owns it can install it |
+| Visibility | Public when made by **Connect a repository** (whoever manages a repository can add it; the panel uses only [what it accepted](#whose-installations-count)); private when made with **Connect GitHub**: only the account that owns it can install it |
 | Webhook | `<panel address>/hooks/github-app`, signed with a secret GitHub creates |
 
+### Whose installations count
+
+Anyone on GitHub can install a public app. The panel uses an installation only when one of these is true, and every
+other one is ignored: no code is read, no repository listed, its events are answered without being handled, and nothing
+about it is stored.
+
+* It gives the app a repository that someone who may manage it in the panel is connecting with **Connect with GitHub**.
+  The panel asks GitHub about that repository itself; an installation number in a link proves nothing.
+* A super admin accepted the account by name (`POST /api/v1/github/app/installations` with `{"account"}`).
+* The app is private and the installation is on the account that owns it, or the panel used it already before.
+
+An accepted installation keeps counting when repositories are added to it or removed from it on GitHub. Who sees a
+project's repository in the panel does not change: only people who may manage the project.
+
+GitHub lets a repository admin install an app when it asks for no Administration and for nothing about the organisation,
+and the organisation has not turned this off. Otherwise GitHub offers **Request**: an owner of the organisation
+approves, and the repository is ready by itself. The app made by **Connect a repository** therefore has no
+**Members: read**: sign-in for members of an organisation (`GITHUB_SIGN_IN_ORGS`), access by GitHub team, creating
+repositories and the repository guard need an app made with **Connect GitHub** under the organisation.
+
+### Using an app from before for other accounts
+
+An app that is connected already keeps working and needs no change. It is private. To add it to repositories of other
+accounts, open its settings on GitHub (**Code access**, **GitHub App**, **App settings**):
+
+1. **Advanced**, **Make public**.
+2. So that people who manage only a repository can add it: **Permissions and events**, set **Organization permissions**,
+   **Members** and **Repository permissions**, **Administration** to **No access**. What stops working then is in the
+   paragraph above. Leave them when an owner of each organisation adds the app.
+
+The panel notices within ten minutes. GitHub does not let an app become private again while other accounts have it.
+
 ### Which account should own the app
+
+For an app that everyone can add, this does not matter: it belongs to whoever created it. If that person leaves, transfer
+it on GitHub (**Advanced**, **Transfer ownership**). The rest of this section is about a private app.
 
 A private GitHub App can be installed **only on the account that owns it**. An app created on your personal account
 can never read the repositories of your company's organisation, and an app created under the organisation cannot
@@ -1747,7 +1782,7 @@ instance), it says what applies, with a button to fix it:
 
 | Message begins with | What it means | What to do |
 | :--- | :--- | :--- |
-| The panel's GitHub App belongs to &lt;account&gt; | The repository's owner is another account; a private app cannot be installed there | Reconnect the app under that organisation ([Which account should own the app](#which-account-should-own-the-app)), or use a deploy key |
+| The panel's GitHub App belongs to &lt;account&gt; | The repository's owner is another account; a private app cannot be installed there | [Make the app public](#using-an-app-from-before-for-other-accounts), reconnect it under that organisation ([Which account should own the app](#which-account-should-own-the-app)), or use a deploy key |
 | The GitHub App is not installed on &lt;owner&gt; | The app belongs to that account but has no installation there | **Install on &lt;owner&gt;** |
 | The GitHub App's installation on &lt;owner&gt; is suspended | Someone suspended it on GitHub | Unsuspend it in the installation's settings on GitHub |
 | The GitHub App is installed on &lt;owner&gt;, but &lt;repository&gt; is not among the repositories it may read | The installation has **Only select repositories** | **Choose repositories** and add it |
@@ -3068,14 +3103,14 @@ One dialog connects a repository, from **Code access** and wherever the panel sa
 or with a deploy key and then the repository's own webhook. Who may do it: `github.manage`, and for a project's
 repository also `projects.manage` in that project. Creating the GitHub App, which the first use of **Connect with GitHub** on a
 panel does, stays with super admins (`settings.manage`); others are told to ask one, and can use a deploy key. The
-panel works out from the public profile of the repository's owner whether the app belongs on a personal account or an
-organisation, and asks only when GitHub does not say.
+app belongs to the account of the person who creates it and can be added to any repository by its admin;
+[only what was connected here counts](#whose-installations-count).
 
 * A new key waits in `keys/setup` until GitHub accepts it, so it never takes the place of access that works.
 * While the dialog waits for a step on GitHub it looks every `REPOSITORY_SETUP_CHECK_SECONDS` (5; 0: only **Check now**),
   for at most `REPOSITORY_SETUP_CHECK_MINUTES` (15), and never while the page is hidden.
-* The app of a panel belongs to one account and cannot be added to others: for their repositories the dialog offers the
-  deploy key.
+* A private app cannot be added to other accounts than its owner's: for their repositories the dialog offers the deploy
+  key ([how to change that](#using-an-app-from-before-for-other-accounts)).
 * The app tells about pushes only while `UPDATE_TRIGGERS` names `github-app` (the default). Without it the dialog says that
   pushes are found by the regular check.
 

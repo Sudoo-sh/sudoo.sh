@@ -1562,7 +1562,7 @@ read access, which it gets in one of two ways:
 
 | Way | What it covers | Who can do it |
 | :--- | :--- | :--- |
-| **Connect with GitHub** (recommended) | Code and instant pushes together, through the panel's GitHub App. Every repository you allow, submodules included. Read-only code. | The first time on a panel: a super admin who owns the account or organisation on GitHub. After that: whoever may choose the App's repositories there. |
+| **Connect with GitHub** (recommended) | Code and instant pushes together, through the panel's GitHub App. Every repository you allow, submodules included. Read-only code. | The first time on a panel: a super admin. After that: anyone with admin rights on the repository, unless its organisation leaves this to its owners. |
 | **Use a deploy key** | Exactly one repository, in two steps: a key for the code, then its new pushes. | Anyone with admin rights on that one repository on GitHub. |
 
 ### Connect a repository
@@ -1580,6 +1580,9 @@ repository access; for a project's repository also the right to manage that proj
 **Everything is ready**. The first time on a panel, GitHub first asks you to create the panel's app: press **Create GitHub
 App**, and GitHub goes straight on to choosing the repository. When GitHub opened in another tab, close that tab and go back:
 the dialog has noticed by itself.
+
+If GitHub offers **Request** instead of **Install**, an owner of the organisation must approve: press it, and the
+repository is ready by itself when they do. If your browser blocks the new tab, the dialog shows a link to the page.
 
 **Use a deploy key, step 1 of 2, "Let the panel read the code":**
 

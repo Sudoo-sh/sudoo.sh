@@ -62,6 +62,7 @@ _NETWORK = (
     r"Could not resolve host|name resolution|unreachable|timed out|Connection (?:refused|reset|closed)|"
     r"Failed to connect|returned error: (?:429|5\d\d)"
 )
+_ASKED_AT_ONCE = 3  # repositories of one account GitHub is asked about when the app is installed there
 _APP_SECONDS = 10  # while somebody waits for the app, its installations are read this often at most
 
 
@@ -210,10 +211,33 @@ def _look(rid: str, name: str) -> dict[str, Any]:
     return {"ok": ok, "reason": None if ok else _refusal(log, keyed=github.has_key(rid))}
 
 
+def arrived(payload: dict[str, Any]) -> bool:
+    """The app was installed somewhere (its webhook says so): accept it when it brings a repository somebody here is
+    connecting this way, so an owner's approval counts also after the page was closed. GitHub is asked only when such a
+    repository belongs to that account."""
+    account = str(((payload.get("installation") or {}).get("account") or {}).get("login") or "").lower()
+    waiting = [
+        doc for rid, doc in everything().items()
+        if account and rid.split("/")[0] == account and doc.get("way") == GITHUB and not doc.get("read_at")
+    ]  # fmt: skip
+    for doc in waiting[:_ASKED_AT_ONCE]:
+        try:
+            if github_app.accept_for(str(doc["repository"]), str(doc.get("started_by") or "")):
+                access_check.forget()
+                return True
+        except github_app.GitHubError:
+            return False  # the open page, or the next one, asks again
+    return False
+
+
 def _look_through_app(rid: str, name: str) -> dict[str, Any]:
     github_app.sync_if_stale(_APP_SECONDS)
+    doc = get(rid) or {}
     try:
-        if github_app.covers(name):
+        covered = github_app.covers(name)
+        if not covered and doc.get("way") == GITHUB and github_app.installation_for(name.split("/")[0]) is None:
+            covered = github_app.accept_for(name, str(doc.get("started_by") or "")) is not None
+        if covered:
             if github.has_key(rid) and not (get(rid) or {}).get("read_at"):
                 github.delete_key(rid)  # git would go on using it
             return {"ok": True, "reason": None}
@@ -252,17 +276,17 @@ def look(rid: str, name: str, fresh: bool = False) -> dict[str, Any]:
 
 def through_github(name: str, may_connect: bool) -> dict[str, Any]:
     """What the way "github" needs for the repository `name`: {"action", "url", "possible", "app_owner",
-    "owner_type"}. action: ready; choose (the repository, on GitHub), install or resume, at `url`; create (no app yet)
+    "owner_type", "public"}. action: ready; choose (the repository, on GitHub), install or resume, at `url`; create (no app yet)
     or ask (the same, for someone who may not connect one); elsewhere (the app can only be added to `app_owner`),
     missing (the app reads this account's repositories, and this is none of them) or unknown (GitHub cannot say)."""
-    answer = {"action": "", "url": "", "app_owner": None, "owner_type": None}
+    answer = {"action": "", "url": "", "app_owner": None, "owner_type": None, "public": False}
     app = github_app.describe()
     if app is None:
         answer["action"] = "create" if may_connect else "ask"
         if may_connect:
             answer["owner_type"] = github_app.owner_type(name.split("/")[0])
     else:
-        answer["app_owner"] = app["owner"].get("login")
+        answer.update(app_owner=app["owner"].get("login"), public=bool(app.get("public")))
         github_app.sync_if_stale()
         try:
             found = None if github_app.covers(name) else github_app.explain(name)

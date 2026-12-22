@@ -52,6 +52,8 @@ MATCH_CHARS = 4096
 """Only the first characters of an entry are searched (a megabyte line cannot slow a search down)."""
 PATTERN_ENTRY_SECONDS = 0.02
 PATTERN_REQUEST_SECONDS = 2.0
+PATTERN_REPEATS = 100_000
+"""Largest size of a search pattern with its counted repetitions written out (_written_out)."""
 MAX_SCAN_BYTES = 64 * 2**20
 """A page reads at most this much of a log (Docker's rotated files are far smaller by default)."""
 JOB_LOG_LINES = 20000
@@ -171,11 +173,44 @@ def matcher(query: str) -> Callable[[str], bool]:
     return lambda line: wanted in line.casefold()
 
 
+def _written_out(pattern: str) -> int:
+    """At least the size of `pattern` with every counted repetition in it written out: counts in a row add up, a count
+    around a group multiplies what the group holds."""
+    plain = re.sub(r"\\.", "aa", pattern, flags=re.S)
+    sets = r"\[\^?\]?([^\]]*)\]"
+    # syntax this small reader does not follow: every count is taken as a multiplier, which is never too small
+    unsure = any("[" in found for found in re.findall(sets, plain))
+    unsure = unsure or re.search(r"\(\?(?:#|[A-Za-z0-9-]*[xV])", plain) is not None
+    plain = re.sub(sets, lambda found: "a" * len(found[0]), plain)
+    whole = len(pattern)
+    sizes = [0]  # of each open group, the outermost first
+    last = 0  # of the item a count would repeat
+    for token in re.findall(r"\{[^{}]*\}|.", plain, re.S):
+        if token == "(":
+            sizes.append(1)
+            last = 0
+        elif token == ")" and len(sizes) > 1:
+            last = sizes.pop()
+            sizes[-1] += last
+        elif len(token) > 1:
+            times = max([1, *(int(number) for number in re.findall(r"[0-9]+", token))])
+            whole *= times
+            sizes[-1] += last * (times - 1) + len(token)
+            last = last * times + len(token)
+        else:
+            unsure = unsure or token in "[)"
+            last = 1
+            sizes[-1] += 1
+    return whole if unsure or len(sizes) > 1 else sizes[0]
+
+
 def compile_pattern(pattern: str) -> regex.Pattern[str]:
-    """`pattern` as a regular expression (ignoring case), or ValueError with what is wrong: too long, not valid, or
-    too slow already on short probe texts (nested repetitions such as `(a+)+`)."""
+    """`pattern` as a regular expression (ignoring case), or ValueError with what is wrong: too long, not valid, too
+    many repetitions, or too slow already on short probe texts (nested repetitions such as `(a+)+`)."""
     if len(pattern) > MAX_QUERY:
         raise ValueError(f"The pattern is too long (at most {MAX_QUERY} characters).")
+    if _written_out(pattern) > PATTERN_REPEATS:
+        raise ValueError("This regular expression has too many repetitions. Simplify it.")
     try:
         compiled = regex.compile(pattern, regex.IGNORECASE | regex.V0)
     except (regex.error, OverflowError, RecursionError) as error:

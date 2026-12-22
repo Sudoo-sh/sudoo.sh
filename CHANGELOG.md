@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Limits on log search patterns and on hiding secrets:** a search pattern has a limit on its repetitions, and hiding
+  secrets in the lines of a failed step has a time limit; past it the whole text is hidden.
 - **The last push of a large burst is not missed:** when a repository sends more push messages than
   `PUSH_MESSAGES_PER_MINUTE` accepts, a signed push over the limit makes the panel look at that repository once,
   `PUSH_LOOK_AGAIN_SECONDS` (60) later. `PUSH_LOOK_AGAIN_CEILING` (10 times the limit) bounds what is examined in a

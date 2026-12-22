@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ..base import Framework, Image, Manifest
+from ..base import Framework, Image, Manifest, ServiceSet
+from .layout import layout
 from .manifest import CAPABILITIES, ID, NAME, VERSIONS
 
 CREATABLE = False
@@ -35,6 +36,11 @@ class FrappeFramework(Framework):
             Image(self.settings.frappe_database_image, "the database server"),
             Image(self.settings.frappe_cache_image, "the cache"),
         )
+
+    def services(self, name: str, values: Mapping[str, str]) -> ServiceSet:
+        from sudoo.instances import resources, store
+
+        return layout(self.settings, resources.stage_of(name), values, store.folder(name) / "config")
 
     def version_of(self, env: Mapping[str, str]) -> str:
         return env[VERSION_KEY]

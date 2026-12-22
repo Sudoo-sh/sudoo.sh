@@ -1,11 +1,10 @@
 // Visual effects (visual-effects/, docs/PLUGINS.md section 10). None of this applies while no effect shows: the
 // canvas and the attributes are on the page only then.
 
-// over the page and under the top bar, the sidebar, menus and dialogs; it takes no clicks
+// over the page, below the top bar and under the sidebar, menus and dialogs; it takes no clicks. Its place comes from
+// pageArea() in visual-effects/run.ts
 .effect-canvas {
   position: fixed;
-  top: 0;
-  height: 100vh;
   z-index: 19;
   pointer-events: none;
 }

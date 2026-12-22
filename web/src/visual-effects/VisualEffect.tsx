@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { createEngine, type Engine } from "./engine";
-import { followTheme, loadImages, pageTheme } from "./run";
+import { followTheme, loadImages, pageArea, pageTheme } from "./run";
 import { setEffectShowing } from "./surfaces";
 import type { CurrentEffect, Mode } from "./types";
 
@@ -31,11 +31,8 @@ function Drawing({ current, mode }: { current: CurrentEffect; mode: Mode }) {
     if (!canvas || !root) return;
     let gone = false;
     let stop = () => {};
-    // the canvas covers the page beside the sidebar
     const fit = () => {
-      const { left, width } = root.getBoundingClientRect();
-      canvas.style.left = `${left}px`;
-      canvas.style.width = `${width}px`;
+      for (const [side, pixels] of Object.entries(pageArea(root))) canvas.style.setProperty(side, `${pixels}px`);
     };
     void loadImages(current.images).then((images) => {
       if (gone) return;
@@ -46,7 +43,7 @@ function Drawing({ current, mode }: { current: CurrentEffect; mode: Mode }) {
         images,
         view: () => ({
           x: canvas.offsetLeft,
-          y: 0,
+          y: canvas.offsetTop,
           w: canvas.offsetWidth,
           h: canvas.offsetHeight,
         }),

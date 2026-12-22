@@ -43,3 +43,10 @@ export async function loadImages(addresses: Record<string, string>): Promise<Map
   );
   return found;
 }
+
+/** Where the page's canvas goes, in the window: beside the sidebar and under the top bar, which is see-through. */
+export function pageArea(root: Element) {
+  const { left, width } = root.getBoundingClientRect();
+  const top = Math.max(0, root.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0);
+  return { left, top, width, height: Math.max(0, window.innerHeight - top) };
+}

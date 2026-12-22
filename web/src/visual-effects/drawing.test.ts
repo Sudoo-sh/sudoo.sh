@@ -5,6 +5,7 @@ import { falloff, sheenPixels, turn } from "./frost";
 import { drop, fill, findRoom, lieDown, makeLedge, mostPieces } from "./ledge";
 import { mapQuietPlaces } from "./quiet";
 import { seeded } from "./random";
+import { pageArea } from "./run";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -106,5 +107,15 @@ describe("the quiet places", () => {
     vi.spyOn(window, "scrollY", "get").mockReturnValue(200);
     expect(map.at(340, 216, 2)).toBe(true);
     expect(map.at(340, 416, 2)).toBe(false);
+  });
+});
+
+describe("where the page's effect is drawn", () => {
+  it("is beside the sidebar and starts below the top bar, so nothing shows behind the bar's words", () => {
+    const root = document.createElement("div");
+    root.innerHTML = '<header class="topbar"></header>';
+    placed(root, 240, 0, 1000, 3000);
+    placed(root.firstElementChild!, 240, 0, 1000, 96);
+    expect(pageArea(root)).toEqual({ left: 240, top: 96, width: 1000, height: window.innerHeight - 96 });
   });
 });

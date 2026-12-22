@@ -25,7 +25,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sudoo import engines, exposure
+from sudoo import engines, exposure, frameworks
 from sudoo.config import settings
 from sudoo.core import events, jobs, slots
 from sudoo.core.shell import capture, succeeds
@@ -269,7 +269,8 @@ def collect() -> None:
         odoo_started = started.get(store.container(name, "odoo"))
         other = observed.get(name)
         if engines.kind_of(env) != engines.DOCKER:
-            running, db_running = bool(other and other.running), bool(other and other.db_running)
+            services = other.services if other else frozenset()
+            running, db_running = _main_service(name) in services, "db" in services
             cpu = (other.cpu if other else 0.0) / cores
             memory = other.memory if other else 0
             limit = min((other.limit if other else 0) or memory_total, memory_total)
@@ -371,6 +372,14 @@ def _observed_elsewhere(names: list[str]) -> dict[str, engines.Observation]:
         except Exception as exc:  # noqa: BLE001 - the monitor keeps measuring the others
             print(f"monitor: {kind} instances not measured: {exc!r}", flush=True)
     return found
+
+
+def _main_service(name: str) -> str:
+    """The service visitors of the instance reach; "" when its framework is not there, so it is shown stopped."""
+    try:
+        return frameworks.of(name).manifest.services[0]
+    except frameworks.UnknownFramework:
+        return ""
 
 
 def _started_at(names: list[str]) -> dict[str, float]:

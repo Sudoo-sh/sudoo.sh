@@ -3471,6 +3471,20 @@
     "description": "Pause an instance after this many hours without visits; 0: never."
   },
   {
+    "key": "forgotten_pause_minutes",
+    "env": "FORGOTTEN_PAUSE_MINUTES",
+    "value": 60,
+    "env_value": 60,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Pause an instance (never production) whose Odoo was stopped without an error while only its database keeps running, once both have been so for this many minutes; 0: never."
+  },
+  {
     "key": "auto_pause",
     "env": "AUTO_PAUSE",
     "value": true,

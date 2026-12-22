@@ -85,7 +85,15 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
     groups: [
       {
         id: "newInstances",
-        keys: ["auto_pause", "idle_hours", "auto_update", "auto_upgrade", "delete_after_days", "odoo_admin_password"],
+        keys: [
+          "auto_pause",
+          "idle_hours",
+          "forgotten_pause_minutes",
+          "auto_update",
+          "auto_upgrade",
+          "delete_after_days",
+          "odoo_admin_password",
+        ],
       },
       {
         id: "stages",

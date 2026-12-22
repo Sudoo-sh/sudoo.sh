@@ -1181,6 +1181,11 @@ export function ProjectWorkspace({
             {t.cannotRead} {meta.branches_error}
           </Callout>
         )}
+        {!meta.branches_error && meta.branches_hint && (
+          <p className="xsmall faint" role="note" data-testid="branches-hint">
+            {t.readOtherWay} {meta.branches_hint}
+          </p>
+        )}
         <div className="workspace">
           <aside className="ws-side" aria-label={w.branches} data-open={listOpen || undefined}>
             {phone && (

@@ -610,6 +610,10 @@ interface Seed {
   /** stopped at the end of its lifetime this long ago (waiting for deletion) */
   expiredAgo?: number;
   submodules?: { path: string; url: string }[];
+  /** its branch was deleted from the repository (the repository's branches leave it out) */
+  branchDeleted?: boolean;
+  /** ... and the project backed it up and switched it off this long ago (branch_deleted "archive") */
+  archivedAgo?: number;
 }
 
 const SEEDS: Seed[] = [
@@ -785,6 +789,40 @@ const SEEDS: Seed[] = [
     deleteAfter: 60,
   },
   {
+    // its branch was deleted from the repository after its pull request was merged: "Deleted from the repository"
+    // with Back up and download, Switch off and Delete instance
+    repo: "acme-retail",
+    branch: "gift-cards",
+    stage: "development",
+    version: "18.0",
+    edition: "enterprise",
+    status: "online",
+    createdAgo: 9 * DAY,
+    createdBy: "ines",
+    visitedAgo: 3 * HOUR,
+    profile: { cpu: 0.6, memory: 0.7 * GIB, rpm: 2, ms: 80, errors: 0 },
+    upFor: 3 * HOUR,
+    deleteAfter: 30,
+    branchDeleted: true,
+  },
+  {
+    // its branch was deleted and the project archived it: "Backed up and switched off", with the backup's link
+    repo: "nile-logistics",
+    branch: "night-routes",
+    stage: "development",
+    version: "17.0",
+    edition: "community",
+    status: "switched_off",
+    createdAgo: 15 * DAY,
+    createdBy: "omar",
+    visitedAgo: 2 * DAY,
+    profile: { cpu: 0.5, memory: 0.6 * GIB, rpm: 1, ms: 70, errors: 0 },
+    upFor: 0,
+    deleteAfter: 30,
+    branchDeleted: true,
+    archivedAgo: 1 * DAY + 3 * HOUR,
+  },
+  {
     // at the end of its lifetime, waiting for deletion (Recently deleted): its branch says so
     repo: "zahra-clinic",
     branch: "lab-results",
@@ -883,7 +921,8 @@ function build(seed: Seed): Instance {
     git: {
       repository: repo ? repoUrl(repo.name) : null,
       branch: seed.branch ?? null,
-      branch_deleted_on_github: false,
+      branch_deleted_on_github: !!seed.branchDeleted,
+      branch_archived: null,
       commit: head
         ? { sha: head.sha, subject: head.subject, author: head.author, age: ageText(Date.parse(head.when)) }
         : null,
@@ -1068,6 +1107,12 @@ function seedBackups() {
   addBackup(by("zahra-clinic-main"), "manual", OPENED - 5 * HOUR, 296 * MIB);
   addBackup(by("acme-retail-loyalty-points"), "daily", OPENED - 1 * DAY - 22 * HOUR);
   addBackup(by("nile-logistics-upgrade-18"), "before-update", OPENED - 3 * HOUR - 6 * MINUTE);
+  for (const seed of SEEDS.filter((each) => each.archivedAgo != null)) {
+    const archived = by(`${seed.repo}-${seed.branch}`);
+    const at = OPENED - seed.archivedAgo!;
+    const made = addBackup(archived, "manual", at);
+    archived.git.branch_archived = { at: at / 1000, backup: made.file };
+  }
   const appointments = by("zahra-clinic-appointments");
   const restored = OPENED - 2 * HOUR - 14 * MINUTE;
   const before = addBackup(appointments, "before-restore", restored);

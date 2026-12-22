@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Deleted branches are visible, with a way to keep a backup:** a branch deleted from the repository shows as
+  "Deleted from the repository" on the project's branch list and on its instance's page, with Back up and download,
+  Switch off and Delete instance (production is never offered Delete). An instance the project archived says
+  "Backed up and switched off" and links the backup it made.
+
+### Fixed
+
+- **Deleted branches are noticed when the GitHub App cannot read the repository:** the branch list and the branch
+  check now read the branches the way the builds do (the deploy key, or the address the project's instances fetch
+  from), and the App's message is only a quiet note. A look that cannot read the repository never archives or deletes
+  anything, and branches made meanwhile are only recorded.
+
 ## [3.11.5] - 2026-12-21
 
 ### Added

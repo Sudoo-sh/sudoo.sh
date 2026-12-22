@@ -801,6 +801,9 @@ export interface Instance {
     repository: string | null;
     branch: string | null;
     branch_deleted_on_github: boolean;
+    /** backed up and switched off because the branch was deleted (the project's branch_deleted option); "at" in
+     *  seconds since 1970, "backup" the file made (null: unknown) */
+    branch_archived?: { at: number | null; backup: string | null } | null;
     commit: { sha: string; subject: string; author: string; age: string } | null;
   };
   settings: { auto_update: boolean; auto_upgrade: boolean; auto_pause: boolean; delete_after_days: number };
@@ -1752,6 +1755,8 @@ export interface ProjectDetail extends Project {
 export interface ProjectMeta {
   default_branch: string | null;
   branches_error: string | null;
+  /** the project's own address could not be read, but the builds' access could: shown quietly */
+  branches_hint?: string | null;
   branches_read_at: string | null;
   capacity: {
     comfortable: number;

@@ -9235,6 +9235,48 @@
     "description": "Seconds each check before a build may take."
   },
   {
+    "key": "create_access_check",
+    "env": "CREATE_ACCESS_CHECK",
+    "value": true,
+    "env_value": true,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "The New instance form and a branch's Create instance dialog check, before Create, that the panel can read the repository, the branch exists and every submodule's repository can be read; while something is wrong the problem and its fix are shown and Create waits. Off: the forms do not check (the creation itself still checks first while BUILD_PREFLIGHT is on)."
+  },
+  {
+    "key": "create_access_check_cache_seconds",
+    "env": "CREATE_ACCESS_CHECK_CACHE_SECONDS",
+    "value": 60,
+    "env_value": 60,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Seconds the result of the code access check before creating is reused for the same repository and branch, so filling in the form does not ask again and again (Check again always asks anew; 0: never reused)."
+  },
+  {
+    "key": "errors_technical_details",
+    "env": "ERRORS_TECHNICAL_DETAILS",
+    "value": false,
+    "env_value": false,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "boolean",
+    "minimum": null,
+    "description": "Failure and problem messages are written in plain words, without the names of the tools behind them. On: administrators (settings.manage) also see a folded Technical details line with the original technical reason under the message."
+  },
+  {
     "key": "git_max_parallel",
     "env": "GIT_MAX_PARALLEL",
     "value": 4,

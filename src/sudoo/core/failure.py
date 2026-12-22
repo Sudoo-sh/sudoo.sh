@@ -14,8 +14,9 @@ written by the failed step and keeps what a developer needs, by kind of failure,
                    follows them (the tail of it: the module, the file inside the repository, the exception)
     other          nothing recognisable: no details, only the step and the reason
 
-When no rule and no hint explains the failure, the reason is the last error line of the step ("The download from
-GitHub stopped: fatal: ..."), never a pointer to a log nobody may be able to read (summary()).
+When no rule and no hint explains the failure, the reason says in plain words which step stopped (summary()), never
+a pointer to a log nobody may be able to read; the last error line of the step is kept apart as "technical", shown
+only to administrators with ERRORS_TECHNICAL_DETAILS on (web/v1/resources.failure_resource).
 
 kept_lines() is the evidence a failed job keeps (FAILURE_LOG_LINES, core/jobs.py): the last lines of the failed step,
 infrastructure noise left out, cleaned and then scrubbed (explain/scrub.py: Authorization headers, passwords, tokens,
@@ -223,22 +224,31 @@ def last_error_line(log: str) -> str | None:
     return shown[-1].strip()[:SUMMARY_LINE] if shown else None
 
 
-def summary(step: str | None, line: str) -> str:
-    """The reason of a failure no rule recognised: what stopped, and the error line itself."""
+def summary(step: str | None, line: str = "") -> str:
+    """The reason of a failure no rule recognised, in plain words: what stopped. The error line itself is technical
+    (it names the tools behind the step): it is kept apart as the failure's "technical" reason (describe), which only
+    administrators see, with ERRORS_TECHNICAL_DETAILS on."""
     lowered = (step or "").lower()
     if "github" in lowered and ("download" in lowered or "code" in lowered):
-        what = "The download from GitHub stopped"
+        what = "Downloading the code stopped"
     elif step:
         what = f'The step "{step}" stopped'
     else:
         what = "The job stopped"
-    return f"{what}: {line}"
+    return (
+        f"{what} because of an error the panel did not recognise. Try again; if it fails again, the error details "
+        "show where it stopped."
+    )
 
 
 def describe(step: str | None, reason: str, log: str, tests: dict[str, Any] | None = None) -> dict[str, Any]:
-    """The "Why it failed" of a job: {"step", "reason", "kind", "details", "repository"} and, when a rule of
-    core/failure_rules.py recognised the cause, "rule"."""
+    """The "Why it failed" of a job: {"step", "reason", "kind", "details", "repository"}, "technical" (the last error
+    line of the failed step, for administrators only: web/v1/resources.failure_resource) and, when a rule of
+    core/failure_rules.py recognised the cause, "rule". The reason is in plain words, without tool names."""
     found = extract(log, tests)
+    technical = last_error_line(log)
+    if technical:
+        found = found | {"technical": technical}
     lines = [clean(line) for line in failed_step_text(log).splitlines() if _relevant_line(line)]
     # a step's own explanation ("Sudoo.sh: ..." in the log) wins over every pattern, as it always has: no rule then
     rule = None if hints.has_panel_hint(log) else failure_rules.match(lines)

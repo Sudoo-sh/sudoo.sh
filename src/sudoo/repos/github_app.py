@@ -576,23 +576,24 @@ def explain(full_name: str) -> dict[str, str] | None:
         if app_owner.lower() != owner.lower():
             return {
                 "reason": "app_owned_elsewhere",
-                "message": f"The panel's GitHub App belongs to {app_owner}. A private GitHub App can only be installed "
-                f"on the account that owns it, so it can never read the repositories of {owner}. To use them, "
-                f"disconnect it on the GitHub access page and connect GitHub again for {owner} (an owner of "
-                f"{owner} on GitHub has to create the app).",
+                "message": f"The panel's app belongs to the account {app_owner}. A private app can only be added to "
+                f"the account that owns it, so it can never read the repositories of {owner}. To use them, "
+                f"disconnect it on the Code access page and connect again for {owner} (an owner of {owner} has to "
+                "set it up).",
                 "url": "/github",
-                "label": "Open GitHub access",
+                "label": "Open code access",
             }
         return {
             "reason": "not_installed",
-            "message": f"The GitHub App is not installed on {owner}. Install it there and give it this repository.",
+            "message": f"The panel's app is not added to the account {owner}. Add it there and give it this "
+            "repository.",
             "url": install_url(data),
-            "label": f"Install on {owner}",
+            "label": f"Add to {owner}",
         }
     if found.get("suspended"):
         return {
             "reason": "suspended",
-            "message": f"The GitHub App's installation on {owner} is suspended. Unsuspend it on GitHub.",
+            "message": f"The panel's access to the account {owner} is suspended. Turn it back on.",
             "url": str(found.get("settings_url", "")),
             "label": "Open the installation",
         }
@@ -604,15 +605,15 @@ def explain(full_name: str) -> dict[str, str] | None:
         if names is not None and full_name.lower() not in names:
             return {
                 "reason": "not_selected",
-                "message": f"The GitHub App is installed on {owner}, but {full_name} is not among the repositories it "
-                "may read. Add it to the installation's selected repositories.",
+                "message": f"The panel's app is added to {owner}, but {full_name} is not among the repositories it "
+                "may read. Add it to the repositories the app may read.",
                 "url": str(found.get("settings_url", "")),
                 "label": "Choose repositories",
             }
     return {
         "reason": "not_found",
-        "message": f"The GitHub App can read the repositories of {owner}, but GitHub does not know {full_name}. "
-        "Check the address.",
+        "message": f"The panel can read the repositories of {owner}, but {full_name} was not found. Check the "
+        "address.",
         "url": "",
         "label": "",
     }
@@ -660,7 +661,7 @@ def repository_creation(owner: str) -> dict[str, Any]:
         return {
             "possible": False,
             "reason": "suspended",
-            "message": f"The GitHub App's installation on {owner} is suspended. Unsuspend it on GitHub.",
+            "message": f"The panel's access to the account {owner} is suspended. Turn it back on.",
             "url": str(found.get("settings_url", "")),
             "label": "Open the installation",
         }

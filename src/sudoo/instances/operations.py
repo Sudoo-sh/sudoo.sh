@@ -132,8 +132,16 @@ def _catch_mail(job: Job, name: str) -> None:
 
 
 def create(job: Job, plan: dict[str, Any]) -> None:
-    """Create an instance from `plan` (see web/api_instances.py). On failure everything created is removed."""
+    """Create an instance from `plan` (see web/api_instances.py). On failure everything created is removed. With
+    BUILD_PREFLIGHT on, the code access is checked first (repos/access_check.py): a problem fails the creation at
+    once, in plain words, before any folder, image or container work."""
     name, folder = plan["name"], store.folder(plan["name"])
+    if plan.get("repo") and settings.build_preflight:
+        try:
+            _check_code_access(job, plan)
+        except BaseException:
+            store.release_ports(plan["ports"])
+            raise
     try:
         folder.mkdir(parents=True)  # claims the name; the cleanup below never touches another instance
     except FileExistsError as error:
@@ -178,6 +186,17 @@ def create(job: Job, plan: dict[str, Any]) -> None:
     managed_names.wake()  # its managed name (every plan): asked for now
 
 
+def _check_code_access(job: Job, plan: dict[str, Any]) -> None:
+    """Fail the creation when the panel cannot read the repository, the branch is missing or a submodule's repository
+    cannot be read (the same check as the New instance form; a remembered problem is checked again)."""
+    from sudoo.repos import access_check, preflight
+
+    job.step("Checking the repository before the build")
+    found = access_check.check(str(plan["repo"]), str(plan.get("branch") or "main"), trust_problems=False)
+    if found["problems"]:
+        preflight.stop(job, found["problems"][0])
+
+
 INSTANCE_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 
 
@@ -209,7 +228,7 @@ def clone_branch(job: Job, plan: dict[str, Any], addons: Path) -> None:
             if attempt == tries:
                 raise JobError(
                     str(error),
-                    hint=f"The branch {plan['branch']} was not available on GitHub yet after {tries} tries "
+                    hint=f"The branch {plan['branch']} was not available in the code repository yet after {tries} tries "
                     f"over about {round(waited)} seconds. If the branch was just created, create the instance again "
                     "from the branch page in a minute; otherwise check that the branch exists and has a commit.",
                 ) from error
@@ -233,7 +252,8 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     if plan.get("version_note"):  # a new branch's version: why this one (projects/module_versions.py)
         job.note(str(plan["version_note"]))
     job.expect(
-        7  # Odoo image, preparing, database container, Odoo database, public link, starting Odoo, waiting
+        len(job.steps)  # the code access check (create), when it ran
+        + 7  # Odoo image, preparing, database container, Odoo database, public link, starting Odoo, waiting
         + bool(plan["repo"])
         + enterprise
         + bool(plan.get("modules") or plan.get("products") or (plan["install_modules"] and plan["repo"]))
@@ -1094,7 +1114,7 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
     says why and the update below runs as usual."""
     addons = store.addons_dir(name)
     if not capture(git(addons, "remote", "get-url", "origin")):
-        raise JobError("This instance has no GitHub repository.")
+        raise JobError("This instance has no code repository.")
     paused = _paused(name)
     safe = stages.safe_updates(store.read_env(name))  # always in production
     run = _Update(snapshot(addons))
@@ -1296,7 +1316,7 @@ def connect_repository(job: Job, name: str, repo: str, branch: str, install_modu
     if asked, and restart. From then on the instance is like one created from that repository; its data is kept."""
     addons = store.addons_dir(name)
     if capture(git(addons, "remote", "get-url", "origin")):
-        raise JobError("This instance already has a GitHub repository.")
+        raise JobError("This instance already has a code repository.")
     from sudoo import projects  # late: projects/ reads instances' files through this package
 
     if projects.of_workspace_instance(name):
@@ -1379,8 +1399,8 @@ def _save_to_github(job: Job, addons: Path, undo: Callable[[], None]) -> None:
     if job.run_unchecked(git(addons, "push"), timeout=300):
         undo()
         raise JobError(
-            "GitHub refused the change. The repository's deploy key needs write access "
-            "(tick 'Allow write access' for it on GitHub). The change was undone on the server."
+            "The code repository refused the change. The panel's access key for the repository needs write access "
+            "(allow writing for it in the repository's settings). The change was undone on the server."
         )
 
 

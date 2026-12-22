@@ -95,7 +95,7 @@ def test_an_error_raised_before_any_output_is_kept_too() -> None:
     job = jobs.start("evidence-box", "Create instance", "create", work, user="system")
     _wait(job)
     assert any("token could not be made" in line for line in job.failure["lines"])
-    assert "token could not be made" in job.failure["reason"]
+    assert "token could not be made" in job.failure["technical"]
 
 
 def test_the_build_failure_keeps_the_lines() -> None:
@@ -175,14 +175,17 @@ def test_the_general_hint_never_sends_people_to_the_servers_log() -> None:
     assert all("server's log" not in hint for _pattern, hint in hints._HINTS)
 
 
-def test_an_unknown_error_is_summed_up_by_its_last_error_line() -> None:
+def test_an_unknown_error_is_said_plainly_and_its_last_error_line_kept_apart() -> None:
     log = (
         "\n== Downloading the code from GitHub\n$ git clone x\nCloning into 'addons'...\nfatal: weird thing happened\n"
     )
     described = failure.describe("Downloading the code from GitHub", hints.GENERAL_HINT, log)
-    assert described["reason"] == "The download from GitHub stopped: fatal: weird thing happened"
+    assert described["reason"].startswith("Downloading the code stopped because of an error")
+    assert "GitHub" not in described["reason"] and "fatal" not in described["reason"]
+    assert described["technical"] == "fatal: weird thing happened"
     other = failure.describe("Starting Odoo", hints.GENERAL_HINT, "\n== Starting Odoo\nsomething odd\nerror: boom\n")
-    assert other["reason"] == 'The step "Starting Odoo" stopped: error: boom'
+    assert other["reason"].startswith('The step "Starting Odoo" stopped') and "boom" not in other["reason"]
+    assert other["technical"] == "error: boom"
     nothing = failure.describe("Starting Odoo", hints.GENERAL_HINT, "\n== Starting Odoo\n")
     assert nothing["reason"] == hints.GENERAL_HINT
 
@@ -191,7 +194,8 @@ def test_the_job_hint_is_the_summary_too() -> None:
     job = jobs.start("evidence-box", "Create instance", "create", _failing(SECRET_LINES), user="system")
     _wait(job)
     assert job.hint == job.failure["reason"]
-    assert job.hint.startswith("The download from GitHub stopped: fatal: something unusual")
+    assert job.hint.startswith("Downloading the code stopped") and "GitHub" not in job.hint
+    assert str(job.failure["technical"]).startswith("fatal: something unusual")
 
 
 # ---------------------------------------------------------------- 5. the version of a new branch
@@ -281,7 +285,9 @@ def test_a_new_branch_that_never_appears_says_so(monkeypatch: pytest.MonkeyPatch
                                 tmp_path / "addons")  # fmt: skip
     assert waits == [5]
     assert (
-        raised.value.hint and "was not available on GitHub yet" in raised.value.hint and "2 tries" in raised.value.hint
+        raised.value.hint
+        and "was not available in the code repository yet" in raised.value.hint
+        and "2 tries" in raised.value.hint
     )
 
 

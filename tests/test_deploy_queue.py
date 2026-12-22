@@ -308,7 +308,7 @@ def test_a_queued_update_runs_the_repository_check_again_when_it_starts(
     assert job.status == "failed"
     assert "updated dq-stage" not in "".join(job.log)  # nothing was deployed
     assert job.failure is not None and job.failure["step"] == "Checking the repository before the build"
-    assert job.hint == gone["hint"]
+    assert job.hint == preflight.plain_reason(gone)
     assert any("does not exist on GitHub" in line for line in job.failure.get("lines") or [])  # FAILURE_LOG_LINES
     assert deploy_queue.item_of("dq-stage") is None  # it failed: it does not wait again
     stopped = [entry for entry in audit.latest(limit=20, instance="dq-stage") if not entry["ok"]]

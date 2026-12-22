@@ -404,6 +404,9 @@ const en = {
     build_preflight: "Check the repository before a build",
     build_preflight_pinned: "Also check pinned submodule commits",
     build_preflight_timeout_seconds: "Time for each check (seconds)",
+    create_access_check: "Check code access before creating",
+    create_access_check_cache_seconds: "Remember the code access check (seconds)",
+    errors_technical_details: "Technical details under error messages",
     git_max_parallel: "Git processes at once",
     instance_owner_change: "Who may change an instance's owner",
     project_handoff_export: "Handoff packs",
@@ -1269,6 +1272,12 @@ const en = {
     build_preflight_pinned:
       "Also check that each submodule's pinned commit can be fetched (one more request per submodule).",
     build_preflight_timeout_seconds: "How long each check before a build may take.",
+    create_access_check:
+      "The create forms check, before Create, that the repository, the branch and every submodule's repository can be read; a problem is shown with its fix and Create waits.",
+    create_access_check_cache_seconds:
+      "How long the result is reused for the same repository and branch while the form is filled in; Check again always asks anew (0: never reused).",
+    errors_technical_details:
+      "Messages are in plain words without tool names. On: administrators also see the original technical reason, folded under the message.",
     git_max_parallel: "Most git processes the panel runs at once to read repositories; the others wait their turn.",
     instance_owner_change: "The owner of a staging or development instance gets its expiry warnings.",
     project_handoff_export:
@@ -2747,6 +2756,9 @@ const ar: typeof en = {
     build_preflight: "فحص المستودع قبل البناء",
     build_preflight_pinned: "فحص إيداعات الوحدات الفرعية المثبّتة أيضًا",
     build_preflight_timeout_seconds: "مهلة كل فحص (ثوانٍ)",
+    create_access_check: "التحقق من الوصول إلى الشيفرة قبل الإنشاء",
+    create_access_check_cache_seconds: "مدة تذكّر نتيجة التحقق من الوصول إلى الشيفرة (ثوانٍ)",
+    errors_technical_details: "التفاصيل التقنية تحت رسائل الخطأ",
     git_max_parallel: "عمليات git في الوقت نفسه",
     instance_owner_change: "من يمكنه تغيير مالك النسخة",
     project_handoff_export: "حزم التسليم",
@@ -3584,6 +3596,12 @@ const ar: typeof en = {
       "قبل أن يأخذ البناء مكانًا، يُفحص أن المستودع مقروء وأن الفرع موجود وأن عنوان كل وحدة فرعية مسموح به؛ ويتوقف فورًا مع السبب.",
     build_preflight_pinned: "يُفحص أيضًا أن إيداع كل وحدة فرعية المثبّت يمكن جلبه (طلب إضافي لكل وحدة فرعية).",
     build_preflight_timeout_seconds: "المدة التي قد يستغرقها كل فحص قبل البناء.",
+    create_access_check:
+      "تتحقق نماذج الإنشاء، قبل زر الإنشاء، من أن المستودع والفرع ومستودع كل وحدة فرعية مقروءة؛ وتُعرض المشكلة مع طريقة حلها وينتظر زر الإنشاء.",
+    create_access_check_cache_seconds:
+      "المدة التي تُستعمل فيها النتيجة نفسها للمستودع والفرع نفسيهما أثناء تعبئة النموذج؛ و«تحقّق من جديد» يسأل دائمًا من جديد (0: لا تُستعمل مرة أخرى).",
+    errors_technical_details:
+      "الرسائل بكلمات بسيطة دون أسماء الأدوات. عند التفعيل: يرى المسؤولون أيضًا السبب التقني الأصلي مطويًا تحت الرسالة.",
     git_max_parallel: "أكبر عدد من عمليات git تشغّلها اللوحة في الوقت نفسه لقراءة المستودعات؛ وتنتظر البقية دورها.",
     instance_owner_change: "يتلقى مالك نسخة التجهيز أو التطوير تنبيهات انتهائها.",
     project_handoff_export:

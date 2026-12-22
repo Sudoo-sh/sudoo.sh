@@ -4126,6 +4126,29 @@ route("GET", "/repositories/access", ({ query }) => {
   );
 });
 
+// the check before creating (repos/access_check.py): every repository reads, except the demo's "private" one, whose
+// private submodule the panel was never given access to (so the form shows how the problem looks)
+route("GET", "/repositories/access-check", ({ query }) => {
+  need("instances.view");
+  const url = query.get("url") ?? "";
+  const branch = query.get("branch") ?? "";
+  if (!branch) throw new Problem(400, "The field 'branch' is required.");
+  const name = /github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(url)?.[1] ?? url;
+  const problems = /private/i.test(name)
+    ? [
+        {
+          code: "submodule_access" as const,
+          message: `The panel cannot read the repository of the submodule vendor/payroll (${name.split("/")[0]}/payroll-private).`,
+          hint: `Give the panel access to ${name.split("/")[0]}/payroll-private on the Code access page, then check again.`,
+          fix: { url: "/github", label: "Open code access" },
+          repository: `${name.split("/")[0]}/payroll-private`,
+          path: "vendor/payroll",
+        },
+      ]
+    : [];
+  return ok({ enabled: true, ok: problems.length === 0, problems, checked_at: Date.now() / 1000 });
+});
+
 // ---------------------------------------------------------------- documentation
 
 route("GET", "/docs", () => ok(DOCS));
@@ -4437,13 +4460,13 @@ route("POST", "/projects/:id/github/check", ({ params }) => {
       {
         id: "repository",
         status: "ok",
-        message: `The server can read ${project.repository} through the GitHub App.`,
+        message: `The server can read ${project.repository} through the panel's app.`,
         fix: null,
       },
       {
         id: "installation",
         status: "ok",
-        message: `The GitHub App is installed on ${owner} (selected repositories) and covers ${project.repository}.`,
+        message: `The panel's app is added to ${owner} (selected repositories) and covers ${project.repository}.`,
         fix: {
           url: `https://github.com/organizations/${owner}/settings/installations`,
           label: "Open the installation",
@@ -4453,17 +4476,17 @@ route("POST", "/projects/:id/github/check", ({ params }) => {
         id: "permissions",
         status: "warning",
         message:
-          "Contents and Metadata can be read; Commit statuses: write is not granted, so builds are not shown on GitHub's commits.",
+          "Contents and Metadata can be read; Commit statuses: write is not granted, so builds are not shown on the repository's commits.",
         fix: { url: `https://github.com/organizations/${owner}/settings/installations`, label: "Review permissions" },
       },
       {
         id: "webhook",
         status: "ok",
         message:
-          "The webhook goes to this panel and the latest of this repository's deliveries (push, 2026-11-22T08:41:12Z) arrived.",
+          "The notifications go to this panel and the latest of this repository's deliveries (push, 2026-11-22T08:41:12Z) arrived.",
         fix: null,
       },
-      { id: "submodules", status: "ok", message: "All 2 submodules can be read (1 with a deploy key).", fix: null },
+      { id: "submodules", status: "ok", message: "All 2 submodules can be read (1 with an access key).", fix: null },
     ],
   });
 });

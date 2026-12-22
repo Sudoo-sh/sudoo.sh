@@ -200,7 +200,8 @@ def test_without_a_rule_or_a_hint_the_last_line_is_the_reason() -> None:
 
     log = "something unrecognisable happened\n"
     d = failure.describe("Update", hints.friendly_hint(log), log)
-    assert "rule" not in d and d["reason"] == 'The step "Update" stopped: something unrecognisable happened'
+    assert "rule" not in d and d["reason"].startswith('The step "Update" stopped because of an error')
+    assert d["technical"] == "something unrecognisable happened"
 
 
 def test_a_step_s_own_explanation_wins_over_a_rule() -> None:
@@ -241,5 +242,8 @@ def test_instance_creation_explains_docker_pool_exhaustion(line: str) -> None:
     found = failure.describe("Starting Odoo", hints.GENERAL_HINT, f"\n== Starting Odoo\n{line}\n")
     assert found["reason"].startswith("This server has no room for more instance networks")
     assert found["rule"]["id"] == "docker_network_pool_exhausted"
-    assert "sudo sudoo-install docker defaults" in found["rule"]["fix"]
+    rule = found["rule"]
+    assert "administrator" in rule["fix"]
+    assert not any(word in f"{rule['title']} {rule['explanation']} {rule['fix']}".lower()
+                   for word in ("docker", "subnet", "sudo"))  # fmt: skip
     assert failure.kept_lines(f"\n== Starting Odoo\n{line}\n", 5)

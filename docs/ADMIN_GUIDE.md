@@ -4593,6 +4593,14 @@ Every rule below is a setting (docs/CONFIGURATION.md); the defaults keep the pan
 * **Builds.** `BUILD_PREFLIGHT` checks the repository, the branch and the submodules' addresses before an automatic
   build takes a running slot; a problem becomes a failed build with the reason. `BUILD_FAILED_MODULES_STATUS` makes a
   build whose modules failed a warning or a failure.
+* **Creating.** `CREATE_ACCESS_CHECK` makes the New instance form and a branch's Create instance dialog check the
+  repository, the branch and every submodule's repository (private ones included) before Create; a problem is shown
+  with a link to the Code access page and Create waits (**Check again**). The answer is reused for
+  `CREATE_ACCESS_CHECK_CACHE_SECONDS`. With `BUILD_PREFLIGHT` on, the creation job runs the same check first, so an
+  API or command-line creation fails at once with the same message.
+* **Error messages.** Failure messages and e-mails are written in plain words, without tool names (no Docker, GitHub,
+  git, containers or deploy keys), and show no installer commands. Turn on `ERRORS_TECHNICAL_DETAILS` to let
+  administrators (`settings.manage`, super admins) see the original technical reason folded under each message.
 
 ### Python requirements
 

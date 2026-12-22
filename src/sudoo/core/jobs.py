@@ -503,7 +503,7 @@ def _with_evidence(job: Job, hint: str, found: dict[str, Any], log: str) -> tupl
             if found.get("reason") in (None, "", GENERAL_HINT):
                 line = failure.last_error_line(log)
                 if line:
-                    found = {**found, "reason": failure.summary(job.failed_step(), line)}
+                    found = {**found, "reason": failure.summary(job.failed_step(), line), "technical": line}
             hint = str(found.get("reason") or hint)  # the summary made from the error line, when there is one
         lines = failure.kept_lines(log, int(settings.failure_log_lines))
         if lines:

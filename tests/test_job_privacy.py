@@ -146,7 +146,8 @@ def test_a_failure_without_a_known_cause_is_summed_up_by_its_last_line() -> None
     job = jobs.start("privacy-box", "Restart", "restart", lambda job: (job.step("Restarting Odoo"),
                      job.write("something odd\n"), (_ for _ in ()).throw(JobError("command failed: x"))))  # fmt: skip
     _wait(job)
-    assert job.hint == 'The step "Restarting Odoo" stopped: something odd'
+    assert job.hint.startswith('The step "Restarting Odoo" stopped') and "something odd" not in job.hint
+    assert job.failure is not None and job.failure["technical"] == "something odd"
     assert job.failure is not None and job.failure["kind"] == "other" and job.failure["details"] == []
     assert job.failure["reason"] == job.hint and job.failure["lines"] == ["something odd"]
     silent = jobs.start("privacy-box", "Restart", "restart", lambda job: (job.step("Restarting Odoo"),
@@ -355,7 +356,8 @@ def test_a_submodule_access_failure_is_e_mailed_to_who_pushed(sent: list[Any]) -
     ((to, key, values),) = sent
     assert to == "huda@example.com" and key == "push_failed"
     assert values["branch"] == "feature-a" and values["commit"] == "3f2a91c Add payments"
-    assert "acme/payments" in values["what_to_do"] and "GitHub App" in values["what_to_do"]
+    assert "acme/payments" in values["what_to_do"] and "access key" in values["what_to_do"]
+    assert "GitHub" not in values["what_to_do"] and "deploy key" not in values["what_to_do"]
     assert "Repository not found" in values["details"].text and "/opt/" not in values["details"].text
     assert values["link"].endswith("/projects/" + pid + "/branches/feature-a/history") or values["link"] == ""
     entry = storage().logs(limit=1, instance="erp-dev")[0]

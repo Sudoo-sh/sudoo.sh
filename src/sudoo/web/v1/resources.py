@@ -91,7 +91,20 @@ def failure_resource(found: dict[str, Any] | None) -> dict[str, Any] | None:
             "fix": str(rule.get("fix") or ""),
             "captured": {str(k): str(v) for k, v in dict(rule.get("captured") or {}).items()},
         } | ({"excerpt_line": int(rule["excerpt_line"])} if rule.get("excerpt_line") else {})
+    fix = found.get("fix")
+    if isinstance(fix, dict) and fix.get("url"):  # the page that solves it (a check before a build or a creation)
+        shown["fix"] = {"url": str(fix["url"]), "label": str(fix.get("label") or "")}
+    if found.get("technical") and _technical_shown():  # ERRORS_TECHNICAL_DETAILS, administrators only
+        shown["technical"] = str(found["technical"])
     return shown
+
+
+def _technical_shown() -> bool:
+    from flask import has_request_context
+
+    from ..security import shows_technical_details
+
+    return has_request_context() and shows_technical_details()
 
 
 def failure_without_log(failure: Any) -> Any:

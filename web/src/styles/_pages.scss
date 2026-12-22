@@ -2497,6 +2497,28 @@ tr.invited {
     font-size: var(--text-12);
     color: var(--text-3);
   }
+  // a branch deleted from the repository: its name muted and struck, "Deleted" with its icon (never colour alone)
+  &[data-deleted] .ws-name {
+    color: var(--text-3);
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in srgb, var(--text-3) 60%, transparent);
+  }
+  .ws-deleted {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: var(--text-12);
+    font-weight: 500;
+    color: var(--negative);
+    background: color-mix(in srgb, var(--negative) 10%, transparent);
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+  }
 }
 .ws-overlay {
   cursor: grabbing;

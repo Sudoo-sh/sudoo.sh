@@ -15,6 +15,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Settings for plugins:** the panel keeps the settings a plugin declares, stores its secrets encrypted and write-only,
   turns it on for chosen projects (it is off everywhere at first), and asks an administrator to approve each address the
   plugin may reach. Available in the API.
+- **Deleted branches are visible, with a way to keep a backup:** a branch deleted from the repository is marked
+  "Deleted" in the project's branch list (with its icon, its name muted, last in its stage) and shows "Deleted from
+  the repository" on its instance's page, with Back up and download, Switch off and Delete instance (production is
+  never offered Delete). An instance the project archived says "Backed up and switched off" and links the backup it
+  made, or its Backups tab when it is not certain which backup that was.
+
+### Fixed
+
+- **A deleted branch without an instance leaves the branch list:** a branch deleted from the repository is listed
+  only while an instance still follows it. A look at the repository that cannot read it, or that lists no branch at
+  all where branches were seen before, never archives or deletes anything.
 
 ## [3.11.5] - 2026-12-21
 

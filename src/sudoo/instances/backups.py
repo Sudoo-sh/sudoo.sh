@@ -581,7 +581,7 @@ def replace_filestore(job: Job, name: str, db: str, archive: zipfile.ZipFile | N
         # the folder is the script's argument ($1), never part of the script's text
         script = 'rm -rf "$1" && mkdir -p "$1" && tar -x -C "$1" && chown -R odoo: "$1"'
         target = f"/var/lib/odoo/filestore/{db}"
-        _feed(engines.of(name).filestore_cmd(name, script, target), tar_file, "filestore")
+        _feed(odoo.filestore_cmd(name, script, target), tar_file, "filestore")
 
 
 _NEUTRALIZE_SQL = (

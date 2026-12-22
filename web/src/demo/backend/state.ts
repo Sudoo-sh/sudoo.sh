@@ -8,6 +8,7 @@ import type {
   Backup,
   BackupKind,
   DeployKey,
+  PushRepository,
   Failure,
   GitHubAppState,
   InstalledPlugin,
@@ -253,13 +254,16 @@ function shellAndProfiler(role: Role): RoleInfo {
   };
   if (setting("shell_enabled") === false)
     return { ...found, permissions: found.permissions.filter((p) => !SHELL.includes(p)) };
-  const extra =
-    { admins: [], maintainers: ["maintainer"], developers: ["maintainer", "developer"] }[
-      String(setting("shell_roles")) as "admins"
-    ] ?? [];
-  return (extra as string[]).includes(found.name)
-    ? { ...found, permissions: [...found.permissions, "instances.shell"] }
-    : found;
+  const extra = shellPermissions(found.name);
+  return extra.length ? { ...found, permissions: [...found.permissions, ...extra] } : found;
+}
+
+/** The shell permissions the settings add for a role, psql never beyond SHELL_ROLES (roles.shell_permissions). */
+export function shellPermissions(role: string, production = false): Permission[] {
+  const lets = (key: string) => (ROLES_OF[String(setting(key) ?? "admins")] ?? []).includes(role);
+  if (!lets("shell_roles")) return [];
+  const psql = lets("shell_psql_roles") && (!production || lets("shell_psql_production_roles"));
+  return psql ? SHELL : ["instances.shell"];
 }
 
 // ---------------------------------------------------------------- repositories on GitHub
@@ -282,7 +286,7 @@ export const REPOS: DemoRepo[] = [
     name: "acme-retail",
     description: "Acme Retail: point of sale, loyalty and e-commerce customisations",
     defaultBranch: "main",
-    branches: ["main", "staging", "pos-refunds", "loyalty-points", "ecommerce-bundles"],
+    branches: ["main", "staging", "pos-refunds", "loyalty-points", "ecommerce-bundles", "18.0-retail-pos"],
     modules: ["acme_pos_refunds", "acme_loyalty", "acme_website_bundles", "acme_reports"],
     pushedAgo: 38 * MINUTE,
     commits: [
@@ -610,6 +614,10 @@ interface Seed {
   /** stopped at the end of its lifetime this long ago (waiting for deletion) */
   expiredAgo?: number;
   submodules?: { path: string; url: string }[];
+  /** its branch was deleted from the repository (the repository's branches leave it out) */
+  branchDeleted?: boolean;
+  /** ... and the project backed it up and switched it off this long ago (branch_deleted "archive") */
+  archivedAgo?: number;
 }
 
 const SEEDS: Seed[] = [
@@ -785,6 +793,40 @@ const SEEDS: Seed[] = [
     deleteAfter: 60,
   },
   {
+    // its branch was deleted from the repository after its pull request was merged: "Deleted from the repository"
+    // with Back up and download, Switch off and Delete instance
+    repo: "acme-retail",
+    branch: "gift-cards",
+    stage: "development",
+    version: "18.0",
+    edition: "enterprise",
+    status: "online",
+    createdAgo: 9 * DAY,
+    createdBy: "ines",
+    visitedAgo: 3 * HOUR,
+    profile: { cpu: 0.6, memory: 0.7 * GIB, rpm: 2, ms: 80, errors: 0 },
+    upFor: 3 * HOUR,
+    deleteAfter: 30,
+    branchDeleted: true,
+  },
+  {
+    // its branch was deleted and the project archived it: "Backed up and switched off", with the backup's link
+    repo: "nile-logistics",
+    branch: "night-routes",
+    stage: "development",
+    version: "17.0",
+    edition: "community",
+    status: "switched_off",
+    createdAgo: 15 * DAY,
+    createdBy: "omar",
+    visitedAgo: 2 * DAY,
+    profile: { cpu: 0.5, memory: 0.6 * GIB, rpm: 1, ms: 70, errors: 0 },
+    upFor: 0,
+    deleteAfter: 30,
+    branchDeleted: true,
+    archivedAgo: 1 * DAY + 3 * HOUR,
+  },
+  {
     // at the end of its lifetime, waiting for deletion (Recently deleted): its branch says so
     repo: "zahra-clinic",
     branch: "lab-results",
@@ -883,7 +925,8 @@ function build(seed: Seed): Instance {
     git: {
       repository: repo ? repoUrl(repo.name) : null,
       branch: seed.branch ?? null,
-      branch_deleted_on_github: false,
+      branch_deleted_on_github: !!seed.branchDeleted,
+      branch_archived: null,
       commit: head
         ? { sha: head.sha, subject: head.subject, author: head.author, age: ageText(Date.parse(head.when)) }
         : null,
@@ -964,7 +1007,7 @@ function pastJob(
 export const CREATE_STEPS = (i: Pick<Instance, "odoo" | "source" | "git">, withModules = true) => [
   `Using Odoo ${i.odoo.version} already on this server`,
   "Preparing the instance",
-  ...(i.source === "repository" ? ["Downloading the code from GitHub"] : []),
+  ...(i.source === "repository" ? ["Downloading the code"] : []),
   ...(i.odoo.edition === "enterprise" ? [`Preparing the Odoo ${i.odoo.version} Enterprise add-ons`] : []),
   ...(i.source === "repository" ? ["Installing Python requirements"] : []),
   "Starting the database",
@@ -978,8 +1021,8 @@ export const CREATE_STEPS = (i: Pick<Instance, "odoo" | "source" | "git">, withM
 ];
 export const UPDATE_STEPS = [
   "Backing up the database and files before the update",
-  "Checking GitHub for new code",
-  "Downloading the latest code from GitHub",
+  "Checking for new code",
+  "Downloading the latest code",
   "Installing Python requirements",
   "Upgrading modules: changed modules",
   "Restarting Odoo",
@@ -1068,6 +1111,12 @@ function seedBackups() {
   addBackup(by("zahra-clinic-main"), "manual", OPENED - 5 * HOUR, 296 * MIB);
   addBackup(by("acme-retail-loyalty-points"), "daily", OPENED - 1 * DAY - 22 * HOUR);
   addBackup(by("nile-logistics-upgrade-18"), "before-update", OPENED - 3 * HOUR - 6 * MINUTE);
+  for (const seed of SEEDS.filter((each) => each.archivedAgo != null)) {
+    const archived = by(`${seed.repo}-${seed.branch}`);
+    const at = OPENED - seed.archivedAgo!;
+    const made = addBackup(archived, "manual", at);
+    archived.git.branch_archived = { at: at / 1000, backup: made.file };
+  }
   const appointments = by("zahra-clinic-appointments");
   const restored = OPENED - 2 * HOUR - 14 * MINUTE;
   const before = addBackup(appointments, "before-restore", restored);
@@ -1149,8 +1198,8 @@ function seedFailure() {
     "update",
     [
       "Backing up the database and files before the update",
-      "Checking GitHub for new code",
-      "Downloading the latest code from GitHub",
+      "Checking for new code",
+      "Downloading the latest code",
       "Upgrading modules: nile_wms",
       `Putting the instance back to ${instance.git.commit!.sha}`,
     ],
@@ -1173,22 +1222,20 @@ function seedFailure() {
 
 // ---------------------------------------------------------------- a download that stopped for no known reason
 
-/** A download from GitHub that stopped with an error no rule knows: the reason is its last error line, and the last
+/** A download of the code that stopped with an error no rule knows: the reason says so in plain words, and the last
  *  lines of the step are kept with the failure (FAILURE_LOG_LINES), shown folded away under Why it failed. */
 function seedDownloadFailure() {
   const instance = instances.get("nile-logistics-fleet-gps");
   if (!instance) return;
   const line = "fatal: loose object 4c1d9e27b0 (stored in .git/objects/4c/1d9e27b0) is corrupt";
-  const reason = `The download from GitHub stopped: ${line}`;
+  const reason =
+    "Downloading the code stopped because of an error the panel did not recognise. Try again; if it fails again, " +
+    "the error details show where it stopped.";
   pastJob(
     instance,
     "Get latest code",
     "update",
-    [
-      "Backing up the database and files before the update",
-      "Checking GitHub for new code",
-      "Downloading the latest code from GitHub",
-    ],
+    ["Backing up the database and files before the update", "Checking for new code", "Downloading the latest code"],
     26 * HOUR,
     9,
     "GitHub push",
@@ -1196,7 +1243,7 @@ function seedDownloadFailure() {
       status: "failed",
       error: reason,
       failure: {
-        step: "Downloading the latest code from GitHub",
+        step: "Downloading the latest code",
         reason,
         kind: "git",
         details: ["error: object file .git/objects/4c/1d9e27b0 is empty", line],
@@ -1233,11 +1280,7 @@ function seedSubmoduleRefusal() {
     instance,
     "Get latest code",
     "update",
-    [
-      "Backing up the database and files before the update",
-      "Checking GitHub for new code",
-      "Downloading the latest code from GitHub",
-    ],
+    ["Backing up the database and files before the update", "Checking for new code", "Downloading the latest code"],
     5 * HOUR + 12 * MINUTE,
     21,
     "karim",
@@ -1245,7 +1288,7 @@ function seedSubmoduleRefusal() {
       status: "failed",
       error: reason,
       failure: {
-        step: "Downloading the latest code from GitHub",
+        step: "Downloading the latest code",
         reason,
         kind: "other",
         details: [],
@@ -1463,6 +1506,52 @@ export const deployKeys: DeployKey[] = [
     created: (OPENED - 95 * DAY) / 1000,
     github_url: `https://github.com/${OWNER}/legacy-addons/settings/keys/new`,
   },
+];
+
+/** Instant updates: one repository of each state. */
+const pushRepository = (name: string, more: Partial<PushRepository>): PushRepository => ({
+  repo: name.toLowerCase(),
+  name,
+  set_up: false,
+  address: null,
+  address_changed: false,
+  state: "off",
+  via: null,
+  last_push: null,
+  last_refused: null,
+  missed: null,
+  check_minutes: 2,
+  page_url: `https://github.com/${name}/settings/hooks`,
+  ...more,
+});
+export const pushAddress = (digit: string) => `https://panel.demo.sudoo.sh/hooks/push/${digit.repeat(32)}`;
+export const pushRepositories: PushRepository[] = [
+  pushRepository(`${OWNER}/crm-addons`, {
+    set_up: true,
+    address: pushAddress("1"),
+    state: "missed",
+    last_push: { at: (OPENED - 3 * DAY) / 1000, branch: "main" },
+    missed: { at: (OPENED - 2 * DAY) / 1000, branch: "18.0" },
+  }),
+  pushRepository(`${OWNER}/legacy-addons`, {
+    set_up: true,
+    address: pushAddress("2"),
+    state: "working",
+    via: "repository",
+    last_push: { at: (OPENED - 25 * 60 * SECOND) / 1000, branch: "main" },
+  }),
+  pushRepository(`${OWNER}/payroll-addons`, {
+    set_up: true,
+    address: pushAddress("3"),
+    state: "failing",
+    last_refused: { at: (OPENED - 12 * 60 * SECOND) / 1000, reason: "signature" },
+  }),
+  pushRepository(`${OWNER}/retail`, {
+    state: "working",
+    via: "app",
+    last_push: { at: (OPENED - 4 * 60 * SECOND) / 1000, branch: "staging" },
+  }),
+  pushRepository(`${OWNER}/website`, {}),
 ];
 
 export const github: GitHubAppState = {

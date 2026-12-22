@@ -1,0 +1,14 @@
+{
+ "steps": [
+  "Using Odoo 18.0 already on this server"
+ ],
+ "images": [
+  "odoo:18.0",
+  "postgres:16"
+ ],
+ "log": [
+  "",
+  "== Using Odoo 18.0 already on this server",
+  "Odoo and the database server ready in N s."
+ ]
+}

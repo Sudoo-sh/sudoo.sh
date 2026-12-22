@@ -60,7 +60,7 @@ from datetime import datetime, timedelta
 from datetime import time as clock
 from typing import Any
 
-from sudoo import accounts
+from sudoo import accounts, super_admin_mail
 from sudoo.config import settings
 from sudoo.core import audit, vault
 from sudoo.core.shared import SharedLock
@@ -1028,7 +1028,8 @@ def _finish(item_id: str, status: str, detail: str, now: float, report: bool = T
 
 def _admins() -> list[tuple[str, dict[str, Any]]]:
     return [(name, account) for name, account in sorted(accounts.all_users().items())
-            if account.get("role") in ("super_admin", "admin") and account.get("email")]  # fmt: skip
+            if account.get("role") in ("super_admin", "admin") and account.get("email")
+            and not super_admin_mail.skips(account, "maintenance")]  # fmt: skip
 
 
 def _clients(item: Mapping[str, Any]) -> list[tuple[str, dict[str, Any], str]]:

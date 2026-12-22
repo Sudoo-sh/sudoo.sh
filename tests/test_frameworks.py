@@ -108,7 +108,7 @@ def test_a_new_odoo_instance_gets_no_framework_key(monkeypatch: pytest.MonkeyPat
         seen.update(store.read_env(name))
         raise Stop
 
-    monkeypatch.setattr(operations, "_download_images", lambda job, version: None)
+    monkeypatch.setattr(operations, "_download_images", lambda job, images: None)
     monkeypatch.setattr(operations, "_remove_leftovers", lambda job, name: None)
     monkeypatch.setattr(operations.integrity, "apply", at_apply)
     monkeypatch.setattr(operations.mail_catcher, "detach", lambda name: True)
@@ -130,10 +130,12 @@ def test_the_odoo_framework_points_at_todays_code(monkeypatch: pytest.MonkeyPatc
     found = frameworks.named("odoo")
     monkeypatch.setattr(odoo, "versions", lambda: ["18.0", "19.0"])
     assert found.versions() == ["18.0", "19.0"]
+    images = [(image.reference, str(image)) for image in found.images("18.0")]
+    assert images == [("odoo:18.0", "Odoo 18.0"), (settings.postgres_image, "the database server")]
     env = {"ODOO_VERSION": "19.0", "EDITION": "enterprise"}
     assert (found.version_of(env), found.edition_of(env)) == ("19.0", "enterprise")
     assert found.edition_of({"ODOO_VERSION": "16.0"}) == "community"  # as every reader of EDITION takes it
-    assert found.manifest.services == engines.SERVICES
+    assert found.manifest.services == ("odoo", "db")
     for module in found.manifest.code:
         assert importlib.util.find_spec(module) is not None, module
 

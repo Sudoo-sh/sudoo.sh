@@ -19,7 +19,7 @@ import time
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
-from sudoo import accounts, roles
+from sudoo import accounts, roles, super_admin_mail
 from sudoo.config import settings
 from sudoo.core import audit
 from sudoo.storage import storage
@@ -163,6 +163,11 @@ def admins(project: Mapping[str, Any]) -> list[tuple[str, dict[str, Any]]]:
     return found
 
 
+def mailed_admins(project: Mapping[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """admins(), without the super admins while SUPER_ADMIN_MAIL_PROJECTS is off: who the project's notices go to."""
+    return [(name, account) for name, account in admins(project) if not super_admin_mail.skips(account, "projects")]
+
+
 def request_asked(project: Mapping[str, Any], request: Mapping[str, Any]) -> int:
     who_account = accounts.get(str(request["user"])) or {}
     values = {
@@ -178,7 +183,7 @@ def request_asked(project: Mapping[str, Any], request: Mapping[str, Any]) -> int
         "link": _link(f"/projects/{project.get('id')}/access"),
     }
     sent = 0
-    for name, account in admins(project):
+    for name, account in mailed_admins(project):
         if name != request["user"] and _send(str(account["email"]), "access_request", account,
                                              name=account.get("first_name") or name, **values):  # fmt: skip
             sent += 1
@@ -237,7 +242,7 @@ def send_review(project: Mapping[str, Any]) -> int:
     listed = [p for p in people.of_project(project) if p["level"] != "none"]
     lines = [f"{p['name']}: {project_roles.LABELS.get(p['level'], p['level'])} ({p['source_label']})" for p in listed]
     sent = 0
-    for name, account in admins(project):
+    for name, account in mailed_admins(project):
         if _send(str(account["email"]), "access_review", account, name=account.get("first_name") or name,
                  project=project.get("name") or project.get("id"), people=lines_block(lines), count=len(listed),
                  link=_link(f"/projects/{project.get('id')}/access")):  # fmt: skip

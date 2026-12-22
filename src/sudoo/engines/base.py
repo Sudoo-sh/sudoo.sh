@@ -1,16 +1,17 @@
-"""What an engine does for the panel: run an instance's two services, Odoo ("odoo") and PostgreSQL ("db").
+"""What an engine does for the panel: run an instance's services, whatever they are. The framework of the instance names
+them (frameworks/base.py Manifest.services: "odoo" and "db" for Odoo).
 
-The panel's operations (instances/operations.py, backups.py, odoo.py, logs.py) describe an instance's life in
-steps that do not depend on where it runs: start the database, run `odoo -i base` once, start Odoo, run psql in the
-database, stream the filestore out, read Odoo's log. An engine turns each step into what its platform needs:
+The panel's operations (instances/operations.py, backups.py, odoo.py, logs.py) describe an instance's life in steps
+that do not depend on where it runs: start the database, run a command once in a new container of a service, run psql
+in the database, stream a folder out, read a log. An engine turns each step into what its platform needs:
 
     lifecycle     up, stop, restart, remove (a job's step: they raise JobError when they fail)
     definition    prepare_images (before a new instance), apply (write or refresh what the platform runs),
                   remove_leftovers (of an earlier instance with the same name)
-    commands      exec_cmd, odoo_cmd, copy_out_cmd, filestore_cmd, logs_cmd: argument lists run the way every
+    commands      exec_cmd, run_cmd, copy_out_cmd, logs_cmd: argument lists run the way every
                   external command of the panel runs (core/shell.py, Job.run), never through a shell
     shell         terminal(): interactive processes with a terminal, for the web shell (webshell/)
-    facts         odoo_host (where the gateway reaches Odoo), observe (running or not, CPU, memory)
+    facts         host (where the gateway reaches a service), observe (running or not, CPU, memory)
 
 Engines: "docker" (engines/docker.py, one Docker Compose project per instance through the Docker socket; the default
 and every instance created before engines existed) and "kubernetes" (beta, engines/kubernetes/). An instance's engine
@@ -28,22 +29,20 @@ if TYPE_CHECKING:
 
     from sudoo.config import Settings
     from sudoo.core.jobs import Job
+    from sudoo.frameworks.base import Image
     from sudoo.topology.engines import Contributor
-
-SERVICES = ("odoo", "db")
 
 
 @dataclass(frozen=True, slots=True)
 class Observation:
     """What an engine measured of one instance (instances/monitor.py)."""
 
-    running: bool  # Odoo runs
-    db_running: bool
-    uptime: str = ""  # a few words for people ("Up 3 hours"), "" when stopped
-    cpu: float = 0.0  # percent of one core, both services together (as docker stats counts it)
-    memory: int = 0  # bytes used by both services
+    services: frozenset[str] = frozenset()  # those that run
+    uptime: str = ""  # of the service visitors reach: a few words for people ("Up 3 hours"), "" when stopped
+    cpu: float = 0.0  # percent of one core, all services together (as docker stats counts it)
+    memory: int = 0  # bytes used by all services
     limit: int = 0  # bytes they may use together (0: unknown)
-    started: float | None = None  # when Odoo started (Unix time)
+    started: float | None = None  # when the service visitors reach started (Unix time)
 
 
 class TerminalError(Exception):
@@ -106,8 +105,8 @@ class Engine(ABC):
     # ------------------------------------------------------------ definition
 
     @abstractmethod
-    def prepare_images(self, job: Job, version: str) -> None:
-        """Before a new instance of Odoo `version`: make its images available (a step of the job)."""
+    def prepare_images(self, job: Job, images: tuple[Image, ...]) -> None:
+        """Before a new instance: make its images available, the application's own first (a step of the job)."""
 
     @abstractmethod
     def apply(self, job: Job, name: str, pull: bool = False) -> None:
@@ -146,9 +145,20 @@ class Engine(ABC):
         """Command that runs `args` inside the running `service`; `stdin`: what the command is given goes in."""
 
     @abstractmethod
-    def odoo_cmd(self, name: str, *args: str) -> list[str]:
-        """Command that runs `odoo <args>` once, beside the instance's Odoo, with its configuration, add-ons and
-        files (the database must be up); its standard input goes to Odoo."""
+    def run_cmd(
+        self,
+        name: str,
+        service: str,
+        *args: str,
+        entrypoint: str | None = None,
+        user: str | None = None,
+        capabilities: tuple[str, ...] = (),
+    ) -> list[str]:
+        """Command that runs `args` once in a new container of `service`, beside the running one and with the same
+        configuration, code and files; it also works while the service is stopped. Its standard input goes to the
+        command. `entrypoint` replaces the image's own; `user` and `capabilities` (Linux capabilities added to those
+        the service has) are for work the service's own user may not do. An engine whose one-off containers can do
+        that work already ignores both."""
 
     @abstractmethod
     def copy_out_cmd(self, name: str, service: str, path: str) -> list[str]:
@@ -156,15 +166,16 @@ class Engine(ABC):
         entries start with the folder's own name; it also works while the service is stopped."""
 
     @abstractmethod
-    def filestore_cmd(self, name: str, script: str, *args: str) -> list[str]:
-        """Command that runs the shell `script` (with `args` as $1...) where the instance's filestore can be
-        replaced, Odoo stopped; its standard input goes to the script."""
-
-    @abstractmethod
     def logs_cmd(
-        self, name: str, tail: int, follow: bool = False, since: str | None = None, until: str | None = None
+        self,
+        name: str,
+        service: str,
+        tail: int,
+        follow: bool = False,
+        since: str | None = None,
+        until: str | None = None,
     ) -> list[str]:
-        """Command that prints Odoo's log, each line after its RFC 3339 time stamp: the last `tail` lines (all those
+        """Command that prints the log of `service`, each line after its RFC 3339 time stamp: the last `tail` lines (all those
         after `since` when given; before `until`), then new ones when `follow`."""
 
     @abstractmethod
@@ -174,8 +185,8 @@ class Engine(ABC):
     # ------------------------------------------------------------ facts
 
     @abstractmethod
-    def odoo_host(self, env: Mapping[str, str]) -> str:
-        """The address the gateway reaches the instance's Odoo on (with ODOO_PORT, and ODOO_GEVENT_PORT)."""
+    def host(self, env: Mapping[str, str], service: str) -> str:
+        """The address the gateway reaches `service` on, with the ports in the instance's .env."""
 
     @abstractmethod
     def observe(self, names: list[str]) -> dict[str, Observation]:
@@ -199,26 +210,25 @@ class Engine(ABC):
         self, name: str, ports: Mapping[str, int], environment: Mapping[str, str] | None = None
     ) -> None:
         """Write the candidate's definition without starting it (an upgrade's rehearsal runs one-off commands of it,
-        candidate_odoo_cmd)."""
+        candidate_run_cmd)."""
         raise NotImplementedError(f"the {self.kind} engine has no seamless updates")
 
-    def candidate_odoo_cmd(self, name: str, *args: str) -> list[str]:
-        """Command that runs `odoo <args>` once with the candidate's code, configuration and Python requirements
-        (write_candidate first), beside the running Odoo."""
+    def candidate_run_cmd(self, name: str, service: str, *args: str) -> list[str]:
+        """run_cmd with the candidate's code, configuration and Python requirements (write_candidate first)."""
         raise NotImplementedError(f"the {self.kind} engine has no seamless updates")
 
     def remove_candidate(self, job: Job, name: str, checked: bool = False) -> None:
         """Stop and remove the candidate (nothing when there is none)."""
         raise NotImplementedError(f"the {self.kind} engine has no seamless updates")
 
-    def candidate_exec_cmd(self, name: str, *args: str, stdin: bool = False) -> list[str]:
-        """Command that runs `args` inside the running candidate."""
+    def candidate_exec_cmd(self, name: str, service: str, *args: str, stdin: bool = False) -> list[str]:
+        """Command that runs `args` inside the candidate's running `service`."""
         raise NotImplementedError(f"the {self.kind} engine has no seamless updates")
 
-    def candidate_logs_cmd(self, name: str) -> list[str]:
-        """Command that prints the candidate's whole log."""
+    def candidate_logs_cmd(self, name: str, service: str) -> list[str]:
+        """Command that prints the whole log of the candidate's `service`."""
         raise NotImplementedError(f"the {self.kind} engine has no seamless updates")
 
-    def candidate_running(self, name: str) -> bool:
-        """Whether the candidate's container runs now."""
+    def candidate_running(self, name: str, service: str) -> bool:
+        """Whether the candidate's `service` runs now."""
         return False

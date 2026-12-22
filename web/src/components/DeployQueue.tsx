@@ -67,26 +67,47 @@ function useActions(item: QueuedDeploy) {
     },
     onError: (failure) => toast("error", t.failed, errorText(failure)),
   });
-  return { restart, cancel };
+  const update = useMutation({
+    mutationFn: () => api.post(`/instances/${name}/actions/update`, {}),
+    onSuccess: () => {
+      toast("success", t.updateStarted);
+      refresh();
+    },
+    onError: (failure) => toast("error", t.failed, errorText(failure)),
+  });
+  return { restart, cancel, update };
 }
 
 function Buttons({ item, small, labelled }: { item: QueuedDeploy; small?: boolean; labelled?: boolean }) {
   const t = useT(words);
-  const { restart, cancel } = useActions(item);
+  const { restart, cancel, update } = useActions(item);
   const [asking, setAsking] = useState(false);
   const size = small ? "sm" : undefined;
+  const settling = item.reason === "settling"; // nothing is short: a person's update simply starts now
   return (
     <>
-      <Button
-        size={size}
-        variant={small ? "soft" : "primary"}
-        icon={small ? undefined : <RotateCw />}
-        aria-label={labelled ? t.restartLabel(item.instance) : undefined}
-        disabled={item.restart_now}
-        onClick={() => setAsking(true)}
-      >
-        {t.restartNow}
-      </Button>
+      {settling ? (
+        <Button
+          size={size}
+          variant={small ? "soft" : "primary"}
+          icon={small ? undefined : <RotateCw />}
+          loading={update.isPending}
+          onClick={() => update.mutate()}
+        >
+          {t.updateNow}
+        </Button>
+      ) : (
+        <Button
+          size={size}
+          variant={small ? "soft" : "primary"}
+          icon={small ? undefined : <RotateCw />}
+          aria-label={labelled ? t.restartLabel(item.instance) : undefined}
+          disabled={item.restart_now}
+          onClick={() => setAsking(true)}
+        >
+          {t.restartNow}
+        </Button>
+      )}
       <Button
         size={size}
         variant={small ? "soft" : "ghost"}
@@ -145,6 +166,7 @@ export function DeployQueued({
   });
   const item = data?.queue;
   if (!item) return null;
+  const settling = item.reason === "settling";
   return (
     <section
       className="card pad deploy-queued"
@@ -154,28 +176,56 @@ export function DeployQueued({
     >
       <h2 className="deploy-queued-head" id={`${name}-queued`}>
         <Hourglass aria-hidden="true" />
-        {t.title}
-        <Tag tone="accent">{t.position(item.position)}</Tag>
+        {settling ? t.settling : t.title}
+        <Tag tone="accent">{settling ? t.soFar(item.pushes) : t.position(item.position)}</Tag>
       </h2>
-      <ol className="deploy-queued-steps" aria-label={t.title}>
+      <ol className="deploy-queued-steps" aria-label={settling ? t.settling : t.title}>
         <li data-status="waiting" aria-current="step">
           <Reason item={item} />
         </li>
       </ol>
-      <p className="small muted">
-        {item.when_full === "wait_then_restart" && item.restart_at
-          ? t.whenFull.wait_then_restart(dateTime(item.restart_at))
-          : item.when_full === "wait_then_restart"
-            ? t.whenFull.wait
-            : t.whenFull[item.when_full]}
-        {item.pushes > 1 ? ` ${t.pushes(item.pushes)}.` : ""}
-      </p>
+      {!settling && (
+        <p className="small muted">
+          {item.when_full === "wait_then_restart" && item.restart_at
+            ? t.whenFull.wait_then_restart(dateTime(item.restart_at))
+            : item.when_full === "wait_then_restart"
+              ? t.whenFull.wait
+              : t.whenFull[item.when_full]}
+          {item.pushes > 1 ? ` ${t.pushes(item.pushes)}.` : ""}
+        </p>
+      )}
       {canUpdate && (
         <div className="row-wrap" style={{ gap: 8 }}>
           <Buttons item={item} />
         </div>
       )}
     </section>
+  );
+}
+
+/** At the top of a branch's history: its next update while it waits, with why and how many pushes it holds. */
+export function WaitingUpdates({ instances }: { instances: string[] }) {
+  const t = useT(words);
+  const { data } = useDeployQueue(instances.length > 0);
+  const waiting = (data ?? []).filter((item) => instances.includes(item.instance));
+  if (!waiting.length) return null;
+  return (
+    <ul className="bh-waiting" aria-label={t.waiting}>
+      {waiting.map((item) => (
+        <li key={item.id} className="bh-card note" data-testid="waiting-update">
+          <div className="bh-note-head">
+            <Hourglass className="bh-waiting-icon" aria-hidden />
+            <span className="bh-kind">{item.reason === "settling" ? t.settling : t.waiting}</span>
+            <span className="bh-skip">{t.soFar(item.pushes)}</span>
+            <span className="spacer" />
+            <bdi className="bh-meta">{item.instance}</bdi>
+          </div>
+          <p className="small muted">
+            <Reason item={item} />
+          </p>
+        </li>
+      ))}
+    </ul>
   );
 }
 

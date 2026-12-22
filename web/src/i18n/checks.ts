@@ -7,6 +7,7 @@ const en = {
     pass: "Checks passed",
     warning: (n: number) => (n === 1 ? "Checks: 1 warning" : `Checks: ${n} warnings`),
     unavailable: "Checks unavailable",
+    replaced: "Checks replaced by a newer push",
   },
   line: {
     title: "Code checks",
@@ -28,6 +29,7 @@ const en = {
     timed_out: "Timed out",
     not_run: "Not run",
     unavailable: "Unavailable",
+    replaced: "Replaced by a newer push",
   } as Record<string, string>,
   names: {
     formatting: "Formatting",
@@ -83,6 +85,7 @@ const ar: typeof en = {
     pass: "نجحت الفحوص",
     warning: (n) => `الفحوص: تحذيرات ${n}`,
     unavailable: "الفحوص غير متاحة",
+    replaced: "حلّت محل الفحوص دفعة أحدث",
   },
   line: {
     title: "فحوص الشيفرة",
@@ -104,6 +107,7 @@ const ar: typeof en = {
     timed_out: "تجاوز الوقت",
     not_run: "لم يُشغَّل",
     unavailable: "غير متاح",
+    replaced: "حلّت محلّه دفعة أحدث",
   },
   names: {
     formatting: "التنسيق",

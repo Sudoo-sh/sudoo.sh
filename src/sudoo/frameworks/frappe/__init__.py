@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ..base import Framework, Manifest
+from ..base import Framework, Image, Manifest
 from .manifest import CAPABILITIES, ID, NAME, VERSIONS
 
 CREATABLE = False
@@ -18,7 +18,8 @@ class FrappeFramework(Framework):
     manifest = Manifest(
         id=ID,
         name=NAME,
-        services=("proxy", "web", "live", "worker", "worker-short", "worker-long", "scheduler", "cache", "queue", "db"),
+        # those every instance has; the workers and the scheduler depend on the settings (layout.py), and `setup` ends
+        services=("proxy", "web", "live", "cache", "queue", "db"),
         capabilities=CAPABILITIES,
     )
 
@@ -27,6 +28,13 @@ class FrappeFramework(Framework):
 
     def versions(self) -> list[str]:
         return sorted(self.settings.frappe_versions.split(","), key=VERSIONS.index)
+
+    def images(self, version: str) -> tuple[Image, ...]:
+        # not the application's own: it is built from the instance's apps (apps.py), so no registry has it
+        return (
+            Image(self.settings.frappe_database_image, "the database server"),
+            Image(self.settings.frappe_cache_image, "the cache"),
+        )
 
     def version_of(self, env: Mapping[str, str]) -> str:
         return env[VERSION_KEY]

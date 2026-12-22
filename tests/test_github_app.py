@@ -399,7 +399,10 @@ def test_explain_without_app(no_app: type[FakeGitHub]) -> None:
 def test_explain_app_owned_by_another_account(connected: type[FakeGitHub]) -> None:
     found = github_app.explain("Other-Co/erp")
     assert found is not None and found["reason"] == "app_owned_elsewhere"
-    assert "belongs to Acme" in found["message"] and "only be installed on the account that owns it" in found["message"]
+    assert (
+        "belongs to the account Acme" in found["message"]
+        and "only be added to the account that owns it" in found["message"]
+    )
     assert "for Other-Co" in found["message"] and found["url"] == "/github"
 
 
@@ -407,7 +410,7 @@ def test_explain_not_installed(connected: type[FakeGitHub]) -> None:
     github_app.remove_installation(INSTALLATION)
     found = github_app.explain("acme/shop")
     assert found is not None and found["reason"] == "not_installed"
-    assert found["message"].startswith("The GitHub App is not installed on acme.")
+    assert found["message"].startswith("The panel's app is not added to the account acme.")
     assert found["url"] == "https://github.com/apps/sudoo-sh-panel-ab12/installations/new"
 
 
@@ -443,21 +446,21 @@ def test_repository_check_says_what_applies(
     client, _ = admin
     _git_refuses(monkeypatch)
     names, default, error = github.branches("https://github.com/Other-Co/erp")
-    assert names == [] and default is None and error and "belongs to Acme" in error
+    assert names == [] and default is None and error and "belongs to the account Acme" in error
     report = client.get("/api/v1/repositories/access?url=https://github.com/Other-Co/erp").get_json()["data"]
     entry = report["repositories"][0]
-    assert not report["all_ok"] and "belongs to Acme" in entry["problem"]
-    assert entry["fix"] == {"reason": "app_owned_elsewhere", "url": "/github", "label": "Open GitHub access"}
+    assert not report["all_ok"] and "belongs to the account Acme" in entry["problem"]
+    assert entry["fix"] == {"reason": "app_owned_elsewhere", "url": "/github", "label": "Open code access"}
 
 
 def test_deploy_key_advice_only_without_app(no_app: type[FakeGitHub], monkeypatch: pytest.MonkeyPatch) -> None:
     _git_refuses(monkeypatch)
     error = github.branches("https://github.com/Other-Co/erp")[2]
-    assert error and "deploy key" in error
+    assert error and "Code access page" in error and "GitHub" not in error and "deploy key" not in error
     assert friendly_hint("fatal: Repository not found") == error
     github_app.convert(CODE)
-    assert "deploy key" not in friendly_hint("fatal: Repository not found")
-    assert "GitHub App" in friendly_hint("fatal: Repository not found")
+    with_app = friendly_hint("fatal: Repository not found")
+    assert with_app != error and "Code access page" in with_app and "GitHub" not in with_app
 
 
 def test_a_job_shows_the_panels_own_explanation() -> None:

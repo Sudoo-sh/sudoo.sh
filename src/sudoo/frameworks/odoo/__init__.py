@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ..base import CAPABILITIES, Framework, Manifest
+from ..base import CAPABILITIES, Framework, Image, Manifest
 
 
 class OdooFramework(Framework):
@@ -37,6 +37,12 @@ class OdooFramework(Framework):
         from sudoo.instances import odoo
 
         return odoo.versions()
+
+    def images(self, version: str) -> tuple[Image, ...]:
+        return (
+            Image(f"{self.settings.odoo_image}:{version}", "Odoo", version),
+            Image(self.settings.postgres_image, "the database server"),
+        )
 
     def version_of(self, env: Mapping[str, str]) -> str:
         return env["ODOO_VERSION"]

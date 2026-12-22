@@ -382,7 +382,18 @@ def run_cmd(name: str, *args: str) -> list[str]:
     """Command that runs `odoo <args>` once in a temporary container of the instance (database must be up)."""
     from sudoo import engines
 
-    return engines.of(name).odoo_cmd(name, *args)
+    return engines.of(name).run_cmd(name, "odoo", "odoo", *args)
+
+
+def filestore_cmd(name: str, script: str, *args: str) -> list[str]:
+    """Command that runs the shell `script` (with `args` as $1...) where the instance's filestore can be replaced, Odoo
+    stopped; its standard input goes to the script. It is root in a short-lived container, with only what replacing
+    files owned by Odoo's user needs (the instance's containers drop every capability otherwise)."""
+    from sudoo import engines
+
+    return engines.of(name).run_cmd(
+        name, "odoo", "-c", script, "sh", *args, entrypoint="sh", user="root", capabilities=FILESTORE_CAPABILITIES
+    )
 
 
 def databases(name: str) -> list[str]:
@@ -436,7 +447,7 @@ def host(env: Mapping[str, str]) -> str:
     """Where the instance's Odoo listens: 127.0.0.1 (Docker), or its Service's cluster address (Kubernetes)."""
     from sudoo import engines
 
-    return engines.named(engines.kind_of(env)).odoo_host(env)
+    return engines.named(engines.kind_of(env)).host(env, "odoo")
 
 
 def host_option(env: Mapping[str, str]) -> dict[str, str]:
@@ -479,7 +490,9 @@ def recent_log(name: str, lines: int = 300) -> str:
     engine = engines.of(name)
     if engine.kind == engines.DOCKER:
         return capture(store.compose(name, "logs", "--no-color", "--tail", str(lines), "odoo"), timeout=30)
-    return "\n".join(line.partition(" ")[2] for line in capture(engine.logs_cmd(name, lines), timeout=30).splitlines())
+    return "\n".join(
+        line.partition(" ")[2] for line in capture(engine.logs_cmd(name, "odoo", lines), timeout=30).splitlines()
+    )
 
 
 # --------------------------------------------------------------------------- versions and editions

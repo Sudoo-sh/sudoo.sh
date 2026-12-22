@@ -137,7 +137,7 @@ const en = {
       text: "Who did what and when: sign-ins, changes, jobs, viewed passwords and released e-mails, newest first.",
     },
     github: {
-      title: "GitHub access",
+      title: "Code access",
       text: "How the server reads private repositories: the GitHub App, or a deploy key per repository.",
     },
     account: {
@@ -304,7 +304,7 @@ const ar: typeof en = {
       text: "من فعل ماذا ومتى: تسجيلات الدخول والتغييرات والمهام وكلمات المرور المعروضة والرسائل المُطلقة، الأحدث أولًا.",
     },
     github: {
-      title: "الوصول إلى GitHub",
+      title: "الوصول إلى الشيفرة",
       text: "كيف يقرأ الخادم المستودعات الخاصة: تطبيق GitHub، أو مفتاح نشر لكل مستودع.",
     },
     account: {

@@ -211,7 +211,7 @@ def test_connect_repository_only_for_plain_odoo(admin: Client, started: list[Any
     assert answer.status_code == 202, answer.get_json()
     assert started[-1] == (operations.connect_repository, (PLAIN, "https://github.com/acme/shop", "dev", True))
     refused = client.post(f"/api/v1/instances/{CODED}/actions/connect-repository", json=body, headers=headers)
-    assert refused.status_code == 409 and "has a GitHub repository already" in refused.get_json()["detail"]
+    assert refused.status_code == 409 and "has a code repository already" in refused.get_json()["detail"]
     bad = client.post(f"/api/v1/instances/{PLAIN}/actions/connect-repository", json={"repo": "x"}, headers=headers)
     assert bad.status_code == 400
     assert len(started) == 1

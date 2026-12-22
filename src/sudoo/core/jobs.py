@@ -38,6 +38,7 @@ from typing import Any
 from sudoo.config import settings
 from sudoo.core import events, failure, shared, slots
 from sudoo.core.hints import GENERAL_HINT, friendly_hint, panel_hint
+from sudoo.core.plain_titles import plain as plain_title
 from sudoo.core.shell import redact
 from sudoo.storage import storage
 
@@ -87,6 +88,14 @@ class JobError(Exception):
         self.info = info
 
 
+class Superseded(Exception):
+    """The job was asked to stop (Job.ask_to_stop) and reached a safe point (Job.safe_point) before it changed
+    anything: it ends there, without a failure, and a newer request does its work."""
+
+
+REPLACED = "Replaced by a newer push: it stopped before anything was changed, and the next update includes it."
+
+
 class CommandFailed(JobError):
     """A command run by Job.run ended with an error: its message is technical, for the server's log only."""
 
@@ -95,7 +104,7 @@ class Job:
     def __init__(self, instance: str, action: str, kind: str, user: str) -> None:
         self.id = uuid.uuid4().hex[:12]
         self.instance = instance
-        self.action = action  # title shown to the user, e.g. "Restart"
+        self.action = plain_title(action)  # title shown to the user, e.g. "Restart" (in plain words)
         self.kind = kind  # machine name, e.g. "restart"
         self.user = user  # account name, or "visitor" / "system" for automatic jobs
         self.status = "queued"
@@ -119,6 +128,9 @@ class Job:
         self.remote = False  # a job of another worker process, read from the shared record (_from_record)
         self.shared = False  # registered by start(): its record is kept for every worker process
         self._share_lock = threading.Lock()  # its record is written one change at a time, each with its latest state
+        self._stop_lock = threading.Lock()
+        self._stop_asked = False  # a newer request asked it to stop at its next safe point (ask_to_stop)
+        self._stop_closed = False  # its last safe point has passed: it always runs to its end
 
     @property
     def request_key(self) -> str | None:
@@ -131,6 +143,30 @@ class Job:
         if key and self.shared and not self.remote:
             _claim_request(key, self)
         _share(self)
+
+    def ask_to_stop(self) -> bool:
+        """Ask the job to stop at its next safe point. False when its last safe point has passed (or it ended): it
+        runs to its end. Nothing is ever interrupted: a command that runs now finishes first."""
+        with self._stop_lock:
+            if self._stop_closed or self.remote or self.status not in ("queued", "running"):
+                return False
+            self._stop_asked = True
+            return True
+
+    def safe_point(self, last: bool = False) -> None:
+        """Called by an operation where ending is safe: nothing of the instance has changed yet. Raises Superseded
+        when the job was asked to stop. `last`: what follows changes the instance (its code, its database, a backup, a
+        second copy of Odoo), so from here on the job can no longer be stopped."""
+        with self._stop_lock:
+            if self._stop_asked and not self._stop_closed:
+                raise Superseded
+            if last:
+                self._stop_closed = True
+
+    @property
+    def superseded(self) -> bool:
+        """Whether it stopped at a safe point for a newer request."""
+        return bool(self.details.get("superseded"))
 
     def expect(self, steps: int) -> None:
         """Announce how many steps this job will take, so its progress can be shown as a percentage."""
@@ -170,6 +206,7 @@ class Job:
 
     def step(self, title: str) -> None:
         """Start a new user-facing step; the previous one is marked done."""
+        title = plain_title(title)
         for step in self.steps:
             if step["status"] == "running":
                 step["status"] = "done"
@@ -201,6 +238,7 @@ class Job:
         """Show how far the running step is, in plain words ("Downloading Odoo 19.0: 2 of 5 parts") and optionally as
         a percentage. Published as a "job" event when it changed, at most once a second (a change in between shows
         with the next one, or when the step ends)."""
+        text = plain_title(text)
         running = next((step for step in reversed(self.steps) if step["status"] == "running"), None)
         if running is None:
             return
@@ -451,6 +489,12 @@ def _run(job: Job, fn: Callable[..., object], args: tuple[Any, ...]) -> None:
             for step in job.steps:
                 step["status"] = "done"
             job.status = "success"
+        except Superseded:  # nothing was changed: no failure (the newer request does the work)
+            for step in job.steps:
+                step["status"] = "done"
+            job.details["superseded"] = True
+            job.note(REPLACED)
+            job.status = "success"
         except Exception as exc:  # noqa: BLE001 - every failure is reported to the user in the job
             job.mark_failure()
             for step in job.steps:
@@ -503,7 +547,7 @@ def _with_evidence(job: Job, hint: str, found: dict[str, Any], log: str) -> tupl
             if found.get("reason") in (None, "", GENERAL_HINT):
                 line = failure.last_error_line(log)
                 if line:
-                    found = {**found, "reason": failure.summary(job.failed_step(), line)}
+                    found = {**found, "reason": failure.summary(job.failed_step(), line), "technical": line}
             hint = str(found.get("reason") or hint)  # the summary made from the error line, when there is one
         lines = failure.kept_lines(log, int(settings.failure_log_lines))
         if lines:

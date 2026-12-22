@@ -9,6 +9,11 @@ When a build's job succeeds (projects/builds.py), schedule():
     3. records every check "queued" (results.py) and runs them in a background thread, at most CHECKS_PARALLEL
        builds at a time on this server; the work folder is removed when they end, whatever happened.
 
+With CHECKS_REPLACE_OLDER, a newer build of the instance replaces the checks of its older ones (_replace_older): those
+that wait are dropped, one that runs is stopped (checks only read a copy of the code), and their results say so
+("replaced"). So at most one run waits per instance. The waiting runs are kept in a queue (_waiting) that at most
+CHECKS_PARALLEL threads work through: a waiting run has no thread of its own.
+
 The checks image is made ready first (CHECKS_IMAGE pulled, or sudoo-checks built from catalogue.dockerfile with
 CHECKS_TOOL_VERSIONS): the only moment the server fetches tools. Without it every check but the Odoo tests is
 "unavailable". Each check is then one container per tool (isolation.py), stopped and removed after its minutes.
@@ -23,6 +28,7 @@ Commands go through _run (subprocess; replaced by the tests, which never run Doc
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
@@ -47,6 +53,8 @@ from sudoo.projects import testing
 from sudoo.repos.gitrepo import module_folders, own_modules
 
 TIMED_OUT = 124
+STOPPED = -1  # the run was replaced by a newer build's while the command ran
+STOP_LOOK_SECONDS = 1.0  # how often a running check looks whether it was replaced
 UNSTARTED = (125, 126, 127)  # docker's own: the container could not start, or the command does not exist in it
 NO_NETWORK = ("unable to access", "Could not resolve host", "Temporary failure in name resolution", "Network is "
               "unreachable")  # fmt: skip
@@ -58,31 +66,42 @@ DB_NAME = "checks"
 _ERROR_LINE = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ \d+ (ERROR|CRITICAL) \S+ (\S+): ?(.*)$")
 _wait_seconds = 60  # how long the throwaway database may take to accept connections
 _image_lock = threading.Lock()
-_slots_lock = threading.Lock()
-_slots: list[tuple[int, threading.Semaphore]] = []
+_queue_lock = threading.Lock()
+_waiting: list[Run] = []  # the runs that wait for a thread, oldest first
+_running: list[Run] = []
+_workers = 0  # the threads that work through _waiting
 
+LOG = logging.getLogger(__name__)
 Runner = Callable[..., tuple[int, bytes]]
 
 
-def _run(args: list[str], timeout: float, stdin: bytes | None = None) -> tuple[int, bytes]:  # pragma: no cover
-    try:
-        done = subprocess.run(args, input=stdin, capture_output=True, timeout=timeout, check=False)  # noqa: S603
-    except subprocess.TimeoutExpired:
-        return TIMED_OUT, b""
-    return done.returncode, done.stdout + done.stderr
+class Replaced(Exception):
+    """The run was replaced by a newer build's: nothing more of it runs."""
+
+
+def _run(args: list[str], timeout: float, stdin: bytes | None = None,
+         stop: threading.Event | None = None) -> tuple[int, bytes]:  # fmt: skip
+    """Run a command: (its exit code, its output). TIMED_OUT after `timeout` seconds, STOPPED soon after `stop` is
+    set; the command is ended in both cases."""
+    deadline = time.monotonic() + timeout
+    with subprocess.Popen(args, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:  # noqa: S603  # fmt: skip
+        while True:
+            left = deadline - time.monotonic()
+            ended = STOPPED if stop is not None and stop.is_set() else TIMED_OUT if left <= 0 else None
+            if ended is not None:
+                process.kill()
+                process.communicate()
+                return ended, b""
+            try:
+                out, err = process.communicate(stdin, timeout=left if stop is None else min(left, STOP_LOOK_SECONDS))
+            except subprocess.TimeoutExpired:
+                continue
+            return process.returncode, out + err
 
 
 def _spawn(fn: Callable[[], None]) -> None:  # pragma: no cover - replaced by the tests
     threading.Thread(target=fn, name="code-checks", daemon=True).start()
-
-
-def _slot() -> threading.Semaphore:
-    """The semaphore of CHECKS_PARALLEL (a new one when the setting changes)."""
-    size = int(settings.checks_parallel)
-    with _slots_lock:
-        if not _slots or _slots[0][0] != size:
-            _slots[:] = [(size, threading.Semaphore(size))]
-        return _slots[0][1]
 
 
 @dataclass
@@ -103,6 +122,7 @@ class Run:
     precommit: bool
     hooks: str
     extra: dict[str, Any] = field(default_factory=dict)
+    stop: threading.Event = field(default_factory=threading.Event)  # set when a newer build replaced it
 
 
 def _known_modules(name: str) -> list[str]:  # pragma: no cover - reads the instance's database (Docker)
@@ -175,21 +195,66 @@ def schedule(name: str, project_id: str, branch: str, build_id: str) -> None:
     project = projects.get(project_id)
     if project is None or not store.exists(name):
         return
+    if settings.checks_replace_older:
+        _replace_older(name, build_id)
     chosen = policy.plan(project, stages.of(store.read_env(name)))
     if not chosen:
         return
     run = prepare(name, project_id, build_id, chosen)
     results.start(build_id, {"project": project_id, "branch": branch, "instance": name, "stage": run.stage}, chosen)
+    global _workers
+    with _queue_lock:
+        _waiting.append(run)
+        if _workers >= int(settings.checks_parallel):
+            return
+        _workers += 1
+    try:
+        _spawn(_work)
+    except BaseException:
+        with _queue_lock:
+            _workers -= 1
+        raise
 
-    def work() -> None:
-        with _slot():
+
+def _replace_older(name: str, build_id: str) -> None:
+    """A newer build of instance `name` exists: drop the older runs that wait and stop the one that runs, and say so
+    in their results (also of runs of another worker process, which look at them between two checks)."""
+    with _queue_lock:
+        dropped = [run for run in _waiting if run.name == name and run.build_id != build_id]
+        for run in dropped:
+            _waiting.remove(run)
+        for run in (*dropped, *_running):
+            if run.name == name and run.build_id != build_id:
+                run.stop.set()
+    for run in dropped:
+        shutil.rmtree(run.folder, ignore_errors=True)
+    results.replace_older(name, build_id)
+
+
+def _work() -> None:
+    """One of the CHECKS_PARALLEL threads: the waiting runs in turn, until none waits."""
+    global _workers
+    while True:
+        with _queue_lock:
+            if not _waiting or _workers > int(settings.checks_parallel):  # none left, or the setting was lowered
+                _workers -= 1
+                return
+            run = _waiting.pop(0)
+            _running.append(run)
+        try:
+            execute(run)
+        except Replaced:
+            pass
+        except Exception:  # noqa: BLE001 - one run's failure never stops the next
+            LOG.exception("the code checks of build %s failed", run.build_id)
+        finally:
+            with _queue_lock:
+                _running.remove(run)
             try:
-                execute(run)
-            finally:
-                results.finish(build_id)
-                shutil.rmtree(run.folder, ignore_errors=True)
-
-    _spawn(work)
+                results.finish(run.build_id)
+            except Exception:  # noqa: BLE001 - as above
+                LOG.exception("the code checks of build %s could not be closed", run.build_id)
+            shutil.rmtree(run.folder, ignore_errors=True)
 
 
 # ---------------------------------------------------------------- running them
@@ -233,16 +298,24 @@ def _result(status: str, summary: str, raw: bytes = b"") -> dict[str, Any]:
     return {"status": status, "summary": summary[:300], "output": output, "cut": cut}
 
 
-def _container(args: list[str], seconds: float) -> tuple[int, bytes]:
-    code, out = _run(args, seconds)
-    if code == TIMED_OUT:  # the docker command was stopped; its container is still running: remove it
+def _container(run: Run, args: list[str], seconds: float) -> tuple[int, bytes]:
+    """Run one of the run's containers. Raises Replaced when a newer build replaced the run, its container removed."""
+    if run.stop.is_set():
+        raise Replaced
+    code, out = _run(args, seconds, stop=run.stop)
+    if code in (TIMED_OUT, STOPPED):  # the docker command was stopped; its container is still running: remove it
         _run(["docker", "rm", "--force", args[args.index("--name") + 1]], 60)
+    if run.stop.is_set():
+        raise Replaced
     return code, out
 
 
 def execute(run: Run) -> None:
+    """Every check of the run in turn. Raises Replaced as soon as a newer build replaced it."""
     image, problem = ensure_image() if any(c["id"] != "tests" for c in run.checks) else ("", None)
     for check in run.checks:
+        if run.stop.is_set() or results.replaced(run.build_id):
+            raise Replaced
         results.record(run.build_id, check["id"], status="running")
         started = time.monotonic()
         try:
@@ -250,6 +323,8 @@ def execute(run: Run) -> None:
                 found = _result("unavailable", problem)
             else:
                 found = run_check(run, check, image)
+        except Replaced:
+            raise
         except CheckRefused as error:
             found = _result("unavailable", f"The check was not started: {error}")
         except Exception as error:  # noqa: BLE001 - one check's failure never stops the others
@@ -281,7 +356,7 @@ def run_check(run: Run, check: Mapping[str, Any], image: str) -> dict[str, Any]:
         env, cache = {"PRE_COMMIT_HOME": isolation.CACHE}, run.hooks
         steps = [("pre-commit", ["sh", "-c", REPOSITORY_SCRIPT])]
         if settings.checks_fetch_network:
-            code, out = _container(isolation.fetch_args(run.run_id, image, run.workspace, run.hooks), seconds)
+            code, out = _container(run, isolation.fetch_args(run.run_id, image, run.workspace, run.hooks), seconds)
             if code:
                 return _result("unavailable", f"The repository's hooks could not be downloaded: {_last_line(out)}", out)
     output = b""
@@ -289,7 +364,7 @@ def run_check(run: Run, check: Mapping[str, Any], image: str) -> dict[str, Any]:
     timed_out = unstarted = False
     for tool, argv in steps:
         args = isolation.run_args(run.run_id, _step(check_id, tool), image, argv, run.workspace, env=env, cache=cache)
-        code, out = _container(args, seconds)
+        code, out = _container(run, args, seconds)
         output += (f"$ {tool or check['name']}\n").encode() + out + b"\n"
         if code == TIMED_OUT:
             timed_out = True
@@ -338,7 +413,7 @@ def _wait_for_database(run: Run) -> None:
     deadline = time.monotonic() + _wait_seconds
     while True:
         code, _ = _run(["docker", "exec", name, "pg_isready", "-q", "-h", "127.0.0.1", "-U", "odoo"], 15)
-        if code == 0 or time.monotonic() >= deadline:
+        if code == 0 or time.monotonic() >= deadline or run.stop.is_set():
             return
         time.sleep(1)
 
@@ -362,7 +437,7 @@ def run_tests(run: Run) -> dict[str, Any]:
         if network or started:
             return _result("unavailable", f"The test database could not start: {_last_line(started_out)}", started_out)
         _wait_for_database(run)
-        code, out = _container(args, minutes * 60)
+        code, out = _container(run, args, minutes * 60)
     finally:
         for cleanup in isolation.cleanup_args(run.run_id):
             _run(cleanup, 120)

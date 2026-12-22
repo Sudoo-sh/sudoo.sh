@@ -1,0 +1,14 @@
+{
+ "steps": [
+  "Downloading the database server"
+ ],
+ "images": [
+  "odoo:18.0",
+  "postgres:16"
+ ],
+ "log": [
+  "",
+  "== Downloading the database server",
+  "Odoo and the database server ready in N s."
+ ]
+}

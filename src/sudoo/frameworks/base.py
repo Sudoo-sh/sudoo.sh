@@ -25,6 +25,19 @@ CAPABILITIES = frozenset(
 
 
 @dataclass(frozen=True, slots=True)
+class Image:
+    """An image an instance runs. `name` and `version` are how people read it; `name` alone goes into a sentence too
+    ("the database server")."""
+
+    reference: str
+    name: str
+    version: str = ""
+
+    def __str__(self) -> str:
+        return f"{self.name} {self.version}".rstrip()
+
+
+@dataclass(frozen=True, slots=True)
 class Manifest:
     id: str  # the entry point's name, and the FRAMEWORK key of its instances
     name: str  # as people read it
@@ -60,6 +73,11 @@ class Framework(ABC):
     @abstractmethod
     def versions(self) -> list[str]:
         """The versions offered for new instances, oldest first."""
+
+    @abstractmethod
+    def images(self, version: str) -> tuple[Image, ...]:
+        """The images a new instance of `version` needs, the application's own first. The engine makes them available
+        before anything of the instance is made (Engine.prepare_images)."""
 
     @abstractmethod
     def version_of(self, env: Mapping[str, str]) -> str:

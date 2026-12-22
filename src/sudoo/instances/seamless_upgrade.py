@@ -6,7 +6,7 @@ when the instance's upgrade mode is rehearse_then_hold (mode()); otherwise it fa
     1. Rehearsing   each database is copied while Odoo keeps serving (pg_dump into a new database, the filestore
                     copied with hard links when it can be), the copy is neutralised like a staging copy, and the
                     upgrade (-u of the changed modules) runs on it with the new code, its configuration and Python
-                    requirements, in a one-off container of the candidate (engine.candidate_odoo_cmd). Its time is
+                    requirements, in a one-off container of the candidate (engine.candidate_run_cmd). Its time is
                     measured; the copy is removed. A failure fails the build ("Why it failed"); nothing changed.
     2. Approval     a rehearsal longer than SEAMLESS_LONG_UPGRADE_MINUTES waits when the instance's long upgrade
                     action is "ask" (production by default): the instance's state "pending_upgrade" says "Ready to
@@ -144,7 +144,7 @@ def _filestore(name: str, db: str) -> str:
 def _drop(job: Job, name: str, db: str) -> None:
     """Drop a copy (database and filestore), whatever is left of it."""
     job.run_unchecked(_psql(name, f'DROP DATABASE IF EXISTS "{_checked(db)}" WITH (FORCE)'), timeout=600)
-    job.run_unchecked(engines.of(name).filestore_cmd(name, 'rm -rf "$1"', _filestore(name, db)), timeout=600)
+    job.run_unchecked(odoo.filestore_cmd(name, 'rm -rf "$1"', _filestore(name, db)), timeout=600)
 
 
 def _copy_online(job: Job, name: str, db: str, copy: str) -> None:
@@ -153,7 +153,7 @@ def _copy_online(job: Job, name: str, db: str, copy: str) -> None:
     _drop(job, name, copy)
     job.run(_psql(name, f"CREATE DATABASE \"{_checked(copy)}\" OWNER odoo ENCODING 'UTF8' TEMPLATE template0"))
     job.run(engine.exec_cmd(name, "db", "sh", "-c", _DUMP_SCRIPT, "sh", _checked(db), copy), timeout=7200)
-    job.run(engine.filestore_cmd(name, _LINK_SCRIPT, _filestore(name, db), _filestore(name, copy)), timeout=3600)
+    job.run(odoo.filestore_cmd(name, _LINK_SCRIPT, _filestore(name, db), _filestore(name, copy)), timeout=3600)
 
 
 # ---------------------------------------------------------------- the rehearsal
@@ -176,7 +176,9 @@ def rehearse(job: Job, name: str, modules: list[str]) -> float:
             job.progress(f"Upgrading {', '.join(modules)} on the copy of {db}")
             start, began = len(job.log), time.monotonic()
             job.run(
-                engine.candidate_odoo_cmd(name, "-d", copy, "-u", ",".join(modules), "--stop-after-init", "--no-http"),
+                engine.candidate_run_cmd(
+                    name, "odoo", "odoo", "-d", copy, "-u", ",".join(modules), "--stop-after-init", "--no-http"
+                ),
                 timeout=6 * 3600,
             )
             took += time.monotonic() - began
@@ -378,7 +380,7 @@ def take_snapshot(job: Job, name: str) -> dict[str, Any]:
                 _drop(job, name, copy)
                 job.run_unchecked(_psql(name, END_SESSIONS.format(db=_checked(db))), timeout=60)
                 job.run(_psql(name, f'CREATE DATABASE "{copy}" OWNER odoo TEMPLATE "{db}"'), timeout=3600)
-                job.run(engines.of(name).filestore_cmd(name, _LINK_SCRIPT, _filestore(name, db), _filestore(name, copy)),
+                job.run(odoo.filestore_cmd(name, _LINK_SCRIPT, _filestore(name, db), _filestore(name, copy)),
                         timeout=3600)  # fmt: skip
             job.write(f"Fast snapshot taken: {', '.join(made.values())}.\n")
             return {"kind": "fast", "databases": made}
@@ -400,7 +402,7 @@ def restore_snapshot(job: Job, name: str, found: dict[str, Any]) -> None:
         for db, copy in (found.get("databases") or {}).items():
             job.run(_psql(name, f'DROP DATABASE IF EXISTS "{_checked(db)}" WITH (FORCE)'), timeout=600)
             job.run(_psql(name, f'ALTER DATABASE "{_checked(str(copy))}" RENAME TO "{db}"'), timeout=600)
-            job.run(engines.of(name).filestore_cmd(name, 'rm -rf "$1"; if [ -d "$2" ]; then mv "$2" "$1"; fi',
+            job.run(odoo.filestore_cmd(name, 'rm -rf "$1"; if [ -d "$2" ]; then mv "$2" "$1"; fi',
                                                    _filestore(name, db), _filestore(name, str(copy))), timeout=1800)  # fmt: skip
         return
     for file in found.get("files") or []:

@@ -73,18 +73,22 @@ def test_docker_commands(instance: str) -> None:
     db, odoo_container = store.container(instance, "db"), store.container(instance, "odoo")
     assert engine.exec_cmd(instance, "db", "psql", "-c", "SELECT 1") == ["docker", "exec", db, "psql", "-c", "SELECT 1"]
     assert engine.exec_cmd(instance, "db", "psql", stdin=True) == ["docker", "exec", "-i", db, "psql"]
-    assert engine.odoo_cmd(instance, "-d", "x") == [*store.compose(instance), "run", "--rm", "--no-deps", "-T", "odoo",
-                                                    "odoo", "-d", "x"]  # fmt: skip
+    once = [*store.compose(instance), "run", "--rm", "--no-deps", "-T"]
+    assert engine.run_cmd(instance, "odoo", "odoo", "-d", "x") == [*once, "odoo", "odoo", "-d", "x"]
+    assert engine.run_cmd(instance, "db", "id") == [*once, "db", "id"]
+    assert engine.run_cmd(
+        instance, "odoo", "-c", "true", "sh", "/x", entrypoint="sh", user="root", capabilities=("CHOWN", "FOWNER")
+    ) == [*once, "--user", "root", "--cap-add", "CHOWN", "--cap-add", "FOWNER", "--entrypoint", "sh", "odoo", "-c",
+          "true", "sh", "/x"]  # fmt: skip
     assert engine.copy_out_cmd(instance, "odoo", "/var/lib/odoo/filestore/x") == [
         "docker", "cp", f"{odoo_container}:/var/lib/odoo/filestore/x", "-"
     ]  # fmt: skip
-    assert engine.logs_cmd(instance, 50) == ["docker", "logs", "--timestamps", "--tail", "50", odoo_container]
-    assert engine.logs_cmd(instance, 50, follow=True, since="2026-01-01T00:00:00Z", until="2026-01-02T00:00:00Z") == [
+    assert engine.logs_cmd(instance, "odoo", 50) == ["docker", "logs", "--timestamps", "--tail", "50", odoo_container]
+    assert engine.logs_cmd(instance, "db", 50)[-1] == db
+    between = {"since": "2026-01-01T00:00:00Z", "until": "2026-01-02T00:00:00Z"}
+    assert engine.logs_cmd(instance, "odoo", 50, follow=True, **between) == [
         "docker", "logs", "--timestamps", "--since", "2026-01-01T00:00:00Z", "--until", "2026-01-02T00:00:00Z",
         "--follow", odoo_container,
     ]  # fmt: skip
-    filestore = engine.filestore_cmd(instance, "true", "/var/lib/odoo/filestore/x")
-    assert filestore[-5:] == ["odoo", "-c", "true", "sh", "/var/lib/odoo/filestore/x"]
-    assert "--user" in filestore and "root" in filestore
-    assert engine.odoo_host({}) == "127.0.0.1"
+    assert engine.host({}, "odoo") == "127.0.0.1"
     assert engine.observe([instance]) == {}

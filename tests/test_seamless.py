@@ -562,7 +562,7 @@ def test_the_new_configuration_is_owned_and_protected_as_the_running_one(world: 
 
 def test_a_candidate_that_stops_is_reported_with_its_log(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(odoo, "responds", lambda port, timeout=2, host="127.0.0.1": False)
-    monkeypatch.setattr(DockerEngine, "candidate_running", lambda self, name: False)
+    monkeypatch.setattr(DockerEngine, "candidate_running", lambda self, name, service: False)
     monkeypatch.setattr(seamless, "candidate_log", lambda name: "grep: /etc/odoo/odoo.conf: Permission denied\n")
     job = _job()
     with pytest.raises(seamless.CandidateFailed, match="stopped while starting"):

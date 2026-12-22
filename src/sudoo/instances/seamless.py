@@ -323,7 +323,7 @@ def attempt(job: Job, name: str) -> bool:
     from sudoo.instances import operations
 
     addons = store.addons_dir(name)
-    job.step("Checking GitHub for new code")
+    job.step("Checking for new code")
     operations._require_branch(job, name, addons)
     job.run(git(addons, "fetch", "origin"), timeout=900)
     target = capture(git(addons, "rev-parse", "@{upstream}"))
@@ -334,6 +334,7 @@ def attempt(job: Job, name: str) -> bool:
     rolled = STATE.get(name).get("code_rolled_back") or {}
     if job.user == "system" and target in (failed.get("target"), rolled.get("target")):
         return False  # the usual update says why it does not try this commit again
+    job.safe_point(last=True)  # a newer push may stop it until here: the relay or the rehearsal starts now
     if seamless_upgrade.waiting_for(job, name, target):
         return True  # rehearsed already: it waits for Apply now or Apply at
     return relay(job, name, lambda: _clone_target(job, name, target), target, before)
@@ -606,7 +607,7 @@ def check_candidate(job: Job, name: str, ports: dict[str, int]) -> None:
     deadline = time.monotonic() + timeout
     job.progress("Waiting for the new version to answer")
     while not odoo.responds(port):
-        if not engines.of(name).candidate_running(name):
+        if not engines.of(name).candidate_running(name, "odoo"):
             _log_tail(job, name)
             raise CandidateFailed("the new version stopped while starting (its log is in the job's details)")
         if time.monotonic() >= deadline:
@@ -709,7 +710,9 @@ def log_problems(text: str) -> list[str]:
 def candidate_log(name: str) -> str:
     """The candidate's log: Odoo writes it to standard error, so both streams are read."""
     try:
-        found = subprocess.run(engines.of(name).candidate_logs_cmd(name), capture_output=True, text=True, timeout=60)
+        found = subprocess.run(
+            engines.of(name).candidate_logs_cmd(name, "odoo"), capture_output=True, text=True, timeout=60
+        )
     except (subprocess.TimeoutExpired, OSError):
         return ""
     return found.stdout + found.stderr
@@ -726,7 +729,7 @@ def schema_missing(job: Job, name: str) -> list[str]:
     engine = engines.of(name)
     for db in odoo.databases(name):
         out = run_with_input(
-            engine.candidate_exec_cmd(name, "odoo", "shell", "-c", "/etc/odoo/odoo.conf", "-d", db, "--no-http",
+            engine.candidate_exec_cmd(name, "odoo", "odoo", "shell", "-c", "/etc/odoo/odoo.conf", "-d", db, "--no-http",
                                       "--log-level=warn", stdin=True),
             SCHEMA_SCRIPT, timeout=600,
         )  # fmt: skip

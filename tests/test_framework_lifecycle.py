@@ -101,10 +101,32 @@ def test_stopping(world: World, stop: Callable[[Job, str], None], state: str) ->
     assert world.note().exists() and world.docker_calls() == []
 
 
-def test_the_monitor_sees_it(world: World) -> None:
-    assert monitor._observed_elsewhere([NAME])[NAME].running
+def test_the_engine_interface_names_no_application() -> None:
+    assert not [name for name in vars(Engine) if "odoo" in name or "filestore" in name]
+
+
+def test_commands_and_the_log(world: World) -> None:
+    def output(command: list[str]) -> str:
+        return subprocess.run(command, check=True, capture_output=True, text=True).stdout
+
+    note = f".{DATA}/note.txt"
+    assert output(world.engine.exec_cmd(NAME, "web", "cat", note)) == f"the data of {NAME}"
+    assert output(world.engine.logs_cmd(NAME, "web", 5)).endswith("started\n")
     operations.pause(world.job(), NAME)
-    assert not monitor._observed_elsewhere([NAME])[NAME].running
+    assert output(world.engine.run_cmd(NAME, "web", "-c", 'cat "$1"', "sh", note, entrypoint="sh"))
+    with pytest.raises(JobError, match="no service db"):
+        world.engine.run_cmd(NAME, "db", "true")
+
+
+def test_the_monitor_sees_it(world: World) -> None:
+    assert monitor._observed_elsewhere([NAME])[NAME].services == {"web"} == {monitor._main_service(NAME)}
+    operations.pause(world.job(), NAME)
+    assert not monitor._observed_elsewhere([NAME])[NAME].services
+
+
+def test_the_monitor_shows_an_instance_of_a_missing_framework_as_stopped(world: World) -> None:
+    store.update_env(NAME, FRAMEWORK="not-installed")
+    assert monitor._main_service(NAME) == ""  # and goes on with the others
 
 
 def test_deleting_without_a_backup(world: World) -> None:
@@ -114,12 +136,6 @@ def test_deleting_without_a_backup(world: World) -> None:
 
 
 # ---------------------------------------------------------------- what is still coupled
-
-
-@coupled(3, "the engine interface has methods and names for Odoo", AssertionError)
-def test_the_engine_interface_names_no_application() -> None:
-    names = {name for name in vars(Engine) if "odoo" in name or "filestore" in name}
-    assert (names, engines.SERVICES if hasattr(engines, "SERVICES") else None) == (set(), None)
 
 
 @coupled(4, "a new instance reserves ODOO_PORT whatever it runs", AssertionError)

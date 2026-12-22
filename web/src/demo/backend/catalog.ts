@@ -408,7 +408,7 @@ function checkedProduct(body: Record<string, unknown>, current?: DemoProduct): D
     .trim()
     .replace(/^https:\/\/github\.com\//, "");
   if (!/^[\w.-]+\/[\w.-]+$/.test(repository))
-    throw new Problem(400, "repository: owner/repository, or its GitHub address.");
+    throw new Problem(400, "repository: owner/repository, or its full address.");
   const modules = (body.modules as string[] | undefined) ?? current?.modules ?? [];
   if (!modules.length || modules.some((m) => !MODULE.test(m)))
     throw new Problem(400, "modules: the technical names of the product's modules, such as crm_plus.");
@@ -820,7 +820,7 @@ export function installCatalog({ route, ok, created, none, need, can, projectOf,
       // the demo reads no repository: it makes the product as a manifest of that repository would describe it
       const repository = String(body.repository ?? "").replace(/^https:\/\/github\.com\//, "");
       if (!/^[\w.-]+\/[\w.-]+$/.test(repository))
-        throw new Problem(400, "repository: owner/repository, or its GitHub address.");
+        throw new Problem(400, "repository: owner/repository, or its full address.");
       const id = slug(repository.split("/")[1]!.replace(/^odoo-/, "")).slice(0, 36);
       if (products.has(id)) throw new Problem(409, `A product ${id} exists already.`);
       const name = id.replaceAll("-", " ").replace(/\b\w/g, (c) => c.toUpperCase());

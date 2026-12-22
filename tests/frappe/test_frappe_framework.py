@@ -29,9 +29,19 @@ def test_its_versions_are_a_setting() -> None:
     assert FrappeFramework(Settings()).edition_of({"FRAPPE_VERSION": "16"}) is None
 
 
-def test_the_manifest_names_every_service_that_stays() -> None:
+def test_the_manifest_names_the_services_every_instance_has() -> None:
     named = FrappeFramework.manifest.services
     assert named[0] == "proxy"  # the one visitors reach
-    assert set(named) == set(FRAPPE_SERVICES) - {"setup"}  # the setup ends by itself
-    for stage in STAGES:
-        assert set(layout(Settings(), stage, "image").names) - {"setup"} <= set(named)
+    assert set(named) <= set(FRAPPE_SERVICES)
+    every = [
+        {one.name for one in layout(Settings(**{f"frappe_workers_{stage}": workers}), stage, "image").services if not one.once}
+        for stage in STAGES for workers in ("one", "split")
+    ]  # fmt: skip
+    assert set(named) == set.intersection(*every)
+
+
+def test_only_images_that_can_be_downloaded_are_named() -> None:
+    config = Settings(frappe_database_image="mariadb:12.3")
+    assert [image.reference for image in FrappeFramework(config).images("16")] == [
+        "mariadb:12.3", config.frappe_cache_image,
+    ]  # fmt: skip

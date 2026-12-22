@@ -5,7 +5,7 @@
 hooks a framework implements, capabilities, the naming and migration rules, who owns which setting, the API and the
 web app, and the order the work is done in.
 
-> This is a **design**. Odoo is the only framework, and it stays built in. Nothing here changes what an existing
+> This is a **design**. Odoo is the only framework offered, and it stays built in. Nothing here changes what an existing
 > instance is called, where its files are or how it behaves. [Section 11](#11-phases) says which part is built when.
 
 ---

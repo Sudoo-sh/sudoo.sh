@@ -1,0 +1,40 @@
+"""Frappe: its manifest and versions. Being built (docs/FRAMEWORKS.md): it is installed but not offered, because the
+panel cannot create an instance of it yet."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+from ..base import Framework, Image, Manifest
+from .manifest import CAPABILITIES, ID, NAME, VERSIONS
+
+CREATABLE = False
+"""Whether the panel can create an instance. Until then FRAPPE_ENABLED changes nothing."""
+
+VERSION_KEY = "FRAPPE_VERSION"  # in an instance's .env
+
+
+class FrappeFramework(Framework):
+    manifest = Manifest(
+        id=ID,
+        name=NAME,
+        # those every instance has; the workers and the scheduler depend on the settings (layout.py), and `setup` ends
+        services=("proxy", "web", "live", "cache", "queue", "db"),
+        capabilities=CAPABILITIES,
+    )
+
+    def offered(self) -> bool:
+        return CREATABLE and self.settings.frappe_enabled
+
+    def versions(self) -> list[str]:
+        return sorted(self.settings.frappe_versions.split(","), key=VERSIONS.index)
+
+    def images(self, version: str) -> tuple[Image, ...]:
+        # not the application's own: it is built from the instance's apps (apps.py), so no registry has it
+        return (
+            Image(self.settings.frappe_database_image, "the database server"),
+            Image(self.settings.frappe_cache_image, "the cache"),
+        )
+
+    def version_of(self, env: Mapping[str, str]) -> str:
+        return env[VERSION_KEY]

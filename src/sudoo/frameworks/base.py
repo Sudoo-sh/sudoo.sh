@@ -125,6 +125,10 @@ class Framework(ABC):
             raise ValueError(f"unknown capability {capability!r}")
         return capability in self.manifest.capabilities
 
+    def offered(self) -> bool:
+        """Whether new instances can be made with it. An installed framework that is not offered only runs what it has."""
+        return True
+
     @abstractmethod
     def versions(self) -> list[str]:
         """The versions offered for new instances, oldest first."""

@@ -258,7 +258,7 @@ def changes(name: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list
 
 def apply(job: Job, name: str) -> None:
     """Bring the instance's products to what its branch asks for now (a job: "Apply products")."""
-    from sudoo.instances import operations  # late: operations imports this module for addons_path
+    from sudoo.instances import operations, sleeping  # late: operations imports this module for addons_path
 
     now, added, removed = changes(name)
     if not added and not removed:
@@ -266,6 +266,16 @@ def apply(job: Job, name: str) -> None:
         job.note("The instance already has its branch's products: nothing to change.")
         return
     paused = operations._paused(name)
+    with sleeping.after_work(job, name, paused):
+        _apply(job, name, now, added, removed, paused)
+
+
+def _apply(
+    job: Job, name: str, now: list[dict[str, Any]], added: list[dict[str, Any]], removed: list[dict[str, Any]],
+    paused: bool,
+) -> None:  # fmt: skip
+    from sudoo.instances import operations
+
     job.expect(3 + len(added) + len(removed) + bool(added) + bool(removed))
     job.step("Backing up the database and files before changing the products")
     backup = backups.create(job, name, "before-update")
@@ -295,7 +305,6 @@ def apply(job: Job, name: str) -> None:
             touched = True
             install(job, name, new)
         if paused:
-            engines.of(name).stop(job, name)
             job.note("The instance stays paused and has the products when someone opens it.")
         else:
             job.step("Starting Odoo")
@@ -333,7 +342,6 @@ def _put_back(
                 backups.restore(job, name, {"file": path.name, "db": found["db"] if found else ""})
         if paused:
             operations.refresh_addons_path(job, name)
-            engines.of(name).stop(job, name)
         else:
             operations._start_odoo(job, name, restart=True, strict=True)
     except Exception as undo_error:  # noqa: BLE001 - said in the job's message, which ends it

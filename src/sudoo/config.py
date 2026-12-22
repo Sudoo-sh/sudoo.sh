@@ -1520,6 +1520,13 @@ class Settings(BaseSettings):
 
     # ------------------------------------------------------------------ behaviour
     idle_hours: float = Field(6, ge=0, description="Pause an instance after this many hours without visits; 0: never.")
+    forgotten_pause_minutes: int = Field(
+        60,
+        ge=0,
+        le=43200,
+        description="Pause an instance (never production) whose Odoo was stopped without an error while only its "
+        "database keeps running, once both have been so for this many minutes; 0: never.",
+    )
     auto_pause: bool = Field(True, description="New instances pause when idle (each instance can change it).")
     auto_update: bool = Field(True, description="New instances get new code automatically.")
     auto_upgrade: bool = Field(True, description="New instances upgrade changed modules after an update.")
@@ -1621,6 +1628,21 @@ class Settings(BaseSettings):
         120,
         ge=0,
         description="Instant updates: messages a minute accepted from one sender for one repository (0: no limit).",
+    )
+    push_look_again_seconds: int = Field(
+        60,
+        ge=10,
+        le=3600,
+        description="Instant updates: a signed push refused only by push_messages_per_minute makes the panel read "
+        "its repository once, this many seconds later, so the last push of a burst is not missed.",
+    )
+    push_look_again_ceiling: int = Field(
+        10,
+        ge=1,
+        le=20,
+        description="Instant updates: over the limit, messages are still examined for a signed push up to this "
+        "many times push_messages_per_minute a minute for one repository, and never more than 5000. "
+        "1: none, so such a push waits for the regular check.",
     )
 
     # ------------------------------------------------------------------ projects (projects/)
@@ -5509,6 +5531,7 @@ EDITABLE = (
     "gateway_websocket_max_message_mb",
     *ACCESS_RULES_SETTINGS,
     "idle_hours",
+    "forgotten_pause_minutes",
     "auto_pause",
     "auto_update",
     "auto_upgrade",
@@ -5534,6 +5557,8 @@ EDITABLE = (
     "poll_with_pushes_minutes",
     "push_message_max_kb",
     "push_messages_per_minute",
+    "push_look_again_seconds",
+    "push_look_again_ceiling",
     "metrics_interval_seconds",
     "metrics_history_days",
     "metrics_raw_hours",

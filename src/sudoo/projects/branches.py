@@ -1,10 +1,11 @@
 """The branches of a project: what GitHub has, with each branch's stage, instances and latest commit.
 
 Branches come from GitHub (`git ls-remote`, through the GitHub App, a deploy key or anonymously: repos/github.heads),
-read at most every BRANCHES_CACHE_SECONDS per project unless asked again. Branches GitHub no longer has but an instance still
-follows (or a stage was recorded for) are listed too, marked as not on GitHub. The latest commit of a branch comes from
-the clone of one of its instances when it has one at that commit, else from the GitHub App (when it can read the
-repository), remembered per commit.
+read at most every BRANCHES_CACHE_SECONDS per project unless asked again. Branches GitHub no longer has but an
+instance still follows are listed too, marked as not on GitHub, until their last instance is deleted; a branch with
+only a recorded stage (its instances deleted, or not pushed yet) is listed only while the repository cannot be read.
+The latest commit of a branch comes from the clone of one of its instances when it has one at that commit, else from
+the GitHub App (when it can read the repository), remembered per commit.
 """
 
 from __future__ import annotations
@@ -108,7 +109,9 @@ def listing(project: Mapping[str, Any], refresh: bool = False) -> tuple[list[dic
     found, default, error = heads(project, refresh)
     grouped = projects.by_branch(project["id"])
     recorded = project.get("branches") or {}
-    names = set(found) | {b for b in grouped if b} | {b for b, v in recorded.items() if v.get("stage")}
+    names = set(found) | {b for b in grouped if b}
+    if error:  # what the repository has is not known: every branch the project recorded a stage for is shown
+        names |= {b for b, v in recorded.items() if v.get("stage")}
     lookups = 0
     result: list[dict[str, Any]] = []
     for name in names:

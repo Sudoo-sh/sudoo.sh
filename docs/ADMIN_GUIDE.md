@@ -2991,6 +2991,17 @@ The rules of [Instance stages](#instance-stages) apply to every instance; projec
 | The branch deleted on GitHub | `PROJECT_BRANCH_DELETED` (keep, archive, delete) | archived at most | marked only |
 | How many per project | any | any | `PROJECT_PRODUCTION_BRANCHES` (1) |
 
+**A branch deleted from the repository** is marked **Deleted** in the project's branch list (its name muted, last
+in its stage) and shows **Deleted from the repository** on its instance's page, with **Back up and download** (a
+backup that downloads when it is done), **Switch off** and **Delete instance** (asks first; never offered for
+production). When `PROJECT_BRANCH_DELETED` archived the instance, the page says **Backed up and switched off** and
+links the backup it made (for an instance archived before the panel recorded it: its newest manual backup made in
+the hour before it was switched off, else its Backups tab). The panel notices deleted branches through GitHub's
+webhooks within seconds and, every `POLL_MINUTES`, by reading the repository's branches. A deleted branch stays in
+the list only while an instance follows it: one without an instance goes as soon as the deletion is noticed, and
+one whose instances are kept goes when its last instance is deleted. A look that cannot read the repository, or
+that lists no branch at all where branches were seen before, changes nothing.
+
 Changing a branch's stage moves every instance of the branch to that stage, with the same checks as changing one
 instance's stage: making a branch production needs a confirmation and is refused beyond `PROJECT_PRODUCTION_BRANCHES`
 production branches in the project and beyond `MAX_PRODUCTION_INSTANCES` production instances on the server; leaving production needs a confirmation too. Changing one instance's stage on its

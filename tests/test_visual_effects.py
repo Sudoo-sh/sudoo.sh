@@ -244,8 +244,10 @@ def test_dates_within_a_year_and_no_dates() -> None:
     ],
 )
 def test_a_package_with_more_than_data_is_refused(
-    hub: FakeHub, change: dict[str, Any], message: str
-) -> None:  # noqa: F811
+    hub: FakeHub,  # noqa: F811
+    change: dict[str, Any],
+    message: str,
+) -> None:
     assert message in refusal(WINTER, package(WINTER, pack("winter"), **change))
 
 
@@ -275,7 +277,7 @@ def test_turn_on_installs_shows_and_needs_no_restart(
     assert web.get("/api/v1/session").get_json()["data"]["visual_effects"] == {"showing": None, "default": True}
     assert web.get("/api/v1/visual-effects/current").status_code == 404
     job = install(admin, WINTER, turn_on=True)
-    assert job.status == "success", job.error
+    assert job.status == "success", "".join(job.log)
     assert not plugin_manager.restart_pending() and not RESTARTS
     assert plugin_manager.allowed_ids() == set()
     shown = web.get("/api/v1/session").get_json()["data"]["visual_effects"]["showing"]
@@ -304,7 +306,7 @@ def test_an_effect_installed_the_usual_way_stays_off(
 def test_only_an_effect_can_be_installed_with_turn_on(hub: FakeHub, admin: Client) -> None:  # noqa: F811
     hub.publish(Listing("com.example.hello", "Hello", versions={"1.0.0": make_package("com.example.hello", "1.0.0")}))
     job = install(admin, "com.example.hello", turn_on=True)
-    assert job.status == "failed" and "not a visual effect" in (job.error or "")
+    assert job.status == "failed" and "not a visual effect" in "".join(job.log)
     assert plugin_manager.record("com.example.hello") is None
 
 
@@ -407,8 +409,10 @@ def test_an_effect_installs_while_jobs_run(
 
 
 def test_the_catalogue_offers_effects_with_a_checked_preview(
-    hub: FakeHub, admin: Client, monkeypatch: Any
-) -> None:  # noqa: F811
+    hub: FakeHub,  # noqa: F811
+    admin: Client,
+    monkeypatch: Any,
+) -> None:
     from sudoo.hub import marketplace
 
     broken = copy.deepcopy(pack("autumn")) | {"script": "x"}

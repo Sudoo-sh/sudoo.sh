@@ -287,7 +287,8 @@ def check_png(name: str, data: bytes, limits: Limits) -> None:
         raise EffectRefused(f"{name} is larger than {limits.image_kb} KB.")
     if not data.startswith(_PNG):
         raise EffectRefused(f"{name} is not a PNG picture.")
-    at, seen = len(_PNG), []
+    at = len(_PNG)
+    seen: list[bytes] = []
     while at < len(data):
         if at + 12 > len(data):
             raise EffectRefused(f"{name} is cut short.")

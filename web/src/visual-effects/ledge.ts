@@ -84,12 +84,12 @@ export function fill(ledge: Ledge, random: Random = Math.random) {
   smooth(ledge, 1);
 }
 
-/** The layer slowly evens itself out. */
+/** The layer slowly evens itself out, without spreading to where it has no room. */
 export function smooth(ledge: Ledge, amount: number) {
-  const { heights } = ledge;
+  const { heights, room } = ledge;
   for (let i = 1; i < heights.length - 1; i++) {
     const middle = (heights[i - 1]! + heights[i + 1]!) / 2;
-    heights[i] = heights[i]! + (middle - heights[i]!) * Math.min(1, amount);
+    heights[i] = Math.min(room[i]!, heights[i]! + (middle - heights[i]!) * Math.min(1, amount));
   }
 }
 

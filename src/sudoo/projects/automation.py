@@ -20,7 +20,8 @@
 
 Where the news comes from: the GitHub App's webhook (create, delete and push events) and the github-webhook trigger
 (push events, which say when a branch was created or deleted) within seconds; and, as a safety net that needs nothing
-from GitHub, a look at every project's branches every POLL_MINUTES (sync_forever). A project remembers the branches
+from GitHub, a look at every project's branches every POLL_MINUTES (sync_forever). A look that could not read the
+repository changes nothing: "could not read" is never taken as "deleted". A project remembers the branches
 it last saw ("seen"), so each new or deleted branch is handled once, whichever source tells first. A project that has
 never been looked at (one made from existing instances) records its branches at the first look without creating
 anything, so turning projects on never creates an instance for every existing branch.
@@ -188,9 +189,10 @@ def archive(job: Job, name: str, branch: str) -> None:
     """Back up an instance whose branch was deleted on GitHub, then switch it off; it stays until it is deleted or
     its lifetime ends, and can be started again."""
     job.expect(2)
-    operations.backup(job, name)
+    saved = operations.backup(job, name) or []
     operations.switch_off(job, name)
-    STATE.update(name, archived={"branch": branch, "at": time.time()})
+    # the instance's page links the backup made here ("Backed up and switched off")
+    STATE.update(name, archived={"branch": branch, "at": time.time(), "backup": saved[0].name if saved else None})
     job.note(f"The branch {branch} was deleted on GitHub: the instance was backed up and switched off.")
 
 
@@ -313,7 +315,11 @@ def update_for(name: str) -> tuple[str, str, Any, tuple[Any, ...]] | None:
 
 
 def sync(project: Mapping[str, Any]) -> dict[str, list[str]]:
-    """Compare the project's branches on GitHub with those it saw last; handle new and deleted ones."""
+    """Compare the project's branches on GitHub with those it saw last; handle new and deleted ones.
+
+    Only a listing that was read counts: when the repository could not be read (branches.heads gives an error),
+    nothing is created, archived or deleted and the branches it knows stay as they are; an empty listing where
+    branches were seen before is not taken as "every branch deleted" either."""
     found, _, error = branches.heads(project, refresh=True)
     report: dict[str, list[str]] = {"created": [], "deleted": []}
     if error:
@@ -322,6 +328,9 @@ def sync(project: Mapping[str, Any]) -> dict[str, list[str]]:
         _remember(project["id"], base=set(found))
         return report
     known = set(project["seen"])
+    if not found and known:
+        print(f"projects: {project['id']} listed no branches at all; nothing is treated as deleted", flush=True)
+        return report
     for branch in sorted(set(found) - known):
         if branch_created(str(project["repository_id"]), branch):
             report["created"].append(branch)

@@ -14,6 +14,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   that waits. The wait survives a restart, and **Get latest code** never waits and takes the waiting pushes with it.
 - **A newer push replaces a running update that has changed nothing yet** (`PUSH_SUPERSEDE_RUNNING`, development by
   default). Later than that the update finishes, and exactly one more follows.
+- **Deleted branches are visible, with a way to keep a backup:** a branch deleted from the repository is marked
+  "Deleted" in the project's branch list (with its icon, its name muted, last in its stage) and shows "Deleted from
+  the repository" on its instance's page, with Back up and download, Switch off and Delete instance (production is
+  never offered Delete). An instance the project archived says "Backed up and switched off" and links the backup it
+  made, or its Backups tab when it is not certain which backup that was.
 
 ### Changed
 
@@ -23,6 +28,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **A burst of pushes costs the panel next to nothing:** at most one waiting update, one waiting check run and one
   background thread per instance, however many pushes arrive.
 - A push that a running limit holds back now waits in the deploy queue and starts when an instance may run again.
+
+### Fixed
+
+- **A deleted branch without an instance leaves the branch list:** a branch deleted from the repository is listed
+  only while an instance still follows it. A look at the repository that cannot read it, or that lists no branch at
+  all where branches were seen before, never archives or deletes anything.
 
 ## [3.11.5] - 2026-12-21
 

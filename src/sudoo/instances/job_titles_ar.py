@@ -75,6 +75,7 @@ AR_EXACT: dict[str, str] = {
     "Putting the previous resources back": "إعادة الموارد السابقة",
     "Start (someone opened it)": "التشغيل (فتحها أحدهم)",
     "Daily backup": "النسخ الاحتياطي اليومي",
+    "Pause after interrupted work": "إيقاف مؤقت بعد عمل انقطع",
     "Hourly backup": "النسخ الاحتياطي كل بضع ساعات",
     "Restore from backup storage": "الاستعادة من مخزن النسخ الاحتياطية",
     "Back up before paid plugins are removed": "نسخ احتياطي قبل إزالة الإضافات المدفوعة",

@@ -663,6 +663,7 @@ const en = {
     public_ipv6: "Public IPv6 address",
     auto_pause: "Pause when idle",
     idle_hours: "Pause after, hours without visits",
+    forgotten_pause_minutes: "Pause a stopped instance after, minutes",
     auto_update: "Get new code automatically",
     auto_upgrade: "Upgrade changed modules",
     delete_after_days: "Default lifetime, days",
@@ -1854,6 +1855,8 @@ const en = {
     gateway_port_start: "First gateway port (one per instance).",
     odoo_port_start: "First Odoo port (one per instance, 127.0.0.1 only).",
     idle_hours: "Pause an instance after this many hours without visits; 0: never.",
+    forgotten_pause_minutes:
+      "Pause an instance (never production) whose Odoo was stopped without an error while only its database keeps running, once both have been so for this many minutes; 0: never.",
     premium_auto_install:
       "Premium features your plan includes install and update after each signed lease. Off: only when you press Check now.",
     premium_check_hours: "How often the panel asks Sudoo.sh for newer versions of the premium features it has.",
@@ -3092,6 +3095,7 @@ const ar: typeof en = {
     public_ipv6: "عنوان IPv6 العام",
     auto_pause: "الإيقاف المؤقت عند الخمول",
     idle_hours: "الإيقاف المؤقت بعد ساعات دون زيارات",
+    forgotten_pause_minutes: "إيقاف البيئة المتوقفة مؤقتًا بعد، بالدقائق",
     auto_update: "جلب الشيفرة الجديدة تلقائيًا",
     auto_upgrade: "ترقية الوحدات المتغيّرة",
     delete_after_days: "مدة البقاء الافتراضية، بالأيام",
@@ -4221,6 +4225,8 @@ const ar: typeof en = {
     gateway_port_start: "أول منفذ للبوابات (واحد لكل بيئة).",
     odoo_port_start: "أول منفذ لـ Odoo ‏(واحد لكل بيئة، 127.0.0.1 فقط).",
     idle_hours: "أوقف البيئة مؤقتًا بعد هذا العدد من الساعات دون زيارات؛ 0: أبدًا.",
+    forgotten_pause_minutes:
+      "أوقف البيئة مؤقتًا (عدا الإنتاج) إذا توقف Odoo فيها دون خطأ وبقيت قاعدة بياناتها وحدها تعمل، بعد مرور هذا العدد من الدقائق على الحالتين؛ 0: أبدًا.",
     premium_auto_install:
       "تُثبَّت الميزات المتقدمة التي تشملها خطتك وتُحدَّث بعد كل ترخيص موقّع. عند الإيقاف: فقط حين تضغط «افحص الآن».",
     premium_check_hours: "كم مرة تسأل اللوحة Sudoo.sh عن إصدارات أحدث من الميزات المتقدمة لديها.",

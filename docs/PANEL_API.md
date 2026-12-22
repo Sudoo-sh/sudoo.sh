@@ -1340,7 +1340,6 @@ stamp Docker gave its first line, with nine decimals (`2026-11-22T08:00:00.12345
   whole request (2 s). One that already takes too long on short probe texts, such as `(a+)+$`, is refused with 400;
   one that takes too long on the log itself answers 422 (the stream ends with `"slow_pattern"`). A pattern can never
   hold the panel's threads.
-  Counts such as `{1000}` multiply when nested: a pattern that repeats too much is refused before it is compiled.
 * Pages read at most the last `LOG_DOWNLOAD_MAX_LINES` lines of `odoo.log` and at most 64 MB of it.
 
 #### Connect as

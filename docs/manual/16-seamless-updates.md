@@ -76,6 +76,8 @@ On the waiting update you can also (permission to update the instance):
 
 Administrators see every waiting update on the **Maintenance** page (Figure 6).
 
+**Pushes that arrive together.** A push first waits a few seconds for more pushes (PUSH_SETTLE_SECONDS, 20), so several pushes become one update of the newest code. The branch's history shows **Waiting for more pushes**, and the build then says how many pushes it covers. **Get latest code** never waits.
+
 **A push while the instance is busy.** A push that arrives while another job runs on the instance (a backup, a restart, an earlier update) also waits in the deploy queue and is applied when that job ends. Before, such a push was lost until the next one.
 
 **Checked again when it starts.** When a waiting update starts, it checks the repository first, the same check a new push goes through (BUILD_PREFLIGHT), against the branch's newest commit, the one it deploys. If the repository cannot be read, the branch is gone or a submodule is not allowed, the update fails with the reason under **Why it failed** and nothing is deployed.

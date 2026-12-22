@@ -30,7 +30,9 @@ vi.mock("@/api/queries", () => ({
 vi.mock("./Session", () => ({ useMe: () => ({ role: state.role }) }));
 vi.mock("./StageTag", () => ({ StageTag: ({ stage }: { stage: string }) => <span>{stage}</span> }));
 
-import { DeployQueued, DeployQueueList } from "./DeployQueue";
+import { DeployQueued, DeployQueueList, WaitingUpdates } from "./DeployQueue";
+
+import dictionary from "@/i18n/deploy-queue";
 
 const GB = 2 ** 30;
 const item = (over: Partial<QueuedDeploy> = {}): QueuedDeploy => ({
@@ -97,6 +99,44 @@ describe("DeployQueued", () => {
   it("names a busy instance as the reason", () => {
     state.deploy = { queue: item({ reason: "busy", needed_bytes: null, free_bytes: null }) };
     expect(card()).toContain("Another job is running on this instance");
+  });
+});
+
+describe("an update that waits for more pushes", () => {
+  const settling = (over: Partial<QueuedDeploy> = {}) =>
+    item({ reason: "settling", pushes: 3, needed_bytes: null, free_bytes: null, ...over });
+
+  it("says so on the instance's page, with Update now instead of a restart, and nothing about room", () => {
+    state.deploy = { queue: settling() };
+    const out = card();
+    expect(out).toContain("Waiting for more pushes");
+    expect(out).toContain("3 pushes so far");
+    expect(out).toContain("Update now<");
+    expect(out).not.toContain("room");
+    expect(out).not.toContain("with a restart");
+  });
+
+  it("shows at the top of the branch's history, for that branch's instances only", () => {
+    state.list = [settling({ pushes: 1 }), settling({ id: "dq2", instance: "other" })];
+    const out = renderToStaticMarkup(<WaitingUpdates instances={["shop-main"]} />);
+    expect(out).toContain("Waiting for more pushes");
+    expect(out).toContain("1 push so far");
+    expect(out).not.toContain("other");
+    expect(renderToStaticMarkup(<WaitingUpdates instances={["elsewhere"]} />)).toBe("");
+  });
+
+  it("names another reason when it does not wait for pushes", () => {
+    state.list = [item({ reason: "busy", pushes: 2 })];
+    const out = renderToStaticMarkup(<WaitingUpdates instances={["shop-main"]} />);
+    expect(out).toContain("The next update is waiting");
+    expect(out).toContain("Another job is running on this instance");
+  });
+
+  it("is said in Arabic with the right plural", () => {
+    expect(dictionary.ar.soFar(1)).toBe("دفعة واحدة حتى الآن");
+    expect(dictionary.ar.soFar(2)).toBe("دفعتان حتى الآن");
+    expect(dictionary.ar.soFar(3)).toContain("دفعات");
+    expect(dictionary.ar.soFar(11)).toContain("دفعة");
   });
 });
 

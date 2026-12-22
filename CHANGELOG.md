@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Pushes that arrive together become one update:** a push waits 20 seconds for more (`PUSH_SETTLE_SECONDS`, at most
+  `PUSH_SETTLE_MAX_SECONDS`, for the stages of `PUSH_SETTLE_STAGES`), and one update then takes the newest code. Its
+  build says "3 pushes in one run" and lists the commits (`PUSH_COMMITS_SHOWN`); the branch's history shows an update
+  that waits. The wait survives a restart, and **Get latest code** never waits and takes the waiting pushes with it.
+- **A newer push replaces a running update that has changed nothing yet** (`PUSH_SUPERSEDE_RUNNING`, development by
+  default). Later than that the update finishes, and exactly one more follows.
+
+### Changed
+
+- **Code checks of older builds are replaced by a newer build's** (`CHECKS_REPLACE_OLDER`): those that wait are dropped
+  and one that runs is stopped, shown as "Replaced by a newer push". Five quick pushes no longer make five check runs
+  one after another.
+- **A burst of pushes costs the panel next to nothing:** at most one waiting update, one waiting check run and one
+  background thread per instance, however many pushes arrive.
+- A push that a running limit holds back now waits in the deploy queue and starts when an instance may run again.
+
 ## [3.11.5] - 2026-12-21
 
 ### Added

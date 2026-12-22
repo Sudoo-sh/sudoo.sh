@@ -3453,6 +3453,59 @@ tr.invited {
 [dir="rtl"] .bh-toggle[aria-expanded="true"] .bh-chevron {
   rotate: -90deg;
 }
+.bh-waiting {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+  p {
+    margin: 0;
+  }
+}
+.bh-waiting-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--text-3);
+}
+.bh-merged-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-13);
+  color: var(--text-2);
+  > svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+  .bh-toggle {
+    margin-inline-start: var(--s2);
+  }
+}
+.bh-merged-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  display: grid;
+  gap: 6px;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  font-size: var(--text-13);
+  animation: rise var(--enter) var(--ease) both;
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    min-width: 0;
+  }
+}
 .bh-lines {
   list-style: none;
   margin: 0;

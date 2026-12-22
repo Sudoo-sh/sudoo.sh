@@ -3090,6 +3090,19 @@ update, put back when the update or its tests fail. Several pushes become one up
 locked branch or a busy instance keeps waiting until the next check (`DEPLOY_WINDOW_CHECK_SECONDS`). **Get latest
 code**, **Update submodules** and adding or removing a submodule wait for the window too.
 
+**Pushes that arrive together.** Inside a window (or without one) a push waits `PUSH_SETTLE_SECONDS` (20) for more
+pushes before its update starts. Each further push restarts the wait, up to `PUSH_SETTLE_MAX_SECONDS` (120) after the
+first one, and then **one** update takes the newest code; its build says "3 pushes in one run" and lists the commits.
+However many pushes arrive, an instance has at most one update running and one waiting. While it waits, the branch's
+history shows **Waiting for more pushes**; **Update now** there, or **Get latest code**, starts at once and takes the
+waiting pushes with it. The wait survives a restart of the panel. `PUSH_SETTLE_STAGES` chooses the stages that wait.
+
+A push that arrives while an update runs waits for it, and one update follows. On the stages of
+`PUSH_SUPERSEDE_RUNNING` (development by default) the newer push replaces the running update instead, but only while
+that update has changed nothing yet: it stops by itself between two steps while it checks the repository and looks up
+the new code. From the moment it makes a backup, changes the code, installs requirements, touches the database or
+starts a second copy of Odoo, it always runs to its end.
+
 **Apply at.** Anyone who may get new code (`instances.update`) can schedule an update at a chosen time, on a waiting
 update or on any branch. A time outside the windows needs `deploys.force` and a reason. The person who scheduled it
 and the project's admins get the result by e-mail ("Scheduled update result") and in the bell.
@@ -4517,6 +4530,9 @@ a name, a command and minutes each, run in the checks image on the branch's code
 6. Each result is plain text: the status, the seconds, a one-line summary and the output, cut to `CHECKS_OUTPUT_KB`
    and passed through the secret scrubber. Results go with the builds a branch keeps (`PROJECT_BUILDS_KEPT`). A
    restart of the panel marks unfinished checks **unavailable**.
+7. When a newer build of the instance succeeds, the checks of its older builds that still wait are dropped and one
+   that runs is stopped; they show **Replaced by a newer push**, which is neither a failure nor a warning. So at most
+   one run waits per instance. `CHECKS_REPLACE_OLDER=false` checks every build, one after another.
 
 **Cost per build:** the copy of the code, one short container per tool (seconds each) and the Odoo tests (minutes:
 an install of the repository's modules with demo data). Switch the tests off per stage on busy servers.

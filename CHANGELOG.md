@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Plugins can use the panel's own operations:** a marketplace plugin can list, read and change instances, jobs and
+  backups for the person or API token a request came from, never with more rights than theirs or than the permissions
+  the plugin was installed with. Each call is in the audit log with the plugin's name. A plugin cannot confirm a change to
+  production, read passwords or open a shell.
+- **Settings for plugins:** the panel keeps the settings a plugin declares, stores its secrets encrypted and write-only,
+  turns it on for chosen projects (it is off everywhere at first), and asks an administrator to approve each address the
+  plugin may reach. Available in the API.
+
 ## [3.11.7] - 2026-12-22
 
 ### Added

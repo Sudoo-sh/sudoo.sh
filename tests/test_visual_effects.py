@@ -304,7 +304,13 @@ def test_an_effect_installed_the_usual_way_stays_off(
 
 
 def test_only_an_effect_can_be_installed_with_turn_on(hub: FakeHub, admin: Client) -> None:  # noqa: F811
-    hub.publish(Listing("com.example.hello", "Hello", versions={"1.0.0": make_package("com.example.hello", "1.0.0", module="not_an_effect_plugin")}))
+    hub.publish(
+        Listing(
+            "com.example.hello",
+            "Hello",
+            versions={"1.0.0": make_package("com.example.hello", "1.0.0", module="not_an_effect_plugin")},
+        )
+    )
     job = install(admin, "com.example.hello", turn_on=True)
     assert job.status == "failed" and "not a visual effect" in "".join(job.log)
     assert plugin_manager.record("com.example.hello") is None

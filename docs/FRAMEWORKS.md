@@ -1,0 +1,341 @@
+# Frameworks
+
+**Audience:** developers who change the panel, and later anyone who wants to run another application framework on it.
+**Covers:** the design that lets the panel run any application framework through a plugin: engines and frameworks, the
+hooks a framework implements, capabilities, the naming and migration rules, who owns which setting, the API and the
+web app, and the order the work is done in.
+
+> This is a **design**. Odoo is the only framework, and it stays built in. Nothing here changes what an existing
+> instance is called, where its files are or how it behaves. [Section 11](#11-phases) says which part is built when.
+
+---
+
+## Contents
+
+1. [Why](#1-why)
+2. [Two axes: engine and framework](#2-two-axes-engine-and-framework)
+3. [Where the code stands today](#3-where-the-code-stands-today)
+4. [The framework plugin](#4-the-framework-plugin)
+5. [The hook groups](#5-the-hook-groups)
+6. [Capabilities](#6-capabilities)
+7. [The engine after the change](#7-the-engine-after-the-change)
+8. [Naming and migration rules](#8-naming-and-migration-rules)
+9. [Settings: who owns what](#9-settings-who-owns-what)
+10. [The API and the web app](#10-the-api-and-the-web-app)
+11. [Phases](#11-phases)
+12. [How the coupling is measured](#12-how-the-coupling-is-measured)
+
+---
+
+## 1. Why
+
+Most of the panel has nothing to do with Odoo: accounts, teams, projects, branches, stages, jobs, public addresses,
+certificates, backup schedules, alerts. They work for any application that runs in containers and follows a branch.
+What is special to Odoo is how it is installed, updated, backed up and signed in to.
+
+Today the two are mixed. The goal is to separate them, so that Odoo becomes the first **framework** of the panel, and
+another one (Frappe with ERPNext is next) can be added without touching the rest.
+
+---
+
+## 2. Two axes: engine and framework
+
+| | Engine | Framework |
+| :--- | :--- | :--- |
+| Question | **Where** does an instance run? | **What** runs? |
+| Examples | Docker, Kubernetes (beta) | Odoo, later Frappe |
+| Knows | containers, volumes, networks, pods | services, commands, versions, modules, backups |
+| Does not know | what the application is | which platform runs it |
+| Package | `src/sudoo/engines/` | `src/sudoo/frameworks/` |
+| Entry-point group | `sudoo.engines` | `sudoo.frameworks` |
+| Key in the instance's `.env` | `ENGINE` (absent: `docker`) | `FRAMEWORK` (absent: `odoo`) |
+
+The framework describes a **service set** (its containers) and the engine runs it. Every framework works on every
+engine that can run its service set, and neither has a list of the others.
+
+In the web app and the documentation this axis is called **Framework**.
+
+---
+
+## 3. Where the code stands today
+
+**Neutral already.** Accounts, sign-in, teams, roles, entitlements, preferences, jobs, events, the audit log, storage,
+exposure, update triggers, off-site backup storage, limits, domains, certificates, stages, backup schedules and
+retention, most of the project logic, the git and GitHub code, alerts and notifications. They mention Odoo in messages
+and comments, but do not depend on it.
+
+**Odoo's own.** `instances/odoo.py`, `core/odoo_args.py`, `upgrades/`, `addons/` (the Enterprise sources),
+`starter_data/`, `products/odoo_apps/` and the Odoo.sh tools (`projects/odoosh_*.py`).
+
+**Mixed.** This is the work:
+
+| Part | What is Odoo's in it |
+| :--- | :--- |
+| Engines (`engines/base.py`, `docker.py`, `kubernetes/`) | `SERVICES = ("odoo", "db")`, `prepare_images(version)`, `odoo_cmd`, `filestore_cmd`, `candidate_odoo_cmd`, `odoo_host`; `logs_cmd` and `Observation` mean the service `odoo` without saying so |
+| Compose rendering (`instances/integrity.py`, `resources.py`) | the record of what was applied is written for exactly the services `odoo` and `db`, and `.env` keys such as `ODOO_IMAGE_REF` |
+| Operations (`instances/operations.py`) | `-i base`, the administrator (user 2), `-u <modules>`, `addons_path`, the database a restore goes into |
+| Backups (`instances/backups.py`) | the zip (`dump.sql`, `filestore/`, `manifest.json`), `res_users`, neutralising |
+| Seamless updates (`instances/seamless.py`, `seamless_upgrade.py`) | the readiness checks and the rehearsal; the relay itself is neutral |
+| Resources (`instances/resources.py`) | workers, cron threads and `limit_*` |
+| Gateway (`instances/gateway.py`) | `/websocket`, `/bus/`, `/longpolling/`, the readiness page `/web/login`, the `session_id` cookie |
+| Monitor, disk use, integrity checks | the containers `odoo` and `db` by name |
+| API (`web/v1/resources.py`) | `odoo: {version, edition, database}`, `newer_odoo_image` |
+
+**Commands that go around the engine.** The engine layer is not the only place that runs Docker. These call
+`docker exec`, `docker run` or `docker compose` themselves, so they work on the Docker engine only, whatever the
+framework: `upgrades/`, `projects/testing.py`, `projects/staging.py`, `instances/imports.py`,
+`instances/connect_as.py`, `instances/profiler.py`, `instances/python_requirements.py`, `instances/seamless.py` (one
+command), `instances/integrity.py`, `mailcatcher/panel.py` and `checks/runner.py`. Each moves behind an engine method
+with the phase that owns it.
+
+---
+
+## 4. The framework plugin
+
+A framework is a class registered under the entry-point group `sudoo.frameworks`:
+
+```toml
+[project.entry-points."sudoo.frameworks"]
+odoo = "sudoo.frameworks.odoo:OdooFramework"
+```
+
+It is created once, with the panel's settings, through `plugins.load` and `plugin_guard.load_safely` like every other
+[plugin](PLUGINS.md). The rest of the panel asks the facade:
+
+| Call | Answer |
+| :--- | :--- |
+| `frameworks.of(name)` | the framework of an instance |
+| `frameworks.named(id)` | the framework with that id |
+| `frameworks.id_of(env)` | the id an instance's `.env` names (`odoo` when it names none) |
+| `frameworks.installed()` | the ids of the installed frameworks, the default first |
+
+Engines are loaded the same way, from the entry points `pyproject.toml` already declares for them.
+
+**What differs from other plugins:**
+
+* **No fallback.** When a mailer fails, another mailer can take over. When an instance's framework or engine cannot be
+  loaded, no other one can run it: the call fails with an error that names it, and nothing is started or removed.
+* **First-party only, for now.** Only an entry point of the panel's own Python environment is used. A plugin from the
+  marketplace that declares `sudoo.frameworks` or `sudoo.engines` is ignored: such a plugin would run every command of
+  every instance. Opening the group to others, through the plugin SDK, is a later decision, taken once a second
+  framework has proven the interface.
+
+**Odoo stays in the panel's package** (`src/sudoo/frameworks/odoo/`), as the Docker engine does. It begins as a thin
+manifest that points at today's modules; each phase moves one group of code behind it.
+
+---
+
+## 5. The hook groups
+
+A framework implements the groups it supports. A group is an object with a small typed interface; a group a framework
+leaves out is one whose [capabilities](#6-capabilities) it does not list.
+
+| Group | What it covers | Odoo | Frappe (later) |
+| :--- | :--- | :--- | :--- |
+| `manifest` | id, display name, editions, services, capabilities; the versions offered, and an instance's version and edition | 16.0 and later, Community and Enterprise | `version-15`, `version-16` |
+| `layout` | the service set, configuration files, the `.env` keys it owns, its project, container, network and volume names | `odoo` and `db`, `odoo.conf` | web, socketio, workers, scheduler, Redis, MariaDB |
+| `lifecycle` | first installation, start, readiness, stop, delete | `odoo -i base` | `bench new-site` |
+| `build` | the source layout, what a push changed, build steps, tests, what can be installed | `__manifest__.py`, `--test-enable` | `apps.txt`, `bench build` |
+| `update` | applying new code, detecting that an upgrade is needed, seamless readiness checks, newer images | `-u`, the stored-field check | `bench migrate` |
+| `data` | writing, reading and checking a backup, restoring, neutralising a copy, importing | Odoo's own zip | `bench backup --with-files` |
+| `access` | administrator sign-in, signing in as a user, Shell targets, the database console | `odoo shell`, `psql` | `bench console`, `mariadb` |
+| `observe` | logs, failure rules, health probes, profiler, realtime paths and the session cookie for the gateway | `/websocket`, `session_id` | `/socket.io`, `sid` |
+| `resources` | the sizing knobs, their defaults for each stage and how they map to services | workers, cron threads, `limit_*` | gunicorn and queue workers |
+| `settings` | the settings it owns | [section 9](#9-settings-who-owns-what) | `FRAPPE_*` |
+| `ui` | the tabs, settings sections, cards and words it provides | Upgrade tab, module picker, Odoo.sh pages | its own |
+
+**The service set.** `layout` returns plain data, never Compose or Kubernetes documents:
+
+| Field of a service | Meaning |
+| :--- | :--- |
+| `name` | the service (`odoo`, `db`) |
+| `role` | `web` (what visitors reach, exactly one), `database`, `worker` or `support` |
+| `image` | the image, by name and tag; the engine pins the digest |
+| `command`, `environment` | as the container gets them |
+| `ports` | the ports it listens on, each with the `.env` key that holds its published port |
+| `volumes`, `mounts` | its data volumes, and folders of the instance mounted read-only |
+| `capabilities` | what it needs beyond an unprivileged process (Linux capabilities); every other one is dropped |
+| `health` | the command or HTTP path that says it is ready |
+
+Hardening stays with the engine: read-only system files, no new privileges, dropped capabilities, ports on
+`127.0.0.1` only. A framework can ask for the few Linux capabilities above, which the panel checks against a fixed
+list, and for nothing else.
+
+**Rules for hooks.**
+
+* A hook gets the job, the instance's name and an engine; it never runs `docker` or calls the cluster itself.
+* Commands are argument lists, never shell text built from values.
+* Job and step titles come from the framework. Odoo's keep their exact words.
+* Generic code never branches on a framework's id. It asks for a capability or calls a hook.
+
+---
+
+## 6. Capabilities
+
+A capability is a name in the framework's manifest. The panel offers only what is listed: the web app hides the rest,
+and the API answers 404 with a problem document that says the framework does not support it.
+
+| Capability | What it turns on |
+| :--- | :--- |
+| `editions` | more than one edition (Community, Enterprise) |
+| `enterprise_sources` | the add-on source plugins for a licensed edition |
+| `modules` | choosing, installing and upgrading modules one by one |
+| `tests` | running the repository's tests in a build |
+| `upgrades` | moving a database to a newer major version, with a rehearsal |
+| `seamless_relay` | code-only updates without a restart (the engine must support it too) |
+| `staging_neutralise` | staging instances on a harmless copy of production |
+| `python_requirements` | installing the repository's `requirements.txt` |
+| `starter_data` | starter templates for a new database |
+| `import` | creating an instance from a database made elsewhere |
+| `connect_as` | signing in as a chosen user |
+| `profiler` | recording a performance profile |
+| `mail_catcher` | sending the e-mail of non-production instances to the mail catcher |
+| `odoosh_tools` | the Odoo.sh comparison and move |
+
+Creating, starting, stopping, backing up, restoring, updating and deleting are not capabilities: every framework has
+them.
+
+A capability of the framework and a feature of the engine are both needed where both matter: a seamless update runs
+only when the framework lists `seamless_relay` **and** the engine's `supports_seamless` is true.
+
+---
+
+## 7. The engine after the change
+
+The engine receives the service set and speaks of services by name. No method names an application.
+
+| Today | After | Note |
+| :--- | :--- | :--- |
+| `prepare_images(job, version)` | `prepare_images(job, images)` | the framework says which images |
+| `apply(job, name)` | `apply(job, name, services)` | the service set replaces the fixed rendering |
+| `odoo_cmd(name, *args)` | `run_cmd(name, service, *args)` | a one-off container of a service |
+| `filestore_cmd(name, script, *args)` | `run_cmd(..., entrypoint=, user=, capabilities=)` | the framework writes the script |
+| `logs_cmd(name, ...)` | `logs_cmd(name, service, ...)` | |
+| `odoo_host(env)` | `host(env, service)` | |
+| `candidate_odoo_cmd(name, *args)` | `candidate_run_cmd(name, service, *args)` | |
+| `candidate_exec_cmd`, `candidate_logs_cmd` | the same, with a service | |
+| `SERVICES` | gone | the framework's manifest lists them |
+| `Observation.running`, `db_running` | `Observation.services` | which of its services run |
+
+`up`, `stop`, `restart`, `remove`, `exec_cmd` and `copy_out_cmd` take service names already and stay as they are.
+
+For Odoo on Docker, every command the new methods build must be **the same argument list** as before, and the Compose
+file the same text: a different text changes the configuration hash, which would recreate running containers.
+
+---
+
+## 8. Naming and migration rules
+
+1. **Nothing that exists is renamed.** No instance, Compose project, container, service, network, volume, file, `.env`
+   key, vault label, integrity record, storage collection or backup file. A renamed project or service would recreate
+   containers, and a renamed label would make a stored secret unreadable.
+2. **No instance is rewritten to migrate it.** `FRAMEWORK` is read as `odoo` when it is absent. An Odoo instance gets
+   no `FRAMEWORK` key, not even a new one; the key is written only for another framework. The same rule already holds
+   for `ENGINE`.
+3. **The Odoo framework keeps every name it uses:** the Compose project `odoo-<name>`, the services `odoo` and `db`, the
+   volumes `odoo-data` and `db-data`, `config/odoo.conf`, `ODOO_VERSION`, `ODOO_PORT`, `DB_*`, `ODOO_ADMIN_*`.
+4. **A new framework chooses its own names.** Generic code asks the framework for a name and never builds one.
+   The prefix `odoo-` belongs to Odoo, so another framework's project can never be taken for an Odoo instance.
+5. **Instance names stay unique across frameworks**, because the folder `instances/<name>/`, the public address and
+   the backups use the name alone.
+6. **Shared `.env` keys** mean the same for every framework: `GATEWAY_PORT`, `STAGE`, `PROJECT`, `GIT_BRANCH`,
+   `SOURCE`, `AUTO_*`, `DELETE_AFTER_DAYS`, `CREATED_AT`, `CREATED_BY`, `OWNER`, `INSTANCE_ID`, `ENGINE`, `FRAMEWORK`.
+   Every other key belongs to the framework. A key that ends in `_PORT` is a reserved port, whoever owns it.
+7. **An instance never changes framework.** `FRAMEWORK` is written once, when the instance is created.
+8. **Projects** gain `framework` (absent: `odoo`). `odoo_version` and `edition` stay, and are read through the
+   framework.
+9. **Backups** of Odoo keep their format and file names. A backup records its framework in its manifest (absent:
+   `odoo`), and is only offered to instances of the same framework.
+10. **Going back to an older release.** A panel from before the `FRAMEWORK` key takes every instance for Odoo, so it
+    must not be used again while the server has instances of another framework.
+
+---
+
+## 9. Settings: who owns what
+
+* **No setting is renamed.** Every `.env` and every value saved on the Settings page keeps working.
+* **Every setting gets an owner:** `panel`, an engine's id or a framework's id. The owner is metadata on the field in
+  `config.py`, so there is one list and not two. A field without an owner belongs to `panel`.
+* **The name does not decide the owner.** `ODOO_ROOT` is the panel's data folder and belongs to `panel`;
+  `SEAMLESS_SCHEMA_CHECK` does not mention Odoo and belongs to it.
+* A test fails when a setting that belongs to a framework is read by generic code.
+* The Settings page and [Configuration](CONFIGURATION.md) group settings by owner. For a panel with Odoo only, the page
+  looks as it does today.
+* A new framework's settings start with its own prefix (`FRAPPE_*`).
+
+---
+
+## 10. The API and the web app
+
+**API.** New fields are added next to the old ones:
+
+| New | Beside | |
+| :--- | :--- | :--- |
+| `runtime: {framework, version, edition, database}` on an instance | `odoo: {version, edition, database}` | both filled for Odoo |
+| `capabilities: [...]` on an instance | | from its framework |
+| `GET /api/v1/frameworks` | `/versions`, `/odoo-apps` | the installed frameworks, their versions and capabilities |
+
+The old fields are marked deprecated in [Panel API](PANEL_API.md) and stay for at least **two minor versions** after the
+first release with a second framework. For an instance of another framework, `odoo` is `null`.
+
+**Web app.** Each framework registers its tabs, settings sections, cards and pickers in `web/src/frameworks/<id>/`, and
+generic pages show what the instance's capabilities allow. Generic sentences take the framework's display name;
+sentences that are only true for Odoo stay in the Odoo framework's language files, in English and Arabic.
+
+The baselines of the Instance page and the Settings page do not change in any phase. A change that alters one has
+changed what people see, and is wrong.
+
+---
+
+## 11. Phases
+
+Each phase is one or a few small changes, and each leaves every test and baseline green.
+
+| # | Phase | Result |
+| :--- | :--- | :--- |
+| 0 | Design | this document |
+| 1 | Registry | `frameworks.of`, the `FRAMEWORK` key, engines from their entry points; no change in behaviour |
+| 2 | Sample framework | a framework used only in tests, an in-process engine, and tests that name what is still coupled |
+| 3 | Engine | the interface of [section 7](#7-the-engine-after-the-change) |
+| 4 | `layout`, `lifecycle` | create, start and delete through the framework |
+| 5 | `data` | backups, restores, staging copies, imports |
+| 6 | `build`, `update` | builds, tests, module upgrades, seamless checks |
+| 7 | `access`, `observe` | Shell, connect-as, logs, gateway paths, profiler, probes |
+| 8 | `resources`, `settings` | sizing knobs and setting owners |
+| 9 | Projects | the `framework` of a project; Odoo.sh tools behind their capability |
+| 10 | API | `runtime`, `capabilities`, `GET /frameworks` |
+| 11 | Web app | the framework registry and the wording |
+| 12 | Documentation | the guides by framework |
+| 13 | Hardening | a full check on real instances, then a minor release |
+
+**Later, not planned here:** frameworks from other authors, and a generic framework for any Compose file.
+
+### The branch for this work
+
+The phases are built on the long-lived branch `feature/erpnext`, so that `main` stays free for the panel's normal work.
+
+* **Small pull requests target `feature/erpnext`**, one phase or a part of one each.
+* **`main` is merged into the branch often**, at least after each release and before each new phase. The branch is never
+  rebased or force-pushed. After such a merge the word count of [section 12](#12-how-the-coupling-is-measured) may
+  rise, because new work on `main` speaks of Odoo: move those words behind the framework, or raise that module's
+  recorded number in the merge itself, where a reviewer sees it.
+* **The checks run locally.** The workflows may not run for pull requests into this branch, so each pull request
+  states the results of pre-commit, the full pytest suite and, when web files changed, `npm run check`.
+* **It goes into `main` only when existing Odoo instances are shown to be unaffected:** the same containers, still
+  running since the same moment, after the panel is replaced; the same Compose files and `.env` files; and unchanged
+  visual baselines.
+
+---
+
+## 12. How the coupling is measured
+
+* **The sample framework** (`tests/`) runs one web service with no database, no modules and no editions. Creating,
+  starting, backing up, restoring, updating and deleting it must work through the same operations as Odoo. A test that
+  cannot pass yet is marked as an expected failure with its reason and the phase that removes it; it is strict, so
+  the phase that fixes it has to remove the mark.
+* **The word count.** A test counts Odoo's words in every module of `src/sudoo/` that is not Odoo's own and compares
+  each with a recorded number. A higher number fails. When a change lowers one, the record is lowered with it, so the
+  total only goes down.
+
+The work is done when the sample framework passes every lifecycle test and the count for the generic code paths is
+zero, apart from a short list of names that rule 1 of [section 8](#8-naming-and-migration-rules) keeps.

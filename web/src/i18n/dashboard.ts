@@ -80,7 +80,7 @@ const en = {
       rolledBack: "The last update failed and was put back",
       unreachable: "The panel cannot reach it",
       drift: "Changed outside the panel",
-      branchDeleted: "Its branch was deleted on GitHub",
+      branchDeleted: "Its branch was deleted from the repository",
       noProject: "No project",
       orders: (n: number) => (n === 1 ? "1 order waits for approval" : `${n} orders wait for approval`),
       ordersText: "Orders",
@@ -199,7 +199,7 @@ const ar: typeof en = {
       rolledBack: "فشل آخر تحديث وأُعيدت البيئة كما كانت",
       unreachable: "لا تستطيع اللوحة الوصول إليها",
       drift: "تغيّرت خارج اللوحة",
-      branchDeleted: "حُذف فرعها على GitHub",
+      branchDeleted: "حُذف فرعها من المستودع",
       noProject: "بلا مشروع",
       orders: (n) =>
         countIn("ar", n, {

@@ -70,11 +70,6 @@ const en = {
     keptUntil: (until: string) =>
       ` The state before the restore is kept until ${until}; you can go back to it until then.`,
     rollback: "Rollback to before the restore",
-    branchGone: (branch: ReactNode) => [
-      "The branch ",
-      branch,
-      " no longer exists on GitHub, so this instance gets no updates. Switch it to another branch, or delete it.",
-    ],
     updateUndone: "The last update failed and was undone",
     updateNotUndone: "The last update failed and could not be undone",
     showJob: "Show the job",
@@ -523,11 +518,6 @@ const ar: typeof en = {
     restored: (when) => `استُعيدت ${when}.`,
     keptUntil: (until) => ` تُحفظ الحالة السابقة للاستعادة حتى ${until}، ويمكنك العودة إليها حتى ذلك الحين.`,
     rollback: "تراجع إلى ما قبل الاستعادة",
-    branchGone: (branch) => [
-      "لم يعد الفرع ",
-      branch,
-      " موجودًا على GitHub، فلا تصل هذه البيئة أي تحديثات. بدّلها إلى فرع آخر، أو احذفها.",
-    ],
     updateUndone: "فشل آخر تحديث وأُلغي",
     updateNotUndone: "فشل آخر تحديث وتعذّر إلغاؤه",
     showJob: "اعرض المهمة",

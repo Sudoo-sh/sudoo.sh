@@ -51,6 +51,7 @@ import { JobDrawer } from "@/components/JobDrawer";
 import { JobBanner } from "@/components/JobProgress";
 import { ReadyToApply } from "@/components/ReadyToApply";
 import { DeployQueued } from "@/components/DeployQueue";
+import { DeletedBranch } from "@/components/DeletedBranch";
 import { CommitHash } from "@/components/CommitHash";
 import { ConnectButton } from "@/components/ConnectAs";
 import { EngineMoveDialog, otherEngine, useOfferedEngines } from "@/components/EngineMove";
@@ -573,13 +574,16 @@ export function InstanceView({
       )}
       {asleep && !busy && can("instances.update") && <CapacityNote />}
       {instance.git.branch_deleted_on_github && (
-        <Callout tone="warning">
-          {b.branchGone(
-            <b key="b">
-              <bdi dir="ltr">{instance.git.branch}</bdi>
-            </b>,
-          )}
-        </Callout>
+        <DeletedBranch
+          instance={instance}
+          busy={busy}
+          canBackUp={can("instances.operate") && BACKUP_RIGHTS.some((p) => can(p))}
+          canOperate={can("instances.operate")}
+          canDelete={can("instances.delete")}
+          onBackUp={() => act("backup", j.backup)}
+          onSwitchOff={() => (production ? setDialog("switch-off") : act("switch-off", j.switchOff))}
+          onDelete={() => setDialog("delete")}
+        />
       )}
       {instance.update_failure && (
         <Callout tone={instance.update_failure.rolled_back ? "warning" : "danger"}>

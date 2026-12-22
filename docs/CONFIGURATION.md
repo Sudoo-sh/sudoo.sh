@@ -69,6 +69,7 @@ reset with **Use .env**.
 31. [Kubernetes engine (beta)](#kubernetes-engine-beta)
 32. [Locations](#locations)
 33. [Code checks](#code-checks)
+34. [Frappe (being built)](#frappe-being-built)
 
 ---
 
@@ -1168,6 +1169,51 @@ then restart the panel.
 | `KUBERNETES_JOIN_URL` | text | empty | `.env` only | Address new nodes reach the k3s server's API at (`https://<address>:6443`), written into the join command. |
 | `KUBERNETES_JOIN_TOKEN_MINUTES` | int | `60` | `.env` only | Minutes a node's join token stays valid (5 to 1440). |
 | `KUBERNETES_K3S_VERSION` | text | empty | `.env` only | k3s version new nodes install (for example `v1.36.6+k3s1`). Empty: the server's own. |
+
+---
+
+## Frappe (being built)
+
+Frappe instances next to Odoo ones. Not offered yet: `FRAPPE_ENABLED`
+is off and nothing uses the other settings. The memory figures are estimates until they are measured. A setting that
+ends in `_DEVELOPMENT`, `_STAGING` or `_PRODUCTION` is for instances of that stage. Every setting is `.env` only.
+
+A staging copy of production is made harmless: nothing leaves its network, the encryption key of production is not
+copied, and e-mail, notifications, webhooks, automations, payments, integrations, sign-ins and API keys are switched
+off. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
+
+| Setting | Type | Default | Applies | Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| `FRAPPE_ENABLED` | bool | `false` | `.env` only | Offer Frappe for new instances. Being built: leave it off, nothing uses it yet. |
+| `FRAPPE_VERSIONS` | text | `16,15` | `.env` only | Frappe versions offered for new instances, the first pre-selected (15 and 16). |
+| `FRAPPE_RECIPE_REPOSITORY` | text | `https://github.com/frappe/frappe_docker` | `.env` only | Where the recipe of the Frappe images comes from (the official one, MIT licence). |
+| `FRAPPE_RECIPE_VERSION` | text | `v5.0.0+f{version}` | `.env` only | The tag or commit of that recipe; {version} stands for the Frappe version (16). |
+| `FRAPPE_DATABASE_IMAGE` | text | `mariadb:11.8` | `.env` only | Database image of a Frappe instance. |
+| `FRAPPE_CACHE_IMAGE` | text | `valkey/valkey:8.1-alpine` | `.env` only | Image of the cache and the job queue of a Frappe instance (Valkey or Redis). |
+| `FRAPPE_WEB_WORKERS_DEVELOPMENT` | int | `1` | `.env` only | Web processes of a Frappe development instance. |
+| `FRAPPE_WEB_WORKERS_STAGING` | int | `2` | `.env` only | Web processes of a Frappe staging instance. |
+| `FRAPPE_WEB_WORKERS_PRODUCTION` | int | `2` | `.env` only | Web processes of a Frappe production instance. |
+| `FRAPPE_WEB_THREADS` | int | `4` | `.env` only | Threads of each web process of a Frappe instance. |
+| `FRAPPE_WEB_TIMEOUT_SECONDS` | int | `120` | `.env` only | Seconds one request to a Frappe instance may take. |
+| `FRAPPE_UPLOAD_MAX_MB` | int | `50` | `.env` only | Largest upload to a Frappe instance, in MB. |
+| `FRAPPE_WORKERS_DEVELOPMENT` | choice | `one` | `.env` only | Background workers of a Frappe development instance: `one` for all queues, or `split` into short and long jobs. |
+| `FRAPPE_WORKERS_STAGING` | choice | `one` | `.env` only | Background workers of a Frappe staging instance: `one` for all queues, or `split` into short and long jobs. |
+| `FRAPPE_WORKERS_PRODUCTION` | choice | `split` | `.env` only | Background workers of a Frappe production instance: `one` for all queues, or `split` into short and long jobs. |
+| `FRAPPE_SCHEDULER_DEVELOPMENT` | bool | `false` | `.env` only | Run the timed jobs of a Frappe development instance. |
+| `FRAPPE_SCHEDULER_STAGING` | bool | `false` | `.env` only | Run the timed jobs of a Frappe staging instance. |
+| `FRAPPE_SCHEDULER_PRODUCTION` | bool | `true` | `.env` only | Run the timed jobs of a Frappe production instance. |
+| `FRAPPE_DATABASE_BUFFER_MB_DEVELOPMENT` | int | `128` | `.env` only | MariaDB buffer pool of a Frappe development instance, in MB. Keep it well below the memory of db. |
+| `FRAPPE_DATABASE_BUFFER_MB_STAGING` | int | `256` | `.env` only | MariaDB buffer pool of a Frappe staging instance, in MB. Keep it well below the memory of db. |
+| `FRAPPE_DATABASE_BUFFER_MB_PRODUCTION` | int | `1024` | `.env` only | MariaDB buffer pool of a Frappe production instance, in MB. Keep it well below the memory of db. |
+| `FRAPPE_CPU_DEVELOPMENT` | float | `1` | `.env` only | Processor limit of each service of a Frappe development instance, in cores. |
+| `FRAPPE_CPU_STAGING` | float | `1` | `.env` only | Processor limit of each service of a Frappe staging instance, in cores. |
+| `FRAPPE_CPU_PRODUCTION` | float | `2` | `.env` only | Processor limit of each service of a Frappe production instance, in cores. |
+| `FRAPPE_MEMORY_DEVELOPMENT` | text | `proxy=48m,web=448m,live=128m,worker=320m,worker-short=320m,worker-long=320m,scheduler=128m,cache=64m,queue=64m,db=464m,setup=512m` | `.env` only | Most memory each service of a Frappe development instance may use (service=quantity). A service left out keeps its default. |
+| `FRAPPE_MEMORY_STAGING` | text | `proxy=64m,web=832m,live=160m,worker=448m,worker-short=320m,worker-long=448m,scheduler=160m,cache=96m,queue=96m,db=832m,setup=512m` | `.env` only | Most memory each service of a Frappe staging instance may use (service=quantity). A service left out keeps its default. |
+| `FRAPPE_MEMORY_PRODUCTION` | text | `proxy=64m,web=1024m,live=160m,worker=512m,worker-short=400m,worker-long=448m,scheduler=200m,cache=128m,queue=128m,db=1536m,setup=512m` | `.env` only | Most memory each service of a Frappe production instance may use (service=quantity). A service left out keeps its default. |
+| `FRAPPE_STAGING_OUTGOING` | bool | `false` | `.env` only | Let Frappe staging instances reach other networks. Off: nothing leaves them. |
+| `FRAPPE_STAGING_KEEP` | text | empty | `.env` only | What stays on in a Frappe staging copy of production: secrets, email, notifications, webhooks, automations, payments, integrations, sign_ins, scripts. Empty: everything is switched off. |
+| `FRAPPE_STAGING_MASK_PERSONAL_DATA` | bool | `false` | `.env` only | Also remove contact details, bank numbers and messages from a Frappe staging copy. |
 
 ---
 

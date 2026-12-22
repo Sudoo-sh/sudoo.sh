@@ -18,7 +18,7 @@ const en = {
     first: "The first time, GitHub also asks you to create this panel's app: press Create, then Install.",
     ask: "This needs GitHub to be connected to the panel once, by a super admin. Ask one, or use a deploy key now.",
     elsewhere: (owner: string) =>
-      `This panel is connected to the GitHub account ${ltr(owner)}, and cannot reach repositories of other accounts that way. Use a deploy key.`,
+      `This panel is connected to the GitHub account ${ltr(owner)}, and cannot reach repositories of other accounts that way. Use a deploy key, or see GitHub App on the Code access page for how to allow it.`,
     missing: (owner: string) =>
       `The panel can read the repositories of ${ltr(owner)}, but there is none with this name. Check the address.`,
     unknown: "GitHub did not answer just now. Try again in a minute, or use a deploy key.",
@@ -34,9 +34,10 @@ const en = {
   done: "Done",
   later: "Do this later",
   back: "Choose another way",
-  whose: "Whose account is it on GitHub?",
-  organisation: "A company or organisation",
-  personal: "My own account",
+  blocked: {
+    text: "Your browser did not open the new tab.",
+    open: "Open the page on GitHub",
+  },
   notDone: "That did not work",
   status: {
     publicNow:
@@ -64,6 +65,21 @@ const en = {
       `GitHub has not given the panel ${ltr(name)} yet. Check that it is among the chosen repositories.`,
     asked:
       "GitHub sent your request to an owner of the organisation. When they approve it, this repository is ready by itself.",
+    helps: [
+      [
+        "It asks where to install.",
+        "Choose the account or organisation in the repository's address. Under Only select repositories, choose this one.",
+      ],
+      [
+        "The button says Request instead of Install.",
+        "An owner of the organisation must approve. Press it: when they do, this repository is ready by itself.",
+      ],
+      [
+        "The organisation is not in the list, or it does not allow apps.",
+        "Ask an owner of the organisation to do this step, or choose another way and use a deploy key.",
+      ],
+      ["The button says Configure.", "The app is there already. Press it, add this repository and press Save."],
+    ] as [string, string][],
   },
   step: (n: string) => `Step ${n} of 2`,
   code: {
@@ -174,7 +190,7 @@ const ar: typeof en = {
     first: "في المرة الأولى يطلب GitHub أيضًا إنشاء تطبيق هذه اللوحة: اضغط Create ثم Install.",
     ask: "يلزم أن يربط مسؤول أعلى اللوحةَ بـGitHub مرة واحدة. اطلب ذلك منه، أو استخدم مفتاح نشر الآن.",
     elsewhere: (owner) =>
-      `هذه اللوحة مربوطة بحساب GitHub ${ltr(owner)}، ولا تصل بهذه الطريقة إلى مستودعات الحسابات الأخرى. استخدم مفتاح نشر.`,
+      `هذه اللوحة مربوطة بحساب GitHub ${ltr(owner)}، ولا تصل بهذه الطريقة إلى مستودعات الحسابات الأخرى. استخدم مفتاح نشر، أو راجع «تطبيق GitHub» في صفحة الوصول إلى الشيفرة لمعرفة كيفية السماح بذلك.`,
     missing: (owner) => `تستطيع اللوحة قراءة مستودعات ${ltr(owner)}، ولا يوجد بينها مستودع بهذا الاسم. راجع العنوان.`,
     unknown: "لم يُجب GitHub الآن. حاول بعد دقيقة، أو استخدم مفتاح نشر.",
   },
@@ -189,9 +205,10 @@ const ar: typeof en = {
   done: "تم",
   later: "لاحقًا",
   back: "اختر طريقة أخرى",
-  whose: "حساب من هو على GitHub؟",
-  organisation: "شركة أو مؤسسة",
-  personal: "حسابي الشخصي",
+  blocked: {
+    text: "لم يفتح متصفحك علامة التبويب الجديدة.",
+    open: "افتح الصفحة على GitHub",
+  },
   notDone: "لم ينجح ذلك",
   status: {
     publicNow: "تستطيع اللوحة قراءة هذا المستودع لأنه عام. اربطه لتصل الدفعات الجديدة فورًا.",
@@ -216,6 +233,21 @@ const ar: typeof en = {
     open: "افتح GitHub",
     still: (name) => `لم يمنح GitHub اللوحةَ ${ltr(name)} بعد. تأكد أنه بين المستودعات المختارة.`,
     asked: "أرسل GitHub طلبك إلى أحد مالكي المؤسسة. عند موافقته يصبح المستودع جاهزًا وحده.",
+    helps: [
+      [
+        "يسألك أين تثبّته.",
+        "اختر الحساب أو المؤسسة الواردة في عنوان المستودع. وتحت Only select repositories اختر هذا المستودع.",
+      ],
+      [
+        "الزر يقول Request بدل Install.",
+        "يجب أن يوافق أحد مالكي المؤسسة. اضغطه: عند موافقته يصبح المستودع جاهزًا وحده.",
+      ],
+      [
+        "المؤسسة ليست في القائمة، أو لا تسمح بالتطبيقات.",
+        "اطلب من أحد مالكي المؤسسة تنفيذ هذه الخطوة، أو اختر طريقة أخرى واستخدم مفتاح نشر.",
+      ],
+      ["الزر يقول Configure.", "التطبيق موجود هناك. اضغطه وأضف هذا المستودع واضغط Save."],
+    ],
   },
   step: (n) => `الخطوة ${n} من 2`,
   code: {

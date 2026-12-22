@@ -4136,7 +4136,11 @@ const setupState = (name: string, secret?: string, looked = false) => {
       ? connected && entry.connected_by === "github-app"
         ? "ready"
         : "choose"
-      : "elsewhere";
+      : app.public
+        ? connected && entry.connected_by === "github-app"
+          ? "ready"
+          : "install"
+        : "elsewhere";
   return {
     repo: rid,
     name,
@@ -4152,8 +4156,9 @@ const setupState = (name: string, secret?: string, looked = false) => {
       : null,
     github: {
       action,
-      url: action === "choose" ? (here?.settings_url ?? "") : "",
-      possible: action === "ready" || action === "choose" || action === "create",
+      url: action === "choose" ? (here?.settings_url ?? "") : action === "install" ? app!.install_url : "",
+      possible: ["ready", "choose", "install", "create"].includes(action),
+      public: !!app?.public,
       app_owner: app?.owner.login ?? null,
       owner_type: app ? null : "Organization",
     },

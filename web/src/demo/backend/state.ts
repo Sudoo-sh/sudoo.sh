@@ -1588,6 +1588,8 @@ export const github: GitHubAppState = {
     hook_url: "https://panel.demo.sudoo.sh/hooks/github-app",
     settings_url: `https://github.com/organizations/${OWNER}/settings/apps/sudoo-sh-panel-demo`,
     install_url: "https://github.com/apps/sudoo-sh-panel-demo/installations/new",
+    public: true,
+    only_owners: [],
     installations: [
       {
         id: 4242,

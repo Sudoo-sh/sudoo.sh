@@ -532,7 +532,7 @@ def test_the_hook_address_and_an_installation_recorded_at_once_are_both_kept(mon
 
     before = github_app._read()
     github_app._write(
-        {"id": 1, "slug": "race", "installations": {}, "hook_url": "https://old.example/hooks/github-app"}
+        {"id": 1, "slug": "race", "owner": {"login": "acme"}, "installations": {}, "hook_url": "https://old.example/hooks/github-app"}  # fmt: skip
     )
     real_write = github_app._write
 

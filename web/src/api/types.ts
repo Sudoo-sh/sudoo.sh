@@ -2396,6 +2396,7 @@ export interface RepositorySetup {
     possible: boolean;
     app_owner: string | null;
     owner_type: "Organization" | "User" | null;
+    public: boolean;
   } | null;
   /** pushes arrive at once */
   instant: boolean;
@@ -2464,6 +2465,10 @@ export interface GitHubApp {
   hook_url: string | null;
   settings_url: string;
   install_url: string;
+  /** anybody can install it (only installations the panel accepted count); else only the account that owns it */
+  public: boolean;
+  /** why somebody who only manages a repository cannot install it: "private", or a permission only an owner may give */
+  only_owners: string[];
   installations: GitHubInstallation[];
 }
 

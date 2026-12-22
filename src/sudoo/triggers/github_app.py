@@ -15,6 +15,11 @@ created from the panel's manifest, and receives the events of every repository t
                                list of installations follows
     installation_repositories  repositories were added to or removed from an installation
 
+A public app can be installed by anyone, and GitHub then sends their events here too, signed like all others. An event
+of an installation the panel did not accept (github_app.ours) is answered 202 and nothing else: nothing is read, stored,
+logged or asked of GitHub for it. The one exception is an installation made just now on the account of a repository that
+somebody here is connecting (connecting.arrived): GitHub is asked whether it is that one.
+
 Every delivery is checked with GitHub's signature (X-Hub-Signature-256: HMAC-SHA256 of the body with the app's
 webhook secret, created by GitHub with the app and stored encrypted). While no app is connected the endpoint answers
 404. When the panel's public address changes (Cloudflare quick tunnels), the panel updates the app's webhook address
@@ -28,7 +33,7 @@ from typing import Any
 from flask import Response, abort, jsonify, request
 
 from sudoo.config import Settings
-from sudoo.repos import github_app
+from sudoo.repos import connecting, github_app
 from sudoo.triggers import arrivals, deliveries
 from sudoo.triggers.github_webhook import GitHubWebhook
 
@@ -55,6 +60,11 @@ class GitHubAppWebhook(GitHubWebhook):
         payload: dict[str, Any] = request.get_json(silent=True) or {}
         if event == "ping":
             return jsonify(ok=True, message="Webhook received. Pushes will update the matching instances.")
+        if not github_app.ours(payload):
+            accepted = event == "installation" and payload.get("action") == "created" and connecting.arrived(payload)
+            answer = jsonify(ok=True, ignored=not accepted)
+            answer.status_code = 202
+            return answer
         return deliveries.once(  # the same delivery (or the same push sent by a webhook too) is handled once
             deliveries.keys_of(request.headers.get("X-GitHub-Delivery"), event, payload),
             lambda: self.handle(event, payload),

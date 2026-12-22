@@ -67,8 +67,14 @@ it("then to that repository, which is ready", async () => {
   rememberAway({ repo: "Acme/Shop", tab: false });
   come("/github/app/installed?installation_id=7&setup_action=install");
   expect(await at()).toBe("/github?connect=Acme%2FShop");
-  expect(state.posts).toEqual(["/github/app/installations"]);
+  expect(state.posts).toEqual([]); // the repository's own check asks GitHub: the id in the address proves nothing
   expect(away()).toBeNull();
+});
+
+it("without one, a super admin's installation is recorded", async () => {
+  come("/github/app/installed?installation_id=7&setup_action=install");
+  expect(await at()).toBe("/github");
+  expect(state.posts).toEqual(["/github/app/installations"]);
 });
 
 it("says that a request waits for the organisation's owner", async () => {

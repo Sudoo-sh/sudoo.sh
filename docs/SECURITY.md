@@ -713,7 +713,7 @@ These were checked by running the official images: Odoo 16.0, 17.0, 18.0 and 19.
 install modules and print PDF reports with read-only system files and no capabilities.
 
 The compose file is rendered by the panel from a fixed list of keys (`engines/compose.py`). Before it is written, the
-panel refuses any rendering with another service or key, more capabilities, a port that is not on `127.0.0.1`, the
+panel compares it with the fixed rules of what the instance runs (`compose.check`) and refuses any rendering with another service or key, more capabilities, a port that is not on `127.0.0.1`, the
 Docker socket or a system folder, or a writable folder from the server; neither a plugin nor a setting can add one.
 Folders from the server are an allow-list: the instance's own folder, and at the Enterprise mount point only a folder
 of Enterprise add-ons (one `ENTERPRISE_PATH` names, a version folder of the `git` source, or one the Enterprise

@@ -205,10 +205,10 @@ class DockerEngine(Engine):
         return _candidate_compose(name, *RUN, service, *args)
 
     def remove_candidate(self, job: Job, name: str, checked: bool = False) -> None:
-        from sudoo.instances import odoo, store
+        from sudoo.instances import store
 
         path = store.folder(name) / CANDIDATE_COMPOSE
-        label = f"label=com.docker.compose.project={odoo.candidate_project(name)}"
+        label = f"label=com.docker.compose.project={store.candidate_project(name)}"
         containers = capture(["docker", "ps", "-aq", "--filter", label]).split()
         if containers:  # never `compose down`: the networks and the volume are the instance's own
             command = ["docker", "rm", "-f", *containers]
@@ -232,16 +232,16 @@ CANDIDATE_COMPOSE = "docker-compose.next.yml"
 
 
 def _candidate_container(name: str, service: str) -> str:
-    from sudoo.instances import odoo
+    from sudoo.instances import store
 
-    return f"{odoo.candidate_project(name)}-{service}-1"
+    return f"{store.candidate_project(name)}-{service}-1"
 
 
 def _candidate_compose(name: str, *args: str) -> list[str]:
-    from sudoo.instances import odoo, store
+    from sudoo.instances import store
 
     path = store.folder(name)
     return [
         "docker", "compose", "--project-directory", str(path), "-f", str(path / CANDIDATE_COMPOSE),
-        "-p", odoo.candidate_project(name), "--env-file", "/dev/null", *args,
+        "-p", store.candidate_project(name), "--env-file", "/dev/null", *args,
     ]  # fmt: skip

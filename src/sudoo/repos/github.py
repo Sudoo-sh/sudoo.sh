@@ -86,9 +86,17 @@ def create_key(address: str) -> tuple[str, str]:
     repository name is kept next to the key, because git's address mapping is case-sensitive.
     """
     rid, spelling = repo_id(address), repo_name(address)
-    settings.deploy_keys_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     assert rid is not None and spelling is not None  # callers pass a validated repository address
-    if not has_key(rid):
+    write_key(rid, spelling, settings.deploy_keys_dir)
+    configure_git()
+    return rid, public_key(rid)
+
+
+def write_key(rid: str, spelling: str, folder: Path) -> None:
+    """The files of a repository's key pair in `folder`, unless it has them (connecting.py keeps a key in another
+    folder until GitHub accepts it)."""
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not (folder / key_files.name(rid, ".key")).exists():
         with tempfile.TemporaryDirectory(dir=settings.memory_dir) as tmp:
             plain = Path(tmp) / "key"
             subprocess.run(
@@ -96,11 +104,10 @@ def create_key(address: str) -> tuple[str, str]:
                 check=True,
                 timeout=60,
             )
-            vault.write_private(key_file(rid, ".key"), vault.encrypt(plain.read_bytes(), key_label(rid)))
-            key_file(rid, ".pub").write_text(plain.with_suffix(".pub").read_text())
-    key_file(rid, ".name").write_text(spelling)
-    configure_git()
-    return rid, public_key(rid)
+            private = folder / key_files.name(rid, ".key")
+            vault.write_private(private, vault.encrypt(plain.read_bytes(), key_label(rid)))
+            private.with_suffix(".pub").write_text(plain.with_suffix(".pub").read_text())
+    (folder / key_files.name(rid, ".name")).write_text(spelling)
 
 
 def delete_key(rid: str) -> None:

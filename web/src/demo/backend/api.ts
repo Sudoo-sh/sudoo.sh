@@ -152,6 +152,7 @@ import {
   deployKeys,
   pushAddress,
   pushRepositories,
+  pushRepository,
   findRepo,
   github,
   PROJECT_NAMES,
@@ -4089,6 +4090,189 @@ route("DELETE", "/push-messages/:owner/:repo", ({ params }) => {
   const entry = pushRepositoryOf(`${params.owner}/${params.repo}`);
   Object.assign(entry, { set_up: false, address: null, state: "off", via: null, last_push: null, missed: null });
   entry.last_refused = null;
+  return none();
+});
+// ---------------------------------------------------------------- Connect a repository, step by step
+// GitHub is not asked: what waits for a step there is done at the second look, as if somebody had done it.
+
+type DemoSetup = {
+  name: string;
+  way: "github" | "key" | null;
+  read: boolean;
+  told: boolean;
+  key: string;
+  looks: number;
+};
+const setups = new Map<string, DemoSetup>();
+const connectMeta = { check_seconds: 5, check_minutes: 15 };
+const demoKey = () => `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${hex(32)} sudoo-demo`;
+const setupState = (name: string, secret?: string, looked = false) => {
+  const rid = name.toLowerCase();
+  const setup = setups.get(rid);
+  const entry =
+    pushRepositories.find((found) => found.repo === rid) ??
+    pushRepository(name, { connected_by: "public", app_tells: false });
+  const owner = name.split("/")[0]!;
+  const connected = entry.connected_by !== "public";
+  const step = setup
+    ? !setup.read
+      ? setup.way!
+      : setup.way === "key" && !setup.told
+        ? "messages"
+        : "done"
+    : connected
+      ? entry.set_up || entry.app_tells
+        ? "done"
+        : "messages"
+      : "choose";
+  const way = setup?.way ?? (entry.connected_by === "deploy-key" ? "key" : connected ? "github" : null);
+  const app = github.app;
+  const here = app?.installations.find((found) => found.account.toLowerCase() === owner.toLowerCase());
+  const action = !app
+    ? can("settings.manage")
+      ? "create"
+      : "ask"
+    : here
+      ? connected && entry.connected_by === "github-app"
+        ? "ready"
+        : "choose"
+      : "elsewhere";
+  return {
+    repo: rid,
+    name,
+    way,
+    step,
+    started: !!setup,
+    reading: looked
+      ? {
+          ok: step === "done" || step === "messages",
+          reason:
+            step === "github" ? "app_waiting" : step === "key" ? "key_missing" : step === "choose" ? "private" : null,
+        }
+      : null,
+    github: {
+      action,
+      url: action === "choose" ? (here?.settings_url ?? "") : "",
+      possible: action === "ready" || action === "choose" || action === "create",
+      app_owner: app?.owner.login ?? null,
+      owner_type: app ? null : "Organization",
+    },
+    instant: step === "done",
+    key: step === "key" ? { public_key: setup!.key, page_url: `https://github.com/${rid}/settings/keys/new` } : null,
+    messages: { ...entry, new_page_url: `${entry.page_url}/new`, address_public: true, ...(secret ? { secret } : {}) },
+  };
+};
+const repositoryRow = (name: string) => {
+  let entry = pushRepositories.find((found) => found.repo === name.toLowerCase());
+  if (!entry) {
+    entry = pushRepository(name, { connected_by: "public", app_tells: false });
+    pushRepositories.push(entry);
+  }
+  return entry;
+};
+/** The step GitHub was waited for is done. */
+const stepDone = (setup: DemoSetup) => {
+  const entry = repositoryRow(setup.name);
+  const at = deployKeys.findIndex((found) => found.repo === entry.repo);
+  if (!setup.read) {
+    setup.read = true;
+    if (setup.way === "github") {
+      if (at >= 0) deployKeys.splice(at, 1);
+      Object.assign(entry, {
+        connected_by: "github-app",
+        app_tells: true,
+        set_up: false,
+        address: null,
+        state: "off",
+        setup: null,
+      });
+      Object.assign(entry, { last_refused: null, missed: null, via: null });
+    } else {
+      if (at < 0)
+        deployKeys.push({
+          repo: entry.repo,
+          spelling: setup.name,
+          public_key: setup.key,
+          created: Date.now() / 1000,
+          github_url: `https://github.com/${entry.repo}/settings/keys/new`,
+        });
+      Object.assign(entry, { connected_by: "deploy-key", app_tells: false, setup: "messages" });
+    }
+    github.deploy_keys = deployKeys.length;
+  } else {
+    setup.told = true;
+    Object.assign(entry, { state: "ready", last_refused: null, setup: null });
+  }
+};
+const pastedName = (text: string) =>
+  /^(?:\S*github\.com[/:]+)?([\w-]+\/[\w.-]+?)(?:\.git)?(?:[/?#].*)?$/i.exec(text.trim())?.[1];
+route("POST", "/repository-setup", ({ body }) => {
+  need("github.manage");
+  const name = pastedName(String(body.repo ?? ""));
+  if (!name)
+    throw new Problem(
+      400,
+      "Paste the address of a repository on GitHub, for example https://github.com/company/repository.",
+    );
+  return ok(setupState(repositoryRowName(name), undefined, true), connectMeta);
+});
+const repositoryRowName = (name: string) =>
+  pushRepositories.find((found) => found.repo === name.toLowerCase())?.name ?? name;
+route("GET", "/repository-setup/:owner/:repo", ({ params, query }) => {
+  need("github.manage");
+  const name = repositoryRowName(`${params.owner}/${params.repo}`);
+  const setup = setups.get(name.toLowerCase());
+  const asks = query.get("check") === "true" ? !setup?.read : !!setup?.read && repositoryRow(name).set_up;
+  if (setup && asks && ++setup.looks >= 2) {
+    setup.looks = 0;
+    stepDone(setup);
+  }
+  return ok(setupState(name, undefined, query.get("check") === "true"), connectMeta);
+});
+route("POST", "/repository-setup/:owner/:repo/way", ({ params, body }) => {
+  need("github.manage");
+  const way = body.way === "github" ? "github" : "key";
+  const name = repositoryRowName(`${params.owner}/${params.repo}`);
+  if (way === "github" && !github.app) throw offline("Connecting GitHub (it opens GitHub)");
+  const entry = repositoryRow(name);
+  const known = setups.get(entry.repo);
+  if (known?.way !== way || way === "github") {
+    const read = entry.connected_by === (way === "key" ? "deploy-key" : "github-app");
+    setups.set(entry.repo, { name, way, read, told: read && entry.set_up, key: demoKey(), looks: 0 });
+    entry.setup = !read ? way : way === "key" && !entry.set_up ? "messages" : null;
+  }
+  return ok(setupState(name), connectMeta);
+});
+route("POST", "/repository-setup/:owner/:repo/key", ({ params }) => {
+  need("github.manage");
+  const setup = setups.get(`${params.owner}/${params.repo}`.toLowerCase());
+  if (!setup) throw new Problem(404, "No setup of this repository is open.");
+  setup.key = demoKey();
+  return ok(setupState(setup.name), connectMeta, 201);
+});
+route("POST", "/repository-setup/:owner/:repo/messages", ({ params }) => {
+  need("github.manage");
+  const name = repositoryRowName(`${params.owner}/${params.repo}`);
+  const entry = repositoryRow(name);
+  const setup = setups.get(entry.repo);
+  if (setup) Object.assign(setup, { told: false, looks: 0 });
+  else setups.set(entry.repo, { name, way: "key", read: true, told: false, key: "", looks: 0 });
+  Object.assign(entry, {
+    set_up: true,
+    address: pushAddress(hex(1)),
+    state: "waiting",
+    missed: null,
+    last_refused: null,
+  });
+  Object.assign(entry, { last_push: null, via: null, setup: "messages" });
+  return ok(setupState(name, hex(64)), connectMeta, 201);
+});
+route("DELETE", "/repository-setup/:owner/:repo", ({ params }) => {
+  need("github.manage");
+  const rid = `${params.owner}/${params.repo}`.toLowerCase();
+  if (!setups.delete(rid)) throw new Problem(404, "No setup of this repository is open.");
+  const entry = pushRepositories.find((found) => found.repo === rid);
+  if (entry) entry.setup = null;
   return none();
 });
 route("GET", "/github/app", () => {

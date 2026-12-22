@@ -333,9 +333,8 @@ refused access to the repository, and the repository or branch has no commit yet
 new branch waits for a branch GitHub does not show yet and tries again (3 tries over about a minute by default), then
 says the branch was not available yet. When the panel
 cannot read a repository (a new private submodule, or the main repository), the fix is right there for those who
-manage the project: each repository with **Access OK** or **No access**, then the two ways to fix it, in this order:
-give the panel's GitHub App access to that repository (recommended; the button opens the App's installation on
-GitHub), or create a read-only deploy key for it and add it on GitHub. **Check again** reads the access again; once
+manage the project: each repository with **Access OK** or **No access**, and **Connect it** for one that cannot be read
+([Connect a repository](#connect-a-repository)). **Check again** reads the access again; once
 every repository can be read, **Retry the update** runs the update again. The **Builds** tab shows the step and the
 reason on each failed build; pressing the reason opens the branch's history.
 
@@ -1337,8 +1336,8 @@ Click **New instance** in the sidebar (roles that may create instances). Under *
 5. Below the name, the **access report** shows one line for the repository and one for every submodule, each with
    a mark: green when the server can read it, red with the reason when it cannot. The reason says what applies, with
    a button to fix it: the GitHub App belongs to another account, is not installed on the repository's owner, or
-   may not read this repository yet (**Choose repositories**). Without a GitHub App, add a deploy key under **GitHub
-   access** ([section 8](#8-github-access-private-repositories)); the report is checked again when you come back.
+   may not read this repository yet. **Connect it** opens [Connect a repository](#connect-a-repository) without leaving
+   the page, and the report is read again when it is done.
 6. **Version**: the Odoo versions offered on this server.
 7. **Edition**: **Community** (Odoo's free edition) or **Enterprise** (Enterprise apps and interface). Enterprise
    can be chosen only for the versions whose Enterprise add-ons are on the server.
@@ -1561,10 +1560,58 @@ your project and has access to the other project adds it there; then run the job
 Public repositories need nothing. For **private** repositories, including private submodules, the server needs
 read access, which it gets in one of two ways:
 
-| Way | What it covers | Who sets it up |
+| Way | What it covers | Who can do it |
 | :--- | :--- | :--- |
-| **GitHub App** (recommended) | Every repository that you allow (all, or selected ones) of the one GitHub account or organisation that owns the app, submodules included. Read-only. | A super admin, once, in a few clicks. |
-| **Deploy key** (fallback) | Exactly one repository. Read-only unless you allow writing. | Anyone who manages GitHub access, once per repository. |
+| **Connect with GitHub** (recommended) | Code and instant pushes together, through the panel's GitHub App. Every repository you allow, submodules included. Read-only code. | The first time on a panel: a super admin who owns the account or organisation on GitHub. After that: whoever may choose the App's repositories there. |
+| **Use a deploy key** | Exactly one repository, in two steps: a key for the code, then its new pushes. | Anyone with admin rights on that one repository on GitHub. |
+
+### Connect a repository
+
+The same dialog opens from **Connect a repository** on the **Code access** page, and from **Connect it** wherever the
+panel says that it cannot read a repository (New project, New instance, Why it failed). It needs the right to manage
+repository access; for a project's repository also the right to manage that project.
+
+1. Paste the repository's address: any page of it on GitHub, or `company/repository`. The panel says at once whether it
+   can read it.
+2. Choose one way. **Connect with GitHub** is chosen already when it is possible; otherwise its line says why not, and
+   **Use a deploy key** is chosen.
+
+**Connect with GitHub:** GitHub opens. Choose the repository and confirm. GitHub brings you back, and the panel shows
+**Everything is ready**. The first time on a panel, GitHub first asks you to create the panel's app: press **Create GitHub
+App**, and GitHub goes straight on to choosing the repository. When GitHub opened in another tab, close that tab and go back:
+the dialog has noticed by itself.
+
+**Use a deploy key, step 1 of 2, "Let the panel read the code":**
+
+1. Click **Copy the key and open GitHub**.
+2. On GitHub: **Title** `Sudoo.sh`, **Key**: paste, **Allow write access**: leave it off (turn it on only when submodules
+   of this repository will be added or removed from the panel). Click **Add key**.
+3. Go back to the panel. It notices by itself that the key works; **Check now** asks at once.
+
+**Step 2 of 2, "Get new pushes at once":**
+
+1. Click **Copy the address and open GitHub**, and fill in **Payload URL**, **Content type** `application/json` and
+   **Secret** from the dialog. Leave **Just the push event** chosen and click **Add webhook**.
+2. GitHub sends a first message, and the panel shows **Everything is ready**.
+
+**Do this later** skips step 2: the repository works, and its new pushes are found by the regular check.
+
+* **Someone else has the rights on GitHub:** **Send these steps to a colleague** copies them as text. The secret is never
+  in it: send it separately, in a private way.
+* **You closed the page:** the repository's line on **Code access** says **Not finished** and keeps **Finish setup** until
+  it is done, or until you choose **Stop this setup** in its menu. The secret is shown once, so going on with step 2
+  makes a new one.
+* **The key was added to another repository:** the dialog says so, and **Make a new key** gives another one. A key
+  works for one repository only.
+
+### Changing how a repository is connected
+
+On **Code access**, open the menu of the repository's line and choose **Change how it's connected**. The present way keeps
+working until the new one does: a new key is used only once GitHub accepts it, and the deploy key and instant pushes
+of a repository that changes to GitHub are removed only once the App can read it. No instance is recreated. After
+a change to GitHub, delete the old key and webhook on GitHub too.
+
+Repositories connected earlier, by either way, go on as they are.
 
 ### Connecting the GitHub App
 
@@ -1594,51 +1641,20 @@ reach the panel at once through the app (no webhook per repository).
 
 ### Deploy keys
 
-When no GitHub App is connected, every private repository needs a **deploy key**: a key that lets the server read
-that one repository and nothing else. See [Deploy keys](concepts/DEPLOY_KEYS.md) for how they work.
+A deploy key lets the server read one repository and nothing else. See [Deploy keys](concepts/DEPLOY_KEYS.md) for how they
+work. Only the public part of the key leaves the server; the private key is stored encrypted. One key per
+repository is shared by every instance that uses that repository.
 
-You need **admin rights on the repository on GitHub** to add a key. If you do not have them, send the key to
-someone who does.
-
-1. Under **Deploy keys** on the **Code access** page, click **Add**.
-2. Enter the repository (`https://github.com/owner/repository` or `owner/repository`) and click **Create key**.
-3. The panel shows the public key. Copy it, then click **Open GitHub** (the repository's **Settings, Deploy keys,
-   Add deploy key** page).
-4. On GitHub:
-   * **Title**: `Sudoo.sh`
-   * **Key**: paste.
-   * **Allow write access**: leave unticked, unless submodules of this repository will be added or removed from
-     the panel.
-   * Click **Add key**.
-5. Back in the panel, click **Done**. On the **New instance** page the repository's line now has a green mark.
-
-Only the public part of the key leaves the server; the private key is stored encrypted.
-
-The list shows all keys with their repository and creation date. **Delete** removes the server's key; also remove
-it on GitHub (repository Settings, Deploy keys). One key per repository is shared by every instance that uses that
-repository.
+The menu of the repository's line on **Code access** has **Copy the key**, **Deploy keys on GitHub** and **Delete the key**.
+Deleting removes the server's key; remove it on GitHub too (repository Settings, Deploy keys).
 
 ### Instant updates
 
-Without the GitHub App, the panel looks for new commits every few minutes. **Instant updates**, on the same **GitHub
-access** page, lets GitHub tell the panel about each push at once. It needs no GitHub App and works with deploy keys. It is
-set up once per repository, and anyone with **admin rights on that one repository** on GitHub can enter it there: being
-an owner of the organisation is not needed. It works at once: nothing restarts. In the panel, a project's repository
-is shown here only to the people who may manage the project.
-
-1. Under **Instant updates** click **Set up** next to the repository (**Another repository** adds one that is not
-   listed).
-2. The panel shows an **Address** and a **Secret**. The secret is shown only now; if you lose it, make a new one.
-3. Click **Open the page on GitHub** (the repository's **Settings, Webhooks, Add webhook**) and fill in:
-   * **Payload URL**: the address.
-   * **Content type**: `application/json`.
-   * **Secret**: the secret.
-   * Leave **Just the push event** chosen (it also tells about new and deleted branches), and click **Add webhook**.
-
-   If someone else has the rights on GitHub, **Copy the steps to send** copies them as text. The secret is not in it:
-   send it separately, in a private way.
-4. The repository's line in the panel changes from **Waiting for the first message** to **Connected, no push yet**,
-   and to **Working** with the first push.
+GitHub tells the panel about each push at once, so nobody waits for the next check. A repository connected with GitHub
+has this without anything more. One with a deploy key gets it in step 2 of
+[Connect a repository](#connect-a-repository), or later with **Get pushes at once** on its line. It is set up once per
+repository by anyone with **admin rights on that one repository** on GitHub, and works at once: nothing restarts. A
+project's repository is shown only to the people who may manage the project.
 
 | The line says | Meaning |
 | :--- | :--- |
@@ -1647,14 +1663,14 @@ is shown here only to the people who may manage the project.
 | **Failing** | The panel refused the last message; the line says why, for example because the secret does not match. The repository is checked as often as before until a message is accepted. |
 | The panel's address has changed | Click **New secret** and enter the new address and secret on GitHub. |
 
-**New secret** replaces the secret at once (enter the new one on GitHub right after). The bin removes Instant updates
-for the repository; delete the webhook on GitHub too.
+**New secret**, in the line's menu, replaces the secret at once (enter the new one on GitHub right after). **Stop instant
+pushes** removes them for the repository; delete the webhook on GitHub too.
 
 ### Switching from deploy keys to the GitHub App
 
-Existing deploy keys keep working: a repository with a deploy key goes on using it. To switch, connect and install
-the GitHub App on the repository's owner, then delete the repository's deploy key in the panel and on GitHub. The
-instances keep running and take their next update through the app.
+Existing deploy keys keep working: a repository with a deploy key goes on using it. To switch one, use
+[Change how it's connected](#changing-how-a-repository-is-connected). The instances keep running and take their next
+update through the app.
 
 The GitHub App only reads. Adding or removing a submodule from the panel writes to the repository, so it still
 needs a deploy key with write access for that repository.

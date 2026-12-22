@@ -1,59 +1,25 @@
-import {
-  ArrowUpRight,
-  Building2,
-  FolderGit2,
-  KeyRound,
-  Plug,
-  Plus,
-  RefreshCw,
-  Trash2,
-  Unplug,
-  User,
-} from "lucide-react";
+import { ArrowUpRight, Building2, Plug, Plus, RefreshCw, Trash2, Unplug, User } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, errorText } from "@/api/client";
-import { useCall, useDeployKeys, useGitHubApp } from "@/api/queries";
+import { useCall, useGitHubApp } from "@/api/queries";
 import type { GitHubApp, GitHubInstallation } from "@/api/types";
-import { InstantUpdates } from "@/components/InstantUpdates";
-import { Page, PageHead } from "@/components/Shell";
-import {
-  ActionsHead,
-  Button,
-  Callout,
-  CopyField,
-  Empty,
-  Field,
-  Skeleton,
-  Spinner,
-  Switch,
-  Tag,
-} from "@/components/app/basics";
+import { Repositories, type Opened } from "@/components/Repositories";
+import { Page, PageHead, useCan } from "@/components/Shell";
+import { ActionsHead, Button, Callout, Field, Skeleton, Spinner, Switch, Tag } from "@/components/app/basics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/app/confirm";
 import { Modal, useToast } from "@/components/app/overlay";
+import { away, forgetAway, postToGitHub } from "@/lib/connect-repository";
 import { ago } from "@/lib/format";
 import { GITHUB_TOUR } from "@/lib/tour";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
+import connectWords from "@/i18n/connect-repository";
 import words from "@/i18n/github";
 
 const APP_KEY = [["github-app"]] as const;
-
-/** The browser posts the manifest to GitHub as a form (GitHub's App Manifest flow), leaving the panel. */
-function postToGitHub(action: string, manifest: unknown) {
-  const form = document.createElement("form");
-  form.method = "post";
-  form.action = action;
-  const input = document.createElement("input");
-  input.type = "hidden";
-  input.name = "manifest";
-  input.value = JSON.stringify(manifest);
-  form.appendChild(input);
-  document.body.appendChild(form);
-  form.submit();
-}
 
 function ConnectModal({ onClose }: { onClose: () => void }) {
   const toast = useToast();
@@ -387,186 +353,79 @@ function AppCard() {
 }
 
 export function GitHubPage() {
-  const { data: keysList, isPending } = useDeployKeys();
-  const { data: appState } = useGitHubApp();
-  const toast = useToast();
-  const [adding, setAdding] = useState(false);
-  const [repo, setRepo] = useState("");
-  const [made, setMade] = useState<{ repo: string; public_key: string; github_url: string } | null>(null);
-  const create = useCall(
-    () => api.post<{ repo: string; public_key: string; github_url: string }>("/deploy-keys", { repo: repo.trim() }),
-    [["deploy-keys"]],
-  );
-  const remove = useCall((rid: string) => api.del(`/deploy-keys/${rid}`), [["deploy-keys"]]);
-  const appConnected = !!appState?.connected;
   const all = useT(words);
-  const t = all.keys;
-  const c = useT(common).common;
-  const [confirm, askDialog] = useConfirm();
+  const [params, setParams] = useSearchParams();
+  // ?connect=<owner>/<repository>: a link from a message that the panel cannot read it, and the way back from GitHub
+  const wanted = params.get("connect");
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const open = (next: Opened | null) => {
+    if (wanted !== null) setParams({}, { replace: true });
+    setOpened(next);
+  };
   return (
     <Page>
-      {askDialog}
       <PageHead title={all.title} tour={GITHUB_TOUR}>
         {all.lead}
       </PageHead>
+      <Repositories
+        opened={
+          opened ??
+          (wanted !== null ? { repository: wanted || undefined, asked: params.has("asked") || undefined } : null)
+        }
+        onOpen={open}
+      />
       <AppCard />
-      <section className="card rise" data-tour="github-keys">
-        <div className="card-head">
-          <KeyRound />
-          <h2>{t.title}</h2>
-          <span className="sub">{appConnected ? t.fallback : t.perRepository}</span>
-          <span className="spacer" />
-          <Button size="sm" icon={<Plus />} onClick={() => setAdding(true)}>
-            {c.add}
-          </Button>
-        </div>
-        {appConnected && !!keysList?.length && (
-          <div className="card-body">
-            <Callout>{t.switch}</Callout>
-          </div>
-        )}
-        {isPending ? (
-          <div className="card-body">
-            <Skeleton height={120} />
-          </div>
-        ) : !keysList?.length ? (
-          <Empty icon={<FolderGit2 />} title={t.none}>
-            {appConnected ? t.notNeeded : t.addOne}
-          </Empty>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t.columns.repository}</TableHead>
-                <TableHead>{t.columns.key}</TableHead>
-                <TableHead>{t.columns.created}</TableHead>
-                <ActionsHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {keysList.map((k) => (
-                <TableRow key={k.repo}>
-                  <TableCell>
-                    <span className="mono">{k.spelling || k.repo}</span>
-                  </TableCell>
-                  <TableCell style={{ maxWidth: 320 }}>
-                    <CopyField value={k.public_key} />
-                  </TableCell>
-                  <TableCell className="small muted">{ago(k.created)}</TableCell>
-                  <TableCell className="actions">
-                    <Button asChild variant="ghost" size="sm">
-                      <a href={k.github_url} target="_blank" rel="noreferrer">
-                        GitHub <ArrowUpRight className="flip-rtl" />
-                      </a>
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      icon={<Trash2 />}
-                      aria-label={c.delete}
-                      onClick={() =>
-                        void confirm(t.confirmDelete(k.repo), { action: c.delete, danger: true }).then((yes) => {
-                          if (yes) remove.mutate(k.repo, { onSuccess: () => toast("success", t.deleted) });
-                        })
-                      }
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </section>
-      <InstantUpdates />
-      {adding && (
-        <Modal
-          title={t.addTitle}
-          onClose={() => setAdding(false)}
-          footer={
-            <>
-              <Button onClick={() => setAdding(false)}>{c.cancel}</Button>
-              <Button
-                variant="primary"
-                icon={<KeyRound />}
-                loading={create.isPending}
-                disabled={!repo.trim()}
-                onClick={() =>
-                  create.mutate(undefined, {
-                    onSuccess: (m) => {
-                      setAdding(false);
-                      setRepo("");
-                      setMade(m);
-                    },
-                    onError: (e) => toast("error", t.notCreated, errorText(e)),
-                  })
-                }
-              >
-                {t.create}
-              </Button>
-            </>
-          }
-        >
-          <Field label={t.repository} hint={<span dir="ltr">{t.repositoryHint}</span>}>
-            <Input dir="ltr" autoFocus value={repo} onChange={(e) => setRepo(e.target.value)} />
-          </Field>
-        </Modal>
-      )}
-      {made && (
-        <Modal
-          title={t.addOnGitHub}
-          description={t.addOnGitHubText(made.repo)}
-          onClose={() => setMade(null)}
-          footer={
-            <>
-              <Button onClick={() => setMade(null)}>{c.done}</Button>
-              <Button asChild variant="primary">
-                <a href={made.github_url} target="_blank" rel="noreferrer">
-                  {t.openGitHub} <ArrowUpRight className="flip-rtl" />
-                </a>
-              </Button>
-            </>
-          }
-        >
-          <div className="stack">
-            <CopyField value={made.public_key} block />
-            <Callout>{t.privateStays}</Callout>
-          </div>
-        </Modal>
-      )}
     </Page>
   );
 }
 
 /** Where GitHub sends the browser back: /github/app/created (?code, state) and /github/app/installed
- * (?installation_id, setup_action). The panel finishes the step and returns to GitHub access. */
+ * (?installation_id, setup_action). The panel finishes the step. While a repository is being connected
+ * (lib/connect-repository.ts) it goes straight on: from the new app to choosing the repository, and from there to
+ * that repository's "Everything is ready"; else it returns to Code access. */
 export function GitHubReturnPage() {
   const { step } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
+  const can = useCan();
   const [problem, setProblem] = useState("");
+  const [back, setBack] = useState(false); // finished in a tab of its own
   const done = useRef(false);
   const all = useT(words);
   const t = all.return;
-  const finish = useCall(async () => {
+  const ready = useT(connectWords).ready;
+  const finish = useCall(async (): Promise<{ title: string; detail: string } | null> => {
+    const connecting = away();
     if (step === "created") {
-      await api.post("/github/app", { code: params.get("code") ?? "", state: params.get("state") ?? "" });
-      return { title: t.created, detail: t.createdText };
+      const app = await api.post<GitHubApp>("/github/app", {
+        code: params.get("code") ?? "",
+        state: params.get("state") ?? "",
+      });
+      if (!connecting) return { title: t.created, detail: t.createdText };
+      window.location.assign(app.install_url);
+      return null;
     }
     const id = params.get("installation_id");
-    if (!id) {
-      return params.get("setup_action") === "request"
-        ? { title: t.requested, detail: t.requestedText }
-        : { title: t.nothing, detail: "" };
+    const asked = !id && params.get("setup_action") === "request";
+    // who may not manage the app has it read from GitHub by the repository's own check
+    if (id && can("settings.manage")) await api.post("/github/app/installations", { installation_id: id });
+    if (connecting) {
+      forgetAway();
+      if (connecting.tab) setBack(true);
+      else
+        navigate(`/github?connect=${encodeURIComponent(connecting.repo)}${asked ? "&asked=1" : ""}`, { replace: true });
+      return null;
     }
-    await api.post("/github/app/installations", { installation_id: id });
-    return { title: t.installed, detail: t.installedText };
+    if (asked) return { title: t.requested, detail: t.requestedText };
+    return id ? { title: t.installed, detail: t.installedText } : { title: t.nothing, detail: "" };
   }, APP_KEY);
   useEffect(() => {
     if (done.current) return;
     done.current = true;
     finish.mutate(undefined, {
       onSuccess: (result) => {
+        if (!result) return;
         toast("success", result.title, result.detail);
         navigate("/github", { replace: true });
       },
@@ -589,9 +448,11 @@ export function GitHubReturnPage() {
                 </Button>
               </div>
             </>
+          ) : back ? (
+            <Callout tone="success">{ready.closeTab}</Callout>
           ) : (
             <div className="row">
-              <Spinner /> <span className="muted">{t.finishing}</span>
+              <Spinner /> <span className="muted">{step === "created" && away() ? t.oneMore : t.finishing}</span>
             </div>
           )}
         </div>

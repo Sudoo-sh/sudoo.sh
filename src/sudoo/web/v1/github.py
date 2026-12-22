@@ -44,7 +44,7 @@ from flask import Blueprint, Response, abort, g, request, session
 
 from sudoo import exposure, projects, triggers
 from sudoo.projects import access as project_access
-from sudoo.repos import access_check
+from sudoo.repos import access_check, connecting
 from sudoo.repos import github as gh
 from sudoo.repos import github_app as app
 from sudoo.triggers import arrivals, push_messages
@@ -241,6 +241,7 @@ def delete_key(owner: str, repo: str) -> Response:
     if rid is None or not gh.has_key(rid):
         abort(404, "There is no deploy key for this repository.")
     gh.delete_key(rid)
+    connecting.stop(rid)
     log("deploy key deleted", detail=rid)
     access_check.forget()
     return no_content()
@@ -286,9 +287,25 @@ def _push_state(channel: dict[str, Any] | None, arrived: dict[str, Any] | None, 
     return "ready" if channel.get("ok_at") else "waiting"
 
 
+def _setup_step(rid: str, state: str, arrived: dict[str, Any] | None, channel: dict[str, Any] | None) -> str | None:
+    """What is left of a guided setup that was begun (repos/connecting.py): "github" or "key" (the panel cannot read
+    the code that way yet), "messages" (its pushes do not arrive at once yet) or nothing."""
+    doc = connecting.get(rid)
+    if doc is None:
+        return None
+    if not doc.get("read_at"):
+        return str(doc["way"])
+    # the messages of an app the repository is leaving prove nothing about its own webhook
+    leaving = channel is None and arrived is not None and arrived.get("via") == arrivals.APP
+    told = state in ("ready", "working") and not leaving
+    return "messages" if doc["way"] == connecting.KEY and not told else None
+
+
 def _push_repository(rid: str, name: str, channel: dict[str, Any] | None, public: str) -> dict[str, Any]:
     arrived = arrivals.get(rid)
     works = arrivals.working(rid, arrived)
+    state = _push_state(channel, arrived, works)
+    connected_by = gh.access_via(rid)
     last = (channel or {}).get("last_push") or (
         {"at": arrived["at"], "branch": arrived["branch"]} if arrived and arrived.get("at") else None
     )
@@ -298,11 +315,14 @@ def _push_repository(rid: str, name: str, channel: dict[str, Any] | None, public
         "set_up": channel is not None,
         "address": f"{channel['base']}{push_messages.PATH}{channel['id']}" if channel else None,
         "address_changed": bool(channel and public and channel["base"] != public),
-        "state": _push_state(channel, arrived, works),
+        "state": state,
+        "setup": _setup_step(rid, state, arrived, channel),
         "via": arrived.get("via") if arrived and works else None,
         "last_push": last,
         "last_refused": _refused(channel) if channel else None,
         "missed": arrived.get("missed") if arrived and not works else None,
+        "connected_by": connected_by,
+        "app_tells": connected_by == "github-app" and _trigger_running(),
         "check_minutes": arrivals.check_minutes(rid, arrived),
         "page_url": _hook_page(rid),
     }
@@ -333,8 +353,8 @@ def _with_secret(rid: str, secret: str) -> dict[str, Any]:
 @blueprint.get("/push-messages")
 @require("github.manage")
 def list_push_messages() -> Response:
-    """The repositories with a deploy key, with Instant updates, or of a project; those of a project only for the
-    people who may manage it."""
+    """The repositories with a deploy key, with Instant updates, being connected, or of a project; those of a project
+    only for the people who may manage it."""
     channels = push_messages.everything()
     names = {str(p["repository_id"]): str(p["repository"])
              for p in projects.all_projects()
@@ -342,6 +362,7 @@ def list_push_messages() -> Response:
     deploy_keys = gh.keys()
     names |= {key["repo"]: key["spelling"] or key["repo"] for key in deploy_keys}
     names |= {rid: str(channel["repository"]) for rid, channel in channels.items()}
+    names |= {rid: str(setup["repository"]) for rid, setup in connecting.everything().items()}
     public = _own_address()
     return ok(
         [_push_repository(rid, names[rid], channels.get(rid), public) for rid in sorted(names) if _manages(rid)],
@@ -379,6 +400,7 @@ def rotate_push_secret(owner: str, repo: str) -> Response:
 def remove_push_messages(owner: str, repo: str) -> Response:
     rid = _repository_of(owner, repo)
     push_messages.remove(rid)
+    connecting.stop(rid)
     log("instant updates removed", detail=rid)
     return no_content()
 

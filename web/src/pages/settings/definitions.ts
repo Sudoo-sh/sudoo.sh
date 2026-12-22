@@ -830,6 +830,8 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "push_messages_per_minute",
           "push_look_again_seconds",
           "push_look_again_ceiling",
+          "repository_setup_check_seconds",
+          "repository_setup_check_minutes",
           "update_triggers",
           "github_webhook_secret",
         ],

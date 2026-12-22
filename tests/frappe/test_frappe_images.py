@@ -193,7 +193,9 @@ def test_images_of_stopped_instances_count_as_used(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(docker_build, "built", lambda framework: IMAGES if framework == "frappe" else [])
     monkeypatch.setattr(docker_build, "remove", lambda reference: not removed.append(reference))
     monkeypatch.setattr(images.time, "time", lambda: 1000 * HOUR)
-    assert images.clean_up([{"FRAPPE_IMAGE": "i:70"}, {"ODOO_VERSION": "19.0"}], Settings()) == ["i:50", "i:90"] == removed
+    assert (
+        images.clean_up([{"FRAPPE_IMAGE": "i:70"}, {"ODOO_VERSION": "19.0"}], Settings()) == ["i:50", "i:90"] == removed
+    )
 
 
 def test_an_image_docker_refuses_to_remove_is_not_forced(monkeypatch: pytest.MonkeyPatch) -> None:

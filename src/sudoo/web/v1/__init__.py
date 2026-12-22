@@ -58,6 +58,7 @@ role (roles.py), and the same permission checks apply.
     tokens.py      API tokens
     backups.py     backups
     github.py      deploy keys and repository checks
+    repository_setup.py  the guided "Connect a repository": the way chosen, its key, its address and secret
     docs.py        the documentation, for the web app's Help pages
     plan.py        the panel's Sudoo.sh plan: entitlements, usage, where to manage it
     plugins.py     installed plugins and the marketplace (catalogue, purchases, linking)
@@ -132,6 +133,7 @@ from . import (  # selling (sales/)
     promotion,
     recovery,
     repo_guard,
+    repository_setup,
     restore_copy,
     sales,
     server,
@@ -224,6 +226,7 @@ def register(app: Flask) -> None:
         backup_storage,
         plan,
         github,
+        repository_setup,
         docs,
         help_panel,
         plugins,

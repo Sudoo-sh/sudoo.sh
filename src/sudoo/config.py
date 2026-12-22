@@ -1627,6 +1627,20 @@ class Settings(BaseSettings):
         "many times push_messages_per_minute a minute for one repository, and never more than 5000. "
         "1: none, so such a push waits for the regular check.",
     )
+    repository_setup_check_seconds: int = Field(
+        5,
+        ge=0,
+        le=300,
+        description="Connect a repository: while the dialog waits for a step on GitHub, it checks this often by itself "
+        "(at least 3 seconds apart; never while the page is hidden). 0: only when Check now is pressed.",
+    )
+    repository_setup_check_minutes: int = Field(
+        15,
+        ge=1,
+        le=240,
+        description="Connect a repository: the dialog stops checking by itself after this many minutes; Check now "
+        "starts it again.",
+    )
 
     # ------------------------------------------------------------------ projects (projects/)
     project_production_branches: int = Field(
@@ -5359,6 +5373,8 @@ EDITABLE = (
     "push_messages_per_minute",
     "push_look_again_seconds",
     "push_look_again_ceiling",
+    "repository_setup_check_seconds",
+    "repository_setup_check_minutes",
     "metrics_interval_seconds",
     "metrics_history_days",
     "metrics_raw_hours",

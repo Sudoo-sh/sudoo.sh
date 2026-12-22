@@ -342,6 +342,8 @@ reached.
 | `PUSH_MESSAGES_PER_MINUTE` | int | `120` | **live** | Instant updates: messages a minute accepted from one sender for one repository (0: no limit). |
 | `PUSH_LOOK_AGAIN_SECONDS` | int | `60` | **live** | Instant updates: a signed push refused only by PUSH_MESSAGES_PER_MINUTE makes the panel read its repository once, this many seconds later, so the last push of a burst is not missed. 10 to 3600. |
 | `PUSH_LOOK_AGAIN_CEILING` | int | `10` | **live** | Instant updates: over the limit, messages are still examined for a signed push up to this many times PUSH_MESSAGES_PER_MINUTE a minute for one repository, and never more than 5000. 1: none, so such a push waits for the regular check. 1 to 20. |
+| `REPOSITORY_SETUP_CHECK_SECONDS` | int | `5` | **live** | Connect a repository: while the dialog waits for a step on GitHub, it checks this often by itself (at least 3 seconds apart; never while the page is hidden). 0: only when Check now is pressed. 0 to 300. |
+| `REPOSITORY_SETUP_CHECK_MINUTES` | int | `15` | **live** | Connect a repository: the dialog stops checking by itself after this many minutes; Check now starts it again. 1 to 240. |
 
 ---
 

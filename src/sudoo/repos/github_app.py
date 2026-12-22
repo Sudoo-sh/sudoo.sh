@@ -531,6 +531,45 @@ def installation_repositories(installation: dict[str, Any]) -> list[dict[str, An
     return cached[1]
 
 
+def covers(full_name: str) -> bool:
+    """Whether the app may read the repository `full_name`: it is installed on its owner and was given it (a public
+    repository that anyone can read does not count). Raises GitHubError when GitHub cannot say."""
+    owner = full_name.split("/")[0].lower()
+    found = next((i for i in installations() if str(i["account"]).lower() == owner and not i.get("suspended")), None)
+    if found is None:
+        return False
+    if found.get("repository_selection") != "all":
+        return full_name.lower() in {str(r["full_name"]).lower() for r in installation_repositories(found)}
+    try:
+        request("GET", f"/repos/{full_name}", bearer=installation_token(int(found["id"])))
+    except GitHubError as error:
+        if error.status in (403, 404):
+            return False
+        raise
+    return True
+
+
+_owner_types: dict[str, str] = {}
+
+
+def owner_type(owner: str) -> str | None:
+    """ "Organization" or "User": what the GitHub account `owner` is, from its public profile. None when GitHub does
+    not say (no such account, a hidden one, or GitHub cannot be reached)."""
+    known = _owner_types.get(owner.lower())
+    if known is None:
+        try:
+            answer = request("GET", f"/users/{owner}", timeout=5)
+        except GitHubError:
+            return None
+        known = str((answer or {}).get("type", ""))
+        if known not in ("Organization", "User"):
+            return None
+        if len(_owner_types) > 500:
+            _owner_types.clear()
+        _owner_types[owner.lower()] = known
+    return known
+
+
 def repositories(query: str = "") -> list[dict[str, Any]]:
     """Repositories readable through the installations, newest push first, filtered by `query` (in the name)."""
     found: list[dict[str, Any]] = []
@@ -612,8 +651,7 @@ def explain(full_name: str) -> dict[str, str] | None:
             }
     return {
         "reason": "not_found",
-        "message": f"The panel can read the repositories of {owner}, but {full_name} was not found. Check the "
-        "address.",
+        "message": f"The panel can read the repositories of {owner}, but {full_name} was not found. Check the address.",
         "url": "",
         "label": "",
     }

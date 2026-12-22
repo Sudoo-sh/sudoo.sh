@@ -220,7 +220,7 @@ for speed, polling as a safety net).
 
 | Trigger | How it notices | Delay after a push | Needs |
 | :--- | :--- | :--- | :--- |
-| `polling` (default) | Asks GitHub every `POLL_MINUTES` whether each instance's branch has new commits | up to `POLL_MINUTES` (2) | nothing; works with changing public addresses |
+| `polling` (default) | Asks GitHub every `POLL_MINUTES` whether each instance's branch has new commits (one question per repository, however many instances follow it) | up to `POLL_MINUTES` (2) | nothing; works with changing public addresses |
 | `github-app` (default) | The panel's GitHub App sends every push of the repositories it is installed on to `<panel address>/hooks/github-app` | seconds | a connected GitHub App ([Administrator guide](ADMIN_GUIDE.md#15-the-github-app)); the panel keeps the webhook address current itself |
 | `github-webhook` | GitHub calls `<panel address>/hooks/github` on every push | seconds | a panel address that does not change, and `GITHUB_WEBHOOK_SECRET` |
 

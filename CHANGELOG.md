@@ -35,24 +35,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **A burst of pushes costs the panel next to nothing:** at most one waiting update, one waiting check run and one
   background thread per instance, however many pushes arrive.
 - A push that a running limit holds back now waits in the deploy queue and starts when an instance may run again.
-
-### Fixed
-
-- **A deleted branch without an instance leaves the branch list:** a branch deleted from the repository is listed
-  only while an instance still follows it. A look at the repository that cannot read it, or that lists no branch at
-  all where branches were seen before, never archives or deletes anything.
-- **Code access problems show in the create form, before Create:** the New instance page and a branch's Create
-  instance dialog now check, as soon as a repository and branch are chosen, that the panel can read the repository,
-  that the branch exists and that every submodule's repository (private ones included) can be read with the access the
-  panel has. A problem is shown in the form with a link to the Code access page and **Check again**, and Create stays
-  disabled until it is solved. Before, the New instance page showed the access report only when it happened to arrive
-  before Create was pressed (it never held Create back, and the branch dialog did not check at all), so a creation
-  could start and then fail on a private submodule. The creation itself also runs the same check first (while
-  `BUILD_PREFLIGHT` is on), so creations through the API or the command line fail at once with the same plain message,
-  before anything is prepared. New settings: `CREATE_ACCESS_CHECK` (on) and `CREATE_ACCESS_CHECK_CACHE_SECONDS` (60).
-
-### Changed
-
 - **Error messages in plain words:** failure reasons, their explanations and what to do (Why it failed, the checks
   before a build or a creation, failure e-mails, the GitHub link check, the server network notice) no longer name the
   tools behind them (Docker, GitHub, git, deploy keys, containers…): they speak of the server, the code repository and
@@ -70,6 +52,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The code access check before creating** (`GET /api/v1/repositories/access-check`) needs the right to create
   instances, and for a project's repository the right to create in that branch: a person without it gets the same
   "no such branch" answer whether the repository or branch exists or not.
+- **The panel uses far less processor while nothing happens:** the check for new commits reads each repository once per
+  round for all the instances that follow it and for its project's branches, instead of two or more connections per
+  instance, and downloads a commit only once. The helper that connects with a deploy key starts about ten times
+  faster; the key is still encrypted on disk, readable only during the connection, and deleted after it. The mail
+  catcher's health check no longer loads the whole panel (servers get this with the release's `compose.yaml`), and the
+  regular comparison of the instances with the panel's configuration lists the containers once instead of four times.
+  New commits are noticed as quickly as before. `perf/idle_cost.py` measures it.
+
+### Fixed
+
+- **A deleted branch without an instance leaves the branch list:** a branch deleted from the repository is listed
+  only while an instance still follows it. A look at the repository that cannot read it, or that lists no branch at
+  all where branches were seen before, never archives or deletes anything.
+- **Code access problems show in the create form, before Create:** the New instance page and a branch's Create
+  instance dialog now check, as soon as a repository and branch are chosen, that the panel can read the repository,
+  that the branch exists and that every submodule's repository (private ones included) can be read with the access the
+  panel has. A problem is shown in the form with a link to the Code access page and **Check again**, and Create stays
+  disabled until it is solved. Before, the New instance page showed the access report only when it happened to arrive
+  before Create was pressed (it never held Create back, and the branch dialog did not check at all), so a creation
+  could start and then fail on a private submodule. The creation itself also runs the same check first (while
+  `BUILD_PREFLIGHT` is on), so creations through the API or the command line fail at once with the same plain message,
+  before anything is prepared. New settings: `CREATE_ACCESS_CHECK` (on) and `CREATE_ACCESS_CHECK_CACHE_SECONDS` (60).
+- **A sleeping instance's database no longer keeps running:** when a backup, a copy for staging or a new address
+  started the database of a paused or switched-off instance and was cut off, failed or did not stop it again, it ran
+  until the instance was next opened and paused. The panel now stops it within a few minutes, never while anything
+  works on the instance.
+- A check for new commits that fails for one instance no longer keeps the others from being checked, and a repository
+  that answers without any branch no longer marks its instances' branches as deleted.
 
 ## [3.11.5] - 2026-12-21
 

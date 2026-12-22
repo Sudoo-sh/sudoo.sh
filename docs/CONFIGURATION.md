@@ -1174,7 +1174,7 @@ then restart the panel.
 
 ## Frappe (being built)
 
-Frappe instances next to Odoo ones. Not offered yet: `FRAPPE_ENABLED`
+Frappe instances next to Odoo ones ([Frameworks](FRAMEWORKS.md) has the design). Not offered yet: `FRAPPE_ENABLED`
 is off and nothing uses the other settings. The memory figures are estimates until they are measured. A setting that
 ends in `_DEVELOPMENT`, `_STAGING` or `_PRODUCTION` is for instances of that stage. Every setting is `.env` only.
 

@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **The panel uses far less processor while nothing happens:** the check for new commits reads each repository once per
+  round for all the instances that follow it and for its project's branches, instead of two or more connections per
+  instance, and downloads a commit only once. The helper that connects with a deploy key starts about ten times
+  faster; the key is still encrypted on disk, readable only during the connection, and deleted after it. The mail
+  catcher's health check no longer loads the whole panel (servers get this with the release's `compose.yaml`), and the
+  regular comparison of the instances with the panel's configuration lists the containers once instead of four times.
+  New commits are noticed as quickly as before. `perf/idle_cost.py` measures it.
+
+### Fixed
+
+- **A sleeping instance's database no longer keeps running:** when a backup, a copy for staging or a new address
+  started the database of a paused or switched-off instance and was cut off, failed or did not stop it again, it ran
+  until the instance was next opened and paused. The panel now stops it within a few minutes, never while anything
+  works on the instance.
+- A check for new commits that fails for one instance no longer keeps the others from being checked, and a repository
+  that answers without any branch no longer marks its instances' branches as deleted.
+
 ## [3.11.5] - 2026-12-21
 
 ### Added

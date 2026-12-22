@@ -127,7 +127,7 @@ services:
     pids_limit: 64
     mem_limit: 256m
     healthcheck:
-      test: ["CMD", "sudoo.sh", "mailcatcher", "--check"]
+      test: ["CMD", "python", "-m", "sudoo.mailcatcher.health"]
       interval: 30s
       timeout: 5s
       retries: 3

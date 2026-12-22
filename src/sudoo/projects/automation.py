@@ -41,6 +41,7 @@ from sudoo.instances import capacity, operations, planning, stages, store
 from sudoo.limits import quotas
 from sudoo.projects import access, branches, build_options, module_versions, previews, staging
 from sudoo.projects import charged as charge
+from sudoo.repos import readings
 
 SYNC_MINIMUM_SECONDS = 60
 
@@ -327,12 +328,19 @@ def sync(project: Mapping[str, Any]) -> dict[str, list[str]]:
 
 def sync_forever() -> None:
     """Background loop: look at every project's branches (and open pull requests, projects/previews.py) every
-    POLL_MINUTES (at least a minute apart)."""
+    POLL_MINUTES (at least a minute apart), together with the check for new commits (triggers/polling.py): each
+    repository is read once for both."""
     while True:
-        time.sleep(max(SYNC_MINIMUM_SECONDS, settings.poll_minutes * 60))
-        for project in projects.all_projects():
-            try:
-                sync(project)
-                previews.poll(project)  # pull requests whose webhook did not arrive
-            except Exception as error:  # noqa: BLE001 - one project's trouble never stops the others
-                print(f"projects: branches of {project['id']} not checked: {error!r}", flush=True)
+        interval = max(SYNC_MINIMUM_SECONDS, settings.poll_minutes * 60)
+        time.sleep(readings.pause(interval))
+        with readings.since(readings.began(interval)):
+            sync_all()
+
+
+def sync_all() -> None:
+    for project in projects.all_projects():
+        try:
+            sync(project)
+            previews.poll(project)  # pull requests whose webhook did not arrive
+        except Exception as error:  # noqa: BLE001 - one project's trouble never stops the others
+            print(f"projects: branches of {project['id']} not checked: {error!r}", flush=True)

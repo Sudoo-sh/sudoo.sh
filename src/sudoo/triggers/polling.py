@@ -1,7 +1,8 @@
 """Update trigger "polling": every POLL_MINUTES the panel asks GitHub whether each instance's branch has new commits.
 
 Needs nothing from GitHub and nothing reachable from outside, so it works behind tunnels whose address changes. The
-cost is a delay of up to POLL_MINUTES after a push. When a branch has been deleted on GitHub, the instance is marked
+cost is a delay of up to POLL_MINUTES after a push. Each repository is read once per round, however many instances
+follow it (repos/readings.py), and an instance downloads only a commit it does not have yet. When a branch has been deleted on GitHub, the instance is marked
 (a warning on its page) instead of being polled.
 """
 
@@ -19,7 +20,8 @@ from sudoo.core import jobs
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
 from sudoo.instances import store
-from sudoo.repos.gitrepo import branch_on_github, git
+from sudoo.repos import github, readings
+from sudoo.repos.gitrepo import git, head, origin_url
 from sudoo.triggers.base import RequestUpdate
 
 
@@ -37,11 +39,19 @@ class Polling:
 
     def _run(self, request_update: RequestUpdate) -> None:
         while True:
-            time.sleep(self.settings.poll_minutes * 60)
-            for name in store.names():
+            interval = self.settings.poll_minutes * 60
+            time.sleep(readings.pause(interval))
+            with readings.since(readings.began(interval)):
+                self.poll_instances(request_update)
+                self.poll_products()
+
+    def poll_instances(self, request_update: RequestUpdate) -> None:
+        for name in store.names():
+            try:
                 if self.idle_and_new(name):
                     request_update(name, "new code on GitHub")
-            self.poll_products()
+            except Exception:  # noqa: BLE001 - one instance's trouble never stops the others' updates
+                logging.getLogger(__name__).exception("polling %s failed", name)
 
     @staticmethod
     def poll_products() -> None:
@@ -66,21 +76,27 @@ class Polling:
 
     @staticmethod
     def has_new_commits(name: str) -> bool:
-        """True when the instance's branch on GitHub is ahead of its code. Marks branches deleted on GitHub."""
+        """True when the instance's branch on GitHub is ahead of its code. Marks branches deleted on GitHub. A
+        repository that could not be read, or that lists no branch at all, changes nothing."""
         env, addons = store.read_env(name), store.addons_dir(name)
-        if env["AUTO_UPDATE"] != "true" or not capture(git(addons, "remote", "get-url", "origin")):
+        address = origin_url(addons) if env["AUTO_UPDATE"] == "true" else ""
+        if not address:
             return False
-        exists = branch_on_github(addons, env["GIT_BRANCH"])
-        if exists is not None and STATE.get(name).get("branch_missing") != (not exists):
-            STATE.update(name, branch_missing=not exists)  # shown as a warning on the instance's page
-        if not exists:
+        branch = env["GIT_BRANCH"]
+        found, _, error = github.heads(address)
+        if error or not found:
             return False
-        fetched = subprocess.run(
-            git(addons, "fetch", "-q", "origin", env["GIT_BRANCH"]), capture_output=True, timeout=120
-        )
-        if fetched.returncode != 0:
-            return False
-        latest = capture(git(addons, "rev-parse", "FETCH_HEAD"))
-        failed = STATE.get(name).get("update_failed") or {}
+        latest = found.get(branch)
+        if STATE.get(name).get("branch_missing") != (latest is None):
+            STATE.update(name, branch_missing=latest is None)  # shown as a warning on the instance's page
         # an update to this commit failed and was rolled back (operations.update_code): not again every few minutes
-        return latest != capture(git(addons, "rev-parse", "HEAD")) and latest != failed.get("target")
+        settled = {head(addons), (STATE.get(name).get("update_failed") or {}).get("target")}
+        if latest is None or latest in settled:
+            return False
+        if capture(git(addons, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branch}")) == latest:
+            return True  # downloaded by an earlier round, and still waiting to be applied
+        try:
+            fetched = subprocess.run(git(addons, "fetch", "-q", "origin", branch), capture_output=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            return False
+        return fetched.returncode == 0 and capture(git(addons, "rev-parse", "FETCH_HEAD")) not in settled

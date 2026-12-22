@@ -23,7 +23,6 @@ import json
 import os
 import re
 import signal
-import socket
 import sys
 import time
 from dataclasses import dataclass, field
@@ -32,7 +31,7 @@ from typing import Any
 from sudoo.config import settings
 from sudoo.instances.store import NAME_RE
 
-from . import FORMAT, HOST, PORT, SETTINGS_FILE, mailbox
+from . import FORMAT, HOST, PORT, SETTINGS_FILE, health, mailbox
 
 MAX_LINE = 65536
 MAX_RECIPIENTS = 1000
@@ -326,20 +325,9 @@ async def serve(host: str = "0.0.0.0", port: int = PORT) -> None:  # noqa: S104 
         await stop.wait()
 
 
-def health(port: int = PORT) -> bool:
-    """True when the catcher answers on its port (the container's health check)."""
-    try:
-        with socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
-            banner = sock.recv(512)
-            sock.sendall(b"QUIT\r\n")
-            return banner.startswith(b"220 ")
-    except OSError:
-        return False
-
-
 def main(health_check: bool = False) -> None:
     if health_check:
-        sys.exit(0 if health() else 1)
+        sys.exit(0 if health.answers() else 1)
     os.umask(0o077)
     asyncio.run(serve())
 

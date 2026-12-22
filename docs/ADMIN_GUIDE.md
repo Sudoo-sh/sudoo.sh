@@ -922,7 +922,7 @@ on the Settings page, **Advanced** > **Monitoring**.
 | Web app log | `docker logs -f sudoo-web` |
 | Gateway log | `docker logs -f sudoo-gateway` |
 | Is the gateway service answering? | `docker exec sudoo-gateway sudoo.sh gateway --check && echo yes` |
-| Mail catcher log, and is it answering? | `docker logs -f sudoo-mail`, `docker exec sudoo-mail sudoo.sh mailcatcher --check && echo yes` |
+| Mail catcher log, and is it answering? | `docker logs -f sudoo-mail`, `docker exec sudoo-mail python -m sudoo.mailcatcher.health && echo yes` |
 | Odoo log of an instance | `cd /opt/odoo/instances/<name> && docker compose logs -f odoo` |
 | Current links | `docker exec sudoo-panel sudoo.sh urls` |
 | Effective settings | `docker exec sudoo-panel sudoo.sh config` |

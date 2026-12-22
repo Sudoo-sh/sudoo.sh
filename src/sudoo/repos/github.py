@@ -28,7 +28,7 @@ from sudoo.config import settings
 from sudoo.core import vault
 from sudoo.core.hints import friendly_hint
 from sudoo.core.shell import capture
-from sudoo.repos import github_app
+from sudoo.repos import git_ssh, github_app, key_files, readings
 from sudoo.repos.gitrepo import git
 
 REPO_ID_RE = re.compile(r"^[a-z0-9_.-]+/[a-z0-9_.-]+$")
@@ -66,12 +66,12 @@ def repo_id(address: str) -> str | None:
 
 def key_file(rid: str, extension: str = ".key") -> Path:
     """Key files of a repository <owner>__<repo>: .key (private key, encrypted), .pub (public key), .name (spelling)."""
-    return settings.deploy_keys_dir / (rid.replace("/", "__") + extension)
+    return settings.deploy_keys_dir / key_files.name(rid, extension)
 
 
 def key_label(rid: str) -> str:
     """Vault label of a repository's private key; git_ssh.py decrypts it with the same label."""
-    return f"deploy-key:{rid}"
+    return key_files.label(rid)
 
 
 def has_key(rid: str | None) -> bool:
@@ -149,6 +149,10 @@ def configure_git() -> None:
     """
     os.environ["GIT_SSH_COMMAND"] = f"{sys.executable} -m sudoo.repos.git_ssh"
     os.environ["GIT_SSH_VARIANT"] = "ssh"
+    # where git_ssh finds the keys, so that it need not load the settings for every connection
+    os.environ[git_ssh.KEYS_ENV] = str(settings.keys_dir)
+    os.environ[git_ssh.VAULT_ENV] = str(settings.vault_key_file)
+    os.environ[git_ssh.MEMORY_ENV] = str(settings.memory_dir)
     os.environ["GIT_TERMINAL_PROMPT"] = "0"
     for var in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
         os.environ[var] = "Sudoo"
@@ -232,7 +236,11 @@ def branches(address: str) -> tuple[list[str], str | None, str | None]:
 def heads(address: str) -> tuple[dict[str, str], str | None, str | None]:
     """({branch: commit sha}, default branch, error) of a repository, with git (`ls-remote`): it reads through the
     GitHub App's token, a deploy key or anonymously, whichever applies (configure_git). An empty repository has
-    no branches and no default branch."""
+    no branches and no default branch. Within one check of all repositories each is read once (readings.since)."""
+    return readings.read(repo_id(address) or address, address, lambda: _read_heads(address))
+
+
+def _read_heads(address: str) -> tuple[dict[str, str], str | None, str | None]:
     github_app.sync_if_stale()
     try:
         result = subprocess.run(

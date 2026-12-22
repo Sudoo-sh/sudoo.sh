@@ -236,6 +236,12 @@ def project(name: str) -> str:
     return f"odoo-{name}"
 
 
+def candidate_project(name: str) -> str:
+    """The Compose project of the instance's candidate, the new code of a seamless update beside the running one. An
+    underscore never appears in an instance name (NAME_RE), so no instance's own project can be called the same."""
+    return f"{project(name)}_next"
+
+
 _STARTING = ("up", "run", "create", "start", "restart")  # Compose commands that create or start containers
 
 

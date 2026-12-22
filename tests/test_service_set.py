@@ -12,7 +12,8 @@ import yaml
 
 from sudoo.config import settings
 from sudoo.engines import compose
-from sudoo.frameworks.base import Health, Mount, Network, Port, Service, ServiceSet
+from sudoo.frameworks.base import Health, Mount, Network, Port, Service, ServiceRules, ServiceSet
+from sudoo.instances import store
 
 WEB = Service(
     "web", "sample:1.0@sha256:1", networks=("inside", "outside"), environment={"MODE": "live"},
@@ -123,6 +124,48 @@ def test_a_file_that_must_exist_is_never_made_by_docker() -> None:
         "bind": {"create_host_path": False},
     }]  # fmt: skip
     assert ServiceSet((replace(CACHE, mounts=(secret,)),), ()).volumes == ()
+
+
+RULES = (
+    ServiceRules("cache", "the cache", "CACHE_IMAGE", health=("ping",)),
+    ServiceRules("setup", "the setup", "IMAGE", entrypoint=("sh",), command=("-c", "[a-z]+")),
+    ServiceRules("web", "the site", "IMAGE", published=True, optional=True),
+)
+SECRET = Mount(
+    str(store.folder("one") / "config" / "password"), "/run/secrets/password", read_only=True, must_exist=True
+)
+
+
+def checked(*services: Service) -> None:
+    spec = compose.document("one", ServiceSet(services, SET.networks), isolated_network=True)
+    compose.check("one", spec, RULES, lambda source, target: False)
+
+
+def test_the_rules_allow_what_a_service_may_ask_for() -> None:
+    cache = replace(CACHE, health=Health(("ping",)), mounts=(SECRET,), limits={}, capabilities=())
+    setup = Service("setup", "sample:1.0", networks=("inside",), entrypoint=("sh",), command=("-c", "run"), once=True)
+    checked(cache, setup)  # web is optional
+    for wrong in (
+        (cache,),
+        (replace(cache, health=Health(("rm",))), setup),
+        (replace(cache, entrypoint=("sh",)), setup),
+        (cache, replace(setup, entrypoint=("bash",))),
+        (cache, replace(setup, command=("-c", "run; more"))),
+        (replace(cache, mounts=(replace(SECRET, read_only=False),)), setup),
+        (replace(cache, mounts=(replace(SECRET, source="/srv/other/password"),)), setup),
+        (replace(cache, mounts=(replace(SECRET, source="/var/run/docker.sock"),)), setup),
+    ):
+        with pytest.raises(compose.UnsafeCompose):
+            checked(*wrong)
+
+
+def test_a_long_mount_cannot_carry_more_than_a_short_one() -> None:
+    spec = compose.document("one", ServiceSet((replace(CACHE, mounts=(SECRET,)),), SET.networks), isolated_network=True)
+    [volume] = spec["services"]["cache"]["volumes"]
+    assert compose.mounts(spec["services"]["cache"]) == [(SECRET.source, SECRET.target, True)]
+    volume["bind"]["propagation"] = "rshared"
+    with pytest.raises(compose.UnsafeCompose, match="a mount that may not be set"):
+        compose.mounts(spec["services"]["cache"])
 
 
 def test_the_file_is_the_same_document() -> None:

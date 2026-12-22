@@ -1,17 +1,18 @@
 """Instances stay exactly as the panel made them: hardened containers, protected files, and changes made by hand
 found, reported and (DRIFT_ACTION=restore) undone.
 
-When the panel starts an instance it renders the instance's compose file (engines/compose.py, from the services its framework names), pins the images by
-digest and keeps a record of what it applied (storage collection "instance_integrity"): the values that shape the
-containers, the compose file and odoo.conf as written, the SHA-256 of every file it wrote, and the image of each
-container. The values that shape the containers come from that record from then on, never from the .env file, so
+When the panel starts an instance it renders the instance's compose file (engines/compose.py, from the services its
+framework names), pins the images by digest and keeps a record of what it applied (storage collection
+"instance_integrity"): the values that shape the containers (Framework.inputs), the compose file and the application's
+configuration file as written, the SHA-256 of every file it wrote, and the image of each container. The checks compare
+with the record alone, whatever the instance runs; a record of an earlier release is read as it is. The values that shape the containers come from that record from then on, never from the .env file, so
 a hand-edited .env cannot change an image, a port or a password; the panel changes them on purpose only (creation,
 "Update Odoo").
 
 Every INTEGRITY_CHECK_INTERVAL seconds (from the monitor) the panel compares, for each instance that is not busy:
 
-    files       docker-compose.yml, config/odoo.conf and .env against the hashes it recorded, and their modes
-    containers  `docker inspect` of odoo and db against the rendering: image, capabilities, read-only system files,
+    files       docker-compose.yml, the configuration file and .env against the hashes it recorded, and their modes
+    containers  `docker inspect` of every recorded service against the rendering: image, capabilities, read-only system files,
                 privileges, user, mounts, networks, published ports, environment, labels, limits, restart policy,
                 log rotation, init process
     strangers   containers that carry the instance's label or Compose project but are not the panel's (a seamless
@@ -25,7 +26,7 @@ configuration" job then runs as soon as nothing else runs on the instance, at mo
 at a time across the server, within the running limits (capacity.start_admitted) and not while the server's memory
 is at or above CAPACITY_WARNING_PERCENT (the others wait for a later check): it backs the database up first when the
 database container is affected, writes the panel's own files back, stops strange containers and recreates the
-affected containers. The panel itself never applies a compose file or odoo.conf it did not write: before every
+affected containers. The panel itself never applies a compose file or configuration file it did not write: before every
 Compose command that creates or starts containers, a changed file is replaced by the recorded one.
 
 Root, and anyone in the docker group, can still change everything on the server; see docs/SECURITY.md.
@@ -39,7 +40,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -53,21 +54,13 @@ from sudoo.core.shared import SharedLock
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
 from sudoo.engines import compose
-from sudoo.instances import odoo, resources, store
+from sudoo.instances import store
 from sudoo.storage import storage
 
 COLLECTION = "instance_integrity"
 COMPOSE = "docker-compose.yml"
-CONF = "config/odoo.conf"
+CONF = "config/odoo.conf"  # Odoo's configuration file, for the code that writes it
 ENV = ".env"
-RESTORABLE_FILES = (COMPOSE, CONF)  # the panel can write these again; .env holds data only the panel knows
-
-# .env keys that shape the containers; taken from the record once there is one
-_INPUTS = (
-    "ODOO_IMAGE_REF", "DB_IMAGE_REF", "ODOO_PORT", "DB_PASSWORD", "ENTERPRISE_FOLDER", "ODOO_USER", "EDITION",
-    "ODOO_GEVENT_PORT",
-)  # fmt: skip
-_LATE_INPUTS = ("ODOO_GEVENT_PORT",)  # reserved after creation: recorded empty until then
 
 _LOCK = SharedLock(
     "instance-files"
@@ -86,12 +79,12 @@ _DOCKER_VERSION: list[int] = []
 class Finding:
     """One difference between what the panel applied and what is there."""
 
-    part: str  # "odoo", "db", "files", "stranger" (restorable); "env", "connector" (reported only)
+    part: str  # a service, "files" or "stranger" (restorable); "env" or "connector" (reported only)
     text: str
 
     @property
     def restorable(self) -> bool:
-        return self.part in ("odoo", "db", "files", "stranger")
+        return self.part not in ("env", "connector")
 
 
 # --------------------------------------------------------------------------- the record
@@ -104,6 +97,28 @@ def record(name: str) -> dict[str, Any] | None:
 
 def hardened(name: str) -> bool:
     return record(name) is not None
+
+
+def _framework(name: str) -> frameworks.Framework | None:
+    """What the instance runs; None when this panel does not have it: the checks go on with the record."""
+    try:
+        return frameworks.of(name)
+    except frameworks.UnknownFramework:
+        return None
+
+
+def _config_file(name: str, found: dict[str, Any] | None = None) -> str:
+    """The application's configuration file in the instance's folder ("" for none): the one the record holds."""
+    recorded = found or record(name)
+    if recorded is not None:
+        return next((relative for relative in recorded.get("files", {}) if relative not in (COMPOSE, ENV)), "")
+    framework = _framework(name)
+    return framework.config_file if framework else ""
+
+
+def _owner(framework: frameworks.Framework | None, values: Mapping[str, str]) -> str:
+    """The "uid:gid" the configuration file belongs to ("": not known)."""
+    return values.get(framework.owner_input, "") if framework else ""
 
 
 def forget(name: str) -> None:
@@ -129,7 +144,7 @@ def note_written(name: str, relative: str) -> None:
             return
         path = store.folder(name) / relative
         found["files"][relative] = _sha(path)
-        if relative == CONF:
+        if relative == _config_file(name, found):
             found["conf"] = path.read_text()
         storage().put(COLLECTION, name, found)
 
@@ -143,7 +158,7 @@ def writing(name: str, relative: str) -> Iterator[None]:
 
 
 def rewrite_if_changed(name: str) -> list[str]:
-    """Put back the compose file and odoo.conf the panel wrote, if they were changed by hand. Called before every
+    """Put back the compose file and the configuration file the panel wrote, if they were changed by hand. Called before every
     Compose command that creates or starts containers, so the panel never applies a file it did not write. Returns
     the files put back."""
     with _LOCK:
@@ -151,14 +166,14 @@ def rewrite_if_changed(name: str) -> list[str]:
         if found is None:
             return []
         folder, restored = store.folder(name), []
-        for relative, key in ((COMPOSE, "compose"), (CONF, "conf")):
+        for relative, key in ((COMPOSE, "compose"), (_config_file(name, found), "conf")):
             path = folder / relative
             if found.get(key) is not None and _sha(path) != found["files"].get(relative):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(found[key])
                 restored.append(relative)
         if restored:
-            protect(name, found["inputs"].get("ODOO_USER", ""))
+            protect(name, _owner(_framework(name), found["inputs"]))
             audit.record("system", None, "configuration file put back", name, detail=", ".join(restored))
         return restored
 
@@ -350,20 +365,30 @@ def newer_odoo_image(name: str) -> bool:
 
 
 def pin_images(job: Job, name: str, pull: bool) -> dict[str, str]:
-    """Image references of the instance, pinned by digest, written to its .env (ODOO_IMAGE_REF, DB_IMAGE_REF).
+    """Image references of the instance, pinned by digest, written to its .env (the keys its framework names:
+    ODOO_IMAGE_REF and DB_IMAGE_REF).
 
     pull=True ("Update images"): pin the newest copy of the images on this server (downloaded only when missing; the
     background refresh brings newer ones); an instance keeps the image names and tags it was made with.
     pull=False (first start of an instance made before images were pinned): pin what its containers run now, so
     nothing changes but the hardening; references already pinned stay."""
     env = store.read_env(name)
-    wanted = {
-        "ODOO_IMAGE_REF": (f"{settings.odoo_image}:{env['ODOO_VERSION']}", "odoo"),
-        "DB_IMAGE_REF": (settings.postgres_image, "db"),
-    }
+    framework = frameworks.of(name)
+    services: dict[str, str] = {}  # .env key of an image: the first service that runs it
+    for rule in framework.rules:
+        services.setdefault(rule.image, rule.name)
+    images = framework.images(framework.version_of(env))
     found = record(name)
     values: dict[str, str] = {}
-    for key, (configured, service) in wanted.items():
+    if framework.built_image:
+        services.pop(framework.built_image)
+        kept = (found or {}).get("inputs", {})  # a new image is recorded by who built it (put_back_images)
+        built = kept.get(framework.built_image) or env.get(framework.built_image) or ""
+        if not built or not present(built):
+            raise JobError("the image of this instance's code is not on this server", hint="Deploy the instance again.")
+        values[framework.built_image] = built
+    for (key, service), offered in zip(services.items(), images, strict=True):
+        configured = offered.reference
         current = (found or {}).get("inputs", {}).get(key) or env.get(key)
         if current and not pull:
             values[key] = current
@@ -377,7 +402,7 @@ def pin_images(job: Job, name: str, pull: bool) -> dict[str, str]:
             running = _container_image(store.container(name, service))
             image = _image(running) if running else None
             if image:  # the tag the old compose file named, at the digest the container runs
-                configured = _legacy_reference(name, service, env) or configured
+                configured = framework.earlier_image(name, service, env) or configured
         image = image or _image(configured)
         if image is None:
             pull_image(job, configured)
@@ -388,15 +413,6 @@ def pin_images(job: Job, name: str, pull: bool) -> dict[str, str]:
         job.write(f"{service} image: {values[key]}\n")
     store.update_env(name, **values)
     return values
-
-
-def _legacy_reference(name: str, service: str, env: dict[str, str]) -> str | None:
-    """The image an instance made before this version names in its compose file."""
-    if service == "odoo":
-        return f"{settings.odoo_image}:{env['ODOO_VERSION']}"
-    text = (store.folder(name) / COMPOSE).read_text() if (store.folder(name) / COMPOSE).exists() else ""
-    match = re.search(r"^\s+image:\s*(\S+)\s*$", text, re.M)
-    return match[1].strip("\"'") if match and "$" not in match[1] else None
 
 
 def odoo_user(reference: str) -> str:
@@ -419,89 +435,68 @@ def isolated_networks() -> bool:
 # --------------------------------------------------------------------------- applying
 
 
-def _enterprise_folder(name: str, env: dict[str, str]) -> str:
-    """The Enterprise folder mounted into the instance ("" for Community), also for instances made before it was
-    kept in .env (read from their compose file)."""
-    if env.get("EDITION") != "enterprise":
-        return ""
-    if env.get("ENTERPRISE_FOLDER"):
-        return env["ENTERPRISE_FOLDER"]
-    path = store.folder(name) / COMPOSE
-    text = path.read_text() if path.exists() else ""
-    match = re.search(rf"^\s+-\s*\"?([^\":\s]+):{re.escape(odoo.ENTERPRISE_ADDONS_MOUNT)}:ro", text, re.M)
-    return match[1] if match else ""
-
-
 def inputs(name: str) -> dict[str, str]:
     """The values that shape the instance's containers: from the panel's record when there is one (a hand-edited
     .env changes nothing), else from .env."""
-    env = store.read_env(name)
+    env, framework = store.read_env(name), frameworks.of(name)
     kept = (record(name) or {}).get("inputs", {})
-    found = {key: str(kept.get(key, env.get(key, ""))) for key in _INPUTS}
-    for key in _LATE_INPUTS:
+    found = {key: str(kept.get(key, env.get(key, ""))) for key in framework.inputs}
+    for key in framework.late_inputs:
         found[key] = found[key] or env.get(key, "")
     return found
 
 
-def render(name: str, values: dict[str, str], recorded: bool = False) -> dict[str, Any]:
-    """The compose document for `values`; `recorded`: the Enterprise folder comes from the panel's record."""
-    enterprise = values.get("ENTERPRISE_FOLDER")
-    wanted = frameworks.of(name).services(name, values)
-    spec = compose.document(name, wanted, isolated_network=isolated_networks())
-    odoo.check_spec(spec, Path(enterprise) if recorded and enterprise else None)
+def render(name: str, values: dict[str, str], kept: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """The compose document for `values`, checked against the most its framework's rules allow; `kept`: the inputs of
+    the panel's record, which say what folders the panel chose for the instance."""
+    framework = frameworks.of(name)
+    spec = compose.document(name, framework.services(name, values), isolated_network=isolated_networks())
+
+    def folder_allowed(source: str, target: str) -> bool:
+        return framework.folder_allowed(name, source, target, kept)
+
+    compose.check(name, spec, framework.rules, folder_allowed)
     return compose.stamp(spec)
 
 
 def apply(job: Job, name: str, pull: bool = False) -> None:
     """Render the instance's hardened compose file with the current settings and write it, protect the instance's
     files and record all of it. Containers change when Compose next starts them (the caller does that)."""
+    framework = frameworks.of(name)
     refs = pin_images(job, name, pull)
-    resources.websocket_port(name, resources.effective(name))  # reserved the first time the instance has workers
+    framework.prepare_inputs(name)
     env = store.read_env(name)
     with _LOCK:
-        values = inputs(name) | refs
         found = record(name)
-        kept = (found or {}).get("inputs", {})
-        # The Enterprise folder is chosen when the instance is created (the Enterprise source's folder) and comes
-        # from the record from then on, "" (Community) included: nothing written into .env adds or moves it. Only
-        # instances hardened before the record kept it read it from .env or their compose file, once.
-        recorded = "ENTERPRISE_FOLDER" in kept
-        if not recorded:
-            values["ENTERPRISE_FOLDER"] = _enterprise_folder(name, env)
-        if found is not None and "EDITION" not in kept:  # recorded before the edition was: what the folder says
-            values["EDITION"] = "enterprise" if values["ENTERPRISE_FOLDER"] else "community"
-        if pull or not values.get("ODOO_USER"):
-            values["ODOO_USER"] = odoo_user(values["ODOO_IMAGE_REF"]) or values.get("ODOO_USER", "")
+        kept = None if found is None else found.get("inputs", {})
+        values = framework.complete_inputs(name, inputs(name) | refs, kept, env, pull)
         store.update_env(name, **{k: v for k, v in values.items() if env.get(k) != v})
-        spec = render(name, values, recorded)
-        published = any(str(p).endswith(f":{odoo.ODOO_GEVENT_PORT}") for p in spec["services"]["odoo"]["ports"])
-        applied_workers = str(resources.workers(resources.effective(name)) if published else 0)
-        if store.read_env(name).get("ODOO_WORKERS", "0") != applied_workers:
-            store.update_env(name, ODOO_WORKERS=applied_workers)  # the gateway sends WebSockets to the gevent port
-        text = odoo.compose_text(spec)
-        folder = store.folder(name)
+        spec = render(name, values, kept)
+        framework.applied(name, spec)
+        text = compose.compose_text(spec)
+        folder, config = store.folder(name), framework.config_file
         (folder / COMPOSE).write_text(text)
-        protect(name, values["ODOO_USER"])
+        protect(name, _owner(framework, values))
         images = {}
-        for service, key in (("odoo", "ODOO_IMAGE_REF"), ("db", "DB_IMAGE_REF")):
-            image = _image(values[key])
-            images[service] = image["Id"] if image else ""
+        for rule in framework.rules:
+            image = _image(values[rule.image])
+            images[rule.name] = image["Id"] if image else ""
         storage().put(
             COLLECTION,
             name,
             {
                 "inputs": values,
-                "hash": odoo.config_hash(spec),
+                "hash": compose.config_hash(spec),
                 "spec": spec,
                 "compose": text,
-                "conf": (folder / CONF).read_text() if (folder / CONF).exists() else None,
-                "files": {relative: _sha(folder / relative) for relative in (COMPOSE, CONF, ENV)},
+                "conf": (folder / config).read_text() if config and (folder / config).exists() else None,
+                "files": {relative: _sha(folder / relative) for relative in (COMPOSE, config, ENV) if relative},
                 "images": images,
                 "applied_at": time.time(),
             },
         )
         _SEEN.pop(name, None)
-    job.write(f"Configuration {odoo.config_hash(spec)[:12]} written (hardened containers, pinned images).\n")
+    job.write(f"Configuration {compose.config_hash(spec)[:12]} written (hardened containers, pinned images).\n")
 
 
 def retarget(job: Job, name: str, odoo_image: str, enterprise_folder: str) -> None:
@@ -517,10 +512,14 @@ def retarget(job: Job, name: str, odoo_image: str, enterprise_folder: str) -> No
     apply(job, name)
 
 
+def _image_keys(name: str) -> set[str]:
+    return {rule.image for rule in frameworks.of(name).rules}
+
+
 def put_back_images(job: Job, name: str, refs: dict[str, str]) -> None:
     """Pin the instance to the Odoo and PostgreSQL references it had before (a failed Odoo update,
     instances/odoo_updates.py): the record's inputs change, then the instance's files are written again (apply)."""
-    refs = {key: value for key, value in refs.items() if key in ("ODOO_IMAGE_REF", "DB_IMAGE_REF") and value}
+    refs = {key: value for key, value in refs.items() if key in _image_keys(name) and value}
     if not refs:
         raise JobError("The Odoo the instance ran before is not known.")
     with _LOCK:
@@ -540,20 +539,25 @@ def pinned_reference(job: Job, reference: str) -> str:
     return pinned(reference, image)
 
 
-def protect(name: str, odoo_owner: str) -> None:
-    """Instance folder 0700, .env and the compose file 0600; config/ and odoo.conf 0700/0600 owned by the Odoo
-    image's user, so Odoo (which gets the folder read-only) reads its configuration and nobody else on the server
-    does. When the panel does not run as root (development), odoo.conf stays readable for everyone instead."""
+def protect(name: str, owner: str) -> None:
+    """Instance folder 0700, .env and the compose file 0600; the configuration file 0600 in its folder 0700, owned by
+    `owner` ("uid:gid", the user of the application's image), so the application (which gets the folder read-only)
+    reads its configuration and nobody else on the server does. When the panel does not run as root (development), the
+    file stays readable for everyone instead."""
     folder = store.folder(name)
     os.chmod(folder, 0o700)
     for relative in (ENV, COMPOSE):
         if (folder / relative).exists():
             os.chmod(folder / relative, 0o600)
-    config, conf = folder / "config", folder / CONF
-    uid, _, gid = odoo_owner.partition(":")
+    relative = _config_file(name)
+    if not relative:
+        return
+    conf = folder / relative
+    config = conf.parent
+    uid, _, gid = owner.partition(":")
     try:
         if not (uid.isdigit() and gid.isdigit()):
-            raise PermissionError("unknown Odoo user")
+            raise PermissionError("unknown owner")
         os.chown(config, int(uid), int(gid))
         if conf.exists():
             os.chown(conf, int(uid), int(gid))
@@ -565,12 +569,12 @@ def protect(name: str, odoo_owner: str) -> None:
             os.chmod(conf, 0o644)
 
 
-def _modes(name: str, odoo_owner: str) -> list[str]:
+def _modes(name: str, owner: str, config_file: str) -> list[str]:
     """Files whose protection was loosened by hand."""
     folder = store.folder(name)
     expected = {"": 0o700, ENV: 0o600, COMPOSE: 0o600}
-    if os.geteuid() == 0 and odoo_owner:
-        expected |= {"config": 0o700, CONF: 0o600}
+    if os.geteuid() == 0 and owner and config_file:
+        expected |= {str(Path(config_file).parent): 0o700, config_file: 0o600}
     loose = []
     for relative, mode in expected.items():
         try:
@@ -597,10 +601,9 @@ def _memory(text: str | None) -> int:
 
 def _expected_mounts(name: str, service: dict[str, Any]) -> set[tuple[str, str, str, bool]]:
     found = set()
-    for volume in service.get("volumes", []):
-        source, destination, *mode = volume.split(":")
+    for source, destination, read_only in compose.mounts(service):
         if source.startswith("/"):
-            found.add(("bind", source, destination, not mode))
+            found.add(("bind", source, destination, not read_only))
         else:
             found.add(("volume", f"{store.project(name)}_{source}", destination, True))
     return found
@@ -636,6 +639,10 @@ def compare(name: str, service: str, spec: dict[str, Any], kept: dict[str, Any],
     differs("restart policy", (host.get("RestartPolicy") or {}).get("Name"), want["restart"])
     if "command" in want:
         differs("command", config.get("Cmd"), want["command"])
+    if "entrypoint" in want:
+        differs("entry point", config.get("Entrypoint"), want["entrypoint"])
+    if "healthcheck" in want:
+        differs("health check", (config.get("Healthcheck") or {}).get("Test"), want["healthcheck"]["test"])
     differs("init process", bool(host.get("Init")), True)
     differs("devices", host.get("Devices") or [], [])
     for mode in ("PidMode", "UsernsMode", "UTSMode"):
@@ -689,7 +696,7 @@ def _connector_findings(c: dict[str, Any]) -> list[str]:
         problems.append(f"has added capabilities: {sorted(_caps(host.get('CapAdd')))}")
     if host.get("PortBindings"):
         problems.append("publishes ports")
-    if labels.get(odoo.LABEL_MANAGED) == "true":  # made by this version: hardened from the start
+    if labels.get(compose.LABEL_MANAGED) == "true":  # made by this version: hardened from the start
         if _caps(host.get("CapDrop")) != {"ALL"}:
             problems.append("no longer drops every capability")
         if not host.get("ReadonlyRootfs"):
@@ -706,7 +713,7 @@ def _inspect_all() -> dict[str, dict[str, Any]]:
     """docker inspect of every container the checks look at, by name: those of the instances' Compose projects,
     those labelled as Sudoo's, and the connectors."""
     ids: set[str] = set()
-    ours = {odoo.LABEL_MANAGED, odoo.LABEL_INSTANCE, "com.docker.compose.project"}
+    ours = {compose.LABEL_MANAGED, compose.LABEL_INSTANCE, "com.docker.compose.project"}
     prefix = getattr(settings, "connector_prefix", "")
     # one listing, chosen from here: a `--filter` for each label and for the name would be four
     for line in capture(["docker", "ps", "-a", "--format", LISTING]).splitlines():
@@ -724,6 +731,11 @@ def _inspect_all() -> dict[str, dict[str, Any]]:
         return {}
 
 
+def _recorded_services(kept: dict[str, Any] | None) -> list[str]:
+    """The services the panel applied to the instance."""
+    return list((kept or {}).get("spec", {}).get("services", {}))
+
+
 def findings(name: str, containers: dict[str, dict[str, Any]] | None = None) -> list[Finding]:
     """Every difference between what the panel applied to the instance and what is there now ([] for an instance
     the panel has not hardened yet)."""
@@ -731,24 +743,26 @@ def findings(name: str, containers: dict[str, dict[str, Any]] | None = None) -> 
     if kept is None:
         return []
     containers = _inspect_all() if containers is None else containers
+    framework = _framework(name)
     found: list[Finding] = []
     folder = store.folder(name)
     with _LOCK:
-        for relative in (COMPOSE, CONF, ENV):
+        config_file = _config_file(name, kept)
+        for relative in filter(None, (COMPOSE, config_file, ENV)):
             if _sha(folder / relative) != kept["files"].get(relative):
                 # .env shapes no container (the record does) and only a person can tell which values are right
                 found.append(
                     Finding("env" if relative == ENV else "files", f"{relative} was changed outside the panel")
                 )
-        loose = _modes(name, kept["inputs"].get("ODOO_USER", ""))
+        loose = _modes(name, _owner(framework, kept["inputs"]), config_file)
         if loose:
             found.append(Finding("files", f"protection loosened on {', '.join(loose)}"))
     spec = kept["spec"]  # what was applied; changed settings apply at the next start, they are not drift
-    expected = {store.container(name, service): service for service in ("odoo", "db")}
-    for container, service in expected.items():
-        c = containers.get(container)
+    titles = {rule.name: rule.title for rule in framework.rules} if framework else {}
+    for service in _recorded_services(kept):
+        c = containers.get(store.container(name, service))
         if c is None:
-            found.append(Finding(service, f"{'Odoo' if service == 'odoo' else 'the database server'} was removed"))
+            found.append(Finding(service, f"{titles.get(service, service)} was removed"))
             continue
         found += [Finding(service, f"{service}: {text}") for text in compare(name, service, spec, kept, c)]
     connector = _connector_name(name)
@@ -903,15 +917,18 @@ def _notify(name: str, items: list[str]) -> None:
 
 
 def _strangers(name: str, containers: dict[str, dict[str, Any]], connector: str | None) -> list[str]:
-    """Running containers that carry the instance's label or Compose project but are neither its odoo and db nor its
+    """Running containers that carry the instance's label or Compose project but are neither its recorded services nor its
     connector (a stopped one can do nothing; the panel stops them and keeps them for whoever looks into it)."""
-    own = {store.container(name, service) for service in ("odoo", "db")} | ({connector} if connector else set())
+    own = {store.container(name, service) for service in _recorded_services(record(name))}
+    own |= {connector} if connector else set()
     if STATE.get(name).get("deploy"):  # a seamless update's candidate (instances/seamless.py) is the panel's own
-        own.add(f"{odoo.candidate_project(name)}-odoo-1")
+        framework = _framework(name)
+        if framework:
+            own.add(f"{store.candidate_project(name)}-{framework.manifest.services[0]}-1")
     found = []
     for container, c in sorted(containers.items()):
         labels = (c.get("Config") or {}).get("Labels") or {}
-        ours = labels.get(odoo.LABEL_INSTANCE) == name or labels.get("com.docker.compose.project") == store.project(
+        ours = labels.get(compose.LABEL_INSTANCE) == name or labels.get("com.docker.compose.project") == store.project(
             name
         )
         running = (c.get("State") or {}).get("Running") or (c.get("State") or {}).get("Restarting")

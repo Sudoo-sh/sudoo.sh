@@ -12,13 +12,14 @@ without the file. Frappe's own commands ask for it on their standard input.
 from __future__ import annotations
 
 import os
+import re
 import secrets
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from sudoo.config import STAGES, Settings, memory_bytes
-from sudoo.frameworks.base import Health, Mount, Network, Port, Service, ServiceSet
+from sudoo.frameworks.base import Health, Mount, Network, Port, Service, ServiceRules, ServiceSet
 
 from .manifest import SITE
 
@@ -170,6 +171,56 @@ bench set-config -gp webserver_port 8000
 bench set-config -g chromium_path /usr/lib/chromium/chromium-headless-shell
 """
 """Writes where the services are into the configuration shared by the sites. It runs before every start."""
+
+# ------------------------------------------------------------------ the most a service may be given
+
+
+def _exactly(*words: str) -> tuple[str, ...]:
+    return tuple(re.escape(word) for word in words)
+
+
+def _bench(name: str, title: str, command: tuple[str, ...], **more: Any) -> ServiceRules:
+    return ServiceRules(name, title, IMAGE, command=command, **more)
+
+
+def _cache(name: str, title: str) -> ServiceRules:
+    return ServiceRules(
+        name, title, CACHE_IMAGE, capabilities=("CHOWN", "SETGID", "SETUID"), health=_exactly("redis-cli", "ping"),
+        command=("--save", "(60 1)?", "--appendonly", "no", "--maxmemory", "[0-9]+", "--maxmemory-policy",
+                 "allkeys-lru|noeviction"),
+    )  # fmt: skip
+
+
+RULES = (
+    _bench("proxy", "the web server", _exactly("nginx-entrypoint.sh"), published=True, health=_exactly(*_answers(8080))),
+    _bench("web", "the application", _exactly("start.sh"), health=_exactly(*_answers(8000))),
+    _bench("live", "the live updates", _exactly("node", f"{BENCH}/apps/frappe/socketio.js")),
+    _bench("setup", "the setup", _exactly("-ec", _SETUP), entrypoint=("bash",)),
+    *(
+        _bench(name, title, ("bench", "worker", "--queue", "[a-z]+(,[a-z]+)*"), optional=True)
+        for name, title in (
+            ("worker", "the background jobs"),
+            ("worker-short", "the short background jobs"),
+            ("worker-long", "the long background jobs"),
+        )
+    ),
+    _bench("scheduler", "the scheduler", _exactly("bench", "schedule"), optional=True),
+    ServiceRules(
+        "db", "the database server", DB_IMAGE,
+        capabilities=("CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"),
+        command=(
+            *_exactly(
+                "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci",
+                "--skip-character-set-client-handshake", "--innodb-snapshot-isolation=OFF",
+            ),
+            "--innodb-buffer-pool-size=[0-9]+M",
+        ),
+        health=_exactly("healthcheck.sh", "--connect", "--innodb_initialized"),
+    ),
+    _cache("cache", "the cache"),
+    _cache("queue", "the queue of background jobs"),
+)  # fmt: skip
+"""Written apart from `layout`: what the engine compares it with before anything starts (engines/compose.py check)."""
 
 # ------------------------------------------------------------------ secrets
 

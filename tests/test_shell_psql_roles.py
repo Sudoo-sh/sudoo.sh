@@ -27,12 +27,15 @@ STAGE_OF = {DEV: "development", STAGING: "staging", PROD: "production"}
 
 
 @pytest.fixture(autouse=True)
-def instances(app: Flask, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def instances(app: Flask, passwords: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(settings, "closed_projects_shut", False)
     for name, stage in STAGE_OF.items():
         _instance(name, stage)
     live.change({"shell_requires_2fa": False})
+    before = set(accounts.all_users())
     yield
+    for name in set(accounts.all_users()) - before:
+        accounts.delete(name)
     for name in STAGE_OF:
         shutil.rmtree(store.folder(name), ignore_errors=True)
     live.change(dict.fromkeys(live.overrides()))
@@ -164,6 +167,19 @@ def test_a_project_with_the_earlier_access_model_follows_the_panel_role(role: st
         live.change({"shell_psql_production_roles": "maintainers"})
         assert access.allowed(user, PSQL, project, "main") is (role == "maintainer")
         assert _opens(user, PROD) is (role == "maintainer")
+    finally:
+        projects.remove(project["id"])
+
+
+def test_by_default_no_account_or_token_counts_as_seeing_more_in_staging_than_in_production() -> None:
+    """copy_reveals stops an automatic staging rebuild when somebody could open more there: the psql settings at their
+    defaults must not cause that, for a token whose owner is gone either."""
+    token = {"name": "api:orphan", "role": "admin", "token_id": "t1", "owner": "nobody-now"}
+    project = _project("legacy", _person("maintainer"), "maintainer")
+    try:
+        for user in (token, _person("admin"), _person("maintainer"), _person("developer")):
+            staging, production = (access.permissions(user, project, branch) for branch in ("staging", "main"))
+            assert (PSQL in staging) is (PSQL in production), user
     finally:
         projects.remove(project["id"])
 

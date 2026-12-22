@@ -580,10 +580,11 @@ def shell_limit(project_level: str, stage: str | None = None) -> frozenset[str]:
 def psql_in_production(user: Mapping[str, Any]) -> bool:
     """Whether `user`'s panel role may open psql in production (SHELL_PSQL_PRODUCTION_ROLES): what counts outside
     projects with project roles, where the person's level in the project counts instead (shell_limit)."""
-    if full_access(user) or user.get("support"):  # support: its grant decides, as an administrator's
+    if user.get("support"):  # its grant decides, as an administrator's
         return True
     role = _person_role(user) if user.get("token_id") else roles.normalize(str(user.get("role")))
-    return "instances.database_shell" in roles.shell_permissions(role or "", production=True)
+    role = role or str(user.get("role"))  # a token whose owner is gone: its scope's role
+    return role in roles.ADMINISTRATORS or "instances.database_shell" in roles.shell_permissions(role, production=True)
 
 
 def allowed(

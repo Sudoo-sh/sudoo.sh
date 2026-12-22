@@ -86,8 +86,8 @@ def test_absent_empty_and_odoo_mean_odoo(env: dict[str, str]) -> None:
 
 
 def test_a_framework_this_panel_does_not_have_is_an_error_and_never_odoo(made: list[str]) -> None:
-    make_instance(made, NAME, "development", FRAMEWORK="frappe")
-    with pytest.raises(frameworks.UnknownFramework, match="unknown framework 'frappe'"):
+    make_instance(made, NAME, "development", FRAMEWORK="nowhere")
+    with pytest.raises(frameworks.UnknownFramework, match="unknown framework 'nowhere'"):
         frameworks.of(NAME)
     with pytest.raises(engines.UnknownEngine, match="unknown engine 'nomad'"):
         engines.named("nomad")
@@ -167,7 +167,7 @@ def test_every_capability_is_in_the_design_document() -> None:
 
 def test_the_built_in_ones_come_from_their_entry_points() -> None:
     assert engines.kinds() == ["docker", "kubernetes"]
-    assert frameworks.installed() == ["odoo"]
+    assert frameworks.installed() == ["odoo", "frappe"]
     assert type(engines.named("docker")) is DockerEngine
     assert type(engines.named("kubernetes")) is KubernetesEngine
     assert all(isinstance(engines.named(kind), Engine) for kind in engines.kinds())
@@ -176,7 +176,11 @@ def test_the_built_in_ones_come_from_their_entry_points() -> None:
 def test_a_package_of_the_panels_environment_is_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     source = "class Plugin:\n    def __init__(self, settings):\n        self.settings = settings\n"
     _package(tmp_path / "site", "fw_extra", source, "extra", monkeypatch)
-    assert frameworks.installed() == ["odoo", "extra"] and engines.kinds() == ["docker", "extra", "kubernetes"]
+    assert frameworks.installed() == ["odoo", "extra", "frappe"] and engines.kinds() == [
+        "docker",
+        "extra",
+        "kubernetes",
+    ]
     found: Any = frameworks.named("extra")
     assert found.settings is settings and frameworks.named("extra") is found
 
@@ -186,7 +190,7 @@ def test_a_package_the_panel_installed_for_itself_is_never_used(folder: str, mon
     root = settings.manager_dir / folder / "com.example.engine"
     try:
         _package(root, "fw_market", "raise SystemExit('must not be imported')\n", "docker", monkeypatch)
-        assert engines.kinds() == ["docker", "kubernetes"] and frameworks.installed() == ["odoo"]
+        assert engines.kinds() == ["docker", "kubernetes"] and frameworks.installed() == ["odoo", "frappe"]
         assert type(engines.named("docker")) is DockerEngine  # nor does it make the name ambiguous
         with pytest.raises(frameworks.UnknownFramework):
             frameworks.named("docker")

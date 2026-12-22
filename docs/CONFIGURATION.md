@@ -1196,7 +1196,7 @@ then restart the panel.
 
 ## Frappe (being built)
 
-Frappe instances next to Odoo ones. Not offered yet: `FRAPPE_ENABLED`
+Frappe instances next to Odoo ones ([Frameworks](FRAMEWORKS.md) has the design). Not offered yet: `FRAPPE_ENABLED`
 is off and nothing uses the other settings. The memory figures are estimates until they are measured. A setting that
 ends in `_DEVELOPMENT`, `_STAGING` or `_PRODUCTION` is for instances of that stage. Every setting is `.env` only.
 
@@ -1230,7 +1230,7 @@ off. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
 | `FRAPPE_CPU_DEVELOPMENT` | float | `1` | `.env` only | Processor limit of each service of a Frappe development instance, in cores. |
 | `FRAPPE_CPU_STAGING` | float | `1` | `.env` only | Processor limit of each service of a Frappe staging instance, in cores. |
 | `FRAPPE_CPU_PRODUCTION` | float | `2` | `.env` only | Processor limit of each service of a Frappe production instance, in cores. |
-| `FRAPPE_MEMORY_DEVELOPMENT` | text | `proxy=48m,web=448m,live=128m,worker=320m,worker-short=320m,worker-long=320m,scheduler=128m,cache=64m,queue=64m,db=464m,setup=512m` | `.env` only | Most memory each service of a Frappe development instance may use (service=quantity). A service left out keeps its default. |
+| `FRAPPE_MEMORY_DEVELOPMENT` | text | `proxy=48m,web=448m,live=160m,worker=288m,worker-short=320m,worker-long=320m,scheduler=128m,cache=64m,queue=64m,db=464m,setup=512m` | `.env` only | Most memory each service of a Frappe development instance may use (service=quantity). A service left out keeps its default. |
 | `FRAPPE_MEMORY_STAGING` | text | `proxy=64m,web=832m,live=160m,worker=448m,worker-short=320m,worker-long=448m,scheduler=160m,cache=96m,queue=96m,db=832m,setup=512m` | `.env` only | Most memory each service of a Frappe staging instance may use (service=quantity). A service left out keeps its default. |
 | `FRAPPE_MEMORY_PRODUCTION` | text | `proxy=64m,web=1024m,live=160m,worker=512m,worker-short=400m,worker-long=448m,scheduler=200m,cache=128m,queue=128m,db=1536m,setup=512m` | `.env` only | Most memory each service of a Frappe production instance may use (service=quantity). A service left out keeps its default. |
 | `FRAPPE_STAGING_OUTGOING` | bool | `false` | `.env` only | Let Frappe staging instances reach other networks. Off: nothing leaves them. |

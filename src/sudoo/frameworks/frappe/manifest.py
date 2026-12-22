@@ -19,7 +19,7 @@ VERSIONS = ("15", "16")
 
 CAPABILITIES = frozenset({"import", "mail_catcher", "seamless_relay", "staging_neutralise", "tests"})
 """What Frappe can support (docs/FRAMEWORKS.md, section 6). Not among them: editions and Enterprise sources (Frappe
-has none), upgrades between major versions, starter data, the profiler, the Odoo.sh tools, and signing in as another
+has none), upgrades between major versions, starter data, the profiler, the hosting tools, and signing in as another
 user, which Frappe allows in developer mode only."""
 
 _BRANCH_VERSION = re.compile(r"(?:^|[/_-])(?:version-|v)(\d{1,3})(?=$|[._/-])")

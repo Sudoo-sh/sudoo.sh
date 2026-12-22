@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -9,8 +10,10 @@ import yaml
 from pydantic import ValidationError
 
 from sudoo.config import STAGES, Settings
-from sudoo.frameworks.frappe.layout import SECRET_KEYS, Layout, compose, layout, project
+from sudoo.frameworks.frappe.layout import PORT, SECRETS, Layout, compose, container, layout, project, write_secrets
+from sudoo.instances import store
 
+ENV = {PORT: "20017"}
 IMAGE = "sudoo-frappe-apps:0123"
 GB = 1024**3
 
@@ -21,7 +24,7 @@ def made(stage: str, outgoing: bool | None = None, **settings: Any) -> Layout:
 
 def document(stage: str, **settings: Any) -> dict[str, Any]:
     config = Settings(**settings)
-    result: dict[str, Any] = yaml.safe_load(compose("shop", layout(config, stage, IMAGE), config))
+    result: dict[str, Any] = yaml.safe_load(compose("shop", layout(config, stage, IMAGE), config, ENV))
     return result
 
 
@@ -90,37 +93,65 @@ def test_wrong_settings_are_refused(wrong: dict[str, str]) -> None:
 
 
 @pytest.mark.parametrize("stage", STAGES)
-def test_nothing_is_published_and_every_container_is_limited(stage: str) -> None:
+def test_only_the_proxy_is_published_and_every_container_is_limited(stage: str) -> None:
     result = document(stage)
-    assert result["name"] == project("shop") == "frappe-shop"
+    assert result["services"]["proxy"].pop("ports") == ["127.0.0.1:20017:8080"]
     for name, service in result["services"].items():
         assert "ports" not in service, name
         assert "privileged" not in service, name
         assert service["mem_limit"] and service["cpus"] and service["pids_limit"], name
         assert service["cap_drop"] == ["ALL"], name
         assert service["security_opt"] == ["no-new-privileges:true"], name
-        assert service["networks"] == ["instance"], name
-        assert not any(volume.startswith(("/", ".")) for volume in service.get("volumes", [])), name
+        for volume in service.get("volumes", []):
+            assert isinstance(volume, dict) or not volume.startswith(("/", ".")), name
     assert result["services"]["setup"]["restart"] == "no"
 
 
-def test_no_password_is_written_and_a_missing_one_stops_the_start() -> None:
-    environment = document("production")["services"]["db"]["environment"]
-    assert environment["MARIADB_ROOT_PASSWORD"].startswith("${FRAPPE_DB_ROOT_PASSWORD:?")
-    assert SECRET_KEYS == ("FRAPPE_DB_ROOT_PASSWORD",)
+def test_the_names_are_the_engines() -> None:
+    assert container("shop", "web") == store.container("shop", "web")
+    assert container("shop", "web") == f"{project('shop')}-web-1"  # what Compose makes of the project's name
+    result = document("production")
+    assert result["name"] == project("shop")
+    assert not [name for name, service in result["services"].items() if "container_name" in service]
+
+
+def test_the_database_password_is_a_file_that_must_be_there() -> None:
+    services = document("production")["services"]
+    assert services["db"]["environment"]["MARIADB_ROOT_PASSWORD_FILE"] == "/run/secrets/db-root-password"
+    assert services["db"]["volumes"][-1] == {
+        "type": "bind", "source": "./config/db-root-password", "target": "/run/secrets/db-root-password",
+        "read_only": True, "bind": {"create_host_path": False},
+    }  # fmt: skip
+    assert [name for name, one in services.items() if "secrets" in str(one)] == ["db"]
+
+
+def test_secrets_are_random_private_and_made_once(tmp_path: Path) -> None:
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    write_secrets(tmp_path / "a")
+    write_secrets(tmp_path / "b")
+    for name in SECRETS:
+        first = tmp_path / "a" / name
+        assert first.stat().st_mode & 0o777 == 0o600
+        text = first.read_text()
+        assert len(text) >= 40 and text != (tmp_path / "b" / name).read_text()
+        write_secrets(tmp_path / "a")
+        assert first.read_text() == text
 
 
 def test_only_a_staging_copy_has_no_way_out() -> None:
-    assert document("staging")["networks"]["instance"]["internal"] is True
-    assert document("staging", frappe_staging_outgoing=True)["networks"]["instance"]["internal"] is False
-    assert document("production")["networks"]["instance"]["internal"] is False
+    closed = document("staging")
+    assert closed["networks"] == {"instance": {"internal": True}, "visitors": {}}
+    # a published port needs a network that is not internal; only the proxy is on it
+    assert [name for name, one in closed["services"].items() if "visitors" in one["networks"]] == ["proxy"]
+    for result in (document("staging", frappe_staging_outgoing=True), document("production")):
+        assert result["networks"] == {"instance": {"internal": False}}
     assert made("staging", outgoing=False, frappe_staging_outgoing=True).outgoing is False
 
 
-def test_compose_does_not_read_a_dollar_in_a_command_as_a_variable() -> None:
-    config = Settings(frappe_cache_image="valkey/valkey:8.1-alpine")
-    text = compose("shop", layout(config, "production", IMAGE), config)
-    assert text.count("${") == 1  # the password of the database
+def test_compose_reads_nothing_from_the_env_file() -> None:
+    config = Settings()
+    assert "$" not in compose("shop", layout(config, "production", IMAGE), config, ENV)
 
 
 def test_services_wait_for_health_or_for_the_end_of_the_setup() -> None:

@@ -1,34 +1,41 @@
 """The services of an instance as data, and the Compose file made from them.
 
-One instance is one site with its own database. The names are the panel's own: the project is `frappe-<name>` and a
-service is named after what it does. The images and the commands inside them are the official ones
+One instance is one site with its own database. The names are the panel's own: a service is named after what it does, and
+the project and the containers follow the engine's pattern (`project`). The images and the commands inside them are the official ones
 (github.com/frappe/frappe_docker, MIT licence); this description and the Compose file made from it are not taken from
 there, apart from the MariaDB options and the configuration keys that Frappe needs to be given.
 
-No service has a published port: visitors come through the panel's gateway, which reaches `proxy` on the network of
-the instance. There is no default password: Compose refuses to start while one is missing from the instance's .env.
+Only `proxy` has a published port, on 127.0.0.1, for the panel's gateway. The database's root password is a random one in
+a file only the panel can read (`write_secrets`); it is in neither the Compose file nor the .env, and Compose refuses to
+start without the file. Frappe's own commands ask for it on their standard input.
 """
 
 from __future__ import annotations
 
+import os
+import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Literal
 
 import yaml
 
 from sudoo.config import FRAPPE_SERVICES, STAGES, Settings, memory_bytes
+from sudoo.instances import store
 
 from .manifest import SITE
 
 Role = Literal["web", "database", "worker", "support"]
 
 BENCH = "/home/frappe/frappe-bench"
-ROOT_PASSWORD = "FRAPPE_DB_ROOT_PASSWORD"
-"""The key of the instance's .env with the database's root password; `new-site` and a restore need it."""
+PORT = "FRAPPE_PORT"
+"""The key of the instance's .env with the port of `proxy` on 127.0.0.1, one of the panel's own allocation."""
 
-SECRET_KEYS = (ROOT_PASSWORD,)
-"""Keys of the instance's .env that must be made at random before the first start."""
+ROOT_PASSWORD = "db-root-password"
+"""The file in the instance's config folder with the database's root password; `new-site` and a restore need it."""
+
+SECRETS = (ROOT_PASSWORD,)
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,8 +48,9 @@ class Service:
     command: tuple[str, ...] = ()
     entrypoint: tuple[str, ...] = ()
     environment: Mapping[str, str] = field(default_factory=dict)  # as the container gets it
-    secrets: Mapping[str, str] = field(default_factory=dict)  # name in the container: key of the instance's .env
+    secrets: Mapping[str, str] = field(default_factory=dict)  # variable that names the file: one of SECRETS
     ports: tuple[int, ...] = ()  # it listens on these, inside the instance's network only
+    published: Mapping[int, str] = field(default_factory=dict)  # port it listens on: .env key of its port on 127.0.0.1
     volumes: Mapping[str, str] = field(default_factory=dict)  # volume: folder in the container
     capabilities: tuple[str, ...] = ()  # Linux capabilities it keeps; every other one is dropped
     health: tuple[str, ...] = ()  # a command that says it is ready
@@ -120,7 +128,7 @@ def layout(settings: Settings, stage: str, image: str, *, outgoing: bool | None 
                 f"--innodb-buffer-pool-size={sized('database_buffer_mb')}M",
             ),
             environment={"MARIADB_AUTO_UPGRADE": "1"},
-            secrets={"MARIADB_ROOT_PASSWORD": ROOT_PASSWORD},
+            secrets={"MARIADB_ROOT_PASSWORD_FILE": ROOT_PASSWORD},
             ports=(3306,),
             volumes={"db-data": "/var/lib/mysql"},
             capabilities=("CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"),
@@ -171,6 +179,7 @@ def layout(settings: Settings, stage: str, image: str, *, outgoing: bool | None 
                 "CLIENT_MAX_BODY_SIZE": f"{settings.frappe_upload_max_mb}m",
             },
             ports=(8080,),
+            published={8080: PORT},
             health=_answers(8080),
             stop_signal="SIGQUIT",  # nginx then ends the requests it has
             stop_seconds=15,
@@ -200,39 +209,65 @@ bench set-config -g chromium_path /usr/lib/chromium/chromium-headless-shell
 # ------------------------------------------------------------------ names
 
 
-def project(name: str) -> str:
-    """The Compose project of an instance: never `odoo-...`, which belongs to Odoo."""
-    return f"frappe-{name}"
-
-
 def container(name: str, service: str) -> str:
-    return f"{project(name)}-{service}"
+    """The container of a service: the engine's pattern, until the framework chooses its own."""
+    return store.container(name, service)
+
+
+def project(name: str) -> str:
+    """The Compose project of an instance. Compose names the containers after it."""
+    return container(name, "").removesuffix("--1")
+
+
+# ------------------------------------------------------------------ secrets
+
+
+def write_secrets(config: Path) -> None:
+    """Make each secret of an instance that is not there yet, readable by the panel only. MariaDB takes the password at
+    its first start, so an existing file is never changed."""
+    for name in SECRETS:
+        try:
+            handle = os.open(config / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            continue
+        with os.fdopen(handle, "w") as file:
+            file.write(secrets.token_urlsafe(32))
 
 
 # ------------------------------------------------------------------ the Compose file
 
+_INSIDE, _VISITORS = "instance", "visitors"
 
-def compose(name: str, services: Layout, settings: Settings) -> str:
-    """The Compose file of an instance."""
+
+def compose(name: str, services: Layout, settings: Settings, env: Mapping[str, str]) -> str:
+    """The Compose file of an instance. `env`: its .env, for the published port."""
+    networks: dict[str, Any] = {_INSIDE: {"internal": not services.outgoing}}
+    if not services.outgoing:  # Docker publishes no port on an internal network: `proxy` gets a second one
+        networks[_VISITORS] = {}
     document = {
         "name": project(name),
-        "services": {one.name: _compose_service(name, one, services, settings) for one in services.services},
-        "networks": {"instance": {"internal": not services.outgoing}},
+        "services": {one.name: _compose_service(one, services, settings, env) for one in services.services},
+        "networks": networks,
         "volumes": {volume: {} for volume in services.volumes},
     }
     head = "# Written by the panel. Changes are overwritten.\n"
     return head + yaml.safe_dump(document, sort_keys=False, width=120, allow_unicode=True)
 
 
-def _compose_service(name: str, one: Service, services: Layout, settings: Settings) -> dict[str, Any]:
+def _compose_service(one: Service, services: Layout, settings: Settings, env: Mapping[str, str]) -> dict[str, Any]:
     def text(value: str) -> str:
         return value.replace("$", "$$")  # Compose reads $ as a variable
 
     environment = {key: text(value) for key, value in one.environment.items()}
-    environment |= {key: f"${{{env}:?missing in the .env of the instance}}" for key, env in one.secrets.items()}
+    environment |= {key: f"/run/secrets/{secret}" for key, secret in one.secrets.items()}
+    volumes: list[Any] = [f"{volume}:{folder}" for volume, folder in one.volumes.items()]
+    volumes += [
+        {"type": "bind", "source": f"./config/{secret}", "target": f"/run/secrets/{secret}", "read_only": True,
+         "bind": {"create_host_path": False}}
+        for secret in one.secrets.values()
+    ]  # fmt: skip
     result: dict[str, Any] = {
         "image": one.image,
-        "container_name": container(name, one.name),
         "restart": "no" if one.once else "unless-stopped",
         "init": True,
         "security_opt": ["no-new-privileges:true"],
@@ -244,8 +279,9 @@ def _compose_service(name: str, one: Service, services: Layout, settings: Settin
         "entrypoint": [text(part) for part in one.entrypoint],
         "command": [text(part) for part in one.command],
         "environment": environment,
-        "volumes": [f"{volume}:{folder}" for volume, folder in one.volumes.items()],
-        "networks": ["instance"],
+        "volumes": volumes,
+        "networks": [_INSIDE] + ([_VISITORS] if one.published and not services.outgoing else []),
+        "ports": [f"127.0.0.1:{int(env[key])}:{port}" for port, key in one.published.items()],
         "expose": [str(port) for port in one.ports],
         "stop_signal": one.stop_signal,
         "stop_grace_period": f"{one.stop_seconds}s",
@@ -277,5 +313,5 @@ def _condition(service: Service) -> str:
 
 
 __all__ = [
-    "FRAPPE_SERVICES", "SECRET_KEYS", "Layout", "Service", "compose", "container", "layout", "project",
+    "FRAPPE_SERVICES", "PORT", "SECRETS", "Layout", "Service", "compose", "container", "layout", "project", "write_secrets",
 ]  # fmt: skip

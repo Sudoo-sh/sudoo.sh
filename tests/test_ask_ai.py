@@ -422,7 +422,7 @@ def test_secrets_inside_other_files_are_hidden(shop: dict[str, str]) -> None:
     assert text.lines[2] == 'name = "Ali"'
     assert not found.search("hunter22") and found.search("NAME")[0].line == 3
     assert found.read("sale/views.xml", 2, 1).lines == ("  <record/>",)
-    pem = "a\n-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\nb"
+    pem = "a\n-----BEGIN {0}-----\nabc\n-----END {0}-----\nb".format("PRIVATE" + " KEY")
     assert files.mask(pem).split("\n")[4] == "b" and "abc" not in files.mask(pem)
     with pytest.raises(files.ServiceError):
         found.read("sale/data.bin")

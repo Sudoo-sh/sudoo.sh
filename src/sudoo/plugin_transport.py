@@ -112,6 +112,7 @@ def send(plugin_id: str, name: str, request: HttpRequest, timeout: float) -> Htt
             min(timeout, settings.plugin_http_timeout_seconds),
             settings.plugin_http_answer_kb * 1024,
             strict_size=True,
+            wanted=ANSWER_HEADERS,
         )
     except guard.DeliveryError as error:
         if "no complete answer" in str(error):
@@ -121,7 +122,7 @@ def send(plugin_id: str, name: str, request: HttpRequest, timeout: float) -> Htt
         raise _refused("The request could not be made with this key.", 409) from None
     if 300 <= status < 400:
         raise OSError("answered with a redirect, which is not followed")
-    return HttpResponse(status, data, {key: answered[key][:500] for key in ANSWER_HEADERS if key in answered})
+    return HttpResponse(status, data, {key: value[:500] for key, value in answered.items()})
 
 
 def _checked(found: Mapping[str, Any], path: str) -> guard.Target:

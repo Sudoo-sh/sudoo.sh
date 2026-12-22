@@ -93,6 +93,7 @@ MODES = ("panel_roles", "restricted")
 MODELS = ("project_roles", "legacy")
 LEVELS = project_roles.LEVELS
 GRANT_TYPES = ("team", "user", "github_team")
+PRODUCTION = "production"  # instances/stages.py
 
 PROJECT_PERMISSIONS = frozenset(
     {
@@ -129,7 +130,13 @@ PROJECT_PERMISSIONS = frozenset(
 """Permissions that apply inside a project (and its branches and instances); the others are panel-wide."""
 
 _VIEW = frozenset({"instances.view", "instances.logs"})
-_DEVELOP = _VIEW | {"instances.update", "caught_mail.view", "instances.shell", "instances.profile"}
+_DEVELOP = _VIEW | {
+    "instances.update",
+    "caught_mail.view",
+    "instances.shell",
+    "instances.database_shell",  # only while the role has it too (SHELL_PSQL_ROLES): role ∩ level
+    "instances.profile",
+}
 _MAINTAIN = _DEVELOP | {
     "instances.operate",
     "instances.restore",
@@ -534,6 +541,8 @@ def permissions(
         found = (from_role - PROJECT_PERMISSIONS) | _project_rights(user, project, branch, stage)
     else:
         found = (from_role - PROJECT_PERMISSIONS) | (from_role & level_permissions(user, project, branch))
+        if (stage or stage_of(project, branch)) == PRODUCTION and not psql_in_production(user):
+            found -= {"instances.database_shell"}
     # a client's closure or lock, and a branch lock, come before any role or temporary access
     lock = lock_of(project, branch)
     if with_lock and lock is not None and not lock_allows(user, lock):
@@ -566,7 +575,7 @@ def _project_rights(
     if user.get("token_id"):
         found &= roles.permissions(str(user["role"]))
     if not full_access(user):  # SHELL_ROLES is the outer limit: the matrix and temporary access only narrow it
-        found -= roles.SHELL_PERMISSIONS - shell_limit(level(user, project, branch))
+        found -= roles.SHELL_PERMISSIONS - shell_limit(level(user, project, branch), stage)
     if not settings.shell_enabled:
         found -= roles.SHELL_PERMISSIONS
     if not settings.profiler_enabled:
@@ -574,16 +583,23 @@ def _project_rights(
     return _under_ceiling(user, found & PROJECT_PERMISSIONS)
 
 
-def shell_limit(project_level: str) -> frozenset[str]:
+def shell_limit(project_level: str, stage: str | None = None) -> frozenset[str]:
     """The most a person who is not a super admin or administrator may open in a project's shells, whatever its
     matrix says: the Odoo container's terminal only for the levels SHELL_ROLES lets in ("maintainers": Maintainer and
-    Admin of the project; "developers": Developer too; "admins": none of them), never psql (it stays with super admins
-    and administrators, as SHELL_ROLES says)."""
-    from sudoo.config import settings
+    Admin of the project; "developers": Developer too; "admins": none of them), and psql only for those of them that
+    SHELL_PSQL_ROLES lets in (in production SHELL_PSQL_PRODUCTION_ROLES too)."""
+    role = {"admin": "maintainer", "maintainer": "maintainer", "developer": "developer"}.get(project_level)
+    return roles.shell_permissions(role, stage == PRODUCTION) if role else frozenset()
 
-    allowed_levels = {"admins": (), "maintainers": ("maintainer", "admin"), "developers": ("developer", "maintainer",
-                      "admin")}.get(settings.shell_roles, ())  # fmt: skip
-    return frozenset({"instances.shell"}) if project_level in allowed_levels else frozenset()
+
+def psql_in_production(user: Mapping[str, Any]) -> bool:
+    """Whether `user`'s panel role may open psql in production (SHELL_PSQL_PRODUCTION_ROLES): what counts outside
+    projects with project roles, where the person's level in the project counts instead (shell_limit)."""
+    if user.get("support"):  # its grant decides, as an administrator's
+        return True
+    role = _person_role(user) if user.get("token_id") else roles.normalize(str(user.get("role")))
+    role = role or str(user.get("role"))  # a token whose owner is gone: its scope's role
+    return role in roles.ADMINISTRATORS or "instances.database_shell" in roles.shell_permissions(role, production=True)
 
 
 def allowed(
@@ -677,10 +693,10 @@ def _roles_refusal(
         return 403, f"The branch {branch} is locked by {by}: only the people and teams the lock allows may do this."
     held_at = level(user, project, branch)
     ticked = permission in project_roles.rights(project, held_at, stage)  # the matrix gives it; SHELL_ROLES does not
-    if permission in roles.SHELL_PERMISSIONS and ticked and permission not in shell_limit(held_at):
+    if permission in roles.SHELL_PERMISSIONS and ticked and permission not in shell_limit(held_at, stage):
         return 403, (
-            "Only the roles the panel's Shells setting lets in (Who may open a shell) open shells, and psql only "
-            f"super admins and administrators. {settings.contact_sentence()}"
+            "Only the roles the panel's Shells setting lets in (Who may open a shell, Who may open psql) open this. "
+            f"{settings.contact_sentence()}"
         )
     return 403, denial(user, permission, project, stage)
 

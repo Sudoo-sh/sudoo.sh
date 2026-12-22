@@ -139,7 +139,16 @@ function useItems() {
     for (const [to, label, permission] of pages)
       if (!permission || can(permission)) {
         const shown = renamed(layout.rules, `menu:${to}`, locale) ?? label;
-        items.push({ id: `page:${to}`, group: "pages", label: shown, keywords: [to, label], icon: LayoutGrid, to });
+        // the Code access page (/github) is also found as "GitHub", its earlier name
+        const extra = to === "/github" ? ["GitHub"] : [];
+        items.push({
+          id: `page:${to}`,
+          group: "pages",
+          label: shown,
+          keywords: [to, label, ...extra],
+          icon: LayoutGrid,
+          to,
+        });
       }
 
     for (const project of projects?.projects ?? []) {

@@ -130,7 +130,7 @@ def check_address(url: str, path: str | None = None) -> None:
         raise SubmoduleRefused(
             "private_address",
             f"{_named(path)} points at a private or local address ({host[:60]}), so it was not downloaded.",
-            "Submodules must come from a public server such as GitHub: change its url in the repository's "
+            "Submodules must come from a public code host: change its url in the repository's "
             ".gitmodules, push the change and try again.",
             path=path,
             address=_short(url),

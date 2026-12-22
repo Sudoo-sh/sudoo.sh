@@ -132,8 +132,16 @@ def _catch_mail(job: Job, name: str) -> None:
 
 
 def create(job: Job, plan: dict[str, Any]) -> None:
-    """Create an instance from `plan` (see web/api_instances.py). On failure everything created is removed."""
+    """Create an instance from `plan` (see web/api_instances.py). On failure everything created is removed. With
+    BUILD_PREFLIGHT on, the code access is checked first (repos/access_check.py): a problem fails the creation at
+    once, in plain words, before any folder, image or container work."""
     name, folder = plan["name"], store.folder(plan["name"])
+    if plan.get("repo") and settings.build_preflight:
+        try:
+            _check_code_access(job, plan)
+        except BaseException:
+            store.release_ports(plan["ports"])
+            raise
     try:
         folder.mkdir(parents=True)  # claims the name; the cleanup below never touches another instance
     except FileExistsError as error:
@@ -178,6 +186,17 @@ def create(job: Job, plan: dict[str, Any]) -> None:
     managed_names.wake()  # its managed name (every plan): asked for now
 
 
+def _check_code_access(job: Job, plan: dict[str, Any]) -> None:
+    """Fail the creation when the panel cannot read the repository, the branch is missing or a submodule's repository
+    cannot be read (the same check as the New instance form; a remembered problem is checked again)."""
+    from sudoo.repos import access_check, preflight
+
+    job.step("Checking the repository before the build")
+    found = access_check.check(str(plan["repo"]), str(plan.get("branch") or "main"), trust_problems=False)
+    if found["problems"]:
+        preflight.stop(job, found["problems"][0])
+
+
 INSTANCE_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 
 
@@ -209,15 +228,17 @@ def clone_branch(job: Job, plan: dict[str, Any], addons: Path) -> None:
             if attempt == tries:
                 raise JobError(
                     str(error),
-                    hint=f"The branch {plan['branch']} was not available on GitHub yet after {tries} tries "
+                    hint=f"The branch {plan['branch']} was not available in the code repository yet after {tries} tries "
                     f"over about {round(waited)} seconds. If the branch was just created, create the instance again "
                     "from the branch page in a minute; otherwise check that the branch exists and has a commit.",
                 ) from error
         shutil.rmtree(addons, ignore_errors=True)  # what the failed try left, so git can clone into it again
         delay = wait * 2 ** (attempt - 1)
-        job.progress(f"The branch is not on GitHub yet: trying again in {round(delay)} seconds ({attempt + 1} of "
+        job.progress(f"The branch is not in the repository yet: trying again in {round(delay)} seconds ({attempt + 1} of "
                      f"{tries})")  # fmt: skip
-        job.write(f"The branch {plan['branch']} is not on GitHub yet; trying again in {round(delay)} seconds.\n")
+        job.write(
+            f"The branch {plan['branch']} is not in the repository yet; trying again in {round(delay)} seconds.\n"
+        )
         time.sleep(delay)
         waited += delay
 
@@ -233,7 +254,8 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     if plan.get("version_note"):  # a new branch's version: why this one (projects/module_versions.py)
         job.note(str(plan["version_note"]))
     job.expect(
-        7  # Odoo image, preparing, database container, Odoo database, public link, starting Odoo, waiting
+        len(job.steps)  # the code access check (create), when it ran
+        + 7  # Odoo image, preparing, database container, Odoo database, public link, starting Odoo, waiting
         + bool(plan["repo"])
         + enterprise
         + bool(plan.get("modules") or plan.get("products") or (plan["install_modules"] and plan["repo"]))
@@ -259,7 +281,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     else:
         engine.remove_leftovers(job, name)
     if plan["repo"]:
-        job.step("Downloading the code from GitHub")
+        job.step("Downloading the code")
         try:
             clone_branch(job, plan, addons)
         except JobError:
@@ -1093,10 +1115,14 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
 
     A code-only update of a running instance whose mode is seamless (instances/seamless.py) switches visitors to the
     new code without a restart; when it cannot (it needs an upgrade, the engine has no seamless updates), the build
-    says why and the update below runs as usual."""
+    says why and the update below runs as usual.
+
+    A newer push may stop it (Job.safe_point, PUSH_SUPERSEDE_RUNNING) until the new code has been looked up, and no
+    later: the backup, the code folder, the Python requirements and the database come after the last safe point."""
+    job.safe_point()
     addons = store.addons_dir(name)
     if not capture(git(addons, "remote", "get-url", "origin")):
-        raise JobError("This instance has no GitHub repository.")
+        raise JobError("This instance has no code repository.")
     paused = _paused(name)
     safe = stages.safe_updates(store.read_env(name))  # always in production
     run = _Update(snapshot(addons))
@@ -1114,7 +1140,7 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
             submodule_guard.check_folder(addons)
             job.run(git(addons, "submodule", "update", "--init", "--remote", "--recursive"), timeout=1800)
         else:
-            job.step("Checking GitHub for new code" if safe else "Downloading the latest code from GitHub")
+            job.step("Checking for new code" if safe else "Downloading the latest code")
             _require_branch(job, name, addons)
             if safe:
                 job.run(git(addons, "fetch", "origin"), timeout=900)
@@ -1133,9 +1159,11 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
                         "Push a newer commit, or use Get latest code to take it again."
                     )
                     return
+                job.safe_point(last=True)
                 if run.target != run.before["."] and not paused:
                     _back_up_before_update(job, name, run)
-                job.step("Downloading the latest code from GitHub")
+                job.step("Downloading the latest code")
+            job.safe_point(last=True)
             _pull(job, addons)
         after = snapshot(addons)
         if run.before == after:
@@ -1298,7 +1326,7 @@ def connect_repository(job: Job, name: str, repo: str, branch: str, install_modu
     if asked, and restart. From then on the instance is like one created from that repository; its data is kept."""
     addons = store.addons_dir(name)
     if capture(git(addons, "remote", "get-url", "origin")):
-        raise JobError("This instance already has a GitHub repository.")
+        raise JobError("This instance already has a code repository.")
     from sudoo import projects  # late: projects/ reads instances' files through this package
 
     if projects.of_workspace_instance(name):
@@ -1307,7 +1335,7 @@ def connect_repository(job: Job, name: str, repo: str, branch: str, install_modu
         )
     clone = store.folder(name) / "addons.connecting"
     shutil.rmtree(clone, ignore_errors=True)  # left over from an attempt that failed halfway
-    job.step(f"Downloading the code of {github.repo_name(repo) or repo} ({branch}) from GitHub")
+    job.step(f"Downloading the code of {github.repo_name(repo) or repo} ({branch})")
     try:
         submodule_guard.clone(job, repo, branch, clone)
     except JobError:
@@ -1377,12 +1405,12 @@ def _save_to_github(job: Job, addons: Path, undo: Callable[[], None]) -> None:
     """Push the last commit; if GitHub refuses, run `undo` so the server matches GitHub again, and fail."""
     if not capture(git(addons, "remote", "get-url", "origin")):
         return
-    job.step("Saving the change to GitHub")
+    job.step("Saving the change to the repository")
     if job.run_unchecked(git(addons, "push"), timeout=300):
         undo()
         raise JobError(
-            "GitHub refused the change. The repository's deploy key needs write access "
-            "(tick 'Allow write access' for it on GitHub). The change was undone on the server."
+            "The code repository refused the change. The panel's access key for the repository needs write access "
+            "(allow writing for it in the repository's settings). The change was undone on the server."
         )
 
 

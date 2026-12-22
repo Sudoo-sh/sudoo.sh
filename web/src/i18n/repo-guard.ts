@@ -9,8 +9,8 @@ const en = {
   permissions: "GitHub App permissions",
   permissionsText:
     "The guard needs more than reading code. GitHub asks an owner of the account to accept new permissions; until then, the parts that need them stay unavailable.",
-  noApp: "Connect the GitHub App first (GitHub access): the guard works through it.",
-  openGitHubAccess: "Open GitHub access",
+  noApp: "Connect the GitHub App first (Code access): the guard works through it.",
+  openGitHubAccess: "Open code access",
   notInstalled: "The GitHub App is not installed on this repository's account.",
   install: "Install the app",
   missing: "Missing permissions",
@@ -190,8 +190,8 @@ const ar: typeof en = {
   permissions: "صلاحيات تطبيق GitHub",
   permissionsText:
     "يحتاج الحارس أكثر من قراءة الشيفرة. يطلب GitHub من مالك الحساب قبول الصلاحيات الجديدة، وحتى ذلك الحين تبقى الأجزاء التي تحتاجها غير متاحة.",
-  noApp: "اربط تطبيق GitHub أولًا (الوصول إلى GitHub): يعمل الحارس من خلاله.",
-  openGitHubAccess: "افتح الوصول إلى GitHub",
+  noApp: "اربط تطبيق GitHub أولًا (الوصول إلى الشيفرة): يعمل الحارس من خلاله.",
+  openGitHubAccess: "افتح الوصول إلى الشيفرة",
   notInstalled: "تطبيق GitHub غير مثبّت على حساب هذا المستودع.",
   install: "ثبّت التطبيق",
   missing: "صلاحيات ناقصة",

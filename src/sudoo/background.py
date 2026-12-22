@@ -16,7 +16,7 @@ import subprocess
 import threading
 import time
 
-from sudoo import accounts, alerts, exposure, plugin_manager, premium, triggers
+from sudoo import accounts, alerts, engines, exposure, plugin_manager, premium, triggers
 from sudoo.config import live, settings
 from sudoo.core import audit, jobs, resilience
 from sudoo.core.shell import redact, succeeds
@@ -289,10 +289,40 @@ def start_wake_job(name: str) -> jobs.Job:
 
 
 def _pause_idle_instances() -> None:
-    """Every few minutes: pause running instances that nobody opened for IDLE_HOURS (0 turns this off)."""
+    """Every few minutes: pause running instances that nobody opened for IDLE_HOURS (0 turns this off), and stop
+    the databases left running of instances that sleep."""
     while True:
         time.sleep(settings.pause_check_interval_seconds)
         pause_idle_instances()
+        stop_left_databases()
+
+
+def stop_left_databases() -> list[str]:
+    """Stop the database of each paused or switched-off instance that still runs without Odoo; return their names.
+    Pausing stops both, but work on a sleeping instance starts its database for a while (a backup, a copy of its
+    data for staging, a new address), and when that work fails, is cut off by a restart of the panel or belongs to
+    another instance's job, nothing stopped it again. It holds the instance's lock, which every such work holds, so
+    a database in use is never stopped, and a visitor's start waits the moment it takes."""
+    stopped: list[str] = []
+    for name in store.names():
+        measured, lock = monitor.STATUS.get(name, {}), jobs.INSTANCE_LOCKS[name]
+        if measured.get("running") or not measured.get("db_running") or jobs.unfinished(name):
+            continue
+        if not lock.acquire(blocking=False):
+            continue
+        try:
+            state = STATE.get(name)  # read under the lock: a start that just ended is seen
+            if not (state.get("paused") or state.get("switched_off")):
+                continue
+            if engines.kind_of(store.read_env(name)) != engines.DOCKER:
+                continue
+            if succeeds(store.compose(name, "stop", "db"), timeout=300):
+                measured["db_running"] = False
+                stopped.append(name)
+                print(f"{name} sleeps: its database, left running, was stopped", flush=True)
+        finally:
+            lock.release()
+    return stopped
 
 
 def pause_idle_instances(now: float | None = None) -> list[str]:

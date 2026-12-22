@@ -1,6 +1,8 @@
 /** The deploy queue (src/sudoo/instances/deploy_queue.py): a seamless update waiting for room on the server for its
  *  second copy of Odoo, on the instance's page and as a list on the Maintenance page. */
 
+import { countIn } from "./plural.ts";
+
 const en = {
   title: "Waiting for room on the server",
   position: (n: number | null) => (n ? `Position ${n} in the deploy queue` : "In the deploy queue"),
@@ -12,7 +14,14 @@ const en = {
     busy: "Another job is running on this instance; the update starts when it ends.",
     window: "The branch's deploy window is closed; the update starts when it opens.",
     locked: "The branch is locked, or the panel is unlinked.",
+    settling: "One update with the newest code starts shortly, unless another push arrives first.",
+    limit: "No more instances may run on the server now; the update starts when one may.",
   },
+  settling: "Waiting for more pushes",
+  waiting: "The next update is waiting",
+  soFar: (n: number) => (n === 1 ? "1 push so far" : `${n} pushes so far`),
+  updateNow: "Update now",
+  updateStarted: "The update has started",
   pushes: (n: number) => `${n} pushes, applied together as one update of the newest code`,
   whenFull: {
     wait: "It waits until there is room.",
@@ -52,7 +61,21 @@ const ar: typeof en = {
     busy: "مهمة أخرى تعمل على هذه البيئة، ويبدأ التحديث حين تنتهي.",
     window: "نافذة النشر لهذا الفرع مغلقة، ويبدأ التحديث حين تُفتح.",
     locked: "الفرع مقفل، أو اللوحة غير مرتبطة.",
+    settling: "يبدأ بعد قليل تحديث واحد بأحدث شيفرة، ما لم تصل دفعة أخرى قبله.",
+    limit: "لا يمكن تشغيل بيئات أكثر على الخادم الآن، ويبدأ التحديث حين يمكن ذلك.",
   },
+  settling: "بانتظار دفعات أخرى",
+  waiting: "التحديث التالي ينتظر",
+  soFar: (n) =>
+    countIn("ar", n, {
+      one: "دفعة واحدة حتى الآن",
+      two: "دفعتان حتى الآن",
+      few: "# دفعات حتى الآن",
+      many: "# دفعة حتى الآن",
+      other: "# دفعة حتى الآن",
+    }),
+  updateNow: "حدّث الآن",
+  updateStarted: "بدأ التحديث",
   pushes: (n) => `${n} دفعات، تُطبَّق معًا تحديثًا واحدًا لأحدث شيفرة`,
   whenFull: {
     wait: "ينتظر حتى يتوفر المتّسع.",

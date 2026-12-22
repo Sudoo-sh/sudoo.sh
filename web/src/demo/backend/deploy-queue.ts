@@ -44,7 +44,9 @@ export function view(item: Item, instance: Instance | undefined): QueuedDeploy {
     ...full,
     position,
     restart_at: full.when_full === "wait_then_restart" ? iso(Date.parse(item.since) + wait * MINUTE) : null,
-    status: `Waiting for room on the server (position ${position})`,
+    settles_at: item.reason === "settling" ? iso(Date.now() + 12_000) : null,
+    status:
+      item.reason === "settling" ? "Waiting for more pushes" : `Waiting for room on the server (position ${position})`,
   };
 }
 
@@ -74,6 +76,8 @@ export function seed(find: (name: string) => Instance | undefined) {
       ...extra,
     });
   };
+  // two pushes a moment ago: one update of both starts unless a third arrives (it stays, to be looked at)
+  add("acme-retail-pos-refunds", { reason: "settling", needed_bytes: null, free_bytes: null, pushes: 2 }, 8_000);
   add("zahra-clinic-appointments", { reason: "turn", needed_bytes: 1.6 * GB, pushes: 3 }, 4 * MINUTE);
 }
 

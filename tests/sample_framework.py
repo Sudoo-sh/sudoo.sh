@@ -20,7 +20,7 @@ from sudoo import frameworks
 from sudoo.config import settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.engines.base import Engine, Observation, Terminal
-from sudoo.frameworks.base import Framework, Manifest
+from sudoo.frameworks.base import Framework, Image, Manifest
 from sudoo.instances import store
 
 DATA = "/srv/data"  # the sample's data folder, inside its web service
@@ -31,6 +31,9 @@ class SampleFramework(Framework):
 
     def versions(self) -> list[str]:
         return ["1.0", "2.0"]
+
+    def images(self, version: str) -> tuple[Image, ...]:
+        return (Image(f"sample:{version}", "Sample", version),)
 
     def version_of(self, env: Mapping[str, str]) -> str:
         return env["SAMPLE_VERSION"]
@@ -57,8 +60,8 @@ class FakeEngine(Engine):
 
     # ------------------------------------------------------------ definition
 
-    def prepare_images(self, job: Job, version: str) -> None:
-        job.step("Preparing the images")
+    def prepare_images(self, job: Job, images: tuple[Image, ...]) -> None:
+        job.step(f"Using {', '.join(str(image) for image in images)}")
 
     def apply(self, job: Job, name: str, pull: bool = False) -> None:
         for service in self._services(name):

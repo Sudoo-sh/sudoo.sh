@@ -23,6 +23,7 @@ from sudoo.core.jobs import Job, JobError
 from sudoo.core.odoo_args import demo_args
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
+from sudoo.frameworks.base import Image
 from sudoo.instances import (
     backups,
     disk_use,
@@ -226,7 +227,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     name, db, version = plan["name"], plan["db_name"], plan["version"]
     enterprise = plan["edition"] == "enterprise"
     engine = engines.named(plan.get("engine") or engines.DOCKER)
-    framework = frameworks.named(plan.get("framework") or frameworks.DEFAULT).manifest.id
+    framework = frameworks.named(plan.get("framework") or frameworks.DEFAULT)
     addons = store.addons_dir(name)
     # read once: the step count and the work below must agree even if a setting changes while the job runs
     own_admin_wanted = _own_admin_password(plan)
@@ -252,7 +253,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     )
     source = _backup_to_start_from(job, plan)
     foreign = source is not None and source["instance"] != name
-    engine.prepare_images(job, version)
+    engine.prepare_images(job, framework.images(version))
     job.step("Preparing the instance")
     (store.folder(name) / "config").mkdir()
     if engine.kind == engines.DOCKER:
@@ -304,7 +305,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
             "ENTERPRISE_FOLDER": str(enterprise_folder or ""),
             "STAGE": plan.get("stage") or stages.DEFAULT,
             **({engines.ENV_KEY: engine.kind} if engine.kind != engines.DOCKER else {}),
-            **({frameworks.ENV_KEY: framework} if framework != frameworks.DEFAULT else {}),
+            **({frameworks.ENV_KEY: framework.manifest.id} if framework.manifest.id != frameworks.DEFAULT else {}),
             **({"PROJECT": plan["project"]} if plan.get("project") else {}),  # projects/: its repository's project
             # the backup it was started from, shown on its page (instances/restore_copy.py)
             # (not a move to another server: that is the same instance)
@@ -475,22 +476,24 @@ def _before_serving(job: Job, name: str, db: str | None = None) -> None:
     testing.before_serving(job, name, db)
 
 
-def _download_images(job: Job, version: str) -> None:
-    """The first step of a creation: the Odoo and PostgreSQL images. The copies already on this server are used at
+def _download_images(job: Job, images: tuple[Image, ...]) -> None:
+    """The first step of a creation: its images, the application's own first (Framework.images). The copies already on this server are used at
     once (the background refresh keeps them current, background.py); a missing one is downloaded, with its progress
     shown on the step."""
-    odoo_image = f"{settings.odoo_image}:{version}"
-    missing = [image for image in (odoo_image, settings.postgres_image) if not integrity.present(image)]
-    if odoo_image in missing:
-        job.step(f"Downloading Odoo {version}, first time on this server")
+    application = images[0]
+    missing = [image for image in images if not integrity.present(image.reference)]
+    if application in missing:
+        job.step(f"Downloading {application}, first time on this server")
     elif missing:
-        job.step("Downloading the database server")
+        job.step(f"Downloading {missing[0]}")
     else:
-        job.step(f"Using Odoo {version} already on this server")
+        job.step(f"Using {application} already on this server")
     started = time.monotonic()
-    for image in (odoo_image, settings.postgres_image):
-        integrity.ensure_image(job, image)
-    job.write(f"Odoo and the database server ready in {round(time.monotonic() - started)} s.\n")
+    for image in images:
+        integrity.ensure_image(job, image.reference)
+    *others, last = (image.name for image in images)
+    names = f"{', '.join(others)} and {last}" if others else last
+    job.write(f"{names} ready in {round(time.monotonic() - started)} s.\n")
 
 
 def _backup_to_start_from(job: Job, plan: dict[str, Any]) -> dict[str, Any] | None:
@@ -876,7 +879,8 @@ def _leave_engine(job: Job, name: str, kind: str, checked: bool = True) -> None:
 def _arrive_on_engine(job: Job, name: str, kind: str, taken: list[dict[str, Any]]) -> None:
     store.update_env(name, **{engines.ENV_KEY: kind})
     engine = engines.named(kind)
-    engine.prepare_images(job, store.read_env(name)["ODOO_VERSION"])
+    framework = frameworks.of(name)
+    engine.prepare_images(job, framework.images(framework.version_of(store.read_env(name))))
     job.step(f"Creating the instance on {kind}")
     engine.apply(job, name)
     for leftover in ("docker-compose.yml", "kubernetes.json"):  # the other engine's file: one engine at a time

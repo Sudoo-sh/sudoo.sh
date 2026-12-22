@@ -437,9 +437,9 @@ def accept_for(full_name: str, by: str) -> dict[str, Any] | None:
     asked to connect it (callers check both). GitHub is asked about that repository alone, so the answer cannot be
     another account's installation: whoever made it manages this repository on GitHub. None when there is none yet."""
     data = _read()
-    if data is None or not re.fullmatch(r"[\w-]+/[\w.-]+", full_name):
+    owner, _, name = full_name.partition("/")
+    if data is None or not ORG_RE.fullmatch(owner) or not REPOSITORY_NAME_RE.fullmatch(name) or name in (".", ".."):
         return None
-    owner, name = full_name.split("/")
     try:
         found = request("GET", f"/repos/{full_name}/installation", bearer=app_jwt())
     except GitHubError as error:

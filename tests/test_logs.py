@@ -534,3 +534,8 @@ def test_the_refresh_choices_are_a_setting(admin: Client) -> None:
     for wrong in ("", "0", "5,abc", "1,2,3,4,5,6,7", "3601"):
         with pytest.raises(Exception):  # noqa: B017 - pydantic's validation error
             config.Settings(_env_file=None, log_view_refresh_seconds=wrong)
+
+
+@pytest.mark.parametrize("pattern", ["[[]{7,}x{7,}", "x{7}{7}[", "(?x)a{7}b{7}", "a{7}b{7})"])
+def test_a_pattern_the_reader_does_not_follow_counts_every_repetition(pattern: str) -> None:
+    assert logs._written_out(pattern) >= len(pattern) * 49

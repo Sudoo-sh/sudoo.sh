@@ -176,32 +176,86 @@ def matcher(query: str) -> Callable[[str], bool]:
 def _written_out(pattern: str) -> int:
     """At least the size of `pattern` with every counted repetition in it written out: counts in a row add up, a count
     around a group multiplies what the group holds."""
-    plain = re.sub(r"\\.", "aa", pattern, flags=re.S)
-    sets = r"\[\^?\]?([^\]]*)\]"
-    # syntax this small reader does not follow: every count is taken as a multiplier, which is never too small
-    unsure = any("[" in found for found in re.findall(sets, plain))
-    unsure = unsure or re.search(r"\(\?(?:#|[A-Za-z0-9-]*[xV])", plain) is not None
-    plain = re.sub(sets, lambda found: "a" * len(found[0]), plain)
-    whole = len(pattern)
+    unsure = False  # syntax this small reader does not follow
     sizes = [0]  # of each open group, the outermost first
     last = 0  # of the item a count would repeat
-    for token in re.findall(r"\{[^{}]*\}|.", plain, re.S):
-        if token == "(":
+    at = 0
+    while at < len(pattern):
+        char = pattern[at]
+        end = _count_end(pattern, at)
+        if char == "(":
+            unsure = unsure or _changes_the_syntax(pattern, end)
             sizes.append(1)
             last = 0
-        elif token == ")" and len(sizes) > 1:
+        elif char == ")" and len(sizes) > 1:
             last = sizes.pop()
             sizes[-1] += last
-        elif len(token) > 1:
-            times = max([1, *(int(number) for number in re.findall(r"[0-9]+", token))])
-            whole *= times
-            sizes[-1] += last * (times - 1) + len(token)
-            last = last * times + len(token)
+        elif end > at + 1:
+            times = max([1, *_numbers(pattern[at:end])])
+            sizes[-1] += last * (times - 1) + end - at
+            last = last * times + end - at
         else:
-            unsure = unsure or token in "[)"
+            unsure = unsure or char == ")"
+            if char == "\\":
+                end += 1
+            elif char == "[":
+                end, plain = _set_end(pattern, at)
+                unsure = unsure or not plain
             last = 1
-            sizes[-1] += 1
-    return whole if unsure or len(sizes) > 1 else sizes[0]
+            sizes[-1] += end - at
+        at = end
+    return _as_if_nested(pattern) if unsure or len(sizes) > 1 else sizes[0]
+
+
+def _as_if_nested(pattern: str) -> int:
+    """The size of `pattern` with every count in it, wherever it stands, taken as a multiplier: never too small."""
+    size = len(pattern)
+    for at in range(len(pattern)):
+        size *= max([1, *_numbers(pattern[at : _count_end(pattern, at)])]) if pattern[at] == "{" else 1
+    return size
+
+
+def _count_end(pattern: str, at: int) -> int:
+    """Where the count that starts at `at` ends ("{2,5}"), or the next character when none starts there."""
+    if pattern[at] != "{":
+        return at + 1
+    for end in range(at + 1, len(pattern)):
+        if pattern[end] == "}":
+            return end + 1
+        if pattern[end] == "{":
+            break
+    return at + 1
+
+
+def _set_end(pattern: str, at: int) -> tuple[int, bool]:
+    """Where the character set that starts at `at` ends, and whether it is a plain one (no "[" in it, and closed)."""
+    end = at + 1
+    if pattern[end : end + 1] == "^":
+        end += 1
+    first = end
+    while end < len(pattern) and (pattern[end] != "]" or end == first):
+        if pattern[end] == "[":
+            return at + 1, False
+        end += 2 if pattern[end] == "\\" else 1
+    return min(end + 1, len(pattern)), end < len(pattern)
+
+
+def _changes_the_syntax(pattern: str, at: int) -> bool:
+    """Whether the group whose content starts at `at` is a comment, or sets a flag that changes how the rest reads."""
+    if pattern[at : at + 1] != "?":
+        return False
+    at += 1
+    if pattern[at : at + 1] == "#":
+        return True
+    while at < len(pattern) and (pattern[at].isalnum() or pattern[at] == "-"):
+        if pattern[at] in "xV":
+            return True
+        at += 1
+    return False
+
+
+def _numbers(count: str) -> list[int]:
+    return [int(part) for part in "".join(c if c in "0123456789" else " " for c in count).split()]
 
 
 def compile_pattern(pattern: str) -> regex.Pattern[str]:

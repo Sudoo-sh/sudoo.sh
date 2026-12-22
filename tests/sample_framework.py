@@ -20,7 +20,7 @@ from sudoo import frameworks
 from sudoo.config import settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.engines.base import Engine, Observation, Terminal
-from sudoo.frameworks.base import Framework, Image, Manifest
+from sudoo.frameworks.base import Framework, Image, Manifest, Mount, Network, Port, Service, ServiceRules, ServiceSet
 from sudoo.instances import store
 
 DATA = "/srv/data"  # the sample's data folder, inside its web service
@@ -28,6 +28,21 @@ DATA = "/srv/data"  # the sample's data folder, inside its web service
 
 class SampleFramework(Framework):
     manifest = Manifest(id="sample", name="Sample", services=("web",))
+
+    inputs = ("SAMPLE_IMAGE_REF", "SAMPLE_PORT", "SAMPLE_OWNER")
+    config_file = "settings/sample.json"
+    owner_input = "SAMPLE_OWNER"
+
+    @property
+    def rules(self) -> tuple[ServiceRules, ...]:
+        return (ServiceRules("web", "the sample", "SAMPLE_IMAGE_REF", published=True),)
+
+    def services(self, name: str, values: Mapping[str, str]) -> ServiceSet:
+        web = Service(
+            "web", values["SAMPLE_IMAGE_REF"], networks=("default",), ports=(Port(values["SAMPLE_PORT"], 80),),
+            mounts=(Mount("files", DATA), Mount(str(store.folder(name) / "settings"), "/etc/sample", read_only=True)),
+        )  # fmt: skip
+        return ServiceSet((web,), (Network("default"),))
 
     def versions(self) -> list[str]:
         return ["1.0", "2.0"]

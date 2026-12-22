@@ -5197,6 +5197,10 @@ tr.invited {
     font-weight: 500;
     font-size: var(--text-13);
     text-align: start;
+    // the names of GitHub's fields are English, on the page's own side
+    [dir="rtl"] & {
+      text-align: right;
+    }
   }
   dd {
     min-width: 0;

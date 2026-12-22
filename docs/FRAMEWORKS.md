@@ -310,6 +310,21 @@ Each phase is one or a few small changes, and each leaves every test and baselin
 
 **Later, not planned here:** frameworks from other authors, and a generic framework for any Compose file.
 
+### The branch for this work
+
+The phases are built on the long-lived branch `feature/erpnext`, so that `main` stays free for the panel's normal work.
+
+* **Small pull requests target `feature/erpnext`**, one phase or a part of one each.
+* **`main` is merged into the branch often**, at least after each release and before each new phase. The branch is never
+  rebased or force-pushed. After such a merge the word count of [section 12](#12-how-the-coupling-is-measured) may
+  rise, because new work on `main` speaks of Odoo: move those words behind the framework, or raise that module's
+  recorded number in the merge itself, where a reviewer sees it.
+* **The checks run locally.** The workflows may not run for pull requests into this branch, so each pull request
+  states the results of pre-commit, the full pytest suite and, when web files changed, `npm run check`.
+* **It goes into `main` only when existing Odoo instances are shown to be unaffected:** the same containers, still
+  running since the same moment, after the panel is replaced; the same Compose files and `.env` files; and unchanged
+  visual baselines.
+
 ---
 
 ## 12. How the coupling is measured

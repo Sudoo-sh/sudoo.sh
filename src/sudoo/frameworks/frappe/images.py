@@ -15,7 +15,7 @@ import json
 import shutil
 import tempfile
 import time
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -72,10 +72,17 @@ def check_refs(apps: Iterable[App], settings: Settings) -> None:
 def fetch(job: Job, url: str, commit: str, folder: Path, branch: str, settings: Settings) -> None:
     """One commit of a repository in `folder`, on a local branch called `branch`. A download that stops moving is ended
     and tried again (FRAPPE_DOWNLOAD_TIMEOUT_SECONDS, FRAPPE_DOWNLOAD_RETRIES)."""
-    seconds = settings.frappe_download_timeout_seconds
     git = ["git", "-C", str(folder), *PROTOCOLS]
     folder.mkdir(parents=True)
     job.run([*git, "init", "--quiet"], timeout=60)
+    fetch_commit(job, url, commit, folder, settings)
+    job.run([*git, "checkout", "--quiet", "-B", branch, "FETCH_HEAD"], timeout=600)
+
+
+def fetch_commit(job: Job, url: str, commit: str, folder: Path, settings: Settings) -> None:
+    """Download one more commit into the repository in `folder`; nothing there changes."""
+    seconds = settings.frappe_download_timeout_seconds
+    git = ["git", "-C", str(folder), *PROTOCOLS]
     slow = ["-c", "http.lowSpeedLimit=1", "-c", f"http.lowSpeedTime={seconds}"]
     command = [*git, *slow, "fetch", "--quiet", "--depth", "1", "--no-tags", "--", url, commit]
     for left in range(settings.frappe_download_retries, -1, -1):
@@ -87,7 +94,6 @@ def fetch(job: Job, url: str, commit: str, folder: Path, branch: str, settings: 
                 hint="The log says why. Check the server's internet connection and its access to the repository.",
             )
         time.sleep(RETRY_SECONDS)
-    job.run([*git, "checkout", "--quiet", "-B", branch, "FETCH_HEAD"], timeout=600)
 
 
 def read_file(folder: Path, path: str) -> str | None:
@@ -173,8 +179,15 @@ def definition(
     }
 
 
-def ensure(job: Job, recipe: Recipe, apps: Iterable[App], settings: Settings) -> str:
-    """The reference of the image with these apps, built first when this server does not have it."""
+def ensure(
+    job: Job,
+    recipe: Recipe,
+    apps: Iterable[App],
+    settings: Settings,
+    inspect: Callable[[Path], None] | None = None,
+) -> str:
+    """The reference of the image with these apps, built first when this server does not have it. `inspect`: given the
+    folder with the code of every app before a build; what it raises stops the build."""
     apps = app_list(apps)
     check_refs(apps, settings)
     reference = image_ref(recipe, apps)
@@ -188,6 +201,8 @@ def ensure(job: Job, recipe: Recipe, apps: Iterable[App], settings: Settings) ->
         for app in apps:
             fetch(job, app.url, app.commit, sources / app.name, app.ref, settings)
         check_sources(apps, sources)
+        if inspect is not None:
+            inspect(sources)
         fetch(job, settings.frappe_recipe_repository, recipe.version, recipe_folder, "recipe", settings)
         shutil.rmtree(recipe_folder / ".git")
         secret.write_text(apps_json(apps, SOURCES))

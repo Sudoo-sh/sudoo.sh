@@ -15,10 +15,11 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from sudoo.config import Settings
 
-from .data import Backup
-from .update import Needs, Read
+from .data import Backup, Restore
+from .update import Needs, NewCode, Read, Step
 
 if TYPE_CHECKING:
+    from sudoo.core.jobs import Job
     from sudoo.engines.kubernetes.layout import ClusterLayout
 
 CAPABILITIES = frozenset(
@@ -238,6 +239,30 @@ class Framework(ABC):
     def cluster_layout(self) -> ClusterLayout | None:
         """How the application runs on the Kubernetes engine; None when it does not."""
         return None
+
+    # An application whose code is in an image built here (`built_image`): instances/built_code.py runs these.
+
+    def new_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
+        """The newest code of the instance, in an image built now; None when it runs that already. The instance is
+        not touched."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
+
+    def migration(self) -> tuple[str, Step]:
+        """The service that migrates the data to new code, and how."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
+
+    def restore(self, name: str, stamp: str, secrets: Mapping[str, str]) -> Restore:
+        """How instance `name` takes the backup of time `stamp` back; `secrets`: its secret files by name, empty when
+        this server does not have them."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not describe its backups yet")
+
+    def answers(self, env: Mapping[str, str]) -> bool:
+        """Whether the instance answers visitors now."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
+
+    def clean_up_images(self, envs: Iterable[Mapping[str, str]]) -> list[str]:
+        """Remove the images built here that no instance needs; which those were. `envs`: the .env of every instance."""
+        return []
 
     @abstractmethod
     def version_of(self, env: Mapping[str, str]) -> str:

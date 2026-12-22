@@ -6,8 +6,8 @@ given only where the reason is known, and anything else is `unsure`, which calle
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from enum import Enum
 
 Read = Callable[[str], str | None]
@@ -52,3 +52,24 @@ class Needs:
             self.reasons + other.reasons,
             self.unresolved + other.unresolved,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class NewCode:
+    """Newer code of an instance, in an image that is built already (Framework.new_code)."""
+
+    image: str
+    needs: Needs
+    target: str  # which code it is; the same text for the same code
+    summary: str  # for people: what changed
+    values: Mapping[str, str] = field(default_factory=dict)  # the other keys of its .env that change with it
+
+
+@dataclass(frozen=True, slots=True)
+class Step:
+    """A command in a running service. `stdin`: what it reads, never written to the log; `secret`: a file in the
+    instance's config folder whose text it reads first, as a line."""
+
+    command: tuple[str, ...]
+    stdin: str = ""
+    secret: str = ""

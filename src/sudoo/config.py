@@ -2278,6 +2278,14 @@ class Settings(BaseSettings):
         pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$",
         description="When development's daily backup runs (HH:MM); empty: DAILY_BACKUP_TIME.",
     )
+    backup_secrets_keep_days: int = Field(
+        365,
+        ge=0,
+        le=36500,
+        description="Days the secrets of a backup (an encryption key, kept apart from the file people download) stay on "
+        "this server after they were saved when the backup itself is not on it any more, for copies in other storage; "
+        "0: always.",
+    )
     backup_keep_hourly: int = Field(
         24,
         ge=1,

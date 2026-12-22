@@ -39,7 +39,7 @@ def test_the_archive_comes_back_as_it_was(made: Path, tmp_path_factory: pytest.T
 def test_no_secret_is_in_the_archive(made: Path) -> None:
     pack(made / NAME, made, PLAN, {})
     assert b"K3Y" not in (made / NAME).read_bytes()
-    assert zipfile.ZipFile(made / NAME).namelist() == ["data.gz", "files.tar", "backup.json"]
+    assert zipfile.ZipFile(made / NAME).namelist() == ["data.gz", "files.tar", "manifest.json"]
     assert (made / NAME).stat().st_mode & 0o777 == 0o600
 
 
@@ -91,13 +91,13 @@ def test_a_changed_archive_is_refused(made: Path, tmp_path_factory: pytest.TempP
             unpack(rewritten(made / NAME, **{"data.gz": text}), tmp_path_factory.mktemp("restore"))
     evil = json.dumps({"files": {"../evil": {"sha256": "", "size": 1}}})
     with pytest.raises(BackupError, match="cannot have"):
-        unpack(rewritten(made / NAME, **{"backup.json": evil}), tmp_path_factory.mktemp("restore"))
+        unpack(rewritten(made / NAME, **{"manifest.json": evil}), tmp_path_factory.mktemp("restore"))
     (made / "other.zip").write_text("no archive")
     with pytest.raises(BackupError, match="damaged"):
         unpack(made / "other.zip", tmp_path_factory.mktemp("restore"))
 
 
-@pytest.mark.parametrize("name", ["../x", "", "a/b", ".hidden", "backup.json"])
+@pytest.mark.parametrize("name", ["../x", "", "a/b", ".hidden", "manifest.json"])
 def test_the_names_of_files_are_plain(name: str) -> None:
     with pytest.raises(ValueError):
         BackupFile(name, "/x")

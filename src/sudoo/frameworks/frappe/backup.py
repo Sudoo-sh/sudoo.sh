@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 
-from sudoo.frameworks.data import Backup, BackupFile
+from sudoo.frameworks.data import Backup, BackupFile, Restore
+from sudoo.frameworks.update import Step
 
-from .layout import BENCH
+from .layout import BENCH, ROOT_PASSWORD
 from .manifest import SITE
 
 DATABASE, FILES, PRIVATE_FILES, CONFIG = "database.sql.gz", "files.tar", "private-files.tar", "site_config.json"
@@ -38,6 +40,40 @@ def backup(stamp: str) -> Backup:
         ),
         clean_up=("rm", "-rf", "--", folder),
     )  # fmt: skip
+
+
+_SET_KEYS = """\
+import json, os, sys
+path, new = sys.argv[1], json.load(sys.stdin)
+with open(path) as file:
+    found = json.load(file)
+found.update(new)
+with open(path + ".new", "w") as file:
+    json.dump(found, file, indent=1, sort_keys=True)
+os.replace(path + ".new", path)
+"""
+
+
+def restore(stamp: str, secrets: Mapping[str, str]) -> Restore:
+    """bench asks for the database's root password on its standard input. The encryption key comes after it: `bench
+    restore` keeps the configuration of the site as it is, and the saved passwords are read with the backup's key."""
+    if not _STAMP.fullmatch(stamp):
+        raise ValueError(f"not the time of a backup: {stamp!r}")
+    folder = f"{BENCH}/sites/{SITE}/private/backups/restore-{stamp}"
+    files = tuple(BackupFile(name, f"{folder}/{name}") for name in (DATABASE, FILES, PRIVATE_FILES))
+    steps = [
+        Step(
+            ("bench", "--site", SITE, "restore", files[0].path, "--with-public-files", files[1].path,
+             "--with-private-files", files[2].path),
+            secret=ROOT_PASSWORD,
+        ),
+    ]  # fmt: skip
+    keys = restored_keys(secrets.get(CONFIG) or "{}")
+    if keys:
+        config = f"{BENCH}/sites/{SITE}/site_config.json"
+        steps.append(Step((f"{BENCH}/env/bin/python", "-c", _SET_KEYS, config), stdin=json.dumps(keys)))
+        steps.append(Step(("bench", "--site", SITE, "clear-cache")))
+    return Restore("web", folder, files, tuple(steps))
 
 
 def restored_keys(config: str) -> dict[str, str]:

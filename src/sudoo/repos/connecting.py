@@ -168,15 +168,17 @@ def _git_reads(address: str, **env: str) -> tuple[bool, str]:
             capture_output=True,
             text=True,
             timeout=_TIMEOUT,
-            env={
-                **os.environ,
-                "GIT_CONFIG_COUNT": "0",
-                "GIT_CONFIG_NOSYSTEM": "1",
-                "GIT_CONFIG_GLOBAL": os.devnull,
-                **env,
-            }
-            if env
-            else None,
+            env=(
+                {
+                    **os.environ,
+                    "GIT_CONFIG_COUNT": "0",
+                    "GIT_CONFIG_NOSYSTEM": "1",
+                    "GIT_CONFIG_GLOBAL": os.devnull,
+                    **env,
+                }
+                if env
+                else None
+            ),
         )
     except subprocess.TimeoutExpired:
         return False, "timed out"

@@ -7,16 +7,7 @@
 // see the original technical reason folded under it when ERRORS_TECHNICAL_DETAILS is on (the server sends it then).
 
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowUpRight,
-  Check,
-  CircleCheck,
-  CircleX,
-  Copy,
-  FolderGit2,
-  RefreshCw,
-  RotateCw,
-} from "lucide-react";
+import { ArrowUpRight, Check, CircleCheck, CircleX, Copy, FolderGit2, RefreshCw, RotateCw } from "lucide-react";
 import { useState } from "react";
 import { LearnMore } from "@/components/app/effects";
 import { api, errorText } from "@/api/client";

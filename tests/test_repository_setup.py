@@ -145,6 +145,7 @@ def test_what_is_connected_already_is_ready(admin: Client, hub: FakeGitHub) -> N
     hub.app, hub.app_has = APP, {SHOP}
     found = look(admin)
     assert (found["step"], found["way"], found["instant"]) == ("done", "github", True)
+    assert found["github"]["action"] == "ready"  # the ways are in the answer although nothing is left to choose
 
 
 # ---------------------------------------------------------------- the key

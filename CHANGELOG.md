@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Connect a repository, step by step:** one dialog on Code access, and wherever the panel says that it cannot read a
+  repository. Paste the address and choose one way. **Connect with GitHub** opens GitHub, and you come back to
+  "Everything is ready": code and instant pushes, with nothing to copy. **Use a deploy key** is two short steps, each with
+  copy buttons and the page of GitHub to open, and the panel notices by itself when a step is done
+  (`REPOSITORY_SETUP_CHECK_SECONDS`, `REPOSITORY_SETUP_CHECK_MINUTES`). A closed page is resumed with **Finish setup**, and
+  the steps can be sent to a colleague (without the secret).
+- **Change how it's connected**, in the menu of each repository on Code access: the present way keeps working until
+  the new one does. Repositories connected earlier go on as they are.
+
+### Changed
+
+- Code access lists every repository once, with how it is connected and whether its pushes arrive, instead of separate
+  lists of deploy keys and instant updates.
+
 ### Fixed
 
 - **The last push of a large burst is not missed:** when a repository sends more push messages than

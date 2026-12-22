@@ -81,7 +81,13 @@ CHECK_SECONDS = 10
 PUSHES_KEPT = 50
 MB = 1024 * 1024
 RANK = {stages.PRODUCTION: 0, stages.STAGING: 1, stages.DEVELOPMENT: 2}
-_INTERNAL = ("queued", "seamless_slot", "update_mode", "restart_reason", "superseded")  # job details the queue adds itself
+_INTERNAL = (
+    "queued",
+    "seamless_slot",
+    "update_mode",
+    "restart_reason",
+    "superseded",
+)  # job details the queue adds itself
 _LOCK = SharedLock("deploy-queue")
 LOG = logging.getLogger(__name__)
 STATUS = {
@@ -523,9 +529,7 @@ def cancel(name: str, user: str) -> bool:
     found = take(name)
     if found is None:
         return False
-    audit.record(
-        user, None, "deploy queue: update cancelled", name, detail=f"{pushes_of(found)} push(es)"
-    )
+    audit.record(user, None, "deploy queue: update cancelled", name, detail=f"{pushes_of(found)} push(es)")
     return True
 
 

@@ -226,7 +226,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     name, db, version = plan["name"], plan["db_name"], plan["version"]
     enterprise = plan["edition"] == "enterprise"
     engine = engines.named(plan.get("engine") or engines.DOCKER)
-    framework = frameworks.named(plan.get("framework") or frameworks.DEFAULT).manifest.id
+    framework = frameworks.for_new(plan.get("framework") or frameworks.DEFAULT).manifest.id
     addons = store.addons_dir(name)
     # read once: the step count and the work below must agree even if a setting changes while the job runs
     own_admin_wanted = _own_admin_password(plan)

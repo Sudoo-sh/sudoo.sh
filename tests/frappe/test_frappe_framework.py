@@ -2,14 +2,24 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sudoo import frameworks
 from sudoo.config import FRAPPE_SERVICES, STAGES, Settings
+from sudoo.frameworks import frappe
 from sudoo.frameworks.frappe import FrappeFramework
 from sudoo.frameworks.frappe.layout import layout
 
 
-def test_the_panel_does_not_offer_it() -> None:
-    assert "frappe" not in frameworks.installed()
+def test_nobody_is_offered_it_yet(monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(frameworks.UnknownFramework, match="Frappe is not offered"):
+        frameworks.for_new("frappe")
+    assert frameworks.for_new("odoo").manifest.id == "odoo"
+    assert not FrappeFramework(Settings(frappe_enabled=True)).offered()
+    # once an instance can be made, the setting decides
+    monkeypatch.setattr(frappe, "CREATABLE", True)
+    assert FrappeFramework(Settings(frappe_enabled=True)).offered()
+    assert not FrappeFramework(Settings()).offered()
 
 
 def test_its_versions_are_a_setting() -> None:

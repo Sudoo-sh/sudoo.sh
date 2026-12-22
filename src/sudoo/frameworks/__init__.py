@@ -4,8 +4,9 @@
     named(id)       the framework with that id ("odoo", ...)
     id_of(env)      the id an instance's .env names
     installed()     the ids of the installed frameworks, the default first
+    for_new(id)     the framework with that id, for a new instance: refused while it is not offered
 
-Where an instance runs is its engine (engines/). Odoo is the only framework and every existing instance's: none has a
+Where an instance runs is its engine (engines/). Odoo is the only one offered and every existing instance's: none has a
 FRAMEWORK key, and none is ever given one. Design: docs/FRAMEWORKS.md.
 """
 
@@ -21,7 +22,18 @@ from .base import Framework, Manifest
 DEFAULT = "odoo"
 ENV_KEY = "FRAMEWORK"  # in an instance's .env; written only for another framework than the default
 
-__all__ = ["DEFAULT", "ENV_KEY", "Framework", "Manifest", "UnknownFramework", "id_of", "installed", "named", "of"]
+__all__ = [
+    "DEFAULT",
+    "ENV_KEY",
+    "Framework",
+    "Manifest",
+    "UnknownFramework",
+    "for_new",
+    "id_of",
+    "installed",
+    "named",
+    "of",
+]
 
 
 class UnknownFramework(LookupError):
@@ -42,6 +54,13 @@ def id_of(env: Mapping[str, str]) -> str:
 
 def named(framework_id: str) -> Framework:
     return _REGISTRY.get(framework_id)
+
+
+def for_new(framework_id: str) -> Framework:
+    framework = named(framework_id)
+    if not framework.offered():
+        raise UnknownFramework(f"{framework.manifest.name} is not offered for new instances")
+    return framework
 
 
 def of(name: str) -> Framework:

@@ -7107,6 +7107,10 @@ route("DELETE", "/servers/:id", ({ params, body }) => {
   fleet.removeServer(params.id!, body);
   return none();
 });
+route("GET", "/move-targets", () => {
+  need("instances.move", "/api/v1/move-targets");
+  return ok(fleet.moveTargets());
+});
 route("POST", "/instances/:name/move", ({ params, body }) => {
   needOn(params.name!, "instances.move", `/api/v1/instances/${params.name}/move`);
   const instance = instances.get(params.name!);

@@ -6,8 +6,9 @@ import { ArrowUpRight, Copy, Ellipsis, FolderGit2, KeyRound, Plug, Plus, Repeat,
 import { api, errorText } from "@/api/client";
 import { useCall, useDeployKeys, usePushMessages } from "@/api/queries";
 import type { PushRepository } from "@/api/types";
+import { ConnectionStatus } from "@/components/ConnectionStatus";
 import { ConnectRepository, type ConnectRepositoryProps } from "@/components/ConnectRepository";
-import { Button, Callout, Empty, Skeleton, Tag } from "@/components/app/basics";
+import { Button, Callout, Empty, Skeleton } from "@/components/app/basics";
 import { useConfirm } from "@/components/app/confirm";
 import { Menu, MenuItem, MenuSeparator, useToast } from "@/components/app/overlay";
 import { useT } from "@/i18n";
@@ -17,8 +18,6 @@ import pushWords from "@/i18n/instant-updates";
 import { ago } from "@/lib/format";
 
 const LISTS = [["push-messages"], ["deploy-keys"]] as const;
-const TONE = { connected: "positive", unfinished: "caution", attention: "negative" } as const;
-
 export type Opened = Pick<ConnectRepositoryProps, "repository" | "change" | "renew" | "asked">;
 
 /** Why it needs attention; then, smaller, how it is connected and what is known about its pushes. */
@@ -91,7 +90,7 @@ export function Repositories({ opened, onOpen }: { opened: Opened | null; onOpen
             <span className="mono" dir="ltr">
               {entry.name}
             </span>
-            <Tag tone={TONE[entry.status]}>{t.status[entry.status]}</Tag>
+            <ConnectionStatus status={entry.status} />
           </span>
           <Details entry={entry} />
         </div>

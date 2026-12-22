@@ -18,6 +18,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **One status for each repository on Code access:** Connected, Not finished, or Needs attention with the reason, also when
   GitHub no longer lets the panel read the code. The last push and the check interval are smaller, below it.
+- **New secrets are hidden:** a secret, key, token or password the panel has just made is shown as dots, with a button to
+  show it and one to copy it. Copying works while it is hidden, and it is hidden again when the dialog is closed.
+- **The GitHub App is first on Code access,** in one short line; its accounts and settings open below it. Without an app
+  the line says that it is optional. Each status of a repository has its own icon, with a green tick for Connected.
 - The list for choosing a repository no longer has the repositories of projects the person cannot see.
 
 ### Fixed

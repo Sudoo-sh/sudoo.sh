@@ -364,7 +364,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
               title={t.code.fill}
               rows={[
                 { name: "Title", value: "Sudoo.sh" },
-                { name: "Key", value: setup.key.public_key },
+                { name: "Key", value: setup.key.public_key, hidden: true },
                 { name: "Allow write access", off: t.code.leave },
               ]}
               press="Add key"
@@ -437,7 +437,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
                   rows={[
                     { name: "Payload URL", value: setup.messages.address ?? "" },
                     { name: "Content type", plain: "application/json" },
-                    { name: "Secret", value: secret },
+                    { name: "Secret", value: secret, hidden: true },
                     { name: "Which events", plain: JUST_PUSH },
                   ]}
                   press={renew ? "Update webhook" : "Add webhook"}
@@ -653,7 +653,7 @@ function Choices<T extends string>({
   );
 }
 
-type FieldRow = { name: string; value?: string; plain?: string; off?: string };
+type FieldRow = { name: string; value?: string; hidden?: boolean; plain?: string; off?: string };
 
 /** A small picture of GitHub's form: its own field names in their order, what goes into each, and its button. */
 function Fields({ title, rows, press }: { title: string; rows: FieldRow[]; press: string }) {
@@ -668,7 +668,7 @@ function Fields({ title, rows, press }: { title: string; rows: FieldRow[]; press
             <dd>
               {row.value !== undefined ? (
                 <span role="group" aria-label={t.copy(row.name)}>
-                  <CopyField value={row.value} block />
+                  <CopyField value={row.value} block secret={row.hidden} />
                 </span>
               ) : row.off ? (
                 <span className="row">

@@ -7,9 +7,9 @@ import { ArrowUpRight, FolderGit2, Lock, Plug } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { api } from "@/api/client";
 import type { GitHubRepository } from "@/api/types";
+import { ConnectionStatus } from "@/components/ConnectionStatus";
 import { ConnectRepository } from "@/components/ConnectRepository";
 import { useCan } from "@/components/Session";
-import { Tag } from "@/components/app/basics";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import { iso } from "@/i18n/plural";
@@ -205,9 +205,7 @@ function Line({ repository: r, onChoose }: { repository: GitHubRepository; onCho
           )}
         </span>
       </span>
-      {r.status !== "connected" && (
-        <Tag tone={r.status === "attention" ? "negative" : "caution"}>{t.status[r.status]}</Tag>
-      )}
+      {r.status !== "connected" && <ConnectionStatus status={r.status} />}
     </button>
   );
 }

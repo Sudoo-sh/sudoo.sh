@@ -1767,7 +1767,7 @@ The private key, the webhook secret and the client secret are stored encrypted w
 
 1. Click **Install on GitHub**. GitHub offers only the account that owns the app (the app is private).
 2. Choose **All repositories** or **Only select repositories** (then pick them), and click **Install**.
-3. GitHub sends you back; the panel checks the installation with GitHub and lists it under **Installed on**. In an
+3. GitHub sends you back; the panel checks the installation with GitHub and lists it under **Installed on** (**Accounts and settings** in the card). In an
    organisation where you are not an owner, GitHub sends a request to the owners instead.
 
 The panel also reads the app's installations from GitHub by itself, at most once a minute: when the Code access

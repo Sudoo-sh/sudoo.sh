@@ -134,6 +134,15 @@ describe("Repositories", () => {
     expect(html).toContain("when its tunnel restarts");
   });
 
+  it("gives each status its own icon beside its word", () => {
+    for (const [status, icon] of [
+      ["connected", "circle-check"],
+      ["unfinished", "circle-dashed"],
+      ["attention", "triangle-alert"],
+    ] as const)
+      expect(shown({ status, state: "ready" })).toMatch(new RegExp(`lucide-${icon}[^>]*data-status="${status}"`));
+  });
+
   it("is connected when the code can be read, and offers pushes at once", () => {
     const html = shown({ set_up: false, state: "off", address: null });
     expect(html).toContain(">Connected<");

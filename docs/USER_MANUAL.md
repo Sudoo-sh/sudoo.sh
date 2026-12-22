@@ -1592,7 +1592,7 @@ repository is ready by itself when they do. If your browser blocks the new tab, 
 **Step 2 of 2, "Get new pushes at once":**
 
 1. Click **Copy the address and open GitHub**, and fill in **Payload URL**, **Content type** `application/json` and
-   **Secret** from the dialog. Leave **Just the push event** chosen and click **Add webhook**.
+   **Secret** from the dialog. The secret is shown as dots: the copy button copies it, and the eye shows it. Leave **Just the push event** chosen and click **Add webhook**.
 2. GitHub sends a first message, and the panel shows **Everything is ready**.
 
 **Do this later** skips step 2: the repository works, and its new pushes are found by the regular check.
@@ -1619,7 +1619,8 @@ Repositories connected earlier, by either way, go on as they are.
 A super admin connects GitHub once; the administrator's guide has the screens in detail
 ([The GitHub App](ADMIN_GUIDE.md#15-the-github-app)).
 
-1. Open **Code access** (sidebar, Operations) and click **Connect GitHub**.
+1. Open **Code access** (sidebar, Operations) and click **Connect GitHub** at the top. The app is optional: deploy keys
+   work without it.
 2. Answer **Whose repositories will the instances use?** A private GitHub App works only on the account that owns
    it, so for a company's repositories choose **An organisation** and type its name, as in `github.com/acme`:
    `acme` (you must be an owner of the organisation on GitHub). Choose **My personal account** only when the code
@@ -1627,7 +1628,7 @@ A super admin connects GitHub once; the administrator's guide has the screens in
 3. GitHub shows the new app already filled in. Press **Create GitHub App**. GitHub brings you back to the panel,
    which says "GitHub App created".
 4. Click **Install on GitHub**, then **All repositories** or **Only select repositories**, and press **Install**.
-   GitHub brings you back again and the account appears under **Installed on**.
+   GitHub brings you back again and the account appears under **Installed on**, in **Accounts and settings** of the **GitHub App** card.
 
 **Choose repositories** next to the installation opens GitHub's page where you change its repositories later. If you
 installed the app on GitHub directly, or GitHub's page did not bring you back, the installation appears by itself
@@ -1670,7 +1671,7 @@ has this without anything more. One with a deploy key gets it in step 2 of
 repository by anyone with **admin rights on that one repository** on GitHub, and works at once: nothing restarts. A
 project's repository is shown only to the people who may manage the project.
 
-Each repository on **Code access** has one status:
+Each repository on **Code access** has one status, with its own icon:
 
 | Status | Meaning |
 | :--- | :--- |

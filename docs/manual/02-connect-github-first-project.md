@@ -44,7 +44,7 @@ From the demo with invented sample data. Nothing shown is a real account.
 *Figure 2. New project: link or create a repository. Shown in step 6.*
 
 ## What you see when it worked
-Code access lists the account under **Installed on**. The new project appears on **Projects**. A linked repository's branches are listed at once. A new repository has none until you push a first branch.
+Code access lists the account under **Installed on** (open **Accounts and settings**). The new project appears on **Projects**. A linked repository's branches are listed at once. A new repository has none until you push a first branch.
 
 ## Common problems
 - **Create a new repository is refused:** the app lacks the **Administration: write** permission. The page says what to do on GitHub (an owner of the organisation accepts the change), then click **Check again**.

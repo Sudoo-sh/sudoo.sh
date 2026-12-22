@@ -5,9 +5,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..base import CAPABILITIES, Framework, Image, Manifest, ServiceRules, ServiceSet
+
+if TYPE_CHECKING:
+    from sudoo.engines.kubernetes.layout import ClusterLayout
 
 
 class OdooFramework(Framework):
@@ -125,6 +128,11 @@ class OdooFramework(Framework):
         if service == "odoo":
             return f"{self.settings.odoo_image}:{env['ODOO_VERSION']}"
         return odoo.composed_image(name)
+
+    def cluster_layout(self) -> ClusterLayout:
+        from .kubernetes import OdooLayout
+
+        return OdooLayout()
 
     def version_of(self, env: Mapping[str, str]) -> str:
         return env["ODOO_VERSION"]

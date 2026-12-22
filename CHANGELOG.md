@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.12.0] - 2026-12-22
+
 ### Added
 
 - **Visual effects:** a super admin can turn on seasonal decoration for the whole panel from **Plugins**, **Visual
@@ -61,6 +63,10 @@ repository guard do. Code access shows these steps under **GitHub App**.
   listing every container on the server every 5 seconds. Stops, crashes and starts are noticed as fast as before, new
   containers at once. `CONTAINER_LIST_SECONDS` (60; 0: as before) sets how often everything is still listed.
 
+### Fixed
+
+- Error details of a failed job are prepared quickly also when a log line is very long.
+
 ## [3.11.7] - 2026-12-22
 
 ### Added
@@ -81,7 +87,6 @@ repository guard do. Code access shows these steps under **GitHub App**.
   `PUSH_MESSAGES_PER_MINUTE` accepts, a signed push over the limit makes the panel look at that repository once,
   `PUSH_LOOK_AGAIN_SECONDS` (60) later. `PUSH_LOOK_AGAIN_CEILING` (10 times the limit) bounds what is examined in a
   flood.
-- Error details of a failed job are prepared quickly also when a log line is very long.
 
 ## [3.11.6] - 2026-12-22
 
@@ -2995,7 +3000,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.7...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.0...HEAD
+[3.12.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.7...v3.12.0
 [3.11.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.6...v3.11.7
 [3.11.6]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.5...v3.11.6
 [3.11.5]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.4...v3.11.5

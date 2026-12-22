@@ -85,6 +85,10 @@ from sudoo.projects import clients
 
 from . import project_roles
 
+CEILING = "plugin_ceiling"
+"""The key of a user dictionary that says a plugin is calling for them (plugin_callers.py): the most this call may do,
+whatever the person's own rights are."""
+
 MODES = ("panel_roles", "restricted")
 MODELS = ("project_roles", "legacy")
 LEVELS = project_roles.LEVELS
@@ -226,7 +230,18 @@ def is_super_admin(user: Mapping[str, Any]) -> bool:
     return user.get("role") == "super_admin"
 
 
+def _under_ceiling(user: Mapping[str, Any], found: frozenset[str]) -> frozenset[str]:
+    """`found`, and never more than the plugin that calls for `user` was granted (CEILING)."""
+    ceiling = user.get(CEILING)
+    return found if ceiling is None else found & frozenset(ceiling)
+
+
 def role_permissions(user: Mapping[str, Any]) -> frozenset[str]:
+    """What the role gives, never more than CEILING when a plugin calls for the person."""
+    return _under_ceiling(user, _role_permissions(user))
+
+
+def _role_permissions(user: Mapping[str, Any]) -> frozenset[str]:
     """The role's permissions; for a token, its scope's role ∩ its owner's role (when the owner exists); for
     Sudoo.sh support, what its grant allows while it is active (support.permissions). In a server's agent, a request
     the main panel passes on carries exactly what the panel allows (premium/servers.py)."""
@@ -556,7 +571,7 @@ def _project_rights(
         found -= roles.SHELL_PERMISSIONS
     if not settings.profiler_enabled:
         found -= {roles.PROFILE}
-    return found & PROJECT_PERMISSIONS
+    return _under_ceiling(user, found & PROJECT_PERMISSIONS)
 
 
 def shell_limit(project_level: str) -> frozenset[str]:

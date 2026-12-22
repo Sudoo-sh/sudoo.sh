@@ -450,19 +450,55 @@ Rules for a marketplace plugin, on top of [Rules for plugins](#7-rules-for-plugi
   `*.egg-info`, `*.egg-link`, `*.pth`): the panel writes the entry points from `manifest.json` itself.
 * **Your own names.** Entry-point names must not be taken by another plugin of the same group (built in or
   installed), and top-level module names must not clash with the panel's (`sudoo`) or its libraries (`flask`,
-  `cryptography`...). A storage plugin (`sudoo.storage`) cannot be installed from the marketplace. A name that two
+  `cryptography`...). Plugins for storage, engines and frameworks
+  (`sudoo.storage`, `sudoo.engines`, `sudoo.frameworks`) cannot be installed from the marketplace. A name that two
   installed packages provide is not loaded at all.
 * **Declare what you need.** The manifest's `permissions` are shown before installing and checked by the
   marketplace's reviewers.
 
 The `PluginContext` an SDK-built plugin is created with is built from the plugin's install record and its
-verified manifest (`src/sudoo/plugin_context.py`): its settings are the manifest's declared defaults until the
-panel grows a settings page for plugins; `storage`, `secrets` and `mail` are the panel's own, one namespace per
-plugin and present only when the matching permission was granted at install; `data_dir` is a folder only the
-plugin writes to, kept across updates and removed on uninstall. The core service layer (`context.services`,
-SDK ROADMAP section 11) does not exist in this panel version yet: every access answers a typed `ServiceError`
-501, so a plugin that needs services cannot run yet, while one that needs only its settings, logger, storage,
-secrets or mail works today.
+verified manifest (`src/sudoo/plugin_context.py`): `settings` are the values saved for it (see below); `storage`,
+`secrets` and `mail` are the panel's own, one namespace per plugin and present only when the matching permission was
+granted at install; `data_dir` is a folder only the plugin writes to, kept across updates and removed on uninstall;
+`services` are the panel's own operations (see below).
+
+### Settings of a plugin
+
+An administrator (`settings.manage`) decides four things about an installed plugin. Nothing is on by itself.
+
+| What | How it works (`src/sudoo/plugin_settings.py`) |
+| :--- | :--- |
+| Settings | What the manifest declares: type, limits, default, and the label and help in English and Arabic. The panel checks each value and keeps it; the plugin reads it live, without a restart |
+| Secrets | A setting of type `secret` is encrypted in the panel's vault. It is write-only: no page, answer or log shows it again. A secret that an outbound address uses is never given to the plugin; the panel adds it to the request |
+| Projects | The plugin is off for every project until it is turned on, for chosen projects or for all of them |
+| Addresses | An outbound address the manifest declares works only after an administrator approved it. The approval is for that exact host, port, paths and credential header: an update that changes one asks again |
+
+The API is `GET` and `PATCH /api/v1/plugins/<id>/settings`, `PUT /api/v1/plugins/<id>/projects` and
+`PUT /api/v1/plugins/<id>/hosts/<name>`. Saving a secret and approving an address ask for "Confirm it's you". The audit
+log names what changed, never a value. Uninstalling the plugin removes all of it.
+
+### Services
+
+`context.services` lets a plugin use the panel for the person or API token a request came from
+(`src/sudoo/plugin_services.py`). The plugin passes the `Caller` the panel gave it. Each call checks, in this order:
+
+1. The panel made this caller, for this plugin, and the request it was made for is still running.
+2. The plugin has the manifest permission: `instances.read` or `instances.write`.
+3. The plugin is on for the project.
+4. The person's role and project access, or the token's scope and its owner's rights, as the API checks them.
+
+Then it writes an audit entry with the plugin's id. Answers have the shape of the API's resources; errors are
+`ServiceError` with the API's status. A plugin can never do more than the person, nor more than its own permissions.
+
+* **Production.** A plugin can start and back up a production instance, nothing else. A change the panel asks a person to
+  confirm is refused, because a plugin cannot confirm.
+* **Never available:** passwords, `.env` values, keys, a shell, the database.
+* **Limits.** `PLUGIN_LOG_LINES` and `PLUGIN_WAIT_SECONDS` limit what one call returns and how long it waits.
+* **Not offered yet** (`ServiceError` 501): instance credentials, a job's technical log, deleting or restoring backups,
+  everything of `server`, `events` and `routes`, and calls without a person behind them.
+
+These checks cover what goes through the context. They are not a sandbox: a plugin runs inside the panel's process, which
+is why only signed and reviewed packages are installed.
 
 The plugin SDK (`sudoo-plugin-sdk`) builds, checks and packs plugins in this format.
 It is published on PyPI as [`sudoo-plugin-sdk`](https://pypi.org/project/sudoo-plugin-sdk/):

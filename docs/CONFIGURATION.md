@@ -1239,6 +1239,8 @@ How the panel talks to the Sudoo.sh hub, which lists plugins, sells paid ones an
 | `PUBLIC_IPV4` | text | empty | **live** | The server's public IPv4 address, sent with the heartbeat so Sudoo.sh can point managed subdomains at it. Empty: the address the server sends from, when it is a public one (behind NAT, set it). On another server of a panel with several servers, set in that server's own `.env`: its agent reports it to the main panel, which asks Sudoo.sh to point the names of that server's instances there (the main panel's value is never passed to agents). |
 | `PUBLIC_IPV6` | text | empty | **live** | The same for IPv6. |
 | `HUB_PUBLIC_KEYS` | text | empty | `.env` only | The hub's root public keys (Ed25519, base64url, comma-separated). Every answer, lease, command and package must be signed by one of them, or by a newer key one of them endorsed. Empty: the keys this release ships for `hub.sudoo.sh`; for another hub (while testing), the keys it lists the first time the panel reaches it. |
+| `PLUGIN_LOG_LINES` | int | `500` | **live** | The most log lines a plugin gets with one call (1 to 5000). |
+| `PLUGIN_WAIT_SECONDS` | int | `25` | **live** | The longest a plugin's call may wait for a job to finish, in seconds (1 to 120). |
 
 ---
 

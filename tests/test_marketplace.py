@@ -609,6 +609,8 @@ def _entries(package: bytes) -> Iterator[tuple[str, bytes]]:
         (_package(sdk_version=">=9.0.0"), "plugin SDK"),
         (_package(requires=["com.example.missing"]), "Install and enable com.example.missing first"),
         (_package(entry_points={"sudoo.storage": {"x": "hello_plugin.plugin:Hello"}}), "cannot be installed"),
+        (_package(entry_points={"sudoo.engines": {"x": "hello_plugin.plugin:Hello"}}), "cannot be installed"),
+        (_package(entry_points={"sudoo.frameworks": {"x": "hello_plugin.plugin:Hello"}}), "cannot be installed"),
         (_package(entry_points={"sudoo.mailers": {"smtp": "hello_plugin.plugin:Hello"}}), "already provides"),
         ({**_package(), "pyproject.toml": '[project]\nname="x"\ndependencies=["requests"]\n'}, "other Python packages"),
         ({**_package(), "requirements.txt": "requests==2.0\n"}, "other Python packages"),

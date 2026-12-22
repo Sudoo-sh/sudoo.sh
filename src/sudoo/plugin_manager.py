@@ -86,7 +86,8 @@ REFUSED_SUFFIXES = (".so", ".pyd", ".dll", ".dylib", ".exe", ".pyc", ".pyo")
 METADATA_SUFFIXES = (".dist-info", ".egg-info", ".egg-link", ".pth")
 EFFECT_TYPE = "effect"  # the manifest type of a visual effect: a package of data, without entry points
 EFFECT_FILES = re.compile(r"(?:manifest\.json|(?:README|CHANGELOG|LICENSE|NOTICE)(?:\.md|\.txt)?|assets/effect\.json)")
-RESERVED_GROUPS = ("sudoo.storage",)  # installed plugins are recorded in storage: it must be built in
+# always built in: installed plugins are recorded in storage, and engines and frameworks run every instance
+RESERVED_GROUPS = ("sudoo.storage", "sudoo.engines", "sudoo.frameworks")
 PLUGIN_ID_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*){2,6}$")
 SEMVER_RE = re.compile(
     r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
@@ -564,7 +565,10 @@ def check_package(archive: zipfile.ZipFile, plugin_id: str, version: str) -> dic
         if not isinstance(group, str) or not group.startswith("sudoo.") or not isinstance(entries, dict):
             raise PluginRefused(f"The entry point group {str(group)[:60]!r} is not a Sudoo.sh group.")
         if group in RESERVED_GROUPS or group.startswith("sudoo.premium."):
-            raise PluginRefused(f"Plugins for {group} cannot be installed from the marketplace.")
+            raise PluginRefused(
+                f"This plugin wants to replace a part of the panel itself ({group}). Such a plugin cannot be installed "
+                "from the marketplace."
+            )
         # names of other plugins of the group: built in, loaded, and those of every other installed plugin
         taken = {e.name for e in entry_points(group=group) if not _belongs_to(e, plugin_id)}
         taken.update(
@@ -907,6 +911,9 @@ def uninstall(job: Job, plugin_id: str, user: str) -> None:
     job.step("Removing the plugin")
     shutil.rmtree(plugins_dir() / plugin_id, ignore_errors=True)
     storage().delete(COLLECTION, plugin_id)
+    from sudoo import plugin_settings
+
+    plugin_settings.forget(plugin_id)
     audit.record(user, None, "plugin uninstalled", detail=f"{plugin_id} {rec['version']}")
     events.publish("plugins", plugin_id, {"changed": True})
     marketplace.wake()
@@ -1180,6 +1187,9 @@ def remove_paid_plugins(job: Job, command_id: str, listed: list[str], reason: st
         for rec in targets:
             shutil.rmtree(plugins_dir() / rec["id"], ignore_errors=True)
             storage().delete(COLLECTION, rec["id"])
+            from sudoo import plugin_settings
+
+            plugin_settings.forget(rec["id"])
             audit.record("system", None, "paid plugin removed (logged out of the account)", detail=rec["id"])
             events.publish("plugins", rec["id"], {"changed": True})
             job.write(f"Removed {rec['id']} {rec['version']}\n")

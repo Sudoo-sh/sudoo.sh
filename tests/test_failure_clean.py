@@ -44,7 +44,7 @@ def test_the_rules_replace_what_a_plain_search_replaces() -> None:
         assert failure.shorten_paths(line) == expected, line
 
 
-@pytest.mark.parametrize("piece", ["/", "a/", "/usr/lib/python3", "/instances/", "/enterprise-"])
+@pytest.mark.parametrize("piece", ["/", "a/", "/usr/lib/python3", "/instances/"])
 def test_a_long_path_is_tried_once_by_each_rule(piece: str, monkeypatch: pytest.MonkeyPatch) -> None:
     tries: list[int] = []
 

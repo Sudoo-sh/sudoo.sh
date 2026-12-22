@@ -213,9 +213,11 @@ def test_the_two_background_checks_share_one_reading(monkeypatch: pytest.MonkeyP
                         lambda self, name: bool(github.heads("git@github.com:acme/shop")[2]))  # fmt: skip
 
     def one_round(loop: Any) -> None:
-        pauses = iter([None])
+        pauses, here, really = iter([None]), threading.get_ident(), time.sleep
 
         def sleep(seconds: float) -> None:
+            if threading.get_ident() != here:  # a background thread of the panel: left alone
+                return really(seconds)
             assert 0 < seconds <= settings.poll_minutes * 60 + 1
             if next(pauses, "over") == "over":
                 raise SystemExit
@@ -223,6 +225,7 @@ def test_the_two_background_checks_share_one_reading(monkeypatch: pytest.MonkeyP
         monkeypatch.setattr(time, "sleep", sleep)
         with pytest.raises(SystemExit):
             loop()
+        monkeypatch.setattr(time, "sleep", really)
 
     one_round(lambda: polling.Polling(Settings())._run(lambda name, reason: None))
     one_round(automation.sync_forever)

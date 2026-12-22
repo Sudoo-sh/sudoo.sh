@@ -4,13 +4,15 @@ character in test_engine_golden.py."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
+import yaml
 
 from sudoo.config import settings
 from sudoo.engines import compose
-from sudoo.frameworks.base import Mount, Network, Port, Service, ServiceSet
+from sudoo.frameworks.base import Health, Mount, Network, Port, Service, ServiceSet
 
 WEB = Service(
     "web", "sample:1.0@sha256:1", networks=("inside", "outside"), environment={"MODE": "live"},
@@ -70,3 +72,63 @@ def test_the_hash_is_a_label_and_not_part_of_itself() -> None:
     stamped = compose.stamp(plain)
     assert {s["labels"][compose.LABEL_HASH] for s in stamped["services"].values()} == {before}
     assert compose.config_hash(stamped) == before
+
+
+# ------------------------------------------------------------------ what only some services ask for
+
+
+def rendered(*services: Service) -> dict[str, Any]:
+    found: dict[str, Any] = compose.document("one", ServiceSet(services, SET.networks), isolated_network=True)[
+        "services"
+    ]
+    return found
+
+
+def test_a_service_that_asks_for_nothing_more_gets_nothing_more() -> None:
+    """A new key would change the hash of every existing instance and restart it."""
+    for service in rendered(CACHE, WEB).values():
+        assert not {"entrypoint", "command", "healthcheck", "stop_grace_period", "stop_signal"} & set(service)
+        assert service["restart"] == "unless-stopped"
+
+
+def test_a_service_waits_for_what_the_others_need() -> None:
+    cache = replace(CACHE, health=Health(("ping",), start_seconds=5))
+    setup = Service("setup", "sample:1.0", networks=("inside",), after=("cache",), once=True)
+    live = Service("live", "sample:1.0", networks=("inside",), after=("setup",))
+    found = rendered(cache, setup, live, replace(WEB, after=("cache", "setup", "live")))
+    assert found["cache"]["healthcheck"]["test"] == ["CMD", "ping"]
+    assert found["cache"]["healthcheck"]["start_period"] == "5s"
+    assert (found["setup"]["restart"], found["live"]["restart"]) == ("no", "unless-stopped")
+    assert found["web"]["depends_on"] == {
+        "cache": {"condition": "service_healthy"},
+        "setup": {"condition": "service_completed_successfully"},
+        "live": {"condition": "service_started"},
+    }
+
+
+def test_the_command_and_the_time_to_stop() -> None:
+    found = rendered(
+        replace(WEB, after=(), entrypoint=("sh",), command=("-c", "run"), stop_seconds=300, stop_signal="SIGQUIT")
+    )
+    web = found["web"]
+    assert (web["entrypoint"], web["command"]) == (["sh"], ["-c", "run"])
+    assert (web["stop_grace_period"], web["stop_signal"]) == ("300s", "SIGQUIT")
+
+
+def test_a_file_that_must_exist_is_never_made_by_docker() -> None:
+    secret = Mount("/srv/instances/one/config/password", "/run/secrets/password", read_only=True, must_exist=True)
+    found = rendered(replace(CACHE, mounts=(secret,)))
+    assert found["cache"]["volumes"] == [{
+        "type": "bind", "source": secret.source, "target": secret.target, "read_only": True,
+        "bind": {"create_host_path": False},
+    }]  # fmt: skip
+    assert ServiceSet((replace(CACHE, mounts=(secret,)),), ()).volumes == ()
+
+
+def test_the_file_is_the_same_document() -> None:
+    """to_yaml writes every form the document has."""
+    spec = compose.document("one", ServiceSet((
+        replace(CACHE, health=Health(("ping", "$x")), mounts=(Mount("/srv/a", "/a", must_exist=True),)),
+        replace(WEB, command=("--save", "")),
+    ), SET.networks), isolated_network=True)  # fmt: skip
+    assert yaml.safe_load(compose.compose_text(spec).replace("$$", "$")) == spec

@@ -45,6 +45,9 @@ class Mount:
     source: str
     target: str
     read_only: bool = False
+    must_exist: bool = False
+    """A file or folder of the server that has to be there already, as one with a secret has: without it the service
+    does not start, where Docker would make an empty folder of that name."""
 
     @property
     def is_folder(self) -> bool:
@@ -66,6 +69,14 @@ class Network:
 
 
 @dataclass(frozen=True, slots=True)
+class Health:
+    """How a service says it is ready: `command` succeeds in it. Failures in the first `start_seconds` do not count."""
+
+    command: tuple[str, ...]
+    start_seconds: int = 30
+
+
+@dataclass(frozen=True, slots=True)
 class Service:
     """One service of an instance. What every service gets whatever it runs (no privileges, read-only system files, a
     process limit, rotated logs) is the engine's and cannot be asked for here."""
@@ -78,8 +89,14 @@ class Service:
     ports: tuple[Port, ...] = ()
     capabilities: tuple[str, ...] = ()  # Linux capabilities it keeps; every other one is dropped
     memory_folders: tuple[str, ...] = ()  # folders it may write to that are forgotten when it stops
-    after: tuple[str, ...] = ()  # started once these have been started
+    after: tuple[str, ...] = ()  # started once these are ready: started, or healthy, or ended well (see below)
     limits: Mapping[str, Any] = field(default_factory=dict)  # as instances/resources.py compose_keys gives them
+    entrypoint: tuple[str, ...] = ()  # (): the image's own, as for the command
+    command: tuple[str, ...] = ()
+    health: Health | None = None  # with it, a service that comes after this one waits until it is healthy
+    once: bool = False  # does its work and ends; what comes after it waits for that, and does not start if it fails
+    stop_seconds: int = 0  # how long it may take to stop before it is killed; 0: the engine's own time
+    stop_signal: str = ""  # "": the image's own
 
 
 @dataclass(frozen=True, slots=True)

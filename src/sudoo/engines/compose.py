@@ -18,7 +18,7 @@ import json
 from typing import Any
 
 from sudoo.config import settings
-from sudoo.frameworks.base import Network, Service, ServiceSet
+from sudoo.frameworks.base import Mount, Network, Service, ServiceSet
 from sudoo.instances import store
 
 LABEL_MANAGED = "sh.sudoo.managed"
@@ -37,7 +37,7 @@ def document(name: str, wanted: ServiceSet, *, isolated_network: bool) -> dict[s
     `isolated_network`: Docker can keep the server itself off an internal network (Docker 28 and later)."""
     return {
         "name": store.project(name),
-        "services": {service.name: _service(name, service) for service in wanted.services},
+        "services": {service.name: _service(name, service, wanted) for service in wanted.services},
         "networks": {network.name: _network(network, isolated_network) for network in wanted.networks},
         "volumes": {volume: {} for volume in wanted.volumes},
     }
@@ -47,13 +47,13 @@ LIMIT_KEYS = frozenset({"cpu_shares", "mem_reservation", "oom_score_adj", "mem_l
 """What a service's limits may set (instances/resources.py COMPOSE_KEYS): never a key of its hardening."""
 
 
-def _service(name: str, service: Service) -> dict[str, Any]:
+def _service(name: str, service: Service, wanted: ServiceSet) -> dict[str, Any]:
     refused = set(service.limits) - LIMIT_KEYS
     if refused:
         raise UnsafeCompose(f"{service.name}: not a limit: {', '.join(sorted(refused))}")
     found: dict[str, Any] = {
         "image": service.image,
-        "restart": "unless-stopped",
+        "restart": "no" if service.once else "unless-stopped",
         "init": True,
         "read_only": True,
         "security_opt": ["no-new-privileges:true"],
@@ -64,18 +64,55 @@ def _service(name: str, service: Service) -> dict[str, Any]:
         "tmpfs": list(service.memory_folders),
         "labels": {LABEL_MANAGED: "true", LABEL_INSTANCE: name, LABEL_SERVICE: service.name},
         "environment": dict(service.environment),
-        "volumes": [f"{m.source}:{m.target}{':ro' if m.read_only else ''}" for m in service.mounts],
+        "volumes": [_mount(mount) for mount in service.mounts],
         "networks": list(service.networks),
     }
     if service.ports:
         found["ports"] = [f"127.0.0.1:{port.published}:{port.inside}" for port in service.ports]
     if service.after:
-        found["depends_on"] = list(service.after)
+        found["depends_on"] = _after(service, wanted)
     found["logging"] = {
         "driver": "json-file",
         "options": {"max-size": settings.container_log_max_size, "max-file": str(settings.container_log_max_files)},
     }
+    if service.entrypoint:
+        found["entrypoint"] = list(service.entrypoint)
+    if service.command:
+        found["command"] = list(service.command)
+    if service.health:
+        found["healthcheck"] = {
+            "test": ["CMD", *service.health.command],
+            "interval": "15s",
+            "timeout": "10s",
+            "retries": 5,
+            "start_period": f"{service.health.start_seconds}s",
+        }
+    if service.stop_seconds:
+        found["stop_grace_period"] = f"{service.stop_seconds}s"
+    if service.stop_signal:
+        found["stop_signal"] = service.stop_signal
     return found
+
+
+def _mount(mount: Mount) -> str | dict[str, Any]:
+    if mount.must_exist:
+        return {"type": "bind", "source": mount.source, "target": mount.target, "read_only": mount.read_only,
+                "bind": {"create_host_path": False}}  # fmt: skip
+    return f"{mount.source}:{mount.target}{':ro' if mount.read_only else ''}"
+
+
+def _after(service: Service, wanted: ServiceSet) -> list[str] | dict[str, Any]:
+    """A plain list while nothing it names has to be waited for; else each with what is waited for."""
+    others = {one.name: one for one in wanted.services}
+    conditions = {
+        name: "service_completed_successfully" if others[name].once
+        else "service_healthy" if others[name].health
+        else "service_started"
+        for name in service.after
+    }  # fmt: skip
+    if set(conditions.values()) == {"service_started"}:
+        return list(service.after)
+    return {name: {"condition": condition} for name, condition in conditions.items()}
 
 
 def _network(network: Network, isolated: bool) -> dict[str, Any]:

@@ -30,7 +30,7 @@ describe("DockerNetworkingNotice", () => {
   it("renders the same warning in Arabic", () => {
     locale.current = "ar";
     const html = render(<DockerNetworkingNotice networking={{ address_pools: "built_in", live_restore: false }} />);
-    expect(html).toContain("شبكات النسخ");
+    expect(html).toContain("شبكات البيئات");
     expect(html).toContain("قد توقفها إعادة التشغيل");
     expect(html.replace(/href="[^"]*"/g, "")).not.toMatch(/docker|sudo /i);
   });

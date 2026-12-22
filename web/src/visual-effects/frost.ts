@@ -16,8 +16,10 @@ export interface Box {
 
 /** Room kept around words and controls, in pixels: no crack or crystal is drawn there. */
 export const CLEAR = 4;
-/** How far from words the sheen has its full strength again, in pixels. */
-const EASE = 36;
+/** How far from words the sheen has its full strength again, in pixels: wide, so no edge shows around them. */
+const EASE = 110;
+/** The distance to words is worked out for squares of this many pixels, and smoothed between them. */
+const GRID = 6;
 /** The card behind the words, and how much of their contrast the sheen may take: the panel's faintest small text has
  *  5.4:1 on a dark card and its status colours 5:1 on a light one, and 4.5:1 must be left (WCAG 1.4.3). */
 const PLAIN = {
@@ -96,9 +98,9 @@ export function drawFrost(
 
   if (sheen) {
     // under the marks: the soft light itself, computed per pixel
-    const most = sheenLimits(Math.round(w), Math.round(h), clear, sheenBehindWords(sheen.colour, theme));
+    const words = { freedom: freedomAround(clear, w, h), most: sheenBehindWords(sheen.colour, theme) };
     const random = seeded(card.seed + 31);
-    const image = sheenPixels(Math.round(w), Math.round(h), corners, card.rtl, reachX, sheen, random, most);
+    const image = sheenPixels(Math.round(w), Math.round(h), corners, card.rtl, reachX, sheen, random, words);
     const layer = document.createElement("canvas");
     layer.width = image.width;
     layer.height = image.height;
@@ -142,22 +144,32 @@ export function sheenBehindWords(colour: string, theme: Theme): number {
   return 1;
 }
 
-/** The strongest the sheen may be at each pixel: `most` behind words, easing back to no limit around them. */
-export function sheenLimits(w: number, h: number, words: Box[], most: number): Float32Array {
-  const limits = new Float32Array(Math.max(1, w) * Math.max(1, h)).fill(1);
-  for (const box of words) {
-    const left = box.x - CLEAR;
-    const right = box.x + box.w + CLEAR;
-    const top = box.y - CLEAR;
-    const bottom = box.y + box.h + CLEAR;
-    for (let y = Math.max(0, Math.floor(top - EASE)); y < Math.min(h, bottom + EASE); y++)
-      for (let x = Math.max(0, Math.floor(left - EASE)); x < Math.min(w, right + EASE); x++) {
-        const far = Math.min(1, Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom)) / EASE);
-        const limit = most + (1 - most) * far * far * (3 - 2 * far);
-        if (limit < limits[y * w + x]!) limits[y * w + x] = limit;
+/** How free of words each place of the card is: 0 behind them, rising smoothly to 1 at EASE pixels from them. */
+export function freedomAround(words: Box[], w: number, h: number): (x: number, y: number) => number {
+  const cols = Math.ceil(w / GRID) + 2;
+  const rows = Math.ceil(h / GRID) + 2;
+  const grid = new Float32Array(cols * rows);
+  for (let row = 0, at = 0; row < rows; row++)
+    for (let col = 0; col < cols; col++, at++) {
+      let nearest = EASE;
+      for (const box of words) {
+        const dx = Math.max(box.x - CLEAR - col * GRID, 0, col * GRID - box.x - box.w - CLEAR);
+        const dy = Math.max(box.y - CLEAR - row * GRID, 0, row * GRID - box.y - box.h - CLEAR);
+        if (dx < nearest && dy < nearest) nearest = Math.min(nearest, Math.hypot(dx, dy));
       }
-  }
-  return limits;
+      const share = nearest / EASE;
+      grid[at] = share * share * (3 - 2 * share);
+    }
+  return (x, y) => {
+    const col = Math.floor(x / GRID);
+    const row = Math.floor(y / GRID);
+    const dx = x / GRID - col;
+    const dy = y / GRID - row;
+    const at = row * cols + col;
+    const above = grid[at]! + (grid[at + 1]! - grid[at]!) * dx;
+    const below = grid[at + cols]! + (grid[at + cols + 1]! - grid[at + cols]!) * dx;
+    return above + (below - above) * dy;
+  };
 }
 
 /** The sheen, pixel by pixel. The strength of so faint a light has only a few dozen steps, which show as rings in a
@@ -170,7 +182,7 @@ export function sheenPixels(
   reach: number,
   sheen: Mark,
   random: Random,
-  limits?: Float32Array,
+  words?: { freedom: (x: number, y: number) => number; most: number },
 ): ImageData {
   const image = new ImageData(Math.max(1, w), Math.max(1, h));
   const [red, green, blue] = channels(sheen.colour);
@@ -183,11 +195,12 @@ export function sheenPixels(
     for (let x = 0; x < image.width; x++, at += 4) {
       let light = 0.1; // the whole card is a little cold
       for (const place of places) light += place.amp * falloff(Math.hypot(place.x - x, place.y - y) / reach);
-      const alpha = Math.min(Math.min(1, light) * sheen.strength, limits?.[at / 4] ?? 1) * 255;
+      let strength = Math.min(1, light) * sheen.strength;
+      if (words && strength > words.most) strength = words.most + (strength - words.most) * words.freedom(x, y);
       data[at] = red;
       data[at + 1] = green;
       data[at + 2] = blue;
-      data[at + 3] = Math.floor(alpha + random());
+      data[at + 3] = Math.floor(strength * 255 + random());
     }
   return image;
 }

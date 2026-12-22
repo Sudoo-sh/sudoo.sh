@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { placed, stubCanvas } from "@/test/canvas";
-import { falloff, sheenBehindWords, sheenLimits, sheenPixels, turn } from "./frost";
+import { falloff, freedomAround, sheenBehindWords, sheenPixels, turn } from "./frost";
 import { drop, fill, findRoom, lieDown, makeLedge, mostPieces } from "./ledge";
 import { mapQuietPlaces } from "./quiet";
 import { seeded } from "./random";
@@ -50,13 +50,16 @@ describe("the sheen behind words", () => {
 
   it("holds behind the words at any strength, and eases back around them", () => {
     stubCanvas();
-    const limits = sheenLimits(200, 60, [{ x: 90, y: 20, w: 40, h: 16 }], 0.15);
+    const words = { freedom: freedomAround([{ x: 90, y: 20, w: 40, h: 16 }], 400, 60), most: 0.15 };
     const strongest = { colour: "#ffffff", strength: 1 };
-    const { data } = sheenPixels(200, 60, ["top-end"], false, 400, strongest, seeded(1), limits);
-    const strength = (x: number, y: number) => data[(y * 200 + x) * 4 + 3]! / 255;
-    for (let x = 90; x < 130; x++) expect(strength(x, 28)).toBeLessThanOrEqual(0.155);
-    expect(strength(140, 28)).toBeLessThan(strength(150, 28));
-    expect(strength(190, 5)).toBeGreaterThan(0.8);
+    const { data } = sheenPixels(400, 60, ["top-end"], false, 900, strongest, seeded(1), words);
+    const strength = (x: number, y: number) => data[(y * 400 + x) * 4 + 3]! / 255;
+    for (let x = 90; x < 130; x++) for (let y = 20; y < 36; y++) expect(strength(x, y)).toBeLessThanOrEqual(0.155);
+    for (let x = 134; x < 390; x += 8) {
+      expect(strength(x + 8, 28)).toBeGreaterThanOrEqual(strength(x, 28) - 0.005);
+      expect(strength(x + 8, 28) - strength(x, 28)).toBeLessThan(0.12); // no edge to see
+    }
+    expect(strength(390, 5)).toBeGreaterThan(0.8);
   });
 });
 

@@ -2098,7 +2098,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
       return startJob({
         ...base,
         steps: [
-          `Downloading the code of ${repo.replace(/^https:\/\/github\.com\//, "")} (${branch}) from GitHub`,
+          `Downloading the code of ${repo.replace(/^https:\/\/github\.com\//, "")} (${branch})`,
           "Putting the code into the instance",
           ...(body.install_modules ? ["Installing the repository's modules (2)"] : []),
           "Restarting Odoo",
@@ -2120,7 +2120,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
     case "add-submodule": {
       const url = String(body.url ?? "").trim();
       if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+/.test(url))
-        throw new Problem(400, "Enter a GitHub address, for example https://github.com/OCA/web.");
+        throw new Problem(400, "Enter a repository address, for example https://github.com/OCA/web.");
       const path =
         String(body.path ?? "").trim() ||
         `oca/${url
@@ -2130,7 +2130,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
           .toLowerCase()}`;
       return startJob({
         ...base,
-        steps: [`Adding submodule ${path}`, "Saving the change to GitHub", "Restarting Odoo"],
+        steps: [`Adding submodule ${path}`, "Saving the change to the repository", "Restarting Odoo"],
         status: "busy",
         onDone: () => {
           instance.submodules = [
@@ -2145,7 +2145,7 @@ function runAction(instance: Instance, action: string, body: Record<string, unkn
       const path = String(body.path ?? "");
       return startJob({
         ...base,
-        steps: [`Removing submodule ${path}`, "Saving the change to GitHub", "Restarting Odoo"],
+        steps: [`Removing submodule ${path}`, "Saving the change to the repository", "Restarting Odoo"],
         status: "busy",
         onDone: () => {
           instance.submodules = (instance.submodules ?? []).filter((s) => s.path !== path);
@@ -4020,7 +4020,7 @@ route("POST", "/deploy-keys", ({ body }) => {
     .replace(/\.git$/, "")
     .trim();
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo))
-    throw new Problem(400, "Enter the repository as owner/name or its GitHub address.");
+    throw new Problem(400, "Enter the repository as owner/name or its full address.");
   const key = {
     repo,
     spelling: repo,
@@ -4097,7 +4097,7 @@ route("GET", "/repositories/branches", ({ query }) => {
   const repo = findRepo(url);
   if (repo) return ok({ branches: repo.branches, default: repo.defaultBranch });
   if (/github\.com[/:][\w.-]+\/[\w.-]+/.test(url)) return ok({ branches: ["main", "develop"], default: "main" });
-  throw new Problem(400, "Enter a GitHub repository address, for example https://github.com/your-company/odoo-addons.");
+  throw new Problem(400, "Enter a repository address, for example https://github.com/your-company/odoo-addons.");
 });
 route("GET", "/repositories/access", ({ query }) => {
   need("instances.view");
@@ -4543,7 +4543,7 @@ route("POST", "/projects", ({ body }) => {
     need("github.manage");
     const name = String(create.name ?? "").trim();
     if (!/^[A-Za-z0-9._-]{1,100}$/.test(name) || name === "." || name === "..")
-      throw new Problem(400, "This is not a repository name GitHub accepts (letters, digits, '.', '-', '_').");
+      throw new Problem(400, "This is not a repository name the code host accepts (letters, digits, '.', '-', '_').");
     if (REPOS.some((r) => r.name === name))
       throw new Problem(409, `${OWNER} has a repository named ${name} already. Choose another name.`);
     repository = `${String(create.owner ?? OWNER)}/${name}`;
@@ -5360,7 +5360,7 @@ route("POST", "/projects/:id/branches", ({ params, body }) => {
   if (demoAccess(project) !== "write")
     throw new Problem(
       409,
-      "The GitHub App no longer has write access to this repository, so the panel cannot create the branch. Use the git commands, or give the App Contents: write on GitHub.",
+      "The panel's app no longer has write access to this repository, so the panel cannot create the branch. Use the commands shown, or give the app Contents: write on the Code access page.",
     );
   const name = String(body.name ?? "").trim();
   if (!/^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]{1,200}$/.test(name) || name.endsWith("/") || name.endsWith(".lock"))
@@ -5478,7 +5478,7 @@ route("POST", "/projects/:id/branches/:*branch/instances", ({ params, body }) =>
   const branch = params.branch!.replace(/\/instances$/, "");
   needInProject(project, "instances.create", branch);
   if (!branchList(project).some((b) => b.name === branch && b.on_github !== false))
-    throw new Problem(404, `${project.repository} has no branch ${branch} on GitHub.`);
+    throw new Problem(404, `${project.repository} has no branch ${branch}.`);
   const stage = stageOf(project, branch);
   const members = membersOf(project.id).filter((i) => i.git.branch === branch);
   if (members.length && body.another !== true)

@@ -39,7 +39,7 @@ def _wait(job: Job) -> None:
         time.sleep(0.01)
 
 
-def _failing(lines: str, step: str = "Downloading the code from GitHub") -> Any:
+def _failing(lines: str, step: str = "Downloading the code") -> Any:
     def work(job: Job) -> None:
         job.step(step)
         job.write(lines)
@@ -89,7 +89,7 @@ def test_only_the_last_lines_are_kept_and_zero_keeps_none() -> None:
 
 def test_an_error_raised_before_any_output_is_kept_too() -> None:
     def work(job: Job) -> None:
-        job.step("Downloading the code from GitHub")
+        job.step("Downloading the code")
         raise RuntimeError("the GitHub App's token could not be made")
 
     job = jobs.start("evidence-box", "Create instance", "create", work, user="system")
@@ -159,7 +159,7 @@ def test_the_failure_alert_gets_one_short_last_line(monkeypatch: pytest.MonkeyPa
     job = Job("evidence-box", "Create instance", "create", "system")
     job.status = "failed"
     job.hint = "Something"
-    job.steps = [{"title": "Downloading the code from GitHub", "status": "failed"}]
+    job.steps = [{"title": "Downloading the code", "status": "failed"}]
     job.failure = {"step": "s", "reason": "r", "kind": "other", "details": [], "repository": None,
                    "lines": ["one", "fatal: the last line " + "x" * 400]}  # fmt: skip
     watch.on_job_end(job)
@@ -176,10 +176,8 @@ def test_the_general_hint_never_sends_people_to_the_servers_log() -> None:
 
 
 def test_an_unknown_error_is_said_plainly_and_its_last_error_line_kept_apart() -> None:
-    log = (
-        "\n== Downloading the code from GitHub\n$ git clone x\nCloning into 'addons'...\nfatal: weird thing happened\n"
-    )
-    described = failure.describe("Downloading the code from GitHub", hints.GENERAL_HINT, log)
+    log = "\n== Downloading the code\n$ git clone x\nCloning into 'addons'...\nfatal: weird thing happened\n"
+    described = failure.describe("Downloading the code", hints.GENERAL_HINT, log)
     assert described["reason"].startswith("Downloading the code stopped because of an error")
     assert "GitHub" not in described["reason"] and "fatal" not in described["reason"]
     assert described["technical"] == "fatal: weird thing happened"
@@ -264,7 +262,7 @@ def test_a_new_branch_not_on_github_yet_is_tried_again(monkeypatch: pytest.Monke
     monkeypatch.setattr(operations.submodule_guard, "clone", clone)
     monkeypatch.setattr(operations.time, "sleep", waits.append)
     job = Job("evidence-box", "Create instance", "create", "system")
-    job.step("Downloading the code from GitHub")
+    job.step("Downloading the code")
     operations.clone_branch(job, {"repo": "https://github.com/acme/erp", "branch": "v20_x", "new_branch": True},
                             tmp_path / "addons")  # fmt: skip
     assert len(calls) == 3 and waits == [20, 40]
@@ -311,3 +309,18 @@ def test_other_failures_and_other_creations_are_not_tried_again(
     with pytest.raises(JobError):  # a new branch, then an error that waiting does not fix: stops there
         operations.clone_branch(job, {"repo": "r", "branch": "x", "new_branch": True}, tmp_path / "b")
     assert len(calls) == 2
+
+
+def test_titles_that_named_a_tool_are_shown_in_plain_words_and_still_in_arabic() -> None:
+    from sudoo.core.plain_titles import plain
+    from sudoo.instances.job_titles_ar import translate
+
+    job = Job("plain-titles", "Delete (branch deleted on GitHub)", "delete", "system")
+    job.step("Downloading the code of Acme/shop (main) from GitHub")
+    assert (
+        job.action == "Delete (branch deleted)" and job.steps[0]["title"] == "Downloading the code of Acme/shop (main)"
+    )
+    assert plain("Checking GitHub for new code") == "Checking for new code" and plain("Restart") == "Restart"
+    # a job kept from before still shows its title in plain words, translated
+    assert translate("Downloading the code from GitHub") == translate("Downloading the code") == "تنزيل الشيفرة"
+    assert "GitHub" not in failure.summary("Downloading the code from GitHub")

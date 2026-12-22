@@ -10,20 +10,20 @@ It is repos/preflight.check with readable_submodules: the same access, branch an
 a build, plus one `git ls-remote` per submodule. A result is kept CREATE_ACCESS_CHECK_CACHE_SECONDS for the same
 repository and branch, so filling in the form does not ask again and again; one caller asks at a time for each, the
 others wait for its answer. `refresh` (Check again) always asks anew, and a creation never trusts a remembered problem:
-the access may have been given meanwhile.
+the access may have been given meanwhile. Both stay small: at most _KEEP results, and a lock only for a repository and
+branch being checked right now (dropped when its last caller is done).
 """
 
 from __future__ import annotations
 
 import threading
 import time
-from collections import defaultdict
 from typing import Any
 
 from sudoo.config import settings
 
 _CACHE: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
-_LOCKS: defaultdict[tuple[str, str], threading.Lock] = defaultdict(threading.Lock)
+_LOCKS: dict[tuple[str, str], list[Any]] = {}  # key -> [lock, callers using it]; only while a check runs
 _GUARD = threading.Lock()
 _KEEP = 256  # results remembered at most
 
@@ -50,21 +50,30 @@ def check(address: str, branch: str, refresh: bool = False, trust_problems: bool
     result without problems is reused)."""
     key = (address.strip().lower().removesuffix(".git").rstrip("/"), branch)
     with _GUARD:
-        lock = _LOCKS[key]
-    with lock:
-        keep = max(0, int(settings.create_access_check_cache_seconds))
-        kept = _CACHE.get(key)
-        if kept and not refresh and keep and time.monotonic() - kept[0] < keep and (trust_problems or kept[1]["ok"]):
-            return kept[1]
-        result = _run(address, branch)
+        held = _LOCKS.setdefault(key, [threading.Lock(), 0])
+        held[1] += 1
+    try:
+        with held[0]:
+            keep = max(0, int(settings.create_access_check_cache_seconds))
+            kept = _CACHE.get(key)
+            fresh = kept and keep and time.monotonic() - kept[0] < keep
+            if kept and fresh and not refresh and (trust_problems or kept[1]["ok"]):
+                return kept[1]
+            result = _run(address, branch)
+            with _GUARD:
+                _CACHE.pop(key, None)  # the newest last, so the oldest goes first
+                _CACHE[key] = (time.monotonic(), result)
+                while len(_CACHE) > _KEEP:
+                    _CACHE.pop(next(iter(_CACHE)))
+            return result
+    finally:
         with _GUARD:
-            _CACHE[key] = (time.monotonic(), result)
-            while len(_CACHE) > _KEEP:
-                _CACHE.pop(next(iter(_CACHE)))
-        return result
+            held[1] -= 1
+            if held[1] == 0 and _LOCKS.get(key) is held:
+                del _LOCKS[key]
 
 
 def forget() -> None:
     """Drop every remembered result (tests; access given or taken on the Code access page)."""
     with _GUARD:
-        _CACHE.clear()
+        _CACHE.clear()  # the locks of running checks stay: their callers release them

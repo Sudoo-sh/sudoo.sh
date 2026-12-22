@@ -964,7 +964,7 @@ function pastJob(
 export const CREATE_STEPS = (i: Pick<Instance, "odoo" | "source" | "git">, withModules = true) => [
   `Using Odoo ${i.odoo.version} already on this server`,
   "Preparing the instance",
-  ...(i.source === "repository" ? ["Downloading the code from GitHub"] : []),
+  ...(i.source === "repository" ? ["Downloading the code"] : []),
   ...(i.odoo.edition === "enterprise" ? [`Preparing the Odoo ${i.odoo.version} Enterprise add-ons`] : []),
   ...(i.source === "repository" ? ["Installing Python requirements"] : []),
   "Starting the database",
@@ -978,8 +978,8 @@ export const CREATE_STEPS = (i: Pick<Instance, "odoo" | "source" | "git">, withM
 ];
 export const UPDATE_STEPS = [
   "Backing up the database and files before the update",
-  "Checking GitHub for new code",
-  "Downloading the latest code from GitHub",
+  "Checking for new code",
+  "Downloading the latest code",
   "Installing Python requirements",
   "Upgrading modules: changed modules",
   "Restarting Odoo",
@@ -1149,8 +1149,8 @@ function seedFailure() {
     "update",
     [
       "Backing up the database and files before the update",
-      "Checking GitHub for new code",
-      "Downloading the latest code from GitHub",
+      "Checking for new code",
+      "Downloading the latest code",
       "Upgrading modules: nile_wms",
       `Putting the instance back to ${instance.git.commit!.sha}`,
     ],
@@ -1173,22 +1173,20 @@ function seedFailure() {
 
 // ---------------------------------------------------------------- a download that stopped for no known reason
 
-/** A download from GitHub that stopped with an error no rule knows: the reason is its last error line, and the last
+/** A download of the code that stopped with an error no rule knows: the reason says so in plain words, and the last
  *  lines of the step are kept with the failure (FAILURE_LOG_LINES), shown folded away under Why it failed. */
 function seedDownloadFailure() {
   const instance = instances.get("nile-logistics-fleet-gps");
   if (!instance) return;
   const line = "fatal: loose object 4c1d9e27b0 (stored in .git/objects/4c/1d9e27b0) is corrupt";
-  const reason = `The download from GitHub stopped: ${line}`;
+  const reason =
+    "Downloading the code stopped because of an error the panel did not recognise. Try again; if it fails again, " +
+    "the error details show where it stopped.";
   pastJob(
     instance,
     "Get latest code",
     "update",
-    [
-      "Backing up the database and files before the update",
-      "Checking GitHub for new code",
-      "Downloading the latest code from GitHub",
-    ],
+    ["Backing up the database and files before the update", "Checking for new code", "Downloading the latest code"],
     26 * HOUR,
     9,
     "GitHub push",
@@ -1196,7 +1194,7 @@ function seedDownloadFailure() {
       status: "failed",
       error: reason,
       failure: {
-        step: "Downloading the latest code from GitHub",
+        step: "Downloading the latest code",
         reason,
         kind: "git",
         details: ["error: object file .git/objects/4c/1d9e27b0 is empty", line],
@@ -1233,11 +1231,7 @@ function seedSubmoduleRefusal() {
     instance,
     "Get latest code",
     "update",
-    [
-      "Backing up the database and files before the update",
-      "Checking GitHub for new code",
-      "Downloading the latest code from GitHub",
-    ],
+    ["Backing up the database and files before the update", "Checking for new code", "Downloading the latest code"],
     5 * HOUR + 12 * MINUTE,
     21,
     "karim",
@@ -1245,7 +1239,7 @@ function seedSubmoduleRefusal() {
       status: "failed",
       error: reason,
       failure: {
-        step: "Downloading the latest code from GitHub",
+        step: "Downloading the latest code",
         reason,
         kind: "other",
         details: [],

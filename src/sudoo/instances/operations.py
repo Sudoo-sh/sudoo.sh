@@ -234,9 +234,11 @@ def clone_branch(job: Job, plan: dict[str, Any], addons: Path) -> None:
                 ) from error
         shutil.rmtree(addons, ignore_errors=True)  # what the failed try left, so git can clone into it again
         delay = wait * 2 ** (attempt - 1)
-        job.progress(f"The branch is not on GitHub yet: trying again in {round(delay)} seconds ({attempt + 1} of "
+        job.progress(f"The branch is not in the repository yet: trying again in {round(delay)} seconds ({attempt + 1} of "
                      f"{tries})")  # fmt: skip
-        job.write(f"The branch {plan['branch']} is not on GitHub yet; trying again in {round(delay)} seconds.\n")
+        job.write(
+            f"The branch {plan['branch']} is not in the repository yet; trying again in {round(delay)} seconds.\n"
+        )
         time.sleep(delay)
         waited += delay
 
@@ -279,7 +281,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
     else:
         engine.remove_leftovers(job, name)
     if plan["repo"]:
-        job.step("Downloading the code from GitHub")
+        job.step("Downloading the code")
         try:
             clone_branch(job, plan, addons)
         except JobError:
@@ -1132,7 +1134,7 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
             submodule_guard.check_folder(addons)
             job.run(git(addons, "submodule", "update", "--init", "--remote", "--recursive"), timeout=1800)
         else:
-            job.step("Checking GitHub for new code" if safe else "Downloading the latest code from GitHub")
+            job.step("Checking for new code" if safe else "Downloading the latest code")
             _require_branch(job, name, addons)
             if safe:
                 job.run(git(addons, "fetch", "origin"), timeout=900)
@@ -1153,7 +1155,7 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
                     return
                 if run.target != run.before["."] and not paused:
                     _back_up_before_update(job, name, run)
-                job.step("Downloading the latest code from GitHub")
+                job.step("Downloading the latest code")
             _pull(job, addons)
         after = snapshot(addons)
         if run.before == after:
@@ -1325,7 +1327,7 @@ def connect_repository(job: Job, name: str, repo: str, branch: str, install_modu
         )
     clone = store.folder(name) / "addons.connecting"
     shutil.rmtree(clone, ignore_errors=True)  # left over from an attempt that failed halfway
-    job.step(f"Downloading the code of {github.repo_name(repo) or repo} ({branch}) from GitHub")
+    job.step(f"Downloading the code of {github.repo_name(repo) or repo} ({branch})")
     try:
         submodule_guard.clone(job, repo, branch, clone)
     except JobError:
@@ -1395,7 +1397,7 @@ def _save_to_github(job: Job, addons: Path, undo: Callable[[], None]) -> None:
     """Push the last commit; if GitHub refuses, run `undo` so the server matches GitHub again, and fail."""
     if not capture(git(addons, "remote", "get-url", "origin")):
         return
-    job.step("Saving the change to GitHub")
+    job.step("Saving the change to the repository")
     if job.run_unchecked(git(addons, "push"), timeout=300):
         undo()
         raise JobError(

@@ -229,7 +229,7 @@ def summary(step: str | None, line: str = "") -> str:
     (it names the tools behind the step): it is kept apart as the failure's "technical" reason (describe), which only
     administrators see, with ERRORS_TECHNICAL_DETAILS on."""
     lowered = (step or "").lower()
-    if "github" in lowered and ("download" in lowered or "code" in lowered):
+    if lowered.startswith("downloading") and "code" in lowered:
         what = "Downloading the code stopped"
     elif step:
         what = f'The step "{step}" stopped'

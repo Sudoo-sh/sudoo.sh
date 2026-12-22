@@ -1218,7 +1218,7 @@ def test_a_plain_project_has_no_repository_and_no_github_operation_reaches_it(ad
         == 400
     )
     refused = client.post(f"/api/v1/projects/{data['id']}/github/check", headers=headers)
-    assert refused.status_code == 409 and "no GitHub repository" in refused.get_data(as_text=True)
+    assert refused.status_code == 409 and "no code repository" in refused.get_data(as_text=True)
 
 
 def test_a_new_plain_instance_asks_for_a_project_or_makes_one(admin: Client, started: list[Any]) -> None:

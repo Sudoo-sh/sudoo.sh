@@ -4796,7 +4796,7 @@ class Settings(BaseSettings):
             if parts.password is not None or (parts.username and parts.scheme not in ("ssh", "git+ssh")):
                 raise ValueError(
                     "must not contain a user name or password (they would end up in job logs and in the add-ons' "
-                    ".git/config); use an SSH address and give the server a deploy key under GitHub access"
+                    ".git/config); use an SSH address and give the server a deploy key on the Code access page"
                 )
         return value
 

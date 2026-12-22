@@ -33,6 +33,7 @@ from urllib.parse import quote
 from aiohttp import web
 
 from sudoo.config import settings
+from sudoo.core.plain_titles import plain
 from sudoo.instances.job_titles_ar import translate
 
 _MARK = (Path(__file__).resolve().parent / "mark.svg").read_text().strip()  # the same as web/public/favicon.svg
@@ -523,8 +524,10 @@ class Situation:
 
 def _shown(info: dict[str, Any] | None, lang: str) -> dict[str, Any] | None:
     """The progress as a visitor reads it: the step and its progress text in Arabic for an Arabic page."""
-    if info is None or lang != "ar":
+    if info is None:
         return info
+    if lang != "ar":  # an older title that named a tool, reworded (core/plain_titles.py)
+        return {**info, "step": plain(info["step"]), "progress": plain(info["progress"]) if info["progress"] else None}
     return {
         **info,
         "step": translate(info["step"]),

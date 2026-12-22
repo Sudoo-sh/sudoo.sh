@@ -95,17 +95,20 @@ AR_EXACT: dict[str, str] = {
     "Backing up the instances the plugin can change": "نسخ البيئات التي قد تغيّرها الإضافة احتياطيًا",
     "Backing up the instances the plugins can change": "نسخ البيئات التي قد تغيّرها الإضافات احتياطيًا",
     "Backing up the panel's data": "نسخ بيانات اللوحة احتياطيًا",
-    "Checking GitHub for new code": "البحث في GitHub عن شيفرة جديدة",
+    "Checking GitHub for new code": "البحث في GitHub عن شيفرة جديدة",  # older titles: jobs kept from before
+    "Checking for new code": "البحث عن شيفرة جديدة",
     "Checking that it suits this panel": "التحقق من ملاءمتها لهذه اللوحة",
     "Checking the signature": "التحقق من التوقيع",
     "Checking its signature": "التحقق من توقيعها",
     "Comparing the instance with the panel's configuration": "مقارنة البيئة بإعدادات اللوحة",
     "Creating the public link": "إنشاء الرابط العام",
     "Downloading the code from GitHub": "تنزيل الشيفرة من GitHub",
+    "Downloading the code": "تنزيل الشيفرة",
     "Downloading the database server": "تنزيل خادم قاعدة البيانات",
     "Preparing the new Odoo": "تجهيز Odoo الجديد",
     "Putting the previous Odoo back": "إعادة Odoo السابق",
     "Downloading the latest code from GitHub": "تنزيل أحدث شيفرة من GitHub",
+    "Downloading the latest code": "تنزيل أحدث شيفرة",
     "Downloading the package": "تنزيل الحزمة",
     "Installing": "التثبيت",
     "Moving the submodules to their latest version": "نقل الوحدات الفرعية إلى أحدث إصدار",
@@ -136,6 +139,7 @@ AR_EXACT: dict[str, str] = {
     "Restarting the backend": "إعادة تشغيل الخادم الخلفي",
     "Restarting the panel to load it": "إعادة تشغيل اللوحة لتحميلها",
     "Saving the change to GitHub": "حفظ التغيير في GitHub",
+    "Saving the change to the repository": "حفظ التغيير في المستودع",
     "Saving the current state first": "حفظ الحالة الحالية أولًا",
     "Setting the admin password": "تعيين كلمة مرور المسؤول",
     "Starting Odoo": "تشغيل Odoo",
@@ -151,6 +155,8 @@ AR_EXACT: dict[str, str] = {
     "Rolling back to the state before the restore": "التراجع إلى الحالة السابقة للاستعادة",
     "Archive (branch deleted on GitHub)": "الأرشفة (حُذف الفرع على GitHub)",
     "Delete (branch deleted on GitHub)": "الحذف (حُذف الفرع على GitHub)",
+    "Archive (branch deleted)": "الأرشفة (حُذف الفرع)",
+    "Delete (branch deleted)": "الحذف (حُذف الفرع)",
     "Delete (pull request closed)": "الحذف (أُغلق طلب الدمج)",
     "Import a database": "استيراد قاعدة بيانات",
     "Install premium features": "تثبيت الميزات المتقدمة",
@@ -230,6 +236,10 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     ),
     (re.compile(r"^Loading the starter data (.+)$"), lambda name: f"تحميل البيانات الأولية {ltr(name)}"),
     (re.compile(r"^Fetching (\S+) from (.+)$"), lambda file, source: f"جلب {ltr(file)} من {ltr(source)}"),
+    (
+        re.compile(r"^Downloading the code of (.+) \((.+)\)$"),
+        lambda repo, branch: f"تنزيل شيفرة {ltr(repo)} ({ltr(branch)})",
+    ),
     (re.compile(r"^Downloading (.+) \(([^()]+)\)$"), lambda name, branch: f"تنزيل {ltr(name)} ({ltr(branch)})"),
     (re.compile(r"^Upgrade to Odoo (\S+)$"), lambda version: f"الترقية إلى Odoo {ltr(version)}"),
     (
@@ -270,6 +280,7 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     ),
     (re.compile(r"^Switching to Odoo (\S+)$"), lambda v: f"التحويل إلى Odoo {ltr(v)}"),
     (re.compile(r"^Automatic update: new code on GitHub$"), lambda: "تحديث تلقائي: شيفرة جديدة على GitHub"),
+    (re.compile(r"^Automatic update: new code$"), lambda: "تحديث تلقائي: شيفرة جديدة"),
     (re.compile(r"^Switch off (.+) \(licence ended\)$"), lambda name: f"إطفاء {ltr(name)} (انتهى الترخيص)"),
     (
         re.compile(r"^Maintenance: Update the panel to version (\S+)$"),
@@ -347,6 +358,10 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
         lambda seconds, n, total: f"الفرع غير ظاهر في GitHub بعد: محاولة جديدة بعد {ltr(seconds)} ثانية ({ltr(n)} من {ltr(total)})",
     ),
     (
+        re.compile(r"^The branch is not in the repository yet: trying again in (.+) seconds \((.+) of (.+)\)$"),
+        lambda seconds, n, total: f"الفرع غير ظاهر في المستودع بعد: محاولة جديدة بعد {ltr(seconds)} ثانية ({ltr(n)} من {ltr(total)})",
+    ),
+    (
         re.compile(r"^Downloading the code of (.+) \((.+)\) from GitHub$"),
         lambda repo, branch: f"تنزيل شيفرة {ltr(repo)} ({ltr(branch)}) من GitHub",
     ),
@@ -389,9 +404,13 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
 
 
 def translate(text: str) -> str:
-    """The Arabic for a job or step title, or the title as it is when there is none."""
+    """The Arabic for a job or step title, or the title as it is when there is none (an older title that named a tool
+    is reworded first: core/plain_titles.py)."""
     if not text:
         return text
+    from sudoo.core.plain_titles import plain
+
+    text = plain(text)
     if text in AR_EXACT:
         return AR_EXACT[text]
     for pattern, make in AR_PATTERNS:

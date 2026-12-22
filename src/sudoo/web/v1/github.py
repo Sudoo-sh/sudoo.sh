@@ -36,7 +36,7 @@ from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
 
-from flask import Blueprint, Response, abort, request, session
+from flask import Blueprint, Response, abort, g, request, session
 
 from sudoo import exposure, triggers
 from sudoo.repos import access_check
@@ -261,15 +261,27 @@ def access() -> Response:
 
 
 @blueprint.get("/repositories/access-check")
-@require("instances.view")
+@require("instances.create")
 def access_before_create() -> Response:
     """{"enabled", "ok", "problems": [{"code", "message", "hint", "fix"?, "technical"?}], "checked_at"}: what would
     stop an instance of this branch from being created, in plain words, with the page that fixes it. "technical"
-    only for administrators with ERRORS_TECHNICAL_DETAILS. CREATE_ACCESS_CHECK off: {"enabled": false, "ok": true}."""
+    only for administrators with ERRORS_TECHNICAL_DETAILS. CREATE_ACCESS_CHECK off: {"enabled": false, "ok": true}.
+
+    The same access as creating an instance of that branch (and as GET /repositories/modules): a GitHub address only
+    (never a local, private-network or file address), and for a project's repository the caller must be able to
+    create in that branch; otherwise the same 404 whether the repository or branch exists or not, before anything is
+    read, so the answer tells nothing about a project the caller cannot see."""
+    from sudoo import projects
     from sudoo.config import settings
+    from sudoo.projects import access as project_access
 
     address = check.repo_address(check.text(request.args, "url"))
     branch = check.branch(check.text(request.args, "branch"))
+    home = projects.by_repository(gh.repo_name(address) or "")
+    refused = project_access.refusal(g.user, "instances.create", home, branch if home is not None else None)
+    if refused is not None:
+        log("refused: check the code access of a repository", ok=False, detail=refused[1])
+        abort(*refused)
     if not settings.create_access_check:
         return ok({"enabled": False, "ok": True, "problems": [], "checked_at": None})
     found = access_check.check(address, branch, refresh=request.args.get("refresh") == "true")

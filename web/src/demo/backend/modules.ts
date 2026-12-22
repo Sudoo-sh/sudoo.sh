@@ -120,7 +120,10 @@ const SUBMODULES: Record<string, Record<string, string[]>> = {
 
 export function repositoryModules(url: string, branch: string): RepositoryModules {
   if (!/github\.com[/:][\w.-]+\/[\w.-]+/.test(url))
-    throw new Problem(400, "This is not a GitHub repository address. Example: https://github.com/company/repository");
+    throw new Problem(
+      400,
+      "This is not a repository address the panel can use. Example: https://github.com/company/repository",
+    );
   const repo = findRepo(url);
   if (repo && !repo.branches.includes(branch))
     throw new Problem(404, `The repository has no branch ${branch} on GitHub.`);

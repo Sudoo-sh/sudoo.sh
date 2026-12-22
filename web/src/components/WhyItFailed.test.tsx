@@ -125,7 +125,7 @@ describe("WhyItFailed cause", () => {
 });
 
 const refused: Failure = {
-  step: "Downloading the code from GitHub",
+  step: "Downloading the code",
   reason:
     "The submodule car_rent (OdooTec/car_rent) is the repository of the project Car Rent, so it was not downloaded.",
   kind: "other",

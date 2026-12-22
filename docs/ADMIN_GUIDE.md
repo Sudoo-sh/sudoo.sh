@@ -1110,7 +1110,7 @@ Each folder holds the modules directly:
 
 **Git source**: set `ENTERPRISE_SOURCE=git`, `ENTERPRISE_GIT_URL` (a private repository you control, with one branch
 per version) and `ENTERPRISE_GIT_BRANCH` (for example `{version}`). Give the server a deploy key for that repository
-under **GitHub access**. The branch is downloaded when an Enterprise instance of that version is created, and
+under **Code access**. The branch is downloaded when an Enterprise instance of that version is created, and
 refreshed the next time. Use an SSH address (`git@github.com:my-company/odoo-enterprise.git`): an address with a user
 name or password in it (`https://user:token@...`) is refused, because it would be written in job logs and kept in the
 downloaded folder, which every Enterprise instance can read. If your `.env` still has such an address, the panel does
@@ -1555,7 +1555,7 @@ After installing or updating:
 | An instance's page says its gateway port is used by another program | Another program holds that port | `ss -ltnp 'sport = :<port>'` shows which; stop it, and the gateway takes the port within seconds |
 | `docker logs sudoo-panel` says the gateway service does not answer | `sudoo-gateway` is stopped, restarting or hangs (the panel serves the instances meanwhile) | `docker logs sudoo-gateway`, then `cd /opt/odoo/manager && docker compose up -d gateway` |
 | An access report line is red on New instance | The message says which: the app belongs to another account, is not installed on the repository's owner, the repository is not among its selected ones; or no app and no deploy key | Follow the button next to the line ([When a repository cannot be read](#when-a-repository-cannot-be-read)); or create a deploy key ([User manual](USER_MANUAL.md#8-github-access-private-repositories)) |
-| GitHub's page after **Create GitHub App** or **Install** does not open | The panel's public address changed since the app was created (GitHub still has the old one) | Open the panel at its current address, **GitHub access**, **Refresh**. A new app: connect again |
+| GitHub's page after **Create GitHub App** or **Install** does not open | The panel's public address changed since the app was created (GitHub still has the old one) | Open the panel at its current address, **Code access**, **Refresh**. A new app: connect again |
 | Pushes do not start updates at once | `github-app` is not in `UPDATE_TRIGGERS`, or GitHub cannot reach the panel | Settings, Plugins; on GitHub, the app's **Advanced** page lists recent deliveries and their answers |
 | Update fails: "branch ... no longer exists on GitHub" (or "no such ref was fetched"); the instance page warns about it | The branch was deleted on GitHub, usually after its pull request was merged | Menu, **Switch branch**, choose the branch to follow now (for example `main`) |
 | Update fails: "went in different directions" | Something was changed directly in the instance's `addons` folder | A developer resets that folder to the GitHub branch |
@@ -1688,7 +1688,7 @@ installed on the organisation.
 
 ### Connecting
 
-1. Sign in as a super admin, open **GitHub access** and click **Connect GitHub**.
+1. Sign in as a super admin, open **Code access** and click **Connect GitHub**.
 2. Answer **Whose repositories will the instances use?**: **An organisation** (a company's repositories) or **My
    personal account** (see [Which account should own the app](#which-account-should-own-the-app)). For an
    organisation, type its name as in `github.com/<name>`; you must be an owner of the organisation (GitHub refuses
@@ -1839,7 +1839,7 @@ keeps on the account: the GitHub user id, the login and the verified primary e-m
 
 **An app connected before this version** needs one step on GitHub, once:
 
-1. Open the app's settings on GitHub (the **Settings on GitHub** link on the panel's **GitHub access** page).
+1. Open the app's settings on GitHub (the **Settings on GitHub** link on the panel's **Code access** page).
 2. Under **Identifying and authorizing users**, add the **Callback URL** `https://<panel address>/login/github`
    (several are allowed: add one per address the panel is opened at). Leave **Request user authorization (OAuth)
    during installation** off. Click **Save changes**.
@@ -4597,7 +4597,9 @@ Every rule below is a setting (docs/CONFIGURATION.md); the defaults keep the pan
   repository, the branch and every submodule's repository (private ones included) before Create; a problem is shown
   with a link to the Code access page and Create waits (**Check again**). The answer is reused for
   `CREATE_ACCESS_CHECK_CACHE_SECONDS`. With `BUILD_PREFLIGHT` on, the creation job runs the same check first, so an
-  API or command-line creation fails at once with the same message.
+  API or command-line creation fails at once with the same message. The check
+  (`GET /api/v1/repositories/access-check`) needs `instances.create`, and for a project's repository the right to
+  create in that branch; it takes GitHub addresses only (never a local, private-network or file address).
 * **Error messages.** Failure messages and e-mails are written in plain words, without tool names (no Docker, GitHub,
   git, containers or deploy keys), and show no installer commands. Turn on `ERRORS_TECHNICAL_DETAILS` to let
   administrators (`settings.manage`, super admins) see the original technical reason folded under each message.

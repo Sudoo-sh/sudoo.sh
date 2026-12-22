@@ -28,6 +28,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   messages; they point to the administrator's guide instead. Raw log lines someone opens on purpose (error details,
   last lines of a step, job logs) are unchanged. New setting `ERRORS_TECHNICAL_DETAILS` (off): when on,
   administrators also see the original technical reason in a folded **Technical details** line.
+- **Job and step titles in plain words:** "Downloading the code", "Checking for new code", "Saving the change to the
+  repository" and the other titles that named GitHub no longer do, in English and Arabic; jobs kept from before show
+  their old titles in the same plain words. The refusals of the branch, compare, repository guard, build fix and
+  restore requests speak of the code repository and the panel's app too.
+- **The GitHub access page is now called Code access** (الوصول إلى الشيفرة); its address stays /github and a search
+  for "GitHub" still finds it. Connecting GitHub on that page still says GitHub.
+- **The code access check before creating** (`GET /api/v1/repositories/access-check`) needs the right to create
+  instances, and for a project's repository the right to create in that branch: a person without it gets the same
+  "no such branch" answer whether the repository or branch exists or not.
 
 ## [3.11.5] - 2026-12-21
 

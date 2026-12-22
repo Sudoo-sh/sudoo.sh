@@ -38,6 +38,7 @@ from typing import Any
 from sudoo.config import settings
 from sudoo.core import events, failure, shared, slots
 from sudoo.core.hints import GENERAL_HINT, friendly_hint, panel_hint
+from sudoo.core.plain_titles import plain as plain_title
 from sudoo.core.shell import redact
 from sudoo.storage import storage
 
@@ -95,7 +96,7 @@ class Job:
     def __init__(self, instance: str, action: str, kind: str, user: str) -> None:
         self.id = uuid.uuid4().hex[:12]
         self.instance = instance
-        self.action = action  # title shown to the user, e.g. "Restart"
+        self.action = plain_title(action)  # title shown to the user, e.g. "Restart" (in plain words)
         self.kind = kind  # machine name, e.g. "restart"
         self.user = user  # account name, or "visitor" / "system" for automatic jobs
         self.status = "queued"
@@ -170,6 +171,7 @@ class Job:
 
     def step(self, title: str) -> None:
         """Start a new user-facing step; the previous one is marked done."""
+        title = plain_title(title)
         for step in self.steps:
             if step["status"] == "running":
                 step["status"] = "done"
@@ -201,6 +203,7 @@ class Job:
         """Show how far the running step is, in plain words ("Downloading Odoo 19.0: 2 of 5 parts") and optionally as
         a percentage. Published as a "job" event when it changed, at most once a second (a change in between shows
         with the next one, or when the step ends)."""
+        text = plain_title(text)
         running = next((step for step in reversed(self.steps) if step["status"] == "running"), None)
         if running is None:
             return

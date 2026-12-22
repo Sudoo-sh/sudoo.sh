@@ -61,6 +61,16 @@ def no_mirror(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(github, "diagnose", lambda address: None)  # no app connected
 
 
+def _maintainer(app: Any) -> Client:
+    """A maintainer: creates instances, never sees the technical details."""
+    from conftest import sign_in
+    from sudoo import accounts
+
+    if accounts.get("checkmaintainer") is None:
+        accounts.create("checkmaintainer", "maintainer", "harbor-quartz-fennel-40")
+    return sign_in(app, "checkmaintainer", "harbor-quartz-fennel-40")
+
+
 def _plain(text: str) -> bool:
     return not any(word in text.lower() for word in TOOL_WORDS)
 
@@ -125,7 +135,7 @@ def test_a_result_is_reused_for_a_while_and_check_again_asks_anew(
 
 
 def test_the_endpoint_answers_in_plain_words(
-    admin: Client, operator: Client, monkeypatch: pytest.MonkeyPatch, no_mirror: None
+    app: Any, admin: Client, operator: Client, monkeypatch: pytest.MonkeyPatch, no_mirror: None
 ) -> None:
     client, _ = admin
     monkeypatch.setattr(preflight, "_git", Git(unreadable=("https://github.com/Acme/payroll-private",)))
@@ -136,7 +146,8 @@ def test_the_endpoint_answers_in_plain_words(
     assert found["code"] == "submodule_access" and "technical" not in found
     live.change({"errors_technical_details": True})
     assert "Repository not found" in client.get(url).get_json()["data"]["problems"][0]["technical"]
-    other, _ = operator
+    assert operator[0].get(url).status_code == 403  # a developer creates no instances, so it may not ask either
+    other, _ = _maintainer(app)
     assert "technical" not in other.get(url).get_json()["data"]["problems"][0]  # administrators only
     live.change({"create_access_check": False})
     assert client.get(url).get_json()["data"] == {"enabled": False, "ok": True, "problems": [], "checked_at": None}
@@ -208,3 +219,70 @@ def test_a_failed_job_keeps_the_fix_and_shows_the_technical_reason_to_administra
         assert resources.failure_resource(found)["technical"] == "fatal: x"  # type: ignore[index]
         g.user = {"name": "someone", "role": "viewer"}
         assert "technical" not in resources.failure_resource(found)  # type: ignore[operator]
+
+
+# ---------------------------------------------------------------- who may ask, and about what
+
+
+def test_the_endpoint_needs_the_right_to_create_instances(app: Any, no_mirror: None) -> None:
+    from conftest import sign_in
+    from sudoo import accounts
+
+    if accounts.get("checkviewer") is None:
+        accounts.create("checkviewer", "viewer", "harbor-quartz-fennel-39")
+    viewer, _ = sign_in(app, "checkviewer", "harbor-quartz-fennel-39")
+    answer = viewer.get(f"/api/v1/repositories/access-check?url={ADDRESS}&branch=main")
+    assert answer.status_code == 403  # instances.create, the same as creating the instance
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "file:///etc/passwd",
+        "/srv/repositories/shop",
+        "https://127.0.0.1/acme/shop",
+        "https://10.0.0.5/acme/shop",
+        "http://localhost:3000/acme/shop",
+        "ssh://git@192.168.1.4/acme/shop.git",
+        "https://gitlab.com/acme/shop",
+        "git@github.com.evil.example:acme/shop",
+    ],
+)
+def test_the_main_repository_must_be_a_github_address(
+    admin: Client, monkeypatch: pytest.MonkeyPatch, no_mirror: None, address: str
+) -> None:
+    client, _ = admin
+    git = Git()
+    monkeypatch.setattr(preflight, "_git", git)
+    answer = client.get("/api/v1/repositories/access-check", query_string={"url": address, "branch": "main"})
+    assert answer.status_code == 400 and git.calls == []  # refused before anything is read
+
+
+def test_a_project_the_caller_cannot_see_tells_nothing_about_its_repository_or_branch(
+    app: Any, admin: Client, monkeypatch: pytest.MonkeyPatch, no_mirror: None
+) -> None:
+    from sudoo import projects
+
+    secret = {"id": "secret", "name": "Secret", "repository": "Acme/Shop", "access": {"mode": "restricted"}}
+    monkeypatch.setattr(projects, "by_repository", lambda name: secret if name.lower() == "acme/shop" else None)
+    other, _ = _maintainer(app)
+    answers = []
+    for git, branch in ((Git(), "main"), (Git(branch=False), "main"), (Git(unreadable=(ADDRESS,)), "nope")):
+        monkeypatch.setattr(preflight, "_git", git)
+        answer = other.get(f"/api/v1/repositories/access-check?url={ADDRESS}&branch={branch}")
+        assert git.calls == []  # nothing about the repository is read for this caller
+        answers.append((answer.status_code, answer.get_json()["detail"]))
+    assert answers == [(404, "There is no such branch.")] * 3  # the same answer whatever exists
+    client, _ = admin  # who may create in the project gets the check
+    monkeypatch.setattr(preflight, "_git", Git(branch=False))
+    found = client.get(f"/api/v1/repositories/access-check?url={ADDRESS}&branch=main").get_json()["data"]
+    assert found["problems"][0]["code"] == "branch"
+
+
+def test_the_locks_last_only_while_a_check_runs(monkeypatch: pytest.MonkeyPatch, no_mirror: None) -> None:
+    monkeypatch.setattr(preflight, "_git", Git())
+    monkeypatch.setattr(access_check, "_KEEP", 5)
+    for number in range(20):
+        access_check.check(f"https://github.com/Acme/repo{number}", "main")
+    assert len(access_check._CACHE) == 5 and access_check._LOCKS == {}
+    assert ("https://github.com/acme/repo19", "main") in access_check._CACHE  # the newest are kept

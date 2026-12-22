@@ -75,6 +75,17 @@ def test_every_setting_is_in_the_env_template() -> None:
     assert not missing
 
 
+def test_looking_again_after_a_burst_has_bounds() -> None:
+    fields = Settings.model_fields
+    assert (fields["push_look_again_seconds"].default, fields["push_look_again_ceiling"].default) == (60, 10)
+    for name, least, most in (("push_look_again_seconds", 10, 3600), ("push_look_again_ceiling", 1, 20)):
+        for value in (least, most):
+            assert getattr(Settings(**{name: value}), name) == value
+        for value in (least - 1, most + 1):
+            with pytest.raises(ValidationError):
+                Settings(**{name: value})
+
+
 def test_hub_url_must_be_https() -> None:
     assert Settings(hub_url="https://hub.example.com/").hub_url == "https://hub.example.com"
     assert Settings(hub_url="http://127.0.0.1:8000").hub_url == "http://127.0.0.1:8000"

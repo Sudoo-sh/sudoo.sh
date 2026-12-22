@@ -663,6 +663,7 @@ const en = {
     public_ipv6: "Public IPv6 address",
     auto_pause: "Pause when idle",
     idle_hours: "Pause after, hours without visits",
+    forgotten_pause_minutes: "Pause a stopped instance after, minutes",
     auto_update: "Get new code automatically",
     auto_upgrade: "Upgrade changed modules",
     delete_after_days: "Default lifetime, days",
@@ -854,6 +855,8 @@ const en = {
     poll_with_pushes_minutes: "Check repositories with instant updates every, minutes",
     push_message_max_kb: "Largest push message, KB",
     push_messages_per_minute: "Push messages a minute, per repository",
+    push_look_again_seconds: "After too many pushes, look again after (seconds)",
+    push_look_again_ceiling: "Pushes over the limit: examine at most (times the limit)",
     branch_merge_review: "Merge review",
     branch_merge_pr_by_panel: "The panel opens pull requests",
     branch_merge_by_panel: "The panel merges",
@@ -1852,6 +1855,8 @@ const en = {
     gateway_port_start: "First gateway port (one per instance).",
     odoo_port_start: "First Odoo port (one per instance, 127.0.0.1 only).",
     idle_hours: "Pause an instance after this many hours without visits; 0: never.",
+    forgotten_pause_minutes:
+      "Pause an instance (never production) whose Odoo was stopped without an error while only its database keeps running, once both have been so for this many minutes; 0: never.",
     premium_auto_install:
       "Premium features your plan includes install and update after each signed lease. Off: only when you press Check now.",
     premium_check_hours: "How often the panel asks Sudoo.sh for newer versions of the premium features it has.",
@@ -2017,6 +2022,10 @@ const en = {
       "A repository whose push messages are proven to arrive (Instant updates, or the GitHub App) is checked only this often, as a safety net. When a check finds a commit no message announced, it goes back to the usual interval until a message arrives again. 0: as often as every other repository.",
     push_message_max_kb:
       "Instant updates: the largest push message accepted, in kilobytes (a push of many commits makes a large one).",
+    push_look_again_seconds:
+      "A push over the limit makes the panel look at its repository once, this long after, so the last push of a burst is not missed. 10 to 3600.",
+    push_look_again_ceiling:
+      "How many times the limit is examined a minute to find such a push, and never more than 5000 messages. 1 to 20; 1: none, so the push waits for the regular check.",
     push_messages_per_minute:
       "Instant updates: messages a minute accepted from one sender for one repository. 0: no limit.",
     branch_merge_review:
@@ -3086,6 +3095,7 @@ const ar: typeof en = {
     public_ipv6: "عنوان IPv6 العام",
     auto_pause: "الإيقاف المؤقت عند الخمول",
     idle_hours: "الإيقاف المؤقت بعد ساعات دون زيارات",
+    forgotten_pause_minutes: "إيقاف البيئة المتوقفة مؤقتًا بعد، بالدقائق",
     auto_update: "جلب الشيفرة الجديدة تلقائيًا",
     auto_upgrade: "ترقية الوحدات المتغيّرة",
     delete_after_days: "مدة البقاء الافتراضية، بالأيام",
@@ -3277,6 +3287,8 @@ const ar: typeof en = {
     poll_with_pushes_minutes: "فحص المستودعات ذات التحديثات الفورية كل، بالدقائق",
     push_message_max_kb: "أكبر رسالة دفع، بالكيلوبايت",
     push_messages_per_minute: "رسائل الدفع في الدقيقة، لكل مستودع",
+    push_look_again_seconds: "بعد دفعات كثيرة، انظر من جديد بعد (ثانية)",
+    push_look_again_ceiling: "الدفعات فوق الحد: يُفحص منها بحد أقصى (أضعاف الحد)",
     branch_merge_review: "مراجعة الدمج",
     branch_merge_pr_by_panel: "اللوحة تفتح طلبات الدمج",
     branch_merge_by_panel: "اللوحة تدمج",
@@ -4213,6 +4225,8 @@ const ar: typeof en = {
     gateway_port_start: "أول منفذ للبوابات (واحد لكل بيئة).",
     odoo_port_start: "أول منفذ لـ Odoo ‏(واحد لكل بيئة، 127.0.0.1 فقط).",
     idle_hours: "أوقف البيئة مؤقتًا بعد هذا العدد من الساعات دون زيارات؛ 0: أبدًا.",
+    forgotten_pause_minutes:
+      "أوقف البيئة مؤقتًا (عدا الإنتاج) إذا توقف Odoo فيها دون خطأ وبقيت قاعدة بياناتها وحدها تعمل، بعد مرور هذا العدد من الدقائق على الحالتين؛ 0: أبدًا.",
     premium_auto_install:
       "تُثبَّت الميزات المتقدمة التي تشملها خطتك وتُحدَّث بعد كل ترخيص موقّع. عند الإيقاف: فقط حين تضغط «افحص الآن».",
     premium_check_hours: "كم مرة تسأل اللوحة Sudoo.sh عن إصدارات أحدث من الميزات المتقدمة لديها.",
@@ -4375,6 +4389,10 @@ const ar: typeof en = {
       "المستودع الذي ثبت وصول رسائل الدفع منه (التحديثات الفورية أو تطبيق GitHub) لا يُفحص إلا بهذا التواتر، احتياطًا. وإذا وجد الفحص إيداعًا لم تعلنه أي رسالة عاد إلى التواتر المعتاد حتى تصل رسالة من جديد. 0: بتواتر سائر المستودعات.",
     push_message_max_kb:
       "التحديثات الفورية: أكبر رسالة دفع تُقبل، بالكيلوبايت (الدفع الذي يضم إيداعات كثيرة رسالته كبيرة).",
+    push_look_again_seconds:
+      "الدفعة التي تتجاوز الحد تجعل اللوحة تنظر في مستودعها مرة واحدة بعد هذه المدة، فلا تفوت آخر دفعة من دفعات متلاحقة. من 10 إلى 3600.",
+    push_look_again_ceiling:
+      "كم ضعفًا من الحد يُفحص في الدقيقة للعثور على دفعة كهذه، وبما لا يزيد أبدًا على 5000 رسالة. من 1 إلى 20، و1: لا شيء، فتنتظر الدفعة الفحص المعتاد.",
     push_messages_per_minute:
       "التحديثات الفورية: عدد الرسائل المقبولة في الدقيقة من مرسل واحد لمستودع واحد. 0: بلا حد.",
     branch_merge_review:

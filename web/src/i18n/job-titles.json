@@ -39,6 +39,7 @@
     "Maintenance: Update the panel to version {}",
     "Move to another engine",
     "Pause",
+    "Pause after interrupted work",
     "Paused (no visits for {} hours)",
     "Reactivate {}",
     "Rebuild from production",

@@ -69,7 +69,7 @@ log = logging.getLogger("sudoo.plugins")
 
 COLLECTION = "plugins"
 JOB_INSTANCE = "panel:plugins"  # the job "instance" of plugin work: one plugin job at a time, never a real name
-SDK_VERSION = "0.1.0"  # the plugin SDK contract this panel implements (manifest "sdk_version")
+SDK_VERSION = "0.2.0"  # the plugin SDK contract this panel implements (manifest "sdk_version")
 SDK_DIST = "sudoo-plugin-sdk"  # the SDK's package: a plugin may depend on it when the panel has it
 MAX_FILES = 5000
 MAX_RATIO = 100

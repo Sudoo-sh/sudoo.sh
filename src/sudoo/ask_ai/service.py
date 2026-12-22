@@ -26,7 +26,7 @@ from functools import cache
 from typing import Any
 
 from sudoo_plugin_sdk import ServiceError
-from sudoo_plugin_sdk.plugins import FailureAnswer, FailureHelperError, RunStopped
+from sudoo_plugin_sdk.plugins import FailureAnswer, FailureHelperError, RunStopped, TokenUsage
 
 from sudoo import accounts, plugin_callers, plugin_guard, plugin_manager, plugin_settings, plugins, projects
 from sudoo.config import settings
@@ -289,6 +289,9 @@ def _answer(
     except RunStopped as stop:
         end = {"status": "stopped", "reason": stop.reason if stop.reason in STOPS else "off"}
     except FailureHelperError as error:
+        if run is not None and isinstance(error.usage, TokenUsage):  # a failed question is charged too
+            with contextlib.suppress(TypeError, ValueError, OverflowError):
+                run.report(int(error.usage.input_tokens), int(error.usage.output_tokens))
         end = {"status": "failed", "reason": error.code if error.code in ERRORS else "plugin"}
         log.warning("ask ai: %s could not answer: %s", plugin_id, end["reason"])
     except ServiceError as error:

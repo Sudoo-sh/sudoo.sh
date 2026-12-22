@@ -11,6 +11,7 @@ import json
 import threading
 import time
 from collections.abc import Callable
+from typing import Any
 
 from sudoo_plugin_sdk import Caller, ServiceError
 from sudoo_plugin_sdk.plugins import (
@@ -57,7 +58,9 @@ def estimate(body: bytes) -> int:
 
 
 def tokens_in(answer: bytes) -> tuple[int, int] | None:
-    """(input, output) tokens as the provider's answer counts them; None when it does not say."""
+    """(input, output) tokens as the provider's answer counts them; None when it does not say. When the answer lists the
+    models that ran one after the other (`usage.iterations`), all of them are charged: the total at the top may count
+    only the last one, so the larger of the two is taken, never their sum."""
     try:
         found = json.loads(answer)
         counted = found["usage"]
@@ -65,14 +68,22 @@ def tokens_in(answer: bytes) -> tuple[int, int] | None:
         return None
     if not isinstance(counted, dict):
         return None
+    read, written = _counted(counted)
+    each = counted.get("iterations")
+    if isinstance(each, list):
+        parts = [_counted(part) for part in each if isinstance(part, dict)]
+        read = max(read, sum(part[0] for part in parts))
+        written = max(written, sum(part[1] for part in parts))
+    return (read, written) if read or written else None
 
+
+def _counted(found: dict[str, Any]) -> tuple[int, int]:
     def number(name: str) -> int:
-        value = counted.get(name)
+        value = found.get(name)
         return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
 
     read = number("input_tokens") + number("cache_creation_input_tokens") + number("cache_read_input_tokens")
-    read, written = max(read, number("prompt_tokens")), max(number("output_tokens"), number("completion_tokens"))
-    return (read, written) if read or written else None
+    return max(read, number("prompt_tokens")), max(number("output_tokens"), number("completion_tokens"))
 
 
 class Run:

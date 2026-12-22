@@ -34,8 +34,17 @@ from . import security
 
 blueprint = Blueprint("mcp", __name__)
 
-PASSED_ON = ("accept", "content-type", "last-event-id", "mcp-protocol-version", "mcp-session-id")
+PASSED_ON = (
+    "accept",
+    "content-type",
+    "last-event-id",
+    "mcp-method",
+    "mcp-name",
+    "mcp-protocol-version",
+    "mcp-session-id",
+)
 """The request's headers the plugin sees: never the token, a cookie or a signature."""
+HEADER_MAX = 300  # a longer one is refused: cut, it would no longer match the body
 SENT_BACK = ("allow", "mcp-protocol-version", "mcp-session-id")
 NAMES_SHOWN = 5
 _SAFE = re.compile(r"[^A-Za-z0-9_./:-]")
@@ -132,6 +141,8 @@ def endpoint() -> Response:
     if not decision.allowed:
         wait = str(decision.reset_seconds)
         return _refuse(429, f"Too many requests. Try again in {wait} seconds.", {"Retry-After": wait})
+    if any(len(request.headers.get(key, "")) > HEADER_MAX for key in PASSED_ON):
+        return _refuse(400, "A header of the request is too long.")
     asked = request.method
     if request.method == "POST":
         if request.mimetype != "application/json":

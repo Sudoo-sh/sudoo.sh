@@ -110,6 +110,16 @@ def _seen() -> list[Any]:
     return list(com_example_mcp.SEEN)
 
 
+def test_the_protocols_own_headers_reach_the_plugin_and_no_others(served: Flask) -> None:
+    token, _ = _token()
+    given = {"Mcp-Method": "tools/call", "Mcp-Name": "list", "Cookie": "a=b", "X-Other": "1"}
+    assert _send(served, token, "ping", given).status_code == 200
+    headers = {key.lower(): value for key, value in _seen()[-1][0].headers.items()}
+    assert headers["mcp-method"] == "tools/call" and headers["mcp-name"] == "list"
+    assert not {"authorization", "cookie", "x-other"} & set(headers)
+    assert _send(served, token, "ping", {"Mcp-Name": "x" * 301}).status_code == 400
+
+
 # ---------------------------------------------------------------- off
 
 

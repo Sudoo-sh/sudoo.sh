@@ -153,7 +153,7 @@ def test_private_submodules(fake: FakeApp, monkeypatch: pytest.MonkeyPatch) -> N
     assert found["status"] == "error" and "other/x" in found["message"] and found["fix"]["url"] == "/github"
     report.pop()
     found = _by_id(github_check.check({"repository": REPOSITORY}))["submodules"]
-    assert found["status"] == "ok" and "1 with a deploy key" in found["message"]
+    assert found["status"] == "ok" and "1 with an access key" in found["message"]
 
 
 def test_the_endpoint(fake: FakeApp, admin: Any, operator: Any) -> None:

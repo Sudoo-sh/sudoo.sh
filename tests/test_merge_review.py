@@ -85,7 +85,7 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeGitHub]:
     def fake_compare(project: Any, base: str, head: str, refresh: bool = False) -> dict[str, Any]:
         compared.append((base, head))
         if head not in gh.heads or base not in gh.heads:
-            raise compare.CompareError(f"{REPOSITORY} has no branch {head} on GitHub.", 404)
+            raise compare.CompareError(f"{REPOSITORY} has no branch {head}.", 404)
         return {**COMPARED, "base": {"branch": base, "sha": gh.heads[base]}, "head": {"branch": head,
                 "sha": gh.heads[head]}, "github_url": compare.github_url(project, base, head)}  # fmt: skip
 

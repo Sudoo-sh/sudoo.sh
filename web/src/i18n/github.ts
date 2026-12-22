@@ -1,9 +1,9 @@
-/** The GitHub access page: the GitHub App (connect, installations, disconnect), deploy keys, and GitHub's return. */
+/** The Code access page (its address stays /github): the GitHub App (connect, installations, disconnect), deploy keys, and GitHub's return. */
 import type { ReactNode } from "react";
 import { ltr } from "./plural.ts";
 
 const en = {
-  title: "GitHub access",
+  title: "Code access",
   lead: "Public repositories need nothing. For private ones, connect the GitHub App; deploy keys (one per repository) remain for servers without it.",
   connect: {
     title: "Connect GitHub",
@@ -112,13 +112,13 @@ const en = {
     nothing: "Nothing to record",
     installed: "Installed",
     installedText: "The panel can now read the repositories you allowed.",
-    back: "Back to GitHub access",
+    back: "Back to Code access",
     finishing: "Finishing with GitHub…",
   },
 };
 
 const ar: typeof en = {
-  title: "الوصول إلى GitHub",
+  title: "الوصول إلى الشيفرة",
   lead: "المستودعات العامة لا تحتاج إلى شيء. أما الخاصة فاربط تطبيق GitHub؛ وتبقى مفاتيح النشر (مفتاح لكل مستودع) للخوادم التي لا تستخدمه.",
   connect: {
     title: "اربط GitHub",
@@ -225,7 +225,7 @@ const ar: typeof en = {
     nothing: "لا شيء لتسجيله",
     installed: "ثُبّت",
     installedText: "تستطيع اللوحة الآن قراءة المستودعات التي سمحت بها.",
-    back: "العودة إلى الوصول إلى GitHub",
+    back: "العودة إلى الوصول إلى الشيفرة",
     finishing: "جارٍ الإنهاء مع GitHub…",
   },
 };

@@ -323,7 +323,7 @@ def attempt(job: Job, name: str) -> bool:
     from sudoo.instances import operations
 
     addons = store.addons_dir(name)
-    job.step("Checking GitHub for new code")
+    job.step("Checking for new code")
     operations._require_branch(job, name, addons)
     job.run(git(addons, "fetch", "origin"), timeout=900)
     target = capture(git(addons, "rev-parse", "@{upstream}"))

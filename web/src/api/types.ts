@@ -285,6 +285,33 @@ export interface Failure {
   /** a submodule the panel did not download (repos/submodule_guard.py), so the reason can be said in the reader's
    *  language with a way to the fix */
   submodule?: SubmoduleFailure;
+  /** the page that solves it (a check before a build or a creation): a panel path or an outside page */
+  fix?: { url: string; label: string };
+  /** the original technical reason, only for administrators with ERRORS_TECHNICAL_DETAILS on */
+  technical?: string;
+}
+
+/** The code access check before an instance is created (GET /repositories/access-check, repos/access_check.py) */
+export interface AccessCheck {
+  /** CREATE_ACCESS_CHECK: false when the forms do not check */
+  enabled: boolean;
+  ok: boolean;
+  problems: AccessProblem[];
+  checked_at: number | null;
+}
+
+export interface AccessProblem {
+  code: "access" | "branch" | "submodule" | "submodule_access" | "pinned";
+  /** plain words, without tool names */
+  message: string;
+  /** what to do */
+  hint: string;
+  fix?: { url: string; label: string };
+  /** the original technical reason, only for administrators with ERRORS_TECHNICAL_DETAILS on */
+  technical?: string;
+  repository?: string;
+  branch?: string;
+  path?: string;
 }
 
 /** Why a submodule was not downloaded */

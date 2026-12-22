@@ -679,7 +679,7 @@ needs you; instances are reached inside their project and branch. The sidebar on
 | :--- | :--- | :--- |
 | **Workspace** | **Overview** (this page), **Projects**, **Products**, **Starter data**, **New instance**, **Maintenance**, **Updates**, **Suggestions**, **Help** | everyone (New instance: roles that may create instances; Updates: super admins; Suggestions: when the board is on) |
 | **Selling** | **Orders**, **Demos**, **Subscriptions** | those who manage them, the members of an approval layer (Orders) and the demo specialists (Demos) |
-| **Operations** | **Backups**, **GitHub access**, **Audit log** | administrators and super admins; GitHub access also to maintainers |
+| **Operations** | **Backups**, **Code access**, **Audit log** | administrators and super admins; GitHub access also to maintainers |
 | **Administration** | **Settings**, **E-mail templates**, **Plugins**, **Accounts**, **Teams**, **API tokens**, **Support access**, **Servers** | each page to the roles allowed to use it, mostly super admins and administrators |
 | Bottom | your name and role (opens **My account**), the theme button | everyone |
 
@@ -1571,7 +1571,7 @@ read access, which it gets in one of two ways:
 A super admin connects GitHub once; the administrator's guide has the screens in detail
 ([The GitHub App](ADMIN_GUIDE.md#15-the-github-app)).
 
-1. Open **GitHub access** (sidebar, Operations) and click **Connect GitHub**.
+1. Open **Code access** (sidebar, Operations) and click **Connect GitHub**.
 2. Answer **Whose repositories will the instances use?** A private GitHub App works only on the account that owns
    it, so for a company's repositories choose **An organisation** and type its name, as in `github.com/acme`:
    `acme` (you must be an owner of the organisation on GitHub). Choose **My personal account** only when the code
@@ -1583,7 +1583,7 @@ A super admin connects GitHub once; the administrator's guide has the screens in
 
 **Choose repositories** next to the installation opens GitHub's page where you change its repositories later. If you
 installed the app on GitHub directly, or GitHub's page did not bring you back, the installation appears by itself
-within a minute when you open **GitHub access** or check a repository (**Refresh** reads it at once).
+within a minute when you open **Code access** or check a repository (**Refresh** reads it at once).
 
 Repositories of other accounts (for example your personal ones when the app belongs to the company) need deploy
 keys; the administrator's guide explains the choice
@@ -1600,7 +1600,7 @@ that one repository and nothing else. See [Deploy keys](concepts/DEPLOY_KEYS.md)
 You need **admin rights on the repository on GitHub** to add a key. If you do not have them, send the key to
 someone who does.
 
-1. Under **Deploy keys** on the **GitHub access** page, click **Add**.
+1. Under **Deploy keys** on the **Code access** page, click **Add**.
 2. Enter the repository (`https://github.com/owner/repository` or `owner/repository`) and click **Create key**.
 3. The panel shows the public key. Copy it, then click **Open GitHub** (the repository's **Settings, Deploy keys,
    Add deploy key** page).
@@ -2194,7 +2194,7 @@ as in the repository.
 
 ### Page tours
 
-A short tour starts by itself the first time you open the **Overview**, **Projects**, **Backups**, the **Audit log**, **Settings**, **Plugins**, **Accounts**, **API tokens**, **E-mail templates**, **GitHub access**, **Maintenance**, **New instance** or an **instance's own page**, once you have seen the first-visit
+A short tour starts by itself the first time you open the **Overview**, **Projects**, **Backups**, the **Audit log**, **Settings**, **Plugins**, **Accounts**, **API tokens**, **E-mail templates**, **Code access**, **Maintenance**, **New instance** or an **instance's own page**, once you have seen the first-visit
 tour. It outlines one item at a time in plum and never clicks anything for you; the **bin** on a backup is only
 pointed at, and deleting still asks you first. The tour does not take the keyboard focus: a screen reader announces
 it, **Tab** reaches its buttons, and **F6** moves into it and back to where you were. **Next**, **Back** and **Skip**

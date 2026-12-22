@@ -134,8 +134,8 @@ def _push(job: Job, addons: Path, what: str) -> None:
     if job.run_unchecked(git(addons, "push"), timeout=300):
         job.run_unchecked(git(addons, "reset", "--hard", "HEAD~1"))
         raise JobError(
-            f"GitHub refused {what}. The repository's deploy key or the GitHub App needs write access; the change was "
-            "undone on the server."
+            f"The code repository refused {what}. The panel needs write access to the repository (its access key or "
+            "the panel's app); the change was undone on the server."
         )
 
 

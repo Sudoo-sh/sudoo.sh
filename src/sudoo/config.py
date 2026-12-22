@@ -2658,6 +2658,27 @@ class Settings(BaseSettings):
     build_preflight_timeout_seconds: int = Field(
         20, ge=1, le=300, description="Seconds each check before a build may take."
     )
+    create_access_check: bool = Field(
+        True,
+        description="The New instance form and a branch's Create instance dialog check, before Create, that the "
+        "panel can read the repository, the branch exists and every submodule's repository can be read; while "
+        "something is wrong the problem and its fix are shown and Create waits. Off: the forms do not check (the "
+        "creation itself still checks first while BUILD_PREFLIGHT is on).",
+    )
+    create_access_check_cache_seconds: int = Field(
+        60,
+        ge=0,
+        le=3600,
+        description="Seconds the result of the code access check before creating is reused for the same repository "
+        "and branch, so filling in the form does not ask again and again (Check again always asks anew; 0: never "
+        "reused).",
+    )
+    errors_technical_details: bool = Field(
+        False,
+        description="Failure and problem messages are written in plain words, without the names of the tools "
+        "behind them. On: administrators (settings.manage) also see a folded Technical details line with the "
+        "original technical reason under the message.",
+    )
     git_max_parallel: int = Field(
         4,
         ge=1,
@@ -4775,7 +4796,7 @@ class Settings(BaseSettings):
             if parts.password is not None or (parts.username and parts.scheme not in ("ssh", "git+ssh")):
                 raise ValueError(
                     "must not contain a user name or password (they would end up in job logs and in the add-ons' "
-                    ".git/config); use an SSH address and give the server a deploy key under GitHub access"
+                    ".git/config); use an SSH address and give the server a deploy key on the Code access page"
                 )
         return value
 
@@ -5314,6 +5335,9 @@ EDITABLE = (
     "git_max_parallel",
     "build_preflight_pinned",
     "build_preflight_timeout_seconds",
+    "create_access_check",
+    "create_access_check_cache_seconds",
+    "errors_technical_details",
     "instance_owner_change",
     "project_handoff_export",
     "project_transfer",

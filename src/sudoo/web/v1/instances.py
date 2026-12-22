@@ -1209,7 +1209,7 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
         refuse_plain(name)
     if action == "connect-repository":
         if has_repository(name):
-            abort(409, f"{name} has a GitHub repository already. Switch branch changes its code.")
+            abort(409, f"{name} has a code repository already. Switch branch changes its code.")
         if projects.of_workspace_instance(name):
             abort(
                 409,

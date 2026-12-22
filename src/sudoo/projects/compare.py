@@ -95,7 +95,7 @@ def _modules(
 
 def _from_github(project: Mapping[str, Any], base_sha: str, head_sha: str) -> dict[str, Any]:
     if projects.no_repository(project):  # its repository is the Product's, not its own: nothing of it is read
-        raise CompareError("A Workspace has no GitHub repository of its own.", 502)
+        raise CompareError("A Workspace has no code repository of its own.", 502)
     owner = str(project["repository"]).split("/")[0]
     token = github_app.token_for(owner) if github_app.connected() else None
     if token is None:
@@ -133,7 +133,7 @@ def compare(project: Mapping[str, Any], base: str, head: str, refresh: bool = Fa
         raise CompareError(error, 502)
     for name in (base, head):
         if name not in found:
-            raise CompareError(f"{project['repository']} has no branch {name} on GitHub.", 404)
+            raise CompareError(f"{project['repository']} has no branch {name}.", 404)
     base_sha, head_sha = found[base], found[head]
     key = (str(project["id"]), base_sha, head_sha)
     with _lock:

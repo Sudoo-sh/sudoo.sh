@@ -1525,7 +1525,7 @@ def create_instance(project_id: str, branch: str) -> Response:
         if error:
             abort(502, error)
         if branch not in heads:
-            abort(404, f"{found['repository']} has no branch {branch} on GitHub.")
+            abort(404, f"{found['repository']} has no branch {branch}.")
     stage = projects.branch_stage(found, branch)
     if instances_api.developer_token() and stage != stages.DEVELOPMENT:
         instances_api.refuse_developer_token(
@@ -2075,7 +2075,7 @@ def check_github(project_id: str) -> Response:
 
     project = _project(project_id, "projects.manage")
     if projects.no_repository(project):  # no repository of its own: nothing of it is checked from here
-        abort(409, "This project has no GitHub repository of its own: there is no GitHub link to check.")
+        abort(409, "This project has no code repository of its own: there is no connection to check.")
     results = github_check.check(project)
     status = github_check.overall(results)
     problems = [f"{r['id']}: {r['status']}" for r in results if r["status"] in ("error", "warning")]

@@ -60,7 +60,8 @@ def test_parse_pinned_reads_commit_entries() -> None:
 def test_an_unreadable_repository_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(preflight, "_git", Git({"ls-remote": (False, "", "fatal: Authentication failed")}))
     (found,) = preflight.check(ADDRESS, "main")
-    assert found["code"] == "access" and ADDRESS in found["message"]
+    assert found["code"] == "access" and "Acme/Shop" in found["message"] and "GitHub" not in found["message"]
+    assert found["technical"] == "fatal: Authentication failed"
 
 
 def test_a_missing_branch_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -107,7 +108,7 @@ def test_fail_fast_raises_the_reason() -> None:
     job = jobs.Job("acme", "Automatic update", "update", "system")
     with pytest.raises(jobs.JobError, match="does not exist") as raised:
         preflight.fail_fast(job, "acme", preflight.problem("branch", "The branch x does not exist.", "Push it."))
-    assert raised.value.hint == "Push it."
+    assert raised.value.hint == "The branch x does not exist. Push it."
 
 
 def test_a_problem_becomes_a_failed_build_without_a_slot(monkeypatch: pytest.MonkeyPatch) -> None:

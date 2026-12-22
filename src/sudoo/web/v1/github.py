@@ -19,6 +19,9 @@ POST   /api/v1/deploy-keys                         create for {"repo"}; the publ
 DELETE /api/v1/deploy-keys/<owner>/<repo>          delete -> 204
 GET    /api/v1/repositories/branches?url=          branches of a repository and its default branch
 GET    /api/v1/repositories/access?url=&branch=    can the server read the repository and its submodules
+GET    /api/v1/repositories/access-check?url=&branch=&refresh=
+                                                   the check before creating (repos/access_check.py): the repository,
+                                                   the branch and every submodule's repository, in plain words
 
 Connecting, installing and disconnecting the app are for super admins (settings.manage); everyone who manages
 GitHub access sees its state.
@@ -33,14 +36,15 @@ from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
 
-from flask import Blueprint, Response, abort, request, session
+from flask import Blueprint, Response, abort, g, request, session
 
 from sudoo import exposure, triggers
+from sudoo.repos import access_check
 from sudoo.repos import github as gh
 from sudoo.repos import github_app as app
 
 from .. import validation as check
-from ..security import can, log, require
+from ..security import can, log, require, shows_technical_details
 from .responses import PREFIX, created, no_content, ok
 
 blueprint = Blueprint("github", __name__)
@@ -218,6 +222,7 @@ def list_keys() -> Response:
 def create_key() -> Response:
     rid, public_key = gh.create_key(check.repo_reference(check.text(check.body(), "repo")))
     log("deploy key created", detail=rid)
+    access_check.forget()
     return created(
         {"repo": rid, "public_key": public_key, "github_url": gh.add_key_url(rid)}, f"{PREFIX}/deploy-keys/{rid}"
     )
@@ -231,6 +236,7 @@ def delete_key(owner: str, repo: str) -> Response:
         abort(404, "There is no deploy key for this repository.")
     gh.delete_key(rid)
     log("deploy key deleted", detail=rid)
+    access_check.forget()
     return no_content()
 
 
@@ -252,3 +258,35 @@ def access() -> Response:
         {"repositories": report, "all_ok": all(entry["ok"] for entry in report)},
         meta={"can_manage_keys": can("github.manage"), "github_app": app.connected()},
     )
+
+
+@blueprint.get("/repositories/access-check")
+@require("instances.create")
+def access_before_create() -> Response:
+    """{"enabled", "ok", "problems": [{"code", "message", "hint", "fix"?, "technical"?}], "checked_at"}: what would
+    stop an instance of this branch from being created, in plain words, with the page that fixes it. "technical"
+    only for administrators with ERRORS_TECHNICAL_DETAILS. CREATE_ACCESS_CHECK off: {"enabled": false, "ok": true}.
+
+    The same access as creating an instance of that branch (and as GET /repositories/modules): a GitHub address only
+    (never a local, private-network or file address), and for a project's repository the caller must be able to
+    create in that branch; otherwise the same 404 whether the repository or branch exists or not, before anything is
+    read, so the answer tells nothing about a project the caller cannot see."""
+    from sudoo import projects
+    from sudoo.config import settings
+    from sudoo.projects import access as project_access
+
+    address = check.repo_address(check.text(request.args, "url"))
+    branch = check.branch(check.text(request.args, "branch"))
+    home = projects.by_repository(gh.repo_name(address) or "")
+    refused = project_access.refusal(g.user, "instances.create", home, branch if home is not None else None)
+    if refused is not None:
+        log("refused: check the code access of a repository", ok=False, detail=refused[1])
+        abort(*refused)
+    if not settings.create_access_check:
+        return ok({"enabled": False, "ok": True, "problems": [], "checked_at": None})
+    found = access_check.check(address, branch, refresh=request.args.get("refresh") == "true")
+    technical = shows_technical_details()
+    problems = [
+        {key: value for key, value in each.items() if technical or key != "technical"} for each in found["problems"]
+    ]
+    return ok({"enabled": True, "ok": found["ok"], "problems": problems, "checked_at": found["checked_at"]})

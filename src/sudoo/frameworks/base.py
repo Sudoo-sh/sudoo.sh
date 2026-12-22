@@ -11,9 +11,12 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from sudoo.config import Settings
+
+if TYPE_CHECKING:
+    from sudoo.engines.kubernetes.layout import ClusterLayout
 
 CAPABILITIES = frozenset(
     {
@@ -196,6 +199,10 @@ class Framework(ABC):
 
     def earlier_image(self, name: str, service: str, env: Mapping[str, str]) -> str | None:
         """The image (name and tag) `service` was made with, for an instance older than the panel's records."""
+        return None
+
+    def cluster_layout(self) -> ClusterLayout | None:
+        """How the application runs on the Kubernetes engine; None when it does not."""
         return None
 
     @abstractmethod

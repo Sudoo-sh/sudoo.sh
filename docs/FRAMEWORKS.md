@@ -247,6 +247,12 @@ Compose file and keeps the record of what was applied for any framework:
 rule can allow a capability that reaches beyond the container. The checks that follow use the record alone, so they go on
 when a framework cannot be loaded. The record keeps its keys, and one written by an earlier release is read as it is.
 
+**On Kubernetes** the engine asks `Framework.cluster_layout()`: the workload of each service, the objects to apply and the
+Job that one-off commands run in (`engines/kubernetes/layout.py`; Odoo's are in `frameworks/odoo/kubernetes.py`). These are
+Kubernetes objects and not made from the service set, an exception to [section 5](#5-the-hook-groups): the engine is a
+beta, Odoo alone runs there, and its probes, secrets and volumes differ from the Docker ones. A second framework on
+Kubernetes is the moment to look at one description for both. A framework without a layout is refused there.
+
 ---
 
 ## 8. Naming and migration rules

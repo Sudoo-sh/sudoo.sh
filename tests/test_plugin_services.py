@@ -11,8 +11,8 @@ import pytest
 from flask import Flask
 from sudoo_plugin_sdk import Caller, ServiceError
 
-from plugin_helpers import change_record, plugin
-from instance_helpers import clear, make_instance
+from instance_helpers import clear
+from plugin_helpers import change_record, full_instance, plugin
 from sudoo import accounts, api_tokens, plugin_callers, plugin_settings, projects
 from sudoo.config import live
 from sudoo.core import audit, jobs
@@ -32,9 +32,9 @@ def shop(app: Flask, passwords: dict[str, str]) -> Iterator[dict[str, Any]]:
     made: list[str] = []
     one = projects.create(repository="Acme/Shop", odoo_version="18.0", edition="community", origin="linked", user="t")
     two = projects.create(repository="Acme/Bank", odoo_version="18.0", edition="community", origin="linked", user="t")
-    make_instance(made, "shop-dev", "development", PROJECT=one["id"], GIT_BRANCH="dev")
-    make_instance(made, "shop-live", "production", PROJECT=one["id"], GIT_BRANCH="main")
-    make_instance(made, "bank-dev", "development", PROJECT=two["id"], GIT_BRANCH="dev")
+    full_instance(made, "shop-dev", "development", PROJECT=one["id"], GIT_BRANCH="dev")
+    full_instance(made, "shop-live", "production", PROJECT=one["id"], GIT_BRANCH="main")
+    full_instance(made, "bank-dev", "development", PROJECT=two["id"], GIT_BRANCH="dev")
     if accounts.get("viewer1") is None:
         accounts.create("viewer1", "viewer", "amber-falcon-harbor-93")
     yield {"one": one["id"], "two": two["id"]}
@@ -191,7 +191,9 @@ def test_another_project_is_refused_and_left_out(tools: PanelServices, started: 
 
 
 def test_a_project_the_person_cannot_see_does_not_exist(tools: PanelServices, shop: dict[str, Any]) -> None:
-    projects.update(shop["one"], access={"mode": "restricted", "grants": [], "model": "legacy"})
+    projects.change(
+        shop["one"], lambda found: {**found, "access": {"mode": "restricted", "grants": [], "model": "legacy"}}
+    )
     with _as({"name": "viewer1", "role": "viewer"}) as caller:
         _refused(404, tools.instances.get, caller, "shop-dev")
         assert tools.instances.list(caller) == []
@@ -298,7 +300,9 @@ def test_what_is_never_offered_answers_501(tools: PanelServices, started: list[t
     assert not started
 
 
-@pytest.mark.parametrize("name", ["../settings", "shop-dev/credentials", "shop-dev?x=1", "..", "", "a%2fb", "x\r\ny", 5])
+@pytest.mark.parametrize(
+    "name", ["../settings", "shop-dev/credentials", "shop-dev?x=1", "..", "", "a%2fb", "x\r\ny", 5]
+)
 def test_a_name_cannot_lead_to_another_route(tools: PanelServices, name: Any) -> None:
     with _as(SUPER) as caller:
         _refused(400, tools.instances.get, caller, name)

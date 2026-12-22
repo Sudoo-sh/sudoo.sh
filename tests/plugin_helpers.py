@@ -66,3 +66,11 @@ def plugin(
 def change_record(plugin_id: str, **values: Any) -> None:
     """Change the install record (disabled, other permissions) as an update or an administrator does."""
     storage().change(plugin_manager.COLLECTION, plugin_id, lambda rec: rec and {**rec, **values})
+
+
+def full_instance(made: list[str], name: str, stage: str, **env: Any) -> str:
+    """An instance folder with every value the API shows of one."""
+    from instance_helpers import make_instance
+
+    shown = {"GIT_REPO": "", "GIT_BRANCH": "", "AUTO_UPDATE": "false", "AUTO_UPGRADE": "false", "AUTO_PAUSE": "false"}
+    return make_instance(made, name, stage, **{**shown, "DELETE_AFTER_DAYS": 0, **env})

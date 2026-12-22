@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.credential_helpers import unconfirmed
 
 from plugin_helpers import plugin
 from sudoo import plugin_manager, plugin_settings, plugins, projects
@@ -125,6 +126,7 @@ def test_the_plugin_never_gets_the_secret_of_a_destination(admin: Client, helper
 
 
 def test_a_secret_needs_a_fresh_confirmation(admin: Client, helper: dict[str, Any]) -> None:
+    unconfirmed(admin[0])
     answer = _patch(admin, api_key=KEY)
     assert answer.status_code == 403 and answer.get_json()["code"] == "confirm_required"
     assert not plugin_settings.secret_is_set(HELPER, "api_key")
@@ -176,6 +178,7 @@ def test_an_address_is_approved_as_it_was_shown(admin: Client, helper: dict[str,
 def test_approving_an_address_needs_a_fresh_confirmation(admin: Client, helper: dict[str, Any]) -> None:
     client, headers = admin
     shown = client.get(f"{PATH}/settings").get_json()["data"]["hosts"][0]["fingerprint"]
+    unconfirmed(client)
     answer = client.put(f"{PATH}/hosts/model", json={"approved": True, "fingerprint": shown}, headers=headers)
     assert answer.status_code == 403 and answer.get_json()["code"] == "confirm_required"
 

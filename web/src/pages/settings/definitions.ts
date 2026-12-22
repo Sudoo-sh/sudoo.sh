@@ -85,7 +85,15 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
     groups: [
       {
         id: "newInstances",
-        keys: ["auto_pause", "idle_hours", "auto_update", "auto_upgrade", "delete_after_days", "odoo_admin_password"],
+        keys: [
+          "auto_pause",
+          "idle_hours",
+          "forgotten_pause_minutes",
+          "auto_update",
+          "auto_upgrade",
+          "delete_after_days",
+          "odoo_admin_password",
+        ],
       },
       {
         id: "stages",
@@ -820,6 +828,8 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "poll_with_pushes_minutes",
           "push_message_max_kb",
           "push_messages_per_minute",
+          "push_look_again_seconds",
+          "push_look_again_ceiling",
           "update_triggers",
           "github_webhook_secret",
         ],

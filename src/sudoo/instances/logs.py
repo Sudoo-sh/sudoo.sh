@@ -52,6 +52,8 @@ MATCH_CHARS = 4096
 """Only the first characters of an entry are searched (a megabyte line cannot slow a search down)."""
 PATTERN_ENTRY_SECONDS = 0.02
 PATTERN_REQUEST_SECONDS = 2.0
+PATTERN_REPEATS = 100_000
+"""Largest size of a search pattern with its counted repetitions written out (_written_out)."""
 MAX_SCAN_BYTES = 64 * 2**20
 """A page reads at most this much of a log (Docker's rotated files are far smaller by default)."""
 JOB_LOG_LINES = 20000
@@ -171,11 +173,98 @@ def matcher(query: str) -> Callable[[str], bool]:
     return lambda line: wanted in line.casefold()
 
 
+def _written_out(pattern: str) -> int:
+    """At least the size of `pattern` with every counted repetition in it written out: counts in a row add up, a count
+    around a group multiplies what the group holds."""
+    unsure = False  # syntax this small reader does not follow
+    sizes = [0]  # of each open group, the outermost first
+    last = 0  # of the item a count would repeat
+    at = 0
+    while at < len(pattern):
+        char = pattern[at]
+        end = _count_end(pattern, at)
+        if char == "(":
+            unsure = unsure or _changes_the_syntax(pattern, end)
+            sizes.append(1)
+            last = 0
+        elif char == ")" and len(sizes) > 1:
+            last = sizes.pop()
+            sizes[-1] += last
+        elif end > at + 1:
+            times = max([1, *_numbers(pattern[at:end])])
+            sizes[-1] += last * (times - 1) + end - at
+            last = last * times + end - at
+        else:
+            unsure = unsure or char == ")"
+            if char == "\\":
+                end += 1
+            elif char == "[":
+                end, plain = _set_end(pattern, at)
+                unsure = unsure or not plain
+            last = 1
+            sizes[-1] += end - at
+        at = end
+    return _as_if_nested(pattern) if unsure or len(sizes) > 1 else sizes[0]
+
+
+def _as_if_nested(pattern: str) -> int:
+    """The size of `pattern` with every count in it, wherever it stands, taken as a multiplier: never too small."""
+    size = len(pattern)
+    for at in range(len(pattern)):
+        size *= max([1, *_numbers(pattern[at : _count_end(pattern, at)])]) if pattern[at] == "{" else 1
+    return size
+
+
+def _count_end(pattern: str, at: int) -> int:
+    """Where the count that starts at `at` ends ("{2,5}"), or the next character when none starts there."""
+    if pattern[at] != "{":
+        return at + 1
+    for end in range(at + 1, len(pattern)):
+        if pattern[end] == "}":
+            return end + 1
+        if pattern[end] == "{":
+            break
+    return at + 1
+
+
+def _set_end(pattern: str, at: int) -> tuple[int, bool]:
+    """Where the character set that starts at `at` ends, and whether it is a plain one (no "[" in it, and closed)."""
+    end = at + 1
+    if pattern[end : end + 1] == "^":
+        end += 1
+    first = end
+    while end < len(pattern) and (pattern[end] != "]" or end == first):
+        if pattern[end] == "[":
+            return at + 1, False
+        end += 2 if pattern[end] == "\\" else 1
+    return min(end + 1, len(pattern)), end < len(pattern)
+
+
+def _changes_the_syntax(pattern: str, at: int) -> bool:
+    """Whether the group whose content starts at `at` is a comment, or sets a flag that changes how the rest reads."""
+    if pattern[at : at + 1] != "?":
+        return False
+    at += 1
+    if pattern[at : at + 1] == "#":
+        return True
+    while at < len(pattern) and (pattern[at].isalnum() or pattern[at] == "-"):
+        if pattern[at] in "xV":
+            return True
+        at += 1
+    return False
+
+
+def _numbers(count: str) -> list[int]:
+    return [int(part) for part in "".join(c if c in "0123456789" else " " for c in count).split()]
+
+
 def compile_pattern(pattern: str) -> regex.Pattern[str]:
-    """`pattern` as a regular expression (ignoring case), or ValueError with what is wrong: too long, not valid, or
-    too slow already on short probe texts (nested repetitions such as `(a+)+`)."""
+    """`pattern` as a regular expression (ignoring case), or ValueError with what is wrong: too long, not valid, too
+    many repetitions, or too slow already on short probe texts (nested repetitions such as `(a+)+`)."""
     if len(pattern) > MAX_QUERY:
         raise ValueError(f"The pattern is too long (at most {MAX_QUERY} characters).")
+    if _written_out(pattern) > PATTERN_REPEATS:
+        raise ValueError("This regular expression has too many repetitions. Simplify it.")
     try:
         compiled = regex.compile(pattern, regex.IGNORECASE | regex.V0)
     except (regex.error, OverflowError, RecursionError) as error:

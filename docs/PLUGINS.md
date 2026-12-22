@@ -59,6 +59,14 @@ with the plugin SDK (a `SudooPlugin` subclass): it is created once with the `Plu
 | Second factor | `sudoo.second_factors` | `SECOND_FACTORS` (a list) | `auth/base.py`: `SecondFactor` | `email`, `totp` |
 | Mailer | `sudoo.mailers` | `MAILER` | `mail/base.py`: `Mailer` | `smtp`, `none` |
 | Rate limiter | `sudoo.rate_limiters` | `RATE_LIMITER` | `limits/base.py`: `RateLimiter` | `memory` |
+| Engine (where an instance runs) | `sudoo.engines` | `ENGINE` in the instance's `.env` | `engines/base.py`: `Engine` | `docker`, `kubernetes` (beta) |
+| Framework (what an instance runs) | `sudoo.frameworks` | `FRAMEWORK` in the instance's `.env` | `frameworks/base.py`: `Framework` | `odoo` |
+
+Engines and frameworks differ from the others in three ways. They belong to an instance, not to the panel, so several
+can be in use at once. They have no fallback: an instance cannot run on another engine than its own, so the action
+fails and says which one could not be loaded. And only those of the panel's own Python environment are used: a plugin
+from the marketplace cannot provide one, because it would run every command of every instance. An instance without the
+key uses `docker` and `odoo`; the panel does not add the key to instances that exist.
 
 See which plugins are installed and which are in use:
 

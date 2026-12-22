@@ -8,16 +8,46 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Plugins can use the panel's own operations:** a marketplace plugin can list, read and change instances, jobs and
+  backups for the person or API token a request came from, never with more rights than theirs or than the permissions
+  the plugin was installed with. Each call is in the audit log with the plugin's name. A plugin cannot confirm a change to
+  production, read passwords or open a shell.
+- **Settings for plugins:** the panel keeps the settings a plugin declares, stores its secrets encrypted and write-only,
+  turns it on for chosen projects (it is off everywhere at first), and asks an administrator to approve each address the
+  plugin may reach. Each installed plugin has its settings page on the Plugins page, in English and Arabic.
+- **Ask AI:** where a build, a check or an instance failed, people can ask an installed AI plugin what went wrong. The
+  answer names the cause, a suggested fix, and the files and log lines it is about; the panel changes nothing by itself.
+  Off by default: an administrator turns it on, after being told that log and code excerpts are sent to the plugin's
+  provider, and approves the provider's address. There are limits for each question and person, and a monthly budget at
+  which it stops.
+- **MCP:** with an MCP plugin installed and MCP turned on in the settings, a person's own assistant program can use the
+  panel at `/mcp`, with an API token that was allowed for it and only with that person's rights. Off by default, with a
+  rate limit, and every request is in the audit log. Changes to production that need a confirmation are refused there.
 - **Plugins that are coming soon:** the Marketplace page shows a plugin the marketplace has announced with a "Coming
   soon" badge and a sentence saying it is not available yet, without a price or an install button. Panels before this
   version are not shown those plugins.
 
+## [3.11.7] - 2026-12-22
+
+### Added
+
+- `FORGOTTEN_PAUSE_MINUTES` (60; 0: never), in Settings › Instances: an instance whose Odoo was stopped without an error
+  while only its database keeps running is marked as paused after this time, and its database is stopped. Never
+  production, a crashed Odoo, an instance a job works on, or one that was stopped a moment ago.
+
 ### Fixed
 
+- **A paused or switched-off instance keeps its state after work on it:** an Odoo update started a paused instance to
+  check it and stopped it again, but left it shown as "Stopped", so its database could keep running for days. Every
+  such work (Odoo and code updates, backups, products, a new address, copies for staging and upgrade tests) now puts
+  the instance back exactly as it was, also when the work fails or the panel is restarted in the middle.
+- **Limits on log search patterns and on hiding secrets:** a search pattern has a limit on its repetitions, and hiding
+  secrets in the lines of a failed step has a time limit; past it the whole text is hidden.
 - **The last push of a large burst is not missed:** when a repository sends more push messages than
   `PUSH_MESSAGES_PER_MINUTE` accepts, a signed push over the limit makes the panel look at that repository once,
   `PUSH_LOOK_AGAIN_SECONDS` (60) later. `PUSH_LOOK_AGAIN_CEILING` (10 times the limit) bounds what is examined in a
   flood.
+- Error details of a failed job are prepared quickly also when a log line is very long.
 
 ## [3.11.6] - 2026-12-22
 
@@ -2931,7 +2961,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.6...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.7...HEAD
+[3.11.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.6...v3.11.7
 [3.11.6]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.5...v3.11.6
 [3.11.5]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.4...v3.11.5
 [3.11.4]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.3...v3.11.4

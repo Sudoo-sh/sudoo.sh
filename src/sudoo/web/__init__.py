@@ -4,6 +4,7 @@ security.py     who is calling (session or API token), permissions, rate limits,
 signin.py       signing in: password, second factor, restricted sessions
 validation.py   checks every value received from a browser or API client
 docs.py         the documentation (README.md, docs/): rendered for the web app's Help pages, and its images
+mcp.py          /mcp: assistant programs, through an MCP plugin
 v1/             the API (/api/v1) and the live event stream
 """
 
@@ -18,12 +19,12 @@ from flask import Flask, Response, jsonify, request
 from flask.typing import ResponseReturnValue
 from werkzeug.exceptions import HTTPException
 
-from sudoo import accounts, background, exposure, link_deadline, triggers
+from sudoo import accounts, background, exposure, link_deadline, plugin_services, triggers
 from sudoo.config import settings
 from sudoo.core import event_bridge, resilience, shared, slots
 from sudoo.triggers import push_messages
 
-from . import admission, docs, security, v1
+from . import admission, docs, mcp, security, v1
 
 
 def default_password_warning() -> str | None:
@@ -88,6 +89,8 @@ def create_app() -> Flask:
     resilience.attempt("several servers", servers.install, app)  # requests about another server's instances
     app.register_blueprint(docs.blueprint)
     v1.register(app)
+    app.register_blueprint(mcp.blueprint)
+    plugin_services.bind(app)
     app.add_url_rule("/healthz", "health", health)
     app.register_blueprint(push_messages.blueprint())  # Instant updates: answers for repositories set up in the panel
     for webhook in triggers.blueprints():  # endpoints of the enabled update triggers, under /hooks/

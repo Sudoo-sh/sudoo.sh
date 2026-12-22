@@ -295,6 +295,57 @@ def test_catastrophic_patterns_are_refused(pattern: str) -> None:
     assert time.monotonic() - started < 1
 
 
+ORDINARY = [
+    (r"\d{4}-\d{2}-\d{2}", "2026-12-22 10:00:00,123 7 INFO"),
+    (r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", "2026-12-22 10:00:00,123 7 INFO"),
+    (r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} \d+ (ERROR|CRITICAL) \S+", "2026-12-22 10:00:00,123 7 ERROR shop x"),
+    (r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", "from 203.0.113.7 -"),
+    (r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{2,5})?\b", "from 203.0.113.7:5432 -"),
+    (
+        r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}.*\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}",
+        "2026-12-22 10:00:00,123 203.0.113.7",
+    ),
+    (r"([0-9a-f]{1,4}:){7}[0-9a-f]{1,4}", "2001:db8:0:0:0:8a2e:370:7334"),
+    (r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "123e4567-e89b-12d3-a456-426614174000"),
+    (r"Traceback \(most recent call last\)", "Traceback (most recent call last):"),
+    (r'File "[^"]+", line \d+, in \w+', 'File "/opt/x.py", line 42, in create'),
+    (r"\w+(Error|Exception|Warning): .*", "psycopg2.OperationalError: refused"),
+    (r'"(GET|POST) [^"]*" [45]\d{2}', '"GET /web HTTP/1.1" 502 -'),
+    (r"[\w.+-]+@[\w-]+\.[a-z]{2,10}", "mail to a.b@example.org"),
+    (r"(?i)longpolling|bus\.bus", "bus.bus"),
+    (r"خطأ|فشل", "فشل تحميل الوحدة"),
+]
+
+
+@pytest.mark.parametrize(("pattern", "text"), ORDINARY)
+def test_patterns_people_use_are_accepted_and_match(pattern: str, text: str) -> None:
+    assert logs.compile_pattern(pattern).search(text)
+
+
+def test_a_pattern_over_the_limit_on_repetitions_is_refused_before_it_is_compiled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(logs, "PATTERN_REPEATS", 20)
+    monkeypatch.setattr(logs.regex, "compile", lambda *args: pytest.fail("compiled"))
+    with pytest.raises(ValueError, match="too many repetitions"):
+        logs.compile_pattern(r"\d{40}")
+
+
+@pytest.mark.parametrize(
+    ("pattern", "least", "most"),
+    [
+        (r"a{5}b{5}", 10, 20),  # in a row: added
+        (r"(a{5}b){5}", 30, 60),  # around a group: multiplied
+        (r"(a[)]{5}){5}", 30, 80),  # a bracket in a set, or escaped, is a character
+        (r"(a\){5}){5}", 30, 60),
+        (r"(?x)(a{5}){5}", 25, 400),  # syntax that is not followed: never too small
+        (r"([[:alpha:])]{5}){5}", 25, 600),
+    ],
+)
+def test_the_size_of_a_pattern_with_its_repetitions(pattern: str, least: int, most: int) -> None:
+    assert least <= logs._written_out(pattern) <= most
+
+
 def test_a_pattern_slow_on_the_log_itself_stops(monkeypatch: pytest.MonkeyPatch) -> None:
     filters = logs.filters_from({"q": "shop", "regex": "1"})
     monkeypatch.setattr(logs, "PATTERN_REQUEST_SECONDS", -1)
@@ -483,3 +534,8 @@ def test_the_refresh_choices_are_a_setting(admin: Client) -> None:
     for wrong in ("", "0", "5,abc", "1,2,3,4,5,6,7", "3601"):
         with pytest.raises(Exception):  # noqa: B017 - pydantic's validation error
             config.Settings(_env_file=None, log_view_refresh_seconds=wrong)
+
+
+@pytest.mark.parametrize("pattern", ["[[]{7,}x{7,}", "x{7}{7}[", "(?x)a{7}b{7}", "a{7}b{7})"])
+def test_a_pattern_the_reader_does_not_follow_counts_every_repetition(pattern: str) -> None:
+    assert logs._written_out(pattern) >= len(pattern) * 49

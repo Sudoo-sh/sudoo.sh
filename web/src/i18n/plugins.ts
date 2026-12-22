@@ -31,6 +31,7 @@ const en = {
     theme: "Themes",
     api: "API",
     mcp: "MCP",
+    failure_helper: "Ask AI",
     extension: "Extensions",
   } as Record<string, string>,
   plans: { monthly: "Monthly", yearly: "Yearly", fixed_term: "Fixed term", one_time: "One time" } as Record<
@@ -317,6 +318,7 @@ const ar: typeof en = {
     background_task: "أعمال في الخلفية",
     theme: "المظاهر",
     api: "API",
+    failure_helper: "اسأل الذكاء الاصطناعي",
     mcp: "MCP",
     extension: "الامتدادات",
   },

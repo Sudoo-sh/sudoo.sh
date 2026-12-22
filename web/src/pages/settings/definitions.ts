@@ -85,7 +85,15 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
     groups: [
       {
         id: "newInstances",
-        keys: ["auto_pause", "idle_hours", "auto_update", "auto_upgrade", "delete_after_days", "odoo_admin_password"],
+        keys: [
+          "auto_pause",
+          "idle_hours",
+          "forgotten_pause_minutes",
+          "auto_update",
+          "auto_upgrade",
+          "delete_after_days",
+          "odoo_admin_password",
+        ],
       },
       {
         id: "stages",
@@ -843,7 +851,34 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
       },
     ],
   },
-  { id: "marketplace", groups: [] },
+  {
+    id: "marketplace",
+    groups: [
+      {
+        id: "askAi",
+        keys: [
+          "ask_ai_enabled",
+          "ask_ai_who",
+          "ask_ai_questions_per_month",
+          "ask_ai_tokens_per_month",
+          "ask_ai_tokens_per_question",
+          "ask_ai_seconds",
+          "ask_ai_requests",
+          "ask_ai_file_calls",
+          "ask_ai_per_person_hour",
+          "ask_ai_running",
+          "ask_ai_log_lines",
+          "ask_ai_keep_days",
+        ],
+      },
+      {
+        id: "pluginRequests",
+        keys: ["plugin_http_timeout_seconds", "plugin_http_request_kb", "plugin_http_answer_kb"],
+      },
+      { id: "mcp", keys: ["mcp_enabled", "mcp_requests_per_minute", "mcp_stream_seconds", "mcp_max_streams"] },
+      { id: "pluginServices", keys: ["plugin_log_lines", "plugin_wait_seconds"] },
+    ],
+  },
   {
     id: "plan",
     groups: [

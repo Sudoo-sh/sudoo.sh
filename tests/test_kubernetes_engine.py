@@ -283,7 +283,7 @@ def test_apply_writes_every_object_and_the_service_address(fake: FakeApi, instan
     assert "db_password = pw" in secret["stringData"]["odoo.conf"]
     assert fake.objects[("Deployment", NS, "odoo")]["spec"]["replicas"] == 0  # applying starts nothing
     assert store.read_env(instance)["ODOO_HOST"] == "10.43.0.17"
-    assert kube.odoo_host(store.read_env(instance)) == "10.43.0.17"
+    assert kube.host(store.read_env(instance), "odoo") == "10.43.0.17"
     assert store.exists(instance) and instance in store.names()
     assert gateway.odoo_host(store.read_env(instance)) == "10.43.0.17"
 
@@ -323,13 +323,24 @@ def test_commands_go_through_the_engine_s_command_line(instance: str) -> None:
         "--",
         "psql",
     ]
-    assert kube.odoo_cmd(instance, "-i", "base")[len(base) :] == ["run", NAME, "--", "odoo", "-i", "base"]
+    assert kube.run_cmd(instance, "odoo", "odoo", "-i", "base")[len(base) :] == [
+        "run",
+        NAME,
+        "--",
+        "odoo",
+        "-i",
+        "base",
+    ]
     assert kube.copy_out_cmd(instance, "odoo", "/var/lib/odoo/filestore/x")[len(base) :] == [
         "copy-out", NAME, "odoo", "/var/lib/odoo/filestore/x"
     ]  # fmt: skip
-    assert kube.logs_cmd(instance, 20, follow=True)[len(base) :] == ["logs", NAME, "--tail", "20", "--follow"]
+    assert kube.logs_cmd(instance, "odoo", 20, follow=True)[len(base) :] == ["logs", NAME, "--tail", "20", "--follow"]
+    from sudoo.core.jobs import JobError
     from sudoo.instances import backups, logs, odoo
 
+    for command in (kube.run_cmd, kube.logs_cmd):  # only the application has runners and a log there
+        with pytest.raises(JobError, match="service db"):
+            command(instance, "db", 5)  # type: ignore[operator]
     assert odoo.run_cmd(instance, "shell")[len(base) :] == ["run", NAME, "--", "odoo", "shell"]
     assert logs.odoo_log_command(instance, 5)[len(base) :] == ["logs", NAME, "--tail", "5"]
     assert backups.engines.of(instance).kind == "kubernetes"

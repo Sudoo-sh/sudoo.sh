@@ -133,7 +133,7 @@ def test_the_odoo_framework_points_at_todays_code(monkeypatch: pytest.MonkeyPatc
     env = {"ODOO_VERSION": "19.0", "EDITION": "enterprise"}
     assert (found.version_of(env), found.edition_of(env)) == ("19.0", "enterprise")
     assert found.edition_of({"ODOO_VERSION": "16.0"}) == "community"  # as every reader of EDITION takes it
-    assert found.manifest.services == engines.SERVICES
+    assert found.manifest.services == ("odoo", "db")
     for module in found.manifest.code:
         assert importlib.util.find_spec(module) is not None, module
 

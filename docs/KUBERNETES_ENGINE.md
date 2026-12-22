@@ -71,9 +71,9 @@ the filestore out, read Odoo's log. An **engine** turns each step into what its 
 | :--- | :--- | :--- | :--- |
 | Definition | `prepare_images`, `apply`, `remove_leftovers` | download images; write the hardened compose file (`integrity.apply`); remove old containers and volumes | nothing to download (each node pulls); apply the instance's objects (server-side apply); delete an old namespace |
 | Lifecycle | `up`, `stop`, `restart`, `remove` | `docker compose up / stop / restart / down -v` | scale the Deployment and StatefulSet to 1 or 0 and wait; delete the Odoo pod; delete the namespace |
-| Commands | `exec_cmd`, `odoo_cmd`, `copy_out_cmd`, `filestore_cmd`, `logs_cmd` | `docker exec`, `docker compose run`, `docker cp`, `docker logs` | the same steps through the Kubernetes API (exec, a runner Job, pod logs) |
+| Commands | `exec_cmd`, `run_cmd`, `copy_out_cmd`, `logs_cmd` | `docker exec`, `docker compose run`, `docker cp`, `docker logs` | the same steps through the Kubernetes API (exec, a runner Job, pod logs) |
 | Shell | `terminal()` | the Docker Engine API (`webshell/docker_exec.py`) | exec with a terminal over the API's WebSocket |
-| Facts | `odoo_host`, `observe` | `127.0.0.1`; figures from the monitor's `docker stats` stream | the Service's cluster address; pod status and metrics-server figures |
+| Facts | `host`, `observe` | `127.0.0.1`; figures from the monitor's `docker stats` stream | the Service's cluster address; pod status and metrics-server figures |
 
 Commands are argument lists, run like every other external command of the panel (`core/shell.py`, `Job.run`), never
 through a shell. An instance's engine is the `ENGINE` key of its `.env`; no key means Docker, which is what every

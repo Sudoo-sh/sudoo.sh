@@ -25,6 +25,9 @@ from .manifest import SITE
 
 BENCH = "/home/frappe/frappe-bench"
 
+BENCH_FOLDERS = ("/tmp", f"{BENCH}/config", f"{BENCH}/config/pids")
+"""What bench writes outside the volumes: its lock in config/. It takes a folder for a bench only with config/pids."""
+
 IMAGE, DB_IMAGE, CACHE_IMAGE = "FRAPPE_IMAGE", "FRAPPE_DB_IMAGE_REF", "FRAPPE_CACHE_IMAGE_REF"
 """The keys of an instance's .env with the images it runs: its apps' (images.py), the database's and the cache's."""
 
@@ -79,7 +82,7 @@ def layout(
             name, values[IMAGE], **{
                 "networks": (INSIDE,), "command": command, "after": ("setup",), "limits": limits(name),
                 "mounts": (Mount("sites", f"{BENCH}/sites"), Mount("logs", f"{BENCH}/logs")),
-                "memory_folders": ("/tmp",), **more,
+                "memory_folders": BENCH_FOLDERS, **more,
             },
         )  # fmt: skip
 
@@ -144,7 +147,7 @@ def layout(
             # Docker publishes no port on a network without a way out, so there `proxy` gets a second one
             networks=(INSIDE,) if outgoing else (INSIDE, VISITORS),
             ports=(Port(values[PORT], 8080),),
-            memory_folders=("/tmp", "/run", "/etc/nginx/conf.d", "/var/lib/nginx"),
+            memory_folders=(*BENCH_FOLDERS, "/run", "/etc/nginx/conf.d", "/var/lib/nginx"),
             health=Health(_answers(8080)),
             stop_signal="SIGQUIT",  # nginx then ends the requests it has
             stop_seconds=15,

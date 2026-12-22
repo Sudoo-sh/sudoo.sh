@@ -762,6 +762,10 @@ An account:
 | `GET /deploy-keys` | `github.manage` | | 200, deploy keys |
 | `POST /deploy-keys` | `github.manage` | `{"repo"}` | **201**, the public key and the GitHub page to add it on |
 | `DELETE /deploy-keys/<owner>/<repo>` | `github.manage` | | **204** |
+| `GET /push-messages` | `github.manage` | | 200, Instant updates: the repositories with a deploy key, with Instant updates or of a project the caller sees: `{"repo", "name", "set_up", "address", "address_changed", "state", "via", "last_push", "last_refused", "missed", "check_minutes", "page_url"}`. `state`: `off`, `waiting` (no message yet), `ready` (the first message came), `working` (pushes arrive; `via`: `repository`, `app` or `shared`) or `missed` (a check found a change no message announced). `last_refused.reason`: `signature`, `repository`, `too_large`, `too_old`, `unreadable`, `too_many` or `branch_exists`. `meta.address_may_change`. Never a secret |
+| `POST /push-messages` | `github.manage` | `{"repo"}` | **201**, the same with `secret` (shown only in this answer) and `new_page_url`; 409 when it is set up already |
+| `POST /push-messages/<owner>/<repo>/secret` | `github.manage` | | 200, a new `secret`, shown once; the old one stops working at once |
+| `DELETE /push-messages/<owner>/<repo>` | `github.manage` | | **204** |
 | `GET /repositories/branches?url=` | `instances.view` | | 200, `{"branches", "default"}`; through the GitHub App's API when it covers the repository; 400 with what keeps the server from the repository (below) |
 | `GET /repositories/access?url=&branch=` | `instances.view` | | 200, whether the server can read the repository and each submodule, and how (`via`: `deploy-key`, `github-app` or `public`); a line that cannot be read has `problem` and, when the GitHub App explains it, `fix` (below); `meta.can_manage_keys`, `meta.github_app` |
 | `GET /github/app` | `github.manage` | | 200, `{"connected", "app", "trigger_running", "expected_hook_url", "deploy_keys"}`; `meta.can_manage` (below). The installations are read from GitHub first when the last reading is more than a minute old |

@@ -1590,6 +1590,26 @@ class Settings(BaseSettings):
         True, description="Staging instances get the daily backup too (when daily_backups is on)."
     )
     poll_minutes: float = Field(2, gt=0, description="polling: check GitHub for new commits this often.")
+    poll_with_pushes_minutes: float = Field(
+        0,
+        ge=0,
+        le=1440,
+        description="A repository whose push messages are proven to arrive (Instant updates, or the GitHub App) is "
+        "checked only this often, as a safety net. When a check finds a commit no message announced, the repository "
+        "goes back to POLL_MINUTES until a message arrives again. 0, or less than POLL_MINUTES: as POLL_MINUTES.",
+    )
+    push_message_max_kb: int = Field(
+        1024,
+        ge=16,
+        le=25600,
+        description="Instant updates: the largest push message accepted, in kilobytes (a push of many commits makes a "
+        "large one).",
+    )
+    push_messages_per_minute: int = Field(
+        120,
+        ge=0,
+        description="Instant updates: messages a minute accepted from one sender for one repository (0: no limit).",
+    )
 
     # ------------------------------------------------------------------ projects (projects/)
     project_production_branches: int = Field(
@@ -5210,6 +5230,9 @@ EDITABLE = (
     "build_fix_suggestions",
     "build_fix_pull_requests",
     "poll_minutes",
+    "poll_with_pushes_minutes",
+    "push_message_max_kb",
+    "push_messages_per_minute",
     "metrics_interval_seconds",
     "metrics_history_days",
     "metrics_raw_hours",

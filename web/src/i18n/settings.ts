@@ -832,6 +832,9 @@ const en = {
     seamless_queue_max_wait_minutes: "Wait for room at most, in minutes",
     project_when_full: "New projects: when the server is full",
     poll_minutes: "Check GitHub every, minutes",
+    poll_with_pushes_minutes: "Check repositories with instant updates every, minutes",
+    push_message_max_kb: "Largest push message, KB",
+    push_messages_per_minute: "Push messages a minute, per repository",
     branch_merge_review: "Merge review",
     branch_merge_pr_by_panel: "The panel opens pull requests",
     branch_merge_by_panel: "The panel merges",
@@ -1953,6 +1956,12 @@ const en = {
     upgrade_max_hours: "Longest time one upgrade may take before it is stopped.",
     staging_daily_backups: "Staging instances get the daily backup too (when daily_backups is on).",
     poll_minutes: "polling: check GitHub for new commits this often.",
+    poll_with_pushes_minutes:
+      "A repository whose push messages are proven to arrive (Instant updates, or the GitHub App) is checked only this often, as a safety net. When a check finds a commit no message announced, it goes back to the usual interval until a message arrives again. 0: as often as every other repository.",
+    push_message_max_kb:
+      "Instant updates: the largest push message accepted, in kilobytes (a push of many commits makes a large one).",
+    push_messages_per_minute:
+      "Instant updates: messages a minute accepted from one sender for one repository. 0: no limit.",
     branch_merge_review:
       "Dropping a branch onto another (or Merge into in its menu) shows what merging it brings, with the git commands and a pre-filled pull request page on GitHub. It only reads.",
     branch_merge_pr_by_panel:
@@ -3175,6 +3184,9 @@ const ar: typeof en = {
     seamless_queue_max_wait_minutes: "انتظار المتّسع حتى، بالدقائق",
     project_when_full: "المشاريع الجديدة: حين يمتلئ الخادم",
     poll_minutes: "فحص GitHub كل، بالدقائق",
+    poll_with_pushes_minutes: "فحص المستودعات ذات التحديثات الفورية كل، بالدقائق",
+    push_message_max_kb: "أكبر رسالة دفع، بالكيلوبايت",
+    push_messages_per_minute: "رسائل الدفع في الدقيقة، لكل مستودع",
     branch_merge_review: "مراجعة الدمج",
     branch_merge_pr_by_panel: "اللوحة تفتح طلبات الدمج",
     branch_merge_by_panel: "اللوحة تدمج",
@@ -4232,6 +4244,12 @@ const ar: typeof en = {
     upgrade_max_hours: "أطول مدة قد تستغرقها ترقية واحدة قبل إيقافها.",
     staging_daily_backups: "تحصل بيئات التجهيز على النسخة الاحتياطية اليومية أيضًا (حين تكون daily_backups مفعّلة).",
     poll_minutes: "polling: افحص GitHub بحثًا عن إيداعات جديدة بهذا التواتر.",
+    poll_with_pushes_minutes:
+      "المستودع الذي ثبت وصول رسائل الدفع منه (التحديثات الفورية أو تطبيق GitHub) لا يُفحص إلا بهذا التواتر، احتياطًا. وإذا وجد الفحص إيداعًا لم تعلنه أي رسالة عاد إلى التواتر المعتاد حتى تصل رسالة من جديد. 0: بتواتر سائر المستودعات.",
+    push_message_max_kb:
+      "التحديثات الفورية: أكبر رسالة دفع تُقبل، بالكيلوبايت (الدفع الذي يضم إيداعات كثيرة رسالته كبيرة).",
+    push_messages_per_minute:
+      "التحديثات الفورية: عدد الرسائل المقبولة في الدقيقة من مرسل واحد لمستودع واحد. 0: بلا حد.",
     branch_merge_review:
       'سحب فرع وإفلاته على آخر (أو "دمج في" من قائمته) يعرض ما يجلبه الدمج، مع أوامر git وصفحة طلب دمج معبأة مسبقًا على GitHub. يقرأ فقط.',
     branch_merge_pr_by_panel:

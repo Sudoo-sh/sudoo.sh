@@ -784,7 +784,17 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
   {
     id: "github",
     groups: [
-      { id: "codeUpdates", keys: ["poll_minutes", "update_triggers", "github_webhook_secret"] },
+      {
+        id: "codeUpdates",
+        keys: [
+          "poll_minutes",
+          "poll_with_pushes_minutes",
+          "push_message_max_kb",
+          "push_messages_per_minute",
+          "update_triggers",
+          "github_webhook_secret",
+        ],
+      },
       {
         id: "branchFlows",
         keys: [

@@ -2999,6 +2999,29 @@ copy are upgraded, so staging shows production's data with the branch's code. A 
 instance's database and files without a backup of them: staging data is meant to be thrown away. Use
 `PROJECT_STAGING_ON_PUSH=keep_data` (or a project's own option) when testers keep work in staging.
 
+### Instant updates and how often repositories are checked
+
+On **GitHub access**, **Instant updates** gives a repository its own webhook address and secret
+([User manual](USER_MANUAL.md#instant-updates)). It is meant for repositories read with deploy keys, which the GitHub
+App does not hear about. It needs no change of `UPDATE_TRIGGERS` and no restart, and works next to the App and the
+older shared `/hooks/github` with `GITHUB_WEBHOOK_SECRET`: a push told twice is handled once. Whoever has
+`github.manage` can set it up. The panel must be reachable from the internet at an address that does not change; with a
+quick tunnel the page warns about this.
+
+The regular check stays as a safety net. By default every repository is still checked every `POLL_MINUTES`. Set
+`POLL_WITH_PUSHES_MINUTES` (Settings, GitHub and updates; for example 30) to check a repository less often while its
+messages are proven to arrive, through Instant updates, the App or the shared webhook:
+
+* A repository counts as proven after its first accepted push. A new secret starts this again.
+* When a check finds a new commit, or a new or deleted branch, that no message announced, the repository is checked
+  every `POLL_MINUTES` again until the next message arrives, and its line says **A push was missed**. The longer you
+  set the interval, the longer such a missed push can wait.
+* An update that could not start (a busy instance, a limit) is still tried again every `POLL_MINUTES`.
+* After the panel starts, every repository is checked once. A check that fails changes nothing.
+* Open pull requests (previews) are still looked at every `POLL_MINUTES`.
+
+`PUSH_MESSAGE_MAX_KB` and `PUSH_MESSAGES_PER_MINUTE` limit the messages; a push over a limit is found by the check.
+
 ### New and deleted branches
 
 A project learns that a branch was created or deleted from the GitHub App's webhook (create, delete and push events)

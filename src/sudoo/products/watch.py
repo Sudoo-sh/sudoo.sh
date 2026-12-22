@@ -48,14 +48,14 @@ def on_push(repository: str, branch: str) -> list[str]:
 
 def poll() -> list[str]:
     """Read again every product whose version branches moved on GitHub since they were checked (polling)."""
-    from sudoo.repos import github
+    from sudoo.triggers import arrivals  # late: triggers/ imports the instances package
 
     moved: list[str] = []
     with POLL_LOCK:
         for product in all_products():
             if not product.get("checks"):
                 continue
-            heads, _, error = github.heads(f"https://github.com/{product['repository']}")
+            heads, _, error = arrivals.heads(f"https://github.com/{product['repository']}")
             if error:
                 continue
             for version in product.get("versions") or []:

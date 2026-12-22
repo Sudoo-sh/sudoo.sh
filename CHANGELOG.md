@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Instant updates for each repository:** on the GitHub access page, a repository gets its own webhook address and
+  its own secret (shown once, kept encrypted, with a new one or removal at any time), with the steps to enter them on
+  GitHub. It works at once, without a restart, also for repositories read with deploy keys. The page says whether
+  messages arrive, when the last push came, and why the last message was refused. The shared `/hooks/github` keeps
+  working.
+- **Fewer checks for repositories whose pushes arrive:** `POLL_WITH_PUSHES_MINUTES` checks a repository less often
+  while its push messages (Instant updates, the GitHub App or the shared webhook) are proven to arrive, and as often as
+  before once a check finds a change no message announced. Off by default (0). `PUSH_MESSAGE_MAX_KB` and
+  `PUSH_MESSAGES_PER_MINUTE` limit the messages.
+
 ### Changed
 
 - **The panel uses far less processor while nothing happens:** the check for new commits reads each repository once per

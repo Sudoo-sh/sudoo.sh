@@ -2321,6 +2321,29 @@ export interface DeployKey {
   github_url: string;
 }
 
+/** Instant updates of a repository: its own webhook, and whether its push messages arrive (GET /push-messages). */
+export interface PushRepository {
+  repo: string;
+  name: string;
+  set_up: boolean;
+  address: string | null;
+  address_changed: boolean;
+  state: "off" | "waiting" | "ready" | "working" | "missed";
+  via: "repository" | "app" | "shared" | null;
+  last_push: { at: number; branch: string } | null;
+  last_refused: { at: number; reason: string } | null;
+  missed: { at: number; branch: string } | null;
+  check_minutes: number;
+  page_url: string;
+}
+
+/** The answer that shows a repository's secret, once: setting it up, or a new secret. */
+export interface PushSecret extends PushRepository {
+  address: string;
+  secret: string;
+  new_page_url: string;
+}
+
 export interface AuditEntry {
   ts: number;
   user: string;

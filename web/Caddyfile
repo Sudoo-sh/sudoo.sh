@@ -65,6 +65,15 @@ http://:{$PANEL_PORT} {
 		}
 	}
 
+	# a repository's push messages (Instant updates): a push of many commits makes a large one; the backend refuses
+	# more than PUSH_MESSAGE_MAX_KB (at most 25600 KB)
+	handle /hooks/push/* {
+		request_body {
+			max_size 27MB
+		}
+		reverse_proxy 127.0.0.1:{$API_PORT}
+	}
+
 	# the backend: API, webhooks, documentation pages and their files, health check. /api itself is the backend's too,
 	# so an unknown API address answers the API's 404, never the web app's page. Its requests are small JSON
 	# documents (the backend refuses more than 64 KB); a much larger body is refused here already. /premium/* are the

@@ -24,6 +24,9 @@ refused, and the message says so. A
 repository that another project has is refused, and the message names that project. A Workspace's project is never
 converted.
 
+## If a repository is read with a deploy key
+The GitHub App does not hear about its pushes. Open **GitHub access**, and under **Instant updates** click **Set up** next to the repository. Enter the address and the secret on the GitHub page that the button opens (content type `application/json`), and click **Add webhook**. The line then says **Connected**, and **Working** after the first push. The secret is shown only once.
+
 ## Screenshots
 From the demo with invented sample data. Nothing shown is a real account.
 

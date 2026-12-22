@@ -149,6 +149,8 @@ import {
   ageText,
   CREATE_STEPS,
   deployKeys,
+  pushAddress,
+  pushRepositories,
   findRepo,
   github,
   PROJECT_NAMES,
@@ -4037,6 +4039,53 @@ route("DELETE", "/deploy-keys/:*repo", ({ params }) => {
   const index = deployKeys.findIndex((k) => k.repo === params.repo);
   if (index >= 0) deployKeys.splice(index, 1);
   github.deploy_keys = deployKeys.length;
+  return none();
+});
+const pushRepositoryOf = (repo: string | undefined) => {
+  const found = pushRepositories.find((entry) => entry.repo === repo && entry.set_up);
+  if (!found) throw new Problem(404, "Instant updates are not set up for this repository.");
+  return found;
+};
+const withSecret = (entry: (typeof pushRepositories)[number]) => ({
+  ...entry,
+  secret: hex(64),
+  new_page_url: `${entry.page_url}/new`,
+});
+route("GET", "/push-messages", () => {
+  need("github.manage", "/api/v1/push-messages");
+  return ok(pushRepositories, { address_may_change: false });
+});
+route("POST", "/push-messages", ({ body }) => {
+  need("github.manage");
+  const name = String(body.repo ?? "")
+    .replace(/^https:\/\/github\.com\//, "")
+    .replace(/\.git$/, "")
+    .trim();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(name))
+    throw new Problem(400, "Enter the repository as owner/repository or as its GitHub address.");
+  let entry = pushRepositories.find((found) => found.repo === name.toLowerCase());
+  if (entry?.set_up)
+    throw new Problem(409, "Instant updates are set up for this repository already. Make a new secret instead.");
+  if (!entry) {
+    entry = { ...pushRepositories[0]!, repo: name.toLowerCase(), name, last_push: null, via: null };
+    entry.page_url = `https://github.com/${name}/settings/hooks`;
+    pushRepositories.push(entry);
+  }
+  Object.assign(entry, { set_up: true, address: pushAddress(hex(1)), missed: null, last_refused: null });
+  if (entry.state !== "working") entry.state = "waiting";
+  return created(withSecret(entry));
+});
+route("POST", "/push-messages/:owner/:repo/secret", ({ params }) => {
+  need("github.manage");
+  const entry = pushRepositoryOf(`${params.owner}/${params.repo}`);
+  Object.assign(entry, { state: "waiting", via: null, last_push: null, last_refused: null, missed: null });
+  return ok(withSecret(entry));
+});
+route("DELETE", "/push-messages/:owner/:repo", ({ params }) => {
+  need("github.manage");
+  const entry = pushRepositoryOf(`${params.owner}/${params.repo}`);
+  Object.assign(entry, { set_up: false, address: null, state: "off", via: null, last_push: null, missed: null });
+  entry.last_refused = null;
   return none();
 });
 route("GET", "/github/app", () => {

@@ -17,6 +17,10 @@ GET    /api/v1/github/repositories?q=              repositories readable through
 GET    /api/v1/deploy-keys                         deploy keys
 POST   /api/v1/deploy-keys                         create for {"repo"}; the public key to add on GitHub -> 201
 DELETE /api/v1/deploy-keys/<owner>/<repo>          delete -> 204
+GET    /api/v1/push-messages                       Instant updates: each repository's state, never a secret
+POST   /api/v1/push-messages                       set up for {"repo"}: the address and the secret, shown once -> 201
+POST   /api/v1/push-messages/<owner>/<repo>/secret a new secret, shown once
+DELETE /api/v1/push-messages/<owner>/<repo>        remove -> 204
 GET    /api/v1/repositories/branches?url=          branches of a repository and its default branch
 GET    /api/v1/repositories/access?url=&branch=    can the server read the repository and its submodules
 
@@ -33,11 +37,13 @@ from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
 
-from flask import Blueprint, Response, abort, request, session
+from flask import Blueprint, Response, abort, g, request, session
 
-from sudoo import exposure, triggers
+from sudoo import exposure, projects, triggers
+from sudoo.projects import access as project_access
 from sudoo.repos import github as gh
 from sudoo.repos import github_app as app
+from sudoo.triggers import arrivals, push_messages
 
 from .. import validation as check
 from ..security import can, log, require
@@ -232,6 +238,123 @@ def delete_key(owner: str, repo: str) -> Response:
     gh.delete_key(rid)
     log("deploy key deleted", detail=rid)
     return no_content()
+
+
+# --------------------------------------------------------------------------- Instant updates
+
+
+def _hook_page(rid: str) -> str:
+    return f"https://github.com/{rid}/settings/hooks"
+
+
+def _push_state(channel: dict[str, Any] | None, arrived: dict[str, Any] | None, works: bool) -> str:
+    """working: messages arrive; missed: a commit came that none announced; waiting: none came yet; ready: the first
+    message came, no push yet; off: not set up."""
+    if works:
+        return "working"
+    if arrived and arrived.get("missed"):
+        return "missed"
+    if channel is None:
+        return "off"
+    return "ready" if channel.get("first_at") else "waiting"
+
+
+def _push_repository(rid: str, name: str, channel: dict[str, Any] | None, public: str) -> dict[str, Any]:
+    arrived = arrivals.get(rid)
+    works = arrivals.working(rid, arrived)
+    last = (channel or {}).get("last_push") or (
+        {"at": arrived["at"], "branch": arrived["branch"]} if arrived and arrived.get("at") else None
+    )
+    return {
+        "repo": rid,
+        "name": name,
+        "set_up": channel is not None,
+        "address": f"{channel['base']}{push_messages.PATH}{channel['id']}" if channel else None,
+        "address_changed": bool(channel and public and channel["base"] != public),
+        "state": _push_state(channel, arrived, works),
+        "via": arrived.get("via") if arrived and works else None,
+        "last_push": last,
+        "last_refused": (channel or {}).get("refused"),
+        "missed": arrived.get("missed") if arrived and not works else None,
+        "check_minutes": arrivals.check_minutes(rid, arrived),
+        "page_url": _hook_page(rid),
+    }
+
+
+def _own_address() -> str:
+    return (exposure.address(exposure.PANEL) or "").rstrip("/")
+
+
+def _repository_of(owner: str, repo: str) -> str:
+    rid = gh.repo_id(f"https://github.com/{owner}/{repo}")
+    if rid is None or push_messages.get(rid) is None:
+        abort(404, "Instant updates are not set up for this repository.")
+    return rid
+
+
+def _with_secret(rid: str, secret: str) -> dict[str, Any]:
+    channel = push_messages.get(rid) or {}
+    return {
+        **_push_repository(rid, str(channel.get("repository") or rid), channel, _own_address()),
+        "secret": secret,
+        "new_page_url": f"{_hook_page(rid)}/new",
+    }
+
+
+@blueprint.get("/push-messages")
+@require("github.manage")
+def list_push_messages() -> Response:
+    """The repositories with a deploy key, with Instant updates, or of a project the user sees."""
+    channels = push_messages.everything()
+    names = {str(p["repository_id"]): str(p["repository"])
+             for p in project_access.visible(g.user, projects.all_projects())
+             if not projects.no_repository(p) and p.get("repository_id")}  # fmt: skip
+    deploy_keys = gh.keys()
+    names |= {key["repo"]: key["spelling"] or key["repo"] for key in deploy_keys}
+    names |= {rid: str(channel["repository"]) for rid, channel in channels.items()}
+    public = _own_address()
+    return ok(
+        [_push_repository(rid, names[rid], channels.get(rid), public) for rid in sorted(names)],
+        meta={"address_may_change": public.endswith(".trycloudflare.com")},  # a tunnel without an account
+    )
+
+
+@blueprint.post("/push-messages")
+@require("github.manage")
+def set_up_push_messages() -> Response:
+    reference = check.repo_reference(check.text(check.body(), "repo"))
+    rid, name = gh.repo_id(reference), gh.repo_name(reference)
+    assert rid is not None and name is not None  # repo_reference refused anything else
+    secret = push_messages.create(rid, name, panel_address_for_messages(), g.user["name"])
+    if secret is None:
+        abort(409, "Instant updates are set up for this repository already. Make a new secret instead.")
+    log("instant updates set up", detail=rid)
+    return created(_with_secret(rid, secret), f"{PREFIX}/push-messages/{rid}")
+
+
+@blueprint.post("/push-messages/<owner>/<repo>/secret")
+@require("github.manage")
+def rotate_push_secret(owner: str, repo: str) -> Response:
+    rid = _repository_of(owner, repo)
+    secret = push_messages.rotate(rid, panel_address_for_messages())
+    if secret is None:
+        abort(404, "Instant updates are not set up for this repository.")
+    log("instant updates: new secret", detail=rid)
+    return ok(_with_secret(rid, secret))
+
+
+@blueprint.delete("/push-messages/<owner>/<repo>")
+@require("github.manage")
+def remove_push_messages(owner: str, repo: str) -> Response:
+    rid = _repository_of(owner, repo)
+    push_messages.remove(rid)
+    log("instant updates removed", detail=rid)
+    return no_content()
+
+
+def panel_address_for_messages() -> str:
+    """The panel's public address, which the messages are sent to; the one the browser uses when it has none."""
+    return _own_address() or panel_address()
 
 
 @blueprint.get("/repositories/branches")

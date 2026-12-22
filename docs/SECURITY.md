@@ -461,6 +461,7 @@ Being clear about limits is part of security.
 | :--- | :--- | :--- |
 | `/api/v1` (other systems) | holders of an API token **and** its signing secret | token (SHA-256 hash), HMAC-SHA256 signature over timestamp, nonce, method, path and body; timestamp within 5 minutes; each nonce accepted once; scope `write` acts as an Administrator, `read` as a Viewer, `instances` as a Connected app limited to the endpoints a connected app needs ([Panel API](PANEL_API.md#the-instances-scope)); an optional `X-Sudoo-Acting-For` is signed too and names the person in the audit log; 5 refused calls from an address block it for 15 minutes |
 | `/hooks/github` (when enabled) | GitHub | `X-Hub-Signature-256`: HMAC-SHA256 of the body with `GITHUB_WEBHOOK_SECRET` |
+| `/hooks/push/<id>` (a repository with Instant updates) | GitHub | `X-Hub-Signature-256` with that repository's own random secret (stored encrypted, shown once), compared in constant time; an unknown id is answered like a wrong signature. The signed message must be about the repository the secret belongs to, at most `PUSH_MESSAGE_MAX_KB` large, not older than a day and not handled before (by its signed content, not only by the delivery's id); at most `PUSH_MESSAGES_PER_MINUTE` from one sender. A deletion is acted on only when the repository itself shows the branch is gone |
 | `/hooks/github-app` (when enabled) | GitHub, for the panel's GitHub App | `X-Hub-Signature-256`: HMAC-SHA256 of the body with the app's webhook secret (created by GitHub, stored encrypted); 404 while no app is connected |
 
 ### The GitHub App
@@ -570,7 +571,7 @@ refuses the call anyway, with 403 naming the missing permission, and the refusal
 | `offsite.restore` | Restore an instance from an off-site copy (with `instances.restore`) | yes | yes | | | |
 | `offsite.delete` | Delete off-site copies | yes | yes | | | |
 | `domains.manage` | Add and remove instances' custom domains, choose the primary one (seeing them needs `instances.view`) | yes | yes | | | |
-| `github.manage` | Manage deploy keys; see the GitHub App's state | yes | yes | yes | | |
+| `github.manage` | Manage deploy keys and Instant updates; see the GitHub App's state | yes | yes | yes | | |
 | `accounts.manage` | Create, change and delete accounts | yes | yes | | | |
 | `tokens.manage` | Create and revoke API tokens | yes | yes | | | |
 | `audit.view` | Read the audit log | yes | yes | | | |

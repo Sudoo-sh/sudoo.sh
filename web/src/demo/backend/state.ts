@@ -8,6 +8,7 @@ import type {
   Backup,
   BackupKind,
   DeployKey,
+  PushRepository,
   Failure,
   GitHubAppState,
   InstalledPlugin,
@@ -1463,6 +1464,52 @@ export const deployKeys: DeployKey[] = [
     created: (OPENED - 95 * DAY) / 1000,
     github_url: `https://github.com/${OWNER}/legacy-addons/settings/keys/new`,
   },
+];
+
+/** Instant updates: one repository of each state. */
+const pushRepository = (name: string, more: Partial<PushRepository>): PushRepository => ({
+  repo: name.toLowerCase(),
+  name,
+  set_up: false,
+  address: null,
+  address_changed: false,
+  state: "off",
+  via: null,
+  last_push: null,
+  last_refused: null,
+  missed: null,
+  check_minutes: 2,
+  page_url: `https://github.com/${name}/settings/hooks`,
+  ...more,
+});
+export const pushAddress = (digit: string) => `https://panel.demo.sudoo.sh/hooks/push/${digit.repeat(32)}`;
+export const pushRepositories: PushRepository[] = [
+  pushRepository(`${OWNER}/crm-addons`, {
+    set_up: true,
+    address: pushAddress("1"),
+    state: "missed",
+    last_push: { at: (OPENED - 3 * DAY) / 1000, branch: "main" },
+    missed: { at: (OPENED - 2 * DAY) / 1000, branch: "18.0" },
+  }),
+  pushRepository(`${OWNER}/legacy-addons`, {
+    set_up: true,
+    address: pushAddress("2"),
+    state: "working",
+    via: "repository",
+    last_push: { at: (OPENED - 25 * 60 * SECOND) / 1000, branch: "main" },
+  }),
+  pushRepository(`${OWNER}/payroll-addons`, {
+    set_up: true,
+    address: pushAddress("3"),
+    state: "waiting",
+    last_refused: { at: (OPENED - 12 * 60 * SECOND) / 1000, reason: "signature" },
+  }),
+  pushRepository(`${OWNER}/retail`, {
+    state: "working",
+    via: "app",
+    last_push: { at: (OPENED - 4 * 60 * SECOND) / 1000, branch: "staging" },
+  }),
+  pushRepository(`${OWNER}/website`, {}),
 ];
 
 export const github: GitHubAppState = {

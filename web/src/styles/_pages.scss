@@ -5035,3 +5035,34 @@ tr.invited {
   border-top: 1px solid var(--hairline);
   padding-top: var(--s2);
 }
+
+// ---------------------------------------------------------------- Instant updates (GitHub access)
+
+.instant-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s3);
+    align-items: start;
+    padding-block: var(--s3);
+    border-top: 1px solid var(--hairline);
+  }
+  .mono {
+    overflow-wrap: anywhere;
+  }
+}
+.instant-steps {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding-inline-start: var(--s5);
+  list-style: decimal;
+}
+@media (max-width: 767px) {
+  .instant-list > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

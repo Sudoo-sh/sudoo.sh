@@ -337,6 +337,9 @@ reached.
 | `UPDATE_TRIGGERS` | str | `polling,github-app` | **restart** | What starts code updates, comma-separated: "polling", "github-app" (the GitHub App's webhook), "github-webhook" (one webhook per repository). See [Plugins](PLUGINS.md#5-update-triggers-what-starts-a-code-update). |
 | `GITHUB_WEBHOOK_SECRET` | str | empty | **live** | github-webhook: the secret entered on GitHub (20 or more random characters). Secret: write-only on the Settings page. |
 | `POLL_MINUTES` | float | `2` | **live** | polling: check GitHub for new commits this often. |
+| `POLL_WITH_PUSHES_MINUTES` | float | `0` | **live** | A repository whose push messages are proven to arrive (Instant updates, or the GitHub App) is checked only this often, as a safety net. When a check finds a commit no message announced, the repository goes back to POLL_MINUTES until a message arrives again. 0, or less than POLL_MINUTES: as POLL_MINUTES. |
+| `PUSH_MESSAGE_MAX_KB` | int | `1024` | **live** | Instant updates: the largest push message accepted, in kilobytes (a push of many commits makes a large one). |
+| `PUSH_MESSAGES_PER_MINUTE` | int | `120` | **live** | Instant updates: messages a minute accepted from one sender for one repository (0: no limit). |
 
 ---
 

@@ -1,4 +1,4 @@
-// "Instant updates" on the GitHub access page: what each repository's line says, and its buttons.
+// "Instant updates" on the Code access page: what each repository's line says, and its buttons.
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";

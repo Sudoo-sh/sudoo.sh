@@ -325,7 +325,7 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 
 | Option | Meaning |
 | :--- | :--- |
-| `--version 3.11.5` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
+| `--version 3.11.6` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
 | `--yes`, `--allow-all` | Answer yes to every question (for scripts). |
 | `--accept-licence` | Accept the licence agreement without the prompt (for scripts). `--yes` does not accept it. |
 | `--dry-run` | Show what would be done; change nothing. |
@@ -1709,7 +1709,7 @@ The private key, the webhook secret and the client secret are stored encrypted w
 3. GitHub sends you back; the panel checks the installation with GitHub and lists it under **Installed on**. In an
    organisation where you are not an owner, GitHub sends a request to the owners instead.
 
-The panel also reads the app's installations from GitHub by itself, at most once a minute: when the GitHub access
+The panel also reads the app's installations from GitHub by itself, at most once a minute: when the Code access
 page opens and before it checks a repository. An installation made directly on GitHub, approved later by an
 organisation owner, or whose return to the panel never arrived therefore shows up without pressing **Refresh**
 (which reads them at once). The panel uses, for each repository, the installation of the repository's owner.
@@ -1785,7 +1785,7 @@ A new project can start from a **new, totally empty repository** that the panel 
 ([Projects and branches](#24-projects-and-branches)). That needs one more permission, **Administration: Read and
 write** (creating repositories), which the app does not have unless you give it:
 
-* **When connecting:** tick **Also allow creating repositories** on the GitHub access page before **Connect
+* **When connecting:** tick **Also allow creating repositories** on the Code access page before **Connect
   GitHub**; the app is created with the permission.
 * **For an app connected earlier:** on GitHub open the app's settings, **Permissions and events**, **Repository
   permissions**, set **Administration** to **Read and write** and save. GitHub then asks an owner of each
@@ -3036,7 +3036,7 @@ instance's database and files without a backup of them: staging data is meant to
 
 ### Instant updates and how often repositories are checked
 
-On **GitHub access**, **Instant updates** gives a repository its own webhook address and secret
+On **Code access**, **Instant updates** gives a repository its own webhook address and secret
 ([User manual](USER_MANUAL.md#instant-updates)). It is meant for repositories read with deploy keys, which the GitHub
 App does not hear about. It needs no change of `UPDATE_TRIGGERS` and no restart, and works next to the App and the
 older shared `/hooks/github` with `GITHUB_WEBHOOK_SECRET`: a push told twice is handled once. Whoever has
@@ -3254,7 +3254,7 @@ GitHub App may write statuses and the project's **Commit statuses** (`PROJECT_CO
 connected earlier: on GitHub open the app's settings, **Permissions and events**, **Repository permissions**, set
 **Commit statuses** to **Read and write** and save; then an owner of each account it is installed on accepts the new
 permission on the installation's page (GitHub sends them an e-mail). The panel sees the accepted permission at its
-next look at the installations (within a minute of opening GitHub access, or **Refresh**). Until then no status is
+next look at the installations (within a minute of opening Code access, or **Refresh**). Until then no status is
 set, and the project's branch options say so (`commit_statuses.available`).
 
 ### Fixes for failed builds

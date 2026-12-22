@@ -1,4 +1,4 @@
-/** Instant updates on the GitHub access page: a repository's own webhook, its secret, and whether its messages arrive. */
+/** Instant updates on the Code access page: a repository's own webhook, its secret, and whether its messages arrive. */
 import type { ReactNode } from "react";
 import { ltr } from "./plural.ts";
 

@@ -679,7 +679,7 @@ needs you; instances are reached inside their project and branch. The sidebar on
 | :--- | :--- | :--- |
 | **Workspace** | **Overview** (this page), **Projects**, **Products**, **Starter data**, **New instance**, **Maintenance**, **Updates**, **Suggestions**, **Help** | everyone (New instance: roles that may create instances; Updates: super admins; Suggestions: when the board is on) |
 | **Selling** | **Orders**, **Demos**, **Subscriptions** | those who manage them, the members of an approval layer (Orders) and the demo specialists (Demos) |
-| **Operations** | **Backups**, **Code access**, **Audit log** | administrators and super admins; GitHub access also to maintainers |
+| **Operations** | **Backups**, **Code access**, **Audit log** | administrators and super admins; Code access also to maintainers |
 | **Administration** | **Settings**, **E-mail templates**, **Plugins**, **Accounts**, **Teams**, **API tokens**, **Support access**, **Servers** | each page to the roles allowed to use it, mostly super admins and administrators |
 | Bottom | your name and role (opens **My account**), the theme button | everyone |
 

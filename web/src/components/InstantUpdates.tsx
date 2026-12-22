@@ -1,4 +1,4 @@
-// "Instant updates" on the GitHub access page: each repository's own webhook. Setting one up shows its address and
+// "Instant updates" on the Code access page: each repository's own webhook. Setting one up shows its address and
 // its secret once, with the steps on GitHub; the list says whether its messages arrive (GET /push-messages).
 
 import { ArrowUpRight, Copy, FolderGit2, KeyRound, Plus, Trash2, Zap } from "lucide-react";

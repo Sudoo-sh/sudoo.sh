@@ -234,7 +234,7 @@ installations. While no app is connected, `/hooks/github-app` answers 404. When 
 
 ### Instant updates (no plugin)
 
-Repositories set up under **Instant updates** on the GitHub access page have their own address
+Repositories set up under **Instant updates** on the Code access page have their own address
 (`/hooks/push/<id>`) and secret, whatever `UPDATE_TRIGGERS` says ([Administrator
 guide](ADMIN_GUIDE.md#instant-updates-and-how-often-repositories-are-checked)). Prefer it to `github-webhook`, which
 shares one secret between all repositories and keeps working for those that use it.

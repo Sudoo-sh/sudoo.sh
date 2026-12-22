@@ -187,7 +187,7 @@ const en = {
     },
     mcp: {
       title: "MCP: assistant programs",
-      text: "Let a person's own assistant program use the panel through an installed MCP plugin, with that person's rights. It connects to this panel's address followed by /mcp, with an API token that was allowed for MCP.",
+      text: "Let a person's own assistant program use the panel through an installed MCP plugin, with that person's rights. It connects to this panel's address followed by /mcp, with an API token that was allowed for MCP. An assistant that runs on the internet needs this address to be reachable from the internet.",
     },
     pluginServices: {
       title: "Plugins",
@@ -2615,7 +2615,7 @@ const ar: typeof en = {
     pluginRequests: { title: "طلبات الإضافات الخارجية", text: "حدود طلبات الإضافة إلى العناوين التي وافقت عليها" },
     mcp: {
       title: "MCP: برامج المساعدة",
-      text: "اسمح لبرنامج المساعد الخاص بكل شخص باستخدام اللوحة عبر إضافة MCP مثبّتة، بصلاحيات ذلك الشخص. يتصل البرنامج بعنوان هذه اللوحة متبوعًا بـ ‎/mcp، برمز API سُمح به لـ MCP.",
+      text: "اسمح لبرنامج المساعد الخاص بكل شخص باستخدام اللوحة عبر إضافة MCP مثبّتة، بصلاحيات ذلك الشخص. يتصل البرنامج بعنوان هذه اللوحة متبوعًا بـ ‎/mcp، برمز API سُمح به لـ MCP. والمساعد الذي يعمل على الإنترنت يحتاج إلى أن يكون هذا العنوان متاحًا من الإنترنت.",
     },
     pluginServices: {
       title: "الإضافات",

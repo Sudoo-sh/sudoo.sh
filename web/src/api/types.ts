@@ -285,6 +285,33 @@ export interface Failure {
   /** a submodule the panel did not download (repos/submodule_guard.py), so the reason can be said in the reader's
    *  language with a way to the fix */
   submodule?: SubmoduleFailure;
+  /** the page that solves it (a check before a build or a creation): a panel path or an outside page */
+  fix?: { url: string; label: string };
+  /** the original technical reason, only for administrators with ERRORS_TECHNICAL_DETAILS on */
+  technical?: string;
+}
+
+/** The code access check before an instance is created (GET /repositories/access-check, repos/access_check.py) */
+export interface AccessCheck {
+  /** CREATE_ACCESS_CHECK: false when the forms do not check */
+  enabled: boolean;
+  ok: boolean;
+  problems: AccessProblem[];
+  checked_at: number | null;
+}
+
+export interface AccessProblem {
+  code: "access" | "branch" | "submodule" | "submodule_access" | "pinned";
+  /** plain words, without tool names */
+  message: string;
+  /** what to do */
+  hint: string;
+  fix?: { url: string; label: string };
+  /** the original technical reason, only for administrators with ERRORS_TECHNICAL_DETAILS on */
+  technical?: string;
+  repository?: string;
+  branch?: string;
+  path?: string;
 }
 
 /** Why a submodule was not downloaded */
@@ -481,7 +508,7 @@ export interface InstanceDeploy {
 }
 
 /** Why an update waits in the deploy queue (instances/deploy_queue.py) */
-export type QueueReason = "room" | "parallel" | "turn" | "busy" | "window" | "locked";
+export type QueueReason = "room" | "parallel" | "turn" | "busy" | "window" | "locked" | "settling" | "limit";
 
 /** An update waiting in the deploy queue: GET /deploy-queue, and `queue` of GET /instances/<name>/deploy */
 export interface QueuedDeploy {
@@ -501,6 +528,8 @@ export interface QueuedDeploy {
   free_bytes: number | null;
   /** pushes (or requests) it coalesced */
   pushes: number;
+  /** settling: when the update starts unless another push arrives */
+  settles_at?: string | null;
   when_full: "wait" | "wait_then_restart" | "restart";
   when_full_source: "branch" | "project" | "server";
   /** wait_then_restart: when it falls back to a restart */
@@ -801,6 +830,9 @@ export interface Instance {
     repository: string | null;
     branch: string | null;
     branch_deleted_on_github: boolean;
+    /** backed up and switched off because the branch was deleted (the project's branch_deleted option); "at" in
+     *  seconds since 1970, "backup" the file made (null: unknown) */
+    branch_archived?: { at: number | null; backup: string | null } | null;
     commit: { sha: string; subject: string; author: string; age: string } | null;
   };
   settings: { auto_update: boolean; auto_upgrade: boolean; auto_pause: boolean; delete_after_days: number };
@@ -1605,11 +1637,14 @@ export interface Build extends HistoryEntryBase {
   checks?: CodeChecksSummary | null;
   /** how the new code was switched in (instances/seamless.py); null when the build did not try a seamless update */
   switch?: SwitchRecord | null;
+  /** several pushes in one run: how many, the commits it covers (oldest first; empty until the build ends) and how many
+   *  they are in all; null for a build of one push */
+  merged?: { pushes: number; commits: NonNullable<CommitEntry["commit"]>[]; total: number } | null;
 }
 
 /** The code checks of a build as lists show them (checks/results.py) */
 export interface CodeChecksSummary {
-  status: "running" | "pass" | "warning" | "unavailable";
+  status: "running" | "pass" | "warning" | "unavailable" | "replaced";
   /** checks that ran (not those with nothing to check) */
   total: number;
   passed: number;
@@ -1619,7 +1654,8 @@ export interface CodeChecksSummary {
   unavailable: number;
 }
 
-export type CodeCheckStatus = "queued" | "running" | "pass" | "warning" | "timed_out" | "not_run" | "unavailable";
+export type CodeCheckStatus =
+  "queued" | "running" | "pass" | "warning" | "timed_out" | "not_run" | "unavailable" | "replaced";
 
 /** One check of a build: GET /projects/<id>/builds/<build>/checks (web/v1/checks.py) */
 export interface CodeCheckResult {
@@ -2319,6 +2355,29 @@ export interface DeployKey {
   public_key: string;
   created: number;
   github_url: string;
+}
+
+/** Instant updates of a repository: its own webhook, and whether its push messages arrive (GET /push-messages). */
+export interface PushRepository {
+  repo: string;
+  name: string;
+  set_up: boolean;
+  address: string | null;
+  address_changed: boolean;
+  state: "off" | "waiting" | "ready" | "working" | "missed" | "failing";
+  via: "repository" | "app" | "shared" | null;
+  last_push: { at: number; branch: string } | null;
+  last_refused: { at: number; reason: string } | null;
+  missed: { at: number; branch: string } | null;
+  check_minutes: number;
+  page_url: string;
+}
+
+/** The answer that shows a repository's secret, once: setting it up, or a new secret. */
+export interface PushSecret extends PushRepository {
+  address: string;
+  secret: string;
+  new_page_url: string;
 }
 
 export interface AuditEntry {

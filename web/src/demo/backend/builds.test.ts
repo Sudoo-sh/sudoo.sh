@@ -2,7 +2,7 @@
 // timeline with its live build, an entry by id, and a stage change joining the timeline. Run with `npm test`.
 
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import type { BuildFixOffer, BranchBuildOptions, Build, BranchBuilds, HistoryEntry } from "@/api/types";
+import type { BuildFixOffer, BranchBuildOptions, Build, BranchBuilds, HistoryEntry, QueuedDeploy } from "@/api/types";
 import { answer } from "./api";
 import { seedTeams } from "./access";
 import { seedProjects } from "./projects";
@@ -30,6 +30,19 @@ describe("build history", () => {
     seedAll();
     seedTeams();
     seedProjects();
+  });
+
+  test("three pushes in a few seconds are one build that lists their commits", async () => {
+    const { body } = await call("GET", "/projects/acme-retail/builds?per_branch=20");
+    const all = (body.data as BranchBuilds[]).flatMap((b) => b.builds);
+    const merged = all.filter((b) => b.merged);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]!.merged!.pushes).toBe(3);
+    expect(merged[0]!.merged!.commits.at(-1)!.full_sha).toBe(merged[0]!.commit!.full_sha);
+    const queue = await call("GET", "/deploy-queue");
+    const waiting = (queue.body.data as QueuedDeploy[]).find((i) => i.reason === "settling");
+    expect(waiting?.instance).toBe(merged[0]!.instance);
+    expect(waiting?.settles_at).toBeTruthy();
   });
 
   test("the Builds tab lists each branch with its last builds, production first", async () => {

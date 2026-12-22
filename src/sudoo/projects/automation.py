@@ -20,7 +20,8 @@
 
 Where the news comes from: the GitHub App's webhook (create, delete and push events) and the github-webhook trigger
 (push events, which say when a branch was created or deleted) within seconds; and, as a safety net that needs nothing
-from GitHub, a look at every project's branches every POLL_MINUTES (sync_forever). A project remembers the branches
+from GitHub, a look at every project's branches every POLL_MINUTES (sync_forever). A look that could not read the
+repository changes nothing: "could not read" is never taken as "deleted". A project remembers the branches
 it last saw ("seen"), so each new or deleted branch is handled once, whichever source tells first. A project that has
 never been looked at (one made from existing instances) records its branches at the first look without creating
 anything, so turning projects on never creates an instance for every existing branch.
@@ -41,6 +42,7 @@ from sudoo.instances import capacity, operations, planning, stages, store
 from sudoo.limits import quotas
 from sudoo.projects import access, branches, build_options, module_versions, previews, staging
 from sudoo.projects import charged as charge
+from sudoo.repos import readings
 
 SYNC_MINIMUM_SECONDS = 60
 
@@ -188,9 +190,10 @@ def archive(job: Job, name: str, branch: str) -> None:
     """Back up an instance whose branch was deleted on GitHub, then switch it off; it stays until it is deleted or
     its lifetime ends, and can be started again."""
     job.expect(2)
-    operations.backup(job, name)
+    saved = operations.backup(job, name) or []
     operations.switch_off(job, name)
-    STATE.update(name, archived={"branch": branch, "at": time.time()})
+    # the instance's page links the backup made here ("Backed up and switched off")
+    STATE.update(name, archived={"branch": branch, "at": time.time(), "backup": saved[0].name if saved else None})
     job.note(f"The branch {branch} was deleted on GitHub: the instance was backed up and switched off.")
 
 
@@ -241,15 +244,21 @@ def _behaviour(project: Mapping[str, Any], name: str, stage: str) -> str:
     return str(build_options.effective(project, projects.branch_of(name), stage)["on_new_commit"])
 
 
-def skips_update(name: str) -> bool:
-    """A new commit for an instance whose branch builds nothing on new commits (on_new_commit "nothing"): the
-    commit is recorded in the branch's history (once) and True is returned; False otherwise."""
+def builds_nothing(name: str) -> bool:
+    """Whether the branch of instance `name` builds nothing on new commits (on_new_commit "nothing")."""
     env = store.read_env(name)
     project = projects.get(env.get("PROJECT", ""))
     stage = stages.of(env)
     if project is None or stage == stages.PRODUCTION or upgrades.source_of(name) is not None:
         return False
-    if _behaviour(project, name, stage) != "nothing":
+    return bool(_behaviour(project, name, stage) == "nothing")
+
+
+def skips_update(name: str) -> bool:
+    """A new commit for an instance whose branch builds nothing on new commits (on_new_commit "nothing"): the
+    commit is recorded in the branch's history (once) and True is returned; False otherwise."""
+    project = projects.get(store.read_env(name).get("PROJECT", ""))
+    if project is None or not builds_nothing(name):
         return False
     branch = projects.branch_of(name)
     found, _, error = branches.heads(project, refresh=True)
@@ -307,15 +316,25 @@ def update_for(name: str) -> tuple[str, str, Any, tuple[Any, ...]] | None:
 
 
 def sync(project: Mapping[str, Any]) -> dict[str, list[str]]:
-    """Compare the project's branches on GitHub with those it saw last; handle new and deleted ones."""
+    """Compare the project's branches on GitHub with those it saw last; handle new and deleted ones.
+
+    Only a listing that was read counts: when the repository could not be read (branches.heads gives an error),
+    nothing is created, archived or deleted and the branches it knows stay as they are; an empty listing where
+    branches were seen before is not taken as "every branch deleted" either."""
     found, _, error = branches.heads(project, refresh=True)
     report: dict[str, list[str]] = {"created": [], "deleted": []}
     if error:
         return report
+    from sudoo.triggers import arrivals  # late: triggers/ imports the instances package
+
+    arrivals.seen(str(project["repository_id"]), found)
     if project.get("seen") is None:  # the first look: everything there now is known, nothing is new
         _remember(project["id"], base=set(found))
         return report
     known = set(project["seen"])
+    if not found and known:
+        print(f"projects: {project['id']} listed no branches at all; nothing is treated as deleted", flush=True)
+        return report
     for branch in sorted(set(found) - known):
         if branch_created(str(project["repository_id"]), branch):
             report["created"].append(branch)
@@ -327,12 +346,23 @@ def sync(project: Mapping[str, Any]) -> dict[str, list[str]]:
 
 def sync_forever() -> None:
     """Background loop: look at every project's branches (and open pull requests, projects/previews.py) every
-    POLL_MINUTES (at least a minute apart)."""
+    POLL_MINUTES (at least a minute apart), together with the check for new commits (triggers/polling.py): each
+    repository is read once for both."""
     while True:
-        time.sleep(max(SYNC_MINIMUM_SECONDS, settings.poll_minutes * 60))
-        for project in projects.all_projects():
-            try:
+        interval = max(SYNC_MINIMUM_SECONDS, settings.poll_minutes * 60)
+        time.sleep(readings.pause(interval))
+        with readings.since(readings.began(interval)):
+            sync_all()
+
+
+def sync_all() -> None:
+    from sudoo.triggers import arrivals  # late: triggers/ imports the instances package
+
+    for project in projects.all_projects():
+        try:
+            # a repository whose push messages arrive told about its branches already, and is read less often
+            if project.get("seen") is None or not arrivals.resting(str(project.get("repository_id") or "")):
                 sync(project)
-                previews.poll(project)  # pull requests whose webhook did not arrive
-            except Exception as error:  # noqa: BLE001 - one project's trouble never stops the others
-                print(f"projects: branches of {project['id']} not checked: {error!r}", flush=True)
+            previews.poll(project)  # pull requests whose webhook did not arrive
+        except Exception as error:  # noqa: BLE001 - one project's trouble never stops the others
+            print(f"projects: branches of {project['id']} not checked: {error!r}", flush=True)

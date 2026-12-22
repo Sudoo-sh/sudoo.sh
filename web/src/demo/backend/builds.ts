@@ -109,6 +109,24 @@ function warningLines(database: string, at: number): string[] {
   ];
 }
 
+const MERGED_INSTANCE = "acme-retail-pos-refunds";
+const MERGED = ["Ask for the reason of a refund", "Print the reason on the refund receipt"];
+
+/** Three pushes within a few seconds, built as one run: two commits and the build's own (deploy_queue.py). */
+function mergedOf(name: string, own: NonNullable<Build["commit"]>, at: number): NonNullable<Build["merged"]> {
+  const before = MERGED.map((subject, i) => {
+    const full = hash(`${name}${subject}`).toString(16).padStart(8, "0").repeat(5).slice(0, 40);
+    return {
+      sha: full.slice(0, 7),
+      full_sha: full,
+      subject,
+      author: own.author,
+      when: iso(at - (40 - i * 12) * 1000)!,
+    };
+  });
+  return { pushes: 3, commits: [...before, own], total: 3 };
+}
+
 /** The builds and restores of one instance, newest first. */
 function instanceEntries(projectId: string, name: string): HistoryEntry[] {
   const instance = instances.get(name);
@@ -124,6 +142,7 @@ function instanceEntries(projectId: string, name: string): HistoryEntry[] {
     project && instance.stage !== "production" ? effective(project, branch).values.test_suite !== "off" : false;
   let builds = 0;
   let live = false;
+  let merged = false; // the demo's one run of several pushes: this instance's newest build of a push
   for (const job of own) {
     const started = Date.parse(job.started_at!);
     const finished = job.finished_at ? Date.parse(job.finished_at) : null;
@@ -217,6 +236,8 @@ function instanceEntries(projectId: string, name: string): HistoryEntry[] {
         testResult = `${total} tests passed.`;
       }
     }
+    const covers = why === "push" && !running && !merged && name === MERGED_INSTANCE && commit;
+    if (covers) merged = true;
     entries.push({
       id: `b${job.id}`,
       type: "build",
@@ -243,6 +264,7 @@ function instanceEntries(projectId: string, name: string): HistoryEntry[] {
       tests,
       // how the new code was switched in (instances/seamless.py)
       switch: job.switch ?? null,
+      merged: covers ? mergedOf(name, commit!, started) : null,
       // the code checks of a finished, successful job (checks/): the same results on every visit
       checks: buildSummary(`b${job.id}`, !running && job.status === "success"),
       messages,

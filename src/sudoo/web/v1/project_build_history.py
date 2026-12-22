@@ -96,11 +96,25 @@ def history_resource(entry: Mapping[str, Any]) -> dict[str, Any]:
             "checks": checks_summary(entry.get("checks")),
             # how the new code was switched in (instances/seamless.py): None for builds that did not try
             "switch": switch_resource(entry.get("switch")),
+            # several pushes in one run (instances/deploy_queue.py): None for a build of one push
+            "merged": merged_resource(entry.get("merged")),
         }
         links["checks"] = f"{base}/builds/{entry['id']}/checks"
     links["job"] = f"{PREFIX}/jobs/{job_id}" if job_id else None
     resource["links"] = links
     return resource
+
+
+COMMIT_KEYS = ("sha", "full_sha", "subject", "author", "when")
+
+
+def merged_resource(found: Any) -> dict[str, Any] | None:
+    """The pushes one build covers: {"pushes": how many, "commits": oldest first, the build's own last (at most
+    PUSH_COMMITS_SHOWN and that one; empty until the build ends), "total": every commit, listed or not}."""
+    if not isinstance(found, Mapping):
+        return None
+    commits = [{key: str(c.get(key) or "") for key in COMMIT_KEYS} for c in found.get("commits") or []]
+    return {"pushes": int(found.get("pushes") or 0), "commits": commits, "total": int(found.get("total") or 0)}
 
 
 def switch_resource(found: Any) -> dict[str, Any] | None:

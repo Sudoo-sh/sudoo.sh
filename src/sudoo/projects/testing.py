@@ -332,6 +332,7 @@ def new_build(job: Job, name: str) -> None:
     job.expect(7)
     job.step(f"Downloading the latest code of {env['GIT_BRANCH']}")
     operations._require_branch(job, name, addons)
+    job.safe_point(last=True)  # a newer push may stop it until here: the code and the database change from now on
     operations._pull(job, addons)
     job.step("Stopping Odoo")
     job.run(compose(name, "up", "-d", "db"), timeout=300)

@@ -33,7 +33,7 @@ def test_csrf_token_is_required(admin: Client) -> None:
     ("body", "message"),
     [
         ({"branch": "--upload-pack=x"}, "branch name is not valid"),
-        ({"repo": "https://evil.example/a/b"}, "not a GitHub repository"),
+        ({"repo": "https://evil.example/a/b"}, "not a repository address the panel can use"),
         ({"version": "99.0"}, "Odoo version"),
         ({"demo": "yes"}, "true or false"),
         ({"name": "x\u0000y"}, "invisible or control characters"),

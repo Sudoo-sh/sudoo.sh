@@ -72,7 +72,7 @@ and comments, but do not depend on it.
 | Part | What is Odoo's in it |
 | :--- | :--- |
 | Engines (`engines/base.py`, `docker.py`, `kubernetes/`), before [section 7](#7-the-engine-after-the-change) | `SERVICES = ("odoo", "db")`, `prepare_images(version)`, `odoo_cmd`, `filestore_cmd`, `candidate_odoo_cmd`, `odoo_host`; `logs_cmd` and `Observation` mean the service `odoo` without saying so |
-| Compose rendering (`instances/integrity.py`, `resources.py`) | the record of what was applied is written for exactly the services `odoo` and `db`, and `.env` keys such as `ODOO_IMAGE_REF` |
+| Compose rendering (`instances/integrity.py`, `resources.py`), before [section 7](#7-the-engine-after-the-change) | the record of what was applied is written for exactly the services `odoo` and `db`, and `.env` keys such as `ODOO_IMAGE_REF` |
 | Operations (`instances/operations.py`) | `-i base`, the administrator (user 2), `-u <modules>`, `addons_path`, the database a restore goes into |
 | Backups (`instances/backups.py`) | the zip (`dump.sql`, `filestore/`, `manifest.json`), `res_users`, neutralising |
 | Seamless updates (`instances/seamless.py`, `seamless_upgrade.py`) | the readiness checks and the rehearsal; the relay itself is neutral |
@@ -219,13 +219,39 @@ The engine receives the service set and speaks of services by name. No method na
 
 `up`, `stop`, `restart`, `remove`, `exec_cmd` and `copy_out_cmd` take service names already and stay as they are.
 
-All of these are done except `apply`, which still renders Odoo's two services itself. The images come from
+All of these are done, and `apply` keeps its form: the images are pinned inside it, and the service set needs the pinned
+ones, so it asks the instance's framework (`Framework.services(name, values)`) instead of being given the set. The set
+is data (`Service`, `Mount`, `Port`, `Network` in `frameworks/base.py`); `engines/compose.py` turns it into the Compose
+file and adds what no framework can ask for or leave out: no privileges, dropped capabilities, read-only system files,
+a process limit, rotated logs and `127.0.0.1`. The images come from
 `Framework.images(version)`, the application's own first. The first service of a manifest is the one visitors reach, and
 the monitor shows an instance as running when that one runs.
 
 For Odoo on Docker, every command the new methods build must be **the same argument list** as before, and the Compose
 file the same text: a different text changes the configuration hash, which would recreate running containers.
 `tests/test_engine_golden.py` compares them with golden files made with release 3.11.5.
+
+**What a framework says about its containers, and what checks it.** `instances/integrity.py` pins the images, writes the
+Compose file and keeps the record of what was applied for any framework:
+
+| In the framework | Meaning |
+| :--- | :--- |
+| `inputs`, `late_inputs` | the `.env` keys that shape the containers; they come from the record once there is one |
+| `services(name, values)` | what the instance runs now, from those values and the current settings |
+| `rules` | the most each service may ever be given: its image's key, capabilities, whether it is published, the one command it may have. A constant, written apart from `services`, so a mistake in one is refused by the other |
+| `folder_allowed` | a folder of the server outside the instance's own that may be mounted (Odoo: Enterprise add-ons) |
+| `config_file`, `owner_input` | the configuration file that is protected and put back, and the input with its owner |
+| `prepare_inputs`, `complete_inputs`, `applied`, `earlier_image` | what the framework reserves, fills in, notes, and knows about instances older than the records |
+
+`compose.check` compares the finished document with the rules before it is written, and with a ceiling of its own: no
+rule can allow a capability that reaches beyond the container. The checks that follow use the record alone, so they go on
+when a framework cannot be loaded. The record keeps its keys, and one written by an earlier release is read as it is.
+
+**On Kubernetes** the engine asks `Framework.cluster_layout()`: the workload of each service, the objects to apply and the
+Job that one-off commands run in (`engines/kubernetes/layout.py`; Odoo's are in `frameworks/odoo/kubernetes.py`). These are
+Kubernetes objects and not made from the service set, an exception to [section 5](#5-the-hook-groups): the engine is a
+beta, Odoo alone runs there, and its probes, secrets and volumes differ from the Docker ones. A second framework on
+Kubernetes is the moment to look at one description for both. A framework without a layout is refused there.
 
 ---
 
@@ -240,6 +266,7 @@ file the same text: a different text changes the configuration hash, which would
 3. **The Odoo framework keeps every name it uses:** the Compose project `odoo-<name>`, the services `odoo` and `db`, the
    volumes `odoo-data` and `db-data`, `config/odoo.conf`, `ODOO_VERSION`, `ODOO_PORT`, `DB_*`, `ODOO_ADMIN_*`.
 4. **A new framework chooses its own names.** Generic code asks the framework for a name and never builds one.
+   Until `layout` names the project (phase 4), `store.project` builds it for every framework.
    The prefix `odoo-` belongs to Odoo, so another framework's project can never be taken for an Odoo instance.
 5. **Instance names stay unique across frameworks**, because the folder `instances/<name>/`, the public address and
    the backups use the name alone.

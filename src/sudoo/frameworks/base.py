@@ -10,10 +10,13 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import ClassVar
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from sudoo.config import Settings
+
+if TYPE_CHECKING:
+    from sudoo.engines.kubernetes.layout import ClusterLayout
 
 CAPABILITIES = frozenset(
     {
@@ -38,6 +41,78 @@ class Image:
 
 
 @dataclass(frozen=True, slots=True)
+class Mount:
+    """Something a service sees at `target`: a folder of the server (`source` is its path) or a volume that keeps the
+    instance's data (`source` is its name)."""
+
+    source: str
+    target: str
+    read_only: bool = False
+
+    @property
+    def is_folder(self) -> bool:
+        return self.source.startswith("/")
+
+
+@dataclass(frozen=True, slots=True)
+class Port:
+    """A port the panel's gateway reaches: `inside` the service, `published` on the server itself, never beyond it."""
+
+    published: int | str
+    inside: int
+
+
+@dataclass(frozen=True, slots=True)
+class Network:
+    name: str
+    internal: bool = False  # no way out of it, and no way in
+
+
+@dataclass(frozen=True, slots=True)
+class Service:
+    """One service of an instance. What every service gets whatever it runs (no privileges, read-only system files, a
+    process limit, rotated logs) is the engine's and cannot be asked for here."""
+
+    name: str
+    image: str  # pinned
+    networks: tuple[str, ...]
+    environment: Mapping[str, str] = field(default_factory=dict)
+    mounts: tuple[Mount, ...] = ()
+    ports: tuple[Port, ...] = ()
+    capabilities: tuple[str, ...] = ()  # Linux capabilities it keeps; every other one is dropped
+    memory_folders: tuple[str, ...] = ()  # folders it may write to that are forgotten when it stops
+    after: tuple[str, ...] = ()  # started once these have been started
+    limits: Mapping[str, Any] = field(default_factory=dict)  # as instances/resources.py compose_keys gives them
+
+
+@dataclass(frozen=True, slots=True)
+class ServiceSet:
+    """What an instance runs, as data: an engine turns it into what its platform needs. The order is kept in what the
+    engine writes."""
+
+    services: tuple[Service, ...]
+    networks: tuple[Network, ...]
+
+    @property
+    def volumes(self) -> tuple[str, ...]:
+        mounts = (mount for service in self.services for mount in service.mounts)
+        return tuple(dict.fromkeys(mount.source for mount in mounts if not mount.is_folder))
+
+
+@dataclass(frozen=True, slots=True)
+class ServiceRules:
+    """The most a service may ever be given. Written apart from `Framework.services`, which says what it is given now,
+    so a mistake there is refused instead of started (engines/compose.py check)."""
+
+    name: str
+    title: str  # as people read it, in a sentence: "the database server"
+    image: str  # the .env key of its image, pinned by digest; services that run the same image name the same key
+    capabilities: tuple[str, ...] = ()
+    published: bool = False  # whether the gateway may reach it, on 127.0.0.1
+    command: tuple[str, ...] = ()  # a pattern for each word of the only command it may be given; (): none
+
+
+@dataclass(frozen=True, slots=True)
 class Manifest:
     id: str  # the entry point's name, and the FRAMEWORK key of its instances
     name: str  # as people read it
@@ -57,6 +132,15 @@ class Manifest:
 
 class Framework(ABC):
     manifest: ClassVar[Manifest]
+    inputs: ClassVar[tuple[str, ...]] = ()
+    """The .env keys that shape an instance's containers. They come from the panel's record once there is one, so
+    editing .env by hand changes none of them (instances/integrity.py)."""
+    late_inputs: ClassVar[tuple[str, ...]] = ()
+    """Those of `inputs` that may get their value after the instance was made."""
+    config_file: ClassVar[str] = ""
+    """The application's configuration file in the instance's folder, protected and put back like the Compose file."""
+    owner_input: ClassVar[str] = ""
+    """Which of `inputs` holds the "uid:gid" the configuration file belongs to, so that only the application reads it."""
 
     def __init__(self, config: Settings) -> None:
         self.settings = config
@@ -78,6 +162,48 @@ class Framework(ABC):
     def images(self, version: str) -> tuple[Image, ...]:
         """The images a new instance of `version` needs, the application's own first. The engine makes them available
         before anything of the instance is made (Engine.prepare_images)."""
+
+    def services(self, name: str, values: Mapping[str, str]) -> ServiceSet:
+        """What instance `name` runs, with the settings and limits of now. `values`: what shapes its containers, from
+        the panel's record of the instance and not from its .env (instances/integrity.py inputs)."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not describe its services yet")
+
+    @property
+    def rules(self) -> tuple[ServiceRules, ...]:
+        """The most each service of an instance may be given; the main one first. Always the same, whatever the
+        instance or the settings."""
+        return ()
+
+    def folder_allowed(self, name: str, source: str, target: str, kept: Mapping[str, str] | None) -> bool:
+        """Whether folder `source` of the server, which is not in the instance's own folder, may be mounted at
+        `target`. `kept`: the inputs of the panel's record, None before the first."""
+        return False
+
+    def prepare_inputs(self, name: str) -> None:  # noqa: B027 - most need nothing
+        """Before the inputs are read: reserve what the current settings need (a port, say)."""
+
+    def complete_inputs(
+        self,
+        name: str,
+        values: Mapping[str, str],
+        kept: Mapping[str, str] | None,
+        env: Mapping[str, str],
+        refresh: bool,
+    ) -> dict[str, str]:
+        """The inputs to apply: `values` with what is missing. `kept`: the inputs of the panel's record, None before
+        the first; `refresh`: the images may have changed."""
+        return dict(values)
+
+    def applied(self, name: str, spec: Mapping[str, Any]) -> None:  # noqa: B027 - most need nothing
+        """The Compose document `spec` is about to be written: note in .env what the rest of the panel reads there."""
+
+    def earlier_image(self, name: str, service: str, env: Mapping[str, str]) -> str | None:
+        """The image (name and tag) `service` was made with, for an instance older than the panel's records."""
+        return None
+
+    def cluster_layout(self) -> ClusterLayout | None:
+        """How the application runs on the Kubernetes engine; None when it does not."""
+        return None
 
     @abstractmethod
     def version_of(self, env: Mapping[str, str]) -> str:

@@ -230,6 +230,18 @@ def update_env(name: str, **values: object) -> None:
     modify_env(name, lambda env: env.update({key: str(value) for key, value in values.items()}))
 
 
+def project(name: str) -> str:
+    """The Compose project of the instance, whatever it runs: its containers, networks and volumes are named after
+    it, so it can never change."""
+    return f"odoo-{name}"
+
+
+def candidate_project(name: str) -> str:
+    """The Compose project of the instance's candidate, the new code of a seamless update beside the running one. An
+    underscore never appears in an instance name (NAME_RE), so no instance's own project can be called the same."""
+    return f"{project(name)}_next"
+
+
 _STARTING = ("up", "run", "create", "start", "restart")  # Compose commands that create or start containers
 
 
@@ -247,13 +259,13 @@ def compose(name: str, *args: str) -> list[str]:
     if integrity.hardened(name):
         if args and args[0] in _STARTING:
             integrity.rewrite_if_changed(name)
-        command += ["-p", f"odoo-{name}", "--env-file", "/dev/null"]
+        command += ["-p", project(name), "--env-file", "/dev/null"]
     return [*command, *args]
 
 
 def container(name: str, service: str) -> str:
-    """Docker container name of a service ("odoo" or "db") of the instance."""
-    return f"odoo-{name}-{service}-1"
+    """Docker container name of a service of the instance."""
+    return f"{project(name)}-{service}-1"
 
 
 # --------------------------------------------------------------------------- ports

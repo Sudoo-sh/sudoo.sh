@@ -1,7 +1,7 @@
 """Instances stay exactly as the panel made them: hardened containers, protected files, and changes made by hand
 found, reported and (DRIFT_ACTION=restore) undone.
 
-When the panel starts an instance it renders the instance's compose file (odoo.compose_spec), pins the images by
+When the panel starts an instance it renders the instance's compose file (engines/compose.py, from the services its framework names), pins the images by
 digest and keeps a record of what it applied (storage collection "instance_integrity"): the values that shape the
 containers, the compose file and odoo.conf as written, the SHA-256 of every file it wrote, and the image of each
 container. The values that shape the containers come from that record from then on, never from the .env file, so
@@ -45,12 +45,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sudoo import frameworks
 from sudoo.config import settings
 from sudoo.core import audit, events, jobs
 from sudoo.core.jobs import CommandFailed, Job, JobError
 from sudoo.core.shared import SharedLock
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
+from sudoo.engines import compose
 from sudoo.instances import odoo, resources, store
 from sudoo.storage import storage
 
@@ -444,21 +446,10 @@ def inputs(name: str) -> dict[str, str]:
 def render(name: str, values: dict[str, str], recorded: bool = False) -> dict[str, Any]:
     """The compose document for `values`; `recorded`: the Enterprise folder comes from the panel's record."""
     enterprise = values.get("ENTERPRISE_FOLDER")
-    stage = resources.stage_of(name)
-    limits = resources.effective(name, stage)
-    gevent = values.get("ODOO_GEVENT_PORT") if resources.workers(limits) else None
-    return odoo.compose_spec(
-        name,
-        odoo_image=values["ODOO_IMAGE_REF"],
-        db_image=values["DB_IMAGE_REF"],
-        odoo_port=values["ODOO_PORT"],
-        db_password=values["DB_PASSWORD"],
-        enterprise_folder=Path(enterprise) if enterprise else None,
-        isolated_network=isolated_networks(),
-        enterprise_recorded=recorded,
-        resources=resources.compose_keys(stage, limits),
-        websocket_port=gevent or None,
-    )
+    wanted = frameworks.of(name).services(name, values)
+    spec = compose.document(name, wanted, isolated_network=isolated_networks())
+    odoo.check_spec(spec, Path(enterprise) if recorded and enterprise else None)
+    return compose.stamp(spec)
 
 
 def apply(job: Job, name: str, pull: bool = False) -> None:
@@ -611,7 +602,7 @@ def _expected_mounts(name: str, service: dict[str, Any]) -> set[tuple[str, str, 
         if source.startswith("/"):
             found.add(("bind", source, destination, not mode))
         else:
-            found.add(("volume", f"odoo-{name}_{source}", destination, True))
+            found.add(("volume", f"{store.project(name)}_{source}", destination, True))
     return found
 
 
@@ -665,7 +656,7 @@ def compare(name: str, service: str, spec: dict[str, Any], kept: dict[str, Any],
         expected_ports.setdefault(f"{inside}/tcp", []).append((address, host_port))
     differs("published ports", ports, expected_ports)
     networks = sorted((c.get("NetworkSettings") or {}).get("Networks") or {})
-    differs("networks", networks, sorted(f"odoo-{name}_{network}" for network in want["networks"]))
+    differs("networks", networks, sorted(f"{store.project(name)}_{network}" for network in want["networks"]))
     mounts = set()
     for mount in c.get("Mounts") or []:
         anonymous = mount.get("Type") == "volume" and re.fullmatch(r"[0-9a-f]{64}", mount.get("Name", ""))
@@ -920,7 +911,9 @@ def _strangers(name: str, containers: dict[str, dict[str, Any]], connector: str 
     found = []
     for container, c in sorted(containers.items()):
         labels = (c.get("Config") or {}).get("Labels") or {}
-        ours = labels.get(odoo.LABEL_INSTANCE) == name or labels.get("com.docker.compose.project") == f"odoo-{name}"
+        ours = labels.get(odoo.LABEL_INSTANCE) == name or labels.get("com.docker.compose.project") == store.project(
+            name
+        )
         running = (c.get("State") or {}).get("Running") or (c.get("State") or {}).get("Restarting")
         if ours and container not in own and running:
             found.append(container)

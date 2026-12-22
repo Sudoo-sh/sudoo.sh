@@ -712,7 +712,7 @@ panel, and a change made to them by hand is found, reported and undone.
 These were checked by running the official images: Odoo 16.0, 17.0, 18.0 and 19.0 start, create databases,
 install modules and print PDF reports with read-only system files and no capabilities.
 
-The compose file is rendered by the panel from a fixed list of keys (`odoo.compose_spec`). Before it is written, the
+The compose file is rendered by the panel from a fixed list of keys (`engines/compose.py`). Before it is written, the
 panel refuses any rendering with another service or key, more capabilities, a port that is not on `127.0.0.1`, the
 Docker socket or a system folder, or a writable folder from the server; neither a plugin nor a setting can add one.
 Folders from the server are an allow-list: the instance's own folder, and at the Enterprise mount point only a folder

@@ -19,6 +19,7 @@ from sudoo import engines
 from sudoo.config import settings
 from sudoo.engines.kubernetes import cluster, engine, manifests, streams
 from sudoo.engines.kubernetes.api import Access, AccessError, ApiError
+from sudoo.frameworks.odoo import kubernetes as on_cluster
 from sudoo.instances import gateway, gateway_service, store
 
 NAME = "kube1"
@@ -67,9 +68,8 @@ class FakeApi:
 
     def _pods(self, namespace: str | None) -> list[dict[str, Any]]:
         pods = []
-        for kind, role in (("Deployment", "odoo"), ("StatefulSet", "db")):
-            found = self.objects.get((kind, namespace, role))
-            if found and found["spec"]["replicas"]:
+        for (kind, ns, role), found in sorted(self.objects.items(), key=lambda item: item[0][0]):
+            if kind in ("Deployment", "StatefulSet") and ns == namespace and found["spec"]["replicas"]:
                 labels = found["spec"]["template"]["metadata"]["labels"]
                 pods.append({
                     "metadata": {"name": f"{role}-0", "namespace": namespace, "labels": labels},
@@ -156,7 +156,7 @@ def test_the_namespace_enforces_pod_security_restricted() -> None:
 def test_network_policies_deny_by_default_and_open_only_the_instance_s_own_paths() -> None:
     blocks = manifests.node_blocks(FakeApi().nodes)
     assert blocks == ["10.42.0.0/32", "10.42.0.1/32", "10.42.1.0/32", "10.42.1.1/32"]
-    policies = {p["metadata"]["name"]: p["spec"] for p in manifests.network_policies(NAME, blocks, [28555])}
+    policies = {p["metadata"]["name"]: p["spec"] for p in on_cluster.network_policies(NAME, blocks, [28555])}
     assert policies["default-deny"] == {"podSelector": {"matchLabels": {}}, "policyTypes": ["Ingress", "Egress"]}
     # the database: only from this namespace's Odoo pods, on 5432 (no namespaceSelector: never another namespace)
     db_from = policies["db-from-odoo"]["ingress"][0]
@@ -204,7 +204,7 @@ def test_mail_egress_follows_the_setting_the_stage_and_the_panel_s_mail_server()
 
 def test_the_mail_policy_allows_only_the_mail_server_s_port_from_odoo_pods() -> None:
     def mail_policy(mail: Any) -> dict[str, Any]:
-        found = {p["metadata"]["name"]: p["spec"] for p in manifests.network_policies(NAME, [], [28555], mail)}
+        found = {p["metadata"]["name"]: p["spec"] for p in on_cluster.network_policies(NAME, [], [28555], mail)}
         assert found["default-deny"]["policyTypes"] == ["Ingress", "Egress"]
         return found["odoo-to-mail"]
 
@@ -239,7 +239,7 @@ def test_apply_opens_the_mail_server_only_when_the_setting_is_on(
 
 def test_pods_run_restricted_without_a_service_account_token() -> None:
     limits = {"odoo_memory_limit": "2g", "odoo_cpu_limit": 1.5}
-    deployment, service = manifests.odoo(NAME, "odoo:18.0", limits, 1, "abc", [28555, 28556])
+    deployment, service = on_cluster.odoo(NAME, "odoo:18.0", limits, 1, "abc", [28555, 28556])
     pod = deployment["spec"]["template"]["spec"]
     container = pod["containers"][0]
     assert pod["automountServiceAccountToken"] is False
@@ -252,18 +252,18 @@ def test_pods_run_restricted_without_a_service_account_token() -> None:
     assert {"name": "addons", "mountPath": "/mnt/extra-addons", "readOnly": True} in container["volumeMounts"]
     assert deployment["spec"]["strategy"] == {"type": "Recreate"}
     assert [p["port"] for p in service["spec"]["ports"]] == [28555, 28556] and service["spec"]["type"] == "ClusterIP"
-    runner = manifests.runner_job(NAME, "odoo-run-1", "odoo:18.0", {})
+    runner = on_cluster.runner_job(NAME, "odoo-run-1", "odoo:18.0", {})
     runner_pod = runner["spec"]["template"]["spec"]
     assert runner_pod["containers"][0]["command"][0] == "sleep" and runner_pod["restartPolicy"] == "Never"
     assert runner["spec"]["template"]["metadata"]["labels"]["sudoo.sh/role"] == "odoo"  # reaches its database
-    statefulset, _ = manifests.database(NAME, "postgres:16", {"db_max_connections": 80}, 0)
+    statefulset, _ = on_cluster.database(NAME, "postgres:16", {"db_max_connections": 80}, 0)
     db_pod = statefulset["spec"]["template"]["spec"]
     assert db_pod["securityContext"]["runAsUser"] == 999 and db_pod["automountServiceAccountToken"] is False
     assert db_pod["containers"][0]["args"] == ["postgres", "-c", "max_connections=80"]
 
 
 def test_quota_and_limits_come_from_the_settings() -> None:
-    resource_quota, limit_range = manifests.quota(NAME, settings)
+    resource_quota, limit_range = manifests.quota(NAME, settings, 30, 3, 2)
     hard = resource_quota["spec"]["hard"]
     assert hard["limits.memory"] == f"{settings.kubernetes_quota_memory_mb}Mi"
     assert hard["services.nodeports"] == "0" and hard["services.loadbalancers"] == "0"
@@ -351,7 +351,7 @@ def test_the_command_line_runs_exec_in_the_right_pod(
 ) -> None:
     from sudoo.engines.kubernetes import cli
 
-    fake.apply(manifests.database(NAME, "postgres:16", {}, 1)[0])
+    fake.apply(on_cluster.database(NAME, "postgres:16", {}, 1)[0])
     ran: list[tuple[str, str, str, list[str], bool]] = []
 
     async def run(api: Any, namespace: str, pod: str, container: str, argv: list[str], stdin: Any, *_: Any) -> int:
@@ -363,6 +363,8 @@ def test_the_command_line_runs_exec_in_the_right_pod(
     assert ran == [(NS, "db-0", "db", ["psql", "-c", "SELECT 1"], False)]
     assert cli.main(["exec", NAME, "odoo", "--", "true"]) == 1  # Odoo does not run: refused, with the reason
     assert cli.main(["exec", "../x", "db", "--", "true"]) == 2
+    assert cli.main(["exec", NAME, "shell", "--", "true"]) == 2  # not a service of Odoo
+    assert cli.main(["copy-out", NAME, "db", "/var/lib"]) == 2
 
 
 def test_exit_codes_of_the_exec_status() -> None:

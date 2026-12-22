@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from sudoo import plugins
 from sudoo.registry import Registry
 
-from .base import SERVICES, Engine, Observation
+from .base import Engine, Observation
 
 DOCKER = "docker"
 KUBERNETES = "kubernetes"
@@ -26,7 +26,6 @@ __all__ = [
     "DOCKER",
     "ENV_KEY",
     "KUBERNETES",
-    "SERVICES",
     "Engine",
     "Observation",
     "kind_of",

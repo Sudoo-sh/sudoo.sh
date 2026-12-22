@@ -25,7 +25,7 @@ from sudoo import engines
 from sudoo.config import settings as _REAL
 from sudoo.engines.kubernetes import cluster, engine
 from sudoo.engines.kubernetes.api import Access, Api, ApiError
-from sudoo.instances import store
+from sudoo.instances import odoo, store
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("SUDOO_K3D_TESTS") != "1", reason="needs a k3s cluster (SUDOO_K3D_TESTS=1)"
@@ -93,11 +93,10 @@ def test_exec_runs_in_the_database_and_reads_standard_input() -> None:
 
 
 def test_a_runner_job_has_odoo_its_volumes_and_its_database() -> None:
-    kube = engines.of(NAMES[0])
-    found = _run(kube.odoo_cmd(NAMES[0], "--version"))
+    found = _run(odoo.run_cmd(NAMES[0], "--version"))
     assert found.returncode == 0 and b"Odoo Server 18.0" in found.stdout
     reach = _run(
-        kube.filestore_cmd(NAMES[0], "id -u && python3 -c \"import socket; socket.create_connection(('db', 5432), 5)\"")
+        odoo.filestore_cmd(NAMES[0], "id -u && python3 -c \"import socket; socket.create_connection(('db', 5432), 5)\"")
     )
     assert reach.returncode == 0 and reach.stdout.strip() == b"100"  # Odoo's own user, never root
 
@@ -125,9 +124,9 @@ def test_the_panel_cannot_leave_its_namespaces() -> None:
     assert cluster.nodes() and all(node["version"] for node in cluster.nodes())
 
 
-def _reaches(kube: object, name: str, host: str, port: int) -> bool:
+def _reaches(name: str, host: str, port: int) -> bool:
     probe = f"python3 -c \"import socket; socket.create_connection(('{host}', {port}), 5)\""
-    return _run(kube.filestore_cmd(name, probe)).returncode == 0  # type: ignore[attr-defined]
+    return _run(odoo.filestore_cmd(name, probe)).returncode == 0
 
 
 def test_outgoing_mail_opens_only_the_configured_server_and_port(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -135,7 +134,6 @@ def test_outgoing_mail_opens_only_the_configured_server_and_port(monkeypatch: py
     node address on 6443 is closed by default, opens with KUBERNETES_MAIL_EGRESS, and stays closed on other ports
     and for the other instance. SUDOO_K3D_MAIL_TARGET=<ip>:<port> chooses another listener."""
     name, other = NAMES
-    kube = engines.of(name)
     target = os.environ.get("SUDOO_K3D_MAIL_TARGET", "")
     if not target:
         addresses = [
@@ -147,20 +145,20 @@ def test_outgoing_mail_opens_only_the_configured_server_and_port(monkeypatch: py
         assert addresses, "no node address to use as the mail server; set SUDOO_K3D_MAIL_TARGET"
         target = f"{addresses[0]}:6443"
     host, port = target.rsplit(":", 1)
-    assert not _reaches(kube, name, host, int(port))  # default deny, mail egress off
+    assert not _reaches(name, host, int(port))  # default deny, mail egress off
 
     monkeypatch.setattr(engine, "settings", _Opened(kubernetes_mail_egress="all", smtp_host=host, smtp_port=int(port)))
     engines.named("kubernetes").apply(Job(), name)  # type: ignore[arg-type]
     time.sleep(5)  # the policy controller needs a moment
-    assert _reaches(kube, name, host, int(port))  # the configured server and port
-    assert not _reaches(kube, name, host, int(port) + 1)  # nothing else on that server
-    assert not _reaches(kube, name, "198.51.100.7", int(port))  # nor any other server
-    assert not _reaches(engines.of(other), other, host, int(port))  # nor an instance that was not applied again
+    assert _reaches(name, host, int(port))  # the configured server and port
+    assert not _reaches(name, host, int(port) + 1)  # nothing else on that server
+    assert not _reaches(name, "198.51.100.7", int(port))  # nor any other server
+    assert not _reaches(other, host, int(port))  # nor an instance that was not applied again
 
     monkeypatch.setattr(engine, "settings", _Opened(kubernetes_mail_egress="off"))
     engines.named("kubernetes").apply(Job(), name)  # type: ignore[arg-type]
     time.sleep(5)
-    assert not _reaches(kube, name, host, int(port))  # closed again
+    assert not _reaches(name, host, int(port))  # closed again
 
 
 class _Opened:

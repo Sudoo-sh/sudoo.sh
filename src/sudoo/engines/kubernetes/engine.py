@@ -43,6 +43,7 @@ if TYPE_CHECKING:
 KIND = "kubernetes"
 RECORD = "kubernetes.json"
 SERVICES = {"odoo": ("Deployment", "odoo"), "db": ("StatefulSet", "db")}
+APPLICATION = next(iter(SERVICES))  # the service visitors reach
 CLI = [sys.executable, "-m", "sudoo.engines.kubernetes"]
 
 _API: list[tuple[tuple[Any, ...], Api]] = []
@@ -331,18 +332,39 @@ class KubernetesEngine(Engine):
             *args,
         ]  # options first: the rest is argv
 
-    def odoo_cmd(self, name: str, *args: str) -> list[str]:
-        return [*CLI, "run", name, "--", "odoo", *args]
+    def run_cmd(
+        self,
+        name: str,
+        service: str,
+        *args: str,
+        entrypoint: str | None = None,
+        user: str | None = None,
+        capabilities: tuple[str, ...] = (),
+    ) -> list[str]:
+        """The runner pod starts the command itself, not the image's entrypoint, and its volumes are writable for its
+        user (manifests.py), so `user` and `capabilities` are not needed: a restricted pod could not have them."""
+        self._has_one(service)
+        return [*CLI, "run", name, "--", *((entrypoint,) if entrypoint else ()), *args]
+
+    @staticmethod
+    def _has_one(service: str) -> None:
+        """Runners and logs exist for the service visitors reach only (cli.py)."""
+        if service != APPLICATION:
+            raise JobError(f"The Kubernetes engine has no runner and no log for the service {service}.")
 
     def copy_out_cmd(self, name: str, service: str, path: str) -> list[str]:
         return [*CLI, "copy-out", name, service, path]
 
-    def filestore_cmd(self, name: str, script: str, *args: str) -> list[str]:
-        return [*CLI, "run", name, "--", "sh", "-c", script, "sh", *args]
-
     def logs_cmd(
-        self, name: str, tail: int, follow: bool = False, since: str | None = None, until: str | None = None
+        self,
+        name: str,
+        service: str,
+        tail: int,
+        follow: bool = False,
+        since: str | None = None,
+        until: str | None = None,
     ) -> list[str]:
+        self._has_one(service)
         cmd = [*CLI, "logs", name]
         cmd += ["--since", since] if since else ["--tail", str(tail)]
         if until:
@@ -358,7 +380,7 @@ class KubernetesEngine(Engine):
 
     # ------------------------------------------------------------ facts
 
-    def odoo_host(self, env: Mapping[str, str]) -> str:
+    def host(self, env: Mapping[str, str], service: str) -> str:
         return env.get("ODOO_HOST") or "127.0.0.1"
 
     def topology(self) -> KubernetesTopology:

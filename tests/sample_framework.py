@@ -3,8 +3,7 @@
 SampleFramework   one web service that keeps its data in a folder. No database, editions, modules or capabilities.
 FakeEngine        runs instances of any framework in this process: a service is a folder (its file system) and a
                   place in `running`. Commands are ordinary commands run in that folder, so real jobs run them. It
-                  refuses a service the instance's framework does not have, as a real platform would, and it refuses the
-                  engine methods that speak of Odoo.
+                  refuses a service the instance's framework does not have, as a real platform would.
 
 An instance of the sample has only the .env keys every framework shares (docs/FRAMEWORKS.md, section 8) and its own:
 SAMPLE_VERSION and SAMPLE_PORT. When a test needs an Odoo key to pass, the code it tests is still coupled.
@@ -15,7 +14,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
-from typing import Any, NoReturn
+from typing import Any
 
 from sudoo import frameworks
 from sudoo.config import settings
@@ -35,10 +34,6 @@ class SampleFramework(Framework):
 
     def version_of(self, env: Mapping[str, str]) -> str:
         return env["SAMPLE_VERSION"]
-
-
-class SpeaksOdoo(Exception):
-    """The generic code used an engine method that exists for Odoo only."""
 
 
 class FakeEngine(Engine):
@@ -99,29 +94,42 @@ class FakeEngine(Engine):
             raise JobError(f"{service} of {name} is not running")
         return ["env", "-C", str(self.inside(name, service, "/")), *args]
 
+    def run_cmd(
+        self,
+        name: str,
+        service: str,
+        *args: str,
+        entrypoint: str | None = None,
+        user: str | None = None,
+        capabilities: tuple[str, ...] = (),
+    ) -> list[str]:
+        self._services(name, (service,))
+        command = (entrypoint, *args) if entrypoint else args
+        return ["env", "-C", str(self.inside(name, service, "/")), *command]
+
     def copy_out_cmd(self, name: str, service: str, path: str) -> list[str]:
         self._services(name, (service,))
         folder = self.inside(name, service, path)
         return ["tar", "-C", str(folder.parent), "-cf", "-", folder.name]
 
     def logs_cmd(
-        self, name: str, tail: int, follow: bool = False, since: str | None = None, until: str | None = None
+        self,
+        name: str,
+        service: str,
+        tail: int,
+        follow: bool = False,
+        since: str | None = None,
+        until: str | None = None,
     ) -> list[str]:
-        service = self._services(name)[0]
+        self._services(name, (service,))
         return ["tail", "-n", str(tail), str(self.inside(name, service, "/log"))]
-
-    def odoo_cmd(self, name: str, *args: str) -> NoReturn:
-        raise SpeaksOdoo("odoo_cmd")
-
-    def filestore_cmd(self, name: str, script: str, *args: str) -> NoReturn:
-        raise SpeaksOdoo("filestore_cmd")
 
     def terminal(self) -> Terminal:
         raise NotImplementedError
 
     # ------------------------------------------------------------ facts
 
-    def odoo_host(self, env: Mapping[str, str]) -> str:
+    def host(self, env: Mapping[str, str], service: str) -> str:
         return "127.0.0.1"
 
     def observe(self, names: list[str]) -> dict[str, Observation]:

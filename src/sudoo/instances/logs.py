@@ -299,7 +299,7 @@ def odoo_log_command(
     streams resume from it), then new ones when `follow`."""
     from sudoo import engines
 
-    return engines.of(name).logs_cmd(name, tail, follow, since, until)
+    return engines.of(name).logs_cmd(name, "odoo", tail, follow, since, until)
 
 
 def _docker_lines(cmd: list[str]) -> Iterator[tuple[str, str]]:

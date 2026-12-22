@@ -2,7 +2,8 @@
 
 Needs nothing from GitHub and nothing reachable from outside, so it works behind tunnels whose address changes. The
 cost is a delay of up to POLL_MINUTES after a push. Each repository is read once per round, however many instances
-follow it (repos/readings.py), and an instance downloads only a commit it does not have yet. When a branch has been deleted on GitHub, the instance is marked
+follow it (repos/readings.py), and an instance downloads only a commit it does not have yet. A repository
+whose push messages are proven to arrive may be read less often (arrivals.py). When a branch has been deleted on GitHub, the instance is marked
 (a warning on its page) instead of being polled.
 """
 
@@ -20,8 +21,9 @@ from sudoo.core import jobs
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
 from sudoo.instances import store
-from sudoo.repos import github, readings
+from sudoo.repos import readings
 from sudoo.repos.gitrepo import git, head, origin_url
+from sudoo.triggers import arrivals
 from sudoo.triggers.base import RequestUpdate
 
 
@@ -83,7 +85,7 @@ class Polling:
         if not address:
             return False
         branch = env["GIT_BRANCH"]
-        found, _, error = github.heads(address)
+        found, _, error = arrivals.heads(address)
         if error or not found:
             return False
         latest = found.get(branch)

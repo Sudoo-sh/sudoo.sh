@@ -1618,6 +1618,38 @@ The list shows all keys with their repository and creation date. **Delete** remo
 it on GitHub (repository Settings, Deploy keys). One key per repository is shared by every instance that uses that
 repository.
 
+### Instant updates
+
+Without the GitHub App, the panel looks for new commits every few minutes. **Instant updates**, on the same **GitHub
+access** page, lets GitHub tell the panel about each push at once. It needs no GitHub App and works with deploy keys. It is
+set up once per repository, and anyone with **admin rights on that one repository** on GitHub can enter it there: being
+an owner of the organisation is not needed. It works at once: nothing restarts. In the panel, a project's repository
+is shown here only to the people who may manage the project.
+
+1. Under **Instant updates** click **Set up** next to the repository (**Another repository** adds one that is not
+   listed).
+2. The panel shows an **Address** and a **Secret**. The secret is shown only now; if you lose it, make a new one.
+3. Click **Open the page on GitHub** (the repository's **Settings, Webhooks, Add webhook**) and fill in:
+   * **Payload URL**: the address.
+   * **Content type**: `application/json`.
+   * **Secret**: the secret.
+   * Leave **Just the push event** chosen (it also tells about new and deleted branches), and click **Add webhook**.
+
+   If someone else has the rights on GitHub, **Copy the steps to send** copies them as text. The secret is not in it:
+   send it separately, in a private way.
+4. The repository's line in the panel changes from **Waiting for the first message** to **Connected, no push yet**,
+   and to **Working** with the first push.
+
+| The line says | Meaning |
+| :--- | :--- |
+| **Working** | Pushes arrive; the line shows when the last one came. |
+| **A push was missed** | The regular check found a change that GitHub did not announce. Nothing is lost, and the repository is checked as often as before. Look at the webhook's **Recent Deliveries** on GitHub. |
+| **Failing** | The panel refused the last message; the line says why, for example because the secret does not match. The repository is checked as often as before until a message is accepted. |
+| The panel's address has changed | Click **New secret** and enter the new address and secret on GitHub. |
+
+**New secret** replaces the secret at once (enter the new one on GitHub right after). The bin removes Instant updates
+for the repository; delete the webhook on GitHub too.
+
 ### Switching from deploy keys to the GitHub App
 
 Existing deploy keys keep working: a repository with a deploy key goes on using it. To switch, connect and install

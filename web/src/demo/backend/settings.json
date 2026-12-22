@@ -3737,6 +3737,48 @@
     "description": "polling: check GitHub for new commits this often."
   },
   {
+    "key": "poll_with_pushes_minutes",
+    "env": "POLL_WITH_PUSHES_MINUTES",
+    "value": 0.0,
+    "env_value": 0.0,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "number",
+    "minimum": 0,
+    "description": "A repository whose push messages are proven to arrive (Instant updates, or the GitHub App) is checked only this often, as a safety net. When a check finds a commit no message announced, the repository goes back to POLL_MINUTES until a message arrives again. 0, or less than POLL_MINUTES: as POLL_MINUTES."
+  },
+  {
+    "key": "push_message_max_kb",
+    "env": "PUSH_MESSAGE_MAX_KB",
+    "value": 1024,
+    "env_value": 1024,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 16,
+    "description": "Instant updates: the largest push message accepted, in kilobytes (a push of many commits makes a large one)."
+  },
+  {
+    "key": "push_messages_per_minute",
+    "env": "PUSH_MESSAGES_PER_MINUTE",
+    "value": 120,
+    "env_value": 120,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Instant updates: messages a minute accepted from one sender for one repository (0: no limit)."
+  },
+  {
     "key": "project_production_branches",
     "env": "PROJECT_PRODUCTION_BRANCHES",
     "value": 1,

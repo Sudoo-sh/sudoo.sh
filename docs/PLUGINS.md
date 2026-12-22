@@ -232,6 +232,13 @@ the trigger follows branch creation and deletion (the instance page's "branch de
 installations. While no app is connected, `/hooks/github-app` answers 404. When the panel's public address changes
 (the default public-link extension), the panel updates the app's webhook address on GitHub within two minutes.
 
+### Instant updates (no plugin)
+
+Repositories set up under **Instant updates** on the GitHub access page have their own address
+(`/hooks/push/<id>`) and secret, whatever `UPDATE_TRIGGERS` says ([Administrator
+guide](ADMIN_GUIDE.md#instant-updates-and-how-often-repositories-are-checked)). Prefer it to `github-webhook`, which
+shares one secret between all repositories and keeps working for those that use it.
+
 ### `github-webhook`
 
 The older way, one webhook per repository; use `github-app` instead where you can.

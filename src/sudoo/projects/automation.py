@@ -325,6 +325,9 @@ def sync(project: Mapping[str, Any]) -> dict[str, list[str]]:
     report: dict[str, list[str]] = {"created": [], "deleted": []}
     if error:
         return report
+    from sudoo.triggers import arrivals  # late: triggers/ imports the instances package
+
+    arrivals.seen(str(project["repository_id"]), found)
     if project.get("seen") is None:  # the first look: everything there now is known, nothing is new
         _remember(project["id"], base=set(found))
         return report
@@ -353,9 +356,13 @@ def sync_forever() -> None:
 
 
 def sync_all() -> None:
+    from sudoo.triggers import arrivals  # late: triggers/ imports the instances package
+
     for project in projects.all_projects():
         try:
-            sync(project)
+            # a repository whose push messages arrive told about its branches already, and is read less often
+            if project.get("seen") is None or not arrivals.resting(str(project.get("repository_id") or "")):
+                sync(project)
             previews.poll(project)  # pull requests whose webhook did not arrive
         except Exception as error:  # noqa: BLE001 - one project's trouble never stops the others
             print(f"projects: branches of {project['id']} not checked: {error!r}", flush=True)

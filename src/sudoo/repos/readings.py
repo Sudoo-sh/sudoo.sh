@@ -46,18 +46,24 @@ def since(moment: float) -> Iterator[None]:
         _asked.since = before
 
 
+def moment() -> float | None:
+    """The moment given to since() in this thread; None outside it."""
+    found: float | None = getattr(_asked, "since", None)
+    return found
+
+
 def read(repository: str, address: str, fresh: Callable[[], Heads]) -> Heads:
     """The branches of `repository`: a recent enough reading (since), else fresh(). Threads asking for the same
     repository inside since() wait for one reading. A failure counts for the very `address` it was read at only:
     another way of writing it may work."""
-    moment = getattr(_asked, "since", None)
-    if moment is None:
+    recent = moment()
+    if recent is None:
         return _keep(repository, address, fresh)
     with _lock:
         one = _locks.setdefault(repository, threading.Lock())
     with one:
         found = _readings.get(repository)
-        if found is not None and found.at >= moment and (not found.heads[2] or found.address == address):
+        if found is not None and found.at >= recent and (not found.heads[2] or found.address == address):
             return _copy(found.heads)
         return _keep(repository, address, fresh)
 

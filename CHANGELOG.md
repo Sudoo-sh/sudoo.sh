@@ -21,6 +21,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   that waits. The wait survives a restart, and **Get latest code** never waits and takes the waiting pushes with it.
 - **A newer push replaces a running update that has changed nothing yet** (`PUSH_SUPERSEDE_RUNNING`, development by
   default). Later than that the update finishes, and exactly one more follows.
+- **Instant updates for each repository:** on the GitHub access page, a repository gets its own webhook address and
+  its own secret (shown once, kept encrypted, with a new one or removal at any time), with the steps to enter them on
+  GitHub, which can be copied and sent to whoever has admin rights on that one repository. It works at once, without a restart, also for repositories read with deploy keys. The page says whether
+  messages arrive, when the last push came, and why the last message was refused. The shared `/hooks/github` keeps
+  working.
+- **Fewer checks for repositories whose pushes arrive:** `POLL_WITH_PUSHES_MINUTES` checks a repository less often
+  while its push messages (Instant updates, the GitHub App or the shared webhook) are proven to arrive, and as often as
+  before once a check finds a change no message announced. Off by default (0). `PUSH_MESSAGE_MAX_KB` and
+  `PUSH_MESSAGES_PER_MINUTE` limit the messages.
 - **Deleted branches are visible, with a way to keep a backup:** a branch deleted from the repository is marked
   "Deleted" in the project's branch list (with its icon, its name muted, last in its stage) and shows "Deleted from
   the repository" on its instance's page, with Back up and download, Switch off and Delete instance (production is
@@ -80,6 +89,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   works on the instance.
 - A check for new commits that fails for one instance no longer keeps the others from being checked, and a repository
   that answers without any branch no longer marks its instances' branches as deleted.
+- **A deleted branch without an instance leaves the branch list:** a branch deleted from the repository is listed
+  only while an instance still follows it. A look at the repository that cannot read it, or that lists no branch at
+  all where branches were seen before, never archives or deletes anything.
 
 ## [3.11.5] - 2026-12-21
 

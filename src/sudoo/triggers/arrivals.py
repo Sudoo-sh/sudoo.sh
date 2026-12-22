@@ -100,6 +100,11 @@ def _known(rid: str) -> dict[str, str] | None:
     return dict(doc.get("heads") or {})
 
 
+def read_next(rid: str) -> None:
+    """The next check reads `rid`, whatever its messages said."""
+    _read_at.pop(rid, None)
+
+
 def resting(rid: str) -> bool:
     """Whether `rid` need not be read in this round of the checks."""
     return _known(rid) is not None

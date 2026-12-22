@@ -18,7 +18,7 @@ from tests.instance_helpers import clear, make_instance
 
 from sudoo import exposure, limits, projects, triggers
 from sudoo.config import Settings, settings
-from sudoo.core import audit
+from sudoo.core import audit, jobs
 from sudoo.core.state import STATE
 from sudoo.instances import store
 from sudoo.projects import automation, previews
@@ -275,6 +275,90 @@ def test_messages_are_limited_per_minute(
     answers = [shop.send(push(), secret="x" * 64).status_code for _ in range(3)]
     assert answers == [401, 401, 429] and shown(admin)["last_refused"]["reason"] == "too_many"
     assert other.send(push(repo=OTHER)).status_code == 200  # another repository's messages still arrive
+
+
+class Looks:
+    """The looks that are due after a burst; now() runs them."""
+
+    def __init__(self) -> None:
+        self.due: list[Callable[[], None]] = []
+
+    def now(self) -> None:
+        due, self.due = self.due, []
+        for look in due:
+            look()
+
+
+@pytest.fixture
+def looks(monkeypatch: pytest.MonkeyPatch) -> Iterator[Looks]:
+    found = Looks()
+    monkeypatch.setattr(push_messages, "later", lambda seconds, fn: found.due.append(fn))
+    monkeypatch.setattr(settings, "push_messages_per_minute", 2, raising=False)
+    monkeypatch.setattr(store, "names", lambda: [NAME, "elsewhere"])
+    monkeypatch.setattr(store, "addons_dir", lambda name: name)
+    monkeypatch.setattr(push_messages, "origin_url",
+                        lambda name: f"git@github.com:{SHOP if name == NAME else OTHER}")  # fmt: skip
+    monkeypatch.setattr(jobs, "unfinished", lambda name: False)
+    monkeypatch.setattr(polling.Polling, "idle_and_new", lambda self, name: True)
+    push_messages._looking.clear()
+    yield found
+    push_messages._looking.clear()
+
+
+def _signatures(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    checked: list[str] = []
+    real = push_messages.RepositoryMessages._signed
+    monkeypatch.setattr(push_messages.RepositoryMessages, "_signed",
+                        staticmethod(lambda rid, doc, body: (checked.append(rid), real(rid, doc, body))[1]))  # fmt: skip
+    return checked
+
+
+def test_the_last_push_of_a_burst_is_looked_at_once(
+    admin: Client, asked: list[tuple[str, str]], looks: Looks, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shop, checked = set_up(admin), _signatures(monkeypatch)
+    assert [shop.send(push()).status_code for _ in range(12)] == [200, 200, *[429] * 10]
+    assert len(looks.due) == 1 and len(checked) == 3  # two accepted, and one refused until the look is made
+    del asked[:]
+    looks.now()
+    assert asked == [(NAME, "new code on GitHub")] and looks.due == []  # and no other repository's instance
+    assert shop.send(push()).status_code == 429 and len(looks.due) == 1  # the next one asks for the next look
+
+
+def test_an_unsigned_burst_asks_for_nothing_and_checks_few_signatures(
+    admin: Client, asked: list[tuple[str, str]], looks: Looks, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shop, checked = set_up(admin), _signatures(monkeypatch)
+    for _ in range(100):
+        shop.send(push(), secret="x" * 64)
+    assert len(checked) == 2 * push_messages.LOOK_CEILING and looks.due == [] and asked == []
+    shop.path = push_messages.PATH + "0" * 32
+    del checked[:]
+    answers = [shop.send(push()).status_code for _ in range(20)]  # an unknown address: never a look
+    assert answers == [401, 401, *[429] * 18] and looks.due == [] and len(checked) == 2
+
+
+def test_a_busy_instance_is_looked_at_later(
+    admin: Client, asked: list[tuple[str, str]], looks: Looks, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shop = set_up(admin)
+    for _ in range(3):
+        shop.send(push())
+    del asked[:]
+    monkeypatch.setattr(jobs, "unfinished", lambda name: name == NAME)
+    looks.now()
+    assert asked == [] and len(looks.due) == 1
+    monkeypatch.setattr(jobs, "unfinished", lambda name: False)
+    looks.now()
+    assert asked == [(NAME, "new code on GitHub")] and looks.due == []
+
+
+def test_a_look_reads_a_repository_that_is_checked_seldom(checks: Checks) -> None:
+    told(checks)
+    checks.round()
+    assert checks.round() == 0
+    arrivals.read_next(SHOP)
+    assert checks.round() == 1
 
 
 @pytest.mark.parametrize("body", [b"[1]", b"{", b"\xff", b"payload=1"])

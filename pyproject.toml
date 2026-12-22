@@ -125,7 +125,7 @@ pythonpath = ["."]
 addopts = "-q"
 
 [tool.uv.sources]
-sudoo-plugin-sdk = { git = "https://github.com/Sudoo-sh/sudoo-plugin-sdk", rev = "1dd89da15b8f4c5551a8c60fda63b8bef52b59ee" }
+sudoo-plugin-sdk = { git = "https://github.com/Sudoo-sh/sudoo-plugin-sdk", rev = "44deebedb24ceb2a056fd2d260ff2f443bbca8a6" }
 
 [tool.mutmut]
 # Mutation check (docs/TESTING.md "Mutation testing"): the modules below, each against its own focused tests, so a

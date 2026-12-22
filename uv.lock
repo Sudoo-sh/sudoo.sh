@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -2236,7 +2236,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.6" },
     { name = "pyyaml", specifier = ">=6.0,<7" },
     { name = "regex", specifier = ">=2024.11.6" },
-    { name = "sudoo-plugin-sdk", git = "https://github.com/Sudoo-sh/sudoo-plugin-sdk?rev=1dd89da15b8f4c5551a8c60fda63b8bef52b59ee" },
+    { name = "sudoo-plugin-sdk", git = "https://github.com/Sudoo-sh/sudoo-plugin-sdk?rev=44deebedb24ceb2a056fd2d260ff2f443bbca8a6" },
     { name = "webauthn", specifier = ">=3.0.1,<4" },
 ]
 
@@ -2253,8 +2253,8 @@ dev = [
 
 [[package]]
 name = "sudoo-plugin-sdk"
-version = "0.1.0"
-source = { git = "https://github.com/Sudoo-sh/sudoo-plugin-sdk?rev=1dd89da15b8f4c5551a8c60fda63b8bef52b59ee#1dd89da15b8f4c5551a8c60fda63b8bef52b59ee" }
+version = "0.1.1"
+source = { git = "https://github.com/Sudoo-sh/sudoo-plugin-sdk?rev=44deebedb24ceb2a056fd2d260ff2f443bbca8a6#44deebedb24ceb2a056fd2d260ff2f443bbca8a6" }
 dependencies = [
     { name = "cryptography" },
     { name = "email-validator" },

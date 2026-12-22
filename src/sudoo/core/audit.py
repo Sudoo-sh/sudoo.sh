@@ -20,6 +20,7 @@ import io
 import re
 import time
 from collections.abc import Callable, Iterator
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
 
@@ -27,6 +28,10 @@ from sudoo.storage import storage
 
 LISTENERS: list[Callable[[dict[str, Any]], None]] = []
 """Called with every new entry (a server's agent passes its entries to the main panel: premium/servers.py)."""
+
+ORIGIN: ContextVar[str | None] = ContextVar("audit_origin", default=None)
+"""What did it for the user, while a plugin acts for them ("com.example.tools, MCP"): added to the detail of every entry
+written meanwhile (plugin_services.py)."""
 
 SORTS = ("ts", "user", "event", "instance", "ip", "ok")
 EXPORT_MAX_DAYS = 366
@@ -77,6 +82,8 @@ def entry_for(
     if target:
         entry["target"] = str(target)[:254]
     project, branch = _scope(instance, entry.get("detail"))
+    if origin := ORIGIN.get():
+        entry["detail"] = f"{entry.get('detail', '')} [{origin}]".strip()
     if project:
         entry["project"] = project
         if branch:

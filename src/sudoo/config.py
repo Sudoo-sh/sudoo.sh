@@ -3392,6 +3392,14 @@ class Settings(BaseSettings):
         30, ge=1, le=10000, description="'Explain with AI': explanations one project may have confirmed per hour."
     )
 
+    # ------------------------------------------------------------------ plugins that act for a person (plugin_services.py)
+    plugin_log_lines: int = Field(
+        500, ge=1, le=5000, description="The most log lines a plugin gets with one call, secrets hidden."
+    )
+    plugin_wait_seconds: int = Field(
+        25, ge=1, le=120, description="The longest a plugin's call may wait for a job to finish, in seconds."
+    )
+
     # ------------------------------------------------------------------ support access (support/, docs/ADMIN_GUIDE.md)
     support_access: bool = Field(
         True,
@@ -5117,6 +5125,8 @@ changed in the panel."""
 
 EDITABLE = (
     # take effect at once
+    "plugin_log_lines",
+    "plugin_wait_seconds",
     "checks_enabled",
     "checks_default",
     "checks_locked",

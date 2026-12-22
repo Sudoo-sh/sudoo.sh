@@ -823,6 +823,9 @@ def uninstall(job: Job, plugin_id: str, user: str) -> None:
     job.step("Removing the plugin")
     shutil.rmtree(plugins_dir() / plugin_id, ignore_errors=True)
     storage().delete(COLLECTION, plugin_id)
+    from sudoo import plugin_settings
+
+    plugin_settings.forget(plugin_id)
     audit.record(user, None, "plugin uninstalled", detail=f"{plugin_id} {rec['version']}")
     events.publish("plugins", plugin_id, {"changed": True})
     job.step("Restarting the panel")
@@ -1084,6 +1087,9 @@ def remove_paid_plugins(job: Job, command_id: str, listed: list[str], reason: st
         for rec in targets:
             shutil.rmtree(plugins_dir() / rec["id"], ignore_errors=True)
             storage().delete(COLLECTION, rec["id"])
+            from sudoo import plugin_settings
+
+            plugin_settings.forget(rec["id"])
             audit.record("system", None, "paid plugin removed (logged out of the account)", detail=rec["id"])
             events.publish("plugins", rec["id"], {"changed": True})
             job.write(f"Removed {rec['id']} {rec['version']}\n")

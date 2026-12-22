@@ -37,7 +37,7 @@ def list_tokens() -> Response:
     return ok(api_tokens.all_tokens())
 
 
-def _confirmed(what: str) -> None:
+def confirmed(what: str) -> None:
     """A person in a browser session needs the confirmation window; an API token (not a person) is not asked."""
     user = g.user["name"]
     if g.user.get("token_id") or user.startswith("api:") or not session.get("csrf"):
@@ -51,7 +51,7 @@ def _confirmed(what: str) -> None:
 @require("tokens.manage")
 def create_token() -> Response:
     data = check.body()
-    _confirmed("API token creation")
+    confirmed("API token creation")
     name = check.text(data, "name", max_length=40)
     scope = check.one_of(
         check.text(data, "scope"),
@@ -80,7 +80,7 @@ def create_token() -> Response:
 @blueprint.delete("/tokens/<token_id>")
 @require("tokens.manage")
 def revoke_token(token_id: str) -> Response:
-    _confirmed("API token revocation")
+    confirmed("API token revocation")
     try:
         name = api_tokens.revoke(token_id)
     except KeyError:

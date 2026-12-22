@@ -1755,8 +1755,6 @@ export interface ProjectDetail extends Project {
 export interface ProjectMeta {
   default_branch: string | null;
   branches_error: string | null;
-  /** the project's own address could not be read, but the builds' access could: shown quietly */
-  branches_hint?: string | null;
   branches_read_at: string | null;
   capacity: {
     comfortable: number;

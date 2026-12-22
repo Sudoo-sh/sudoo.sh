@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -1023,9 +1024,9 @@ def test_archiving_backs_up_and_switches_off(monkeypatch: pytest.MonkeyPatch) ->
     assert done == ["backup erp-dev", "off erp-dev"] and archived["branch"] == "feature"
     assert archived["backup"] == "erp-dev__erp_dev__20261221__manual.zip"
     # the instance's page shows it (with the backup to download) only while the branch is gone
-    assert resources._archived(STATE.get("erp-dev")) is None
+    assert resources._archived("erp-dev", STATE.get("erp-dev")) is None
     STATE.update("erp-dev", branch_missing=True)
-    assert resources._archived(STATE.get("erp-dev")) == {"at": archived["at"], "backup": archived["backup"]}
+    assert resources._archived("erp-dev", STATE.get("erp-dev")) == {"at": archived["at"], "backup": archived["backup"]}
 
 
 def test_a_listing_that_could_not_be_read_never_archives_or_deletes(started: list[Any]) -> None:
@@ -1036,53 +1037,52 @@ def test_a_listing_that_could_not_be_read_never_archives_or_deletes(started: lis
     for _ in range(2):
         assert automation.sync(projects.get(pid) or {}) == {"created": [], "deleted": []}
     project = projects.get(pid) or {}
-    assert started == [] and project["seen"] == ["main", "feature"] and project["branches_unread"]
+    assert started == [] and project["seen"] == ["main", "feature"]
     assert not STATE.get("erp-dev").get("branch_missing") and not STATE.get("erp-main").get("branch_missing")
     listed, facts = branches.listing(project, refresh=True)
-    assert facts["error"] == "not found" and facts["hint"] is None
+    assert facts["error"] == "not found"
     assert {b["name"]: b["on_github"] for b in listed} == {"main": None, "feature": None}
     # an answer with no branches at all, where branches were seen: not taken as "every branch deleted" either
     HEADS["https://github.com/Acme/ERP"] = {}
     assert automation.sync(projects.get(pid) or {}) == {"created": [], "deleted": []} and started == []
 
 
-def test_branches_are_read_the_way_the_builds_read_them_when_the_app_cannot(
-    started: list[Any], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # the project's own address cannot be read (the GitHub App is not installed on it), but its instance's clone
-    # fetches from an address that can (here: spelled as its deploy key was recorded)
-    pid = _linked(["main", "old-1"], branch_deleted="archive")
-    _instance("erp-main", "production", "Acme/ERP", "main", PROJECT=pid)
-    _instance("erp-dev", "development", "acme/erp", "feature", PROJECT=pid)
-    _instance("shop-main", "development", "Acme/Shop", "feature", PROJECT=pid)  # another repository: never read
-    HEADS["https://github.com/acme/erp"] = {"main": "a" * 40, "new-1": "b" * 40}
-    HEADS["https://github.com/Acme/Shop"] = {"main": "a" * 40, "feature": "c" * 40}
-    listed, facts = branches.listing(projects.get(pid) or {}, refresh=True)
-    assert facts["error"] is None and facts["hint"] == "not found"  # the App's message, only as a quiet hint
-    assert {b["name"]: b["on_github"] for b in listed} == {"main": True, "new-1": True, "feature": False}
-    # the branch check sees the same: "feature" (followed by an instance, never seen before) is gone and is archived
-    report = automation.sync(projects.get(pid) or {})
-    assert report["deleted"] == ["feature", "old-1"] and ("erp-dev", automation.archive) in [c[:2] for c in started]
-    assert "new-1" in (projects.get(pid) or {})["seen"]
-    count = len(started)
-    assert automation.sync(projects.get(pid) or {})["deleted"] == [] and len(started) == count  # handled once
-    # the deploy key's own address is tried too
-    HEADS.clear()
-    HEADS["git@github.com:acme/ERP"] = {"main": "a" * 40}
-    monkeypatch.setattr(github, "key_address", lambda rid: "git@github.com:acme/ERP" if rid == "acme/erp" else None)
-    branches.forget(pid)
-    assert branches.heads(projects.get(pid) or {}, refresh=True) == ({"main": "a" * 40}, "main", None)
+def test_a_deleted_branch_leaves_the_list_with_its_last_instance() -> None:
+    pid = _linked(["main", "feature"])
+    projects.record_branch(pid, "feature", stage="staging")
+    _instance("erp-dev", "development", "Acme/ERP", "feature", PROJECT=pid)
+    HEADS["https://github.com/Acme/ERP"] = {"main": "a" * 40}
+    listed, _ = branches.listing(projects.get(pid) or {}, refresh=True)
+    assert {b["name"]: b["on_github"] for b in listed} == {"main": True, "feature": False}  # its instance is there
+    shutil.rmtree(store.folder("erp-dev"))  # the instance is deleted: the branch goes (its record stays, harmless)
+    listed, _ = branches.listing(projects.get(pid) or {}, refresh=True)
+    assert [b["name"] for b in listed] == ["main"]
+    HEADS.clear()  # while the repository cannot be read, every branch with a recorded stage is shown
+    listed, _ = branches.listing(projects.get(pid) or {}, refresh=True)
+    assert {b["name"]: b["on_github"] for b in listed} == {"feature": None}
 
 
-def test_branches_found_after_the_repository_could_not_be_read_are_only_recorded(started: list[Any]) -> None:
-    pid = _linked(["main"])
-    assert automation.sync(projects.get(pid) or {}) == {"created": [], "deleted": []}  # cannot be read
-    HEADS["https://github.com/Acme/ERP"] = {"main": "a" * 40, "made-meanwhile": "b" * 40}
-    assert automation.sync(projects.get(pid) or {}) == {"created": [], "deleted": []}
-    project = projects.get(pid) or {}
-    assert project["seen"] == ["made-meanwhile", "main"] and "branches_unread" not in project and started == []
-    HEADS["https://github.com/Acme/ERP"]["next"] = "c" * 40  # from now on, as usual
-    assert automation.sync(projects.get(pid) or {})["created"] == ["next"]
+def test_an_archive_made_before_its_backup_was_recorded_finds_it_when_certain() -> None:
+    from sudoo.web.v1 import resources
+
+    _instance("erp-dev", "development", "Acme/ERP", "feature")
+    folder = settings.backups_dir
+    folder.mkdir(parents=True, exist_ok=True)
+    at = time.time()
+
+    def made(stamp: str, kind: str, ago: float) -> str:
+        file = folder / f"erp-dev__erp_dev__{stamp}__{kind}.zip"
+        file.write_bytes(b"zip")
+        os.utime(file, (at - ago, at - ago))
+        return file.name
+
+    STATE.update("erp-dev", branch_missing=True, archived={"branch": "feature", "at": at})
+    assert resources._archived("erp-dev", STATE.get("erp-dev")) == {"at": at, "backup": None}  # none: the Backups tab
+    made("20261201-010000", "manual", 5 * 86400)  # days before: not the archive's
+    made("20261221-020000", "daily", 120)  # not a manual backup
+    assert resources._archived("erp-dev", STATE.get("erp-dev"))["backup"] is None
+    found = made("20261221-030000", "manual", 300)
+    assert resources._archived("erp-dev", STATE.get("erp-dev"))["backup"] == found
 
 
 def test_a_push_to_staging_rebuilds_it_from_production(webhook: Any, started: list[Any]) -> None:

@@ -311,13 +311,27 @@ def creating_resource(job: jobs.Job, full: bool = False) -> dict[str, Any]:
     return resource
 
 
-def _archived(state: dict[str, Any]) -> dict[str, Any] | None:
+ARCHIVE_BACKUP_SECONDS = 3600  # an archive's backup ends at most this long before the instance is switched off
+
+
+def _archived(name: str, state: dict[str, Any]) -> dict[str, Any] | None:
     """{"at", "backup"} of an instance backed up and switched off because its branch was deleted, while the branch is
-    still gone; "backup" is the file name (downloaded through /api/v1/backups/<file>) or None."""
+    still gone; "backup" is the file name (downloaded through /api/v1/backups/<file>) or None when it is not certain
+    which backup it was (the page then links the instance's Backups tab). Archives made before the file was recorded
+    take the instance's newest manual backup that ended within ARCHIVE_BACKUP_SECONDS before the switch-off."""
     found = state.get("archived")
     if not state.get("branch_missing") or not isinstance(found, dict):
         return None
-    return {"at": found.get("at"), "backup": found.get("backup") or None}
+    file = found.get("backup") or None
+    at = found.get("at")
+    if file is None and "backup" not in found and isinstance(at, int | float):
+        made = [
+            b
+            for b in backups.of_instance(name, ("manual",))
+            if at - ARCHIVE_BACKUP_SECONDS <= float(b["created"]) <= at + 60
+        ]
+        file = max(made, key=lambda b: float(b["created"]))["file"] if made else None
+    return {"at": at, "backup": file}
 
 
 def _from_backup(env: dict[str, str]) -> dict[str, Any] | None:
@@ -356,7 +370,7 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
             "branch": env["GIT_BRANCH"] or None,
             "branch_deleted_on_github": bool(state.get("branch_missing")),
             # backed up and switched off by the project's branch_deleted option (projects/automation.archive)
-            "branch_archived": _archived(state),
+            "branch_archived": _archived(name, state),
             "commit": (
                 dict(zip(("sha", "subject", "age", "author"), commit, strict=True)) if len(commit) == 4 else None
             ),

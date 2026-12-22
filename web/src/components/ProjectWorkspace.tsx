@@ -51,6 +51,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError, errorText } from "@/api/client";
+import { DeletedMark, deletedLast } from "@/components/DeletedBranch";
 import {
   isTrashed,
   keys,
@@ -240,6 +241,7 @@ function RowBody({ branch, state, version }: { branch: ProjectBranch; state: Bra
       <bdi className="ws-name truncate" dir="ltr">
         {branch.name}
       </bdi>
+      {branch.on_github === false && <DeletedMark />}
       {branch.lock && (
         <span
           className="ws-lock-badge"
@@ -306,6 +308,7 @@ function SideRow({
       draggable={false}
       className="ws-row"
       aria-current={selected ? "page" : undefined}
+      data-deleted={branch.on_github === false || undefined}
       data-dragging={isDragging || undefined}
       data-merge-over={(drop.isOver && !isDragging) || undefined}
       data-movable={movable || undefined}
@@ -1181,11 +1184,6 @@ export function ProjectWorkspace({
             {t.cannotRead} {meta.branches_error}
           </Callout>
         )}
-        {!meta.branches_error && meta.branches_hint && (
-          <p className="xsmall faint" role="note" data-testid="branches-hint">
-            {t.readOtherWay} {meta.branches_hint}
-          </p>
-        )}
         <div className="workspace">
           <aside className="ws-side" aria-label={w.branches} data-open={listOpen || undefined}>
             {phone && (
@@ -1253,7 +1251,8 @@ export function ProjectWorkspace({
                   }}
                 >
                   {STAGES.map((stage) => {
-                    const inStage = branches.filter((b) => b.stage === stage);
+                    // branches deleted from the repository come last in their stage
+                    const inStage = deletedLast(branches.filter((b) => b.stage === stage));
                     const listed = inStage.filter((b) => !query || b.name.toLowerCase().includes(query));
                     return (
                       <SideGroup

@@ -9,6 +9,7 @@ const en = {
   archivedText: (when: string) =>
     `The project backed this instance up and switched it off ${when}, because its branch was deleted. Start it again whenever you need it.`,
   download: "Download the backup",
+  openBackups: "See the backups",
   backUp: "Back up and download",
   backingUp: "Backing up…",
   ready: "The backup is ready",
@@ -24,6 +25,7 @@ const ar: typeof en = {
   archivedText: (when) =>
     `نسخ المشروع هذه البيئة احتياطيًا وأوقفها ${when}، لأن فرعها حُذف. شغّلها من جديد متى احتجت إليها.`,
   download: "نزّل النسخة الاحتياطية",
+  openBackups: "اعرض النسخ الاحتياطية",
   backUp: "انسخ احتياطيًا ونزّل",
   backingUp: "جارٍ النسخ الاحتياطي…",
   ready: "النسخة الاحتياطية جاهزة",

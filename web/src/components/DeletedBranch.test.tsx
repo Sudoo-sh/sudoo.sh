@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type { Instance } from "@/api/types";
 import ar from "@/i18n/deleted-branch";
@@ -20,16 +21,18 @@ const instance = (over: Partial<Instance> = {}, git: Partial<Instance["git"]> = 
 
 const render = (shown: Instance, rights = { backUp: true, operate: true, remove: true }) =>
   renderToStaticMarkup(
-    <DeletedBranch
-      instance={shown}
-      busy={false}
-      canBackUp={rights.backUp}
-      canOperate={rights.operate}
-      canDelete={rights.remove}
-      onBackUp={() => {}}
-      onSwitchOff={() => {}}
-      onDelete={() => {}}
-    />,
+    <MemoryRouter>
+      <DeletedBranch
+        instance={shown}
+        busy={false}
+        canBackUp={rights.backUp}
+        canOperate={rights.operate}
+        canDelete={rights.remove}
+        onBackUp={() => {}}
+        onSwitchOff={() => {}}
+        onDelete={() => {}}
+      />
+    </MemoryRouter>,
   );
 
 describe("DeletedBranch", () => {
@@ -67,6 +70,17 @@ describe("DeletedBranch", () => {
     expect(html).toContain("switched it off yesterday");
     expect(html).toContain(`href="/api/v1/backups/${file}"`);
     expect(html).toContain("Download the backup");
+  });
+
+  it("links the Backups tab when it is not certain which backup the archive made", () => {
+    const html = render(
+      instance({ status: "switched_off" } as Partial<Instance>, {
+        branch_archived: { at: 1_766_000_000, backup: null },
+      }),
+    );
+    expect(html).toContain("Backed up and switched off");
+    expect(html).toContain('href="/i/acme-gift-cards/backups"');
+    expect(html).not.toContain("/api/v1/backups/");
   });
 
   it("has every sentence in Arabic too", () => {

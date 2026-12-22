@@ -282,7 +282,7 @@ export const REPOS: DemoRepo[] = [
     name: "acme-retail",
     description: "Acme Retail: point of sale, loyalty and e-commerce customisations",
     defaultBranch: "main",
-    branches: ["main", "staging", "pos-refunds", "loyalty-points", "ecommerce-bundles"],
+    branches: ["main", "staging", "pos-refunds", "loyalty-points", "ecommerce-bundles", "18.0-retail-pos"],
     modules: ["acme_pos_refunds", "acme_loyalty", "acme_website_bundles", "acme_reports"],
     pushedAgo: 38 * MINUTE,
     commits: [

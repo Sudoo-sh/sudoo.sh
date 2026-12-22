@@ -3,15 +3,34 @@
 // usual backup job and, once it is done, downloads the new backup (GET /api/v1/backups/<file>); Switch off and
 // Delete instance are the page's own actions (Delete asks first, as always; production is never offered it). When the
 // project's branch_deleted option archived it already (git.branch_archived), it says "Backed up and switched off"
-// with a link to that backup.
+// with a link to that backup, or to the instance's Backups tab when it is not certain which backup it was.
 
-import { Archive, Download, Power, Trash2 } from "lucide-react";
+import { Archive, Download, GitBranchMinus, Power, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import type { Instance } from "@/api/types";
 import { Button, Callout } from "@/components/app/basics";
 import { useT } from "@/i18n";
 import words from "@/i18n/deleted-branch";
+import projectWords from "@/i18n/projects";
 import { ago } from "@/lib/format";
+
+/** A branch deleted from the repository, in the project's branch list: "Deleted" with its icon; screen readers hear
+ *  "Deleted from the repository" (also the tooltip). */
+export function DeletedMark() {
+  const w = useT(projectWords).workspace;
+  return (
+    <span className="ws-deleted" role="note" title={w.deletedHint} aria-label={w.deletedHint}>
+      <GitBranchMinus aria-hidden />
+      <span aria-hidden>{w.deleted}</span>
+    </span>
+  );
+}
+
+/** The branches of one stage as the list shows them: those deleted from the repository last, the rest in order. */
+export function deletedLast<T extends { on_github: boolean | null }>(list: T[]): T[] {
+  return [...list].sort((a, b) => Number(a.on_github === false) - Number(b.on_github === false));
+}
 
 const backupLink = (file: string) => `/api/v1/backups/${encodeURIComponent(file)}`;
 
@@ -64,6 +83,11 @@ export function DeletedBranch({
           {production && <> {t.production}</>}
         </span>
         <div className="row-wrap" style={{ gap: 8 }}>
+          {archived && !archived.backup && (
+            <Link className="row small" style={{ gap: 4 }} to={`/i/${encodeURIComponent(instance.name)}/backups`}>
+              <Archive size={14} /> {t.openBackups}
+            </Link>
+          )}
           {archived?.backup && (
             <a className="row small" style={{ gap: 4 }} href={backupLink(archived.backup)} download>
               <Download size={14} /> {t.download}

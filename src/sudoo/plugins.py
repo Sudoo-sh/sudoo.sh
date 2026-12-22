@@ -31,6 +31,8 @@ AUTH_GROUP = "sudoo.auth"
 SECOND_FACTOR_GROUP = "sudoo.second_factors"
 MAILER_GROUP = "sudoo.mailers"
 RATE_LIMITER_GROUP = "sudoo.rate_limiters"
+MCP_GROUP = "sudoo.mcp"
+FAILURE_HELPER_GROUP = "sudoo.failure_helpers"
 
 
 class PluginError(RuntimeError):

@@ -503,6 +503,50 @@ Then it writes an audit entry with the plugin's id. Answers have the shape of th
 * **Not offered yet** (`ServiceError` 501): instance credentials, a job's technical log, deleting or restoring backups,
   everything of `server`, `events` and `routes`, and calls without a person behind them.
 
+### MCP
+
+`/mcp` lets a person's own assistant program use the panel, through an installed plugin of the group `sudoo.mcp`
+(`src/sudoo/web/mcp.py`). It does not exist (404) until such a plugin is installed and on, **and** `MCP_ENABLED` is on.
+When several are installed, the first by name answers.
+
+* **Who gets in.** An API token whose creator chose **Allow it for MCP**, sent as `Authorization: Bearer`. The choice is
+  off by default and made once, when the token is created. Such a token works without a signature at `/mcp` only. Any
+  other token needs its usual signature there too. Requests from a page of another site are refused.
+* **What it can do.** What the token's scope and its owner's rights allow, and never more than the plugin's
+  permissions. The plugin never sees the token. A change to production that needs a confirmation is refused.
+* **Limits.** `MCP_REQUESTS_PER_MINUTE` for each token, 64 KB for a request, `MCP_STREAM_SECONDS` and `MCP_MAX_STREAMS`
+  for streamed answers. Refused tokens count like wrong sign-ins.
+* **Audit.** Every request is recorded as coming from MCP, with its method and the tool's name, never the arguments.
+
+### Failure helpers (Ask AI)
+
+A plugin of the group `sudoo.failure_helpers` answers when a person presses **Ask AI** on a failed build, check or
+instance (`src/sudoo/ask_ai/`). It is off until `ASK_AI_ENABLED` is on, the plugin is set up and its addresses are approved,
+and it is on for the project.
+
+* **Who may ask.** A signed-in person who may read the branch's logs and has the level `ASK_AI_WHO` names. API tokens and
+  viewers may not.
+* **What the plugin gets.** The reason, the last log lines with secrets hidden, the commit without its author, and,
+  with the permission `code.read`, read-only access to the files of that commit. Files that usually hold secrets (`.env`,
+  keys, `odoo.conf`...) do not exist for it, and text that looks like a key is hidden in the others.
+* **What it returns.** A summary, the cause, a suggested fix, and references. The panel cuts long texts, drops references
+  that do not exist, shows everything as plain text and never applies a suggested change.
+* **Limits.** Time, tokens, provider requests and file look-ups for each question; questions for each person per hour
+  and at once; questions and tokens per month (`ASK_AI_*`). The panel counts the tokens itself and stops before a limit
+  would be passed. A question also stops when Ask AI, the plugin or the person's access is turned off.
+
+### Outbound addresses
+
+`run.transport(name)` is the way out for such a plugin (`src/sudoo/plugin_transport.py`). The panel makes the request:
+
+* only to a host the manifest declares and an administrator approved, and only to its declared paths, over https;
+* only when every address the host resolves to is public; the connection goes to the address that was checked;
+* never through a redirect;
+* with the saved key added by the panel. The plugin does not get the key, and may not send that header itself;
+* within `PLUGIN_HTTP_TIMEOUT_SECONDS`, `PLUGIN_HTTP_REQUEST_KB` and `PLUGIN_HTTP_ANSWER_KB`.
+
+The audit log has the address's name, the sizes and the status, never a body, a header or the key.
+
 These checks cover what goes through the context. They are not a sandbox: a plugin runs inside the panel's process, which
 is why only signed and reviewed packages are installed.
 

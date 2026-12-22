@@ -732,7 +732,7 @@ An account:
 | Method and path | Permission | Body | Answer |
 | :--- | :--- | :--- | :--- |
 | `GET /tokens` | `tokens.manage` | | 200, API tokens (never their secrets) |
-| `POST /tokens` | `tokens.manage` | `{"name", "scope"}` (`read`, `instances`, `developer`, `write`, `orders.write`, `support.ask` or `support.read`) | **201**, with `token` and `signing_secret`, shown once. Created by a token, the new token acts for the same account (403 when that account no longer exists) |
+| `POST /tokens` | `tokens.manage` | `{"name", "scope", "mcp"?}` (`read`, `instances`, `developer`, `write`, `orders.write`, `support.ask` or `support.read`) | **201**, with `token` and `signing_secret`, shown once. `"mcp": true` also lets it in at `/mcp`, there without a signature (default `false`). Created by a token, the new token acts for the same account (403 when that account no longer exists) |
 | `DELETE /tokens/<id>` | `tokens.manage` | | **204**, revoked |
 | `GET /backups` | `backups.manage` | `?instance=<name>`, `?project=<id>` optional | 200, backups, newest first (below); `instance` keeps those taken from that instance, `project` those of the project's instances (the ones it has now). The project's access applies either way: those of a hidden project or branch are not listed |
 | `GET /backups/<file>` | `backups.manage` | | the zip (`dump.sql`, the filestore, `manifest.json`) |
@@ -868,6 +868,14 @@ installing answer **409**.
 | `POST /plugins/<id>/disable` | `settings.manage` | `{}` | 200, the plugin; the backend restarts without it. **409** when another installed plugin needs it |
 | `POST /plugins/<id>/enable` | `settings.manage` | `{}` | 200, the plugin; the backend restarts with it. **409** when its files were changed |
 | `DELETE /plugins/<id>` | `settings.manage` | `{"confirm": "<id>"}` | **202**, the job: backs up the panel's data, removes the plugin, restarts |
+| `GET /plugins/<id>/settings` | `settings.manage` | | 200, the settings the plugin declares with their values (a secret says only `is_set`), `projects`, `hosts`, `missing` and `ready` |
+| `PATCH /plugins/<id>/settings` | `settings.manage` | `{"settings": {"model": "x", "api_key": null}}` | 200, the same. `null` is the default, or removes a secret. A secret asks for "Confirm it's you" |
+| `PUT /plugins/<id>/projects` | `settings.manage` | `{"all": false, "projects": ["<id>"]}` | 200, the same: where the plugin is on |
+| `PUT /plugins/<id>/hosts/<name>` | `settings.manage` | `{"approved": true, "fingerprint": "<from GET>"}` | 200, the same. Approving asks for "Confirm it's you" |
+| `GET /projects/<id>/ask-ai/<kind>/<target>` | `instances.view` in the branch | | 200, `available`, `reason`, `helper`, `sent_to` and the `latest` question. `kind`: `build` (its id), `check` (`<build>.<check>`) or `instance` (its name) |
+| `POST /projects/<id>/ask-ai/<kind>/<target>` | a signed-in person with `instances.logs` and the level of `ASK_AI_WHO` in the branch; no API token | `{"question"?, "language"?}` | **202**, the question. A refusal has a `code`: `role`, `off`, `no_plugin`, `project_off`, `not_ready`, `not_failed`, `busy`, `person`, `questions`, `budget` |
+| `GET /ask-ai/questions/<id>`, `POST /ask-ai/questions/<id>/cancel` | as asking | | 200, the question: `status`, `reason`, `step`, `answer`, `usage` |
+| `GET /ask-ai/usage` | `settings.manage` | | 200, this month's questions and tokens of each plugin, with the limits |
 | `GET /marketplace` | `plugins.view` | | 200, the connection: `enabled`, `hub_url`, `installation_id`, `registered`, `hub_keys` (accepted key ids), `reachable`, `error`, `error_code` (`unreachable`, `unverified` for an answer that was not signed by an accepted key, or the hub's code), `hub_status`, `flags` (`fingerprint_mismatch`), `linked` (`account_name`), `key_revoked_at`, `removing_paid_plugins`, `last_heartbeat_at`, `next_heartbeat_at`, `lease_expires_at`, `lease_valid`, `lease_ending_soon` |
 | `POST /marketplace/link` | `settings.manage` | `{"code": "<one-time code from app.sudoo.sh>"}` | 200, `{"account_name", "linked_at"}`; 404 for a wrong or used code; 409 when the account already has a server or this server belongs to another account |
 | `POST /marketplace/unlink` | `settings.manage` | `{"confirm": true}` | Log out of the account: the hub revokes this server's paid licences and the panel removes its paid plugins after a backup (a job, `plugin-remove-paid`). The panel, free plugins and instances keep running. 200, the connection |

@@ -201,7 +201,7 @@ bench set-config -g chromium_path /usr/lib/chromium/chromium-headless-shell
 
 
 def project(name: str) -> str:
-    """The Compose project of an instance: never `odoo-...`, which belongs to Odoo."""
+    """The Compose project of an instance, with a prefix of its own so that it never meets another framework's."""
     return f"frappe-{name}"
 
 

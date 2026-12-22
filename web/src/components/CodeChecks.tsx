@@ -7,6 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, CircleDashed, Lock, LoaderCircle, Plus, ScanSearch, Trash2 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { AskAi } from "./AskAi";
 import { api, errorText } from "@/api/client";
 import type {
   Build,
@@ -118,7 +119,7 @@ export function CodeChecksLine({ project, build }: { project: string; build: Bui
         ) : (
           <ul className="cc-results">
             {query.data.results.map((result) => (
-              <CheckResult key={result.id} result={result} />
+              <CheckResult key={result.id} result={result} project={project} build={build.id} />
             ))}
           </ul>
         ))}
@@ -126,7 +127,9 @@ export function CodeChecksLine({ project, build }: { project: string; build: Bui
   );
 }
 
-function CheckResult({ result }: { result: CodeCheckResult }) {
+const FAILED_CHECK = ["warning", "timed_out", "unavailable"];
+
+function CheckResult({ result, project, build }: { result: CodeCheckResult; project: string; build: string }) {
   const t = useT(words);
   const name = result.kind === "builtin" ? (t.names[result.id] ?? result.name) : result.name;
   return (
@@ -154,6 +157,9 @@ function CheckResult({ result }: { result: CodeCheckResult }) {
         result.status !== "running" &&
         result.status !== "not_run" &&
         result.summary === "" && <p className="xsmall faint">{t.line.noOutput}</p>
+      )}
+      {FAILED_CHECK.includes(result.status) && (
+        <AskAi project={project} kind="check" target={`${build}.${result.id}`} />
       )}
     </li>
   );

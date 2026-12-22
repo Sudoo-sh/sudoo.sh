@@ -38,6 +38,7 @@ import type { CatalogPlugin, CheckoutSession, InstalledPlugin, Job, PricePlan, R
 import { JobLine, Monogram } from "@/components/InstanceCard";
 import { JobDrawer } from "@/components/JobDrawer";
 import { LinkForm, marketplaceProblem, PublisherBadge } from "@/components/Marketplace";
+import { PluginSettings } from "@/components/PluginSettings";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { PLUGINS_TOUR } from "@/lib/tour";
 import {
@@ -59,6 +60,7 @@ import { SelectBox } from "@/components/app/select";
 import { Menu, MenuItem, MenuSeparator, Modal, useToast } from "@/components/app/overlay";
 import { useT, words } from "@/i18n";
 import common from "@/i18n/common";
+import settingsWords from "@/i18n/plugin-settings";
 import dict from "@/i18n/plugins";
 import { ago, day, money, number } from "@/lib/format";
 import { waitForBackend } from "@/lib/restart";
@@ -808,6 +810,8 @@ function Installed({
   const [removing, setRemoving] = useState<InstalledPlugin | null>(null);
   const [confirm, setConfirm] = useState("");
   const manage = can("settings.manage");
+  const navigate = useNavigate();
+  const openSettings = useT(settingsWords).open;
 
   const switchTo = async (plugin: InstalledPlugin, on: boolean) => {
     try {
@@ -923,6 +927,14 @@ function Installed({
                     >
                       {(close) => (
                         <>
+                          <MenuItem
+                            onSelect={() => {
+                              close();
+                              navigate(`/plugins/installed/${p.id}`, { viewTransition: true });
+                            }}
+                          >
+                            {openSettings}
+                          </MenuItem>
                           {p.enabled ? (
                             <MenuItem
                               onSelect={() => {
@@ -1171,7 +1183,8 @@ function Purchases() {
 const TABS = ["", "installed", "purchases"];
 
 export function PluginsPage() {
-  const { tab = "" } = useParams();
+  const { tab = "", plugin } = useParams();
+  const can = useCan();
   const navigate = useNavigate();
   const { data: status } = useMarketplace();
   const { data: installed, isPending } = usePlugins();
@@ -1207,8 +1220,10 @@ export function PluginsPage() {
           </NavLink>
         ))}
       </nav>
-      <div className="rise tab-panel" key={tab}>
-        {tab === "installed" ? (
+      <div className="rise tab-panel" key={`${tab}/${plugin ?? ""}`}>
+        {tab === "installed" && plugin && can("settings.manage") ? (
+          <PluginSettings id={plugin} />
+        ) : tab === "installed" ? (
           isPending ? (
             <Skeleton height={160} />
           ) : (

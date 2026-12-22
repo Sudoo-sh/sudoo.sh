@@ -75,6 +75,7 @@ import * as promotion from "./promotion";
 import * as flows from "./branch-flows";
 import * as mail from "./mail";
 import * as caught from "./caught-mail";
+import * as askAi from "./ask-ai";
 import * as centre from "./notifications";
 import * as offsite from "./offsite";
 import * as statusPages from "./status";
@@ -3749,6 +3750,7 @@ route("POST", "/tokens", ({ body }) => {
     id: `t${hex(7)}`,
     name,
     scope: (body.scope as "read") ?? "read",
+    mcp: body.mcp === true,
     created: Date.now() / 1000,
     created_by: ME,
     last_used: null,
@@ -4293,6 +4295,83 @@ route("POST", "/plugins/:id/update", ({ params }) => {
     },
   );
 });
+const installedPlugin = (id: string) => {
+  need("settings.manage");
+  const plugin = plugins.find((p) => p.id === id);
+  if (!plugin) throw new Problem(404, "This plugin is not installed.");
+  return plugin;
+};
+const pluginPage = (id: string) => ok(askAi.settingsPage(id, installedPlugin(id).name));
+route("GET", "/plugins/:id/settings", ({ params }) => pluginPage(params.id!));
+route("PATCH", "/plugins/:id/settings", ({ params, body }) => {
+  const plugin = installedPlugin(params.id!);
+  const page = askAi.settingsPage(plugin.id, plugin.name);
+  const changes = (body.settings ?? {}) as Record<string, unknown>;
+  if (page.settings.some((s) => s.type === "secret" && s.key in changes)) confirmed();
+  askAi.saveSettings(plugin.id, changes);
+  record(ME, "plugin settings changed", { detail: `${plugin.id}: ${Object.keys(changes).sort().join(", ")}` });
+  return pluginPage(plugin.id);
+});
+route("PUT", "/plugins/:id/projects", ({ params, body }) => {
+  const plugin = installedPlugin(params.id!);
+  askAi.setProjects(plugin.id, body as { all: boolean; projects: string[] });
+  record(ME, "plugin projects changed", { detail: plugin.id });
+  return pluginPage(plugin.id);
+});
+route("PUT", "/plugins/:id/hosts/:name", ({ params, body }) => {
+  const plugin = installedPlugin(params.id!);
+  if (body.approved === true) confirmed();
+  askAi.approveHost(plugin.id, params.name!, body.approved === true);
+  record(ME, body.approved ? "plugin address approved" : "plugin address approval withdrawn", { detail: plugin.id });
+  return pluginPage(plugin.id);
+});
+
+/** What a question is about, and whether this person may ask and it failed (src/sudoo/ask_ai/service.py). */
+function askAiAbout(params: Record<string, string | undefined>) {
+  need("instances.view");
+  const project = projectOf(params.id!);
+  const kind = params.kind as "build" | "check" | "instance";
+  const target = params.target!;
+  let branch = "";
+  let failed = false;
+  if (kind === "instance") {
+    const instance = instances.get(target);
+    if (!instance || instance.project?.id !== project.id) throw new Problem(404, "There is no such instance.");
+    branch = instance.git.branch ?? "";
+    failed = !!instance.update_failure;
+  } else {
+    const entry = findEntry(
+      project.id,
+      target.split(".")[0]!,
+      branchList(project).map((b) => ({ name: b.name, instances: b.instances })),
+    );
+    if (!entry) throw new Problem(404, "There is no such build in this project.");
+    branch = entry.branch;
+    failed = kind === "check" || (entry.type === "build" && entry.status === "failed");
+  }
+  let may = true;
+  try {
+    needInProject(project, "instances.update", branch);
+  } catch {
+    may = false;
+  }
+  const on = plugins.some((p) => p.id === askAi.HELPER && p.enabled);
+  const about = { project: project.id, branch, kind, target };
+  return { about, state: askAi.state(about, may, failed, setting("ask_ai_enabled") === true, on) };
+}
+route("GET", "/projects/:id/ask-ai/:kind/:target", ({ params }) => ok(askAiAbout(params).state));
+route("POST", "/projects/:id/ask-ai/:kind/:target", ({ params, body }) => {
+  const { about, state } = askAiAbout(params);
+  if (!state.available) throw new Problem(409, "This cannot be asked now.");
+  record(ME, "asked AI", { detail: `${about.kind} in ${about.project} [${askAi.HELPER}]` });
+  return ok(askAi.ask(about, ME, String(body.question ?? ""), String(body.language ?? "en")));
+});
+route("POST", "/ask-ai/questions/:id/cancel", ({ params }) => ok(askAi.cancel(params.id!)));
+route("GET", "/ask-ai/usage", () => {
+  need("settings.manage");
+  return ok(askAi.spent(Number(setting("ask_ai_questions_per_month")), Number(setting("ask_ai_tokens_per_month"))));
+});
+
 route("POST", "/plugins/:id/:verb", ({ params }) => {
   need("settings.manage");
   const plugin = plugins.find((p) => p.id === params.id);

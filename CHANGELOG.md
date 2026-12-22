@@ -21,17 +21,99 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Settings for plugins:** the panel keeps the settings a plugin declares, stores its secrets encrypted and write-only,
   turns it on for chosen projects (it is off everywhere at first), and asks an administrator to approve each address the
   plugin may reach. Available in the API.
+
+### Fixed
+
+- **The last push of a large burst is not missed:** when a repository sends more push messages than
+  `PUSH_MESSAGES_PER_MINUTE` accepts, a signed push over the limit makes the panel look at that repository once,
+  `PUSH_LOOK_AGAIN_SECONDS` (60) later. `PUSH_LOOK_AGAIN_CEILING` (10 times the limit) bounds what is examined in a
+  flood.
+
+## [3.11.6] - 2026-12-22
+
+### Added
+
+- **Who may open psql:** two new settings in Settings › Sign-in and security › Web shell. `SHELL_PSQL_ROLES` can let
+  maintainers, or maintainers and developers, open `psql` in staging and development instances, and
+  `SHELL_PSQL_PRODUCTION_ROLES` does the same for production. Both are administrators only by default, as before, and
+  never let in more people than the shell settings do. The second factor is still asked for.
+- **Which e-mails super admins get:** a switch for each kind of notice (`SUPER_ADMIN_MAIL_*`) in Settings › Alerts:
+  new versions, plugins, account requests, shared inboxes, access rules, maintenance, project notices and demo
+  requests. All are on by default, as before.
+- **Pushes that arrive together become one update:** a push waits 20 seconds for more (`PUSH_SETTLE_SECONDS`, at most
+  `PUSH_SETTLE_MAX_SECONDS`, for the stages of `PUSH_SETTLE_STAGES`), and one update then takes the newest code. Its
+  build says "3 pushes in one run" and lists the commits (`PUSH_COMMITS_SHOWN`); the branch's history shows an update
+  that waits. The wait survives a restart, and **Get latest code** never waits and takes the waiting pushes with it.
+- **A newer push replaces a running update that has changed nothing yet** (`PUSH_SUPERSEDE_RUNNING`, development by
+  default). Later than that the update finishes, and exactly one more follows.
+- **Instant updates for each repository:** on the Code access page, a repository gets its own webhook address and
+  its own secret (shown once, kept encrypted, with a new one or removal at any time), with the steps to enter them on
+  GitHub, which can be copied and sent to whoever has admin rights on that one repository. It works at once, without a restart, also for repositories read with deploy keys. The page says whether
+  messages arrive, when the last push came, and why the last message was refused. The shared `/hooks/github` keeps
+  working.
+- **Fewer checks for repositories whose pushes arrive:** `POLL_WITH_PUSHES_MINUTES` checks a repository less often
+  while its push messages (Instant updates, the GitHub App or the shared webhook) are proven to arrive, and as often as
+  before once a check finds a change no message announced. Off by default (0). `PUSH_MESSAGE_MAX_KB` and
+  `PUSH_MESSAGES_PER_MINUTE` limit the messages.
 - **Deleted branches are visible, with a way to keep a backup:** a branch deleted from the repository is marked
   "Deleted" in the project's branch list (with its icon, its name muted, last in its stage) and shows "Deleted from
   the repository" on its instance's page, with Back up and download, Switch off and Delete instance (production is
   never offered Delete). An instance the project archived says "Backed up and switched off" and links the backup it
   made, or its Backups tab when it is not certain which backup that was.
 
+### Changed
+
+- **Code checks of older builds are replaced by a newer build's** (`CHECKS_REPLACE_OLDER`): those that wait are dropped
+  and one that runs is stopped, shown as "Replaced by a newer push". Five quick pushes no longer make five check runs
+  one after another.
+- **A burst of pushes costs the panel next to nothing:** at most one waiting update, one waiting check run and one
+  background thread per instance, however many pushes arrive.
+- A push that a running limit holds back now waits in the deploy queue and starts when an instance may run again.
+- **Error messages in plain words:** failure reasons, their explanations and what to do (Why it failed, the checks
+  before a build or a creation, failure e-mails, the GitHub link check, the server network notice) no longer name the
+  tools behind them (Docker, GitHub, git, deploy keys, containers…): they speak of the server, the code repository and
+  code access, and their links say **Open code access**. A failure no rule recognises says which step stopped instead
+  of quoting the raw error line. Commands such as the installer's network command are no longer shown in these
+  messages; they point to the administrator's guide instead. Raw log lines someone opens on purpose (error details,
+  last lines of a step, job logs) are unchanged. New setting `ERRORS_TECHNICAL_DETAILS` (off): when on,
+  administrators also see the original technical reason in a folded **Technical details** line.
+- **Job and step titles in plain words:** "Downloading the code", "Checking for new code", "Saving the change to the
+  repository" and the other titles that named GitHub no longer do, in English and Arabic; jobs kept from before show
+  their old titles in the same plain words. The refusals of the branch, compare, repository guard, build fix and
+  restore requests speak of the code repository and the panel's app too.
+- **The GitHub access page is now called Code access** (الوصول إلى الشيفرة); its address stays /github and a search
+  for "GitHub" still finds it. Connecting GitHub on that page still says GitHub.
+- **The code access check before creating** (`GET /api/v1/repositories/access-check`) needs the right to create
+  instances, and for a project's repository the right to create in that branch: a person without it gets the same
+  "no such branch" answer whether the repository or branch exists or not.
+- **The panel uses far less processor while nothing happens:** the check for new commits reads each repository once per
+  round for all the instances that follow it and for its project's branches, instead of two or more connections per
+  instance, and downloads a commit only once. The helper that connects with a deploy key starts about ten times
+  faster; the key is still encrypted on disk, readable only during the connection, and deleted after it. The mail
+  catcher's health check no longer loads the whole panel (servers get this with the release's `compose.yaml`), and the
+  regular comparison of the instances with the panel's configuration lists the containers once instead of four times.
+  New commits are noticed as quickly as before. `perf/idle_cost.py` measures it.
+
 ### Fixed
 
 - **A deleted branch without an instance leaves the branch list:** a branch deleted from the repository is listed
   only while an instance still follows it. A look at the repository that cannot read it, or that lists no branch at
   all where branches were seen before, never archives or deletes anything.
+- **Code access problems show in the create form, before Create:** the New instance page and a branch's Create
+  instance dialog now check, as soon as a repository and branch are chosen, that the panel can read the repository,
+  that the branch exists and that every submodule's repository (private ones included) can be read with the access the
+  panel has. A problem is shown in the form with a link to the Code access page and **Check again**, and Create stays
+  disabled until it is solved. Before, the New instance page showed the access report only when it happened to arrive
+  before Create was pressed (it never held Create back, and the branch dialog did not check at all), so a creation
+  could start and then fail on a private submodule. The creation itself also runs the same check first (while
+  `BUILD_PREFLIGHT` is on), so creations through the API or the command line fail at once with the same plain message,
+  before anything is prepared. New settings: `CREATE_ACCESS_CHECK` (on) and `CREATE_ACCESS_CHECK_CACHE_SECONDS` (60).
+- **A sleeping instance's database no longer keeps running:** when a backup, a copy for staging or a new address
+  started the database of a paused or switched-off instance and was cut off, failed or did not stop it again, it ran
+  until the instance was next opened and paused. The panel now stops it within a few minutes, never while anything
+  works on the instance.
+- A check for new commits that fails for one instance no longer keeps the others from being checked, and a repository
+  that answers without any branch no longer marks its instances' branches as deleted.
 
 ## [3.11.5] - 2026-12-21
 
@@ -2859,7 +2941,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.5...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.6...HEAD
+[3.11.6]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.5...v3.11.6
 [3.11.5]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.4...v3.11.5
 [3.11.4]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.3...v3.11.4
 [3.11.3]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.2...v3.11.3

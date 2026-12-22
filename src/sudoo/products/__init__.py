@@ -216,7 +216,7 @@ def _repository(value: Any) -> str:
 
     name = github.repo_name(value) if isinstance(value, str) else None
     if not name:
-        raise ProductError("repository: owner/repository, or its GitHub address.")
+        raise ProductError("repository: owner/repository, or its full address.")
     return name
 
 

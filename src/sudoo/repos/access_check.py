@@ -1,0 +1,79 @@
+"""Code access check before an instance is created: can the panel read the repository, does the branch exist, and
+can it read every submodule's repository with the access it has (private ones included)?
+
+The New instance form and a branch's Create instance dialog ask as soon as a repository and branch are chosen
+(GET /api/v1/repositories/access-check, CREATE_ACCESS_CHECK), and keep Create waiting while there is a problem. The
+creation job asks again first (instances/operations.create, while BUILD_PREFLIGHT is on), so an instance created
+through the API or the command line fails at once with the same plain message, before anything is prepared.
+
+It is repos/preflight.check with readable_submodules: the same access, branch and submodule address checks as before
+a build, plus one `git ls-remote` per submodule. A result is kept CREATE_ACCESS_CHECK_CACHE_SECONDS for the same
+repository and branch, so filling in the form does not ask again and again; one caller asks at a time for each, the
+others wait for its answer. `refresh` (Check again) always asks anew, and a creation never trusts a remembered problem:
+the access may have been given meanwhile. Both stay small: at most _KEEP results, and a lock only for a repository and
+branch being checked right now (dropped when its last caller is done).
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from typing import Any
+
+from sudoo.config import settings
+
+_CACHE: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
+_LOCKS: dict[tuple[str, str], list[Any]] = {}  # key -> [lock, callers using it]; only while a check runs
+_GUARD = threading.Lock()
+_KEEP = 256  # results remembered at most
+
+
+def _home(address: str) -> str | None:
+    """The project whose repository this is (a submodule may not be another project's repository unless allowed)."""
+    from sudoo import projects
+    from sudoo.repos import github
+
+    found = projects.by_repository(github.repo_name(address) or "")
+    return str(found["id"]) if found else None
+
+
+def _run(address: str, branch: str) -> dict[str, Any]:
+    from sudoo.repos import preflight
+
+    problems = preflight.check(address, branch, _home(address), readable_submodules=True)
+    return {"ok": not problems, "problems": problems, "checked_at": time.time()}
+
+
+def check(address: str, branch: str, refresh: bool = False, trust_problems: bool = True) -> dict[str, Any]:
+    """{"ok", "problems": [{"code", "message", "hint", "technical"?, "fix"?}], "checked_at"} for `branch` of the
+    repository at `address`, from the cache when it is fresh enough (`refresh`: never; `trust_problems` False: only a
+    result without problems is reused)."""
+    key = (address.strip().lower().removesuffix(".git").rstrip("/"), branch)
+    with _GUARD:
+        held = _LOCKS.setdefault(key, [threading.Lock(), 0])
+        held[1] += 1
+    try:
+        with held[0]:
+            keep = max(0, int(settings.create_access_check_cache_seconds))
+            kept = _CACHE.get(key)
+            fresh = kept and keep and time.monotonic() - kept[0] < keep
+            if kept and fresh and not refresh and (trust_problems or kept[1]["ok"]):
+                return kept[1]
+            result = _run(address, branch)
+            with _GUARD:
+                _CACHE.pop(key, None)  # the newest last, so the oldest goes first
+                _CACHE[key] = (time.monotonic(), result)
+                while len(_CACHE) > _KEEP:
+                    _CACHE.pop(next(iter(_CACHE)))
+            return result
+    finally:
+        with _GUARD:
+            held[1] -= 1
+            if held[1] == 0 and _LOCKS.get(key) is held:
+                del _LOCKS[key]
+
+
+def forget() -> None:
+    """Drop every remembered result (tests; access given or taken on the Code access page)."""
+    with _GUARD:
+        _CACHE.clear()  # the locks of running checks stay: their callers release them

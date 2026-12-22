@@ -461,6 +461,7 @@ Being clear about limits is part of security.
 | :--- | :--- | :--- |
 | `/api/v1` (other systems) | holders of an API token **and** its signing secret | token (SHA-256 hash), HMAC-SHA256 signature over timestamp, nonce, method, path and body; timestamp within 5 minutes; each nonce accepted once; scope `write` acts as an Administrator, `read` as a Viewer, `instances` as a Connected app limited to the endpoints a connected app needs ([Panel API](PANEL_API.md#the-instances-scope)); an optional `X-Sudoo-Acting-For` is signed too and names the person in the audit log; 5 refused calls from an address block it for 15 minutes |
 | `/hooks/github` (when enabled) | GitHub | `X-Hub-Signature-256`: HMAC-SHA256 of the body with `GITHUB_WEBHOOK_SECRET` |
+| `/hooks/push/<id>` (a repository with Instant updates) | GitHub | `X-Hub-Signature-256` with that repository's own random secret (stored encrypted, shown once), compared in constant time; an unknown id is answered like a wrong signature. The signed message must be about the repository the secret belongs to, at most `PUSH_MESSAGE_MAX_KB` large, not older than a day and not handled before (by its signed content, not only by the delivery's id); at most `PUSH_MESSAGES_PER_MINUTE` from one sender. A deletion is acted on only when the repository itself shows the branch is gone |
 | `/hooks/github-app` (when enabled) | GitHub, for the panel's GitHub App | `X-Hub-Signature-256`: HMAC-SHA256 of the body with the app's webhook secret (created by GitHub, stored encrypted); 404 while no app is connected |
 
 ### The GitHub App
@@ -570,7 +571,7 @@ refuses the call anyway, with 403 naming the missing permission, and the refusal
 | `offsite.restore` | Restore an instance from an off-site copy (with `instances.restore`) | yes | yes | | | |
 | `offsite.delete` | Delete off-site copies | yes | yes | | | |
 | `domains.manage` | Add and remove instances' custom domains, choose the primary one (seeing them needs `instances.view`) | yes | yes | | | |
-| `github.manage` | Manage deploy keys; see the GitHub App's state | yes | yes | yes | | |
+| `github.manage` | Manage deploy keys and Instant updates; see the GitHub App's state | yes | yes | yes | | |
 | `accounts.manage` | Create, change and delete accounts | yes | yes | | | |
 | `tokens.manage` | Create and revoke API tokens | yes | yes | | | |
 | `audit.view` | Read the audit log | yes | yes | | | |
@@ -578,7 +579,7 @@ refuses the call anyway, with 403 naming the missing permission, and the refusal
 | `settings.manage` | Change the panel's settings, install and buy plugins, and restart it | yes | | | | |
 | `mail.manage` | Change the texts of the e-mails the panel sends (E-mail templates) | yes | | | | |
 | `instances.shell` | Open a terminal in instances' Odoo containers, and `odoo shell` ([Web shell](#15-web-shell)) | yes | yes | `SHELL_ROLES` | `SHELL_ROLES` | |
-| `instances.database_shell` | Open `psql` in instances' database containers | yes | yes | | | |
+| `instances.database_shell` | Open `psql` in instances' database containers | yes | yes | `SHELL_PSQL_ROLES` | `SHELL_PSQL_ROLES` | |
 | `shells.supervise` | See open and past shells, end them, play their recordings | yes | | | | |
 | `instances.profile` | Record what an instance's Odoo processes spend their time on (code profiler), read, download and delete the recordings ([Admin guide](ADMIN_GUIDE.md#28-code-profiler)) | yes | yes | `PROFILER_ROLES` (default) | `PROFILER_ROLES` | |
 
@@ -932,7 +933,7 @@ That is as much power over the instance as the panel itself has, so it is guarde
 
 | Threat | What stops it |
 | :--- | :--- |
-| Someone without the right role opens a shell, or a role loses it while a shell is open. | Permissions `instances.shell` and `instances.database_shell`, checked when the ticket is asked for, again when the socket opens, and every 15 seconds while it is open (with `SHELL_ENABLED`, `SHELL_PRODUCTION`, `SHELL_ROOT`); a failed check closes the shell. Viewers never have them; `SHELL_ROLES` adds maintainers or developers to the Odoo container only, and stays the limit in projects with project roles (their matrix only narrows it). |
+| Someone without the right role opens a shell, or a role loses it while a shell is open. | Permissions `instances.shell` and `instances.database_shell`, checked when the ticket is asked for, again when the socket opens, and every 15 seconds while it is open (with `SHELL_ENABLED`, `SHELL_PRODUCTION`, `SHELL_ROOT`); a failed check closes the shell. Viewers never have them; `SHELL_ROLES` adds maintainers or developers to the Odoo container, `SHELL_PSQL_ROLES` (and `SHELL_PSQL_PRODUCTION_ROLES` in production) to `psql` within it, and `SHELL_ROLES` stays the limit in projects with project roles (their matrix only narrows it). |
 | A stolen password, or an unattended signed-in browser, opens a shell. | With `SHELL_REQUIRES_2FA` (on by default) a ticket needs an account with a second factor and a fresh **Confirm it's you** check of the session, as Connect as does. |
 | Another website opens a WebSocket with the visitor's cookie (cross-site WebSocket hijacking): browsers apply neither CORS nor the same-origin policy to WebSockets, and cookies go along. | The socket needs a **ticket**, which only an ordinary authenticated change can obtain: `POST .../shell/tickets` with the session cookie (SameSite=Strict), the panel's Origin and the `X-CSRF-Token` header, which another site cannot read or send. The socket also refuses any upgrade whose `Origin` is missing or not the panel's own address. |
 | A ticket leaks (logs, history, a shared screen) and is replayed. | A ticket is 32 random bytes, valid for `SHELL_TICKET_SECONDS` (15), used up when presented (even if refused), and accepted only with the cookie of the **same panel session** (same person, same session id) and for the same instance. Only its SHA-256 is kept, in memory. It travels as a WebSocket subprotocol, never in the address, so it is in no access log. |

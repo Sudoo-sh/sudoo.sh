@@ -35,9 +35,9 @@ NOREPLY = "@users.noreply.github.com"
 
 WHAT_TO_DO = {
     "repository": (
-        "The panel cannot read the repository {repository}. Give the panel's GitHub App access to it (recommended: "
-        "GitHub, the App's installation, Repository access), or add a read-only deploy key for it (the branch page, "
-        "Why it failed). Then retry the update from the branch page."
+        "The panel cannot read the repository {repository}. Give the panel access to it: the panel's app on the "
+        "repository's account (recommended), or a read-only access key for it (the branch page, Why it failed). Then "
+        "retry the update from the branch page."
     ),
     "requirements": (
         "A Python requirement of the code could not be installed, so the running instance was left as it was. Check "
@@ -48,14 +48,15 @@ WHAT_TO_DO = {
         "Odoo could not install or upgrade the modules. The error details show the module and the file; fix it and "
         "push again."
     ),
-    "git": "Git could not bring the new code. The error details say why; fix it on GitHub and push again.",
+    "git": "The new code could not be downloaded. The error details say why; fix it in the repository and push "
+    "again.",
     "other": "Read the reason and the last line above, push a fix, and the branch is built again.",
 }
 WHAT_TO_DO_AR = {
     "repository": (
-        "لا تستطيع اللوحة قراءة المستودع {repository}. امنح تطبيق GitHub الخاص باللوحة صلاحية الوصول إليه (الطريقة "
-        "الموصى بها: في GitHub، إعدادات تثبيت التطبيق، Repository access)، أو أضف مفتاح نشر للقراءة فقط له (صفحة "
-        "الفرع، سبب الفشل). ثم أعد محاولة التحديث من صفحة الفرع."
+        "لا تستطيع اللوحة قراءة المستودع {repository}. امنح اللوحة صلاحية الوصول إليه: تطبيق اللوحة على حساب "
+        "المستودع (الطريقة الموصى بها)، أو مفتاح وصول للقراءة فقط له (صفحة الفرع، سبب الفشل). ثم أعد محاولة التحديث "
+        "من صفحة الفرع."
     ),
     "requirements": (
         "تعذّر تثبيت أحد متطلبات Python للشيفرة، فبقيت البيئة العاملة كما كانت. تحقّق من اسم الحزمة وإصدارها في "
@@ -63,7 +64,7 @@ WHAT_TO_DO_AR = {
     ),
     "tests": "أصلح الاختبارات الفاشلة وادفع من جديد: يُبنى الفرع مرة أخرى مع إيداعك التالي.",
     "odoo": "تعذّر على Odoo تثبيت الوحدات أو ترقيتها. تُظهر تفاصيل الخطأ الوحدة والملف؛ أصلحه وادفع من جديد.",
-    "git": "تعذّر على Git جلب الشيفرة الجديدة. توضّح تفاصيل الخطأ السبب؛ أصلحه في GitHub وادفع من جديد.",
+    "git": "تعذّر تنزيل الشيفرة الجديدة. توضّح تفاصيل الخطأ السبب؛ أصلحه في المستودع وادفع من جديد.",
     "other": "اقرأ السبب والسطر الأخير أعلاه، ثم ادفع إصلاحًا ليُبنى الفرع من جديد.",
 }
 

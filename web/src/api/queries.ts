@@ -4,6 +4,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 import type {
+  PushRepository,
   BranchCreateAccess,
   PanelHealth,
   WaitingRequest,
@@ -423,6 +424,16 @@ export const useTokens = () => useQuery({ queryKey: ["tokens"], queryFn: () => a
 export const useBackups = () => useQuery({ queryKey: ["backups"], queryFn: () => api.get<Backup[]>("/backups") });
 export const useDeployKeys = () =>
   useQuery({ queryKey: ["deploy-keys"], queryFn: () => api.get<DeployKey[]>("/deploy-keys") });
+/** Read again now and then: the page shows the first message and each push as they arrive. */
+export const usePushMessages = () =>
+  useQuery({
+    queryKey: ["push-messages"],
+    queryFn: async () => {
+      const answer = await api.page<PushRepository[]>("/push-messages");
+      return { repositories: answer.data, addressMayChange: !!answer.meta?.address_may_change };
+    },
+    refetchInterval: 10_000,
+  });
 export const useGitHubApp = () =>
   useQuery({
     queryKey: ["github-app"],

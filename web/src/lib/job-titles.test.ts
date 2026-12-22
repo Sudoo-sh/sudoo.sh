@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import titles from "@/i18n/job-titles.json";
-import { jobTitle, stepTitle } from "@/i18n/jobs";
+import { jobTitle, plainTitle, stepTitle } from "@/i18n/jobs";
 
 // job-titles.json is every job and step title the server writes (tests/test_job_titles.py keeps it equal to the
 // server's source); a value inside a title is {} and a count is {#}. Each must have Arabic in the panel.
@@ -45,14 +45,29 @@ describe.each([
     expect(left.filter((word) => !KEPT.has(word))).toEqual([]);
   });
 
-  it("is left as the server wrote it in English", () => {
+  it("is left as the server wrote it in English, in plain words", () => {
     lang = "en";
-    for (const title of list) expect(show(fill(title))).toBe(fill(title));
+    for (const title of list) expect(show(fill(title))).toBe(plainTitle(fill(title)));
+    for (const title of list) expect(show(fill(title))).not.toMatch(/GitHub|Docker|container|[Cc]ompose\b|\bgit\b/);
   });
 });
 
 /** Names of products that stay in English inside the Arabic title. */
 const KEPT = new Set(["Odoo", "GitHub", "PostgreSQL", "OpenUpgrade", "Enterprise", "Community", "Sudoo"]);
+
+describe("older titles that named a tool", () => {
+  it("are shown in plain words in English and still in Arabic", () => {
+    lang = "en";
+    expect(stepTitle("Downloading the code from GitHub")).toBe("Downloading the code");
+    expect(jobTitle("Automatic update: new code on GitHub")).toBe("Automatic update: new code");
+    expect(stepTitle("Downloading the code of acme/x (main) from GitHub")).toBe(
+      "Downloading the code of acme/x (main)",
+    );
+    lang = "ar";
+    expect(stepTitle("Downloading the code from GitHub")).toBe("تنزيل الشيفرة");
+    expect(jobTitle("Delete (branch deleted on GitHub)")).toBe("الحذف (حُذف الفرع)");
+  });
+});
 
 describe("Arabic titles of a value that is not a name", () => {
   it("keeps a branch with a slash and a version left to right", () => {

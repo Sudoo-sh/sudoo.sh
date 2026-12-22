@@ -325,7 +325,7 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 
 | Option | Meaning |
 | :--- | :--- |
-| `--version 3.11.5` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
+| `--version 3.11.6` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
 | `--yes`, `--allow-all` | Answer yes to every question (for scripts). |
 | `--accept-licence` | Accept the licence agreement without the prompt (for scripts). `--yes` does not accept it. |
 | `--dry-run` | Show what would be done; change nothing. |
@@ -945,7 +945,7 @@ on the Settings page, **Advanced** > **Monitoring**.
 | Web app log | `docker logs -f sudoo-web` |
 | Gateway log | `docker logs -f sudoo-gateway` |
 | Is the gateway service answering? | `docker exec sudoo-gateway sudoo.sh gateway --check && echo yes` |
-| Mail catcher log, and is it answering? | `docker logs -f sudoo-mail`, `docker exec sudoo-mail sudoo.sh mailcatcher --check && echo yes` |
+| Mail catcher log, and is it answering? | `docker logs -f sudoo-mail`, `docker exec sudoo-mail python -m sudoo.mailcatcher.health && echo yes` |
 | Odoo log of an instance | `cd /opt/odoo/instances/<name> && docker compose logs -f odoo` |
 | Current links | `docker exec sudoo-panel sudoo.sh urls` |
 | Effective settings | `docker exec sudoo-panel sudoo.sh config` |
@@ -1133,7 +1133,7 @@ Each folder holds the modules directly:
 
 **Git source**: set `ENTERPRISE_SOURCE=git`, `ENTERPRISE_GIT_URL` (a private repository you control, with one branch
 per version) and `ENTERPRISE_GIT_BRANCH` (for example `{version}`). Give the server a deploy key for that repository
-under **GitHub access**. The branch is downloaded when an Enterprise instance of that version is created, and
+under **Code access**. The branch is downloaded when an Enterprise instance of that version is created, and
 refreshed the next time. Use an SSH address (`git@github.com:my-company/odoo-enterprise.git`): an address with a user
 name or password in it (`https://user:token@...`) is refused, because it would be written in job logs and kept in the
 downloaded folder, which every Enterprise instance can read. If your `.env` still has such an address, the panel does
@@ -1578,7 +1578,7 @@ After installing or updating:
 | An instance's page says its gateway port is used by another program | Another program holds that port | `ss -ltnp 'sport = :<port>'` shows which; stop it, and the gateway takes the port within seconds |
 | `docker logs sudoo-panel` says the gateway service does not answer | `sudoo-gateway` is stopped, restarting or hangs (the panel serves the instances meanwhile) | `docker logs sudoo-gateway`, then `cd /opt/odoo/manager && docker compose up -d gateway` |
 | An access report line is red on New instance | The message says which: the app belongs to another account, is not installed on the repository's owner, the repository is not among its selected ones; or no app and no deploy key | Follow the button next to the line ([When a repository cannot be read](#when-a-repository-cannot-be-read)); or create a deploy key ([User manual](USER_MANUAL.md#8-github-access-private-repositories)) |
-| GitHub's page after **Create GitHub App** or **Install** does not open | The panel's public address changed since the app was created (GitHub still has the old one) | Open the panel at its current address, **GitHub access**, **Refresh**. A new app: connect again |
+| GitHub's page after **Create GitHub App** or **Install** does not open | The panel's public address changed since the app was created (GitHub still has the old one) | Open the panel at its current address, **Code access**, **Refresh**. A new app: connect again |
 | Pushes do not start updates at once | `github-app` is not in `UPDATE_TRIGGERS`, or GitHub cannot reach the panel | Settings, Plugins; on GitHub, the app's **Advanced** page lists recent deliveries and their answers |
 | Update fails: "branch ... no longer exists on GitHub" (or "no such ref was fetched"); the instance page warns about it | The branch was deleted on GitHub, usually after its pull request was merged | Menu, **Switch branch**, choose the branch to follow now (for example `main`) |
 | Update fails: "went in different directions" | Something was changed directly in the instance's `addons` folder | A developer resets that folder to the GitHub branch |
@@ -1711,7 +1711,7 @@ installed on the organisation.
 
 ### Connecting
 
-1. Sign in as a super admin, open **GitHub access** and click **Connect GitHub**.
+1. Sign in as a super admin, open **Code access** and click **Connect GitHub**.
 2. Answer **Whose repositories will the instances use?**: **An organisation** (a company's repositories) or **My
    personal account** (see [Which account should own the app](#which-account-should-own-the-app)). For an
    organisation, type its name as in `github.com/<name>`; you must be an owner of the organisation (GitHub refuses
@@ -1732,7 +1732,7 @@ The private key, the webhook secret and the client secret are stored encrypted w
 3. GitHub sends you back; the panel checks the installation with GitHub and lists it under **Installed on**. In an
    organisation where you are not an owner, GitHub sends a request to the owners instead.
 
-The panel also reads the app's installations from GitHub by itself, at most once a minute: when the GitHub access
+The panel also reads the app's installations from GitHub by itself, at most once a minute: when the Code access
 page opens and before it checks a repository. An installation made directly on GitHub, approved later by an
 organisation owner, or whose return to the panel never arrived therefore shows up without pressing **Refresh**
 (which reads them at once). The panel uses, for each repository, the installation of the repository's owner.
@@ -1808,7 +1808,7 @@ A new project can start from a **new, totally empty repository** that the panel 
 ([Projects and branches](#24-projects-and-branches)). That needs one more permission, **Administration: Read and
 write** (creating repositories), which the app does not have unless you give it:
 
-* **When connecting:** tick **Also allow creating repositories** on the GitHub access page before **Connect
+* **When connecting:** tick **Also allow creating repositories** on the Code access page before **Connect
   GitHub**; the app is created with the permission.
 * **For an app connected earlier:** on GitHub open the app's settings, **Permissions and events**, **Repository
   permissions**, set **Administration** to **Read and write** and save. GitHub then asks an owner of each
@@ -1862,7 +1862,7 @@ keeps on the account: the GitHub user id, the login and the verified primary e-m
 
 **An app connected before this version** needs one step on GitHub, once:
 
-1. Open the app's settings on GitHub (the **Settings on GitHub** link on the panel's **GitHub access** page).
+1. Open the app's settings on GitHub (the **Settings on GitHub** link on the panel's **Code access** page).
 2. Under **Identifying and authorizing users**, add the **Callback URL** `https://<panel address>/login/github`
    (several are allowed: add one per address the panel is opened at). Leave **Request user authorization (OAuth)
    during installation** off. Click **Save changes**.
@@ -2048,6 +2048,28 @@ restart, an update), the countdown waits.
   their own; nobody else's list changes. `NOTIFICATIONS_KEEP_DAYS` (0: no age limit) and `NOTIFICATIONS_KEEP_ITEMS`
   (500) decide how much it keeps ([Configuration, Alerts](CONFIGURATION.md#alerts),
   [User manual, Notifications](USER_MANUAL.md#notifications)).
+
+### Other e-mails to super admins
+
+Super admins also get e-mails that are not alerts. Each kind has a switch on the **Alerts** tab, group **Other e-mails
+to super admins**; all are on by default, and each is about super admins only: administrators, project admins and
+clients who get the same e-mail still get it.
+
+| E-mail | Setting |
+| :--- | :--- |
+| A newer version of the panel | `SUPER_ADMIN_MAIL_UPDATES` |
+| Plugins and premium features: licence ending, switched off, back on, removed, files changed (security) | `SUPER_ADMIN_MAIL_PLUGINS` |
+| Someone asked for an account | `SUPER_ADMIN_MAIL_ACCOUNT_REQUESTS` |
+| An account shares its inbox with another one (security) | `SUPER_ADMIN_MAIL_SUB_ADDRESSES` |
+| Someone changed who may reach an instance (security) | `SUPER_ADMIN_MAIL_ACCESS_RULES` |
+| Planned maintenance | `SUPER_ADMIN_MAIL_MAINTENANCE` |
+| What a project's admins get: access requests, access reviews, forced and scheduled updates | `SUPER_ADMIN_MAIL_PROJECTS` |
+| Someone asked for a demo | `SUPER_ADMIN_MAIL_DEMO_REQUESTS` |
+
+Keep the ones marked security on: when they are off, the event is only in the audit log. E-mails about a person's own
+sign-in, second factor and password are not in this list and are not changed by these switches.
+
+### Testing the recipients
 
 **Send a test alert** next to the recipients and next to each webhook sends a test with the saved settings, and says
 what went wrong when it fails. Save your changes first.
@@ -2687,7 +2709,9 @@ and administrators. How it is protected is in [Security](SECURITY.md#15-web-shel
 | Setting (**Settings, Sign-in and security, Web shell**) | Default | What it does |
 | :--- | :--- | :--- |
 | `SHELL_ENABLED` | `true` | Off: nobody can open a shell, the tab disappears and open shells close within 15 seconds. |
-| `SHELL_ROLES` | `admins` | Who may open the instance's terminal and `odoo shell`: `admins` (super admins and administrators), `maintainers` (and maintainers) or `developers` (and developers). Viewers never can. `psql` stays with super admins and administrators. In a project that uses project roles this is still the limit: the project's role matrix can only narrow it, never give a shell to more people. |
+| `SHELL_ROLES` | `admins` | Who may open the instance's terminal and `odoo shell`: `admins` (super admins and administrators), `maintainers` (and maintainers) or `developers` (and developers). Viewers never can. In a project that uses project roles this is still the limit: the project's role matrix can only narrow it, never give a shell to more people. |
+| `SHELL_PSQL_ROLES` | `admins` | Who may open `psql` in staging and development instances: `admins`, `maintainers` or `developers`, as above. Never more people than `SHELL_ROLES` lets in: to give developers `psql`, set both to `developers`. |
+| `SHELL_PSQL_PRODUCTION_ROLES` | `admins` | Who may open `psql` in production instances. It only narrows: `SHELL_PRODUCTION`, `SHELL_ROLES` and `SHELL_PSQL_ROLES` must let the person in too. |
 | `SHELL_REQUIRES_2FA` | `true` | Opening a shell needs an account with a second factor and a fresh **Confirm it's you** check, as **Connect as** does. Off: the role and the project decide alone. |
 | `SHELL_PRODUCTION` | `super_admins` | Shells in production instances: `off` (nobody), `super_admins` or `allowed` (whoever may open shells elsewhere). Each production shell is confirmed when it is opened. |
 | `SHELL_ROOT` | `false` | Super admins may choose **As root** for the instance's terminal. The instance keeps every limit (capabilities dropped, no new privileges, read-only system files): root there cannot reach the server. |
@@ -3033,6 +3057,34 @@ copy are upgraded, so staging shows production's data with the branch's code. A 
 instance's database and files without a backup of them: staging data is meant to be thrown away. Use
 `PROJECT_STAGING_ON_PUSH=keep_data` (or a project's own option) when testers keep work in staging.
 
+### Instant updates and how often repositories are checked
+
+On **Code access**, **Instant updates** gives a repository its own webhook address and secret
+([User manual](USER_MANUAL.md#instant-updates)). It is meant for repositories read with deploy keys, which the GitHub
+App does not hear about. It needs no change of `UPDATE_TRIGGERS` and no restart, and works next to the App and the
+older shared `/hooks/github` with `GITHUB_WEBHOOK_SECRET`: a push told twice is handled once. Whoever has
+`github.manage` can set it up, for a project's repository only with `projects.manage` in that project. On GitHub, admin
+rights on that one repository are enough: nobody has to own the organisation. The panel must be reachable from the internet at an address that does not change; with a
+quick tunnel the page warns about this.
+
+The regular check stays as a safety net. By default every repository is still checked every `POLL_MINUTES`. Set
+`POLL_WITH_PUSHES_MINUTES` (Settings, GitHub and updates; for example 30) to check a repository less often while its
+messages are proven to arrive, through Instant updates, the App or the shared webhook:
+
+* A repository counts as proven after its first accepted push. A new secret starts this again.
+* When a check finds a new commit, or a new or deleted branch, that no message announced, the repository is checked
+  every `POLL_MINUTES` again until the next message arrives, and its line says **A push was missed**. The longer you
+  set the interval, the longer such a missed push can wait.
+* The same happens at once when messages are refused (**Failing**, for example a wrong secret).
+* An update that could not start (a busy instance, a limit) is still tried again every `POLL_MINUTES`.
+* After the panel starts, every repository is checked once. A check that fails changes nothing.
+* Open pull requests (previews) are still looked at every `POLL_MINUTES`.
+
+`PUSH_MESSAGE_MAX_KB` and `PUSH_MESSAGES_PER_MINUTE` limit the messages; a push over a limit is found by the check.
+A signed push refused only by `PUSH_MESSAGES_PER_MINUTE` also makes the panel look at the repository once,
+`PUSH_LOOK_AGAIN_SECONDS` (60) later, so the last push of a burst is not missed. To stay cheap in a flood, at most
+`PUSH_LOOK_AGAIN_CEILING` (10) times the limit is examined per minute, and never more than 5,000 messages.
+
 ### New and deleted branches
 
 A project learns that a branch was created or deleted from the GitHub App's webhook (create, delete and push events)
@@ -3123,6 +3175,20 @@ opens and how many commits wait. When the window opens, the newest code is appli
 update, put back when the update or its tests fail. Several pushes become one update listing all their commits. A
 locked branch or a busy instance keeps waiting until the next check (`DEPLOY_WINDOW_CHECK_SECONDS`). **Get latest
 code**, **Update submodules** and adding or removing a submodule wait for the window too.
+
+**Pushes that arrive together.** Inside a window (or without one) a push waits `PUSH_SETTLE_SECONDS` (20) for more
+pushes before its update starts. Each further push restarts the wait, up to `PUSH_SETTLE_MAX_SECONDS` (120) after the
+first one, and then **one** update takes the newest code; its build says "3 pushes in one run" and lists the commits.
+However many pushes arrive, an instance has at most one update running and one waiting. While it waits, the branch's
+history shows **Waiting for more pushes**; **Update now** there, or **Get latest code**, starts at once and takes the
+waiting pushes with it. The regular check for new commits (`POLL_MINUTES`) is not counted as a push and never makes
+the wait longer. The wait survives a restart of the panel. `PUSH_SETTLE_STAGES` chooses the stages that wait.
+
+A push that arrives while an update runs waits for it, and one update follows. On the stages of
+`PUSH_SUPERSEDE_RUNNING` (development by default) the newer push replaces the running update instead, but only while
+that update has changed nothing yet: it stops by itself between two steps while it checks the repository and looks up
+the new code. From the moment it makes a backup, changes the code, installs requirements, touches the database or
+starts a second copy of Odoo, it always runs to its end.
 
 **Apply at.** Anyone who may get new code (`instances.update`) can schedule an update at a chosen time, on a waiting
 update or on any branch. A time outside the windows needs `deploys.force` and a reason. The person who scheduled it
@@ -3215,7 +3281,7 @@ GitHub App may write statuses and the project's **Commit statuses** (`PROJECT_CO
 connected earlier: on GitHub open the app's settings, **Permissions and events**, **Repository permissions**, set
 **Commit statuses** to **Read and write** and save; then an owner of each account it is installed on accepts the new
 permission on the installation's page (GitHub sends them an e-mail). The panel sees the accepted permission at its
-next look at the installations (within a minute of opening GitHub access, or **Refresh**). Until then no status is
+next look at the installations (within a minute of opening Code access, or **Refresh**). Until then no status is
 set, and the project's branch options say so (`commit_statuses.available`).
 
 ### Fixes for failed builds
@@ -4551,6 +4617,9 @@ a name, a command and minutes each, run in the checks image on the branch's code
 6. Each result is plain text: the status, the seconds, a one-line summary and the output, cut to `CHECKS_OUTPUT_KB`
    and passed through the secret scrubber. Results go with the builds a branch keeps (`PROJECT_BUILDS_KEPT`). A
    restart of the panel marks unfinished checks **unavailable**.
+7. When a newer build of the instance succeeds, the checks of its older builds that still wait are dropped and one
+   that runs is stopped; they show **Replaced by a newer push**, which is neither a failure nor a warning. So at most
+   one run waits per instance. `CHECKS_REPLACE_OLDER=false` checks every build, one after another.
 
 **Cost per build:** the copy of the code, one short container per tool (seconds each) and the Odoo tests (minutes:
 an install of the repository's modules with demo data). Switch the tests off per stage on busy servers.
@@ -4627,6 +4696,16 @@ Every rule below is a setting (docs/CONFIGURATION.md); the defaults keep the pan
 * **Builds.** `BUILD_PREFLIGHT` checks the repository, the branch and the submodules' addresses before an automatic
   build takes a running slot; a problem becomes a failed build with the reason. `BUILD_FAILED_MODULES_STATUS` makes a
   build whose modules failed a warning or a failure.
+* **Creating.** `CREATE_ACCESS_CHECK` makes the New instance form and a branch's Create instance dialog check the
+  repository, the branch and every submodule's repository (private ones included) before Create; a problem is shown
+  with a link to the Code access page and Create waits (**Check again**). The answer is reused for
+  `CREATE_ACCESS_CHECK_CACHE_SECONDS`. With `BUILD_PREFLIGHT` on, the creation job runs the same check first, so an
+  API or command-line creation fails at once with the same message. The check
+  (`GET /api/v1/repositories/access-check`) needs `instances.create`, and for a project's repository the right to
+  create in that branch; it takes GitHub addresses only (never a local, private-network or file address).
+* **Error messages.** Failure messages and e-mails are written in plain words, without tool names (no Docker, GitHub,
+  git, containers or deploy keys), and show no installer commands. Turn on `ERRORS_TECHNICAL_DETAILS` to let
+  administrators (`settings.manage`, super admins) see the original technical reason folded under each message.
 
 ### Python requirements
 

@@ -32,6 +32,7 @@ import {
 } from "@/api/types";
 import queueWords from "@/i18n/capacity-queue";
 import { BackupPicker } from "@/components/BackupPicker";
+import { CodeAccessNotice, useCodeAccessCheck } from "@/components/CodeAccessCheck";
 import { ModulePicker, useModuleChoice } from "@/components/ModulePicker";
 import { Page, PageHead, useCan } from "@/components/Shell";
 import { STAGE_ICON, STAGES } from "@/components/StageTag";
@@ -212,19 +213,9 @@ export function NewInstancePage() {
     };
   }, [debouncedRepo]);
 
-  useEffect(() => {
-    if (!branches || !branch) return;
-    let current = true;
-    api
-      .get<RepoAccess>(
-        `/repositories/access?url=${encodeURIComponent(debouncedRepo)}&branch=${encodeURIComponent(branch)}`,
-      )
-      .then((report) => current && setAccess(report))
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [branches, branch, debouncedRepo]);
+  // the repository, the branch and every submodule's repository can be read: checked before Create, which waits
+  // while the first answer is on its way or something is wrong (CREATE_ACCESS_CHECK; components/CodeAccessCheck.tsx)
+  const codeAccess = useCodeAccessCheck(!plain && branches ? debouncedRepo : "", branches ? branch : "");
 
   const typedName = useDebounced(nameEdited ? name.trim() : "");
   const { data: plan } = usePlan(
@@ -322,7 +313,7 @@ export function NewInstancePage() {
     !!version &&
     (plain
       ? (!!name.trim() || !!plan) && (!!projectChoice || !!newProject.trim())
-      : !!repo.trim() && !!branches && !repoError) &&
+      : !!repo.trim() && !!branches && !repoError && !codeAccess.blocking) &&
     !waiting &&
     !full &&
     !capacity?.blocked &&
@@ -534,6 +525,11 @@ export function NewInstancePage() {
                           )}
                         </Callout>
                       )}
+                    </div>
+                  )}
+                  {branches && branch && (
+                    <div className="full">
+                      <CodeAccessNotice access={codeAccess} />
                     </div>
                   )}
                 </>

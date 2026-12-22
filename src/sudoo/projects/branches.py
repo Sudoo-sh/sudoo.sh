@@ -18,7 +18,7 @@ from typing import Any
 from sudoo import projects
 from sudoo.config import settings
 from sudoo.instances import store
-from sudoo.repos import github, github_app
+from sudoo.repos import github, github_app, readings
 from sudoo.repos.gitrepo import commits
 
 COMMIT_LOOKUPS = 40  # commits asked from GitHub for one listing at most (the rest are shown without details)
@@ -27,6 +27,7 @@ _lock = threading.Lock()
 _heads: dict[str, tuple[float, dict[str, str], str | None, str | None]] = (
     {}
 )  # project id -> (when, heads, default, error)
+_forgotten: dict[str, float] = {}  # project id -> when it was forgotten (time.monotonic): no earlier reading is used
 _commits: dict[tuple[str, str], dict[str, str]] = {}  # (repository id, sha) -> commit
 
 
@@ -43,9 +44,16 @@ def heads(project: Mapping[str, Any], refresh: bool = False) -> tuple[dict[str, 
         cached = _heads.get(project["id"])
     if cached and not refresh and time.time() - cached[0] < int(settings.branches_cache_seconds):
         return cached[1], cached[2], cached[3]
-    found, default, error = github.heads(address(project))
+    where, when = address(project), time.time()
+    if refresh:
+        found, default, error = github.heads(where)
+    else:  # a check for new commits may have read it within that time
+        recent = max(time.monotonic() - int(settings.branches_cache_seconds), _forgotten.get(project["id"], 0.0))
+        with readings.since(recent):
+            found, default, error = github.heads(where)
+        when = time.time() - readings.age(github.repo_id(where) or where)
     with _lock:
-        _heads[project["id"]] = (time.time(), found, default, error)
+        _heads[project["id"]] = (when, found, default, error)
     return found, default, error
 
 
@@ -53,6 +61,7 @@ def forget(project_id: str) -> None:
     """Read the project's branches from GitHub again next time (after a push, a new or a deleted branch)."""
     with _lock:
         _heads.pop(project_id, None)
+        _forgotten[project_id] = time.monotonic()
 
 
 def _local_commit(names: list[str], sha: str | None) -> dict[str, str] | None:

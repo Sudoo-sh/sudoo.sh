@@ -323,7 +323,7 @@ def attempt(job: Job, name: str) -> bool:
     from sudoo.instances import operations
 
     addons = store.addons_dir(name)
-    job.step("Checking GitHub for new code")
+    job.step("Checking for new code")
     operations._require_branch(job, name, addons)
     job.run(git(addons, "fetch", "origin"), timeout=900)
     target = capture(git(addons, "rev-parse", "@{upstream}"))
@@ -334,6 +334,7 @@ def attempt(job: Job, name: str) -> bool:
     rolled = STATE.get(name).get("code_rolled_back") or {}
     if job.user == "system" and target in (failed.get("target"), rolled.get("target")):
         return False  # the usual update says why it does not try this commit again
+    job.safe_point(last=True)  # a newer push may stop it until here: the relay or the rehearsal starts now
     if seamless_upgrade.waiting_for(job, name, target):
         return True  # rehearsed already: it waits for Apply now or Apply at
     return relay(job, name, lambda: _clone_target(job, name, target), target, before)

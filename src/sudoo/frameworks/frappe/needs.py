@@ -2,65 +2,16 @@
 
 Frappe has no command that answers this. The rules here follow what `bench migrate` and `bench build` read, and were
 checked by hand against real commits of Frappe and ERPNext (tests/frappe/commits.json).
-
-A migration that is needed and not run leaves an instance with the wrong tables, so the answer has three values: `no`
-is given only where the reason is known, and anything else is `unsure`, which callers treat as `yes`.
-
-`read` gives the text of a file of the app as it is after the change, by its path in the repository; None when there
-is no such file.
 """
 
 from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
-from enum import Enum
+from collections.abc import Iterable, Sequence
 from pathlib import PurePosixPath
 
-Read = Callable[[str], str | None]
-
-
-class Answer(Enum):
-    NO = "no"
-    UNSURE = "unsure"
-    YES = "yes"
-
-    @property
-    def migrate(self) -> bool:
-        """Whether to migrate: when unsure, yes."""
-        return self is not Answer.NO
-
-
-@dataclass(frozen=True, slots=True)
-class Reason:
-    path: str
-    migration: Answer
-    why: str
-
-
-@dataclass(frozen=True, slots=True)
-class Needs:
-    migration: Answer = Answer.NO
-    assets: bool = False  # files served to browsers get new names
-    packages: bool = False  # Python or Node.js packages are installed again
-    restart: bool = False  # the running code changes; False only for documents, tests and the like
-    reasons: tuple[Reason, ...] = ()  # why a migration is needed or may be
-    unresolved: tuple[str, ...] = ()  # files with merge conflict marks left in them: do not build this commit
-
-    def __or__(self, other: Needs) -> Needs:
-        """What two changes need together (several commits, several apps)."""
-        order = list(Answer)
-        return Needs(
-            max(self.migration, other.migration, key=order.index),
-            self.assets or other.assets,
-            self.packages or other.packages,
-            self.restart or other.restart,
-            self.reasons + other.reasons,
-            self.unresolved + other.unresolved,
-        )
-
+from sudoo.frameworks.update import Answer, Needs, Read, Reason
 
 # ------------------------------------------------------------------ what migrate reads
 

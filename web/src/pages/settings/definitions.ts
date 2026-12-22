@@ -828,6 +828,8 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "poll_with_pushes_minutes",
           "push_message_max_kb",
           "push_messages_per_minute",
+          "push_look_again_seconds",
+          "push_look_again_ceiling",
           "update_triggers",
           "github_webhook_secret",
         ],

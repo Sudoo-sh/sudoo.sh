@@ -340,6 +340,8 @@ reached.
 | `POLL_WITH_PUSHES_MINUTES` | float | `0` | **live** | A repository whose push messages are proven to arrive (Instant updates, or the GitHub App) is checked only this often, as a safety net. When a check finds a commit no message announced, the repository goes back to POLL_MINUTES until a message arrives again. 0, or less than POLL_MINUTES: as POLL_MINUTES. |
 | `PUSH_MESSAGE_MAX_KB` | int | `1024` | **live** | Instant updates: the largest push message accepted, in kilobytes (a push of many commits makes a large one). |
 | `PUSH_MESSAGES_PER_MINUTE` | int | `120` | **live** | Instant updates: messages a minute accepted from one sender for one repository (0: no limit). |
+| `PUSH_LOOK_AGAIN_SECONDS` | int | `60` | **live** | Instant updates: a signed push refused only by PUSH_MESSAGES_PER_MINUTE makes the panel read its repository once, this many seconds later, so the last push of a burst is not missed. 10 to 3600. |
+| `PUSH_LOOK_AGAIN_CEILING` | int | `10` | **live** | Instant updates: over the limit, messages are still examined for a signed push up to this many times PUSH_MESSAGES_PER_MINUTE a minute for one repository, and never more than 5000. 1: none, so such a push waits for the regular check. 1 to 20. |
 
 ---
 

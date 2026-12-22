@@ -855,6 +855,8 @@ const en = {
     poll_with_pushes_minutes: "Check repositories with instant updates every, minutes",
     push_message_max_kb: "Largest push message, KB",
     push_messages_per_minute: "Push messages a minute, per repository",
+    push_look_again_seconds: "After too many pushes, look again after (seconds)",
+    push_look_again_ceiling: "Pushes over the limit: examine at most (times the limit)",
     branch_merge_review: "Merge review",
     branch_merge_pr_by_panel: "The panel opens pull requests",
     branch_merge_by_panel: "The panel merges",
@@ -2020,6 +2022,10 @@ const en = {
       "A repository whose push messages are proven to arrive (Instant updates, or the GitHub App) is checked only this often, as a safety net. When a check finds a commit no message announced, it goes back to the usual interval until a message arrives again. 0: as often as every other repository.",
     push_message_max_kb:
       "Instant updates: the largest push message accepted, in kilobytes (a push of many commits makes a large one).",
+    push_look_again_seconds:
+      "A push over the limit makes the panel look at its repository once, this long after, so the last push of a burst is not missed. 10 to 3600.",
+    push_look_again_ceiling:
+      "How many times the limit is examined a minute to find such a push, and never more than 5000 messages. 1 to 20; 1: none, so the push waits for the regular check.",
     push_messages_per_minute:
       "Instant updates: messages a minute accepted from one sender for one repository. 0: no limit.",
     branch_merge_review:
@@ -3281,6 +3287,8 @@ const ar: typeof en = {
     poll_with_pushes_minutes: "فحص المستودعات ذات التحديثات الفورية كل، بالدقائق",
     push_message_max_kb: "أكبر رسالة دفع، بالكيلوبايت",
     push_messages_per_minute: "رسائل الدفع في الدقيقة، لكل مستودع",
+    push_look_again_seconds: "بعد دفعات كثيرة، انظر من جديد بعد (ثانية)",
+    push_look_again_ceiling: "الدفعات فوق الحد: يُفحص منها بحد أقصى (أضعاف الحد)",
     branch_merge_review: "مراجعة الدمج",
     branch_merge_pr_by_panel: "اللوحة تفتح طلبات الدمج",
     branch_merge_by_panel: "اللوحة تدمج",
@@ -4381,6 +4389,10 @@ const ar: typeof en = {
       "المستودع الذي ثبت وصول رسائل الدفع منه (التحديثات الفورية أو تطبيق GitHub) لا يُفحص إلا بهذا التواتر، احتياطًا. وإذا وجد الفحص إيداعًا لم تعلنه أي رسالة عاد إلى التواتر المعتاد حتى تصل رسالة من جديد. 0: بتواتر سائر المستودعات.",
     push_message_max_kb:
       "التحديثات الفورية: أكبر رسالة دفع تُقبل، بالكيلوبايت (الدفع الذي يضم إيداعات كثيرة رسالته كبيرة).",
+    push_look_again_seconds:
+      "الدفعة التي تتجاوز الحد تجعل اللوحة تنظر في مستودعها مرة واحدة بعد هذه المدة، فلا تفوت آخر دفعة من دفعات متلاحقة. من 10 إلى 3600.",
+    push_look_again_ceiling:
+      "كم ضعفًا من الحد يُفحص في الدقيقة للعثور على دفعة كهذه، وبما لا يزيد أبدًا على 5000 رسالة. من 1 إلى 20، و1: لا شيء، فتنتظر الدفعة الفحص المعتاد.",
     push_messages_per_minute:
       "التحديثات الفورية: عدد الرسائل المقبولة في الدقيقة من مرسل واحد لمستودع واحد. 0: بلا حد.",
     branch_merge_review:

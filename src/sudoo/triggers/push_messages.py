@@ -10,6 +10,11 @@ the repository the secret belongs to: one repository's secret never triggers ano
 older than handled messages are remembered (deliveries.py), does nothing. Then pushes, and branches created or deleted,
 are handled as the GitHub App's are; a deletion only once the repository itself shows that the branch is gone.
 
+A burst: a push refused only by the sender's rate is still answered 429 and not read, but when its signature is right the
+repository is looked at once, PUSH_LOOK_AGAIN_SECONDS later, so the last push of a burst is not missed. While that look is
+due no further signature is checked, and in all at most PUSH_LOOK_AGAIN_CEILING times the rate per repository and
+minute are, never more than MOST_EXAMINED.
+
 A refusal says why on the page, by a code (never the message, its signature or the secret), and nothing of it is logged.
 """
 
@@ -18,8 +23,11 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import secrets
+import threading
 import time
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any, NoReturn
 from urllib.parse import parse_qs
@@ -29,10 +37,12 @@ from werkzeug.exceptions import RequestEntityTooLarge
 
 from sudoo import limits
 from sudoo.config import settings
-from sudoo.core import vault
-from sudoo.repos import github
+from sudoo.core import jobs, vault
+from sudoo.instances import store
+from sudoo.repos import github, readings
+from sudoo.repos.gitrepo import origin_url
 from sudoo.storage import Document, storage
-from sudoo.triggers import arrivals, deliveries
+from sudoo.triggers import arrivals, deliveries, polling
 from sudoo.triggers.github_webhook import GitHubWebhook
 
 COLLECTION = "push_channels"
@@ -40,6 +50,9 @@ PATH = "/hooks/push/"
 REFUSALS = ("signature", "repository", "too_large", "too_old", "unreadable", "too_many", "branch_exists")
 FAILING = ("signature", "repository", "too_large", "unreadable")  # the webhook is set up wrongly: every message fails
 _SAME_REFUSAL_SECONDS = 60  # the same refusal is written again after this long at the earliest
+MOST_EXAMINED = 5000  # refused messages examined a minute for one repository, whatever the settings say
+_looking: set[str] = set()  # repositories that are looked at again soon (_look_again)
+_looking_lock = threading.Lock()
 _NOBODY = secrets.token_bytes(32)  # checked against for an unknown address, so it answers as slowly as a known one
 
 
@@ -136,12 +149,9 @@ class RepositoryMessages(GitHubWebhook):
             ((r, d) for r, d in everything().items() if hmac.compare_digest(str(d["id"]).encode(), channel.encode())),
             ("", None),
         )
-        self._within_rate(rid)
+        self._within_rate(rid, doc)
         body = self._body(rid)
-        secret = vault.decrypt(doc["secret"], _label(rid)).encode() if doc else _NOBODY
-        expected = "sha256=" + hmac.new(secret, body, hashlib.sha256).hexdigest()
-        given = request.headers.get("X-Hub-Signature-256", "")
-        if not hmac.compare_digest(expected.encode(), given.encode()) or doc is None:
+        if not self._signed(rid, doc, body) or doc is None:
             self._refuse(rid, "signature", 401, "Invalid signature: check the secret.")
         payload = self._payload(rid, body)
         about = payload.get("repository")
@@ -195,12 +205,36 @@ class RepositoryMessages(GitHubWebhook):
             STATE.update(name, branch_missing=gone)
 
     @staticmethod
-    def _within_rate(rid: str) -> None:
+    def _signed(rid: str, doc: Document | None, body: bytes) -> bool:
+        secret = vault.decrypt(doc["secret"], _label(rid)).encode() if doc else _NOBODY
+        expected = "sha256=" + hmac.new(secret, body, hashlib.sha256).hexdigest()
+        return hmac.compare_digest(expected.encode(), request.headers.get("X-Hub-Signature-256", "").encode())
+
+    @staticmethod
+    def _within_rate(rid: str, doc: Document | None) -> None:
         from sudoo.web.security import client_ip  # late: web/ imports the triggers
 
         limit = int(settings.push_messages_per_minute)
         if limit and not limits.limiter().hit(f"push:{rid or '-'}:{client_ip()}", limit).allowed:
+            RepositoryMessages._refused_by_rate(rid, doc, limit)
             RepositoryMessages._refuse(rid, "too_many", 429, "Too many messages. Try again in a minute.")
+
+    @staticmethod
+    def _refused_by_rate(rid: str, doc: Document | None, limit: int) -> None:
+        """Look at the repository soon when this refused message is a signed push. Cheap answers come first: nothing is
+        read for an unknown address, for another event, while a look is due, or above the ceiling."""
+        if doc is None or rid in _looking or request.headers.get("X-GitHub-Event") != "push":
+            return
+        most = min(limit * (int(settings.push_look_again_ceiling) - 1), MOST_EXAMINED)
+        if most < 1 or not limits.limiter().hit(f"push-refused:{rid}", most).allowed:
+            return
+        if not RepositoryMessages._signed(rid, doc, RepositoryMessages._body(rid)):
+            return
+        with _looking_lock:
+            if rid in _looking:
+                return
+            _looking.add(rid)
+        later(settings.push_look_again_seconds, lambda: _look_again(rid))
 
     @staticmethod
     def _body(rid: str) -> bytes:
@@ -234,6 +268,42 @@ class RepositoryMessages(GitHubWebhook):
             if reason in FAILING:
                 arrivals.doubt(rid, arrivals.REPOSITORY)
         abort(status, message)
+
+
+def later(seconds: float, fn: Callable[[], None]) -> None:
+    """Run `fn` in `seconds` (tests run it themselves)."""
+    timer = threading.Timer(seconds, fn)
+    timer.daemon = True
+    timer.start()
+
+
+def _look_again(rid: str) -> None:
+    """Read the repository once and update the instances whose branch has new code, as the regular check does. One
+    that is busy cannot be looked at now: its repository is looked at again later."""
+    from sudoo import triggers  # late: the package imports this module's neighbours
+
+    with _looking_lock:
+        _looking.discard(rid)  # a push refused from here on asks for another look
+    checks, busy = polling.Polling(settings), False
+    arrivals.read_next(rid)
+    with readings.since(time.monotonic()):
+        for name in store.names():
+            try:
+                if github.repo_id(origin_url(store.addons_dir(name))) != rid:
+                    continue
+                if jobs.unfinished(name):
+                    busy = True
+                elif checks.idle_and_new(name):
+                    triggers.request_update(name, "new code on GitHub")
+            except Exception:  # noqa: BLE001 - one instance's trouble never stops the others' updates
+                logging.getLogger(__name__).exception("looking again at the code of %s failed", name)
+    if not busy or get(rid) is None:
+        return
+    with _looking_lock:
+        if rid in _looking:
+            return
+        _looking.add(rid)
+    later(settings.push_look_again_seconds, lambda: _look_again(rid))
 
 
 def _pushed_at(repository: dict[str, Any], now: float) -> float:

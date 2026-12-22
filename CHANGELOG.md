@@ -18,6 +18,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   check it and stopped it again, but left it shown as "Stopped", so its database could keep running for days. Every
   such work (Odoo and code updates, backups, products, a new address, copies for staging and upgrade tests) now puts
   the instance back exactly as it was, also when the work fails or the panel is restarted in the middle.
+- **The last push of a large burst is not missed:** when a repository sends more push messages than
+  `PUSH_MESSAGES_PER_MINUTE` accepts, a signed push over the limit makes the panel look at that repository once,
+  `PUSH_LOOK_AGAIN_SECONDS` (60) later. `PUSH_LOOK_AGAIN_CEILING` (10 times the limit) bounds what is examined in a
+  flood.
 
 ## [3.11.6] - 2026-12-22
 

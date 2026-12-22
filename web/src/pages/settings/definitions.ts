@@ -216,6 +216,16 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
         ],
       },
       {
+        id: "pushes",
+        keys: [
+          "push_settle_seconds",
+          "push_settle_max_seconds",
+          "push_settle_stages",
+          "push_supersede_running",
+          "push_commits_shown",
+        ],
+      },
+      {
         id: "deployWindows",
         keys: [
           "deploy_windows_enabled",
@@ -247,6 +257,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "checks_tests_timeout_minutes",
           "checks_output_kb",
           "checks_parallel",
+          "checks_replace_older",
           "checks_fetch_network",
         ],
       },

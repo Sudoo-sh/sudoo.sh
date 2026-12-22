@@ -1782,6 +1782,34 @@ class Settings(BaseSettings):
         "wait for their branch's deploy window again before they start: all, or production only (the others start "
         "as soon as there is room).",
     )
+    push_settle_seconds: int = Field(
+        20,
+        ge=0,
+        le=3600,
+        description="How long a push waits for more pushes before its update starts, in seconds: pushes that arrive "
+        "meanwhile restart the wait and become one update of the newest code. 0: an update starts at once. An update "
+        "asked for by a person never waits.",
+    )
+    push_settle_max_seconds: int = Field(
+        120,
+        ge=0,
+        le=86400,
+        description="The longest a push waits for more pushes in total, in seconds, so a constant stream of pushes is "
+        "still built. A run whose first push is older than this is not replaced by a newer push either.",
+    )
+    push_settle_stages: str = Field(
+        "development,staging,production",
+        description="The stages whose pushes wait PUSH_SETTLE_SECONDS for more pushes; the others start at once.",
+    )
+    push_supersede_running: str = Field(
+        "development",
+        description="The stages where a newer push replaces an update that already runs, while nothing has been changed "
+        "yet (it is still checking the repository and looking up the new code). Later than that, and on the other "
+        "stages, the running update finishes and one more follows. Empty: never.",
+    )
+    push_commits_shown: int = Field(
+        50, ge=1, le=500, description="The most commits listed for one update that covers several pushes."
+    )
     deploy_window_check_seconds: int = Field(
         60,
         ge=15,
@@ -4337,6 +4365,11 @@ class Settings(BaseSettings):
     )
     checks_output_kb: int = Field(64, ge=4, le=1024, description="Output kept from one check, in KB; the rest is cut.")
     checks_parallel: int = Field(1, ge=1, le=16, description="Builds whose checks run at the same time on this server.")
+    checks_replace_older: bool = Field(
+        True,
+        description="A newer build of an instance replaces the checks of its older builds: those that wait are dropped "
+        "and one that runs is stopped. Off: every build is checked, one after another.",
+    )
     checks_fetch_network: bool = Field(
         False,
         description="The repository's own checks may download their hooks in a separate step with network access "
@@ -4363,7 +4396,7 @@ class Settings(BaseSettings):
             raise ValueError(f"unknown check: {bad[0][:40]}")
         return ",".join(dict.fromkeys(chosen))
 
-    @field_validator("checks_stages")
+    @field_validator("checks_stages", "push_settle_stages", "push_supersede_running")
     @classmethod
     def _checks_stages(cls, value: str) -> str:
         chosen = [part.strip() for part in value.split(",") if part.strip()]
@@ -5210,6 +5243,7 @@ EDITABLE = (
     "checks_tests_timeout_minutes",
     "checks_output_kb",
     "checks_parallel",
+    "checks_replace_older",
     "checks_fetch_network",
     "brand_color",
     "default_language",
@@ -5360,6 +5394,11 @@ EDITABLE = (
     "deploy_force_roles",
     "deploy_window_check_seconds",
     "deploy_windows_apply_to",
+    "push_settle_seconds",
+    "push_settle_max_seconds",
+    "push_settle_stages",
+    "push_supersede_running",
+    "push_commits_shown",
     "confirm_by_typing_actions",
     "confirm_production_restart",
     "restore_to_new_instance",

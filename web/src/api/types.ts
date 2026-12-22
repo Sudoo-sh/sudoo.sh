@@ -508,7 +508,7 @@ export interface InstanceDeploy {
 }
 
 /** Why an update waits in the deploy queue (instances/deploy_queue.py) */
-export type QueueReason = "room" | "parallel" | "turn" | "busy" | "window" | "locked";
+export type QueueReason = "room" | "parallel" | "turn" | "busy" | "window" | "locked" | "settling" | "limit";
 
 /** An update waiting in the deploy queue: GET /deploy-queue, and `queue` of GET /instances/<name>/deploy */
 export interface QueuedDeploy {
@@ -528,6 +528,8 @@ export interface QueuedDeploy {
   free_bytes: number | null;
   /** pushes (or requests) it coalesced */
   pushes: number;
+  /** settling: when the update starts unless another push arrives */
+  settles_at?: string | null;
   when_full: "wait" | "wait_then_restart" | "restart";
   when_full_source: "branch" | "project" | "server";
   /** wait_then_restart: when it falls back to a restart */
@@ -1635,11 +1637,14 @@ export interface Build extends HistoryEntryBase {
   checks?: CodeChecksSummary | null;
   /** how the new code was switched in (instances/seamless.py); null when the build did not try a seamless update */
   switch?: SwitchRecord | null;
+  /** several pushes in one run: how many, the commits it covers (oldest first; empty until the build ends) and how many
+   *  they are in all; null for a build of one push */
+  merged?: { pushes: number; commits: NonNullable<CommitEntry["commit"]>[]; total: number } | null;
 }
 
 /** The code checks of a build as lists show them (checks/results.py) */
 export interface CodeChecksSummary {
-  status: "running" | "pass" | "warning" | "unavailable";
+  status: "running" | "pass" | "warning" | "unavailable" | "replaced";
   /** checks that ran (not those with nothing to check) */
   total: number;
   passed: number;
@@ -1649,7 +1654,8 @@ export interface CodeChecksSummary {
   unavailable: number;
 }
 
-export type CodeCheckStatus = "queued" | "running" | "pass" | "warning" | "timed_out" | "not_run" | "unavailable";
+export type CodeCheckStatus =
+  "queued" | "running" | "pass" | "warning" | "timed_out" | "not_run" | "unavailable" | "replaced";
 
 /** One check of a build: GET /projects/<id>/builds/<build>/checks (web/v1/checks.py) */
 export interface CodeCheckResult {

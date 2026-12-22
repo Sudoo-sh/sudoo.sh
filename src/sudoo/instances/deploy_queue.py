@@ -15,6 +15,18 @@ memory gate checks there is room for that copy:
 Before the first measurement nothing is refused. Updates that restart Odoo (the restart mode, the Kubernetes engine,
 a paused or stopped instance) need no second copy and are never held by the gate.
 
+Pushes together. A push waits PUSH_SETTLE_SECONDS for more pushes before its update starts ("settling"; the stages of
+PUSH_SETTLE_STAGES). Each further push restarts the wait, up to PUSH_SETTLE_MAX_SECONDS after the first one, so a
+constant stream of pushes is still built. The wait is kept in the instance's document ("settle_until"), so it outlives
+a restart of the panel. A person's update never waits, and takes what waits with it. However many pushes arrive, an
+instance has one document, the pushes are only counted, and nothing else is read or started for one: the
+dispatcher's single thread starts what is due.
+
+A newer push also replaces the update of an older one that already runs (PUSH_SUPERSEDE_RUNNING, by stage), but only
+while that update has changed nothing yet: the job stops by itself at its next safe point (jobs.Job.safe_point) and
+its pushes join the waiting document (carry). Past its last safe point it runs to its end and one update follows. An
+update whose first push is older than PUSH_SETTLE_MAX_SECONDS is never replaced.
+
 The queue. A deploy the gate refuses, and a push (or any update) that arrives while its instance is busy with
 another job, waits here (collection "deploy_queue", one document per instance, kind "deploy"), instead of being
 dropped as before. Several pushes to the same instance while it waits become one deploy: the update takes the
@@ -46,13 +58,15 @@ import logging
 import threading
 import time
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
 from sudoo import engines
 from sudoo.config import settings
 from sudoo.core import audit, events, jobs
+from sudoo.core.coalesce import Coalesced
 from sudoo.core.shared import SharedLock
 from sudoo.core.state import STATE
 from sudoo.instances import metrics, monitor, stages, store
@@ -62,12 +76,18 @@ COLLECTION = "deploy_queue"
 KIND = "deploy"
 WHEN_FULL = ("wait", "wait_then_restart", "restart")
 APPLY_TO = ("all", "production")
-REASONS = ("room", "parallel", "turn", "busy", "window", "locked")
+REASONS = ("room", "parallel", "turn", "busy", "window", "locked", "settling", "limit")
 CHECK_SECONDS = 10
 PUSHES_KEPT = 50
 MB = 1024 * 1024
 RANK = {stages.PRODUCTION: 0, stages.STAGING: 1, stages.DEVELOPMENT: 2}
-_INTERNAL = ("queued", "seamless_slot", "update_mode", "restart_reason")  # job details the queue adds itself
+_INTERNAL = (
+    "queued",
+    "seamless_slot",
+    "update_mode",
+    "restart_reason",
+    "superseded",
+)  # job details the queue adds itself
 _LOCK = SharedLock("deploy-queue")
 LOG = logging.getLogger(__name__)
 STATUS = {
@@ -77,12 +97,34 @@ STATUS = {
     "busy": "Waiting for the instance's current job",
     "window": "Waiting for the deploy window",
     "locked": "Waiting: the branch is locked or the panel is not linked",
+    "settling": "Waiting for more pushes",
+    "limit": "Waiting: no more instances may run on the server now",
 }
+_WAKE = threading.Event()  # something new waits: the dispatcher looks again at when it is due
+_seq_lock = threading.Lock()
+_last_seq = 0
+
+
+def now() -> float:
+    """The time (tests set it)."""
+    return time.time()
+
+
+def _next_seq() -> int:
+    """The arrival number of a new document: the time in nanoseconds, always higher than the last one of this process.
+    Nothing is read for it, however many documents wait."""
+    global _last_seq
+    with _seq_lock:
+        _last_seq = max(_last_seq + 1, time.time_ns())
+        return _last_seq
 
 
 def later(fn: Callable[[], object]) -> None:
     """Run `fn` in the background (a job's end never waits for the queue); tests run it at once."""
     threading.Thread(target=fn, daemon=True, name="deploy-queue").start()
+
+
+_DISPATCHER = Coalesced(lambda fn: later(fn))  # many jobs that end together: one round, then one more
 
 
 def iso(value: float | None) -> str | None:
@@ -257,8 +299,8 @@ def decide(name: str, details: Mapping[str, Any]) -> Decision:
                         found)  # fmt: skip
     since = queued.get("since")
     limit = float(settings.seamless_queue_max_wait_minutes) * 60
-    if choice == "wait_then_restart" and since is not None and time.time() - float(since) >= limit:
-        minutes = int(round((time.time() - float(since)) / 60))
+    if choice == "wait_then_restart" and since is not None and now() - float(since) >= limit:
+        minutes = int(round((now() - float(since)) / 60))
         return Decision("go", {"update_mode": "restart", "restart_reason": f"it waited {minutes} min for room on the "
                                                                          f"server ({words}), the longest it waits."},
                         found)  # fmt: skip
@@ -294,6 +336,33 @@ def position(name: str) -> int | None:
     return None
 
 
+def pushes_of(item: Mapping[str, Any]) -> int:
+    """How many pushes (or requests) a waiting deploy covers; only the newest PUSHES_KEPT are listed in it."""
+    return max(int(item.get("count") or 0), len(item.get("pushes") or []))
+
+
+def _stages(text: str) -> list[str]:
+    return [part for part in text.split(",") if part]
+
+
+def _stage(name: str) -> str:
+    try:
+        return stages.of(store.read_env(name))
+    except OSError:
+        return stages.DEVELOPMENT
+
+
+def settle_seconds(name: str) -> int:
+    """How long a push to `name` waits for more pushes (PUSH_SETTLE_SECONDS, for the stages of PUSH_SETTLE_STAGES)."""
+    seconds = min(int(settings.push_settle_seconds), int(settings.push_settle_max_seconds))
+    return seconds if seconds > 0 and _stage(name) in _stages(settings.push_settle_stages) else 0
+
+
+def _settled(item: Mapping[str, Any]) -> bool:
+    """Whether a waiting deploy has waited long enough for more pushes."""
+    return float(item.get("settle_until") or 0) <= now()
+
+
 def _clean(details: Mapping[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in details.items() if key not in _INTERNAL}
 
@@ -311,41 +380,120 @@ def enqueue(
     """Keep the deploy of `name` in the queue, or add this request to the one that waits (several pushes become one
     deploy). `why`: one of REASONS; `push`: a new request (a push or someone's update) rather than a new look at one
     that waits."""
-    now = time.time()
+    at = now()
     first: list[bool] = []
+    # an update a deploy window applies has waited for its window already
+    settle = settle_seconds(name) if push and user == "system" and not details.get("deploy") else 0
     with _LOCK:
-        seq = max((int(doc.get("seq") or 0) for doc in storage().all(COLLECTION).values()), default=0) + 1
 
         def change(doc: Document | None) -> Document:
             if doc is None:
                 first.append(True)
-                try:
-                    stage = stages.of(store.read_env(name))
-                except OSError:
-                    stage = stages.DEVELOPMENT
-                doc = {"id": uuid.uuid4().hex[:12], "kind": KIND, "instance": name, "stage": stage, "seq": seq,
-                       "since": now, "pushes": [], "details": {}, "user": user, "action": action,
+                doc = {"id": uuid.uuid4().hex[:12], "kind": KIND, "instance": name, "stage": _stage(name),
+                       "seq": _next_seq(), "since": at, "pushes": [], "count": 0, "first_push": at,
+                       "settle_until": None, "details": {}, "user": user, "action": action,
                        "restart_now": None}  # fmt: skip
             doc = dict(doc)
             if push:
-                doc["pushes"] = [*doc.get("pushes", []), {"at": now, "reason": reason[:200], "user": user}][
+                doc["count"] = pushes_of(doc) + 1
+                doc["pushes"] = [*doc.get("pushes", []), {"at": at, "reason": reason[:200], "user": user}][
                     -PUSHES_KEPT:
                 ]
+                if user != "system":  # a person's update never waits for more pushes
+                    doc["settle_until"] = None
+                elif settle and doc.get("user") == "system":
+                    longest = float(doc.get("first_push") or doc["since"]) + int(settings.push_settle_max_seconds)
+                    doc["settle_until"] = min(at + settle, longest)
                 doc["details"] = {**(doc.get("details") or {}), **_clean(details)}
                 if user != "system":  # someone asked: they are who it runs for
                     doc["user"], doc["action"] = user, action or doc.get("action")
-            doc.update(reason=why, updated=now)
+            doc.update(reason=why, updated=at)
             if found is not None:
                 doc.update(needed=found.needed, free=found.free)
-            elif why in ("busy", "window", "locked"):
+            elif why in ("busy", "window", "locked", "settling"):
                 doc.update(needed=None, free=None)
             return doc
 
         stored = storage().change(COLLECTION, name, change)
     if first:
         audit.record(user, None, f"update waiting in the deploy queue ({why})", name, detail=reason[:200])
+        _WAKE.set()
     events.publish("deploy", name, {"instance": name})
+    if push and user == "system":
+        _supersede(name)
     return dict(stored or item_of(name) or {})
+
+
+def _supersede(name: str) -> bool:
+    """A newer push waits for `name`: ask the update of an older push that is queued or runs to stop at its next safe
+    point (PUSH_SUPERSEDE_RUNNING). It is left alone when a person started it, or when its first push is older than
+    PUSH_SETTLE_MAX_SECONDS: a constant stream of pushes would otherwise never be built."""
+    if _stage(name) not in _stages(settings.push_supersede_running):
+        return False
+    asked = False
+    for job in jobs.live():
+        if job.instance != name or job.user != "system" or job.details.get("build") != "push":
+            continue
+        first = float((job.details.get("queued") or {}).get("first_push") or job.started)
+        if now() - first < int(settings.push_settle_max_seconds):
+            asked = job.ask_to_stop() or asked
+    return asked
+
+
+def carry(job: jobs.Job) -> None:
+    """The update `job` stopped for a newer push: its pushes join the document that waits. When that one is gone (it was
+    cancelled meanwhile) they wait again themselves: no push is lost."""
+    queued = job.details.get("queued") or {}
+    count = max(1, int(queued.get("pushes") or 0))
+    first = float(queued.get("first_push") or job.started)
+    longest = first + int(settings.push_settle_max_seconds)
+    listed = list(queued.get("list") or []) or [{"at": job.started, "reason": job.action[:200], "user": job.user}]
+
+    def change(doc: Document | None) -> Document:
+        if doc is None:
+            doc = {"id": uuid.uuid4().hex[:12], "kind": KIND, "instance": job.instance, "stage": _stage(job.instance),
+                   "seq": _next_seq(), "since": now(), "pushes": [], "count": 0, "settle_until": None, "details": {},
+                   "user": job.user, "action": None, "restart_now": None, "reason": "busy"}  # fmt: skip
+        settle = doc.get("settle_until")
+        return {
+            **doc,
+            "count": pushes_of(doc) + count,
+            "pushes": [*listed, *(doc.get("pushes") or [])][-PUSHES_KEPT:],
+            "first_push": min(first, float(doc.get("first_push") or first)),
+            "settle_until": min(float(settle), longest) if settle else None,
+            "details": {**_clean(job.details), **(doc.get("details") or {})},
+            "updated": now(),
+        }
+
+    with _LOCK:
+        storage().change(COLLECTION, job.instance, change)
+    events.publish("deploy", job.instance, {"instance": job.instance})
+
+
+@contextmanager
+def taken(name: str, details: Mapping[str, Any]) -> Iterator[dict[str, Any]]:
+    """Around the start of an update of `name`: what waits for it leaves the queue, since the update takes the newest
+    code, and the job details say how many pushes it covers ("queued"). Put back when the job could not start."""
+    found = take(name)
+    merged = dict(details)
+    if found is not None:
+        queued = dict(details.get("queued") or {})
+        # a push that starts its own update now is one more than those that waited; the queue's own start is not
+        own = 1 if not queued and details.get("build") == "push" else 0
+        merged = {**_clean(found.get("details") or {}), **merged}
+        merged["queued"] = {
+            "id": found.get("id"), "since": found.get("since"),
+            "waited_seconds": max(0, round(now() - float(found.get("since") or now()))), **queued,
+            "pushes": pushes_of(found) + own, "first_push": found.get("first_push") or found.get("since"),
+            "list": list(found.get("pushes") or []),
+        }  # fmt: skip
+    try:
+        yield merged
+    except BaseException:
+        if found is not None:
+            with _LOCK:
+                storage().change(COLLECTION, name, lambda doc: found if doc is None else doc)
+        raise
 
 
 def _note(name: str, why: str, found: Room | None = None) -> None:
@@ -359,7 +507,7 @@ def _note(name: str, why: str, found: Room | None = None) -> None:
             values |= {"needed": found.needed, "free": found.free}
         if all(doc.get(key) == value for key, value in values.items()):
             return doc
-        return {**doc, **values, "updated": time.time()}
+        return {**doc, **values, "updated": now()}
 
     with _LOCK:
         storage().change(COLLECTION, name, change)
@@ -381,9 +529,7 @@ def cancel(name: str, user: str) -> bool:
     found = take(name)
     if found is None:
         return False
-    audit.record(
-        user, None, "deploy queue: update cancelled", name, detail=f"{len(found.get('pushes') or [])} push(es)"
-    )
+    audit.record(user, None, "deploy queue: update cancelled", name, detail=f"{pushes_of(found)} push(es)")
     return True
 
 
@@ -396,7 +542,7 @@ def resource(item: Mapping[str, Any]) -> dict[str, Any]:
         stage = stages.of(store.read_env(name))
     except OSError:
         choice, source, stage = "wait", "server", str(item.get("stage") or "")
-    since = float(item.get("since") or time.time())
+    since = float(item.get("since") or now())
     restart_at = since + float(settings.seamless_queue_max_wait_minutes) * 60 if choice == "wait_then_restart" else None
     why = str(item.get("reason") or "room")
     return {
@@ -412,12 +558,13 @@ def resource(item: Mapping[str, Any]) -> dict[str, Any]:
         "reason": why,
         "needed_bytes": item.get("needed"),
         "free_bytes": item.get("free"),
-        "pushes": len(item.get("pushes") or []),
+        "pushes": pushes_of(item),
+        "settles_at": iso(item.get("settle_until")) if why == "settling" else None,
         "when_full": choice,
         "when_full_source": source,
         "restart_at": iso(restart_at),
         "restart_now": bool(item.get("restart_now")),
-        "status": f"{STATUS.get(why, STATUS['room'])} (position {number})",
+        "status": STATUS[why] if why == "settling" else f"{STATUS.get(why, STATUS['room'])} (position {number})",
     }
 
 
@@ -439,20 +586,26 @@ def _blocked(name: str) -> bool:
 
 def _start(item: Mapping[str, Any], behind: bool) -> jobs.Job | None:
     from sudoo import triggers
+    from sudoo.projects import deploy_windows
 
     name = str(item["instance"])
     pushes = list(item.get("pushes") or [])
     details = dict(item.get("details") or {})
-    details["queued"] = {"id": item.get("id"), "since": item.get("since"), "pushes": len(pushes), "behind": behind,
-                         "waited_seconds": round(time.time() - float(item.get("since") or time.time()))}  # fmt: skip
+    count = pushes_of(item)
+    details["queued"] = {"id": item.get("id"), "since": item.get("since"), "pushes": count, "behind": behind,
+                         "waited_seconds": max(0, round(now() - float(item.get("since") or now())))}  # fmt: skip
     action = item.get("action")
     if item.get("restart_now"):
         by = str((item.get("restart_now") or {}).get("by") or "")
         details |= {"update_mode": "restart", "restart_reason": f"{by} chose Update now with a restart."}
         action = "Update now with a restart"
-    reason = pushes[-1]["reason"] if len(pushes) == 1 else f"{len(pushes)} pushes waited"
+    reason = pushes[-1]["reason"] if count == 1 and pushes else f"{count} pushes waited"
     user = str((item.get("restart_now") or {}).get("by") or item.get("user") or "system")
-    job, _ = triggers.start_update(name, reason, details, user=user, action=action, from_queue=True)
+    job, refused = triggers.start_update(name, reason, details, user=user, action=action, from_queue=True)
+    if job is not None and details.get("build") == "push":
+        deploy_windows.forget(name)  # applied now: nothing waits for a window any more
+    elif refused is not None:  # a running limit: it waits, and is tried again
+        _note(name, "limit")
     return job
 
 
@@ -491,12 +644,15 @@ def dispatch() -> list[str]:
                 if jobs.unfinished(name):
                     _note(name, "busy")
                     continue
+                if not forced and not _settled(item):
+                    _note(name, "settling")
+                    continue
                 job = _start(item, behind=waiting_for_room and not forced)
                 if job is not None:
                     started.append(name)
                     continue
-                now = item_of(name)
-                if now is not None and now.get("reason") in ("room", "parallel", "turn"):
+                left = item_of(name)
+                if left is not None and left.get("reason") in ("room", "parallel", "turn"):
                     waiting_for_room = True
     except (slots.Unavailable, slots.Busy) as exc:  # the admission lock or the running record: next round
         LOG.warning("deploy queue: nothing started this round (%s)", exc)
@@ -511,12 +667,12 @@ def restart_now(name: str, user: str) -> tuple[jobs.Job | None, str | None]:
         return None, "nothing waits"
 
     def change(doc: Document | None) -> Document | None:
-        return None if doc is None else {**doc, "restart_now": {"by": user, "at": time.time()}}
+        return None if doc is None else {**doc, "restart_now": {"by": user, "at": now()}}
 
     with _LOCK:
         storage().change(COLLECTION, name, change)
     audit.record(user, None, "update now with a restart", name,
-                 detail=f"waited {round((time.time() - float(found.get('since') or time.time())) / 60)} min")  # fmt: skip
+                 detail=f"waited {round((now() - float(found.get('since') or now())) / 60)} min")  # fmt: skip
     from sudoo.limits import quotas
 
     with quotas.LOCK:
@@ -529,9 +685,11 @@ def restart_now(name: str, user: str) -> tuple[jobs.Job | None, str | None]:
 
 def job_ended(job: jobs.Job) -> None:
     """jobs.on_end: a job ended, so its instance is free and its slot too: start what waits."""
+    if job.superseded:
+        carry(job)
     if jobs.is_panel_job(job.instance) or not storage().all(COLLECTION):
         return
-    later(dispatch)
+    _DISPATCHER.ask("dispatch", dispatch)
 
 
 def listen() -> None:
@@ -539,11 +697,23 @@ def listen() -> None:
     jobs.on_end(job_ended)
 
 
+def next_look() -> float:
+    """Seconds until the dispatcher looks again: when the next wait for more pushes ends, at most CHECK_SECONDS."""
+    at = now()
+    due = [float(doc.get("settle_until") or 0) - at for doc in storage().all(COLLECTION).values()]
+    return max(0.2, min([float(CHECK_SECONDS), *(left for left in due if left > 0)]))
+
+
 def run_forever() -> None:  # pragma: no cover - the loop around dispatch()
-    """Every CHECK_SECONDS, when something waits: dispatch()."""
+    """Every CHECK_SECONDS, and when a wait for more pushes ends, while something waits: dispatch(). One thread for
+    every instance; what waited before a restart of the panel is found in the storage."""
+    wait = 0.2
     while True:
-        time.sleep(CHECK_SECONDS)
+        if _WAKE.wait(wait):  # something new waits: only the time of the next look may change
+            _WAKE.clear()
+        wait = float(CHECK_SECONDS)
         try:
+            wait = next_look()
             if storage().all(COLLECTION):
                 dispatch()
         except Exception:  # noqa: BLE001 - one bad round never stops the next

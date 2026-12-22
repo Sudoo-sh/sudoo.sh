@@ -2349,6 +2349,7 @@ function deleteInstance(instance: Instance, body: Record<string, unknown>): Job 
 route("POST", "/instances/:name/actions/:action", ({ params, body }) => {
   const instance = instanceOf(params.name!);
   if (params.action === "update") {
+    if (deployQueue.itemOf(instance.name)?.reason === "settling") deployQueue.take(instance.name); // it takes the pushes
     // a seamless update waits in the deploy queue while another one runs or the instance is busy
     const why = deployWait(instance);
     if (why) {
@@ -2385,7 +2386,7 @@ function deployWait(instance: Instance): "busy" | "parallel" | "turn" | null {
   if (instance.current_job) return "busy";
   if (seamlessRunning()) return "parallel";
   const mine = deployQueue.itemOf(instance.name);
-  return deployQueue.all().some((i) => i !== mine && i.reason !== "busy") ? "turn" : null;
+  return deployQueue.all().some((i) => i !== mine && i.reason !== "busy" && i.reason !== "settling") ? "turn" : null;
 }
 /** The demo's dispatcher: a waiting update whose blocker ended starts (the seeded room-waiters stay). */
 function dispatchQueue() {

@@ -304,6 +304,10 @@ const en = {
       title: "Deleting projects",
       text: "Whether a project can be deleted together with its instances, and who may do it",
     },
+    pushes: {
+      title: "Pushes that arrive together",
+      text: "How long a push waits for more, so that several become one update",
+    },
     deployWindows: {
       title: "Deploy windows",
       text: "When pushes are applied: projects, stages and branches set their windows and freezes",
@@ -717,6 +721,7 @@ const en = {
     checks_tests_timeout_minutes: "Longest Odoo tests check, minutes",
     checks_output_kb: "Output kept per check, KB",
     checks_parallel: "Builds checked at the same time",
+    checks_replace_older: "A newer build replaces the checks of older ones",
     checks_fetch_network: "Let the repository's own checks download their hooks",
     project_commit_statuses: "Report builds on GitHub as commit statuses",
     project_email_pusher: "E-mail the pusher when a deployment fails",
@@ -795,6 +800,11 @@ const en = {
     deploy_force_roles: "Who may apply while the window is closed",
     deploy_window_check_seconds: "Look for waiting updates every (seconds)",
     deploy_windows_apply_to: "Updates that waited in the deploy queue",
+    push_settle_seconds: "Wait for more pushes (seconds)",
+    push_settle_max_seconds: "Wait for more pushes at most (seconds)",
+    push_settle_stages: "Stages whose pushes wait",
+    push_supersede_running: "Stages where a newer push replaces a running update",
+    push_commits_shown: "Commits listed for one update",
     confirm_by_typing: "Type the name to confirm",
     confirm_by_typing_actions: "Actions that ask for the name",
     confirm_production_restart: "Ask before restarting production",
@@ -1443,6 +1453,13 @@ const en = {
       "Apply now while a window is closed, and a scheduled update outside the windows, ask for a reason. It is kept in the activity log and sent to the project's admins.",
     deploy_force_roles:
       "Who has the right deploys.force: administrators, super admins and each project's Admins, or maintainers too. A project's roles can give it to other levels.",
+    push_settle_seconds:
+      "A push waits this long before its update starts; each further push restarts the wait, and they become one update. 0: it starts at once. An update a person asks for never waits.",
+    push_settle_max_seconds: "The longest wait in total, so a constant stream of pushes is still built.",
+    push_settle_stages: "development, staging, production. Pushes on the other stages start at once.",
+    push_supersede_running:
+      "Only while the update has changed nothing yet; later, it finishes and one more follows. Empty: never.",
+    push_commits_shown: "The most commits a build lists when it covers several pushes. 1 to 500.",
     deploy_window_check_seconds:
       "How often the panel looks for windows that opened and scheduled times that came. 15 to 600.",
     deploy_windows_apply_to:
@@ -1938,6 +1955,8 @@ const en = {
     checks_tests_timeout_minutes: "The Odoo tests check is stopped after this.",
     checks_output_kb: "The rest of a check's output is cut.",
     checks_parallel: "The checks of other builds wait their turn.",
+    checks_replace_older:
+      "Checks of older builds that wait are dropped and one that runs is stopped. Off: every build is checked, one after another.",
     checks_fetch_network:
       "A separate step with network access, given only the .pre-commit-config.yaml, never the code. Off: no check ever has a network.",
     project_commit_statuses:
@@ -2705,6 +2724,10 @@ const ar: typeof en = {
       title: "حذف المشاريع",
       text: "هل يمكن حذف مشروع مع بيئاته، ومن يستطيع ذلك",
     },
+    pushes: {
+      title: "الدفعات التي تصل معًا",
+      text: "كم تنتظر الدفعة غيرها، لتصبح عدة دفعات تحديثًا واحدًا",
+    },
     deployWindows: {
       title: "نوافذ النشر",
       text: "متى تُطبَّق الدفعات: تحدد المشاريع والمراحل والفروع نوافذها وفترات تجميدها",
@@ -3112,6 +3135,7 @@ const ar: typeof en = {
     checks_tests_timeout_minutes: "أطول مدة لفحص اختبارات أودو، بالدقائق",
     checks_output_kb: "المخرجات المحفوظة لكل فحص، بالكيلوبايت",
     checks_parallel: "الأبنية التي تُفحص في الوقت نفسه",
+    checks_replace_older: "بناء أحدث يحل محل فحوص الأبنية الأقدم",
     checks_fetch_network: "السماح لفحوص المستودع بتنزيل خطافاتها",
     project_commit_statuses: "عرض نتائج الأبنية في GitHub كحالات للإيداعات",
     project_email_pusher: "مراسلة من دفع الإيداع بالبريد حين يفشل النشر",
@@ -3190,6 +3214,11 @@ const ar: typeof en = {
     deploy_force_roles: "من يستطيع التطبيق والنافذة مغلقة",
     deploy_window_check_seconds: "البحث عن التحديثات المنتظرة كل (ثانية)",
     deploy_windows_apply_to: "التحديثات التي انتظرت في طابور النشر",
+    push_settle_seconds: "انتظار دفعات أخرى (ثانية)",
+    push_settle_max_seconds: "أقصى انتظار لدفعات أخرى (ثانية)",
+    push_settle_stages: "المراحل التي تنتظر دفعاتها",
+    push_supersede_running: "المراحل التي تحل فيها دفعة أحدث محل تحديث يعمل",
+    push_commits_shown: "الإيداعات المعروضة للتحديث الواحد",
     confirm_by_typing: "اكتب الاسم للتأكيد",
     confirm_by_typing_actions: "الإجراءات التي تطلب الاسم",
     confirm_production_restart: "اسأل قبل إعادة تشغيل الإنتاج",
@@ -3804,6 +3833,12 @@ const ar: typeof en = {
       "يطلب «تطبيق الآن» والنافذة مغلقة، والتحديث المجدول خارج النوافذ، سببًا يُحفظ في سجل النشاط ويُرسل إلى مديري المشروع.",
     deploy_force_roles:
       "من يملك صلاحية deploys.force: المسؤولون والمسؤولون الأعلى ومدير كل مشروع، أو مشرفو الصيانة أيضًا. ويمكن لأدوار المشروع منحها لمستويات أخرى.",
+    push_settle_seconds:
+      "تنتظر الدفعة هذه المدة قبل أن يبدأ تحديثها، وكل دفعة أخرى تعيد الانتظار من أوله، فتصبح كلها تحديثًا واحدًا. 0: يبدأ التحديث فورًا. والتحديث الذي يطلبه شخص لا ينتظر أبدًا.",
+    push_settle_max_seconds: "أطول انتظار في المجموع، فتُبنى الدفعات وإن لم تتوقف.",
+    push_settle_stages: "‏development وstaging وproduction. وتبدأ دفعات المراحل الأخرى فورًا.",
+    push_supersede_running: "فقط ما دام التحديث لم يغيّر شيئًا بعد، وإلا أكمل عمله وتبعه تحديث واحد. فارغ: أبدًا.",
+    push_commits_shown: "أكثر عدد من الإيداعات يعرضه البناء حين يشمل عدة دفعات. من 1 إلى 500.",
     deploy_window_check_seconds: "كم مرة تبحث اللوحة عن نوافذ فُتحت وأوقات مجدولة حانت. من 15 إلى 600.",
     deploy_windows_apply_to:
       "هل تنتظر التحديثات التي انتظرت في طابور النشر (متّسعًا على الخادم، أو بيئة مشغولة) نافذة النشر لفرعها من جديد قبل أن تبدأ: كل المراحل، أو الإنتاج فقط.",
@@ -4271,6 +4306,8 @@ const ar: typeof en = {
     checks_tests_timeout_minutes: "يُوقَف فحص اختبارات أودو بعد هذه المدة.",
     checks_output_kb: "يُقَصّ باقي مخرجات الفحص.",
     checks_parallel: "تنتظر فحوص الأبنية الأخرى دورها.",
+    checks_replace_older:
+      "تُلغى فحوص الأبنية الأقدم المنتظرة ويوقف ما يعمل منها. عند الإيقاف: يُفحص كل بناء، واحدًا بعد آخر.",
     checks_fetch_network:
       "خطوة منفصلة لها وصول إلى الشبكة، لا تُعطى إلا ملف ‎.pre-commit-config.yaml وليس الشيفرة أبدًا. عند الإيقاف: لا يصل أي فحص إلى الشبكة.",
     project_commit_statuses:

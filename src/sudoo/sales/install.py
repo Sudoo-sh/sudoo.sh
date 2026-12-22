@@ -140,13 +140,15 @@ def product_code(job: Job, name: str, product_id: str) -> None:
 
 def uninstall_modules(job: Job, name: str, modules: list[str]) -> None:
     from sudoo import engines
-    from sudoo.instances import odoo
+    from sudoo.instances import odoo, operations, sleeping
 
     job.step(f"Uninstalling {', '.join(modules)}")
-    engines.of(name).up(job, name, "db", timeout=300)
     script = UNINSTALL_SCRIPT.format(names=json.dumps(modules))
-    for db in odoo.databases(name):
-        job.run(odoo.run_cmd(name, "shell", "-d", db, "--no-http", "--log-level=warn"), timeout=3600, input=script)
+    with sleeping.after_work(job, name, operations._paused(name)):
+        engines.of(name).up(job, name, "db", timeout=300)
+        for db in odoo.databases(name):
+            command = odoo.run_cmd(name, "shell", "-d", db, "--no-http", "--log-level=warn")
+            job.run(command, timeout=3600, input=script)
 
 
 def pause(job: Job, name: str) -> None:

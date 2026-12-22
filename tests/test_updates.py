@@ -309,7 +309,8 @@ def test_a_paused_instance_stays_paused_when_put_back(world: World) -> None:
     world.upgrade_fails = True
     _, message = _failing_update()
     assert f"put back to {before[:7]}" in message and _head(world.addons) == before
-    assert world.kinds() == ["backup", "upgrade", "docker", "restore", "docker"]
+    # stopped after the failed upgrade, and again after the backup was put back (which starts the database)
+    assert world.kinds() == ["backup", "upgrade", "docker", "docker", "restore", "docker"]
     assert world.done[-1] == ("docker", "stop") and "start" not in world.kinds()
 
 

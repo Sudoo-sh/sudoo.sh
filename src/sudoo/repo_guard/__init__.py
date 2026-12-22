@@ -59,7 +59,7 @@ def github_only(fn: Any) -> Any:
         from sudoo import projects
 
         if projects.no_repository(project):
-            raise GuardError("This project has no GitHub repository of its own: it has no GitHub settings.", 409)
+            raise GuardError("This project has no code repository of its own: it has no repository settings.", 409)
         return fn(project, *args, **kwargs)
 
     return guarded
@@ -532,7 +532,7 @@ def promotion_item(project: Mapping[str, Any], sha: str | None, branch: str) -> 
 def _rules_token(project: Mapping[str, Any], chosen: Mapping[str, Any]) -> str:
     owner = owner_of(project)
     if not gh.installation(owner):
-        raise GuardError(f"The GitHub App is not installed on {owner}.", 409)
+        raise GuardError(f"The panel's app is not added to the account {owner}.", 409)
     lacking = gh.missing(owner, "rules")
     if lacking:
         raise GuardError("The GitHub App may not change branch rules yet (Administration: write missing). Grant it "

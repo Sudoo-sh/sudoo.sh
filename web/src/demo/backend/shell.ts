@@ -11,7 +11,7 @@ import type {
   ShellTarget,
   ShellTicket,
 } from "@/api/types";
-import { ASLEEP, ME, record, roleInfo, session, setting } from "./state";
+import { ASLEEP, ME, record, roleInfo, session, setting, shellPermissions } from "./state";
 import { iso, MINUTE, OPENED, Problem } from "./util";
 
 const TARGETS: ShellTarget[] = ["shell", "odoo-shell", "psql"];
@@ -35,6 +35,9 @@ function refusal(instance: Instance, target: ShellTarget, asRoot: boolean): Refu
       return { code: "production-off", reason: "Shells in production instances are switched off on this panel." };
     if (rule === "super_admins" && role !== "super_admin")
       return { code: "production-super-admins", reason: "Only super admins open shells in production instances." };
+    const administrator = role === "super_admin" || role === "admin";
+    if (target === "psql" && !administrator && !shellPermissions(role, true).includes("instances.database_shell"))
+      return { code: "production-psql", reason: "Your role does not open psql in production instances." };
   }
   if (asRoot) {
     if (target !== "shell")

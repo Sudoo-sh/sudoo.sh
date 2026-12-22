@@ -28,9 +28,8 @@ from typing import Any
 from flask import Response, abort, jsonify, request
 
 from sudoo.config import Settings
-from sudoo.core.state import STATE
 from sudoo.repos import github_app
-from sudoo.triggers import deliveries
+from sudoo.triggers import arrivals, deliveries
 from sudoo.triggers.github_webhook import GitHubWebhook
 
 
@@ -39,6 +38,7 @@ class GitHubAppWebhook(GitHubWebhook):
 
     path = github_app.HOOK_PATH
     endpoint = "github_app_webhook"
+    via = arrivals.APP
 
     def __init__(self, settings: Settings) -> None:  # noqa: ARG002 - the app's own secret is used, not a setting
         self._request_update = None
@@ -65,20 +65,7 @@ class GitHubAppWebhook(GitHubWebhook):
         if event == "push":
             return self.push(payload)
         if event in ("create", "delete") and payload.get("ref_type") == "branch":
-            from sudoo.projects import automation, charged  # late: projects/ imports the instances package
-
-            repository = str((payload.get("repository") or {}).get("full_name", "")).lower()
-            branch = str(payload.get("ref", ""))
-            following = self.instances_following(repository, branch)
-            for name in following:
-                STATE.update(name, branch_missing=event == "delete")
-            if event == "create":
-                return jsonify(
-                    ok=True,
-                    instances=following,
-                    created=automation.branch_created(repository, branch, github_id=charged.sender_id(payload)),
-                )
-            return jsonify(ok=True, instances=following, branch_deleted=automation.branch_deleted(repository, branch))
+            return self.branch_event(event, payload)
         if event == "pull_request":
             from sudoo.projects import previews  # late: projects/ imports the instances package
 

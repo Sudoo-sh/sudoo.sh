@@ -273,7 +273,7 @@ _PUSH_PLACEHOLDERS = (
     Placeholder(
         "reason",
         "What failed, in plain words",
-        "GitHub says this repository does not exist, or it is private and has no deploy key yet.",
+        "This code repository was not found, or it is private and the panel has no access to it yet.",
     ),
     Placeholder(
         "facts",
@@ -303,8 +303,8 @@ _PUSH_PLACEHOLDERS = (
     Placeholder(
         "what_to_do",
         "What to do, for this kind of failure",
-        "The panel cannot read the repository acme/payments. Give the panel's GitHub App access to it, or add a "
-        "read-only deploy key for it. Then retry the update from the branch page.",
+        "The panel cannot read the repository acme/payments. Give the panel access to it: the panel's app on the "
+        "repository's account, or a read-only access key for it. Then retry the update from the branch page.",
     ),
     Placeholder(
         "link",

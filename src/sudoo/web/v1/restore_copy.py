@@ -111,7 +111,7 @@ def restore_to_new(name: str) -> Response:
         if error:
             abort(502, error)
         if branch not in heads:
-            abort(404, f"{project['repository']} has no branch {branch} on GitHub.")
+            abort(404, f"{project['repository']} has no branch {branch}.")
         found = restore_copy.branches(project, current, [branch], version, projects.by_branch(project["id"]))
         target = next((each for each in found if each["name"] == branch), None)
         if target is None:

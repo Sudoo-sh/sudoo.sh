@@ -202,8 +202,8 @@ def approval_words(kind: str, arabic: bool) -> str:
 
 def announce(now: float | None = None) -> int:
     """E-mail the super admins once per version when the latest release known is newer than this panel; returns how
-    many e-mails went out. Nothing is marked while e-mail is not set up, so it is tried again later; a version is
-    marked after one round, whatever the individual sends did."""
+    many e-mails went out. Nothing is marked while e-mail is not set up or SUPER_ADMIN_MAIL_UPDATES is off, so it is
+    tried again later; a version is marked after one round, whatever the individual sends did."""
     found = latest()
     if found is None:
         return 0
@@ -214,11 +214,11 @@ def announce(now: float | None = None) -> int:
     state = storage().get(COLLECTION, STATE) or {"id": STATE}
     if state.get("announced_version") == version:
         return 0
-    from sudoo import accounts
+    from sudoo import accounts, super_admin_mail
     from sudoo.mail import MailError, mailer, send
     from sudoo.mail.render import panel_url
 
-    if not mailer().ready:
+    if not mailer().ready or not super_admin_mail.wanted("updates"):
         return 0
     base = panel_url() or ""
     sent = 0

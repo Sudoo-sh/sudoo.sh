@@ -23,6 +23,7 @@ import moduleWords from "@/i18n/modules";
 import { ago } from "@/lib/format";
 import { odooSeries } from "@/lib/naming";
 import { useStarterDataChoice } from "@/components/StarterDataRules";
+import { CodeAccessNotice, useCodeAccessCheck } from "@/components/CodeAccessCheck";
 
 export function BranchCommit({ branch }: { branch: ProjectBranch }) {
   const t = useT(words).page;
@@ -193,6 +194,9 @@ export function CreateDialog({
   const starter = useStarterDataChoice(project.id, branch.name, !(branch.stage === "staging" && !otherSeries));
   const [modules, setModules] = useState(true);
   const m = useT(moduleWords);
+  // the repository, the branch and every submodule's repository can be read: Create waits for the answer, and while
+  // something is wrong (CREATE_ACCESS_CHECK; components/CodeAccessCheck.tsx)
+  const codeAccess = useCodeAccessCheck(project.repository?.url ?? "", branch.name);
   const create = useCall(
     () =>
       api.post<Job>(`/projects/${project.id}/branches/${branch.name}/instances`, {
@@ -219,7 +223,7 @@ export function CreateDialog({
             variant="primary"
             icon={<Plus />}
             loading={create.isPending}
-            disabled={blocked || apps.tooMany || starter.blocked}
+            disabled={blocked || apps.tooMany || starter.blocked || codeAccess.blocking}
             onClick={() =>
               create.mutate(undefined, {
                 onSuccess: (job) => {
@@ -238,6 +242,7 @@ export function CreateDialog({
     >
       <div className="stack">
         {started.length > 0 && <Callout tone="warning">{d.started(started[0]!)}</Callout>}
+        <CodeAccessNotice access={codeAccess} />
         {branch.stage === "production" && <Callout tone="info">{d.production}</Callout>}
         {branch.stage === "staging" &&
           (!production ? (

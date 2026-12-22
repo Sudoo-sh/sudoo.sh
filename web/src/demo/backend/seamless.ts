@@ -11,7 +11,7 @@ import { setting } from "./state";
 
 /** The job's steps, as the real relay writes them (the first one checks GitHub, before the phases start). */
 export const SEAMLESS_STEPS = [
-  "Checking GitHub for new code",
+  "Checking for new code",
   "Preparing the new version beside the running one",
   "Checking the new version",
   "Switching visitors to the new version",

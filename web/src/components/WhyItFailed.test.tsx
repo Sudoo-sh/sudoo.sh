@@ -125,7 +125,7 @@ describe("WhyItFailed cause", () => {
 });
 
 const refused: Failure = {
-  step: "Downloading the code from GitHub",
+  step: "Downloading the code",
   reason:
     "The submodule car_rent (OdooTec/car_rent) is the repository of the project Car Rent, so it was not downloaded.",
   kind: "other",
@@ -204,11 +204,40 @@ describe("WhyItFailed for a submodule that was not downloaded", () => {
   });
 });
 
-it("shows the Docker network fix in Arabic with a left-to-right command", () => {
+it("says the network problem in plain Arabic, with the administrator's guide instead of a command", () => {
   lang.current = "ar";
   const html = renderToStaticMarkup(
-    <WhyItFailed failure={{ ...withRule, rule: { ...withRule.rule!, id: "docker_network_pool_exhausted" } }} />,
+    <MemoryRouter>
+      <WhyItFailed failure={{ ...withRule, rule: { ...withRule.rule!, id: "docker_network_pool_exhausted" } }} />
+    </MemoryRouter>,
   );
   expect(html).toContain(words.ar.rules.docker_network_pool_exhausted.title);
-  expect(html).toContain('<bdi dir="ltr"><code>sudo sudoo-install docker defaults</code></bdi>');
+  expect(html).toContain('href="/help/docs/ADMIN_GUIDE.md#docker-network-defaults"');
+  expect(html.replace(/href="[^"]*"/g, "").replace(/data-rule="[^"]*"/g, "")).not.toMatch(/docker|sudo /i);
+});
+
+it("shows the technical reason folded away only when the server sends it", () => {
+  const plain = renderToStaticMarkup(
+    <MemoryRouter>
+      <WhyItFailed failure={{ ...base, reason: "Downloading the code stopped." }} />
+    </MemoryRouter>,
+  );
+  expect(plain).not.toContain(words.en.technical);
+  const html = renderToStaticMarkup(
+    <MemoryRouter>
+      <WhyItFailed failure={{ ...base, technical: "fatal: could not read Username" }} />
+    </MemoryRouter>,
+  );
+  expect(html).toContain(`<summary>${words.en.technical}</summary>`);
+  expect(html).toContain("fatal: could not read Username");
+});
+
+it("links the fix a check before a build or a creation names", () => {
+  const html = renderToStaticMarkup(
+    <MemoryRouter>
+      <WhyItFailed failure={{ ...base, fix: { url: "/github", label: "Open code access" } }} />
+    </MemoryRouter>,
+  );
+  expect(html).toContain('href="/github"');
+  expect(html).toContain("Open code access");
 });

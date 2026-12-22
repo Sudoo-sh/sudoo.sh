@@ -802,6 +802,14 @@ def can(permission: str) -> bool:
     return permission in access.role_permissions(g.user)
 
 
+def shows_technical_details() -> bool:
+    """Whether the caller sees the technical reason under a plain failure message: ERRORS_TECHNICAL_DETAILS is on and
+    they administer the panel (settings.manage, which a super admin has)."""
+    if not settings.errors_technical_details or not getattr(g, "user", None):
+        return False
+    return g.user.get("role") == "super_admin" or "settings.manage" in access.role_permissions(g.user)
+
+
 def message_for_user(text: str | None) -> str | None:
     """`text`, followed by who to contact when the caller cannot fix things themselves."""
     if getattr(g, "user", None) and not can("accounts.manage"):

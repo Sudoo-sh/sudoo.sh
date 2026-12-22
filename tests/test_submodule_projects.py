@@ -135,7 +135,7 @@ def test_a_refused_submodule_becomes_the_jobs_hint_and_failure(two: tuple[str, s
     home, other = two
 
     def fetch(job: Job) -> None:
-        job.step("Downloading the code from GitHub")
+        job.step("Downloading the code")
         guard.check_scope("git@github.com:OdooTec/car_rent.git", home, "car_rent")
 
     job = jobs.start("sp-instance", "Create instance", "create", fetch, user="t")

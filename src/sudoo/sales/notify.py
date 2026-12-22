@@ -10,7 +10,7 @@ import time
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from sudoo import accounts, roles
+from sudoo import accounts, roles, super_admin_mail
 from sudoo.config import settings
 from sudoo.core import audit
 
@@ -183,6 +183,8 @@ def demo_requested(request: Mapping[str, Any]) -> None:
     for name, account in accounts.all_users().items():
         role = str(account.get("role"))
         if role == roles.CLIENT or "demos.manage" not in roles.permissions(roles.normalize(role)):
+            continue
+        if super_admin_mail.skips(account, "demo_requests"):
             continue
         _to_account(name, "demo_requested", solution=_label(request), who=who,
                     preferred=request.get("preferred") or "-", link=f"{_base()}/demos")  # fmt: skip

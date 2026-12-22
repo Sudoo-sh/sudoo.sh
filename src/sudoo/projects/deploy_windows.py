@@ -48,6 +48,7 @@ from zoneinfo import ZoneInfo
 from sudoo import layered, projects
 from sudoo.config import settings
 from sudoo.core import audit, jobs
+from sudoo.core.coalesce import Coalesced
 from sudoo.core.jobs import Job
 from sudoo.instances import stages, store
 from sudoo.projects import deploy_policy
@@ -75,9 +76,12 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
-def later(fn: Callable[[], None]) -> None:
+def later(fn: Callable[[], object]) -> None:
     """Run `fn` in the background (reading the waiting commits never holds up a webhook); tests run it at once."""
     threading.Thread(target=fn, daemon=True, name="deploy-window-commits").start()
+
+
+_READING = Coalesced(lambda fn: later(fn))  # one reader per instance, however many pushes wait
 
 
 def iso(value: datetime | float | None) -> str | None:
@@ -265,7 +269,7 @@ def _summary(doc: Mapping[str, Any] | None) -> dict[str, Any] | None:
         "instance": doc.get("instance"),
         "since": iso(doc.get("since")),
         "head": doc.get("head"),
-        "pushes": len(pushes),
+        "pushes": _held(doc),
         "count": len(doc.get("commits") or []) or len(pushes),
         "commits": commits,
         "scheduled": (
@@ -355,6 +359,7 @@ def hold(name: str, reason: str, pusher: Mapping[str, str] | None = None) -> boo
     (nothing is started now), False when it may be applied now."""
     if not settings.deploy_windows_enabled:
         return False
+    from sudoo.instances import deploy_queue
     from sudoo.projects import access
 
     project, branch = access.scope_of_instance(name)
@@ -364,7 +369,6 @@ def hold(name: str, reason: str, pusher: Mapping[str, str] | None = None) -> boo
     if not deploy_policy.restricted(policy) or deploy_policy.state_at(policy, zone_for(policy), now())["open"]:
         return False
     at = now().timestamp()
-    head = _head(project, branch)
     started: list[float] = []
 
     def update(found: Document | None) -> Document:
@@ -372,15 +376,15 @@ def hold(name: str, reason: str, pusher: Mapping[str, str] | None = None) -> boo
                              "commits": [], "head": None, "scheduled": None})  # fmt: skip
         if found is None:
             started.append(at)
-        doc["pushes"] = [*doc.get("pushes", []), {"at": at, "reason": reason[:200]}][-PUSHES_KEPT:]
-        if head:
-            doc["head"] = head
+        if reason != deploy_queue.FOUND or not doc.get("pushes"):  # a regular check is not one more push
+            doc["pushes"] = [*doc.get("pushes", []), {"at": at, "reason": reason[:200]}][-PUSHES_KEPT:]
+            doc["count"] = _held(found) + 1
         if pusher:
             doc["pusher"] = dict(pusher)
         return doc
 
     storage().change(WAITING, name, update)
-    later(lambda: _record_commits(name))
+    _READING.ask(name, lambda: _record_commits(name, project, branch))
     shown = _describe(policy)
     audit.record("system", None, "automatic update waiting for the deploy window", name,
                  detail=f"{reason[:120]}; opens {shown['next_opening'] or 'not within a year'}")  # fmt: skip
@@ -392,7 +396,15 @@ def hold(name: str, reason: str, pusher: Mapping[str, str] | None = None) -> boo
     return True
 
 
-def _record_commits(name: str) -> None:
+def _held(doc: Mapping[str, Any] | None) -> int:
+    """How many pushes a waiting document covers; only the newest PUSHES_KEPT are listed in it."""
+    return max(int((doc or {}).get("count") or 0), len((doc or {}).get("pushes") or []))
+
+
+def _record_commits(name: str, project: Mapping[str, Any], branch: str) -> None:
+    head = _head(project, branch)
+    if head:
+        storage().change(WAITING, name, lambda doc: None if doc is None else {**doc, "head": head})
     try:
         found = read_commits(name)
     except Exception as error:  # noqa: BLE001 - only the list shown; the update reads GitHub again
@@ -438,7 +450,9 @@ def apply(name: str, kind: str, by: str = "system", reason: str = "") -> tuple[J
     }
     if doc.get("pusher"):
         details["pusher"] = doc["pusher"]
-    pushes = len(doc.get("pushes") or [])
+    pushes = _held(doc)
+    if pushes > 1:
+        details["held_pushes"] = pushes  # its build says how many pushes it covers
     why = f"{pushes} push(es) waited" if pushes else "no push waited"
     job, refused = triggers.start_update(name, why, details, user=by, action=TITLES[kind], queue=False)
     if job is None:
@@ -570,7 +584,7 @@ def _recipients(project: Mapping[str, Any], also: str | None = None) -> list[tup
     from sudoo import accounts
     from sudoo.projects import notices
 
-    found = dict(notices.admins(project))
+    found = dict(notices.mailed_admins(project))
     if also and also not in found:
         account = accounts.get(also) or {}
         if account.get("email"):

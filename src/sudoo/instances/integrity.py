@@ -708,15 +708,22 @@ def _connector_findings(c: dict[str, Any]) -> list[str]:
     return problems
 
 
+LISTING = "{{.ID}}\t{{.Names}}\t{{.Labels}}"
+
+
 def _inspect_all() -> dict[str, dict[str, Any]]:
     """docker inspect of every container the checks look at, by name: those of the instances' Compose projects,
     those labelled as Sudoo's, and the connectors."""
     ids: set[str] = set()
-    for flt in (f"label={odoo.LABEL_MANAGED}", f"label={odoo.LABEL_INSTANCE}", "label=com.docker.compose.project"):
-        ids |= set(capture(["docker", "ps", "-aq", "--filter", flt]).split())
+    ours = {odoo.LABEL_MANAGED, odoo.LABEL_INSTANCE, "com.docker.compose.project"}
     prefix = getattr(settings, "connector_prefix", "")
-    if prefix:
-        ids |= set(capture(["docker", "ps", "-aq", "--filter", f"name=^{prefix}"]).split())
+    # one listing, chosen from here: a `--filter` for each label and for the name would be four
+    for line in capture(["docker", "ps", "-a", "--format", LISTING]).splitlines():
+        found_id, _, rest = line.partition("\t")
+        names, _, labels = rest.partition("\t")
+        labelled = not ours.isdisjoint(label.partition("=")[0] for label in labels.split(","))
+        if labelled or (prefix and any(name.startswith(prefix) for name in names.split(","))):
+            ids.add(found_id)
     if not ids:
         return {}
     found = capture(["docker", "inspect", *sorted(ids)], timeout=60)

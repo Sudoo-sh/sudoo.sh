@@ -3058,8 +3058,9 @@ messages are proven to arrive, through Instant updates, the App or the shared we
 * Open pull requests (previews) are still looked at every `POLL_MINUTES`.
 
 `PUSH_MESSAGE_MAX_KB` and `PUSH_MESSAGES_PER_MINUTE` limit the messages; a push over a limit is found by the check.
-A signed push refused only by `PUSH_MESSAGES_PER_MINUTE` also makes the panel look at the repository once, a minute later,
-so the last push of a burst is not missed. To stay cheap in a flood, at most 10 times the limit is examined per minute.
+A signed push refused only by `PUSH_MESSAGES_PER_MINUTE` also makes the panel look at the repository once,
+`PUSH_LOOK_AGAIN_SECONDS` (60) later, so the last push of a burst is not missed. To stay cheap in a flood, at most
+`PUSH_LOOK_AGAIN_CEILING` (10) times the limit is examined per minute, and never more than 5,000 messages.
 
 ### New and deleted branches
 

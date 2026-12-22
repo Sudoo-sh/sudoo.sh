@@ -11,8 +11,9 @@ older than handled messages are remembered (deliveries.py), does nothing. Then p
 are handled as the GitHub App's are; a deletion only once the repository itself shows that the branch is gone.
 
 A burst: a push refused only by the sender's rate is still answered 429 and not read, but when its signature is right the
-repository is looked at once, LOOK_AGAIN_SECONDS later, so the last push of a burst is not missed. While that look is
-due no further signature is checked, and in all at most LOOK_CEILING times the rate per repository and minute are.
+repository is looked at once, PUSH_LOOK_AGAIN_SECONDS later, so the last push of a burst is not missed. While that look is
+due no further signature is checked, and in all at most PUSH_LOOK_AGAIN_CEILING times the rate per repository and
+minute are, never more than MOST_EXAMINED.
 
 A refusal says why on the page, by a code (never the message, its signature or the secret), and nothing of it is logged.
 """
@@ -49,8 +50,7 @@ PATH = "/hooks/push/"
 REFUSALS = ("signature", "repository", "too_large", "too_old", "unreadable", "too_many", "branch_exists")
 FAILING = ("signature", "repository", "too_large", "unreadable")  # the webhook is set up wrongly: every message fails
 _SAME_REFUSAL_SECONDS = 60  # the same refusal is written again after this long at the earliest
-LOOK_AGAIN_SECONDS = 60
-LOOK_CEILING = 10
+MOST_EXAMINED = 5000  # refused messages examined a minute for one repository, whatever the settings say
 _looking: set[str] = set()  # repositories that are looked at again soon (_look_again)
 _looking_lock = threading.Lock()
 _NOBODY = secrets.token_bytes(32)  # checked against for an unknown address, so it answers as slowly as a known one
@@ -225,7 +225,8 @@ class RepositoryMessages(GitHubWebhook):
         read for an unknown address, for another event, while a look is due, or above the ceiling."""
         if doc is None or rid in _looking or request.headers.get("X-GitHub-Event") != "push":
             return
-        if not limits.limiter().hit(f"push-refused:{rid}", limit * (LOOK_CEILING - 1)).allowed:
+        most = min(limit * (int(settings.push_look_again_ceiling) - 1), MOST_EXAMINED)
+        if most < 1 or not limits.limiter().hit(f"push-refused:{rid}", most).allowed:
             return
         if not RepositoryMessages._signed(rid, doc, RepositoryMessages._body(rid)):
             return
@@ -233,7 +234,7 @@ class RepositoryMessages(GitHubWebhook):
             if rid in _looking:
                 return
             _looking.add(rid)
-        later(LOOK_AGAIN_SECONDS, lambda: _look_again(rid))
+        later(settings.push_look_again_seconds, lambda: _look_again(rid))
 
     @staticmethod
     def _body(rid: str) -> bytes:
@@ -302,7 +303,7 @@ def _look_again(rid: str) -> None:
         if rid in _looking:
             return
         _looking.add(rid)
-    later(LOOK_AGAIN_SECONDS, lambda: _look_again(rid))
+    later(settings.push_look_again_seconds, lambda: _look_again(rid))
 
 
 def _pushed_at(repository: dict[str, Any], now: float) -> float:

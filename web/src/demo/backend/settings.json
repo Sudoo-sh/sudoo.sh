@@ -3779,6 +3779,34 @@
     "description": "Instant updates: messages a minute accepted from one sender for one repository (0: no limit)."
   },
   {
+    "key": "push_look_again_seconds",
+    "env": "PUSH_LOOK_AGAIN_SECONDS",
+    "value": 60,
+    "env_value": 60,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 10,
+    "description": "Instant updates: a signed push refused only by push_messages_per_minute makes the panel read its repository once, this many seconds later, so the last push of a burst is not missed."
+  },
+  {
+    "key": "push_look_again_ceiling",
+    "env": "PUSH_LOOK_AGAIN_CEILING",
+    "value": 10,
+    "env_value": 10,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "Instant updates: over the limit, messages are still examined for a signed push up to this many times push_messages_per_minute a minute for one repository, and never more than 5000. 1: none, so such a push waits for the regular check."
+  },
+  {
     "key": "project_production_branches",
     "env": "PROJECT_PRODUCTION_BRANCHES",
     "value": 1,

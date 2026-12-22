@@ -331,11 +331,31 @@ def test_an_unsigned_burst_asks_for_nothing_and_checks_few_signatures(
     shop, checked = set_up(admin), _signatures(monkeypatch)
     for _ in range(100):
         shop.send(push(), secret="x" * 64)
-    assert len(checked) == 2 * push_messages.LOOK_CEILING and looks.due == [] and asked == []
+    assert len(checked) == 2 * settings.push_look_again_ceiling and looks.due == [] and asked == []
     shop.path = push_messages.PATH + "0" * 32
     del checked[:]
     answers = [shop.send(push()).status_code for _ in range(20)]  # an unknown address: never a look
     assert answers == [401, 401, *[429] * 18] and looks.due == [] and len(checked) == 2
+
+
+def test_the_ceiling_and_the_delay_are_settings_with_a_safe_most(
+    admin: Client, asked: list[tuple[str, str]], looks: Looks, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shop, checked, delays = set_up(admin), _signatures(monkeypatch), []
+    monkeypatch.setattr(push_messages, "later", lambda seconds, fn: delays.append(seconds))
+    monkeypatch.setattr(settings, "push_look_again_ceiling", 1, raising=False)  # off
+    assert [shop.send(push()).status_code for _ in range(5)] == [200, 200, 429, 429, 429]
+    assert len(checked) == 2 and delays == []
+    monkeypatch.setattr(settings, "push_look_again_ceiling", 20, raising=False)
+    monkeypatch.setattr(settings, "push_look_again_seconds", 90, raising=False)
+    monkeypatch.setattr(push_messages, "MOST_EXAMINED", 3)
+    for _ in range(10):
+        shop.send(push(), secret="x" * 64)
+    assert len(checked) == 2 + 3 and delays == []
+    getattr(limits.limiter(), "_counts", {}).clear()
+    for _ in range(3):
+        shop.send(push())
+    assert delays == [90]
 
 
 def test_a_busy_instance_is_looked_at_later(

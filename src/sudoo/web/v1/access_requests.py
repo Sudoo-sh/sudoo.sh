@@ -18,7 +18,7 @@ from typing import Any
 
 from flask import Blueprint, Response, abort, g
 
-from sudoo import access_requests, accounts, invitations, roles, sub_address
+from sudoo import access_requests, accounts, invitations, roles, sub_address, super_admin_mail
 from sudoo.core import audit
 from sudoo.mail import MailError, mailer, send
 from sudoo.mail.render import panel_url
@@ -121,6 +121,7 @@ def _tell_administrators(item: dict[str, Any]) -> None:
         if (
             account.get("email")
             and not accounts.is_disabled(account)
+            and not super_admin_mail.skips(account, "account_requests")
             and "accounts.manage" in roles.permissions(roles.normalize(str(account["role"])))
         ):
             try:

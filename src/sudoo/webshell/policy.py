@@ -6,6 +6,7 @@ Targets (what the Shell tab offers):
     shell        a terminal in the instance's Odoo container, as its own user (odoo)     instances.shell
     odoo-shell   `odoo shell` on the instance's database, in the same container            instances.shell
     psql         psql on the instance's database, in its database container                instances.database_shell
+                 (SHELL_PSQL_ROLES; in production SHELL_PSQL_PRODUCTION_ROLES too)
 
 Rules, in order: shells are switched on (SHELL_ENABLED); the caller is a person in the panel, never an API token;
 their role has the target's permission (roles.permissions, which applies SHELL_ROLES); the instance exists; their
@@ -98,6 +99,12 @@ def plan(user: dict[str, str], name: str, target: str, *, as_root: bool = False,
             raise Refused(403, "production-off", "Shells in production instances are switched off on this panel.")
         if settings.shell_production == "super_admins" and user["role"] != "super_admin":
             raise Refused(403, "production-super-admins", "Only super admins open shells in production instances.")
+        if target == "psql" and not _psql_in_production(user, name):
+            raise Refused(
+                403,
+                "production-psql",
+                f"Your role does not open psql in production instances. {settings.contact_sentence()}",
+            )
         if not confirmed:
             raise Refused(
                 400,
@@ -136,6 +143,17 @@ def plan(user: dict[str, str], name: str, target: str, *, as_root: bool = False,
         stage=stages.of(env),
         env=shell_env,
     )
+
+
+def _psql_in_production(user: dict[str, str], name: str) -> bool:
+    """SHELL_PSQL_PRODUCTION_ROLES, for the instance's own stage: an instance of a project follows its branch's stage
+    in projects/access.py, one outside every project only has the stage of its .env."""
+    project, branch = access.scope_of_instance(name)
+    if project is None or access.model(project) != "project_roles":
+        return access.psql_in_production(user)
+    return access.full_access(user) or bool(user.get("support")) or access.allowed(
+        user, "instances.database_shell", project, branch, stages.PRODUCTION
+    )  # fmt: skip
 
 
 def _welcome_environment(name: str, env: dict[str, str]) -> dict[str, str]:

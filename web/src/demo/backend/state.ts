@@ -253,13 +253,16 @@ function shellAndProfiler(role: Role): RoleInfo {
   };
   if (setting("shell_enabled") === false)
     return { ...found, permissions: found.permissions.filter((p) => !SHELL.includes(p)) };
-  const extra =
-    { admins: [], maintainers: ["maintainer"], developers: ["maintainer", "developer"] }[
-      String(setting("shell_roles")) as "admins"
-    ] ?? [];
-  return (extra as string[]).includes(found.name)
-    ? { ...found, permissions: [...found.permissions, "instances.shell"] }
-    : found;
+  const extra = shellPermissions(found.name);
+  return extra.length ? { ...found, permissions: [...found.permissions, ...extra] } : found;
+}
+
+/** The shell permissions the settings add for a role, psql never beyond SHELL_ROLES (roles.shell_permissions). */
+export function shellPermissions(role: string, production = false): Permission[] {
+  const lets = (key: string) => (ROLES_OF[String(setting(key) ?? "admins")] ?? []).includes(role);
+  if (!lets("shell_roles")) return [];
+  const psql = lets("shell_psql_roles") && (!production || lets("shell_psql_production_roles"));
+  return psql ? SHELL : ["instances.shell"];
 }
 
 // ---------------------------------------------------------------- repositories on GitHub

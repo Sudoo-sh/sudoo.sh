@@ -643,7 +643,9 @@ class Settings(BaseSettings):
         10, ge=1, le=10, description="Passkeys one account may have at most (1 to 10)."
     )
     sign_in_email: bool = Field(
-        True, description="E-mail people each time their account signs in (when e-mail is set up)."
+        True,
+        description="E-mail people each time their account signs in (when e-mail is set up). This is a security notice: "
+        "off, nobody is told of a sign-in they did not make.",
     )
     sign_in_email_opt_out: bool = Field(
         True, description="People may turn the sign-in e-mail off for their own account."
@@ -3188,6 +3190,45 @@ class Settings(BaseSettings):
         "e-mail and webhooks; off: no alert is sent or listed.",
     )
     alert_super_admins: bool = Field(True, description="Send alert e-mails to every super admin with an address.")
+    super_admin_mail_updates: bool = Field(
+        True, description="E-mail super admins when a newer version of the panel is available (once per version)."
+    )
+    super_admin_mail_plugins: bool = Field(
+        True,
+        description="E-mail super admins about plugins and premium features: a licence that ends, one switched off, "
+        "back on or removed. This includes the security warning that a plugin's files were changed: off, that "
+        "warning is only in the audit log.",
+    )
+    super_admin_mail_account_requests: bool = Field(
+        True,
+        description="E-mail super admins when someone asks for an account (Request access). Administrators are still "
+        "e-mailed; off, the request waits on the Accounts page.",
+    )
+    super_admin_mail_sub_addresses: bool = Field(
+        True,
+        description="E-mail super admins when an account gets an address that shares its inbox with another one "
+        "(SUB_ADDRESS_POLICY flag). This is a security notice: off, it is only in the audit log.",
+    )
+    super_admin_mail_access_rules: bool = Field(
+        True,
+        description="E-mail super admins when someone changes who may reach an instance (its access rules). This is a "
+        "security notice: off, a super admin finds the change only in the audit log. The project's admins and clients "
+        "are still e-mailed.",
+    )
+    super_admin_mail_maintenance: bool = Field(
+        True,
+        description="E-mail super admins about planned maintenance: planned, reminders and the result. "
+        "Administrators and clients are not affected.",
+    )
+    super_admin_mail_projects: bool = Field(
+        True,
+        description="E-mail super admins what a project's admins get: requests for temporary access, access reviews, "
+        "and forced or scheduled updates. Off: only the project's other admins are e-mailed, so a request in a "
+        "project without one waits until someone opens the project.",
+    )
+    super_admin_mail_demo_requests: bool = Field(
+        True, description="E-mail super admins when someone asks for a demo. Others who manage demos still are."
+    )
     alert_emails: str = Field(
         "", description="More addresses that receive alert e-mails, comma-separated (an on-call mailbox, say)."
     )
@@ -4111,7 +4152,19 @@ class Settings(BaseSettings):
         "admins",
         description='Who may open a shell in an instance\'s Odoo: "admins" (super admins and '
         'administrators), "maintainers" (and maintainers) or "developers" (and developers). Viewers never can; psql '
-        "in the database stays with super admins and administrators.",
+        "in the database has its own setting (SHELL_PSQL_ROLES).",
+    )
+    shell_psql_roles: Literal["admins", "maintainers", "developers"] = Field(
+        "admins",
+        description="Who may open psql (SQL on the whole database) in staging and development instances: "
+        '"admins" (super admins and administrators), "maintainers" (and maintainers) or "developers" (and developers). '
+        "Never more people than SHELL_ROLES lets in, and never viewers.",
+    )
+    shell_psql_production_roles: Literal["admins", "maintainers", "developers"] = Field(
+        "admins",
+        description='Who may open psql in production instances: "admins", "maintainers" or "developers", as in '
+        "SHELL_PSQL_ROLES. Never more people than SHELL_PRODUCTION, SHELL_ROLES and SHELL_PSQL_ROLES let in: while "
+        "SHELL_PRODUCTION is super_admins, only super admins.",
     )
     shell_production: Literal["off", "super_admins", "allowed"] = Field(
         "super_admins",
@@ -5001,6 +5054,7 @@ class Settings(BaseSettings):
 
 # ---------------------------------------------------------------------- changes made in the panel
 
+SUPER_ADMIN_MAIL_SETTINGS = tuple(name for name in Settings.model_fields if name.startswith("super_admin_mail_"))
 ALERT_SETTINGS = tuple(name for name in Settings.model_fields if name == "alerts" or name.startswith("alert_"))
 """Every alert setting (alerts/); all of them can be changed in the panel."""
 
@@ -5459,6 +5513,7 @@ EDITABLE = (
     "kubernetes_mail_egress",
     *OFFSITE_SETTINGS,
     *ALERT_SETTINGS,
+    *SUPER_ADMIN_MAIL_SETTINGS,
     "notifications_keep_days",
     "notifications_keep_items",
     "preferences_max_kb",

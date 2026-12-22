@@ -2026,6 +2026,28 @@ restart, an update), the countdown waits.
   (500) decide how much it keeps ([Configuration, Alerts](CONFIGURATION.md#alerts),
   [User manual, Notifications](USER_MANUAL.md#notifications)).
 
+### Other e-mails to super admins
+
+Super admins also get e-mails that are not alerts. Each kind has a switch on the **Alerts** tab, group **Other e-mails
+to super admins**; all are on by default, and each is about super admins only: administrators, project admins and
+clients who get the same e-mail still get it.
+
+| E-mail | Setting |
+| :--- | :--- |
+| A newer version of the panel | `SUPER_ADMIN_MAIL_UPDATES` |
+| Plugins and premium features: licence ending, switched off, back on, removed, files changed (security) | `SUPER_ADMIN_MAIL_PLUGINS` |
+| Someone asked for an account | `SUPER_ADMIN_MAIL_ACCOUNT_REQUESTS` |
+| An account shares its inbox with another one (security) | `SUPER_ADMIN_MAIL_SUB_ADDRESSES` |
+| Someone changed who may reach an instance (security) | `SUPER_ADMIN_MAIL_ACCESS_RULES` |
+| Planned maintenance | `SUPER_ADMIN_MAIL_MAINTENANCE` |
+| What a project's admins get: access requests, access reviews, forced and scheduled updates | `SUPER_ADMIN_MAIL_PROJECTS` |
+| Someone asked for a demo | `SUPER_ADMIN_MAIL_DEMO_REQUESTS` |
+
+Keep the ones marked security on: when they are off, the event is only in the audit log. E-mails about a person's own
+sign-in, second factor and password are not in this list and are not changed by these switches.
+
+### Testing the recipients
+
 **Send a test alert** next to the recipients and next to each webhook sends a test with the saved settings, and says
 what went wrong when it fails. Save your changes first.
 
@@ -2664,7 +2686,9 @@ and administrators. How it is protected is in [Security](SECURITY.md#15-web-shel
 | Setting (**Settings, Sign-in and security, Web shell**) | Default | What it does |
 | :--- | :--- | :--- |
 | `SHELL_ENABLED` | `true` | Off: nobody can open a shell, the tab disappears and open shells close within 15 seconds. |
-| `SHELL_ROLES` | `admins` | Who may open the instance's terminal and `odoo shell`: `admins` (super admins and administrators), `maintainers` (and maintainers) or `developers` (and developers). Viewers never can. `psql` stays with super admins and administrators. In a project that uses project roles this is still the limit: the project's role matrix can only narrow it, never give a shell to more people. |
+| `SHELL_ROLES` | `admins` | Who may open the instance's terminal and `odoo shell`: `admins` (super admins and administrators), `maintainers` (and maintainers) or `developers` (and developers). Viewers never can. In a project that uses project roles this is still the limit: the project's role matrix can only narrow it, never give a shell to more people. |
+| `SHELL_PSQL_ROLES` | `admins` | Who may open `psql` in staging and development instances: `admins`, `maintainers` or `developers`, as above. Never more people than `SHELL_ROLES` lets in: to give developers `psql`, set both to `developers`. |
+| `SHELL_PSQL_PRODUCTION_ROLES` | `admins` | Who may open `psql` in production instances. It only narrows: `SHELL_PRODUCTION`, `SHELL_ROLES` and `SHELL_PSQL_ROLES` must let the person in too. |
 | `SHELL_REQUIRES_2FA` | `true` | Opening a shell needs an account with a second factor and a fresh **Confirm it's you** check, as **Connect as** does. Off: the role and the project decide alone. |
 | `SHELL_PRODUCTION` | `super_admins` | Shells in production instances: `off` (nobody), `super_admins` or `allowed` (whoever may open shells elsewhere). Each production shell is confirmed when it is opened. |
 | `SHELL_ROOT` | `false` | Super admins may choose **As root** for the instance's terminal. The instance keeps every limit (capabilities dropped, no new privileges, read-only system files): root there cannot reach the server. |

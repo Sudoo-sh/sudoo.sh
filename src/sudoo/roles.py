@@ -24,7 +24,8 @@ only a named set of permissions:
 
 Shells (webshell/): super admins and administrators open terminals in instances' containers (instances.shell,
 instances.database_shell); the SHELL_ROLES setting adds maintainers, or maintainers and developers, for the Odoo
-container only (permissions() adds it); viewers never. Only super admins supervise shells (shells.supervise).
+container, and SHELL_PSQL_ROLES (SHELL_PSQL_PRODUCTION_ROLES in production) for psql, never more than SHELL_ROLES
+(shell_permissions()); viewers never. Only super admins supervise shells (shells.supervise).
 Only super admins customise the interface (ui.customise, ui_layout.py); UI_CUSTOMISATION_ROLES "admins" adds
 administrators, and UI_CUSTOMISATION off takes it from everyone.
 SHELL_ENABLED off takes the shell permissions from everyone. The code profiler (instances.profile) follows the same
@@ -268,6 +269,20 @@ SHELL_ROLES = {"admins": (), "maintainers": ("maintainer",), "developers": ("mai
 always may; viewers never)."""
 
 
+def shell_permissions(role: str, production: bool = False) -> frozenset[str]:
+    """The shell permissions the settings add for `role` ("maintainer" or "developer"): the Odoo container's terminal
+    by SHELL_ROLES, psql by SHELL_PSQL_ROLES within SHELL_ROLES, and in production by SHELL_PSQL_PRODUCTION_ROLES too.
+    Whether production allows shells at all is SHELL_PRODUCTION's (webshell/policy.py)."""
+    if role not in SHELL_ROLES.get(settings.shell_roles, ()):
+        return frozenset()
+    choices = [settings.shell_psql_roles]
+    if production:
+        choices.append(settings.shell_psql_production_roles)
+    if all(role in SHELL_ROLES.get(choice, ()) for choice in choices):
+        return SHELL_PERMISSIONS
+    return frozenset({"instances.shell"})
+
+
 def permissions(role: str) -> frozenset[str]:
     if role in TOKEN_ROLES:
         return TOKEN_ROLES[role].permissions
@@ -289,9 +304,7 @@ def permissions(role: str) -> frozenset[str]:
         found = found | {PROFILE}
     if not settings.shell_enabled:  # shells switched off: nobody has them (the Shell tab disappears)
         return found - SHELL_PERMISSIONS
-    if role in SHELL_ROLES.get(settings.shell_roles, ()):
-        return found | {"instances.shell"}
-    return found
+    return found | shell_permissions(role)
 
 
 def label(role: str) -> str:

@@ -605,6 +605,8 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "shell_enabled",
           "shell_roles",
           "shell_production",
+          "shell_psql_roles",
+          "shell_psql_production_roles",
           "shell_root",
           "shell_pip_protect_system",
           "shell_requires_2fa",
@@ -739,6 +741,19 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
     id: "alerts",
     groups: [
       { id: "recipients", keys: ["alerts", "alert_super_admins", "alert_emails"], test: "email" },
+      {
+        id: "superAdminMail",
+        keys: [
+          "super_admin_mail_updates",
+          "super_admin_mail_plugins",
+          "super_admin_mail_account_requests",
+          "super_admin_mail_sub_addresses",
+          "super_admin_mail_access_rules",
+          "super_admin_mail_maintenance",
+          "super_admin_mail_projects",
+          "super_admin_mail_demo_requests",
+        ],
+      },
       { id: "jobs", keys: ["alert_job_failed", "alert_update_failed", "alert_backup_failed", "alert_drift"] },
       {
         id: "instancesServer",

@@ -157,7 +157,7 @@ def _spawn(fn: Callable[[], None]) -> None:
 def announce(username: str, before: Mapping[str, Any] | None, by: str, ip: str | None, link: str = "") -> bool:
     """After an account was made or its address changed: when it is newly marked, audit-log it and e-mail the super
     admins. Returns whether it was."""
-    from sudoo import accounts, roles
+    from sudoo import accounts, roles, super_admin_mail
     from sudoo.core import audit
 
     account = accounts.get(username) or {}
@@ -187,6 +187,6 @@ def announce(username: str, before: Mapping[str, Any] | None, by: str, ip: str |
                 audit.record("system", None, "sub-address notice not sent", ok=False, detail=str(error)[:200],
                              target=username)  # fmt: skip
 
-    if admins:
+    if admins and super_admin_mail.wanted("sub_addresses"):
         _spawn(tell)
     return True

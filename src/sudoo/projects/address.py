@@ -195,9 +195,12 @@ def check(project: Mapping[str, Any], label: str) -> dict[str, Any]:
 def apply(job: Job, name: str, url: str) -> None:
     """The job after a rename: the instance's databases get the new public address (web.base.url)."""
     job.step("Telling Odoo its new address")
-    engines.of(name).up(job, name, "db", timeout=300)
-    for cmd in odoo.public_address_cmds(name, url):
-        job.run(cmd, timeout=60)
+    from sudoo.instances import operations, sleeping
+
+    with sleeping.after_work(job, name, operations._paused(name)):
+        engines.of(name).up(job, name, "db", timeout=300)
+        for cmd in odoo.public_address_cmds(name, url):
+            job.run(cmd, timeout=60)
     job.note(f"web.base.url is now {url}.")
 
 

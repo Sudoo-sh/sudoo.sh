@@ -972,13 +972,14 @@ def _instances_work(item: Document) -> Document | None:
 def work(job: Any, name: str, kind: str, backup_first: bool) -> None:
     """The job of one instance: a backup first (production and staging, before new images), the work, and Odoo
     must answer afterwards. The instance's own job steps put it back where they can."""
-    from sudoo.instances import backups, operations
+    from sudoo.instances import backups, operations, sleeping
 
     paused = operations._paused(name)
     if kind == "odoo_images":
         if backup_first and _stage(name) in ("production", "staging"):
             job.step("Backing up first")
-            saved = backups.create(job, name, "manual", comment="Before maintenance")
+            with sleeping.after_work(job, name, paused):
+                saved = backups.create(job, name, "manual", comment="Before maintenance")
             job.note(f"Backed up as {', '.join(p.name for p in saved)}")
         operations.update_images(job, name)
     elif paused:

@@ -69,7 +69,7 @@ log = logging.getLogger("sudoo.plugins")
 
 COLLECTION = "plugins"
 JOB_INSTANCE = "panel:plugins"  # the job "instance" of plugin work: one plugin job at a time, never a real name
-SDK_VERSION = "0.1.0"  # the plugin SDK contract this panel implements (manifest "sdk_version")
+SDK_VERSION = "0.2.0"  # the plugin SDK contract this panel implements (manifest "sdk_version")
 SDK_DIST = "sudoo-plugin-sdk"  # the SDK's package: a plugin may depend on it when the panel has it
 MAX_FILES = 5000
 MAX_RATIO = 100
@@ -78,7 +78,8 @@ WATCH_SECONDS = 600
 REFUSED_SUFFIXES = (".so", ".pyd", ".dll", ".dylib", ".exe", ".pyc", ".pyo")
 # metadata that would register entry points or run code when its folder is on the path: refused anywhere in a package
 METADATA_SUFFIXES = (".dist-info", ".egg-info", ".egg-link", ".pth")
-RESERVED_GROUPS = ("sudoo.storage",)  # installed plugins are recorded in storage: it must be built in
+# always built in: installed plugins are recorded in storage, and engines and frameworks run every instance
+RESERVED_GROUPS = ("sudoo.storage", "sudoo.engines", "sudoo.frameworks")
 PLUGIN_ID_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*){2,6}$")
 SEMVER_RE = re.compile(
     r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
@@ -229,6 +230,18 @@ def allowed(rec: dict[str, Any], now: float | None = None, lease_valid: bool | N
 def allowed_ids() -> set[str]:
     now, lease_valid = marketplace.trusted_now(), marketplace.lease() is not None
     return {pid for pid, rec in records().items() if allowed(rec, now, lease_valid)[0]}
+
+
+def providers(group: str) -> list[tuple[str, str]]:
+    """(plugin id, entry point) of every installed plugin of `group` that runs in this process, by name."""
+    loaded = LOADED or set()
+    found = [
+        (str(rec.get("name", plugin_id)).lower(), plugin_id, str(entry))
+        for plugin_id, rec in records().items()
+        if plugin_id in loaded and allowed(rec)[0]
+        for entry in (rec.get("entry_points") or {}).get(group) or {}
+    ]
+    return [(plugin_id, entry) for _name, plugin_id, entry in sorted(found)]
 
 
 # ---------------------------------------------------------------- loading
@@ -538,7 +551,10 @@ def check_package(archive: zipfile.ZipFile, plugin_id: str, version: str) -> dic
         if not isinstance(group, str) or not group.startswith("sudoo.") or not isinstance(entries, dict):
             raise PluginRefused(f"The entry point group {str(group)[:60]!r} is not a Sudoo.sh group.")
         if group in RESERVED_GROUPS or group.startswith("sudoo.premium."):
-            raise PluginRefused(f"Plugins for {group} cannot be installed from the marketplace.")
+            raise PluginRefused(
+                f"This plugin wants to replace a part of the panel itself ({group}). Such a plugin cannot be installed "
+                "from the marketplace."
+            )
         # names of other plugins of the group: built in, loaded, and those of every other installed plugin
         taken = {e.name for e in entry_points(group=group) if not _belongs_to(e, plugin_id)}
         taken.update(
@@ -823,6 +839,9 @@ def uninstall(job: Job, plugin_id: str, user: str) -> None:
     job.step("Removing the plugin")
     shutil.rmtree(plugins_dir() / plugin_id, ignore_errors=True)
     storage().delete(COLLECTION, plugin_id)
+    from sudoo import plugin_settings
+
+    plugin_settings.forget(plugin_id)
     audit.record(user, None, "plugin uninstalled", detail=f"{plugin_id} {rec['version']}")
     events.publish("plugins", plugin_id, {"changed": True})
     job.step("Restarting the panel")
@@ -1084,6 +1103,9 @@ def remove_paid_plugins(job: Job, command_id: str, listed: list[str], reason: st
         for rec in targets:
             shutil.rmtree(plugins_dir() / rec["id"], ignore_errors=True)
             storage().delete(COLLECTION, rec["id"])
+            from sudoo import plugin_settings
+
+            plugin_settings.forget(rec["id"])
             audit.record("system", None, "paid plugin removed (logged out of the account)", detail=rec["id"])
             events.publish("plugins", rec["id"], {"changed": True})
             job.write(f"Removed {rec['id']} {rec['version']}\n")

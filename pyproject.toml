@@ -1,6 +1,6 @@
 [project]
 name = "sudoo"
-version = "3.11.6"
+version = "3.11.7"
 description = "Web panel that runs many independent Odoo instances on one Docker server, from any Git branch."
 readme = "README.md"
 license = { file = "LICENSE.md" }
@@ -125,7 +125,7 @@ pythonpath = ["."]
 addopts = "-q"
 
 [tool.uv.sources]
-sudoo-plugin-sdk = { git = "https://github.com/Sudoo-sh/sudoo-plugin-sdk", rev = "1dd89da15b8f4c5551a8c60fda63b8bef52b59ee" }
+sudoo-plugin-sdk = { git = "https://github.com/Sudoo-sh/sudoo-plugin-sdk", rev = "996e8992f91f231fb9bdc122d554d1e3e5295f0a" }
 
 [tool.mutmut]
 # Mutation check (docs/TESTING.md "Mutation testing"): the modules below, each against its own focused tests, so a

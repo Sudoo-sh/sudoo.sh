@@ -34,6 +34,7 @@ from sudoo.instances import (
     monitor,
     odoo,
     operations,
+    sleeping,
     stages,
     store,
 )
@@ -290,11 +291,22 @@ def start_wake_job(name: str) -> jobs.Job:
 
 def _pause_idle_instances() -> None:
     """Every few minutes: pause running instances that nobody opened for IDLE_HOURS (0 turns this off), and stop
-    the databases left running of instances that sleep."""
+    the databases left running of instances that sleep, or should (instances/sleeping.py)."""
     while True:
         time.sleep(settings.pause_check_interval_seconds)
         pause_idle_instances()
+        finish_interrupted_work()
+        sleeping.mark_forgotten()
         stop_left_databases()
+
+
+def finish_interrupted_work() -> list[str]:
+    """Put each sleeping instance that a job had started for its work back to sleep, when the panel was stopped before
+    the job ended; return their names."""
+    names = sleeping.interrupted()
+    for name in names:
+        jobs.start(name, "Pause after interrupted work", "pause", sleeping.sleep_again, name)
+    return names
 
 
 def stop_left_databases() -> list[str]:
@@ -546,12 +558,14 @@ def _remove_expired_snapshots() -> None:
     """Every five minutes: remove the before-restore and before-rollback backups older than ROLLBACK_HOURS, which
     ends the instance's Rollback offer. Nothing is removed while any job runs: a restore, rollback or creation may be
     about to read a snapshot (of its own instance or of another one); they are removed in a later round."""
+    from sudoo.ask_ai import service as ask_ai
     from sudoo.instances import seamless
 
     while True:
         time.sleep(SNAPSHOT_CHECK_SECONDS)
         remove_expired_snapshots()
         seamless.prune()  # the previous code of seamless updates, after SEAMLESS_KEEP_PREVIOUS_HOURS
+        ask_ai.prune()  # questions and answers, after ASK_AI_KEEP_DAYS
 
 
 def remove_expired_snapshots(now: float | None = None) -> list[str]:

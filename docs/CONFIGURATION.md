@@ -593,6 +593,7 @@ with `EXPOSURE=direct`. Every value here can be changed on the Settings page exc
 | Setting | Type | Default | Applies | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
 | `IDLE_HOURS` | float | `6` | **live** | Pause an instance after this many hours without visits; 0: never. |
+| `FORGOTTEN_PAUSE_MINUTES` | int | `60` | **live** | Pause an instance (never production) whose Odoo was stopped without an error while only its database keeps running, once both have been so for this many minutes; 0: never. |
 | `AUTO_PAUSE` | bool | `true` | **live** | New instances pause when idle (each instance can change it). |
 | `AUTO_UPDATE` | bool | `true` | **live** | New instances get new code from their branch automatically. |
 | `AUTO_UPGRADE` | bool | `true` | **live** | New instances upgrade changed modules after an update. |
@@ -1256,6 +1257,27 @@ How the panel talks to the Sudoo.sh hub, which lists plugins, sells paid ones an
 | `PUBLIC_IPV4` | text | empty | **live** | The server's public IPv4 address, sent with the heartbeat so Sudoo.sh can point managed subdomains at it. Empty: the address the server sends from, when it is a public one (behind NAT, set it). On another server of a panel with several servers, set in that server's own `.env`: its agent reports it to the main panel, which asks Sudoo.sh to point the names of that server's instances there (the main panel's value is never passed to agents). |
 | `PUBLIC_IPV6` | text | empty | **live** | The same for IPv6. |
 | `HUB_PUBLIC_KEYS` | text | empty | `.env` only | The hub's root public keys (Ed25519, base64url, comma-separated). Every answer, lease, command and package must be signed by one of them, or by a newer key one of them endorsed. Empty: the keys this release ships for `hub.sudoo.sh`; for another hub (while testing), the keys it lists the first time the panel reaches it. |
+| `MCP_ENABLED` | bool | `false` | **live** | Answer assistant programs at `/mcp`, through an installed MCP plugin, with an API token that was allowed for MCP. `false`: `/mcp` does not exist. See [MCP](PLUGINS.md#mcp). |
+| `MCP_REQUESTS_PER_MINUTE` | int | `60` | **live** | MCP requests one API token may send per minute (1 to 10000). More are refused with 429. |
+| `MCP_STREAM_SECONDS` | int | `60` | **live** | How long one streamed MCP answer may stay open, in seconds (1 to 600). |
+| `MCP_MAX_STREAMS` | int | `4` | **live** | Streamed MCP answers open at once, in each of the panel's processes (1 to 64). |
+| `ASK_AI_ENABLED` | bool | `false` | **live** | Offer 'Ask AI' where a build, check or instance failed, through an installed plugin that is set up and on for the project. Turning it on sends the failure's text, log excerpts and code excerpts to the plugin's provider. |
+| `ASK_AI_WHO` | choice | `developers` | **live** | Who may ask, by their level in the project: "developers" (who may update an instance), "maintainers" or "admins", and those above. They must also be allowed to read the branch's logs. |
+| `ASK_AI_QUESTIONS_PER_MONTH` | int | `200` | **live** | Questions one plugin may answer in a calendar month (UTC). 0: none. |
+| `ASK_AI_TOKENS_PER_MONTH` | int | `1000000` | **live** | The monthly budget: tokens (input and output) one plugin may use in a calendar month (UTC). 0: none. |
+| `ASK_AI_TOKENS_PER_QUESTION` | int | `60000` | **live** | Tokens (input and output) one question may use. |
+| `ASK_AI_SECONDS` | int | `180` | **live** | How long one question may take, in seconds. |
+| `ASK_AI_REQUESTS` | int | `15` | **live** | Requests to the provider one question may make. |
+| `ASK_AI_FILE_CALLS` | int | `60` | **live** | Times one question may list, read or search the branch's files. |
+| `ASK_AI_PER_PERSON_HOUR` | int | `10` | **live** | Questions one person may ask per hour. |
+| `ASK_AI_RUNNING` | int | `2` | **live** | Questions answered at once on the whole panel. |
+| `ASK_AI_LOG_LINES` | int | `150` | **live** | The most log lines the plugin is told about a failure, secrets hidden. |
+| `ASK_AI_KEEP_DAYS` | int | `30` | **live** | Days a question and its answer are kept. |
+| `PLUGIN_HTTP_TIMEOUT_SECONDS` | int | `90` | **live** | How long one outbound request of a plugin may take, in seconds. |
+| `PLUGIN_HTTP_REQUEST_KB` | int | `512` | **live** | The largest outbound request of a plugin, in KB. |
+| `PLUGIN_HTTP_ANSWER_KB` | int | `256` | **live** | The largest answer to a plugin's outbound request, in KB. |
+| `PLUGIN_LOG_LINES` | int | `500` | **live** | The most log lines a plugin gets with one call (1 to 5000). |
+| `PLUGIN_WAIT_SECONDS` | int | `25` | **live** | The longest a plugin's call may wait for a job to finish, in seconds (1 to 120). |
 
 ---
 

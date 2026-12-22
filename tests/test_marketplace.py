@@ -609,6 +609,8 @@ def _entries(package: bytes) -> Iterator[tuple[str, bytes]]:
         (_package(sdk_version=">=9.0.0"), "plugin SDK"),
         (_package(requires=["com.example.missing"]), "Install and enable com.example.missing first"),
         (_package(entry_points={"sudoo.storage": {"x": "hello_plugin.plugin:Hello"}}), "cannot be installed"),
+        (_package(entry_points={"sudoo.engines": {"x": "hello_plugin.plugin:Hello"}}), "cannot be installed"),
+        (_package(entry_points={"sudoo.frameworks": {"x": "hello_plugin.plugin:Hello"}}), "cannot be installed"),
         (_package(entry_points={"sudoo.mailers": {"smtp": "hello_plugin.plugin:Hello"}}), "already provides"),
         ({**_package(), "pyproject.toml": '[project]\nname="x"\ndependencies=["requests"]\n'}, "other Python packages"),
         ({**_package(), "requirements.txt": "requests==2.0\n"}, "other Python packages"),
@@ -673,6 +675,38 @@ def test_a_dependency_on_the_plugin_sdk(
     else:
         with pytest.raises(plugin_manager.PluginRefused, match=re.escape(message)):
             plugin_manager.check_package(_zip(files), FREE, "1.0.0")
+
+
+@pytest.mark.parametrize(
+    "listed",
+    [
+        "", '"sudoo-plugin-sdk"', '"sudoo-plugin-sdk>=0.2.0,<1.0.0"', '"Sudoo_Plugin.SDK >= 0.2.0 , < 1.0.0"',
+        '"sudoo-plugin-sdk~=0.2.0"', '"sudoo-plugin-sdk==0.2.0"', '"sudoo-plugin-sdk>=0.2"', '"sudoo-plugin-sdk<1.0"',
+        '"sudoo-plugin-sdk>=0.2.0,"', '"sudoo-plugin-sdk>=0.3.0"', '"sudoo-plugin-sdk!=0.2.0"', '"sudoo-plugin-sdk===0.2.0"',
+        '"sudoo-plugin-sdk[test]>=0.2.0"', '"sudoo-plugin-sdk>=0.2.0; python_version>\'3\'"', '"sudoo-plugin-sdk>=0.2.0rc1"',
+        '"requests"', '"sudoo-plugin-sdk", "requests"', '"sudoo-plugin-sdk @ https://example.com/x.whl"',
+    ],
+)  # fmt: skip
+@pytest.mark.parametrize("more", ["", '[project.optional-dependencies]\ntest = ["pytest"]\n'])
+def test_the_sdks_validate_refuses_what_the_panel_refuses(
+    monkeypatch: pytest.MonkeyPatch, listed: str, more: str
+) -> None:
+    """One rule in two places: a developer hears about it before the upload, not from the first panel."""
+    from sudoo_plugin_sdk.installable import dependency_errors
+
+    monkeypatch.setattr(plugin_manager, "package_version", lambda name: "0.2.0")
+    text = f'[project]\nname = "x"\ndependencies = [{listed}]\n{more}'
+    files = {**dict(_entries(make_package(FREE, "1.0.0", module="sdk_hello"))), "pyproject.toml": text}
+    try:
+        plugin_manager.check_package(_zip(files), FREE, "1.0.0")
+        refused = False
+    except plugin_manager.PluginRefused:
+        refused = True
+    assert bool(dependency_errors({"pyproject.toml": text}, "0.2.0")) is refused
+
+
+def test_the_panel_offers_the_sdk_it_has() -> None:
+    assert plugin_manager.package_version("sudoo-plugin-sdk") == plugin_manager.SDK_VERSION
 
 
 def test_a_refused_install_says_why(hub: FakeHub, admin: Client) -> None:

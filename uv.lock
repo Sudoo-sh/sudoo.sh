@@ -2253,7 +2253,7 @@ dev = [
 
 [[package]]
 name = "sudoo-plugin-sdk"
-version = "0.1.1"
+version = "0.2.0"
 source = { git = "https://github.com/Sudoo-sh/sudoo-plugin-sdk?rev=996e8992f91f231fb9bdc122d554d1e3e5295f0a#996e8992f91f231fb9bdc122d554d1e3e5295f0a" }
 dependencies = [
     { name = "cryptography" },

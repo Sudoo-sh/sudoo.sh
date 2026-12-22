@@ -153,9 +153,12 @@ leaves out is one whose [capabilities](#6-capabilities) it does not list.
 | `image` | the image, by name and tag; the engine pins the digest |
 | `command`, `environment` | as the container gets them |
 | `ports` | the ports it listens on, each with the `.env` key that holds its published port |
-| `volumes`, `mounts` | its data volumes, and folders of the instance mounted read-only |
+| `mounts` | its data volumes, and folders and files of the instance mounted read-only; one with a secret `must_exist` |
 | `capabilities` | what it needs beyond an unprivileged process (Linux capabilities); every other one is dropped |
-| `health` | the command or HTTP path that says it is ready |
+| `health` | the command that says it is ready |
+| `after` | the services it waits for: until they are healthy when they have a `health`, until they have ended well when they run `once` |
+| `once` | it does its work and ends, as preparing the configuration does |
+| `limits`, `stop_seconds`, `stop_signal` | its memory and processor limits, and how it is stopped |
 
 Hardening stays with the engine: read-only system files, no new privileges, dropped capabilities, ports on
 `127.0.0.1` only. A framework can ask for the few Linux capabilities above, which the panel checks against a fixed

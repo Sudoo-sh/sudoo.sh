@@ -594,10 +594,9 @@ def _memory(text: str | None) -> int:
 
 def _expected_mounts(name: str, service: dict[str, Any]) -> set[tuple[str, str, str, bool]]:
     found = set()
-    for volume in service.get("volumes", []):
-        source, destination, *mode = volume.split(":")
+    for source, destination, read_only in compose.mounts(service):
         if source.startswith("/"):
-            found.add(("bind", source, destination, not mode))
+            found.add(("bind", source, destination, not read_only))
         else:
             found.add(("volume", f"{store.project(name)}_{source}", destination, True))
     return found
@@ -633,6 +632,10 @@ def compare(name: str, service: str, spec: dict[str, Any], kept: dict[str, Any],
     differs("restart policy", (host.get("RestartPolicy") or {}).get("Name"), want["restart"])
     if "command" in want:
         differs("command", config.get("Cmd"), want["command"])
+    if "entrypoint" in want:
+        differs("entry point", config.get("Entrypoint"), want["entrypoint"])
+    if "healthcheck" in want:
+        differs("health check", (config.get("Healthcheck") or {}).get("Test"), want["healthcheck"]["test"])
     differs("init process", bool(host.get("Init")), True)
     differs("devices", host.get("Devices") or [], [])
     for mode in ("PidMode", "UsernsMode", "UTSMode"):

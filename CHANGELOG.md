@@ -26,6 +26,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Log search:** a regular expression with large nested counts, for example `((a{999}){999}){999}`, could use all the
+  memory of the server. It is refused now.
 - **The last push of a large burst is not missed:** when a repository sends more push messages than
   `PUSH_MESSAGES_PER_MINUTE` accepts, a signed push over the limit makes the panel look at that repository once,
   `PUSH_LOOK_AGAIN_SECONDS` (60) later. `PUSH_LOOK_AGAIN_CEILING` (10 times the limit) bounds what is examined in a

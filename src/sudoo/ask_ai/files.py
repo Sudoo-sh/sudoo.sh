@@ -9,8 +9,8 @@ repositories: not included. Nothing here writes, runs or checks out anything.
 from __future__ import annotations
 
 import fnmatch
-import re
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +25,9 @@ LIST_MAX, READ_MAX, SEARCH_MAX = 500, 400, 100
 LINE_MAX = 500
 FILE_MAX = 1_000_000  # characters: a larger file (data, a minified library) is not read
 SEARCH_FILES = 3000
+MASK_SEARCH_SECONDS = 10.0
+"""Longest time one search may take to hide the secrets of the files it reads for the first time; one file has
+scrub.SECONDS. The matching itself has logs.PATTERN_ENTRY_SECONDS a line and logs.PATTERN_REQUEST_SECONDS a search."""
 _SECRET_NAMES = (
     ".env*", "*.env", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "id_rsa*", "id_dsa*", "id_ecdsa*",
     "id_ed25519*", "*credential*", "*secret*", ".netrc", "_netrc", ".pgpass", ".htpasswd", ".npmrc", ".pypirc",
@@ -34,8 +37,8 @@ _BINARY = (
     ".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".pdf", ".zip", ".gz", ".tar", ".woff", ".woff2", ".ttf", ".eot",
     ".otf", ".mp3", ".mp4", ".xlsx", ".docx", ".pyc", ".so", ".mo", ".min.js", ".min.css",
 )  # fmt: skip
-_NAMED = re.compile(
-    r"(?i)([\w.-]*(?:pass(?:word|wd|phrase)?|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[\w.-]*"
+_NAMED = scrub._Bounded(
+    r"(?i)((?:pass(?:word|wd|phrase)?|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[\w.-]*"
     r"[\"']?\s*[:=]\s*)([\"'])(?=[^\"'\n]{4})[^\"'\n]*\2"
 )
 
@@ -46,7 +49,7 @@ def hidden(path: str) -> bool:
 
 
 def mask(text: str) -> str:
-    """`text` with keys and passwords hidden, and every line in its place."""
+    """`text` with keys and passwords hidden, and every line in its place. Call it inside scrub.bounded."""
     text = scrub._PEM.sub(lambda m: scrub.HIDDEN + "\n" * m.group(0).count("\n"), text)
     text = scrub._JWT.sub(scrub.HIDDEN, text)
     text = scrub._KNOWN.sub(scrub.HIDDEN, text)
@@ -87,7 +90,8 @@ class Files:
             raise _refused("This path is outside the repository.", 403)
         return "/".join(parts)
 
-    def _load(self, paths: list[str]) -> None:
+    def _load(self, paths: list[str], seconds: float = scrub.SECONDS) -> None:
+        """Read `paths`, with their secrets hidden. A file that cannot be masked in time is not shown at all."""
         with self._lock:
             missing = [path for path in paths if path not in self._texts]
             if not missing:
@@ -99,12 +103,19 @@ class Files:
                 texts = mirror.contents(self._copy, wanted)
             except mirror.GitError:
                 raise _refused("The files of this branch cannot be read now.", 503) from None
+            until = time.monotonic() + seconds
             for path in missing:
+                if time.monotonic() > until:  # what was read is kept: the same search again goes on from here
+                    raise _refused("Reading these files takes too long: search in one folder.", 400)
                 text = texts.get(oids.get(path, ""))
+                self._texts[path] = None
                 if text is None or "\0" in text or len(text) > FILE_MAX:
-                    self._texts[path] = None
-                else:
-                    self._texts[path] = [line[:LINE_MAX] for line in mask(text).splitlines()]
+                    continue
+                try:
+                    with scrub.bounded(scrub.SECONDS):
+                        self._texts[path] = [line[:LINE_MAX] for line in mask(text).splitlines()]
+                except TimeoutError:
+                    continue
 
     def list(self, path: str = "") -> list[FileEntry]:
         folder = self._clean(path)
@@ -146,20 +157,23 @@ class Files:
         ]
         if len(files) > SEARCH_FILES:
             raise _refused(f"More than {SEARCH_FILES} files: search in one folder.", 400)
-        self._load(files)
+        self._load(files, MASK_SEARCH_SECONDS)
         most = max(1, min(int(max_results), SEARCH_MAX))
         found: list[FileMatch] = []
         needle = text.lower()
+        until = time.monotonic() + logs.PATTERN_REQUEST_SECONDS
         for file in files:
             for number, line in enumerate(self._texts[file] or [], 1):
                 try:
+                    if time.monotonic() > until:
+                        raise TimeoutError
                     hit = (
                         pattern.search(line, timeout=logs.PATTERN_ENTRY_SECONDS, concurrent=True)
                         if pattern
                         else needle in line.lower()
                     )
                 except TimeoutError:
-                    raise _refused("This expression takes too long. Simplify it.", 400) from None
+                    raise _refused("This search takes too long. Simplify it, or search in one folder.", 400) from None
                 if hit:
                     found.append(FileMatch(file, number, line))
                     if len(found) >= most:

@@ -52,6 +52,9 @@ MATCH_CHARS = 4096
 """Only the first characters of an entry are searched (a megabyte line cannot slow a search down)."""
 PATTERN_ENTRY_SECONDS = 0.02
 PATTERN_REQUEST_SECONDS = 2.0
+PATTERN_REPEATS = 500_000
+"""Largest size of a pattern once its counted repetitions are written out: they multiply when nested, and compiling
+`((a{999}){999}){999}` would use all the memory of the server before any time limit applies."""
 MAX_SCAN_BYTES = 64 * 2**20
 """A page reads at most this much of a log (Docker's rotated files are far smaller by default)."""
 JOB_LOG_LINES = 20000
@@ -171,11 +174,22 @@ def matcher(query: str) -> Callable[[str], bool]:
     return lambda line: wanted in line.casefold()
 
 
+def _written_out(pattern: str) -> int:
+    """At most how large `pattern` gets with every `{n,m}` in it written out, as if all of them were nested."""
+    size = len(pattern)
+    for counts in re.findall(r"\{([^{}]*)\}", pattern):
+        size *= max([1, *(int(number) for number in re.findall(r"[0-9]+", counts))])
+    return size
+
+
 def compile_pattern(pattern: str) -> regex.Pattern[str]:
-    """`pattern` as a regular expression (ignoring case), or ValueError with what is wrong: too long, not valid, or
-    too slow already on short probe texts (nested repetitions such as `(a+)+`)."""
+    """`pattern` as a regular expression (ignoring case), or ValueError with what is wrong: too long, not valid, too
+    large with its repetitions written out, or too slow already on short probe texts (nested repetitions such as `(a+)+`).
+    """
     if len(pattern) > MAX_QUERY:
         raise ValueError(f"The pattern is too long (at most {MAX_QUERY} characters).")
+    if _written_out(pattern) > PATTERN_REPEATS:
+        raise ValueError("This regular expression repeats too much (counts such as {1000} multiply). Simplify it.")
     try:
         compiled = regex.compile(pattern, regex.IGNORECASE | regex.V0)
     except (regex.error, OverflowError, RecursionError) as error:

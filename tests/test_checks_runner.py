@@ -343,7 +343,7 @@ def test_custom_checks_run_their_command_with_their_own_minutes(
     build = _build(project["id"])
     timeouts: list[float] = []
 
-    def call(args: list[str], timeout: float, stdin: bytes | None = None) -> tuple[int, bytes]:
+    def call(args: list[str], timeout: float, stdin: bytes | None = None, stop: object = None) -> tuple[int, bytes]:
         if args[:2] == ["docker", "run"]:
             timeouts.append(timeout)
         return docker(args, timeout, stdin)

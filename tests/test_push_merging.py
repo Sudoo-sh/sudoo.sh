@@ -186,6 +186,9 @@ def test_the_wait_survives_a_restart(world: World) -> None:
 
 def test_get_latest_code_never_waits_and_takes_the_waiting_pushes(world: World, admin: Client) -> None:
     client, headers = admin
+    addons = str(store.addons_dir("pm-dev"))  # only an instance with a repository has code to update
+    subprocess.run(["git", "init", "-q", addons], check=True)
+    subprocess.run(["git", "-C", addons, "config", "remote.origin.url", "https://github.com/Acme/Merge"], check=True)
     triggers.request_update("pm-dev", "push 1")
     triggers.request_update("pm-dev", "push 2")
     answer = client.post("/api/v1/instances/pm-dev/actions/update", json={}, headers=headers)

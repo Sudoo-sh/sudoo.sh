@@ -117,11 +117,11 @@ describe("an update that waits for more pushes", () => {
   });
 
   it("shows at the top of the branch's history, for that branch's instances only", () => {
-    state.list = [settling({ pushes: 1 }), settling({ id: "dq2", instance: "other" })];
+    state.list = [settling({ pushes: 1 }), settling({ id: "dq2", instance: "shop-staging" })];
     const out = renderToStaticMarkup(<WaitingUpdates instances={["shop-main"]} />);
     expect(out).toContain("Waiting for more pushes");
     expect(out).toContain("1 push so far");
-    expect(out).not.toContain("other");
+    expect(out).not.toContain("shop-staging");
     expect(renderToStaticMarkup(<WaitingUpdates instances={["elsewhere"]} />)).toBe("");
   });
 

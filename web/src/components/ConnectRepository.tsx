@@ -127,7 +127,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
     !!setup && (step === "github" || step === "key" || (step === "messages" && !!setup.messages.set_up)),
     async () => {
       if (!setup) return;
-      take(await api.page<RepositorySetup>(`${pathOf(setup.repo)}${step === "messages" ? "" : "?check=true"}`));
+      take(await api.page<RepositorySetup>(`${pathOf(setup.name)}${step === "messages" ? "" : "?check=true"}`));
     },
     meta.check_seconds,
     meta.check_minutes,
@@ -196,7 +196,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
     const tab = way === "github" && github?.action !== "ready" ? openTab() : null;
     void attempt(async () => {
       try {
-        const found = take(await send(`${pathOf(setup!.repo)}/way`, { way }));
+        const found = take(await send(`${pathOf(setup!.name)}/way`, { way }));
         setChoosing(false);
         if (way === "github") await goToGitHub(found, tab);
       } catch (error) {
@@ -210,8 +210,8 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
   const made = useRef(false);
   const makeSecret = (again: boolean) =>
     attempt(async () => {
-      if (!setup!.started && setup!.way !== "github") await send(`${pathOf(setup!.repo)}/way`, { way: "key" });
-      take(await send(`${pathOf(setup!.repo)}/messages`, again ? { new_secret: true } : {}));
+      if (!setup!.started && setup!.way !== "github") await send(`${pathOf(setup!.name)}/way`, { way: "key" });
+      take(await send(`${pathOf(setup!.name)}/messages`, again ? { new_secret: true } : {}));
     });
   useEffect(() => {
     if (step !== "messages" || made.current || secret || !setup) return;
@@ -379,7 +379,7 @@ export function ConnectRepository(props: ConnectRepositoryProps) {
                 size="sm"
                 icon={<RefreshCw />}
                 loading={busy}
-                onClick={() => void attempt(async () => take(await send(`${pathOf(setup.repo)}/key`)))}
+                onClick={() => void attempt(async () => take(await send(`${pathOf(setup.name)}/key`)))}
               >
                 {t.code.another}
               </Button>

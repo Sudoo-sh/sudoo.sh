@@ -228,7 +228,7 @@ def repositories() -> Response:
     deploy_keys = gh.keys()
     keys = {key["repo"]: key for key in deploy_keys}
     from_app = {str(r["full_name"]).lower(): r for r in listed}
-    names = _names(projects_of, keys, channels, known) | {rid: r["full_name"] for rid, r in from_app.items()}
+    names = _names(projects_of, keys, channels, known.setups) | {rid: r["full_name"] for rid, r in from_app.items()}
     manages, public = can("github.manage"), _own_address()
 
     def shown(rid: str) -> bool:
@@ -294,15 +294,22 @@ class _Known:
 
 
 def _names(
-    projects_of: Mapping[str, Any], keys: Mapping[str, Any], channels: Mapping[str, Any], known: _Known
+    projects_of: Mapping[str, Any], keys: Mapping[str, Any], channels: Mapping[str, Any], setups: Mapping[str, Any]
 ) -> dict[str, str]:
     """{repository: its name as written}: of a project, with a deploy key, with Instant updates or being connected."""
-    return (
-        {rid: str(p["repository"]) for rid, p in projects_of.items()}
-        | {rid: key["spelling"] or rid for rid, key in keys.items()}
-        | {rid: str(channel["repository"]) for rid, channel in channels.items()}
-        | {rid: str(setup["repository"]) for rid, setup in known.setups.items()}
-    )
+
+    def name(rid: str) -> str:
+        found = (docs.get(rid) for docs in (projects_of, keys, channels, setups))
+        return gh.best_spelling(*(doc.get("spelling") or doc.get("repository") for doc in found if doc), rid)
+
+    return {rid: name(rid) for rid in {*projects_of, *keys, *channels, *setups}}
+
+
+def name_of(rid: str, written: str = "") -> str:
+    """The name of one repository as its project, its key or its connection writes it, else as `written`."""
+    docs = projects.by_repository(rid), push_messages.get(rid), connecting.get(rid)
+    project, channel, setup = ((doc or {}).get("repository") for doc in docs)
+    return gh.best_spelling(project, gh.spelling_of(rid), channel, setup, written, rid)
 
 
 # --------------------------------------------------------------------------- deploy keys and checks
@@ -321,7 +328,8 @@ def create_key() -> Response:
     log("deploy key created", detail=rid)
     access_check.forget()
     return created(
-        {"repo": rid, "public_key": public_key, "github_url": gh.add_key_url(rid)}, f"{PREFIX}/deploy-keys/{rid}"
+        {"repo": rid, "public_key": public_key, "github_url": gh.add_key_url(name_of(rid))},
+        f"{PREFIX}/deploy-keys/{rid}",
     )
 
 
@@ -341,8 +349,8 @@ def delete_key(owner: str, repo: str) -> Response:
 # --------------------------------------------------------------------------- Instant updates
 
 
-def _hook_page(rid: str) -> str:
-    return f"https://github.com/{rid}/settings/hooks"
+def _hook_page(name: str) -> str:
+    return f"https://github.com/{name}/settings/hooks"
 
 
 def _refused(channel: dict[str, Any]) -> dict[str, Any] | None:
@@ -436,7 +444,7 @@ def _push_repository(
         "connected_by": connected_by,
         "app_tells": connected_by == "github-app" and _trigger_running(),
         "check_minutes": arrivals.check_minutes(rid, arrived),
-        "page_url": _hook_page(rid),
+        "page_url": _hook_page(name),
     }
     status, problem = _status(entry, known.readings.get(rid))
     return {**entry, "status": status, "problem": problem}
@@ -456,11 +464,11 @@ def _repository_of(owner: str, repo: str) -> str:
 
 
 def _with_secret(rid: str, secret: str) -> dict[str, Any]:
-    channel = push_messages.get(rid) or {}
+    name = name_of(rid)
     return {
-        **_push_repository(rid, str(channel.get("repository") or rid), channel, _own_address()),
+        **_push_repository(rid, name, push_messages.get(rid) or {}, _own_address()),
         "secret": secret,
-        "new_page_url": f"{_hook_page(rid)}/new",
+        "new_page_url": f"{_hook_page(name)}/new",
     }
 
 
@@ -473,7 +481,7 @@ def list_push_messages() -> Response:
     known = _Known.read()
     projects_of = {str(p["repository_id"]): p for p in projects.all_projects() if _has_repository(p)}
     deploy_keys = gh.keys()
-    names = _names(projects_of, {key["repo"]: key for key in deploy_keys}, channels, known)
+    names = _names(projects_of, {key["repo"]: key for key in deploy_keys}, channels, known.setups)
     public = _own_address()
     return ok(
         [_push_repository(rid, names[rid], channels.get(rid), public, known) for rid in sorted(names) if _manages(rid)],
@@ -488,7 +496,7 @@ def set_up_push_messages() -> Response:
     rid, name = gh.repo_id(reference), gh.repo_name(reference)
     assert rid is not None and name is not None  # repo_reference refused anything else
     _refuse_unless_managed(rid)
-    secret = push_messages.create(rid, name, panel_address_for_messages(), g.user["name"])
+    secret = push_messages.create(rid, name_of(rid, name), panel_address_for_messages(), g.user["name"])
     if secret is None:
         abort(409, "Instant updates are set up for this repository already. Make a new secret instead.")
     log("instant updates set up", detail=rid)

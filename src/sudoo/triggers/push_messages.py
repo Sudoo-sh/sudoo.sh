@@ -159,7 +159,8 @@ class RepositoryMessages(GitHubWebhook):
             self._refuse(rid, "repository", 403, "This secret belongs to another repository.")
         event = request.headers.get("X-GitHub-Event", "")
         now = time.time()
-        _record(rid, ok_at=now)
+        _record(rid, ok_at=now, repository=str(about["full_name"]))  # as GitHub itself writes it
+        github.learn_spelling(str(about["full_name"]))
         if event == "ping":
             return jsonify(ok=True, message="Message received. Pushes will update the matching instances.")
         if event != "push" and not (event in ("create", "delete") and payload.get("ref_type") == "branch"):

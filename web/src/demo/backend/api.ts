@@ -4169,7 +4169,7 @@ const setupState = (name: string, secret?: string, looked = false) => {
       owner_type: app ? null : "Organization",
     },
     instant: step === "done",
-    key: step === "key" ? { public_key: setup!.key, page_url: `https://github.com/${rid}/settings/keys/new` } : null,
+    key: step === "key" ? { public_key: setup!.key, page_url: `https://github.com/${name}/settings/keys/new` } : null,
     messages: { ...entry, new_page_url: `${entry.page_url}/new`, address_public: true, ...(secret ? { secret } : {}) },
   };
 };
@@ -4205,7 +4205,7 @@ const stepDone = (setup: DemoSetup) => {
           spelling: setup.name,
           public_key: setup.key,
           created: Date.now() / 1000,
-          github_url: `https://github.com/${entry.repo}/settings/keys/new`,
+          github_url: `https://github.com/${setup.name}/settings/keys/new`,
         });
       Object.assign(entry, { connected_by: "deploy-key", app_tells: false, setup: "messages" });
     }

@@ -41,6 +41,7 @@ import { CommitHash } from "@/components/CommitHash";
 import { DeployMark } from "@/components/DeployWindows";
 import { ConnectButton } from "@/components/ConnectAs";
 import { ChecksBadge } from "@/components/RepoGuard";
+import { AskAi } from "@/components/AskAi";
 import { ExplainWithAi } from "@/components/ExplainWithAi";
 import { ModuleOutcomeLine } from "@/components/ModuleOutcome";
 import { SwitchSteps } from "@/components/SwitchSteps";
@@ -256,6 +257,7 @@ function BuildCard({ build, ctx, branch }: { build: Build; ctx: Context; branch:
       {build.status === "failed" && build.failure && (
         <ExplainWithAi project={ctx.project} build={build.id} lang={locale === "ar" ? "ar" : "en"} />
       )}
+      {build.status === "failed" && <AskAi project={ctx.project} kind="build" target={build.id} />}
       {build.status === "failed" && <Notified notified={build.notified} />}
       <SwitchSteps record={build.switch} compact />
       {build.tests && <TestsLine tests={build.tests} />}

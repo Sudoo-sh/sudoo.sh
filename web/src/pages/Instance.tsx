@@ -35,6 +35,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useCapacity, useInstance } from "@/api/queries";
 import { type Permission } from "@/api/types";
+import { AskAi } from "@/components/AskAi";
 import { Monogram } from "@/components/InstanceCard";
 import { StageTag } from "@/components/StageTag";
 import { DomainsCore } from "@/components/DomainsCore";
@@ -600,6 +601,9 @@ export function InstanceView({
             </div>
           )}
         </Callout>
+      )}
+      {instance.update_failure && instance.project && (
+        <AskAi project={instance.project.id} kind="instance" target={instance.name} />
       )}
       {!plain && (
         <DeployQueued name={instance.name} production={production} canUpdate={can("instances.update")} busy={busy} />

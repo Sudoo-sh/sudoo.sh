@@ -4173,6 +4173,22 @@ tr.invited {
 .why-failed h3 {
   margin: 0;
 }
+.ask-ai-form,
+.ask-ai-answer {
+  padding: var(--s3);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  h3,
+  h4,
+  p,
+  ul {
+    margin: 0;
+  }
+}
+.ask-ai-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .why-cause {
   padding: var(--s3);
   border: 1px solid var(--hairline-strong);

@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.12.1] - 2026-12-22
+
+### Fixed
+
+- **Deploy keys of repositories with capital letters in their name:** a key made in "Connect a repository" was kept under
+  the name in lower case, so git did not use it for a project that writes the name with capitals: the dialog said that
+  the code can be read, and the project could not read it. The key now works however an address or a submodule writes the
+  name, and keys made by 3.12.0 repair themselves when the panel starts or reads the repository.
+- **The repository's name stays as you wrote it:** Code access, the dialog and the pages it opens on GitHub showed
+  "company/repository" in lower case as soon as the setup had begun.
+
 ## [3.12.0] - 2026-12-22
 
 ### Added
@@ -3000,7 +3011,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.0...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.1...HEAD
+[3.12.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.0...v3.12.1
 [3.12.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.7...v3.12.0
 [3.11.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.6...v3.11.7
 [3.11.6]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.5...v3.11.6

@@ -40,8 +40,7 @@ def _repository(owner: str, repo: str) -> tuple[str, str]:
         abort(404, "There is no such repository.")
     rid = name.lower()
     pages._refuse_unless_managed(rid)
-    doc = connecting.get(rid)
-    return rid, str(doc["repository"]) if doc else name
+    return rid, pages.name_of(rid, name)
 
 
 def _begun(owner: str, repo: str) -> tuple[str, str, dict[str, Any]]:
@@ -77,10 +76,10 @@ def _state(rid: str, name: str, reading: dict[str, Any] | None = None, ways: boo
         "reading": reading,
         "github": github,
         "instant": messages["state"] in ("ready", "working") or (way == "github" and pages._trigger_running()),
-        "key": {"public_key": connecting.public_key(rid), "page_url": gh.add_key_url(rid)} if step == "key" else None,
+        "key": {"public_key": connecting.public_key(rid), "page_url": gh.add_key_url(name)} if step == "key" else None,
         "messages": {
             **messages,
-            "new_page_url": f"{pages._hook_page(rid)}/new",
+            "new_page_url": f"{pages._hook_page(name)}/new",
             "address_public": bool(pages._own_address()),
         },
     }
@@ -101,6 +100,7 @@ def look() -> Response:
         abort(400, "Paste the address of a repository on GitHub, for example https://github.com/company/repository.")
     rid = name.lower()
     pages._refuse_unless_managed(rid)
+    name = pages.name_of(rid, name)
     return ok(_state(rid, name, _look(rid, name), ways=True), meta=_meta())
 
 

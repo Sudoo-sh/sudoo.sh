@@ -48,7 +48,7 @@ import { away } from "@/lib/connect-repository";
 import { ConnectRepository, ConnectRepositoryButton, type ConnectRepositoryProps } from "./ConnectRepository";
 
 const NAME = "Acme/Shop";
-const HOME = "/repository-setup/acme/shop";
+const HOME = "/repository-setup/Acme/Shop"; // spelled as its project or key writes it
 const messages = {
   repo: "acme/shop",
   name: NAME,

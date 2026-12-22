@@ -201,10 +201,12 @@ def _look(rid: str, name: str) -> dict[str, Any]:
     way = (get(rid) or {}).get("way")
     if way == GITHUB:
         return _look_through_app(rid, name)
+    github.learn_spelling(name)
     if way == KEY and key_waits(rid):
         ok, log = _git_reads(f"git@github.com:{name}.git", **{git_ssh.KEYS_ENV: str(_waiting_folder().parent)})
         if ok:
             _accept(rid)
+            github.learn_spelling(name)
         return {"ok": ok, "reason": None if ok else _refusal(log, keyed=True)}
     github_app.sync_if_stale()  # an installation made on GitHub itself counts at once
     ok, log = _git_reads(f"https://github.com/{name}")

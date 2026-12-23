@@ -131,6 +131,7 @@ ACTIONS = {
     "update": ("Get latest code", "update", "instances.update"),
     "update-submodules": ("Update submodules", "update", "instances.update"),
     "rollback-code": ("Roll back the code", "update", "instances.update"),  # instances/seamless.py
+    "change-release": ("Change the release", "update", "instances.update"),  # of an instance built from apps
     "restart": ("Restart", "restart", "instances.update"),
     "start": ("Start", "wake", "instances.update"),
     "add-submodule": ("Add submodule", "submodule", "instances.update"),
@@ -160,7 +161,7 @@ instance that is not running they count as one more running instance, like a sta
 BUILD_ACTIONS = frozenset({"update", "update-submodules", "rollback-code"})
 """Actions that build the instance from its branch's latest code: each is a build of the branch (projects/builds.py)."""
 
-CODE_ACTIONS = (BUILD_ACTIONS - {"rollback-code"}) | {"add-submodule", "remove-submodule"}
+CODE_ACTIONS = (BUILD_ACTIONS - {"rollback-code"}) | {"change-release", "add-submodule", "remove-submodule"}
 """Actions that change the instance's code: they wait for the deploy window like a push (_refuse_closed_window)."""
 
 CONNECTED_APP_ACTIONS = frozenset({"start", "pause", "restart", "backup", "delete"})
@@ -1312,6 +1313,7 @@ PRODUCTION_CONFIRMED = {
     "rollback": "roll back",
     "change-engine": "move to another engine (it is switched off during the move)",
     "switch-branch": "put another branch's code on",
+    "change-release": "put another release on",
 }
 """Actions on a production instance that need "confirm_production": true (deleting has its own confirmation)."""
 
@@ -1344,6 +1346,28 @@ def _check_delete_confirmed(name: str, data: Mapping[str, Any], production: bool
         abort(400, 'Confirm the deletion ("confirm": true, or the instance name).')
     if production and not stage_typed and check.flag(data, "confirm_production") is not True:
         abort(400, 'This is a production instance: confirm that it is deleted ("confirm_production": true).')
+
+
+def _releases(name: str, data: Mapping[str, Any]) -> dict[str, str]:
+    """The releases a request chooses for apps of the instance: {"releases": {app: release}}."""
+    if not _built(name):
+        abort(404, "The code of this instance is a repository's branch: it has no releases to choose from.")
+    given = data.get("releases")
+    if not isinstance(given, dict) or not given or len(given) > 200:
+        abort(400, 'Send the releases, by app: {"releases": {"erpnext": "v16.64.0"}}.')
+    releases = {str(app): check.text(given, app, max_length=100) for app in given}
+    problem = frameworks.of(name).releases_problem(store.read_env(name), releases)
+    if problem:
+        abort(409, problem)
+    return releases
+
+
+@blueprint.get("/instances/<name>/releases")
+@require("instances.update")
+def newer_releases(name: str) -> Response:
+    """The apps of an instance that are at a release, and the newer releases each can go to."""
+    existing(name)
+    return ok(frameworks.of(name).newer_releases(store.read_env(name)))
 
 
 def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[..., Any], tuple[Any, ...]]:
@@ -1386,6 +1410,8 @@ def _job_for(action: str, name: str, data: Mapping[str, Any]) -> tuple[Callable[
         )
     if action in simple:
         return simple[action]
+    if action == "change-release":
+        return operations.change_release, (name, _releases(name, data))
     if action == "rollback-code":
         if seamless.previous(name) is None:
             abort(

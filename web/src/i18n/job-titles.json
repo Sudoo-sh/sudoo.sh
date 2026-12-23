@@ -16,6 +16,7 @@
     "Cancel the Odoo upgrade",
     "Cancel the Odoo upgrade (automatic)",
     "Change the admin password",
+    "Change the release",
     "Connect a repository",
     "Create instance",
     "Daily backup",

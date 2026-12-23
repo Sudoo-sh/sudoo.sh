@@ -17,6 +17,7 @@ const AR_EXACT: Record<string, string> = {
   // job titles (web/v1/instances.py ACTIONS, background.py, plugin_manager.py, integrity.py)
   "Create instance": "إنشاء البيئة",
   "Get latest code": "جلب أحدث شيفرة",
+  "Change the release": "تغيير الإصدار",
   "Update submodules": "تحديث الوحدات الفرعية",
   Restart: "إعادة التشغيل",
   Start: "التشغيل",

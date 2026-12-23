@@ -160,12 +160,17 @@ def _run_once(job: Job, name: str, service: str, step: Step, timeout: float) -> 
 # ------------------------------------------------------------------ updating
 
 
-def update(job: Job, name: str, paused: bool) -> None:
-    """Get the newest code, as operations.update_code does for an instance with a folder of code."""
+def update(job: Job, name: str, paused: bool, releases: Mapping[str, str] | None = None) -> None:
+    """Get the newest code, as operations.update_code does for an instance with a folder of code. `releases`: these
+    apps at these releases instead, with a backup first whatever SAFE_UPDATES says."""
     framework, env = frameworks.of(name), store.read_env(name)
-    safe = stages.safe_updates(env)
-    job.step("Building the newest code")
-    new = framework.new_code(job, name, env)
+    safe = stages.safe_updates(env) or releases is not None
+    if releases is None:
+        job.step("Building the newest code")
+        new = framework.new_code(job, name, env)
+    else:
+        job.step("Building the code")
+        new = framework.code_at(job, env, releases)
     if new is None:
         job.note("Already up to date: there is nothing new.")
         STATE.update(name, update_failed=None)

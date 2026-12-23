@@ -2036,6 +2036,14 @@ export interface FrameworkInfo {
   capabilities: string[];
 }
 
+/** GET /instances/<name>/releases: an app at a release and the newer ones it can go to; `problem`: why none are known */
+export interface AppReleases {
+  name: string;
+  ref: string;
+  releases: string[];
+  problem: string | null;
+}
+
 /** GET /frameworks/<id>/apps: an app the form lists, its newest release first; `problem`: why it has none */
 export interface OfferedApp {
   name: string;

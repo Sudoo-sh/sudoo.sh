@@ -157,7 +157,75 @@ def recipe(version: str, settings: Settings) -> Recipe:
 
 def new_code(job: Job, env: Mapping[str, str], version: str, settings: Settings) -> NewCode | None:
     old = from_env(env)
-    new = newest(old)
+    return _between(job, old, newest(old), version, settings)
+
+
+def _number(release: str) -> tuple[int, ...]:
+    match = RELEASE.fullmatch(release)
+    return tuple(map(int, match.groups())) if match else ()
+
+
+def newer_releases(env: Mapping[str, str], settings: Settings) -> list[dict[str, Any]]:
+    """The apps of an instance that are at a release, each with the releases it can go to: newer ones of the same major
+    version, the newest first. `problem` says why they could not be read."""
+    apps = [app for app in from_env(env) if RELEASE.fullmatch(app.ref)]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        read = list(pool.map(_tags, [app.url for app in apps]))
+    return [
+        {
+            "name": app.name,
+            "ref": app.ref,
+            "releases": [one for one in releases(tags, str(_number(app.ref)[0])) if _number(one) > _number(app.ref)][
+                : settings.frappe_releases_shown
+            ],
+            "problem": error,
+        }
+        for app, (tags, error) in zip(apps, read, strict=True)
+    ]
+
+
+def moved(apps: Iterable[App], wanted: Mapping[str, str]) -> tuple[App, ...]:
+    """The apps with those in `wanted` at another release; the others stay as they are. The commits of the moved ones
+    are still zeros. Raises JobError for anything but a newer release of the same major version: data that was migrated
+    cannot be migrated back, and a new major version is more than an update."""
+    old = {app.name: app for app in apps}
+    for name, ref in wanted.items():
+        if name not in old:
+            raise JobError(f"this instance has no app {name}")
+        now, then = _number(old[name].ref), _number(ref)
+        if not now:
+            raise JobError(
+                f"{name} follows the branch {old[name].ref}, not a release", hint="Get its newest code instead."
+            )
+        if not then:
+            raise JobError(f"{ref} is not a release of {name}", hint="Choose one such as v16.68.0.")
+        if then == now:
+            raise JobError(f"{name} is at {ref} already")
+        if then < now:
+            raise JobError(
+                f"{name} cannot go back from {old[name].ref} to {ref}",
+                hint="Its data was changed for the newer release. Restore a backup to have the data from before.",
+            )
+        if then[0] != now[0]:
+            raise JobError(
+                f"{name} cannot go from {old[name].ref} to {ref}: that is another major version",
+                hint=f"Choose a release of version {now[0]}.",
+            )
+    return tuple(
+        replace(app, ref=wanted[name], commit="0" * 40) if name in wanted else app for name, app in old.items()
+    )
+
+
+def at_releases(
+    job: Job, env: Mapping[str, str], wanted: Mapping[str, str], version: str, settings: Settings
+) -> NewCode | None:
+    old = from_env(env)
+    new = tuple(replace(app, commit=_commit_of(app)) if app.name in wanted else app for app in moved(old, wanted))
+    return _between(job, old, new, version, settings)
+
+
+def _between(job: Job, old: tuple[App, ...], new: tuple[App, ...], version: str, settings: Settings) -> NewCode | None:
+    """What turns the apps `old` into `new`; None when they are the same code."""
     changed = [(a, b) for a, b in zip(old, new, strict=True) if a.commit != b.commit]
     if not changed:
         return None
@@ -176,7 +244,10 @@ def new_code(job: Job, env: Mapping[str, str], version: str, settings: Settings)
         image=reference,
         needs=found[0],
         target=image_key(made, new),
-        summary=", ".join(f"{a.name} {a.commit[:7]} to {b.commit[:7]}" for a, b in changed),
+        summary=", ".join(
+            f"{a.name} {a.commit[:7]} to {b.commit[:7]}" if a.ref == b.ref else f"{a.name} {a.ref} to {b.ref}"
+            for a, b in changed
+        ),
         values={APPS: to_env(new)},
     )
 

@@ -38,6 +38,7 @@
   "Cancel the Odoo upgrade": "إلغاء ترقية Odoo",
   "Cancel the Odoo upgrade (automatic)": "إلغاء ترقية Odoo (تلقائيًا)",
   "Change the admin password": "تغيير كلمة مرور المدير",
+  "Change the release": "تغيير الإصدار",
   "Checking GitHub for new code": "البحث عن شيفرة جديدة",
   "Checking for new code": "البحث عن شيفرة جديدة",
   "Checking that Odoo answers": "التحقق من استجابة Odoo",

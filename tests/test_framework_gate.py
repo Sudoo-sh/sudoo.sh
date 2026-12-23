@@ -62,6 +62,7 @@ def test_the_actions_every_instance_has(admin: Client, world: World, monkeypatch
         return Job(name, title, kind, more["user"])
 
     monkeypatch.setattr(jobs, "start", start)
+    monkeypatch.setattr(instances, "_releases", lambda name, data: {"web": "v2"})
     saved = {"file": "sampleone__site__20260101-000000__manual.zip", "db": "site", "kind": "manual", "created": 1.0}
     monkeypatch.setattr(backups, "own_backups", lambda name, kinds=(): [saved])
     monkeypatch.setattr(backups, "rollback_snapshot", lambda name: [saved])
@@ -71,7 +72,7 @@ def test_the_actions_every_instance_has(admin: Client, world: World, monkeypatch
         assert answer.status_code == 202, (action, answer.json)
     assert set(started.values()) == {
         operations.wake, operations.restart, operations.pause, operations.switch_off, operations.update_code,
-        operations.backup, operations.restore, operations.rollback, operations.repair, operations.delete,
+        operations.backup, operations.restore, operations.rollback, operations.repair, operations.delete, operations.change_release,
     }  # fmt: skip
     other = {"file": "other__site__20260101-000000__manual.zip"}
     assert admin[0].post(f"/api/v1/instances/{NAME}/actions/restore", json=other, headers=admin[1]).status_code == 409

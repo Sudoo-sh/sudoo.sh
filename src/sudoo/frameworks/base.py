@@ -285,6 +285,20 @@ class Framework(ABC):
         not touched."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
 
+    def newer_releases(self, env: Mapping[str, str]) -> list[dict[str, Any]]:
+        """The apps of an instance that are at a release, each with its name, its `ref`, the `releases` it can go to
+        and, when they could not be read, the `problem`."""
+        return []
+
+    def releases_problem(self, env: Mapping[str, str], releases: Mapping[str, str]) -> str | None:
+        """Why the apps of an instance cannot go to these releases (app: release), as people read it; None: they can.
+        Asked before the job, without reading any repository."""
+        return "The apps of this instance have no releases to choose from."
+
+    def code_at(self, job: Job, env: Mapping[str, str], releases: Mapping[str, str]) -> NewCode | None:
+        """The instance's code with these apps at these releases, built; None when it is what it has already."""
+        raise NotImplementedError
+
     def migration(self) -> tuple[str, Step]:
         """The service that migrates the data to new code, and how."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not build images")

@@ -347,6 +347,11 @@ A move between engines is the same backup and restore the panel uses for moves b
    it (not neutralised: it is the same instance); on Docker the code's Python libraries are installed again;
 5. Odoo starts on the new engine; the gateway follows the new address.
 
+**Python libraries.** `requirements.txt` is not installed on Kubernetes yet. Before step 1 the panel looks which of the
+libraries the code asks for the Odoo image does not have. If any, a move to Kubernetes is refused and its message names
+them; `ENGINE_MOVE_WITHOUT_LIBRARIES` allows it. A build or update on Kubernetes ends with a warning that names the
+libraries that are missing.
+
 If a step fails, the new engine's objects are removed, `ENGINE` goes back, and the backup is restored on the old
 engine.
 

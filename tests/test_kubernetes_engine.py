@@ -665,6 +665,22 @@ def test_a_move_to_a_cluster_the_panel_cannot_reach_touches_nothing(
     assert moving == [] and not operations.STATE.get(instance).get("switched_off")
 
 
+def test_a_move_that_would_lose_libraries_touches_nothing(
+    moving: list[str], instance: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.core.jobs import JobError
+    from sudoo.instances import operations
+
+    def refuse(job: Any, name: str) -> None:
+        raise JobError("libraries would be missing: hijridate")
+
+    monkeypatch.setattr(engine.KubernetesEngine, "check_access", lambda self: None)
+    monkeypatch.setattr(operations.python_requirements, "refuse_move", refuse)
+    with pytest.raises(JobError, match="hijridate"):
+        operations.change_engine(StepsJob(), instance, "kubernetes")  # type: ignore[arg-type]
+    assert moving == [] and not operations.STATE.get(instance).get("switched_off")
+
+
 def test_a_move_whose_access_is_lost_on_the_way_is_put_back(
     moving: list[str], instance: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -158,6 +158,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "cutover_checklist_steps",
           "cutover_checklist_valid_hours",
           "engine_move_no_answer",
+          "engine_move_without_libraries",
         ],
       },
       {

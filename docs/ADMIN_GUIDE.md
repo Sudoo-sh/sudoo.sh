@@ -4841,7 +4841,9 @@ an index address stays out of the command line and of the build's log.
 
 When the installation fails (pip's error, the time or the size limit, a refused line), the build fails with pip's
 lines under **Why it failed** (kind "requirements"); the running instance keeps the libraries it had. With the
-Kubernetes engine, requirements are not installed yet: the build carries a note.
+Kubernetes engine, requirements are not installed yet: the build ends with a warning that names the missing libraries,
+and an instance whose code needs them is not moved there unless **Settings > Instances > Allow moves that leave Python
+libraries behind** is on.
 * **Owners.** `INSTANCE_OWNER_CHANGE` says who may change the owner of a staging or development instance.
 * **Handoff and export.** `PROJECT_HANDOFF_EXPORT`, `PROJECT_TRANSFER` and `FULL_EXPORT`. A pack is signed with the
   panel's installation key (Ed25519; `signature.json` holds the public key) and never holds passwords, keys, tokens,

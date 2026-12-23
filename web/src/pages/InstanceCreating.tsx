@@ -20,6 +20,7 @@ import { jobTitle } from "@/i18n/jobs";
 import { elapsed, percent as asPercent } from "@/lib/format";
 import { NotFoundPage } from "./NotFound";
 import { ShimmerText } from "@/components/app/effects";
+import { kindOf, versionOf } from "@/lib/runs";
 
 /** Re-render every `ms` while `on`, so a running time keeps counting between events. */
 function useTick(ms: number, on: boolean) {
@@ -46,9 +47,9 @@ function Head({ name, status, instance }: { name: string; status: ReactNode; ins
           </div>
           {instance && (
             <div className="row-wrap small muted">
-              <Tag mono>{instance.odoo.version}</Tag>
-              <Tag>{instance.odoo.edition === "enterprise" ? "Enterprise" : "Community"}</Tag>
-              {instance.source === "plain" ? (
+              <Tag mono>{versionOf(instance)}</Tag>
+              <Tag>{kindOf(instance)}</Tag>
+              {!instance.odoo ? null : instance.source === "plain" ? (
                 <span className="row xsmall" style={{ gap: 4 }}>
                   <Box size={14} strokeWidth={1.5} /> {plain}
                 </span>

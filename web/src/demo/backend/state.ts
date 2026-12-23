@@ -12,7 +12,6 @@ import type {
   Failure,
   GitHubAppState,
   InstalledPlugin,
-  Instance,
   Job,
   Permission,
   Role,
@@ -22,6 +21,7 @@ import type {
   Token,
   User,
 } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { logText, type LogContext } from "./logs";
 import seedSettings from "./settings.json";
 import { seedProfiles } from "./profiler";

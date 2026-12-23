@@ -6,7 +6,8 @@ import { seedOpenOdoo } from "./open-odoo";
 import { seedBackupSchedule } from "./backup-schedule";
 import { seedDeployWindows } from "./deploy-windows";
 import { seedChecks } from "./checks";
-import type { Build, Instance, Project, ProjectBranch, ProjectOptions, Stage } from "@/api/types";
+import type { Build, Project, ProjectBranch, ProjectOptions, Stage } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import {
   described,
   describeSwitch,

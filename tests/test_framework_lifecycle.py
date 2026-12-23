@@ -271,7 +271,10 @@ def test_the_api_describes_it(world: World, app: Flask) -> None:
 
     with app.test_request_context():
         found = resources.instance_resource(NAME)
-    assert found["runtime"] == {"framework": "sample", "version": "1.0", "edition": None, "database": None}
+    assert found["runtime"] == {
+        "framework": "sample", "name": "Sample", "version": "1.0", "edition": None, "database": None
+    }  # fmt: skip
+    assert found["apps"] == []
     assert found["odoo"] is None and found["capabilities"] == []
     with app.test_request_context():
         assert resources.instance_resource(NAME, full=True)["odoo_updates"] is None

@@ -11,7 +11,6 @@ import type {
   Account,
   Backup,
   CatalogPlugin,
-  Instance,
   Invitation,
   Job,
   Permission,
@@ -27,6 +26,7 @@ import type {
   UpgradeRehearsal,
   User,
 } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { browserLocale, getLocale, isLocale, storedLocale, type Locale } from "@/i18n";
 import { cleanName, friendlyName, hasHiddenCharacters, normalName } from "@/lib/naming";
 import { publish } from "./bus";

@@ -262,14 +262,18 @@ def server_reference() -> dict[str, Any]:
     return servers.reference(servers.MAIN)
 
 
-def runtime(framework_id: str, version: str, edition: str | None, database: str | None) -> dict[str, Any]:
+def runtime(
+    framework_id: str, version: str, edition: str | None, database: str | None, apps: list[str] | None = None
+) -> dict[str, Any]:
     """What an instance runs, whatever that is: its "runtime", and the "capabilities" of its framework (none when this
-    panel does not have it)."""
+    panel does not have it). `apps`: the names of its apps, for a framework that calls it after them."""
     try:
-        capabilities = sorted(frameworks.named(framework_id).manifest.capabilities)
+        framework = frameworks.named(framework_id)
+        title = framework.manifest.name if apps is None else framework.name_with(apps)
+        capabilities = sorted(framework.manifest.capabilities)
     except frameworks.UnknownFramework:
-        capabilities = []
-    facts = {"framework": framework_id, "version": version, "edition": edition, "database": database}
+        title, capabilities = framework_id, []
+    facts = {"framework": framework_id, "name": title, "version": version, "edition": edition, "database": database}
     return {"runtime": facts, "capabilities": capabilities}
 
 
@@ -277,10 +281,11 @@ def _runtime_of(env: dict[str, str]) -> dict[str, Any]:
     framework_id = frameworks.id_of(env)
     try:
         framework = frameworks.named(framework_id)
-        version, edition = framework.version_of(env), framework.edition_of(env)
+        version, edition, apps = framework.version_of(env), framework.edition_of(env), framework.apps_of(env)
     except frameworks.UnknownFramework:
-        version, edition = "", None
-    return runtime(framework_id, version, edition, env.get("DB_NAME") or None)
+        version, edition, apps = "", None, []
+    names = [app["name"] for app in apps]
+    return {**runtime(framework_id, version, edition, env.get("DB_NAME") or None, names), "apps": apps}
 
 
 def creating_resource(job: jobs.Job, full: bool = False) -> dict[str, Any]:
@@ -310,7 +315,9 @@ def creating_resource(job: jobs.Job, full: bool = False) -> dict[str, Any]:
             str(plan.get("version") or ""),
             plan.get("edition") or None,
             plan.get("db_name") or None,
+            plan.get("app_names"),
         ),
+        "apps": [],  # known once their code is fetched
         "source": "repository" if repo else "plain",
         "git": {
             "repository": repo,

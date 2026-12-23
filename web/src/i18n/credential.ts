@@ -13,6 +13,7 @@ const en = {
     } as Record<string, string>,
     ticket: "Ticket (optional)",
     showAdmin: "Show the Odoo admin password",
+    showAdministrator: "Show the administrator's password",
     showMaster: "Show the master password",
     masterOnly: "Only a super admin can read the master password. Each reading is recorded with its reason.",
     hidesIn: (seconds: number) =>
@@ -41,6 +42,7 @@ const ar: typeof en = {
     },
     ticket: "رقم التذكرة (اختياري)",
     showAdmin: "اعرض كلمة مرور مدير Odoo",
+    showAdministrator: "اعرض كلمة مرور المدير",
     showMaster: "اعرض كلمة المرور الرئيسية",
     masterOnly: "المسؤول الأعلى وحده يقرأ كلمة المرور الرئيسية. تُسجَّل كل قراءة مع سببها.",
     hidesIn: (seconds: number) => `تُعرض ${seconds} ث أخرى ثم تُخفى. لا تحفظها هذه الصفحة. نسخها يترك نسخة في الحافظة.`,

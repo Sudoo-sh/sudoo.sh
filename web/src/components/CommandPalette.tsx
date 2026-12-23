@@ -41,6 +41,7 @@ import historyWords from "@/i18n/search-history";
 import { addDestination } from "@/lib/search-history";
 import { useSearchHistory } from "@/lib/use-search-history";
 import { MarkSpinner } from "@/components/app/basics";
+import { projectKind } from "@/lib/runs";
 
 const OPEN_EVENT = "sudoo:command-palette";
 const ASLEEP = ["paused", "switched_off", "stopped"];
@@ -156,7 +157,7 @@ function useItems() {
         id: `project:${project.id}`,
         group: "projects",
         label: project.name,
-        detail: project.repository?.full_name ?? `Odoo ${project.odoo.version}`,
+        detail: project.repository?.full_name ?? (project.odoo ? `Odoo ${project.odoo.version}` : projectKind(project)),
         keywords: [project.id, ...(fields.get(project.id) ?? [project.repository?.full_name ?? ""])],
         icon: FolderKanban,
         project,

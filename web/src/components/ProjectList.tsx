@@ -37,6 +37,7 @@ import { RequestDialog } from "@/components/ClientAccess";
 import { healthOf } from "@/lib/project-health";
 import { matches, matchRanges } from "@/lib/search";
 import { useEffectSurface } from "@/visual-effects/surfaces";
+import { projectKind, projectVersion } from "@/lib/runs";
 
 const ALL_ON: ProjectListSettings = {
   pins: true,
@@ -153,7 +154,7 @@ export const searchFields = (row: ProjectRow): string[] => [
   ...row.branches,
   ...row.addresses.map((a) => a.replace(/^https?:\/\//, "")),
   row.workspace ?? "",
-  row.project.odoo.version,
+  projectVersion(row.project) || projectKind(row.project),
   ...(row.project.tags ?? []),
 ];
 
@@ -258,7 +259,7 @@ function Source({ row, query }: { row: ProjectRow; query: string }) {
     return (
       <span className="pl-source truncate">
         <span className="pl-badge">{t.plain}</span>
-        <bdi>Odoo {row.project.odoo.version}</bdi>
+        <bdi>{row.project.odoo ? `Odoo ${row.project.odoo.version}` : projectKind(row.project)}</bdi>
       </span>
     );
   return row.workspace ? (
@@ -617,7 +618,11 @@ export function ProjectCard({
           <dd>
             <span className="pl-version" dir="ltr">
               <Highlight
-                text={`${project.odoo.version}${project.odoo.edition === "enterprise" ? " EE" : ""}`}
+                text={
+                  project.odoo
+                    ? `${project.odoo.version}${project.odoo.edition === "enterprise" ? " EE" : ""}`
+                    : projectKind(project)
+                }
                 query={query}
               />
             </span>

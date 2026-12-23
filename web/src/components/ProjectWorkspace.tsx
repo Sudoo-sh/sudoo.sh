@@ -121,6 +121,7 @@ import { DURATION, easing } from "@/lib/motion";
 import { InstanceView } from "@/pages/Instance";
 import { LearnMore } from "./app/effects";
 import { MorphIcon } from "./app/motion";
+import { projectVersion } from "@/lib/runs";
 
 const STAGES: Stage[] = ["production", "staging", "development"];
 const PHONE = "(max-width: 767px)";
@@ -743,7 +744,7 @@ function BranchPane({
   const bo = useT(optionWords);
   // shown only with an instance: they describe how the running branch builds; its Odoo version is the instance's, and
   // moving it to another one is an upgrade (the instance's Upgrade tab)
-  const runningVersion = (detail ?? instance)?.odoo.version;
+  const runningVersion = (detail ?? instance)?.odoo?.version;
   const settings = (
     <div className="stack">
       {runningVersion && (
@@ -1269,7 +1270,7 @@ export function ProjectWorkspace({
                               branch={branch}
                               state={stateOf(branch)}
                               version={
-                                membersOf(branch)[0]?.odoo.version ?? branch.odoo_version ?? project.odoo.version
+                                membersOf(branch)[0]?.odoo?.version ?? branch.odoo_version ?? projectVersion(project)
                               }
                               to={branchPath(project.id, branch.name)}
                               selected={branch.name === current?.name}
@@ -1297,7 +1298,7 @@ export function ProjectWorkspace({
                           branch={dragging}
                           state={stateOf(dragging)}
                           version={
-                            membersOf(dragging)[0]?.odoo.version ?? dragging.odoo_version ?? project.odoo.version
+                            membersOf(dragging)[0]?.odoo?.version ?? dragging.odoo_version ?? projectVersion(project)
                           }
                         />
                       </div>

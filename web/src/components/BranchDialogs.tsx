@@ -24,6 +24,7 @@ import { ago } from "@/lib/format";
 import { odooSeries } from "@/lib/naming";
 import { useStarterDataChoice } from "@/components/StarterDataRules";
 import { CodeAccessNotice, useCodeAccessCheck } from "@/components/CodeAccessCheck";
+import { projectVersion } from "@/lib/runs";
 
 export function BranchCommit({ branch }: { branch: ProjectBranch }) {
   const t = useT(words).page;
@@ -173,23 +174,23 @@ export function CreateDialog({
   const [nameEdited, setNameEdited] = useState(false);
   const { data: plan } = usePlan(project.repository?.url ?? "", branch.name, "");
   // the branch's own Odoo version, else the project's; another one chosen here becomes the branch's
-  const recorded = branch.odoo_version ?? project.odoo.version;
+  const recorded = branch.odoo_version ?? projectVersion(project);
   const [version, setVersion] = useState(recorded);
   const { data: versions } = useVersions();
   const offered = (versions ?? []).map((v) => v.version);
   const choices = offered.includes(recorded) ? offered : [recorded, ...offered];
-  const enterprise = project.odoo.edition === "enterprise";
+  const enterprise = project.odoo?.edition === "enterprise";
   const edition = enterprise ? "Enterprise" : "Community";
   // the branch as the project reads it now: an instance made meanwhile (for a new branch, by someone else) stops this one
   const started = project.branches_list.find((b) => b.name === branch.name)?.instances ?? branch.instances;
   const blocked = (branch.stage === "staging" && !production) || started.length > 0;
   // staging copies production's data, only into the same Odoo series: in another one it starts empty
   const { data: productionInstance } = useInstance(production ?? "", branch.stage === "staging" && !!production);
-  const productionVersion = productionInstance?.odoo.version;
+  const productionVersion = productionInstance?.odoo?.version;
   const otherSeries =
     branch.stage === "staging" && !!productionVersion && odooSeries(productionVersion) !== odooSeries(version);
   // Odoo apps and other modules installed with the repository's (the switch below)
-  const apps = useModuleChoice({ version, edition: project.odoo.edition });
+  const apps = useModuleChoice({ version, edition: enterprise ? "enterprise" : "community" });
   // the starter data template (a staging instance that copies production's data has none)
   const starter = useStarterDataChoice(project.id, branch.name, !(branch.stage === "staging" && !otherSeries));
   const [modules, setModules] = useState(true);

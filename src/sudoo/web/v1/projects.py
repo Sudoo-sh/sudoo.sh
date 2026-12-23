@@ -320,6 +320,7 @@ def project_resource(
             None if projects.is_plain(project) else {"full_name": repository, "url": f"https://github.com/{repository}"}
         ),
         "framework": projects.framework_of(project),
+        "framework_name": frameworks.title_among(projects.framework_of(project), names),
         "odoo": (
             {"version": project["odoo_version"], "edition": project["edition"]}
             if projects.framework_of(project) == frameworks.DEFAULT

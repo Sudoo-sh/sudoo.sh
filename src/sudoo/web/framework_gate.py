@@ -1,6 +1,6 @@
-"""What the API does for an instance of another framework than the default one: only what is listed here. Everything under
-/instances/<name> was written for the default one and reads its database, its files or its settings; an endpoint joins the list
-once it works for any framework, and until then it answers 404 (docs/FRAMEWORKS.md, section 6)."""
+"""What the API does for an instance of another framework than the default one: only what is listed here. Everything
+under /instances/<name> was written for the default one and reads its database, its files or its settings; an endpoint
+joins the list once it works for any framework, and until then it answers 404 (docs/FRAMEWORKS.md, section 6)."""
 
 from __future__ import annotations
 
@@ -45,8 +45,4 @@ def _refuse_what_is_not_listed() -> None:
     method = "GET" if request.method == "HEAD" else request.method
     if (method, rule.rule.removeprefix(INSTANCE)) in ALLOWED or given.get("action") in ACTIONS:
         return
-    try:
-        title = frameworks.named(framework_id).manifest.name
-    except frameworks.UnknownFramework:
-        title = framework_id
-    abort(404, f"{title} instances do not support this.")
+    abort(404, f"{frameworks.title_of(name)} instances do not support this.")

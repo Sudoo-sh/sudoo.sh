@@ -112,6 +112,7 @@ import { ProjectPictures } from "@/components/ProjectPictures";
 import { ProjectIcon } from "@/components/ProjectArt";
 import { PROJECTS_TOUR } from "@/lib/tour";
 import { useClearDissolve } from "@/components/app/effects";
+import { projectKind, projectVersion } from "@/lib/runs";
 
 function useInstanceMap() {
   const { data } = useLiveInstances();
@@ -187,7 +188,7 @@ export function ProjectsPage() {
   const [tagging, setTagging] = useState<Project | null>(null);
   const c = useT(cardWords);
   const rows = useProjectRows(data?.projects, instances);
-  const versions = [...new Set(rows.map((r) => r.project.odoo.version))].sort((x, y) =>
+  const versions = [...new Set(rows.map((r) => projectVersion(r.project)).filter(Boolean))].sort((x, y) =>
     y.localeCompare(x, undefined, { numeric: true }),
   );
   const tags = listSettings.tags
@@ -197,7 +198,7 @@ export function ProjectsPage() {
   const filtered = searchRows(rows, query).filter(
     (r) =>
       (status === "all" || r.state === status) &&
-      (version === "all" || r.project.odoo.version === version) &&
+      (version === "all" || projectVersion(r.project) === version) &&
       (tag === "all" || (r.project.tags ?? []).includes(tag)),
   );
   const counts = bucketCounts(filtered);
@@ -590,28 +591,32 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
                       if (nameState === "free" || nameState === "checking") send({ name: cleanName(name) });
                     }}
                   />
-                  <Field label={s.version}>
-                    <SelectBox
-                      dir="ltr"
-                      value={project.odoo.version}
-                      disabled={!editable}
-                      onValueChange={(value) => send({ odoo_version: value })}
-                    >
-                      {(versions ?? [{ version: project.odoo.version, enterprise: true }]).map((v) => (
-                        <option key={v.version}>{v.version}</option>
-                      ))}
-                    </SelectBox>
-                  </Field>
-                  <Field label={s.edition}>
-                    <SelectBox
-                      value={project.odoo.edition}
-                      disabled={!editable}
-                      onValueChange={(value) => send({ edition: value })}
-                    >
-                      <option value="community">Community</option>
-                      <option value="enterprise">Enterprise</option>
-                    </SelectBox>
-                  </Field>
+                  {project.odoo && (
+                    <>
+                      <Field label={s.version}>
+                        <SelectBox
+                          dir="ltr"
+                          value={project.odoo.version}
+                          disabled={!editable}
+                          onValueChange={(value) => send({ odoo_version: value })}
+                        >
+                          {(versions ?? [{ version: project.odoo.version, enterprise: true }]).map((v) => (
+                            <option key={v.version}>{v.version}</option>
+                          ))}
+                        </SelectBox>
+                      </Field>
+                      <Field label={s.edition}>
+                        <SelectBox
+                          value={project.odoo.edition}
+                          disabled={!editable}
+                          onValueChange={(value) => send({ edition: value })}
+                        >
+                          <option value="community">Community</option>
+                          <option value="enterprise">Enterprise</option>
+                        </SelectBox>
+                      </Field>
+                    </>
+                  )}
                 </div>
               </div>
             </section>
@@ -860,7 +865,7 @@ export function ProjectPage() {
                 <FolderGit2 /> {t.openOnGitHub} <ArrowUpRight className="flip-rtl" />
               </a>
             </Button>
-          ) : project.kind === "plain" && mayManage ? (
+          ) : project.kind === "plain" && project.odoo && mayManage ? (
             <ProjectConnect project={project} />
           ) : undefined
         }
@@ -871,8 +876,8 @@ export function ProjectPage() {
               {project.repository.full_name}
             </bdi>
           )}
-          <Tag mono>{project.odoo.version}</Tag>
-          <Tag>{project.odoo.edition === "enterprise" ? "Enterprise" : "Community"}</Tag>
+          {project.odoo && <Tag mono>{project.odoo.version}</Tag>}
+          <Tag>{projectKind(project)}</Tag>
           <ProjectAuditLink project={project.id} />
           <PlainInstances names={project.plain_instances} />
         </span>

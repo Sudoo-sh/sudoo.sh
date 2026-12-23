@@ -140,10 +140,12 @@ class ServiceRules:
 @dataclass(frozen=True, slots=True)
 class Manifest:
     id: str  # the entry point's name, and the FRAMEWORK key of its instances
-    name: str  # as people read it
+    name: str  # as people read it: what they choose for a new instance
     services: tuple[str, ...]  # what an instance is made of; the first is the one visitors reach
     editions: tuple[str, ...] = ()  # () when there is only one
     capabilities: frozenset[str] = frozenset()
+    runs_on: str = ""
+    """What `name` is an application of, when that is something else: ERPNext runs on Frappe."""
     code: tuple[str, ...] = ()
     """Modules of the panel outside frameworks/<id>/ that belong to this framework only, until they move there."""
 
@@ -293,6 +295,18 @@ class Framework(ABC):
 
     def clean_up_images(self, envs: Iterable[Mapping[str, str]]) -> list[str]:
         """Remove the images built here that no instance needs; which those were. `envs`: the .env of every instance."""
+        return []
+
+    def name_with(self, apps: Iterable[str]) -> str:
+        """What an instance with these apps (their names) is called."""
+        return self.manifest.name
+
+    def name_of(self, env: Mapping[str, str]) -> str:
+        """What an instance is called, from its .env."""
+        return self.name_with(app["name"] for app in self.apps_of(env))
+
+    def apps_of(self, env: Mapping[str, str]) -> list[dict[str, str]]:
+        """The apps an instance runs, each with its name, url, ref and commit; none where the code is a folder."""
         return []
 
     @abstractmethod

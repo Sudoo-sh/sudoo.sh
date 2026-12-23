@@ -113,6 +113,7 @@ const en = {
     database: "Database",
     repository: "Repository",
     nonePlain: "None: plain Odoo",
+    apps: "Apps",
     none: "None",
     runningFor: "Running for",
     disk: "Disk",
@@ -150,6 +151,11 @@ const en = {
       "The database ",
       db,
       ` and its files go back to how they were on ${when}. Changes made since then are replaced.`,
+    ],
+    restoreData: (name: ReactNode, when: string) => [
+      "The data and files of ",
+      name,
+      ` go back to how they were on ${when}. Changes made since then are replaced.`,
     ],
     restoreAfter: (rollback: ReactNode, name: ReactNode) => [
       'The current state is backed up first and kept as "Before a restore": the instance offers ',
@@ -346,6 +352,7 @@ const en = {
   },
   access: {
     title: "Odoo sign-in",
+    signIn: "Sign-in",
     recorded: "viewing is recorded in the audit log",
     show: "Show the passwords",
     address: "Address",
@@ -561,6 +568,7 @@ const ar: typeof en = {
     database: "قاعدة البيانات",
     repository: "المستودع",
     nonePlain: "لا يوجد: Odoo مجرد",
+    apps: "التطبيقات",
     none: "لا يوجد",
     runningFor: "تعمل منذ",
     disk: "القرص",
@@ -596,6 +604,11 @@ const ar: typeof en = {
     restoreText: (db, when) => [
       "تعود قاعدة البيانات ",
       db,
+      ` وملفاتها إلى ما كانت عليه في ${when}. وتُستبدل التغييرات التي جرت منذ ذلك الحين.`,
+    ],
+    restoreData: (name, when) => [
+      "تعود بيانات ",
+      name,
       ` وملفاتها إلى ما كانت عليه في ${when}. وتُستبدل التغييرات التي جرت منذ ذلك الحين.`,
     ],
     restoreAfter: (rollback, name) => [
@@ -785,6 +798,7 @@ const ar: typeof en = {
   },
   access: {
     title: "تسجيل الدخول إلى Odoo",
+    signIn: "تسجيل الدخول",
     recorded: "يُسجَّل الاطلاع في سجل التدقيق",
     show: "اعرض كلمات المرور",
     address: "العنوان",

@@ -24,6 +24,7 @@ export const useOfferedEngines = (version: string, enabled: boolean) =>
 
 /** Where the instance would move: the other engine, when this panel offers it (back to Docker always). */
 export function otherEngine(instance: Instance, offered: Engine[] | undefined): Engine | null {
+  if (!instance.odoo) return null; // another framework runs on Docker only, so far
   const current = instance.engine ?? "docker";
   if (current === "kubernetes") return "docker";
   return offered?.includes("kubernetes") && instance.odoo.edition !== "enterprise" ? "kubernetes" : null;

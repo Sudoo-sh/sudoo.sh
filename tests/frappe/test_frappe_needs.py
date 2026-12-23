@@ -9,7 +9,8 @@ from typing import Any
 
 import pytest
 
-from sudoo.frameworks.frappe.needs import Answer, Needs, Read, migration_hooks, needs
+from sudoo.frameworks.frappe.needs import migration_hooks, needs
+from sudoo.frameworks.update import Answer, Needs, Read
 
 COMMITS = json.loads((Path(__file__).parent / "commits.json").read_text())
 

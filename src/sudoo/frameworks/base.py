@@ -9,11 +9,14 @@ method here has a caller and a test.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from sudoo.config import Settings
+
+from .data import Backup
+from .update import Needs, Read
 
 if TYPE_CHECKING:
     from sudoo.engines.kubernetes.layout import ClusterLayout
@@ -190,6 +193,14 @@ class Framework(ABC):
         """What instance `name` runs, with the settings and limits of now. `values`: what shapes its containers, from
         the panel's record of the instance and not from its .env (instances/integrity.py inputs)."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not describe its services yet")
+
+    def needs(self, source: str, paths: Iterable[str], read: Read) -> Needs:
+        """What a change to `paths` of `source` (a repository, by the name the framework gives it) needs."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not say what a change needs yet")
+
+    def backup(self, name: str, stamp: str) -> Backup:
+        """How instance `name` writes a backup of itself; `stamp`: the time in the backup's name."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not describe its backups yet")
 
     @property
     def rules(self) -> tuple[ServiceRules, ...]:

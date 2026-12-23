@@ -99,6 +99,8 @@ def run(work: Callable[..., object], *args: Any) -> jobs.Job:
     job = jobs.start(NAME, "Work", "update", work, NAME, *args)
     while job.finished is None:
         time.sleep(0.01)
+    with jobs.INSTANCE_LOCKS[NAME]:  # held until its end listeners are done: only then is the instance not busy
+        pass
     return job
 
 

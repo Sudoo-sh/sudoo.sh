@@ -75,12 +75,6 @@ const en = {
   creating: (name: string) => `Creating ${name}`,
   creatingText: "It takes a few minutes; follow it live.",
   notCreated: "Not created",
-  picker: {
-    label: "Repositories on GitHub",
-    private: "private",
-    noMatch: (typed: string) => `No repository of the GitHub App matches "${typed}".`,
-    notListed: "Not listed? Choose which repositories the app can read:",
-  },
   capacity: {
     blocked: (limit: number, running: number) =>
       `This server runs at most ${limit} instances at once, and ${running} are running or starting. Pause one first.`,
@@ -159,12 +153,6 @@ const ar: typeof en = {
   creating: (name) => `جارٍ إنشاء ${ltr(name)}`,
   creatingText: "يستغرق ذلك بضع دقائق؛ تابعه مباشرةً.",
   notCreated: "لم تُنشأ",
-  picker: {
-    label: "المستودعات على GitHub",
-    private: "خاص",
-    noMatch: (typed) => `لا يطابق أي مستودع لتطبيق GitHub «${ltr(typed)}».`,
-    notListed: "غير موجود؟ اختر المستودعات التي يستطيع التطبيق قراءتها:",
-  },
   capacity: {
     blocked: (limit, running) =>
       `يشغّل هذا الخادم ${limit} بيئات على الأكثر في وقت واحد، وعدد العاملة أو قيد التشغيل الآن ${running}. أوقف واحدة مؤقتًا أولًا.`,

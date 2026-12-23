@@ -40,6 +40,7 @@ import hmac
 import json
 import re
 import secrets
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -772,15 +773,48 @@ def owner_type(owner: str) -> str | None:
     return known
 
 
-def repositories(query: str = "") -> list[dict[str, Any]]:
-    """Repositories readable through the installations, newest push first, filtered by `query` (in the name)."""
-    found: list[dict[str, Any]] = []
-    for installation in installations():
-        if not installation.get("suspended"):
-            found += installation_repositories(installation)
-    words = query.lower().split()
-    chosen = [r for r in found if all(w in r["full_name"].lower() for w in words)]
-    return sorted(chosen, key=lambda r: str(r.get("pushed_at") or ""), reverse=True)
+_listing: threading.Event | None = None  # the reading of the lists that runs now
+_listing_lock = threading.Lock()
+_listing_failed = 0.0
+_LIST_AGAIN_SECONDS = 30  # after GitHub did not answer
+
+
+def repositories(seconds: float) -> tuple[list[dict[str, Any]], bool]:
+    """(the repositories readable through the installations, newest push first; whether these are all), after `seconds` at most: a slower GitHub goes on
+    answering in the background, and until then the lists known from before are given."""
+    global _listing
+    wanted = [i for i in installations() if not i.get("suspended")]
+    if any(not _listed_lately(i) for i in wanted) and time.time() - _listing_failed >= _LIST_AGAIN_SECONDS:
+        with _listing_lock:
+            running = _listing
+            if running is None:
+                running = _listing = threading.Event()
+                threading.Thread(target=_list_all, args=(wanted, running), daemon=True).start()
+        running.wait(seconds)
+    found = [r for i in wanted for r in _repositories.get(int(i["id"]), (0.0, []))[1]]
+    newest_first = sorted(found, key=lambda r: str(r.get("pushed_at") or ""), reverse=True)
+    return newest_first, all(_listed_lately(i) for i in wanted)
+
+
+def _listed_lately(installation: dict[str, Any]) -> bool:
+    known = _repositories.get(int(installation["id"]))
+    return known is not None and time.time() - known[0] <= REPOSITORY_CACHE_SECONDS
+
+
+def _list_all(wanted: list[dict[str, Any]], done: threading.Event) -> None:
+    global _listing, _listing_failed
+    try:
+        for installation in wanted:
+            try:
+                installation_repositories(installation)
+            except GitHubError as error:
+                _listing_failed = time.time()
+                if error.status >= 500:
+                    break  # not answering: the others would wait as long
+    finally:
+        with _listing_lock:
+            _listing = None
+        done.set()
 
 
 def branches(full_name: str) -> tuple[list[str], str] | None:

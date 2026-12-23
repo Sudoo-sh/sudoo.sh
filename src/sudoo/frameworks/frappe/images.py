@@ -19,7 +19,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from sudoo.config import Settings
+from sudoo.config import Settings, memory_bytes
 from sudoo.core.jobs import JobError
 from sudoo.engines import docker_build
 from sudoo.engines.docker_build import BuiltImage
@@ -42,6 +42,13 @@ COPY --chown=frappe:frappe . {folder}
 """
 
 
+def _node_memory(settings: Settings) -> int:
+    """In MB, for each Node process: several run at once, and what is not Node's heap needs the rest of the build's."""
+    return settings.frappe_build_node_memory_mb or max(
+        512, memory_bytes(settings.frappe_build_memory) * 2 // 5 // 1024**2
+    )
+
+
 def build_limits(settings: Settings) -> dict[str, str]:
     """How long uv, pip and yarn wait for a download that does not move, how often they try again, and how much Node and
     the build tools take: left alone, ERPNext's pages need more than FRAPPE_BUILD_MEMORY. The first stage sets them, so
@@ -49,7 +56,7 @@ def build_limits(settings: Settings) -> dict[str, str]:
     seconds, again = settings.frappe_download_timeout_seconds, str(settings.frappe_download_retries)
     threads = str(settings.frappe_build_threads)
     return {
-        "NODE_OPTIONS": f"--max-old-space-size={settings.frappe_build_node_memory_mb}",
+        "NODE_OPTIONS": f"--max-old-space-size={_node_memory(settings)}",
         **dict.fromkeys(("RAYON_NUM_THREADS", "TOKIO_WORKER_THREADS", "GOMAXPROCS"), threads),
         "UV_HTTP_TIMEOUT": str(seconds),
         "UV_HTTP_RETRIES": again,
@@ -215,7 +222,9 @@ def ensure(
             definition(recipe, apps, recipe_folder, sources, secret, settings),
             [work],
             memory=settings.frappe_build_memory,
-            memory_setting="FRAPPE_BUILD_MEMORY",
+            # with a limit of its own, Node takes no more however much the build may take
+            memory_setting="FRAPPE_BUILD_MEMORY"
+            + (", and FRAPPE_BUILD_NODE_MEMORY_MB with it" if settings.frappe_build_node_memory_mb else ""),
             cache_gb=settings.frappe_build_cache_gb,
             timeout=settings.frappe_build_timeout_minutes * 60,
             stall=settings.frappe_build_stall_minutes * 60,

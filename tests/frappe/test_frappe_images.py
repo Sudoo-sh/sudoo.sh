@@ -155,6 +155,32 @@ def test_the_tools_in_the_build_take_no_more_than_the_settings_say(server: Serve
     assert all(f"{name}=3 " in stage for name in ("RAYON_NUM_THREADS", "TOKIO_WORKER_THREADS", "GOMAXPROCS"))
 
 
+def test_how_much_node_takes_follows_the_memory_of_the_build(server: Server) -> None:
+    def node(**settings: object) -> str:
+        return images.build_limits(Settings(**settings))["NODE_OPTIONS"]  # type: ignore[arg-type]
+
+    assert node() == "--max-old-space-size=1228"  # two fifths of 3g
+    assert node(frappe_build_memory="5g") == "--max-old-space-size=2048"
+    assert node(frappe_build_memory="1g") == "--max-old-space-size=512"
+    assert node(frappe_build_memory="5g", frappe_build_node_memory_mb=1000) == "--max-old-space-size=1000"
+    assert images.build_limits(Settings())["GOMAXPROCS"] == "1"
+
+
+def test_which_setting_a_build_without_enough_memory_names(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
+    named: list[str] = []
+    build = images.docker_build.build
+
+    def spied(*given: object, memory_setting: str, **more: object) -> None:
+        named.append(memory_setting)
+        build(*given, memory_setting=memory_setting, **more)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(images.docker_build, "build", spied)
+    ensure(FRAPPE, SHOP)
+    server.images.clear()
+    ensure(FRAPPE, SHOP, frappe_build_node_memory_mb=1000)
+    assert named == ["FRAPPE_BUILD_MEMORY", "FRAPPE_BUILD_MEMORY, and FRAPPE_BUILD_NODE_MEMORY_MB with it"]
+
+
 @pytest.mark.parametrize("name", ["frappe", "erpnext"])
 @pytest.mark.parametrize("ref", ["version-16", "develop", "v16.68.0-beta.1", "v16"])
 def test_frappe_and_erpnext_come_from_a_release(server: Server, name: str, ref: str) -> None:

@@ -16,6 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Password rules are ticked while typing:** wherever a new password is chosen (first run, an invitation, changing a
+  password, and an account's password typed by an administrator) the panel lists the server's rules and ticks each one as
+  it is met. A rule that is not met says so once the field is left, not on the first letter. The rules have not changed.
 - **One status for each repository on Code access:** Connected, Not finished, or Needs attention with the reason, also when
   GitHub no longer lets the panel read the code. The last push and the check interval are smaller, below it.
 - **New secrets are hidden:** a secret, key, token or password the panel has just made is shown as dots, with a button to
@@ -23,6 +26,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The GitHub App is first on Code access,** in one short line; its accounts and settings open below it. Without an app
   the line says that it is optional. Each status of a repository has its own icon, with a green tick for Connected.
 - The list for choosing a repository no longer has the repositories of projects the person cannot see.
+
+### Fixed
+
+- The page counted an emoji in a new password as two characters, and did not know the user name of an account that does
+  not exist yet, so it could accept a password the server then refused.
+- The new password fields have their label for screen readers.
 
 ## [3.12.1] - 2026-12-22
 

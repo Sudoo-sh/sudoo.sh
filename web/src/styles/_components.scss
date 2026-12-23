@@ -1092,6 +1092,61 @@
   }
 }
 
+// the rules under a new password: a dot, a tick once met, a cross when not met; the mark's box is always there, so
+// nothing moves when it changes
+.password-rules {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+  font-size: var(--text-12);
+  li {
+    display: flex;
+    gap: 6px;
+  }
+  .password-mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 14px;
+    height: 1lh;
+    i {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: currentcolor;
+    }
+    svg {
+      width: 14px;
+      height: 14px;
+      stroke-width: 3;
+      animation: password-mark var(--quick) var(--ease);
+    }
+  }
+  [data-mark="met"] .password-mark {
+    color: var(--positive-ink);
+  }
+  [data-mark="unmet"] {
+    color: var(--text);
+    .password-mark {
+      color: var(--negative-ink);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .password-mark svg {
+      animation: none;
+    }
+  }
+}
+@keyframes password-mark {
+  from {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+}
+
 // ---------------------------------------------------------------- web shell (components/shell/)
 .shell-tab {
   display: flex;

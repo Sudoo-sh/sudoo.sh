@@ -71,7 +71,7 @@ def test_it_starts_the_creation_in_a_project_of_its_own(admin: Client, started: 
 
 def test_without_a_name_it_is_named_after_what_it_runs(admin: Client, started: list[Any]) -> None:
     assert post(admin, name="").status_code == 202
-    erpnext = {**SHOP, "name": "erpnext"}
+    erpnext = {"name": "erpnext", "url": "https://github.com/frappe/erpnext", "ref": "v16.64.0"}
     assert post(admin, name="", apps=[FRAPPE, erpnext]).status_code == 202
     assert [plan["name"].split("-16-")[0] for plan, _ in started] == ["frappe", "erpnext"]
     assert [shown["app_names"] for _, shown in started] == [["shop", "frappe"], ["frappe", "erpnext"]]

@@ -1,7 +1,7 @@
 name: Kubernetes
 
 # The Kubernetes engine (beta) against a real cluster: tests/test_kubernetes_k3d.py on a throw-away k3s, made by k3d in
-# the runner's Docker and gone with it. Not a required check.
+# the runner's Docker and gone with it, and an instance moved from Docker to it and back. Not a required check.
 #
 # The panel's access (its ServiceAccount, rights and admission policy) and the cluster's Pod Security defaults are the
 # ones of the installer: k3s-prepare.sh out of the published installer of a pinned release. A change of them is therefore
@@ -19,6 +19,7 @@ on:
       - src/sudoo/frameworks/**
       - tests/test_kubernetes_k3d.py
       - tests/k3d_upgrade.py
+      - tests/k3d_move.py
       - .github/workflows/kubernetes.yml
 
 permissions:
@@ -74,9 +75,10 @@ jobs:
           grep -q 'name: sudoo-panel-scope' access.yaml
 
       - name: Start the cluster
-        # as the installer sets k3s up, as far as it matters here; k3s's own network policy controller stays on
+        # as the installer sets k3s up, as far as it matters here; k3s's own network policy controller stays on. On the
+        # runner's own network, so that the runner is the node, as a server is: the panel reaches the instances' Services
         run: |
-          "$RUNNER_TEMP/k3d/k3d" cluster create sudoo-ci --image "$K3S_IMAGE" --no-lb --api-port 127.0.0.1:6550 \
+          "$RUNNER_TEMP/k3d/k3d" cluster create sudoo-ci --image "$K3S_IMAGE" --no-lb --network host \
             --kubeconfig-update-default=false --wait --timeout 240s \
             --volume "$RUNNER_TEMP/k3d/config:/etc/sudoo-k3s:ro@server:0" \
             --k3s-arg '--disable=traefik@server:0' \
@@ -102,7 +104,7 @@ jobs:
           umask 077
           jq -n --arg token "$token" --arg ca "$ca" '{
             apiVersion: "v1", kind: "Config", "current-context": "sudoo",
-            clusters: [{name: "k3s", cluster: {server: "https://127.0.0.1:6550", "certificate-authority-data": $ca}}],
+            clusters: [{name: "k3s", cluster: {server: "https://127.0.0.1:6443", "certificate-authority-data": $ca}}],
             users: [{name: "sudoo-panel", user: {token: $token}}],
             contexts: [{name: "sudoo", context: {cluster: "k3s", user: "sudoo-panel"}}]
           }' >"$RUNNER_TEMP/k3d/kubeconfig.json"
@@ -125,6 +127,13 @@ jobs:
           (cd "$RUNNER_TEMP/release" && uv sync --frozen --no-dev &&
             uv run --frozen --no-dev python "$GITHUB_WORKSPACE/tests/k3d_upgrade.py" make "$RUNNER_TEMP/state.json")
           uv run --frozen python tests/k3d_upgrade.py apply "$RUNNER_TEMP/state.json"
+
+      - name: Move an instance with its data from Docker to Kubernetes and back
+        run: |
+          mkdir "$RUNNER_TEMP/moved"
+          export ODOO_ROOT="$RUNNER_TEMP/moved" KUBERNETES_KUBECONFIG="$RUNNER_TEMP/k3d/kubeconfig.json"
+          uv run --frozen python tests/k3d_move.py move
+          uv run --frozen python tests/k3d_move.py put-back
 
       - name: What the cluster looked like
         if: failure()

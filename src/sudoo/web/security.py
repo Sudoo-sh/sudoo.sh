@@ -58,6 +58,7 @@ page or a script of the panel's origin, whatever its content."""
 def install(app: Flask) -> None:
     app.before_request(_check_request)
     app.before_request(_shut_guard)
+    app.before_request(_repository_guard)
     app.before_request(_limit_rate)
     app.after_request(_add_headers)
     app.after_request(_device_cookie)
@@ -395,6 +396,26 @@ def _shut_guard() -> ResponseReturnValue | None:
             ok=False,
         )
     abort(shut[0], shut[1])
+
+
+REPOSITORY_ACTIONS = {"connect-repository": "repo", "add-submodule": "url"}  # the action: the field that names one
+
+
+def _repository_guard() -> None:
+    """The actions that name a repository, for an instance of another server: they are passed on before their view
+    runs, and the server's agent does not know the projects, so the panel decides here (refuse_repository)."""
+    if settings.repositories_without_project == "creators" or request.method != "POST" or not g.get("user"):
+        return
+    from sudoo.premium import servers
+
+    args = request.view_args or {}
+    field = REPOSITORY_ACTIONS.get(str(args.get("action")))
+    if field is None or not args.get("name") or servers.is_agent() or servers.remote(str(args["name"])) is None:
+        return
+    data = request.get_json(silent=True, force=True)
+    named = data.get(field) if isinstance(data, dict) else None
+    if isinstance(named, str) and named.strip():
+        refuse_repository(named.strip())
 
 
 UPLOAD_PIECE_RE = re.compile(r"^/api/v1/instances/[a-z0-9][a-z0-9-]{0,30}/imports/[A-Za-z0-9_-]{16,40}$")
@@ -873,6 +894,17 @@ def require[**P, R](permission: str) -> Callable[[Callable[P, R]], Callable[P, R
         return wrapper
 
     return decorate
+
+
+def refuse_repository(address: str) -> None:
+    """404 when the caller may not use the repository they named (REPOSITORIES_WITHOUT_PROJECT); audit-logged."""
+    from sudoo.repos import github
+
+    name = github.repo_name(address) or ""
+    found = access.repository_refusal(g.user, name)
+    if found is not None:
+        audit.record(g.user["name"], client_ip(), "refused: use a repository", ok=False, detail=name[:200])
+        abort(*found)
 
 
 def refuse_without_feature(feature: str, what: str) -> None:

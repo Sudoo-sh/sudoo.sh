@@ -104,6 +104,10 @@ class Engine(ABC):
 
     # ------------------------------------------------------------ definition
 
+    def check_access(self) -> None:  # noqa: B027 - not abstract: Docker has nothing to ask
+        """Raise JobError when the panel cannot reach the platform now: asked before something is taken apart to be
+        put there (operations.change_engine)."""
+
     @abstractmethod
     def prepare_images(self, job: Job, images: tuple[Image, ...]) -> None:
         """Before a new instance: make its images available, the application's own first (a step of the job)."""

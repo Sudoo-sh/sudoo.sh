@@ -732,7 +732,7 @@ export function InstanceView({
           <PremiumSlot name="instance.domains" props={{ instance }} fallback={<DomainsCore instance={instance} />} />
         )}
         {tab === "settings" && can("instances.operate") && <SettingsTab instance={instance} plain={plain} />}
-        {tab === "access" && can("instances.credentials") && <AccessTab instance={instance} />}
+        {tab === "access" && can("instances.credentials") && <AccessTab instance={instance} openJob={setJobId} />}
         {odoo && tab === "mail" && can("caught_mail.view") && !production && (
           <div className="stack">
             <InboundMailCard instance={instance} canSend={can("instances.operate")} />

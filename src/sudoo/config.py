@@ -1706,6 +1706,10 @@ class Settings(BaseSettings):
         description="Choosing a repository: the list waits this many seconds at most for GitHub. What GitHub has not "
         "answered by then is added when it does; repositories with a deploy key are there at once.",
     )
+    repositories_without_project: Literal["creators", "project_managers"] = Field(
+        "creators",
+        description="For everyone else such a repository does not exist until it is in a project they may open.",
+    )
     repository_setup_check_minutes: int = Field(
         15,
         ge=1,
@@ -4750,6 +4754,22 @@ class Settings(BaseSettings):
         description="Minutes a job on another server waits for the main panel when it needs it (a GitHub token), "
         "before it fails.",
     )
+    servers_package_retry_times: int = Field(
+        10,
+        ge=0,
+        le=1000,
+        description="Times a server's agent tries a failed download of its package again before it waits for the next "
+        "connection to the panel. A package refused for its signature, hash or version is not tried again.",
+    )
+    servers_package_retry_seconds: int = Field(
+        30,
+        ge=1,
+        le=3600,
+        description="Seconds before the first new try of a failed package download; each pause is twice the one before.",
+    )
+    servers_package_retry_max_minutes: int = Field(
+        30, ge=1, le=1440, description="Longest pause between two tries of a failed package download, in minutes."
+    )
     servers_instances_kept: int = Field(
         2000,
         ge=10,
@@ -5273,6 +5293,13 @@ class Settings(BaseSettings):
         '"all". Only that server\'s addresses on that port are opened, nothing else; applied the next time an instance '
         "is started or updated.",
     )
+    engine_move_no_answer: Literal["keep", "undo"] = Field(
+        "keep",
+        description="For moves between Docker and Kubernetes (beta), when Odoo does not answer within four minutes: "
+        "leave the instance there, with a warning (keep), or put it back where it was, from the backup "
+        "taken before the move (undo). What visitors wrote after the move is then not in the instance: the "
+        "panel keeps it in a second backup first, and does not undo the move without one.",
+    )
     kubernetes_join_url: str = Field(
         "",
         pattern=r"^(https://[A-Za-z0-9.\-\[\]:]+)?$",
@@ -5316,6 +5343,11 @@ class Settings(BaseSettings):
         description="Host names or networks (comma-separated, such as git.internal or 10.0.0.0/8) the repositories of "
         "apps may be on although they resolve to a private or local address. Cloud metadata services and link-local "
         "addresses are never asked.",
+    )
+    frappe_password_signs_out: bool = Field(
+        True,
+        description="A new administrator's password for a Frappe instance also signs out whoever is signed in as the "
+        "administrator.",
     )
     frappe_releases_shown: int = Field(
         10, ge=1, le=100, description="Releases of each of those apps the form lists, the newest first."
@@ -5850,6 +5882,7 @@ EDITABLE = (
     "push_look_again_ceiling",
     "repository_setup_check_seconds",
     "repository_list_wait_seconds",
+    "repositories_without_project",
     "repository_setup_check_minutes",
     "metrics_interval_seconds",
     "container_list_seconds",
@@ -6107,6 +6140,7 @@ EDITABLE = (
     "panel_managed_name",
     "engine_k8s_default",
     "kubernetes_mail_egress",
+    "engine_move_no_answer",
     *OFFSITE_SETTINGS,
     *ALERT_SETTINGS,
     *SUPER_ADMIN_MAIL_SETTINGS,

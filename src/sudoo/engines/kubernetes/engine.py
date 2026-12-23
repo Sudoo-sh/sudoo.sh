@@ -32,7 +32,7 @@ from sudoo.core.jobs import JobError
 
 from ..base import Engine, Observation
 from . import manifests
-from .api import Access, Api, ApiError
+from .api import Access, AccessError, Api, ApiError
 from .layout import ClusterLayout, Workload
 
 if TYPE_CHECKING:
@@ -185,6 +185,12 @@ class KubernetesEngine(Engine):
 
     # ------------------------------------------------------------ definition
 
+    def check_access(self) -> None:
+        try:
+            api().list("Node")
+        except (AccessError, ApiError) as error:
+            raise JobError(f"The panel cannot reach the Kubernetes cluster: {error}") from None
+
     def prepare_images(self, job: Job, images: tuple[Image, ...]) -> None:
         job.step(f"Using {images[0]} (each node of the cluster downloads it the first time it runs it)")
 
@@ -307,16 +313,16 @@ class KubernetesEngine(Engine):
         return pod is not None and ready(pod)
 
     def stop(self, job: Job, name: str, *services: str, timeout: float = 300, checked: bool = True) -> None:
-        client, layout = api(), layout_of(name)
         try:
-            for service in services or tuple(layout.workloads):
+            client = api()
+            for service in services or tuple(layout_of(name).workloads):
                 self._scale(name, service, 0)
 
                 def gone(role: str = service) -> bool:
                     return not server_pods(client, name, role)
 
                 wait(f"the end of the {service} pod", gone, timeout, 2)
-        except (ApiError, JobError) as error:
+        except (AccessError, ApiError, JobError) as error:
             if checked:
                 raise JobError(f"Kubernetes: {error}") from None
             job.write(f"Stopping on Kubernetes: {error}\n")
@@ -334,11 +340,12 @@ class KubernetesEngine(Engine):
         )
 
     def remove(self, job: Job, name: str, timeout: float = 600, checked: bool = True) -> None:
-        client, ns = api(), manifests.namespace_of(name)
+        ns = manifests.namespace_of(name)
         try:
+            client = api()
             client.delete("Namespace", ns)
             wait(f"the removal of namespace {ns}", lambda: client.get("Namespace", ns) is None, timeout, 2)
-        except (ApiError, JobError) as error:
+        except (AccessError, ApiError, JobError) as error:
             if checked:
                 raise JobError(f"Kubernetes: {error}") from None
             job.write(f"Removing on Kubernetes: {error}\n")

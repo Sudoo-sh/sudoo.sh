@@ -38,5 +38,11 @@ def installation(apps: Iterable[str], password: str, timezone: str) -> Installat
     )
 
 
+def admin_password(password: str, sign_out: bool) -> tuple[str, Step]:
+    """bench asks for it when it is not on the command line. `sign_out`: whoever is signed in as the administrator."""
+    out = ("--logout-all-sessions",) if sign_out else ()
+    return "web", Step(("bench", "--site", SITE, "set-admin-password", *out), stdin=f"{password}\n")
+
+
 def address(url: str) -> tuple[str, Step]:
     return "web", Step(("bench", "--site", SITE, "set-config", "host_name", url))

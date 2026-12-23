@@ -143,8 +143,13 @@ def _last_state(job: Job, name: str, kind: str) -> list[Path]:
     """Back up what is about to be migrated or replaced, with nobody using the instance any more: what is written
     after this backup would be lost when it is put back. The instance stays stopped; when the backup fails, the caller
     has to start it again (_as_it_was)."""
-    _only(job, name, frameworks.of(name).backup(name, time.strftime("%Y%m%d-%H%M%S")).service)
+    nobody_writes(job, name)
     return backups.create(job, name, kind)
+
+
+def nobody_writes(job: Job, name: str) -> None:
+    """Stop everything that writes the instance's data, whatever its services are, and keep what a backup needs."""
+    _only(job, name, frameworks.of(name).backup(name, time.strftime("%Y%m%d-%H%M%S")).service)
 
 
 def _as_it_was(job: Job, name: str) -> None:
@@ -163,6 +168,31 @@ def _as_it_was(job: Job, name: str) -> None:
         wait(job, name)
     except Exception as error:  # noqa: BLE001 - said in the log
         job.write(f"The instance could not be started again: {error}\n")
+
+
+def set_admin_password(job: Job, name: str, password: str) -> None:
+    """Give the administrator of the instance this password. A sleeping instance sleeps again afterwards."""
+    asleep = any(STATE.get(name).get(mark) for mark in sleeping.MARKS)
+    service, step = frameworks.of(name).admin_password(password)
+    with sleeping.after_work(job, name, asleep):
+        engines.of(name).up(job, name, service, timeout=900, recreate=False)
+        _run(job, name, service, step, 600)
+
+
+def _password_of_now(job: Job, name: str, file: str) -> None:
+    """After backup `file` was put back: when the panel changed the administrator's password since, the data has an
+    older one than the panel shows, so it gets that again. Otherwise nothing: people may have set one of their own."""
+    env, taken = store.read_env(name), backups.FILE_RE.match(file)
+    if not taken or store.admin_password_state(env) != "sealed":
+        return
+    if float(env.get(store.ADMIN_CHANGED) or 0) < time.mktime(time.strptime(taken["stamp"], "%Y%m%d-%H%M%S")):
+        return
+    try:
+        set_admin_password(job, name, store.admin_password(name, env))
+    except Exception as error:  # noqa: BLE001 - the data is back, which matters more
+        job.write(f"The administrator's password was not set: {error}\n")
+        job.note("The administrator has the password from the time of the backup, not the one shown under Access: "
+                 "set a new one there.", "warning")  # fmt: skip
 
 
 def _input(name: str, step: Step) -> str:
@@ -393,6 +423,7 @@ def _bring_back(job: Job, name: str, file: str, first: str) -> None:
     service, step = frameworks.of(name).migration()
     job.step("Migrating the data to the instance's code")
     _run(job, name, service, step, settings.job_command_max_hours * 3600)
+    _password_of_now(job, name, file)
     job.step(f"Starting {title}")
     start(job, name)
     job.note(f"Restored {file}")

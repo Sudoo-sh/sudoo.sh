@@ -355,6 +355,7 @@ reached.
 | `REPOSITORY_SETUP_CHECK_SECONDS` | int | `5` | **live** | Connect a repository: while the dialog waits for a step on GitHub, it checks this often by itself (at least 3 seconds apart; never while the page is hidden). 0: only when Check now is pressed. 0 to 300. |
 | `REPOSITORY_SETUP_CHECK_MINUTES` | int | `15` | **live** | Connect a repository: the dialog stops checking by itself after this many minutes; Check now starts it again. 1 to 240. |
 | `REPOSITORY_LIST_WAIT_SECONDS` | int | `2` | **live** | Choosing a repository: the list waits this many seconds at most for GitHub. What GitHub has not answered by then is added when it does; repositories with a deploy key are there at once. 0 to 30. |
+| `REPOSITORIES_WITHOUT_PROJECT` | str | `creators` | **live** | Who sees and uses the repositories that no project has yet: `creators` (everyone who may create instances) or `project_managers` (only people whose panel role may manage projects). For anyone else the panel answers as if such a repository, public or not, did not exist. One of `creators`, `project_managers`. |
 
 ---
 
@@ -1166,6 +1167,9 @@ used: instances show them as their server.
 | `SERVERS_OFFLINE_SECONDS` | int | `90` | **live** | A server whose agent has not reported for this long is shown offline (15 to 3600). |
 | `SERVERS_REQUEST_SECONDS` | int | `30` | **live** | Seconds the panel waits for an agent to answer a request (5 to 300). |
 | `SERVERS_WAIT_MINUTES` | int | `60` | **live** | Minutes a job on another server waits for the main panel when it needs it (a GitHub token to read private code), before it fails (1 to 10080). |
+| `SERVERS_PACKAGE_RETRY_TIMES` | int | `10` | **live** | Times an agent tries a failed download of its package again (network, timeout, a cut file), before it waits for its next connection to the panel (0 to 1000). A package refused for its signature, hash or version is not tried again until the agent restarts. |
+| `SERVERS_PACKAGE_RETRY_SECONDS` | int | `30` | **live** | Seconds before the first new try; each pause is twice the one before (1 to 3600). |
+| `SERVERS_PACKAGE_RETRY_MAX_MINUTES` | int | `30` | **live** | Longest pause between two tries, in minutes (1 to 1440). |
 | `SERVERS_INSTANCES_KEPT` | int | `2000` | **live** | Instances the panel keeps of what one agent reports (10 to 100000); beyond that, the rest of that server's report is not taken. |
 | `SERVERS_REPORT_KB` | int | `64` | **live** | Largest description of one instance or job an agent may report, in KB (8 to 4096); a larger one is not kept (the instance is listed with its basic facts only). |
 | `SERVERS_LOG_ENTRIES_PER_DAY` | int | `5000` | **live** | Log entries the panel takes from one agent per day (100 to 1000000); beyond that they are left out until the next day, and the log says so once (`server log entries left out`). The panel's own entries are never limited. |
@@ -1205,6 +1209,7 @@ then restart the panel.
 | `KUBERNETES_CONTAINER_CPU` | float | `2` | `.env` only | Processor limit of a container that has none of its own (the instance's Resources card sets them), in cores. |
 | `KUBERNETES_CONTAINER_MEMORY_MB` | int | `2048` | `.env` only | Memory limit of a container that has none of its own, in MB. |
 | `KUBERNETES_MAIL_EGRESS` | choice | `off` | **live** | Let the Odoo of a Kubernetes instance send e-mail through the panel's outgoing mail server (`SMTP_HOST`, `SMTP_PORT`): `off` (nothing leaves), `production` (production instances only) or `all`. Only that server's addresses on that port are opened. Reaches an instance the next time it is started or updated ([Kubernetes engine, outgoing e-mail](KUBERNETES_ENGINE.md#outgoing-e-mail-from-an-instance)). |
+| `ENGINE_MOVE_NO_ANSWER` | choice | `keep` | **live** | When an instance was moved between Docker and Kubernetes and its Odoo does not answer within four minutes: `keep` (it stays where it was moved to and the job ends with a warning) or `undo` (it is put back where it was, from the backup taken before the move). With `undo`, what visitors wrote after the move is not in the instance any more: the panel first keeps it in a second backup, and does not undo the move without one ([Kubernetes engine, moving instances](KUBERNETES_ENGINE.md#13-moving-instances-between-docker-and-kubernetes)). |
 | `KUBERNETES_JOIN_URL` | text | empty | `.env` only | Address new nodes reach the k3s server's API at (`https://<address>:6443`), written into the join command. |
 | `KUBERNETES_JOIN_TOKEN_MINUTES` | int | `60` | `.env` only | Minutes a node's join token stays valid (5 to 1440). |
 | `KUBERNETES_K3S_VERSION` | text | empty | `.env` only | k3s version new nodes install (for example `v1.36.6+k3s1`). Empty: the server's own. |
@@ -1229,6 +1234,7 @@ off. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
 | `FRAPPE_RECIPE_VERSION` | text | `v5.0.0+f{version}` | `.env` only | The tag or commit of that recipe; {version} stands for the Frappe version (16). |
 | `FRAPPE_OFFERED_APPS` | text | `frappe=https://github.com/frappe/frappe,erpnext=https://github.com/frappe/erpnext` | `.env` only | Apps the form for a new Frappe instance lists, each name=address, Frappe first. Others can still be added there by their address. |
 | `FRAPPE_APP_ALLOWED_HOSTS` | text | empty | `.env` only | Host names or networks, comma-separated (`git.internal`, `10.0.0.0/8`), that the repositories of apps may be on although they resolve to a private or local address. Cloud metadata services and link-local addresses are never asked. |
+| `FRAPPE_PASSWORD_SIGNS_OUT` | bool | `true` | `.env` only | A new administrator's password for a Frappe instance also signs out whoever is signed in as the administrator. |
 | `FRAPPE_RELEASES_SHOWN` | int | `10` | `.env` only | Releases of each of those apps the form lists, the newest first. |
 | `FRAPPE_APPS_MAX` | number | `20` | `.env` only | Most apps a Frappe instance can be created with, Frappe itself included. |
 | `FRAPPE_RELEASES_ONLY` | bool | `true` | `.env` only | Build Frappe and ERPNext from releases only (v16.68.0), never from a branch. |

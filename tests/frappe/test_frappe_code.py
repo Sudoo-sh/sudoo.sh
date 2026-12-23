@@ -10,8 +10,9 @@ import pytest
 
 from sudoo.config import Settings
 from sudoo.core.jobs import Job, JobError
-from sudoo.frameworks.frappe import code, images
+from sudoo.frameworks.frappe import FrappeFramework, code, images
 from sudoo.frameworks.frappe.apps import App
+from sudoo.frameworks.frappe.manifest import SITE
 from sudoo.frameworks.update import Answer
 from sudoo.repos import github, guarded_git
 
@@ -200,6 +201,15 @@ def test_the_apps_on_offer_with_their_releases(monkeypatch: pytest.MonkeyPatch) 
     assert (lost["required"], lost["releases"], lost["problem"]) == (False, [], "The repository could not be read.")
     assert code.offered("14", config)[0]["problem"] == "There is no release of version 14."
     assert sorted(asked) == ["https://example.com/frappe", "https://example.com/gone", "https://example.com/gone"]
+
+
+@pytest.mark.parametrize("sign_out", [True, False])
+def test_a_new_administrator_password_is_on_no_command_line(sign_out: bool) -> None:
+    framework = FrappeFramework(Settings(frappe_password_signs_out=sign_out))
+    service, step = framework.admin_password("the-password")
+    assert service == "web" and step.stdin == "the-password\n" and "the-password" not in " ".join(step.command)
+    assert step.command[:4] == ("bench", "--site", SITE, "set-admin-password")
+    assert ("--logout-all-sessions" in step.command) is sign_out
 
 
 def test_the_newer_releases_of_an_instance(monkeypatch: pytest.MonkeyPatch) -> None:

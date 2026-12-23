@@ -869,6 +869,8 @@ const en = {
     backup_keep_before_upgrade_days: "Backups before an Odoo upgrade kept, days",
     safe_updates: "Back up before updates, put back failed ones",
     update_stop_before_backup: "Stop Odoo before the backup of an update",
+    update_backup_retry_times: "Tries again after a failed backup of an update",
+    update_backup_retry_minutes: "Minutes before the first new try of an update",
     seamless_updates_production: "Code-only updates, production",
     seamless_updates_staging: "Code-only updates, staging",
     seamless_updates_development: "Code-only updates, development",
@@ -2278,6 +2280,10 @@ const en = {
       "Back up an instance before an update changes its code, and put it back (code, and the database when it may have changed) when the update fails.",
     update_stop_before_backup:
       "When an update stops Odoo to upgrade modules, stop it before the backup (on), not after it (off). Off: what visitors write from the start of the backup until Odoo stops is lost when the update fails and the backup is put back. On: nothing is lost, and the instance is also away while the backup is taken. Updates without an upgrade do not stop for it.",
+    update_backup_retry_times:
+      "Times an automatic update is tried again after its backup failed; each try stops Odoo for a moment. After the last one the update waits for a newer commit or a person. 0: it is not tried again.",
+    update_backup_retry_minutes:
+      "Minutes before an automatic update whose backup failed is tried again; each pause is twice the one before, at most a day.",
     seamless_updates_production:
       "How a code-only update of a production instance is applied on the Docker engine. Seamless: the new code starts beside the old one, is checked, and visitors switch over without a restart page. Updates that upgrade modules always restart.",
     seamless_updates_staging: "The same for staging instances.",
@@ -3428,6 +3434,8 @@ const ar: typeof en = {
     backup_keep_before_upgrade_days: "مدة حفظ النسخ قبل ترقية Odoo، بالأيام",
     safe_updates: "نسخ احتياطي قبل التحديثات، وإرجاع الفاشلة منها",
     update_stop_before_backup: "إيقاف Odoo قبل النسخة الاحتياطية للتحديث",
+    update_backup_retry_times: "مرات إعادة المحاولة بعد فشل نسخة التحديث",
+    update_backup_retry_minutes: "الدقائق قبل أول إعادة محاولة للتحديث",
     seamless_updates_production: "تحديثات الشيفرة فقط، الإنتاج",
     seamless_updates_staging: "تحديثات الشيفرة فقط، التجهيز",
     seamless_updates_development: "تحديثات الشيفرة فقط، التطوير",
@@ -4754,6 +4762,10 @@ const ar: typeof en = {
       "انسخ البيئة احتياطيًا قبل أن يغيّر التحديث شيفرتها، وأرجعها (الشيفرة، وقاعدة البيانات إن احتمل تغيّرها) إن فشل التحديث.",
     update_stop_before_backup:
       "عندما يوقف التحديث Odoo لترقية الوحدات، أوقفه قبل النسخة الاحتياطية (مفعّل) لا بعدها (متوقف). متوقف: ما يكتبه الزوار من بدء النسخة حتى توقف Odoo يضيع إن فشل التحديث وأُعيدت النسخة. مفعّل: لا يضيع شيء، وتكون البيئة غير متاحة أيضًا أثناء أخذ النسخة. التحديثات التي لا ترقّي الوحدات لا تتوقف لأجلها.",
+    update_backup_retry_times:
+      "عدد مرات إعادة محاولة التحديث التلقائي بعد فشل نسخته الاحتياطية؛ كل محاولة توقف Odoo للحظات. بعد المحاولة الأخيرة ينتظر التحديث إيداعًا أحدث أو تدخّل شخص. 0: لا تُعاد المحاولة.",
+    update_backup_retry_minutes:
+      "الدقائق قبل إعادة محاولة تحديث تلقائي فشلت نسخته الاحتياطية؛ كل مدة انتظار ضعف ما قبلها، وأقصاها يوم.",
     seamless_updates_production:
       "كيف يُطبّق تحديث الشيفرة فقط لبيئة إنتاج على محرك Docker. سلس: تبدأ الشيفرة الجديدة بجانب القديمة، وتُفحص، ويُنقل الزوار إليها دون صفحة إعادة تشغيل. التحديثات التي ترقّي الوحدات تعيد التشغيل دائمًا.",
     seamless_updates_staging: "الأمر نفسه لبيئات التجهيز.",

@@ -405,6 +405,8 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "rollback_hours",
           "safe_updates",
           "update_stop_before_backup",
+          "update_backup_retry_times",
+          "update_backup_retry_minutes",
           "import_max_gb",
         ],
       },

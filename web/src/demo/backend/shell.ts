@@ -12,8 +12,16 @@ const PERMISSION: Record<ShellTarget, Permission> = {
   shell: "instances.shell",
   "odoo-shell": "instances.shell",
   psql: "instances.database_shell",
+  console: "instances.shell",
+  database: "instances.database_shell",
 };
-const USER: Record<ShellTarget, string> = { shell: "odoo", "odoo-shell": "odoo", psql: "postgres" };
+const USER: Record<ShellTarget, string> = {
+  shell: "odoo",
+  "odoo-shell": "odoo",
+  psql: "postgres",
+  console: "",
+  database: "",
+};
 
 type Refusal = { code: string; reason: string };
 

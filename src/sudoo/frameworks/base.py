@@ -138,6 +138,18 @@ class ServiceRules:
 
 
 @dataclass(frozen=True, slots=True)
+class Shell:
+    """Something people may open in a running instance (webshell/policy.py, which has the rules)."""
+
+    target: str  # "shell": a terminal; "console": the application's own; "database": its database
+    service: str
+    user: str  # who it runs as there; never root
+    command: tuple[str, ...] = ()  # (): the terminal, which the panel starts itself
+    folder: str = "/"  # where it starts, shown as ~
+    help: tuple[tuple[str, str], ...] = ()  # commands worth knowing in the terminal, and what each does
+
+
+@dataclass(frozen=True, slots=True)
 class Manifest:
     id: str  # the entry point's name, and the FRAMEWORK key of its instances
     name: str  # as people read it: what they choose for a new instance
@@ -180,6 +192,8 @@ class Framework(ABC):
 
     def __init__(self, config: Settings) -> None:
         self.settings = config
+
+    shells: tuple[Shell, ...] = ()
 
     def supports(self, capability: str) -> bool:
         if capability not in CAPABILITIES:

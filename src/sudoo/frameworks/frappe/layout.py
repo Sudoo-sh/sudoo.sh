@@ -39,6 +39,7 @@ ROOT_PASSWORD = "db-root-password"
 
 SECRETS = (ROOT_PASSWORD,)
 
+USER = "frappe"  # whom the image runs everything as
 INSIDE, VISITORS = "instance", "visitors"
 
 

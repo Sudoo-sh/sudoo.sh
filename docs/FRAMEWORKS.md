@@ -180,11 +180,14 @@ and the API answers 404 with a problem document that says the framework does not
 
 The endpoints of an instance (`/instances/<name>/...`) were written for Odoo. For any other framework only those listed
 in `web/framework_gate.py` answer; one joins the list once it works without knowing the application. Not there yet:
-the shell, resources, access rules.
+resources, access rules.
 
 Logs: `Manifest.logs` names the services whose output people may read, and each is a log of its own (`web.log`). Their
 lines have several forms (`instances/log_lines.py`); a line's time is the one the engine gave it, and the values of
 parameters that open something (`key`, `token`, `password`...) are masked in addresses.
+
+Shells: `Framework.shells` names what can be opened (a terminal, the application's console, its database), where and as
+whom. The rules, tickets, limits and recordings are the panel's (`webshell/policy.py`), and none of them runs as root.
 
 | Capability | What it turns on |
 | :--- | :--- |

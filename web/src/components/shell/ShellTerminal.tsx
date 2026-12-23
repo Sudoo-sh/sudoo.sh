@@ -94,6 +94,7 @@ export function ShellTerminal({
   asRoot,
   confirmed,
   canRestart = false,
+  runs,
   onReconnect,
   onClose,
 }: {
@@ -108,6 +109,8 @@ export function ShellTerminal({
   confirmed: boolean;
   /** the person may restart the instance: after pip changed its libraries, the bar offers Restart now */
   canRestart?: boolean;
+  /** what the instance runs, when that is not Odoo */
+  runs?: string;
   onReconnect: () => void;
   onClose: () => void;
 }) {
@@ -269,7 +272,12 @@ export function ShellTerminal({
         <span className="shell-state">
           <span className="dot" aria-hidden="true" />
           {ready ? (
-            <span className="truncate" title={showUser ? t.runsAs(ready.container_user) : undefined}>
+            <span
+              className="truncate"
+              title={
+                showUser ? (runs ? t.runsAsUser(ready.container_user) : t.runsAs(ready.container_user)) : undefined
+              }
+            >
               {t.connectedTo(
                 <b key="i" className="mono">
                   {ready.instance}

@@ -123,7 +123,7 @@ const TABS: {
 ];
 
 /** The tabs that work for whatever an instance runs; the others are for Odoo (web/framework_gate.py). */
-const ANY_FRAMEWORK_TABS = ["", "activity", "backups", "logs", "domains", "settings", "access"];
+const ANY_FRAMEWORK_TABS = ["", "activity", "backups", "logs", "shell", "domains", "settings", "access"];
 
 const tabPart = (id: string) => `instance-tab:${id || "overview"}`;
 
@@ -739,7 +739,7 @@ export function InstanceView({
             <MailTab instance={instance} />
           </div>
         )}
-        {odoo && tab === "shell" && can("instances.shell") && <ShellTab instance={instance} />}
+        {tab === "shell" && can("instances.shell") && <ShellTab instance={instance} />}
         {odoo && tab === "tools" && can("instances.profile") && <ToolsTab instance={instance} />}
         {odoo && tab === "upgrade" && can("instances.upgrade") && (
           <div className="stack">

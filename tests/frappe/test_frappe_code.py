@@ -166,7 +166,7 @@ def test_the_steps_that_make_a_site(tmp_path: Path) -> None:
     assert "the-password" not in words and found.login == "Administrator"
     site = found.steps[1][1]
     assert site.command[-2:] == ("--install-app", "shop") and "frappe" not in site.command
-    assert (site.stdin, site.secret) == ("the-password\n", ROOT_PASSWORD)
+    assert (site.stdin, site.secret) == ("the-password\n" * 2, ROOT_PASSWORD)  # version 15 has it confirmed
     assert '["System Settings", "time_zone", "Africa/Cairo"]' in words
     framework.prepare(tmp_path)
     assert (tmp_path / ROOT_PASSWORD).stat().st_mode & 0o777 == 0o600

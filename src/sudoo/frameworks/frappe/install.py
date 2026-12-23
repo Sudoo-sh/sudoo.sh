@@ -27,7 +27,7 @@ def installation(apps: Iterable[str], password: str, timezone: str) -> Installat
                 "web",
                 Step(
                     ("bench", "new-site", SITE, "--mariadb-user-host-login-scope=%", *chosen),
-                    stdin=password + "\n",
+                    stdin=f"{password}\n{password}\n",  # version 15 asks for it again; 16 leaves the second line
                     secret=ROOT_PASSWORD,
                 ),
             ),

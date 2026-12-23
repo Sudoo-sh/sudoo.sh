@@ -1824,7 +1824,8 @@ const en = {
       "How long a job on another server waits for the main panel when it needs it (a GitHub token for private code), before it fails.",
     servers_package_retry_times:
       "How often a server's agent tries a failed download of its package again, before it waits for its next connection. A package refused for its signature, hash or version is not tried again.",
-    servers_package_retry_seconds: "How long the agent waits before the first new try; each pause is twice the one before.",
+    servers_package_retry_seconds:
+      "How long the agent waits before the first new try; each pause is twice the one before.",
     servers_package_retry_max_minutes: "The longest the agent waits between two tries.",
     servers_instances_kept:
       "How many instances the panel keeps of what one server reports; the rest of a larger report is not taken.",

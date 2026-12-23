@@ -23,6 +23,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -324,19 +325,20 @@ def branches(address: str) -> tuple[list[str], str | None, str | None]:
     return sorted(names), default, None
 
 
-def heads(address: str) -> tuple[dict[str, str], str | None, str | None]:
+def heads(address: str, options: Sequence[str] = ()) -> tuple[dict[str, str], str | None, str | None]:
     """({branch: commit sha}, default branch, error) of a repository, with git (`ls-remote`): it reads through the
     GitHub App's token, a deploy key or anonymously, whichever applies (configure_git). An empty repository has
-    no branches and no default branch. Within one check of all repositories each is read once (readings.since)."""
-    return readings.read(repo_id(address) or address, address, lambda: _read_heads(address))
+    no branches and no default branch. Within one check of all repositories each is read once (readings.since). `options`: for
+    git itself (guarded_git)."""
+    return readings.read(repo_id(address) or address, address, lambda: _read_heads(address, options))
 
 
-def _read_heads(address: str) -> tuple[dict[str, str], str | None, str | None]:
+def _read_heads(address: str, options: Sequence[str] = ()) -> tuple[dict[str, str], str | None, str | None]:
     github_app.sync_if_stale()
     learn_spelling(address)
     try:
         result = subprocess.run(
-            ["git", "ls-remote", "--symref", "--", address, "HEAD", "refs/heads/*"],
+            ["git", *options, "ls-remote", "--symref", "--", address, "HEAD", "refs/heads/*"],
             capture_output=True,
             text=True,
             timeout=40,

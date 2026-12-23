@@ -1240,9 +1240,14 @@ The `FRAPPE_STAGING_*` settings below are for copies of both stages, except `FRA
 | `FRAPPE_RELEASES_SHOWN` | int | `10` | `.env` only | Releases of each of those apps the form lists, the newest first. |
 | `FRAPPE_APPS_MAX` | number | `20` | `.env` only | Most apps a Frappe instance can be created with, Frappe itself included. |
 | `FRAPPE_RELEASES_ONLY` | bool | `true` | `.env` only | Build Frappe and ERPNext from releases only (v16.68.0), never from a branch. |
+| `FRAPPE_BUILD_NETWORK` | choice: `filtered`, `open` | `filtered` | `.env` only | What the code of apps may reach while a Frappe image is built. `filtered`: public addresses only, never this server, its instances or its network (needs Docker 28 or later); `open`: whatever this server can. |
+| `FRAPPE_BUILD_PORTS` | text | `443,80` | `.env` only | Ports a filtered build may connect to, comma-separated. |
+| `FRAPPE_BUILD_ALLOWED_HOSTS` | text | empty | `.env` only | Host names or networks, comma-separated (`packages.internal`, `10.0.0.0/8`), that a filtered build may reach although they are private. Cloud metadata services and link-local addresses are never reached. |
+| `FRAPPE_BUILD_ONLY_HOSTS` | text | empty | `.env` only | The only hosts a filtered build may reach, with those below them, comma-separated (`github.com` also means `codeload.github.com`). Empty: every public host. |
+| `FRAPPE_BUILD_EXIT_IMAGE` | text | empty | `.env` only | Image that runs the exit of a filtered build; empty: the panel's own. Only for a panel that does not run from its image. |
 | `FRAPPE_BUILD_MEMORY` | text | `3g` | `.env` only | Most memory building a Frappe image may take; the build fails when it needs more. |
-| `FRAPPE_BUILD_NODE_MEMORY_MB` | int | `1536` | `.env` only | Memory each step that builds web pages of a Frappe image may take, in MB, out of `FRAPPE_BUILD_MEMORY`. |
-| `FRAPPE_BUILD_THREADS` | int | `2` | `.env` only | Threads the tools that build a Frappe image use. More is faster and takes more memory. |
+| `FRAPPE_BUILD_NODE_MEMORY_MB` | int | `0` | `.env` only | Memory each step that builds web pages of a Frappe image may take, in MB, out of `FRAPPE_BUILD_MEMORY`; 0: two fifths of it. |
+| `FRAPPE_BUILD_THREADS` | int | `1` | `.env` only | Threads the tools that build a Frappe image use. More is faster and takes more memory. |
 | `FRAPPE_BUILD_TIMEOUT_MINUTES` | int | `60` | `.env` only | Minutes building a Frappe image may take. |
 | `FRAPPE_BUILD_STALL_MINUTES` | int | `10` | `.env` only | Minutes without any work after which building a Frappe image is stopped; 0: never. |
 | `FRAPPE_DOWNLOAD_TIMEOUT_SECONDS` | int | `60` | `.env` only | Seconds a download for a Frappe image may stand still before it is tried again. |

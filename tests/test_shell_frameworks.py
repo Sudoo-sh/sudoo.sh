@@ -109,3 +109,11 @@ def test_the_welcome(tmp_path: Path) -> None:
     assert f"You are connected to the staging instance {NAME}\nrunning Sample 1.0\n" in shown
     assert "  sample check\n      Look at it\n" in shown and f"at /\n{NAME}\n" in shown
     assert "Odoo" not in shown and f"{NAME} [staging]:~$ echo" in shown
+
+
+def test_a_terminal_does_not_ask_nvm_to_write_into_the_image(tmp_path: Path) -> None:
+    """The image switches it on, and the rm it then runs fails with "Read-only file system" in front of the person."""
+    (tmp_path / ".bashrc").write_text('echo "a link anew: $NVM_SYMLINK_CURRENT"\n')
+    given = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "TERM": "xterm", "NVM_SYMLINK_CURRENT": "true"}
+    env = welcome.other_environment(NAME, {"STAGE": "staging"}, "Sample 1.0", "/", ())
+    assert "a link anew: false" in _terminal(given | env, tmp_path, [])

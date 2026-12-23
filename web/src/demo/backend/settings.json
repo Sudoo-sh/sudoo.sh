@@ -3989,6 +3989,20 @@
     "description": "Choosing a repository: the list waits this many seconds at most for GitHub. What GitHub has not answered by then is added when it does; repositories with a deploy key are there at once."
   },
   {
+    "key": "repositories_without_project",
+    "env": "REPOSITORIES_WITHOUT_PROJECT",
+    "value": "creators",
+    "env_value": "creators",
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "string",
+    "minimum": null,
+    "description": "For everyone else such a repository does not exist until it is in a project they may open."
+  },
+  {
     "key": "project_production_branches",
     "env": "PROJECT_PRODUCTION_BRANCHES",
     "value": 1,

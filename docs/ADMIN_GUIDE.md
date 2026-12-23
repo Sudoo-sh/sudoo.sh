@@ -327,7 +327,7 @@ It keeps a copy of itself as `/opt/odoo/manager/installer/sudoo-install.sh`, on 
 
 | Option | Meaning |
 | :--- | :--- |
-| `--version 3.12.1` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
+| `--version 3.13.0` | Install that release instead of the latest. `edge` follows `main` ([section 4](#following-main-edge)). |
 | `--yes`, `--allow-all` | Answer yes to every question (for scripts). |
 | `--accept-licence` | Accept the licence agreement without the prompt (for scripts). `--yes` does not accept it. |
 | `--dry-run` | Show what would be done; change nothing. |
@@ -3109,6 +3109,13 @@ app belongs to the account of the person who creates it and can be added to any 
 * A new key waits in `keys/setup` until GitHub accepts it, so it never takes the place of access that works.
 * The list of repositories in the forms waits for GitHub at most `REPOSITORY_LIST_WAIT_SECONDS` (2). Repositories with a
   deploy key are there at once; those GitHub tells about later are added when it answers.
+* Repositories that no project has yet are shown to everyone who may create instances, also in one project only. With
+  `REPOSITORIES_WITHOUT_PROJECT=project_managers` (**Settings, GitHub**: Who sees repositories that are in no project) only
+  people whose panel role has `projects.manage` see and use them; managing a single project is not enough. The panel
+  refuses everyone else, API tokens and plugins without that right too, on every page and request: in the list, for the
+  branches, access and modules of a repository, and when it would start an instance, connect a project or an instance, or
+  add a submodule. The answer is the same whether the repository exists or not. This counts for public repositories too,
+  so a public submodule of a repository in no project is then added in git or by someone with the right.
 * While the dialog waits for a step on GitHub it looks every `REPOSITORY_SETUP_CHECK_SECONDS` (5; 0: only **Check now**),
   for at most `REPOSITORY_SETUP_CHECK_MINUTES` (15), and never while the page is hidden.
 * A private app cannot be added to other accounts than its owner's: for their repositories the dialog offers the deploy

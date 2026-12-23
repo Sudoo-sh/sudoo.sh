@@ -81,7 +81,8 @@ export interface Product {
   changelog_html?: string;
   /** a data: address of a PNG, JPEG or WebP image, or "" */
   logo: string;
-  repository: { full_name: string; url: string };
+  /** null: in no project, and not for this person (REPOSITORIES_WITHOUT_PROJECT) */
+  repository: { full_name: string; url: string } | null;
   path: string;
   modules: string[];
   versions: string[];

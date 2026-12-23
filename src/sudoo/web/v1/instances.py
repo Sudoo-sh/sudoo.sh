@@ -850,7 +850,7 @@ def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
 def _copying(source: str, framework_id: str, data: Mapping[str, Any]) -> dict[str, Any]:
     """The request for a safe copy of the production instance `source`, with what follows from that one: its version,
     its code and, unless another was chosen, its project. Refused unless the caller may restore `source`: a copy shows
-    its data."""
+    its data. Into another project it also needs the right to download the backups of `source`."""
     if developer_token():
         refuse_developer_token(f"copy {source[:60]}", "only development instances, without a copy of another one.")
     # the right to see it first: whether it exists is not for everybody
@@ -862,7 +862,11 @@ def _copying(source: str, framework_id: str, data: Mapping[str, Any]) -> dict[st
         abort(409, f"{source} runs something else.")
     if not stages.is_production(env):
         abort(409, f"{source} is not a production instance: only production is copied.")
-    project = {} if data.get("project") or data.get("new_project") else {"project": env.get("PROJECT", "")}
+    own = env.get("PROJECT", "")
+    project = {} if data.get("project") or data.get("new_project") else {"project": own}
+    if not own or {**data, **project}.get("project") != own:
+        # the people of the other project would see production's data, as after a download and an upload
+        refuse_unless("backups.manage", f"copy {source} into another project", source)
     return {**data, **project, "version": frameworks.of(source).version_of(env)}
 
 

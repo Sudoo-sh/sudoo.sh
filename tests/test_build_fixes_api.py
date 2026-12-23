@@ -133,6 +133,7 @@ def test_the_fix_is_read_from_the_builds_commit(admin: Any, build: dict[str, Any
 
 def test_no_library_is_offered_where_builds_do_not_install_them(admin: Any, build: dict[str, Any]) -> None:
     store.update_env(INSTANCE, ENGINE="kubernetes")
+    (store.folder(INSTANCE) / "kubernetes.json").write_text("{}")
     assert admin[0].get(_url(build)).get_json()["data"]["fix"] is None
 
 

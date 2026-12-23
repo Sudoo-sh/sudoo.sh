@@ -352,6 +352,7 @@ const AR_PATTERNS: Pattern[] = [
   [/^Restarting (.+)$/, (name) => `إعادة تشغيل ${ltr(name!)}`],
   [/^Removing (.+), its database and its files$/, (name) => `إزالة ${ltr(name!)} وقاعدة بياناته وملفاته`],
   [/^Starting (.+)$/, (name) => `تشغيل ${ltr(name!)}`],
+  [/^Stopping (.+)$/, (name) => `إيقاف ${ltr(name!)}`],
   [/^Waiting for (.+) to be ready$/, (name) => `انتظار جاهزية ${ltr(name!)}`],
   [/^Recreating (.+) from the panel's configuration$/, (services) => `إعادة إنشاء ${ltr(services!)} من إعدادات اللوحة`],
 ];

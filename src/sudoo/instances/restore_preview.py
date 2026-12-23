@@ -144,8 +144,9 @@ def no_room_to_keep(name: str, restoring: list[Path]) -> str | None:
 
     saved = [contents(path) for path in restoring]
     data = sum((found["database_bytes"] or 0) + (found["files_bytes"] or 0) for found in saved)
-    data = data or sum(path.stat().st_size for path in restoring)  # the files of other frameworks are not told apart
     size = max(disk_use.usage(name)["total_bytes"] or 0, data)
+    if not size:  # never measured, and other frameworks' backups do not tell the database's files from the others
+        size = sum(path.stat().st_size for path in restoring if path.is_file())
     if not size:
         return "the instance's size is not known, so neither is whether the disk has room for it"
     needed, free = space_needed({"database_bytes": size}, size), free_disk()

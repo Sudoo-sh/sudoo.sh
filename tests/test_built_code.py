@@ -29,6 +29,7 @@ from sudoo.instances import (
     backup_retention,
     backups,
     built_code,
+    disk_use,
     integrity,
     monitor,
     operations,
@@ -323,6 +324,19 @@ def test_the_update_is_undone_also_when_its_state_is_not_kept(
         operations.update_code(job, NAME)
     assert undone() == [] and inside(world, "data.txt").read_text() == "rows\n" and world.running()
     assert ("could not be kept in a backup" in "".join(job.log)) is (why == "no room")
+
+
+def test_an_instance_that_was_never_measured_is_judged_by_its_backup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    saved = tmp_path / "one.zip"
+    with zipfile.ZipFile(saved, "w") as archive:
+        archive.writestr("database.sql.gz", b"x" * 1000)
+    monkeypatch.setattr(disk_use, "usage", lambda name: {"total_bytes": None})
+    assert restore_preview.no_room_to_keep(NAME, [saved]) is None
+    monkeypatch.setattr(restore_preview, "free_disk", lambda: 1000)
+    assert "not enough free disk" in (restore_preview.no_room_to_keep(NAME, [saved]) or "")
+    assert "size is not known" in (restore_preview.no_room_to_keep(NAME, [tmp_path / "gone.zip"]) or "")
 
 
 def test_the_kept_state_goes_after_its_days_and_its_secrets_with_it(world: World, writes: BuiltSample) -> None:

@@ -203,6 +203,7 @@
     "Starting {}",
     "Stopping Odoo",
     "Stopping the instance: its lifetime is over",
+    "Stopping {}",
     "Switching off",
     "Switching off what reaches out",
     "Switching off what the plan no longer includes",

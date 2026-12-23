@@ -989,16 +989,14 @@ def repair(job: Job, name: str) -> None:
     if not restorable:
         job.note("Nothing else to restore: the instance and its files match the panel's configuration.")
         return
-    services = {finding.part for finding in restorable} & {"odoo", "db"}
-    if any(finding.part == "files" for finding in restorable):
-        services = {"odoo", "db"}  # the files shape both containers
+    services = integrity.affected(name, restorable)
     if any(finding.part == "db" for finding in restorable):
         job.step("Backing up the database first")
         saved = backups.create(job, name, "before-repair")
         job.note(f"Backup taken before the repair: {', '.join(path.name for path in saved)}")
     job.step("Putting the panel's configuration back")
     put_back = integrity.rewrite_if_changed(name)
-    integrity.protect(name, integrity.inputs(name).get("ODOO_USER", ""))
+    integrity.protect_again(name)
     stopped = integrity.stop_strangers(job, name)
     if stopped:
         job.note(f"Stopped what pretended to belong to this instance (kept for review): {', '.join(stopped)}")
@@ -1009,7 +1007,10 @@ def repair(job: Job, name: str) -> None:
             job.run(compose(name, "create", "--force-recreate", *sorted(services)), timeout=600)
         else:
             job.run(compose(name, "up", "-d", "--force-recreate", "--remove-orphans", *sorted(services)), timeout=900)
-            _wait_until_ready(job, name)
+            if frameworks.of(name).built_image:
+                built_code.wait(job, name)
+            else:
+                _wait_until_ready(job, name)
     left = [finding.text for finding in integrity.findings(name) if finding.restorable]
     if left:
         job.note(f"Still different after the repair: {'; '.join(left)}", "warning")

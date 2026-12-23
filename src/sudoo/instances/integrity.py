@@ -40,7 +40,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -569,6 +569,11 @@ def protect(name: str, owner: str) -> None:
             os.chmod(conf, 0o644)
 
 
+def protect_again(name: str) -> None:
+    """`protect`, with the owner the panel recorded."""
+    protect(name, _owner(_framework(name), inputs(name)))
+
+
 def _modes(name: str, owner: str, config_file: str) -> list[str]:
     """Files whose protection was loosened by hand."""
     folder = store.folder(name)
@@ -774,6 +779,27 @@ def findings(name: str, containers: dict[str, dict[str, Any]] | None = None) -> 
             Finding("connector", f"connector {connector} {p}") for p in _connector_findings(containers[connector])
         ]
     return found
+
+
+def affected(name: str, found: Iterable[Finding]) -> set[str]:
+    """The services to recreate for these findings: those that differ, or all when a file that shapes them does. With
+    an application in an image built here, also those that start after them: they keep the address of what they
+    talk to, and a recreated container gets another."""
+    kept = record(name)
+    recorded, parts = set(_recorded_services(kept)), {finding.part for finding in found}
+    if "files" in parts:
+        return recorded
+    services = parts & recorded
+    framework = _framework(name)
+    if kept is None or framework is None or not framework.built_image:
+        return services
+    while True:
+        after = {
+            service for service, spec in kept["spec"]["services"].items() if services & set(spec.get("depends_on", ()))
+        }
+        if after <= services:
+            return services
+        services |= after
 
 
 def _connector_name(name: str) -> str | None:

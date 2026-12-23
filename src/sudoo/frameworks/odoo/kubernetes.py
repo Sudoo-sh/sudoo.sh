@@ -29,11 +29,17 @@ class OdooLayout(ClusterLayout):
     }
     host_key = "ODOO_HOST"
     code_mount = ADDONS_MOUNT
+    program = "odoo"
 
     def refusal(self, env: Mapping[str, str]) -> str | None:
         if env.get("EDITION") == "enterprise":
             return "Enterprise instances cannot run on the Kubernetes engine yet (beta)."
         return None
+
+    def run_settings(self, name: str) -> list[dict[str, Any]]:
+        from sudoo.instances import store
+
+        return [secrets(name, store.config_file(name).read_text(), "")[0]]
 
     def objects(
         self, name: str, env: Mapping[str, str], settings: Any, replicas: Mapping[str, int], nodes: list[dict[str, Any]]

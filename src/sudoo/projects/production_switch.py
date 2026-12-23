@@ -3,17 +3,22 @@ the branch whose code feeds it changes.
 
 Moving a branch into production (PUT .../stage) makes that branch's own instances production. This is the other
 option, offered next to it (BRANCH_PRODUCTION_SWITCH): the existing production instance switches to the branch's code.
-Nothing is written to GitHub. One job on the production instance, each step said in its log:
+Nothing is written to GitHub. One job on the production instance, each step said in its log. The branch is downloaded
+(git fetch) before the first of them, while production serves: when that fails, nothing changed.
 
-    1. backup        a fresh backup of production (before-update); when it fails, nothing else happens
-    2. maintenance   BRANCH_PRODUCTION_SWITCH_MAINTENANCE (on): Odoo is stopped and visitors see the maintenance page
+    1. maintenance   BRANCH_PRODUCTION_SWITCH_MAINTENANCE (on): Odoo is stopped and visitors see the maintenance page
                      (the gateway asks in_maintenance) until the new code runs; nothing is written meanwhile
+    2. backup        a fresh backup of production (before-update); when it fails, Odoo starts again and nothing else
+                     happens
     3. code          the branch's code is checked out (with its submodules)
     4. update        the modules whose files changed are upgraded (odoo -u); none changed: the add-ons path only
     5. start         Odoo starts on the new code and must answer
     6. record        only now the branch becomes the project's production branch in place of the earlier one
 
-A failure at 3-5 puts production back: the earlier branch at its earlier commit, the backup of step 1 restored when
+Without maintenance production serves until it restarts, and what is written after the backup is lost when that is
+restored. With UPDATE_STOP_BEFORE_BACKUP the backup then comes after step 3: Odoo stops before it when modules changed.
+
+A failure at 3-5 puts production back: the earlier branch at its earlier commit, the backup restored when
 an upgrade ran (a schema change is undone only by that restore, which loses what was written since: the dialog says
 so), and Odoo started again. The production branch record is not touched. The GitHub default branch is never changed
 by the panel: the job ends with a reminder and the exact steps (default_branch_steps).
@@ -33,6 +38,8 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Mapping
+from contextlib import nullcontext
+from pathlib import Path
 from typing import Any
 
 from sudoo import engines, exposure, projects
@@ -40,7 +47,7 @@ from sudoo.config import settings
 from sudoo.core import audit, jobs
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
-from sudoo.instances import backups, managed_names, operations, stages, store
+from sudoo.instances import backups, managed_names, operations, stages, store, undone_state
 from sudoo.projects import builds, promotion, staging
 from sudoo.repos import mirror, preflight, submodule_guard
 from sudoo.repos import modules as repository_modules
@@ -156,38 +163,49 @@ def run(job: Job, project_id: str, name: str, branch: str, user: str, maintenanc
     addons = store.addons_dir(name)
     old = store.read_env(name).get("GIT_BRANCH", "")
     before = snapshot(addons)
-    job.expect(5 + int(maintenance))
-    job.step("Backing up production before the switch")
-    try:
-        saved = backups.create(job, name, "before-update")
-    except Exception as error:
-        raise JobError(f"The backup of production failed ({error}), so nothing was changed.") from error
-    job.note(f"Backup taken first: {', '.join(path.name for path in saved)}")
-    touched = False
+    job.expect(6 + int(maintenance))
+    late = settings.update_stop_before_backup and not maintenance  # it serves until it is known that modules change
+    saved: list[Path] = []
+    touched = started = False
+    job.step(f"Downloading the latest code of {branch}")
+    job.run(git(addons, "fetch", "origin", branch), timeout=900)  # production serves: a failure here changes nothing
     try:
         if maintenance:
             with _lock:
                 MAINTENANCE.add(name)
-            job.step("Putting production in maintenance")
-            engines.of(name).stop(job, name, "odoo")
-        job.step(f"Switching the code to {branch}")
-        job.run(git(addons, "fetch", "origin", branch), timeout=900)
-        job.run(git(addons, "checkout", "-B", branch, f"origin/{branch}"))
-        job.run(git(addons, "branch", f"--set-upstream-to=origin/{branch}", branch))
-        submodule_guard.check_folder(addons)
-        job.run(git(addons, "submodule", "update", "--init", "--recursive"), timeout=1800)
-        store.update_env(name, GIT_BRANCH=branch)
-        modules = changed_modules(addons, before, snapshot(addons))
-        if modules:
-            touched = True
-            operations._upgrade(job, name, modules)
-        else:
-            operations.refresh_addons_path(job, name)
-            job.note("No module changed: no upgrade was needed.")
-        job.step("Starting Odoo on the new code")
-        operations._start_odoo(job, name, restart=True, strict=True)
-    except Exception as error:
-        _put_back(job, name, old, branch, before, saved if touched else [], error)
+        if not late:
+            try:
+                with operations._or_as_it_was(job, name) if maintenance else nullcontext():
+                    if maintenance:
+                        job.step("Putting production in maintenance")
+                        engines.of(name).stop(job, name, "odoo")
+                    saved = _back_up(job, name, before)
+            except Exception as error:
+                raise JobError(f"The backup of production failed ({error}), so nothing was changed.") from error
+        try:
+            job.step(f"Switching the code to {branch}")
+            job.run(git(addons, "checkout", "-B", branch, f"origin/{branch}"))
+            job.run(git(addons, "branch", f"--set-upstream-to=origin/{branch}", branch))
+            submodule_guard.check_folder(addons)
+            job.run(git(addons, "submodule", "update", "--init", "--recursive"), timeout=1800)
+            store.update_env(name, GIT_BRANCH=branch)
+            modules = changed_modules(addons, before, snapshot(addons))
+            if late:
+                if modules:
+                    job.step("Stopping Odoo")
+                    engines.of(name).stop(job, name, "odoo")
+                saved = _back_up(job, name, before)
+            if modules:
+                touched = True
+                operations._upgrade(job, name, modules)
+            else:
+                operations.refresh_addons_path(job, name)
+                job.note("No module changed: no upgrade was needed.")
+            job.step("Starting Odoo on the new code")
+            started = True
+            operations._start_odoo(job, name, restart=True, strict=True)
+        except Exception as error:
+            _put_back(job, name, old, branch, before, saved if touched else [], started, error)
     finally:
         with _lock:
             MAINTENANCE.discard(name)
@@ -198,6 +216,13 @@ def run(job: Job, project_id: str, name: str, branch: str, user: str, maintenanc
         f"Production now runs {branch}. Set the GitHub default branch to {branch} too (the panel does not change it): "
         + " ".join(steps["steps"])
     )
+
+
+def _back_up(job: Job, name: str, before: dict[str, str]) -> list[Path]:
+    job.step("Backing up production before the switch")
+    saved = backups.create(job, name, "before-update", revision=before["."])
+    job.note(f"Backup taken first: {', '.join(path.name for path in saved)}")
+    return saved
 
 
 def _record(project_id: str, name: str, old: str, branch: str, user: str) -> None:
@@ -215,12 +240,16 @@ def _record(project_id: str, name: str, old: str, branch: str, user: str) -> Non
 
 
 def _put_back(
-    job: Job, name: str, old: str, branch: str, before: dict[str, str], backup: list[Any], error: Exception
-) -> None:
-    """After a failure: the earlier branch at its earlier commit, the backup when the database may have changed, and
-    Odoo started. Always raises JobError saying what happened."""
+    job: Job, name: str, old: str, branch: str, before: dict[str, str], backup: list[Any], started: bool,
+    error: Exception,
+) -> None:  # fmt: skip
+    """After a failure: the earlier branch at its earlier commit, the backup when the database may have changed (what
+    was written since Odoo `started` on the new code is kept first: instances/undone_state.py), and Odoo started.
+    Always raises JobError saying what happened."""
     job.mark_failure()
     addons = store.addons_dir(name)
+    stopped = bool(backup) and undone_state.stop(job, name)
+    kept = undone_state.keep(job, name, backup, "switch", branch) if backup and started else ""
     job.step(f"Putting production back on {old}")
     problem = ""
     try:
@@ -229,7 +258,8 @@ def _put_back(
         operations._reset_code(job, addons, before)
         store.update_env(name, GIT_BRANCH=old)
         if backup:
-            engines.of(name).stop(job, name, "odoo")
+            if not stopped:
+                engines.of(name).stop(job, name, "odoo")
             for path in backup:
                 found = backups.FILE_RE.match(path.name)
                 backups.restore(job, name, {"file": path.name, "db": found["db"] if found else ""})
@@ -245,5 +275,6 @@ def _put_back(
     else:
         restored = " and its backup restored" if backup else ""
         message = f"Switching production to {branch} failed ({error}); it was put back on {old}{restored}."
-    audit.record(job.user, None, "production branch switch failed", name, ok=False, detail=message[:300])
+    message += kept
+    audit.record(job.user, None, "production branch switch failed", name, ok=False, detail=message[:500])
     raise JobError(message) from error

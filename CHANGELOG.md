@@ -6,6 +6,60 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **Groundwork for other application frameworks:** what an instance runs is now a plugin of its own (entry-point group
+  `sudoo.frameworks`), next to the engine that runs it, and engines are loaded from their entry points too. Odoo is the
+  only framework, built in, and an instance without a `FRAMEWORK` key in its `.env` is Odoo: no existing instance is
+  changed or restarted, and nothing looks different. An engine or framework that cannot be loaded is shown to the
+  administrators like any other plugin that fails.
+
+## [3.14.0] - 2026-12-23
+
+### Added
+
+- **Stop Odoo before the backup of an update:** a new setting, `UPDATE_STOP_BEFORE_BACKUP` (Settings > Backups, on by
+  default). An update that upgrades modules by stopping Odoo took its backup while Odoo still served, so what was written
+  until Odoo stopped was lost when the update failed and was put back. Now the new code is prepared while Odoo serves,
+  then Odoo stops and the backup is taken: nothing is lost. **The site is therefore also away while the backup is
+  taken**, longer for a large database. Turn the setting off to keep the shorter stop of before. Updates without an
+  upgrade do not stop for it. A change of an instance's products, and **Use this branch for production** without the
+  maintenance page, follow it too.
+- **Keep what was written after an update that is undone:** when Odoo ran on the new version but did not answer in time,
+  the backup from before the update is put back, and what was written after the update was lost. Odoo now stops first,
+  and with `UPDATE_KEEP_UNDONE_STATE` (Settings > Backups, on by default) what the instance holds is saved in a manual
+  backup with a comment. The job names it; its records do not come back by themselves. The instance is also away while
+  that backup is taken. With too little free disk, or when the backup fails, the job warns and the update is undone as
+  before. A production branch switch, a change of products and a rehearsed upgrade do the same. **Restore the latest**
+  and restore tests never use such a backup: only someone who chooses it restores it. It is deleted after 30 days
+  (`UPDATE_KEEP_UNDONE_DAYS`; 0: only by hand), and the job says until when it is kept.
+- **An automatic update whose backup failed is tried again,** three times with growing pauses, starting after 15 minutes
+  (`UPDATE_BACKUP_RETRY_TIMES`, `UPDATE_BACKUP_RETRY_MINUTES`; Settings > Backups). The last failure says why and that
+  nothing more is tried.
+
+### Fixed
+
+- **Kubernetes (beta): an update that upgrades modules used the old code for the upgrade.** The new code reached the
+  cluster only when Odoo started, after the upgrade, so new fields and views were missing in the database although the
+  update said it worked. Modules of a product or a repository connected later were not installed. Now the code and
+  `odoo.conf` are in the cluster before Odoo runs, and when they cannot be copied, nothing runs. Only instances on
+  Kubernetes are affected, in every version since 3.4.0; Docker is not. **What to do:** on each Kubernetes instance whose
+  updates changed modules, choose **Upgrade modules** with their names, or `all`. Install the missing modules of a
+  product or repository from Apps.
+- **Suggested passwords** are always graded "very strong". About one in 80 had only letters and was graded lower.
+- **New instance:** the Odoo version follows the branch's name (`19.0-sales` starts with Odoo 19.0) until another one is
+  picked. It was always the newest version, whatever the branch.
+- **Restore and rollback** stop Odoo before they save the current state. What was written while it was being saved used
+  to be missing from it. When it cannot be saved, the instance goes on as it was; a rollback still goes on when that
+  backup fails.
+- An update whose download failed, for example because the connection was down for a moment, is tried again at the next
+  check for new code, then with growing pauses, and Odoo is not restarted. It used to wait for a newer commit or a person.
+- The backup of an update taken after the new code was downloaded (a paused instance, or new submodules) names the commit
+  its data belongs to, not the new one.
+- **Importing a database, cancelling an Odoo upgrade, and Use this branch for production** with the maintenance page stop
+  Odoo before their backup, so nothing written meanwhile is missing from it. When that backup fails, Odoo starts again.
+- **Use this branch for production** downloads the branch before it stops anything. A download that fails changes nothing.
+
 ## [3.13.1] - 2026-12-23
 
 ### Added
@@ -57,11 +111,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The GitHub App is first on Code access,** in one short line; its accounts and settings open below it. Without an app
   the line says that it is optional. Each status of a repository has its own icon, with a green tick for Connected.
 - The list for choosing a repository no longer has the repositories of projects the person cannot see.
-- **Groundwork for other application frameworks:** what an instance runs is now a plugin of its own (entry-point group
-  `sudoo.frameworks`), next to the engine that runs it, and engines are loaded from their entry points too. Odoo is the
-  only framework, built in, and an instance without a `FRAMEWORK` key in its `.env` is Odoo: no existing instance is
-  changed or restarted, and nothing looks different. An engine or framework that cannot be loaded is shown to the
-  administrators like any other plugin that fails.
 
 ### Fixed
 
@@ -3076,7 +3125,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.1...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.14.0...HEAD
+[3.14.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.1...v3.14.0
 [3.13.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.0...v3.13.1
 [3.13.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.1...v3.13.0
 [3.12.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.0...v3.12.1

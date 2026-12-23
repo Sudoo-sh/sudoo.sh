@@ -158,12 +158,12 @@ def temporary_name(name: str, now: float | None = None) -> str:
 
 
 def latest_backup(name: str) -> dict[str, Any] | None:
-    """The newest of the instance's own backups (never a before-restore or before-rollback snapshot)."""
+    """The newest of the instance's own backups (never a before-restore or before-rollback snapshot, nor the kept state
+    of an update that was undone)."""
     from sudoo.instances import backups
 
     kinds = tuple(k for k in backups.KINDS if not k.startswith("before-"))
-    found = backups.own_backups(name, kinds)
-    return found[0] if found else None
+    return next((b for b in backups.own_backups(name, kinds) if not backups.undone(b["file"])), None)
 
 
 def expected_modules(backup: Mapping[str, Any]) -> list[str] | None:

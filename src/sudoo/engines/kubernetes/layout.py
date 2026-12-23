@@ -28,6 +28,7 @@ class ClusterLayout(ABC):
     workloads: ClassVar[Mapping[str, Workload]]  # service: its workload; the first is the one visitors reach
     host_key: ClassVar[str]  # the .env key that keeps the cluster address of the main service, for the gateway
     code_mount: ClassVar[str] = ""  # where a runner copies the instance's code to; "": there is none to copy
+    program: ClassVar[str] = ""  # the command that runs on that code and the settings: one-off runs get both first
 
     @property
     def main(self) -> str:
@@ -36,6 +37,10 @@ class ClusterLayout(ABC):
     def refusal(self, env: Mapping[str, str]) -> str | None:
         """Why this instance cannot run on Kubernetes, or None."""
         return None
+
+    def run_settings(self, name: str) -> list[dict[str, Any]]:
+        """The objects with the instance's settings that a one-off run of `program` reads."""
+        return []
 
     @abstractmethod
     def objects(

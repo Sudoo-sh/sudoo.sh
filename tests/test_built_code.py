@@ -4,6 +4,7 @@ with commands that really run, on the engine of the tests."""
 from __future__ import annotations
 
 import json
+import shutil
 import time
 import zipfile
 from collections.abc import Iterator, Mapping
@@ -23,7 +24,18 @@ from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.frameworks.data import Backup, BackupFile, Restore
 from sudoo.frameworks.update import Answer, Installation, Needs, NewCode, Step
-from sudoo.instances import admin_credential, backups, built_code, integrity, monitor, operations, store
+from sudoo.instances import (
+    admin_credential,
+    backup_retention,
+    backups,
+    built_code,
+    disk_use,
+    integrity,
+    monitor,
+    operations,
+    restore_preview,
+    store,
+)
 
 KEY = "SAMPLE_IMAGE_REF"
 
@@ -243,6 +255,108 @@ def test_nothing_written_is_lost_when_another_release_is_put_back(
     with pytest.raises(JobError, match="put back to the code it had"):
         operations.change_release(world.job(), NAME, {"web": "v2"})
     assert at_backup == [{"web"}] and world.engine.running[NAME] == ALL
+
+
+@pytest.fixture
+def writes(world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch) -> BuiltSample:
+    """The new code starts and people write, but it does not answer in time."""
+
+    def answers(self: BuiltSample, env: Mapping[str, str]) -> bool:
+        if env[KEY] == "built:2":
+            with inside(world, "data.txt").open("a") as data:
+                data.write("written after\n")
+        return env[KEY] == "built:1"
+
+    monkeypatch.setattr(BuiltSample, "answers", answers)
+    return built
+
+
+def undone() -> list[dict[str, Any]]:
+    return [backup for backup in backups.of_instance(NAME) if backups.undone(backup["file"])]
+
+
+@pytest.mark.parametrize("work", ["update", "release"])
+def test_what_was_written_on_new_code_that_does_not_answer_is_kept(
+    world: World, writes: BuiltSample, at_backup: list[set[str]], work: str
+) -> None:
+    with pytest.raises(JobError, match="put back to the code it had. Records written after the update are in") as said:
+        if work == "update":
+            operations.update_code(world.job(), NAME)
+        else:
+            operations.change_release(world.job(), NAME, {"web": "v2"})
+    assert at_backup == [{"web"}, set()]  # nothing runs that could write when the second one begins
+    assert env()[0] == "built:1" and inside(world, "data.txt").read_text() == "rows\n"
+    assert world.engine.running[NAME] == ALL
+    [kept] = undone()
+    assert kept["kind"] == "manual" and kept["file"] in str(said.value)
+    assert backups.details(kept["file"])["comment"] == "After the update, before it was undone"
+    with zipfile.ZipFile(settings.backups_dir / kept["file"]) as archive:
+        assert archive.read("data.txt") == b"rows\nmigrated\nwritten after\n"
+
+    with pytest.raises(JobError, match="no such backup"):  # the latest one to restore is never this one
+        operations.restore(world.job(), NAME)
+    operations.restore(world.job(), NAME, kept["file"])  # only when someone chooses it
+    assert "written after" in inside(world, "data.txt").read_text()
+
+
+def test_nothing_is_kept_when_the_new_code_never_started_or_the_data_stays(world: World, writes: BuiltSample) -> None:
+    writes.fails = "false"
+    with pytest.raises(JobError, match="failed at migrating the data; the instance was put back to the code it had.$"):
+        operations.update_code(world.job(), NAME)
+    assert undone() == []
+    writes.fails = ""
+    writes.new = NewCode("built:2", Needs(Answer.NO, restart=True), "three", "web 1 to 2")
+    with pytest.raises(JobError, match="failed at starting Sample"):
+        operations.update_code(world.job(), NAME)
+    assert undone() == [] and "written after" in inside(world, "data.txt").read_text()  # nothing was put back
+
+
+@pytest.mark.parametrize("why", ["switched off", "no room"])
+def test_the_update_is_undone_also_when_its_state_is_not_kept(
+    world: World, writes: BuiltSample, monkeypatch: pytest.MonkeyPatch, why: str
+) -> None:
+    if why == "switched off":
+        live.change({"update_keep_undone_state": False})
+    else:
+        monkeypatch.setattr(restore_preview, "free_disk", lambda: 1)
+    job = world.job()
+    with pytest.raises(JobError, match="the instance was put back to the code it had.$"):
+        operations.update_code(job, NAME)
+    assert undone() == [] and inside(world, "data.txt").read_text() == "rows\n" and world.running()
+    assert ("could not be kept in a backup" in "".join(job.log)) is (why == "no room")
+
+
+def test_an_instance_that_was_never_measured_is_judged_by_its_backup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    saved = tmp_path / "one.zip"
+    with zipfile.ZipFile(saved, "w") as archive:
+        archive.writestr("database.sql.gz", b"x" * 1000)
+    monkeypatch.setattr(disk_use, "usage", lambda name: {"total_bytes": None})
+    assert restore_preview.no_room_to_keep(NAME, [saved]) is None
+    monkeypatch.setattr(restore_preview, "free_disk", lambda: 1000)
+    assert "not enough free disk" in (restore_preview.no_room_to_keep(NAME, [saved]) or "")
+    assert "size is not known" in (restore_preview.no_room_to_keep(NAME, [tmp_path / "gone.zip"]) or "")
+
+
+def test_the_kept_state_goes_after_its_days_and_its_secrets_with_it(world: World, writes: BuiltSample) -> None:
+    import os
+
+    with pytest.raises(JobError):
+        operations.update_code(world.job(), NAME)
+    [kept] = undone()
+    now, day = time.time(), 86400
+    assert backup_retention.plan(now + 31 * day) == []  # the newest backup of the instance
+    newer = settings.backups_dir / f"{NAME}__site__20990101-000000__manual.zip"
+    shutil.copy(settings.backups_dir / backups.of_instance(NAME, ("before-update",))[0]["file"], newer)
+    os.utime(newer, (now + 60, now + 60))
+    assert backup_retention.plan(now + 29 * day) == []
+    assert backup_retention.run(now + 31 * day) == [kept["file"]] and newer.exists()
+
+    sealed = settings.manager_dir / "backup-secrets" / f"{kept['file']}.sealed"
+    os.utime(sealed, (0, 0))
+    built_code._sweep(world.job())
+    assert not sealed.exists()
 
 
 def test_an_update_without_a_migration_is_not_stopped_for_its_backup(

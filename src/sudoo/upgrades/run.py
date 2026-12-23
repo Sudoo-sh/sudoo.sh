@@ -282,16 +282,15 @@ def _put_back(job: Job, name: str, previous: dict[str, str], saved: list[str]) -
 
 
 def cancel(job: Job, name: str, reason: str = "") -> None:
-    """Undo a promoted upgrade while it may still be undone: the current state is saved (before-rollback), then the
-    instance is put back on the backup taken before the upgrade."""
+    """Undo a promoted upgrade while it may still be undone: Odoo stops, the current state is saved (before-rollback),
+    then the instance is put back on the backup taken before the upgrade."""
     doc = get(name) or {}
     promotion = doc.get("promotion") or {}
     if doc.get("state") != "promoted":
         raise JobError("There is no upgrade of this instance to cancel.")
     job.expect(5)
-    job.step("Saving the current state first")
     try:
-        kept = backups.create(job, name, "before-rollback")
+        kept = operations._stop_and_save(job, name, "before-rollback")
         job.note(f"The upgraded state is kept as {', '.join(p.name for p in kept)}")
     except JobError as error:
         audit.record("system", None, "database upgrade not cancelled: current state not saved", name, ok=False,
@@ -300,7 +299,7 @@ def cancel(job: Job, name: str, reason: str = "") -> None:
         # the upgrade (slow, partial or intermittent service). Restoring the backup by hand is the explicit choice.
         raise JobError(
             f"The current state could not be saved first ({error}), so the upgrade was not cancelled and {name} "
-            "was left as it is. Fix the backup problem and cancel again, or restore the backup taken before the "
+            "goes on as it was. Fix the backup problem and cancel again, or restore the backup taken before the "
             "upgrade from the Backups card if losing the changes since is acceptable."
         ) from error
     _put_back(job, name, promotion.get("previous") or {}, list(promotion.get("backup") or []))

@@ -8,6 +8,7 @@ How it maps the engine's steps (docs/KUBERNETES_ENGINE.md):
     up / stop         the workload of each service scaled to 1 or 0, waiting until they run or are gone
     restart           the service's pod deleted (its workload starts a new one)
     remove            the namespace deleted, with every object and volume in it
+    run, once         for the layout's own program: its settings and the code brought into the cluster first (before_run)
     commands          `python -m sudoo.engines.kubernetes exec|run|copy-out|logs ...` (cli.py): the same streams as
                       docker exec / compose run / docker cp / docker logs, through the API
 
@@ -17,7 +18,9 @@ store.exists() accepts it as it accepts docker-compose.yml.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -25,7 +28,7 @@ import time
 from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from sudoo.config import settings
 from sudoo.core.jobs import JobError
@@ -180,6 +183,12 @@ def _workload(layout: ClusterLayout, service: str) -> Workload:
     return layout.workloads[service]
 
 
+class Writes(Protocol):
+    """Where the copy of the code says what it does: a job, or the command line's standard error."""
+
+    def write(self, text: str) -> None: ...
+
+
 class KubernetesEngine(Engine):
     kind = KIND
 
@@ -209,6 +218,20 @@ class KubernetesEngine(Engine):
         )
         objects = layout.objects(name, env, settings, replicas, client.list("Node"))
         job.write(f"Applying {len(objects)} Kubernetes objects in namespace {ns}\n")
+        kinds = {workload.kind for workload in layout.workloads.values()}
+        first = next((i for i, obj in enumerate(objects) if obj["kind"] in kinds), len(objects))
+        self._apply(client, name, objects[:first])
+        if layout.code_mount:
+            self.sync_addons(job, name)  # before what runs it: changed settings start it again
+        self._apply(client, name, objects[first:])
+        service = client.get("Service", layout.workloads[layout.main].object_name, ns) or {}
+        host = str((service.get("spec") or {}).get("clusterIP") or "")
+        if host and env.get(layout.host_key) != host:
+            store.update_env(name, **{layout.host_key: host})
+        write_record(name, namespace=ns)
+
+    def _apply(self, client: Api, name: str, objects: list[dict[str, Any]]) -> None:
+        ns = manifests.namespace_of(name)
         for obj in objects:
             try:
                 client.apply(obj)
@@ -216,13 +239,6 @@ class KubernetesEngine(Engine):
                 raise JobError(f"Kubernetes refused {obj['kind']} {obj['metadata']['name']}: {error}") from None
             if obj["kind"] == "RoleBinding":  # the panel's rights in the new namespace: wait until they apply
                 wait("the panel's access to the namespace", lambda: self._can_read(client, ns), 30, 0.5)
-        service = client.get("Service", layout.workloads[layout.main].object_name, ns) or {}
-        host = str((service.get("spec") or {}).get("clusterIP") or "")
-        if host and env.get(layout.host_key) != host:
-            store.update_env(name, **{layout.host_key: host})
-        write_record(name, namespace=ns)
-        if layout.code_mount:
-            self.sync_addons(job, name)
 
     def _replicas(self, client: Api, layout: ClusterLayout, ns: str) -> dict[str, int]:
         """What runs now (so applying never starts or stops anything): 0 for a new instance."""
@@ -240,7 +256,16 @@ class KubernetesEngine(Engine):
         except ApiError:
             return False
 
-    def sync_addons(self, job: Job, name: str) -> None:
+    def before_run(self, job: Writes, name: str) -> None:
+        """Bring the instance's settings and code into the cluster before its program runs once on them (cli.py, `run`):
+        Docker mounts both. Fails when it cannot, and the program then does not run."""
+        client, layout = api(), layout_of(name)
+        for obj in layout.run_settings(name):
+            client.apply(obj)
+        if layout.code_mount:
+            self.sync_addons(job, name)
+
+    def sync_addons(self, job: Writes, name: str) -> None:
         """Copy the instance's checkout (without .git) into its add-ons volume when it changed since the last copy."""
         from sudoo.instances import store
 
@@ -249,6 +274,7 @@ class KubernetesEngine(Engine):
         if read_record(name).get("addons") == fingerprint:
             return
         job.write("Copying the code into the add-ons volume\n")
+        write_record(name, addons="")  # the volume is emptied first: a copy that fails is not the last one's code
         # the volume's own folder belongs to root: its mode and time stay as they are (-m, --no-overwrite-dir)
         script = 'find "$1" -mindepth 1 -delete && tar -x -m --no-overwrite-dir -C "$1"'
         tar = ["tar", "-C", str(addons), "--exclude=.git", "-cf", "-", "."]
@@ -473,14 +499,13 @@ class KubernetesEngine(Engine):
 
 
 def _addons_fingerprint(addons: Path) -> str:
-    """What the checkout is now: its commit, its submodules' commits and whether files changed (git status)."""
-    from sudoo.core.shell import capture
-
-    if not (addons / ".git").exists():
-        return "empty"
-    head = capture(["git", "-C", str(addons), "rev-parse", "-q", "--verify", "HEAD"]).strip()
-    modules = capture(["git", "-C", str(addons), "submodule", "status", "--recursive"]).strip()
-    changed = capture(["git", "-C", str(addons), "status", "--porcelain"]).strip()
-    import hashlib
-
-    return hashlib.sha256(f"{head}\n{modules}\n{changed}".encode()).hexdigest()[:32]
+    """What is copied, by each file's size and time of change. Not by git's answer: linked products are ignored by git,
+    and a folder may have no repository."""
+    found = []
+    for folder, folders, files in os.walk(addons):
+        folders[:] = sorted(name for name in folders if name != ".git")
+        links = [name for name in folders if Path(folder, name).is_symlink()]  # copied as links, not followed
+        for path in [Path(folder, name) for name in sorted(links + files) if name != ".git"]:
+            facts = path.lstat()
+            found.append(f"{path.relative_to(addons)}\0{facts.st_mode}\0{facts.st_size}\0{facts.st_mtime_ns}")
+    return hashlib.sha256("\n".join(found).encode(errors="surrogateescape")).hexdigest()[:32]

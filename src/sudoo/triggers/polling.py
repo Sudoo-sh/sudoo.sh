@@ -20,7 +20,7 @@ from sudoo.config import Settings
 from sudoo.core import jobs
 from sudoo.core.shell import capture
 from sudoo.core.state import STATE
-from sudoo.instances import store
+from sudoo.instances import store, update_retries
 from sudoo.repos import readings
 from sudoo.repos.gitrepo import git, head, origin_url
 from sudoo.triggers import arrivals
@@ -92,8 +92,7 @@ class Polling:
         if STATE.get(name).get("branch_missing") != (latest is None):
             STATE.update(name, branch_missing=latest is None)  # shown as a warning on the instance's page
         # an update to this commit failed and was rolled back (operations.update_code): not again every few minutes
-        settled = {head(addons), (STATE.get(name).get("update_failed") or {}).get("target")}
-        if latest is None or latest in settled:
+        if latest is None or latest == head(addons) or update_retries.settled(name, latest):
             return False
         if capture(git(addons, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branch}")) == latest:
             return True  # downloaded by an earlier round, and still waiting to be applied
@@ -101,4 +100,5 @@ class Polling:
             fetched = subprocess.run(git(addons, "fetch", "-q", "origin", branch), capture_output=True, timeout=120)
         except subprocess.TimeoutExpired:
             return False
-        return fetched.returncode == 0 and capture(git(addons, "rev-parse", "FETCH_HEAD")) not in settled
+        found_now = capture(git(addons, "rev-parse", "FETCH_HEAD"))
+        return fetched.returncode == 0 and found_now != head(addons) and not update_retries.settled(name, found_now)

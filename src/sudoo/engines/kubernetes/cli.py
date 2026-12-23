@@ -3,7 +3,8 @@ output and exit code): `python -m sudoo.engines.kubernetes <command>`, the count
 
     exec <instance> <service> [--stdin] -- <argv...>       in the running pod (docker exec [-i])
     run <instance> -- <argv...>                              in a new runner Job beside the application, with its volumes, then
-                                                             the Job is deleted (docker compose run --rm)
+                                                             the Job is deleted (docker compose run --rm); for the
+                                                             layout's own program, changed code is copied in first
     copy-out <instance> <service> <folder>                   the folder as a tar stream whose entries start with its
                                                              own name, from a runner (docker cp <c>:<folder> -)
     logs <instance> [--tail N | --since T] [--until T] [--follow]   the application's log with time stamps (docker logs -t)
@@ -65,6 +66,11 @@ def _exec(client: Api, namespace: str, pod: str, container: str, argv: list[str]
         return writer
 
     return asyncio.run(streams.run(client, namespace, pod, container, argv, stdin, write(out), write(err)))
+
+
+class StandardError:
+    def write(self, text: str) -> None:
+        print(text, end="", file=sys.stderr, flush=True)
 
 
 class Runner:
@@ -165,6 +171,8 @@ def main(argv: list[str] | None = None) -> int:
 
     from sudoo.instances import store
 
+    from .engine import KubernetesEngine
+
     if not store.NAME_RE.match(args.instance):
         print("Not an instance name.", file=sys.stderr)
         return 2
@@ -184,6 +192,8 @@ def main(argv: list[str] | None = None) -> int:
             stdin = sys.stdin.buffer if args.stdin else None
             return _exec(client, namespace, pod["metadata"]["name"], args.service, command, stdin)
         if args.command == "run":
+            if layout.program and command[:1] == [layout.program]:
+                KubernetesEngine().before_run(StandardError(), args.instance)
             with Runner(client, args.instance) as pod_name:
                 return _exec(client, namespace, pod_name, layout.main, command, sys.stdin.buffer)
         if args.command == "copy-out":

@@ -199,7 +199,7 @@ def cluster(monkeypatch: pytest.MonkeyPatch) -> FakeApi:
     found = FakeApi()
     monkeypatch.setattr(engine, "api", lambda: found)
     monkeypatch.setattr(engine, "wait", lambda what, check, timeout, every=1.0: check())
-    engine.write_record(NAME, addons="empty")  # nothing to copy: the add-ons folder is not a repository
+    engine.write_record(NAME, addons=engine._addons_fingerprint(store.addons_dir(NAME)))  # nothing to copy
     store.update_env(NAME, ENGINE="kubernetes")
     return found
 

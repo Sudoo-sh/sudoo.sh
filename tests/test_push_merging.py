@@ -393,14 +393,15 @@ def test_an_update_stops_after_the_look_up_and_before_the_backup_or_the_code(
     assert code == ["looked up"]
 
 
-@pytest.mark.parametrize("safe", [True, False])
+@pytest.mark.parametrize(("safe", "stop_first"), [(True, True), (True, False), (False, True)])
 def test_an_update_does_not_stop_once_the_backup_or_the_code_began(
-    code: list[str], monkeypatch: pytest.MonkeyPatch, safe: bool
+    code: list[str], monkeypatch: pytest.MonkeyPatch, safe: bool, stop_first: bool
 ) -> None:
+    monkeypatch.setattr(operations.settings, "update_stop_before_backup", stop_first)
     monkeypatch.setattr(operations.stages, "safe_updates", lambda env: safe)
     job = _asked()
     answers: list[bool] = []
-    first = "_back_up_before_update" if safe else "_pull"
+    first = "_back_up_before_update" if safe and not stop_first else "_pull"
     monkeypatch.setattr(operations, first, lambda *a: answers.append(job.ask_to_stop()))
     monkeypatch.setattr(job, "run", lambda *a, **k: None)
     operations.update_code(job, "pm-dev")

@@ -11,8 +11,8 @@ A product's code reaches an instance one of two ways (products/__init__.py, "way
 
 What an instance has is kept in its state ("products": the entries of products.plan_entry applied last). `apply` (a job)
 compares that with what its branch asks for now and brings the instance there, the way a safe update does: a backup
-first (before-update), then the code of the products added, the modules of the products removed uninstalled, their code
-removed, the modules of the products added installed, and Odoo restarted (a paused instance stays paused). When a step
+first (before-update; with UPDATE_STOP_BEFORE_BACKUP Odoo stops before it when modules change), then the code of the
+products added, the modules of the products removed uninstalled, their code removed, the modules of the products added installed, and Odoo restarted (a paused instance stays paused). When a step
 fails, the code is put back and, when the database was touched, the backup is restored; the job then fails with a
 sentence that says so. New instances get their branch's products while they are created (prepare_new).
 
@@ -24,10 +24,12 @@ from __future__ import annotations
 
 import json
 import shutil
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
 from sudoo import engines, products
+from sudoo.config import settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.shared import SharedLock
 from sudoo.core.shell import capture
@@ -277,15 +279,22 @@ def _apply(
     from sudoo.instances import operations
 
     job.expect(3 + len(added) + len(removed) + bool(added) + bool(removed))
-    job.step("Backing up the database and files before changing the products")
-    backup = backups.create(job, name, "before-update")
-    job.note(f"Backup taken first: {', '.join(path.name for path in backup)}")
     wanted_modules = {module for entry in now for module in entry.get("modules") or []}
     out = sorted({module for entry in removed for module in entry.get("modules") or []} - wanted_modules)
     new = list(dict.fromkeys(module for entry in added for module in entry.get("modules") or []))
+    # the database changes only when modules do. Before the code, not after it as an update: a repository's submodules
+    # are pushed, so a backup that fails must come before them
+    stop_first = settings.update_stop_before_backup and not paused and bool(out or new)
+    with operations._or_as_it_was(job, name) if stop_first else nullcontext():
+        if stop_first:
+            job.step("Stopping Odoo")
+            engines.of(name).stop(job, name, "odoo")
+        job.step("Backing up the database and files before changing the products")
+        backup = backups.create(job, name, "before-update")
+    job.note(f"Backup taken first: {', '.join(path.name for path in backup)}")
     renewed = {entry["id"] for entry in added} & {entry["id"] for entry in removed}  # another branch or way
     downloaded: list[dict[str, Any]] = []
-    touched = False
+    touched = started = False
     try:
         for entry in removed:
             if entry["id"] in renewed:
@@ -308,27 +317,31 @@ def _apply(
             job.note("The instance stays paused and has the products when someone opens it.")
         else:
             job.step("Starting Odoo")
+            started = True
             operations._start_odoo(job, name, restart=True, strict=True)
     except Exception as error:
-        _put_back(job, name, backup, touched, downloaded, paused, error)
+        _put_back(job, name, backup, touched, started, downloaded, paused, error)
     names = ", ".join(entry["name"] for entry in added) or "none"
     gone = ", ".join(entry["name"] for entry in removed) or "none"
     job.note(f"Products added: {names}. Products removed: {gone}.")
 
 
 def _put_back(
-    job: Job, name: str, backup: list[Path], touched: bool, downloaded: list[dict[str, Any]], paused: bool,
-    error: Exception,
+    job: Job, name: str, backup: list[Path], touched: bool, started: bool, downloaded: list[dict[str, Any]],
+    paused: bool, error: Exception,
 ) -> None:  # fmt: skip
     """After a failed step: the products downloaded taken out again, the backup restored when the database was
-    touched, Odoo started. Always raises JobError with a sentence for people."""
+    touched (what was written since Odoo `started` with the products is kept first: instances/undone_state.py), Odoo
+    started. Always raises JobError with a sentence for people."""
     from sudoo.core import audit
-    from sudoo.instances import operations
+    from sudoo.instances import operations, undone_state
 
     job.mark_failure()
     job.write(f"\nChanging the products failed ({error}); putting the instance back.\n")
-    job.step("Putting the instance back")
     problem = ""
+    stopped = touched and undone_state.stop(job, name)
+    kept = undone_state.keep(job, name, backup, "change") if touched and started else ""
+    job.step("Putting the instance back")
     try:
         for entry in downloaded:
             if entry.get("way") != "submodule":
@@ -336,7 +349,8 @@ def _put_back(
         previous = applied(name)
         STATE.update(name, products=[e for e in previous if e["id"] not in {d["id"] for d in downloaded}])
         if touched:
-            engines.of(name).stop(job, name, "odoo")
+            if not stopped:
+                engines.of(name).stop(job, name, "odoo")
             for path in backup:
                 found = backups.FILE_RE.match(path.name)
                 backups.restore(job, name, {"file": path.name, "db": found["db"] if found else ""})
@@ -356,5 +370,6 @@ def _put_back(
         else f"Changing the products failed ({error}), and putting the instance back failed too. The backup taken "
         f"first is kept for a restore by hand: {files}."
     )
-    audit.record(job.user, None, "products not applied", name, ok=False, detail=message[:300])
+    message += kept
+    audit.record(job.user, None, "products not applied", name, ok=False, detail=message[:500])
     raise JobError(message) from error

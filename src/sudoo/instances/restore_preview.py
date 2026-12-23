@@ -137,6 +137,24 @@ def preflight(name: str, backup: dict[str, Any]) -> dict[str, Any]:
     return check(needed, free_disk(), free_memory())
 
 
+def no_room_to_keep(name: str, restoring: list[Path]) -> str | None:
+    """Why there is no room for a backup of instance `name` as it is now, taken just before `restoring` is put back;
+    None: there is. The backup and the restore after it each need about the instance's size on the disk."""
+    from sudoo.instances import disk_use
+
+    saved = [contents(path) for path in restoring]
+    data = sum((found["database_bytes"] or 0) + (found["files_bytes"] or 0) for found in saved)
+    size = max(disk_use.usage(name)["total_bytes"] or 0, data)
+    if not size:  # never measured, and other frameworks' backups do not tell the database's files from the others
+        size = sum(path.stat().st_size for path in restoring if path.is_file())
+    if not size:
+        return "the instance's size is not known, so neither is whether the disk has room for it"
+    needed, free = space_needed({"database_bytes": size}, size), free_disk()
+    if needed <= free:
+        return None
+    return f"not enough free disk: it needs about {_size(needed)}, the server has {_size(free)} free"
+
+
 def preview(name: str, backup: dict[str, Any]) -> dict[str, Any]:
     """What restoring `backup` (a listing entry of instances/backups.py) into instance `name` replaces, and the
     preflight."""

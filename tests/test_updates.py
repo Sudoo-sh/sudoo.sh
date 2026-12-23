@@ -86,7 +86,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
         if result.returncode:
             raise jobs.JobError(f"command failed: {' '.join(cmd[:4])} ...")
 
-    def create(job: jobs.Job, name: str, kind: str = "manual") -> list[Path]:
+    def create(job: jobs.Job, name: str, kind: str = "manual", revision: str | None = None) -> list[Path]:
         found.done.append(("backup", kind, _head(found.addons)))
         return [settings.backups_dir / f"{name}__upd__20261117-000000__{kind}.zip"]
 
@@ -149,7 +149,7 @@ def test_a_backup_is_taken_before_an_update_that_changes_the_code(world: World) 
 
 
 def test_no_update_when_the_backup_fails(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    def broken(job: jobs.Job, name: str, kind: str = "manual") -> list[Path]:
+    def broken(job: jobs.Job, name: str, kind: str = "manual", revision: str | None = None) -> list[Path]:
         raise jobs.JobError("database dump failed")
 
     monkeypatch.setattr(backups, "create", broken)

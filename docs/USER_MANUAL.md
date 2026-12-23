@@ -992,8 +992,8 @@ kind and size, and says that the database and its files go back to how they were
 replaced. Type the instance's name (and `production` as well on a production instance) and click **Restore** to
 confirm; your administrator decides which actions ask for the name (`CONFIRM_BY_TYPING`). The job:
 
-1. saves the current state as a **Before a restore** backup, so the restore can be undone,
-2. stops Odoo,
+1. stops Odoo, so that nothing is written after the next step and lost,
+2. saves the current state as a **Before a restore** backup, so the restore can be undone,
 3. replaces the database and the files with those of the backup, and sets the instance's current link in the
    database again,
 4. starts Odoo.

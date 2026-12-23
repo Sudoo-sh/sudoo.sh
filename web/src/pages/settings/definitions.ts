@@ -403,6 +403,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "timezone",
           "rollback_hours",
           "safe_updates",
+          "update_stop_before_backup",
           "import_max_gb",
         ],
       },

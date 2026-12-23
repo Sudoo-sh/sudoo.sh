@@ -2384,6 +2384,13 @@ class Settings(BaseSettings):
         description="Back up an instance before an update changes its code, and put it back (code, and the database "
         "when it may have changed) when the update fails.",
     )
+    update_stop_before_backup: bool = Field(
+        False,
+        description="When an update stops Odoo to upgrade modules, stop it before the backup (on), not after it "
+        "(off). Off: what visitors write from the start of the backup until Odoo stops is lost when the update fails and "
+        "the backup is put back. On: nothing is lost, and the instance is also away while the backup is taken. "
+        "Updates without an upgrade do not stop for it.",
+    )
     seamless_updates_production: Literal["seamless", "restart"] = Field(
         "seamless",
         description="How a code-only update of a production instance (Docker) is applied: seamless (the new code "
@@ -5616,6 +5623,7 @@ EDITABLE = (
     "timezone",
     "rollback_hours",
     "safe_updates",
+    "update_stop_before_backup",
     "seamless_updates_production",
     "seamless_updates_staging",
     "seamless_updates_development",

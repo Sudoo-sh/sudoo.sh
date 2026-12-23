@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Stop Odoo before the backup of an update:** a new setting, `UPDATE_STOP_BEFORE_BACKUP` (Settings > Backups, off by
+  default, as before). An update that upgrades modules by stopping Odoo took its backup while Odoo still served, so what
+  was written until Odoo stopped was lost when the update failed and was put back. With the setting on, the new code is
+  prepared while Odoo serves, then Odoo stops and the backup is taken: nothing is lost, and the instance is also away
+  while the backup is taken. Updates without an upgrade do not stop for it.
+
+### Fixed
+
+- **Restore and rollback** stop Odoo before they save the current state. What was written while it was being saved used
+  to be missing from it. When it cannot be saved, the instance goes on as it was; a rollback still goes on when that
+  backup fails.
+- The backup of an update taken after the new code was downloaded (a paused instance, or new submodules) names the commit
+  its data belongs to, not the new one.
+
 ## [3.13.0] - 2026-12-23
 
 ### Added

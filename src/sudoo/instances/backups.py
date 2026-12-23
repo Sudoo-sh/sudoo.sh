@@ -114,9 +114,10 @@ COMMENT_MAX = 200
 """Longest comment a manual backup keeps."""
 
 
-def create(job: Job, name: str, kind: str = "manual", comment: str = "") -> list[Path]:
+def create(job: Job, name: str, kind: str = "manual", comment: str = "", revision: str | None = None) -> list[Path]:
     """Back up every database of instance `name`; return the paths of the backup files. `comment`: kept in the
-    manifest (manual backups)."""
+    manifest (manual backups). `revision`: the commit the data belongs to, when the code changed already (else the
+    one the code is at)."""
     settings.backups_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     _database_up(job, name)
     env = store.read_env(name)
@@ -128,7 +129,7 @@ def create(job: Job, name: str, kind: str = "manual", comment: str = "") -> list
         # whose backup it is once the instance is gone: its project's and branch's access keep applying to it
         "project": env.get("PROJECT", ""),
         "branch": env.get("GIT_BRANCH", "") if env.get("PROJECT") else "",
-        "revision": _revision(name),
+        "revision": _revision(name) if revision is None else revision,
         "comment": comment.strip()[:COMMENT_MAX],
     }
     saved = [_backup_database(job, name, db, facts, stamp, kind) for db in odoo.databases(name)]

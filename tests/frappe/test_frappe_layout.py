@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -182,3 +184,39 @@ def test_the_engine_accepts_every_form_and_nothing_beside_it(stage: str, workers
         with pytest.raises(compose.UnsafeCompose):
             changed = {**spec, "services": {**spec["services"], service: {**spec["services"][service], key: value}}}
             compose.check("shop", changed, RULES, lambda source, target: False)
+
+
+@pytest.mark.parametrize("stage", STAGES)
+def test_only_the_setup_touches_the_shared_link_to_the_pages_files(stage: str) -> None:
+    """The image's own start script makes it anew in every service: two at once, and one of them ended."""
+    services = [service for service in made(stage).services if service.image == VALUES[IMAGE]]
+    assert {"web", "live", "proxy", "setup"} <= {service.name for service in services}
+    for service in services:
+        assert service.entrypoint, f"{service.name} runs the image's own start script"
+        assert ("sites/assets" in " ".join((*service.entrypoint, *service.command))) == (service.name == "setup")
+        assert service.name in ("setup", "proxy") or "setup" in service.after  # `proxy` waits for `web`
+
+
+@pytest.mark.parametrize("before", ["nothing", "right", "wrong", "folder"])
+def test_the_setup_makes_the_link(tmp_path: Path, before: str) -> None:
+    for folder in ("assets", "sites", "apps", "bin"):
+        (tmp_path / folder).mkdir()
+    link = tmp_path / "sites" / "assets"
+    if before == "folder":
+        link.mkdir()
+    elif before != "nothing":
+        link.symlink_to(tmp_path / ("assets" if before == "right" else "elsewhere"))
+    made_at = link.lstat().st_ino if before == "right" else None
+    (tmp_path / "bin" / "bench").write_text("#!/bin/sh\n")
+    (tmp_path / "bin" / "bench").chmod(0o755)
+    setup = next(service for service in made("staging").services if service.name == "setup")
+    path = f"{tmp_path / 'bin'}:{os.environ['PATH']}"
+    subprocess.run([*setup.entrypoint, *setup.command], cwd=tmp_path, env={"PATH": path}, check=True)
+    assert link.readlink() == tmp_path / "assets"
+    assert made_at in (None, link.lstat().st_ino)  # left alone while other services use it
+
+
+def test_a_command_gets_its_words_as_they_are() -> None:
+    web = next(service for service in made("staging").services if service.name == "web")
+    ran = subprocess.run([*web.entrypoint, "printf", "%s|", "a b", "$HOME", ""], capture_output=True, text=True)
+    assert ran.stdout == "a b|$HOME||"

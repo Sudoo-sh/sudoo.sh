@@ -2,7 +2,7 @@
 
     Secret odoo-config (odoo.conf)        Secret db (password)       PVCs odoo-data, db-data, addons
     StatefulSet + Service db (PostgreSQL) Deployment + Service odoo  NetworkPolicies between them
-    runner Jobs odoo-run-<id> (made on demand)
+    runner Jobs odoo-run-<id> (made on demand)   Jobs odoo-pip-<id> (made when Python libraries are installed: pip_job)
 
 The Odoo pods (server and runners) carry the role label "odoo", the one the database's policy lets in.
 """
@@ -66,6 +66,12 @@ class OdooLayout(ClusterLayout):
         from sudoo.instances import resources, store
 
         return runner_job(name, job_name, _image(store.read_env(name), settings), resources.effective(name))
+
+    def pip_runner(self, name: str, job_name: str, settings: Any) -> dict[str, Any]:
+        from sudoo.instances import resources, store
+
+        seconds = int(settings.install_python_requirements_timeout_seconds) + 600
+        return pip_job(name, job_name, _image(store.read_env(name), settings), resources.effective(name), seconds)
 
 
 def _image(env: Mapping[str, str], settings: Any) -> str:
@@ -280,4 +286,20 @@ def runner_job(name: str, job_name: str, image: str, limits: Mapping[str, Any]) 
             "spec": {**odoo_pod_spec(name, image, limits, runner=True), "restartPolicy": "Never"},
         },
     }
+    return job
+
+
+def pip_job(name: str, job_name: str, image: str, limits: Mapping[str, Any], seconds: int) -> dict[str, Any]:
+    """A runner for pip, with a role of its own: the database's policy does not let it in, and manifests.pip_policy says what
+    it reaches. A package may run its own code while it is installed, so the pod gets the folder of the Python
+    libraries and nothing else of the instance: no odoo.conf, code, stored files or sessions."""
+    job = runner_job(name, job_name, image, limits)
+    spec = job["spec"]["template"]["spec"]
+    job["metadata"]["labels"] = job["spec"]["template"]["metadata"]["labels"] = manifests.labels(name, "pip", "runner")
+    job["spec"]["activeDeadlineSeconds"] = seconds
+    spec["containers"][0]["volumeMounts"] = [
+        {"name": "data", "mountPath": f"{FILESTORE_ROOT}/.local", "subPath": ".local"},
+        {"name": "tmp", "mountPath": "/tmp"},
+    ]
+    spec["volumes"] = [volume for volume in spec["volumes"] if volume["name"] in ("data", "tmp")]
     return job

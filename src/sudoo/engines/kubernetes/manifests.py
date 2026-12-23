@@ -3,7 +3,7 @@
 Everything lives in the instance's namespace, sudoo-<name> (docs/KUBERNETES_ENGINE.md, section 4):
 
     Namespace (Pod Security restricted)   RoleBinding sudoo-panel   ResourceQuota + LimitRange sudoo
-    NetworkPolicies: default deny, DNS
+    NetworkPolicies: default deny, DNS; pip-to-index (made when Python libraries are installed: pip_policy)
 
 These are the same for every instance. The workloads, secrets, volumes and the paths between them come from what the
 instance runs (layout.py), made with the helpers here: pods never get a ServiceAccount token and run as their image's
@@ -222,6 +222,55 @@ def base_policies(name: str) -> list[dict[str, Any]]:
         network_policy(name, "default-deny", {}, ["Ingress", "Egress"]),
         network_policy(name, "dns", {}, ["Egress"], egress=[dns]),
     ]
+
+
+# Never reached by pip: this network, loopback, private, link-local (cloud metadata), shared, test, multicast, reserved
+_NOT_PUBLIC = tuple(
+    ipaddress.ip_network(block)
+    for block in (
+        "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24",
+        "192.0.2.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4",
+        "240.0.0.0/4", "2001:0:0::/32", "2001:db8::/32", "2002::/16",
+    )
+)  # fmt: skip
+_PUBLIC = ("0.0.0.0/0", "2000::/3")  # IPv6: only what is given out as public
+
+
+def _block(cidr: str, closed: list[Any]) -> dict[str, Any] | None:
+    """An ipBlock for `cidr` without the networks `closed`; None when it lies in one of them."""
+    network = ipaddress.ip_network(cidr, strict=False)
+    same = [other for other in closed if other.version == network.version]
+    if any(network.subnet_of(other) for other in same):
+        return None
+    inside = ipaddress.collapse_addresses(other for other in same if other.subnet_of(network))
+    excepted = [str(other) for other in inside]
+    return {"ipBlock": {"cidr": str(network), **({"except": excepted} if excepted else {})}}
+
+
+def pip_policy(name: str, nodes: list[dict[str, Any]], settings: Any) -> dict[str, Any]:
+    """Where the pod that installs Python libraries may connect (pip_job; it matches no other policy but DNS): public
+    addresses (KUBERNETES_REQUIREMENTS_INTERNET) and the ranges in KUBERNETES_REQUIREMENTS_ADDRESSES, on
+    KUBERNETES_REQUIREMENTS_PORTS. Never the cluster's pods, and its nodes only when they are in such a range."""
+    pods, hosts = [], []
+    for node in nodes:
+        spec = node.get("spec") or {}
+        pods += [ipaddress.ip_network(c, strict=False) for c in spec.get("podCIDRs") or [spec.get("podCIDR")] if c]
+        for address in (node.get("status") or {}).get("addresses") or []:
+            if address.get("type") in ("InternalIP", "ExternalIP"):
+                hosts.append(ipaddress.ip_network(address["address"]))
+    blocks = []
+    if settings.kubernetes_requirements_internet:
+        blocks += [_block(cidr, [*_NOT_PUBLIC, *pods, *hosts]) for cidr in _PUBLIC]
+    blocks += [_block(cidr, pods) for cidr in settings.kubernetes_requirements_addresses.split(",") if cidr]
+    to = [block for block in blocks if block]
+    ports = [{"protocol": "TCP", "port": int(port)} for port in settings.kubernetes_requirements_ports.split(",")]
+    policy = meta("NetworkPolicy", "pip-to-index", namespace_of(name), name)
+    policy["spec"] = {
+        "podSelector": {"matchLabels": {"sudoo.sh/role": "pip"}},
+        "policyTypes": ["Egress"],
+        "egress": [{"to": to, "ports": ports}] if to else [],
+    }
+    return policy
 
 
 def config_hash(conf_text: str) -> str:

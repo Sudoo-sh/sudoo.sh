@@ -53,3 +53,8 @@ class ClusterLayout(ABC):
     def runner(self, name: str, job_name: str, settings: Any) -> dict[str, Any]:
         """The Job whose pod sleeps beside the instance with its volumes, so one-off commands run in it. Its container
         is called as the main service."""
+
+    def pip_runner(self, name: str, job_name: str, settings: Any) -> dict[str, Any]:
+        """Like `runner`, for an application that supports "python_requirements": the pod that installs libraries. Its
+        role is "pip", the one manifests.pip_policy says the way out of, and it holds only the folder they go to."""
+        raise NotImplementedError("this application has no Python libraries of its own")

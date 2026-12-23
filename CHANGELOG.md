@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Kubernetes (beta): Python libraries of the code.** `requirements.txt` files are installed there too, with the same
+  settings as on Docker, also after a move. pip runs in a pod of its own that sees neither the database nor the
+  instance's files. It reaches public addresses on port 443 only; `KUBERNETES_REQUIREMENTS_INTERNET`,
+  `KUBERNETES_REQUIREMENTS_PORTS` and `KUBERNETES_REQUIREMENTS_ADDRESSES` (Settings > Instances) change that.
+
 ### Changed
 
 - **Groundwork for other application frameworks:** what an instance runs is now a plugin of its own (entry-point group

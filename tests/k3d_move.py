@@ -10,7 +10,7 @@ The panel reaches Odoo on its Service's cluster address, which only a node of th
 k3d, `k3d cluster create --network host`. Each move must bring every row, sequence and stored file unchanged, and visitors
 must find them through the panel's gateway at the same address with the same password. While it is on Kubernetes, updates
 that fail, a restore and a rollback run with someone writing all the time: every record Odoo confirmed must be in the
-instance afterwards, or in the backup that says so. The instance, its containers and its namespace are removed at the end.
+instance afterwards, or in the backup that says so. Its code then gets Python libraries, which must follow the code. The instance, its containers and its namespace are removed at the end.
 """
 
 from __future__ import annotations
@@ -226,7 +226,9 @@ def move() -> None:
         runs_on(engines.KUBERNETES)
         Visitor().finds("Made on Docker")
         Visitor().add("Made on Kubernetes")
-        nothing_lost()
+        code = Code()
+        nothing_lost(code)
+        libraries(code)
         Visitor().finds("Made on Docker", "Made on Kubernetes")
         seen.clear()
         job("Move it back to Docker", operations.change_engine, NAME, engines.DOCKER)
@@ -317,8 +319,10 @@ class Code:
         visitor.call("ir.module.module", "button_immediate_install", found)
         assert MODULE in backups.installed_modules(NAME, odoo.databases(NAME)[0])
 
-    def push(self, works: bool = True) -> None:
+    def push(self, works: bool = True, library: str = "") -> None:
         self.number += 1
+        if library:
+            (self.work / "requirements.txt").write_text(f"{library}\n")
         manifest = {"name": "Moved code", "depends": ["base"], "version": f"{VERSION}.{self.number}.0.0",
                     "data": ["data.xml"]}  # fmt: skip
         record = '<record id="x" model="no.such.model"><field name="name">x</field></record>'
@@ -343,10 +347,9 @@ def update_fails(title: str, at: str) -> str:
     raise AssertionError("the update did not fail")
 
 
-def nothing_lost() -> None:
+def nothing_lost(code: Code) -> None:
     """On Kubernetes, as on Docker: what Odoo confirmed is never lost without a word. watched() checks at every backup
     that Odoo is stopped."""
-    code = Code()
     before = code.runs()
 
     code.push(works=False)
@@ -407,6 +410,57 @@ def nothing_lost() -> None:
     _, kept_later = saved_in("rollback", "before-rollback")
     assert later.confirmed <= written("rollback") | kept_later and kept_later
     print(f"  {len(kept)} records written before the restore came back with the rollback", flush=True)
+
+
+def libraries(code: Code) -> None:
+    """requirements.txt on Kubernetes: installed, updated, and put back with downloads closed. The code keeps one, so the
+    next moves must bring it along."""
+
+    def used() -> str:
+        found = subprocess.run(
+            engines.of(NAME).exec_cmd(NAME, "odoo", "python3", "-c", "import importlib.metadata as m; print(m.version('inflection'))"),
+            capture_output=True, text=True, timeout=60)  # fmt: skip
+        return found.stdout.strip()
+
+    assert used() == ""
+    for version in ("0.5.0", "0.5.1"):
+        code.push(library=f"inflection=={version}")
+        job(f"Update that needs a library ({version})", operations.update_code, NAME)
+        assert used() == version, used()
+
+    before = code.runs()
+    live.change({"kubernetes_requirements_internet": False})
+    try:
+        code.push(works=False, library="inflection==0.5.0")  # kept from the update before
+        update_fails("Update to kept libraries, the upgrade fails, downloads closed", "upgrading modules")
+        assert used() == "0.5.1" and code.runs() == before
+        code.push(library="inflection==0.4.0")
+        update_fails("Update, the library cannot be downloaded", "installing the Python requirements")
+        assert used() == "0.5.1" and code.runs() == before
+    finally:
+        live.change({"kubernetes_requirements_internet": None})
+
+    reach = """import socket, sys
+for target in sys.argv[1:]:
+    host, port = target.rsplit(":", 1)
+    try:
+        socket.create_connection((host, int(port)), 5).close()
+        print("yes")
+    except OSError:
+        print("no")"""
+    targets = ("pypi.org:443", "db:5432", f"{store.read_env(NAME)['ODOO_HOST']}:{store.read_env(NAME)['ODOO_PORT']}")
+    script = ('sleep 5; exec python3 -c "$0" "$@"', reach, *targets)  # the rules of a new pod take a moment
+    live.change({"kubernetes_requirements_ports": "443,5432,8069"})  # so that only the addresses decide
+    try:
+        for command, expected in ((engines.of(NAME).pip_cmd, ["yes", "no", "no"]),
+                                  (engines.of(NAME).script_cmd, ["no", "yes", "no"])):  # fmt: skip
+            found = subprocess.run(
+                command(NAME, "odoo", *script), input="", capture_output=True, text=True, timeout=300
+            )
+            assert found.stdout.split() == expected, (command, found.stdout, found.stderr[-800:])
+    finally:
+        live.change({"kubernetes_requirements_ports": None})
+    print("  pip reaches the package index, not the database or Odoo", flush=True)
 
 
 def undone() -> None:

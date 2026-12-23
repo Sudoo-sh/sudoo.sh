@@ -4953,6 +4953,36 @@ class Settings(BaseSettings):
             raise ValueError("at most 50 addresses")
         return ",".join(dict.fromkeys(addresses))
 
+    @field_validator("kubernetes_requirements_ports")
+    @classmethod
+    def _kubernetes_requirements_ports(cls, value: str) -> str:
+        found = [part.strip() for part in value.split(",") if part.strip()]
+        if not 1 <= len(found) <= 10:
+            raise ValueError("1 to 10 ports")
+        for part in found:
+            if not (part.isascii() and part.isdigit() and 1 <= int(part) <= 65535):
+                raise ValueError(f"{part[:20]} is not a port (1 to 65535)")
+        return ",".join(dict.fromkeys(str(int(part)) for part in found))
+
+    @field_validator("kubernetes_requirements_addresses")
+    @classmethod
+    def _kubernetes_requirements_addresses(cls, value: str) -> str:
+        import ipaddress
+
+        never = [ipaddress.ip_network(block) for block in ("127.0.0.0/8", "169.254.0.0/16", "::1/128", "fe80::/10")]
+        found = []
+        for part in (part.strip() for part in value.split(",") if part.strip()):
+            try:
+                network = ipaddress.ip_network(part, strict=False)
+            except ValueError:
+                raise ValueError(f"{part[:80]} is not an address range, such as 10.20.0.0/24") from None
+            if any(network.version == other.version and network.overlaps(other) for other in never):
+                raise ValueError(f"{part[:80]} includes loopback or link-local addresses, which stay closed")
+            found.append(str(network))
+        if len(found) > 20:
+            raise ValueError("at most 20 address ranges")
+        return ",".join(dict.fromkeys(found))
+
     @field_validator("notification_allowed_hosts", "frappe_app_allowed_hosts", "frappe_build_allowed_hosts")
     @classmethod
     def _notification_allowed_hosts(cls, value: str) -> str:
@@ -5336,6 +5366,21 @@ class Settings(BaseSettings):
         "leave the instance there, with a warning (keep), or put it back where it was, from the backup "
         "taken before the move (undo). What visitors wrote after the move is then not in the instance: the "
         "panel keeps it in a second backup first, and does not undo the move without one.",
+    )
+    kubernetes_requirements_internet: bool = Field(
+        True,
+        description="Let Kubernetes instances download the Python libraries their code asks for (requirements.txt) from "
+        "public addresses. Only the pod that installs them may, never the instance itself, and never private "
+        "addresses or the cluster's. Off: such a build fails and says so, unless the libraries come from the address "
+        "ranges below.",
+    )
+    kubernetes_requirements_ports: str = Field(
+        "443", description="The ports that pod may connect to, separated by commas."
+    )
+    kubernetes_requirements_addresses: str = Field(
+        "",
+        description="More address ranges that pod may connect to, separated by commas, such as 10.20.0.0/24 for a "
+        "package index of your own.",
     )
     kubernetes_join_url: str = Field(
         "",
@@ -6061,6 +6106,9 @@ EDITABLE = (
     "requirements_allow",
     "requirements_deny",
     "requirements_protect_system",
+    "kubernetes_requirements_internet",
+    "kubernetes_requirements_ports",
+    "kubernetes_requirements_addresses",
     "build_preflight",
     "git_max_parallel",
     "build_preflight_pinned",

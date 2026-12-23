@@ -9,7 +9,8 @@ How it maps the engine's steps (docs/KUBERNETES_ENGINE.md):
     restart           the service's pod deleted (its workload starts a new one)
     remove            the namespace deleted, with every object and volume in it
     run, once         for the layout's own program: its settings and the code brought into the cluster first (before_run)
-    commands          `python -m sudoo.engines.kubernetes exec|run|copy-out|logs ...` (cli.py): the same streams as
+    Python libraries  pip in a pod of its own (`pip`), switched to when the code is brought in (use_libraries)
+    commands          `python -m sudoo.engines.kubernetes exec|run|pip|copy-out|logs ...` (cli.py): the same streams as
                       docker exec / compose run / docker cp / docker logs, through the API
 
 The instance's folder also gets kubernetes.json (the namespace and what was last copied into the volume with the code);
@@ -223,6 +224,7 @@ class KubernetesEngine(Engine):
         self._apply(client, name, objects[:first])
         if layout.code_mount:
             self.sync_addons(job, name)  # before what runs it: changed settings start it again
+            self.use_libraries(job, name)
         self._apply(client, name, objects[first:])
         service = client.get("Service", layout.workloads[layout.main].object_name, ns) or {}
         host = str((service.get("spec") or {}).get("clusterIP") or "")
@@ -264,6 +266,7 @@ class KubernetesEngine(Engine):
             client.apply(obj)
         if layout.code_mount:
             self.sync_addons(job, name)
+            self.use_libraries(job, name)
 
     def sync_addons(self, job: Writes, name: str) -> None:
         """Copy the instance's checkout (without .git) into its add-ons volume when it changed since the last copy."""
@@ -286,6 +289,20 @@ class KubernetesEngine(Engine):
             detail = copied.stderr.decode(errors="replace").strip()[-300:]
             raise JobError(f"copying the code into the cluster failed: {detail}")
         write_record(name, addons=fingerprint)
+
+    def use_libraries(self, job: Writes, name: str) -> None:
+        """Switch to the Python libraries installed for the code (python_requirements.py), once they changed."""
+        from sudoo.instances import python_requirements
+
+        key = read_record(name).get("next_libraries")
+        if not key:
+            return
+        job.write("Switching to the Python libraries of the code\n")
+        switched = subprocess.run(python_requirements.switch_command(name, key), capture_output=True, timeout=900)
+        if switched.returncode != 0:
+            detail = switched.stderr.decode(errors="replace").strip()[-300:]
+            raise JobError(f"switching to the Python libraries of the code failed: {detail}")
+        write_record(name, next_libraries="")
 
     def remove_leftovers(self, job: Job, name: str) -> None:
         client, ns = api(), manifests.namespace_of(name)
@@ -409,6 +426,18 @@ class KubernetesEngine(Engine):
         """Runners and logs exist for the service visitors reach only (cli.py)."""
         if service != layout_of(name).main:
             raise JobError(f"The Kubernetes engine has no runner and no log for the service {service}.")
+
+    def pip_cmd(self, name: str, service: str, script: str, *args: str) -> list[str]:
+        self._has_one(name, service)
+        return [*CLI, "pip", name, "--", "sh", "-c", script, *args]
+
+    switches_with_code = True
+
+    def next_libraries(self, name: str, key: str) -> None:
+        write_record(name, next_libraries=key)
+
+    def can_download(self) -> bool:
+        return bool(settings.kubernetes_requirements_internet or settings.kubernetes_requirements_addresses)
 
     def copy_out_cmd(self, name: str, service: str, path: str) -> list[str]:
         return [*CLI, "copy-out", name, service, path]

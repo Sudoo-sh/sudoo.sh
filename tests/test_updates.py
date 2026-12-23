@@ -213,11 +213,81 @@ def test_a_pull_that_fails_puts_the_code_back(world: World) -> None:
     assert "went in different directions" in message  # the explanation of the failure (core/hints.py)
     assert _head(world.addons) == before
     assert "restore" not in world.kinds()  # the database was not touched
-    assert world.done[-1] == ("start", before, True, True)  # Odoo started again on the previous code and checked
+    assert world.done == []  # Odoo was never stopped, and is not restarted
     assert job.steps[-1]["title"] == f"Putting the instance back to {before[:7]}"
     failed = STATE.get(NAME)["update_failed"]
     assert failed["rolled_back"] and failed["message"] == message
     assert audit.latest(instance=NAME)[0]["event"] == "update failed, instance put back"
+
+
+def _failures(world: World, monkeypatch: pytest.MonkeyPatch, times: int) -> list[str]:
+    """`times` automatic updates of the same commit, each as soon as it is due; their messages."""
+    from sudoo.instances import update_retries
+
+    messages, clock = [], [time.time()]
+    monkeypatch.setattr(update_retries.time, "time", lambda: clock[0])
+    for _ in range(times):
+        messages.append(_failing_update(user="system")[1])
+        due = STATE.get(NAME)["update_failed"]["next_try"]
+        if due is None:
+            break
+        if due > clock[0]:
+            assert not Polling.has_new_commits(NAME)  # not yet
+            quiet = _update(user="system")  # a webhook delivered again
+            assert "not tried again yet" in quiet.notes[0]["text"]
+        clock[0] = due
+        assert Polling.has_new_commits(NAME)
+    return messages
+
+
+def test_a_download_that_fails_for_a_moment_is_tried_again(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    new, pull = world.push(), operations._pull
+    monkeypatch.setattr(
+        operations, "_pull", lambda job, addons: (_ for _ in ()).throw(jobs.JobError("Could not resolve host"))
+    )
+    messages = _failures(world, monkeypatch, 5)
+    assert len(messages) == 5 and world.done == []  # Odoo serves all the time
+    assert "tried again at the next check for new code" in messages[0] and "tried again after" in messages[4]
+    monkeypatch.setattr(operations, "_pull", pull)
+    _update(user="system")
+    assert _head(world.addons) == new and STATE.get(NAME)["update_failed"] is None
+
+
+@pytest.mark.parametrize("times", [2, 0])
+def test_a_backup_that_fails_is_tried_a_limited_number_of_times(
+    world: World, monkeypatch: pytest.MonkeyPatch, times: int
+) -> None:
+    live.change({"update_backup_retry_times": times})
+    before = _head(world.addons)
+    world.push()
+
+    def broken(job: jobs.Job, name: str, kind: str = "manual", revision: str | None = None) -> list[Path]:
+        raise jobs.JobError("no space left")
+
+    monkeypatch.setattr(backups, "create", broken)
+    messages = _failures(world, monkeypatch, 9)
+    assert len(messages) == times + 1 and world.kinds() == ["docker", "start"] * (times + 1)
+    assert f"This was try {times + 1} of this commit, the last one" in messages[-1]
+    assert all("tried again after" in message for message in messages[:-1])
+    assert _head(world.addons) == before and not Polling.has_new_commits(NAME)
+    world.push("newer")  # another commit starts from the beginning
+    assert Polling.has_new_commits(NAME)
+    _failing_update(user="system")
+    assert STATE.get(NAME)["update_failed"]["tries"] == 1
+
+
+def test_the_pause_grows_and_a_failure_of_the_code_is_not_tried_again(world: World) -> None:
+    from sudoo.instances import update_retries
+
+    pauses = []
+    for tries in range(4):
+        STATE.update(NAME, update_failed={"target": "abc", "tries": tries})
+        found, _ = update_retries.after_failure(NAME, "abc", "backing up the database")
+        pauses.append(round((found["next_try"] - time.time()) / 60) if found["next_try"] else None)
+    assert pauses == [15, 30, 60, None]
+    assert update_retries.after_failure(NAME, "new", "upgrading modules") == ({"tries": 1, "next_try": None}, "")
+    store.update_env(NAME, AUTO_UPDATE="false")  # nothing would start it again
+    assert update_retries.after_failure(NAME, "new", update_retries.DOWNLOAD)[0]["next_try"] is None
 
 
 def test_a_failed_upgrade_puts_back_the_code_and_the_database(world: World) -> None:

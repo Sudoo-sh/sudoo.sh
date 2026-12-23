@@ -342,6 +342,7 @@ def test_the_kept_state_of_an_undone_update_is_never_the_latest_backup(monkeypat
     assert [b["file"] for b in backups.own_backups("shop")] == [kept.name, good]  # listed as any other
     assert "undone" not in backups.details(kept.name) and backups.details(kept.name)["comment"] == "After the update"
     assert backups.latest("shop")["file"] == good  # type: ignore[index]
+    assert operations.chosen_backup("shop", kept.name)["file"] == kept.name  # restored by hand as any other
     assert restore_test.latest_backup("shop")["file"] == good  # type: ignore[index]
     assert good in backup_protection.newest(backups.all_backups())
 

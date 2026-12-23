@@ -39,6 +39,7 @@ from sudoo.instances import (
     stages,
     store,
     undone_state,
+    update_retries,
 )
 from sudoo.instances.store import compose
 from sudoo.mailcatcher import panel as mail_catcher
@@ -1182,7 +1183,7 @@ class _Update:
     def __init__(self, before: dict[str, str]) -> None:
         self.before = before  # snapshot(): the commit of the repository and of every submodule before the update
         self.target = ""  # the commit the update goes to, when known
-        self.stage = "downloading the code"  # what it is doing, in the words of the failure message
+        self.stage = update_retries.DOWNLOAD  # what it is doing, in the words of the failure message
         self.backup: list[Path] = []  # the before-update backup
         self.begun = False  # there is new code for a running instance, and the update of it began
         self.database_touched = False  # an upgrade ran or started: the database may have changed
@@ -1236,11 +1237,11 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
             if safe:
                 job.run(git(addons, "fetch", "origin"), timeout=900)
                 run.target = capture(git(addons, "rev-parse", "@{upstream}"))
-                failed = STATE.get(name).get("update_failed") or {}
-                if job.user == "system" and run.target and failed.get("target") == run.target:
+                if job.user == "system" and update_retries.settled(name, run.target):
+                    again = "yet" if update_retries.will_try(name) else "automatically"
                     job.note(
                         f"The update to {run.target[:7]} failed before and the instance was put back, so it is not "
-                        "tried again automatically. Push a fix, or use Get latest code to try it again."
+                        f"tried again {again}. Push a fix, or use Get latest code to try it again."
                     )
                     return
                 rolled = STATE.get(name).get("code_rolled_back") or {}
@@ -1297,8 +1298,8 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
             job.step("Restarting Odoo")
             _start_odoo(job, name, restart=True, strict=safe)
     except Exception as error:
-        code_failed = run.begun and stop_first  # without its backup yet: said, and not tried again, as with it
-        if not safe or not (run.backup or run.database_touched or code_failed or snapshot(addons) != run.before):
+        begun = run.begun and stop_first  # its backup would come later: kept as failed all the same (update_retries.py)
+        if not safe or not (run.backup or run.database_touched or begun or snapshot(addons) != run.before):
             raise  # nothing was changed yet (GitHub not reachable, branch deleted): nothing to put back
         _put_back(job, name, run, paused, submodules_only, error)
     STATE.update(name, update_failed=None)  # a before-update backup kept after a failed rollback stays kept
@@ -1340,9 +1341,11 @@ def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: 
     if restoring and run.stage == "starting Odoo":
         written = undone_state.keep(job, name, run.backup, "update", target)
     job.step(f"Putting the instance back to {previous}")
+    serving = run.begun and run.stage == update_retries.DOWNLOAD  # Odoo was not stopped, and only files changed
     try:
         _reset_code(job, store.addons_dir(name), run.before)
-        python_requirements.apply(job, name)  # the previous code's set, kept installed: only used again
+        if not serving:
+            python_requirements.apply(job, name)  # the previous code's set, kept installed: only used again
         if restoring:
             with sleeping.after_work(job, name, paused):
                 if not stopped:
@@ -1352,7 +1355,7 @@ def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: 
                     backups.restore(job, name, {"file": path.name, "db": found["db"] if found else ""})
         if paused:
             refresh_addons_path(job, name)
-        else:
+        elif not serving:
             _start_odoo(job, name, restart=True, strict=True)
     except Exception as undo_error:  # noqa: BLE001 - said in the job's message, which ends it
         problem = str(undo_error) or type(undo_error).__name__
@@ -1369,8 +1372,11 @@ def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: 
     else:
         message = f"The update to {target} failed at {run.stage}; the instance was put back to {previous}."
     message += written
+    retry, again = update_retries.after_failure(name, "" if problem else run.target, run.stage)
     if hint:
         message += f" {hint}"
+    if again:
+        message += f" {again}"
     STATE.update(
         name,
         update_failed={
@@ -1379,6 +1385,7 @@ def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: 
             "at": time.time(),
             "job": job.id,
             "rolled_back": not problem,
+            **retry,
         },
     )
     audit.record(job.user, None, "update failed, instance put back" if not problem else "update failed, rollback failed",

@@ -1448,7 +1448,9 @@ every submodule, the `before-update` backup when an upgrade ran or started, then
 ends `failed` and its `error` reads "The update to `<sha>` failed at `<step>`; the instance was put back to
 `<previous sha>`." followed by the explanation of the failure, when there is one; `update_failure` of the instance
 shows the same, and the audit log has an entry. An automatic update does not try a commit whose update was put back
-again; `update` does. With `SAFE_UPDATES` off, updates run without the backup and the rollback, except on a
+again; `update` does. Two failures say nothing about the code and are tried again, which `error` says with the time: a
+download that failed (Odoo is not restarted then), and a backup that failed (`UPDATE_BACKUP_RETRY_TIMES`,
+`UPDATE_BACKUP_RETRY_MINUTES`). With `SAFE_UPDATES` off, updates run without the backup and the rollback, except on a
 production instance, which is always updated this way. With `UPDATE_STOP_BEFORE_BACKUP` on (the default), an update that upgrades modules
 stops Odoo first and then takes the backup, after the pull. When Odoo had started on the new version before the update was
 put back, `UPDATE_KEEP_UNDONE_STATE` (on by default) first saves what the instance holds as a `manual` backup, and

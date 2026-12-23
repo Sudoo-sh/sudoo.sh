@@ -2400,6 +2400,20 @@ class Settings(BaseSettings):
         "instance is also away while that backup is taken. Too little free disk or a failed backup: a "
         "warning, and the change is undone without it. Off: what was written after the change is lost.",
     )
+    update_backup_retry_times: int = Field(
+        3,
+        ge=0,
+        le=100,
+        description="Times an automatic update is tried again after its backup failed; each try stops Odoo for a "
+        "moment. After the last one the update waits for a newer commit or a person. 0: it is not tried again.",
+    )
+    update_backup_retry_minutes: int = Field(
+        15,
+        ge=1,
+        le=1440,
+        description="Minutes before an automatic update whose backup failed is tried again; each pause is twice the one "
+        "before, at most a day.",
+    )
     seamless_updates_production: Literal["seamless", "restart"] = Field(
         "seamless",
         description="How a code-only update of a production instance (Docker) is applied: seamless (the new code "
@@ -5657,6 +5671,8 @@ EDITABLE = (
     "safe_updates",
     "update_stop_before_backup",
     "update_keep_undone_state",
+    "update_backup_retry_times",
+    "update_backup_retry_minutes",
     "seamless_updates_production",
     "seamless_updates_staging",
     "seamless_updates_development",

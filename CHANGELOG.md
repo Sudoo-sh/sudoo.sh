@@ -22,6 +22,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   that backup is taken. With too little free disk, or when the backup fails, the job warns and the update is undone as
   before. A production branch switch, a change of products and a rehearsed upgrade do the same. **Restore the latest**
   and restore tests never use such a backup: only someone who chooses it restores it.
+- **An automatic update whose backup failed is tried again,** three times with growing pauses, starting after 15 minutes
+  (`UPDATE_BACKUP_RETRY_TIMES`, `UPDATE_BACKUP_RETRY_MINUTES`; Settings > Backups). The last failure says why and that
+  nothing more is tried.
 
 ### Fixed
 
@@ -29,10 +32,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Restore and rollback** stop Odoo before they save the current state. What was written while it was being saved used
   to be missing from it. When it cannot be saved, the instance goes on as it was; a rollback still goes on when that
   backup fails.
+- An update whose download failed, for example because the connection was down for a moment, is tried again at the next
+  check for new code, then with growing pauses, and Odoo is not restarted. It used to wait for a newer commit or a person.
 - The backup of an update taken after the new code was downloaded (a paused instance, or new submodules) names the commit
   its data belongs to, not the new one.
 - **Importing a database, cancelling an Odoo upgrade, and Use this branch for production** with the maintenance page stop
   Odoo before their backup, so nothing written meanwhile is missing from it. When that backup fails, Odoo starts again.
+- **Use this branch for production** downloads the branch before it stops anything. A download that fails changes nothing.
 
 ## [3.13.1] - 2026-12-23
 

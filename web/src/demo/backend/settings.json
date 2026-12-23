@@ -5851,6 +5851,34 @@
     "description": "When a change is undone after Odoo ran on the new version and the backup from before it is put back, first keep what the instance holds in a backup of its own: what was written after the change is in it. For updates that upgrade modules, production branch switches and changes of products. The instance is also away while that backup is taken. Too little free disk or a failed backup: a warning, and the change is undone without it. Off: what was written after the change is lost."
   },
   {
+    "key": "update_backup_retry_times",
+    "env": "UPDATE_BACKUP_RETRY_TIMES",
+    "value": 3,
+    "env_value": 3,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Times an automatic update is tried again after its backup failed; each try stops Odoo for a moment. After the last one the update waits for a newer commit or a person. 0: it is not tried again."
+  },
+  {
+    "key": "update_backup_retry_minutes",
+    "env": "UPDATE_BACKUP_RETRY_MINUTES",
+    "value": 15,
+    "env_value": 15,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 1,
+    "description": "Minutes before an automatic update whose backup failed is tried again; each pause is twice the one before, at most a day."
+  },
+  {
     "key": "seamless_updates_production",
     "env": "SEAMLESS_UPDATES_PRODUCTION",
     "value": "seamless",

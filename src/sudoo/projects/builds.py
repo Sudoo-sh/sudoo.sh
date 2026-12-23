@@ -43,7 +43,7 @@ from sudoo.config import settings
 from sudoo.core import events, failure, jobs
 from sudoo.core.hints import GENERAL_HINT
 from sudoo.core.jobs import Job
-from sudoo.instances import stages, store
+from sudoo.instances import stages, store, update_retries
 from sudoo.projects import module_outcome
 from sudoo.repos import gitrepo
 from sudoo.storage import Document, storage
@@ -605,7 +605,8 @@ def _finish(job: Job, project_id: str, branch: str, build_id: str, code_before: 
             record_included(project_id, branch, build_id, job.instance, found_commits)
         except Exception as error:  # noqa: BLE001 - the build's result stands whatever happens to this list
             job.write(f"Could not list the commits the update included: {error!r}\n")
-    if found_failure and trigger == "push":  # tell who pushed (projects/push_failed.py)
+    # tell who pushed, once for each commit (projects/push_failed.py): when it is tried again, after the last try
+    if found_failure and trigger == "push" and not update_retries.will_try(job.instance, job.id):
         from sudoo.projects import push_failed
 
         try:

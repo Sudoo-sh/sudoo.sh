@@ -1342,6 +1342,13 @@ after it, or it fails, the job warns and the update is undone without it. A fail
 automatic update does not try that commit again. A production branch switch, a change of products and rehearsed upgrades
 do the same. When the panel itself was stopped in the middle of an update, no such backup is taken.
 
+**Failed updates that are tried again.** An automatic update whose code does not work is not tried again. Two failures
+say nothing about the code. When the download fails, Odoo was not stopped: the update is tried at the next check for new
+commits, then with growing pauses, without a limit. When stopping Odoo or the backup fails, it is tried
+`UPDATE_BACKUP_RETRY_TIMES` times more (3), `UPDATE_BACKUP_RETRY_MINUTES` (15) after the failure and then after twice the
+pause before, because each try stops Odoo. The message of the last try says why it failed and that nothing more is
+tried; it is sent as every failed update is, and whoever pushed gets the e-mail then.
+
 **Safe updates.** With `SAFE_UPDATES` on (the default, on the Settings page under **Backups**), an update that
 changes an instance's code first saves a `before-update` backup (database and filestore) and records the commit of
 the repository and of every submodule. When a later step fails (the new commits cannot be fast-forwarded, a submodule cannot be

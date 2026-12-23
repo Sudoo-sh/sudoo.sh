@@ -366,6 +366,9 @@ class KubernetesEngine(Engine):
     def odoo_cmd(self, name: str, *args: str) -> list[str]:
         return [*CLI, "run", name, "--", "odoo", *args]
 
+    def script_cmd(self, name: str, script: str, *args: str) -> list[str]:
+        return [*CLI, "run", name, "--", "sh", "-c", script, *args]
+
     def copy_out_cmd(self, name: str, service: str, path: str) -> list[str]:
         return [*CLI, "copy-out", name, service, path]
 

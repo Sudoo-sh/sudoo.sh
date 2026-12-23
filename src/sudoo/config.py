@@ -5319,6 +5319,11 @@ class Settings(BaseSettings):
         "taken before the move (undo). What visitors wrote after the move is then not in the instance: the "
         "panel keeps it in a second backup first, and does not undo the move without one.",
     )
+    engine_move_without_libraries: bool = Field(
+        False,
+        description="Allow a move to Kubernetes (beta) although Python libraries the instance's code needs would be "
+        "missing there; its modules that use them then do not work. Off: such a move is refused before anything stops.",
+    )
     kubernetes_join_url: str = Field(
         "",
         pattern=r"^(https://[A-Za-z0-9.\-\[\]:]+)?$",
@@ -5918,6 +5923,7 @@ EDITABLE = (
     "engine_k8s_default",
     "kubernetes_mail_egress",
     "engine_move_no_answer",
+    "engine_move_without_libraries",
     *OFFSITE_SETTINGS,
     *ALERT_SETTINGS,
     *SUPER_ADMIN_MAIL_SETTINGS,

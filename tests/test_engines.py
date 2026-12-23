@@ -75,6 +75,8 @@ def test_docker_commands(instance: str) -> None:
     assert engine.exec_cmd(instance, "db", "psql", stdin=True) == ["docker", "exec", "-i", db, "psql"]
     assert engine.odoo_cmd(instance, "-d", "x") == [*store.compose(instance), "run", "--rm", "--no-deps", "-T", "odoo",
                                                     "odoo", "-d", "x"]  # fmt: skip
+    assert engine.script_cmd(instance, "cat", "x", "1") == [*store.compose(instance), "run", "--rm", "--no-deps", "-T",
+                                                            "--entrypoint", "sh", "odoo", "-c", "cat", "x", "1"]  # fmt: skip
     assert engine.copy_out_cmd(instance, "odoo", "/var/lib/odoo/filestore/x") == [
         "docker", "cp", f"{odoo_container}:/var/lib/odoo/filestore/x", "-"
     ]  # fmt: skip

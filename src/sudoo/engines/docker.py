@@ -124,6 +124,9 @@ class DockerEngine(Engine):
     def odoo_cmd(self, name: str, *args: str) -> list[str]:
         return _compose(name, "run", "--rm", "--no-deps", "-T", "odoo", "odoo", *args)
 
+    def script_cmd(self, name: str, script: str, *args: str) -> list[str]:
+        return [*_compose(name, "run", "--rm", "--no-deps", "-T", "--entrypoint", "sh", "odoo"), "-c", script, *args]
+
     def copy_out_cmd(self, name: str, service: str, path: str) -> list[str]:
         # docker cp also works while the container is stopped; "-" writes the folder as a tar stream
         return ["docker", "cp", f"{_container(name, service)}:{path}", "-"]

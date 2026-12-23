@@ -900,6 +900,8 @@ def change_engine(job: Job, name: str, kind: str) -> None:
     if kind == engines.KUBERNETES and store.read_env(name).get("EDITION") == "enterprise":
         raise JobError("Enterprise instances cannot run on the Kubernetes engine yet (beta).")
     engines.named(kind).check_access()  # before the downtime
+    if kind == engines.KUBERNETES:
+        python_requirements.refuse_move(job, name)
     job.expect(7)
     job.step("Switching the instance off")
     STATE.update(name, switched_off=True, paused=False)

@@ -149,6 +149,11 @@ class Engine(ABC):
         files (the database must be up); its standard input goes to Odoo."""
 
     @abstractmethod
+    def script_cmd(self, name: str, script: str, *args: str) -> list[str]:
+        """Command that runs the shell `script` (`args` from $0) once with Odoo's image, user and files, without the
+        database; its standard input goes to the script."""
+
+    @abstractmethod
     def copy_out_cmd(self, name: str, service: str, path: str) -> list[str]:
         """Command that writes the folder `path` of `service` to its standard output as a tar stream whose
         entries start with the folder's own name; it also works while the service is stopped."""

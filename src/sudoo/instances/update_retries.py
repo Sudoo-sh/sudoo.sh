@@ -10,7 +10,8 @@ new commits (triggers/polling.py):
                             tries more (3), UPDATE_BACKUP_RETRY_MINUTES (15) after the failure, each pause twice the one
                             before. The message of the last one says why and that nothing more is tried.
 
-Kept in STATE "update_failed": "tries" (failures of this commit) and "next_try" (a time; None: not tried again).
+Kept in STATE "update_failed": "counts" (this commit's failures by cause: "download", "backup"), "tries" (those of the
+last cause) and "next_try" (a time; None: not tried again).
 """
 
 from __future__ import annotations
@@ -38,15 +39,17 @@ def after_failure(name: str, target: str, stage: str) -> tuple[dict[str, Any], s
     """What STATE "update_failed" keeps about trying `target` again after it failed at `stage`, and the sentence for the
     job's message ("" when the failure is the code's)."""
     earlier = STATE.get(name).get("update_failed") or {}
-    tries = 1 + (int(earlier.get("tries") or 0) if earlier.get("target") == target else 0)
-    found: dict[str, Any] = {"tries": tries, "next_try": None}
     if not target or stage not in (DOWNLOAD, *BACKUP) or not _checked(name):
-        return found, ""
+        return {"tries": 1, "next_try": None}, ""
+    cause = "download" if stage == DOWNLOAD else "backup"  # counted apart: a bad connection uses up no try of a backup
+    counts = dict(earlier.get("counts") or {}) if earlier.get("target") == target else {}
+    tries = counts[cause] = int(counts.get(cause) or 0) + 1
+    found: dict[str, Any] = {"tries": tries, "next_try": None, "counts": counts}
     first = settings.update_backup_retry_minutes * 60
-    if stage == DOWNLOAD:
+    if cause == "download":
         pause = min(LONGEST_PAUSE, first * 2.0 ** min(tries - 2, 20)) if tries > 1 else 0.0
     elif tries > settings.update_backup_retry_times:
-        return found, f"This was try {tries} of this commit, the last one: it is not tried again automatically."
+        return found, f"Its backup failed {tries} time{"s" if tries > 1 else ""}: it is not tried again automatically."
     else:
         pause = min(LONGEST_PAUSE, first * 2.0 ** min(tries - 1, 20))
     found["next_try"] = time.time() + pause

@@ -4,6 +4,7 @@ released. Addresses with a user name and password never reach a job's log. Docke
 
 from __future__ import annotations
 
+import threading
 import time
 from pathlib import Path
 
@@ -81,6 +82,34 @@ def test_silent_step_releases_the_instance_lock() -> None:
         time.sleep(0.02)
     assert not jobs.busy(NAME)
     assert NAME not in jobs.ACTIVE_JOB
+
+
+def test_the_instance_is_free_when_its_end_is_announced(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Browsers read the instance again because of this event: reading it as busy, they would keep showing that."""
+    seen: list[tuple[str, bool, bool]] = []
+    told = threading.Event()
+
+    def publish(kind: str, instance: str, *_: object, **__: object) -> None:
+        if kind == "instance" and instance == NAME and job_ended():
+            seen.append((kind, jobs.busy(NAME), listened.is_set()))
+            told.set()
+
+    listened = threading.Event()
+
+    def slow_listener(job: Job) -> None:
+        if job.instance == NAME:
+            time.sleep(0.1)
+            listened.set()
+
+    def job_ended() -> bool:
+        return bool(started) and started[0].finished is not None
+
+    started: list[Job] = []
+    monkeypatch.setattr(jobs.events, "publish", publish)
+    monkeypatch.setattr(jobs, "_END_LISTENERS", [slow_listener])
+    started.append(jobs.start(NAME, "Work", "update", lambda job: time.sleep(0.05)))
+    assert told.wait(5)
+    assert seen == [("instance", False, True)]
 
 
 def test_compose_run_gets_a_name_it_can_be_removed_by() -> None:

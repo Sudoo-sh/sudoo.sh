@@ -139,6 +139,32 @@ def _only(job: Job, name: str, service: str) -> None:
     engines.of(name).up(job, name, service, timeout=900)
 
 
+def _last_state(job: Job, name: str, kind: str) -> list[Path]:
+    """Back up what is about to be migrated or replaced, with nobody using the instance any more: what is written
+    after this backup would be lost when it is put back. The instance stays stopped; when the backup fails, the caller
+    has to start it again (_as_it_was)."""
+    _only(job, name, frameworks.of(name).backup(name, time.strftime("%Y%m%d-%H%M%S")).service)
+    return backups.create(job, name, kind)
+
+
+def _as_it_was(job: Job, name: str) -> None:
+    """Nothing was changed, but the instance was stopped for a backup that failed: running again, or asleep again.
+    Never raises: why the backup failed is what people need to read."""
+    job.mark_failure()
+    if sleeping.at_work(job, name):
+        return  # sleeping.after_work stops it
+    try:
+        if any(STATE.get(name).get(mark) for mark in sleeping.MARKS):
+            engines.of(name).stop(job, name)
+            monitor.mark_stopped(name)
+            return
+        job.step(f"Starting {frameworks.title_of(name)}")
+        engines.of(name).up(job, name, timeout=900, orphans=True)
+        wait(job, name)
+    except Exception as error:  # noqa: BLE001 - said in the log
+        job.write(f"The instance could not be started again: {error}\n")
+
+
 def _input(name: str, step: Step) -> str:
     if not step.secret:
         return step.stdin
@@ -201,7 +227,8 @@ def _exchange(job: Job, name: str, framework: Framework, new: NewCode, migrate: 
     try:
         if safe:
             job.step("Backing up the data before the update")
-            saved = backups.create(job, name, "before-update")
+            # without a migration the data is never put back: no need to stop the instance for the backup
+            saved = (_last_state if migrate else backups.create)(job, name, "before-update")
         stage = "exchanging the image"
         _use(job, name, {framework.built_image: new.image, **new.values})
         if migrate:
@@ -214,6 +241,8 @@ def _exchange(job: Job, name: str, framework: Framework, new: NewCode, migrate: 
         job.step(f"Starting {title}")
         start(job, name, strict=safe)
     except Exception as error:
+        if safe and not saved and migrate:
+            _as_it_was(job, name)
         if not safe or not saved:
             raise  # nothing was changed yet, or there is nothing to put back
         _put_back(job, name, before, saved if touched else [], saved, new.target, stage, error)
@@ -351,9 +380,11 @@ def _bring_back(job: Job, name: str, file: str, first: str) -> None:
     title = frameworks.title_of(name)
     job.step("Saving the current state first")
     try:
-        job.note(f"The state before is kept as {', '.join(p.name for p in backups.create(job, name, first))}")
-    except JobError as error:
-        if first != "before-rollback":  # that is the way back from a restore that failed halfway
+        job.note(f"The state before is kept as {', '.join(p.name for p in _last_state(job, name, first))}")
+    except Exception as error:
+        # a rollback goes on: that is the way back from a restore that failed halfway
+        if first != "before-rollback" or not isinstance(error, JobError):
+            _as_it_was(job, name)
             raise
         job.note(f"The current state could not be saved first ({error}); going on anyway.", "warning")
     job.step(f"Restoring {file}")

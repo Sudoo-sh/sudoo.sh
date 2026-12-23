@@ -211,7 +211,7 @@ def test_the_newer_releases_of_an_instance(monkeypatch: pytest.MonkeyPatch) -> N
         ({"frappe": "v15.200.0"}, "cannot go back"),
         ({"frappe": "v17.0.0"}, "another major version"),
         ({"frappe": "v16.68.0"}, "already"),
-        ({"frappe": "version-16"}, "not a release"),
+        ({"frappe": "version-16"}, "has no release called"),
         ({"shop": "v1.0.0"}, "follows the branch main"),
         ({"other": "v1.0.0"}, "no app other"),
     ],

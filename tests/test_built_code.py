@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import zipfile
 from collections.abc import Iterator, Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -192,6 +193,98 @@ def test_a_failed_backup_stops_the_update_before_anything_changes(world: World, 
         operations.update_code(world.job(), NAME)
     assert env() == ("built:1", "") and kinds() == []
     assert not list((settings.manager_dir / "backup-secrets").glob("*"))
+
+
+@pytest.fixture
+def at_backup(world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch) -> list[set[str]]:
+    """What runs at each backup, of an instance with a service for visitors and one for background jobs. While any of
+    the two runs, the data goes on changing after the backup."""
+    monkeypatch.setattr(
+        BuiltSample, "manifest", replace(SampleFramework.manifest, services=("web", "visitors", "worker"))
+    )
+    world.engine.up(world.job(), NAME)
+    seen: list[set[str]] = []
+    create = backups.create
+
+    def spied(job: Job, name: str, *more: Any) -> list[Path]:
+        seen.append(set(world.engine.running[NAME]))
+        saved = create(job, name, *more)
+        if world.engine.running[NAME] & {"visitors", "worker"}:
+            with inside(world, "data.txt").open("a") as data:
+                data.write("written meanwhile\n")
+        return saved
+
+    monkeypatch.setattr(backups, "create", spied)
+    return seen
+
+
+ALL = {"web", "visitors", "worker"}
+
+
+def test_nothing_written_is_lost_when_an_update_is_put_back(
+    world: World, built: BuiltSample, at_backup: list[set[str]]
+) -> None:
+    built.fails = "false"
+    with pytest.raises(JobError, match="put back to the code it had"):
+        operations.update_code(world.job(), NAME)
+    assert at_backup == [{"web"}] and inside(world, "data.txt").read_text() == "rows\n"
+    assert world.engine.running[NAME] == ALL
+
+
+def test_nothing_written_is_lost_when_another_release_is_put_back(
+    world: World, built: BuiltSample, at_backup: list[set[str]]
+) -> None:
+    built.fails = "false"
+    with pytest.raises(JobError, match="put back to the code it had"):
+        operations.change_release(world.job(), NAME, {"web": "v2"})
+    assert at_backup == [{"web"}] and world.engine.running[NAME] == ALL
+
+
+def test_an_update_without_a_migration_is_not_stopped_for_its_backup(
+    world: World, built: BuiltSample, at_backup: list[set[str]]
+) -> None:
+    built.new = NewCode("built:2", Needs(Answer.NO, restart=True), "two", "web 1 to 2")
+    operations.update_code(world.job(), NAME)
+    assert at_backup == [ALL] and inside(world, "data.txt").read_text() == "rows\nwritten meanwhile\n"
+
+
+def test_the_state_before_a_restore_and_a_rollback_is_the_last_one(
+    world: World, built: BuiltSample, at_backup: list[set[str]]
+) -> None:
+    operations.backup(world.job(), NAME)
+    operations.restore(world.job(), NAME)
+    operations.rollback(world.job(), NAME)
+    assert at_backup == [ALL, {"web"}, {"web"}] and world.engine.running[NAME] == ALL
+
+
+@pytest.mark.parametrize("work", ["update", "restore", "rollback"])
+def test_a_backup_that_fails_starts_the_instance_again(
+    world: World, built: BuiltSample, at_backup: list[set[str]], work: str
+) -> None:
+    operations.backup(world.job(), NAME)
+    if work == "rollback":
+        operations.restore(world.job(), NAME)
+    inside(world, "data.txt").write_text("")
+    job = world.job()
+    with pytest.raises(ValueError, match="the backup has no data.txt"):
+        {"update": operations.update_code, "restore": operations.restore, "rollback": operations.rollback}[work](
+            job, NAME
+        )
+    assert at_backup[-1] == {"web"} and world.engine.running[NAME] == ALL
+    assert env() == ("built:1", "") and inside(world, "data.txt").read_text() == ""
+    assert job.failed_step() != "Starting Sample"  # what failed is the backup
+
+
+@pytest.mark.parametrize("work", [operations.update_code, operations.restore])
+def test_a_backup_that_fails_leaves_a_sleeping_instance_asleep(
+    world: World, built: BuiltSample, at_backup: list[set[str]], work: Any
+) -> None:
+    operations.backup(world.job(), NAME)
+    operations.pause(world.job(), NAME)
+    inside(world, "data.txt").write_text("")
+    with pytest.raises(ValueError, match="the backup has no data.txt"):
+        work(world.job(), NAME)
+    assert not world.engine.running[NAME] and STATE.get(NAME)["paused"]
 
 
 def test_a_paused_instance_is_paused_again(world: World, built: BuiltSample) -> None:

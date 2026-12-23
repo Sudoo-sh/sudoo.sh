@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Kubernetes (beta): Python libraries of the code.** `requirements.txt` files are installed there too, with the same
+  settings as on Docker, also after a move. pip runs in a pod of its own that sees neither the database nor the
+  instance's files. It reaches public addresses on port 443 only; `KUBERNETES_REQUIREMENTS_INTERNET`,
+  `KUBERNETES_REQUIREMENTS_PORTS` and `KUBERNETES_REQUIREMENTS_ADDRESSES` (Settings > Instances) change that.
 - **Stop Odoo before the backup of an update:** a new setting, `UPDATE_STOP_BEFORE_BACKUP` (Settings > Backups, on by
   default). An update that upgrades modules by stopping Odoo took its backup while Odoo still served, so what was written
   until Odoo stopped was lost when the update failed and was put back. Now the new code is prepared while Odoo serves,
@@ -29,10 +33,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **Kubernetes (beta): missing Python libraries are said.** `requirements.txt` is not installed there yet. A move of an
-  instance whose code needs such libraries ended as a success although its modules could not work. It is now refused
-  before anything stops, and the message names the libraries; `ENGINE_MOVE_WITHOUT_LIBRARIES` (Settings > Instances)
-  allows it. An update there ends with a warning that names what is missing.
 - **Kubernetes (beta): an update that upgrades modules used the old code for the upgrade.** The new code reached the
   cluster only when Odoo started, after the upgrade, so new fields and views were missing in the database although the
   update said it worked. Modules of a product or a repository connected later were not installed. Now the code and

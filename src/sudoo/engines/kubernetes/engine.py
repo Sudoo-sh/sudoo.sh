@@ -9,7 +9,8 @@ How it maps the engine's steps (docs/KUBERNETES_ENGINE.md):
     restart           the Odoo pod deleted (its Deployment starts a new one)
     remove            the namespace deleted, with every object and volume in it
     odoo, once        (-u, -i, shell) the code and odoo.conf brought into the cluster first (before_odoo)
-    commands          `python -m sudoo.engines.kubernetes exec|run|copy-out|logs ...` (cli.py): the same streams as
+    Python libraries  pip in a pod of its own (`pip`), switched to when the code is brought in (use_libraries)
+    commands          `python -m sudoo.engines.kubernetes exec|run|pip|copy-out|logs ...` (cli.py): the same streams as
                       docker exec / compose run / docker cp / docker logs, through the API
 
 The instance's folder also gets kubernetes.json (the namespace and what was last copied into the add-ons volume);
@@ -213,6 +214,7 @@ class KubernetesEngine(Engine):
         job.write(f"Applying {len(objects) + len(servers)} Kubernetes objects in namespace {ns}\n")
         self._apply(client, name, objects)
         self.sync_addons(job, name)  # before Odoo's objects: a changed odoo.conf starts it again
+        self.use_libraries(job, name)
         self._apply(client, name, servers)
         service = client.get("Service", "odoo", ns) or {}
         host = str((service.get("spec") or {}).get("clusterIP") or "")
@@ -254,6 +256,7 @@ class KubernetesEngine(Engine):
         conf, _ = manifests.secrets(name, store.config_file(name).read_text(), "")
         api().apply(conf)
         self.sync_addons(job, name)
+        self.use_libraries(job, name)
 
     def sync_addons(self, job: Writes, name: str) -> None:
         """Copy the instance's checkout (without .git) into its add-ons volume when it changed since the last copy."""
@@ -276,6 +279,20 @@ class KubernetesEngine(Engine):
             detail = copied.stderr.decode(errors="replace").strip()[-300:]
             raise JobError(f"copying the code into the cluster failed: {detail}")
         write_record(name, addons=fingerprint)
+
+    def use_libraries(self, job: Writes, name: str) -> None:
+        """Switch to the Python libraries installed for the code (python_requirements.py), once they changed."""
+        from sudoo.instances import python_requirements
+
+        key = read_record(name).get("next_libraries")
+        if not key:
+            return
+        job.write("Switching to the Python libraries of the code\n")
+        switched = subprocess.run(python_requirements.switch_command(name, key), capture_output=True, timeout=900)
+        if switched.returncode != 0:
+            detail = switched.stderr.decode(errors="replace").strip()[-300:]
+            raise JobError(f"switching to the Python libraries of the code failed: {detail}")
+        write_record(name, next_libraries="")
 
     def remove_leftovers(self, job: Job, name: str) -> None:
         client, ns = api(), manifests.namespace_of(name)
@@ -368,6 +385,17 @@ class KubernetesEngine(Engine):
 
     def script_cmd(self, name: str, script: str, *args: str) -> list[str]:
         return [*CLI, "run", name, "--", "sh", "-c", script, *args]
+
+    def pip_cmd(self, name: str, script: str, *args: str) -> list[str]:
+        return [*CLI, "pip", name, "--", "sh", "-c", script, *args]
+
+    switches_with_code = True
+
+    def next_libraries(self, name: str, key: str) -> None:
+        write_record(name, next_libraries=key)
+
+    def can_download(self) -> bool:
+        return bool(settings.kubernetes_requirements_internet or settings.kubernetes_requirements_addresses)
 
     def odoo_image(self, env: Mapping[str, str]) -> str:
         return f"{settings.odoo_image}:{env.get('ODOO_VERSION', '')}"  # never the digest a move from Docker left

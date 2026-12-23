@@ -458,8 +458,6 @@ def outcome(job: Job, trigger: str) -> tuple[str, str, list[str]]:
     if missed and settings.build_failed_modules_status == "failed":
         return "failed", _missed(missed), []
     warnings, errors, lines = odoo_messages(log)
-    if job.details.get("missing_libraries"):  # says why modules fail, before what Odoo's log says of them
-        return "warning", str(job.details["missing_libraries"])[:500], lines
     noted = [n["text"] for n in job.notes if n.get("level") == "warning" and n["text"] != tests.get("result")]
     if missed and not (warnings or errors):
         return "warning", _missed(missed), []

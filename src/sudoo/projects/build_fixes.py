@@ -485,14 +485,9 @@ def offer(project: Mapping[str, Any], entry: Mapping[str, Any]) -> dict[str, Any
 
 def _installs_requirements(project: Mapping[str, Any], entry: Mapping[str, Any]) -> bool:
     """Whether builds of the entry's branch install requirements.txt (its build options, else the panel's
-    INSTALL_PYTHON_REQUIREMENTS). Never on Kubernetes yet."""
-    from sudoo import engines
-    from sudoo.instances import store
+    INSTALL_PYTHON_REQUIREMENTS)."""
     from sudoo.projects import build_options
 
-    instance = str(entry.get("instance") or "")
-    if store.exists(instance) and engines.kind_of(store.read_env(instance)) != engines.DOCKER:
-        return False
     return bool(build_options.effective(project, str(entry.get("branch") or ""))["python_requirements"])
 
 

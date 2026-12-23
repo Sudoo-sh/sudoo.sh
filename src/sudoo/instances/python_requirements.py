@@ -37,9 +37,9 @@ constraints: pip may add libraries, never replace one Odoo ships. A failure (pip
 INSTALL_PYTHON_REQUIREMENTS_TIMEOUT_SECONDS, more than INSTALL_PYTHON_REQUIREMENTS_MAX_MB) fails the step with pip's
 log in the build; the files the running Odoo uses are not touched.
 
-Docker engine only. On the Kubernetes engine nothing is installed yet: a build looks which libraries are missing there
-(missing()) and its result names them, and an instance whose code needs missing ones is not moved there
-(refuse_move(), ENGINE_MOVE_WITHOUT_LIBRARIES).
+On the Kubernetes engine pip runs in a pod of its own (engines/kubernetes/, `pip`), and the new set is switched on
+together with the new code (Engine.next_libraries): the cluster may start Odoo again at any time, and the old code must
+not get the new libraries.
 """
 
 from __future__ import annotations
@@ -47,7 +47,6 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-import shlex
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -158,52 +157,6 @@ if [ -d "$store" ]; then
     done
 fi
 exit 0
-"""
-
-
-# Reads requirement lines (as check() returns them) and prints one line for each library that is not there, or not in a
-# version the code accepts. A version that cannot be read counts as fine: only what is surely missing is named.
-MISSING_PY = """\
-import importlib.metadata as m, re, sys
-try:
-    from packaging.requirements import Requirement
-except ImportError:
-    try:
-        from pip._vendor.packaging.requirements import Requirement
-    except ImportError:
-        Requirement = None
-for line in sys.stdin:
-    line = re.split(r"\\s+--", line.strip())[0].strip()
-    if not line or line[0] in "#-":
-        continue
-    wants = None
-    try:
-        asked = Requirement(line)
-        if asked.marker and not asked.marker.evaluate():
-            continue
-        name, wants = asked.name, asked.specifier
-    except Exception:
-        found = re.search(r"#egg=([\\w.-]+)", line) or re.match(r"([\\w.-]+)[^:/;]*$", line)
-        if not found:
-            continue
-        name = found[1]
-    try:
-        there = m.version(name)
-    except m.PackageNotFoundError:
-        print("Missing library: " + name)
-        continue
-    try:
-        fits = not wants or wants.contains(there, prereleases=True)
-    except Exception:
-        fits = True
-    if not fits:
-        print("Missing library: " + name + " (the code asks for " + str(wants) + ", " + there + " is there)")
-"""
-MISSING_LINE = re.compile(r"^Missing library: (.+)$", re.M)
-# $1 "image": only what the Odoo image has counts, not what was installed in the instance's own files
-MISSING_SCRIPT = f"""\
-[ "$1" = image ] && export PYTHONNOUSERSITE=1
-exec python3 -c {shlex.quote(MISSING_PY)}
 """
 
 
@@ -395,6 +348,11 @@ def _command(name: str, mode: str, key: str) -> list[str]:
     return command(name, SCRIPT, "sudoo-requirements", mode, key, *flags)
 
 
+def switch_command(name: str, key: str) -> list[str]:
+    """The command that makes Odoo use the installed set `key` ("none": no libraries) from its next start."""
+    return _command(name, "activate", key)
+
+
 def _run(job: Job, name: str, mode: str, prepared: Prepared) -> None:
     """Run the script; a failure fails the step with an explanation (pip's own lines stay in the log above it)."""
     started = len(job.log)
@@ -409,6 +367,8 @@ def _run(job: Job, name: str, mode: str, prepared: Prepared) -> None:
         if not has_panel_hint(written):
             if "took too long" in f"{error} {written}":
                 job.write(panel_hint(TIMEOUT.format(seconds=settings.install_python_requirements_timeout_seconds)))
+            elif not engines.of(name).can_download():
+                job.write(panel_hint(f"{CLOSED} The running instance was not changed."))
             elif "(constraint)" in written:
                 job.write(panel_hint(PROTECTED))
             else:
@@ -416,6 +376,10 @@ def _run(job: Job, name: str, mode: str, prepared: Prepared) -> None:
         raise
 
 
+CLOSED = (
+    "The Python libraries its code asks for cannot be installed: downloading them is switched off for Kubernetes "
+    "(KUBERNETES_REQUIREMENTS_INTERNET)."
+)
 PIP_FAILED = (
     "pip could not install the Python requirements of the code (its lines above say which package and why). The "
     "running instance was not changed. Fix requirements.txt and push again."
@@ -468,55 +432,17 @@ def _record(name: str, prepared: Prepared) -> None:
                  python_site=_image(name))  # fmt: skip
 
 
-def missing(job: Job, name: str, where: str = "instance") -> list[str]:
-    """The libraries the code of instance `name` asks for that are not there: in the instance, or (`where` "image")
-    in the Odoo image alone. Nothing runs for code without requirements. Raises JobError when it cannot tell."""
-    addons = store.addons_dir(name)
-    files = collect(addons)
-    if not files:
-        return []
-    try:
-        text = check(addons, files)
-    except Refused as refusal:
-        raise JobError(str(refusal)) from refusal
-    begun = len(job.log)
-    job.run(engines.of(name).script_cmd(name, MISSING_SCRIPT, "sudoo-missing", where), timeout=900, input=text)
-    return list(dict.fromkeys(line.strip() for line in MISSING_LINE.findall("".join(list(job.log)[begun:]))))
-
-
-def say_missing(job: Job, libraries: list[str]) -> None:
-    """The job's warning, which is also the result of its build (projects/builds.py outcome)."""
-    text = (
-        f"Python libraries the code needs are missing: {', '.join(libraries)}. Modules that use them do not work. "
-        "They cannot be installed on Kubernetes yet."
-    )
-    job.details["missing_libraries"] = text
-    job.note(text, "warning")
-
-
-def refuse_move(job: Job, name: str) -> None:
-    """Raises JobError when libraries the code of instance `name` needs would be missing after a move to Kubernetes,
-    unless ENGINE_MOVE_WITHOUT_LIBRARIES allows that. Nothing was stopped yet."""
-    if settings.engine_move_without_libraries:
+def refuse_move(name: str, kind: str) -> None:
+    """Raises JobError when the libraries the code of instance `name` asks for could not be installed after a move to
+    the engine `kind`. Asked before anything stops."""
+    if not collect(store.addons_dir(name)) or not enabled(name) or engines.named(kind).can_download():
         return
-    try:
-        libraries = missing(job, name, "image")
-    except JobError as error:
-        job.write(f"{error}\n")
-        raise JobError(
-            "The Python libraries the code needs could not be checked, so the instance was not moved and goes on as it "
-            "was. An administrator can allow the move in Settings."
-        ) from error
-    if libraries:
-        raise JobError(
-            f"The instance was not moved and goes on as it was. Python libraries its code needs would be missing on "
-            f"Kubernetes: {', '.join(libraries)}. An administrator can allow the move in Settings."
-        )
+    raise JobError(f"The instance was not moved and goes on as it was. {CLOSED}")
 
 
 def wanted(name: str) -> bool:
     """Whether apply() has work to do for instance `name` (the job counts a step for it)."""
-    if engines.kind_of(store.read_env(name)) != engines.DOCKER or not enabled(name):
+    if not enabled(name):
         return False
     active = (STATE.get(name).get("python_requirements") or {}).get("key", "none")
     return bool(collect(store.addons_dir(name))) or active != "none"
@@ -524,17 +450,8 @@ def wanted(name: str) -> bool:
 
 def apply(job: Job, name: str) -> Prepared | None:
     """A build or a code update of instance `name`: install the requirements of its code and make Odoo use them
-    from its next start. None when nothing was done (switched off, no requirements and none before, another
-    engine)."""
-    env = store.read_env(name)
+    from its next start. None when nothing was done (switched off, no requirements and none before)."""
     files = collect(store.addons_dir(name))
-    if engines.kind_of(env) != engines.DOCKER:
-        try:
-            if libraries := missing(job, name):
-                say_missing(job, libraries)
-        except JobError as error:
-            job.note(f"The Python libraries the code needs could not be checked: {error}", "warning")
-        return None
     if not enabled(name):
         if files:
             job.note(
@@ -547,7 +464,14 @@ def apply(job: Job, name: str) -> Prepared | None:
         return None
     job.step("Installing Python requirements" if files else "Removing Python requirements no longer in the code")
     prepared = _read(job, name, store.addons_dir(name))
-    _run(job, name, "both", prepared)  # one container: installed (or found installed), then used from the next start
+    if engines.of(name).switches_with_code:
+        if not prepared.empty:
+            if STATE.get(name).get("python_site") != _image(name):
+                job.run(_command(name, "site", "none"), timeout=900)  # the folder pip's pod gets, owned by Odoo's user
+            _run(job, name, "install", prepared)
+        engines.of(name).next_libraries(name, prepared.key)
+    else:
+        _run(job, name, "both", prepared)  # one container: installed (or found so), then used from the next start
     _record(name, prepared)
     return prepared
 
@@ -555,8 +479,9 @@ def apply(job: Job, name: str) -> Prepared | None:
 def ensure_site(job: Job, name: str) -> None:
     """Python's user site of the instance exists before its Odoo starts, once per Odoo image (see the module's
     description). Never fails the start: a note says when it could not be made."""
-    env = store.read_env(name)
-    if engines.kind_of(env) != engines.DOCKER or STATE.get(name).get("python_site") == _image(name):
+    if engines.kind_of(store.read_env(name)) != engines.DOCKER:  # there it is made with the first libraries (apply)
+        return
+    if STATE.get(name).get("python_site") == _image(name):
         return
     try:
         job.run(_command(name, "site", "none"), timeout=120)

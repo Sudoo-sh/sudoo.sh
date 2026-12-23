@@ -131,11 +131,6 @@ def test_the_fix_is_read_from_the_builds_commit(admin: Any, build: dict[str, Any
     assert data["reason"] is None and data["pull"] is None
 
 
-def test_no_library_is_offered_where_builds_do_not_install_them(admin: Any, build: dict[str, Any]) -> None:
-    store.update_env(INSTANCE, ENGINE="kubernetes")
-    assert admin[0].get(_url(build)).get_json()["data"]["fix"] is None
-
-
 def test_no_fix_when_the_setting_is_off(admin: Any, build: dict[str, Any]) -> None:
     live.change({"build_fix_suggestions": False})
     data = admin[0].get(_url(build)).get_json()["data"]

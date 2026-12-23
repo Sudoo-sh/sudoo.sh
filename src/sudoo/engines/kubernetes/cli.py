@@ -5,6 +5,8 @@ output and exit code): `python -m sudoo.engines.kubernetes <command>`, the count
     run <instance> -- <argv...>                              in a new runner Job beside Odoo, with its volumes, then
                                                              the Job is deleted (docker compose run --rm); for
                                                              `odoo`, changed code is copied into the cluster first
+    pip <instance> -- <argv...>                              like run, in a pod that may reach a package index and holds
+                                                             only the folder of the Python libraries
     copy-out <instance> <odoo> <folder>                      the folder as a tar stream whose entries start with its
                                                              own name, from a runner (docker cp <c>:<folder> -)
     logs <instance> [--tail N | --since T] [--until T] [--follow]   Odoo's log with time stamps (docker logs -t)
@@ -69,10 +71,10 @@ class StandardError:
 class Runner:
     """A runner Job of the instance and its pod, deleted on leaving (also when the panel stops the command)."""
 
-    def __init__(self, client: Api, name: str) -> None:
-        self.client, self.name = client, name
+    def __init__(self, client: Api, name: str, pip: bool = False) -> None:
+        self.client, self.name, self.pip = client, name, pip
         self.namespace = manifests.namespace_of(name)
-        self.job = f"odoo-run-{secrets.token_hex(4)}"
+        self.job = f"odoo-{'pip' if pip else 'run'}-{secrets.token_hex(4)}"
 
     def __enter__(self) -> str:
         from sudoo.config import settings
@@ -81,7 +83,12 @@ class Runner:
         from .engine import KubernetesEngine, wait
 
         image = KubernetesEngine().odoo_image(store.read_env(self.name))
-        self.client.create(manifests.runner_job(self.name, self.job, image, resources.effective(self.name)))
+        limits = resources.effective(self.name)
+        if self.pip:
+            seconds = int(settings.install_python_requirements_timeout_seconds) + 600
+            self.client.create(manifests.pip_job(self.name, self.job, image, limits, seconds))
+        else:
+            self.client.create(manifests.runner_job(self.name, self.job, image, limits))
         selector = f"job-name={self.job}"
         found: dict[str, Any] = {}
 
@@ -149,6 +156,9 @@ def main(argv: list[str] | None = None) -> int:
     run = commands.add_parser("run")
     run.add_argument("instance")
     run.add_argument("argv", nargs=argparse.REMAINDER)
+    pip = commands.add_parser("pip")
+    pip.add_argument("instance")
+    pip.add_argument("argv", nargs=argparse.REMAINDER)
     copy = commands.add_parser("copy-out")
     copy.add_argument("instance")
     copy.add_argument("service", choices=("odoo",))
@@ -183,6 +193,12 @@ def main(argv: list[str] | None = None) -> int:
             if command[:1] == ["odoo"]:
                 KubernetesEngine().before_odoo(StandardError(), args.instance)
             with Runner(client, args.instance) as pod_name:
+                return _exec(client, namespace, pod_name, "odoo", command, sys.stdin.buffer)
+        if args.command == "pip":
+            from sudoo.config import settings
+
+            client.apply(manifests.pip_policy(args.instance, client.list("Node"), settings))  # as the settings are now
+            with Runner(client, args.instance, pip=True) as pod_name:
                 return _exec(client, namespace, pod_name, "odoo", command, sys.stdin.buffer)
         if args.command == "copy-out":
             parent, folder = posixpath.split(args.folder.rstrip("/"))

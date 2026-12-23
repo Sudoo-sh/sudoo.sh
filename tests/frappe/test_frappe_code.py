@@ -110,3 +110,131 @@ def test_a_damaged_list_of_apps_is_said() -> None:
     for text in ("", "[]", '[{"name": "shop"}]', "{"):
         with pytest.raises(JobError, match="cannot be read"):
             code.from_env({code.APPS: text})
+
+
+LISTED = f"{'c' * 40}\trefs/tags/v16.68.0\n{'d' * 40}\trefs/tags/v16.68.0^{{}}\n"
+
+
+def choose(monkeypatch: pytest.MonkeyPatch, listed: str = LISTED) -> None:
+    done = subprocess.CompletedProcess([], 0, listed, "")
+    monkeypatch.setattr(code.subprocess, "run", lambda *args, **more: done)
+    monkeypatch.setattr(github, "heads", lambda url: ({"main": "e" * 40}, "main", None))
+
+
+def test_a_new_instance_gets_the_commits_its_apps_are_at(monkeypatch: pytest.MonkeyPatch) -> None:
+    choose(monkeypatch)
+    asked = []
+    monkeypatch.setattr(images, "ensure", lambda job, recipe, apps, settings: asked.append((recipe, apps)) or "image:1")
+    apps = [
+        {"name": "shop", "url": URL, "ref": "main"},
+        {"name": "frappe", "url": FRAPPE.url, "ref": "v16.68.0"},
+    ]
+    found = code.first_code(Job("t", "t", "t", "t"), apps, "16", Settings())
+    # an annotated tag is an object of its own: the commit it points at is built
+    wanted = (App("frappe", FRAPPE.url, "v16.68.0", "d" * 40), App("shop", URL, "main", "e" * 40))
+    assert found.image == "image:1" and code.from_env(found.values) == wanted == asked[0][1]
+    assert "shop main (eeeeeee)" in found.summary
+    with pytest.raises(JobError, match="not version 15"):
+        code.first_code(Job("t", "t", "t", "t"), apps, "15", Settings())
+
+
+@pytest.mark.parametrize(
+    "app",
+    [
+        {"name": "shop", "url": URL, "ref": "gone"},
+        {"name": "shop", "url": URL, "ref": "v9.9.9"},
+        {"name": "shop", "url": "ext::sh -c id", "ref": "main"},
+        {"name": "shop", "url": URL, "ref": "--upload-pack=id"},
+        {"name": "shop", "url": URL},
+        {"name": "shop", "url": URL, "ref": "main"},  # alone: there is no Frappe in the list
+    ],
+)
+def test_apps_that_cannot_be_used_are_refused(monkeypatch: pytest.MonkeyPatch, app: dict[str, str]) -> None:
+    choose(monkeypatch)
+    with pytest.raises(JobError):
+        code.chosen([app], "16", Settings())
+
+
+def test_the_steps_that_make_a_site(tmp_path: Path) -> None:
+    from sudoo.frameworks.frappe import FrappeFramework
+    from sudoo.frameworks.frappe.layout import ROOT_PASSWORD
+
+    framework = FrappeFramework(Settings(timezone="Africa/Cairo"))
+    env = {code.APPS: code.to_env([App("shop", URL, "main", "e" * 40), FRAPPE])}
+    found = framework.installation(env, "the-password")
+    words = [word for _, step in found.steps for word in step.command]
+    assert "the-password" not in words and found.login == "Administrator"
+    site = found.steps[1][1]
+    assert site.command[-2:] == ("--install-app", "shop") and "frappe" not in site.command
+    assert (site.stdin, site.secret) == ("the-password\n" * 2, ROOT_PASSWORD)  # version 15 has it confirmed
+    assert '["System Settings", "time_zone", "Africa/Cairo"]' in words
+    framework.prepare(tmp_path)
+    assert (tmp_path / ROOT_PASSWORD).stat().st_mode & 0o777 == 0o600
+    assert framework.address("https://a.example.com")[1].command[-2:] == ("host_name", "https://a.example.com")
+
+
+def test_the_apps_on_offer_with_their_releases(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[str] = []
+
+    def run(command: list[str], **more: object) -> subprocess.CompletedProcess[str]:
+        asked.append(command[-1])
+        if command[-1].endswith("/gone"):
+            return subprocess.CompletedProcess(command, 128, "", "fatal: not found")
+        tags = ["v15.1.0", "v16.2.0", "v16.10.0", "v16.9.1", "v16.11.0-beta.1", "nightly"]
+        return subprocess.CompletedProcess(command, 0, "".join(f"{'a' * 40}\trefs/tags/{t}\n" for t in tags), "")
+
+    monkeypatch.setattr(code, "_TAGS", {})
+    monkeypatch.setattr(code.subprocess, "run", run)
+    offered = "frappe=https://example.com/frappe, shop=https://example.com/gone"
+    config = Settings(frappe_offered_apps=offered, frappe_releases_shown=2)
+    frappe, lost = code.offered("16", config)
+    assert (frappe["name"], frappe["url"], frappe["required"]) == ("frappe", "https://example.com/frappe", True)
+    assert frappe["releases"] == ["v16.10.0", "v16.9.1"] and frappe["problem"] is None
+    assert (lost["required"], lost["releases"], lost["problem"]) == (False, [], "The repository could not be read.")
+    assert code.offered("14", config)[0]["problem"] == "There is no release of version 14."
+    assert sorted(asked) == ["https://example.com/frappe", "https://example.com/gone", "https://example.com/gone"]
+
+
+def test_the_newer_releases_of_an_instance(monkeypatch: pytest.MonkeyPatch) -> None:
+    tags = ["v15.140.0", "v16.67.0", "v16.68.0", "v16.68.1", "v16.70.0", "v16.69.2", "v17.0.0"]
+    monkeypatch.setattr(code, "_tags", lambda url: (tags, None) if url == FRAPPE.url else ([], "It did not answer."))
+    env = {code.APPS: code.to_env([FRAPPE, App("lost", URL, "v1.0.0", "b" * 40), App("shop", URL, "main", "c" * 40)])}
+    frappe, lost = code.newer_releases(env, Settings(frappe_releases_shown=2))  # shop follows a branch
+    assert (frappe["ref"], frappe["releases"], frappe["problem"]) == ("v16.68.0", ["v16.70.0", "v16.69.2"], None)
+    assert (lost["releases"], lost["problem"]) == ([], "It did not answer.")
+
+
+@pytest.mark.parametrize(
+    ("wanted", "why"),
+    [
+        ({"frappe": "v16.67.9"}, "cannot go back from v16.68.0 to v16.67.9"),
+        ({"frappe": "v15.200.0"}, "cannot go back"),
+        ({"frappe": "v17.0.0"}, "another major version"),
+        ({"frappe": "v16.68.0"}, "already"),
+        ({"frappe": "version-16"}, "has no release called"),
+        ({"shop": "v1.0.0"}, "follows the branch main"),
+        ({"other": "v1.0.0"}, "no app other"),
+    ],
+)
+def test_releases_an_instance_cannot_go_to(wanted: dict[str, str], why: str) -> None:
+    with pytest.raises(JobError, match=why):
+        code.moved([FRAPPE, App("shop", URL, "main", "c" * 40)], wanted)
+
+
+def test_going_to_another_release(shop: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    first = commit(shop, shop__hooks_dot_py="", shop__patches_dot_txt="")
+    second = commit(shop, shop__patches_dot_txt="shop.patches.one")
+    env = {code.APPS: code.to_env([FRAPPE, App("shop", URL, "v1.9.0", first)])}
+    monkeypatch.setattr(code, "_commit_of", lambda app: {"v1.10.0": second}[app.ref])
+    asked = []
+
+    def ensure(job, recipe, apps, settings, inspect):  # type: ignore[no-untyped-def]
+        asked.append([(app.ref, app.commit) for app in apps])
+        inspect(shop.parent)
+        return "image:2"
+
+    monkeypatch.setattr(images, "ensure", ensure)
+    found = code.at_releases(Job("t", "t", "t", "t"), env, {"shop": "v1.10.0"}, "16", Settings())
+    assert found is not None and asked == [[("v16.68.0", "a" * 40), ("v1.10.0", second)]]
+    assert found.needs.migration is Answer.YES and found.summary == "shop v1.9.0 to v1.10.0"
+    assert [app.ref for app in code.from_env(found.values)] == ["v16.68.0", "v1.10.0"]

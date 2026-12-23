@@ -43,6 +43,7 @@ def ar_count(value: str, forms: dict[str, str]) -> str:
 AR_EXACT: dict[str, str] = {
     "Create instance": "إنشاء البيئة",
     "Get latest code": "جلب أحدث شيفرة",
+    "Change the release": "تغيير الإصدار",
     "Update submodules": "تحديث الوحدات الفرعية",
     "Restart": "إعادة التشغيل",
     "Start": "التشغيل",
@@ -167,6 +168,7 @@ AR_EXACT: dict[str, str] = {
     "Backing up production before the switch": "نسخ الإنتاج احتياطيًا قبل التحويل",
     "Putting production in maintenance": "وضع الإنتاج في الصيانة",
     "Backing up the data before the update": "نسخ البيانات احتياطيًا قبل التحديث",
+    "Building the code": "بناء الشيفرة",
     "Building the newest code": "بناء أحدث شيفرة",
     "Migrating the data to the instance's code": "ترحيل البيانات إلى شيفرة البيئة",
     "Migrating the data to the new code": "ترحيل البيانات إلى الشيفرة الجديدة",
@@ -402,6 +404,11 @@ AR_PATTERNS: list[tuple[re.Pattern[str], Callable[..., str]]] = [
     (re.compile(r"^Copying (.+) to (.+)$"), lambda file, where: f"نسخ {ltr(file)} إلى {ltr(where)}"),
     (re.compile(r"^Downloading and checking (.+)$"), lambda file: f"تنزيل {ltr(file)} وفحصه"),
     (re.compile(r"^Restoring (\S+)$"), lambda file: f"استعادة {ltr(file)}"),
+    (re.compile(r"^Restarting (.+)$"), lambda name: f"إعادة تشغيل {ltr(name)}"),
+    (
+        re.compile(r"^Removing (.+), its database and its files$"),
+        lambda name: f"إزالة {ltr(name)} وقاعدة بياناته وملفاته",
+    ),
     (re.compile(r"^Starting (.+)$"), lambda name: f"تشغيل {ltr(name)}"),
     (re.compile(r"^Waiting for (.+) to be ready$"), lambda name: f"انتظار جاهزية {ltr(name)}"),
     (

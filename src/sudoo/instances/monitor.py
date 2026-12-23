@@ -247,9 +247,10 @@ def collect() -> None:
     observed = _observed_elsewhere(names)  # instances of other engines than Docker (Kubernetes)
     for name in names:
         env = store.read_env(name)
-        odoo_container = present.get(store.container(name, "odoo"))
+        main = store.container(name, _main_service(name))
+        odoo_container = present.get(main)
         running = containers.status(odoo_container) == "running"
-        own = (store.container(name, "odoo"), store.container(name, "db"))
+        own = tuple(store.container(name, service) for service in frameworks.services_of(name))
         cpu = sum(usage.get(c, (0, 0, 0))[0] for c in own) / cores
         memory = sum(usage.get(c, (0, 0, 0))[1] for c in own)
         limit = min(sum(usage.get(c, (0, 0, 0))[2] for c in own) or memory_total, memory_total)
@@ -269,7 +270,7 @@ def collect() -> None:
         _WAS_BUSY.discard(name)
         if busy:
             _WAS_BUSY.add(name)
-        odoo_memory = usage.get(store.container(name, "odoo"), (0, 0, 0))[1] if running else 0
+        odoo_memory = usage.get(main, (0, 0, 0))[1] if running else 0
         candidate_memory = sum(usage.get(c, (0, 0, 0))[1] for c in candidates.get(name, ()))
         candidate_total += candidate_memory
         if engines.kind_of(env) != engines.DOCKER:
@@ -279,7 +280,7 @@ def collect() -> None:
             "odoo_memory": odoo_memory,  # Odoo's own container: what a second copy of it is expected to use
             "candidate_memory": candidate_memory,  # a seamless update's second copy, while it runs (deploy_queue.py)
             "db_running": db_running,
-            "healthy": running and odoo.answers(env),
+            "healthy": running and _answers(name, env),
             "uptime": uptime,
             "cpu": round(cpu, 2),
             "memory": memory,
@@ -370,6 +371,20 @@ def _main_service(name: str) -> str:
         return ""
 
 
+def _answers(name: str, env: dict[str, str]) -> bool:
+    framework = frameworks.of(name)
+    return framework.answers(env) if framework.built_image else odoo.answers(env)
+
+
+def _address_cmds(name: str, url: str) -> list[list[str]]:
+    """The commands that tell the running instance its public address."""
+    framework = frameworks.of(name)
+    if not framework.built_image:
+        return odoo.public_address_cmds(name, url)
+    service, step = framework.address(url)
+    return [engines.of(name).exec_cmd(name, service, *step.command)]
+
+
 def _host_uptime() -> int:
     """Seconds since the server started: from the start of its first process (/host/proc/1/stat, the server's
     init, in clock ticks after the kernel's boot) when it is mounted, so a server that is a container counts from
@@ -388,11 +403,11 @@ def _host_uptime() -> int:
 def follow_public_addresses() -> None:
     """Write each instance's current public address into its databases when it changed."""
     for name in store.names():
-        if not STATUS.get(name, {}).get("db_running") or jobs.busy(name):
+        if not STATUS.get(name, {}).get("db_running") or jobs.busy(name) or not _main_service(name):
             continue
         url = exposure.address(name)
         changed = url and _KNOWN_ADDRESSES.get(name) != url
-        if changed and url and all(succeeds(cmd, timeout=60) for cmd in odoo.public_address_cmds(name, url)):
+        if changed and url and all(succeeds(cmd, timeout=60) for cmd in _address_cmds(name, url)):
             _KNOWN_ADDRESSES[name] = url
 
 

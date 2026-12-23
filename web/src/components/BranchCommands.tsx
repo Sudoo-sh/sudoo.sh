@@ -17,6 +17,7 @@ import flowWords from "@/i18n/branch-flows";
 import instanceWords from "@/i18n/instance";
 import { SubmoduleDialog, useRun } from "@/pages/Instance";
 import { MorphIcon } from "./app/motion";
+import { projectVersion, versionOf } from "@/lib/runs";
 
 const TABS = ["clone", "fork", "merge", "ssh", "sql", "submodule", "delete"] as const;
 type Tab = (typeof TABS)[number];
@@ -212,13 +213,13 @@ export function BranchCommands({
     case "sql":
       if (!names) break;
       text = t.sql;
-      command = { value: `docker exec -it ${names.db} psql -U ${names.db_user} ${instance!.odoo.database}` };
+      command = { value: `docker exec -it ${names.db} psql -U ${names.db_user} ${instance!.odoo?.database ?? ""}` };
       action = shell;
       break;
     case "submodule":
       text = t.submodule;
       command = {
-        value: `git submodule add -b ${instance?.odoo.version ?? branch.odoo_version ?? project.odoo.version} https://github.com/OCA/web.git oca/web && git commit -m "Add OCA web" && git push`,
+        value: `git submodule add -b ${instance?.odoo?.version ?? branch.odoo_version ?? projectVersion(project)} https://github.com/OCA/web.git oca/web && git commit -m "Add OCA web" && git push`,
         example: true,
       };
       action = instance && can("instances.update") && (
@@ -284,7 +285,7 @@ export function BranchCommands({
       </div>
       {adding && instance && (
         <SubmoduleDialog
-          version={instance.odoo.version}
+          version={versionOf(instance)}
           onClose={() => setAdding(false)}
           onRun={(payload) => run.mutate({ action: "add-submodule", title: j.addSubmodule, body: payload })}
         />

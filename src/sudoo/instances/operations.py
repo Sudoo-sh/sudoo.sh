@@ -33,6 +33,7 @@ from sudoo.instances import (
     managed_names,
     monitor,
     odoo,
+    public_link,
     python_requirements,
     resources,
     restore_copy,
@@ -252,10 +253,13 @@ def clone_branch(job: Job, plan: dict[str, Any], addons: Path) -> None:
 
 
 def _create(job: Job, plan: dict[str, Any]) -> None:
-    name, db, version = plan["name"], plan["db_name"], plan["version"]
-    enterprise = plan["edition"] == "enterprise"
     engine = engines.named(plan.get("engine") or engines.DOCKER)
     framework = frameworks.for_new(plan.get("framework") or frameworks.DEFAULT)
+    if framework.built_image:
+        built_code.create_instance(job, plan, framework, engine)
+        return
+    name, db, version = plan["name"], plan["db_name"], plan["version"]
+    enterprise = plan["edition"] == "enterprise"
     addons = store.addons_dir(name)
     # read once: the step count and the work below must agree even if a setting changes while the job runs
     own_admin_wanted = _own_admin_password(plan)
@@ -426,12 +430,7 @@ def _create(job: Job, plan: dict[str, Any]) -> None:
             _set_admin_password(job, name, db)
 
     job.step("Creating the public link")
-    gateway.add(name)
-    exposure.ensure(name)
-    tunnel = bool(exposure.provider().instance_ports())  # a connector per instance: its address comes from it
-    url = exposure.wait_for_address(name) if tunnel else exposure.address(name)
-    if not url and tunnel:
-        raise JobError("Cloudflare did not provide a public address for this instance.")
+    url = public_link.open_link(name)
     if url:
         for cmd in odoo.public_address_cmds(name, url):
             job.run(cmd, timeout=60)
@@ -592,14 +591,14 @@ def _record_admin_login(name: str, db: str) -> str:
     """Read the login of the administrator (user 2) of database `db` and keep it as ODOO_ADMIN_LOGIN (shown with the
     instance's credentials). When it cannot be read, the login kept so far is left as it is and returned."""
     sql = "SELECT login FROM res_users WHERE id = 2"
-    kept = store.read_env(name).get("ODOO_ADMIN_LOGIN") or "admin"
+    kept = store.read_env(name).get(store.ADMIN_LOGIN) or "admin"
     login = capture(engines.of(name).exec_cmd(name, "db", "psql", "-U", "odoo", "-d", db, "-tAc", sql)).strip()
     # the database belongs to the instance (its add-ons and its Odoo administrator can change it): only a short,
     # single-line login is kept, anything else leaves the recorded one as it is
     if len(login) > ADMIN_LOGIN_MAX_LENGTH or store.unsafe_env_value(login):
         return kept
     if login and login != kept:
-        store.update_env(name, ODOO_ADMIN_LOGIN=login)
+        store.update_env(name, **{store.ADMIN_LOGIN: login})
     return login or kept
 
 
@@ -620,7 +619,7 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
         job.note("No backup: this instance's data is throw-away.")
     else:
         _backup_before_deletion(job, name, without_backup)
-    job.step("Removing Odoo, its database and its files")
+    job.step(f"Removing {frameworks.title_of(name)}, its database and its files")
     mail_catcher.detach(name)  # Docker keeps a network something is connected to
     engines.of(name).remove(job, name)
     gateway.remove(name)
@@ -859,23 +858,25 @@ def _rollback(job: Job, name: str, snapshot: list[dict[str, Any]]) -> None:
     job.note(f"Rolled back to {', '.join(b['file'] for b in snapshot)}")
 
 
-def _finish_restore(job: Job, name: str) -> None:
+def _finish_restore(job: Job, name: str, strict: bool = False) -> None:
     """After a restore: the database gets this instance's public address again, the administrator's login is read
-    again (a rollback may bring back another one), and Odoo starts."""
+    again (a rollback may bring back another one), and Odoo starts (`strict`: and must answer in time)."""
     _record_admin_login(name, odoo.databases(name)[0])
     url = exposure.address(name)
     if url:
         for cmd in odoo.public_address_cmds(name, url):
             job.run(cmd, timeout=60)
     job.step("Starting Odoo")
-    _start_odoo(job, name)
+    _start_odoo(job, name, strict=strict)
 
 
 def change_engine(job: Job, name: str, kind: str) -> None:
     """Move the instance to another engine of this server (Docker or Kubernetes) with a backup and a restore, the
     way a move between servers works: switched off (the downtime starts), backed up, removed from its engine (its
     folder, code and state stay), created on the other engine, the backup restored (the same instance: not
-    neutralised) and Odoo started. When a step fails, it is put back on its engine from the same backup."""
+    neutralised) and Odoo started. When a step fails, it is put back on its engine from the same backup. Odoo is
+    stopped before the backup: what its scheduled actions wrote after it would be lost. When Odoo starts on the other
+    engine but does not answer in time, ENGINE_MOVE_NO_ANSWER decides: it stays there, or it is put back too."""
     old = engines.kind_of(store.read_env(name))
     if kind == old:
         raise JobError(f"The instance runs on {kind} already.")
@@ -883,12 +884,21 @@ def change_engine(job: Job, name: str, kind: str) -> None:
         raise JobError(f"The {kind} engine is not offered on this panel (KUBERNETES_ENGINE_BETA).")
     if kind == engines.KUBERNETES and store.read_env(name).get("EDITION") == "enterprise":
         raise JobError("Enterprise instances cannot run on the Kubernetes engine yet (beta).")
+    if kind == engines.KUBERNETES and frameworks.of(name).cluster_layout() is None:
+        raise JobError(f"{frameworks.title_of(name)} instances cannot run on the Kubernetes engine yet.")
+    engines.named(kind).check_access()  # before the downtime
     job.expect(7)
     job.step("Switching the instance off")
     STATE.update(name, switched_off=True, paused=False)
     events.publish("instance", name)
-    job.step("Backing up the database and files")
-    saved = backups.create(job, name, "manual", comment=f"Before moving from {old} to {kind}")
+    try:
+        _stop_writing(job, name, old)
+        job.step("Backing up the database and files")
+        saved = backups.create(job, name, "manual", comment=f"Before moving from {old} to {kind}")
+    except Exception as error:
+        job.write(f"\nNothing was moved ({error}); the instance stays on {old}.\n")
+        _go_on_where_it_is(job, name)
+        raise
     taken = [b for b in backups.all_backups() if b["file"] in {path.name for path in saved}]
     job.note(f"Backup taken before the move: {', '.join(path.name for path in saved)}")
     job.step(f"Removing the instance from {old}")
@@ -896,12 +906,55 @@ def change_engine(job: Job, name: str, kind: str) -> None:
     try:
         _arrive_on_engine(job, name, kind, taken)
     except Exception as error:
+        if not STATE.get(name).get("switched_off"):  # Odoo ran there and visitors were let in: they may have written
+            _keep_what_arrived(job, name, kind, old)
         job.write(f"\nThe move failed ({error!r}); putting the instance back on {old}.\n")
         job.step(f"Putting the instance back on {old}")
         _leave_engine(job, name, kind, checked=False)
-        _arrive_on_engine(job, name, old, taken)
+        _arrive_on_engine(job, name, old, taken, back=True)
         raise JobError(f"The instance could not start on {kind}; it runs on {old} again, from the backup.") from None
     job.note(f"The instance now runs on {kind}.")
+
+
+def _stop_writing(job: Job, name: str, kind: str) -> None:
+    """Before the backup of a move: stop what writes the instance's data on its engine `kind`; the database stays."""
+    if frameworks.of(name).built_image:
+        built_code.nobody_writes(job, name)
+    else:
+        engines.named(kind).stop(job, name, "odoo")
+
+
+def _go_on_where_it_is(job: Job, name: str) -> None:
+    """Take the switched-off mark of a move away and start the instance again. Never raises: the caller reports why the
+    move stopped."""
+    STATE.update(name, switched_off=False)  # also when the start fails: it may still run
+    events.publish("instance", name)
+    try:
+        _start_odoo(job, name)
+    except Exception as error:  # noqa: BLE001 - the first error is the one to report
+        job.note(f"Odoo could not be started again: {error}", "warning")
+
+
+def _keep_what_arrived(job: Job, name: str, kind: str, old: str) -> None:
+    """Before a move is undone after visitors were let in on `kind`: a backup of what the instance holds there. Without
+    one the move is not undone (JobError)."""
+    STATE.update(name, switched_off=True)
+    events.publish("instance", name)
+    try:
+        _stop_writing(job, name, kind)
+        job.step("Backing up the database and files")
+        saved = backups.create(job, name, "manual", comment=f"On {kind}, before the move back to {old}")
+    except Exception as error:
+        _go_on_where_it_is(job, name)
+        raise JobError(
+            f"Odoo did not answer on {kind} in time. The instance stays on {kind}, because what it holds there could "
+            f"not be backed up: {error}"
+        ) from None
+    job.note(
+        f"What was written on {kind} is not in the instance on {old}. It is kept in a backup of its own: "
+        f"{', '.join(path.name for path in saved)}",
+        "warning",
+    )
 
 
 def _leave_engine(job: Job, name: str, kind: str, checked: bool = True) -> None:
@@ -912,9 +965,11 @@ def _leave_engine(job: Job, name: str, kind: str, checked: bool = True) -> None:
     if kind == engines.DOCKER:
         mail_catcher.detach(name)
         integrity.forget(name)  # no compose file to compare any more
+        STATE.update(name, python_site=None, python_requirements=None)  # they were in the volume that is gone
 
 
-def _arrive_on_engine(job: Job, name: str, kind: str, taken: list[dict[str, Any]]) -> None:
+def _arrive_on_engine(job: Job, name: str, kind: str, taken: list[dict[str, Any]], back: bool = False) -> None:
+    """Create the instance on `kind` from the backups `taken`; `back`: after a move that failed."""
     store.update_env(name, **{engines.ENV_KEY: kind})
     engine = engines.named(kind)
     framework = frameworks.of(name)
@@ -928,7 +983,14 @@ def _arrive_on_engine(job: Job, name: str, kind: str, taken: list[dict[str, Any]
     job.step("Restoring the backup")
     for backup in taken:
         backups.restore(job, name, backup, backup["db"])
-    _finish_restore(job, name)  # its start takes the switched-off mark away, not earlier: the move may still fail
+    try:
+        python_requirements.apply(job, name)  # the libraries of its code, into the new volume
+    except JobError as error:
+        if not back:
+            raise
+        job.note(f"The libraries of the code's requirements.txt could not be installed again: {error}", "warning")
+    # its start takes the switched-off mark away, not earlier: the move may still fail
+    _finish_restore(job, name, strict=not back and settings.engine_move_no_answer == "undo")
 
 
 def expires_at(env: dict[str, str]) -> int | None:
@@ -942,13 +1004,13 @@ def expires_at(env: dict[str, str]) -> int | None:
 
 def restart(job: Job, name: str) -> None:
     job.expect(2)
-    job.step("Restarting Odoo")
+    job.step(f"Restarting {frameworks.title_of(name)}")
     _start_odoo(job, name, restart=True)
 
 
 def wake(job: Job, name: str) -> None:
     job.expect(2)
-    job.step("Starting Odoo")
+    job.step(f"Starting {frameworks.title_of(name)}")
     _start_odoo(job, name)
 
 
@@ -1121,6 +1183,12 @@ class _Update:
         self.stage = "downloading the code"  # what it is doing, in the words of the failure message
         self.backup: list[Path] = []  # the before-update backup
         self.database_touched = False  # an upgrade ran or started: the database may have changed
+
+
+def change_release(job: Job, name: str, releases: Mapping[str, str]) -> None:
+    """Move apps of an instance built from apps to other releases ({app: release}): the data is backed up first, and a
+    failure puts the instance back."""
+    built_code.update(job, name, _paused(name), releases)
 
 
 def update_code(job: Job, name: str, submodules_only: bool = False) -> None:

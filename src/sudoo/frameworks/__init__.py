@@ -12,7 +12,7 @@ FRAMEWORK key, and none is ever given one. Design: docs/FRAMEWORKS.md.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 from sudoo import plugins
 from sudoo.registry import Registry
@@ -33,6 +33,9 @@ __all__ = [
     "installed",
     "named",
     "of",
+    "port_key",
+    "services_of",
+    "title_of",
 ]
 
 
@@ -54,6 +57,57 @@ def id_of(env: Mapping[str, str]) -> str:
 
 def named(framework_id: str) -> Framework:
     return _REGISTRY.get(framework_id)
+
+
+def title(framework_id: str) -> str:
+    """A framework as people read it; its id when this panel does not have it."""
+    try:
+        return named(framework_id).manifest.name
+    except UnknownFramework:
+        return framework_id
+
+
+def title_of(name: str) -> str:
+    """What instance `name` runs, as people read it; "the application" when this panel does not have its framework."""
+    from sudoo.instances import store
+
+    try:
+        env = store.read_env(name)
+        return named(id_of(env)).name_of(env)
+    except UnknownFramework:
+        return "the application"
+
+
+def title_among(framework_id: str, names: Iterable[str]) -> str:
+    """What a project of this framework is said to run: what its instances `names` are called when that is the same for
+    all of them, else the framework's own name."""
+    from sudoo.instances import store
+
+    if framework_id == DEFAULT:
+        return title(framework_id)
+    found = {title_of(name) for name in names if store.exists(name)}
+    return found.pop() if len(found) == 1 else title(framework_id)
+
+
+def services_of(name: str) -> tuple[str, ...]:
+    """Every service instance `name` may have, the one visitors reach first; () when this panel does not have its
+    framework."""
+    try:
+        framework = of(name)
+    except UnknownFramework:
+        return ()
+    return tuple(dict.fromkeys((*framework.manifest.services, *(rule.name for rule in framework.rules))))
+
+
+def port_key(env: Mapping[str, str]) -> str:
+    """The .env key of the port the gateway sends the instance's visitors to; KeyError when nobody can say."""
+    try:
+        found = named(id_of(env)).port_key
+    except UnknownFramework as error:
+        raise KeyError(ENV_KEY) from error
+    if not found:
+        raise KeyError(ENV_KEY)
+    return found
 
 
 def for_new(framework_id: str) -> Framework:

@@ -11,7 +11,6 @@ import type {
   Account,
   Backup,
   CatalogPlugin,
-  Instance,
   Invitation,
   Job,
   Permission,
@@ -27,6 +26,7 @@ import type {
   UpgradeRehearsal,
   User,
 } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { browserLocale, getLocale, isLocale, storedLocale, type Locale } from "@/i18n";
 import { cleanName, friendlyName, hasHiddenCharacters, normalName } from "@/lib/naming";
 import { publish } from "./bus";
@@ -4323,6 +4323,9 @@ route("GET", "/github/repositories", ({ query }) => {
   need("instances.create");
   const words = (query.get("q") ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   const manages = can("github.manage");
+  const free =
+    settings.find((s) => s.key === "repositories_without_project")?.value !== "project_managers" ||
+    can("projects.manage");
   const used = new Map([...projects.values()].map((p) => [p.repository.toLowerCase(), p] as const));
   const fromApp = new Map((github.connected ? REPOS : []).map((r) => [`${OWNER}/${r.name}`.toLowerCase(), r] as const));
   const rows = new Map(
@@ -4332,7 +4335,7 @@ route("GET", "/github/repositories", ({ query }) => {
   );
   const list = [...new Set([...fromApp.keys(), ...rows.keys()])]
     .filter((rid) => words.every((w) => rid.includes(w)))
-    .filter((rid) => (used.has(rid) ? seesProject(used.get(rid)!.access) : fromApp.has(rid) || manages))
+    .filter((rid) => (used.has(rid) ? seesProject(used.get(rid)!.access) : free && (fromApp.has(rid) || manages)))
     .map((rid): GitHubRepository => {
       const there = fromApp.get(rid);
       const row = rows.get(rid);
@@ -4357,7 +4360,10 @@ route("GET", "/github/repositories", ({ query }) => {
     connected: github.connected,
     total: list.length,
     complete: true,
-    installations: (github.app?.installations ?? []).map((i) => ({ account: i.account, settings_url: i.settings_url })),
+    installations: (free ? (github.app?.installations ?? []) : []).map((i) => ({
+      account: i.account,
+      settings_url: i.settings_url,
+    })),
   });
 });
 route("GET", "/repositories/branches", ({ query }) => {

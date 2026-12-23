@@ -4,7 +4,6 @@
 import type {
   Capacity,
   Columns,
-  Instance,
   MetricRange,
   Metrics,
   MetricsHistory,
@@ -13,6 +12,7 @@ import type {
   ServerFigures,
   Usage,
 } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { publish } from "./bus";
 import { memoryLimit, reservations } from "./resources";
 import { ASLEEP, instances, MEMORY_LIMIT, profiles, setting, type Profile } from "./state";

@@ -6,21 +6,22 @@ from __future__ import annotations
 import json
 import zipfile
 from collections.abc import Iterator, Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 from tests.sample_framework import SampleFramework, sample
-from tests.test_framework_lifecycle import NAME, World
+from tests.test_framework_lifecycle import NAME, OTHER, World
 from tests.test_framework_lifecycle import world as world
 
-from sudoo import frameworks
+from sudoo import engines, frameworks
 from sudoo.config import live, settings
 from sudoo.core.jobs import Job, JobError
 from sudoo.core.state import STATE
 from sudoo.frameworks.data import Backup, BackupFile, Restore
-from sudoo.frameworks.update import Answer, Needs, NewCode, Step
-from sudoo.instances import backups, built_code, integrity, operations, store
+from sudoo.frameworks.update import Answer, Installation, Needs, NewCode, Step
+from sudoo.instances import backups, built_code, integrity, monitor, operations, store
 
 KEY = "SAMPLE_IMAGE_REF"
 
@@ -33,9 +34,30 @@ class BuiltSample(SampleFramework):
     ready = True
     fails: str = ""
     removed: list[str]
+    asked: Mapping[str, str]
 
     def new_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
         return self.new
+
+    def code_at(self, job: Job, env: Mapping[str, str], releases: Mapping[str, str]) -> NewCode | None:
+        self.asked = dict(releases)
+        return self.new
+
+    def releases_problem(self, env: Mapping[str, str], releases: Mapping[str, str]) -> str | None:
+        return "It cannot go back." if releases.get("web") == "v0" else None
+
+    def first_code(self, job: Job, apps: Any, version: str) -> NewCode:
+        return NewCode("built:1", Needs(), "one", f"web of {apps[0]['ref']}", {"SAMPLE_VERSION": version})
+
+    def prepare(self, config: Path) -> None:
+        (config / "root").write_text("root")
+
+    def installation(self, env: Mapping[str, str], password: str) -> Installation:
+        script = f"read root; read admin; echo $root $admin > made.txt; {self.fails or 'true'}"
+        return Installation(("web",), (("web", Step(("sh", "-c", script), password + "\n", "root")),), "Boss")
+
+    def address(self, url: str) -> tuple[str, Step]:
+        return "web", Step(("sh", "-c", 'echo "$1" > address.txt', "-", url))
 
     def migration(self) -> tuple[str, Step]:
         return "web", Step(("sh", "-c", f"echo migrated >> data.txt; {self.fails or 'true'}"))
@@ -129,6 +151,35 @@ def test_a_failed_migration_puts_code_and_data_back(world: World, built: BuiltSa
     assert env()[0] == "built:2" and not STATE.get(NAME).get("update_failed")
 
 
+def test_another_release_is_backed_up_first_whatever_the_setting(
+    world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(built_code.stages, "safe_updates", lambda env: False)
+    operations.change_release(world.job(), NAME, {"web": "v2"})
+    assert built.asked == {"web": "v2"} and env() == ("built:2", "2") and kinds() == ["before-update"]
+
+
+def test_another_release_that_fails_is_put_back(
+    world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(built_code.stages, "safe_updates", lambda env: False)
+    built.fails = "false"
+    with pytest.raises(JobError, match="put back to the code it had"):
+        operations.change_release(world.job(), NAME, {"web": "v2"})
+    assert env() == ("built:1", "") and inside(world, "data.txt").read_text() == "rows\n"
+
+
+def test_asking_for_another_release(admin: Any, world: World, built: BuiltSample) -> None:
+    def ask(body: dict[str, Any]) -> Any:
+        return admin[0].post(f"/api/v1/instances/{NAME}/actions/change-release", json=body, headers=admin[1])
+
+    assert ask({}).status_code == 400 and ask({"releases": {}}).status_code == 400
+    refused = ask({"releases": {"web": "v0"}})
+    assert (refused.status_code, refused.json["detail"]) == (409, "It cannot go back.")
+    store.update_env(NAME, STAGE="production")
+    assert "confirm_production" in ask({"releases": {"web": "v2"}}).json["detail"]
+
+
 def test_new_code_that_does_not_answer_is_put_back(world: World, built: BuiltSample) -> None:
     built.ready = False
     with pytest.raises(JobError, match="failed at starting Sample; the instance was put back"):
@@ -142,6 +193,139 @@ def test_a_failed_backup_stops_the_update_before_anything_changes(world: World, 
         operations.update_code(world.job(), NAME)
     assert env() == ("built:1", "") and kinds() == []
     assert not list((settings.manager_dir / "backup-secrets").glob("*"))
+
+
+@pytest.fixture
+def at_backup(world: World, built: BuiltSample, monkeypatch: pytest.MonkeyPatch) -> list[set[str]]:
+    """What runs at each backup, of an instance with a service for visitors and one for background jobs. While any of
+    the two runs, the data goes on changing after the backup."""
+    monkeypatch.setattr(
+        BuiltSample, "manifest", replace(SampleFramework.manifest, services=("web", "visitors", "worker"))
+    )
+    world.engine.up(world.job(), NAME)
+    seen: list[set[str]] = []
+    create = backups.create
+
+    def spied(job: Job, name: str, *more: Any, **named: Any) -> list[Path]:
+        seen.append(set(world.engine.running[NAME]))
+        saved = create(job, name, *more, **named)
+        if world.engine.running[NAME] & {"visitors", "worker"}:
+            with inside(world, "data.txt").open("a") as data:
+                data.write("written meanwhile\n")
+        return saved
+
+    monkeypatch.setattr(backups, "create", spied)
+    return seen
+
+
+ALL = {"web", "visitors", "worker"}
+
+
+def test_nothing_written_is_lost_when_an_update_is_put_back(
+    world: World, built: BuiltSample, at_backup: list[set[str]]
+) -> None:
+    built.fails = "false"
+    with pytest.raises(JobError, match="put back to the code it had"):
+        operations.update_code(world.job(), NAME)
+    assert at_backup == [{"web"}] and inside(world, "data.txt").read_text() == "rows\n"
+    assert world.engine.running[NAME] == ALL
+
+
+def test_nothing_written_is_lost_when_another_release_is_put_back(
+    world: World, built: BuiltSample, at_backup: list[set[str]]
+) -> None:
+    built.fails = "false"
+    with pytest.raises(JobError, match="put back to the code it had"):
+        operations.change_release(world.job(), NAME, {"web": "v2"})
+    assert at_backup == [{"web"}] and world.engine.running[NAME] == ALL
+
+
+def test_an_update_without_a_migration_is_not_stopped_for_its_backup(
+    world: World, built: BuiltSample, at_backup: list[set[str]]
+) -> None:
+    built.new = NewCode("built:2", Needs(Answer.NO, restart=True), "two", "web 1 to 2")
+    operations.update_code(world.job(), NAME)
+    assert at_backup == [ALL] and inside(world, "data.txt").read_text() == "rows\nwritten meanwhile\n"
+
+
+def test_the_state_before_a_restore_and_a_rollback_is_the_last_one(
+    world: World, built: BuiltSample, at_backup: list[set[str]]
+) -> None:
+    operations.backup(world.job(), NAME)
+    operations.restore(world.job(), NAME)
+    operations.rollback(world.job(), NAME)
+    assert at_backup == [ALL, {"web"}, {"web"}] and world.engine.running[NAME] == ALL
+
+
+@pytest.mark.parametrize("work", ["update", "restore", "rollback"])
+def test_a_backup_that_fails_starts_the_instance_again(
+    world: World, built: BuiltSample, at_backup: list[set[str]], work: str
+) -> None:
+    operations.backup(world.job(), NAME)
+    if work == "rollback":
+        operations.restore(world.job(), NAME)
+    inside(world, "data.txt").write_text("")
+    job = world.job()
+    with pytest.raises(ValueError, match="the backup has no data.txt"):
+        {"update": operations.update_code, "restore": operations.restore, "rollback": operations.rollback}[work](
+            job, NAME
+        )
+    assert at_backup[-1] == {"web"} and world.engine.running[NAME] == ALL
+    assert env() == ("built:1", "") and inside(world, "data.txt").read_text() == ""
+    assert job.failed_step() != "Starting Sample"  # what failed is the backup
+
+
+@pytest.mark.parametrize("work", [operations.update_code, operations.restore])
+def test_a_backup_that_fails_leaves_a_sleeping_instance_asleep(
+    world: World, built: BuiltSample, at_backup: list[set[str]], work: Any
+) -> None:
+    operations.backup(world.job(), NAME)
+    operations.pause(world.job(), NAME)
+    inside(world, "data.txt").write_text("")
+    with pytest.raises(ValueError, match="the backup has no data.txt"):
+        work(world.job(), NAME)
+    assert not world.engine.running[NAME] and STATE.get(NAME)["paused"]
+
+
+def test_nobody_writes_while_a_move_to_another_engine_is_backed_up(
+    world: World, built: BuiltSample, at_backup: list[set[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Moved(Exception):
+        pass
+
+    def leave(*_: Any, **__: Any) -> None:
+        raise Moved
+
+    monkeypatch.setattr(engines, "offered", lambda: ["docker", "kubernetes"])
+    monkeypatch.setattr(engines, "named", lambda kind: world.engine)
+    monkeypatch.setattr(world.engine, "check_access", lambda: None)
+    monkeypatch.setattr(operations, "_leave_engine", leave)
+    with pytest.raises(JobError, match="cannot run on the Kubernetes engine yet"):
+        operations.change_engine(world.job(), NAME, "kubernetes")
+    assert not at_backup and world.engine.running[NAME] == ALL  # refused before the downtime
+    monkeypatch.setattr(BuiltSample, "cluster_layout", lambda self: object())
+    with pytest.raises(Moved):
+        operations.change_engine(world.job(), NAME, "kubernetes")
+    assert at_backup == [{"web"}] and inside(world, "data.txt").read_text() == "rows\n"
+
+
+def test_nobody_writes_while_what_arrived_on_another_engine_is_kept(
+    world: World, built: BuiltSample, at_backup: list[set[str]]
+) -> None:
+    operations._keep_what_arrived(world.job(), NAME, "kubernetes", "docker")
+    assert at_backup == [{"web"}] and inside(world, "data.txt").read_text() == "rows\n"
+
+
+def test_a_backup_that_fails_before_a_move_starts_everything_again(
+    world: World, built: BuiltSample, at_backup: list[set[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: Any, **__: Any) -> list[Path]:
+        raise JobError("the disk is full")
+
+    monkeypatch.setattr(backups, "create", full)
+    with pytest.raises(JobError, match="the disk is full"):
+        operations._keep_what_arrived(world.job(), NAME, "kubernetes", "docker")
+    assert world.engine.running[NAME] == ALL and not STATE.get(NAME).get("switched_off")
 
 
 def test_a_paused_instance_is_paused_again(world: World, built: BuiltSample) -> None:
@@ -197,3 +381,44 @@ def test_old_secrets_go_when_their_backup_is_gone(world: World, built: BuiltSamp
 def test_the_images_are_cleaned_up_after_a_deletion(world: World, built: BuiltSample) -> None:
     operations.delete(world.job(), NAME, no_backup=True)
     assert built.removed == ["built:0", "built:1", "built:2"]
+
+
+def plan(**more: Any) -> dict[str, Any]:
+    return {
+        "name": OTHER, "framework": "sample", "engine": "fake", "version": "1.0", "stage": "development",
+        "ports": store.reserve_ports({}, port="SAMPLE_PORT"), "repo": "", "branch": "", "auto_update": False,
+        "auto_upgrade": True, "auto_pause": True, "delete_after_days": 3, "created_by": "admin1",
+        "apps": [{"name": "web", "url": "https://git.example.com/web", "ref": "v1.0.0"}], **more,
+    }  # fmt: skip
+
+
+def test_an_instance_is_created(world: World, built: BuiltSample) -> None:
+    job = world.job(OTHER)
+    operations.create(job, plan())
+    found = store.read_env(OTHER)
+    assert (found["FRAMEWORK"], found["ENGINE"], found["SAMPLE_VERSION"], found[KEY]) == (
+        "sample", "fake", "1.0", "built:1",
+    )  # fmt: skip
+    assert not {"ODOO_VERSION", "ODOO_PORT", "DB_NAME", "EDITION", "MASTER_PASSWORD"} & set(found)
+    assert world.running(OTHER) and OTHER in world.exposure.exposed
+    password = store.admin_password(OTHER)
+    assert world.engine.inside(OTHER, "web", "/made.txt").read_text() == f"root {password}\n"
+    assert world.engine.inside(OTHER, "web", "/address.txt").read_text() == f"https://{OTHER}.example.com\n"
+    # the password is in neither the log, nor the result, nor .env as it is
+    shown = "".join(job.log) + json.dumps(job.result) + (store.folder(OTHER) / ".env").read_text()
+    assert password not in shown and job.result["login"] == "Boss"
+    assert (store.folder(OTHER) / "config").stat().st_mode & 0o777 == 0o700
+    assert monitor._address_cmds(OTHER, "https://x.example.com")[0][-1] == "https://x.example.com"
+
+
+def test_a_failed_creation_leaves_nothing(world: World, built: BuiltSample) -> None:
+    built.fails = "false"
+    with pytest.raises(JobError):
+        operations.create(world.job(OTHER), plan())
+    assert not store.folder(OTHER).exists() and OTHER not in world.exposure.exposed
+    assert not (world.engine.root / OTHER).exists() and not STATE.get(OTHER)
+
+
+def test_a_creation_from_a_backup_says_it_cannot_yet(world: World, built: BuiltSample) -> None:
+    with pytest.raises(JobError, match="cannot start from a backup yet"):
+        operations.create(world.job(OTHER), plan(from_backup="x.zip"))

@@ -14,7 +14,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, ClassVar
 
 from sudoo import frameworks
 from sudoo.config import settings
@@ -30,6 +30,8 @@ class SampleFramework(Framework):
     manifest = Manifest(id="sample", name="Sample", services=("web",))
 
     inputs = ("SAMPLE_IMAGE_REF", "SAMPLE_PORT", "SAMPLE_OWNER")
+    port_key = "SAMPLE_PORT"
+    disk_folders: ClassVar = {"files": ("web", DATA.lstrip("/"))}  # commands run in the service's folder here
     config_file = "settings/sample.json"
     owner_input = "SAMPLE_OWNER"
 
@@ -90,7 +92,14 @@ class FakeEngine(Engine):
     # ------------------------------------------------------------ lifecycle
 
     def up(
-        self, job: Job, name: str, *services: str, timeout: float = 600, orphans: bool = False, recreate: bool = True
+        self,
+        job: Job,
+        name: str,
+        *services: str,
+        timeout: float = 600,
+        orphans: bool = False,
+        recreate: bool = True,
+        ready: bool = False,
     ) -> None:
         self.running.setdefault(name, set()).update(self._services(name, services))
 

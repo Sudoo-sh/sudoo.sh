@@ -5,7 +5,8 @@
 // takes the fast snapshot, upgrades and starts the new code. Other stages keep the phase 1 behaviour. Nothing really
 // runs: the demo has no Odoo.
 
-import type { Instance, InstanceDeploy, Job, PendingUpgrade, SwitchPhase, SwitchRecord } from "@/api/types";
+import type { InstanceDeploy, Job, PendingUpgrade, SwitchPhase, SwitchRecord } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { UPGRADE_PHASES } from "@/api/types";
 import { effective, projectById } from "./build-options";
 import { publish } from "./bus";

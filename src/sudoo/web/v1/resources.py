@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from sudoo import engines, exposure, projects
+from sudoo import engines, exposure, frameworks, projects
 from sudoo.config import settings
 from sudoo.core import jobs
 from sudoo.core.cache import VersionedMemo
@@ -262,11 +262,44 @@ def server_reference() -> dict[str, Any]:
     return servers.reference(servers.MAIN)
 
 
+def runtime(
+    framework_id: str, version: str, edition: str | None, database: str | None, apps: list[str] | None = None
+) -> dict[str, Any]:
+    """What an instance runs, whatever that is: its "runtime", and the "capabilities" of its framework (none when this
+    panel does not have it). `apps`: the names of its apps, for a framework that calls it after them."""
+    try:
+        framework = frameworks.named(framework_id)
+        title = framework.manifest.name if apps is None else framework.name_with(apps)
+        capabilities = sorted(framework.manifest.capabilities)
+    except frameworks.UnknownFramework:
+        title, capabilities = framework_id, []
+    facts = {"framework": framework_id, "name": title, "version": version, "edition": edition, "database": database}
+    return {"runtime": facts, "capabilities": capabilities}
+
+
+def _runtime_of(env: dict[str, str]) -> dict[str, Any]:
+    framework_id = frameworks.id_of(env)
+    try:
+        framework = frameworks.named(framework_id)
+        version, edition, apps = framework.version_of(env), framework.edition_of(env), framework.apps_of(env)
+    except frameworks.UnknownFramework:
+        version, edition, apps = "", None, []
+    names = [app["name"] for app in apps]
+    return {**runtime(framework_id, version, edition, env.get("DB_NAME") or None, names), "apps": apps}
+
+
 def creating_resource(job: jobs.Job, full: bool = False) -> dict[str, Any]:
     """An instance whose creation is queued or running and whose files do not exist yet: the instance resource with
     what the creation's plan says (job.details), status "creating" and the job as current_job; the rest is empty."""
     plan = job.details
     repo = plan.get("repo") or None
+    odoo = None
+    if (plan.get("framework") or frameworks.DEFAULT) == frameworks.DEFAULT:
+        odoo = {
+            "version": plan.get("version", ""),
+            "edition": plan.get("edition", "community"),
+            "database": plan.get("db_name", ""),
+        }
     resource: dict[str, Any] = {
         "name": job.instance,
         "status": "creating",
@@ -276,11 +309,15 @@ def creating_resource(job: jobs.Job, full: bool = False) -> dict[str, Any]:
         "lock": branch_lock(plan.get("project"), plan.get("branch")),
         "client_access": branch_client_access(plan.get("project"), plan.get("branch")),
         "url": None,
-        "odoo": {
-            "version": plan.get("version", ""),
-            "edition": plan.get("edition", "community"),
-            "database": plan.get("db_name", ""),
-        },
+        "odoo": odoo,
+        **runtime(
+            plan.get("framework") or frameworks.DEFAULT,
+            str(plan.get("version") or ""),
+            plan.get("edition") or None,
+            plan.get("db_name") or None,
+            plan.get("app_names"),
+        ),
+        "apps": [],  # known once their code is fetched
         "source": "repository" if repo else "plain",
         "git": {
             "repository": repo,
@@ -375,7 +412,12 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
         "lock": branch_lock(env.get("PROJECT"), env.get("GIT_BRANCH")),  # the branch's lock (projects/access.py)
         "client_access": branch_client_access(env.get("PROJECT"), env.get("GIT_BRANCH")),  # projects/clients.py
         "url": exposure.address(name),
-        "odoo": {"version": env["ODOO_VERSION"], "edition": env["EDITION"], "database": env["DB_NAME"]},
+        "odoo": (  # None for another framework: "runtime" says what every instance runs
+            {"version": env["ODOO_VERSION"], "edition": env["EDITION"], "database": env["DB_NAME"]}
+            if frameworks.id_of(env) == frameworks.DEFAULT
+            else None
+        ),
+        **_runtime_of(env),
         # "plain": Odoo without a repository (store.plain; instances made before SOURCE was recorded: no remote)
         "source": "plain" if store.plain(env) or not origin_url(store.addons_dir(name)) else "repository",
         "git": {
@@ -451,7 +493,7 @@ def instance_resource(name: str, full: bool = False) -> dict[str, Any]:
             # a newer copy of its Odoo image is on this server: "Update Odoo" moves it there (instances/odoo_updates.py)
             "newer_odoo_image": newer,
             # automatic Odoo updates: whether they apply, why, the next window, the last failed update
-            "odoo_updates": odoo_updates.resource(name, newer),
+            "odoo_updates": odoo_updates.resource(name, newer) if resource["odoo"] else None,
             "recent_jobs": [
                 job_reference(job)
                 for job in reversed(jobs.JOBS.values())

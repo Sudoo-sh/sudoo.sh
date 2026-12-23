@@ -310,6 +310,9 @@ role is missing. "public" means no sign-in; "signed in" means any account or tok
 | `GET /odoo-apps?version=&edition=` | `instances.create` | | 200, the standard Odoo apps offered for that version and edition: `[{"name", "title", "enterprise"}]`. Name several versions (`version=17.0&version=18.0`, or `version=17.0,18.0`, at most `APPS_MAX_VERSIONS`) and each app also has `missing_in`, the chosen versions without it (an app no chosen version has is left out). `meta.max_modules`: how many modules a new instance may get; `meta.max_versions` |
 | `GET /jobs?instance=&limit=30&offset=0` | `instances.view` | | 200, recent jobs, newest first |
 | `GET /jobs/<id>` | `instances.view` | | 200, the job: its steps with their progress, notes, result and `failure`; never its technical log, which stays in the server's log (`docker logs sudoo-panel`) |
+| `GET /instances/<name>/releases` | `instances.update` | | 200, the apps of an instance that are at a release, and the newer ones of the same major version each can go to: `[{"name": "erpnext", "ref": "v16.63.0", "releases": ["v16.64.0"], "problem": null}, ...]` |
+| `GET /frameworks/<id>/apps?version=` | `instances.create` | | 200, the apps the form for a new instance lists: `[{"name": "erpnext", "url": "https://github.com/...", "required": false, "releases": ["v16.64.0", ...], "problem": null}, ...]`, the newest release first. `[]` for a framework without apps of its own; 404 when it is not offered |
+| `GET /frameworks` | `instances.view` | | 200, what instances can run here: `[{"id": "odoo", "name": "Odoo", "runs_on": null, "offered": true, "versions": ["19.0", ...], "editions": ["community", "enterprise"], "capabilities": [...]}, ...]`. `offered`: whether new instances can be made with it. `runs_on`: the framework under it, when the name is an application's (`frappe` is called ERPNext and runs on Frappe) |
 | `GET /versions` | `instances.view` | | 200, `[{"version": "19.0", "enterprise": true}, ...]` |
 | `GET /instances/<name>/domains` | `instances.view` | | 200, the instance's custom domains and how to set them up: `mode` (`off`, `acme`, `external`), `limit`, `default_url`, `target` (`{"host", "record_type"}` or `null`), `exposure`, `listener_error`, `authority` (`production`, `staging`, `custom`), `domains`: each with `domain`, `primary`, `status` (`waiting_dns`, `issuing`, `active`, `renewing`, `expiring`, `failed`), `reason`, `tls`, `dns_records` (`[{"type", "name", "value"}]`), `addresses`, `added_at`, `added_by`, `checked_at`, `next_check_at`, `renews_at`, `certificate` (`issued_at`, `expires_at`, `issuer`, `staging`), `url`, `moved_from` (the server the domain moved here from with its instance, or `null`) and `dns_pending` (`true` while a moved domain's DNS does not point at this server yet: `reason` says where to point it) ([Administrator Guide](ADMIN_GUIDE.md#19-custom-domains-and-certificates)) |
 | `POST /instances/<name>/domains` | `domains.manage` | `{"domain": "erp.client.com"}`; a production instance also `"confirm_production": true` | **201**, the domain, `Location`; 400 for a name that cannot be used, 409 when custom domains are off, the domain is taken or the instance has `DOMAINS_PER_INSTANCE` |
@@ -356,7 +359,7 @@ instance; `null` for plain Odoo). See [Projects and branches](ADMIN_GUIDE.md#24-
 
 | Method and path | Permission | Body | Answer |
 | :--- | :--- | :--- | :--- |
-| `GET /projects` | `instances.view` | | 200, every project: `id`, `name`, `repository` (`full_name`, `url`), `odoo` (`version`, `edition`), `origin` (`linked`, `created`, `adopted`), `created_at`, `created_by`, `branches` (`total` and the count per stage of the branches it knows), `instances` (`total`, `by_status`, `names`), `attention` (instances with a failed update, changes made by hand or a deleted branch), `production_branches`, `options` (what applies), `own_options` (set for the project), `submodule_projects` (the projects allowed as submodules: `id`, `name`, `repository`, `hidden`; a project the caller does not see has only its `id`, with `hidden: true`), `access` (`mode`: `panel_roles` or `restricted`, `grants` (how many), `restricted_branches`, `locked_branches`); `meta.standalone`: the instances in no project (plain Odoo). Only the projects, branches and instances the caller may see are listed |
+| `GET /projects` | `instances.view` | | 200, every project: `id`, `name`, `repository` (`full_name`, `url`), `framework` (what its instances run), `odoo` (`version`, `edition`; `null` for another framework), `origin` (`linked`, `created`, `adopted`), `created_at`, `created_by`, `branches` (`total` and the count per stage of the branches it knows), `instances` (`total`, `by_status`, `names`), `attention` (instances with a failed update, changes made by hand or a deleted branch), `production_branches`, `options` (what applies), `own_options` (set for the project), `submodule_projects` (the projects allowed as submodules: `id`, `name`, `repository`, `hidden`; a project the caller does not see has only its `id`, with `hidden: true`), `access` (`mode`: `panel_roles` or `restricted`, `grants` (how many), `restricted_branches`, `locked_branches`); `meta.standalone`: the instances in no project (plain Odoo). Only the projects, branches and instances the caller may see are listed |
 | `GET /projects/repository-owners?refresh=1` | `projects.manage` | | 200, each account the GitHub App is installed on: `account`, `account_type`, `possible`, `reason` (`ok`, `no_app`, `not_installed`, `suspended`, `personal_account`, `permission_missing`), `message`, `url` and `label` (where to fix it), `accept_url` (where an owner accepts a new permission); `refresh=1` reads the installations from GitHub now |
 | `POST /projects` | `projects.manage` | link: `{"repository": "https://github.com/acme/erp", "odoo_version": "19.0", "edition": "community", "name"?}`; or create a new, empty repository (also `github.manage`): `{"create": {"owner": "acme", "name": "erp", "private": true, "description"?}, "odoo_version", "edition", "name"?}` | **201**, the project (`origin` `linked` or `created`) and `default_branch`, `Location`; 400 when the server cannot read the repository (the GitHub App's explanation) or the name is not one GitHub accepts, 409 when it has a project already, the name is taken on GitHub, the app may not create repositories there, or another project has the `name` (`detail` says what to do, in the caller's language). Without `name` the project is named after the repository in words ("daet-kall": "Daet Kall") |
 | `GET /projects/name-check?name=&project=` | `projects.manage` | | 200 `{"name", "available", "message"}`: whether a project could be called `name` now (names are unique in the panel, compared in any case, with spaces collapsed, after NFKC; `project`: the one being renamed, whose own name stays free for it). 400 for a name with invisible or direction-changing characters. Never says which project has it |
@@ -781,7 +784,7 @@ An account:
 | `POST /github/app/installations` | `settings.manage` | `{"installation_id"}` from GitHub's redirect to `/github/app/installed`, or `{"account"}`: accept the app's installation on this account | **201**, the installation, after GitHub confirms it; 409 for an `installation_id` on another account than the app's owner |
 | `POST /github/app/installations/sync` | `settings.manage` | | 200, the [accepted installations](ADMIN_GUIDE.md#whose-installations-count) as they are on GitHub now |
 | `DELETE /github/app/installations/<id>` | `settings.manage` | | **204**, forgotten by the panel (uninstall it on GitHub too) |
-| `GET /github/repositories?q=` | `instances.create` | | 200, every connected repository the caller may see, through the app or with a deploy key, newest push first, filtered by words of `q` (at most 200, `meta.total` counts all). One of a project only for people who see the project; one without a project that the app does not list only with `github.manage`. `meta.connected` (an app is), `meta.complete` (`false`: GitHub had not answered everything within `REPOSITORY_LIST_WAIT_SECONDS`; ask again), and `meta.installations` (`[{"account", "settings_url"}]`: where to choose on GitHub which repositories the app may read) |
+| `GET /github/repositories?q=` | `instances.create` | | 200, every connected repository the caller may see, through the app or with a deploy key, newest push first, filtered by words of `q` (at most 200, `meta.total` counts all). One of a project only for people who see the project; one without a project that the app does not list only with `github.manage`, and any without a project only with a panel role's `projects.manage` while `REPOSITORIES_WITHOUT_PROJECT` is `project_managers` ([below](#repositories-without-a-project)). `meta.connected` (an app is), `meta.complete` (`false`: GitHub had not answered everything within `REPOSITORY_LIST_WAIT_SECONDS`; ask again), and `meta.installations` (`[{"account", "settings_url"}]`: where to choose on GitHub which repositories the app may read) |
 
 The GitHub App in `GET /github/app` (`app` is `null` while none is connected; secrets are never returned):
 
@@ -827,6 +830,19 @@ A repository in `GET /github/repositories`:
 `connected_by` is `github-app`, `deploy-key` or `public`; `private` and `default_branch` are `null` when only GitHub's app could
 tell them (`GET /repositories/branches` tells the default branch). `project` is the one that uses it, or `null`. Keys,
 secrets and webhook addresses are never in this answer.
+
+#### Repositories without a project
+
+`REPOSITORIES_WITHOUT_PROJECT` says who sees and uses the repositories that no project has: `creators` (the default: whoever
+the endpoint's own permission allows) or `project_managers` (only people whose panel role has `projects.manage`; the right
+in one project is not enough). With `project_managers`, for everyone else:
+
+* `GET /github/repositories`, `/deploy-keys` and `/push-messages` leave them out, and `meta.installations` is empty;
+* the endpoints that take a repository (`/repositories/*`, `POST /instances`, the actions `connect-repository` and
+  `add-submodule`, `POST /projects/<id>/connect-repository`, `/deploy-keys`, `/push-messages`, `/repository-setup`, `/products`)
+  answer 404 `This repository does not exist, or you may not use it.` before reading anything. The answer is the same for a
+  repository without a project, one of a project the caller does not see, and one that does not exist;
+* `repository` of a product made from one is `null`.
 
 When GitHub refuses or cannot be reached, these endpoints answer 502 with GitHub's message (never 401, which would
 mean the caller's own session ended).
@@ -1083,6 +1099,9 @@ An instance:
     "project": {"id": "sales", "name": "sales", "links": {"self": "/api/v1/projects/sales"}},
     "url": "https://river-stone-apple.example.com",
     "odoo": {"version": "19.0", "edition": "enterprise", "database": "sales_main"},
+    "runtime": {"framework": "odoo", "name": "Odoo", "version": "19.0", "edition": "enterprise", "database": "sales_main"},
+    "capabilities": ["connect_as", "editions", "..."],
+    "apps": [],
     "source": "repository",
     "git": {
       "repository": "https://github.com/acme-co/sales",
@@ -1271,6 +1290,7 @@ Actions (`POST /instances/<name>/actions/<action>`); each needs its own permissi
 | `update` | Get latest code | `instances.update` | `{}` |
 | `update-submodules` | Update submodules | `instances.update` | `{}` |
 | `rollback-code` | Roll back the code to the version a seamless update replaced, itself as a seamless update; 409 when none is kept (`SEAMLESS_KEEP_PREVIOUS_HOURS`) | `instances.update` | `{}` |
+| `change-release` | Move apps of an instance built from apps to newer releases of the same major version: the data is always backed up first, and a failure puts the instance back. 409 for an older release, another major version, or an app that follows a branch | `instances.update` | `{"releases": {"erpnext": "v16.64.0"}}` (`GET /instances/<name>/releases` lists the choices) |
 | `restart` | Restart | `instances.update` | `{}` |
 | `start` | Start a paused or switched-off instance | `instances.update` | `{}` |
 | `add-submodule` | Add a submodule | `instances.update` | `{"url": "https://github.com/OCA/web", "path": "oca/web", "branch": "19.0"}` (`path` and `branch` optional) |
@@ -1290,7 +1310,7 @@ Actions (`POST /instances/<name>/actions/<action>`); each needs its own permissi
 
 By role: a Developer may run the `instances.update` actions, a Maintainer every action except `delete`, a Super
 admin or Administrator all of them. On a production instance, `pause`, `switch-off`, `restore`, `restore-from-storage`,
-`rollback`, `change-engine` and `switch-branch` also need `"confirm_production": true` in the body, and `delete` needs `"confirm_stage": "production"` besides the name;
+`rollback`, `change-engine`, `switch-branch` and `change-release` also need `"confirm_production": true` in the body, and `delete` needs `"confirm_stage": "production"` besides the name;
 without them the answer is 400 and nothing starts. `restart` needs `"confirm_production": true` too while
 `CONFIRM_PRODUCTION_RESTART` is on (the default). `GET /session` says which: `"confirm_production_restart"`.
 
@@ -1327,6 +1347,30 @@ submodules included, without creating anything:
 
 `problems` lists the submodules that could not be read. A module marked `"installable": False` is left out, as are
 those Odoo would not find (inside another module, in hidden or `setup` folders, more than four folders deep).
+
+#### An instance of another framework
+
+`GET /frameworks` says what the panel offers. With `"framework"` (default `odoo`), `POST /instances` takes the
+version and the apps, in the order they are installed:
+
+```json
+{
+  "framework": "frappe", "version": "16", "name": "books", "stage": "development",
+  "apps": [
+    {"name": "frappe", "url": "https://github.com/frappe/frappe", "ref": "v16.68.0"},
+    {"name": "erpnext", "url": "https://github.com/frappe/erpnext", "ref": "v16.64.0"}
+  ]
+}
+```
+
+The id of ERPNext is `frappe`, after the framework it runs on. An instance without the `erpnext` app is called Frappe
+(`runtime.name`). `GET /instance-plan?framework=frappe&version=16&apps=frappe,erpnext` suggests its name.
+
+`ref` is a release or a branch; the instance gets the commit it is at when the creation runs. `project`,
+`new_project`, `delete_after_days` and `auto_pause` are as for Odoo, and so are the answers. A project's instances all
+run the same framework: another one answers **409**. An app whose repository is a project's needs `instances.create`
+there. What only Odoo has (`repo`, `branch`, `edition`, `modules`, `install_modules`, `demo`, `starter_data`) answers
+**400**, and so do, for now, `from_backup`, `auto_update`, another server and another engine.
 
 #### Following a log
 

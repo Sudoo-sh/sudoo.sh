@@ -76,7 +76,7 @@ export function AccessTab({ instance }: { instance: Instance }) {
     <div className="stack">
       <div className="card">
         <div className="card-head">
-          <h2>{t.title}</h2>
+          <h2>{instance.odoo ? t.title : t.signIn}</h2>
           <span className="spacer" />
           <span className="sub">{t.recorded}</span>
         </div>
@@ -96,55 +96,59 @@ export function AccessTab({ instance }: { instance: Instance }) {
                   icon={<KeyRound />}
                   onClick={() => void read("admin")}
                 >
-                  {k.showAdmin}
+                  {instance.odoo ? k.showAdmin : k.showAdministrator}
                 </Button>
               )}
             </dd>
-            <dt>{t.master}</dt>
-            <dd>
-              {isSuper ? (
-                value?.kind === "master" ? (
-                  <Revealed value={value.secret} onHide={hide} />
-                ) : (
-                  <div className="stack">
-                    <select
-                      className="input"
-                      aria-label={k.reason}
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                    >
-                      {Object.entries(k.reasons).map(([id, label]) => (
-                        <option key={id} value={id}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                    <Input
-                      dir="ltr"
-                      placeholder={k.ticket}
-                      aria-label={k.ticket}
-                      value={reference}
-                      onChange={(e) => setReference(e.target.value)}
-                    />
-                    <Button
-                      className="h-auto max-w-full whitespace-normal py-1.5"
-                      icon={<KeyRound />}
-                      onClick={() => void read("master")}
-                    >
-                      {k.showMaster}
-                    </Button>
-                  </div>
-                )
-              ) : (
-                <span className="xsmall faint">{k.masterOnly}</span>
-              )}
-              {isSuper && (
-                <>
-                  {" "}
-                  <span className="xsmall faint">{t.forManager}</span>
-                </>
-              )}
-            </dd>
+            {instance.odoo && (
+              <>
+                <dt>{t.master}</dt>
+                <dd>
+                  {isSuper ? (
+                    value?.kind === "master" ? (
+                      <Revealed value={value.secret} onHide={hide} />
+                    ) : (
+                      <div className="stack">
+                        <select
+                          className="input"
+                          aria-label={k.reason}
+                          value={reason}
+                          onChange={(e) => setReason(e.target.value)}
+                        >
+                          {Object.entries(k.reasons).map(([id, label]) => (
+                            <option key={id} value={id}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                        <Input
+                          dir="ltr"
+                          placeholder={k.ticket}
+                          aria-label={k.ticket}
+                          value={reference}
+                          onChange={(e) => setReference(e.target.value)}
+                        />
+                        <Button
+                          className="h-auto max-w-full whitespace-normal py-1.5"
+                          icon={<KeyRound />}
+                          onClick={() => void read("master")}
+                        >
+                          {k.showMaster}
+                        </Button>
+                      </div>
+                    )
+                  ) : (
+                    <span className="xsmall faint">{k.masterOnly}</span>
+                  )}
+                  {isSuper && (
+                    <>
+                      {" "}
+                      <span className="xsmall faint">{t.forManager}</span>
+                    </>
+                  )}
+                </dd>
+              </>
+            )}
             <dt>{t.ports}</dt>
             <dd className="mono small" dir="ltr">
               {data

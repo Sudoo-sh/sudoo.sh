@@ -130,7 +130,7 @@ from typing import Any
 from flask import Blueprint, Response, abort, g, request, session
 from werkzeug.exceptions import HTTPException
 
-from sudoo import accounts, addons, auth, projects, teams
+from sudoo import accounts, addons, auth, frameworks, projects, teams
 from sudoo.auth import codes, github_access
 from sudoo.config import settings
 from sudoo.core import events, jobs
@@ -167,7 +167,7 @@ from sudoo.sales import placement
 
 from .. import credential_gate, grant_gate, signin
 from .. import validation as check
-from ..security import client_ip, log, refuse_unless, refuse_without_feature, refuse_without_premium
+from ..security import client_ip, log, refuse_repository, refuse_unless, refuse_without_feature, refuse_without_premium
 from . import instances as instances_api
 from . import masking as masking_api
 from . import project_build_history, project_health
@@ -319,7 +319,13 @@ def project_resource(
         "repository": (
             None if projects.is_plain(project) else {"full_name": repository, "url": f"https://github.com/{repository}"}
         ),
-        "odoo": {"version": project["odoo_version"], "edition": project["edition"]},
+        "framework": projects.framework_of(project),
+        "framework_name": frameworks.title_among(projects.framework_of(project), names),
+        "odoo": (
+            {"version": project["odoo_version"], "edition": project["edition"]}
+            if projects.framework_of(project) == frameworks.DEFAULT
+            else None
+        ),
         "origin": project.get("origin", "linked"),
         "created_at": iso(project.get("created_at")),
         "created_by": project.get("created_by") or None,
@@ -959,6 +965,8 @@ def change_project(project_id: str) -> Response:
     if "name" in data:
         values["name"] = _name(data, required=True)
     if "odoo_version" in data or "edition" in data:
+        if projects.framework_of(found) != frameworks.DEFAULT:
+            abort(409, "This project's instances do not run Odoo.")
         values["odoo_version"], values["edition"] = _version_and_edition(data, found)
         if projects.is_workspace(found) and (values["odoo_version"], values["edition"]) != (
             found["odoo_version"],
@@ -1005,6 +1013,7 @@ def connect_repository(project_id: str) -> Response:
     found = _project(project_id, "projects.manage")
     data = check.body()
     repository = _repository_in(data)
+    refuse_repository(repository)
     try:
         repository_connect.check(found, repository)
     except projects.ProjectError as refusal:

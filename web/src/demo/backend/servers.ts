@@ -4,7 +4,8 @@
 // instance is a job that ends with the instance on the other server. While the package does not run (the plan lacks
 // it), every instance is on the main server and the instances carry no server, as on a panel without it.
 
-import type { Instance, ServerChoice, ServerReference } from "@/api/types";
+import type { ServerChoice, ServerReference } from "@/api/types";
+import type { OdooInstance as Instance } from "@/lib/runs";
 import { publish } from "./bus";
 import { announce, startJob } from "./jobs";
 import { capacity, currentMetrics } from "./metrics";

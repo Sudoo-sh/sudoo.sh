@@ -366,8 +366,8 @@ def own_backups(name: str, kinds: tuple[str, ...] = KINDS) -> list[dict[str, Any
 
 def latest(name: str) -> dict[str, Any] | None:
     """The newest backup that "Restore the latest backup" would put back, or None: one of the instance's own."""
-    databases = odoo.databases(name)
-    return next((b for b in own_backups(name, RESTORABLE) if b["db"] in databases), None)
+    databases = odoo.databases(name)  # none: the framework has one of its own, in every backup
+    return next((b for b in own_backups(name, RESTORABLE) if not databases or b["db"] in databases), None)
 
 
 def remove_daily(name: str) -> None:

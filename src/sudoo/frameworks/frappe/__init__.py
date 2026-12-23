@@ -6,14 +6,20 @@ from __future__ import annotations
 import urllib.error
 import urllib.request
 from collections.abc import Iterable, Mapping
-from typing import TYPE_CHECKING
+from dataclasses import replace
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, ClassVar
+
+from sudoo.config import memory_bytes
+from sudoo.core.jobs import JobError
 
 from ..base import Framework, Image, Manifest, ServiceRules, ServiceSet
 from ..data import Backup, Restore
-from ..update import Needs, NewCode, Read, Step
+from ..update import Installation, Needs, NewCode, Read, Step
 from .backup import backup, restore
-from .layout import CACHE_IMAGE, DB_IMAGE, IMAGE, PORT, RULES, layout
-from .manifest import CAPABILITIES, ID, NAME, SITE, VERSIONS
+from .install import address, installation
+from .layout import BENCH, CACHE_IMAGE, DB_IMAGE, IMAGE, PORT, RULES, layout, write_secrets
+from .manifest import CAPABILITIES, ID, NAME, RUNS_ON, SITE, VERSIONS
 from .needs import needs
 
 if TYPE_CHECKING:
@@ -25,10 +31,15 @@ CREATABLE = False
 VERSION_KEY = "FRAPPE_VERSION"  # in an instance's .env
 
 
+def _sentences(error: JobError) -> str:
+    return " ".join(filter(None, (f"{str(error)[0].upper()}{str(error)[1:]}.", error.hint)))
+
+
 class FrappeFramework(Framework):
     manifest = Manifest(
         id=ID,
         name=NAME,
+        runs_on=RUNS_ON,
         # those every instance has; the workers and the scheduler depend on the settings (layout.py), and `setup` ends
         services=("proxy", "web", "live", "cache", "queue", "db"),
         capabilities=CAPABILITIES,
@@ -36,6 +47,8 @@ class FrappeFramework(Framework):
 
     inputs = (IMAGE, DB_IMAGE, CACHE_IMAGE, PORT)
     built_image = IMAGE
+    port_key = PORT
+    disk_folders: ClassVar = {"db": ("db", "/var/lib/mysql"), "files": ("web", f"{BENCH}/sites/{SITE}")}
 
     @property
     def rules(self) -> tuple[ServiceRules, ...]:
@@ -59,16 +72,71 @@ class FrappeFramework(Framework):
 
         return layout(self.settings, resources.stage_of(name), values, store.folder(name) / "config")
 
+    def memory(self, stage: str) -> int:
+        services = layout(self.settings, stage, dict.fromkeys(self.inputs, "0"), Path("/")).services
+        return sum(memory_bytes(str(one.limits["mem_limit"])) for one in services if not one.once)
+
     def needs(self, source: str, paths: Iterable[str], read: Read) -> Needs:
         return needs(source, paths, read)
 
     def backup(self, name: str, stamp: str) -> Backup:
         return backup(stamp)
 
+    def offered_apps(self, version: str) -> list[dict[str, Any]]:
+        from . import code
+
+        return code.offered(version, self.settings)
+
+    def apps_problem(self, apps: Iterable[Mapping[str, str]], version: str) -> str | None:
+        from . import code
+
+        try:
+            code.named(apps, version, self.settings)
+        except JobError as error:
+            return _sentences(error)
+        return None
+
+    def first_code(self, job: Job, apps: Iterable[Mapping[str, str]], version: str) -> NewCode:
+        from . import code
+
+        found = code.first_code(job, apps, version, self.settings)
+        return replace(found, values={VERSION_KEY: version, **found.values})
+
+    def prepare(self, config: Path) -> None:
+        write_secrets(config)
+
+    def installation(self, env: Mapping[str, str], password: str) -> Installation:
+        from . import code
+
+        names = [app.name for app in code.from_env(env) if app.name != "frappe"]
+        return installation(names, password, self.settings.timezone)
+
+    def address(self, url: str) -> tuple[str, Step]:
+        return address(url)
+
     def new_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
         from . import code
 
         return code.new_code(job, env, self.version_of(env), self.settings)
+
+    def newer_releases(self, env: Mapping[str, str]) -> list[dict[str, Any]]:
+        from . import code
+
+        return code.newer_releases(env, self.settings)
+
+    def releases_problem(self, env: Mapping[str, str], releases: Mapping[str, str]) -> str | None:
+        from . import code
+
+        try:
+            code.moved(code.from_env(env), releases)
+        except JobError as error:
+            return _sentences(error)
+        return None
+
+    def code_at(self, job: Job, env: Mapping[str, str], releases: Mapping[str, str]) -> NewCode | None:
+        from . import code
+
+        return code.at_releases(job, env, releases, self.version_of(env), self.settings)
 
     def migration(self) -> tuple[str, Step]:
         return "web", Step(("bench", "--site", SITE, "migrate"))
@@ -88,6 +156,17 @@ class FrappeFramework(Framework):
         from . import images
 
         return images.clean_up(envs, self.settings)
+
+    def name_with(self, apps: Iterable[str]) -> str:
+        return NAME if "erpnext" in apps else RUNS_ON
+
+    def apps_of(self, env: Mapping[str, str]) -> list[dict[str, str]]:
+        from . import code
+
+        try:
+            return [{"name": a.name, "url": a.url, "ref": a.ref, "commit": a.commit} for a in code.from_env(env)]
+        except JobError:  # shown only: updating says that the list cannot be read
+            return []
 
     def version_of(self, env: Mapping[str, str]) -> str:
         return env[VERSION_KEY]

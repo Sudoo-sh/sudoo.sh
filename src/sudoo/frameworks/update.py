@@ -73,3 +73,13 @@ class Step:
     command: tuple[str, ...]
     stdin: str = ""
     secret: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class Installation:
+    """How the data of a new instance is made (Framework.installation). Each step runs once in a new container of its
+    service, before the instance is started; no command: the service's own."""
+
+    start: tuple[str, ...]  # the services the steps need; they are ready before the first one
+    steps: tuple[tuple[str, Step], ...]
+    login: str  # who signs in with the password the panel made

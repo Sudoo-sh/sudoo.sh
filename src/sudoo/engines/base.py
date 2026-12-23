@@ -104,6 +104,10 @@ class Engine(ABC):
 
     # ------------------------------------------------------------ definition
 
+    def check_access(self) -> None:  # noqa: B027 - not abstract: Docker has nothing to ask
+        """Raise JobError when the panel cannot reach the platform now: asked before something is taken apart to be
+        put there (operations.change_engine)."""
+
     @abstractmethod
     def prepare_images(self, job: Job, images: tuple[Image, ...]) -> None:
         """Before a new instance: make its images available, the application's own first (a step of the job)."""
@@ -121,10 +125,18 @@ class Engine(ABC):
 
     @abstractmethod
     def up(
-        self, job: Job, name: str, *services: str, timeout: float = 600, orphans: bool = False, recreate: bool = True
+        self,
+        job: Job,
+        name: str,
+        *services: str,
+        timeout: float = 600,
+        orphans: bool = False,
+        recreate: bool = True,
+        ready: bool = False,
     ) -> None:
         """Start `services` (all when none). `orphans`: also remove what no longer belongs to the instance;
-        `recreate`: replace what runs with an older definition (else keep it running as it is)."""
+        `recreate`: replace what runs with an older definition (else keep it running as it is); `ready`: come back once
+        each of them says it is ready, for services that have such a check."""
 
     @abstractmethod
     def stop(self, job: Job, name: str, *services: str, timeout: float = 300, checked: bool = True) -> None:

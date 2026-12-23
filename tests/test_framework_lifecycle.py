@@ -11,6 +11,7 @@ every call is a command that goes around the engine.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import shutil
 import subprocess
@@ -138,9 +139,8 @@ def test_deleting_without_a_backup(world: World) -> None:
 # ---------------------------------------------------------------- what is still coupled
 
 
-@coupled(4, "a new instance reserves ODOO_PORT whatever it runs", AssertionError)
 def test_ports_are_reserved_as_the_framework_names_them() -> None:
-    ports = store.reserve_ports({"SAMPLE_PORT": 39800})
+    ports = store.reserve_ports({}, port=sample().port_key)
     store.release_ports(ports)
     assert set(ports) == {"GATEWAY_PORT", "SAMPLE_PORT"}
 
@@ -157,6 +157,20 @@ def test_creating(world: World) -> None:
     assert (env["FRAMEWORK"], env["ENGINE"], env["SAMPLE_VERSION"]) == ("sample", "fake", "1.0")
     assert not [key for key in env if key.startswith(("ODOO_", "DB_")) or key == "MASTER_PASSWORD"]
     assert world.running(OTHER) and OTHER in world.exposure.exposed
+
+
+def test_the_steps_name_what_the_instance_runs(world: World) -> None:
+    said = []
+    for action in (operations.restart, operations.wake):
+        job = world.job()
+        with contextlib.suppress(Exception):  # only what it is called counts here
+            action(job, NAME)
+        said.append(job.steps[0]["title"])
+    job = world.job()
+    operations.delete(job, NAME, no_backup=True)
+    said += [step["title"] for step in job.steps]
+    assert {"Restarting Sample", "Starting Sample", "Removing Sample, its database and its files"} <= set(said)
+    assert not any("Odoo" in title for title in said)
 
 
 @pytest.mark.parametrize("start", [operations.wake, operations.restart])
@@ -238,25 +252,32 @@ def test_updating_the_code(world: World, tmp_path: Path) -> None:
     assert (store.addons_dir(NAME) / "index.html").read_text() == "two" and world.running()
 
 
-@coupled(7, "the gateway routes only instances with an ODOO_PORT", AssertionError)
 def test_the_gateway_has_a_route_to_it(world: World) -> None:
     from sudoo.instances import gateway_link
 
-    assert NAME in json.loads(gateway_link.build_routes("service"))["instances"]
+    assert json.loads(gateway_link.build_routes("service"))["instances"][NAME]["odoo_port"] == 39701
+    store.update_env(NAME, FRAMEWORK="not-installed")
+    assert NAME not in json.loads(gateway_link.build_routes("service"))["instances"]
 
 
-@coupled(7, "disk use asks PostgreSQL and measures Odoo's filestore", IndexError)
 def test_measuring_its_disk(world: World) -> None:
     from sudoo.instances import disk_use
 
     assert disk_use.measure(NAME, False, True)["files"] > 0
 
 
-@coupled(10, "the API describes every instance as Odoo", KeyError)
 def test_the_api_describes_it(world: World, app: Flask) -> None:
     from sudoo.web.v1 import resources
 
     with app.test_request_context():
         found = resources.instance_resource(NAME)
-    assert found["runtime"] == {"framework": "sample", "version": "1.0", "edition": None, "database": None}
+    assert found["runtime"] == {
+        "framework": "sample", "name": "Sample", "version": "1.0", "edition": None, "database": None
+    }  # fmt: skip
+    assert found["apps"] == []
     assert found["odoo"] is None and found["capabilities"] == []
+    with app.test_request_context():
+        assert resources.instance_resource(NAME, full=True)["odoo_updates"] is None
+        store.update_env(NAME, FRAMEWORK="not-installed")
+        lost = resources.instance_resource(NAME)
+    assert lost["runtime"]["framework"] == "not-installed" and lost["odoo"] is None

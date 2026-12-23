@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sudoo import exposure
 from sudoo.core import jobs
 from sudoo.instances import naming, operations, stages, store
 from sudoo.repos import github
+
+if TYPE_CHECKING:
+    from sudoo.frameworks import Framework
 
 SHOWN = ("version", "edition", "db_name", "repo", "branch", "created_by", "stage", "project")
 """Facts of the plan shown while the instance is being created (web/v1/resources.creating_resource): no ports, no
@@ -118,10 +121,50 @@ def build(
     }
 
 
+def build_with_apps(
+    framework: Framework,
+    *,
+    version: str,
+    apps: list[dict[str, str]],
+    stage: str,
+    user: str,
+    switches: Mapping[str, Any],
+    custom_name: str = "",
+    project: str = "",
+) -> dict[str, Any]:
+    """The plan of an instance whose code is a set of apps built into an image (built_code.create_instance)."""
+    name, _ = naming.plan_name(
+        "", "", custom_name, version, plain=naming.slug(framework.name_with(app["name"] for app in apps))
+    )
+    return {
+        "framework": framework.manifest.id,
+        "name": name,
+        "db_name": "",  # the framework's own, never chosen
+        "repo": "",
+        "branch": "",
+        "version": version,
+        "edition": "",
+        "apps": apps,
+        "stage": stage,
+        "delete_after_days": int(switches["delete_after_days"]),
+        "auto_update": False,  # nothing looks for new commits of an instance's apps yet
+        "auto_upgrade": False,
+        "auto_pause": bool(switches["auto_pause"]),
+        "ports": store.reserve_ports(exposure.provider().instance_ports(), port=framework.port_key),
+        "created_by": user,
+        "from_backup": None,
+        "from_production": None,
+        "project": project,
+    }
+
+
 def start(plan: dict[str, Any], user: str, fn: Callable[..., object] | None = None, *args: Any) -> jobs.Job:
     """Start the creation's job; record the branch's stage in its project when the branch has none yet. `fn`: what
     the job runs instead of operations.create, fn(job, plan, *args) (a database upgrade's test instance)."""
     details = {key: plan[key] for key in (*SHOWN, "auto_update", "auto_upgrade", "auto_pause", "delete_after_days")}
+    if "framework" in plan:
+        details["framework"] = plan["framework"]
+        details["app_names"] = [app["name"] for app in plan.get("apps") or []]
     if plan["project"] and plan["branch"]:
         details["build"] = "create"  # the first build of the branch's instance (projects/builds.py)
     before: list[Any] = []

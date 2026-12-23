@@ -132,7 +132,7 @@ leaves out is one whose [capabilities](#6-capabilities) it does not list.
 
 | Group | What it covers | Odoo | Frappe (later) |
 | :--- | :--- | :--- | :--- |
-| `manifest` | id, display name, editions, services, capabilities; the versions offered, and an instance's version and edition | 16.0 and later, Community and Enterprise | `version-15`, `version-16` |
+| `manifest` | id, display name (what people choose: ERPNext, whose id is `frappe`; `name_with` says what an instance with other apps is called), editions, services, capabilities; the versions offered, and an instance's version and edition | 16.0 and later, Community and Enterprise | `version-15`, `version-16` |
 | `layout` | the service set, configuration files, the `.env` keys it owns, its project, container, network and volume names | `odoo` and `db`, `odoo.conf` | web, socketio, workers, scheduler, Redis, MariaDB |
 | `lifecycle` | first installation, start, readiness, stop, delete | `odoo -i base` | `bench new-site` |
 | `build` | the source layout, what a push changed, build steps, tests, what can be installed | `__manifest__.py`, `--test-enable` | `apps.txt`, `bench build` |
@@ -177,6 +177,10 @@ list, and for nothing else.
 
 A capability is a name in the framework's manifest. The panel offers only what is listed: the web app hides the rest,
 and the API answers 404 with a problem document that says the framework does not support it.
+
+The endpoints of an instance (`/instances/<name>/...`) were written for Odoo. For any other framework only those listed
+in `web/framework_gate.py` answer; one joins the list once it works without knowing the application. Not there yet: logs,
+the shell, resources, access rules, changing the administrator's password.
 
 | Capability | What it turns on |
 | :--- | :--- |
@@ -275,7 +279,8 @@ Kubernetes is the moment to look at one description for both. A framework withou
    the backups use the name alone.
 6. **Shared `.env` keys** mean the same for every framework: `GATEWAY_PORT`, `STAGE`, `PROJECT`, `GIT_BRANCH`,
    `SOURCE`, `AUTO_*`, `DELETE_AFTER_DAYS`, `CREATED_AT`, `CREATED_BY`, `OWNER`, `INSTANCE_ID`, `ENGINE`, `FRAMEWORK`.
-   Every other key belongs to the framework. A key that ends in `_PORT` is a reserved port, whoever owns it.
+   The administrator's login and password are under `ODOO_ADMIN_LOGIN` and `ODOO_ADMIN_PASSWORD_SEALED` for every
+   framework. Every other key belongs to the framework. A key that ends in `_PORT` is a reserved port, whoever owns it.
 7. **An instance never changes framework.** `FRAMEWORK` is written once, when the instance is created.
 8. **Projects** gain `framework` (absent: `odoo`). `odoo_version` and `edition` stay, and are read through the
    framework.

@@ -31,6 +31,7 @@ const en = {
     start: "Start",
     restart: "Restart",
     getLatest: "Get latest code",
+    changeRelease: "Choose another release",
     /** the two buttons while their job runs and for a moment after it succeeded (with the interface effects on) */
     restarting: "Restarting…",
     restarted: "Restarted",
@@ -47,7 +48,21 @@ const en = {
     delete: "Delete…",
   },
   /** titles of the jobs the buttons start, as the toasts name them */
+  releases: {
+    title: "Choose another release",
+    text: "Newer releases of the version this instance has. The data is backed up first, and if anything fails the instance is put back as it was.",
+    current: (ref: string) => `Now at ${ltr(ref)}`,
+    stay: (ref: string) => `Stay at ${ltr(ref)}`,
+    newest: "This is the newest release.",
+    unread: "Its releases could not be read. Try again in a few minutes.",
+    none: "No app of this instance is at a release. Get latest code brings the newest code of their branches.",
+    noWayBack:
+      "There is no way back to an older release, except by restoring a backup. The instance is not available while its data is changed; the first time can take half an hour.",
+    production: "This is the production instance: its users cannot work until the change is finished.",
+    run: "Change the release",
+  },
   jobs: {
+    changeRelease: "Change the release",
     start: "Start",
     restart: "Restart",
     update: "Get latest code",
@@ -113,6 +128,7 @@ const en = {
     database: "Database",
     repository: "Repository",
     nonePlain: "None: plain Odoo",
+    apps: "Apps",
     none: "None",
     runningFor: "Running for",
     disk: "Disk",
@@ -150,6 +166,11 @@ const en = {
       "The database ",
       db,
       ` and its files go back to how they were on ${when}. Changes made since then are replaced.`,
+    ],
+    restoreData: (name: ReactNode, when: string) => [
+      "The data and files of ",
+      name,
+      ` go back to how they were on ${when}. Changes made since then are replaced.`,
     ],
     restoreAfter: (rollback: ReactNode, name: ReactNode) => [
       'The current state is backed up first and kept as "Before a restore": the instance offers ',
@@ -346,6 +367,7 @@ const en = {
   },
   access: {
     title: "Odoo sign-in",
+    signIn: "Sign-in",
     recorded: "viewing is recorded in the audit log",
     show: "Show the passwords",
     address: "Address",
@@ -482,6 +504,7 @@ const ar: typeof en = {
     start: "شغّل",
     restart: "أعد التشغيل",
     getLatest: "اجلب أحدث شيفرة",
+    changeRelease: "اختر إصدارًا آخر",
     restarting: "جارٍ إعادة التشغيل…",
     restarted: "أُعيد التشغيل",
     gettingLatest: "جارٍ جلب أحدث شيفرة…",
@@ -496,7 +519,21 @@ const ar: typeof en = {
     switchOff: "أطفئ",
     delete: "احذف…",
   },
+  releases: {
+    title: "اختر إصدارًا آخر",
+    text: "الإصدارات الأحدث من نسخة هذه البيئة. تُنسخ البيانات احتياطيًا أولًا، وإن فشل أي شيء تعود البيئة كما كانت.",
+    current: (ref) => `الآن على ${ltr(ref)}`,
+    stay: (ref) => `ابقَ على ${ltr(ref)}`,
+    newest: "هذا أحدث إصدار.",
+    unread: "تعذّرت قراءة إصداراته. حاول مجددًا بعد بضع دقائق.",
+    none: "لا يوجد في هذه البيئة تطبيق على إصدار محدد. زر «اجلب أحدث شيفرة» يجلب أحدث شيفرة من فروعها.",
+    noWayBack:
+      "لا عودة إلى إصدار أقدم إلا باستعادة نسخة احتياطية. ولا تكون البيئة متاحة أثناء تغيير بياناتها؛ وقد تستغرق المرة الأولى نصف ساعة.",
+    production: "هذه بيئة الإنتاج: لا يستطيع مستخدموها العمل حتى ينتهي التغيير.",
+    run: "غيّر الإصدار",
+  },
   jobs: {
+    changeRelease: "تغيير الإصدار",
     start: "التشغيل",
     restart: "إعادة التشغيل",
     update: "جلب أحدث شيفرة",
@@ -561,6 +598,7 @@ const ar: typeof en = {
     database: "قاعدة البيانات",
     repository: "المستودع",
     nonePlain: "لا يوجد: Odoo مجرد",
+    apps: "التطبيقات",
     none: "لا يوجد",
     runningFor: "تعمل منذ",
     disk: "القرص",
@@ -596,6 +634,11 @@ const ar: typeof en = {
     restoreText: (db, when) => [
       "تعود قاعدة البيانات ",
       db,
+      ` وملفاتها إلى ما كانت عليه في ${when}. وتُستبدل التغييرات التي جرت منذ ذلك الحين.`,
+    ],
+    restoreData: (name, when) => [
+      "تعود بيانات ",
+      name,
       ` وملفاتها إلى ما كانت عليه في ${when}. وتُستبدل التغييرات التي جرت منذ ذلك الحين.`,
     ],
     restoreAfter: (rollback, name) => [
@@ -785,6 +828,7 @@ const ar: typeof en = {
   },
   access: {
     title: "تسجيل الدخول إلى Odoo",
+    signIn: "تسجيل الدخول",
     recorded: "يُسجَّل الاطلاع في سجل التدقيق",
     show: "اعرض كلمات المرور",
     address: "العنوان",

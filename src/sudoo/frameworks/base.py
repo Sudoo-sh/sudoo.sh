@@ -11,12 +11,13 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from sudoo.config import Settings
 
 from .data import Backup, Restore
-from .update import Needs, NewCode, Read, Step
+from .update import Installation, Needs, NewCode, Read, Step
 
 if TYPE_CHECKING:
     from sudoo.core.jobs import Job
@@ -139,10 +140,12 @@ class ServiceRules:
 @dataclass(frozen=True, slots=True)
 class Manifest:
     id: str  # the entry point's name, and the FRAMEWORK key of its instances
-    name: str  # as people read it
+    name: str  # as people read it: what they choose for a new instance
     services: tuple[str, ...]  # what an instance is made of; the first is the one visitors reach
     editions: tuple[str, ...] = ()  # () when there is only one
     capabilities: frozenset[str] = frozenset()
+    runs_on: str = ""
+    """What `name` is an application of, when that is something else: ERPNext runs on Frappe."""
     code: tuple[str, ...] = ()
     """Modules of the panel outside frameworks/<id>/ that belong to this framework only, until they move there."""
 
@@ -164,6 +167,10 @@ class Framework(ABC):
     built_image: ClassVar[str] = ""
     """Which of `inputs` names an image built on this server, for this instance's code: no registry has it, so it is
     neither downloaded nor among `images`."""
+    port_key: ClassVar[str] = ""
+    """The .env key of the port on 127.0.0.1 the gateway sends visitors to. The panel reserves it before a creation."""
+    disk_folders: ClassVar[Mapping[str, tuple[str, str]]] = {}
+    """Where an instance keeps its data: "db" and "files", each with a service and a folder in it, to measure."""
     config_file: ClassVar[str] = ""
     """The application's configuration file in the instance's folder, protected and put back like the Compose file."""
     owner_input: ClassVar[str] = ""
@@ -194,6 +201,11 @@ class Framework(ABC):
         """What instance `name` runs, with the settings and limits of now. `values`: what shapes its containers, from
         the panel's record of the instance and not from its .env (instances/integrity.py inputs)."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not describe its services yet")
+
+    def memory(self, stage: str) -> int | None:
+        """The most bytes the services of an instance of `stage` may take together; None when the panel's own limits
+        for a stage, project and branch say it (instances/resources.py)."""
+        return None
 
     def needs(self, source: str, paths: Iterable[str], read: Read) -> Needs:
         """What a change to `paths` of `source` (a repository, by the name the framework gives it) needs."""
@@ -242,10 +254,50 @@ class Framework(ABC):
 
     # An application whose code is in an image built here (`built_image`): instances/built_code.py runs these.
 
+    def offered_apps(self, version: str) -> list[dict[str, Any]]:
+        """The apps a new instance of `version` can be made of without looking for them, each with its name, url,
+        `required`, its newest `releases` and, without any, the `problem`."""
+        return []
+
+    def apps_problem(self, apps: Iterable[Mapping[str, str]], version: str) -> str | None:
+        """Why an instance of `version` cannot be made of these apps, in a sentence, before anything is downloaded; None
+        when nothing speaks against it. `apps`: as for `first_code`."""
+        return f"{self.manifest.name} instances cannot be created from apps."
+
+    def first_code(self, job: Job, apps: Iterable[Mapping[str, str]], version: str) -> NewCode:
+        """The code of a new instance, in an image built now. `apps`: what was chosen, each with a name, a url and a
+        ref (a branch or tag); `values` of the answer is everything of the framework's own that .env gets."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
+
+    def prepare(self, config: Path) -> None:  # noqa: B027 - most need nothing
+        """Write what a new instance needs in its config folder before anything starts: passwords, say."""
+
+    def installation(self, env: Mapping[str, str], password: str) -> Installation:
+        """How the data of a new instance is made; `password`: the administrator's."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
+
+    def address(self, url: str) -> tuple[str, Step]:
+        """The service that is told the instance's public address, for the links in its e-mails, and how."""
+        raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
+
     def new_code(self, job: Job, name: str, env: Mapping[str, str]) -> NewCode | None:
         """The newest code of the instance, in an image built now; None when it runs that already. The instance is
         not touched."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not build images")
+
+    def newer_releases(self, env: Mapping[str, str]) -> list[dict[str, Any]]:
+        """The apps of an instance that are at a release, each with its name, its `ref`, the `releases` it can go to
+        and, when they could not be read, the `problem`."""
+        return []
+
+    def releases_problem(self, env: Mapping[str, str], releases: Mapping[str, str]) -> str | None:
+        """Why the apps of an instance cannot go to these releases (app: release), as people read it; None: they can.
+        Asked before the job, without reading any repository."""
+        return "The apps of this instance have no releases to choose from."
+
+    def code_at(self, job: Job, env: Mapping[str, str], releases: Mapping[str, str]) -> NewCode | None:
+        """The instance's code with these apps at these releases, built; None when it is what it has already."""
+        raise NotImplementedError
 
     def migration(self) -> tuple[str, Step]:
         """The service that migrates the data to new code, and how."""
@@ -262,6 +314,18 @@ class Framework(ABC):
 
     def clean_up_images(self, envs: Iterable[Mapping[str, str]]) -> list[str]:
         """Remove the images built here that no instance needs; which those were. `envs`: the .env of every instance."""
+        return []
+
+    def name_with(self, apps: Iterable[str]) -> str:
+        """What an instance with these apps (their names) is called."""
+        return self.manifest.name
+
+    def name_of(self, env: Mapping[str, str]) -> str:
+        """What an instance is called, from its .env."""
+        return self.name_with(app["name"] for app in self.apps_of(env))
+
+    def apps_of(self, env: Mapping[str, str]) -> list[dict[str, str]]:
+        """The apps an instance runs, each with its name, url, ref and commit; none where the code is a folder."""
         return []
 
     @abstractmethod

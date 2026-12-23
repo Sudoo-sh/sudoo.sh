@@ -15,7 +15,7 @@ from sudoo.frameworks.frappe.apps import (
     build_args,
     image_key,
     image_ref,
-    newest_release,
+    releases,
 )
 
 FRAPPE = App("frappe", "https://github.com/frappe/frappe", "v16.68.0", "a" * 40)
@@ -68,10 +68,10 @@ def test_the_build_reads_the_apps_from_the_panels_copies() -> None:
     ]
 
 
-def test_the_newest_release_is_found_by_number() -> None:
+def test_releases_are_sorted_by_number() -> None:
     tags = ["v16.9.0", "v16.10.1", "v16.10.0", "v17.0.0", "v16.11.0-beta.1", "version-16", "v15.200.0"]
-    assert newest_release(tags, "16") == "v16.10.1"
-    assert newest_release(tags, "14") is None
+    assert releases(tags, "16")[0] == "v16.10.1"
+    assert releases(tags, "14") == []
 
 
 @pytest.mark.parametrize(

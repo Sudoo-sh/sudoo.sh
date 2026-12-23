@@ -90,7 +90,7 @@ def layout(
             name, values[IMAGE], **{
                 # what the application logs goes to the service's output, which the Logs tab shows, not to files that grow
                 "environment": {"FRAPPE_STREAM_LOGGING": "1", **(environment or {})},
-                "networks": (INSIDE,), "command": command, "after": ("setup",), "limits": limits(name),
+                "networks": (INSIDE,), "entrypoint": START, "command": command, "after": ("setup",), "limits": limits(name),
                 "mounts": (Mount("sites", f"{BENCH}/sites"), Mount("logs", f"{BENCH}/logs")),
                 "memory_folders": BENCH_FOLDERS, **more,
             },
@@ -131,7 +131,8 @@ def layout(
             health=Health(_answers(8000), start_seconds=120),
             stop_seconds=30,
         ),
-        bench("live", ("node", f"{BENCH}/apps/frappe/socketio.js"), environment={"BACKEND": "web:8000"}),
+        bench("live", ("node", f"{BENCH}/apps/frappe/socketio.js"), entrypoint=START_LIVE,
+              environment={"BACKEND": "web:8000"}),
     ]  # fmt: skip
     queues = {"worker": "short,default,long"}
     if sized("workers") == "split":
@@ -171,7 +172,17 @@ def _answers(port: int) -> tuple[str, ...]:
     return ("curl", "-fsS", "-o", "/dev/null", "-H", f"Host: {SITE}", f"http://127.0.0.1:{port}/api/method/ping")
 
 
+_CHECK_LIVE = "node /usr/local/lib/check-backend.js --realtime"  # the image's own check of its configuration
+
+START = ("bash", "-ec", 'umask 0002; exec "$@"', "-")
+"""In the place of the image's own start script. That one first deletes and makes the link to the web pages' files
+(sites/assets), in every service and every single command, on the volume they share: when two did it at once, one ended
+with an error, and the instance did not start. Here `setup` makes the link, before any other service starts."""
+
+START_LIVE = ("bash", "-ec", f'umask 0002; {_CHECK_LIVE}; exec "$@"', "-")
+
 _SETUP = """\
+[ "$(readlink sites/assets)" = "$PWD/assets" ] || { rm -rf sites/assets; ln -s "$PWD/assets" sites/assets; }
 ls -1 apps > sites/apps.txt
 bench set-config -g db_host db
 bench set-config -gp db_port 3306
@@ -193,7 +204,7 @@ def _exactly(*words: str) -> tuple[str, ...]:
 
 
 def _bench(name: str, title: str, command: tuple[str, ...], **more: Any) -> ServiceRules:
-    return ServiceRules(name, title, IMAGE, command=command, **more)
+    return ServiceRules(name, title, IMAGE, command=command, **{"entrypoint": _exactly(*START), **more})
 
 
 def _cache(name: str, title: str) -> ServiceRules:
@@ -207,7 +218,7 @@ def _cache(name: str, title: str) -> ServiceRules:
 RULES = (
     _bench("proxy", "the web server", _exactly("nginx-entrypoint.sh"), published=True, health=_exactly(*_answers(8080))),
     _bench("web", "the application", _exactly("start.sh"), health=_exactly(*_answers(8000))),
-    _bench("live", "the live updates", _exactly("node", f"{BENCH}/apps/frappe/socketio.js")),
+    _bench("live", "the live updates", _exactly("node", f"{BENCH}/apps/frappe/socketio.js"), entrypoint=_exactly(*START_LIVE)),
     _bench("setup", "the setup", _exactly("-ec", _SETUP), entrypoint=("bash",)),
     *(
         _bench(name, title, ("bench", "worker", "--queue", "[a-z]+(,[a-z]+)*"), optional=True)

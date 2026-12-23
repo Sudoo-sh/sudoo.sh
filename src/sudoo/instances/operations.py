@@ -619,7 +619,7 @@ def delete(job: Job, name: str, without_backup: bool = False, no_backup: bool = 
         job.note("No backup: this instance's data is throw-away.")
     else:
         _backup_before_deletion(job, name, without_backup)
-    job.step("Removing Odoo, its database and its files")
+    job.step(f"Removing {frameworks.title_of(name)}, its database and its files")
     mail_catcher.detach(name)  # Docker keeps a network something is connected to
     engines.of(name).remove(job, name)
     gateway.remove(name)
@@ -941,13 +941,13 @@ def expires_at(env: dict[str, str]) -> int | None:
 
 def restart(job: Job, name: str) -> None:
     job.expect(2)
-    job.step("Restarting Odoo")
+    job.step(f"Restarting {frameworks.title_of(name)}")
     _start_odoo(job, name, restart=True)
 
 
 def wake(job: Job, name: str) -> None:
     job.expect(2)
-    job.step("Starting Odoo")
+    job.step(f"Starting {frameworks.title_of(name)}")
     _start_odoo(job, name)
 
 

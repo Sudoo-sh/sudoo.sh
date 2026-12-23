@@ -8,14 +8,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Failed package downloads on other servers:** three settings (Settings, Servers) for how a server's agent tries a
+  failed download of its package again: how many times, the first pause and the longest pause. They take effect with a
+  version of the servers package that tries again by itself.
+
+## [3.13.0] - 2026-12-23
+
+### Added
+
+- **Installer:** `sudoo-install agent update` updates a joined server (its agent, gateway and mail catcher) and keeps its
+  identity, instances and data. When the new version does not work, the one from before runs again. `update` on a joined
+  server does the same and never starts a panel there.
 - **Every connected repository when choosing one:** New project, New instance, and connecting a project or an instance to a
   repository list the repositories connected with a deploy key too, also without a GitHub App. Each says how it is
   connected and which project uses it. One that is not finished opens **Finish setup**, and **Connect another repository**
   connects one without leaving the form and chooses it.
-- **Failed package downloads on other servers:** three settings (Settings, Servers) for how a server's agent tries a
-  failed download of its package again: how many times, the first pause and the longest pause. They take effect with a
-  version of the servers package that tries again by itself.
 - The list does not wait for a slow GitHub longer than `REPOSITORY_LIST_WAIT_SECONDS` (2).
+- **Who sees repositories that are in no project:** a new setting, `REPOSITORIES_WITHOUT_PROJECT`. As before, everyone who
+  may create instances sees them. With `project_managers` only people whose panel role may manage projects see and use
+  them; for everyone else, by name too, the panel answers as if the repository did not exist.
 
 ### Changed
 
@@ -32,6 +43,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Installer, Kubernetes engine:** the setup waits for the cluster's certificate instead of stopping when it is not
+  there yet.
 - The page counted an emoji in a new password as two characters, and did not know the user name of an account that does
   not exist yet, so it could accept a password the server then refused.
 - The new password fields have their label for screen readers.
@@ -3041,7 +3054,8 @@ Use `sudoo` instead of `python3 manage.py` in commands.
 - Documentation in `docs/`, also shown inside the panel.
 - Contributor files: contributing guide, security policy, code of conduct, issue and pull request templates, continuous integration and Dependabot.
 
-[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.1...HEAD
+[Unreleased]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.13.0...HEAD
+[3.13.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.1...v3.13.0
 [3.12.1]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.12.0...v3.12.1
 [3.12.0]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.7...v3.12.0
 [3.11.7]: https://github.com/Sudoo-sh/sudoo.sh/compare/v3.11.6...v3.11.7

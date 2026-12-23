@@ -476,6 +476,18 @@ def _abandon(job: Job) -> None:
 
 
 def _run(job: Job, fn: Callable[..., object], args: tuple[Any, ...]) -> None:
+    try:
+        _run_locked(job, fn, args)
+    finally:
+        # only now is the instance free: whoever reads it because of these events must not be told that it is busy
+        job.changed()
+        ended = job.kind == "delete" and job.status == "success"  # announced already, before its name is free again
+        nothing_left = job.kind == "create" and job.status == "failed"  # operations.create announces the removal
+        if not ended and not nothing_left and not is_panel_job(job.instance):
+            events.publish("instance", job.instance)
+
+
+def _run_locked(job: Job, fn: Callable[..., object], args: tuple[Any, ...]) -> None:
     with INSTANCE_LOCKS[job.instance]:
         ACTIVE_JOB[job.instance] = job
         _GENERATIONS[job.instance] += 1
@@ -526,14 +538,9 @@ def _run(job: Job, fn: Callable[..., object], args: tuple[Any, ...]) -> None:
             job.finished_mono = time.monotonic()
             _publish_end(job)
             ACTIVE_JOB.pop(job.instance, None)
-            _GENERATIONS[job.instance] += 1  # before the events below: clients that reload see the new state
-            job.changed()
+            _GENERATIONS[job.instance] += 1  # before the events (_run): clients that reload see the new state
             if job.kind == "delete" and job.status == "success":
                 events.publish("instance.deleted", job.instance, {"name": job.instance})
-            elif job.kind == "create" and job.status == "failed":
-                pass  # nothing was left (operations.create announces the removal), or the name was someone else's
-            elif not is_panel_job(job.instance):
-                events.publish("instance", job.instance)
             _tell(_END_LISTENERS, job)
 
 

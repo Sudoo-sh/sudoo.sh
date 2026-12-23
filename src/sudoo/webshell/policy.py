@@ -152,7 +152,7 @@ def plan(user: dict[str, str], name: str, target: str, *, as_root: bool = False,
         if user["role"] != "super_admin":
             raise Refused(403, "root-super-admins", "Only super admins open root shells.")
     if not default:
-        return _other(name, env, target, production, bool(user.get("support")))
+        return _other(user, name, env, target, production)
     service = SERVICE[target]
     database = env.get("DB_NAME", "")
     shell_env: tuple[tuple[str, str], ...] = ()
@@ -179,13 +179,14 @@ def plan(user: dict[str, str], name: str, target: str, *, as_root: bool = False,
     )
 
 
-def _other(name: str, env: dict[str, str], target: str, production: bool, support: bool) -> Plan:
+def _other(user: dict[str, str], name: str, env: dict[str, str], target: str, production: bool) -> Plan:
     """The shell as the framework of the instance describes it."""
     shell = next(shell for shell in _shells(name) if shell.target == target)
     framework, more = frameworks.of(name), {}
     if not shell.command:
         runs = f"{framework.name_of(env)} {framework.version_of(env)}"
-        more = welcome.other_environment(name, env, runs, shell.folder, shell.help)
+        commands = shell.help + (shell.database_help if _opens_database(user, name) else ())
+        more = welcome.other_environment(name, env, runs, shell.folder, commands)
     return Plan(
         instance=name,
         target=target,
@@ -196,10 +197,19 @@ def _other(name: str, env: dict[str, str], target: str, production: bool, suppor
         workdir=shell.folder,
         root=False,
         production=production,
-        recorded=support or recorded(production, False),
+        recorded=bool(user.get("support")) or recorded(production, False),
         stage=stages.of(env),
         env=tuple(more.items()),
     )
+
+
+def _opens_database(user: dict[str, str], name: str) -> bool:
+    """Whether the terminal lists the commands for the database. The list only: a terminal reaches the application's
+    data in any case (docs/SECURITY.md)."""
+    try:
+        return bool(plan(user, name, "database", confirmed=True))
+    except Refused:
+        return False
 
 
 def _psql_in_production(user: dict[str, str], name: str) -> bool:

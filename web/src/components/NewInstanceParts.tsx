@@ -27,7 +27,7 @@ export function RunsChoice({
   const t = useT(words);
   const choices = [
     { id: "odoo", name: "Odoo", text: t.runsOdoo },
-    ...others.map((f) => ({ id: f.id, name: f.name, text: t.runsApps(f.name) })),
+    ...others.map((f) => ({ id: f.id, name: f.name, text: t.runsApps(f.runs_on ?? f.name) })),
   ];
   return (
     <section className="card">

@@ -77,7 +77,7 @@ const en = {
   notCreated: "Not created",
   runs: "What it runs",
   runsOdoo: "Your modules from GitHub, or the official Odoo.",
-  runsApps: (name: string) => `${name} and the apps you choose.`,
+  runsApps: (name: string) => `Runs on the ${name} framework, with the apps you choose.`,
   appsText:
     "Pick a version and the apps to install. Sudoo.sh downloads their code, prepares it, starts the instance with its own database and gives it a link.",
   appsVersionHint: (name: string) => `The ${name} version. The releases below belong to it.`,
@@ -179,7 +179,7 @@ const ar: typeof en = {
   notCreated: "لم تُنشأ",
   runs: "ما الذي تشغّله",
   runsOdoo: "وحداتك من GitHub، أو Odoo الرسمي.",
-  runsApps: (name) => `${ltr(name)} والتطبيقات التي تختارها.`,
+  runsApps: (name) => `يعمل على إطار ${ltr(name)}، مع التطبيقات التي تختارها.`,
   appsText:
     "اختر الإصدار والتطبيقات المطلوب تثبيتها. ينزّل Sudoo.sh شيفرتها ويجهّزها، ويشغّل البيئة بقاعدة بيانات خاصة بها، ويمنحها رابطًا.",
   appsVersionHint: (name) => `إصدار ${ltr(name)}. الإصدارات الفرعية أدناه تابعة له.`,

@@ -170,7 +170,9 @@ def test_its_own_memory_counts(admin: Client, started: list[Any], monkeypatch: p
 def test_the_name_the_form_suggests(admin: Client, started: list[Any]) -> None:
     ask = "/api/v1/instance-plan?framework=frappe&version=16"
     found = admin[0].get(ask).json["data"]
-    assert found["name"].startswith("frappe-16-") and found["database"] == ""
+    assert found["name"].startswith("erpnext-16-") and found["database"] == ""
+    assert admin[0].get(ask + "&apps=frappe,erpnext").json["data"]["name"].startswith("erpnext-16-")
+    assert admin[0].get(ask + "&apps=frappe").json["data"]["name"].startswith("frappe-16-")
     assert admin[0].get(ask + "&name=books").json["data"]["name"] == "books"
     assert admin[0].get("/api/v1/instance-plan?framework=other").status_code == 400
 

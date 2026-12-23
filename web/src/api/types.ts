@@ -2024,10 +2024,12 @@ export interface Version {
   enterprise: boolean;
 }
 
-/** GET /frameworks: what instances can run here; `offered`: new ones can be made with it */
+/** GET /frameworks: what instances can run here; `offered`: new ones can be made with it; `runs_on`: the framework
+ *  under it, when the name is an application's */
 export interface FrameworkInfo {
   id: string;
   name: string;
+  runs_on: string | null;
   offered: boolean;
   versions: string[];
   editions: string[];

@@ -42,7 +42,14 @@ export function NewInstanceWithApps({ framework }: { framework: FrameworkInfo })
   const [autoPause, setAutoPause] = useState<boolean | null>(null); // null: the stage's default
   const [lifetime, setLifetime] = useState<number | null>(null);
 
-  const { data: plan } = usePlan("", "", "", version, "", framework.id);
+  // only once one is switched off: what is left decides what the instance is called
+  const chosenNames = without.length
+    ? (offered ?? [])
+        .filter((app) => !without.includes(app.name))
+        .map((app) => app.name)
+        .join(",")
+    : "";
+  const { data: plan } = usePlan("", "", "", version, "", framework.id, chosenNames);
   const production = stage === "production";
   const refused = production ? (plan?.production.refusal ?? null) : null;
   const defaults = plan?.stage_defaults[stage];

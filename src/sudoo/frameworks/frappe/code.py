@@ -41,20 +41,25 @@ def from_env(env: Mapping[str, str]) -> tuple[App, ...]:
         raise JobError("the list of this instance's apps cannot be read", hint=str(error)) from error
 
 
-def chosen(apps: Iterable[Mapping[str, str]]) -> tuple[App, ...]:
-    """The apps somebody chose, each at the commit its branch or tag is at now."""
-    found = []
-    for one in apps:
-        try:
-            # checked before git gets any of it; the commit is a placeholder until then
-            app = App(one["name"], one["url"], one["ref"], "0" * 40)
-        except (KeyError, ValueError) as error:
-            raise JobError("the list of apps cannot be used", hint=str(error)) from error
-        found.append(replace(app, commit=_commit_of(app)))
+def named(apps: Iterable[Mapping[str, str]], version: str, settings: Settings) -> tuple[App, ...]:
+    """The apps somebody chose, checked as far as that goes without their code: their commits are still zeros. Raises
+    JobError."""
     try:
-        return app_list(found)
-    except ValueError as error:
-        raise JobError("the list of apps cannot be used", hint=str(error)) from error
+        found = app_list(App(one["name"], one["url"], one["ref"], "0" * 40) for one in apps)
+    except (KeyError, ValueError) as error:
+        raise JobError("the list of apps cannot be used", hint=f"{error}.") from error
+    if len(found) > settings.frappe_apps_max:
+        raise JobError(f"an instance can have at most {settings.frappe_apps_max} apps (FRAPPE_APPS_MAX)")
+    images.check_refs(found, settings)
+    frappe = found[0].ref
+    if version_of_branch(frappe) not in (None, version):
+        raise JobError(f"Frappe {frappe} is not version {version}", hint="Choose a release of the same version.")
+    return found
+
+
+def chosen(apps: Iterable[Mapping[str, str]], version: str, settings: Settings) -> tuple[App, ...]:
+    """The apps somebody chose, each at the commit its branch or tag is at now."""
+    return tuple(replace(app, commit=_commit_of(app)) for app in named(apps, version, settings))
 
 
 def _commit_of(app: App) -> str:
@@ -80,11 +85,7 @@ def _commit_of(app: App) -> str:
 
 
 def first_code(job: Job, apps: Iterable[Mapping[str, str]], version: str, settings: Settings) -> NewCode:
-    found = chosen(apps)
-    frappe = found[0].ref
-    major = version_of_branch(frappe)
-    if major is not None and major != version:
-        raise JobError(f"Frappe {frappe} is not version {version}", hint="Choose a release of the same version.")
+    found = chosen(apps, version, settings)
     made = recipe(version, settings)
     return NewCode(
         image=images.ensure(job, made, found, settings),

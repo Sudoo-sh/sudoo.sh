@@ -1214,6 +1214,8 @@ export interface Project {
   /** "repository": a GitHub repository (or a Workspace's Product code); "plain": no repository of its own */
   kind?: "repository" | "plain";
   repository: { full_name: string; url: string } | null;
+  /** what its instances run ("odoo" without it); for another framework `odoo` is null, and no page shows one yet */
+  framework?: string;
   odoo: { version: string; edition: "community" | "enterprise" };
   /** linked: an existing repository; created: a new, empty one made from the panel; adopted: from existing instances */
   origin: "linked" | "created" | "adopted";

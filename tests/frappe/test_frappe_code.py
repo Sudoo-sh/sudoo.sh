@@ -152,7 +152,7 @@ def test_a_new_instance_gets_the_commits_its_apps_are_at(monkeypatch: pytest.Mon
 def test_apps_that_cannot_be_used_are_refused(monkeypatch: pytest.MonkeyPatch, app: dict[str, str]) -> None:
     choose(monkeypatch)
     with pytest.raises(JobError):
-        code.chosen([app])
+        code.chosen([app], "16", Settings())
 
 
 def test_the_steps_that_make_a_site(tmp_path: Path) -> None:

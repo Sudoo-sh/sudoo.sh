@@ -200,6 +200,11 @@ class Framework(ABC):
         the panel's record of the instance and not from its .env (instances/integrity.py inputs)."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not describe its services yet")
 
+    def memory(self, stage: str) -> int | None:
+        """The most bytes the services of an instance of `stage` may take together; None when the panel's own limits
+        for a stage, project and branch say it (instances/resources.py)."""
+        return None
+
     def needs(self, source: str, paths: Iterable[str], read: Read) -> Needs:
         """What a change to `paths` of `source` (a repository, by the name the framework gives it) needs."""
         raise NotImplementedError(f"the framework {self.manifest.id} does not say what a change needs yet")
@@ -246,6 +251,11 @@ class Framework(ABC):
         return None
 
     # An application whose code is in an image built here (`built_image`): instances/built_code.py runs these.
+
+    def apps_problem(self, apps: Iterable[Mapping[str, str]], version: str) -> str | None:
+        """Why an instance of `version` cannot be made of these apps, in a sentence, before anything is downloaded; None
+        when nothing speaks against it. `apps`: as for `first_code`."""
+        return f"{self.manifest.name} instances cannot be created from apps."
 
     def first_code(self, job: Job, apps: Iterable[Mapping[str, str]], version: str) -> NewCode:
         """The code of a new instance, in an image built now. `apps`: what was chosen, each with a name, a url and a

@@ -1,0 +1,164 @@
+"""POST /instances for a framework whose code is a set of apps: what it accepts, what it refuses, and that a refused
+one leaves nothing. No job runs: starting one is recorded."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from flask.testing import FlaskClient
+
+from sudoo import frameworks, projects
+from sudoo.config import live, settings
+from sudoo.core import jobs
+from sudoo.core.jobs import Job
+from sudoo.frameworks import frappe
+from sudoo.frameworks.frappe import FrappeFramework
+from sudoo.instances import capacity, planning, resources, store
+from sudoo.limits import queue, quotas
+from sudoo.storage import storage
+
+Client = tuple[FlaskClient, dict[str, str]]
+GIB = 1024**3
+FRAPPE = {"name": "frappe", "url": "https://github.com/frappe/frappe", "ref": "v16.68.0"}
+SHOP = {"name": "shop", "url": "https://github.com/acme/shop", "ref": "main"}
+
+
+@pytest.fixture
+def started(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[dict[str, Any], dict[str, Any]]]]:
+    """The plan and the shown details of every creation started, with Frappe on offer."""
+    found: list[tuple[dict[str, Any], dict[str, Any]]] = []
+
+    def start(name: str, action: str, kind: str, fn: Any, plan: dict[str, Any], **more: Any) -> Job:
+        store.release_ports(plan["ports"])
+        found.append((plan, more["details"]))
+        return Job(name, action, kind, more["user"])
+
+    monkeypatch.setattr(jobs, "start", start)
+    monkeypatch.setattr(frappe, "CREATABLE", True)
+    offered = settings.model_copy(update={"frappe_enabled": True})
+    monkeypatch.setitem(frameworks._REGISTRY._made, "frappe", FrappeFramework(offered))
+    before = {one["id"] for one in projects.all_projects()}
+    yield found
+    for one in projects.all_projects():
+        if one["id"] not in before:
+            projects.remove(one["id"])
+    for key in list(storage().all(queue.COLLECTION)):
+        storage().delete(queue.COLLECTION, key)
+    storage().delete(quotas.CREATIONS, "admin1")
+    live.change({"max_running_instances": None, "capacity_queue": False})
+
+
+def post(client: Client, **changes: Any) -> Any:
+    body = {"framework": "frappe", "version": "16", "apps": [SHOP, FRAPPE], "name": "books", **changes}
+    return client[0].post("/api/v1/instances", json=body, headers=client[1])
+
+
+def test_it_starts_the_creation_in_a_project_of_its_own(admin: Client, started: list[Any]) -> None:
+    answer = post(admin, stage="staging")
+    assert answer.status_code == 202, answer.json
+    ((plan, shown),) = started
+    assert (plan["name"], plan["framework"], plan["version"], plan["stage"]) == ("books", "frappe", "16", "staging")
+    assert plan["apps"] == [SHOP, FRAPPE] and plan["auto_update"] is False
+    assert set(plan["ports"]) >= {"GATEWAY_PORT", FrappeFramework.port_key} and "ODOO_PORT" not in plan["ports"]
+    assert shown["framework"] == "frappe" and "apps" not in shown and "ports" not in shown
+    project = projects.get(plan["project"])
+    assert project is not None and project["name"] == "books" and projects.framework_of(project) == "frappe"
+    shown = admin[0].get(f"/api/v1/projects/{project['id']}").json["data"]
+    assert (shown["framework"], shown["odoo"]) == ("frappe", None)
+
+
+def test_without_a_name_it_is_named_after_the_framework(admin: Client, started: list[Any]) -> None:
+    assert post(admin, name="").status_code == 202
+    assert started[0][0]["name"].startswith("frappe-16-")
+
+
+def test_a_project_keeps_to_one_framework(admin: Client, started: list[Any]) -> None:
+    assert post(admin).status_code == 202
+    ours = started[0][0]["project"]
+    assert post(admin, name="more", project=ours).status_code == 202
+    odoo = projects.create_plain(name="Odoo things", odoo_version="18.0", user="admin1")
+    assert post(admin, name="wrong", project=odoo["id"]).status_code == 409
+    client, headers = admin
+    body = {"version": "18.0", "edition": "community", "name": "wrong", "project": ours}
+    assert client.post("/api/v1/instances", json=body, headers=headers).status_code == 409
+    changed = client.patch(f"/api/v1/projects/{ours}", json={"odoo_version": "18.0"}, headers=headers)
+    assert changed.status_code == 409
+    assert len(started) == 2
+
+
+@pytest.mark.parametrize(
+    ("changes", "says"),
+    [
+        ({"framework": "nothing"}, "does not offer"),
+        ({"version": "18.0"}, "Choose a Frappe version"),
+        ({"apps": []}, "Send the apps"),
+        ({"apps": ["frappe"]}, "Send the apps"),
+        ({"apps": [SHOP]}, "has no frappe"),
+        ({"apps": [FRAPPE, FRAPPE]}, "more than once"),
+        ({"apps": [{**FRAPPE, "ref": "version-16"}]}, "is not a release"),
+        ({"apps": [{**FRAPPE, "ref": "v15.1.0"}]}, "not version 16"),
+        ({"apps": [FRAPPE, {**SHOP, "url": "https://10.0.0.1/acme/shop"}]}, "not a repository address"),
+        ({"apps": [FRAPPE, {**SHOP, "ref": "--upload-pack=id"}]}, "not a branch or tag"),
+        ({"apps": [FRAPPE, *({**SHOP, "name": f"app{n}"} for n in range(20))]}, "at most 20 apps"),
+        ({"from_backup": "x.zip"}, "from_backup"),
+        ({"repo": SHOP["url"], "edition": "enterprise"}, "repo, edition"),
+        ({"auto_update": True}, "does not update by itself"),
+        ({"server": "second"}, "main server"),
+        ({"engine": "kubernetes"}, "that engine"),
+        ({"stage": "production", "delete_after_days": 3}, ""),
+    ],
+)
+def test_what_cannot_be_made_is_refused(admin: Client, started: list[Any], changes: dict[str, Any], says: str) -> None:
+    before = len(projects.all_projects())
+    answer = post(admin, **changes)
+    assert answer.status_code == 400 and says in answer.json["detail"], answer.json
+    assert not started and len(projects.all_projects()) == before
+
+
+def test_it_is_refused_while_it_is_not_offered(admin: Client) -> None:
+    assert post(admin).status_code == 400
+
+
+def test_the_code_of_a_project_needs_access_to_it(
+    admin: Client, started: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sudoo.web.v1 import instances
+
+    asked = []
+    owner = {"id": "shop", "name": "Shop"}
+    monkeypatch.setattr(projects, "by_repository", lambda name: owner if name == "acme/shop" else None)
+
+    def refusal(user: Any, permission: str, project: Any = None, branch: Any = None, *more: Any) -> Any:
+        asked.append((permission, project and project["id"], branch))
+        return (404, "There is no such project.") if project else None
+
+    monkeypatch.setattr(instances.access, "refusal", refusal)
+    assert post(admin).status_code == 404
+    assert asked == [("instances.create", "shop", "main")] and not started
+
+
+def test_it_waits_in_the_capacity_queue(admin: Client, started: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    live.change({"capacity_queue": True})
+    monkeypatch.setattr(capacity, "refusal", lambda **more: "This server is full.")
+    assert post(admin).status_code == 202 and not started
+    (item,) = storage().all(queue.COLLECTION).values()
+    assert item["plan"]["framework"] == "frappe" and "ports" not in item["plan"]
+    ports = queue._ports(item["plan"])
+    planning.start({**item["plan"], "ports": ports}, "admin1")
+    assert set(ports) >= {"GATEWAY_PORT", FrappeFramework.port_key} and started[0][0]["apps"] == [SHOP, FRAPPE]
+
+
+def test_its_own_memory_counts(admin: Client, started: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    framework = frameworks.named("frappe")
+    limits = settings.frappe_memory_limits("production")
+    needed = framework.memory("production")
+    assert needed is not None and 0 < needed <= sum(resources.memory_bytes(limit) for limit in limits.values())
+    monkeypatch.setattr(capacity, "current", lambda: {"memory": {"usable_bytes": needed - 1, "total_bytes": 8 * GIB}})
+    monkeypatch.setattr(resources, "reservations", lambda: {"total_bytes": 0})
+    answer = post(admin, stage="production")
+    assert answer.status_code == 409 and "memory reserved" in answer.json["detail"]
+    assert not started and all(one["name"] != "books" for one in projects.all_projects())
+    monkeypatch.setattr(capacity, "current", lambda: {"memory": {"usable_bytes": needed, "total_bytes": 8 * GIB}})
+    assert post(admin, stage="production").status_code == 202

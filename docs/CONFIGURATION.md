@@ -1226,6 +1226,7 @@ off. `FRAPPE_STAGING_KEEP` leaves chosen parts on.
 | `FRAPPE_VERSIONS` | text | `16,15` | `.env` only | Frappe versions offered for new instances, the first pre-selected (15 and 16). |
 | `FRAPPE_RECIPE_REPOSITORY` | text | `https://github.com/frappe/frappe_docker` | `.env` only | Where the recipe of the Frappe images comes from (the official one, MIT licence). |
 | `FRAPPE_RECIPE_VERSION` | text | `v5.0.0+f{version}` | `.env` only | The tag or commit of that recipe; {version} stands for the Frappe version (16). |
+| `FRAPPE_APPS_MAX` | number | `20` | `.env` only | Most apps a Frappe instance can be created with, Frappe itself included. |
 | `FRAPPE_RELEASES_ONLY` | bool | `true` | `.env` only | Build Frappe and ERPNext from releases only (v16.68.0), never from a branch. |
 | `FRAPPE_BUILD_MEMORY` | text | `3g` | `.env` only | Most memory building a Frappe image may take; the build fails when it needs more. |
 | `FRAPPE_BUILD_TIMEOUT_MINUTES` | int | `60` | `.env` only | Minutes building a Frappe image may take. |

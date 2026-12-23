@@ -357,7 +357,7 @@ instance; `null` for plain Odoo). See [Projects and branches](ADMIN_GUIDE.md#24-
 
 | Method and path | Permission | Body | Answer |
 | :--- | :--- | :--- | :--- |
-| `GET /projects` | `instances.view` | | 200, every project: `id`, `name`, `repository` (`full_name`, `url`), `odoo` (`version`, `edition`), `origin` (`linked`, `created`, `adopted`), `created_at`, `created_by`, `branches` (`total` and the count per stage of the branches it knows), `instances` (`total`, `by_status`, `names`), `attention` (instances with a failed update, changes made by hand or a deleted branch), `production_branches`, `options` (what applies), `own_options` (set for the project), `submodule_projects` (the projects allowed as submodules: `id`, `name`, `repository`, `hidden`; a project the caller does not see has only its `id`, with `hidden: true`), `access` (`mode`: `panel_roles` or `restricted`, `grants` (how many), `restricted_branches`, `locked_branches`); `meta.standalone`: the instances in no project (plain Odoo). Only the projects, branches and instances the caller may see are listed |
+| `GET /projects` | `instances.view` | | 200, every project: `id`, `name`, `repository` (`full_name`, `url`), `framework` (what its instances run), `odoo` (`version`, `edition`; `null` for another framework), `origin` (`linked`, `created`, `adopted`), `created_at`, `created_by`, `branches` (`total` and the count per stage of the branches it knows), `instances` (`total`, `by_status`, `names`), `attention` (instances with a failed update, changes made by hand or a deleted branch), `production_branches`, `options` (what applies), `own_options` (set for the project), `submodule_projects` (the projects allowed as submodules: `id`, `name`, `repository`, `hidden`; a project the caller does not see has only its `id`, with `hidden: true`), `access` (`mode`: `panel_roles` or `restricted`, `grants` (how many), `restricted_branches`, `locked_branches`); `meta.standalone`: the instances in no project (plain Odoo). Only the projects, branches and instances the caller may see are listed |
 | `GET /projects/repository-owners?refresh=1` | `projects.manage` | | 200, each account the GitHub App is installed on: `account`, `account_type`, `possible`, `reason` (`ok`, `no_app`, `not_installed`, `suspended`, `personal_account`, `permission_missing`), `message`, `url` and `label` (where to fix it), `accept_url` (where an owner accepts a new permission); `refresh=1` reads the installations from GitHub now |
 | `POST /projects` | `projects.manage` | link: `{"repository": "https://github.com/acme/erp", "odoo_version": "19.0", "edition": "community", "name"?}`; or create a new, empty repository (also `github.manage`): `{"create": {"owner": "acme", "name": "erp", "private": true, "description"?}, "odoo_version", "edition", "name"?}` | **201**, the project (`origin` `linked` or `created`) and `default_branch`, `Location`; 400 when the server cannot read the repository (the GitHub App's explanation) or the name is not one GitHub accepts, 409 when it has a project already, the name is taken on GitHub, the app may not create repositories there, or another project has the `name` (`detail` says what to do, in the caller's language). Without `name` the project is named after the repository in words ("daet-kall": "Daet Kall") |
 | `GET /projects/name-check?name=&project=` | `projects.manage` | | 200 `{"name", "available", "message"}`: whether a project could be called `name` now (names are unique in the panel, compared in any case, with spaces collapsed, after NFKC; `project`: the one being renamed, whose own name stays free for it). 400 for a name with invisible or direction-changing characters. Never says which project has it |
@@ -1325,6 +1325,27 @@ submodules included, without creating anything:
 
 `problems` lists the submodules that could not be read. A module marked `"installable": False` is left out, as are
 those Odoo would not find (inside another module, in hidden or `setup` folders, more than four folders deep).
+
+#### An instance of another framework
+
+`GET /frameworks` says what the panel offers. With `"framework"` (default `odoo`), `POST /instances` takes the
+version and the apps, in the order they are installed:
+
+```json
+{
+  "framework": "frappe", "version": "16", "name": "books", "stage": "development",
+  "apps": [
+    {"name": "frappe", "url": "https://github.com/frappe/frappe", "ref": "v16.68.0"},
+    {"name": "erpnext", "url": "https://github.com/frappe/erpnext", "ref": "v16.64.0"}
+  ]
+}
+```
+
+`ref` is a release or a branch; the instance gets the commit it is at when the creation runs. `project`,
+`new_project`, `delete_after_days` and `auto_pause` are as for Odoo, and so are the answers. A project's instances all
+run the same framework: another one answers **409**. An app whose repository is a project's needs `instances.create`
+there. What only Odoo has (`repo`, `branch`, `edition`, `modules`, `install_modules`, `demo`, `starter_data`) answers
+**400**, and so do, for now, `from_backup`, `auto_update`, another server and another engine.
 
 #### Following a log
 

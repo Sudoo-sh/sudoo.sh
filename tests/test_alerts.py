@@ -114,6 +114,15 @@ def test_failed_update_says_whether_it_was_rolled_back(rolled_back: bool) -> Non
     assert ("rolled back" in alert["title"]) is rolled_back and ("rollback" in alert["title"]) is not rolled_back
 
 
+def test_the_last_try_of_an_update_is_an_alert_of_its_own() -> None:
+    for tries, next_try in ((1, 5.0), (2, 9.0), (3, None)):
+        job = _failed_job("update", "Automatic update")
+        STATE.update(NAME, update_failed={"target": "abc1234", "message": f"try {tries}", "job": job.id,
+                                          "rolled_back": True, "tries": tries, "next_try": next_try})  # fmt: skip
+        watch.on_job_end(job)
+    assert sorted(alert["text"] for alert in _listed()) == ["try 1", "try 3"]  # those before the last are one alert
+
+
 def test_update_failing_before_any_change_is_a_job_failure() -> None:
     watch.on_job_end(_failed_job("update", "Get latest code", "GitHub could not be reached."))
     assert [a["type"] for a in _listed()] == ["job_failed"]

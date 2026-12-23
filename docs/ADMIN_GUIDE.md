@@ -1266,8 +1266,9 @@ offered). The fetched file is removed afterwards. It needs `instances.restore`, 
 instance from its **Overview** tab: **Restore the latest** (the newest `manual`, `daily` or `deletion` backup of a
 database the instance has) or **Restore** on any backup in the list. The job "Restore a backup":
 
-1. saves the current state as a `before-restore` backup, so the restore can be undone,
-2. stops Odoo,
+1. stops Odoo, so that nothing is written after the next step and lost,
+2. saves the current state as a `before-restore` backup, so the restore can be undone (when this fails, nothing is
+   replaced and the instance goes on as it was),
 3. drops the database, creates it again and loads `dump.sql`, replaces the filestore with the backup's
    `filestore/`, and sets the instance's current public address in the database again,
 4. starts Odoo and waits until it answers.
@@ -1315,6 +1316,20 @@ that failed halfway and left no database), the rollback goes on with a warning. 
 `before-restore` backup from the list is a rollback too. Every five minutes the panel removes `before-restore` and
 `before-rollback` backups older than `ROLLBACK_HOURS`, but never while a job runs (a restore or a creation may be
 about to read one); the Rollback offer ends with the file. After a rollback the banner goes away.
+
+**Writes during the backup of an update.** An update that upgrades modules downloads and prepares the new code while Odoo
+serves, then stops Odoo, takes the `before-update` backup and upgrades. Nothing written is lost when the upgrade fails
+and that backup is put back, and the instance is also away for the length of the backup. With
+`UPDATE_STOP_BEFORE_BACKUP=false` (Settings > Backups) the backup is taken while Odoo serves: the stop is shorter, and what
+was written from the start of the backup until Odoo stopped is lost when the upgrade fails. Updates without an upgrade do not stop for it, and updates that rehearse the upgrade first
+(`SEAMLESS_UPGRADE_MODE_<STAGE>=rehearse_then_hold`, on Docker) take their snapshot with Odoo stopped already.
+
+**Failed updates that are tried again.** An automatic update whose code does not work is not tried again. Two failures
+say nothing about the code. When the download fails, Odoo was not stopped: the update is tried at the next check for new
+commits, then with growing pauses, without a limit. When stopping Odoo or the backup fails, it is tried
+`UPDATE_BACKUP_RETRY_TIMES` times more (3), `UPDATE_BACKUP_RETRY_MINUTES` (15) after the failure and then after twice the
+pause before, because each try stops Odoo. The message of the last try says why it failed and that nothing more is
+tried; it is sent as every failed update is, and whoever pushed gets the e-mail then.
 
 **Safe updates.** With `SAFE_UPDATES` on (the default, on the Settings page under **Backups**), an update that
 changes an instance's code first saves a `before-update` backup (database and filestore) and records the commit of

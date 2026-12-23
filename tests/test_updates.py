@@ -86,7 +86,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
         if result.returncode:
             raise jobs.JobError(f"command failed: {' '.join(cmd[:4])} ...")
 
-    def create(job: jobs.Job, name: str, kind: str = "manual") -> list[Path]:
+    def create(job: jobs.Job, name: str, kind: str = "manual", revision: str | None = None) -> list[Path]:
         found.done.append(("backup", kind, _head(found.addons)))
         return [settings.backups_dir / f"{name}__upd__20261117-000000__{kind}.zip"]
 
@@ -138,28 +138,28 @@ def test_a_backup_is_taken_before_an_update_that_changes_the_code(world: World) 
     before = _head(world.addons)
     new = world.push()
     job = _update()
-    # the backup comes before the pull: the code is still the previous one when it is taken
-    assert world.done == [
-        ("backup", "before-update", before),
+    assert before != new and world.done == [
+        ("docker", "stop odoo"),  # the code is there already: nothing is written after the backup
+        ("backup", "before-update", new),
         ("upgrade", ["shop_mod"]),
         ("start", new, False, True),
     ]
-    assert _head(world.addons) == new and job.notes[0]["text"].startswith("Backup taken before the update")
+    assert _head(world.addons) == new and job.notes[1]["text"].startswith("Backup taken before the update")
     assert STATE.get(NAME).get("update_failed") is None
 
 
 def test_no_update_when_the_backup_fails(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    def broken(job: jobs.Job, name: str, kind: str = "manual") -> list[Path]:
+    def broken(job: jobs.Job, name: str, kind: str = "manual", revision: str | None = None) -> list[Path]:
         raise jobs.JobError("database dump failed")
 
     monkeypatch.setattr(backups, "create", broken)
     before = _head(world.addons)
     world.push()
     job = jobs.Job(NAME, "Get latest code", "update", "admin1")
-    with pytest.raises(jobs.JobError, match="database dump failed"):
+    with pytest.raises(jobs.JobError, match="failed at backing up the database; the instance was put back") as failure:
         operations.update_code(job, NAME)
-    assert _head(world.addons) == before and world.done == []
-    assert friendly_hint("".join(job.log)) == operations.UPDATE_BACKUP_FAILED
+    assert _head(world.addons) == before and world.done == [("docker", "stop odoo"), ("start", before, True, True)]
+    assert operations.UPDATE_BACKUP_FAILED in str(failure.value)
 
 
 def test_no_backup_when_already_up_to_date(world: World) -> None:
@@ -213,11 +213,86 @@ def test_a_pull_that_fails_puts_the_code_back(world: World) -> None:
     assert "went in different directions" in message  # the explanation of the failure (core/hints.py)
     assert _head(world.addons) == before
     assert "restore" not in world.kinds()  # the database was not touched
-    assert world.done[-1] == ("start", before, True, True)  # Odoo started again on the previous code and checked
+    assert world.done == []  # Odoo was never stopped, and is not restarted
     assert job.steps[-1]["title"] == f"Putting the instance back to {before[:7]}"
     failed = STATE.get(NAME)["update_failed"]
     assert failed["rolled_back"] and failed["message"] == message
     assert audit.latest(instance=NAME)[0]["event"] == "update failed, instance put back"
+
+
+def _failures(world: World, monkeypatch: pytest.MonkeyPatch, times: int) -> list[str]:
+    """`times` automatic updates of the same commit, each as soon as it is due; their messages."""
+    from sudoo.instances import update_retries
+
+    messages, clock = [], [time.time()]
+    monkeypatch.setattr(update_retries.time, "time", lambda: clock[0])
+    for _ in range(times):
+        messages.append(_failing_update(user="system")[1])
+        due = STATE.get(NAME)["update_failed"]["next_try"]
+        if due is None:
+            break
+        if due > clock[0]:
+            assert not Polling.has_new_commits(NAME)  # not yet
+            quiet = _update(user="system")  # a webhook delivered again
+            assert "not tried again yet" in quiet.notes[0]["text"]
+        clock[0] = due
+        assert Polling.has_new_commits(NAME)
+    return messages
+
+
+def test_a_download_that_fails_for_a_moment_is_tried_again(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    new, pull = world.push(), operations._pull
+    monkeypatch.setattr(
+        operations, "_pull", lambda job, addons: (_ for _ in ()).throw(jobs.JobError("Could not resolve host"))
+    )
+    messages = _failures(world, monkeypatch, 5)
+    assert len(messages) == 5 and world.done == []  # Odoo serves all the time
+    assert "tried again at the next check for new code" in messages[0] and "tried again after" in messages[4]
+    monkeypatch.setattr(operations, "_pull", pull)
+    _update(user="system")
+    assert _head(world.addons) == new and STATE.get(NAME)["update_failed"] is None
+
+
+@pytest.mark.parametrize("times", [2, 0])
+def test_a_backup_that_fails_is_tried_a_limited_number_of_times(
+    world: World, monkeypatch: pytest.MonkeyPatch, times: int
+) -> None:
+    live.change({"update_backup_retry_times": times})
+    before = _head(world.addons)
+    world.push()
+
+    def broken(job: jobs.Job, name: str, kind: str = "manual", revision: str | None = None) -> list[Path]:
+        raise jobs.JobError("no space left")
+
+    monkeypatch.setattr(backups, "create", broken)
+    messages = _failures(world, monkeypatch, 9)
+    assert len(messages) == times + 1 and world.kinds() == ["docker", "start"] * (times + 1)
+    assert f"Its backup failed {times + 1} time" in messages[-1]
+    assert all("tried again after" in message for message in messages[:-1])
+    assert _head(world.addons) == before and not Polling.has_new_commits(NAME)
+    world.push("newer")  # another commit starts from the beginning
+    assert Polling.has_new_commits(NAME)
+    _failing_update(user="system")
+    assert STATE.get(NAME)["update_failed"]["tries"] == 1
+
+
+def test_the_pause_grows_and_a_failure_of_the_code_is_not_tried_again(world: World) -> None:
+    from sudoo.instances import update_retries
+    from sudoo.instances.update_retries import DOWNLOAD
+
+    pauses = []
+    for tries in range(4):
+        STATE.update(NAME, update_failed={"target": "abc", "counts": {"backup": tries}})
+        found, _ = update_retries.after_failure(NAME, "abc", "backing up the database")
+        pauses.append(round((found["next_try"] - time.time()) / 60) if found["next_try"] else None)
+    assert pauses == [15, 30, 60, None]
+    assert update_retries.after_failure(NAME, "new", "upgrading modules") == ({"tries": 1, "next_try": None}, "")
+    for _ in range(9):  # failed downloads use up no try of the backup, and the other way round
+        STATE.update(NAME, update_failed={"target": "new", **update_retries.after_failure(NAME, "new", DOWNLOAD)[0]})
+    failed, message = update_retries.after_failure(NAME, "new", "stopping Odoo")
+    assert failed["counts"] == {"download": 9, "backup": 1} and failed["next_try"] and "tried again after" in message
+    store.update_env(NAME, AUTO_UPDATE="false")  # nothing would start it again
+    assert update_retries.after_failure(NAME, "new", update_retries.DOWNLOAD)[0]["next_try"] is None
 
 
 def test_a_failed_upgrade_puts_back_the_code_and_the_database(world: World) -> None:
@@ -229,8 +304,8 @@ def test_a_failed_upgrade_puts_back_the_code_and_the_database(world: World) -> N
                               f"{before[:7]}.")  # fmt: skip
     assert "error in its XML files" in message
     assert _head(world.addons) == before
-    assert world.kinds() == ["backup", "upgrade", "docker", "restore", "start"]
-    assert world.done[3] == ("restore", "upd__upd__20261117-000000__before-update.zip")
+    assert world.kinds() == ["docker", "backup", "upgrade", "docker", "restore", "start"]
+    assert world.done[4] == ("restore", "upd__upd__20261117-000000__before-update.zip")
     assert world.done[-1] == ("start", before, True, True)
 
 
@@ -240,7 +315,7 @@ def test_odoo_not_answering_after_the_update_puts_everything_back(world: World) 
     world.start_failures = 1  # the new version does not answer; the previous one does
     _, message = _failing_update()
     assert f"failed at starting Odoo; the instance was put back to {before[:7]}." in message
-    assert world.kinds() == ["backup", "upgrade", "start", "docker", "restore", "start"]
+    assert world.kinds() == ["docker", "backup", "upgrade", "start", "docker", "restore", "start"]
     assert _head(world.addons) == before
 
 
@@ -332,7 +407,7 @@ def test_a_production_instance_is_updated_safely_even_with_safe_updates_off(worl
     world.push()
     world.upgrade_fails = True
     job, message = _failing_update()
-    assert world.kinds()[0] == "backup" and "restore" in world.kinds()  # backed up first, then put back
+    assert world.kinds()[:2] == ["docker", "backup"] and "restore" in world.kinds()  # backed up first, then put back
     assert _head(world.addons) == before and "was put back" in message
 
 

@@ -6,11 +6,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Stop Odoo before the backup of an update:** a new setting, `UPDATE_STOP_BEFORE_BACKUP` (Settings > Backups, on by
+  default). An update that upgrades modules by stopping Odoo took its backup while Odoo still served, so what was written
+  until Odoo stopped was lost when the update failed and was put back. Now the new code is prepared while Odoo serves,
+  then Odoo stops and the backup is taken: nothing is lost. **The site is therefore also away while the backup is
+  taken**, longer for a large database. Turn the setting off to keep the shorter stop of before. Updates without an
+  upgrade do not stop for it.
+- **An automatic update whose backup failed is tried again,** three times with growing pauses, starting after 15 minutes
+  (`UPDATE_BACKUP_RETRY_TIMES`, `UPDATE_BACKUP_RETRY_MINUTES`; Settings > Backups). The last failure says why and that
+  nothing more is tried.
+
 ### Fixed
 
 - **Suggested passwords** are always graded "very strong". About one in 80 had only letters and was graded lower.
 - **New instance:** the Odoo version follows the branch's name (`19.0-sales` starts with Odoo 19.0) until another one is
   picked. It was always the newest version, whatever the branch.
+- **Restore and rollback** stop Odoo before they save the current state. What was written while it was being saved used
+  to be missing from it. When it cannot be saved, the instance goes on as it was; a rollback still goes on when that
+  backup fails.
+- An update whose download failed, for example because the connection was down for a moment, is tried again at the next
+  check for new code, then with growing pauses, and Odoo is not restarted. It used to wait for a newer commit or a person.
+- The backup of an update taken after the new code was downloaded (a paused instance, or new submodules) names the commit
+  its data belongs to, not the new one.
 
 ## [3.13.1] - 2026-12-23
 

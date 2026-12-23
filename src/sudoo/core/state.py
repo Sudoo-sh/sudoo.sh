@@ -1,7 +1,8 @@
 """Persistent per-instance state that is not part of the instance's files: last visit, paused, switched off, and
 "used_since": the first visit after the instance's last daily backup (instances/backups.py), cleared by that backup,
 "rolled_back": the before-restore backup the instance was last rolled back to (its Rollback offer then ends),
-"update_failed": the last code update failed and was (or could not be) put back (instances/operations.update_code),
+"update_failed": the last code update failed and was (or could not be) put back (instances/operations.update_code), and
+when it is tried again (instances/update_retries.py),
 "keep_backups": before-update backups kept for a restore by hand after an automatic rollback failed, and
 "woken_for_work": a job started the sleeping instance for its work only (instances/sleeping.py).
 

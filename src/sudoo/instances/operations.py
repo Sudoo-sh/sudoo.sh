@@ -37,6 +37,7 @@ from sudoo.instances import (
     sleeping,
     stages,
     store,
+    update_retries,
 )
 from sudoo.instances.store import compose
 from sudoo.mailcatcher import panel as mail_catcher
@@ -768,9 +769,9 @@ def target_database(name: str, backup: dict[str, Any]) -> str:
 
 def restore(job: Job, name: str, file_name: str | None = None) -> None:
     """Put a backup back (the latest of this instance, or `file_name`, which may be another instance's): the
-    current state is backed up first (before-restore, offered as Rollback for ROLLBACK_HOURS), then the database
-    and the filestore are replaced and Odoo starts. Another instance's data is loaded under this instance's
-    database name and neutralised.
+    current state is backed up first, with Odoo stopped (before-restore, offered as Rollback for ROLLBACK_HOURS),
+    then the database and the filestore are replaced and Odoo starts. Another instance's data is loaded under this
+    instance's database name and neutralised.
 
     Restoring the instance's own before-restore backup is a rollback (see rollback): taking a new before-restore
     first would replace the very file being restored."""
@@ -782,12 +783,9 @@ def restore(job: Job, name: str, file_name: str | None = None) -> None:
     taken = datetime.fromtimestamp(chosen["created"], settings.zone).strftime("%Y-%m-%d %H:%M")
     db = target_database(name, chosen)
     job.expect(5 + 2 * foreign)  # the last step, waiting for Odoo, is _start_odoo's
-    job.step("Saving the current state first")
-    saved = backups.create(job, name, "before-restore")
+    saved = _stop_and_save(job, name, "before-restore")
     hours = f"{settings.rollback_hours:g}"
     job.note(f"The state before the restore is kept for {hours} hours as {', '.join(p.name for p in saved)}")
-    job.step("Stopping Odoo")
-    engines.of(name).stop(job, name, "odoo")
     origin = chosen["instance"] if chosen["instance"] != name else f"an earlier instance named {name}"
     job.step(f"Restoring the backup of {taken}" + (f" from {origin}" if foreign else ""))
     backups.restore(job, name, chosen, db)
@@ -799,6 +797,35 @@ def restore(job: Job, name: str, file_name: str | None = None) -> None:
         job.note(f"The administrator ({login}) now has this instance's admin password, shown on its Access tab.")
     _finish_restore(job, name)
     job.note(f"Restored {chosen['file']}" + (f" into database {db}" if db != chosen["db"] else ""))
+
+
+def _stop_and_save(job: Job, name: str, kind: str, required: bool = True) -> list[Path]:
+    """Before the data is replaced: stop Odoo, then back up the current state, so that nothing is written after the
+    backup and lost. When that fails the instance goes on as it was (a sleeping one sleeps) and the error is raised;
+    not `required`: a backup that fails is only noted."""
+    paused = _paused(name)
+    try:
+        job.step("Stopping Odoo")
+        engines.of(name).stop(job, name, "odoo")
+        job.step("Saving the current state first")
+        try:
+            return backups.create(job, name, kind)
+        except JobError as error:
+            if required:
+                raise
+            job.note(f"The current state could not be saved first ({error}); rolling back anyway.", "warning")
+            return []
+    except Exception as error:
+        job.mark_failure()
+        job.write(f"\nNothing was replaced ({error}); the instance goes on as it was.\n")
+        try:
+            if paused:
+                engines.of(name).stop(job, name)
+            else:
+                _start_odoo(job, name)
+        except Exception as again:  # noqa: BLE001 - the first error is the one to report
+            job.note(f"The instance could not be put back as it was: {again}", "warning")
+        raise
 
 
 def rollback(job: Job, name: str) -> None:
@@ -823,16 +850,11 @@ def _rollback(job: Job, name: str, snapshot: list[dict[str, Any]]) -> None:
     if not snapshot:
         raise JobError("The state before the restore is of a database this instance no longer has.")
     job.expect(5)
-    job.step("Saving the current state first")
-    try:
-        saved = backups.create(job, name, "before-rollback")
+    # a rollback is also the way back from a restore that failed halfway, when the database may be gone and cannot be
+    # backed up: that must not block it
+    saved = _stop_and_save(job, name, "before-rollback", required=False)
+    if saved:
         job.note(f"The state before the rollback is kept as {', '.join(p.name for p in saved)}")
-    except JobError as error:
-        # a rollback is also the way back from a restore that failed halfway, when the database may be gone and
-        # cannot be backed up: that must not block it
-        job.note(f"The current state could not be saved first ({error}); rolling back anyway.", "warning")
-    job.step("Stopping Odoo")
-    engines.of(name).stop(job, name, "odoo")
     job.step(f"Rolling back to {taken}, before the restore")
     for chosen in snapshot:
         backups.restore(job, name, chosen)
@@ -1151,8 +1173,9 @@ class _Update:
     def __init__(self, before: dict[str, str]) -> None:
         self.before = before  # snapshot(): the commit of the repository and of every submodule before the update
         self.target = ""  # the commit the update goes to, when known
-        self.stage = "downloading the code"  # what it is doing, in the words of the failure message
+        self.stage = update_retries.DOWNLOAD  # what it is doing, in the words of the failure message
         self.backup: list[Path] = []  # the before-update backup
+        self.begun = False  # there is new code for a running instance, and the update of it began
         self.database_touched = False  # an upgrade ran or started: the database may have changed
 
 
@@ -1164,6 +1187,11 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
     puts the instance back: the previous code (repository and submodules), the backup when an upgrade may have
     changed the database, and Odoo started again on that version. The job then fails with a plain sentence saying
     so. An automatic update does not try again a commit whose update was rolled back; Get latest code does.
+
+    What is written after that backup is lost when it is put back. With UPDATE_STOP_BEFORE_BACKUP (the default) an update that
+    upgrades modules stops Odoo first: the new code is downloaded, its changed modules are found and its Python
+    requirements installed while Odoo serves (the new files lie under the running Odoo for as long as they do
+    without the setting: from the download to the stop), then Odoo stops, the backup is taken and the upgrade runs. An update without an upgrade does not stop.
 
     A code-only update of a running instance whose mode is seamless (instances/seamless.py) switches visitors to the
     new code without a restart; when it cannot (it needs an upgrade, the engine has no seamless updates), the build
@@ -1179,6 +1207,8 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
     safe = stages.safe_updates(store.read_env(name))  # always in production
     run = _Update(snapshot(addons))
     upgrade = store.read_env(name)["AUTO_UPGRADE"] == "true"
+    # the backup then waits until the changed modules are known: only an upgrade stops Odoo for it
+    stop_first = settings.update_stop_before_backup and upgrade and not paused
     if not submodules_only and not paused:
         from sudoo.instances import seamless  # late: seamless uses this module
 
@@ -1197,11 +1227,11 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
             if safe:
                 job.run(git(addons, "fetch", "origin"), timeout=900)
                 run.target = capture(git(addons, "rev-parse", "@{upstream}"))
-                failed = STATE.get(name).get("update_failed") or {}
-                if job.user == "system" and run.target and failed.get("target") == run.target:
+                if job.user == "system" and update_retries.settled(name, run.target):
+                    again = "yet" if update_retries.will_try(name) else "automatically"
                     job.note(
                         f"The update to {run.target[:7]} failed before and the instance was put back, so it is not "
-                        "tried again automatically. Push a fix, or use Get latest code to try it again."
+                        f"tried again {again}. Push a fix, or use Get latest code to try it again."
                     )
                     return
                 rolled = STATE.get(name).get("code_rolled_back") or {}
@@ -1212,7 +1242,8 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
                     )
                     return
                 job.safe_point(last=True)
-                if run.target != run.before["."] and not paused:
+                run.begun = run.target != run.before["."] and not paused
+                if run.begun and not stop_first:
                     _back_up_before_update(job, name, run)
                 job.step("Downloading the latest code")
             job.safe_point(last=True)
@@ -1230,6 +1261,10 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
         upgrading = bool(modules) and upgrade
         with sleeping.after_work(job, name, paused and upgrading):
             if safe and not run.backup and (upgrading or not paused):
+                if stop_first and upgrading:
+                    run.stage = "stopping Odoo"
+                    job.step("Stopping Odoo")
+                    engines.of(name).stop(job, name, "odoo")
                 _back_up_before_update(job, name, run)
             if upgrading:
                 run.stage, run.database_touched = "upgrading modules", True
@@ -1253,7 +1288,8 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
             job.step("Restarting Odoo")
             _start_odoo(job, name, restart=True, strict=safe)
     except Exception as error:
-        if not safe or not (run.backup or run.database_touched or snapshot(addons) != run.before):
+        begun = run.begun and stop_first  # its backup would come later: kept as failed all the same (update_retries.py)
+        if not safe or not (run.backup or run.database_touched or begun or snapshot(addons) != run.before):
             raise  # nothing was changed yet (GitHub not reachable, branch deleted): nothing to put back
         _put_back(job, name, run, paused, submodules_only, error)
     STATE.update(name, update_failed=None)  # a before-update backup kept after a failed rollback stays kept
@@ -1263,7 +1299,8 @@ def _back_up_before_update(job: Job, name: str, run: _Update) -> None:
     stage, run.stage = run.stage, "backing up the database"
     job.step("Backing up the database and files before the update")
     try:
-        run.backup = backups.create(job, name, "before-update")
+        # the commit the data belongs to, also when the new code is there already
+        run.backup = backups.create(job, name, "before-update", revision=run.before["."])
     except Exception:
         job.write(panel_hint(UPDATE_BACKUP_FAILED))
         raise
@@ -1289,9 +1326,11 @@ def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: 
     job.write(f"\nThe update failed ({error}); putting the instance back to {previous}.\n")
     job.step(f"Putting the instance back to {previous}")
     problem = ""
+    serving = run.begun and run.stage == update_retries.DOWNLOAD  # Odoo was not stopped, and only files changed
     try:
         _reset_code(job, store.addons_dir(name), run.before)
-        python_requirements.apply(job, name)  # the previous code's set, kept installed: only used again
+        if not serving:
+            python_requirements.apply(job, name)  # the previous code's set, kept installed: only used again
         if run.database_touched and run.backup:
             with sleeping.after_work(job, name, paused):
                 engines.of(name).stop(job, name, "odoo")
@@ -1300,7 +1339,7 @@ def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: 
                     backups.restore(job, name, {"file": path.name, "db": found["db"] if found else ""})
         if paused:
             refresh_addons_path(job, name)
-        else:
+        elif not serving:
             _start_odoo(job, name, restart=True, strict=True)
     except Exception as undo_error:  # noqa: BLE001 - said in the job's message, which ends it
         problem = str(undo_error) or type(undo_error).__name__
@@ -1316,8 +1355,11 @@ def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: 
             STATE.update(name, keep_backups=kept + [path.name for path in run.backup if path.name not in kept])
     else:
         message = f"The update to {target} failed at {run.stage}; the instance was put back to {previous}."
+    retry, again = update_retries.after_failure(name, "" if problem else run.target, run.stage)
     if hint:
         message += f" {hint}"
+    if again:
+        message += f" {again}"
     STATE.update(
         name,
         update_failed={
@@ -1326,6 +1368,7 @@ def _put_back(job: Job, name: str, run: _Update, paused: bool, submodules_only: 
             "at": time.time(),
             "job": job.id,
             "rolled_back": not problem,
+            **retry,
         },
     )
     audit.record(job.user, None, "update failed, instance put back" if not problem else "update failed, rollback failed",

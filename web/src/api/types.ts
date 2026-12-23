@@ -2387,6 +2387,9 @@ export interface PushRepository {
   app_tells: boolean;
   check_minutes: number;
   page_url: string;
+  status: "connected" | "unfinished" | "attention";
+  /** why it needs attention: GitHub refuses the code, messages are refused or missed, or the panel's address changed */
+  problem: "unread" | "refused" | "missed" | "address" | null;
 }
 
 /** Connecting one repository, step by step (POST and GET /repository-setup). */
@@ -2492,11 +2495,18 @@ export interface GitHubAppState {
 export interface GitHubRepository {
   full_name: string;
   url: string;
-  private: boolean;
-  default_branch: string;
+  /** null: not known (GitHub tells it only through the GitHub App) */
+  private: boolean | null;
+  default_branch: string | null;
   description: string;
   pushed_at: string | null;
   account: string;
+  connected_by: PushRepository["connected_by"];
+  status: PushRepository["status"];
+  /** the caller may finish or change the connection */
+  can_connect: boolean;
+  /** the project that uses it already */
+  project: { id: string; name: string } | null;
 }
 
 export interface RepoAccess {

@@ -122,7 +122,7 @@ export function ProjectNotifications({ project }: { project: ProjectDetail }) {
         >
           <div className="stack">
             <Callout tone="warning">{t.signingSecretOnce}</Callout>
-            <CopyField value={secret.value} block />
+            <CopyField value={secret.value} block secret />
           </div>
         </Modal>
       )}

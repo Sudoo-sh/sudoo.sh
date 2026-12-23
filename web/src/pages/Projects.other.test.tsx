@@ -19,6 +19,7 @@ import { ProjectPage, ProjectsPage } from "./Projects";
 type Facts = Record<string, unknown>;
 const asProject = (project: Facts): Facts => ({
   ...project,
+  name: `Books ${String(project.name).replace(/odoo/gi, "x")}`, // a name people gave says nothing
   framework: "frappe",
   framework_name: "ERPNext",
   odoo: null,

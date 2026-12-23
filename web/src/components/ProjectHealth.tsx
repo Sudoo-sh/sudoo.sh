@@ -70,7 +70,20 @@ function SignalRow({ signal }: { signal: HealthSignal }) {
   );
 }
 
-export function ProjectHealthView({ project, health }: { project: string; health: Health }) {
+/** The signals only Odoo has: not shown for a project of another application. */
+const ODOO_SIGNALS: readonly string[] = ["odoo_version"];
+
+export function ProjectHealthView({
+  project,
+  health,
+  odoo = true,
+}: {
+  project: string;
+  health: Health;
+  odoo?: boolean;
+}) {
+  const applies = (signal: { key: string }) => odoo || !ODOO_SIGNALS.includes(signal.key);
+  const fixes = health.fixes.filter(applies);
   const t = useT(words);
   const history = health.history.filter((p) => p.score != null);
   return (
@@ -94,11 +107,11 @@ export function ProjectHealthView({ project, health }: { project: string; health
       {health.score != null && (
         <div className="stack-sm">
           <h3 className="small">{t.fixFirst}</h3>
-          {health.fixes.length === 0 ? (
+          {fixes.length === 0 ? (
             <p className="small muted">{t.nothingToFix}</p>
           ) : (
             <ol className="health-fixes stack-sm">
-              {health.fixes.map((fix) => (
+              {fixes.map((fix) => (
                 <li key={`${fix.branch}:${fix.key}`} className="row-wrap small">
                   <b>{t.signals[fix.key]}</b>
                   <span className="muted">
@@ -127,7 +140,7 @@ export function ProjectHealthView({ project, health }: { project: string; health
                 <b style={{ color: TONE[branch.colour] }}>{branch.score ?? "—"}</b>
               </summary>
               <ul className="stack-sm">
-                {branch.signals.map((signal) => (
+                {branch.signals.filter(applies).map((signal) => (
                   <SignalRow key={signal.key} signal={signal} />
                 ))}
               </ul>
@@ -152,7 +165,7 @@ export function ProjectHealthView({ project, health }: { project: string; health
   );
 }
 
-export function ProjectHealth({ project }: { project: string }) {
+export function ProjectHealth({ project, odoo }: { project: string; odoo: boolean }) {
   const found = useQuery({
     queryKey: ["project-health", project],
     queryFn: () => api.get<Health>(`/projects/${encodeURIComponent(project)}/health`),
@@ -161,5 +174,5 @@ export function ProjectHealth({ project }: { project: string }) {
   });
   if (found.isPending) return <Skeleton height={120} />;
   if (!found.data) return null; // off on this panel, or not allowed
-  return <ProjectHealthView project={project} health={found.data} />;
+  return <ProjectHealthView project={project} health={found.data} odoo={odoo} />;
 }

@@ -706,7 +706,7 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
           "project-settings:move": <ProjectMove project={project} />,
           "project-settings:odoosh-move": project.odoo && <OdooshMove project={project} />,
           "project-settings:odoosh-ssh": project.odoo && <OdooshSsh project={project} />,
-          "project-settings:pr-previews": <PullRequestPreviews project={project} />,
+          "project-settings:pr-previews": project.odoo && <PullRequestPreviews project={project} />,
           "project-settings:lifetimes": (
             <section className="card">
               <div className="card-head">
@@ -722,8 +722,8 @@ function SettingsTab({ project, meta }: { project: ProjectDetail; meta: ProjectM
               </div>
             </section>
           ),
-          "project-settings:github-check": <GitHubCheckCard project={project} />,
-          "project-settings:repo-guard": <RepoGuard project={project} />,
+          "project-settings:github-check": project.odoo && <GitHubCheckCard project={project} />,
+          "project-settings:repo-guard": project.odoo && <RepoGuard project={project} />,
           "project-settings:handoff": <ProjectHandoff project={project} />,
         }}
       />

@@ -175,7 +175,7 @@ def _fill_safely(job: Job, name: str, framework: Framework, copied: Copied, pass
     with _unpacked(copied.file) as folder:
         _put(job, name, copy.restore, folder, lambda *args, stdin=False: engine.run_cmd(name, copy.restore.service, *args),
              lambda step: _run_once(job, name, copy.restore.service, step, hours))  # fmt: skip
-    job.step("Switching off everything that reaches out")
+    job.step("Switching off what reaches out")
     for done in copy.clean(ask):
         job.write(f"{done}\n")
     _run_once(job, name, *framework.admin_password(password), timeout=600)

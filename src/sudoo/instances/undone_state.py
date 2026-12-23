@@ -4,8 +4,9 @@ An update that upgrades modules, a production branch switch, a change of product
 Odoo was started on the new version: it did not answer in time, but scheduled actions ran and visitors may have
 written. Putting the backup from before the change back would lose that. So Odoo is stopped first, always, and with
 UPDATE_KEEP_UNDONE_STATE (on by default) what the instance holds is saved in a backup of its own. It is a manual backup
-with a comment, marked as undone (backups.undone): nothing restores it unless someone chooses it. Undoing the change
-never depends on it: without room on the disk, or when it fails, the job warns and goes on.
+with a comment, marked as undone (backups.undone): nothing restores it unless someone chooses it, and it is deleted after
+UPDATE_KEEP_UNDONE_DAYS (backup_retention.py). Undoing the change never depends on it: without room on the disk, or when
+it fails, the job warns and goes on.
 
 One backup for each failure: an automatic update does not try a commit again whose update was undone
 (operations.update_code).
@@ -13,6 +14,8 @@ One backup for each failure: an automatic update does not try a commit again who
 
 from __future__ import annotations
 
+import time
+from datetime import datetime
 from pathlib import Path
 
 from sudoo import engines
@@ -53,4 +56,7 @@ def keep(job: Job, name: str, restoring: list[Path], change: str, target: str = 
         )
         return ""
     files = ", ".join(path.name for path in saved)
+    if days := settings.update_keep_undone_days:
+        until = datetime.fromtimestamp(time.time() + days * 86400, settings.zone)
+        files += f", kept until {until:%Y-%m-%d}"
     return f" Records written after the {change} are in the backup {files}. They do not come back by themselves."

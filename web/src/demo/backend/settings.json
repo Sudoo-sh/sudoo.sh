@@ -5851,6 +5851,20 @@
     "description": "When a change is undone after Odoo ran on the new version and the backup from before it is put back, first keep what the instance holds in a backup of its own: what was written after the change is in it. For updates that upgrade modules, production branch switches and changes of products. The instance is also away while that backup is taken. Too little free disk or a failed backup: a warning, and the change is undone without it. Off: what was written after the change is lost."
   },
   {
+    "key": "update_keep_undone_days",
+    "env": "UPDATE_KEEP_UNDONE_DAYS",
+    "value": 30,
+    "env_value": 30,
+    "changed_in_panel": false,
+    "editable": true,
+    "applies": "now",
+    "pending_restart": false,
+    "secret": false,
+    "type": "integer",
+    "minimum": 0,
+    "description": "Days such a backup is kept, also while the keep policy is off; the newest backup of an instance stays longer. Copies in a backup storage follow that storage's own days. 0: until someone deletes it."
+  },
+  {
     "key": "update_backup_retry_times",
     "env": "UPDATE_BACKUP_RETRY_TIMES",
     "value": 3,

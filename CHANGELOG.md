@@ -21,7 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   backup with a comment. The job names it; its records do not come back by themselves. The instance is also away while
   that backup is taken. With too little free disk, or when the backup fails, the job warns and the update is undone as
   before. A production branch switch, a change of products and a rehearsed upgrade do the same. **Restore the latest**
-  and restore tests never use such a backup: only someone who chooses it restores it.
+  and restore tests never use such a backup: only someone who chooses it restores it. It is deleted after 30 days
+  (`UPDATE_KEEP_UNDONE_DAYS`; 0: only by hand), and the job says until when it is kept.
 - **An automatic update whose backup failed is tried again,** three times with growing pauses, starting after 15 minutes
   (`UPDATE_BACKUP_RETRY_TIMES`, `UPDATE_BACKUP_RETRY_MINUTES`; Settings > Backups). The last failure says why and that
   nothing more is tried.

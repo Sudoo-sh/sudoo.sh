@@ -7,6 +7,7 @@ from __future__ import annotations
 import subprocess
 import time
 from collections.abc import Callable, Iterator
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -229,8 +230,20 @@ def test_what_was_written_after_a_failed_update_is_kept_in_a_backup(
     assert len(updating.saved[kept]) > len(updating.saved[first])
     assert updating.undone == {kept: f"After the update to {new[:7]}, before it was undone"}
     assert _head(world.addons) == before and "the instance was put back" in error
-    assert f"Records written after the update are in the backup {kept}. They do not come back by themselves." in error
+    until = datetime.fromtimestamp(time.time() + 30 * 86400, settings.zone).strftime("%Y-%m-%d")
+    sentence = f"Records written after the update are in the backup {kept}, kept until {until}. They do not come back"
+    assert f"{sentence} by themselves." in error
     assert job.failed_step() == "Starting Odoo"  # what failed is still the update
+
+
+def test_no_date_is_said_for_a_state_kept_until_deleted_by_hand(
+    world: World, updating: Site, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    live.change({"update_keep_undone_days": 0})
+    world.push()
+    _no_answer(updating, monkeypatch)
+    _, error = _job(operations.update_code)
+    assert f"are in the backup {next(iter(updating.undone))}. They" in error
 
 
 def test_the_state_after_a_failed_update_is_not_kept_when_switched_off(

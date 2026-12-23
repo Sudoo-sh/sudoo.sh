@@ -2400,6 +2400,13 @@ class Settings(BaseSettings):
         "instance is also away while that backup is taken. Too little free disk or a failed backup: a "
         "warning, and the change is undone without it. Off: what was written after the change is lost.",
     )
+    update_keep_undone_days: int = Field(
+        30,
+        ge=0,
+        le=3650,
+        description="Days such a backup is kept, also while the keep policy is off; the newest backup of an instance "
+        "stays longer. Copies in a backup storage follow that storage's own days. 0: until someone deletes it.",
+    )
     update_backup_retry_times: int = Field(
         3,
         ge=0,
@@ -5671,6 +5678,7 @@ EDITABLE = (
     "safe_updates",
     "update_stop_before_backup",
     "update_keep_undone_state",
+    "update_keep_undone_days",
     "update_backup_retry_times",
     "update_backup_retry_minutes",
     "seamless_updates_production",

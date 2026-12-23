@@ -1176,7 +1176,7 @@ part and count as `manual`.
 
 | Kind | Taken | Kept |
 | :--- | :--- | :--- |
-| `manual` | **Back up now** on an instance's page; also what an instance held when an update was undone after Odoo ran on the new version (`UPDATE_KEEP_UNDONE_STATE`, below). | Until someone deletes it, or for `BACKUP_KEEP_MANUAL_DAYS` (30) with `BACKUP_RETENTION` on. |
+| `manual` | **Back up now** on an instance's page; also what an instance held when an update was undone after Odoo ran on the new version (`UPDATE_KEEP_UNDONE_STATE`, below). | Until someone deletes it, or for `BACKUP_KEEP_MANUAL_DAYS` (30) with `BACKUP_RETENTION` on. The state of an undone update: always for `UPDATE_KEEP_UNDONE_DAYS` (30). |
 | `daily` | Once a day, for each instance used since its last daily backup (below). | Only the latest per instance; the new one replaces the previous. Removed when the instance is deleted. |
 | `hourly` | Every N hours, when the [backup schedule](#10-backups) of the instance's stage, project or branch says so, for each instance used since its last backup. | The newest `BACKUP_KEEP_HOURLY` (24) per instance. Removed when the instance is deleted. |
 | `deletion` | Before every deletion, automatic or by hand. If it fails, the instance is not deleted. | Until someone deletes it. |
@@ -1337,7 +1337,9 @@ does not have it. The panel therefore stops Odoo first and, with `UPDATE_KEEP_UN
 Backups), saves what the instance holds in a `manual` backup whose comment says what it is. The job's message names it.
 Its records do not come back by themselves: restore it into another instance that has the new code, and take from there
 what is missing. **Restore the latest** and restore tests skip it, because its database is upgraded for code the
-instance no longer has. The instance is also away while it is taken. When the disk has no room for it and the restore
+instance no longer has. It is deleted after `UPDATE_KEEP_UNDONE_DAYS` (30; `0`: only by hand), also with
+`BACKUP_RETENTION` off, by the same hourly job and with an audit log entry. It stays longer while it is the newest backup
+of its instance, or while a job runs. Copies in a backup storage are not touched: `BACKUP_STORAGE_KEEP_DAYS` ends them. The instance is also away while it is taken. When the disk has no room for it and the restore
 after it, or it fails, the job warns and the update is undone without it. A failed update leaves one such backup: an
 automatic update does not try that commit again. A production branch switch, a change of products and rehearsed upgrades
 do the same. When the panel itself was stopped in the middle of an update, no such backup is taken.

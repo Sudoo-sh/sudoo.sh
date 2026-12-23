@@ -11,8 +11,8 @@ database manager produces and accepts under "Restore":
 
 Kinds (files of earlier versions have no kind and count as "manual"):
 
-    manual          "Back up now", and the state of an update that was undone (undone_state.py); kept until deleted by
-                    hand
+    manual          "Back up now", and the state of an update that was undone (undone_state.py), which goes after
+                    UPDATE_KEEP_UNDONE_DAYS (backup_retention.py); the others are kept until deleted by hand
     daily           once a day (DAILY_BACKUP_TIME in TIMEZONE) for each instance used since its last daily backup;
                     each instance keeps only its latest one (while BACKUP_RETENTION is on: those its keep policy
                     keeps, backup_retention.py), and they go when the instance is deleted

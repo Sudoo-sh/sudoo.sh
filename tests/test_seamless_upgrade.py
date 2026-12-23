@@ -238,7 +238,7 @@ def test_what_the_new_version_wrote_is_kept_when_it_does_not_answer(
     assert _head(upgrade.addons) == before and ("restore snapshot", "fast") in upgrade.done
     if fails == "start":  # scheduled actions ran, although visitors were held
         assert kept == [("manual", f"After the update to {new[:7]}, before it was undone", new)]
-        assert "Records written after the update are in the backup kept.zip." in str(failed.value)
+        assert "Records written after the update are in the backup kept.zip, kept until 20" in str(failed.value)
     else:
         assert kept == [] and "Records" not in str(failed.value)
 

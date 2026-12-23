@@ -226,7 +226,7 @@ def test_a_failure_after_the_upgrade_restores_the_backup(world: World, room: Non
         "stop odoo", "backup manual", "reset code", "restore", "start",
     ]  # fmt: skip
     kept = "prod-1__prod__20261215-101500__manual.zip"
-    assert f"Records written after the switch are in the backup {kept}. They do not come" in str(failed.value)
+    assert f"Records written after the switch are in the backup {kept}, kept until 20" in str(failed.value)
     assert ["git", "-C", str(store.addons_dir("x")), "checkout", "-B", "main", OLD] in world.commands
     assert [
         "git",

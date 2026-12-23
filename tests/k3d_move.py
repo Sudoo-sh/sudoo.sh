@@ -395,8 +395,10 @@ def nothing_lost(code: Code) -> None:
     assert (backups.latest(NAME) or {}).get("file") != file
     print(f"  {len(busy.confirmed)} records confirmed, {len(busy.confirmed - here)} of them only in {file}", flush=True)
 
-    job("Update that works", operations.update_code, NAME)
-    assert code.runs() == (git(code.work, "rev-parse", "HEAD"), f"{VERSION}.{code.number}.0.0")
+    assert used() == ""
+    code.push(library="inflection==0.5.0")  # libraries() goes on from here
+    job("Update that works, with a library (0.5.0)", operations.update_code, NAME)
+    assert code.runs() == (git(code.work, "rev-parse", "HEAD"), f"{VERSION}.{code.number}.0.0") and used() == "0.5.0"
 
     saved = backups.own_backups(NAME, ("before-update",))[0]["file"]
     with Busy("restore") as busy:
@@ -412,21 +414,21 @@ def nothing_lost(code: Code) -> None:
     print(f"  {len(kept)} records written before the restore came back with the rollback", flush=True)
 
 
+def used() -> str:
+    """The version of the library the running Odoo has, "" without it."""
+    found = subprocess.run(
+        engines.of(NAME).exec_cmd(NAME, "odoo", "python3", "-c", "import importlib.metadata as m; print(m.version('inflection'))"),
+        capture_output=True, text=True, timeout=60)  # fmt: skip
+    return found.stdout.strip()
+
+
 def libraries(code: Code) -> None:
     """requirements.txt on Kubernetes: installed, updated, and put back with downloads closed. The code keeps one, so the
     next moves must bring it along."""
 
-    def used() -> str:
-        found = subprocess.run(
-            engines.of(NAME).exec_cmd(NAME, "odoo", "python3", "-c", "import importlib.metadata as m; print(m.version('inflection'))"),
-            capture_output=True, text=True, timeout=60)  # fmt: skip
-        return found.stdout.strip()
-
-    assert used() == ""
-    for version in ("0.5.0", "0.5.1"):
-        code.push(library=f"inflection=={version}")
-        job(f"Update that needs a library ({version})", operations.update_code, NAME)
-        assert used() == version, used()
+    code.push(library="inflection==0.5.1")  # 0.5.0 came in nothing_lost(), and is kept
+    job("Update that needs a library (0.5.1)", operations.update_code, NAME)
+    assert used() == "0.5.1", used()
 
     before = code.runs()
     live.change({"kubernetes_requirements_internet": False})

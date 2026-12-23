@@ -76,6 +76,8 @@ import type {
   User,
   Version,
   VisualEffectItem,
+  FrameworkInfo,
+  OfferedApp,
 } from "./types";
 
 export const keys = {
@@ -360,6 +362,23 @@ export const useServer = () => useQuery({ queryKey: ["server"], queryFn: () => a
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: () => api.get<Setting[]>("/settings") });
 export const useVersions = () =>
   useQuery({ queryKey: ["versions"], queryFn: () => api.get<Version[]>("/versions"), staleTime: 600_000 });
+/** What instances can run on this panel; with only Odoo offered, no page shows a choice. */
+export const useFrameworks = () =>
+  useQuery({
+    queryKey: ["frameworks"],
+    queryFn: () => api.get<FrameworkInfo[]>("/frameworks"),
+    staleTime: 600_000,
+    retry: false,
+  });
+/** The apps a new instance of another framework can be made of, with their newest releases. */
+export const useOfferedApps = (framework: string, version: string) =>
+  useQuery({
+    queryKey: ["framework-apps", framework, version],
+    queryFn: () =>
+      api.get<OfferedApp[]>(`/frameworks/${encodeURIComponent(framework)}/apps?version=${encodeURIComponent(version)}`),
+    enabled: !!version,
+    staleTime: 600_000,
+  });
 export const useCapacityQueue = () =>
   useQuery({
     queryKey: ["capacity-queue"],
@@ -529,13 +548,23 @@ export const useOdooLog = (name: string, lines: number) =>
     queryKey: ["odoo-log", name, lines],
     queryFn: () => api.get<{ text: string }>(`/instances/${name}/logs?lines=${lines}`),
   });
-export const usePlan = (repo: string, branch: string, name: string, version = "", edition = "") =>
+export const usePlan = (
+  repo: string,
+  branch: string,
+  name: string,
+  version = "",
+  edition = "",
+  framework = "",
+  apps = "",
+) =>
   useQuery({
-    queryKey: ["plan", repo, branch, name, version, edition],
+    queryKey: ["plan", repo, branch, name, version, edition, framework, apps],
     queryFn: () =>
       api.get<Plan>(
         `/instance-plan?repo=${encodeURIComponent(repo)}&branch=${encodeURIComponent(branch)}&name=${encodeURIComponent(name)}` +
-          `&version=${encodeURIComponent(version)}&edition=${encodeURIComponent(edition)}`,
+          `&version=${encodeURIComponent(version)}&edition=${encodeURIComponent(edition)}` +
+          (framework ? `&framework=${encodeURIComponent(framework)}` : "") +
+          (apps ? `&apps=${encodeURIComponent(apps)}` : ""),
       ),
     staleTime: Infinity, // a plain instance's suggested name has a random part: keep the one shown
     placeholderData: keepPreviousData,

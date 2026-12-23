@@ -171,3 +171,25 @@ def test_the_steps_that_make_a_site(tmp_path: Path) -> None:
     framework.prepare(tmp_path)
     assert (tmp_path / ROOT_PASSWORD).stat().st_mode & 0o777 == 0o600
     assert framework.address("https://a.example.com")[1].command[-2:] == ("host_name", "https://a.example.com")
+
+
+def test_the_apps_on_offer_with_their_releases(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[str] = []
+
+    def run(command: list[str], **more: object) -> subprocess.CompletedProcess[str]:
+        asked.append(command[-1])
+        if command[-1].endswith("/gone"):
+            return subprocess.CompletedProcess(command, 128, "", "fatal: not found")
+        tags = ["v15.1.0", "v16.2.0", "v16.10.0", "v16.9.1", "v16.11.0-beta.1", "nightly"]
+        return subprocess.CompletedProcess(command, 0, "".join(f"{'a' * 40}\trefs/tags/{t}\n" for t in tags), "")
+
+    monkeypatch.setattr(code, "_TAGS", {})
+    monkeypatch.setattr(code.subprocess, "run", run)
+    offered = "frappe=https://example.com/frappe, shop=https://example.com/gone"
+    config = Settings(frappe_offered_apps=offered, frappe_releases_shown=2)
+    frappe, lost = code.offered("16", config)
+    assert (frappe["name"], frappe["url"], frappe["required"]) == ("frappe", "https://example.com/frappe", True)
+    assert frappe["releases"] == ["v16.10.0", "v16.9.1"] and frappe["problem"] is None
+    assert (lost["required"], lost["releases"], lost["problem"]) == (False, [], "The repository could not be read.")
+    assert code.offered("14", config)[0]["problem"] == "There is no release of version 14."
+    assert sorted(asked) == ["https://example.com/frappe", "https://example.com/gone", "https://example.com/gone"]

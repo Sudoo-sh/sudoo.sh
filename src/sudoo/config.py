@@ -5306,6 +5306,14 @@ class Settings(BaseSettings):
     frappe_releases_only: bool = Field(
         True, description="Build Frappe and ERPNext from releases only (v16.68.0), never from a branch."
     )
+    frappe_offered_apps: str = Field(
+        "frappe=https://github.com/frappe/frappe,erpnext=https://github.com/frappe/erpnext",
+        description="Apps the form for a new Frappe instance lists, each name=address, Frappe first. Others can still "
+        "be added there by their address.",
+    )
+    frappe_releases_shown: int = Field(
+        10, ge=1, le=100, description="Releases of each of those apps the form lists, the newest first."
+    )
     frappe_apps_max: int = Field(
         20, ge=1, le=200, description="Most apps a Frappe instance can be created with, Frappe itself included."
     )
@@ -5455,6 +5463,24 @@ class Settings(BaseSettings):
         if not re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d+)?/[A-Za-z0-9_./-]+", value.strip()):
             raise ValueError("must be the https:// address of a repository, without a user or a password")
         return value.strip().rstrip("/")
+
+    @field_validator("frappe_offered_apps")
+    @classmethod
+    def _frappe_offered_apps(cls, value: str) -> str:
+        apps = {}
+        for part in filter(None, (part.strip() for part in value.split(","))):
+            name, _, address = (piece.strip() for piece in part.partition("="))
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", name) or name in apps:
+                raise ValueError(f"{part[:60]!r} is not name=address with a name of its own")
+            apps[name] = cls._frappe_recipe_repository(address)
+        if next(iter(apps), None) != "frappe":
+            raise ValueError("must start with frappe=, which every instance has")
+        return ",".join(f"{name}={address}" for name, address in apps.items())
+
+    @property
+    def frappe_offered(self) -> dict[str, str]:
+        """The name and address of each app of FRAPPE_OFFERED_APPS."""
+        return dict(pair.split("=", 1) for pair in self.frappe_offered_apps.split(","))
 
     @field_validator("frappe_memory_development", "frappe_memory_staging", "frappe_memory_production")
     @classmethod

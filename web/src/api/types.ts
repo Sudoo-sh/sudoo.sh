@@ -2024,6 +2024,27 @@ export interface Version {
   enterprise: boolean;
 }
 
+/** GET /frameworks: what instances can run here; `offered`: new ones can be made with it; `runs_on`: the framework
+ *  under it, when the name is an application's */
+export interface FrameworkInfo {
+  id: string;
+  name: string;
+  runs_on: string | null;
+  offered: boolean;
+  versions: string[];
+  editions: string[];
+  capabilities: string[];
+}
+
+/** GET /frameworks/<id>/apps: an app the form lists, its newest release first; `problem`: why it has none */
+export interface OfferedApp {
+  name: string;
+  url: string;
+  required: boolean;
+  releases: string[];
+  problem: string | null;
+}
+
 export interface Plan {
   name: string;
   database: string;

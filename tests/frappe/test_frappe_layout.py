@@ -101,7 +101,9 @@ def test_the_images_and_the_port_are_the_instances() -> None:
     "wrong",
     [{"frappe_memory_staging": "web"}, {"frappe_memory_staging": "odoo=1g"}, {"frappe_memory_staging": "web=0"},
      {"frappe_memory_staging": "web=1m"}, {"frappe_versions": "14"}, {"frappe_versions": ""},
-     {"frappe_staging_keep": "everything"}, {"frappe_recipe_repository": "https://a:b@example.com/x"}],
+     {"frappe_staging_keep": "everything"}, {"frappe_recipe_repository": "https://a:b@example.com/x"},
+     {"frappe_offered_apps": "erpnext=https://example.com/erpnext"}, {"frappe_offered_apps": ""},
+     {"frappe_offered_apps": "frappe=https://a:b@example.com/x"}, {"frappe_offered_apps": "frappe=x,frappe=y"}],
 )  # fmt: skip
 def test_wrong_settings_are_refused(wrong: dict[str, str]) -> None:
     with pytest.raises(ValidationError):

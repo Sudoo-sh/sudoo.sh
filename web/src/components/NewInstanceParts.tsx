@@ -1,0 +1,168 @@
+// The parts of the New instance page (pages/NewInstance.tsx) that are the same whatever the instance runs.
+
+import { Boxes, Package } from "lucide-react";
+import { useCapacity } from "@/api/queries";
+import type { FrameworkInfo, Project, Stage } from "@/api/types";
+import { STAGE_ICON, STAGES } from "@/components/StageTag";
+import { Callout, Field } from "@/components/app/basics";
+import { LearnMore } from "@/components/app/effects";
+import { SelectBox } from "@/components/app/select";
+import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n";
+import words from "@/i18n/new-instance";
+import { radioGroupKeys } from "@/lib/radio-group";
+
+const LIFETIMES = [7, 14, 30, 60, 90];
+
+/** What the instance runs: Odoo or one of the other frameworks this panel offers. */
+export function RunsChoice({
+  others,
+  runs,
+  onChange,
+}: {
+  others: FrameworkInfo[];
+  runs: string;
+  onChange: (id: string) => void;
+}) {
+  const t = useT(words);
+  const choices = [
+    { id: "odoo", name: "Odoo", text: t.runsOdoo },
+    ...others.map((f) => ({ id: f.id, name: f.name, text: t.runsApps(f.runs_on ?? f.name) })),
+  ];
+  return (
+    <section className="card">
+      <div className="card-head">
+        <Boxes />
+        <h2>{t.runs}</h2>
+      </div>
+      <div className="card-body">
+        <div className="grid-2" role="radiogroup" aria-label={t.runs} onKeyDown={radioGroupKeys}>
+          {choices.map((choice) => (
+            <button
+              key={choice.id}
+              type="button"
+              className="choice"
+              role="radio"
+              aria-checked={runs === choice.id}
+              tabIndex={runs === choice.id ? 0 : -1}
+              onClick={() => onChange(choice.id)}
+            >
+              <Package />
+              <span>
+                <span className="t">{choice.name}</span>
+                <br />
+                <span className="d">{choice.text}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function StageChoice({ stage, onChange }: { stage: Stage; onChange: (stage: Stage) => void }) {
+  const t = useT(words);
+  return (
+    <div className="grid-3" role="radiogroup" aria-label={t.stage} onKeyDown={radioGroupKeys}>
+      {STAGES.map((st) => {
+        const Icon = STAGE_ICON[st.value];
+        return (
+          <button
+            key={st.value}
+            type="button"
+            className="choice"
+            role="radio"
+            aria-checked={stage === st.value}
+            tabIndex={stage === st.value ? 0 : -1}
+            onClick={() => onChange(st.value)}
+          >
+            <Icon />
+            <span>
+              <span className="t">{st.label}</span>
+              <br />
+              <span className="d">{st.text}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** An instance without a repository lives in a project too: one that exists, or a new one made with the instance. */
+export function ProjectChoice({
+  projects,
+  chosen,
+  onChoose,
+  newName,
+  onNewName,
+}: {
+  projects: Project[];
+  chosen: string;
+  onChoose: (id: string) => void;
+  newName: string;
+  onNewName: (name: string) => void;
+}) {
+  const t = useT(words);
+  return (
+    <>
+      <Field className="full" label={t.project} hint={t.projectHint}>
+        <SelectBox value={chosen} onValueChange={(value) => onChoose(value)}>
+          <option value="">{t.projectNew}</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </SelectBox>
+      </Field>
+      {!chosen && (
+        <Field className="full" label={t.projectNewName}>
+          <Input
+            clearable
+            placeholder={t.projectNewPlaceholder}
+            value={newName}
+            onChange={(e) => onNewName(e.target.value)}
+            maxLength={80}
+          />
+        </Field>
+      )}
+    </>
+  );
+}
+
+export function LifetimeField({ days, onChange }: { days: number; onChange: (days: number) => void }) {
+  const t = useT(words);
+  return (
+    <Field label={t.lifetime} hint={t.lifetimeHint}>
+      <SelectBox value={days} onValueChange={(value) => onChange(Number(value))}>
+        {[...new Set([...LIFETIMES, days])]
+          .filter((d) => d > 0)
+          .sort((a, b) => a - b)
+          .map((d) => (
+            <option key={d} value={d}>
+              {t.days(d)}
+            </option>
+          ))}
+        <option value={0}>{t.keep}</option>
+      </SelectBox>
+    </Field>
+  );
+}
+
+/** Before one more instance starts: says when the server already runs as many as it takes comfortably (never
+ * blocks, unless MAX_RUNNING_INSTANCES is set and reached). Shown on New instance and before Start. */
+export function CapacityNote() {
+  const capacity = useCapacity();
+  const t = useT(words).capacity;
+  if (!capacity) return null;
+  if (capacity.blocked) return <Callout tone="danger">{t.blocked(capacity.hard_limit ?? 0, capacity.running)}</Callout>;
+  if (!capacity.warning || !capacity.message) return null;
+  return (
+    <Callout tone="warning">
+      {capacity.message}{" "}
+      <LearnMore to="/help/docs/ADMIN_GUIDE.md#how-many-instances-can-my-server-run">{t.why}</LearnMore>
+    </Callout>
+  );
+}

@@ -77,7 +77,7 @@ import { AREAS } from "@/lib/ui-layout-registry";
 import engineWords from "@/i18n/kubernetes";
 import { ago, dateTime } from "@/lib/format";
 import { CreatingInstance, MissingInstance } from "./InstanceCreating";
-import { CapacityNote } from "./NewInstance";
+import { CapacityNote } from "@/components/NewInstanceParts";
 
 import { useCanIn } from "./instance/permissions";
 import { Overview } from "./instance/Overview";

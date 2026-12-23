@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from collections.abc import Iterable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sudoo.config import Settings
 from sudoo.core.jobs import JobError
@@ -19,7 +21,7 @@ from sudoo.repos import github
 from sudoo.repos.submodule_guard import PROTOCOLS
 
 from . import images
-from .apps import RELEASE, App, Recipe, app_list, image_key
+from .apps import RELEASE, App, Recipe, app_list, image_key, releases
 from .manifest import version_of_branch
 from .needs import migration_hooks, needs
 
@@ -60,6 +62,46 @@ def named(apps: Iterable[Mapping[str, str]], version: str, settings: Settings) -
 def chosen(apps: Iterable[Mapping[str, str]], version: str, settings: Settings) -> tuple[App, ...]:
     """The apps somebody chose, each at the commit its branch or tag is at now."""
     return tuple(replace(app, commit=_commit_of(app)) for app in named(apps, version, settings))
+
+
+def offered(version: str, settings: Settings) -> list[dict[str, Any]]:
+    """The apps of FRAPPE_OFFERED_APPS with their newest releases of `version`, for the form that creates an instance.
+    `problem` says why an app has none. Frappe is part of every instance."""
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        read = list(pool.map(_tags, settings.frappe_offered.values()))
+    return [
+        {
+            "name": name,
+            "url": url,
+            "required": name == "frappe",
+            "releases": (found := releases(tags, version)[: settings.frappe_releases_shown]),
+            "problem": error or (None if found else f"There is no release of version {version}."),
+        }
+        for (name, url), (tags, error) in zip(settings.frappe_offered.items(), read, strict=True)
+    ]
+
+
+_TAGS: dict[str, tuple[float, list[str]]] = {}  # address: when they were read, and the tags
+TAGS_SECONDS = 600
+
+
+def _tags(url: str) -> tuple[list[str], str | None]:
+    """The tags of a repository, read at most every ten minutes, and why they could not be read."""
+    kept = _TAGS.get(url)
+    if kept and time.monotonic() - kept[0] < TAGS_SECONDS:
+        return kept[1], None
+    try:
+        listed = subprocess.run(
+            ["git", *PROTOCOLS, "ls-remote", "--refs", "--tags", "--", url],
+            capture_output=True, text=True, errors="replace", timeout=40,
+        )  # fmt: skip
+    except subprocess.TimeoutExpired:
+        return [], "The repository did not answer."
+    if listed.returncode:
+        return [], "The repository could not be read."
+    tags = [line.rpartition("refs/tags/")[2] for line in listed.stdout.splitlines()]
+    _TAGS[url] = (time.monotonic(), tags)
+    return tags, None
 
 
 def _commit_of(app: App) -> str:

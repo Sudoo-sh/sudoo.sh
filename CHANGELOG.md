@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - **Suggested passwords** are always graded "very strong". About one in 80 had only letters and was graded lower.
+- **New instance:** the Odoo version follows the branch's name (`19.0-sales` starts with Odoo 19.0) until another one is
+  picked. It was always the newest version, whatever the branch.
 
 ## [3.13.1] - 2026-12-23
 

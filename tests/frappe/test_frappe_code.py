@@ -19,6 +19,12 @@ FRAPPE = App("frappe", "https://github.com/frappe/frappe", "v16.68.0", "a" * 40)
 URL = "https://git.example.com/team/shop"
 
 
+@pytest.fixture(autouse=True)
+def public_hosts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No host name is looked up here."""
+    monkeypatch.setattr(guarded_git, "_addresses", lambda host, port: [ipaddress.ip_address("93.184.216.34")])
+
+
 def git(folder: Path, *args: str) -> str:
     identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
     return subprocess.run(

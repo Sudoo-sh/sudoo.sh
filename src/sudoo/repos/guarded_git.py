@@ -43,7 +43,7 @@ def options(url: str, listed: str = "") -> tuple[str, ...]:
                 "the repository is at a private or local address, which the panel does not ask",
                 hint="Use a repository on a public host. An administrator can allow a host inside the network.",
             )
-    given = PROTOCOLS
+    given: tuple[str, ...] = PROTOCOLS
     if ":" not in host:
         whole = ",".join(f"[{ip}]" if ip.version == 6 else str(ip) for ip in found)
         given += ("-c", f"http.curloptResolve={host}:{port}:{whole}")

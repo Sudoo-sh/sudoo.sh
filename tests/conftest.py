@@ -92,10 +92,12 @@ ORIGIN = {"Origin": "http://localhost"}
 @pytest.fixture(scope="session")
 def app() -> Flask:
     background.start = lambda: None  # no Docker, monitor or connectors in tests
+    from sudoo.core import event_bridge
     from sudoo.web import create_app
     from sudoo.web.v1 import stream
 
     stream.start = lambda app: None  # the live event stream is tested on its own (test_events.py)
+    event_bridge.run_as_leader = lambda: None  # its thread would call the time.sleep that a test replaced
 
     application = create_app()
     application.config.update(TESTING=True, SESSION_COOKIE_SECURE=False)

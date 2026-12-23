@@ -24,6 +24,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+import zipfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,7 @@ os.environ.update(  # read when sudoo is imported: nothing public, no connector,
 Path(os.environ["ODOO_ROOT"], "manager").mkdir(parents=True, exist_ok=True)
 
 from sudoo import background, engines  # noqa: E402
+from sudoo.config import live, settings  # noqa: E402
 from sudoo.core import jobs  # noqa: E402
 from sudoo.core.state import STATE  # noqa: E402
 from sudoo.engines.kubernetes import engine, manifests  # noqa: E402
@@ -108,9 +110,9 @@ def watched() -> Iterator[list[dict[str, str]]]:
         seen.append(held())
         return saved
 
-    def restored(work: jobs.Job, name: str) -> None:
+    def restored(work: jobs.Job, name: str, **options: Any) -> None:
         seen.append(held())
-        finish(work, name)
+        finish(work, name, **options)
 
     backups.create, operations._finish_restore = backup, restored  # type: ignore[assignment]
     try:
@@ -226,6 +228,49 @@ def move() -> None:
     runs_on(engines.DOCKER)
     assert client.get("Namespace", namespace) is None
     Visitor().finds("Made on Docker", "Made on Kubernetes")
+    undone()
+
+
+def undone() -> None:
+    """ENGINE_MOVE_NO_ANSWER=undo: Odoo lets a visitor write on Kubernetes, but the panel gets no answer in time."""
+    late, answers = "Made while the panel waited", odoo.wait_until_ready
+
+    def wait(*args: Any, **options: Any) -> bool:
+        assert answers(*args, **options)
+        if engines.kind_of(store.read_env(NAME)) == engines.DOCKER:
+            return True
+        Visitor().add(late)
+        return False
+
+    live.change({"engine_move_no_answer": "undo"})
+    odoo.wait_until_ready = wait
+    with watched() as seen:
+        fails("Move it to Kubernetes, where it does not answer")
+    odoo.wait_until_ready = answers
+    before, arrived, _, back = seen
+    same(before, arrived)
+    same(before, back)
+    runs_on(engines.DOCKER)
+    visitor = Visitor()
+    visitor.finds("Made on Docker", "Made on Kubernetes")
+    assert visitor.call("res.partner", "search_count", [["name", "=", late]]) == 0
+    kept = []
+    for backup in settings.backups_dir.glob(f"{NAME}__*.zip"):
+        with zipfile.ZipFile(backup) as archive:
+            if json.loads(archive.read("manifest.json")).get("comment", "").startswith("On kubernetes"):
+                kept.append(late.encode() in archive.read("dump.sql"))
+    assert kept == [True], kept
+    print("  what the visitor wrote there is in a backup of its own", flush=True)
+
+
+def fails(title: str) -> None:
+    """The move to Kubernetes fails, and the instance runs on Docker again."""
+    try:
+        job(title, operations.change_engine, NAME, engines.KUBERNETES)
+    except jobs.JobError as error:
+        assert "runs on docker again" in str(error), error
+    else:
+        raise AssertionError("the move did not fail")
 
 
 def put_back() -> None:
@@ -248,11 +293,7 @@ def put_back() -> None:
     engines.named = lambda kind: Broken() if kind == engines.KUBERNETES else named(kind)  # type: ignore[assignment]
     with watched() as seen:
         try:
-            job("Move it to a cluster that fails", operations.change_engine, NAME, engines.KUBERNETES)
-        except jobs.JobError as error:
-            assert "runs on docker again" in str(error), error
-        else:
-            raise AssertionError("the move did not fail")
+            fails("Move it to a cluster that fails")
         finally:
             engines.named = named
         same(*seen)

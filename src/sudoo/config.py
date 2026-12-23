@@ -5255,6 +5255,13 @@ class Settings(BaseSettings):
         '"all". Only that server\'s addresses on that port are opened, nothing else; applied the next time an instance '
         "is started or updated.",
     )
+    engine_move_no_answer: Literal["keep", "undo"] = Field(
+        "keep",
+        description="For moves between Docker and Kubernetes (beta), when Odoo does not answer within four minutes: "
+        "leave the instance there, with a warning (keep), or put it back where it was, from the backup "
+        "taken before the move (undo). What visitors wrote after the move is then not in the instance: the "
+        "panel keeps it in a second backup first, and does not undo the move without one.",
+    )
     kubernetes_join_url: str = Field(
         "",
         pattern=r"^(https://[A-Za-z0-9.\-\[\]:]+)?$",
@@ -5847,6 +5854,7 @@ EDITABLE = (
     "panel_managed_name",
     "engine_k8s_default",
     "kubernetes_mail_egress",
+    "engine_move_no_answer",
     *OFFSITE_SETTINGS,
     *ALERT_SETTINGS,
     *SUPER_ADMIN_MAIL_SETTINGS,

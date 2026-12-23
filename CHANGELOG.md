@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   connected and which project uses it. One that is not finished opens **Finish setup**, and **Connect another repository**
   connects one without leaving the form and chooses it.
 - The list does not wait for a slow GitHub longer than `REPOSITORY_LIST_WAIT_SECONDS` (2).
+- **When Odoo does not answer after a move between Docker and Kubernetes (beta)**, Settings > Instances decides
+  (`ENGINE_MOVE_NO_ANSWER`): the instance stays there with a warning (the default, as before), or it is put back where it
+  was, from the backup taken before the move. What visitors wrote since then is not in that backup, so the panel first
+  keeps it in a second one.
 
 ### Changed
 
@@ -34,6 +38,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
     in between was lost.
   - A move to a cluster the panel cannot reach is refused before anything is stopped, and one that loses the cluster on
     the way is put back. The instance used to be removed from Docker and stay removed; its backup was kept.
+  - When Odoo cannot be stopped or the backup fails, the instance goes on where it was, without the mark of a switched-off
+    one.
   - The Python libraries of the code are installed again when the instance arrives on Docker.
 - The page counted an emoji in a new password as two characters, and did not know the user name of an account that does
   not exist yet, so it could accept a password the server then refused.

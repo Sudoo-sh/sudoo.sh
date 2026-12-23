@@ -158,3 +158,15 @@ def test_an_image_built_here_is_neither_downloaded_nor_replaced(monkeypatch: pyt
     monkeypatch.setattr(integrity, "_image", lambda reference: None)
     with pytest.raises(JobError, match="not on this server"):
         integrity.pin_images(job, NAME, pull=False)
+
+
+def test_without_a_record_the_instance_s_own_containers_are_no_strangers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The panel stops strangers, so an instance from before the record must never be one to itself."""
+    there = {
+        name: {"Config": {"Labels": {"sh.sudoo.instance": "bare"}}, "State": {"Running": True}}
+        for name in ("odoo-bare-odoo-1", "odoo-bare-db-1", "pretender")
+    }
+    monkeypatch.setattr(integrity, "record", lambda name: None)
+    assert integrity._strangers("bare", there, None) == ["pretender"]
+    monkeypatch.setattr(integrity, "_framework", lambda name: None)  # nor can anyone tell what it runs
+    assert integrity._strangers("bare", there, None) == []

@@ -53,6 +53,10 @@ const en = {
     about: "About",
   },
   groups: {
+    visualEffects: {
+      title: "Visual effects",
+      text: "Seasonal decoration such as snow or leaves over the panel's pages: whether it is allowed, and how much it may draw",
+    },
     supportBundle: {
       title: "Support ownership",
       text: "Who supports this panel's users, and where Send to support sends an instance's support bundle",
@@ -176,6 +180,22 @@ const en = {
     premium: {
       title: "Premium features",
       text: "How premium features install and stay tied to this server, and the public addresses Sudoo.sh points managed subdomains at",
+    },
+    askAi: {
+      title: "Ask AI",
+      text: "A button where a build, a check or an instance failed: an installed plugin explains what went wrong. Set the plugin up on the Plugins page first.",
+    },
+    pluginRequests: {
+      title: "Plugins' outbound requests",
+      text: "Limits of a plugin's requests to the addresses you approved",
+    },
+    mcp: {
+      title: "MCP: assistant programs",
+      text: "Let a person's own assistant program use the panel through an installed MCP plugin, with that person's rights. It connects to this panel's address followed by /mcp, with an API token that was allowed for MCP. An assistant that runs on the internet needs this address to be reachable from the internet.",
+    },
+    pluginServices: {
+      title: "Plugins",
+      text: "Limits of what a plugin can ask of the panel for a person",
     },
     supportAccess: {
       title: "Support access",
@@ -493,6 +513,27 @@ const en = {
     rate_limit_changes_per_minute: "Changing requests per minute",
     max_concurrent_requests: "Requests worked on at once",
     request_queue_seconds: "Seconds a request waits for its turn",
+    ask_ai_enabled: "Offer Ask AI",
+    ask_ai_who: "Who may ask",
+    ask_ai_questions_per_month: "Questions per month",
+    ask_ai_tokens_per_month: "Monthly budget (tokens)",
+    ask_ai_tokens_per_question: "Tokens per question",
+    ask_ai_seconds: "Longest question (seconds)",
+    ask_ai_requests: "Provider requests per question",
+    ask_ai_file_calls: "File look-ups per question",
+    ask_ai_per_person_hour: "Questions per person per hour",
+    ask_ai_running: "Questions at once",
+    ask_ai_log_lines: "Log lines sent",
+    ask_ai_keep_days: "Keep answers (days)",
+    plugin_http_timeout_seconds: "Longest outbound request (seconds)",
+    plugin_http_request_kb: "Largest outbound request (KB)",
+    plugin_http_answer_kb: "Largest answer (KB)",
+    mcp_enabled: "Allow MCP",
+    mcp_requests_per_minute: "Requests per minute, per token",
+    mcp_stream_seconds: "Longest streamed answer (seconds)",
+    mcp_max_streams: "Streamed answers open at once",
+    plugin_log_lines: "Log lines per request",
+    plugin_wait_seconds: "Longest wait for a job (seconds)",
     support_access: "Support access",
     support_access_max_hours: "Longest support access (hours)",
     share_topology_with_sudoo: "Share the topology with Sudoo.sh",
@@ -857,6 +898,8 @@ const en = {
     push_messages_per_minute: "Push messages a minute, per repository",
     push_look_again_seconds: "After too many pushes, look again after (seconds)",
     push_look_again_ceiling: "Pushes over the limit: examine at most (times the limit)",
+    repository_setup_check_seconds: "Connecting a repository: look at GitHub every (seconds)",
+    repository_setup_check_minutes: "Connecting a repository: stop looking after (minutes)",
     branch_merge_review: "Merge review",
     branch_merge_pr_by_panel: "The panel opens pull requests",
     branch_merge_by_panel: "The panel merges",
@@ -869,6 +912,7 @@ const en = {
     address_check_timeout_seconds: "Each address check may take, seconds",
     github_webhook_secret: "GitHub webhook secret",
     metrics_interval_seconds: "Measure every, seconds",
+    container_list_seconds: "Look for unknown containers every, seconds",
     metrics_history_days: "Keep instance figures, days",
     metrics_raw_hours: "Keep every measurement, hours",
     metrics_five_minute_hours: "Keep 5-minute points, hours",
@@ -892,6 +936,15 @@ const en = {
     ui_customisation_name_max: "Longest new name, characters",
     ui_customisation_import_confirm: "Confirm it's you before an import",
     panel_text_selection: "Selecting and copying page text",
+    visual_effects: "Visual effects",
+    visual_effects_default: "On for people who have not chosen",
+    visual_effects_strength: "Usual strength, percent",
+    visual_effects_max_particles: "Most particles in one window",
+    visual_effects_frame_ms: "Time for one frame, milliseconds",
+    visual_effects_max_density: "Most particles an effect may ask for",
+    visual_effects_max_images: "Most pictures in an effect",
+    visual_effects_max_image_kb: "Largest picture, KB",
+    visual_effects_max_image_px: "Largest picture side, px",
     panel_effects: "Interface effects",
     account_pictures: "Profile pictures",
     account_picture_max_kb: "Profile picture size (KB)",
@@ -1230,6 +1283,11 @@ const en = {
       gdrive: "Google Drive",
     },
     enterprise_source: { folder: "Folder", git: "Git repository", none: "None (Community only)" },
+    ask_ai_who: {
+      developers: "Developers and above",
+      maintainers: "Maintainers and above",
+      admins: "Project admins",
+    },
     shell_roles: {
       admins: "Super admins and administrators",
       maintainers: "And maintainers",
@@ -1491,6 +1549,20 @@ const en = {
     brand_color: "Accent colour of e-mails, as #RRGGBB.",
     default_language: 'Language of the web app for accounts that have not chosen one: "en" or "ar".',
     tours_enabled: "Show the guided tours in the web app; off: no tour starts by itself or from Help, for everyone.",
+    visual_effects:
+      "Allow visual effects (snow, leaves) on this panel. Nothing shows until a super admin installs an effect on the Plugins page and turns it on, and each person can turn it off for themselves. Off: no effect shows for anyone.",
+    visual_effects_default:
+      "Show the effect that is turned on to people who have not chosen in My account. Off: only those who turn effects on for themselves see it.",
+    visual_effects_strength:
+      "How strong an effect is until its own strength is set on the Plugins page. 100: as its author made it.",
+    visual_effects_max_particles:
+      "Most particles an effect draws at once in one browser window, however large. Small windows get fewer.",
+    visual_effects_frame_ms:
+      "When a browser needs longer than this to draw a frame, the effect draws fewer particles, then stops moving.",
+    visual_effects_max_density: "Particles per million pixels. An effect that asks for more is refused.",
+    visual_effects_max_images: "0: only effects without pictures.",
+    visual_effects_max_image_kb: "Only still PNG pictures are accepted.",
+    visual_effects_max_image_px: "Widest and tallest a picture of an effect may be.",
     panel_effects:
       "On: small extra effects (cards tilting, figures rolling, labels changing state, menus growing out of their button, a burst on a star). Off: the plain motion only. Reduced motion on a device always turns them off.",
     ui_customisation:
@@ -1565,6 +1637,31 @@ const en = {
       "Requests the panel works on at once; the next ones wait their turn. 0: no limit. The panel is one process: more at once only makes each slower.",
     request_queue_seconds:
       'Seconds a request waits for its turn before it is answered 503 "busy, try again" with Retry-After, nothing done.',
+    ask_ai_enabled:
+      "Turning this on sends the failure, excerpts of its log and excerpts of the branch's code to the provider the plugin uses, each time a person asks. Likely secrets are hidden first, but this cannot be guaranteed.",
+    ask_ai_who:
+      "The lowest level in the project. It must also be allowed to read the branch's logs; viewers never ask.",
+    ask_ai_questions_per_month: "For each plugin. 0: none.",
+    ask_ai_tokens_per_month:
+      "Input and output together, for each plugin. A question stops when it is used up. 0: none.",
+    ask_ai_tokens_per_question: "Input and output together (1000 to 10000000).",
+    ask_ai_seconds: "From 10 to 1800.",
+    ask_ai_requests: "From 1 to 200.",
+    ask_ai_file_calls: "Listing, reading or searching the branch's files (0 to 1000).",
+    ask_ai_per_person_hour: "From 1 to 1000.",
+    ask_ai_running: "On the whole panel (1 to 20).",
+    ask_ai_log_lines: "The most lines of the failed step, secrets hidden (1 to 2000).",
+    ask_ai_keep_days: "Questions and their answers are removed after this (1 to 3650).",
+    plugin_http_timeout_seconds: "One request of a plugin to an approved address (1 to 600).",
+    plugin_http_request_kb: "From 1 to 16384.",
+    plugin_http_answer_kb: "From 1 to 16384.",
+    mcp_enabled:
+      "Answers at /mcp once an MCP plugin is installed and on. Off: the address does not exist. Changes to production that need a confirmation are always refused there.",
+    mcp_requests_per_minute: "More than this is refused until the minute passes (1 to 10000).",
+    mcp_stream_seconds: "The panel closes a streamed answer after this time (1 to 600).",
+    mcp_max_streams: "In each of the panel's processes (1 to 64).",
+    plugin_log_lines: "The most log lines a plugin gets with one request, secrets hidden (1 to 5000).",
+    plugin_wait_seconds: "How long a plugin's request may wait for a job to finish (1 to 120).",
     support_access:
       "Super admins and administrators may grant Sudoo.sh support temporary access to the panel; off: none can be granted and every grant ends.",
     support_access_max_hours:
@@ -2026,6 +2123,9 @@ const en = {
       "A push over the limit makes the panel look at its repository once, this long after, so the last push of a burst is not missed. 10 to 3600.",
     push_look_again_ceiling:
       "How many times the limit is examined a minute to find such a push, and never more than 5000 messages. 1 to 20; 1: none, so the push waits for the regular check.",
+    repository_setup_check_seconds:
+      "While the dialog waits for a step on GitHub it looks this often by itself, at least 3 seconds apart and never while the page is hidden. 0: only when Check now is pressed.",
+    repository_setup_check_minutes: "Check now starts it again.",
     push_messages_per_minute:
       "Instant updates: messages a minute accepted from one sender for one repository. 0: no limit.",
     branch_merge_review:
@@ -2074,6 +2174,8 @@ const en = {
     admin_contact_phone: "Phone number of the contact.",
     admin_contact_email: "E-mail address of the contact.",
     metrics_interval_seconds: "Seconds between two measurements of the server and the instances.",
+    container_list_seconds:
+      "How often every container on the server is listed, in seconds, to find ones the panel does not know. The instances' own are read at every measurement (METRICS_INTERVAL_SECONDS) in any case, and new ones are noticed at once; 0: list at every measurement, which costs far more processor time.",
     metrics_history_days:
       "Days of instance figures kept on disk for the longer chart ranges; a range longer than this is shown as unavailable.",
     metrics_raw_hours: "Hours every measurement is kept on disk; older figures are kept as 5-minute points.",
@@ -2515,6 +2617,10 @@ const ar: typeof en = {
     about: "حول",
   },
   groups: {
+    visualEffects: {
+      title: "المؤثرات المرئية",
+      text: "زينة موسمية مثل الثلج أو أوراق الشجر فوق صفحات اللوحة: هل يُسمح بها، وكم يمكن أن ترسم",
+    },
     supportBundle: {
       title: "مسؤولية الدعم",
       text: "من يدعم مستخدمي هذه اللوحة، وإلى أين يُرسل زر الإرسال إلى الدعم حزمة دعم النسخة",
@@ -2629,6 +2735,19 @@ const ar: typeof en = {
     premium: {
       title: "الميزات المتقدمة",
       text: "كيف تُثبَّت الميزات المتقدمة وتبقى مربوطة بهذا الخادم، والعناوين العامة التي يوجّه إليها Sudoo.sh النطاقات الفرعية المُدارة",
+    },
+    askAi: {
+      title: "اسأل الذكاء الاصطناعي",
+      text: "زر يظهر حيث يفشل بناء أو فحص أو بيئة: تشرح إضافة مثبّتة سبب الفشل. اضبط الإضافة أولًا في صفحة الإضافات.",
+    },
+    pluginRequests: { title: "طلبات الإضافات الخارجية", text: "حدود طلبات الإضافة إلى العناوين التي وافقت عليها" },
+    mcp: {
+      title: "MCP: برامج المساعدة",
+      text: "اسمح لبرنامج المساعد الخاص بكل شخص باستخدام اللوحة عبر إضافة MCP مثبّتة، بصلاحيات ذلك الشخص. يتصل البرنامج بعنوان هذه اللوحة متبوعًا بـ ‎/mcp، برمز API سُمح به لـ MCP. والمساعد الذي يعمل على الإنترنت يحتاج إلى أن يكون هذا العنوان متاحًا من الإنترنت.",
+    },
+    pluginServices: {
+      title: "الإضافات",
+      text: "حدود ما تطلبه الإضافة من اللوحة نيابةً عن شخص",
     },
     supportAccess: {
       title: "وصول الدعم",
@@ -2925,6 +3044,27 @@ const ar: typeof en = {
     rate_limit_changes_per_minute: "طلبات التغيير في الدقيقة",
     max_concurrent_requests: "الطلبات التي تُعالَج في وقت واحد",
     request_queue_seconds: "الثواني التي ينتظر فيها الطلب دوره",
+    ask_ai_enabled: "تفعيل «اسأل الذكاء الاصطناعي»",
+    ask_ai_who: "من يمكنه السؤال",
+    ask_ai_questions_per_month: "الأسئلة في الشهر",
+    ask_ai_tokens_per_month: "الميزانية الشهرية (بالرموز)",
+    ask_ai_tokens_per_question: "الرموز لكل سؤال",
+    ask_ai_seconds: "أطول سؤال (بالثواني)",
+    ask_ai_requests: "الطلبات إلى المزوّد لكل سؤال",
+    ask_ai_file_calls: "مرات قراءة الملفات لكل سؤال",
+    ask_ai_per_person_hour: "الأسئلة لكل شخص في الساعة",
+    ask_ai_running: "الأسئلة في وقت واحد",
+    ask_ai_log_lines: "أسطر السجل المرسلة",
+    ask_ai_keep_days: "الاحتفاظ بالإجابات (بالأيام)",
+    plugin_http_timeout_seconds: "أطول طلب خارجي (بالثواني)",
+    plugin_http_request_kb: "أكبر طلب خارجي (كيلوبايت)",
+    plugin_http_answer_kb: "أكبر إجابة (كيلوبايت)",
+    mcp_enabled: "السماح بـ MCP",
+    mcp_requests_per_minute: "الطلبات في الدقيقة لكل رمز",
+    mcp_stream_seconds: "أطول إجابة متدفقة (بالثواني)",
+    mcp_max_streams: "الإجابات المتدفقة المفتوحة معًا",
+    plugin_log_lines: "أسطر السجل لكل طلب",
+    plugin_wait_seconds: "أطول انتظار لمهمة (بالثواني)",
     support_access: "وصول الدعم",
     support_access_max_hours: "أطول مدة لوصول الدعم (بالساعات)",
     share_topology_with_sudoo: "شارك البنية مع Sudoo.sh",
@@ -3289,6 +3429,8 @@ const ar: typeof en = {
     push_messages_per_minute: "رسائل الدفع في الدقيقة، لكل مستودع",
     push_look_again_seconds: "بعد دفعات كثيرة، انظر من جديد بعد (ثانية)",
     push_look_again_ceiling: "الدفعات فوق الحد: يُفحص منها بحد أقصى (أضعاف الحد)",
+    repository_setup_check_seconds: "عند ربط مستودع: انظر في GitHub كل (ثانية)",
+    repository_setup_check_minutes: "عند ربط مستودع: توقّف عن النظر بعد (دقيقة)",
     branch_merge_review: "مراجعة الدمج",
     branch_merge_pr_by_panel: "اللوحة تفتح طلبات الدمج",
     branch_merge_by_panel: "اللوحة تدمج",
@@ -3301,6 +3443,7 @@ const ar: typeof en = {
     address_check_timeout_seconds: "أقصى مدة لكل فحص للعنوان، بالثواني",
     github_webhook_secret: "سرّ webhook في GitHub",
     metrics_interval_seconds: "القياس كل، بالثواني",
+    container_list_seconds: "البحث عن حاويات غير معروفة كل، بالثواني",
     metrics_history_days: "حفظ أرقام البيئات، بالأيام",
     metrics_raw_hours: "حفظ كل قياس، بالساعات",
     metrics_five_minute_hours: "حفظ نقاط الدقائق الخمس، بالساعات",
@@ -3324,6 +3467,15 @@ const ar: typeof en = {
     ui_customisation_name_max: "أطول اسم جديد، بالأحرف",
     ui_customisation_import_confirm: "تأكيد الهوية قبل الاستيراد",
     panel_text_selection: "تحديد نص الصفحات ونسخه",
+    visual_effects: "المؤثرات المرئية",
+    visual_effects_default: "تعمل لمن لم يختر",
+    visual_effects_strength: "القوة المعتادة بالنسبة المئوية",
+    visual_effects_max_particles: "أكثر عدد للجسيمات في النافذة",
+    visual_effects_frame_ms: "وقت رسم الإطار الواحد بالمللي ثانية",
+    visual_effects_max_density: "أكثر عدد جسيمات يطلبه المؤثر",
+    visual_effects_max_images: "أكثر عدد صور في المؤثر",
+    visual_effects_max_image_kb: "أكبر حجم للصورة (كيلوبايت)",
+    visual_effects_max_image_px: "أكبر ضلع للصورة (بكسل)",
     panel_effects: "مؤثرات الواجهة",
     account_pictures: "صور الملفات الشخصية",
     account_picture_max_kb: "حجم صورة الملف الشخصي (كيلوبايت)",
@@ -3636,6 +3788,11 @@ const ar: typeof en = {
       gdrive: "Google Drive",
     },
     enterprise_source: { folder: "مجلد", git: "مستودع Git", none: "لا شيء (Community فقط)" },
+    ask_ai_who: {
+      developers: "المطوّرون ومن فوقهم",
+      maintainers: "مشرفو الصيانة ومن فوقهم",
+      admins: "مسؤولو المشروع",
+    },
     shell_roles: {
       admins: "المسؤولون الأعلون والمسؤولون",
       maintainers: "ومعهم مشرفو الصيانة",
@@ -3888,6 +4045,17 @@ const ar: typeof en = {
     default_language: 'لغة اللوحة للحسابات التي لم تختر لغة: "en" أو "ar".',
     tours_enabled:
       "إظهار الجولات الإرشادية في اللوحة. عند الإيقاف لا تبدأ أي جولة، لا من تلقاء نفسها ولا من المساعدة، لأي شخص.",
+    visual_effects:
+      "السماح بالمؤثرات المرئية (الثلج وأوراق الشجر) في هذه اللوحة. لا يظهر شيء حتى يثبّت مسؤول أعلى مؤثرًا من صفحة الإضافات ويشغّله، ويستطيع كل شخص إيقافه لنفسه. عند الإيقاف لا يظهر أي مؤثر لأحد.",
+    visual_effects_default: "يظهر المؤثر المشغّل لمن لم يختر في صفحة حسابي. عند الإيقاف يراه فقط من شغّل المؤثرات لنفسه.",
+    visual_effects_strength: "قوة المؤثر حتى تُحدَّد قوته الخاصة في صفحة الإضافات. 100: كما صممه صاحبه.",
+    visual_effects_max_particles:
+      "أكثر عدد من الجسيمات يرسمه المؤثر معًا في نافذة متصفح واحدة مهما كبرت. النوافذ الصغيرة تحصل على عدد أقل.",
+    visual_effects_frame_ms: "إذا احتاج المتصفح إلى وقت أطول لرسم الإطار، يرسم المؤثر جسيمات أقل، ثم يتوقف عن الحركة.",
+    visual_effects_max_density: "عدد الجسيمات لكل مليون بكسل. يُرفض المؤثر الذي يطلب أكثر.",
+    visual_effects_max_images: "0: المؤثرات التي لا تستخدم صورًا فقط.",
+    visual_effects_max_image_kb: "تُقبل صور PNG الثابتة فقط.",
+    visual_effects_max_image_px: "أكبر عرض وارتفاع لصورة المؤثر.",
     panel_effects:
       "عند التشغيل: مؤثرات إضافية صغيرة (بطاقات تميل، وأرقام تتدحرج، وتسميات تتغير مع الحالة، وقوائم تنمو من زرها، وانفجار صغير عند النجمة). عند الإيقاف: الحركة الأساسية فقط. تقليل الحركة على الجهاز يوقفها دائمًا.",
     ui_customisation:
@@ -3954,6 +4122,29 @@ const ar: typeof en = {
       "الطلبات التي تعالجها اللوحة في وقت واحد؛ ينتظر ما بعدها دوره. 0: دون حد. اللوحة عملية واحدة: معالجة المزيد معًا تبطئ كل طلب فقط.",
     request_queue_seconds:
       'الثواني التي ينتظر فيها الطلب دوره قبل أن يُجاب 503 "مشغول، حاول مجددًا" مع Retry-After دون تنفيذ أي شيء.',
+    ask_ai_enabled:
+      "عند التفعيل يُرسل سبب الفشل ومقتطفات من السجل ومن كود الفرع إلى المزوّد الذي تستخدمه الإضافة، كلما سأل شخص. تُخفى الأسرار المحتملة أولًا، لكن لا يمكن ضمان ذلك.",
+    ask_ai_who: "أدنى مستوى في المشروع. ويجب أن يُسمح له أيضًا بقراءة سجلات الفرع؛ ولا يسأل المشاهدون أبدًا.",
+    ask_ai_questions_per_month: "لكل إضافة. 0: لا شيء.",
+    ask_ai_tokens_per_month: "المدخلات والمخرجات معًا، لكل إضافة. يتوقف السؤال عند نفادها. 0: لا شيء.",
+    ask_ai_tokens_per_question: "المدخلات والمخرجات معًا (من 1000 إلى 10000000).",
+    ask_ai_seconds: "من 10 إلى 1800.",
+    ask_ai_requests: "من 1 إلى 200.",
+    ask_ai_file_calls: "عرض ملفات الفرع أو قراءتها أو البحث فيها (من 0 إلى 1000).",
+    ask_ai_per_person_hour: "من 1 إلى 1000.",
+    ask_ai_running: "في اللوحة كلها (من 1 إلى 20).",
+    ask_ai_log_lines: "أقصى عدد من أسطر الخطوة الفاشلة، مع إخفاء الأسرار (من 1 إلى 2000).",
+    ask_ai_keep_days: "تُحذف الأسئلة وإجاباتها بعد هذه المدة (من 1 إلى 3650).",
+    plugin_http_timeout_seconds: "طلب واحد من إضافة إلى عنوان تمت الموافقة عليه (من 1 إلى 600).",
+    plugin_http_request_kb: "من 1 إلى 16384.",
+    plugin_http_answer_kb: "من 1 إلى 16384.",
+    mcp_enabled:
+      "تجيب اللوحة على ‎/mcp متى كانت إضافة MCP مثبّتة وتعمل. عند الإيقاف: لا وجود لهذا العنوان. وتُرفض هناك دائمًا تغييرات الإنتاج التي تحتاج إلى تأكيد.",
+    mcp_requests_per_minute: "يُرفض ما يزيد على ذلك حتى تنتهي الدقيقة (من 1 إلى 10000).",
+    mcp_stream_seconds: "تغلق اللوحة الإجابة المتدفقة بعد هذه المدة (من 1 إلى 600).",
+    mcp_max_streams: "في كل عملية من عمليات اللوحة (من 1 إلى 64).",
+    plugin_log_lines: "أقصى عدد من أسطر السجل تحصل عليه الإضافة في الطلب الواحد، مع إخفاء الأسرار (من 1 إلى 5000).",
+    plugin_wait_seconds: "كم يمكن أن ينتظر طلب الإضافة انتهاء مهمة (من 1 إلى 120).",
     support_access:
       "يستطيع المسؤولون الأعلون والمسؤولون منح دعم Sudoo.sh وصولًا مؤقتًا إلى اللوحة؛ عند الإيقاف لا يمكن منحه وينتهي كل وصول قائم.",
     support_access_max_hours: "أطول مدة يمكن منح وصول الدعم لها: تُعرض ساعة ويوم و3 أيام حتى هذا الحد (من 1 إلى 72).",
@@ -4393,6 +4584,9 @@ const ar: typeof en = {
       "الدفعة التي تتجاوز الحد تجعل اللوحة تنظر في مستودعها مرة واحدة بعد هذه المدة، فلا تفوت آخر دفعة من دفعات متلاحقة. من 10 إلى 3600.",
     push_look_again_ceiling:
       "كم ضعفًا من الحد يُفحص في الدقيقة للعثور على دفعة كهذه، وبما لا يزيد أبدًا على 5000 رسالة. من 1 إلى 20، و1: لا شيء، فتنتظر الدفعة الفحص المعتاد.",
+    repository_setup_check_seconds:
+      "بينما تنتظر النافذة خطوة على GitHub تنظر وحدها بهذه الوتيرة، بفاصل 3 ثوانٍ على الأقل، ولا تنظر والصفحة مخفية. 0: عند الضغط على «تحقّق الآن» فقط.",
+    repository_setup_check_minutes: "يبدؤه «تحقّق الآن» من جديد.",
     push_messages_per_minute:
       "التحديثات الفورية: عدد الرسائل المقبولة في الدقيقة من مرسل واحد لمستودع واحد. 0: بلا حد.",
     branch_merge_review:
@@ -4440,6 +4634,8 @@ const ar: typeof en = {
     admin_contact_phone: "هاتف جهة التواصل.",
     admin_contact_email: "بريد جهة التواصل.",
     metrics_interval_seconds: "الثواني بين قياسين للخادم والبيئات.",
+    container_list_seconds:
+      "كل كم ثانية تُسرد كل الحاويات على الخادم للعثور على ما لا تعرفه اللوحة. حاويات البيئات نفسها تُقرأ عند كل قياس (METRICS_INTERVAL_SECONDS) في كل الأحوال، والجديدة تُلاحظ فورًا؛ 0: السرد عند كل قياس، وهو يستهلك وقت معالج أكثر بكثير.",
     metrics_history_days:
       "الأيام التي تُحفظ فيها أرقام البيئات على القرص لمدد الرسم الأطول؛ وتظهر المدة الأطول من ذلك غير متاحة.",
     metrics_raw_hours: "الساعات التي يُحفظ فيها كل قياس على القرص؛ وتُحفظ الأرقام الأقدم نقاطاً لكل 5 دقائق.",

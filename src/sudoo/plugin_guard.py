@@ -48,6 +48,8 @@ LABELS = {
     plugins.UPDATE_TRIGGER_GROUP: "update trigger",
     plugins.ENGINE_GROUP: "engine",
     plugins.FRAMEWORK_GROUP: "framework",
+    plugins.MCP_GROUP: "MCP",
+    plugins.FAILURE_HELPER_GROUP: "Ask AI",
 }
 
 _LOCK = threading.Lock()

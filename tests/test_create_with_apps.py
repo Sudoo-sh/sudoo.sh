@@ -69,9 +69,12 @@ def test_it_starts_the_creation_in_a_project_of_its_own(admin: Client, started: 
     assert (shown["framework"], shown["odoo"]) == ("frappe", None)
 
 
-def test_without_a_name_it_is_named_after_the_framework(admin: Client, started: list[Any]) -> None:
+def test_without_a_name_it_is_named_after_what_it_runs(admin: Client, started: list[Any]) -> None:
     assert post(admin, name="").status_code == 202
-    assert started[0][0]["name"].startswith("frappe-16-")
+    erpnext = {"name": "erpnext", "url": "https://github.com/frappe/erpnext", "ref": "v16.64.0"}
+    assert post(admin, name="", apps=[FRAPPE, erpnext]).status_code == 202
+    assert [plan["name"].split("-16-")[0] for plan, _ in started] == ["frappe", "erpnext"]
+    assert [shown["app_names"] for _, shown in started] == [["shop", "frappe"], ["frappe", "erpnext"]]
 
 
 def test_a_project_keeps_to_one_framework(admin: Client, started: list[Any]) -> None:
@@ -92,7 +95,7 @@ def test_a_project_keeps_to_one_framework(admin: Client, started: list[Any]) -> 
     ("changes", "says"),
     [
         ({"framework": "nothing"}, "does not offer"),
-        ({"version": "18.0"}, "Choose a Frappe version"),
+        ({"version": "18.0"}, "Choose a version of ERPNext"),
         ({"apps": []}, "Send the apps"),
         ({"apps": ["frappe"]}, "Send the apps"),
         ({"apps": [SHOP]}, "has no frappe"),
@@ -167,7 +170,9 @@ def test_its_own_memory_counts(admin: Client, started: list[Any], monkeypatch: p
 def test_the_name_the_form_suggests(admin: Client, started: list[Any]) -> None:
     ask = "/api/v1/instance-plan?framework=frappe&version=16"
     found = admin[0].get(ask).json["data"]
-    assert found["name"].startswith("frappe-16-") and found["database"] == ""
+    assert found["name"].startswith("erpnext-16-") and found["database"] == ""
+    assert admin[0].get(ask + "&apps=frappe,erpnext").json["data"]["name"].startswith("erpnext-16-")
+    assert admin[0].get(ask + "&apps=frappe").json["data"]["name"].startswith("frappe-16-")
     assert admin[0].get(ask + "&name=books").json["data"]["name"] == "books"
     assert admin[0].get("/api/v1/instance-plan?framework=other").status_code == 400
 

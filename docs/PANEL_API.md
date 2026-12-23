@@ -312,7 +312,7 @@ role is missing. "public" means no sign-in; "signed in" means any account or tok
 | `GET /jobs/<id>` | `instances.view` | | 200, the job: its steps with their progress, notes, result and `failure`; never its technical log, which stays in the server's log (`docker logs sudoo-panel`) |
 | `GET /instances/<name>/releases` | `instances.update` | | 200, the apps of an instance that are at a release, and the newer ones of the same major version each can go to: `[{"name": "erpnext", "ref": "v16.63.0", "releases": ["v16.64.0"], "problem": null}, ...]` |
 | `GET /frameworks/<id>/apps?version=` | `instances.create` | | 200, the apps the form for a new instance lists: `[{"name": "erpnext", "url": "https://github.com/...", "required": false, "releases": ["v16.64.0", ...], "problem": null}, ...]`, the newest release first. `[]` for a framework without apps of its own; 404 when it is not offered |
-| `GET /frameworks` | `instances.view` | | 200, what instances can run here: `[{"id": "odoo", "name": "Odoo", "offered": true, "versions": ["19.0", ...], "editions": ["community", "enterprise"], "capabilities": [...]}, ...]`. `offered`: whether new instances can be made with it |
+| `GET /frameworks` | `instances.view` | | 200, what instances can run here: `[{"id": "odoo", "name": "Odoo", "runs_on": null, "offered": true, "versions": ["19.0", ...], "editions": ["community", "enterprise"], "capabilities": [...]}, ...]`. `offered`: whether new instances can be made with it. `runs_on`: the framework under it, when the name is an application's (`frappe` is called ERPNext and runs on Frappe) |
 | `GET /versions` | `instances.view` | | 200, `[{"version": "19.0", "enterprise": true}, ...]` |
 | `GET /instances/<name>/domains` | `instances.view` | | 200, the instance's custom domains and how to set them up: `mode` (`off`, `acme`, `external`), `limit`, `default_url`, `target` (`{"host", "record_type"}` or `null`), `exposure`, `listener_error`, `authority` (`production`, `staging`, `custom`), `domains`: each with `domain`, `primary`, `status` (`waiting_dns`, `issuing`, `active`, `renewing`, `expiring`, `failed`), `reason`, `tls`, `dns_records` (`[{"type", "name", "value"}]`), `addresses`, `added_at`, `added_by`, `checked_at`, `next_check_at`, `renews_at`, `certificate` (`issued_at`, `expires_at`, `issuer`, `staging`), `url`, `moved_from` (the server the domain moved here from with its instance, or `null`) and `dns_pending` (`true` while a moved domain's DNS does not point at this server yet: `reason` says where to point it) ([Administrator Guide](ADMIN_GUIDE.md#19-custom-domains-and-certificates)) |
 | `POST /instances/<name>/domains` | `domains.manage` | `{"domain": "erp.client.com"}`; a production instance also `"confirm_production": true` | **201**, the domain, `Location`; 400 for a name that cannot be used, 409 when custom domains are off, the domain is taken or the instance has `DOMAINS_PER_INSTANCE` |
@@ -1349,6 +1349,9 @@ version and the apps, in the order they are installed:
   ]
 }
 ```
+
+The id of ERPNext is `frappe`, after the framework it runs on. An instance without the `erpnext` app is called Frappe
+(`runtime.name`). `GET /instance-plan?framework=frappe&version=16&apps=frappe,erpnext` suggests its name.
 
 `ref` is a release or a branch; the instance gets the commit it is at when the creation runs. `project`,
 `new_project`, `delete_after_days` and `auto_pause` are as for Odoo, and so are the answers. A project's instances all

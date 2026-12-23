@@ -42,7 +42,7 @@ def _secrets_folder() -> Path:
 def create_instance(job: Job, plan: Mapping[str, Any], framework: Framework, engine: Engine) -> None:
     """Create an instance from `plan`, as operations._create does for one with a folder of code. The caller removes what
     was made when this fails."""
-    name, title = str(plan["name"]), framework.manifest.name
+    name, title = str(plan["name"]), framework.name_with(app["name"] for app in plan["apps"])
     if plan.get("from_backup") or plan.get("from_production"):
         raise JobError(f"a new {title} instance cannot start from a backup yet")
     job.expect(8)  # code, images, preparing, database, installing, public link, starting, waiting
@@ -120,13 +120,14 @@ def start(job: Job, name: str, strict: bool = False) -> None:
 def wait(job: Job, name: str, strict: bool = False) -> None:
     """Wait until the instance answers; when it does not in time: a warning, or with `strict` a failed step."""
     framework = frameworks.of(name)
-    job.step(f"Waiting for {framework.manifest.name} to be ready")
     until, env = time.monotonic() + READY_SECONDS, store.read_env(name)
+    title = framework.name_of(env)
+    job.step(f"Waiting for {title} to be ready")
     while not framework.answers(env):
         if time.monotonic() >= until:
             if strict:
-                raise JobError(f"{framework.manifest.name} did not answer after it was started")
-            job.note(f"{framework.manifest.name} is taking longer than usual to answer.", "warning")
+                raise JobError(f"{title} did not answer after it was started")
+            job.note(f"{title} is taking longer than usual to answer.", "warning")
             return
         time.sleep(_CHECK_SECONDS)
     monitor.mark_running(name)
@@ -193,7 +194,7 @@ def update(job: Job, name: str, paused: bool, releases: Mapping[str, str] | None
 
 
 def _exchange(job: Job, name: str, framework: Framework, new: NewCode, migrate: bool, safe: bool) -> None:
-    env = store.read_env(name)
+    env, title = store.read_env(name), framework.name_of(store.read_env(name))
     before = {key: env.get(key, "") for key in (framework.built_image, *new.values)}
     saved: list[Path] = []
     stage, touched = "backing up the data", False
@@ -209,8 +210,8 @@ def _exchange(job: Job, name: str, framework: Framework, new: NewCode, migrate: 
             service, step = framework.migration()
             _only(job, name, service)
             _run(job, name, service, step, settings.job_command_max_hours * 3600)
-        stage = f"starting {framework.manifest.name}"
-        job.step(f"Starting {framework.manifest.name}")
+        stage = f"starting {title}"
+        job.step(f"Starting {title}")
         start(job, name, strict=safe)
     except Exception as error:
         if not safe or not saved:
@@ -347,7 +348,7 @@ def rollback(job: Job, name: str) -> None:
 
 
 def _bring_back(job: Job, name: str, file: str, first: str) -> None:
-    title = frameworks.of(name).manifest.name
+    title = frameworks.title_of(name)
     job.step("Saving the current state first")
     try:
         job.note(f"The state before is kept as {', '.join(p.name for p in backups.create(job, name, first))}")

@@ -548,14 +548,23 @@ export const useOdooLog = (name: string, lines: number) =>
     queryKey: ["odoo-log", name, lines],
     queryFn: () => api.get<{ text: string }>(`/instances/${name}/logs?lines=${lines}`),
   });
-export const usePlan = (repo: string, branch: string, name: string, version = "", edition = "", framework = "") =>
+export const usePlan = (
+  repo: string,
+  branch: string,
+  name: string,
+  version = "",
+  edition = "",
+  framework = "",
+  apps = "",
+) =>
   useQuery({
-    queryKey: ["plan", repo, branch, name, version, edition, framework],
+    queryKey: ["plan", repo, branch, name, version, edition, framework, apps],
     queryFn: () =>
       api.get<Plan>(
         `/instance-plan?repo=${encodeURIComponent(repo)}&branch=${encodeURIComponent(branch)}&name=${encodeURIComponent(name)}` +
           `&version=${encodeURIComponent(version)}&edition=${encodeURIComponent(edition)}` +
-          (framework ? `&framework=${encodeURIComponent(framework)}` : ""),
+          (framework ? `&framework=${encodeURIComponent(framework)}` : "") +
+          (apps ? `&apps=${encodeURIComponent(apps)}` : ""),
       ),
     staleTime: Infinity, // a plain instance's suggested name has a random part: keep the one shown
     placeholderData: keepPreviousData,

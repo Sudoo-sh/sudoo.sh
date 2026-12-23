@@ -552,7 +552,8 @@ def _usable_backup(file_name: str, version: str, edition: str, instance: str | N
 @blueprint.get("/instance-plan")
 @require("instances.create")
 def plan() -> Response:
-    """What a new instance would be called, before it is created. `framework`: of another framework than the default."""
+    """What a new instance would be called, before it is created. `framework`: of another framework than the default,
+    with these `apps` (names)."""
     custom_name = check.custom_name(check.text(request.args, "name", max_length=40))
     version = check.text(request.args, "version", max_length=10)
     framework_id = check.text(request.args, "framework", default=frameworks.DEFAULT, max_length=40)
@@ -566,7 +567,9 @@ def plan() -> Response:
         )
     else:
         framework = _for_new(framework_id)
-        name, database = naming.plan_name("", "", custom_name, version, plain=framework.manifest.id)[0], ""
+        apps = check.text(request.args, "apps", max_length=2000)
+        title = framework.name_with(apps.split(",")) if apps else framework.manifest.name
+        name, database = naming.plan_name("", "", custom_name, version, plain=naming.slug(title))[0], ""
     stage = check.one_of(
         check.text(request.args, "stage", default=stages.DEFAULT, max_length=20), stages.STAGES, STAGE_MESSAGE
     )
@@ -773,7 +776,7 @@ def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
     if given:
         abort(400, f"A new {title} instance cannot be given: {', '.join(given)}.")
     version = check.one_of(
-        check.text(data, "version"), framework.versions(), f"Choose a {title} version from the list."
+        check.text(data, "version"), framework.versions(), f"Choose a version of {title} from the list."
     )
     custom_name = check.custom_name(check.text(data, "name", max_length=40))
     stage = check.one_of(check.text(data, "stage", default=stages.DEFAULT, max_length=20), stages.STAGES, STAGE_MESSAGE)
@@ -2002,6 +2005,7 @@ def installed_frameworks() -> Response:
             {
                 "id": framework.manifest.id,
                 "name": framework.manifest.name,
+                "runs_on": framework.manifest.runs_on or None,
                 "offered": framework.offered(),
                 "versions": framework.versions(),
                 "editions": list(framework.manifest.editions),

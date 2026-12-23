@@ -10,10 +10,11 @@ from sudoo.frameworks import frappe
 from sudoo.frameworks.frappe import FrappeFramework
 from sudoo.frameworks.frappe.layout import CACHE_IMAGE, DB_IMAGE, IMAGE, PORT
 from sudoo.instances import resources
+from sudoo.web.v1 import resources as resources_api
 
 
 def test_nobody_is_offered_it_yet(monkeypatch: pytest.MonkeyPatch) -> None:
-    with pytest.raises(frameworks.UnknownFramework, match="Frappe is not offered"):
+    with pytest.raises(frameworks.UnknownFramework, match="ERPNext is not offered"):
         frameworks.for_new("frappe")
     assert frameworks.for_new("odoo").manifest.id == "odoo"
     assert not FrappeFramework(Settings(frappe_enabled=True)).offered()
@@ -49,3 +50,14 @@ def test_only_images_that_can_be_downloaded_are_named() -> None:
     assert [image.reference for image in FrappeFramework(config).images("16")] == [
         "mariadb:12.3", config.frappe_cache_image,
     ]  # fmt: skip
+
+
+def test_an_instance_without_erpnext_is_called_frappe() -> None:
+    framework = FrappeFramework(Settings())
+    assert (framework.manifest.id, framework.manifest.name) == ("frappe", "ERPNext")
+    assert framework.name_with(["frappe", "erpnext", "shop"]) == "ERPNext"
+    assert framework.name_with(["frappe", "shop"]) == "Frappe"
+    assert framework.name_of({"FRAPPE_VERSION": "16"}) == "Frappe"
+    facts = resources_api.runtime("frappe", "16", None, None, ["frappe", "erpnext"])["runtime"]
+    assert (facts["framework"], facts["name"]) == ("frappe", "ERPNext")
+    assert resources_api.runtime("frappe", "16", None, None, ["frappe"])["runtime"]["name"] == "Frappe"

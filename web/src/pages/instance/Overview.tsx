@@ -204,11 +204,13 @@ export function Overview({
                   <dt>{t.apps}</dt>
                   <dd>
                     {(instance.apps ?? []).map((app) => (
-                      <div key={app.name} dir="ltr" title={app.commit}>
-                        <a href={app.url} target="_blank" rel="noreferrer">
-                          {app.name}
-                        </a>{" "}
-                        <span className="mono xsmall muted">{app.ref}</span>
+                      <div key={app.name} title={app.commit}>
+                        <bdi dir="ltr">
+                          <a href={app.url} target="_blank" rel="noreferrer">
+                            {app.name}
+                          </a>{" "}
+                          <span className="mono xsmall muted">{app.ref}</span>
+                        </bdi>
                       </div>
                     ))}
                   </dd>

@@ -78,10 +78,9 @@ class Runner:
         from sudoo.config import settings
         from sudoo.instances import resources, store
 
-        from .engine import wait
+        from .engine import KubernetesEngine, wait
 
-        env = store.read_env(self.name)
-        image = f"{settings.odoo_image}:{env['ODOO_VERSION']}"
+        image = KubernetesEngine().odoo_image(store.read_env(self.name))
         self.client.create(manifests.runner_job(self.name, self.job, image, resources.effective(self.name)))
         selector = f"job-name={self.job}"
         found: dict[str, Any] = {}

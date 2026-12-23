@@ -71,7 +71,8 @@ def _commit_of(app: App) -> str:
         )  # fmt: skip
     except subprocess.TimeoutExpired as error:
         raise JobError(f"the code of {app.name} could not be read", hint="The repository did not answer.") from error
-    found = dict(reversed(line.split("\t", 1)) for line in listed.stdout.splitlines() if "\t" in line)
+    rows = (line.partition("\t") for line in listed.stdout.splitlines())
+    found = {name: commit for commit, _, name in rows}
     commit = found.get(tag + "^{}") or found.get(tag)  # an annotated tag is an object of its own: what it points at
     if commit is None:
         raise JobError(f"the code of {app.name} could not be read", hint=f"There is no release {app.ref}.")

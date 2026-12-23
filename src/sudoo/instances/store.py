@@ -317,8 +317,8 @@ def reserve_ports(
             ports[key] = _next_free(start, used)
             used.add(ports[key])
         until = time.time() + RESERVATION_SECONDS
-        for port in ports.values():
-            _RESERVED.put(str(port), {"expires": until})
+        for number in ports.values():
+            _RESERVED.put(str(number), {"expires": until})
         return ports
 
 

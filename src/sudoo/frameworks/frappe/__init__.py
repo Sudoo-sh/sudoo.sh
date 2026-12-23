@@ -8,7 +8,7 @@ import urllib.request
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from sudoo.config import memory_bytes
 from sudoo.core.jobs import JobError
@@ -76,6 +76,11 @@ class FrappeFramework(Framework):
 
     def backup(self, name: str, stamp: str) -> Backup:
         return backup(stamp)
+
+    def offered_apps(self, version: str) -> list[dict[str, Any]]:
+        from . import code
+
+        return code.offered(version, self.settings)
 
     def apps_problem(self, apps: Iterable[Mapping[str, str]], version: str) -> str | None:
         from . import code

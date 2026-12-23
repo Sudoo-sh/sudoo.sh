@@ -98,8 +98,7 @@ def apps_json(apps: Iterable[App], folder: str) -> str:
     return json.dumps([{"url": f"{folder}/{app.name}", "branch": app.ref} for app in app_list(apps)[1:]])
 
 
-def newest_release(refs: Iterable[str], version: str) -> str | None:
-    """The newest release of a major version among tags ("v16.68.0"); None when there is none."""
-    found = [tuple(map(int, match.groups())) for ref in refs if (match := RELEASE.fullmatch(ref))]
-    newest = max((one for one in found if str(one[0]) == version), default=None)
-    return None if newest is None else "v" + ".".join(map(str, newest))
+def releases(refs: Iterable[str], version: str) -> list[str]:
+    """The releases of a major version among tags ("v16.68.0"), the newest first."""
+    found = {tuple(map(int, match.groups())) for ref in refs if (match := RELEASE.fullmatch(ref))}
+    return ["v" + ".".join(map(str, one)) for one in sorted(found, reverse=True) if str(one[0]) == version]

@@ -551,14 +551,21 @@ def _usable_backup(file_name: str, version: str, edition: str, instance: str | N
 @blueprint.get("/instance-plan")
 @require("instances.create")
 def plan() -> Response:
-    """What a new instance would be called, before it is created."""
-    name, database = _plan_name(
-        check.text(request.args, "repo"),
-        check.text(request.args, "branch"),
-        check.custom_name(check.text(request.args, "name", max_length=40)),
-        check.text(request.args, "version", max_length=10),
-        check.text(request.args, "edition", max_length=20),
-    )
+    """What a new instance would be called, before it is created. `framework`: of another framework than the default."""
+    custom_name = check.custom_name(check.text(request.args, "name", max_length=40))
+    version = check.text(request.args, "version", max_length=10)
+    framework_id = check.text(request.args, "framework", default=frameworks.DEFAULT, max_length=40)
+    if framework_id == frameworks.DEFAULT:
+        name, database = _plan_name(
+            check.text(request.args, "repo"),
+            check.text(request.args, "branch"),
+            custom_name,
+            version,
+            check.text(request.args, "edition", max_length=20),
+        )
+    else:
+        framework = _for_new(framework_id)
+        name, database = naming.plan_name("", "", custom_name, version, plain=framework.manifest.id)[0], ""
     stage = check.one_of(
         check.text(request.args, "stage", default=stages.DEFAULT, max_length=20), stages.STAGES, STAGE_MESSAGE
     )
@@ -750,12 +757,16 @@ NOT_FOR_APPS = ("repo", "branch", "edition", "demo", "install_modules", "modules
 """What only an instance with a folder of code can be given."""
 
 
-def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
-    """Create an instance of a framework whose code is a set of apps, built into an image (instances/built_code.py)."""
+def _for_new(framework_id: str) -> Framework:
     try:
-        framework = frameworks.for_new(framework_id)
+        return frameworks.for_new(framework_id)
     except frameworks.UnknownFramework:
         abort(400, "This panel does not offer that framework for new instances. GET /frameworks lists what it offers.")
+
+
+def _create_with_apps(framework_id: str, data: Mapping[str, Any]) -> Response:
+    """Create an instance of a framework whose code is a set of apps, built into an image (instances/built_code.py)."""
+    framework = _for_new(framework_id)
     title = framework.manifest.name
     given = [key for key in NOT_FOR_APPS if data.get(key)]
     if given:
@@ -1973,6 +1984,21 @@ def installed_frameworks() -> Response:
             for framework in found
         ]
     )
+
+
+@blueprint.get("/frameworks/<framework_id>/apps")
+@require("instances.create")
+def offered_apps(framework_id: str) -> Response:
+    """The apps the form for a new instance lists, with their newest releases of `version`."""
+    try:
+        framework = frameworks.for_new(framework_id)
+    except frameworks.UnknownFramework:
+        abort(404, "This panel does not offer that framework for new instances.")
+    title = framework.manifest.name
+    version = check.one_of(
+        request.args.get("version", ""), framework.versions(), f"Choose a {title} version from the list."
+    )
+    return ok(framework.offered_apps(version))
 
 
 @blueprint.get("/versions")

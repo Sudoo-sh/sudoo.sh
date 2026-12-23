@@ -252,6 +252,11 @@ class Framework(ABC):
 
     # An application whose code is in an image built here (`built_image`): instances/built_code.py runs these.
 
+    def offered_apps(self, version: str) -> list[dict[str, Any]]:
+        """The apps a new instance of `version` can be made of without looking for them, each with its name, url,
+        `required`, its newest `releases` and, without any, the `problem`."""
+        return []
+
     def apps_problem(self, apps: Iterable[Mapping[str, str]], version: str) -> str | None:
         """Why an instance of `version` cannot be made of these apps, in a sentence, before anything is downloaded; None
         when nothing speaks against it. `apps`: as for `first_code`."""

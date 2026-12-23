@@ -162,3 +162,21 @@ def test_its_own_memory_counts(admin: Client, started: list[Any], monkeypatch: p
     assert not started and all(one["name"] != "books" for one in projects.all_projects())
     monkeypatch.setattr(capacity, "current", lambda: {"memory": {"usable_bytes": needed, "total_bytes": 8 * GIB}})
     assert post(admin, stage="production").status_code == 202
+
+
+def test_the_name_the_form_suggests(admin: Client, started: list[Any]) -> None:
+    ask = "/api/v1/instance-plan?framework=frappe&version=16"
+    found = admin[0].get(ask).json["data"]
+    assert found["name"].startswith("frappe-16-") and found["database"] == ""
+    assert admin[0].get(ask + "&name=books").json["data"]["name"] == "books"
+    assert admin[0].get("/api/v1/instance-plan?framework=other").status_code == 400
+
+
+def test_the_apps_the_form_lists(admin: Client, started: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    listed = [{"name": "frappe", "url": FRAPPE["url"], "required": True, "releases": ["v16.68.0"], "problem": None}]
+    monkeypatch.setattr(FrappeFramework, "offered_apps", lambda self, version: listed if version == "16" else [])
+    assert admin[0].get("/api/v1/frameworks/frappe/apps?version=16").json["data"] == listed
+    assert admin[0].get("/api/v1/frameworks/frappe/apps?version=12").status_code == 400
+    assert admin[0].get("/api/v1/frameworks/other/apps?version=16").status_code == 404
+    monkeypatch.setattr(frappe, "CREATABLE", False)
+    assert admin[0].get("/api/v1/frameworks/frappe/apps?version=16").status_code == 404

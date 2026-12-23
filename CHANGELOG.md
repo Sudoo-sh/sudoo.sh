@@ -11,6 +11,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Failed package downloads on other servers:** three settings (Settings, Servers) for how a server's agent tries a
   failed download of its package again: how many times, the first pause and the longest pause. They take effect with a
   version of the servers package that tries again by itself.
+- **When Odoo does not answer after a move between Docker and Kubernetes (beta)**, Settings > Instances decides
+  (`ENGINE_MOVE_NO_ANSWER`): the instance stays there with a warning (the default, as before), or it is put back where it
+  was, from the backup taken before the move. What visitors wrote since then is not in that backup, so the panel first
+  keeps it in a second one.
+
+### Fixed
+
+- **Moving an instance between Docker and Kubernetes (beta):**
+  - Odoo is stopped before the backup of the move. It used to go on until after it, and what its scheduled actions wrote
+    in between was lost.
+  - A move to a cluster the panel cannot reach is refused before anything is stopped, and one that loses the cluster on
+    the way is put back. The instance used to be removed from Docker and stay removed; its backup was kept.
+  - When Odoo cannot be stopped or the backup fails, the instance goes on where it was, without the mark of a switched-off
+    one.
+  - The Python libraries of the code are installed again when the instance arrives on Docker.
 
 ## [3.13.0] - 2026-12-23
 

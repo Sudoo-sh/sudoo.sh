@@ -419,6 +419,7 @@ const en = {
     cutover_checklist: "Cutover checklist",
     cutover_checklist_steps: "Cutover checklist steps",
     cutover_checklist_valid_hours: "A saved checklist counts for (hours)",
+    engine_move_no_answer: "When Odoo does not answer after a move",
     build_failed_modules_status: "A build whose modules failed to upgrade",
     failure_log_lines: "Lines kept with a failure",
     install_python_requirements: "Install Python requirements on builds",
@@ -1106,6 +1107,10 @@ const en = {
       never: "Never: invitations only",
     },
     smtp_security: { starttls: "STARTTLS (port 587)", ssl: "SSL (port 465)", none: "None" },
+    engine_move_no_answer: {
+      keep: "Leave it there, with a warning",
+      undo: "Put it back where it was",
+    },
     kubernetes_mail_egress: {
       off: "Off: no e-mail leaves",
       production: "Production instances only",
@@ -1357,6 +1362,8 @@ const en = {
     cutover_checklist_steps:
       "The steps, comma-separated, in order: downtime, freeze, final_backup, notify, verify, backout.",
     cutover_checklist_valid_hours: "How long a saved checklist counts for the upgrade or move.",
+    engine_move_no_answer:
+      "For moves between Docker and Kubernetes (beta), when Odoo does not answer within four minutes: leave the instance there, with a warning (keep), or put it back where it was, from the backup taken before the move (undo). What visitors wrote after the move is then not in the instance: the panel keeps it in a second backup first, and does not undo the move without one.",
     build_failed_modules_status:
       "The code was deployed but some modules failed to upgrade. Either way the build shows the module result next to the code.",
     failure_log_lines:
@@ -2968,6 +2975,7 @@ const ar: typeof en = {
     cutover_checklist: "قائمة الانتقال",
     cutover_checklist_steps: "خطوات قائمة الانتقال",
     cutover_checklist_valid_hours: "مدة صلاحية القائمة المحفوظة (ساعات)",
+    engine_move_no_answer: "عندما لا يستجيب Odoo بعد النقل",
     build_failed_modules_status: "بناء فشلت ترقية بعض وحداته",
     failure_log_lines: "الأسطر المحفوظة مع الفشل",
     install_python_requirements: "تثبيت متطلبات Python عند البناء",
@@ -3647,6 +3655,7 @@ const ar: typeof en = {
       never: "أبدًا: بالدعوات فقط",
     },
     smtp_security: { starttls: "STARTTLS (المنفذ 587)", ssl: "SSL (المنفذ 465)", none: "بلا تشفير" },
+    engine_move_no_answer: { keep: "تبقى حيث نُقلت، مع تنبيه", undo: "تُعاد إلى حيث كانت" },
     kubernetes_mail_egress: { off: "متوقف: لا يخرج أي بريد", production: "بيئات الإنتاج فقط", all: "كل البيئات" },
     maintenance_weekend_day: {
       mon: "الاثنين",
@@ -3882,6 +3891,8 @@ const ar: typeof en = {
     cutover_checklist_steps:
       "الخطوات مفصولة بفواصل وبالترتيب: downtime و freeze و final_backup و notify و verify و backout.",
     cutover_checklist_valid_hours: "مدة احتساب القائمة المحفوظة للترقية أو النقل.",
+    engine_move_no_answer:
+      "للنقل بين Docker وKubernetes (تجريبي)، عندما لا يستجيب Odoo خلال أربع دقائق. إعادة البيئة تعتمد على النسخة الاحتياطية المأخوذة قبل النقل: ما كتبه الزوار بعد النقل لن يكون في البيئة. لذلك تحفظه اللوحة أولًا في نسخة احتياطية ثانية، ولا تتراجع عن النقل من دونها.",
     build_failed_modules_status:
       "نُشرت الشيفرة لكن فشلت ترقية بعض الوحدات. وفي الحالتين يعرض البناء نتيجة الوحدات بجانب الشيفرة.",
     failure_log_lines:

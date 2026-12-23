@@ -15,7 +15,7 @@ import pytest
 from tests.sample_framework import SampleFramework, sample
 
 from sudoo import frameworks
-from sudoo.core.jobs import Job
+from sudoo.core.jobs import Job, JobError
 from sudoo.engines import compose
 from sudoo.frameworks.base import Mount, ServiceSet
 from sudoo.instances import integrity, store
@@ -143,6 +143,21 @@ def test_a_record_of_an_earlier_release_is_read_as_it_is() -> None:
     (folder / "config" / "odoo.conf").write_text("changed")
     assert integrity.rewrite_if_changed(NAME) == ["config/odoo.conf"]
     assert (folder / "config" / "odoo.conf").read_text() == old["conf"]
+
+
+def test_an_image_built_here_is_neither_downloaded_nor_replaced(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(SampleFramework, "built_image", "SAMPLE_IMAGE_REF")
+    monkeypatch.setattr(SampleFramework, "images", lambda self, version: ())
+    monkeypatch.setattr(integrity, "ensure_image", lambda *args: pytest.fail("downloaded"))
+    store.update_env(NAME, SAMPLE_IMAGE_REF="built-here:1")
+    job = Job(NAME, "Test", "test", "tests")
+    assert integrity.pin_images(job, NAME, pull=True) == {"SAMPLE_IMAGE_REF": "built-here:1"}
+    _apply()
+    store.update_env(NAME, SAMPLE_IMAGE_REF="evil:latest")  # by hand
+    assert integrity.pin_images(job, NAME, pull=True) == {"SAMPLE_IMAGE_REF": "built-here:1"}
+    monkeypatch.setattr(integrity, "_image", lambda reference: None)
+    with pytest.raises(JobError, match="not on this server"):
+        integrity.pin_images(job, NAME, pull=False)
 
 
 def test_without_a_record_the_instance_s_own_containers_are_no_strangers(monkeypatch: pytest.MonkeyPatch) -> None:

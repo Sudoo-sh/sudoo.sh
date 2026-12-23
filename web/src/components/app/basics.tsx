@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Copy as CopyIcon, Info, TriangleAlert } from "lucide-react";
+import { Check, CircleAlert, Copy as CopyIcon, Eye, EyeOff, Info, TriangleAlert } from "lucide-react";
 import {
   cloneElement,
   isValidElement,
@@ -395,14 +395,22 @@ export function Callout({ tone = "info", children }: { tone?: keyof typeof CALLO
   );
 }
 
+/** A value to copy. A secret is dots until the eye button shows it, and again for each new value; Copy works all along. */
 export function CopyField({ value, block, secret }: { value: string; block?: boolean; secret?: boolean }) {
   const t = useT(common).common;
   const [copied, setCopied] = useState(false);
-  const [shown, setShown] = useState(!secret);
+  const [revealed, setRevealed] = useState<string | null>(null); // the value that was shown, so another starts hidden
+  const shown = !secret || revealed === value;
   const timer = useRef<number>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const copy = async () => {
-    await navigator.clipboard.writeText(value);
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch (error) {
+      setRevealed(value); // the browser does not allow it here: the person can select it
+      if (!secret) throw error;
+      return;
+    }
     setCopied(true);
     // a second press while the check shows keeps it a little longer instead of queueing another change
     window.clearTimeout(timer.current);
@@ -411,12 +419,24 @@ export function CopyField({ value, block, secret }: { value: string; block?: boo
   return (
     <span className={`copy ${block ? "block" : ""}`}>
       <span className="value" dir="ltr">
-        {shown ? value : "••••••••••••"}
+        {shown ? (
+          value
+        ) : (
+          <>
+            <span aria-hidden="true">••••••••••••</span>
+            <span className="sr-only">{t.hiddenValue}</span>
+          </>
+        )}
       </span>
       {secret && (
-        <Button size="sm" variant="ghost" onClick={() => setShown(!shown)}>
-          {shown ? t.hide : t.show}
-        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={shown ? <EyeOff /> : <Eye />}
+          onClick={() => setRevealed(shown ? null : value)}
+          aria-label={shown ? t.hideValue : t.showValue}
+          title={shown ? t.hideValue : t.showValue}
+        />
       )}
       {/* the copy icon turns into a check for a moment */}
       <Button

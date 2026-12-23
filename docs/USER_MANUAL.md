@@ -251,8 +251,8 @@ the same name). The field says so while you type, and the panel checks again whe
 
 **New project** (roles that may create projects: maintainers and up):
 
-1. **Repository.** Either **Link a repository** that exists on GitHub (search the repositories the GitHub App can
-   read, or paste its address), or **Create a new repository**: the panel creates a new, totally empty repository
+1. **Repository.** Either **Link a repository** that exists on GitHub (choose one of the
+   [connected repositories](#choosing-a-repository), or paste its address), or **Create a new repository**: the panel creates a new, totally empty repository
    (private unless you switch it off, no README, no branch) in an organisation the GitHub App is installed on.
    Creating needs the app's **Administration: write** permission; when it is missing, the page says what to do on
    GitHub (an owner of the organisation accepts the change), then **Check again**. A personal account cannot get
@@ -1322,10 +1322,8 @@ Click **New instance** in the sidebar (roles that may create instances). Under *
   install its modules. The database and files stay; the instance restarts with the code and from then on works
   like one created from that repository, in that repository's project.
 
-1. **GitHub repository**: when the GitHub App is connected, type part of the repository's name and pick it from the
-   list. A repository missing from the list is not among those the app may read: the link under the list
-   (**Choose which repositories the app can read**) opens the installation's page on GitHub to add it. Otherwise paste the repository's address: on GitHub, open the repository, click the green **Code** button
-   and copy the address, for example `https://github.com/acme-co/sales`.
+1. **GitHub repository**: choose one of the [connected repositories](#choosing-a-repository), or paste the repository's
+   address: on GitHub, open the repository, click the green **Code** button and copy the address, for example `https://github.com/acme-co/sales`.
 2. The panel checks the repository while you type. The hint under the field says how many branches it found, or
    what is wrong.
 3. **Branch**: pick the branch. The instance only ever takes code from this branch. When the branch is named like a
@@ -1594,7 +1592,7 @@ repository is ready by itself when they do. If your browser blocks the new tab, 
 **Step 2 of 2, "Get new pushes at once":**
 
 1. Click **Copy the address and open GitHub**, and fill in **Payload URL**, **Content type** `application/json` and
-   **Secret** from the dialog. Leave **Just the push event** chosen and click **Add webhook**.
+   **Secret** from the dialog. The secret is shown as dots: the copy button copies it, and the eye shows it. Leave **Just the push event** chosen and click **Add webhook**.
 2. GitHub sends a first message, and the panel shows **Everything is ready**.
 
 **Do this later** skips step 2: the repository works, and its new pushes are found by the regular check.
@@ -1602,8 +1600,8 @@ repository is ready by itself when they do. If your browser blocks the new tab, 
 * **Someone else has the rights on GitHub:** **Send these steps to a colleague** copies them as text. The secret is never
   in it: send it separately, in a private way.
 * **You closed the page:** the repository's line on **Code access** says **Not finished** and keeps **Finish setup** until
-  it is done, or until you choose **Stop this setup** in its menu. The secret is shown once, so going on with step 2
-  makes a new one.
+  the panel can read the code, or until you choose **Stop this setup** in its menu. If only step 2 is left, it says
+  **Connected**, and **Get pushes at once** goes on with it. The secret is shown once, so going on makes a new one.
 * **The key was added to another repository:** the dialog says so, and **Make a new key** gives another one. A key
   works for one repository only.
 
@@ -1621,7 +1619,8 @@ Repositories connected earlier, by either way, go on as they are.
 A super admin connects GitHub once; the administrator's guide has the screens in detail
 ([The GitHub App](ADMIN_GUIDE.md#15-the-github-app)).
 
-1. Open **Code access** (sidebar, Operations) and click **Connect GitHub**.
+1. Open **Code access** (sidebar, Operations) and click **Connect GitHub** at the top. The app is optional: deploy keys
+   work without it.
 2. Answer **Whose repositories will the instances use?** A private GitHub App works only on the account that owns
    it, so for a company's repositories choose **An organisation** and type its name, as in `github.com/acme`:
    `acme` (you must be an owner of the organisation on GitHub). Choose **My personal account** only when the code
@@ -1629,7 +1628,7 @@ A super admin connects GitHub once; the administrator's guide has the screens in
 3. GitHub shows the new app already filled in. Press **Create GitHub App**. GitHub brings you back to the panel,
    which says "GitHub App created".
 4. Click **Install on GitHub**, then **All repositories** or **Only select repositories**, and press **Install**.
-   GitHub brings you back again and the account appears under **Installed on**.
+   GitHub brings you back again and the account appears under **Installed on**, in **Accounts and settings** of the **GitHub App** card.
 
 **Choose repositories** next to the installation opens GitHub's page where you change its repositories later. If you
 installed the app on GitHub directly, or GitHub's page did not bring you back, the installation appears by itself
@@ -1651,6 +1650,19 @@ repository is shared by every instance that uses that repository.
 The menu of the repository's line on **Code access** has **Copy the key**, **Deploy keys on GitHub** and **Delete the key**.
 Deleting removes the server's key; remove it on GitHub too (repository Settings, Deploy keys).
 
+### Choosing a repository
+
+New project, New instance, and connecting a project or an instance to a repository list the connected repositories below
+the field, whether connected with GitHub or with a deploy key. Type part of a name to search.
+
+* Each says how it is connected and, if a project uses it already, which one. The list has only repositories you may see: one
+  of a project you cannot open is not there.
+* **Not finished** opens **Finish setup**. The repository is chosen once the panel can read its code.
+* **Connect another repository**, the last line, opens [Connect a repository](#connect-a-repository) without leaving the
+  form, and chooses the new repository for you.
+* A repository of the GitHub App that is missing was not given to it: the link under the list opens the page on GitHub
+  where to add it.
+
 ### Instant updates
 
 GitHub tells the panel about each push at once, so nobody waits for the next check. A repository connected with GitHub
@@ -1659,12 +1671,20 @@ has this without anything more. One with a deploy key gets it in step 2 of
 repository by anyone with **admin rights on that one repository** on GitHub, and works at once: nothing restarts. A
 project's repository is shown only to the people who may manage the project.
 
-| The line says | Meaning |
+Each repository on **Code access** has one status, with its own icon:
+
+| Status | Meaning |
 | :--- | :--- |
-| **Working** | Pushes arrive; the line shows when the last one came. |
-| **A push was missed** | The regular check found a change that GitHub did not announce. Nothing is lost, and the repository is checked as often as before. Look at the webhook's **Recent Deliveries** on GitHub. |
-| **Failing** | The panel refused the last message; the line says why, for example because the secret does not match. The repository is checked as often as before until a message is accepted. |
-| The panel's address has changed | Click **New secret** and enter the new address and secret on GitHub. |
+| **Connected** | The panel reads the code. The line says whether pushes arrive at once; if not, new pushes are found by the regular check, and **Get pushes at once** is offered. |
+| **Not finished** | The panel cannot read the code yet: a step on GitHub is left. **Finish setup** goes on with it. |
+| **Needs attention** | Something stopped working. The line says what: |
+
+| What needs attention | What to do |
+| :--- | :--- |
+| GitHub no longer lets the panel read the code | The key was removed on GitHub, or the app lost the repository. Click **Connect again**. |
+| A push was missed | The regular check found a change that GitHub did not announce. Nothing is lost, and the repository is checked as often as before. Look at the webhook's **Recent Deliveries** on GitHub. |
+| The last message was refused | The line says why, for example because the secret does not match. The repository is checked as often as before until a message is accepted. |
+| The panel's address has changed | Messages go to the old address. Click **New secret** and enter the new address and secret on GitHub. |
 
 **New secret**, in the line's menu, replaces the secret at once (enter the new one on GitHub right after). **Stop instant
 pushes** removes them for the repository; delete the webhook on GitHub too.

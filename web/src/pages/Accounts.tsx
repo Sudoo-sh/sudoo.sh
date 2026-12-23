@@ -77,7 +77,7 @@ function Secret({
       }
     >
       <div className="stack">
-        <CopyField value={value} block />
+        <CopyField value={value} block secret />
         <Callout tone="warning">{t.once}</Callout>
       </div>
     </Modal>
@@ -137,7 +137,7 @@ function PasswordChoiceFields({
             >
               {t.suggest}
             </Button>
-            {choice.value[0] && choice.value[0] === choice.value[1] && <CopyField value={choice.value[0]} />}
+            {choice.value[0] && choice.value[0] === choice.value[1] && <CopyField value={choice.value[0]} secret />}
           </div>
         </div>
       )}

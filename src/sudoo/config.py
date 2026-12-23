@@ -1699,6 +1699,13 @@ class Settings(BaseSettings):
         description="Connect a repository: while the dialog waits for a step on GitHub, it checks this often by itself "
         "(at least 3 seconds apart; never while the page is hidden). 0: only when Check now is pressed.",
     )
+    repository_list_wait_seconds: int = Field(
+        2,
+        ge=0,
+        le=30,
+        description="Choosing a repository: the list waits this many seconds at most for GitHub. What GitHub has not "
+        "answered by then is added when it does; repositories with a deploy key are there at once.",
+    )
     repository_setup_check_minutes: int = Field(
         15,
         ge=1,
@@ -5799,6 +5806,7 @@ EDITABLE = (
     "push_look_again_seconds",
     "push_look_again_ceiling",
     "repository_setup_check_seconds",
+    "repository_list_wait_seconds",
     "repository_setup_check_minutes",
     "metrics_interval_seconds",
     "container_list_seconds",

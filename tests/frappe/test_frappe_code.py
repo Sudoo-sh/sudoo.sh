@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import subprocess
 from pathlib import Path
 
@@ -13,10 +14,16 @@ from sudoo.frameworks.frappe import FrappeFramework, code, images
 from sudoo.frameworks.frappe.apps import App
 from sudoo.frameworks.frappe.manifest import SITE
 from sudoo.frameworks.update import Answer
-from sudoo.repos import github
+from sudoo.repos import github, guarded_git
 
 FRAPPE = App("frappe", "https://github.com/frappe/frappe", "v16.68.0", "a" * 40)
 URL = "https://git.example.com/team/shop"
+
+
+@pytest.fixture(autouse=True)
+def public_hosts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No host name is looked up here."""
+    monkeypatch.setattr(guarded_git, "_addresses", lambda host, port: [ipaddress.ip_address("93.184.216.34")])
 
 
 def git(folder: Path, *args: str) -> str:
@@ -74,19 +81,19 @@ def test_an_app_whose_hooks_cannot_be_read_is_unsure(shop: Path) -> None:
 
 
 def test_a_branch_is_followed_and_a_release_is_not(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(github, "heads", lambda url: ({"main": "c" * 40}, "main", None))
+    monkeypatch.setattr(github, "heads", lambda url, options=(): ({"main": "c" * 40}, "main", None))
     old = App("shop", URL, "main", "b" * 40)
-    assert [app.commit[0] for app in code.newest([FRAPPE, old])] == ["a", "c"]
-    monkeypatch.setattr(github, "heads", lambda url: ({}, None, "GitHub did not answer in time."))
+    assert [app.commit[0] for app in code.newest([FRAPPE, old], Settings())] == ["a", "c"]
+    monkeypatch.setattr(github, "heads", lambda url, options=(): ({}, None, "GitHub did not answer in time."))
     with pytest.raises(JobError, match="newest code of shop"):
-        code.newest([FRAPPE, old])
+        code.newest([FRAPPE, old], Settings())
 
 
 def test_the_image_is_built_with_the_new_commits(shop: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     first = commit(shop, shop__hooks_dot_py="", README_dot_md="a")
     second = commit(shop, README_dot_md="b")
     env = {code.APPS: code.to_env([App("shop", URL, "main", first), FRAPPE])}
-    monkeypatch.setattr(github, "heads", lambda url: ({"main": second}, "main", None))
+    monkeypatch.setattr(github, "heads", lambda url, options=(): ({"main": second}, "main", None))
     asked = []
 
     def ensure(job, recipe, apps, settings, inspect):  # type: ignore[no-untyped-def]
@@ -102,7 +109,7 @@ def test_the_image_is_built_with_the_new_commits(shop: Path, monkeypatch: pytest
 
     git(shop, "checkout", "-q", first)
     conflict = commit(shop, shop__a_dot_py="<<<<<<< HEAD\nx = 1\n=======\nx = 2\n>>>>>>> other\n")
-    monkeypatch.setattr(github, "heads", lambda url: ({"main": conflict}, "main", None))
+    monkeypatch.setattr(github, "heads", lambda url, options=(): ({"main": conflict}, "main", None))
     with pytest.raises(JobError, match="unresolved merge conflicts"):
         code.new_code(Job("t", "t", "t", "t"), env, "16", Settings())
 
@@ -119,7 +126,7 @@ LISTED = f"{'c' * 40}\trefs/tags/v16.68.0\n{'d' * 40}\trefs/tags/v16.68.0^{{}}\n
 def choose(monkeypatch: pytest.MonkeyPatch, listed: str = LISTED) -> None:
     done = subprocess.CompletedProcess([], 0, listed, "")
     monkeypatch.setattr(code.subprocess, "run", lambda *args, **more: done)
-    monkeypatch.setattr(github, "heads", lambda url: ({"main": "e" * 40}, "main", None))
+    monkeypatch.setattr(github, "heads", lambda url, options=(): ({"main": "e" * 40}, "main", None))
 
 
 def test_a_new_instance_gets_the_commits_its_apps_are_at(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -207,7 +214,9 @@ def test_a_new_administrator_password_is_on_no_command_line(sign_out: bool) -> N
 
 def test_the_newer_releases_of_an_instance(monkeypatch: pytest.MonkeyPatch) -> None:
     tags = ["v15.140.0", "v16.67.0", "v16.68.0", "v16.68.1", "v16.70.0", "v16.69.2", "v17.0.0"]
-    monkeypatch.setattr(code, "_tags", lambda url: (tags, None) if url == FRAPPE.url else ([], "It did not answer."))
+    monkeypatch.setattr(
+        code, "_tags", lambda url, settings: (tags, None) if url == FRAPPE.url else ([], "It did not answer.")
+    )
     env = {code.APPS: code.to_env([FRAPPE, App("lost", URL, "v1.0.0", "b" * 40), App("shop", URL, "main", "c" * 40)])}
     frappe, lost = code.newer_releases(env, Settings(frappe_releases_shown=2))  # shop follows a branch
     assert (frappe["ref"], frappe["releases"], frappe["problem"]) == ("v16.68.0", ["v16.70.0", "v16.69.2"], None)
@@ -235,7 +244,7 @@ def test_going_to_another_release(shop: Path, monkeypatch: pytest.MonkeyPatch) -
     first = commit(shop, shop__hooks_dot_py="", shop__patches_dot_txt="")
     second = commit(shop, shop__patches_dot_txt="shop.patches.one")
     env = {code.APPS: code.to_env([FRAPPE, App("shop", URL, "v1.9.0", first)])}
-    monkeypatch.setattr(code, "_commit_of", lambda app: {"v1.10.0": second}[app.ref])
+    monkeypatch.setattr(code, "_commit_of", lambda app, settings: {"v1.10.0": second}[app.ref])
     asked = []
 
     def ensure(job, recipe, apps, settings, inspect):  # type: ignore[no-untyped-def]
@@ -248,3 +257,33 @@ def test_going_to_another_release(shop: Path, monkeypatch: pytest.MonkeyPatch) -
     assert found is not None and asked == [[("v16.68.0", "a" * 40), ("v1.10.0", second)]]
     assert found.needs.migration is Answer.YES and found.summary == "shop v1.9.0 to v1.10.0"
     assert [app.ref for app in code.from_env(found.values)] == ["v16.68.0", "v1.10.0"]
+
+
+def test_nothing_asks_an_address_inside_the_network(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Whoever creates an instance types the addresses in: neither the form, the creation, an update nor the build may
+    be used to look around in the server's own network."""
+    monkeypatch.setattr(guarded_git, "_addresses", lambda host, port: [ipaddress.ip_address("10.1.2.3")])
+    asked: list[object] = []
+    monkeypatch.setattr(subprocess, "run", lambda command, **_: asked.append(command))
+    job = Job("t", "t", "t", "t")
+    monkeypatch.setattr(job, "run_unchecked", lambda command, **_: asked.append(command) or 0)
+    settings, shop = Settings(), App("shop", URL, "main", "b" * 40)
+    chosen = [{"name": "frappe", "url": URL, "ref": "v16.68.0"}]
+    for ask in (
+        lambda: code.chosen(chosen, "16", settings),
+        lambda: code.newest([shop], settings),
+        lambda: images.fetch_commit(job, URL, "b" * 40, tmp_path, settings),
+        lambda: images.fetch_commit(job, URL, "b" * 40, tmp_path, settings.model_copy(update={"frappe_app_allowed_hosts": "10.9.0.0/16"})),
+    ):  # fmt: skip
+        with pytest.raises(JobError, match="private or local"):
+            ask()
+    code._TAGS.pop(URL, None)
+    assert (
+        code._tags(URL, settings)[1] == "The repository is at a private or local address, which the panel does not ask."
+    )
+    assert not asked
+    listed = settings.model_copy(update={"frappe_app_allowed_hosts": "git.example.com"})
+    images.fetch_commit(job, URL, "b" * 40, tmp_path, listed)
+    images.fetch_commit(job, settings.frappe_recipe_repository, "v1", tmp_path, settings)  # the administrator's own
+    assert "http.curloptResolve=git.example.com:443:10.1.2.3" in asked[0]  # type: ignore[operator]
+    assert len(asked) == 2

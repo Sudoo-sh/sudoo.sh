@@ -1174,6 +1174,7 @@ class _Update:
         self.target = ""  # the commit the update goes to, when known
         self.stage = "downloading the code"  # what it is doing, in the words of the failure message
         self.backup: list[Path] = []  # the before-update backup
+        self.begun = False  # there is new code for a running instance, and the update of it began
         self.database_touched = False  # an upgrade ran or started: the database may have changed
 
 
@@ -1186,7 +1187,7 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
     changed the database, and Odoo started again on that version. The job then fails with a plain sentence saying
     so. An automatic update does not try again a commit whose update was rolled back; Get latest code does.
 
-    What is written after that backup is lost when it is put back. With UPDATE_STOP_BEFORE_BACKUP an update that
+    What is written after that backup is lost when it is put back. With UPDATE_STOP_BEFORE_BACKUP (the default) an update that
     upgrades modules stops Odoo first: the new code is downloaded, its changed modules are found and its Python
     requirements installed while Odoo serves (the new files lie under the running Odoo for as long as they do
     without the setting: from the download to the stop), then Odoo stops, the backup is taken and the upgrade runs. An update without an upgrade does not stop.
@@ -1240,7 +1241,8 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
                     )
                     return
                 job.safe_point(last=True)
-                if run.target != run.before["."] and not paused and not stop_first:
+                run.begun = run.target != run.before["."] and not paused
+                if run.begun and not stop_first:
                     _back_up_before_update(job, name, run)
                 job.step("Downloading the latest code")
             job.safe_point(last=True)
@@ -1285,7 +1287,8 @@ def update_code(job: Job, name: str, submodules_only: bool = False) -> None:
             job.step("Restarting Odoo")
             _start_odoo(job, name, restart=True, strict=safe)
     except Exception as error:
-        if not safe or not (run.backup or run.database_touched or snapshot(addons) != run.before):
+        code_failed = run.begun and stop_first  # without its backup yet: said, and not tried again, as with it
+        if not safe or not (run.backup or run.database_touched or code_failed or snapshot(addons) != run.before):
             raise  # nothing was changed yet (GitHub not reachable, branch deleted): nothing to put back
         _put_back(job, name, run, paused, submodules_only, error)
     STATE.update(name, update_failed=None)  # a before-update backup kept after a failed rollback stays kept

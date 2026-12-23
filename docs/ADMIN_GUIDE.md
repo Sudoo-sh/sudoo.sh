@@ -1317,11 +1317,11 @@ that failed halfway and left no database), the rollback goes on with a warning. 
 `before-rollback` backups older than `ROLLBACK_HOURS`, but never while a job runs (a restore or a creation may be
 about to read one); the Rollback offer ends with the file. After a rollback the banner goes away.
 
-**Writes during the backup of an update.** The `before-update` backup is taken while Odoo serves. When an upgrade of
-modules then fails and that backup is put back, what was written from its start until Odoo stopped is lost. With
-`UPDATE_STOP_BEFORE_BACKUP=true` (Settings > Backups) such an update downloads and prepares the new code while Odoo serves,
-then stops Odoo, takes the backup and upgrades. Nothing is lost, and the instance is also away for the length of the
-backup. Updates without an upgrade do not stop for it, and updates that rehearse the upgrade first
+**Writes during the backup of an update.** An update that upgrades modules downloads and prepares the new code while Odoo
+serves, then stops Odoo, takes the `before-update` backup and upgrades. Nothing written is lost when the upgrade fails
+and that backup is put back, and the instance is also away for the length of the backup. With
+`UPDATE_STOP_BEFORE_BACKUP=false` (Settings > Backups) the backup is taken while Odoo serves: the stop is shorter, and what
+was written from the start of the backup until Odoo stopped is lost when the upgrade fails. Updates without an upgrade do not stop for it, and updates that rehearse the upgrade first
 (`SEAMLESS_UPGRADE_MODE_<STAGE>=rehearse_then_hold`, on Docker) take their snapshot with Odoo stopped already.
 
 **Safe updates.** With `SAFE_UPDATES` on (the default, on the Settings page under **Backups**), an update that

@@ -8,11 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- **Stop Odoo before the backup of an update:** a new setting, `UPDATE_STOP_BEFORE_BACKUP` (Settings > Backups, off by
-  default, as before). An update that upgrades modules by stopping Odoo took its backup while Odoo still served, so what
-  was written until Odoo stopped was lost when the update failed and was put back. With the setting on, the new code is
-  prepared while Odoo serves, then Odoo stops and the backup is taken: nothing is lost, and the instance is also away
-  while the backup is taken. Updates without an upgrade do not stop for it.
+- **Stop Odoo before the backup of an update:** a new setting, `UPDATE_STOP_BEFORE_BACKUP` (Settings > Backups, on by
+  default). An update that upgrades modules by stopping Odoo took its backup while Odoo still served, so what was written
+  until Odoo stopped was lost when the update failed and was put back. Now the new code is prepared while Odoo serves,
+  then Odoo stops and the backup is taken: nothing is lost. **The site is therefore also away while the backup is
+  taken**, longer for a large database. Turn the setting off to keep the shorter stop of before. Updates without an
+  upgrade do not stop for it.
 - **Failed package downloads on other servers:** three settings (Settings, Servers) for how a server's agent tries a
   failed download of its package again: how many times, the first pause and the longest pause. They take effect with a
   version of the servers package that tries again by itself.

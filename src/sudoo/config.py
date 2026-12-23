@@ -2385,7 +2385,7 @@ class Settings(BaseSettings):
         "when it may have changed) when the update fails.",
     )
     update_stop_before_backup: bool = Field(
-        False,
+        True,
         description="When an update stops Odoo to upgrade modules, stop it before the backup (on), not after it "
         "(off). Off: what visitors write from the start of the backup until Odoo stops is lost when the update fails and "
         "the backup is put back. On: nothing is lost, and the instance is also away while the backup is taken. "

@@ -41,6 +41,7 @@ def clean(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     folder.mkdir(parents=True, exist_ok=True)
     for file in folder.glob("*.zip"):
         file.unlink()
+    backups._DETAILS.clear()  # the same names and times come back with other contents
     live.change({"backup_retention": True})
     monkeypatch.setattr(retention.jobs, "any_unfinished", lambda: False)
     monkeypatch.setattr(retention.jobs, "busy", lambda name: False)
@@ -271,3 +272,69 @@ def test_the_week_starts_on_the_day_the_setting_names(policy: None) -> None:
     assert retention.run(NOW) == [saturday] and left() == {friday, tuesday}
     assert retention.policy()["week_start"] == "saturday"
     live.change({"backup_keep_week_start": None})
+
+
+def test_the_kept_state_of_an_undone_update_is_not_the_newest_good_backup(monkeypatch: pytest.MonkeyPatch) -> None:
+    good, kept = make("prod-a", "manual", 60), make("prod-a", "manual", 31)
+    make("prod-a", "before-update", 1)
+    monkeypatch.setattr(backups, "undone", lambda file: file == kept)
+    assert retention.run(NOW) == [kept] and good in left()
+
+
+def undone(name: str, age_days: float) -> str:
+    """The kept state of an undone update (instances/undone_state.py), marked in its manifest."""
+    file = make(name, "manual", age_days)
+    path = Path(settings.backups_dir) / file
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("manifest.json", '{"undone": "yes"}')
+    os.utime(path, (NOW - age_days * DAY, NOW - age_days * DAY))
+    return file
+
+
+@pytest.fixture(params=[False, True], ids=["retention off", "retention on"])
+def either(request: pytest.FixtureRequest) -> Iterator[None]:
+    live.change({"backup_retention": request.param, "backup_keep_manual_days": 60})
+    yield
+    live.change({"update_keep_undone_days": None, "backup_keep_manual_days": None})
+
+
+def test_the_kept_state_of_an_undone_update_goes_after_its_days(either: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    logged: list[Any] = []
+    monkeypatch.setattr(retention.audit, "record", lambda *args, **kw: logged.append((args[2], args[3], kw["detail"])))
+    kept, gone = undone("prod-a", 29), undone("prod-a", 31)
+    normal = make("prod-a", "manual", 31.5)
+    newest = make("prod-a", "manual", 1)
+    assert settings.update_keep_undone_days == 30
+    assert retention.run(NOW) == [gone] and left() == {kept, normal, newest}
+    ((action, instance, detail),) = logged
+    assert (action, instance) == ("backup deleted by retention", "prod-a") and detail.startswith(gone)
+    live.change({"update_keep_undone_days": 7})
+    assert retention.run(NOW) == [kept]
+
+
+def test_the_kept_state_stays_until_deleted_by_hand_with_no_days(either: None) -> None:
+    live.change({"update_keep_undone_days": 0})
+    files = {undone("prod-a", 400), make("prod-a", "manual", 1)}
+    assert retention.run(NOW) == [] and left() == files
+
+
+def test_the_kept_state_stays_while_it_is_protected_or_a_job_runs(
+    either: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    good, alone = make("prod-a", "manual", 40), undone("prod-a", 31)  # the newest backup: not deleted by hand either
+    assert retention.run(NOW) == [] and left() == {good, alone}
+    make("prod-a", "manual", 1)
+    monkeypatch.setattr(retention.STATE, "get", lambda name: {"keep_backups": [alone]})
+    assert retention.run(NOW) == []
+    monkeypatch.setattr(retention.STATE, "get", lambda name: {})
+    monkeypatch.setattr(retention.jobs, "any_unfinished", lambda: True)  # it may be the file a restore reads
+    assert retention.run(NOW) == [] and alone in left()
+    monkeypatch.setattr(retention.jobs, "any_unfinished", lambda: False)
+    assert retention.run(NOW) == [alone]
+
+
+def test_a_restore_that_starts_meanwhile_ends_the_round(either: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    first, second = undone("prod-a", 33), undone("prod-a", 32)
+    make("prod-a", "manual", 1)
+    monkeypatch.setattr(retention.jobs, "any_unfinished", lambda: first not in left())
+    assert retention.run(NOW) == [first] and second in left()

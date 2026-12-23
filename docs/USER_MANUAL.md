@@ -1445,6 +1445,10 @@ the instance back fails too, the message says so and names the backup to restore
 paused instance stays paused and is backed up only when modules are upgraded. Your administrator can switch this
 off (`SAFE_UPDATES`) for instances that are not in production; **production instances are always backed up first and put
 back when an update fails**, whatever `SAFE_UPDATES` says.
+When Odoo already ran on the new version, someone may have written in it before the update was undone. The panel then
+first keeps that state in a backup of its own, and the message names it: "Records written after the update are in the
+backup ..., kept until 2027-01-22". They do not come back by themselves, and **Restore the latest** never chooses that
+backup. It is deleted after 30 days, unless your administrator chose another number: download it to keep it longer.
 
 **Upgrade modules.** A new field, view or data file needs the module to be upgraded in Odoo. This happens after an
 update when **Upgrade changed modules** is on. Otherwise use **Upgrade modules** in the menu, with the technical

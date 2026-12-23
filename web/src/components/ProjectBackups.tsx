@@ -11,6 +11,7 @@ import { keys, useCall, useInstances } from "@/api/queries";
 import type { Backup, Instance, Job, Permission, ProjectBranch, ProjectDetail } from "@/api/types";
 import { useT } from "@/i18n";
 import common from "@/i18n/common";
+import newWords from "@/i18n/restore-to-new";
 import instanceWords from "@/i18n/instance";
 import operations from "@/i18n/operations";
 import words from "@/i18n/projects";

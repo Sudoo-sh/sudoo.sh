@@ -65,7 +65,7 @@ export function DemoInstances({ requests }: { requests: DemoRequest[] }) {
             <RowMenu
               key={name}
               label={c.actionsFor(name)}
-              to={instance && `/i/${encodeURIComponent(name)}`}
+              to={instance ? `/i/${encodeURIComponent(name)}` : undefined}
               address={instance?.expired_at ? null : instance?.url}
             >
               <TableRow>

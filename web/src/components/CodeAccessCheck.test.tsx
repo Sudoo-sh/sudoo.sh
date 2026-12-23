@@ -11,7 +11,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectBranch, ProjectDetail } from "@/api/types";
 
-const server = vi.hoisted(() => ({ checks: [] as string[] }));
+const server = vi.hoisted(() => ({ checks: [] as string[], manages: false }));
 const PROBLEM = {
   code: "submodule_access",
   message: "server english",
@@ -43,6 +43,7 @@ vi.mock("@/api/client", async (original) => {
     },
   };
 });
+vi.mock("@/components/Session", () => ({ useCan: () => () => server.manages }));
 vi.mock("@/components/Shell", () => ({
   Page: ({ children }: { children: ReactNode }) => <main>{children}</main>,
   PageHead: ({ title }: { title: string }) => <h1>{title}</h1>,
@@ -85,6 +86,7 @@ const demoSwitch = (name: RegExp) => screen.getByRole("switch", { name });
 afterEach(() => {
   cleanup();
   server.checks = [];
+  server.manages = false;
 });
 
 describe("the New instance page", () => {
@@ -107,6 +109,15 @@ describe("the New instance page", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: t.checkAgain })));
     await waitFor(() => expect(server.checks.some((path) => path.endsWith("&refresh=true"))).toBe(true));
     expect(createButton(/Create instance/).disabled).toBe(true);
+  });
+
+  it("connects that repository right there, for who manages repository access", async () => {
+    server.manages = true;
+    await chooseRepository("https://github.com/acme/private-addons");
+    await screen.findByTestId("code-access-problem");
+    fireEvent.click(screen.getByRole("button", { name: "Connect it" }));
+    expect((await screen.findByRole("dialog")).textContent).toContain("acme/payroll-private");
+    expect(screen.queryByRole("link", { name: t.openCodeAccess })).toBeNull();
   });
 
   it("lets Create go once the repository, the branch and its submodules can be read", async () => {

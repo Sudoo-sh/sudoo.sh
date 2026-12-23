@@ -144,6 +144,7 @@ const GATED: { id: PremiumId; method: RegExp; path: RegExp }[] = [
   { id: "offsite", method: /./, path: /^\/offsite(\/.*)?$/ },
   { id: "support", method: /./, path: /^\/support-access(\/.*)?$/ },
   { id: "servers", method: /./, path: /^\/servers(\/.*)?$/ },
+  { id: "servers", method: /^GET$/, path: /^\/move-targets$/ },
   { id: "servers", method: /^POST$/, path: /^\/instances\/[^/]+\/move$/ },
   { id: "teams", method: /^(POST|PATCH)$/, path: /^\/teams(\/[^/]+)?$/ },
   { id: "teams", method: /^PUT$/, path: /^\/projects\/[^/]+\/access$/ },

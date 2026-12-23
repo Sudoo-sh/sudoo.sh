@@ -20,6 +20,8 @@ What is kept (KEYS, each with its own check; anything else is refused):
     search_history         navigation IDs and timestamps (no query text or labels); "enabled" is the person's own choice
                            from My account, or null to follow SEARCH_HISTORY_DEFAULT; nothing is kept while it is off or
                            while SEARCH_HISTORY_ENABLED is off
+    visual_effects         "on", "paused" (settled snow and frost, nothing moving) or "off": the effect an
+                           administrator turned on (visual_effects/); without it, VISUAL_EFFECTS_DEFAULT
 
 Storage: collection "account_preferences", one document per account (key: the account's name), {"values": {...}}.
 A change sets the keys it names and keeps the others; a key set to null goes back to its default (the web app's).
@@ -250,6 +252,7 @@ KEYS: dict[str, Callable[[str, Any], Any]] = {
     "columns": _columns,
     "notifications": _notifications,
     "search_history": _search_history,
+    "visual_effects": _one_of("on", "paused", "off"),
 }
 
 

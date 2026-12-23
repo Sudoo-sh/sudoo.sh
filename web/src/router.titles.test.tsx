@@ -73,7 +73,7 @@ const examples = (): Record<string, { path: string; signedOut?: boolean; expecte
   "/settings/selling/approval-layers": { path: "/settings/selling/approval-layers" },
   "/settings/company": { path: "/settings/company" },
   "/email-templates": { path: "/email-templates" },
-  "/plugins/:tab?": { path: "/plugins" },
+  "/plugins/:tab?/:plugin?": { path: "/plugins" },
   "/accounts": { path: "/accounts" },
   "/teams": { path: "/teams" },
   "/tokens": { path: "/tokens" },

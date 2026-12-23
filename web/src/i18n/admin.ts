@@ -226,6 +226,10 @@ const en = {
         hint: "For the store: enters new orders, which then wait for your approval layers. Reads and changes nothing else.",
       },
     },
+    mcp: "Allow it for MCP",
+    mcpHint:
+      "Lets an assistant program use the panel with this token alone, without signing its requests. Anyone who has the token can then do what it allows: choose the smallest scope, and revoke it when it is no longer used.",
+    mcpTag: "MCP",
     odooTitle: "Use this panel from your company's Odoo",
     odooToken: "Token for Odoo",
     odooText: (scope: ReactNode) => [
@@ -516,6 +520,10 @@ const ar: typeof en = {
         hint: "للمتجر: يُدخل طلبات جديدة تنتظر بعدها مراحل الموافقة لديك. لا يقرأ ولا يغيّر شيئًا آخر.",
       },
     },
+    mcp: "السماح به لـ MCP",
+    mcpHint:
+      "يتيح لبرنامج مساعد استخدام اللوحة بهذا الرمز وحده، دون توقيع طلباته. ومن يملك الرمز يستطيع عندئذ فعل كل ما يسمح به: اختر أصغر نطاق، وألغِه حين لا يعود مستخدمًا.",
+    mcpTag: "MCP",
     odooTitle: "استخدم هذه اللوحة من Odoo الخاص بشركتك",
     odooToken: "رمز لـ Odoo",
     odooText: (scope) => [

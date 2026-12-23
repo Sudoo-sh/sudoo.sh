@@ -76,6 +76,20 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "ui_customisation_import_confirm",
         ],
       },
+      {
+        id: "visualEffects",
+        keys: [
+          "visual_effects",
+          "visual_effects_default",
+          "visual_effects_strength",
+          "visual_effects_max_particles",
+          "visual_effects_frame_ms",
+          "visual_effects_max_density",
+          "visual_effects_max_images",
+          "visual_effects_max_image_kb",
+          "visual_effects_max_image_px",
+        ],
+      },
       { id: "help", keys: ["support_url", "hub_support_url", "docs_url", "plan_pricing_url", "plan_account_url"] },
       { id: "supportBundle", keys: ["support_contact", "support_bundle_email", "support_bundle_log_lines"] },
     ],
@@ -830,6 +844,8 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
           "push_messages_per_minute",
           "push_look_again_seconds",
           "push_look_again_ceiling",
+          "repository_setup_check_seconds",
+          "repository_setup_check_minutes",
           "update_triggers",
           "github_webhook_secret",
         ],
@@ -851,7 +867,34 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
       },
     ],
   },
-  { id: "marketplace", groups: [] },
+  {
+    id: "marketplace",
+    groups: [
+      {
+        id: "askAi",
+        keys: [
+          "ask_ai_enabled",
+          "ask_ai_who",
+          "ask_ai_questions_per_month",
+          "ask_ai_tokens_per_month",
+          "ask_ai_tokens_per_question",
+          "ask_ai_seconds",
+          "ask_ai_requests",
+          "ask_ai_file_calls",
+          "ask_ai_per_person_hour",
+          "ask_ai_running",
+          "ask_ai_log_lines",
+          "ask_ai_keep_days",
+        ],
+      },
+      {
+        id: "pluginRequests",
+        keys: ["plugin_http_timeout_seconds", "plugin_http_request_kb", "plugin_http_answer_kb"],
+      },
+      { id: "mcp", keys: ["mcp_enabled", "mcp_requests_per_minute", "mcp_stream_seconds", "mcp_max_streams"] },
+      { id: "pluginServices", keys: ["plugin_log_lines", "plugin_wait_seconds"] },
+    ],
+  },
   {
     id: "plan",
     groups: [
@@ -983,6 +1026,7 @@ export const TABS: { id: TabId; groups: Group[] }[] = [
         id: "monitoring",
         keys: [
           "metrics_interval_seconds",
+          "container_list_seconds",
           "metrics_history_days",
           "metrics_raw_hours",
           "metrics_five_minute_hours",

@@ -803,6 +803,54 @@ class Settings(BaseSettings):
         "rolling to their new state, menus growing out of their button, a burst on a star). Off: the plain motion "
         "only. People who ask their device for reduced motion never get them.",
     )
+    visual_effects: bool = Field(
+        True,
+        description="Allow visual effects (snow, leaves) on this panel. Nothing shows until a super admin installs an "
+        "effect on the Plugins page and turns it on, and each person can turn it off for themselves. Off: no effect "
+        "shows for anyone.",
+    )
+    visual_effects_default: bool = Field(
+        True,
+        description="Show the effect that is turned on to people who have not chosen in My account. Off: only those "
+        "who turn effects on for themselves see it.",
+    )
+    visual_effects_strength: int = Field(
+        100,
+        ge=10,
+        le=150,
+        description="How strong an effect is when its administrator has not chosen, in percent of what its author "
+        "made. Each effect has its own strength on the Plugins page.",
+    )
+    visual_effects_max_particles: int = Field(
+        220,
+        ge=10,
+        le=600,
+        description="Most particles an effect draws at once in one browser window, however large the window is. "
+        "Phones and small windows get fewer.",
+    )
+    visual_effects_frame_ms: int = Field(
+        4,
+        ge=1,
+        le=12,
+        description="How long an effect may take to draw one frame, in milliseconds. When a browser needs longer, the "
+        "effect draws fewer particles, then stops moving.",
+    )
+    visual_effects_max_density: int = Field(
+        160,
+        ge=10,
+        le=400,
+        description="Most particles per million pixels an effect may ask for. The panel refuses an effect that asks "
+        "for more.",
+    )
+    visual_effects_max_images: int = Field(
+        4, ge=0, le=16, description="Most pictures an effect may use. 0: only effects without pictures."
+    )
+    visual_effects_max_image_kb: int = Field(
+        64, ge=4, le=512, description="Largest picture an effect may use, in KB. Only still PNG pictures are accepted."
+    )
+    visual_effects_max_image_px: int = Field(
+        256, ge=16, le=1024, description="Widest and tallest a picture of an effect may be, in pixels."
+    )
     overview_recent_activity: bool = Field(
         False,
         description="Show the last audit events on the Overview. Off (the default): the Overview shows none and the "
@@ -1644,6 +1692,20 @@ class Settings(BaseSettings):
         "many times push_messages_per_minute a minute for one repository, and never more than 5000. "
         "1: none, so such a push waits for the regular check.",
     )
+    repository_setup_check_seconds: int = Field(
+        5,
+        ge=0,
+        le=300,
+        description="Connect a repository: while the dialog waits for a step on GitHub, it checks this often by itself "
+        "(at least 3 seconds apart; never while the page is hidden). 0: only when Check now is pressed.",
+    )
+    repository_setup_check_minutes: int = Field(
+        15,
+        ge=1,
+        le=240,
+        description="Connect a repository: the dialog stops checking by itself after this many minutes; Check now "
+        "starts it again.",
+    )
 
     # ------------------------------------------------------------------ projects (projects/)
     project_production_branches: int = Field(
@@ -2213,6 +2275,14 @@ class Settings(BaseSettings):
 
     metrics_interval_seconds: float = Field(
         5, ge=2, le=60, description="Seconds between two measurements of the server and the instances."
+    )
+    container_list_seconds: int = Field(
+        60,
+        ge=0,
+        le=3600,
+        description="How often every container on the server is listed, in seconds, to find ones the panel does not "
+        "know. The instances' own are read at every measurement (METRICS_INTERVAL_SECONDS) in any case, and new ones "
+        "are noticed at once; 0: list at every measurement, which costs far more processor time.",
     )
     metrics_history_days: int = Field(
         7,
@@ -3540,6 +3610,120 @@ class Settings(BaseSettings):
     )
     explain_project_limit_per_hour: int = Field(
         30, ge=1, le=10000, description="'Explain with AI': explanations one project may have confirmed per hour."
+    )
+
+    # ------------------------------------------------------------------ plugins that act for a person (plugin_services.py)
+    plugin_log_lines: int = Field(
+        500, ge=1, le=5000, description="The most log lines a plugin gets with one call, secrets hidden."
+    )
+    plugin_wait_seconds: int = Field(
+        25, ge=1, le=120, description="The longest a plugin's call may wait for a job to finish, in seconds."
+    )
+    mcp_enabled: bool = Field(
+        False,
+        description="Answer assistant programs at /mcp, through an installed MCP plugin, with an API token that was "
+        "allowed for MCP. Off: /mcp does not exist.",
+    )
+    mcp_requests_per_minute: int = Field(
+        60, ge=1, le=10_000, description="MCP requests one API token may send per minute."
+    )
+    mcp_stream_seconds: int = Field(
+        60, ge=1, le=600, description="How long one streamed MCP answer may stay open, in seconds."
+    )
+    mcp_max_streams: int = Field(
+        4, ge=1, le=64, description="Streamed MCP answers open at once, in each of the panel's processes."
+    )
+
+    # ------------------------------------------------------------------ Ask AI (ask_ai/) and plugins' outbound requests
+    ask_ai_enabled: bool = Field(
+        False,
+        description="Offer 'Ask AI' where a build, check or instance failed, through an installed plugin that is set "
+        "up and on for the project. Turning it on sends the failure's text, log excerpts and code "
+        "excerpts to the plugin's provider.",
+    )
+    ask_ai_who: Literal["developers", "maintainers", "admins"] = Field(
+        "developers",
+        description='Who may ask, by their level in the project: "developers" (who may update an instance), '
+        '"maintainers" or "admins", and those above. They must also be allowed to read the branch\'s logs.',
+    )
+    ask_ai_questions_per_month: int = Field(
+        200,
+        ge=0,
+        le=1_000_000,
+        description="Questions one plugin may answer in a calendar month (UTC). 0: none.",
+    )
+    ask_ai_tokens_per_month: int = Field(
+        1_000_000,
+        ge=0,
+        le=10**12,
+        description="The monthly budget: tokens (input and output) one plugin may use in a calendar month (UTC). 0: "
+        "none.",
+    )
+    ask_ai_tokens_per_question: int = Field(
+        60_000,
+        ge=1000,
+        le=10_000_000,
+        description="Tokens (input and output) one question may use.",
+    )
+    ask_ai_seconds: int = Field(
+        180,
+        ge=10,
+        le=1800,
+        description="How long one question may take, in seconds.",
+    )
+    ask_ai_requests: int = Field(
+        15,
+        ge=1,
+        le=200,
+        description="Requests to the provider one question may make.",
+    )
+    ask_ai_file_calls: int = Field(
+        60,
+        ge=0,
+        le=1000,
+        description="Times one question may list, read or search the branch's files.",
+    )
+    ask_ai_per_person_hour: int = Field(
+        10,
+        ge=1,
+        le=1000,
+        description="Questions one person may ask per hour.",
+    )
+    ask_ai_running: int = Field(
+        2,
+        ge=1,
+        le=20,
+        description="Questions answered at once on the whole panel.",
+    )
+    ask_ai_log_lines: int = Field(
+        150,
+        ge=1,
+        le=2000,
+        description="The most log lines the plugin is told about a failure, secrets hidden.",
+    )
+    ask_ai_keep_days: int = Field(
+        30,
+        ge=1,
+        le=3650,
+        description="Days a question and its answer are kept.",
+    )
+    plugin_http_timeout_seconds: int = Field(
+        90,
+        ge=1,
+        le=600,
+        description="How long one outbound request of a plugin may take, in seconds.",
+    )
+    plugin_http_request_kb: int = Field(
+        512,
+        ge=1,
+        le=16_384,
+        description="The largest outbound request of a plugin, in KB.",
+    )
+    plugin_http_answer_kb: int = Field(
+        256,
+        ge=1,
+        le=16_384,
+        description="The largest answer to a plugin's outbound request, in KB.",
     )
 
     # ------------------------------------------------------------------ support access (support/, docs/ADMIN_GUIDE.md)
@@ -5479,6 +5663,27 @@ changed in the panel."""
 
 EDITABLE = (
     # take effect at once
+    "plugin_log_lines",
+    "plugin_wait_seconds",
+    "mcp_enabled",
+    "ask_ai_enabled",
+    "ask_ai_who",
+    "ask_ai_questions_per_month",
+    "ask_ai_tokens_per_month",
+    "ask_ai_tokens_per_question",
+    "ask_ai_seconds",
+    "ask_ai_requests",
+    "ask_ai_file_calls",
+    "ask_ai_per_person_hour",
+    "ask_ai_running",
+    "ask_ai_log_lines",
+    "ask_ai_keep_days",
+    "plugin_http_timeout_seconds",
+    "plugin_http_request_kb",
+    "plugin_http_answer_kb",
+    "mcp_requests_per_minute",
+    "mcp_stream_seconds",
+    "mcp_max_streams",
     "checks_enabled",
     "checks_default",
     "checks_locked",
@@ -5510,6 +5715,15 @@ EDITABLE = (
     "ui_customisation_import_confirm",
     "panel_text_selection",
     "panel_effects",
+    "visual_effects",
+    "visual_effects_default",
+    "visual_effects_strength",
+    "visual_effects_max_particles",
+    "visual_effects_frame_ms",
+    "visual_effects_max_density",
+    "visual_effects_max_images",
+    "visual_effects_max_image_kb",
+    "visual_effects_max_image_px",
     "overview_recent_activity",
     "account_pictures",
     "account_picture_max_kb",
@@ -5579,7 +5793,10 @@ EDITABLE = (
     "push_messages_per_minute",
     "push_look_again_seconds",
     "push_look_again_ceiling",
+    "repository_setup_check_seconds",
+    "repository_setup_check_minutes",
     "metrics_interval_seconds",
+    "container_list_seconds",
     "metrics_history_days",
     "metrics_raw_hours",
     "metrics_five_minute_hours",

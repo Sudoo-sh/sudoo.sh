@@ -526,7 +526,7 @@ def _pull(number: int, branch: str, sha: str = "e" * 40, repository: str = REPOS
 
 def _event(client: FlaskClient, action: str, pull: dict[str, Any]) -> Any:
     body = json.dumps({"action": action, "number": pull["number"], "pull_request": pull,
-                       "repository": {"full_name": REPOSITORY}}).encode()  # fmt: skip
+                       "repository": {"full_name": REPOSITORY}, "installation": {"id": 5}}).encode()  # fmt: skip
     secret = "w" * 32
     signature = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
     headers = {"X-Hub-Signature-256": signature, "X-GitHub-Event": "pull_request"}
@@ -542,6 +542,9 @@ def app_webhook(monkeypatch: pytest.MonkeyPatch) -> FlaskClient:
 
     monkeypatch.setattr(github_app, "connected", lambda: True)
     monkeypatch.setattr(github_app, "webhook_secret", lambda: "w" * 32)
+    owner = REPOSITORY.split("/")[0]
+    stored = {"id": 1, "slug": "panel", "owner": {"login": owner}, "installations": {"5": {"id": 5, "account": owner}}}
+    monkeypatch.setattr(github_app, "_read", lambda: stored)
     trigger = GitHubAppWebhook(Settings())
     trigger.start(lambda name, reason: None)
     flask_app = App(__name__)

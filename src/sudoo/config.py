@@ -4916,7 +4916,7 @@ class Settings(BaseSettings):
             raise ValueError("at most 50 addresses")
         return ",".join(dict.fromkeys(addresses))
 
-    @field_validator("notification_allowed_hosts")
+    @field_validator("notification_allowed_hosts", "frappe_app_allowed_hosts")
     @classmethod
     def _notification_allowed_hosts(cls, value: str) -> str:
         import ipaddress
@@ -5337,6 +5337,12 @@ class Settings(BaseSettings):
         "frappe=https://github.com/frappe/frappe,erpnext=https://github.com/frappe/erpnext",
         description="Apps the form for a new Frappe instance lists, each name=address, Frappe first. Others can still "
         "be added there by their address.",
+    )
+    frappe_app_allowed_hosts: str = Field(
+        "",
+        description="Host names or networks (comma-separated, such as git.internal or 10.0.0.0/8) the repositories of "
+        "apps may be on although they resolve to a private or local address. Cloud metadata services and link-local "
+        "addresses are never asked.",
     )
     frappe_password_signs_out: bool = Field(
         True,

@@ -23,6 +23,7 @@ from sudoo.config import Settings
 from sudoo.core.jobs import JobError
 from sudoo.engines import docker_build
 from sudoo.engines.docker_build import BuiltImage
+from sudoo.repos import guarded_git
 from sudoo.repos.submodule_guard import PROTOCOLS
 
 from .apps import RECIPE, RELEASE, SECRET, App, Recipe, app_list, apps_json, build_args, image_ref
@@ -86,7 +87,10 @@ def fetch(job: Job, url: str, commit: str, folder: Path, branch: str, settings: 
 def fetch_commit(job: Job, url: str, commit: str, folder: Path, settings: Settings) -> None:
     """Download one more commit into the repository in `folder`; nothing there changes."""
     seconds = settings.frappe_download_timeout_seconds
-    git = ["git", "-C", str(folder), *PROTOCOLS]
+    # the recipe's address is the administrator's own; the others somebody typed in
+    ours = url == settings.frappe_recipe_repository
+    allowed = PROTOCOLS if ours else guarded_git.options(url, settings.frappe_app_allowed_hosts)
+    git = ["git", "-C", str(folder), *allowed]
     slow = ["-c", "http.lowSpeedLimit=1", "-c", f"http.lowSpeedTime={seconds}"]
     command = [*git, *slow, "fetch", "--quiet", "--depth", "1", "--no-tags", "--", url, commit]
     for left in range(settings.frappe_download_retries, -1, -1):

@@ -44,6 +44,7 @@ import {
   makeMatcher,
   NO_FILTERS,
   type Level,
+  type LineHead,
   type LogEntry,
   type LogFilters,
   type TimeRange,
@@ -82,7 +83,18 @@ interface LogFile {
 interface ServerEntry {
   id: string;
   text: string;
+  level?: string | null;
+  logger?: string | null;
+  message?: string;
 }
+/** Lines as they came; `heads`: the server's word on each (lib/logs.ts), undefined for a line of Odoo. */
+interface Arrived {
+  lines: string[];
+  ids: string[];
+  heads: (LineHead | null | undefined)[];
+}
+const none = (): Arrived => ({ lines: [], ids: [], heads: [] });
+const JOB_LOGS = ["install.log", "update.log"];
 
 const PAGE = 1000; // entries read at once further back
 const VIEW_KEY = "sudoo.logs.view";
@@ -136,8 +148,8 @@ const localInput = (iso: string) => {
 };
 
 /** `asleep`: the instance is paused, switched off or stopped (its status on the instance page), so Odoo is not
- *  running; left out, the log stream alone says so. */
-export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) {
+ *  running; left out, the log stream alone says so. `runs`: what the instance runs when that is not Odoo. */
+export function LogsPanel({ name, asleep, runs }: { name: string; asleep?: boolean; runs?: string }) {
   const t = useT(logWords);
   const toast = useToast();
   const files = useQuery({
@@ -157,7 +169,8 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
     return t.every[unit](n);
   };
   const link = useMemo(linked, []);
-  const [log, setLog] = useState(link?.log ?? "odoo.log");
+  const [chosenLog, setLog] = useState(link?.log ?? null);
+  const log = chosenLog ?? files.data?.data[0]?.name ?? "odoo.log";
   const [context, setContext] = useState<string | null>(link?.line ?? null);
   const [marked, setMarked] = useState<string | null>(null);
   const [filters, setFilters] = useState<LogFilters>(NO_FILTERS);
@@ -180,9 +193,9 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
   const [keys, setKeys] = useState(false);
   const [custom, setCustom] = useState<{ since: string; until: string } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const pending = useRef<{ lines: string[]; ids: string[] }>({ lines: [], ids: [] });
+  const pending = useRef<Arrived>(none());
   // lines that arrived while following, shown at the next refresh
-  const incoming = useRef<{ lines: string[]; ids: string[] }>({ lines: [], ids: [] });
+  const incoming = useRef<Arrived>(none());
   // lines received since the log was opened: the first LOG_VIEW_LINES of them (the tail asked for) show at once
   const received = useRef(0);
   const followingNow = useRef(true);
@@ -196,7 +209,7 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
   const surface = useRef<LogSurfaceHandle>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   useClearDissolve(typed, searchBox);
-  const jobLog = log !== "odoo.log";
+  const jobLog = JOB_LOGS.includes(log);
 
   useEffect(() => {
     try {
@@ -206,21 +219,25 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
     }
   }, [view]);
 
-  const add = useCallback((lines: string[], ids: string[] | undefined) => {
+  const add = useCallback((lines: string[], given?: string[], parts?: (LineHead | null)[]) => {
     if (!lines.length) return;
+    const ids = given ?? lines.map(() => "");
+    const heads = parts ?? lines.map(() => undefined);
     if (!followingNow.current) {
       pending.current.lines.push(...lines);
-      pending.current.ids.push(...(ids ?? lines.map(() => "")));
+      pending.current.ids.push(...ids);
+      pending.current.heads.push(...heads);
       setPendingCount(pending.current.lines.length);
       return;
     }
     received.current += lines.length;
     if (received.current <= recentNow.current) {
-      setEntries((before) => recent(appendLines(before, lines, ids), recentNow.current));
+      setEntries((before) => recent(appendLines(before, lines, ids, heads), recentNow.current));
       return;
     }
     incoming.current.lines.push(...lines);
-    incoming.current.ids.push(...(ids ?? lines.map(() => "")));
+    incoming.current.ids.push(...ids);
+    incoming.current.heads.push(...heads);
   }, []);
 
   const setFollow = useCallback((next: boolean) => {
@@ -229,21 +246,23 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
       // what arrived since the last refresh waits with the rest until the view follows again
       pending.current.lines.unshift(...incoming.current.lines);
       pending.current.ids.unshift(...incoming.current.ids);
-      incoming.current = { lines: [], ids: [] };
+      pending.current.heads.unshift(...incoming.current.heads);
+      incoming.current = none();
       if (pending.current.lines.length) setPendingCount(pending.current.lines.length);
       return;
     }
-    const { lines, ids } = pending.current;
-    pending.current = { lines: [], ids: [] };
+    const { lines, ids, heads } = pending.current;
+    pending.current = none();
     setPendingCount(0);
-    setEntries((before) => recent(lines.length ? appendLines(before, lines, ids) : before, recentNow.current));
+    setEntries((before) => recent(lines.length ? appendLines(before, lines, ids, heads) : before, recentNow.current));
   }, []);
   // Odoo stopped: every line it wrote shows at once (those held aside by Pause and those waiting for the next refresh)
   const showLast = useCallback(() => {
     followingNow.current = true;
     pending.current.lines.push(...incoming.current.lines);
     pending.current.ids.push(...incoming.current.ids);
-    incoming.current = { lines: [], ids: [] };
+    pending.current.heads.push(...incoming.current.heads);
+    incoming.current = none();
     setFollow(true);
   }, [setFollow]);
 
@@ -251,9 +270,9 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
   useEffect(() => {
     const timer = setInterval(() => {
       if (!followingNow.current || !incoming.current.lines.length) return;
-      const { lines, ids } = incoming.current;
-      incoming.current = { lines: [], ids: [] };
-      setEntries((before) => recent(appendLines(before, lines, ids), recentNow.current));
+      const { lines, ids, heads } = incoming.current;
+      incoming.current = none();
+      setEntries((before) => recent(appendLines(before, lines, ids, heads), recentNow.current));
     }, refresh * 1000);
     return () => clearInterval(timer);
   }, [refresh]);
@@ -272,8 +291,8 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
     let source: EventSource | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     setEntries([]);
-    pending.current = { lines: [], ids: [] };
-    incoming.current = { lines: [], ids: [] };
+    pending.current = none();
+    incoming.current = none();
     received.current = 0;
     setPendingCount(0);
     setHasBefore(false);
@@ -292,7 +311,7 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
         .page<ServerEntry[]>(`/instances/${name}/logs/entries?${query}`)
         .then((page: Envelope<ServerEntry[]>) => {
           if (ended) return;
-          const got = fromServer(page.data);
+          const got = fromServer(page.data, !!runs);
           setEntries(got);
           setHasBefore(Boolean(page.meta?.has_before));
           setState("open");
@@ -330,8 +349,8 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
       current.addEventListener("lines", (event) => {
         const message = event as MessageEvent<string>;
         if (message.lastEventId) lastId = message.lastEventId;
-        const data = JSON.parse(message.data) as { lines: string[]; ids?: string[] };
-        add(data.lines, data.ids);
+        const data = JSON.parse(message.data) as Partial<Arrived> & { lines: string[] };
+        add(data.lines, data.ids, data.heads as (LineHead | null)[] | undefined);
         if (!after && !again && data.lines.length) setHasBefore(true);
         if (stopped && !data.lines.length) return;
         stopped = false;
@@ -369,7 +388,7 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
       clearTimeout(timer);
     };
     // filters.range is in serverKey; it is read again here to count from now
-  }, [name, log, serverKey, context, add, showLast, filesRead, recentLines]);
+  }, [name, log, serverKey, context, add, showLast, filesRead, recentLines, runs]);
 
   // the instance started (paused, switched off or stopped before): follow its log again
   useEffect(() => {
@@ -385,13 +404,13 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
     api
       .page<ServerEntry[]>(`/instances/${name}/logs/entries?${params}`)
       .then((page) => {
-        const earlier = fromServer(page.data);
+        const earlier = fromServer(page.data, !!runs);
         setEntries((now) => (now[0]?.id === first.id ? [...earlier, ...now] : now));
         setHasBefore(Boolean(page.meta?.has_before));
       })
       .catch((error: unknown) => toast("error", errorText(error)))
       .finally(() => setLoadingEarlier(false));
-  }, [entries, hasBefore, loadingEarlier, log, name, serverFilters, state, toast]);
+  }, [entries, hasBefore, loadingEarlier, log, name, runs, serverFilters, state, toast]);
 
   const jump = () => {
     setFollow(true);
@@ -516,7 +535,7 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
   }, [full]);
 
   // ---------------------------------------------------------------- drawing
-  const available = files.data?.data ?? [{ name: "odoo.log", started_at: null }];
+  const available = files.data?.data ?? (runs ? [] : [{ name: "odoo.log", started_at: null }]);
   const base = `/api/v1/instances/${name}/logs/download?`;
   const downloadAll = base + new URLSearchParams({ log });
   const downloadShown = base + new URLSearchParams({ log, ...filterParams(serverFilters) });
@@ -696,7 +715,13 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
               data-status={status}
               role="status"
               title={
-                status === "live" ? t.liveText(every(refresh)) : status === "paused" ? t.pausedText : t.notRunningText
+                status === "live"
+                  ? t.liveText(every(refresh))
+                  : status === "paused"
+                    ? t.pausedText
+                    : runs
+                      ? t.other.notRunningText(runs)
+                      : t.notRunningText
               }
             >
               <i aria-hidden="true" />
@@ -920,7 +945,7 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
         </div>
       )}
 
-      {notRunning && <Callout tone="info">{t.stopped}</Callout>}
+      {notRunning && <Callout tone="info">{runs ? t.other.stopped(runs) : t.stopped}</Callout>}
       <LogSurface
         ref={surface}
         entries={entries}
@@ -945,7 +970,7 @@ export function LogsPanel({ name, asleep }: { name: string; asleep?: boolean }) 
       {custom && (
         <Modal
           title={t.customTitle}
-          description={t.customText}
+          description={runs ? t.other.customText : t.customText}
           onClose={() => setCustom(null)}
           footer={
             <>

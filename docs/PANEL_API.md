@@ -1379,6 +1379,11 @@ there. What only Odoo has (`repo`, `branch`, `edition`, `modules`, `install_modu
 
 #### Following a log
 
+An instance that runs something else than Odoo has a log for each of its services (`web.log`, `worker.log`...), all of
+which can be read, followed and downloaded with the same filters. Without `log`, the first one is used. A line's time is
+in its `id`; the page's entries also have `message`, and the stream's `lines` event has `heads`: one item for each
+line, `{"level", "logger", "message"}` for a line that starts an entry, `null` for the others.
+
 `GET /instances/<name>/logs/stream` answers with Server-Sent Events, served next to the live events. A browser's
 `EventSource` reconnects by itself and sends the last event's id as `Last-Event-ID`; other clients send it as
 `?after=<id>` with `tail=0`. The id of `odoo.log` is the time stamp Docker gave the last line, so a stream opened again
@@ -2020,7 +2025,7 @@ signed in to the panel: **no API token can obtain a ticket**, whatever its scope
 
 | Method and path | Permission | Body | Answer |
 | :--- | :--- | :--- | :--- |
-| `GET /instances/<name>/shell` | `instances.view` | | What the caller may open here, and why not: `{"enabled", "production", "running", "status", "targets": {"shell" \| "odoo-shell" \| "psql": {"allowed": true, "user", "recorded"} or {"allowed": false, "code", "reason"}}, "root": {...}, "limits": {"idle_minutes", "max_minutes", "per_user", "per_instance"}, "open", "open_mine"}` |
+| `GET /instances/<name>/shell` | `instances.view` | | What the caller may open here, and why not: `{"enabled", "production", "running", "status", "targets": {"shell" \| "odoo-shell" \| "psql": {"allowed": true, "user", "recorded"} or {"allowed": false, "code", "reason"}}, "root": {...}, "limits": {"idle_minutes", "max_minutes", "per_user", "per_instance"}, "open", "open_mine"}` An instance that runs something else than Odoo has "shell", "console" (the application's own) and "database" instead, and nothing as root |
 | `POST /instances/<name>/shell/tickets` | `instances.shell` (`psql`: `instances.database_shell`) | `{"target": "shell", "as_root": false, "confirm_production": false}` | **201** `{"ticket", "expires_in", "socket", "protocol": "sudoo.shell.v1", "target", "container", "container_user", "root", "production", "recorded"}`. While `SHELL_REQUIRES_2FA` is on (the default) it also needs, as Connect as, an account with a second factor (**403** `"second_factor_required"`) and a fresh "Confirm it's you" check of the session (**403** `"confirm_required"`) |
 | `GET /instances/<name>/shell/socket` | the ticket | WebSocket, see below | 101 Switching Protocols |
 | `GET /shells?instance=<name>` | `shells.supervise` | | Open shells, then past ones (newest first): `id`, `instance`, `target`, `container_user`, `root`, `production`, `user`, `ip`, `started_at`, `ended_at`, `duration_seconds`, `reason`, `recorded`, `recording` (can be played), `open` |

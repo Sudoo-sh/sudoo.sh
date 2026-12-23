@@ -16,6 +16,9 @@ it), a time range, and a text, plain (any case) or a regular expression. A regul
 `regex` package and run with a time limit on each entry and on the whole request (SlowPattern), and refused at once
 when it already takes too long on a few short probe texts, so a pattern can never hold the panel's threads.
 
+An instance of another framework has a log for each service whose output its framework offers (Manifest.logs):
+"web.log" for the service "web". Their lines have several forms (log_lines.py), and a line's time is the engine's.
+
 Each entry has an id that orders entries: for odoo.log the time stamp Docker gave its first line (RFC 3339 with
 nine decimals), for install.log and update.log the start of the job and the line's position in it. Pages go
 backwards from an id (`before`), forwards from one (`after`) or around one (`around`, for a link to one line).
@@ -35,7 +38,10 @@ from typing import Any
 
 import regex
 
+from sudoo import frameworks
 from sudoo.core.shell import redact
+
+from . import integrity, log_lines, store
 
 ODOO_LOG = "odoo.log"
 INSTALL_LOG = "install.log"
@@ -94,12 +100,14 @@ class Entry:
     def level(self) -> str | None:
         if self.head is None:
             return None
-        level = self.head["level"]
+        level = self.head["level"] or ("ERROR" if self.traceback else None)
+        if level is None:
+            return None
         return {"WARN": "WARNING", "TEST": "INFO"}.get(level, level)
 
     @property
     def logger(self) -> str | None:
-        return self.head["logger"] if self.head else None
+        return self.head["logger"] or None if self.head else None
 
     @property
     def traceback(self) -> bool:
@@ -107,22 +115,24 @@ class Entry:
 
     def time(self) -> datetime | None:
         """When Odoo wrote it (Odoo's own time stamp, UTC in its container), or Docker's time stamp."""
-        if self.head:
+        if self.head and "time" in self.head:
             with contextlib.suppress(ValueError):
                 return datetime.strptime(self.head["time"][:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC)
         return parse_time(self.id) if _STAMP.match(self.id) else None
 
     def as_dict(self) -> dict[str, Any]:
         head = self.head or {}
+        more = {"message": head.get("message")} if "time" not in head else {}
         return {
             "id": self.id,
             "time": head.get("time"),
             "level": self.level,
             "pid": int(head["pid"]) if head.get("pid") else None,
             "database": head.get("db"),
-            "logger": head.get("logger"),
+            "logger": self.logger,
             "traceback": self.traceback,
             "text": self.text,
+            **(more if head else {}),
         }
 
 
@@ -130,6 +140,43 @@ def parse_line(text: str) -> dict[str, str] | None:
     """The parts of a line in Odoo's log format (time, pid, level, db, logger, message), or None."""
     found = _ODOO_LINE.match(text)
     return found.groupdict() if found else None
+
+
+Parser = Callable[[str], dict[str, str] | None]
+
+
+def names(name: str) -> tuple[str, ...]:
+    """The logs of the instance that can be asked for, the first the one shown when none is named; () when what it
+    runs is not installed any more."""
+    if not store.exists(name) or frameworks.id_of(store.read_env(name)) == frameworks.DEFAULT:
+        return NAMES
+    try:
+        offered = frameworks.of(name).manifest.logs
+    except frameworks.UnknownFramework:
+        return ()
+    kept = integrity.record(name)
+    running = offered if kept is None else kept["spec"].get("services", {})
+    return tuple(f"{service}.log" for service in offered if service in running)
+
+
+def parser(log: str) -> Parser:
+    return parse_line if log in NAMES else log_lines.parse
+
+
+def shown(log: str, text: str) -> str:
+    """The line as people see it."""
+    return text if log in NAMES else log_lines.hide(text)
+
+
+def command(
+    name: str, log: str, tail: int, follow: bool = False, since: str | None = None, until: str | None = None
+) -> list[str]:
+    """What prints the log of a running program: the last `tail` lines, or those from `since`, before `until`."""
+    if log in NAMES:
+        return odoo_log_command(name, tail, follow, since=since, until=until)
+    from sudoo import engines
+
+    return engines.of(name).logs_cmd(name, log.removesuffix(".log"), tail, follow, since, until)
 
 
 def normal_stamp(stamp: str) -> str:
@@ -413,11 +460,16 @@ def _docker_lines(cmd: list[str]) -> Iterator[tuple[str, str]]:
         return
 
 
-def group(lines: Iterable[tuple[str, str]]) -> Iterator[Entry]:
+def _read(name: str, log: str, window: int, since: str | None = None, until: str | None = None) -> Iterator[Entry]:
+    lines = _docker_lines(command(name, log, window, since=since, until=until))
+    return group(((line_id, shown(log, text)) for line_id, text in lines), parser(log))
+
+
+def group(lines: Iterable[tuple[str, str]], parse: Parser = parse_line) -> Iterator[Entry]:
     """Entries from (id, text) lines: a line in Odoo's format starts one; the lines after it that are not join it."""
     current: Entry | None = None
     for line_id, text in lines:
-        head = parse_line(text)
+        head = parse(text)
         if head is None and current is not None and current.head is not None:
             current.lines.append(text)
             continue
@@ -491,6 +543,9 @@ def available(name: str) -> list[dict[str, object]]:
     container may be stopped: it is then what Docker kept of the last run), then install.log and update.log when the
     panel has such a run of Odoo in memory (started_at: the latest, Unix time). "job" and "status" stay for clients
     written for earlier versions, always null."""
+    own = names(name)
+    if own is not NAMES:
+        return [{"name": log, "job": None, "status": None, "started_at": None} for log in own]
     found: list[dict[str, object]] = [{"name": ODOO_LOG, "job": None, "status": None, "started_at": None}]
     for log in JOB_LOGS:
         info = job_log_info(name, log)
@@ -512,7 +567,7 @@ def _source(name: str, log: str, window: int, before: str, after: str, since: da
         return iter(_job_entries(name, log))
     docker_since = after or (since.strftime("%Y-%m-%dT%H:%M:%S.000000000Z") if since else None)
     until = before or None
-    return group(_docker_lines(odoo_log_command(name, window, since=docker_since, until=until)))
+    return _read(name, log, window, docker_since, until)
 
 
 def page(
@@ -576,10 +631,10 @@ def tail(name: str, log: str, lines: int, query: str = "", filters: Filters | No
     line ending in a newline. It is read as it comes from Docker, so a large download never holds more than `lines`
     lines in the panel's memory. A pattern that takes too long ends the file early, with a line that says so."""
     keep = filters or Filters(query=query)
-    if log not in NAMES:
+    if log not in names(name):
         return iter(())
     found: collections.deque[str] = collections.deque(maxlen=lines)
-    entries = iter(_job_entries(name, log)) if log in JOB_LOGS else group(_docker_lines(odoo_log_command(name, lines)))
+    entries = iter(_job_entries(name, log)) if log in JOB_LOGS else _read(name, log, lines)
     try:
         for entry in entries:
             if keep.keep(entry):
